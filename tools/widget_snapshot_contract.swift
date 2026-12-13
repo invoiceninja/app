@@ -334,6 +334,84 @@ check(
   [NinjaBeat.pop, .crack, .sunUp, .salute].allSatisfy { !$0.held },
   "an older build's passing frames are drawn as the state's picture")
 
+// The watch relay (docs/watch-apps.md): the projection it sends, and the
+// envelope check on every message from the watch, against the shared cases
+// the Kotlin relay and the Dart parser also run.
+func jsonFile(_ name: String) -> [String: Any]? {
+  guard
+    let data = FileManager.default.contents(atPath: "\(dir)/\(name)"),
+    let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+  else {
+    print("FAIL: missing or unreadable fixture \(dir)/\(name)")
+    failures += 1
+    return nil
+  }
+  return json
+}
+
+if let state = jsonFile("v1_watch.json") {
+  check(state["v"] as? Int == WatchRelayCore.version, "watch projection version")
+  check(state["signedIn"] as? Bool == true && state["userId"] as? String == "u1", "the user")
+  check(state["names"] as? Bool == true && state["faceNames"] as? Bool == false, "names")
+  let t = TimerSurface.parse(state["timer"] as? [String: Any])
+  check(t?.watch == true && t?.enabled == true, "the block, for a watch")
+  check(t?.timers.first?.taskId == "t1", "its running timer")
+  check(t?.recent.count == 3, "its starts")
+  let data = try? JSONSerialization.data(withJSONObject: state)
+  check((data?.count ?? .max) < WatchRelayCore.stateMaxBytes, "the projection fits")
+}
+
+func caseData(_ c: [String: Any]) -> Data {
+  if let text = c["payloadText"] as? String { return Data(text.utf8) }
+  var payload = c["payload"] as? [String: Any] ?? [:]
+  if payload["pad"] as? String == "PAD_TO_17000" {
+    payload["pad"] = String(repeating: "x", count: 17_000)
+  }
+  return (try? JSONSerialization.data(withJSONObject: payload)) ?? Data()
+}
+
+if let cases = jsonFile("watch_relay_cases.json"),
+  let state = jsonFile((cases["state"] as? String) ?? "v1_watch.json"),
+  let now = (cases["now"] as? NSNumber)?.int64Value,
+  let list = cases["cases"] as? [[String: Any]]
+{
+  var seen: [String] = []
+  for c in list {
+    let name = c["name"] as? String ?? "?"
+    let verdict = WatchRelayCore.check(caseData(c), state: state, nowMs: now, seen: Set(seen))
+    check(verdict.reason == c["expect"] as? String, "relay: \(name) → \(verdict.reason)")
+    if verdict.queued, let id = verdict.id {
+      seen = WatchRelayCore.remember(id, in: seen)
+      check(verdict.command?["source"] as? String == "watch", "relay: \(name) is marked the watch's")
+      if let at = (c["queuedAt"] as? NSNumber)?.int64Value {
+        check((verdict.command?["at"] as? NSNumber)?.int64Value == at, "relay: \(name) clamped")
+      }
+    }
+    let reply = verdict.reply
+    check(reply["v"] as? Int == 1, "relay: \(name) reply has a version")
+    check(
+      (reply["status"] as? String) == (verdict.queued || verdict.reason == "duplicate" ? "queued" : "refused"),
+      "relay: \(name) reply status")
+  }
+  if let signedOut = cases["signedOut"] as? [String: Any],
+    let outState = jsonFile(signedOut["state"] as? String ?? "")
+  {
+    let verdict = WatchRelayCore.check(caseData(signedOut), state: outState, nowMs: now, seen: [])
+    check(verdict.reason == signedOut["expect"] as? String, "relay: signed out → \(verdict.reason)")
+    let none = WatchRelayCore.check(caseData(signedOut), state: nil, nowMs: now, seen: [])
+    check(none.reason == "wrongUser", "relay: no projection yet → \(none.reason)")
+  }
+  // Whatever arrives, nothing crashes.
+  for junk in ["null", "1", "\"x\"", "{\"v\":1e400}", "{\"v\":true,\"id\":\"a\"}", "{\"v\":1,\"id\":\"a\",\"kind\":\"stop\",\"at\":-1}"] {
+    let verdict = WatchRelayCore.check(Data(junk.utf8), state: state, nowMs: now, seen: [])
+    check(!verdict.queued, "relay: junk \(junk) refused")
+  }
+  print("Watch relay cases: \(list.count)")
+  var many: [String] = []
+  for i in 0..<(WatchRelayCore.seenKept + 10) { many = WatchRelayCore.remember("id\(i)", in: many) }
+  check(many.count == WatchRelayCore.seenKept && many.last == "id\(WatchRelayCore.seenKept + 9)", "relay: seen ids capped")
+}
+
 if failures > 0 {
   print("\(failures) widget snapshot contract check(s) failed")
   exit(1)

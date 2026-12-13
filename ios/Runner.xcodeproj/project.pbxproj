@@ -46,6 +46,8 @@
 		C1715917AE98A2BE04C47065 /* AttentionWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9069DC1C5A75A41722E56779 /* AttentionWidget.swift */; };
 		D343A1E6BBD8EBA71463361A /* AppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F456AFA7477456239B85B69C /* AppShortcuts.swift */; };
 		DB96A26462024590DA85E9E5 /* HomeWidgetsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8523DB43B65DEB9641FCB403 /* HomeWidgetsBridge.swift */; };
+		BA4E5DFA2658CB0BA9A0BD99 /* WatchRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A750AFDBE870DA2558524E0 /* WatchRelay.swift */; };
+		05C3FBF7B84385E401879A15 /* WatchRelayCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EA60C3A3AD2D5F593ED0C2 /* WatchRelayCore.swift */; };
 		DE39D549057145876A3D9302 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 36B3990DA62B3E6352D4D828 /* AppShortcuts.strings */; };
 		E3A1B205ECA602CF01CC4D67 /* timer_silence.caf in Resources */ = {isa = PBXBuildFile; fileRef = CA02056E8588EE66CB71AB2A /* timer_silence.caf */; };
 		E72A66D5EC9C90EDAB0AA61A /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A15CE5788DC7342A081EB8F /* Controls.swift */; };
@@ -150,6 +152,8 @@
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		7F8E8EE4F41F18AEF3C9B568 /* TimerActivityWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerActivityWidget.swift; sourceTree = "<group>"; };
 		8523DB43B65DEB9641FCB403 /* HomeWidgetsBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetsBridge.swift; sourceTree = "<group>"; };
+		6A750AFDBE870DA2558524E0 /* WatchRelay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRelay.swift; sourceTree = "<group>"; };
+		20EA60C3A3AD2D5F593ED0C2 /* WatchRelayCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRelayCore.swift; sourceTree = "<group>"; };
 		8564601F3023833114187E11 /* vi */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		8C3A016208579E5A2222E8AD /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		8E048B92CE8B239795646D8D /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
@@ -352,6 +356,8 @@
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				8523DB43B65DEB9641FCB403 /* HomeWidgetsBridge.swift */,
+				6A750AFDBE870DA2558524E0 /* WatchRelay.swift */,
+				20EA60C3A3AD2D5F593ED0C2 /* WatchRelayCore.swift */,
 				F456AFA7477456239B85B69C /* AppShortcuts.swift */,
 				731949CA7A605A86CC85E118 /* Localizable.xcstrings */,
 				48294FEEF325DEDEE8C269C3 /* InfoPlist.xcstrings */,
@@ -727,6 +733,8 @@
 				C0D10203BF72EAD690D055E5 /* WidgetSnapshot.swift in Sources */,
 				5514A5729D916F115BFA4D5A /* WidgetIntents.swift in Sources */,
 				DB96A26462024590DA85E9E5 /* HomeWidgetsBridge.swift in Sources */,
+				BA4E5DFA2658CB0BA9A0BD99 /* WatchRelay.swift in Sources */,
+				05C3FBF7B84385E401879A15 /* WatchRelayCore.swift in Sources */,
 				D343A1E6BBD8EBA71463361A /* AppShortcuts.swift in Sources */,
 				68704BBC976906C36F38AD0F /* TimerSurface.swift in Sources */,
 				07BA1EADE0BEADC7E7BB425D /* TimerActivity.swift in Sources */,

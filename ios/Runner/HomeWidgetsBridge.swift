@@ -40,6 +40,12 @@ enum HomeWidgetsBridge {
             try WidgetFiles.writeSnapshot(data)
             reload(args["reload"] as? [String])
             if args["timer"] as? Bool == true { timerChanged() }
+            // The watch projection (docs/watch-apps.md), relayed verbatim.
+            #if os(iOS)
+              if let watch = (args["watch"] as? String)?.data(using: .utf8) {
+                WatchRelay.shared.publish(watch)
+              }
+            #endif
             DispatchQueue.main.async { result(nil) }
           } catch {
             DispatchQueue.main.async {
@@ -72,6 +78,15 @@ enum HomeWidgetsBridge {
     }
     self.channel = channel
     observeQueuedCommands()
+    #if os(iOS)
+      // A watch app opened (decision D3), or one was installed or removed.
+      WatchRelay.shared.onLook = {
+        HomeWidgetsBridge.channel?.invokeMethod("watchLook", arguments: nil)
+      }
+      WatchRelay.shared.onWatchChanged = {
+        HomeWidgetsBridge.channel?.invokeMethod("widgetsChanged", arguments: nil)
+      }
+    #endif
   }
 
   /// A widget's Stop or Start posts a Darwin notification once its command is
@@ -114,8 +129,9 @@ enum HomeWidgetsBridge {
     for kind in kinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
   }
 
-  /// `{kinds, companyIds, periods}` of the placed widgets.
-  private static func installed(_ done: @escaping ([String: [String]]) -> Void) {
+  /// `{kinds, companyIds, periods, watch}` of the placed widgets, and
+  /// whether a watch app is installed (docs/watch-apps.md).
+  private static func installed(_ done: @escaping ([String: Any]) -> Void) {
     WidgetCenter.shared.getCurrentConfigurations { outcome in
       var kinds = Set<String>()
       var companies = Set<String>()
@@ -141,9 +157,15 @@ enum HomeWidgetsBridge {
           }
         }
       }
+      #if os(iOS)
+        let watch = WatchRelay.shared.isWatchAppInstalled
+      #else
+        let watch = false
+      #endif
       DispatchQueue.main.async {
         done([
           "kinds": Array(kinds), "companyIds": Array(companies), "periods": Array(periods),
+          "watch": watch,
         ])
       }
     }

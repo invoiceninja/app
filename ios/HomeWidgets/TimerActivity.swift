@@ -635,6 +635,12 @@
       let center = UNUserNotificationCenter.current()
       center.removePendingNotificationRequests(withIdentifiers: [reminderId])
       guard let row = state.running.first else { return }
+      // With a watch app installed the watch asks "Still on it?" itself: one
+      // owner per notification (docs/watch-apps.md, decision D11). The Live
+      // Activity still asks silently at its staleDate.
+      if WidgetFiles.readSnapshot().flatMap({ TimerSurface.parse(snapshot: $0) })?.watch == true {
+        return
+      }
       center.getNotificationSettings { settings in
         guard
           settings.authorizationStatus == .authorized

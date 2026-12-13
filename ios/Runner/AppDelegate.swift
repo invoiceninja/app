@@ -15,6 +15,10 @@ import VisionKit
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     if #available(iOS 17.0, *) { TimerActivityHost.install() }
+    // The Apple Watch relay (docs/watch-apps.md): activated at every launch,
+    // including the background one WatchConnectivity makes to deliver a
+    // command, before any message can arrive.
+    WatchRelay.shared.activate()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 
