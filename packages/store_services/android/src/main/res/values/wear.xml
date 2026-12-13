@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The phone app's Wear OS capability (docs/watch-apps.md): the watch app
+     looks for it to tell "the phone has Invoice Ninja" from "install it on
+     your phone". Store builds only, with the Data Layer relay. -->
+<resources xmlns:tools="http://schemas.android.com/tools" tools:keep="@array/android_wear_capabilities">
+    <string-array name="android_wear_capabilities" translatable="false">
+        <item>invoice_ninja_phone</item>
+    </string-array>
+</resources>

@@ -99,7 +99,7 @@ object HomeWidgets {
   }
 
   /** What `HomeWidgetBridge.installed()` reads: the kinds placed, and their settings. */
-  fun installed(context: Context): Map<String, List<String>> {
+  fun installed(context: Context): Map<String, Any> {
     val kinds = mutableListOf<String>()
     val companies = mutableSetOf<String>()
     val periods = mutableSetOf<String>()
@@ -117,6 +117,9 @@ object HomeWidgets {
         "kinds" to kinds,
         "companyIds" to companies.toList(),
         "periods" to periods.toList(),
+        // A Wear OS app on a connected watch (docs/watch-apps.md); only the
+        // store build's Wear relay ever sets it.
+        "watch" to WidgetStore.watchInstalled(context),
     )
   }
 

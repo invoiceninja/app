@@ -15,6 +15,9 @@
 #   3b. The reminders' boot receiver (flutter_local_notifications), as after
 #      an update, into a cold process: with nothing scheduled and with one
 #      reminder planted, whose alarm must come back.
+#   3c. The Wear OS relay: its receiver given a junk and a signed-out command
+#      in a cold process, and the store build's Data Layer listener started
+#      (docs/watch-apps.md).
 #   4. A normal launch after that, then a launch while a drain is booting
 #      Dart (the activity adopts the drain's engine).
 # Every step fails on a crash (Java, native, ANR), an R8 symptom in the app's
@@ -442,6 +445,53 @@ else
   fi
   sh_ am force-stop "$pkg" >/dev/null
   sh_ rm -f "$scheduled_prefs" >/dev/null
+fi
+
+# --- 3c. the Wear OS relay, into a cold process ------------------------------
+#
+# docs/watch-apps.md. Two new ways the app starts with no UI: the store
+# build's Data Layer listener (Play services binds it for a watch's message)
+# and the app's WatchCommandReceiver it hands each message to. No paired watch
+# here, so: the listener started cold (exported, as Play services requires;
+# its onCreate and the Wearable classes under R8), and the receiver given a
+# junk command and a well-formed one for a signed-out phone, both refused,
+# each reply sent to the plugin's receiver (a MessageClient send to a node
+# that isn't there). The listener is started with the app in front: Android
+# refuses a background service start from the shell, and Play services, which
+# binds it for real, is exempt. The expedited drain job a queued command schedules needs
+# a signed-in projection, so it can't be reached here; its JVM tests and the
+# notification's drain above cover the engine it borrows.
+
+if has WatchCommandReceiver && [ "$rooted" = 1 ]; then
+  sh_ am force-stop "$pkg" >/dev/null
+  sleep 1
+  watch_receiver="$pkg/.homewidgets.WatchCommandReceiver"
+  for payload in 'not json' '{"v":1,"id":"smoke-1","kind":"stop","userId":"u1","companyId":"c","taskId":"t","runningSince":1,"at":1}'; do
+    mark="$(lines)"
+    said="$(sh_ "am broadcast -f 32 -n $watch_receiver -a $pkg.watch.COMMAND --es payload '$payload' --es node smoke-node")"
+    grep -q 'Broadcast completed' <<<"$said" || fail "watch command: am said: $said"
+    sleep 4
+    crashes 'watch command'
+    if logged_since "$mark" "cmp=$pkg_re/\.MainActivity|Displayed $pkg_re/"; then
+      fail "watch command: a command from the watch opened the app's UI"
+    fi
+  done
+  ok "the watch relay's receiver refused a junk and a signed-out command in a cold process, no UI"
+elif has WatchCommandReceiver; then
+  warn "skipped the watch relay's receiver: no adb root, and it is not exported"
+fi
+
+if has 'store_services.WearListener'; then
+  launch 'Wear listener' >/dev/null
+  sleep 6
+  mark="$(lines)"
+  said="$(sh_ am start-service -n "$pkg/com.invoiceninja.store_services.WearListener")"
+  if grep -qiE '^Error|exception' <<<"$said"; then fail "Wear listener: am said: $said"; fi
+  sleep 5
+  crashes 'Wear listener'
+  ok "the Wear OS Data Layer listener started (its onCreate and the Wearable classes, after R8)"
+else
+  note "skipped the Wear OS listener: this build has none (F-Droid, or before the watch apps)"
 fi
 
 # --- 4. relaunch: after a drain, and during one ------------------------------

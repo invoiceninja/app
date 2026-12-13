@@ -29,5 +29,31 @@
         <meta-data
             android:name="com.google.mlkit.vision.DEPENDENCIES"
             android:value="barcode_ui" />
+        <!-- The Wear OS relay (docs/watch-apps.md). Play services binds the
+             listener for the watch app's messages and queued commands (the
+             Data Layer connects only apps with this package name and signing
+             key) and for the watch app's capability; it hands each to the
+             app module by component. Exported because Play services binds it,
+             as Wearable requires. Store builds only. -->
+        <service
+            android:name="com.invoiceninja.store_services.WearListener"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/timer/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.DATA_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:pathPrefix="/timer/cmd/" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="com.google.android.gms.wearable.CAPABILITY_CHANGED" />
+                <data android:scheme="wear" android:host="*" android:path="/invoice_ninja_watch" />
+            </intent-filter>
+        </service>
+        <!-- The app module's sends to the watch, by component. NOT exported. -->
+        <receiver
+            android:name="com.invoiceninja.store_services.WearRelayReceiver"
+            android:exported="false" />
     </application>
 </manifest>

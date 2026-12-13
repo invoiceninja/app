@@ -9,7 +9,9 @@ import io.flutter.embedding.engine.plugins.activity.ActivityPluginBinding
  * `pluginClass`), hosting its four channels: receipt OCR
  * (`ReceiptOcrPlugin`), and passkeys (`PasskeysPlugin`), Stripe Terminal's
  * device check and permissions (`StripeTerminalPlugin`) and the barcode
- * scanner (`BarcodeScannerPlugin`), which also need the activity.
+ * scanner (`BarcodeScannerPlugin`), which also need the activity. The Wear
+ * OS relay (`WearRelay.kt`) is a listener service and a receiver, not a
+ * channel.
  */
 class StoreServicesPlugin : FlutterPlugin, ActivityAware {
   private val receiptOcr = ReceiptOcrPlugin()
@@ -22,6 +24,10 @@ class StoreServicesPlugin : FlutterPlugin, ActivityAware {
     passkeys.onAttachedToEngine(binding)
     stripeTerminal.onAttachedToEngine(binding)
     barcodeScanner.onAttachedToEngine(binding)
+    // Whether a Wear OS app is installed, for the app's `timer.watch`
+    // (docs/watch-apps.md): a watch paired or an app installed while the
+    // phone app wasn't running.
+    WearRelayReceiver.refreshCapability(binding.applicationContext)
   }
 
   override fun onDetachedFromEngine(binding: FlutterPlugin.FlutterPluginBinding) {

@@ -319,7 +319,8 @@ void main() {
           if (f.path.startsWith('packages/store_services/android/')) continue;
           final text = f.readAsStringSync();
           if (text.contains('com.google.mlkit') ||
-              text.contains('play-services-code-scanner')) {
+              text.contains('play-services-code-scanner') ||
+              text.contains('play-services-wearable')) {
             offenders.add(f.path);
           }
         }
@@ -330,6 +331,19 @@ void main() {
         contains('com.google.mlkit'),
         reason: 'the one place it belongs',
       );
+    });
+
+    // The Wear OS relay (docs/watch-apps.md): the app module hands over to
+    // the store plugin by broadcast and never names Play services itself.
+    test('the app module names no Play services class', () {
+      final offenders = [
+        for (final f in Directory('android/app/src').listSync(recursive: true))
+          if (f is File &&
+              (f.path.endsWith('.kt') || f.path.endsWith('.java')) &&
+              f.readAsStringSync().contains('com.google.android.gms'))
+            f.path,
+      ];
+      expect(offenders, isEmpty);
     });
 
     test('the FOSS twin has no Android plugin', () {

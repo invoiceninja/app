@@ -39,6 +39,9 @@ class HomeWidgetsChannel(context: Context, messenger: BinaryMessenger) {
                   // The timer block changed: the notification re-renders from
                   // the file it just wrote (docs/timer-everywhere.md).
                   if (call.argument<Boolean>("timer") == true) TimerNotifications.update(app)
+                  // The watch projection (docs/watch-apps.md), relayed verbatim by
+                  // the store build's Wear relay.
+                  call.argument<String>("watch")?.let { WatchRelay.publish(app, it) }
                   null
                 }
                 "installed" -> HomeWidgets.installed(app)
@@ -93,6 +96,11 @@ class HomeWidgetsChannel(context: Context, messenger: BinaryMessenger) {
           override fun notImplemented() = done(null)
         },
     )
+  }
+
+  /** Tells Dart a watch app opened and asks for a fresh look (decision D3). */
+  fun notifyWatchLook() {
+    main.post { channel.invokeMethod("watchLook", null) }
   }
 
   /** Tells Dart a widget was added or reconfigured, so it fetches what that needs. */
