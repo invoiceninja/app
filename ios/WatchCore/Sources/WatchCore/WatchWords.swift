@@ -105,6 +105,7 @@ struct WatchWords {
     "this_timer": "This timer",
     "the_new_task": "the new task",
     "wrong_task": "Wrong task?",
+    "too_late_to_swap": "Too late to swap it. Stop this timer, then start the right task.",
     "cancel": "Cancel",
     "stopped_earlier": "Stopped earlier?",
     "pick_time": "Pick the time it ended",

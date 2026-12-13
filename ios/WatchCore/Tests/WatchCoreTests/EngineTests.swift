@@ -576,8 +576,12 @@ final class EngineTests: XCTestCase {
   func testFaceTimelineHasOnlyStateChanges() {
     var e = Fixtures.engine()
     var dates = e.faceTimeline(now: now).map(\.date)
-    XCTAssertEqual(dates, [now, 1_791_993_600_000, Fixtures.utc.nextMidnight(now)])
-    XCTAssertEqual(e.faceTimeline(now: now)[1].state.kind, .stillOnIt)
+    // Now, the projection going stale (90 min), Still on it?, the Live
+    // Activity's end (8 h, the boost), midnight.
+    let stale = Fixtures.writtenAt + WatchEngine.staleAfter
+    let ended = Fixtures.t1Since + WatchEngine.liveActivityLife
+    XCTAssertEqual(dates, [now, stale, 1_791_993_600_000, ended, Fixtures.utc.nextMidnight(now)])
+    XCTAssertEqual(e.faceTimeline(now: now)[2].state.kind, .stillOnIt)
     e.stop(e.running(now: now)[0], now: now)
     dates = e.faceTimeline(now: now).map(\.date)
     XCTAssertEqual(dates, [now, now + WatchEngine.undoWindow, Fixtures.utc.nextMidnight(now)])

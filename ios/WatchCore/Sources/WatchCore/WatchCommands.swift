@@ -159,8 +159,13 @@ struct WatchCommandFactory {
 /// gone, or it is a week old.
 struct QueuedCommand: Codable, Equatable {
   enum State: String, Codable {
-    /// Not yet taken by the iPhone's relay: "Waiting for iPhone".
+    /// Never left the watch: "Waiting for iPhone". Only this one may be
+    /// deleted instead of answered (an Undo, a Cancel, Wrong task?).
     case unsent
+    /// Handed to WatchConnectivity (a message or a user-info transfer), no
+    /// verdict yet: it may still land on the iPhone, so it is answered, never
+    /// deleted. Still "Waiting for iPhone".
+    case handedOff
     /// The relay queued it on the iPhone (not yet on the server).
     case onPhone
     /// The relay refused it ([relayReason]); it is not sent again.
@@ -175,6 +180,11 @@ struct QueuedCommand: Codable, Equatable {
   var memberIds: [String] = []
   var state: State = .unsent
   var relayReason: String? = nil
+  /// When it was handed to WatchConnectivity.
+  var handedAt: Int64? = nil
+
+  /// Not yet on the iPhone as far as the watch knows.
+  var waiting: Bool { state == .unsent || state == .handedOff }
 
   /// Whether [commandId] is this command or one of its batch members.
   func names(_ commandId: String) -> Bool { id == commandId || memberIds.contains(commandId) }
@@ -197,5 +207,61 @@ struct RelayReply: Equatable {
       let status = json["status"] as? String
     else { return nil }
     return RelayReply(id: id, queued: status == "queued", reason: json["reason"] as? String)
+  }
+}
+
+// MARK: - Decoding that survives an update
+
+// What the watch keeps on disk outlives the build that wrote it: a key added
+// by a newer build, or one an older build never wrote, must never make the
+// whole file unreadable, which would drop the unsent commands in it.
+
+extension KeyedDecodingContainer {
+  /// [key]'s value, or [fallback] when it is missing or of another type.
+  func value<T: Decodable>(_ key: Key, _ fallback: T) -> T {
+    ((try? decodeIfPresent(T.self, forKey: key)) ?? nil) ?? fallback
+  }
+
+  /// [key]'s list, keeping every element that decodes.
+  func list<T: Decodable>(_ key: Key) -> [T] {
+    guard var items = try? nestedUnkeyedContainer(forKey: key) else { return [] }
+    var out: [T] = []
+    while !items.isAtEnd {
+      if let item = try? items.decode(T.self) {
+        out.append(item)
+      } else if (try? items.decode(Skip.self)) == nil {
+        break
+      }
+    }
+    return out
+  }
+}
+
+/// Decodes anything, to step past an element that doesn't.
+private struct Skip: Decodable {
+  init(from decoder: Decoder) throws {}
+}
+
+extension QueuedCommand.State {
+  init(from decoder: Decoder) throws {
+    let raw = (try? decoder.singleValueContainer().decode(String.self)) ?? ""
+    // A state this build doesn't know: send it again (the relay answers a
+    // second copy "duplicate").
+    self = QueuedCommand.State(rawValue: raw) ?? .unsent
+  }
+}
+
+extension QueuedCommand {
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    json = try c.decode(String.self, forKey: .json)
+    kind = c.value(.kind, "")
+    at = c.value(.at, 0)
+    userId = c.value(.userId, "")
+    memberIds = c.value(.memberIds, [])
+    state = c.value(.state, .unsent)
+    relayReason = c.value(.relayReason, nil)
+    handedAt = c.value(.handedAt, nil)
   }
 }

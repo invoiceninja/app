@@ -32,6 +32,9 @@ struct LocalStart: Codable, Equatable {
   var handledAt: Int64? = nil
   var refused = false
   var cancelled = false
+  /// The `cancelStart` (or Wrong task?'s member) that cancelled it: a refusal
+  /// of it shows the start running again, as the phone still runs it.
+  var cancelCommandId: String? = nil
 
   var ref: TimerRef {
     TimerRef(companyId: companyId, taskId: taskId, runningSince: confirmedSince ?? runningSince)
@@ -144,6 +147,11 @@ struct WatchEngine {
   static let startKeep: Int64 = 36 * 3_600_000
   /// Every other command 7 days; so is the projection's word on names.
   static let commandKeep: Int64 = 7 * 86_400_000
+  /// iOS ends a Live Activity after 8 hours: past it, ours leads (D8).
+  static let liveActivityLife: Int64 = 8 * 3_600_000
+  /// The phone re-confirms hourly while a timer runs: a projection older
+  /// than this means its Live Activity isn't kept current either.
+  static let staleAfter: Int64 = 90 * 60_000
   /// Still on it? without the phone's setting: 8 hours.
   static let defaultStillOnItAfter = 8 * 3600
 
@@ -223,6 +231,10 @@ struct WatchEngine {
         notice(q.id + start.commandId, from: start.runningSince, to: ownEnd(of: start.ref, now: now),
                title: start.title, reason: reason)
       }
+      for s in local.starts.indices where local.starts[s].cancelCommandId.map(q.names) == true {
+        local.starts[s].cancelled = false
+        local.starts[s].cancelCommandId = nil
+      }
       for s in local.stops.indices where q.names(local.stops[s].commandId) && !local.stops[s].refused {
         if local.stops[s].bySwitch {
           local.stops[s].undone = true  // a refused switch writes nothing
@@ -260,6 +272,13 @@ struct WatchEngine {
         notice(r.id + (s.commandId == r.id ? "" : s.commandId), from: r.from ?? s.runningSince, to: r.to ?? ownEnd(of: s.ref, now: now),
                title: s.title, reason: r.reason ?? "changed")
       default: break
+      }
+    }
+    for i in local.starts.indices where local.starts[i].cancelCommandId.map(ids.contains) == true {
+      if r.outcome == "refused" {
+        // The phone still runs it.
+        local.starts[i].cancelled = false
+        local.starts[i].cancelCommandId = nil
       }
     }
     for i in local.stops.indices where ids.contains(local.stops[i].commandId) {
@@ -342,14 +361,14 @@ struct WatchEngine {
       if p?.result(s.commandId) != nil { return !listed(s.ref) || written > s.stoppedAt }
       if let q = local.queue.first(where: { $0.id == s.envelopeId }) {
         if q.state == .refused { return true }
-        if q.state == .unsent { return false }
+        if q.waiting { return false }
       }
       return written > s.stoppedAt && !listed(s.ref)
     }
     local.keepGoing.removeAll { k in now - k.until > 86_400_000 || (written > k.until && !listed(k.ref)) }
     local.queue.removeAll { q in
       if now - q.at > Self.commandKeep { return true }
-      guard q.state != .unsent, now - q.at > 86_400_000 else { return false }
+      guard !q.waiting, now - q.at > 86_400_000 else { return false }
       return !local.starts.contains { $0.envelopeId == q.id }
         && !local.stops.contains { $0.envelopeId == q.id }
     }
@@ -370,7 +389,8 @@ struct WatchEngine {
   func running(now: Int64) -> [RunningTimer] {
     guard signedIn, let p = projection else { return [] }
     let names = namesShown(now: now)
-    let stopped = local.stops.filter { !$0.undone }
+    // A refused stop wrote nothing: the timer runs on.
+    let stopped = local.stops.filter { !$0.undone && !$0.refused }
     var out: [RunningTimer] = []
     for t in p.timers {
       if stopped.contains(where: { $0.ref.same(t.ref) }) { continue }
@@ -395,7 +415,7 @@ struct WatchEngine {
           company: p.companyName(s.companyId), workedSoFar: s.workedSoFar, estimate: s.estimate,
           canStop: true, stillOnItAt: stillOnItAt(s.ref, phone: ask),
           startedHereAt: s.kind == "quickStart" ? s.at : nil,
-          waiting: local.queue.contains { $0.id == s.envelopeId && $0.state == .unsent }))
+          waiting: local.queue.contains { $0.id == s.envelopeId && $0.waiting }))
     }
     for s in local.stops where s.undone && !s.bySwitch && !s.refused {
       if out.contains(where: { $0.ref.same(s.ref) }) { continue }
@@ -427,12 +447,12 @@ struct WatchEngine {
     let ids = Set(
       local.stops.filter { $0.ref.same(ref) }.map(\.envelopeId)
         + local.starts.filter { $0.ref.same(ref) }.map(\.envelopeId))
-    return local.queue.contains { ids.contains($0.id) && $0.state == .unsent }
+    return local.queue.contains { ids.contains($0.id) && $0.waiting }
   }
 
   /// Changes not yet taken by the iPhone: "2 changes waiting for iPhone".
   var waitingCount: Int {
-    local.queue.filter { $0.state == .unsent && $0.userId == local.userId }.count
+    local.queue.filter { $0.waiting && $0.userId == local.userId }.count
   }
 
   /// Seconds worked today, every company: the phone's finished time, the
@@ -464,7 +484,7 @@ struct WatchEngine {
     }
     guard let q = local.queue.first(where: { $0.id == envelopeId }) else { return .opens }
     switch q.state {
-    case .unsent: return .waiting
+    case .unsent, .handedOff: return .waiting
     case .onPhone: return .opens
     case .refused: return .notRecorded
     }
@@ -535,7 +555,7 @@ struct WatchEngine {
     let startable = rows.contains { $0.kind != .phone }
     return .idle(
       IdleModel(
-        rows: rows, today: today, locked: !p.names,
+        rows: rows, cards: several.map { stopCard($0, now: now) }, today: today, locked: !p.names,
         heading: company ? words.own("starts_in", ["company": p.companyName(p.activeCompanyId)]) : nil,
         asOf: (!startable && now - p.writtenAt > 3_600_000) ? p.writtenAt : nil,
         waiting: waitingCount, stopped: stopped))
@@ -637,7 +657,7 @@ struct WatchEngine {
   /// Stop, Stop now, or "Stop at 12:25 PM" ([stopAt], clamped to the session).
   @discardableResult
   mutating func stop(_ t: RunningTimer, stopAt: Int64? = nil, now: Int64, fromSeveral: Bool = false) -> QueuedCommand? {
-    guard signedIn else { return nil }
+    guard signedIn, t.canStop else { return nil }
     let end = stopAt.map { min(now, max(t.ref.runningSince, $0)) }
     let d = factory.stop(t.ref, at: now, stopAt: end)
     local.stops.append(stopRecord(t, id: d.id, envelope: d.id, group: d.id, now: now, end: end ?? now, fromSeveral: fromSeveral))
@@ -661,7 +681,8 @@ struct WatchEngine {
 
   /// Stop both / Stop all: one command, one Undo.
   @discardableResult
-  mutating func stopAll(_ timers: [RunningTimer], now: Int64) -> QueuedCommand? {
+  mutating func stopAll(_ all: [RunningTimer], now: Int64) -> QueuedCommand? {
+    let timers = all.filter(\.canStop)
     guard signedIn, !timers.isEmpty else { return nil }
     let d = factory.stopAll(timers.map(\.ref), at: now)
     for t in timers {
@@ -720,8 +741,10 @@ struct WatchEngine {
     }
     // Only a start this watch made, in the phone's window after its tap.
     guard now - s.at <= Self.cancelWindow else { return nil }
+    let cancel = factory.cancelStart(s.made, booking: s.answer == nil ? nil : s.booking, at: now)
     local.starts[i].cancelled = true
-    return enqueue(factory.cancelStart(s.made, booking: s.answer == nil ? nil : s.booking, at: now))
+    local.starts[i].cancelCommandId = cancel.id
+    return enqueue(cancel)
   }
 
   /// Wrong task?: the pick replaces the start and keeps its tap time.
@@ -751,6 +774,7 @@ struct WatchEngine {
     let cancel = factory.cancelStart(s.made, booking: s.answer == nil ? nil : s.booking, at: now)
     let batch = factory.batch([cancel, q], at: now)
     local.starts[i].cancelled = true
+    local.starts[i].cancelCommandId = cancel.id
     local.starts.append(record(r, draft: q, envelope: batch.id, at: s.at, since: startsAt, answer: answer?.answer))
     return enqueue(batch)
   }
@@ -815,6 +839,41 @@ struct WatchEngine {
     local.keepGoing.removeAll { $0.ref.same(t.ref) }
     local.keepGoing.append(KeepGoing(ref: t.ref, until: now + after))
     return enqueue(factory.keepGoing(t.ref, at: now))
+  }
+
+  /// [id] was handed to WatchConnectivity: from now on it is answered, never
+  /// deleted.
+  mutating func handedOff(_ id: String, now: Int64) {
+    for i in local.queue.indices where local.queue[i].id == id && local.queue[i].state == .unsent {
+      local.queue[i].state = .handedOff
+      local.queue[i].handedAt = now
+    }
+  }
+
+  /// WatchConnectivity gave [id] up (a transfer that finished with an error):
+  /// send it again.
+  mutating func sendFailed(_ id: String) {
+    for i in local.queue.indices where local.queue[i].id == id && local.queue[i].state == .handedOff {
+      local.queue[i].state = .unsent
+    }
+  }
+
+  /// Handed off over a minute ago, no verdict, and not among the transfers
+  /// WatchConnectivity still holds ([outstanding]): a message lost with the
+  /// app, say. Sent again (the relay answers a second copy "duplicate").
+  func resendable(now: Int64, outstanding: Set<String>) -> [QueuedCommand] {
+    guard signedIn, !local.phoneTooOld else { return [] }
+    return local.queue.filter {
+      $0.state == .handedOff && $0.userId == local.userId && !outstanding.contains($0.id)
+        && now - ($0.handedAt ?? 0) > 60_000
+    }.sorted { $0.at < $1.at }
+  }
+
+  /// When Wrong task? stops being possible for [t] (the phone takes a Cancel
+  /// only this soon after the start's tap); nil when it never was.
+  func wrongTaskDeadline(_ t: RunningTimer) -> Int64? {
+    guard let i = startIndex(for: t) else { return nil }
+    return local.starts[i].at + Self.cancelWindow
   }
 
   /// What to send, oldest tap first: nothing while signed out, for another
@@ -932,6 +991,9 @@ struct SeveralModel: Equatable {
 
 struct IdleModel: Equatable {
   var rows: [StartRow]
+  /// Cards stopped one by one on the several-timers screen, each with its
+  /// own Undo, kept in place once the last one stops.
+  var cards: [StoppedRow] = []
   var today: Int
   /// App Lock: no names; the list is Resume last task.
   var locked: Bool
@@ -954,4 +1016,82 @@ enum WatchScreen: Equatable {
   case stillOnIt(RunningModel)
   case several(SeveralModel)
   case idle(IdleModel)
+}
+
+// MARK: - Decoding that survives an update
+
+extension LocalStart {
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    commandId = try c.decode(String.self, forKey: .commandId)
+    companyId = try c.decode(String.self, forKey: .companyId)
+    taskId = try c.decode(String.self, forKey: .taskId)
+    at = try c.decode(Int64.self, forKey: .at)
+    envelopeId = c.value(.envelopeId, commandId)
+    kind = c.value(.kind, "quickStart")
+    title = c.value(.title, "")
+    client = c.value(.client, "")
+    runningSince = c.value(.runningSince, at)
+    answer = c.value(.answer, nil)
+    booking = c.value(.booking, nil)
+    workedSoFar = c.value(.workedSoFar, 0)
+    estimate = c.value(.estimate, nil)
+    confirmedSince = c.value(.confirmedSince, nil)
+    applied = c.value(.applied, false)
+    handledAt = c.value(.handledAt, nil)
+    refused = c.value(.refused, false)
+    cancelled = c.value(.cancelled, false)
+    cancelCommandId = c.value(.cancelCommandId, nil)
+  }
+}
+
+extension LocalStop {
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    commandId = try c.decode(String.self, forKey: .commandId)
+    ref = try c.decode(TimerRef.self, forKey: .ref)
+    stoppedAt = try c.decode(Int64.self, forKey: .stoppedAt)
+    envelopeId = c.value(.envelopeId, commandId)
+    group = c.value(.group, commandId)
+    title = c.value(.title, "")
+    client = c.value(.client, "")
+    stopAt = c.value(.stopAt, stoppedAt)
+    workedSoFar = c.value(.workedSoFar, 0)
+    estimate = c.value(.estimate, nil)
+    fromSeveral = c.value(.fromSeveral, false)
+    bySwitch = c.value(.bySwitch, false)
+    undone = c.value(.undone, false)
+    undoCommandId = c.value(.undoCommandId, nil)
+    refused = c.value(.refused, false)
+    elsewhere = c.value(.elsewhere, false)
+  }
+}
+
+extension Notice {
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    id = try c.decode(String.self, forKey: .id)
+    from = c.value(.from, 0)
+    to = c.value(.to, 0)
+    title = c.value(.title, "")
+    reason = c.value(.reason, "missing")
+    posted = c.value(.posted, false)
+    seen = c.value(.seen, false)
+  }
+}
+
+extension WatchLocal {
+  init(from decoder: Decoder) throws {
+    let c = try decoder.container(keyedBy: CodingKeys.self)
+    userId = c.value(.userId, "")
+    queue = c.list(.queue)
+    starts = c.list(.starts)
+    stops = c.list(.stops)
+    keepGoing = c.list(.keepGoing)
+    notices = c.list(.notices)
+    noticed = c.list(.noticed)
+    phoneTooOld = c.value(.phoneTooOld, false)
+    welcomed = c.value(.welcomed, false)
+    doubleTapHinted = c.value(.doubleTapHinted, false)
+  }
 }

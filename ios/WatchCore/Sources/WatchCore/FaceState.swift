@@ -34,6 +34,8 @@ struct FaceState: Codable, Equatable {
   /// Today as of [asOf]; with exactly one timer it counts up from there.
   var todaySeconds = 0
   var todayTicks = false
+  /// With exactly one timer, Today counts up from here.
+  var todayFrom: Int64? = nil
   /// The task's name, only with Show names (`faceNames`), never otherwise.
   var name = ""
   /// Changes not yet on the iPhone.
@@ -61,6 +63,33 @@ struct FaceEntry: Codable, Equatable {
   var state: FaceState
 }
 
+extension Array where Element == FaceEntry {
+  /// How long entry [i]'s Smart Stack boost lasts. WidgetKit considers a
+  /// relevance only for `duration` seconds after its entry's date (there is
+  /// no "until the next entry"), so it lasts until the next entry, where the
+  /// state changes; the last one for 8 hours.
+  func boostSeconds(at i: Int) -> TimeInterval {
+    guard indices.contains(i) else { return 0 }
+    guard i + 1 < count else { return 8 * 3600 }
+    return Swift.max(60, TimeInterval(self[i + 1].date - self[i].date) / 1000)
+  }
+
+  /// What the complications would draw, without the moment it was worked
+  /// out (the first entry's date, `asOf`, a Today that ticks, to the
+  /// minute): two timelines with the same `drawn` need no reload.
+  var drawn: [FaceEntry] {
+    enumerated().map { i, e in
+      var s = e.state
+      s.asOf = 0
+      if s.todayTicks {
+        s.todaySeconds = 0
+        s.todayFrom = s.todayFrom.map { ($0 + 30_000) / 60_000 }
+      }
+      return FaceEntry(date: i == 0 ? 0 : e.date, state: s)
+    }
+  }
+}
+
 extension WatchEngine {
   /// The face at [now] (the state the complications draw).
   func face(now: Int64) -> FaceState {
@@ -74,12 +103,13 @@ extension WatchEngine {
     let running = running(now: now)
     f.todaySeconds = todaySeconds(now: now)
     f.todayTicks = running.count == 1
+    if f.todayTicks { f.todayFrom = now - Int64(f.todaySeconds) * 1000 }
     f.waiting = waitingCount
     f.count = running.count
-    let longRun: (RunningTimer) -> Bool = { now - $0.since > 8 * 3_600_000 }
+    let longRun: (RunningTimer) -> Bool = { now - $0.since >= WatchEngine.liveActivityLife }
     // The phone re-confirms hourly while a timer runs: older, the iPhone's
     // card is no longer kept current either.
-    let stale = now - p.writtenAt > 90 * 60_000
+    let stale = now - p.writtenAt >= WatchEngine.staleAfter
     if let t = running.first {
       f.since = t.since
       f.taskStart = t.taskStart
@@ -118,6 +148,13 @@ extension WatchEngine {
     let midnight = format.nextMidnight(now)
     for t in running(now: now) {
       if let ask = t.stillOnItAt, ask > now, ask < midnight { dates.insert(ask) }
+      // The boost turns on when iOS ends the Live Activity.
+      let ended = t.since + WatchEngine.liveActivityLife
+      if ended > now, ended < midnight { dates.insert(ended) }
+    }
+    if let p = projection, !running(now: now).isEmpty {
+      let stale = p.writtenAt + WatchEngine.staleAfter
+      if stale > now, stale < midnight { dates.insert(stale) }
     }
     for s in local.stops where !s.undone {
       let end = s.stoppedAt + WatchEngine.undoWindow
