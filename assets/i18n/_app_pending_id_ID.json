@@ -3645,5 +3645,22 @@
   "heading_2": "Judul 2",
   "heading_3": "Judul 3",
   "heading_4": "Judul 4",
-  "preformatted": "Praformat"
+  "preformatted": "Praformat",
+  "keyring_unavailable_title": "Tidak dapat menjangkau keyring Anda",
+  "keyring_unavailable_body": "Invoice Ninja mengenkripsi datanya di perangkat ini dan menyimpan kuncinya di keyring sistem, tetapi tidak dapat menjangkau keyring tersebut.",
+  "keyring_grant_access_hint": "Jika GNOME Keyring atau KWallet sedang berjalan, jalankan perintah ini di terminal agar Invoice Ninja dapat menjangkaunya, lalu tutup Invoice Ninja dan buka kembali:",
+  "keyring_unlock_hint": "Pastikan GNOME Keyring atau KWallet sedang berjalan dan tidak terkunci, lalu coba lagi. Jika diminta membukanya, setujui.",
+  "keychain_unlock_hint": "Buka kunci keychain Anda, lalu coba lagi.",
+  "keyring_still_unavailable": "Masih tidak dapat menjangkau keyring.",
+  "keyring_try_again": "Coba lagi",
+  "keyring_quit": "Keluar",
+  "keyring_copy_command": "Salin perintah",
+  "keyring_command_copied": "Disalin",
+  "keyring_app_folder_title": "Tidak ada keyring di komputer ini?",
+  "keyring_app_folder_body": "Invoice Ninja dapat menyimpan kunci di foldernya sendiri sebagai gantinya. Ini kurang aman: siapa pun yang dapat membaca file Anda dapat membaca data Invoice Ninja di perangkat ini.",
+  "keyring_app_folder_action": "Simpan kunci di folder aplikasi",
+  "keyring_app_folder_confirm": "Simpan kunci di folder aplikasi?",
+  "keyring_app_folder_confirm_action": "Simpan di sana",
+  "keyring_app_folder_refused": "Ini tidak mungkin di sini: data yang sudah ada di perangkat ini hanya dapat dibuka dengan kunci di keyring Anda. Semua yang sudah disinkronkan aman di server Anda.",
+  "keyring_app_folder_failed": "Tidak dapat menyimpan kunci di folder aplikasi."
 }

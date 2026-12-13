@@ -3725,5 +3725,22 @@
   "heading_2": "Titull 2",
   "heading_3": "Titull 3",
   "heading_4": "Titull 4",
-  "preformatted": "I paraformatuar"
+  "preformatted": "I paraformatuar",
+  "keyring_unavailable_title": "Nuk arrihet mbajtësja e çelësave",
+  "keyring_unavailable_body": "Invoice Ninja i fsheh të dhënat e tij në këtë pajisje dhe e mban çelësin në mbajtësen e çelësave të sistemit, por nuk arriti ta arrijë atë.",
+  "keyring_grant_access_hint": "Nëse GNOME Keyring ose KWallet është në punë, ekzekutoni këtë komandë në terminal që Invoice Ninja ta arrijë, pastaj mbyllni Invoice Ninja dhe hapeni përsëri:",
+  "keyring_unlock_hint": "Sigurohuni që GNOME Keyring ose KWallet është në punë dhe i shkyçur, pastaj provoni përsëri. Nëse ju kërkohet ta shkyçni, pranojeni.",
+  "keychain_unlock_hint": "Shkyçni mbajtësen e çelësave, pastaj provoni përsëri.",
+  "keyring_still_unavailable": "Mbajtësja e çelësave ende nuk arrihet.",
+  "keyring_try_again": "Provo përsëri",
+  "keyring_quit": "Dil",
+  "keyring_copy_command": "Kopjo komandën",
+  "keyring_command_copied": "U kopjua",
+  "keyring_app_folder_title": "Nuk ka mbajtëse çelësash në këtë kompjuter?",
+  "keyring_app_folder_body": "Invoice Ninja mund ta mbajë çelësin në dosjen e vet. Kjo është më pak e sigurt: kushdo që mund të lexojë skedarët tuaj mund të lexojë të dhënat e Invoice Ninja në këtë pajisje.",
+  "keyring_app_folder_action": "Mbaje çelësin në dosjen e aplikacionit",
+  "keyring_app_folder_confirm": "Të mbahet çelësi në dosjen e aplikacionit?",
+  "keyring_app_folder_confirm_action": "Mbaje atje",
+  "keyring_app_folder_refused": "Kjo nuk është e mundur këtu: të dhënat që janë tashmë në këtë pajisje hapen vetëm me çelësin në mbajtësen tuaj të çelësave. Gjithçka e sinkronizuar tashmë është e sigurt në serverin tuaj.",
+  "keyring_app_folder_failed": "Çelësi nuk mund të mbahej në dosjen e aplikacionit."
 }

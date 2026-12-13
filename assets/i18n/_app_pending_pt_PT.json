@@ -3634,5 +3634,22 @@
   "heading_2": "Título 2",
   "heading_3": "Título 3",
   "heading_4": "Título 4",
-  "preformatted": "Pré-formatado"
+  "preformatted": "Pré-formatado",
+  "keyring_unavailable_title": "Não é possível aceder ao porta-chaves",
+  "keyring_unavailable_body": "O Invoice Ninja encripta os seus dados neste dispositivo e guarda a chave no porta-chaves do sistema, mas não conseguiu aceder ao porta-chaves.",
+  "keyring_grant_access_hint": "Se o GNOME Keyring ou o KWallet estiver em execução, execute este comando num terminal para que o Invoice Ninja lhe possa aceder e, depois, feche o Invoice Ninja e volte a abri-lo:",
+  "keyring_unlock_hint": "Certifique-se de que o GNOME Keyring ou o KWallet está em execução e desbloqueado e tente novamente. Se lhe for pedido que o desbloqueie, aceite.",
+  "keychain_unlock_hint": "Desbloqueie o seu porta-chaves e tente novamente.",
+  "keyring_still_unavailable": "Continua a não ser possível aceder ao porta-chaves.",
+  "keyring_try_again": "Tentar novamente",
+  "keyring_quit": "Sair",
+  "keyring_copy_command": "Copiar comando",
+  "keyring_command_copied": "Copiado",
+  "keyring_app_folder_title": "Não há porta-chaves neste computador?",
+  "keyring_app_folder_body": "O Invoice Ninja pode guardar a chave na sua própria pasta. É menos seguro: qualquer pessoa que consiga ler os seus ficheiros poderá ler os dados do Invoice Ninja neste dispositivo.",
+  "keyring_app_folder_action": "Guardar a chave na pasta da aplicação",
+  "keyring_app_folder_confirm": "Guardar a chave na pasta da aplicação?",
+  "keyring_app_folder_confirm_action": "Guardar lá",
+  "keyring_app_folder_refused": "Não é possível aqui: os dados que já existem neste dispositivo só abrem com a chave do seu porta-chaves. Tudo o que já foi sincronizado está seguro no seu servidor.",
+  "keyring_app_folder_failed": "Não foi possível guardar a chave na pasta da aplicação."
 }

@@ -3636,5 +3636,22 @@
   "heading_2": "Naslov 2",
   "heading_3": "Naslov 3",
   "heading_4": "Naslov 4",
-  "preformatted": "Unaprijed oblikovano"
+  "preformatted": "Unaprijed oblikovano",
+  "keyring_unavailable_title": "Nije moguće pristupiti privjesku ključeva",
+  "keyring_unavailable_body": "Invoice Ninja šifrira svoje podatke na ovom uređaju i čuva ključ u privjesku ključeva sustava, ali mu nije mogao pristupiti.",
+  "keyring_grant_access_hint": "Ako je GNOME Keyring ili KWallet pokrenut, pokrenite ovu naredbu u terminalu kako bi mu Invoice Ninja mogao pristupiti, zatim zatvorite Invoice Ninja i ponovno ga otvorite:",
+  "keyring_unlock_hint": "Provjerite je li GNOME Keyring ili KWallet pokrenut i otključan pa pokušajte ponovno. Ako se zatraži otključavanje, prihvatite.",
+  "keychain_unlock_hint": "Otključajte privjesak ključeva pa pokušajte ponovno.",
+  "keyring_still_unavailable": "Privjesku ključeva još uvijek nije moguće pristupiti.",
+  "keyring_try_again": "Pokušaj ponovno",
+  "keyring_quit": "Izlaz",
+  "keyring_copy_command": "Kopiraj naredbu",
+  "keyring_command_copied": "Kopirano",
+  "keyring_app_folder_title": "Nema privjeska ključeva na ovom računalu?",
+  "keyring_app_folder_body": "Invoice Ninja može umjesto toga čuvati ključ u vlastitoj mapi. To je manje sigurno: svatko tko može čitati vaše datoteke može čitati podatke Invoice Ninja na ovom uređaju.",
+  "keyring_app_folder_action": "Čuvaj ključ u mapi aplikacije",
+  "keyring_app_folder_confirm": "Čuvati ključ u mapi aplikacije?",
+  "keyring_app_folder_confirm_action": "Čuvaj ga tamo",
+  "keyring_app_folder_refused": "Ovdje to nije moguće: podaci koji su već na ovom uređaju otvaraju se samo ključem iz vašeg privjeska ključeva. Sve što je već sinkronizirano sigurno je na vašem poslužitelju.",
+  "keyring_app_folder_failed": "Ključ nije bilo moguće spremiti u mapu aplikacije."
 }

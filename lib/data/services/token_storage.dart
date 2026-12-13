@@ -28,6 +28,11 @@ const FlutterSecureStorage kSecureStorage = FlutterSecureStorage(
   ),
 );
 
+/// Where the SQLCipher key lives in the OS keychain, beside the auth tokens.
+/// v1 — bump on format changes (e.g. moving from raw-bytes to a
+/// passphrase-derived key).
+const kDbEncryptionKeyName = 'invoiceninja.db.key.v1';
+
 /// Thin abstraction over the platform's secure store. The production
 /// implementation wraps [FlutterSecureStorage]; tests use
 /// [InMemoryTokenStorage] without needing platform channels.

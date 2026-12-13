@@ -3725,5 +3725,22 @@
   "heading_2": "หัวเรื่อง 2",
   "heading_3": "หัวเรื่อง 3",
   "heading_4": "หัวเรื่อง 4",
-  "preformatted": "จัดรูปแบบไว้ล่วงหน้า"
+  "preformatted": "จัดรูปแบบไว้ล่วงหน้า",
+  "keyring_unavailable_title": "เข้าถึงพวงกุญแจไม่ได้",
+  "keyring_unavailable_body": "Invoice Ninja เข้ารหัสข้อมูลบนอุปกรณ์นี้และเก็บกุญแจไว้ในพวงกุญแจของระบบ แต่เข้าถึงพวงกุญแจไม่ได้",
+  "keyring_grant_access_hint": "หาก GNOME Keyring หรือ KWallet ทำงานอยู่ ให้รันคำสั่งนี้ในเทอร์มินัลเพื่อให้ Invoice Ninja เข้าถึงได้ จากนั้นปิด Invoice Ninja แล้วเปิดใหม่:",
+  "keyring_unlock_hint": "ตรวจสอบว่า GNOME Keyring หรือ KWallet ทำงานอยู่และปลดล็อกแล้ว จากนั้นลองอีกครั้ง หากระบบขอให้ปลดล็อก ให้ยอมรับ",
+  "keychain_unlock_hint": "ปลดล็อกพวงกุญแจของคุณ แล้วลองอีกครั้ง",
+  "keyring_still_unavailable": "ยังเข้าถึงพวงกุญแจไม่ได้",
+  "keyring_try_again": "ลองอีกครั้ง",
+  "keyring_quit": "ออก",
+  "keyring_copy_command": "คัดลอกคำสั่ง",
+  "keyring_command_copied": "คัดลอกแล้ว",
+  "keyring_app_folder_title": "คอมพิวเตอร์เครื่องนี้ไม่มีพวงกุญแจใช่ไหม",
+  "keyring_app_folder_body": "Invoice Ninja สามารถเก็บกุญแจไว้ในโฟลเดอร์ของตัวเองแทนได้ ซึ่งปลอดภัยน้อยกว่า: ใครก็ตามที่อ่านไฟล์ของคุณได้จะอ่านข้อมูลของ Invoice Ninja บนอุปกรณ์นี้ได้",
+  "keyring_app_folder_action": "เก็บกุญแจไว้ในโฟลเดอร์ของแอป",
+  "keyring_app_folder_confirm": "เก็บกุญแจไว้ในโฟลเดอร์ของแอปไหม",
+  "keyring_app_folder_confirm_action": "เก็บไว้ที่นั่น",
+  "keyring_app_folder_refused": "ทำแบบนั้นที่นี่ไม่ได้: ข้อมูลที่อยู่บนอุปกรณ์นี้แล้วเปิดได้ด้วยกุญแจในพวงกุญแจของคุณเท่านั้น ทุกอย่างที่ซิงค์แล้วปลอดภัยอยู่บนเซิร์ฟเวอร์ของคุณ",
+  "keyring_app_folder_failed": "เก็บกุญแจไว้ในโฟลเดอร์ของแอปไม่ได้"
 }

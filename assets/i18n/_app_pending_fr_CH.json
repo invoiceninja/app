@@ -3638,5 +3638,22 @@
   "heading_2": "Titre 2",
   "heading_3": "Titre 3",
   "heading_4": "Titre 4",
-  "preformatted": "Préformaté"
+  "preformatted": "Préformaté",
+  "keyring_unavailable_title": "Impossible d'accéder au trousseau",
+  "keyring_unavailable_body": "Invoice Ninja chiffre ses données sur cet appareil et conserve la clé dans le trousseau du système, mais n'a pas pu accéder au trousseau.",
+  "keyring_grant_access_hint": "Si GNOME Keyring ou KWallet est en cours d'exécution, exécutez cette commande dans un terminal pour qu'Invoice Ninja puisse y accéder, puis quittez Invoice Ninja et rouvrez-le :",
+  "keyring_unlock_hint": "Vérifiez que GNOME Keyring ou KWallet est en cours d'exécution et déverrouillé, puis réessayez. Si l'on vous demande de le déverrouiller, acceptez.",
+  "keychain_unlock_hint": "Déverrouillez votre trousseau, puis réessayez.",
+  "keyring_still_unavailable": "Toujours impossible d'accéder au trousseau.",
+  "keyring_try_again": "Réessayer",
+  "keyring_quit": "Quitter",
+  "keyring_copy_command": "Copier la commande",
+  "keyring_command_copied": "Copié",
+  "keyring_app_folder_title": "Pas de trousseau sur cet ordinateur ?",
+  "keyring_app_folder_body": "Invoice Ninja peut plutôt conserver la clé dans son propre dossier. C'est moins sûr : toute personne pouvant lire vos fichiers pourra lire les données d'Invoice Ninja sur cet appareil.",
+  "keyring_app_folder_action": "Conserver la clé dans le dossier de l'app",
+  "keyring_app_folder_confirm": "Conserver la clé dans le dossier de l'app ?",
+  "keyring_app_folder_confirm_action": "La conserver là",
+  "keyring_app_folder_refused": "Ce n'est pas possible ici : les données déjà présentes sur cet appareil ne s'ouvrent qu'avec la clé de votre trousseau. Tout ce qui est déjà synchronisé est en sécurité sur votre serveur.",
+  "keyring_app_folder_failed": "Impossible de conserver la clé dans le dossier de l'app."
 }

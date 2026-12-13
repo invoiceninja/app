@@ -3705,5 +3705,22 @@
   "heading_2": "Rubrik 2",
   "heading_3": "Rubrik 3",
   "heading_4": "Rubrik 4",
-  "preformatted": "Förformaterad"
+  "preformatted": "Förformaterad",
+  "keyring_unavailable_title": "Nyckelringen går inte att nå",
+  "keyring_unavailable_body": "Invoice Ninja krypterar sina data på den här enheten och förvarar nyckeln i systemets nyckelring, men kunde inte nå nyckelringen.",
+  "keyring_grant_access_hint": "Om GNOME Keyring eller KWallet körs, kör det här kommandot i en terminal så att Invoice Ninja kan nå den, avsluta sedan Invoice Ninja och öppna det igen:",
+  "keyring_unlock_hint": "Se till att GNOME Keyring eller KWallet körs och är upplåst och försök sedan igen. Om du ombeds låsa upp den, godkänn.",
+  "keychain_unlock_hint": "Lås upp din nyckelring och försök sedan igen.",
+  "keyring_still_unavailable": "Nyckelringen går fortfarande inte att nå.",
+  "keyring_try_again": "Försök igen",
+  "keyring_quit": "Avsluta",
+  "keyring_copy_command": "Kopiera kommando",
+  "keyring_command_copied": "Kopierat",
+  "keyring_app_folder_title": "Ingen nyckelring på den här datorn?",
+  "keyring_app_folder_body": "Invoice Ninja kan i stället förvara nyckeln i sin egen mapp. Det är mindre säkert: alla som kan läsa dina filer kan läsa Invoice Ninjas data på den här enheten.",
+  "keyring_app_folder_action": "Förvara nyckeln i appens mapp",
+  "keyring_app_folder_confirm": "Förvara nyckeln i appens mapp?",
+  "keyring_app_folder_confirm_action": "Förvara den där",
+  "keyring_app_folder_refused": "Det går inte här: de data som redan finns på den här enheten öppnas bara med nyckeln i din nyckelring. Allt som redan har synkroniserats är säkert på din server.",
+  "keyring_app_folder_failed": "Det gick inte att förvara nyckeln i appens mapp."
 }

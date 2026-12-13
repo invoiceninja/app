@@ -3717,5 +3717,22 @@
   "heading_2": "Naslov 2",
   "heading_3": "Naslov 3",
   "heading_4": "Naslov 4",
-  "preformatted": "Predoblikovano"
+  "preformatted": "Predoblikovano",
+  "keyring_unavailable_title": "Do obeska za ključe ni mogoče dostopati",
+  "keyring_unavailable_body": "Invoice Ninja šifrira svoje podatke v tej napravi in hrani ključ v sistemskem obesku za ključe, vendar do njega ni mogel dostopati.",
+  "keyring_grant_access_hint": "Če se GNOME Keyring ali KWallet izvaja, v terminalu zaženite ta ukaz, da bo Invoice Ninja lahko dostopal do njega, nato zaprite Invoice Ninja in ga znova odprite:",
+  "keyring_unlock_hint": "Prepričajte se, da se GNOME Keyring ali KWallet izvaja in je odklenjen, nato poskusite znova. Če ste pozvani, da ga odklenete, sprejmite.",
+  "keychain_unlock_hint": "Odklenite obesek za ključe, nato poskusite znova.",
+  "keyring_still_unavailable": "Do obeska za ključe še vedno ni mogoče dostopati.",
+  "keyring_try_again": "Poskusi znova",
+  "keyring_quit": "Izhod",
+  "keyring_copy_command": "Kopiraj ukaz",
+  "keyring_command_copied": "Kopirano",
+  "keyring_app_folder_title": "V tem računalniku ni obeska za ključe?",
+  "keyring_app_folder_body": "Invoice Ninja lahko ključ namesto tega hrani v svoji mapi. To je manj varno: kdor lahko bere vaše datoteke, lahko bere podatke Invoice Ninja v tej napravi.",
+  "keyring_app_folder_action": "Hrani ključ v mapi aplikacije",
+  "keyring_app_folder_confirm": "Želite ključ hraniti v mapi aplikacije?",
+  "keyring_app_folder_confirm_action": "Hrani ga tam",
+  "keyring_app_folder_refused": "Tu to ni mogoče: podatki, ki so že v tej napravi, se odprejo le s ključem iz vašega obeska za ključe. Vse, kar je že sinhronizirano, je varno na vašem strežniku.",
+  "keyring_app_folder_failed": "Ključa ni bilo mogoče hraniti v mapi aplikacije."
 }

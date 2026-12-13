@@ -3729,5 +3729,22 @@
   "heading_2": "Virsraksts 2",
   "heading_3": "Virsraksts 3",
   "heading_4": "Virsraksts 4",
-  "preformatted": "Iepriekš formatēts"
+  "preformatted": "Iepriekš formatēts",
+  "keyring_unavailable_title": "Nevar piekļūt atslēgu saišķim",
+  "keyring_unavailable_body": "Invoice Ninja šifrē savus datus šajā ierīcē un glabā atslēgu sistēmas atslēgu saišķī, taču tam neizdevās tam piekļūt.",
+  "keyring_grant_access_hint": "Ja darbojas GNOME Keyring vai KWallet, palaidiet šo komandu terminālī, lai Invoice Ninja tam varētu piekļūt, pēc tam aizveriet Invoice Ninja un atveriet to vēlreiz:",
+  "keyring_unlock_hint": "Pārliecinieties, ka GNOME Keyring vai KWallet darbojas un ir atslēgts, un mēģiniet vēlreiz. Ja jums lūdz to atslēgt, piekrītiet.",
+  "keychain_unlock_hint": "Atslēdziet savu atslēgu saišķi un mēģiniet vēlreiz.",
+  "keyring_still_unavailable": "Joprojām nevar piekļūt atslēgu saišķim.",
+  "keyring_try_again": "Mēģināt vēlreiz",
+  "keyring_quit": "Iziet",
+  "keyring_copy_command": "Kopēt komandu",
+  "keyring_command_copied": "Nokopēts",
+  "keyring_app_folder_title": "Šajā datorā nav atslēgu saišķa?",
+  "keyring_app_folder_body": "Invoice Ninja var glabāt atslēgu savā mapē. Tas ir mazāk droši: ikviens, kurš var lasīt jūsu failus, var lasīt Invoice Ninja datus šajā ierīcē.",
+  "keyring_app_folder_action": "Glabāt atslēgu lietotnes mapē",
+  "keyring_app_folder_confirm": "Glabāt atslēgu lietotnes mapē?",
+  "keyring_app_folder_confirm_action": "Glabāt tur",
+  "keyring_app_folder_refused": "Šeit tas nav iespējams: dati, kas jau ir šajā ierīcē, atveras tikai ar atslēgu jūsu atslēgu saišķī. Viss jau sinhronizētais ir drošībā jūsu serverī.",
+  "keyring_app_folder_failed": "Neizdevās glabāt atslēgu lietotnes mapē."
 }

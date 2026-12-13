@@ -3725,5 +3725,22 @@
   "heading_2": "Nadpis 2",
   "heading_3": "Nadpis 3",
   "heading_4": "Nadpis 4",
-  "preformatted": "Předformátovaný"
+  "preformatted": "Předformátovaný",
+  "keyring_unavailable_title": "Nelze získat přístup ke klíčence",
+  "keyring_unavailable_body": "Invoice Ninja šifruje svá data v tomto zařízení a klíč uchovává v systémové klíčence, ale nepodařilo se k ní připojit.",
+  "keyring_grant_access_hint": "Pokud běží GNOME Keyring nebo KWallet, spusťte v terminálu tento příkaz, aby k ní měl Invoice Ninja přístup, pak Invoice Ninja ukončete a znovu otevřete:",
+  "keyring_unlock_hint": "Ujistěte se, že GNOME Keyring nebo KWallet běží a je odemčená, a zkuste to znovu. Pokud budete požádáni o odemčení, potvrďte to.",
+  "keychain_unlock_hint": "Odemkněte klíčenku a zkuste to znovu.",
+  "keyring_still_unavailable": "Ke klíčence se stále nelze připojit.",
+  "keyring_try_again": "Zkusit znovu",
+  "keyring_quit": "Ukončit",
+  "keyring_copy_command": "Kopírovat příkaz",
+  "keyring_command_copied": "Zkopírováno",
+  "keyring_app_folder_title": "Na tomto počítači není klíčenka?",
+  "keyring_app_folder_body": "Invoice Ninja může klíč místo toho uchovávat ve své vlastní složce. Je to méně bezpečné: kdokoli, kdo může číst vaše soubory, může číst data Invoice Ninja v tomto zařízení.",
+  "keyring_app_folder_action": "Uchovávat klíč ve složce aplikace",
+  "keyring_app_folder_confirm": "Uchovávat klíč ve složce aplikace?",
+  "keyring_app_folder_confirm_action": "Uchovávat tam",
+  "keyring_app_folder_refused": "Zde to není možné: data, která už v tomto zařízení jsou, lze otevřít jen klíčem z vaší klíčenky. Vše, co už je synchronizováno, je na vašem serveru v bezpečí.",
+  "keyring_app_folder_failed": "Klíč se nepodařilo uložit do složky aplikace."
 }

@@ -37,6 +37,7 @@ import 'package:admin/app/debug_capture_store.dart';
 import 'package:admin/app/boot_log.dart';
 import 'package:admin/app/linux_package.dart';
 import 'package:admin/app/secure_storage_unavailable_app.dart';
+import 'package:admin/data/services/linux_secret_storage.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:timezone/data/latest_10y.dart' as tz;
 import 'package:admin/app/diagnostics_log.dart';
@@ -310,40 +311,69 @@ Future<void> _bootstrap({bool forDrain = false}) async {
   // reset would lose — on web, which carries nothing across a reset. Not in
   // the demo: a visitor has no work, and every load wipes it anyway.
   final corruptResetWaitsForOutbox = kIsWeb && Env.demoApiToken.isEmpty;
-  final OpenedDatabase opened;
-  try {
-    opened = await openAppDatabase(
-      corruptResetWaitsForOutbox: corruptResetWaitsForOutbox,
-    );
-  } on KeyringUnavailableException catch (e, st) {
-    // The OS secret store (keychain / keyring) is unreachable, so the
-    // encrypted DB can't be opened — e.g. a Linux Snap or Flatpak on a
-    // desktop with no Secret portal, or a dismissed unlock prompt. Render an
-    // actionable screen instead of leaving a blank window that re-loops every
-    // launch.
-    diag?.recordError(e, st, context: 'openAppDatabase: keyring unavailable');
-    runApp(SecureStorageUnavailableApp(package: detectLinuxPackage()));
-    return;
-  } on DatabaseUnavailableException catch (e, st) {
-    // The store could not be opened for a reason a reset would not fix (on
-    // web, usually the app being open in another tab). It was left untouched,
-    // so the user's unsynced work is still there for the next attempt.
-    diag?.recordError(e, st, context: 'openAppDatabase: ${e.kind.name}');
-    runApp(LocalDataUnavailableApp(detail: '${e.cause}', kind: e.kind));
-    return;
-  } catch (e, st) {
-    // `openAppDatabase` recovers from a bad store by destroying and reopening
-    // it, but that recovery can itself throw — on web a second
-    // `WasmDatabase.open` timing out because a stale browser context still
-    // holds the IndexedDB/OPFS lock (the forced reload Flutter's service
-    // worker performs after a redeploy leaves exactly that). This branch used
-    // not to exist, so the `TimeoutException` escaped `_bootstrap`, `runApp`
-    // was never called, and the user sat on the HTML boot loader forever with
-    // no route out but clearing site data. Boot must always paint.
-    diag?.recordError(e, st, context: 'openAppDatabase');
-    runApp(LocalDataUnavailableApp(detail: '$e'));
-    return;
+  // On Linux every secure-storage read goes through `LinuxSecretStorage`, which
+  // falls back to the host keyring when a sandbox's Secret portal fails, and
+  // remembers where the key is (docs/flatpak.md).
+  final linuxSecrets = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux
+      ? LinuxSecretStorage.install()
+      : null;
+  OpenedDatabase? openedOrNull;
+  var keyringAttempts = 0;
+  while (openedOrNull == null) {
+    try {
+      openedOrNull = await openAppDatabase(
+        corruptResetWaitsForOutbox: corruptResetWaitsForOutbox,
+      );
+    } on KeyringUnavailableException catch (e, st) {
+      // The OS secret store (keychain / keyring) is unreachable, so the
+      // encrypted DB can't be opened — e.g. a sandbox whose Secret portal
+      // fails, or a dismissed unlock prompt. The screen's Try again opens it
+      // again in this process, so it is never a dead end; nothing was created
+      // without the key (docs/flatpak.md § The keyring screen is never a dead
+      // end).
+      diag?.recordError(e, st, context: 'openAppDatabase: keyring unavailable');
+      final retry = Completer<void>();
+      runApp(
+        SecureStorageUnavailableApp(
+          // A new screen per attempt, so a failed retry is announced.
+          key: ValueKey(keyringAttempts),
+          package: detectLinuxPackage(),
+          facts: await linuxSecrets?.facts(),
+          onUseAppFolder: linuxSecrets?.useAppFolder,
+          detail: e.message,
+          stillFailing: keyringAttempts > 0,
+          onRetry: () {
+            if (!retry.isCompleted) retry.complete();
+          },
+        ),
+      );
+      await retry.future;
+      keyringAttempts++;
+      continue;
+    } on DatabaseUnavailableException catch (e, st) {
+      // The store could not be opened for a reason a reset would not fix (on
+      // web, usually the app being open in another tab). It was left
+      // untouched, so the user's unsynced work is still there for the next
+      // attempt.
+      diag?.recordError(e, st, context: 'openAppDatabase: ${e.kind.name}');
+      runApp(LocalDataUnavailableApp(detail: '${e.cause}', kind: e.kind));
+      return;
+    } catch (e, st) {
+      // `openAppDatabase` recovers from a bad store by destroying and
+      // reopening it, but that recovery can itself throw — on web a second
+      // `WasmDatabase.open` timing out because a stale browser context still
+      // holds the IndexedDB/OPFS lock (the forced reload Flutter's service
+      // worker performs after a redeploy leaves exactly that). This branch
+      // used not to exist, so the `TimeoutException` escaped `_bootstrap`,
+      // `runApp` was never called, and the user sat on the HTML boot loader
+      // forever with no route out but clearing site data. Boot must always
+      // paint.
+      diag?.recordError(e, st, context: 'openAppDatabase');
+      runApp(LocalDataUnavailableApp(detail: '$e'));
+      return;
+    }
   }
+  final opened = openedOrNull;
   mark('db-open (incl. secure-storage key)');
   if (opened.recovery case final recovery?) {
     // For the diagnostics log; the user is told by `LocalDataRecoveryNotice`

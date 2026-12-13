@@ -3638,5 +3638,22 @@
   "heading_2": "Otsikko 2",
   "heading_3": "Otsikko 3",
   "heading_4": "Otsikko 4",
-  "preformatted": "Esimuotoiltu"
+  "preformatted": "Esimuotoiltu",
+  "keyring_unavailable_title": "Avainnippuun ei saada yhteyttä",
+  "keyring_unavailable_body": "Invoice Ninja salaa tietonsa tällä laitteella ja säilyttää avaimen järjestelmän avainnipussa, mutta se ei saanut yhteyttä avainnippuun.",
+  "keyring_grant_access_hint": "Jos GNOME Keyring tai KWallet on käynnissä, suorita tämä komento päätteessä, jotta Invoice Ninja saa siihen yhteyden, sulje sitten Invoice Ninja ja avaa se uudelleen:",
+  "keyring_unlock_hint": "Varmista, että GNOME Keyring tai KWallet on käynnissä ja lukitsematon, ja yritä uudelleen. Jos sinua pyydetään avaamaan sen lukitus, hyväksy.",
+  "keychain_unlock_hint": "Avaa avainnippusi lukitus ja yritä uudelleen.",
+  "keyring_still_unavailable": "Avainnippuun ei vieläkään saada yhteyttä.",
+  "keyring_try_again": "Yritä uudelleen",
+  "keyring_quit": "Lopeta",
+  "keyring_copy_command": "Kopioi komento",
+  "keyring_command_copied": "Kopioitu",
+  "keyring_app_folder_title": "Eikö tällä tietokoneella ole avainnippua?",
+  "keyring_app_folder_body": "Invoice Ninja voi sen sijaan säilyttää avaimen omassa kansiossaan. Se on vähemmän turvallista: kuka tahansa, joka voi lukea tiedostojasi, voi lukea Invoice Ninjan tietoja tällä laitteella.",
+  "keyring_app_folder_action": "Säilytä avain sovelluksen kansiossa",
+  "keyring_app_folder_confirm": "Säilytetäänkö avain sovelluksen kansiossa?",
+  "keyring_app_folder_confirm_action": "Säilytä siellä",
+  "keyring_app_folder_refused": "Se ei ole mahdollista tässä: tällä laitteella jo olevat tiedot avautuvat vain avainnippusi avaimella. Kaikki jo synkronoitu on turvassa palvelimellasi.",
+  "keyring_app_folder_failed": "Avainta ei voitu säilyttää sovelluksen kansiossa."
 }

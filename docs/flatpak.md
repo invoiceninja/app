@@ -178,13 +178,156 @@ Three are deliberately absent:
   Secret portal, and the host keyring is for apps that need *existing* entries, which this one
   doesn't (it stores only its own database key). Inside a sandbox, libsecret already prefers the
   portal's file backend (`~/.var/app/<id>/data/keyrings/`), and KWallet now implements the
-  portal too (KDE bug 466197), so the name only ever covered a desktop with no Secret portal.
-  There the app shows the keyring screen (`SecureStorageUnavailableApp`), and the user can grant
-  the name themselves with
-  `flatpak override --user --talk-name=org.freedesktop.secrets com.invoiceninja.InvoiceNinja`.
+  portal too (KDE bug 466197). Where the portal is missing or fails, the app shows the keyring
+  screen (`SecureStorageUnavailableApp`), and the user can grant the name themselves with
+  `flatpak override --user --talk-name=org.freedesktop.secrets com.invoiceninja.InvoiceNinja`;
+  the app then uses the host keyring directly (§ A Flatpak whose Secret portal fails falls back
+  to the host keyring).
 
 `lib/app/linux_package.dart` tells a Flatpak from a Snap (`FLATPAK_ID` or `/.flatpak-info`
 versus `SNAP`), for copy like the keyring hint.
+
+## A Flatpak whose Secret portal fails falls back to the host keyring
+
+**Rule: on Linux every secure-storage call goes through `LinuxSecretStorage`
+(`lib/data/services/linux_secret_storage.dart`), which leaves the plugin for the host keyring
+only in a sandbox that may reach it, only where no store's key can be stranded, and only after a
+marker records the switch.** `main.dart` installs it as `FlutterSecureStoragePlatform.instance`
+before the store opens, so the database key and the auth tokens both follow it.
+
+**The incident (2026-12-13).** A paying customer on Linux Mint 20 (Ubuntu 20.04 base,
+gnome-keyring 3.36.0, xdg-desktop-portal 1.6, libsecret 0.20.4) updated the Flatpak from 5.0.174
+to 5.1.44 and every launch stopped on the keyring screen, which then had no buttons. The host
+keyring worked (`secret-tool` round-tripped). The log said
+`secret_password_lookupv_sync: user interaction failed`. Granting
+`--talk-name=org.freedesktop.secrets` changed nothing.
+
+**Root cause, reproduced in a container (Focal's own packages, below).** Inside a sandbox
+`flutter_secure_storage_linux` reads through libsecret's Simple API, and libsecret
+(`secret-backend.c`, the same in 0.20.4 and in master as of December 2026) picks its *file*
+backend whenever `/.flatpak-info` exists (or `SNAP_NAME` is set) and the Secret portal answers a
+version query. That backend asks the portal for a per-app master secret, and the portal asks the
+desktop's backend: gnome-keyring. gnome-keyring before 42 (`daemon/dbus/gkd-secret-portal.c`,
+fixed by `8bd42172`, gnome-keyring#107) looks only for a collection called `login`. Mint makes a
+default keyring with no password under another name, so the portal's backend fails with
+`Collection login doesn't exist` and libsecret reports response 2 as "user interaction failed".
+Ubuntu 20.04 and 22.04 (gnome-keyring 40) ship the bug; Debian 12 (42.1) does not.
+
+Two things the fix had to get around:
+
+- **`SECRET_BACKEND` cannot fix it.** libsecret reads that variable only after the sandbox check,
+  so in a Flatpak with a portal it is ignored (measured: `SECRET_BACKEND=service` still failed).
+  Nothing in the manifest's environment can move a sandboxed Simple API off the portal.
+- **The talk permission alone cannot fix it** for the same reason: libsecret still picks the
+  portal. The plugin's own warm-up talks to the service, which is why the grant changed nothing
+  but the log.
+
+**The fallback.** The runner registers `invoice_ninja/secret_service`
+(`linux/runner/secret_service.cc`), which uses libsecret's SecretService API (lookup, store,
+clear), never the Simple API, so the backend choice is skipped. Its item is its own, schema and
+label `com.invoiceninja.admin/SecretService`, attribute `account =
+com.invoiceninja.admin.secretService`, in the default collection, holding the same JSON object of
+keys the plugin keeps. It is a separate item on purpose: an AppImage on the same machine uses the
+plugin's item for its own store, and sharing one would let a sign-out in one delete the other's
+tokens. (The plugin's item is not addressable anyway: `SecretStorage` builds its schema from
+`label.c_str()` before `setLabel` reallocates the string, so the item is stored with
+`xdg:schema = +`, measured with `secret-tool search`.)
+
+`LinuxSecretStorage` decides, per process, on the first secure-storage call:
+
+1. **A marker** (`secret_backend` in the app-support directory) names the backend that holds the
+   key: `keyring` (the plugin), `service` or `app_folder`. A launch goes straight to it, and never
+   to another one. The plugin's first success writes `keyring`.
+2. **The plugin throws** and the app runs in a Flatpak or Snap. It may switch to the host keyring
+   only if the sandbox may reach it — `/.flatpak-info`'s `[Session Bus Policy]` grants
+   `org.freedesktop.secrets` `talk` or `own` (the user's overrides are merged into that file at
+   launch), or the bus as a whole; in a Snap, `snapctl is-connected password-manager-service`.
+3. **Never strand a key.** With a store on disk, it switches only if the marker does not say
+   `keyring`, there is no portal keyring file (`$XDG_DATA_HOME/keyrings/default.keyring`, where
+   the portal's file backend kept any earlier key) and the host keyring item already holds
+   `invoiceninja.db.key.v1`. Otherwise the error stands and the keyring screen shows. With no
+   store, it switches.
+4. **The marker is written before anything is stored there.** If it cannot be written, there is no
+   switch: unremembered, the next launch would look in the plugin first, find nothing once the
+   portal works again, and mint a new key over the store.
+
+Outside a sandbox the plugin already talks to the host keyring, so there is nothing to fall back
+to. Pinned by `test/data/services/linux_secret_storage_test.dart`, and measured with the app
+itself (below).
+
+**What the Docker runs proved, and what they did not.** Ubuntu 20.04 with its own gnome-keyring
+3.36.0, xdg-desktop-portal 1.6.0 and libsecret 0.20.4, one session bus, `/.flatpak-info` written
+at `/` (so libsecret and xdg-desktop-portal both treat the caller as a Flatpak), and the plugin's
+own `Secret.hpp` compiled beside `secret_service.cc`:
+
+- default keyring named `Default_keyring`: the plugin failed with "user interaction failed", also
+  with `SECRET_BACKEND=service`, and the portal logged `Collection login doesn't exist`; the
+  runner's code stored and, from a second process, read the key;
+- default keyring named `login`, or a `login` keyring beside the default one: the plugin worked
+  through the portal.
+
+Then the app itself: a debug Linux bundle built from this change in the Ubuntu 22.04 tray image
+(gnome-keyring 40.0, which has the same bug, xdg-desktop-portal 1.14.4, libsecret 0.20.5), under
+Xvfb with the same faked Flatpak and a default keyring not named `login`:
+
+1. no talk grant in `/.flatpak-info`: the keyring screen, with the `flatpak override` command,
+   Copy command, Try again, Quit and the app-folder option; no store and no marker on disk;
+2. the grant added, relaunched: the portal failed again ("user interaction failed", `Collection
+   login doesn't exist`), the app wrote the `service` marker, kept the key in the host keyring
+   item above, created `invoiceninja.sqlite` and opened on the sign-in screen;
+3. relaunched: straight to the host keyring, the same key (its hash unchanged), the store opened.
+
+Not proven: a real `flatpak run`. Docker gives no D-Bus proxy, so a missing talk permission is
+not enforced there; the app reads the permission from `/.flatpak-info` and the unit tests cover
+that decision.
+
+## The keyring screen is never a dead end
+
+**Rule: `SecureStorageUnavailableApp` always offers Try again (and Quit on a desktop), gives only
+a command that would work for this packaging, with Copy, and never opens or creates a store
+without its key.** It was a page of text with no buttons, so a user it misdiagnosed could only
+close the window.
+
+- **Try again** re-runs `openAppDatabase` in the same process: `main.dart` waits on the screen in a
+  loop, and a failed retry shows a new screen that says so (a live region). An unlock prompt the
+  user dismissed is answered this way, with no relaunch.
+- **The command** is `keyringAccessCommand`: the `flatpak override --talk-name` line for a Flatpak,
+  `snap connect invoiceninja:password-manager-service` for a Snap, and none for an AppImage or a
+  distro build (which already talk to the keyring) or for a sandbox that already has the grant.
+  Either command takes effect at the next launch, so the copy says to quit and reopen.
+- **Keep the key in the app's folder** is the last resort, for a desktop with no keyring at all.
+  After a confirmation whose default is Cancel, `useAppFolder` writes `secrets.json` (created
+  empty, `chmod 600` and checked, then filled and renamed into place) and the `app_folder`
+  marker. It is refused while a store exists: that store's key is in a keyring the app cannot
+  read now, and a new key would leave it unreadable for good, so the screen says so instead
+  and points at Try again (§ The app folder holds the key only before a store exists,
+  docs/migrations.md). The trade-off is stated on the screen: anyone who can read the user's files
+  can read the local data.
+- The strings are localized from the bundles (the screen builds its own `MaterialApp` with
+  `Localization.delegate`), and the commands render left to right in every language.
+
+## The workaround for a customer on gnome-keyring before 42
+
+Until their app has the fallback, a Flatpak user hit by the `login` bug can do either:
+
+1. Open **Passwords and Keys** (Seahorse), add a **Password keyring** named exactly `login` (a
+   blank password is fine; then nothing ever asks for it), and open Invoice Ninja again. The
+   portal then keeps the app's secret there. Proven in the container: a `login` keyring beside
+   the default one is enough.
+2. Use the AppImage, which runs outside a sandbox and so reaches the keyring directly.
+
+With the fallback, granting the talk permission is enough
+(`flatpak override --user --talk-name=org.freedesktop.secrets com.invoiceninja.InvoiceNinja`).
+
+## What the Flathub manifest could add, by hand
+
+Nothing that fixes this through the environment: `--env=SECRET_BACKEND=service` is ignored inside
+a sandbox whose portal answers (above), and `SECRET_BACKEND=file` is libsecret's choice there
+already. The one manifest change that would spare these users the command is
+`--talk-name=org.freedesktop.secrets`, which review refused (§ finish-args). With this incident
+as evidence (the portal's backend fails on Ubuntu 20.04 / 22.04 and Mint 20 / 21 whenever the
+default keyring is not named `login`) Hillel may ask again. That is his call and his PR, never an
+agent's (§ No agent writes Flathub packaging or a Flathub PR).
 
 ## Deploy to all follows the release
 

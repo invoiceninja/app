@@ -3634,5 +3634,22 @@
   "heading_2": "Pealkiri 2",
   "heading_3": "Pealkiri 3",
   "heading_4": "Pealkiri 4",
-  "preformatted": "Eelvormindatud"
+  "preformatted": "Eelvormindatud",
+  "keyring_unavailable_title": "Võtmerõngale ei pääse ligi",
+  "keyring_unavailable_body": "Invoice Ninja krüpteerib oma andmed selles seadmes ja hoiab võtit süsteemi võtmerõngas, kuid ei pääsenud võtmerõngale ligi.",
+  "keyring_grant_access_hint": "Kui GNOME Keyring või KWallet töötab, käivita see käsk terminalis, et Invoice Ninja sellele ligi pääseks, seejärel sulge Invoice Ninja ja ava see uuesti:",
+  "keyring_unlock_hint": "Veendu, et GNOME Keyring või KWallet töötab ja on lukustamata, ning proovi uuesti. Kui sul palutakse see avada, nõustu.",
+  "keychain_unlock_hint": "Ava oma võtmehoidja lukk ja proovi uuesti.",
+  "keyring_still_unavailable": "Võtmerõngale ei pääse endiselt ligi.",
+  "keyring_try_again": "Proovi uuesti",
+  "keyring_quit": "Välju",
+  "keyring_copy_command": "Kopeeri käsk",
+  "keyring_command_copied": "Kopeeritud",
+  "keyring_app_folder_title": "Selles arvutis pole võtmerõngast?",
+  "keyring_app_folder_body": "Invoice Ninja võib hoida võtit hoopis oma kaustas. See on vähem turvaline: igaüks, kes saab sinu faile lugeda, saab lugeda Invoice Ninja andmeid selles seadmes.",
+  "keyring_app_folder_action": "Hoia võtit rakenduse kaustas",
+  "keyring_app_folder_confirm": "Kas hoida võtit rakenduse kaustas?",
+  "keyring_app_folder_confirm_action": "Hoia seal",
+  "keyring_app_folder_refused": "See pole siin võimalik: selles seadmes juba olevad andmed avanevad ainult sinu võtmerõngas oleva võtmega. Kõik juba sünkroonitu on sinu serveris turvaliselt alles.",
+  "keyring_app_folder_failed": "Võtit ei õnnestunud rakenduse kaustas hoida."
 }

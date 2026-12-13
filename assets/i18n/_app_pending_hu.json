@@ -3673,5 +3673,22 @@
   "heading_2": "Címsor 2",
   "heading_3": "Címsor 3",
   "heading_4": "Címsor 4",
-  "preformatted": "Előformázott"
+  "preformatted": "Előformázott",
+  "keyring_unavailable_title": "A kulcstartó nem érhető el",
+  "keyring_unavailable_body": "Az Invoice Ninja titkosítja az adatait ezen az eszközön, és a kulcsot a rendszer kulcstartójában tárolja, de nem érte el a kulcstartót.",
+  "keyring_grant_access_hint": "Ha a GNOME Keyring vagy a KWallet fut, futtassa ezt a parancsot egy terminálban, hogy az Invoice Ninja elérje, majd lépjen ki az Invoice Ninjából, és nyissa meg újra:",
+  "keyring_unlock_hint": "Ellenőrizze, hogy a GNOME Keyring vagy a KWallet fut és fel van oldva, majd próbálja újra. Ha a feloldását kéri, fogadja el.",
+  "keychain_unlock_hint": "Oldja fel a kulcskarikáját, majd próbálja újra.",
+  "keyring_still_unavailable": "A kulcstartó továbbra sem érhető el.",
+  "keyring_try_again": "Újrapróbálás",
+  "keyring_quit": "Kilépés",
+  "keyring_copy_command": "Parancs másolása",
+  "keyring_command_copied": "Másolva",
+  "keyring_app_folder_title": "Nincs kulcstartó ezen a számítógépen?",
+  "keyring_app_folder_body": "Az Invoice Ninja a kulcsot inkább a saját mappájában is tárolhatja. Ez kevésbé biztonságos: aki olvashatja a fájljait, az olvashatja az Invoice Ninja adatait is ezen az eszközön.",
+  "keyring_app_folder_action": "Kulcs tárolása az alkalmazás mappájában",
+  "keyring_app_folder_confirm": "Tárolja a kulcsot az alkalmazás mappájában?",
+  "keyring_app_folder_confirm_action": "Tárolás ott",
+  "keyring_app_folder_refused": "Ez itt nem lehetséges: az eszközön már meglévő adatok csak a kulcstartójában lévő kulccsal nyithatók meg. Minden már szinkronizált adat biztonságban van a szerverén.",
+  "keyring_app_folder_failed": "Nem sikerült a kulcsot az alkalmazás mappájában tárolni."
 }

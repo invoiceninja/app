@@ -3718,5 +3718,22 @@
   "heading_2": "ຫົວຂໍ້ 2",
   "heading_3": "ຫົວຂໍ້ 3",
   "heading_4": "ຫົວຂໍ້ 4",
-  "preformatted": "ຈັດຮູບແບບໄວ້ລ່ວງໜ້າ"
+  "preformatted": "ຈັດຮູບແບບໄວ້ລ່ວງໜ້າ",
+  "keyring_unavailable_title": "ບໍ່ສາມາດເຂົ້າເຖິງ keyring ຂອງທ່ານໄດ້",
+  "keyring_unavailable_body": "Invoice Ninja ເຂົ້າລະຫັດຂໍ້ມູນຂອງມັນໃນອຸປະກອນນີ້ ແລະ ເກັບກະແຈໄວ້ໃນ keyring ຂອງລະບົບ, ແຕ່ບໍ່ສາມາດເຂົ້າເຖິງ keyring ໄດ້.",
+  "keyring_grant_access_hint": "ຖ້າ GNOME Keyring ຫຼື KWallet ກຳລັງເຮັດວຽກຢູ່, ໃຫ້ແລ່ນຄຳສັ່ງນີ້ໃນ terminal ເພື່ອໃຫ້ Invoice Ninja ເຂົ້າເຖິງມັນໄດ້, ຈາກນັ້ນປິດ Invoice Ninja ແລະ ເປີດມັນອີກຄັ້ງ:",
+  "keyring_unlock_hint": "ກວດໃຫ້ແນ່ໃຈວ່າ GNOME Keyring ຫຼື KWallet ກຳລັງເຮັດວຽກ ແລະ ປົດລັອກແລ້ວ, ຈາກນັ້ນລອງໃໝ່. ຖ້າທ່ານຖືກຂໍໃຫ້ປົດລັອກມັນ, ໃຫ້ຍອມຮັບ.",
+  "keychain_unlock_hint": "ປົດລັອກ keychain ຂອງທ່ານ, ຈາກນັ້ນລອງໃໝ່.",
+  "keyring_still_unavailable": "ຍັງບໍ່ສາມາດເຂົ້າເຖິງ keyring ໄດ້.",
+  "keyring_try_again": "ລອງໃໝ່",
+  "keyring_quit": "ອອກ",
+  "keyring_copy_command": "ສຳເນົາຄຳສັ່ງ",
+  "keyring_command_copied": "ສຳເນົາແລ້ວ",
+  "keyring_app_folder_title": "ບໍ່ມີ keyring ໃນຄອມພິວເຕີນີ້ບໍ?",
+  "keyring_app_folder_body": "Invoice Ninja ສາມາດເກັບກະແຈໄວ້ໃນໂຟນເດີຂອງມັນເອງແທນໄດ້. ວິທີນີ້ປອດໄພໜ້ອຍກວ່າ: ໃຜກໍຕາມທີ່ອ່ານໄຟລ໌ຂອງທ່ານໄດ້ ຈະອ່ານຂໍ້ມູນຂອງ Invoice Ninja ໃນອຸປະກອນນີ້ໄດ້.",
+  "keyring_app_folder_action": "ເກັບກະແຈໄວ້ໃນໂຟນເດີຂອງແອັບ",
+  "keyring_app_folder_confirm": "ເກັບກະແຈໄວ້ໃນໂຟນເດີຂອງແອັບບໍ?",
+  "keyring_app_folder_confirm_action": "ເກັບໄວ້ທີ່ນັ້ນ",
+  "keyring_app_folder_refused": "ເຮັດແບບນັ້ນບໍ່ໄດ້ຢູ່ທີ່ນີ້: ຂໍ້ມູນທີ່ມີຢູ່ໃນອຸປະກອນນີ້ແລ້ວ ເປີດໄດ້ສະເພາະກັບກະແຈໃນ keyring ຂອງທ່ານເທົ່ານັ້ນ. ທຸກຢ່າງທີ່ຊິງຄ໌ແລ້ວປອດໄພຢູ່ໃນເຊີບເວີຂອງທ່ານ.",
+  "keyring_app_folder_failed": "ບໍ່ສາມາດເກັບກະແຈໄວ້ໃນໂຟນເດີຂອງແອັບໄດ້."
 }

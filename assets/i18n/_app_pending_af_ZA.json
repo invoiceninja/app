@@ -3646,5 +3646,22 @@
   "heading_2": "Opskrif 2",
   "heading_3": "Opskrif 3",
   "heading_4": "Opskrif 4",
-  "preformatted": "Voorafgeformateer"
+  "preformatted": "Voorafgeformateer",
+  "keyring_unavailable_title": "Kan nie jou sleutelring bereik nie",
+  "keyring_unavailable_body": "Invoice Ninja enkripteer sy data op hierdie toestel en hou die sleutel in jou stelsel se sleutelring, maar kon nie die sleutelring bereik nie.",
+  "keyring_grant_access_hint": "As GNOME Keyring of KWallet loop, voer hierdie opdrag in 'n terminaal uit sodat Invoice Ninja dit kan bereik, sluit dan Invoice Ninja af en maak dit weer oop:",
+  "keyring_unlock_hint": "Maak seker GNOME Keyring of KWallet loop en is ontsluit, en probeer dan weer. As jy gevra word om dit te ontsluit, aanvaar.",
+  "keychain_unlock_hint": "Ontsluit jou sleutelhanger en probeer dan weer.",
+  "keyring_still_unavailable": "Kon steeds nie die sleutelring bereik nie.",
+  "keyring_try_again": "Probeer weer",
+  "keyring_quit": "Sluit af",
+  "keyring_copy_command": "Kopieer opdrag",
+  "keyring_command_copied": "Gekopieer",
+  "keyring_app_folder_title": "Geen sleutelring op hierdie rekenaar nie?",
+  "keyring_app_folder_body": "Invoice Ninja kan die sleutel eerder in sy eie vouer hou. Dit is minder veilig: enigiemand wat jou lêers kan lees, kan Invoice Ninja se data op hierdie toestel lees.",
+  "keyring_app_folder_action": "Hou die sleutel in die toep se vouer",
+  "keyring_app_folder_confirm": "Hou die sleutel in die toep se vouer?",
+  "keyring_app_folder_confirm_action": "Hou dit daar",
+  "keyring_app_folder_refused": "Dit is nie hier moontlik nie: die data wat reeds op hierdie toestel is, maak net oop met die sleutel in jou sleutelring. Alles wat reeds gesinkroniseer is, is veilig op jou bediener.",
+  "keyring_app_folder_failed": "Kon nie die sleutel in die toep se vouer hou nie."
 }

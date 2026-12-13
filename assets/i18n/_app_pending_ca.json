@@ -3641,5 +3641,22 @@
   "heading_2": "Encapçalament 2",
   "heading_3": "Encapçalament 3",
   "heading_4": "Encapçalament 4",
-  "preformatted": "Preformatat"
+  "preformatted": "Preformatat",
+  "keyring_unavailable_title": "No es pot accedir al clauer",
+  "keyring_unavailable_body": "Invoice Ninja xifra les seves dades en aquest dispositiu i desa la clau al clauer del sistema, però no hi ha pogut accedir.",
+  "keyring_grant_access_hint": "Si GNOME Keyring o KWallet està en marxa, executa aquesta ordre en un terminal perquè Invoice Ninja hi pugui accedir, després tanca Invoice Ninja i torna'l a obrir:",
+  "keyring_unlock_hint": "Assegura't que GNOME Keyring o KWallet està en marxa i desbloquejat, i torna-ho a provar. Si et demana desbloquejar-lo, accepta.",
+  "keychain_unlock_hint": "Desbloqueja el clauer i torna-ho a provar.",
+  "keyring_still_unavailable": "Encara no es pot accedir al clauer.",
+  "keyring_try_again": "Torna-ho a provar",
+  "keyring_quit": "Surt",
+  "keyring_copy_command": "Copia l'ordre",
+  "keyring_command_copied": "Copiat",
+  "keyring_app_folder_title": "No hi ha clauer en aquest ordinador?",
+  "keyring_app_folder_body": "Invoice Ninja pot desar la clau a la seva pròpia carpeta. És menys segur: qualsevol que pugui llegir els teus fitxers podrà llegir les dades d'Invoice Ninja en aquest dispositiu.",
+  "keyring_app_folder_action": "Desa la clau a la carpeta de l'aplicació",
+  "keyring_app_folder_confirm": "Vols desar la clau a la carpeta de l'aplicació?",
+  "keyring_app_folder_confirm_action": "Desa-la allà",
+  "keyring_app_folder_refused": "Aquí no és possible: les dades que ja hi ha en aquest dispositiu només s'obren amb la clau del clauer. Tot el que ja s'ha sincronitzat és segur al teu servidor.",
+  "keyring_app_folder_failed": "No s'ha pogut desar la clau a la carpeta de l'aplicació."
 }

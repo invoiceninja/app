@@ -3728,5 +3728,22 @@
   "heading_2": "标题 2",
   "heading_3": "标题 3",
   "heading_4": "标题 4",
-  "preformatted": "预格式化"
+  "preformatted": "预格式化",
+  "keyring_unavailable_title": "无法访问密钥环",
+  "keyring_unavailable_body": "Invoice Ninja 会加密其在此设备上的数据，并将密钥保存在系统密钥环中，但无法访问密钥环。",
+  "keyring_grant_access_hint": "如果 GNOME Keyring 或 KWallet 正在运行，请在终端中运行此命令以便 Invoice Ninja 访问它，然后退出 Invoice Ninja 并重新打开：",
+  "keyring_unlock_hint": "请确认 GNOME Keyring 或 KWallet 正在运行且已解锁，然后重试。如果系统要求解锁，请接受。",
+  "keychain_unlock_hint": "请解锁您的钥匙串，然后重试。",
+  "keyring_still_unavailable": "仍然无法访问密钥环。",
+  "keyring_try_again": "重试",
+  "keyring_quit": "退出",
+  "keyring_copy_command": "复制命令",
+  "keyring_command_copied": "已复制",
+  "keyring_app_folder_title": "这台电脑没有密钥环？",
+  "keyring_app_folder_body": "Invoice Ninja 也可以将密钥保存在自己的文件夹中。这样安全性较低：任何能读取您文件的人都能读取此设备上的 Invoice Ninja 数据。",
+  "keyring_app_folder_action": "将密钥保存在应用文件夹中",
+  "keyring_app_folder_confirm": "将密钥保存在应用文件夹中？",
+  "keyring_app_folder_confirm_action": "保存在那里",
+  "keyring_app_folder_refused": "此处无法这样做：此设备上已有的数据只能用您密钥环中的密钥打开。所有已同步的内容都安全地保存在您的服务器上。",
+  "keyring_app_folder_failed": "无法将密钥保存在应用文件夹中。"
 }

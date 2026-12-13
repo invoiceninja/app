@@ -3720,5 +3720,22 @@
   "heading_2": "Überschrift 2",
   "heading_3": "Überschrift 3",
   "heading_4": "Überschrift 4",
-  "preformatted": "Vorformatiert"
+  "preformatted": "Vorformatiert",
+  "keyring_unavailable_title": "Schlüsselbund nicht erreichbar",
+  "keyring_unavailable_body": "Invoice Ninja verschlüsselt seine Daten auf diesem Gerät und bewahrt den Schlüssel im Schlüsselbund des Systems auf, konnte den Schlüsselbund aber nicht erreichen.",
+  "keyring_grant_access_hint": "Wenn GNOME Keyring oder KWallet läuft, führen Sie diesen Befehl in einem Terminal aus, damit Invoice Ninja ihn erreichen kann, beenden Sie dann Invoice Ninja und öffnen Sie es erneut:",
+  "keyring_unlock_hint": "Stellen Sie sicher, dass GNOME Keyring oder KWallet läuft und entsperrt ist, und versuchen Sie es dann erneut. Wenn Sie zum Entsperren aufgefordert werden, bestätigen Sie.",
+  "keychain_unlock_hint": "Entsperren Sie Ihren Schlüsselbund und versuchen Sie es dann erneut.",
+  "keyring_still_unavailable": "Der Schlüsselbund ist weiterhin nicht erreichbar.",
+  "keyring_try_again": "Erneut versuchen",
+  "keyring_quit": "Beenden",
+  "keyring_copy_command": "Befehl kopieren",
+  "keyring_command_copied": "Kopiert",
+  "keyring_app_folder_title": "Kein Schlüsselbund auf diesem Computer?",
+  "keyring_app_folder_body": "Invoice Ninja kann den Schlüssel stattdessen in seinem eigenen Ordner aufbewahren. Das ist weniger sicher: Wer Ihre Dateien lesen kann, kann auch die Daten von Invoice Ninja auf diesem Gerät lesen.",
+  "keyring_app_folder_action": "Schlüssel im Ordner der App aufbewahren",
+  "keyring_app_folder_confirm": "Schlüssel im Ordner der App aufbewahren?",
+  "keyring_app_folder_confirm_action": "Dort aufbewahren",
+  "keyring_app_folder_refused": "Das ist hier nicht möglich: Die Daten, die bereits auf diesem Gerät sind, lassen sich nur mit dem Schlüssel in Ihrem Schlüsselbund öffnen. Alles bereits Synchronisierte ist auf Ihrem Server sicher.",
+  "keyring_app_folder_failed": "Der Schlüssel konnte nicht im Ordner der App aufbewahrt werden."
 }

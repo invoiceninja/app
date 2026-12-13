@@ -3634,5 +3634,22 @@
   "heading_2": "عنوان 2",
   "heading_3": "عنوان 3",
   "heading_4": "عنوان 4",
-  "preformatted": "نص منسق مسبقًا"
+  "preformatted": "نص منسق مسبقًا",
+  "keyring_unavailable_title": "تعذّر الوصول إلى سلسلة المفاتيح",
+  "keyring_unavailable_body": "يشفّر Invoice Ninja بياناته على هذا الجهاز ويحفظ المفتاح في سلسلة مفاتيح النظام، لكنه تعذّر عليه الوصول إليها.",
+  "keyring_grant_access_hint": "إذا كان GNOME Keyring أو KWallet يعمل، فشغّل هذا الأمر في الطرفية ليتمكن Invoice Ninja من الوصول إليه، ثم أغلق Invoice Ninja وافتحه من جديد:",
+  "keyring_unlock_hint": "تأكد من أن GNOME Keyring أو KWallet يعمل وغير مقفل، ثم حاول مرة أخرى. إذا طُلب منك فتح قفله، فوافق.",
+  "keychain_unlock_hint": "افتح قفل سلسلة المفاتيح، ثم حاول مرة أخرى.",
+  "keyring_still_unavailable": "ما زال تعذّر الوصول إلى سلسلة المفاتيح.",
+  "keyring_try_again": "حاول مرة أخرى",
+  "keyring_quit": "إنهاء",
+  "keyring_copy_command": "نسخ الأمر",
+  "keyring_command_copied": "تم النسخ",
+  "keyring_app_folder_title": "لا توجد سلسلة مفاتيح على هذا الحاسوب؟",
+  "keyring_app_folder_body": "يمكن لـ Invoice Ninja حفظ المفتاح في مجلده الخاص بدلًا من ذلك. هذا أقل أمانًا: يستطيع أي شخص يمكنه قراءة ملفاتك قراءة بيانات Invoice Ninja على هذا الجهاز.",
+  "keyring_app_folder_action": "احفظ المفتاح في مجلد التطبيق",
+  "keyring_app_folder_confirm": "هل تريد حفظ المفتاح في مجلد التطبيق؟",
+  "keyring_app_folder_confirm_action": "احفظه هناك",
+  "keyring_app_folder_refused": "هذا غير ممكن هنا: البيانات الموجودة على هذا الجهاز لا تُفتح إلا بالمفتاح الموجود في سلسلة المفاتيح. كل ما تمت مزامنته آمن على خادمك.",
+  "keyring_app_folder_failed": "تعذّر حفظ المفتاح في مجلد التطبيق."
 }

@@ -3676,5 +3676,22 @@
   "heading_2": "Antraštė 2",
   "heading_3": "Antraštė 3",
   "heading_4": "Antraštė 4",
-  "preformatted": "Iš anksto suformatuotas"
+  "preformatted": "Iš anksto suformatuotas",
+  "keyring_unavailable_title": "Nepavyksta pasiekti raktinės",
+  "keyring_unavailable_body": "Invoice Ninja šifruoja savo duomenis šiame įrenginyje ir laiko raktą sistemos raktinėje, bet nepavyko jos pasiekti.",
+  "keyring_grant_access_hint": "Jei veikia GNOME Keyring arba KWallet, paleiskite šią komandą terminale, kad Invoice Ninja galėtų ją pasiekti, tada uždarykite Invoice Ninja ir atidarykite iš naujo:",
+  "keyring_unlock_hint": "Įsitikinkite, kad GNOME Keyring arba KWallet veikia ir yra atrakinta, tada bandykite dar kartą. Jei paprašys ją atrakinti, sutikite.",
+  "keychain_unlock_hint": "Atrakinkite raktinę, tada bandykite dar kartą.",
+  "keyring_still_unavailable": "Raktinės vis dar nepavyksta pasiekti.",
+  "keyring_try_again": "Bandyti dar kartą",
+  "keyring_quit": "Išeiti",
+  "keyring_copy_command": "Kopijuoti komandą",
+  "keyring_command_copied": "Nukopijuota",
+  "keyring_app_folder_title": "Šiame kompiuteryje nėra raktinės?",
+  "keyring_app_folder_body": "Invoice Ninja gali laikyti raktą savo aplanke. Tai mažiau saugu: bet kas, galintis skaityti jūsų failus, galės skaityti Invoice Ninja duomenis šiame įrenginyje.",
+  "keyring_app_folder_action": "Laikyti raktą programos aplanke",
+  "keyring_app_folder_confirm": "Laikyti raktą programos aplanke?",
+  "keyring_app_folder_confirm_action": "Laikyti ten",
+  "keyring_app_folder_refused": "Čia tai neįmanoma: šiame įrenginyje jau esantys duomenys atsidaro tik su raktu iš jūsų raktinės. Viskas, kas jau sinchronizuota, saugiai laikoma jūsų serveryje.",
+  "keyring_app_folder_failed": "Nepavyko laikyti rakto programos aplanke."
 }

@@ -3725,5 +3725,22 @@
   "heading_2": "Heading 2",
   "heading_3": "Heading 3",
   "heading_4": "Heading 4",
-  "preformatted": "Preformatted"
+  "preformatted": "Preformatted",
+  "keyring_unavailable_title": "Can't reach your keyring",
+  "keyring_unavailable_body": "Invoice Ninja encrypts its data on this device and keeps the key in your system keyring, but it couldn't reach the keyring.",
+  "keyring_grant_access_hint": "If GNOME Keyring or KWallet is running, run this command in a terminal to let Invoice Ninja reach it, then quit Invoice Ninja and open it again:",
+  "keyring_unlock_hint": "Make sure GNOME Keyring or KWallet is running and unlocked, then try again. If you're asked to unlock it, accept.",
+  "keychain_unlock_hint": "Unlock your keychain, then try again.",
+  "keyring_still_unavailable": "Still couldn't reach the keyring.",
+  "keyring_try_again": "Try again",
+  "keyring_quit": "Quit",
+  "keyring_copy_command": "Copy command",
+  "keyring_command_copied": "Copied",
+  "keyring_app_folder_title": "No keyring on this computer?",
+  "keyring_app_folder_body": "Invoice Ninja can keep the key in its own folder instead. That's less secure: anyone who can read your files can read Invoice Ninja's data on this device.",
+  "keyring_app_folder_action": "Keep the key in the app's folder",
+  "keyring_app_folder_confirm": "Keep the key in the app's folder?",
+  "keyring_app_folder_confirm_action": "Keep it there",
+  "keyring_app_folder_refused": "That isn't possible here: the data already on this device opens only with the key in your keyring. Anything already synced is safe on your server.",
+  "keyring_app_folder_failed": "Couldn't keep the key in the app's folder."
 }

@@ -3637,5 +3637,22 @@
   "heading_2": "Nagłówek 2",
   "heading_3": "Nagłówek 3",
   "heading_4": "Nagłówek 4",
-  "preformatted": "Preformatowany"
+  "preformatted": "Preformatowany",
+  "keyring_unavailable_title": "Brak dostępu do pęku kluczy",
+  "keyring_unavailable_body": "Invoice Ninja szyfruje swoje dane na tym urządzeniu i przechowuje klucz w systemowym pęku kluczy, ale nie udało się z nim połączyć.",
+  "keyring_grant_access_hint": "Jeśli GNOME Keyring lub KWallet działa, uruchom to polecenie w terminalu, aby Invoice Ninja miał do niego dostęp, a potem zamknij Invoice Ninja i otwórz go ponownie:",
+  "keyring_unlock_hint": "Upewnij się, że GNOME Keyring lub KWallet działa i jest odblokowany, a następnie spróbuj ponownie. Jeśli pojawi się prośba o odblokowanie, zaakceptuj ją.",
+  "keychain_unlock_hint": "Odblokuj pęk kluczy, a następnie spróbuj ponownie.",
+  "keyring_still_unavailable": "Nadal brak dostępu do pęku kluczy.",
+  "keyring_try_again": "Spróbuj ponownie",
+  "keyring_quit": "Zakończ",
+  "keyring_copy_command": "Kopiuj polecenie",
+  "keyring_command_copied": "Skopiowano",
+  "keyring_app_folder_title": "Brak pęku kluczy na tym komputerze?",
+  "keyring_app_folder_body": "Invoice Ninja może zamiast tego przechowywać klucz we własnym folderze. To mniej bezpieczne: każdy, kto może czytać Twoje pliki, będzie mógł czytać dane Invoice Ninja na tym urządzeniu.",
+  "keyring_app_folder_action": "Przechowuj klucz w folderze aplikacji",
+  "keyring_app_folder_confirm": "Przechowywać klucz w folderze aplikacji?",
+  "keyring_app_folder_confirm_action": "Przechowuj tam",
+  "keyring_app_folder_refused": "Tutaj to niemożliwe: dane, które już są na tym urządzeniu, otwierają się tylko kluczem z Twojego pęku kluczy. Wszystko, co już zsynchronizowano, jest bezpieczne na Twoim serwerze.",
+  "keyring_app_folder_failed": "Nie udało się przechować klucza w folderze aplikacji."
 }

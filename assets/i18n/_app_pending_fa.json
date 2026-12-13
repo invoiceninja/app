@@ -3731,5 +3731,22 @@
   "heading_2": "عنوان ۲",
   "heading_3": "عنوان ۳",
   "heading_4": "عنوان ۴",
-  "preformatted": "از پیش قالب‌بندی‌شده"
+  "preformatted": "از پیش قالب‌بندی‌شده",
+  "keyring_unavailable_title": "دسترسی به جاکلیدی ممکن نیست",
+  "keyring_unavailable_body": "Invoice Ninja داده‌هایش را روی این دستگاه رمزگذاری می‌کند و کلید را در جاکلیدی سیستم نگه می‌دارد، اما نتوانست به جاکلیدی دسترسی پیدا کند.",
+  "keyring_grant_access_hint": "اگر GNOME Keyring یا KWallet در حال اجراست، این فرمان را در ترمینال اجرا کنید تا Invoice Ninja به آن دسترسی داشته باشد، سپس Invoice Ninja را ببندید و دوباره باز کنید:",
+  "keyring_unlock_hint": "مطمئن شوید GNOME Keyring یا KWallet در حال اجرا و باز است، سپس دوباره تلاش کنید. اگر از شما خواسته شد قفل آن را باز کنید، بپذیرید.",
+  "keychain_unlock_hint": "قفل جاکلیدی خود را باز کنید، سپس دوباره تلاش کنید.",
+  "keyring_still_unavailable": "هنوز دسترسی به جاکلیدی ممکن نیست.",
+  "keyring_try_again": "دوباره تلاش کنید",
+  "keyring_quit": "خروج",
+  "keyring_copy_command": "کپی فرمان",
+  "keyring_command_copied": "کپی شد",
+  "keyring_app_folder_title": "این رایانه جاکلیدی ندارد؟",
+  "keyring_app_folder_body": "Invoice Ninja می‌تواند کلید را به‌جای آن در پوشهٔ خودش نگه دارد. این روش امنیت کمتری دارد: هر کسی که بتواند فایل‌های شما را بخواند، می‌تواند داده‌های Invoice Ninja را روی این دستگاه بخواند.",
+  "keyring_app_folder_action": "نگه‌داشتن کلید در پوشهٔ برنامه",
+  "keyring_app_folder_confirm": "کلید در پوشهٔ برنامه نگه داشته شود؟",
+  "keyring_app_folder_confirm_action": "آنجا نگه دار",
+  "keyring_app_folder_refused": "اینجا ممکن نیست: داده‌هایی که از قبل روی این دستگاه هستند فقط با کلید موجود در جاکلیدی شما باز می‌شوند. هر چه قبلاً همگام‌سازی شده روی سرور شما امن است.",
+  "keyring_app_folder_failed": "نگه‌داشتن کلید در پوشهٔ برنامه ممکن نشد."
 }

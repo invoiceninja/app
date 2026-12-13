@@ -662,6 +662,27 @@ The native store is SQLCipher-4-compatible, opened through SQLite3MultipleCipher
 
 `test/data/db/encrypted_fixture_compat_test.dart` opens `test/fixtures/db/sqlcipher4_legacy_raw_key.db` — 200 rows across several pages, written by `sqlite3` 3.3.2 / SQLite3MultipleCiphers 2.3.4 — through the production opener and checks every row plus `PRAGMA integrity_check`. It was generated **before** the 2026-10-23 bump to `sqlite3` 3.7.1 / SQLite3MultipleCiphers 2.6.1, whose 2.6.0 reworked MAC verification and "handling of legacy cipher modes", and passed on both sides of it. A second fixture, `sqlcipher4_wal_3_7_1.db` with its `-wal` (kept as `.wal.db`), is a store in WAL mode copied while open; it was written by 3.7.1 before the 2026-12-06 bump to 3.9.3 / SQLite3MultipleCiphers 2.7.1, which fixed the crash on quit (Sentry FLUTTER-ADMIN-Q, `isolate_kill_test.dart`). **Never regenerate the fixture as part of a bump** — the test would then compare the new build with itself. Regenerate it (`IN_REGENERATE_DB_FIXTURE=1`) only on the old lockfile, on purpose. It is a `*.db`, which `.gitignore` excludes except under `test/fixtures/db/`.
 
+## The app folder holds the key only before a store exists
+
+**Rule: a store's key is only ever looked for where it was made, so on Linux a new key goes
+somewhere new (the host keyring through the runner, or the app's own folder) only while no store
+exists, and the `secret_backend` marker naming that place is written first.**
+`_getOrCreateDbKey` still mints a key when a read comes back empty, and a minted key over an
+existing store is the key-lost path (quarantine, salvage, `.unrecovered`), so the place it reads
+from must never change under a store. `LinuxSecretStorage` keeps that true:
+
+- a keyring failure is `KeyringUnavailableException` and never a reset (§ A failed open destroys
+  the store only when a fresh store fixes it): the key may come back, and the store is left as it
+  is;
+- the host-keyring fallback moves a store only to an item that already holds its key, and never
+  while the marker says the plugin held it or a portal keyring file exists;
+- `useAppFolder` (the keyring screen's last resort, by consent) refuses outright while
+  `localStoreExists()`, and the screen says the data on the device opens only with the key in the
+  keyring.
+
+docs/flatpak.md § A Flatpak whose Secret portal fails falls back to the host keyring has the
+mechanism and § The keyring screen is never a dead end the screen.
+
 ## Appendix — historical: the pre-launch squash (do NOT run)
 
 Before launch, with no installed databases to upgrade, the accumulated migration history was

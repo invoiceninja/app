@@ -7,6 +7,7 @@
 
 #include "flutter/generated_plugin_registrant.h"
 #include "running_copy.h"
+#include "secret_service.h"
 
 // Channel behind the app-painted title bar. The window is frameless (client-
 // side decorations with an empty titlebar), so every affordance a header bar
@@ -16,6 +17,10 @@ static constexpr char kWindowChannel[] = "invoice_ninja/native_window";
 // The window's part in the system tray timer, whose icon and menu are Dart's
 // (docs/menu-bar-timer.md).
 static constexpr char kTrayChannel[] = "invoice_ninja/menu_bar_timer";
+
+// The host keyring without libsecret's backend choice, for a sandbox whose
+// Secret portal fails (secret_service.h, linux_secret_storage.dart).
+static constexpr char kSecretServiceChannel[] = "invoice_ninja/secret_service";
 
 // Flattens the CSD titlebar we install in place of the GtkHeaderBar. Without
 // it a theme can still allocate the `.titlebar` node a minimum height, leaving
@@ -32,6 +37,7 @@ struct _MyApplication {
   GtkWindow* window;
   FlMethodChannel* window_channel;
   FlMethodChannel* tray_channel;
+  FlMethodChannel* secret_service_channel;
   // Closing the window hides it: a timer is running, and shows in the tray.
   gboolean tray_keeps_running;
   gboolean tray_is_quitting;
@@ -319,6 +325,56 @@ static void tray_method_cb(FlMethodChannel* channel, FlMethodCall* method_call,
   }
 }
 
+// lookup / store / clear on the plugin's item in the host keyring. A failure
+// is a PlatformException carrying libsecret's message, as the plugin's is.
+static void secret_service_method_cb(FlMethodChannel* channel,
+                                     FlMethodCall* method_call,
+                                     gpointer user_data) {
+  const gchar* method = fl_method_call_get_name(method_call);
+  g_autoptr(FlMethodResponse) response = nullptr;
+  g_autoptr(GError) secret_error = nullptr;
+
+  if (g_strcmp0(method, "lookup") == 0) {
+    g_autofree gchar* value = nullptr;
+    if (ninja_secret_service_lookup(KEYRING_APPLICATION_ID, &value,
+                                    &secret_error)) {
+      g_autoptr(FlValue) result =
+          value == nullptr ? fl_value_new_null() : fl_value_new_string(value);
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
+    }
+  } else if (g_strcmp0(method, "store") == 0) {
+    FlValue* args = fl_method_call_get_args(method_call);
+    if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_STRING) {
+      response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+          "Bad arguments", "store takes the value as a string", nullptr));
+    } else if (ninja_secret_service_store(KEYRING_APPLICATION_ID,
+                                          fl_value_get_string(args),
+                                          &secret_error)) {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    }
+  } else if (g_strcmp0(method, "clear") == 0) {
+    if (ninja_secret_service_clear(KEYRING_APPLICATION_ID, &secret_error)) {
+      response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+    }
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+
+  if (response == nullptr) {
+    g_autofree gchar* message = g_utf8_make_valid(
+        secret_error != nullptr ? secret_error->message : "Libsecret error",
+        -1);
+    g_warning("secret_service %s: %s", method, message);
+    response = FL_METHOD_RESPONSE(
+        fl_method_error_response_new("Libsecret error", message, nullptr));
+  }
+
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(method_call, response, &error)) {
+    g_warning("Failed to respond to %s: %s", method, error->message);
+  }
+}
+
 // How long the window stays hidden waiting for the first frame.
 static constexpr guint kFirstFrameTimeoutSeconds = 5;
 
@@ -485,6 +541,13 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(self->tray_channel, tray_method_cb,
                                             self, nullptr);
 
+  g_clear_object(&self->secret_service_channel);
+  self->secret_service_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      kSecretServiceChannel, FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->secret_service_channel, secret_service_method_cb, self, nullptr);
+
   // Must be installed before the first drag; see ninja_event_handler.
   gdk_event_handler_set(ninja_event_handler, self, nullptr);
 
@@ -553,10 +616,15 @@ static void my_application_dispose(GObject* object) {
     fl_method_channel_set_method_call_handler(self->tray_channel, nullptr,
                                               nullptr, nullptr);
   }
+  if (self->secret_service_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->secret_service_channel,
+                                              nullptr, nullptr, nullptr);
+  }
   ninja_stop_listening_for_copies();
   gdk_event_handler_set(default_event_handler, nullptr, nullptr);
   g_clear_object(&self->window_channel);
   g_clear_object(&self->tray_channel);
+  g_clear_object(&self->secret_service_channel);
   if (self->window != nullptr) {
     g_object_remove_weak_pointer(G_OBJECT(self->window),
                                  reinterpret_cast<gpointer*>(&self->window));

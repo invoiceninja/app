@@ -3726,5 +3726,22 @@
   "heading_2": "Başlık 2",
   "heading_3": "Başlık 3",
   "heading_4": "Başlık 4",
-  "preformatted": "Önceden biçimlendirilmiş"
+  "preformatted": "Önceden biçimlendirilmiş",
+  "keyring_unavailable_title": "Anahtarlığınıza erişilemiyor",
+  "keyring_unavailable_body": "Invoice Ninja bu cihazdaki verilerini şifreler ve anahtarı sistem anahtarlığında saklar, ancak anahtarlığa erişemedi.",
+  "keyring_grant_access_hint": "GNOME Keyring veya KWallet çalışıyorsa, Invoice Ninja'nın erişebilmesi için bu komutu bir terminalde çalıştırın, ardından Invoice Ninja'dan çıkıp yeniden açın:",
+  "keyring_unlock_hint": "GNOME Keyring veya KWallet'ın çalıştığından ve kilidinin açık olduğundan emin olun, ardından yeniden deneyin. Kilidi açmanız istenirse kabul edin.",
+  "keychain_unlock_hint": "Anahtarlığınızın kilidini açın, ardından yeniden deneyin.",
+  "keyring_still_unavailable": "Anahtarlığa hâlâ erişilemiyor.",
+  "keyring_try_again": "Yeniden dene",
+  "keyring_quit": "Çık",
+  "keyring_copy_command": "Komutu kopyala",
+  "keyring_command_copied": "Kopyalandı",
+  "keyring_app_folder_title": "Bu bilgisayarda anahtarlık yok mu?",
+  "keyring_app_folder_body": "Invoice Ninja anahtarı bunun yerine kendi klasöründe saklayabilir. Bu daha az güvenlidir: dosyalarınızı okuyabilen herkes bu cihazdaki Invoice Ninja verilerini okuyabilir.",
+  "keyring_app_folder_action": "Anahtarı uygulamanın klasöründe sakla",
+  "keyring_app_folder_confirm": "Anahtar uygulamanın klasöründe saklansın mı?",
+  "keyring_app_folder_confirm_action": "Orada sakla",
+  "keyring_app_folder_refused": "Burada bu mümkün değil: bu cihazda zaten bulunan veriler yalnızca anahtarlığınızdaki anahtarla açılır. Zaten eşitlenmiş her şey sunucunuzda güvende.",
+  "keyring_app_folder_failed": "Anahtar uygulamanın klasöründe saklanamadı."
 }

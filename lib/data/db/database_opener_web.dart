@@ -264,3 +264,7 @@ Future<List<RetainedStore>> listRetainedStores() async => const [];
 
 /// Web half of [listRetainedStores]: there is nothing to delete.
 Future<void> deleteRetainedStore(String path) async {}
+
+/// Web half of [localStoreExists]: the browser's store has no keychain key,
+/// and the only caller (`LinuxSecretStorage`) never runs on web.
+Future<bool> localStoreExists() async => false;

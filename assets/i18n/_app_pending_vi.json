@@ -3597,5 +3597,22 @@
   "gallery_also_quotes": "cũng dùng cho báo giá",
   "add_items": "Thêm mặt hàng",
   "heading_4": "Tiêu đề 4",
-  "preformatted": "Định dạng sẵn"
+  "preformatted": "Định dạng sẵn",
+  "keyring_unavailable_title": "Không thể truy cập chuỗi khóa",
+  "keyring_unavailable_body": "Invoice Ninja mã hóa dữ liệu trên thiết bị này và giữ khóa trong chuỗi khóa của hệ thống, nhưng không thể truy cập chuỗi khóa.",
+  "keyring_grant_access_hint": "Nếu GNOME Keyring hoặc KWallet đang chạy, hãy chạy lệnh này trong terminal để Invoice Ninja có thể truy cập, sau đó thoát Invoice Ninja và mở lại:",
+  "keyring_unlock_hint": "Hãy đảm bảo GNOME Keyring hoặc KWallet đang chạy và đã mở khóa, rồi thử lại. Nếu được yêu cầu mở khóa, hãy chấp nhận.",
+  "keychain_unlock_hint": "Mở khóa chuỗi khóa của bạn, rồi thử lại.",
+  "keyring_still_unavailable": "Vẫn không thể truy cập chuỗi khóa.",
+  "keyring_try_again": "Thử lại",
+  "keyring_quit": "Thoát",
+  "keyring_copy_command": "Sao chép lệnh",
+  "keyring_command_copied": "Đã sao chép",
+  "keyring_app_folder_title": "Máy tính này không có chuỗi khóa?",
+  "keyring_app_folder_body": "Invoice Ninja có thể giữ khóa trong thư mục riêng của nó. Cách này kém an toàn hơn: bất kỳ ai đọc được tệp của bạn đều có thể đọc dữ liệu Invoice Ninja trên thiết bị này.",
+  "keyring_app_folder_action": "Giữ khóa trong thư mục của ứng dụng",
+  "keyring_app_folder_confirm": "Giữ khóa trong thư mục của ứng dụng?",
+  "keyring_app_folder_confirm_action": "Giữ ở đó",
+  "keyring_app_folder_refused": "Không thể làm vậy ở đây: dữ liệu đã có trên thiết bị này chỉ mở được bằng khóa trong chuỗi khóa của bạn. Mọi thứ đã đồng bộ đều an toàn trên máy chủ của bạn.",
+  "keyring_app_folder_failed": "Không thể giữ khóa trong thư mục của ứng dụng."
 }

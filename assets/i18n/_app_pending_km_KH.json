@@ -3634,5 +3634,22 @@
   "heading_2": "ចំណងជើង 2",
   "heading_3": "ចំណងជើង 3",
   "heading_4": "ចំណងជើង 4",
-  "preformatted": "បានធ្វើទ្រង់ទ្រាយជាមុន"
+  "preformatted": "បានធ្វើទ្រង់ទ្រាយជាមុន",
+  "keyring_unavailable_title": "មិនអាចចូលដល់ keyring របស់អ្នកបានទេ",
+  "keyring_unavailable_body": "Invoice Ninja អ៊ិនគ្រីបទិន្នន័យរបស់វានៅលើឧបករណ៍នេះ ហើយរក្សាសោនៅក្នុង keyring របស់ប្រព័ន្ធ ប៉ុន្តែវាមិនអាចចូលដល់ keyring បានទេ។",
+  "keyring_grant_access_hint": "ប្រសិនបើ GNOME Keyring ឬ KWallet កំពុងដំណើរការ សូមដំណើរការពាក្យបញ្ជានេះនៅក្នុង terminal ដើម្បីឱ្យ Invoice Ninja អាចចូលដល់វាបាន បន្ទាប់មកបិទ Invoice Ninja ហើយបើកវាម្តងទៀត៖",
+  "keyring_unlock_hint": "សូមប្រាកដថា GNOME Keyring ឬ KWallet កំពុងដំណើរការ និងបានដោះសោ បន្ទាប់មកព្យាយាមម្តងទៀត។ ប្រសិនបើអ្នកត្រូវបានស្នើឱ្យដោះសោវា សូមយល់ព្រម។",
+  "keychain_unlock_hint": "ដោះសោ keychain របស់អ្នក បន្ទាប់មកព្យាយាមម្តងទៀត។",
+  "keyring_still_unavailable": "នៅតែមិនអាចចូលដល់ keyring បានទេ។",
+  "keyring_try_again": "ព្យាយាមម្តងទៀត",
+  "keyring_quit": "ចាកចេញ",
+  "keyring_copy_command": "ចម្លងពាក្យបញ្ជា",
+  "keyring_command_copied": "បានចម្លង",
+  "keyring_app_folder_title": "គ្មាន keyring នៅលើកុំព្យូទ័រនេះទេឬ?",
+  "keyring_app_folder_body": "Invoice Ninja អាចរក្សាសោនៅក្នុងថតផ្ទាល់ខ្លួនរបស់វាជំនួសវិញ។ វាមានសុវត្ថិភាពតិចជាង៖ អ្នកណាដែលអាចអានឯកសាររបស់អ្នក អាចអានទិន្នន័យរបស់ Invoice Ninja នៅលើឧបករណ៍នេះបាន។",
+  "keyring_app_folder_action": "រក្សាសោនៅក្នុងថតរបស់កម្មវិធី",
+  "keyring_app_folder_confirm": "រក្សាសោនៅក្នុងថតរបស់កម្មវិធីឬ?",
+  "keyring_app_folder_confirm_action": "រក្សានៅទីនោះ",
+  "keyring_app_folder_refused": "វាមិនអាចធ្វើបាននៅទីនេះទេ៖ ទិន្នន័យដែលមាននៅលើឧបករណ៍នេះរួចហើយ បើកបានតែជាមួយសោនៅក្នុង keyring របស់អ្នកប៉ុណ្ណោះ។ អ្វីៗដែលបានធ្វើសមកាលកម្មរួចហើយមានសុវត្ថិភាពនៅលើម៉ាស៊ីនមេរបស់អ្នក។",
+  "keyring_app_folder_failed": "មិនអាចរក្សាសោនៅក្នុងថតរបស់កម្មវិធីបានទេ។"
 }

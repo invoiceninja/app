@@ -3718,5 +3718,22 @@
   "heading_2": "Kop 2",
   "heading_3": "Kop 3",
   "heading_4": "Kop 4",
-  "preformatted": "Voorgeformatteerd"
+  "preformatted": "Voorgeformatteerd",
+  "keyring_unavailable_title": "Sleutelbos niet bereikbaar",
+  "keyring_unavailable_body": "Invoice Ninja versleutelt zijn gegevens op dit apparaat en bewaart de sleutel in de sleutelbos van het systeem, maar kon de sleutelbos niet bereiken.",
+  "keyring_grant_access_hint": "Als GNOME Keyring of KWallet actief is, voer dan deze opdracht uit in een terminal zodat Invoice Ninja erbij kan, sluit daarna Invoice Ninja af en open het opnieuw:",
+  "keyring_unlock_hint": "Zorg dat GNOME Keyring of KWallet actief en ontgrendeld is en probeer het opnieuw. Als je gevraagd wordt om te ontgrendelen, accepteer dat dan.",
+  "keychain_unlock_hint": "Ontgrendel je sleutelhanger en probeer het opnieuw.",
+  "keyring_still_unavailable": "De sleutelbos is nog steeds niet bereikbaar.",
+  "keyring_try_again": "Opnieuw proberen",
+  "keyring_quit": "Afsluiten",
+  "keyring_copy_command": "Opdracht kopiëren",
+  "keyring_command_copied": "Gekopieerd",
+  "keyring_app_folder_title": "Geen sleutelbos op deze computer?",
+  "keyring_app_folder_body": "Invoice Ninja kan de sleutel in plaats daarvan in zijn eigen map bewaren. Dat is minder veilig: iedereen die je bestanden kan lezen, kan de gegevens van Invoice Ninja op dit apparaat lezen.",
+  "keyring_app_folder_action": "Sleutel in de map van de app bewaren",
+  "keyring_app_folder_confirm": "Sleutel in de map van de app bewaren?",
+  "keyring_app_folder_confirm_action": "Daar bewaren",
+  "keyring_app_folder_refused": "Dat kan hier niet: de gegevens die al op dit apparaat staan, openen alleen met de sleutel in je sleutelbos. Alles wat al gesynchroniseerd is, staat veilig op je server.",
+  "keyring_app_folder_failed": "Kon de sleutel niet in de map van de app bewaren."
 }

@@ -11,6 +11,7 @@ add_executable(${BINARY_NAME}
   "font_guard.cc"
   "my_application.cc"
   "running_copy.cc"
+  "secret_service.cc"
   "${FLUTTER_MANAGED_DIR}/generated_plugin_registrant.cc"
 )
 
@@ -22,6 +23,10 @@ apply_standard_settings(${BINARY_NAME})
 add_definitions(-DAPPLICATION_ID="${APPLICATION_ID}")
 # The ID before the rename, whose data directory my_application.cc moves over.
 add_definitions(-DLEGACY_APPLICATION_ID="${KEYRING_APPLICATION_ID}")
+# The namespace flutter_secure_storage_linux keys its keyring item by, which
+# secret_service.cc reads and writes when the Secret portal fails. Never
+# changes (docs/flatpak.md § The keyring namespace did not move).
+add_definitions(-DKEYRING_APPLICATION_ID="${KEYRING_APPLICATION_ID}")
 
 # libgcc_s first among the executable's DT_NEEDED entries, ahead of every plugin
 # and of libflutter_linux_gtk.so (docs/upstream-workarounds.md entry 23,
@@ -59,6 +64,11 @@ target_link_options(${BINARY_NAME} PRIVATE
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
+
+# secret_service.cc: the host keyring by libsecret's SecretService API. The
+# same libsecret flutter_secure_storage_linux already requires.
+pkg_check_modules(RUNNER_LIBSECRET REQUIRED IMPORTED_TARGET libsecret-1>=0.18.4)
+target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::RUNNER_LIBSECRET)
 
 # font_guard.cc lists the installed fonts with fontconfig itself. GTK's
 # development packages bring fontconfig's with them everywhere this is built;

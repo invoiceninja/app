@@ -8,7 +8,8 @@ import 'package:admin/data/db/db_open_exception.dart';
 import 'package:admin/data/db/orphan_store_sweep.dart';
 import 'package:admin/data/db/salvage.dart';
 import 'package:admin/data/db/store_lock.dart';
-import 'package:admin/data/services/token_storage.dart' show kSecureStorage;
+import 'package:admin/data/services/token_storage.dart'
+    show kDbEncryptionKeyName, kSecureStorage;
 import 'package:logging/logging.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -16,15 +17,24 @@ import 'package:sqlite3/sqlite3.dart' as raw;
 
 final _log = Logger('AppDatabase');
 
-/// Where the SQLCipher key lives in the OS keychain. v1 — bump on format
-/// changes (e.g. moving from raw-bytes to a passphrase-derived key).
-const _kDbEncryptionKeyName = 'invoiceninja.db.key.v1';
-
 const _kDbFileName = 'invoiceninja.sqlite';
 
 Future<File> _dbFile() async {
   final dir = await getApplicationSupportDirectory();
   return File(p.join(dir.path, _kDbFileName));
+}
+
+/// Whether this device already has a local store: the file a key in the
+/// keychain encrypts. Read before a key may be kept anywhere new
+/// (`LinuxSecretStorage`), so that a new key never lands beside a store the
+/// old one still unlocks. Never throws: an unreadable directory reads as a
+/// store, the answer that changes nothing.
+Future<bool> localStoreExists() async {
+  try {
+    return await (await _dbFile()).exists();
+  } catch (_) {
+    return true;
+  }
 }
 
 /// Fetch the per-install database encryption key, generating one on first
@@ -42,7 +52,7 @@ Future<({String key, bool minted})> _getOrCreateDbKey() async {
   const secure = kSecureStorage;
   final String? existing;
   try {
-    existing = await secure.read(key: _kDbEncryptionKeyName);
+    existing = await secure.read(key: kDbEncryptionKeyName);
   } on PlatformException catch (e, st) {
     // The OS secret store is unreachable (e.g. a Linux Snap or Flatpak on a
     // desktop with no Secret portal, or a locked keyring). We can't derive the
@@ -61,7 +71,7 @@ Future<({String key, bool minted})> _getOrCreateDbKey() async {
   final bytes = List<int>.generate(32, (_) => rng.nextInt(256));
   final hex = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
   try {
-    await secure.write(key: _kDbEncryptionKeyName, value: hex);
+    await secure.write(key: kDbEncryptionKeyName, value: hex);
   } on PlatformException catch (e, st) {
     // errSecDuplicateItem (-25299) on macOS: an orphan item exists under
     // the same account name but our read() couldn't see its value. Common
@@ -74,8 +84,8 @@ Future<({String key, bool minted})> _getOrCreateDbKey() async {
     // Better a fresh DB than a blank window.
     if (e.code == '-25299' ||
         (e.message?.contains('already exists in the keychain') ?? false)) {
-      await secure.delete(key: _kDbEncryptionKeyName);
-      await secure.write(key: _kDbEncryptionKeyName, value: hex);
+      await secure.delete(key: kDbEncryptionKeyName);
+      await secure.write(key: kDbEncryptionKeyName, value: hex);
     } else {
       // Any other write failure means the secret store is unwritable (Linux
       // keyring locked, etc.) — same actionable path as a failed read, not a

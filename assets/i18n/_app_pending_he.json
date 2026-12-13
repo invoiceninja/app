@@ -3637,5 +3637,22 @@
   "heading_2": "כותרת 2",
   "heading_3": "כותרת 3",
   "heading_4": "כותרת 4",
-  "preformatted": "מעוצב מראש"
+  "preformatted": "מעוצב מראש",
+  "keyring_unavailable_title": "אין גישה למחזיק המפתחות",
+  "keyring_unavailable_body": "Invoice Ninja מצפין את הנתונים שלו במכשיר הזה ושומר את המפתח במחזיק המפתחות של המערכת, אבל לא הצליח לגשת אליו.",
+  "keyring_grant_access_hint": "אם GNOME Keyring או KWallet פועלים, הריצו את הפקודה הזו במסוף כדי ש-Invoice Ninja יוכל לגשת אליהם, ואז צאו מ-Invoice Ninja ופתחו אותו מחדש:",
+  "keyring_unlock_hint": "ודאו ש-GNOME Keyring או KWallet פועלים ואינם נעולים, ואז נסו שוב. אם תתבקשו לבטל את הנעילה, אשרו.",
+  "keychain_unlock_hint": "בטלו את נעילת מחזיק המפתחות, ואז נסו שוב.",
+  "keyring_still_unavailable": "עדיין אין גישה למחזיק המפתחות.",
+  "keyring_try_again": "נסה שוב",
+  "keyring_quit": "יציאה",
+  "keyring_copy_command": "העתקת הפקודה",
+  "keyring_command_copied": "הועתק",
+  "keyring_app_folder_title": "אין מחזיק מפתחות במחשב הזה?",
+  "keyring_app_folder_body": "Invoice Ninja יכול לשמור את המפתח בתיקייה משלו במקום. זה פחות מאובטח: כל מי שיכול לקרוא את הקבצים שלכם יוכל לקרוא את הנתונים של Invoice Ninja במכשיר הזה.",
+  "keyring_app_folder_action": "שמירת המפתח בתיקיית האפליקציה",
+  "keyring_app_folder_confirm": "לשמור את המפתח בתיקיית האפליקציה?",
+  "keyring_app_folder_confirm_action": "לשמור שם",
+  "keyring_app_folder_refused": "זה לא אפשרי כאן: הנתונים שכבר נמצאים במכשיר הזה נפתחים רק עם המפתח שבמחזיק המפתחות שלכם. כל מה שכבר סונכרן שמור בבטחה בשרת שלכם.",
+  "keyring_app_folder_failed": "לא ניתן היה לשמור את המפתח בתיקיית האפליקציה."
 }

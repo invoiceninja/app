@@ -3706,5 +3706,22 @@
   "heading_2": "Titlu 2",
   "heading_3": "Titlu 3",
   "heading_4": "Titlu 4",
-  "preformatted": "Preformatat"
+  "preformatted": "Preformatat",
+  "keyring_unavailable_title": "Brelocul de chei nu poate fi accesat",
+  "keyring_unavailable_body": "Invoice Ninja își criptează datele pe acest dispozitiv și păstrează cheia în brelocul de chei al sistemului, dar nu a putut accesa brelocul.",
+  "keyring_grant_access_hint": "Dacă GNOME Keyring sau KWallet rulează, rulați această comandă într-un terminal ca Invoice Ninja să îl poată accesa, apoi închideți Invoice Ninja și deschideți-l din nou:",
+  "keyring_unlock_hint": "Asigurați-vă că GNOME Keyring sau KWallet rulează și este deblocat, apoi încercați din nou. Dacă vi se cere să îl deblocați, acceptați.",
+  "keychain_unlock_hint": "Deblocați brelocul de chei, apoi încercați din nou.",
+  "keyring_still_unavailable": "Brelocul de chei tot nu poate fi accesat.",
+  "keyring_try_again": "Încearcă din nou",
+  "keyring_quit": "Ieșire",
+  "keyring_copy_command": "Copiază comanda",
+  "keyring_command_copied": "Copiat",
+  "keyring_app_folder_title": "Nu există breloc de chei pe acest computer?",
+  "keyring_app_folder_body": "Invoice Ninja poate păstra cheia în propriul folder. Este mai puțin sigur: oricine vă poate citi fișierele va putea citi datele Invoice Ninja de pe acest dispozitiv.",
+  "keyring_app_folder_action": "Păstrează cheia în folderul aplicației",
+  "keyring_app_folder_confirm": "Păstrați cheia în folderul aplicației?",
+  "keyring_app_folder_confirm_action": "Păstreaz-o acolo",
+  "keyring_app_folder_refused": "Nu este posibil aici: datele aflate deja pe acest dispozitiv se deschid doar cu cheia din brelocul dvs. de chei. Tot ce a fost deja sincronizat este în siguranță pe serverul dvs.",
+  "keyring_app_folder_failed": "Cheia nu a putut fi păstrată în folderul aplicației."
 }

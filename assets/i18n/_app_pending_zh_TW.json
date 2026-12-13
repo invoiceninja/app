@@ -3635,5 +3635,22 @@
   "heading_2": "標題 2",
   "heading_3": "標題 3",
   "heading_4": "標題 4",
-  "preformatted": "預先格式化"
+  "preformatted": "預先格式化",
+  "keyring_unavailable_title": "無法存取金鑰圈",
+  "keyring_unavailable_body": "Invoice Ninja 會加密其在此裝置上的資料，並將金鑰保存在系統金鑰圈中，但無法存取金鑰圈。",
+  "keyring_grant_access_hint": "如果 GNOME Keyring 或 KWallet 正在執行，請在終端機中執行此指令讓 Invoice Ninja 存取它，然後結束 Invoice Ninja 並重新開啟：",
+  "keyring_unlock_hint": "請確認 GNOME Keyring 或 KWallet 正在執行且已解鎖，然後再試一次。如果系統要求解鎖，請接受。",
+  "keychain_unlock_hint": "請解鎖您的鑰匙圈，然後再試一次。",
+  "keyring_still_unavailable": "仍然無法存取金鑰圈。",
+  "keyring_try_again": "再試一次",
+  "keyring_quit": "結束",
+  "keyring_copy_command": "複製指令",
+  "keyring_command_copied": "已複製",
+  "keyring_app_folder_title": "這台電腦沒有金鑰圈？",
+  "keyring_app_folder_body": "Invoice Ninja 也可以將金鑰保存在自己的資料夾中。這樣較不安全：任何能讀取您檔案的人都能讀取此裝置上的 Invoice Ninja 資料。",
+  "keyring_app_folder_action": "將金鑰保存在 App 資料夾中",
+  "keyring_app_folder_confirm": "要將金鑰保存在 App 資料夾中嗎？",
+  "keyring_app_folder_confirm_action": "保存在那裡",
+  "keyring_app_folder_refused": "此處無法這樣做：此裝置上已有的資料只能用您金鑰圈中的金鑰開啟。所有已同步的內容都安全地保存在您的伺服器上。",
+  "keyring_app_folder_failed": "無法將金鑰保存在 App 資料夾中。"
 }

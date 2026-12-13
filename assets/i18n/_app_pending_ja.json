@@ -3718,5 +3718,22 @@
   "heading_2": "見出し2",
   "heading_3": "見出し3",
   "heading_4": "見出し4",
-  "preformatted": "整形済みテキスト"
+  "preformatted": "整形済みテキスト",
+  "keyring_unavailable_title": "キーリングにアクセスできません",
+  "keyring_unavailable_body": "Invoice Ninja はこのデバイス上のデータを暗号化し、その鍵をシステムのキーリングに保管していますが、キーリングにアクセスできませんでした。",
+  "keyring_grant_access_hint": "GNOME Keyring または KWallet が実行中の場合は、ターミナルでこのコマンドを実行して Invoice Ninja がアクセスできるようにし、Invoice Ninja を終了してもう一度開いてください:",
+  "keyring_unlock_hint": "GNOME Keyring または KWallet が実行中でロック解除されていることを確認してから、もう一度お試しください。ロック解除を求められたら許可してください。",
+  "keychain_unlock_hint": "キーチェーンのロックを解除してから、もう一度お試しください。",
+  "keyring_still_unavailable": "まだキーリングにアクセスできません。",
+  "keyring_try_again": "再試行",
+  "keyring_quit": "終了",
+  "keyring_copy_command": "コマンドをコピー",
+  "keyring_command_copied": "コピーしました",
+  "keyring_app_folder_title": "このコンピューターにキーリングがありませんか?",
+  "keyring_app_folder_body": "代わりに、Invoice Ninja は鍵を自身のフォルダーに保管できます。ただし安全性は下がります。あなたのファイルを読める人は誰でも、このデバイス上の Invoice Ninja のデータを読めるようになります。",
+  "keyring_app_folder_action": "鍵をアプリのフォルダーに保管",
+  "keyring_app_folder_confirm": "鍵をアプリのフォルダーに保管しますか?",
+  "keyring_app_folder_confirm_action": "そこに保管",
+  "keyring_app_folder_refused": "ここではできません。このデバイスに既にあるデータは、キーリング内の鍵でしか開けません。同期済みのデータはすべてサーバー上で安全です。",
+  "keyring_app_folder_failed": "鍵をアプリのフォルダーに保管できませんでした。"
 }
