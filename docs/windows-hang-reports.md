@@ -31,7 +31,7 @@ next launch / on recovery:
 
 ### When it is a hang
 
-- **12 s** (`kHangThresholdMs`) of missing heartbeat — or of every heartbeat reporting a stuck frame — counted only while the window is **visible and not minimized** (`IsWindowVisible && !IsIconic`, neither of which sends the stuck window a message), the **input desktop is the user's own** (`OpenInputDesktop` names `Default`: not locked, not the UAC secure desktop) with no screensaver, and **no native debugger** is attached.
+- **12 s** (`HangDetector::kThresholdMs`, `windows/runner/hang_detector.h`, unit-tested in `native_tests/cpp`) of missing heartbeat — or of every heartbeat reporting a stuck frame — counted only while the window is **visible and not minimized** (`IsWindowVisible && !IsIconic`, neither of which sends the stuck window a message), the **input desktop is the user's own** (`OpenInputDesktop` names `Default`: not locked, not the UAC secure desktop) with no screensaver, and **no native debugger** is attached.
 - **The clock is `QueryUnbiasedInterruptTime`**, which stops while the machine sleeps or hibernates, so a laptop closed for the night is not a 9-hour hang. A tick that took longer than 2 s (the watchdog itself starved, or suspended during a dump) counts as 2 s, never one jump over the threshold.
 - **Armed by the first heartbeat.** The thread starts on the first `ping`, so a slow boot is never a hang and a build whose Dart side never pings runs no thread at all.
 - **One report per episode.** Re-armed only once the heartbeat comes back (for a raster stall, once a heartbeat also says the frame got through).
