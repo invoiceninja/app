@@ -55,6 +55,17 @@ final class StoredTableSegment extends StoredValueSegment {
 /// blockquote, a `<div>` whose attributes would be lost — returns null.
 List<StoredValueSegment>? splitTopLevelTables(String value) {
   if (!value.contains('<')) return [StoredTextSegment(value)];
+  // A legacy markdown note can hold a table as the text of a fenced code
+  // block. That is code, not a table, and the fold keeps it as code; lifted,
+  // it opened as a real table and the save moved the text after the fence
+  // into a code block. Not guessed at, as before tables were lifted.
+  final fences = value.contains('```')
+      ? [
+          for (final m in _kMarkdownFence.allMatches(value))
+            (start: m.start, end: m.end),
+        ]
+      : const <({int start, int end})>[];
+  bool inFence(int at) => fences.any((f) => at >= f.start && at < f.end);
   final segments = <StoredValueSegment>[];
   // Elements open outside any table, innermost last.
   final open = <String>[];
@@ -94,6 +105,7 @@ List<StoredValueSegment>? splitTopLevelTables(String value) {
     }
 
     if (name == 'table') {
+      if (inFence(lt)) return null;
       if (tag.closing) {
         if (depth == 0) return null; // A stray `</table>`.
         depth--;
@@ -146,6 +158,15 @@ List<StoredValueSegment>? splitTopLevelTables(String value) {
 /// one of them at the top level.
 bool hasLiftableTable(String value) =>
     splitTopLevelTables(value)?.any((s) => s is StoredTableSegment) ?? false;
+
+/// A fenced code block in a markdown value, as the fold finds one
+/// (`legacy_html_markdown.dart`'s `_kFencePattern`): up to three spaces of
+/// indent, three or more backticks, the body, a closing fence at least as
+/// long.
+final _kMarkdownFence = RegExp(
+  r'^ {0,3}(`{3,})[^`\n]*\n([\s\S]*?)\n {0,3}\1`*[ \t]*$',
+  multiLine: true,
+);
 
 /// Tags that belong inside a table and nowhere else.
 const _kTableParts = {

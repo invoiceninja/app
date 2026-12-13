@@ -19,6 +19,21 @@ void main() {
       expect(_shape(splitTopLevelTables('qty < table rate > 10')), 't');
     });
 
+    test('a table written as code in a markdown fence is not lifted', () {
+      // A legacy markdown note: the table is the code's text. Lifted, it
+      // opened as a real table, and the save put the text after the fence
+      // inside a code block.
+      const value =
+          'Example:\n\n```\n<table><tr><td>x</td></tr></table>\n```\n\nafter';
+      expect(splitTopLevelTables(value), isNull);
+      expect(hasLiftableTable(value), isFalse);
+      // A fence elsewhere in the value leaves a table outside it alone.
+      expect(
+        _shape(splitTopLevelTables('```\ncode\n```\n$kTipTapTable')),
+        'tT',
+      );
+    });
+
     test('a table is cut out exactly, text around it kept', () {
       final segments = splitTopLevelTables('<p>a</p>$kTipTapTable<p>b</p>')!;
       expect(_shape(segments), 'tTt');
