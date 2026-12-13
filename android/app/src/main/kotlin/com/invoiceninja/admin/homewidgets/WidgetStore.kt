@@ -18,6 +18,9 @@ object WidgetStore {
   private const val SNAPSHOT = "snapshot.json"
   private const val COMMANDS = "commands"
   private const val TIMER_STATE = "timer_notification.json"
+  private const val WATCH_STATE = "watch.json"
+  private const val WATCH_RELAY = "watch_relay.json"
+  private const val WATCH_INSTALLED = "watch_installed"
 
   /** A command file name: a UUID and `.json`, nothing a caller can path out of. */
   private val COMMAND_NAME = Regex("^[A-Za-z0-9-]{1,64}\\.json$")
@@ -43,6 +46,43 @@ object WidgetStore {
     val file = File(root(context), SNAPSHOT)
     if (!file.exists()) return null
     return runCatching { WidgetSnapshot.parse(JSONObject(file.readText())) }.getOrNull()
+  }
+
+  /** The watch projection Dart last wrote (docs/watch-apps.md), or null. */
+  fun readWatchState(context: Context): String? =
+      runCatching { File(root(context), WATCH_STATE).takeIf { it.exists() }?.readText() }.getOrNull()
+
+  @Synchronized
+  fun writeWatchState(context: Context, json: String) {
+    val dir = root(context).apply { mkdirs() }
+    val tmp = File(dir, "$WATCH_STATE.tmp")
+    tmp.writeText(json)
+    if (!tmp.renameTo(File(dir, WATCH_STATE))) {
+      File(dir, WATCH_STATE).writeText(json)
+      tmp.delete()
+    }
+  }
+
+  /** The ids the watch relay took, oldest first. */
+  fun readWatchRelaySeen(context: Context): List<String> =
+      runCatching {
+            val seen = JSONObject(File(root(context), WATCH_RELAY).readText()).optJSONArray("seen")
+            List(seen?.length() ?: 0) { seen!!.optString(it) }.filter { it.isNotEmpty() }
+          }
+          .getOrDefault(emptyList())
+
+  @Synchronized
+  fun writeWatchRelaySeen(context: Context, seen: List<String>) {
+    val dir = root(context).apply { mkdirs() }
+    File(dir, WATCH_RELAY).writeText(JSONObject().put("seen", org.json.JSONArray(seen)).toString())
+  }
+
+  /** Whether the store build's Wear relay last found the watch app installed. */
+  fun watchInstalled(context: Context): Boolean = File(root(context), WATCH_INSTALLED).exists()
+
+  fun setWatchInstalled(context: Context, installed: Boolean) {
+    val file = File(root(context).apply { mkdirs() }, WATCH_INSTALLED)
+    if (installed) file.writeText("1") else file.delete()
   }
 
   /** Queues a command for the app. Returns its file id. */

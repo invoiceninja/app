@@ -264,6 +264,21 @@
             android:name=".homewidgets.TimerDrainService"
             android:exported="false"
             android:foregroundServiceType="shortService" />
+        <!-- The Wear OS relay's hand-over (docs/watch-apps.md): the store
+             build's Data Layer listener (packages/store_services) sends what
+             came from the watch here, by component. NOT exported and no
+             intent filter: only this app's own process reaches it. The
+             F-Droid build has no listener, so nothing ever does. -->
+        <receiver
+            android:name=".homewidgets.WatchCommandReceiver"
+            android:exported="false" />
+        <!-- Sends a watch's command at once through the app's one engine
+             (decision D2): an expedited job, since a Data Layer listener may
+             not start a foreground service. NOT exported. -->
+        <service
+            android:name=".homewidgets.WatchDrainJob"
+            android:exported="false"
+            android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- Redraws at midnight / a stale threshold (an inexact alarm), and when
              the clock or time zone changes - both protected system broadcasts,
              exempt from the implicit-broadcast limits. -->

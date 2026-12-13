@@ -187,6 +187,15 @@ jobs:
       - name: Build Android APK (compile gate, --release)
         run: flutter build apk --release
 
+      # The Wear OS relay's JVM tests in the store build (docs/watch-apps.md):
+      # the Data Layer decoding in store_services (WearPathsTest), and the app
+      # module's relay (WatchRelayTest), whose check that the plugin names the
+      # same broadcasts runs only where the plugin is. build-android-foss runs
+      # the app module's tests without it.
+      - name: Android unit tests (store build, watch relay)
+        working-directory: android
+        run: ./gradlew -q :app:testDebugUnitTest :store_services:testDebugUnitTest
+
   # Android launch smoke (docs/android-launch-smoke.md): the store release
   # build — R8 included, debug-signed as above — run on an emulator through a
   # cold launch, configuration changes, the timer notification's Stop and
@@ -508,8 +517,9 @@ jobs:
 
       # The Swift half of the home-screen widgets' app/widget contract test:
       # the extension's decoder against the golden snapshots the Dart builder
-      # writes (docs/home-screen-widgets.md). Android's half runs in
-      # build-android-foss.
+      # writes (docs/home-screen-widgets.md), and the Apple Watch relay's
+      # envelope check against the shared relay cases (docs/watch-apps.md).
+      # Android's half runs in build-android-foss and build-android.
       - name: Widget snapshot contract (Swift)
         run: tools/widget_snapshot_contract.sh
 
