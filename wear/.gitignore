@@ -1,0 +1,8 @@
+/.gradle
+/.kotlin
+/gradlew
+/gradlew.bat
+/gradle/wrapper/gradle-wrapper.jar
+/local.properties
+# Robolectric's screen renders land in ../build/wear; nothing here is built.
+/build
