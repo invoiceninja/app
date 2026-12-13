@@ -187,12 +187,14 @@ jobs:
       - name: Build Android APK (compile gate, --release)
         run: flutter build apk --release
 
-      # The Wear OS relay's JVM tests in the store build (docs/watch-apps.md):
-      # the Data Layer decoding in store_services (WearPathsTest), and the app
-      # module's relay (WatchRelayTest), whose check that the plugin names the
-      # same broadcasts runs only where the plugin is. build-android-foss runs
-      # the app module's tests without it.
-      - name: Android unit tests (store build, watch relay)
+      # store_services' own Android tests (docs/native-tests.md) and the Wear
+      # OS relay's (docs/watch-apps.md): the Data Layer decoding in
+      # store_services (WearPathsTest) and the app module's relay
+      # (WatchRelayTest), whose check that the plugin names the same
+      # broadcasts runs only where the plugin is. prepare_foss.sh deletes
+      # store_services, so the FOSS job runs only the app's (Robolectric
+      # included).
+      - name: Native tests (store_services, Android)
         working-directory: android
         run: ./gradlew -q :app:testDebugUnitTest :store_services:testDebugUnitTest
 
@@ -435,6 +437,11 @@ jobs:
       - name: Launch with no keyring
         run: tools/check_linux_keyring_failure.sh
 
+      # The runner's pure logic, built with GCC and the address and
+      # undefined-behaviour sanitizers (docs/native-tests.md).
+      - name: Native tests (Linux runner)
+        run: tools/native_tests_cpp.sh
+
   # Windows desktop compile gate — mirrors build-linux: validates the C++
   # runner + desktop plugins compile and the sqlite3mc windows-x64 native
   # asset is fetched + bundled. MSVC ships preinstalled on windows-latest.
@@ -477,6 +484,12 @@ jobs:
       - name: Crash it
         shell: pwsh
         run: tools/tray_smoke/check_windows_crash.ps1
+
+      # The runner's pure logic, built with MSVC as strictly as the runner
+      # (docs/native-tests.md).
+      - name: Native tests (Windows runner)
+        shell: bash
+        run: tools/native_tests_cpp.sh
 
   # The macOS runners (10x billed) — the iOS and macOS release-build gates, one
   # job each because they need different Xcodes. iOS links the iOS 27.1 SDK,
@@ -523,6 +536,14 @@ jobs:
       - name: Widget snapshot contract (Swift)
         run: tools/widget_snapshot_contract.sh
 
+      # XCTest on a Simulator: every widget drawn in every family, the Live
+      # Activity's every face, and the snapshot's edge cases, from the
+      # extension's own files (docs/native-tests.md). No Flutter build. A
+      # failure fails the job; a run that hangs is cut off, which fails it too.
+      - name: Native tests (iOS Simulator)
+        timeout-minutes: 30
+        run: tools/native_tests_apple.sh ios
+
       - name: Build iOS (no codesign)
         run: flutter build ios --no-codesign
 
@@ -542,6 +563,14 @@ jobs:
 
       - name: Select Xcode 26.4.1
         run: sudo xcode-select -s /Applications/Xcode_26.4.1.app
+
+      # swift test: the widgets drawn in every family and the menu bar
+      # timer's menu, state and ninja, from the shipping files
+      # (docs/native-tests.md). No Flutter build and no app window, so the
+      # missing Metal device doesn't matter.
+      - name: Native tests (macOS)
+        timeout-minutes: 20
+        run: tools/native_tests_apple.sh macos
 
       - name: Install dependencies
         run: flutter pub get
