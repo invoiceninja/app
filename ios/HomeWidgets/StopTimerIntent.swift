@@ -37,7 +37,7 @@ struct StopTimerIntent: AppIntent {
     self.taskId = taskId
     self.companyId = companyId
     self.userId = userId
-    self.runningSince = Int((runningSince.timeIntervalSince1970 * 1000).rounded())
+    self.runningSince = Int(WidgetJSON.ms(runningSince))
   }
 
   func perform() async throws -> some IntentResult {

@@ -110,12 +110,9 @@ struct TimerSurface {
     (v as? [Any])?.compactMap { $0 as? [String: Any] } ?? []
   }
 
-  private static func int(_ v: Any?) -> Int? { (v as? NSNumber)?.intValue }
+  private static func int(_ v: Any?) -> Int? { WidgetJSON.int(v) }
 
-  private static func date(_ v: Any?) -> Date? {
-    guard let ms = (v as? NSNumber)?.doubleValue, ms > 0 else { return nil }
-    return Date(timeIntervalSince1970: ms / 1000)
-  }
+  private static func date(_ v: Any?) -> Date? { WidgetJSON.date(v) }
 }
 
 // MARK: - The Live Activity's content
@@ -162,8 +159,20 @@ struct TimerActivityState: Codable, Hashable {
 
     var running: Bool { stoppedAt == nil && !elsewhere }
 
+    /// More than a line can show; `fitted` cuts shorter where it must.
+    static let longestName = 80
+
+    func cut(to length: Int) -> Row {
+      func short(_ s: String) -> String { s.count > length ? String(s.prefix(length - 1)) + "…" : s }
+      var row = self
+      row.title = short(title)
+      row.subtitle = short(subtitle)
+      row.company = short(company)
+      return row
+    }
+
     /// Milliseconds, as the commands carry it.
-    var sinceMs: Int { Int((since.timeIntervalSince1970 * 1000).rounded()) }
+    var sinceMs: Int { Int(WidgetJSON.ms(since)) }
   }
 
   var rows: [Row]
@@ -302,7 +311,7 @@ struct TimerActivityState: Codable, Hashable {
       if let s = strings[key], !s.isEmpty { labels[key] = s }
     }
     return TimerActivityState(
-      rows: Array(rows.prefix(3)),
+      rows: Array(rows.prefix(3)).map { $0.cut(to: Row.longestName) },
       runningCount: max(block.runningCount - stopping.count, rows.count),
       names: block.names,
       lockScreenNames: block.lockScreenNames,
@@ -313,7 +322,24 @@ struct TimerActivityState: Codable, Hashable {
       todayValue: todayValue,
       asOf: now,
       rtl: rtl,
-      labels: labels)
+      labels: labels
+    ).fitted()
+  }
+
+  /// ActivityKit refuses a state over 4 KB, attributes included, and the
+  /// activity then never shows: a task's description can be paragraphs. Every
+  /// name is drawn on one line (`lineLimit(1)`), so a cut loses nothing, and
+  /// this cuts the names shorter until the state fits.
+  static let maxBytes = 3_584
+
+  func fitted() -> TimerActivityState {
+    var out = self
+    var longest = Row.longestName
+    while longest > 8, (try? JSONEncoder().encode(out))?.count ?? 0 > Self.maxBytes {
+      longest /= 2
+      out.rows = out.rows.map { $0.cut(to: longest) }
+    }
+    return out
   }
 
   /// The second a stopped clock freezes on: the one the screen will be
@@ -338,7 +364,7 @@ struct TimerActivityState: Codable, Hashable {
       if row.sync != nil, !queued.contains(key) { row.sync = .done }
       out.rows.append(row)
     }
-    return out
+    return out.fitted()
   }
 }
 
@@ -347,7 +373,7 @@ struct TimerActivityState: Codable, Hashable {
 /// The commands the Live Activity's buttons queue (docs/timer-everywhere.md §
 /// Every timer command is a queued file), in the contract's shape.
 enum TimerCommand {
-  static func ms(_ date: Date) -> Int { Int((date.timeIntervalSince1970 * 1000).rounded()) }
+  static func ms(_ date: Date) -> Int { Int(WidgetJSON.ms(date)) }
 
   static func stop(userId: String, companyId: String, taskId: String, runningSince: Int, at: Date)
     -> [String: Any]

@@ -53,9 +53,18 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
 
     init() {}
 
+    /// Dart's state, read leniently: a value of the wrong type is absent, one
+    /// bad row drops that row and not the list, and a time that is no time
+    /// (not finite, 0 or before, past the year 275760) is left out, so nothing
+    /// sent can trap a conversion later (docs/native-tests.md).
     init(_ map: [String: Any]) {
       func date(_ value: Any?) -> Date? {
-        (value as? NSNumber).map { Date(timeIntervalSince1970: $0.doubleValue / 1000) }
+        guard let ms = (value as? NSNumber)?.doubleValue, ms.isFinite, ms > 0, ms <= 8.64e15
+        else { return nil }
+        return Date(timeIntervalSince1970: ms / 1000)
+      }
+      func maps(_ value: Any?) -> [[String: Any]] {
+        (value as? [Any] ?? []).compactMap { $0 as? [String: Any] }
       }
       func row(_ value: Any?) -> Row? {
         guard let m = value as? [String: Any], let id = m["id"] as? String else { return nil }
@@ -69,27 +78,27 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       canCreate = map["canCreate"] as? Bool ?? false
       companyId = map["companyId"] as? String ?? ""
       locale = map["locale"] as? String ?? ""
-      strings = map["strings"] as? [String: String] ?? [:]
+      strings = (map["strings"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
       due = row(map["due"])
       recents = (map["recents"] as? [Any] ?? []).compactMap(row)
       compare = map["compare"] as? Bool ?? false
       canCompare = map["canCompare"] as? Bool ?? false
-      totalChoices = (map["totalChoices"] as? [[String: Any]] ?? []).map {
+      totalChoices = maps(map["totalChoices"]).map {
         ($0["id"] as? String ?? "", $0["title"] as? String ?? "", $0["on"] as? Bool ?? false)
       }
-      totals = (map["totals"] as? [[String: Any]] ?? []).compactMap { m in
+      totals = maps(map["totals"]).compactMap { m in
         guard let start = date(m["start"]), let end = date(m["end"]) else { return nil }
-        let times = (m["earlier"] as? [NSNumber])?.map { date($0)! }
+        let times = (m["earlier"] as? [Any])?.compactMap(date)
         return Total(
           label: m["label"] as? String ?? "", start: start, end: end,
           ended: m["ended"] as? Bool ?? false,
-          seconds: (m["seconds"] as? NSNumber)?.doubleValue,
+          seconds: (m["seconds"] as? NSNumber)?.doubleValue.nonNegativeFinite,
           earlierLabel: m["earlierLabel"] as? String,
           earlier: times.map { times in
             stride(from: 0, to: times.count - 1, by: 2).map { (times[$0], times[$0 + 1]) }
           })
       }
-      timers = (map["timers"] as? [[String: Any]] ?? []).compactMap { m in
+      timers = maps(map["timers"]).compactMap { m in
         guard let id = m["id"] as? String, let since = date(m["since"]) else { return nil }
         return RunningTimer(
           id: id,
@@ -971,8 +980,10 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     Self.format(max(0, Date().timeIntervalSince(start)), seconds: seconds)
   }
 
+  /// "1:05" or "1:05:09"; nothing below 0:00 and never a trap, whatever the
+  /// interval (a million hours at most).
   static func format(_ interval: TimeInterval, seconds: Bool) -> String {
-    let total = Int(interval)
+    let total = Int(min(interval.nonNegativeFinite ?? 0, 3.6e9))
     let hm = String(format: "%d:%02d", total / 3600, total / 60 % 60)
     return seconds ? hm + String(format: ":%02d", total % 60) : hm
   }
@@ -1003,6 +1014,11 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     formatter.calendar = calendar
     return formatter.string(from: max(0, interval)) ?? ""
   }
+}
+
+extension Double {
+  /// Itself when finite, 0 when below 0, nil when not a number at all.
+  var nonNegativeFinite: Double? { isFinite ? Swift.max(0, self) : nil }
 }
 
 private final class ActionItem: NSMenuItem {

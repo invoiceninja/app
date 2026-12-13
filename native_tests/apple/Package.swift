@@ -1,0 +1,33 @@
+// swift-tools-version:5.9
+// Native unit tests for the Apple code (docs/native-tests.md).
+//
+// The sources are symlinks to the real files in ios/HomeWidgets and
+// macos/Runner, compiled here as they are there, so a test runs the shipping
+// code without building the Flutter app or opening a window:
+//
+//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer
+//   tools/native_tests_apple.sh ios     # the same widget tests and the Live Activity, on a Simulator
+import PackageDescription
+
+let package = Package(
+  name: "NativeTests",
+  platforms: [.macOS(.v14), .iOS(.v17)],
+  // A scheme each: `HomeWidgets` runs on an iOS Simulator too, where the
+  // menu bar (AppKit) can't build.
+  products: [
+    .library(name: "HomeWidgets", targets: ["HomeWidgets"]),
+    .library(name: "MenuBar", targets: ["MenuBar"]),
+  ],
+  targets: [
+    // ios/HomeWidgets, every file. NATIVE_TESTS drops HomeWidgetsBundle's
+    // @main; the iPhone-only files are `#if os(iOS)`, so on a Mac they
+    // compile to nothing.
+    .target(
+      name: "HomeWidgets", path: "Sources/HomeWidgets",
+      swiftSettings: [.define("NATIVE_TESTS")]),
+    // The menu bar timer's own files from macos/Runner (AppKit, no Flutter).
+    .target(name: "MenuBar", path: "Sources/MenuBar"),
+    .testTarget(name: "HomeWidgetsTests", dependencies: ["HomeWidgets"]),
+    .testTarget(name: "MenuBarTests", dependencies: ["MenuBar"]),
+  ]
+)

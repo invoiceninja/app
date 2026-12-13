@@ -1,0 +1,8 @@
+.build/
+Package.resolved
+# Only the shared scheme the iOS run needs (tools/native_tests_apple.sh).
+!.swiftpm/
+.swiftpm/*
+!.swiftpm/xcode/
+.swiftpm/xcode/*
+!.swiftpm/xcode/xcshareddata/

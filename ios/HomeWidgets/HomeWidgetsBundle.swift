@@ -3,7 +3,12 @@ import WidgetKit
 
 /// The home-screen widgets (docs/home-screen-widgets.md). They read only the
 /// snapshot the app writes into the App Group — no token, no network, no Dart.
-@main
+///
+/// Not the entry point in native_tests/apple, which compiles this file into a
+/// library (docs/native-tests.md).
+#if !NATIVE_TESTS
+  @main
+#endif
 struct HomeWidgetsBundle: WidgetBundle {
   var body: some Widget {
     SnapshotWidget()

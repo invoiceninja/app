@@ -72,7 +72,9 @@ struct TimerProvider: AppIntentTimelineProvider {
 @available(iOS 17.0, macOS 14.0, *)
 struct TimerWidgetView: View {
   var entry: TimerEntry
-  @Environment(\.widgetFamily) private var family
+  @Environment(\.widgetFamily) private var systemFamily
+  @Environment(\.drawnFamily) private var drawnFamily
+  private var family: WidgetFamily { drawnFamily ?? systemFamily }
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {

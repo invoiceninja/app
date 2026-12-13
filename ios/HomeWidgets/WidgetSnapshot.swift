@@ -225,16 +225,50 @@ struct WidgetSnapshot {
     (v as? [Any])?.compactMap { $0 as? [String: Any] } ?? []
   }
 
-  private static func int(_ v: Any?) -> Int? { (v as? NSNumber)?.intValue }
+  private static func int(_ v: Any?) -> Int? { WidgetJSON.int(v) }
 
-  private static func date(_ v: Any?) -> Date? {
-    guard let ms = (v as? NSNumber)?.doubleValue else { return nil }
-    return Date(timeIntervalSince1970: ms / 1000)
-  }
+  private static func date(_ v: Any?) -> Date? { WidgetJSON.date(v) }
 
   private static func nonEmpty(_ v: Any?) -> String? {
     guard let s = v as? String, !s.isEmpty else { return nil }
     return s
+  }
+}
+
+// MARK: - Numbers
+
+/// The snapshot's numbers, bounded, so nothing read from the file can trap a
+/// conversion further on (docs/native-tests.md). Shared by `WidgetSnapshot`
+/// and `TimerSurface`.
+enum WidgetJSON {
+  /// Beyond ±2^53 a JSON number is no longer exact, and an epoch in ms is
+  /// never near it (8.64e15 is the year 275760).
+  static let maxExact = 9_007_199_254_740_992.0
+  static let maxEpochMs = 8.64e15
+
+  /// A whole number, clamped to ±2^53: a huge `v` stays newer than this
+  /// build, never wrapped to an old one; a fraction is truncated.
+  static func int(_ v: Any?) -> Int? {
+    guard let n = v as? NSNumber else { return nil }
+    let d = n.doubleValue
+    guard !d.isNaN else { return nil }
+    if abs(d) < maxExact { return n.intValue }
+    return d > 0 ? Int(maxExact) : -Int(maxExact)
+  }
+
+  /// A time in epoch ms. Not one: 0 or before (unset, as the app writes a
+  /// missing time), past the year 275760, or not a number.
+  static func date(_ v: Any?) -> Date? {
+    guard let ms = (v as? NSNumber)?.doubleValue else { return nil }
+    guard ms.isFinite, ms > 0, ms <= maxEpochMs else { return nil }
+    return Date(timeIntervalSince1970: ms / 1000)
+  }
+
+  /// [date] in epoch ms, as the commands and stop keys carry it; never a trap.
+  static func ms(_ date: Date) -> Int64 {
+    let ms = (date.timeIntervalSince1970 * 1000).rounded()
+    guard ms.isFinite else { return 0 }
+    return Int64(max(-maxExact, min(maxExact, ms)))
   }
 }
 
@@ -246,7 +280,10 @@ enum WidgetText {
   /// Fills `:name` placeholders, longest name first (as `Localization.lookup`).
   static func fill(_ template: String, _ params: [String: String]) -> String {
     var out = template
-    for (k, v) in params.sorted(by: { $0.key.count > $1.key.count }) {
+    // Ties by name, so the same template always fills the same way.
+    for (k, v) in params.sorted(by: {
+      $0.key.count != $1.key.count ? $0.key.count > $1.key.count : $0.key < $1.key
+    }) {
       out = out.replacingOccurrences(of: ":\(k)", with: v)
     }
     return out

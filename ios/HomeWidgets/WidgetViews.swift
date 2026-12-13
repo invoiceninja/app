@@ -109,10 +109,27 @@ func notLoadedText(_ s: WidgetSnapshot, _ company: WidgetSnapshot.Company) -> St
     : String(localized: "Open Invoice Ninja to load your data")
 }
 
+/// The family a test draws a widget in (native_tests/apple,
+/// docs/native-tests.md): WidgetKit's `widgetFamily` can't be set from
+/// outside, so every view reads `drawnFamily ?? widgetFamily`. Never set in
+/// the app or the extension.
+private struct DrawnFamilyKey: EnvironmentKey {
+  static let defaultValue: WidgetFamily? = nil
+}
+
+extension EnvironmentValues {
+  var drawnFamily: WidgetFamily? {
+    get { self[DrawnFamilyKey.self] }
+    set { self[DrawnFamilyKey.self] = newValue }
+  }
+}
+
 /// A widget with nothing of its own to draw: a glyph and one line that says
 /// what a tap does — a call to action, so primary ink, not an error's grey.
 struct WidgetMessageView: View {
-  @Environment(\.widgetFamily) private var family
+  @Environment(\.widgetFamily) private var systemFamily
+  @Environment(\.drawnFamily) private var drawnFamily
+  private var family: WidgetFamily { drawnFamily ?? systemFamily }
   var text: String
   var symbol: String = "arrow.clockwise.circle"
 
