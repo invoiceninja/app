@@ -1538,11 +1538,13 @@ turns one back; read through a 60-second cache, cleared on every change):
   `input_tokens_per_minute` (0 turns it off; the first turn of a minute
   always passes), the daily budgets and breakers.
 - **The consent text is version 3 on the server** (`config/assistant.php`), the
-  first to store the conversation there, and 2 in the app
-  (`kAssistantConsentVersion`) until the server's side is agreed: an app at 2 or
-  below, which speaks the older protocol, asks to be updated. Raising the app's
-  to 3 also shows `assistant_consent_saved`. When the text changes again, raise
-  both, in the release that carries it: everyone is asked again.
+  first to store the conversation there, and 3 in the app
+  (`kAssistantConsentVersion`) since the server's side was merged
+  (invoiceninja/invoiceninja#13549): an app at 2 or below, which speaks the
+  older protocol, asks to be updated, and a user who agreed to 2 is asked
+  again. At 3 the consent also shows `assistant_consent_saved` (English only
+  until legal signs off the wording). When the text changes again, raise both,
+  in the release that carries it: everyone is asked again.
 - A tool an older app can't handle: `tools.<name>.min_client_version` in
   `config/assistant.php` — an app below it never sees the tool (its tool
   set and hash leave it out; `/refresh` hashes for the requesting app's

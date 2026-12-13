@@ -134,12 +134,17 @@ void main() {
     });
 
     // The server's `consent_version` is the same: raise them together. Builds
-    // from before the second text (version 1) are then asked to update.
-    test('this build carries the second consent text', () {
-      expect(kAssistantConsentVersion, 2);
-      final raised = {..._on, 'consent_version': 2, 'consented_version': null};
+    // from before the third text (version 2, chats not stored on the server)
+    // are then asked to update, and a user who agreed to 2 is asked again.
+    test('this build carries the third consent text', () {
+      expect(kAssistantConsentVersion, 3);
+      final raised = {..._on, 'consent_version': 3, 'consented_version': null};
       expect(_entry(raised), AssistantEntry.consent);
-      expect(_entry({...raised, 'consented_version': 2}), AssistantEntry.chat);
+      expect(
+        _entry({...raised, 'consented_version': 2}),
+        AssistantEntry.consent,
+      );
+      expect(_entry({...raised, 'consented_version': 3}), AssistantEntry.chat);
     });
 
     test('plan shows the upsell without a shortcut', () {
