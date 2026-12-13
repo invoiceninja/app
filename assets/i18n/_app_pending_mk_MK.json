@@ -3713,5 +3713,9 @@
   "gallery_category_email_styles": "Стилови за е-пошта",
   "gallery_category_portal_styles": "Стилови за портал",
   "gallery_category_sets": "Комплети",
-  "gallery_also_quotes": "исто така понуди"
+  "gallery_also_quotes": "исто така понуди",
+  "add_items": "Додај ставки",
+  "add_line": "Додај ред",
+  "add_item": "Додај ставка",
+  "add": "Додај"
 }

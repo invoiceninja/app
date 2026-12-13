@@ -3629,5 +3629,7 @@
   "gallery_category_sets": "Ensembles",
   "gallery_also_quotes": "aussi pour les offres",
   "gallery_version_n": "Version :version",
-  "gallery_page_n": "Page :n"
+  "gallery_page_n": "Page :n",
+  "add_items": "Ajouter des articles",
+  "add": "Ajouter"
 }

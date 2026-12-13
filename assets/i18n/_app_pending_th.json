@@ -3714,5 +3714,9 @@
   "gallery_category_portal_styles": "รูปแบบพอร์ทัล",
   "gallery_category_sets": "ชุด",
   "gallery_also_quotes": "ใช้กับใบเสนอราคาได้ด้วย",
-  "gallery_section_includes": "Includes"
+  "gallery_section_includes": "Includes",
+  "add_items": "เพิ่มรายการ",
+  "add_line": "เพิ่มบรรทัด",
+  "add_item": "เพิ่มรายการ",
+  "add": "เพิ่ม"
 }

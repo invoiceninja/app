@@ -3635,5 +3635,9 @@
   "gallery_category_email_styles": "E-posstyle",
   "gallery_category_portal_styles": "Portaalstyle",
   "gallery_category_sets": "Stelle",
-  "gallery_also_quotes": "ook kwotasies"
+  "gallery_also_quotes": "ook kwotasies",
+  "add_items": "Voeg items by",
+  "add_line": "Voeg reël by",
+  "add_item": "Voeg item by",
+  "add": "Voeg by"
 }

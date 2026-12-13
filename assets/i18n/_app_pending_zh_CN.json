@@ -3717,5 +3717,9 @@
   "gallery_category_email_styles": "邮件样式",
   "gallery_category_portal_styles": "门户样式",
   "gallery_category_sets": "合集",
-  "gallery_also_quotes": "也适用于报价单"
+  "gallery_also_quotes": "也适用于报价单",
+  "add_items": "添加明细项",
+  "add_line": "添加行",
+  "add_item": "添加项目",
+  "add": "添加"
 }
