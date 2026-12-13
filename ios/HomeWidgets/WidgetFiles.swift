@@ -126,10 +126,14 @@ enum WidgetFiles {
   }
 
   /// Queues a command for the app (written by the extension's Stop intent).
-  static func queueCommand(_ command: [String: Any]) throws {
-    guard let dir = commandsURL else { throw CocoaError(.fileNoSuchFile) }
+  /// Named by its `id` when that makes a command name, else by a fresh UUID:
+  /// a file `commands()` would never list could never be applied or deleted.
+  /// [dir] is for tests (docs/native-tests.md).
+  static func queueCommand(_ command: [String: Any], in dir: URL? = commandsURL) throws {
+    guard let dir else { throw CocoaError(.fileNoSuchFile) }
     try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-    let id = (command["id"] as? String) ?? UUID().uuidString
+    var id = (command["id"] as? String) ?? ""
+    if !isCommandName("\(id).json") { id = UUID().uuidString }
     let data = try JSONSerialization.data(withJSONObject: command)
     try data.write(to: dir.appendingPathComponent("\(id).json"), options: [.atomic])
   }
@@ -139,9 +143,9 @@ enum WidgetFiles {
   /// Ordered by the command's own `at`, not the file's creation date: a file
   /// timestamp is a "required reason" API (it would need a privacy manifest),
   /// and the tap time is the order that matters anyway.
-  static func commands() -> [[String: String]] {
+  static func commands(in dir: URL? = commandsURL) -> [[String: String]] {
     guard
-      let dir = commandsURL,
+      let dir,
       let files = try? FileManager.default.contentsOfDirectory(
         at: dir, includingPropertiesForKeys: nil)
     else { return [] }
@@ -161,9 +165,9 @@ enum WidgetFiles {
   /// widget shows that session as stopped already. Keyed by the session, not
   /// the task: a stop still waiting (deferred for another company) must not
   /// mark a later, restarted session of the same task as stopped.
-  static func pendingStops() -> [String: Int64] {
+  static func pendingStops(in dir: URL? = commandsURL) -> [String: Int64] {
     var out: [String: Int64] = [:]
-    for entry in commands() {
+    for entry in commands(in: dir) {
       guard
         let data = entry["json"]?.data(using: .utf8),
         let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
@@ -181,11 +185,11 @@ enum WidgetFiles {
   }
 
   static func stopKey(_ taskId: String, _ runningSince: Date) -> String {
-    stopKey(taskId, Int64((runningSince.timeIntervalSince1970 * 1000).rounded()))
+    stopKey(taskId, WidgetJSON.ms(runningSince))
   }
 
-  static func deleteCommand(_ fileId: String) {
-    guard isCommandName(fileId), let dir = commandsURL else { return }
+  static func deleteCommand(_ fileId: String, in dir: URL? = commandsURL) {
+    guard isCommandName(fileId), let dir else { return }
     try? FileManager.default.removeItem(at: dir.appendingPathComponent(fileId))
   }
 

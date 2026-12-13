@@ -68,7 +68,9 @@ struct SnapshotProvider: AppIntentTimelineProvider {
 @available(iOS 17.0, macOS 14.0, *)
 struct SnapshotWidgetView: View {
   var entry: SnapshotEntry
-  @Environment(\.widgetFamily) private var family
+  @Environment(\.widgetFamily) private var systemFamily
+  @Environment(\.drawnFamily) private var drawnFamily
+  private var family: WidgetFamily { drawnFamily ?? systemFamily }
   @Environment(\.colorScheme) private var scheme
 
   var body: some View {
