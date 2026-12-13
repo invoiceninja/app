@@ -147,6 +147,59 @@ The design put every check in the relay; they are split so that each rule has on
 - **The drain (D2)**: a queued command schedules `WatchDrainJob`, an expedited job (Android 12+; an ordinary job due at once below, or out of quota), because a Data Layer listener may not start a foreground service. It borrows the app's one engine (`AppEngine.beginDrain`, `--timer-drain`), asks `drainCommands` once Dart answers (40 s boot budget), and sends the reply as `/timer/drain`. A command arriving while it runs never schedules it again — JobScheduler would stop it, engine and all, mid-drain — it drains once more instead (`WatchDrainGate`).
 - **The Wear app must** use the same package name and signing key (the Data Layer connects only those), turn off bridging of the phone's timer notification (`BridgingManager`, D9), and ship as a Wear module in the same Play listing (`standalone=false`).
 
+## The Wear OS app is its own Gradle build in wear/, store only, with the phone app's id and key
+
+**`wear/` is a separate Gradle build (Compose for Wear OS, Wear OS 4 / API 33+, `standalone=false`) that `android/settings.gradle.kts` never includes, so the phone APK, its AAB and the F-Droid build are untouched; it has the phone app's application id (`com.invoiceninja.admin`) and signs with the phone's key (`android/key.properties`, debug key without it), because the Data Layer connects only those; `prepare_foss.sh` deletes it, since the Data Layer is Play services.** → `docs/fdroid.md`
+
+```
+wear/src/main/kotlin/com/invoiceninja/admin/wear/
+  contract/   Projection (lenient decode, TooNew, Junk), Commands (CommandBuilder), Durations ("1h 24m")
+  model/      WristModel.reduce (projection + taps not yet caught up -> WristState), WristTaps (every tap
+              as its command and what it shows), WristAction (persisted, with its delivery and results),
+              FaceModel (complications), NextChange (the one alarm), Words (the phone's words + English)
+  Wrist.kt    the coordinator: projection / drain / reply in, taps out in tap order, surfaces refreshed
+  link/       PhoneLink (Data Layer), WatchListenerService (/timer/state, /timer/drain, /timer/reply,
+              the phone's capability), RemotePhone (Open on phone, Play's listing)
+  ui/         the screens (one scrolling root per state), the ninja (NinjaPainter: the status icon's
+              geometry from tools/android_status_icon/), haptics, the pickers
+  tile/       TimerTile (protolayout-material3), TileClicks (load actions -> the same taps)
+  complication/ SHORT_TEXT, RANGED_VALUE, LONG_TEXT, SMALL_IMAGE
+  notify/     the Ongoing Activity, Still on it?, Not recorded, WristSurfaces (tile, faces, alarm)
+```
+
+- **A tap goes out twice and is taken once.** Every command is kept first (`WristStore`, tap order), then handed to the Data Layer as an urgent DataItem `/timer/cmd/<id>`, which survives this app dying and is delivered whenever the phone is next connected, and, when a phone with the app is reachable, also sent as a `/timer/cmd` message for the verdict at once. The relay remembers ids, so the second copy is answered `queued` as a `duplicate`. Nothing is sent while the projection says signed out, another user, or a newer contract; `wrongUser` and `notWritten` put the tap back to unsent, any other refusal is final and becomes a Not recorded notice.
+- **What shows until the phone answers** is the projection overlaid with every tap it hasn't caught up with (`WristModel`): a start runs from its tap (or the booking's start), a stop shows stopped with its stamped card, a refused one comes off at once. A tap is caught up when a projection lists every one of its results (the drain's reply answers sooner but carries no projection, so it never takes a timer off the screen). A result is matched by the command's id, a batch member's id, or the batch's own id (`unreadable`).
+- **Where the time is**: not yet on the phone → "Waiting for phone" (and "N changes waiting for phone" on the root); queued → the phone's "Syncing…"; applied but not `saved` → "On phone · syncs online"; `saved` → "Saved to Invoice Ninja".
+- **Cancel and Wrong task?** exist only for a start this watch made, in its first 10 s (30 s with TalkBack), well inside the phone's 35 s; Undo only within its 15 minutes and from 800 ms after the Stop (the app's edge button and the tile alike).
+- **The watch posts its own notifications** (D9, D11): the running timer as an Ongoing Activity, Still on it? at `stillOnItAt` (Stop now · bills…, Keep going), and a refused command's Not recorded with Open on phone and the failure haptic. They name a task only with `faceNames`. The app turns bridging of the phone app's notifications off (`BridgingManager`), since the phone's are all its timer's.
+- **Stored on the watch**: the last projection, the taps and a few flags, in credential-encrypted storage. Names and recents are dropped after 7 days without word from the phone; another user's taps are dropped and their DataItems taken back; a signed-out phone keeps the same user's unsent taps.
+- **Opening the app sends a look every time** (the phone counts a watch that looks as alive) and reads the newest `/timer/state` the Data Layer holds, in case an event was missed.
+- **The tile** follows the app's names rule (names unless App Lock): the running session is a dynamic expression the renderer counts itself; its buttons are load actions turned into the same taps (`TileClicks`), each checked against the state at the tap. **Complications** hide names unless `faceNames`; Wear has no Always-On variant of complication text, so a face with Show names keeps the name in Always-On (images do have one). **Ambient**: minutes only, outlined numerals, no names, a still ninja, shifted for burn-in.
+- **Not on Wear in v1**: the tap cast's salute (Apple only), Double Tap, the Stop timer App Intent, voice. The phone's own Device Settings rows and one-time tip for a Wear watch are phone work, not in this build.
+
+Local runs (outputs in `build/wear`, never in the tree):
+
+```
+gradle -p wear testDebugUnitTest            # JVM + Robolectric; screens rendered to build/wear/renders/*.png
+gradle -p wear assembleRelease bundleRelease # R8, debug-signed without android/key.properties
+tools/check_wear_launch.sh build/wear/outputs/apk/release/invoice-ninja-wear-release.apk  # a Wear emulator attached
+```
+
+With no phone paired (any emulator), the debug build's `DebugBridgeReceiver` (`wear/src/debug`, never in a release) stands in for the phone: `adb shell am broadcast -n com.invoiceninja.admin/com.invoiceninja.admin.wear.DebugBridgeReceiver --es state64 "$(base64 < projection.json)"` delivers a projection (`reply64`, `drain64` a verdict or a drain's reply; `--ez dump true` logs the taps under `WristDebug`). Fixture times are October 2026: shift them to now first.
+
+- **The app reads the frame through a State, never a value captured in the nav graph**: the graph keeps the lambdas it was first built with, and a captured state left the app on its first screen on a device (Robolectric didn't show it).
+- **The manifest declares `uses-library com.google.android.wearable` (not required)**: ambient mode reads the watch's shared library and threw at the activity's start without it.
+
+`wear/` commits no wrapper jar (as `android/`): use Gradle 9.5.0, or run `gradle wrapper --gradle-version 9.5.0` in `wear/` once (the wrapper files are ignored).
+
+## Publishing the Wear OS app waits for its switch
+
+**The Wear bundle goes to the same Play listing's Wear OS form factor from `playstore.yml`'s `deploy-wear` job, after the phone's bundle, only when the repo variable `WEAR_PLAY_ENABLED` is `'true'`; off, the job is skipped and Deploy to all is unaffected.**
+
+- Its versionCode is `1000000 +` the pubspec build number (5.1.44+47 → 1000047), so it never collides with the phone bundle's; its versionName is the phone's.
+- It goes to the dispatch's track with Play's form-factor prefix: `wear:production`, `wear:beta`, `wear:alpha`, `wear:internal`, with the same rollout and What's new.
+- **For Hillel, once**: in the Play Console, Invoice Ninja → Test and release → Advanced settings → Form factors → **Add form factor → Wear OS**, then accept the Wear OS guidelines and add the Wear screenshots (round 384×384 or larger, from a Wear emulator; `build/wear/renders/*.png` show what each screen looks like). Publish the first Wear release to the Wear OS **internal** track (dispatch Deploy to Google Play with track `internal` and the variable on), install it from Play on a watch paired with a phone running the same release, then set the repository variable **`WEAR_PLAY_ENABLED` = `true`** (Settings → Secrets and variables → Actions → Variables) so every Deploy to all carries it. Play reviews Wear OS apps separately; the first review can take longer than the phone's.
+
 ## What each watch must do
 
 - Decode the projection leniently (every field optional), check `v`, and treat a missing projection, `signedIn: false` or a different `userId` as signed out.
@@ -218,9 +271,13 @@ All three are added by `tools/add_watch_app_target.rb` (idempotent; rerun it aft
 | The iPhone's reminder policy and the watch app's presence changes | `tools/widget_snapshot_contract.swift` | apple-ios |
 | The Data Layer paths and payload decoding | `packages/store_services/android/src/test/.../WearPathsTest.kt` | build-android (store) |
 | The receiver in a cold process (junk and signed-out commands, each proven by the relay's own `Watch command <reason>` line; fails on CI without root), the listener after R8 | `tools/check_android_launch.sh` step 3b | android-smoke |
-| No Wearable library in the F-Droid build | the FOSS classpath grep (`com.google.android.gms`), the deleted plugin folder | build-android-foss |
+| No Wearable library in the F-Droid build | the FOSS classpath grep (`com.google.android.gms`), the deleted plugin folder and `wear/` | build-android-foss |
+| The Wear app: the projection decode (the golden fixtures, junk, random bytes), every command it builds queued by the phone's own `WatchRelayCheck` (compiled into its tests), the reducer (starts, stops, refusals and their span, batches, Undo, Change end time, Wrong task?, Keep going, midnight, other users, pruning, 7 days of silence), the offline queue and its sending, durations, presets, the tile's layout and taps (Undo's 800 ms), the complications, the ninja | `wear/src/test/...` (`gradle -p wear testDebugUnitTest`) | build-wear |
+| Every Wear screen and state rendered on a round watch (what it says, TalkBack's labels, its taps) | `wear/src/test/.../ui/WearScreensTest.kt` → `build/wear/renders` (artifact `wear-renders`) | build-wear |
+| The Wear release build (R8) starting cold, home and back, its tile added and shown, cold again: no crash, ANR or R8 symptom | `tools/check_wear_launch.sh` | wear-smoke (API 33 Wear emulator) |
+| The Wear app stays out of the phone and F-Droid builds | `test/lint/store_sdk_boundary_test.dart` | unit-tests |
 
-Needs a device (the design's spikes): WatchConnectivity delivery and order on reconnect, the iPhone drain from a watch wake (spike 1), the expedited job's latency and quota and Data Layer delivery after reconnect (spike 7), `BridgingManager`, and everything on the watches themselves: Double Tap, the haptics, Always-On, complications on a real face (spike 17), the Smart Stack relevance against the mirrored Live Activity (spike 16), Siri and the Action button, and the watchOS 26 Control.
+Needs a device (the design's spikes): WatchConnectivity delivery and order on reconnect, the iPhone drain from a watch wake (spike 1), the expedited job's latency and quota and Data Layer delivery after reconnect (spike 7), `BridgingManager`, and everything on the watches themselves. For Apple Watch: Double Tap, the haptics, Always-On, complications on a real face (spike 17), the Smart Stack relevance against the mirrored Live Activity (spike 16), Siri and the Action button, and the watchOS 26 Control. For Wear: a watch paired with a phone (the Data Layer between the two apps, a command's round trip and its verdict, the look, the capability), the tile's dynamic clock and 800 ms debounce on Wear OS 4 (spike 8), the Ongoing Activity on Pixel and Galaxy faces, the haptic primitives, the rotary bezel, and ambient on a real screen.
 
 ## The contract changes since the first freeze are additive
 
