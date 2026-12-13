@@ -132,6 +132,10 @@ class WearScreensTest {
         override fun booked(task: RecentTask, from: TimerView?) {
           calls += "open booked ${task.taskId}"
         }
+
+        override fun noticesSeen(actionIds: Set<String>) {
+          calls += "seen ${actionIds.size}"
+        }
       }
 
   private fun projection(edit: JSONObject.() -> Unit = {}): Projection {
@@ -404,6 +408,28 @@ class WearScreensTest {
     compose.onNodeWithText("Keep going").performClick()
     compose.onNodeWithContentDescription("Stop now · bills 6h 2m").performClick()
     assertEquals(listOf("keep", "stop t1"), calls)
+  }
+
+  @Test
+  fun notRecordedInTheApp() {
+    // Notifications off: the refused start is said in the app until read.
+    val p = projection(::english)
+    val s = state(p) as WristState.Ready
+    val start = taps.start("u1", NOW - 600_000, (s.starts[1] as StartRow.Plain).recent)
+    val refused =
+        start.copy(
+            results =
+                mapOf(
+                    start.id to
+                        com.invoiceninja.admin.wear.contract.CommandResult(
+                            start.id, "quickStart", "refused", "changed", NOW, "co1", "t2", NOW - 600_000, null, null, null, NOW,
+                        ),
+                ),
+        )
+    show("not_recorded", Frame(state(p, listOf(refused)), NOW))
+    compose.onNodeWithText("Not recorded").assertExists()
+    compose.onNodeWithText("Done").performClick()
+    assertEquals(listOf("seen 1"), calls)
   }
 
   @Test

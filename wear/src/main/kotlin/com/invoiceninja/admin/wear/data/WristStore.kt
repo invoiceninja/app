@@ -53,6 +53,11 @@ class WristStore(context: Context) {
     get() = prefs.getString(KEY_STILL_ON_IT, null)
     set(value) = prefs.edit().putString(KEY_STILL_ON_IT, value).apply()
 
+  /** The last tile click handled: the host reports it again on later requests. */
+  var lastTileClick: String?
+    get() = prefs.getString(KEY_TILE_CLICK, null)
+    set(value) = prefs.edit().putString(KEY_TILE_CLICK, value).apply()
+
   var actions: List<WristAction>
     get() {
       val text = prefs.getString(KEY_ACTIONS, null) ?: return emptyList()
@@ -91,5 +96,6 @@ class WristStore(context: Context) {
     private const val KEY_FIRST_RUN = "firstRunDone"
     private const val KEY_STILL_ON_IT = "stillOnItPosted"
     private const val KEY_ACTIONS = "actions"
+    private const val KEY_TILE_CLICK = "lastTileClick"
   }
 }

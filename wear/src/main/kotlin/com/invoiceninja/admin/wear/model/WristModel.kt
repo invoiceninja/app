@@ -102,31 +102,13 @@ object WristModel {
                         canStop = true,
                         inForm = false,
                         stillOnItAt = block?.stillOnItAfter?.let { effect.runningSince + it * 1000 },
-                        wristStart =
-                            WristStart(
-                                actionId = action.id,
-                                at = action.at,
-                                answer = effect.answer,
-                                bookedStart = effect.booking?.start,
-                                bookedEnd = effect.booking?.end,
-                                where = where(action, effect.commandId),
-                            ),
+                        wristStart = wristStart(action, effect),
                     ),
                 )
               } else if (running[index].wristStart == null && running[index].runningSince == effect.runningSince) {
                 // The phone shows it already, from this very start.
                 running[index] =
-                    running[index].copy(
-                        wristStart =
-                            WristStart(
-                                action.id,
-                                action.at,
-                                effect.answer,
-                                effect.booking?.start,
-                                effect.booking?.end,
-                                where(action, effect.commandId),
-                            ),
-                    )
+                    running[index].copy(wristStart = wristStart(action, effect))
               }
           is Effect.Stop ->
               if (index >= 0) {
@@ -166,6 +148,22 @@ object WristModel {
       }
     }
 
+    // This watch's start keeps its Wrong task? / Cancel for its window even
+    // once the phone's projection shows it, so the edge never turns into Stop
+    // under the finger (the phone answers in seconds).
+    for (action in mine) {
+      if (now - action.at !in 0 until NextChange.WRONG_TASK_TALKBACK_MS || action.delivery == Delivery.REFUSED) continue
+      for (effect in action.effects.filterIsInstance<Effect.Start>()) {
+        val result = action.resultFor(effect.commandId)
+        if (result?.refused == true) continue
+        val i = running.indexOfFirst { it.companyId == effect.task.companyId && it.taskId == effect.task.taskId }
+        if (i < 0 || running[i].wristStart != null) continue
+        val since = running[i].runningSince
+        if (since != effect.runningSince && since != result?.runningSince) continue
+        running[i] = running[i].copy(wristStart = wristStart(action, effect))
+      }
+    }
+
     // Today: finished today, plus each running timer's share since midnight.
     val today = LocalDate.now(Clock(now, zone)).toString()
     val done = if (block?.day == today) block.todayDone else 0L
@@ -196,7 +194,11 @@ object WristModel {
         stopped = stopped(mine, runningTasks, now),
         starts = starts,
         todaySeconds = todaySeconds,
-        waiting = mine.count { it.delivery == Delivery.UNSENT || it.delivery == Delivery.SENT },
+        // Not yet on the phone: no verdict, no result, no projection showing it.
+        waiting =
+            mine.count {
+              (it.delivery == Delivery.UNSENT || it.delivery == Delivery.SENT) && !it.caughtUp && it.results.isEmpty()
+            },
         asOf = asOf,
         stillOnItAfter = block?.stillOnItAfter,
         notices = notices(mine, projection, now),
@@ -272,7 +274,9 @@ object WristModel {
     val out = mutableListOf<Notice>()
     for (action in actions) {
       if (action.notified) continue
-      for (effect in action.effects) {
+      // Start first: a refused switch is one notice, as the start it didn't make.
+      for (effect in action.effects.sortedBy { it !is Effect.Start }) {
+        if (out.any { it.actionId == action.id && it.commandId == effect.commandId }) continue
         val result = action.resultFor(effect.commandId)
         val envelopeRefused = action.delivery == Delivery.REFUSED
         if (result?.refused != true && !envelopeRefused) continue
@@ -327,6 +331,17 @@ object WristModel {
 
   private val REASONS = setOf("changed", "expired", "not_allowed", "booking", "missing", "unreadable")
 
+  private fun wristStart(action: WristAction, effect: Effect.Start) =
+      WristStart(
+          actionId = action.id,
+          at = action.at,
+          answer = effect.answer,
+          bookedStart = effect.booking?.start,
+          bookedEnd = effect.booking?.end,
+          where = where(action, effect.commandId),
+          from = effect.runningSince,
+      )
+
   /** Where [commandId]'s time is. */
   fun where(action: WristAction, commandId: String): Where {
     val result = action.resultFor(commandId)
@@ -356,8 +371,11 @@ object WristModel {
     return prune(
         actions.map { a ->
           val results = a.results + a.resultIds.mapNotNull { byId[it] }.associateBy { it.id }
+          // `waiting` (another company's, applied once it is active) isn't
+          // in the projection yet: the tap keeps showing until it is.
+          fun settled(id: String) = byId[id]?.let { it.outcome != CommandResult.OUTCOME_WAITING } == true
           val caughtUp =
-              a.caughtUp || a.id in byId || (a.memberIds.isNotEmpty() && a.memberIds.all { it in byId })
+              a.caughtUp || settled(a.id) || (a.memberIds.isNotEmpty() && a.memberIds.all(::settled))
           a.copy(results = results, caughtUp = caughtUp)
         },
         projection,

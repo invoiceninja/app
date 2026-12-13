@@ -68,7 +68,7 @@ class CommandsContractTest {
     val stopped =
         (WristModel.reduce(Fixtures.projection(), false, PhoneStatus.PRESENT, listOf(stop), NOW, zone) as WristState.Ready)
             .stopped!!
-    val undo = JSONObject(taps.undoStop(s.userId, at, stopped) { com.invoiceninja.admin.wear.model.TimerInfo() }.payload)
+    val undo = JSONObject(taps.undoStop(s.userId, at, stopped) { com.invoiceninja.admin.wear.model.TimerInfo() }.single().payload)
     assertQueued(undo.toString(), at)
     assertEquals("undoStop", undo.getString("kind"))
     assertEquals(NOW - 60_000, undo.getLong("stoppedAt"))

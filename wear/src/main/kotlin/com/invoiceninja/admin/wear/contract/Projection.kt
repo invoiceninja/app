@@ -156,6 +156,27 @@ object ProjectionCodec {
     }
   }
 
+  /**
+   * [text] with every name and the recents taken out (seven days without the
+   * phone), for the watch's storage; null when it isn't a projection.
+   */
+  fun forgetNames(text: String): String? =
+      try {
+        val o = JSONObject(text)
+        o.put("names", false).put("faceNames", false)
+        o.optJSONObject("timer")?.let { t ->
+          t.put("recent", JSONArray())
+          t.optJSONArray("timers")?.let { timers ->
+            for (i in 0 until timers.length()) {
+              timers.optJSONObject(i)?.put("title", "")?.put("client", "")?.put("project", "")
+            }
+          }
+        }
+        o.toString()
+      } catch (e: Exception) {
+        null
+      }
+
   fun decodeDrain(text: String?): DrainReply? {
     if (text == null || text.isEmpty() || text.length > STATE_MAX_BYTES) return null
     return try {

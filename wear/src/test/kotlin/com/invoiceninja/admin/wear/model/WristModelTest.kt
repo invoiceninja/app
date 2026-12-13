@@ -208,7 +208,7 @@ class WristModelTest {
     val stop = taps.stop("u1", NOW - 5000, s.single!!)
     val stopped = ready(listOf(stop)).stopped!!
     val undo = taps.undoStop("u1", NOW - 1000, stopped) { TimerInfo("Homepage hero redesign", workedSoFar = 7800, estimate = 10800) }
-    val after = ready(listOf(stop, undo))
+    val after = ready(listOf(stop) + undo)
     assertEquals(1791972000000L, after.single!!.runningSince)
     assertNull(after.stopped)
     // Today counts the session once, running, not also as done.

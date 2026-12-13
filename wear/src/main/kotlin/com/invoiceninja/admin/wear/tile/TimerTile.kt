@@ -95,9 +95,9 @@ class TimerTile(private val context: Context) {
         },
         bottomSlot = {
           if (firstSeconds) {
-            edge(context.getString(R.string.cancel), TileClicks.cancel(timer), stop = true)
+            edge(context.getString(R.string.cancel), TileClicks.cancel(timer, now), stop = true)
           } else if (timer.canStop) {
-            edge(state.words["stop"], TileClicks.stop(timer), stop = true)
+            edge(state.words["stop"], TileClicks.stop(timer, now), stop = true)
           } else {
             edge(context.getString(R.string.open_on_phone), null, stop = false)
           }
@@ -130,14 +130,14 @@ class TimerTile(private val context: Context) {
               clock(timer.runningSince, now, AMBER),
               line(texts.since(timer.runningSince, now), Typography.BODY_SMALL, MUTED, 1),
               button(
-                  onClick = TileClicks.keepGoing(timer),
+                  onClick = TileClicks.keepGoing(timer, now),
                   labelContent = { text(LayoutString(state.words["timer_keep_going"])) },
                   width = DimensionBuilders.expand(),
                   colors = with(ButtonDefaults) { filledTonalButtonColors() },
               ),
           )
         },
-        bottomSlot = { edge(state.words["timer_stop_now"], TileClicks.stop(timer), stop = true) },
+        bottomSlot = { edge(state.words["timer_stop_now"], TileClicks.stop(timer, now), stop = true) },
     )
   }
 
@@ -149,7 +149,7 @@ class TimerTile(private val context: Context) {
       val armed = now >= stopped.undoArmedAt
       contents +=
           button(
-              onClick = if (armed) TileClicks.undo(stopped) else TileClicks.refresh(),
+              onClick = if (armed) TileClicks.undo(stopped, now) else TileClicks.refresh(now),
               labelContent = { text(LayoutString(state.words["timer_undo_stop"])) },
               secondaryLabelContent = {
                 text(
@@ -188,8 +188,8 @@ class TimerTile(private val context: Context) {
           }
       val onClick =
           when (row) {
-            is StartRow.Plain -> TileClicks.start(row.recent)
-            is StartRow.ResumeLast -> if (row.startable) TileClicks.start(row.recent) else openApp()
+            is StartRow.Plain -> TileClicks.start(row.recent, now)
+            is StartRow.ResumeLast -> if (row.startable) TileClicks.start(row.recent, now) else openApp()
             else -> openApp()
           }
       contents +=
