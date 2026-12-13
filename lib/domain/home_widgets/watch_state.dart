@@ -76,6 +76,7 @@ const List<String> kWatchStringKeys = [
   'watch_not_recorded_not_allowed',
   'watch_not_recorded_booking',
   'watch_not_recorded_missing',
+  'watch_not_recorded_unreadable',
 ];
 
 /// What became of a watch command on the phone.
@@ -111,7 +112,12 @@ enum WatchRefusal {
   booking('booking'),
 
   /// The task isn't on the phone (deleted, or another user's).
-  missing('missing');
+  missing('missing'),
+
+  /// The relay took it but the app couldn't read it (a field missing or
+  /// mistyped): a watch that doesn't follow this contract. Keyed by the
+  /// command's (or batch's) own id.
+  unreadable('unreadable');
 
   const WatchRefusal(this.wire);
   final String wire;
@@ -139,6 +145,7 @@ class WatchCommandResult {
     this.to,
     this.runningSince,
     this.handledAt,
+    this.priorStop,
   });
 
   /// The command's id (a batch's member's, for one in a batch).
@@ -169,6 +176,11 @@ class WatchCommandResult {
   /// When the phone handled it; results go [kWatchResultKeep] after.
   final DateTime? handledAt;
 
+  /// An applied start that resumed a rounded entry: that entry's stop before
+  /// the resume, which a Cancel puts back. The phone's own; a watch may
+  /// ignore it.
+  final DateTime? priorStop;
+
   Map<String, Object?> toJson({bool? saved}) => {
     'id': id,
     'kind': kind,
@@ -182,6 +194,7 @@ class WatchCommandResult {
     if (runningSince != null)
       'runningSince': runningSince!.millisecondsSinceEpoch,
     if (handledAt != null) 'handledAt': handledAt!.millisecondsSinceEpoch,
+    if (priorStop != null) 'priorStop': priorStop!.millisecondsSinceEpoch,
     if (saved != null) 'saved': saved,
   };
 
@@ -216,6 +229,7 @@ class WatchCommandResult {
       to: ms('to'),
       runningSince: ms('runningSince'),
       handledAt: ms('handledAt'),
+      priorStop: ms('priorStop'),
     );
   }
 }

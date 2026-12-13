@@ -30,10 +30,14 @@ void main() {
     expect(c.fromWatch, isTrue);
   });
 
+  // Clamped, never dropped (review fix 5): a relay clamps a tap from a watch
+  // clock ahead of the phone's, and a stopAt then lands after it.
   test('"Stopped at…" and "Switched at…" never look ahead of the tap', () {
     expect(
-      WidgetCommand.tryParse(base('stop', {...timer, 'stopAt': at + 1})),
-      isNull,
+      WidgetCommand.tryParse(
+        base('stop', {...timer, 'stopAt': at + 40000}),
+      )!.stopAt,
+      ms(at),
     );
     expect(
       WidgetCommand.tryParse(
@@ -42,8 +46,29 @@ void main() {
           'to': {'companyId': 'co1', 'taskId': 't2'},
           'switchAt': at + 1,
         }),
-      ),
+      )!.startsAt,
+      ms(at),
+    );
+  });
+
+  test("a watch's command it can't read is still an answerable one", () {
+    final raw = base('stop', {'source': 'watch'});
+    expect(WidgetCommand.tryParse(raw), isNull);
+    final c = WidgetCommand.read(raw, 'c1.json')!;
+    expect(c.kind, WidgetCommandKind.unreadable);
+    expect(c.id, 'c1');
+    expect(c.sentKind, 'stop');
+    expect(c.fromWatch, isTrue);
+    expect(WidgetCommand.read({'v': 1, 'source': 'watch'}, 'x.json'), isNull);
+    expect(
+      WidgetCommand.read(base('stop'), 'c1.json'),
       isNull,
+      reason: "not the watch's: dropped as before",
+    );
+    expect(
+      WidgetCommand.tryParse({...base('stop', timer), 'kind': ''}),
+      isNull,
+      reason: 'the internal kind is never on the wire',
     );
   });
 

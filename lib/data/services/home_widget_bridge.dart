@@ -209,7 +209,12 @@ class HomeWidgetBridge {
       } on FormatException {
         decoded = null;
       }
-      out.add((fileId: fileId, command: WidgetCommand.tryParse(decoded)));
+      out.add((
+        fileId: fileId,
+        // A watch's command the app can't read is still answered
+        // (docs/watch-apps.md): refused, by its id.
+        command: WidgetCommand.read(decoded, fileId),
+      ));
     }
     return out;
   }

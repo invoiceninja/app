@@ -49,7 +49,8 @@
     "watch_not_recorded_expired": "T:watch_not_recorded_expired",
     "watch_not_recorded_not_allowed": "T:watch_not_recorded_not_allowed",
     "watch_not_recorded_booking": "T:watch_not_recorded_booking",
-    "watch_not_recorded_missing": "T:watch_not_recorded_missing"
+    "watch_not_recorded_missing": "T:watch_not_recorded_missing",
+    "watch_not_recorded_unreadable": "T:watch_not_recorded_unreadable"
   },
   "timer": {
     "v": 1,

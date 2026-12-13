@@ -173,8 +173,10 @@ WidgetCommand _undo({DateTime? at, DateTime? stoppedAt}) => WidgetCommand(
   companyId: 'co1',
   taskId: 't1',
   runningSince: _start,
-  stoppedAt: stoppedAt ?? _tap,
-  at: at ?? _tap.add(const Duration(minutes: 2)),
+  // Inside the Undo window of the rig's clock: one applied later than 15
+  // minutes after its stop is refused.
+  stoppedAt: stoppedAt ?? _now.subtract(const Duration(minutes: 3)),
+  at: at ?? _now.subtract(const Duration(minutes: 1)),
 );
 
 WidgetCommand _keepGoing() => WidgetCommand(
@@ -356,7 +358,7 @@ void main() {
     test('later than the stopped card lives is discarded', () async {
       final rig = _Rig();
       rig.bridge.files['f'] = _json(
-        _undo(at: _tap.add(const Duration(minutes: 16))),
+        _undo(stoppedAt: _tap, at: _tap.add(const Duration(minutes: 16))),
       );
       await rig.commands.run();
       expect(rig.reopens, isEmpty);

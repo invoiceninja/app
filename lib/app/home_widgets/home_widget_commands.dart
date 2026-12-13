@@ -73,8 +73,19 @@ typedef CancelStartTimer =
       required DateTime runningSince,
       DateTime? bookedStart,
       DateTime? bookedEnd,
+      DateTime? startedAt,
+      DateTime? restoreStop,
       required bool Function(Task task) only,
     });
+
+/// A task's last time entry, read around a watch's start: before it (a
+/// stopped entry the start may resume) and after it (where it runs from).
+typedef TaskLastEntry = ({DateTime? start, DateTime? stop});
+
+/// How long after its start a watch's Cancel (or Wrong task?) may take it
+/// back: the watch offers it 10 s, 30 s with a screen reader (D12), plus a
+/// little for the two taps' own clocks.
+const Duration kWatchCancelWindow = Duration(seconds: 35);
 
 /// Stops a timer for a widget command. `TaskRepository.stopRunningTimer` in
 /// the app; a fake in tests.
@@ -226,7 +237,7 @@ class HomeWidgetCommands {
     this.onHandled,
     this.answerStart,
     this.cancelStart,
-    this.runningStart,
+    this.lastEntry,
     this.watchOffers,
     this.watchResults,
     this.recordWatchResults,
@@ -239,11 +250,12 @@ class HomeWidgetCommands {
   /// A watch's Cancel (and Wrong task?'s first half); null keeps it waiting.
   final CancelStartTimer? cancelStart;
 
-  /// The running entry's start of a task, read after a watch's start: a
-  /// resume of a rounded entry starts earlier than the tap, and the watch's
-  /// later commands about that timer still carry the tap.
-  final Future<DateTime?> Function(String companyId, String taskId)?
-  runningStart;
+  /// The task's last entry, read before and after a watch's start: a resume
+  /// of a rounded entry starts earlier than the tap (the watch's later
+  /// commands about that timer still carry the tap), and a Cancel of it puts
+  /// back the stop it had.
+  final Future<TaskLastEntry?> Function(String companyId, String taskId)?
+  lastEntry;
 
   /// Every start the phone offered the wrist, kept to check a watch's start
   /// against (`DevicePrefKeys.timerWatchOffers`). Null checks nothing (a
@@ -430,6 +442,7 @@ class HomeWidgetCommands {
   /// set by [_applyOne] for the watch's result. Passes run one at a time.
   WatchRefusal? _reason;
   DateTime? _started;
+  DateTime? _priorStop;
 
   /// Set when [_applyOne] skipped a command it applied earlier this run: no
   /// result is reported over the one it already has.
@@ -472,6 +485,7 @@ class HomeWidgetCommands {
   ) async {
     _reason = null;
     _started = null;
+    _priorStop = null;
     _repeat = false;
     final outcome = await _applyOne(s, command);
     if (command.fromWatch && !_repeat) {
@@ -537,7 +551,9 @@ class HomeWidgetCommands {
     }
     return WatchCommandResult(
       id: command.id,
-      kind: command.kind.wire,
+      kind: command.kind == WidgetCommandKind.unreadable
+          ? command.sentKind
+          : command.kind.wire,
       outcome: kind,
       reason: reason,
       at: command.at,
@@ -546,6 +562,7 @@ class HomeWidgetCommands {
       from: isStart && kind == WatchOutcome.applied ? startFrom : from,
       to: to,
       runningSince: isStart && kind == WatchOutcome.applied ? _started : null,
+      priorStop: isStart && kind == WatchOutcome.applied ? _priorStop : null,
       handledAt: _now(),
     );
   }
@@ -573,11 +590,40 @@ class HomeWidgetCommands {
     return since;
   }
 
+  /// The results of this watch's starts of [command]'s task that began at its
+  /// `runningSince` (the tap, or a kept booked start), newest first.
+  Iterable<WatchCommandResult> _startsOf(WidgetCommand command) {
+    final since = command.runningSince;
+    if (since == null) return const [];
+    int secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    return [..._passResults.reversed, ...?watchResults?.call()].where(
+      (r) =>
+          (r.kind == WidgetCommandKind.quickStart.wire ||
+              r.kind == WidgetCommandKind.switchTo.wire) &&
+          r.companyId == command.companyId &&
+          r.taskId == command.taskId &&
+          r.from != null &&
+          secs(r.from!) == secs(since),
+    );
+  }
+
+  /// The applied start [command] (a cancelStart) takes back, or null.
+  WatchCommandResult? _watchStart(WidgetCommand command) => _startsOf(
+    command,
+  ).where((r) => r.outcome == WatchOutcome.applied).firstOrNull;
+
+  bool _watchStartRefused(WidgetCommand command) =>
+      _startsOf(command).any((r) => r.outcome == WatchOutcome.refused);
+
   Future<WidgetCommandOutcome> _applyOne(
     AuthSession s,
     WidgetCommand command,
   ) async {
     if (command.userId != s.userId) return WidgetCommandOutcome.discarded;
+    if (command.kind == WidgetCommandKind.unreadable) {
+      _reason = WatchRefusal.unreadable;
+      return WidgetCommandOutcome.discarded;
+    }
     final maxAge = switch (command.kind) {
       WidgetCommandKind.start => kWidgetStartMaxAge,
       // Its clock has run since the tap, but no longer than the snapshot it
@@ -677,7 +723,10 @@ class HomeWidgetCommands {
       case WidgetCommandKind.undoStop:
         // Only from the stopped card, which lives as long as the window: one
         // tapped later would bill the time since the stop as worked.
-        if (command.at.difference(command.stoppedAt!) > kTimerUndoWindow) {
+        // Nor applied later than that: one waiting days for its company
+        // would reopen a session days back.
+        if (command.at.difference(command.stoppedAt!) > kTimerUndoWindow ||
+            _now().difference(command.stoppedAt!) > kTimerUndoWindow) {
           _reason = WatchRefusal.expired;
           return WidgetCommandOutcome.discarded;
         }
@@ -708,14 +757,36 @@ class HomeWidgetCommands {
         _applied.add(command.id);
         return WidgetCommandOutcome.applied;
       case WidgetCommandKind.cancelStart:
+        // Only the watch's, only for a start this watch made (its applied
+        // result), and only in the seconds after it: a Cancel is "nothing
+        // is logged", never a way to delete a timer.
+        if (!command.fromWatch) return WidgetCommandOutcome.discarded;
+        final made = _watchStart(command);
+        if (made == null) {
+          _applied.add(command.id);
+          // Its start was refused: nothing to take back, and that refusal
+          // is already reported.
+          if (_watchStartRefused(command)) return WidgetCommandOutcome.skipped;
+          _reason = WatchRefusal.changed;
+          return WidgetCommandOutcome.refused;
+        }
+        if (command.at.difference(made.at) > kWatchCancelWindow) {
+          _applied.add(command.id);
+          _reason = WatchRefusal.expired;
+          return WidgetCommandOutcome.refused;
+        }
         final cancel = cancelStart;
         if (cancel == null) return WidgetCommandOutcome.deferred;
         final result = await cancel(
           companyId: command.companyId,
           taskId: command.taskId,
-          runningSince: since(command.runningSince!),
+          runningSince: made.runningSince ?? since(command.runningSince!),
           bookedStart: command.bookedStart,
           bookedEnd: command.bookedEnd,
+          // A start that resumed a rounded entry: that entry stops where it
+          // was, never removed.
+          startedAt: command.runningSince,
+          restoreStop: made.priorStop,
           only: canEdit,
         );
         _applied.add(command.id);
@@ -733,8 +804,9 @@ class HomeWidgetCommands {
           case TimerCancelResult.notRunning || TimerCancelResult.missing:
             return WidgetCommandOutcome.skipped;
         }
-      case WidgetCommandKind.batch:
-        // Nested batches are refused by the parser.
+      case WidgetCommandKind.batch || WidgetCommandKind.unreadable:
+        // Nested batches are refused by the parser; an unreadable command
+        // was answered above.
         return WidgetCommandOutcome.discarded;
     }
   }
@@ -754,6 +826,10 @@ class HomeWidgetCommands {
         return WidgetCommandOutcome.refused;
       }
     }
+    // The entry a start may resume, read first: a Cancel puts its stop back.
+    final before = command.fromWatch
+        ? await lastEntry?.call(command.companyId, command.taskId)
+        : null;
     final QuickStartResult result;
     final answer = command.answer;
     if (answer != null) {
@@ -782,10 +858,21 @@ class HomeWidgetCommands {
       case QuickStartResult.started:
         _touch(command.companyId, command.taskId);
         if (command.fromWatch) {
-          _started = await runningStart?.call(
+          final after = await lastEntry?.call(
             command.companyId,
             command.taskId,
           );
+          _started = after?.start;
+          final began = after?.start;
+          final was = before?.start;
+          int secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+          // Resumed: it runs from the earlier entry's start, not the tap.
+          if (began != null &&
+              was != null &&
+              secs(began) == secs(was) &&
+              secs(began) < secs(command.startsAt)) {
+            _priorStop = before?.stop;
+          }
         }
         return WidgetCommandOutcome.applied;
       case QuickStartResult.running:

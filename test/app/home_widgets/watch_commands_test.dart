@@ -25,7 +25,7 @@ class _FakeBridge extends HomeWidgetBridge {
   Future<List<({String fileId, WidgetCommand? command})>>
   takeCommands() async => [
     for (final e in files.entries)
-      (fileId: e.key, command: WidgetCommand.tryParse(e.value)),
+      (fileId: e.key, command: WidgetCommand.read(e.value, e.key)),
   ];
 
   @override
@@ -106,12 +106,26 @@ class _Rig {
   final List<({String taskId, DateTime stopAt, DateTime runningSince})> stops =
       [];
   final List<({String taskId, DateTime startAt, String? answer})> starts = [];
-  final List<({String taskId, DateTime runningSince, DateTime? bookedEnd})>
+  final List<
+    ({
+      String taskId,
+      DateTime runningSince,
+      DateTime? bookedEnd,
+      DateTime? startedAt,
+      DateTime? restoreStop,
+    })
+  >
   cancels = [];
   final List<WatchCommandResult> recorded = [];
   QuickStartResult startResult = QuickStartResult.started;
   TimerStopResult stopResult = TimerStopResult.stopped;
+
+  /// Where a start ran from, read after it.
   DateTime? runningSince;
+
+  /// The task's last entry before a start.
+  TaskLastEntry? lastBefore;
+  int _lastCalls = 0;
 
   late final commands = HomeWidgetCommands(
     bridge: bridge,
@@ -175,6 +189,8 @@ class _Rig {
           required DateTime runningSince,
           DateTime? bookedStart,
           DateTime? bookedEnd,
+          DateTime? startedAt,
+          DateTime? restoreStop,
           required bool Function(Task task) only,
         }) async {
           log.add('cancel $taskId');
@@ -182,11 +198,18 @@ class _Rig {
             taskId: taskId,
             runningSince: runningSince,
             bookedEnd: bookedEnd,
+            startedAt: startedAt,
+            restoreStop: restoreStop,
           ));
           return TimerCancelResult.cancelled;
         },
     keepGoing: (_) async => log.add('keepGoing'),
-    runningStart: (companyId, taskId) async => runningSince,
+    // Read before a start, then after it.
+    lastEntry: (companyId, taskId) async {
+      final first = _lastCalls.isEven;
+      _lastCalls++;
+      return first ? lastBefore : (start: runningSince, stop: null);
+    },
     watchOffers: () => _offers,
     watchResults: () => recorded,
     recordWatchResults: (results) async => recorded.addAll(results),
@@ -470,11 +493,134 @@ void main() {
     });
   });
 
+  // The independent review of the phone-side commits.
+  group('review fixes', () {
+    WidgetCommand cancel(String id, {DateTime? at, DateTime? since}) => _cmd(
+      id,
+      WidgetCommandKind.cancelStart,
+      taskId: 't2',
+      runningSince: since ?? _tap,
+      at: at ?? _tap.add(const Duration(seconds: 8)),
+    );
+
+    test('1: a Cancel of a start that resumed a rounded entry puts that '
+        'entry\'s stop back, never removes it', () async {
+      final rounded = DateTime.utc(2026, 10, 14, 11);
+      final stopped = DateTime.utc(2026, 10, 14, 11, 7);
+      final rig = _Rig()
+        ..lastBefore = (start: rounded, stop: stopped)
+        ..runningSince = rounded;
+      rig.queue(_cmd('r1', WidgetCommandKind.quickStart, taskId: 't2'));
+      rig.queue(cancel('r2'));
+      await rig.commands.run();
+      final c = rig.cancels.single;
+      expect(c.runningSince, rounded);
+      expect(c.startedAt, _tap);
+      expect(c.restoreStop, stopped);
+      expect(rig.result('r1').priorStop, stopped);
+    });
+
+    test('2: a Cancel past the first seconds after its start is refused, '
+        'nothing taken back', () async {
+      final rig = _Rig()..runningSince = _tap;
+      rig.queue(_cmd('r3', WidgetCommandKind.quickStart, taskId: 't2'));
+      rig.queue(cancel('r4', at: _tap.add(const Duration(minutes: 5))));
+      await rig.commands.run();
+      expect(rig.cancels, isEmpty);
+      expect(rig.result('r4').outcome, WatchOutcome.refused);
+      expect(rig.result('r4').reason, WatchRefusal.expired);
+    });
+
+    test('2: a Cancel of a start this watch never made is refused', () async {
+      final rig = _Rig();
+      rig.queue(cancel('r5', since: DateTime.utc(2026, 10, 14, 9)));
+      await rig.commands.run();
+      expect(rig.cancels, isEmpty);
+      expect(rig.result('r5').outcome, WatchOutcome.refused);
+    });
+
+    test('2: a cancelStart from anywhere but the watch is discarded', () async {
+      final rig = _Rig()..runningSince = _tap;
+      rig.queue(_cmd('r6', WidgetCommandKind.quickStart, taskId: 't2'));
+      rig.queue(
+        _cmd(
+          'r7',
+          WidgetCommandKind.cancelStart,
+          taskId: 't2',
+          runningSince: _tap,
+          at: _tap.add(const Duration(seconds: 2)),
+          source: '',
+        ),
+      );
+      await rig.commands.run();
+      expect(rig.cancels, isEmpty);
+    });
+
+    test('5: a command the relay took but the app can\'t read still gets a '
+        'result, keyed by its id', () async {
+      final rig = _Rig();
+      rig.bridge.files['u1'] = {
+        'v': 1,
+        'id': 'u1',
+        'kind': 'stop',
+        'userId': 'u1',
+        'source': 'watch',
+        'companyId': 'co1',
+        'taskId': 't1',
+        // No runningSince: the relay's envelope check passes it.
+        'at': _tap.millisecondsSinceEpoch,
+      };
+      await rig.commands.run();
+      final r = rig.result('u1');
+      expect(r.outcome, WatchOutcome.refused);
+      expect(r.reason, WatchRefusal.unreadable);
+      expect(r.kind, 'stop');
+      expect(rig.bridge.files, isEmpty);
+    });
+
+    test('5: a Stopped at… ahead of a tap the relay clamped is clamped too, '
+        'not dropped', () async {
+      final rig = _Rig();
+      rig.bridge.files['u2'] = {
+        'v': 1,
+        'id': 'u2',
+        'kind': 'stop',
+        'userId': 'u1',
+        'source': 'watch',
+        'companyId': 'co1',
+        'taskId': 't1',
+        'runningSince': _since.millisecondsSinceEpoch,
+        'stopAt': _tap.add(const Duration(seconds: 40)).millisecondsSinceEpoch,
+        'at': _tap.millisecondsSinceEpoch,
+      };
+      await rig.commands.run();
+      expect(rig.stops.single.stopAt, _tap);
+    });
+
+    test('6: an Undo Stop applied past its window (waiting days for its '
+        'company) is refused', () async {
+      final stoppedAt = _tap.subtract(const Duration(minutes: 1));
+      final rig = _Rig(now: _tap.add(const Duration(days: 2)));
+      rig.queue(
+        _cmd(
+          'r8',
+          WidgetCommandKind.undoStop,
+          runningSince: _since,
+          stoppedAt: stoppedAt,
+        ),
+      );
+      await rig.commands.run();
+      expect(rig.log, isEmpty);
+      expect(rig.result('r8').reason, WatchRefusal.expired);
+    });
+  });
+
   group('batches', () {
     test('Wrong task?: the cancel, then the right task from the original '
         'tap', () async {
-      final rig = _Rig();
+      final rig = _Rig()..runningSince = _tap;
       final correction = _tap.add(const Duration(seconds: 8));
+      rig.queue(_cmd('b0', WidgetCommandKind.quickStart, taskId: 't2'));
       rig.queue(
         _cmd(
           'b1',
@@ -493,15 +639,15 @@ void main() {
         ),
       );
       await rig.commands.run();
-      expect(rig.log, ['cancel t2', 'start t3']);
-      expect(rig.starts.single.startAt, _tap);
+      expect(rig.log, ['start t2', 'cancel t2', 'start t3']);
+      expect(rig.starts.last.startAt, _tap);
       expect(rig.result('b1-1').outcome, WatchOutcome.applied);
       expect(rig.result('b1-2').outcome, WatchOutcome.applied);
       expect(rig.bridge.files, isEmpty);
     });
 
     test('Change end time: the Undo, then the stop at its new end', () async {
-      final rig = _Rig();
+      final rig = _Rig(now: _tap.add(const Duration(minutes: 1)));
       final end = DateTime.utc(2026, 10, 14, 10, 30);
       rig.queue(
         _cmd(
@@ -529,12 +675,22 @@ void main() {
     });
 
     test('a cancel of a claimed booking puts it back', () async {
-      final rig = _Rig();
+      final rig = _Rig()..runningSince = _booked;
+      rig.queue(
+        _cmd(
+          'b30',
+          WidgetCommandKind.quickStart,
+          taskId: 't4',
+          answer: 'booking',
+          bookedStart: _booked,
+        ),
+      );
       rig.queue(
         _cmd(
           'b3',
           WidgetCommandKind.cancelStart,
           taskId: 't4',
+          at: _tap.add(const Duration(seconds: 5)),
           runningSince: _booked,
           bookedStart: _booked,
           bookedEnd: _bookedEnd,

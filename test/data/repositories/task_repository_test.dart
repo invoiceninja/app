@@ -748,6 +748,59 @@ void main() {
       );
     });
 
+    // Review fix 1: a wrist start that RESUMED a rounded entry (#220) runs
+    // from that entry's own start; taking it back must not delete the
+    // session worked before it.
+    group('Cancel of a start that resumed an earlier entry', () {
+      Future<(TaskRepository, String, TimeEntry, DateTime)> resumed() async {
+        final repo = makeRepo();
+        final start = secs(
+          DateTime.now().subtract(const Duration(minutes: 40)),
+        );
+        final stop = secs(DateTime.now().subtract(const Duration(minutes: 3)));
+        final tap = secs(DateTime.now().subtract(const Duration(minutes: 1)));
+        final worked = TimeEntry(start: start, stop: stop, description: 'kept');
+        final id = (await repo.create(
+          companyId: 'co',
+          draft: task(timeLog: [worked.copyWith(stop: null)]),
+        )).entity.id;
+        return (repo, id, worked, tap);
+      }
+
+      test('never removes the entry that began before the start', () async {
+        final (repo, id, worked, tap) = await resumed();
+        expect(
+          await repo.cancelStartedTimer(
+            companyId: 'co',
+            taskId: id,
+            runningSince: worked.start!,
+            startedAt: tap,
+          ),
+          TimerCancelResult.changedElsewhere,
+        );
+        final after = await repo.watch(companyId: 'co', id: id).first;
+        expect(after!.timeLog, hasLength(1));
+        expect(after.isRunning, isTrue);
+      });
+
+      test('puts back the stop it had', () async {
+        final (repo, id, worked, tap) = await resumed();
+        expect(
+          await repo.cancelStartedTimer(
+            companyId: 'co',
+            taskId: id,
+            runningSince: worked.start!,
+            startedAt: tap,
+            restoreStop: worked.stop,
+          ),
+          TimerCancelResult.cancelled,
+        );
+        final after = await repo.watch(companyId: 'co', id: id).first;
+        expect(spans(after!.timeLog), spans([worked]));
+        expect(after.timeLog.single.description, 'kept');
+      });
+    });
+
     test('a Stop guarded by a tap time with milliseconds still stops the '
         'session the server echoed in whole seconds', () async {
       final repo = makeRepo();
