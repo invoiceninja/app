@@ -390,6 +390,33 @@ void main() {
     expect(controller.flush(), '<ul><li>One</li></ul>');
   });
 
+  testWidgets('a wide field uses its whole width, not super_editor\'s 640', (
+    tester,
+  ) async {
+    // super_editor keeps the first rule's `maxWidth` (docs/upstream-workarounds.md
+    // entry 35), so its default 640 won over the field's own rule and a wide
+    // desktop field centred its content.
+    tester.view.physicalSize = const Size(1200, 600);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      wrap(
+        SizedBox(
+          width: 1000,
+          child: MarkdownTextField(
+            label: 'Terms',
+            showLabel: false,
+            initialValue: '<p>${'word ' * 60}</p>',
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    final paragraph = tester.getRect(find.byType(TextComponent).first);
+    expect(paragraph.width, greaterThan(900));
+  });
+
   testWidgets('a pasted email keeps its line breaks, as HTML', (tester) async {
     // invoiceninja/app#159: a note pasted from an email looked right here
     // and ran together on the web, because these fields are HTML there and a

@@ -457,6 +457,17 @@ When an upstream fix ships: follow the revert, verify, then **delete the entry**
 - Revert: delete those four pieces once the Stripe artifacts the app links no longer keep any of the dropped packages whole, then rebuild and re-measure (`docs/android-code-shrinking.md` § Stripe Terminal's consumer keep rules reach R8 only through the filtered copy built in `android/app/build.gradle.kts`).
 - Recheck trigger: each `mek_stripe_terminal` / Stripe Terminal bump.
 
+## 35. super_editor: a stylesheet rule's `maxWidth` (any key but `textStyle` / `padding`) never overrides an earlier rule
+
+- Issue / waiting on: not yet reported upstream (Flutter-Bounty-Hunters/super_editor, `packages/super_editor/lib/src/default_editor/layout_single_column/_styler_shylesheet.dart`, `_mergeStyles`; still present on `main` 2026-12-13). ProseMirror document port planned (#2955), which may change this layer. • Found: 2026-12-13, pre-existing • super_editor: `8705fe9`
+- Symptom: every notes field wider than ~664 px (desktop: Defaults, billing-doc notes, templates) drew its content centred at 640 px, tables included.
+- Root cause: `_mergeStyles` merges `TextStyle` and `CascadingPadding` with the later rule winning, but for any other key keeps the *first* value: its comment says "Try to merge. If we can't, then overwrite", and there is no overwrite branch. The default stylesheet's all-block rule sets `maxWidth: 640`, so `MarkdownTextField`'s later `maxWidth: double.infinity` was ignored.
+- Commit ref: the commit `git log --grep 'upstream-workarounds entry 35'` finds (a commit cannot carry its own hash; `git revert` of it drops the `addRulesBefore` rule and its test)
+- Change(s):
+  - `lib/ui/core/widgets/markdown_text_field.dart` `_buildStylesheet` — **MUST-REVERT**: an `addRulesBefore` rule setting `maxWidth: double.infinity` (wins under first-wins). The same key stays in the `addRulesAfter` rule (**KEEP**), which wins once upstream overwrites, so the fix can land upstream without breaking this.
+- Revert: once super_editor overwrites non-mergeable keys, delete the `addRulesBefore` rule.
+- Recheck trigger: a super_editor bump; check `_mergeStyles` for an `else` that overwrites.
+
 ## Considered but NOT tracked (permanent adaptations — do not revert)
 
 These look workaround-shaped but are correct-forever (or inherent), not "waiting on an upstream fix". Listed so they aren't re-litigated:

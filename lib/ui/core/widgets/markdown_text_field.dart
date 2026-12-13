@@ -2144,6 +2144,19 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
           ),
         ...defaultInlineWidgetBuilderChain,
       ],
+      // super_editor merges a rule's `textStyle` and `padding` over earlier
+      // rules but keeps the FIRST value of any other key (`_mergeStyles` has
+      // no overwrite branch), so the defaults' `maxWidth: 640` beat the rule
+      // below and a field wider than ~664 px centred its content at 640.
+      // Set before the defaults it wins today; kept in the rule after them
+      // it still wins once super_editor overwrites as its comment says
+      // (docs/upstream-workarounds.md, entry 35).
+      addRulesBefore: [
+        StyleRule(
+          BlockSelector.all,
+          (doc, docNode) => {Styles.maxWidth: double.infinity},
+        ),
+      ],
       addRulesAfter: [
         StyleRule(
           BlockSelector.all,
