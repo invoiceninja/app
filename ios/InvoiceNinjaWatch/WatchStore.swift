@@ -114,10 +114,17 @@ final class WatchStore: ObservableObject {
     guard let p = WatchProjection.decode(data) else { return }
     adoptDisk()
     let before = engine.local.notices.count
+    let hadUser = engine.signedIn
     engine.receive(p, now: now)
     if engine.projection == p, persist { WatchFiles.saveProjection(data) }
     save()
     if engine.local.notices.count > before { haptic(.refused) }
+    // The first projection, arriving while the app is on screen (the first
+    // run's look): ask now rather than on the next open. Never from a
+    // background delivery.
+    if engine.signedIn && !hadUser && WKApplication.shared().applicationState == .active {
+      notifier?.requestAuthorizationIfUndetermined()
+    }
     flush()
     refreshSideEffects()
   }
