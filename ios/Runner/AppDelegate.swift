@@ -19,6 +19,10 @@ import VisionKit
     // The time-tracking reminders (flutter_local_notifications): the plugin
     // answers through the app delegate, which forwards to it.
     UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+    // The Apple Watch relay (docs/watch-apps.md): activated at every launch,
+    // including the background one WatchConnectivity makes to deliver a
+    // command, before any message can arrive.
+    WatchRelay.shared.activate()
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

@@ -12,5 +12,6 @@ swiftc -O -o "$work/contract" \
   ios/HomeWidgets/WidgetFiles.swift \
   ios/HomeWidgets/TimerSurface.swift \
   ios/HomeWidgets/NinjaCast.swift \
+  ios/Runner/WatchRelayCore.swift \
   "$work/main.swift"
 "$work/contract" test/fixtures/home_widgets

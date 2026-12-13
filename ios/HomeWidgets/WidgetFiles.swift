@@ -65,6 +65,40 @@ enum WidgetFiles {
     return try? Data(contentsOf: url)
   }
 
+  /// The watch projection Dart last wrote (docs/watch-apps.md), which the
+  /// watch relay sends and checks commands against, and the ids it took.
+  static var watchStateURL: URL? { root?.appendingPathComponent("watch.json") }
+  static var watchRelayURL: URL? { root?.appendingPathComponent("watch_relay.json") }
+
+  static func writeWatchState(_ data: Data) throws {
+    guard let root, let url = watchStateURL else { throw CocoaError(.fileNoSuchFile) }
+    try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+    #if os(iOS)
+      try data.write(to: url, options: [.atomic, .completeFileProtectionUntilFirstUserAuthentication])
+    #else
+      try data.write(to: url, options: [.atomic])
+    #endif
+  }
+
+  static func readWatchState() -> Data? {
+    guard let url = watchStateURL else { return nil }
+    return try? Data(contentsOf: url)
+  }
+
+  static func readWatchRelaySeen() -> [String] {
+    guard
+      let url = watchRelayURL, let data = try? Data(contentsOf: url),
+      let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    else { return [] }
+    return (json["seen"] as? [Any])?.compactMap { $0 as? String } ?? []
+  }
+
+  static func writeWatchRelaySeen(_ seen: [String]) {
+    guard let url = watchRelayURL, let data = try? JSONSerialization.data(withJSONObject: ["seen": seen])
+    else { return }
+    try? data.write(to: url, options: [.atomic])
+  }
+
   /// A command file name: a UUID and `.json`, nothing that can path out.
   static func isCommandName(_ name: String) -> Bool {
     name.range(of: "^[A-Za-z0-9-]{1,64}\\.json$", options: .regularExpression) != nil

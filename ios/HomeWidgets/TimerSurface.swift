@@ -38,6 +38,9 @@ struct TimerSurface {
   var v: Int
   var tooNew: Bool
   var enabled: Bool
+  /// A watch app is installed (docs/watch-apps.md): the block is filled with
+  /// `enabled` false too, and the watch owns "Still on it?" (D11).
+  var watch: Bool
   var names: Bool
   var lockScreenNames: Bool
   var animate: Bool
@@ -83,6 +86,7 @@ struct TimerSurface {
       v: v,
       tooNew: v > version,
       enabled: j["enabled"] as? Bool ?? false,
+      watch: j["watch"] as? Bool ?? false,
       names: names,
       // Never true without names (App Lock).
       lockScreenNames: names && (j["lockScreenNames"] as? Bool ?? false),
