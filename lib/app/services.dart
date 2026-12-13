@@ -81,8 +81,15 @@ import 'package:admin/data/services/docuninja/docuninja_realtime.dart';
 import 'package:admin/data/services/docuninja/docuninja_login_api.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart'
     show StillOnItAfter, keepGoingKey, parseKeepGoing, recordKeepGoing;
+import 'package:admin/domain/home_widgets/watch_state.dart'
+    show
+        parseWatchOffers,
+        parseWatchResults,
+        recordWatchOffers,
+        recordWatchResults;
 import 'package:admin/domain/home_widgets/widget_command.dart'
     show WidgetCommandKind;
+import 'package:admin/domain/tasks/task_schedule.dart' show TaskClaimFrom;
 import 'package:admin/app/home_widgets/home_widget_publisher.dart';
 import 'package:admin/app/home_widgets/home_widget_reader.dart';
 import 'package:admin/app/home_widgets/timer_surface_settings.dart';
@@ -1145,6 +1152,20 @@ class Services implements SidebarBadgeContext {
   late final DevicePref<String> timerQueuedStops = DevicePref<String>(
     devicePrefs,
     DevicePrefKeys.timerQueuedStops,
+    fallback: '',
+  );
+
+  /// Every start offered to a watch app (`parseWatchOffers`).
+  late final DevicePref<String> timerWatchOffers = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.timerWatchOffers,
+    fallback: '',
+  );
+
+  /// The watch commands' results (`parseWatchResults`).
+  late final DevicePref<String> timerWatchResults = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.timerWatchResults,
     fallback: '',
   );
 
@@ -3136,8 +3157,30 @@ class Services implements SidebarBadgeContext {
           keepGoing: _LateListenable(() => services.timerKeepGoing),
           inForm: _LateListenable(() => services.taskInForm),
         ),
+        // The watch apps' projection (docs/watch-apps.md).
+        watch: WatchStateSources(
+          results: _LateListenable(() => services.timerWatchResults),
+          recordOffers: (block) => services.timerWatchOffers.set(
+            recordWatchOffers(
+              parseWatchOffers(services.timerWatchOffers.value),
+              block,
+              DateTime.now(),
+            ),
+          ),
+          unsentTaskKeys: () async {
+            final companyId = auth.session.value?.currentCompanyId;
+            if (companyId == null) return const <String>{};
+            return {
+              for (final r in await db.outboxDao.pendingRowsForCompany(
+                companyId,
+              ))
+                if (r.entityType == 'task') '$companyId|${r.entityId}',
+            };
+          },
+        ),
       );
       homeWidgetPublisher = publisher;
+      widgetBridge.onWatchLook = publisher.watchLook;
       // A deferred stop is announced once per run, not on every resume.
       final toldDeferred = <String>{};
       homeWidgetCommands = HomeWidgetCommands(
@@ -3237,7 +3280,79 @@ class Services implements SidebarBadgeContext {
                 )
                 .length,
         onHandled: publisher.reloadTimer,
+        // The watch apps (docs/watch-apps.md): a booked answer, a Cancel, and
+        // what the phone offered and did, kept for the watch to read.
+        answerStart:
+            ({
+              required companyId,
+              required taskId,
+              required startAt,
+              required answer,
+              required bookedStart,
+              required stillCurrent,
+            }) async {
+              final id = await entities.tasks.resolveId(taskId);
+              final before = await entities.tasks
+                  .watch(companyId: companyId, id: id)
+                  .first;
+              if (before?.isRunning ?? false) return QuickStartResult.running;
+              if (!stillCurrent()) throw const WidgetSessionEndedException();
+              final started = await TaskActions.startInBackground(
+                services,
+                companyId: companyId,
+                taskId: id,
+                at: startAt,
+                answer: TaskClaimFrom.values
+                    .where((a) => a.name == answer)
+                    .firstOrNull,
+                bookedStart: bookedStart,
+                tr: (key) => publisher.translate(key) ?? key,
+              );
+              return started
+                  ? QuickStartResult.started
+                  : QuickStartResult.refused;
+            },
+        cancelStart:
+            ({
+              required companyId,
+              required taskId,
+              required runningSince,
+              bookedStart,
+              bookedEnd,
+              required only,
+            }) async => entities.tasks.cancelStartedTimer(
+              companyId: companyId,
+              taskId: await entities.tasks.resolveId(taskId),
+              runningSince: runningSince,
+              bookedStart: bookedStart,
+              bookedEnd: bookedEnd,
+              only: only,
+            ),
+        runningStart: (companyId, taskId) async {
+          final task = await entities.tasks
+              .watch(
+                companyId: companyId,
+                id: await entities.tasks.resolveId(taskId),
+              )
+              .first;
+          return task != null && task.isRunning
+              ? task.timeLog.last.start
+              : null;
+        },
+        watchOffers: () => parseWatchOffers(services.timerWatchOffers.value),
+        watchResults: () => parseWatchResults(services.timerWatchResults.value),
+        recordWatchResults: (results) => services.timerWatchResults.set(
+          recordWatchResults(
+            parseWatchResults(services.timerWatchResults.value),
+            results,
+            DateTime.now(),
+          ),
+        ),
         onOutcome: (command, outcome) {
+          // A watch's command is the watch's to report (D11, one owner per
+          // notification): its result goes back to it, and the phone says
+          // nothing of its own.
+          if (command.fromWatch) return;
           // Said aloud only where the widget's "syncs when you open Invoice
           // Ninja" did not come true: the timer was changed elsewhere, the
           // stop waits for another company, or it came too late to apply.
@@ -3291,7 +3406,8 @@ class Services implements SidebarBadgeContext {
             case WidgetCommandOutcome.applied ||
                 WidgetCommandOutcome.skipped ||
                 WidgetCommandOutcome.discarded ||
-                WidgetCommandOutcome.failed:
+                WidgetCommandOutcome.failed ||
+                WidgetCommandOutcome.refused:
               return;
           }
           if (message != null) services.toasts.info(message);

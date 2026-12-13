@@ -1,0 +1,109 @@
+{
+  "v": 1,
+  "writtenAt": 1791977400000,
+  "signedIn": true,
+  "userId": "u1",
+  "activeCompanyId": "co1",
+  "rtl": false,
+  "names": false,
+  "faceNames": false,
+  "companies": [
+    {
+      "id": "co1",
+      "name": "Dev's Electric"
+    },
+    {
+      "id": "co2",
+      "name": "Globex"
+    }
+  ],
+  "strings": {
+    "task": "T:task",
+    "today": "T:today",
+    "stop": "T:stop",
+    "stop_all": "T:stop_all",
+    "resume": "T:resume",
+    "undo": "T:undo",
+    "syncing": "T:syncing",
+    "timer_running": "T:timer_running",
+    "timer_running_count": "T:timer_running_count",
+    "timer_since": "T:timer_since",
+    "timer_since_yesterday": "T:timer_since_yesterday",
+    "timer_task_of_estimate": "T:timer_task_of_estimate",
+    "timer_started": "T:timer_started",
+    "timer_stopped_at": "T:timer_stopped_at",
+    "timer_undo_stop": "T:timer_undo_stop",
+    "timer_syncs_when_online": "T:timer_syncs_when_online",
+    "timer_stop_not_applied": "T:timer_stop_not_applied",
+    "timer_stopped_elsewhere": "T:timer_stopped_elsewhere",
+    "timer_still_on_it": "T:timer_still_on_it",
+    "timer_keep_going": "T:timer_keep_going",
+    "timer_stop_now": "T:timer_stop_now",
+    "timer_stopped_earlier": "T:timer_stopped_earlier",
+    "timer_switch": "T:timer_switch",
+    "booked_from_to": "T:booked_from_to",
+    "start_from_booking": "T:start_from_booking",
+    "start_from_now": "T:start_from_now",
+    "watch_not_recorded": "T:watch_not_recorded",
+    "watch_not_recorded_changed": "T:watch_not_recorded_changed",
+    "watch_not_recorded_expired": "T:watch_not_recorded_expired",
+    "watch_not_recorded_not_allowed": "T:watch_not_recorded_not_allowed",
+    "watch_not_recorded_booking": "T:watch_not_recorded_booking",
+    "watch_not_recorded_missing": "T:watch_not_recorded_missing"
+  },
+  "timer": {
+    "v": 1,
+    "enabled": true,
+    "watch": true,
+    "names": false,
+    "lockScreenNames": false,
+    "animate": true,
+    "stillOnItAfter": 21600,
+    "day": "2026-10-14",
+    "todayDone": 3600,
+    "todayStart": 1791968400000,
+    "lastStartDay": "2026-10-14",
+    "timers": [
+      {
+        "companyId": "co1",
+        "taskId": "t1",
+        "title": "",
+        "client": "",
+        "project": "",
+        "runningSince": 1791972000000,
+        "workedSoFar": 7800,
+        "estimate": 10800,
+        "canStop": true,
+        "inForm": false,
+        "stillOnItAt": 1791993600000
+      }
+    ],
+    "runningCount": 1,
+    "recent": [
+      {
+        "companyId": "co1",
+        "taskId": "t4",
+        "title": "",
+        "client": "",
+        "project": "",
+        "quickStart": false,
+        "booking": {
+          "start": 1791975600000,
+          "end": 1791982800000
+        },
+        "answers": [
+          {
+            "answer": "booking",
+            "startAt": 1791975600000,
+            "wristUntil": 1791982800000
+          },
+          {
+            "answer": "now",
+            "wristUntil": 1791982800000
+          }
+        ]
+      }
+    ]
+  },
+  "results": []
+}

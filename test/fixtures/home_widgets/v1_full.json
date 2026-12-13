@@ -70,7 +70,16 @@
     "timer_switch": "T:timer_switch",
     "timer_this_session": "T:timer_this_session",
     "timer_task_estimate_label": "T:timer_task_estimate_label",
-    "stop_all": "T:stop_all"
+    "stop_all": "T:stop_all",
+    "booked_from_to": "T:booked_from_to",
+    "start_from_booking": "T:start_from_booking",
+    "start_from_now": "T:start_from_now",
+    "watch_not_recorded": "T:watch_not_recorded",
+    "watch_not_recorded_changed": "T:watch_not_recorded_changed",
+    "watch_not_recorded_expired": "T:watch_not_recorded_expired",
+    "watch_not_recorded_not_allowed": "T:watch_not_recorded_not_allowed",
+    "watch_not_recorded_booking": "T:watch_not_recorded_booking",
+    "watch_not_recorded_missing": "T:watch_not_recorded_missing"
   },
   "companies": [
     {

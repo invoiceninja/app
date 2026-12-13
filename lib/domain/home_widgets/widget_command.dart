@@ -1,17 +1,18 @@
-/// A request a home-screen widget, a Live Activity, the timer notification or
-/// a Control queues for the app — see `docs/home-screen-widgets.md` § The
-/// only write is a queued command, and `docs/timer-everywhere.md` for the
-/// timer's commands.
+/// A request a home-screen widget, a Live Activity, the timer notification,
+/// a Control or a watch queues for the app — see `docs/home-screen-widgets.md`
+/// § The only write is a queued command, `docs/timer-everywhere.md` for the
+/// timer's commands and `docs/watch-apps.md` for the watch's.
 ///
 /// Written by the native side's own code (an App Intent in the extension, a
-/// non-exported receiver or service on Android) into storage only the app can
-/// reach — never a URL, which any app or web page can fire. The app applies it
-/// the next time it runs, through the outbox.
+/// non-exported receiver or service on Android, the watch relay) into storage
+/// only the app can reach — never a URL, which any app or web page can fire.
+/// The app applies it the next time it runs, through the outbox.
 library;
 
 /// The command kinds the app understands.
 enum WidgetCommandKind {
-  /// Stop a running timer at the time of the tap.
+  /// Stop a running timer at the time of the tap, or at [WidgetCommand.stopAt]
+  /// (a watch's "Stopped at…").
   stop('stop'),
 
   /// Start a task's timer. Queued by a tap that also opens the app, which
@@ -21,8 +22,8 @@ enum WidgetCommandKind {
 
   /// Start a task's timer in place, from outside the app, at the time of the
   /// tap: only a task the snapshot offered as a quick start
-  /// (`TimerSurfaceTask.quickStartUntil`), and planned again by the app when
-  /// it applies it.
+  /// (`TimerSurfaceTask.quickStartUntil`, or for a watch `wristUntil` or one
+  /// of its `answers`), and planned again by the app when it applies it.
   quickStart('quickStart'),
 
   /// Stop every timer in [WidgetCommand.timers] at the time of the tap — the
@@ -36,11 +37,31 @@ enum WidgetCommandKind {
 
   /// "Still on it?" answered Keep going: the question moves on by the
   /// threshold, from the tap. Writes nothing to the server.
-  keepGoing('keepGoing');
+  keepGoing('keepGoing'),
+
+  /// A watch's Switch: start [WidgetCommand.taskId] (as a [quickStart]) at
+  /// [WidgetCommand.switchAt] or the tap, then stop [WidgetCommand.from] at
+  /// the same moment, only if the start ran. A refused switch writes nothing.
+  switchTo('switch'),
+
+  /// A watch's Cancel (or the first half of Wrong task?): take back the start
+  /// that began [WidgetCommand.runningSince], only while it is still the
+  /// task's last entry and running. A claimed booking is put back.
+  cancelStart('cancelStart'),
+
+  /// Several of the above, applied in order as one tap: Wrong task?
+  /// (`cancelStart` + `quickStart` at the original tap), Change end time
+  /// (`undoStop` + `stop` with `stopAt`), Undo Stop both.
+  batch('batch');
 
   const WidgetCommandKind(this.wire);
   final String wire;
 }
+
+/// Who made a command: `source: "watch"` on every watch command, so the phone
+/// posts no notice of its own for its outcome — the watch does (decision
+/// D11, one owner per notification).
+const String kWidgetCommandSourceWatch = 'watch';
 
 /// Commands older than this are dropped rather than applied: a stop from a
 /// month ago would rewrite a month of someone's time log.
@@ -52,8 +73,11 @@ const Duration kWidgetCommandMaxAge = Duration(days: 7);
 /// worked.
 const Duration kWidgetStartMaxAge = Duration(minutes: 10);
 
-/// One timer a [WidgetCommandKind.stopAll] names, as the native side showed
-/// it.
+/// The most commands a [WidgetCommandKind.batch] may hold.
+const int kWidgetCommandBatchMax = 6;
+
+/// One timer a [WidgetCommandKind.stopAll] names, or a switch's `from`, as
+/// the native side showed it.
 class WidgetCommandTimer {
   const WidgetCommandTimer({
     required this.companyId,
@@ -83,6 +107,14 @@ class WidgetCommand {
     this.stoppedAt,
     this.timers = const [],
     required this.at,
+    this.source = '',
+    this.stopAt,
+    this.switchAt,
+    this.answer,
+    this.bookedStart,
+    this.bookedEnd,
+    this.from,
+    this.commands = const [],
   });
 
   /// Unique per tap; the file is named after it, and the app applies each id
@@ -91,16 +123,18 @@ class WidgetCommand {
   final WidgetCommandKind kind;
   final String userId;
 
-  /// Empty only for a [WidgetCommandKind.stopAll], whose [timers] name theirs.
+  /// Empty only for a [WidgetCommandKind.stopAll] and a batch. For a switch,
+  /// the task it starts (the wire's `to`).
   final String companyId;
   final String taskId;
 
   /// The running entry's start as the native side showed it — the stop is
   /// dropped if the task has been stopped or restarted elsewhere since. Set
-  /// for a stop, an Undo Stop and a Keep going; a start has none.
+  /// for a stop, an Undo Stop, a Keep going and a cancelStart; a start has
+  /// none.
   final DateTime? runningSince;
 
-  /// An Undo Stop's: when the session was stopped.
+  /// An Undo Stop's: when the session was stopped (the Stop's tap).
   final DateTime? stoppedAt;
 
   /// A Stop all's timers.
@@ -109,12 +143,51 @@ class WidgetCommand {
   /// When the user tapped — the time a timer stops or starts at.
   final DateTime at;
 
+  /// [kWidgetCommandSourceWatch] for a watch's, else empty.
+  final String source;
+
+  /// A stop's (or Stop all's) chosen end, no later than [at]: "Stopped at…".
+  final DateTime? stopAt;
+
+  /// A switch's chosen moment, no later than [at]: "Switched at…".
+  final DateTime? switchAt;
+
+  /// A booked start's answer (`booking` or `now`, `TaskClaimFrom.name`), with
+  /// the [bookedStart] of the booking it was offered for. A quickStart or a
+  /// switch only.
+  final String? answer;
+
+  /// The booking a start answered ([answer]) or a cancelStart puts back.
+  final DateTime? bookedStart;
+
+  /// A cancelStart's booking end, to put the booking back.
+  final DateTime? bookedEnd;
+
+  /// A switch's timer to stop.
+  final WidgetCommandTimer? from;
+
+  /// A batch's commands, in the order they apply.
+  final List<WidgetCommand> commands;
+
+  bool get fromWatch => source == kWidgetCommandSourceWatch;
+
+  /// When a start this command makes begins: a switch's [switchAt], else the
+  /// tap.
+  DateTime get startsAt => switchAt ?? at;
+
   /// Parses one queued command, or null for anything it can't trust: a
   /// different schema, an unknown kind, a missing field. Native code writes
   /// these, so nothing here may throw.
-  static WidgetCommand? tryParse(Object? raw) {
+  static WidgetCommand? tryParse(Object? raw) => _parse(raw, nested: false);
+
+  static WidgetCommand? _parse(
+    Object? raw, {
+    required bool nested,
+    String? userId,
+    String? source,
+  }) {
     if (raw is! Map) return null;
-    if (raw['v'] != 1) return null;
+    if (!nested && raw['v'] != 1) return null;
     final kind = WidgetCommandKind.values
         .where((k) => k.wire == raw['kind'])
         .firstOrNull;
@@ -131,53 +204,113 @@ class WidgetCommand {
       return DateTime.fromMillisecondsSinceEpoch(v.toInt(), isUtc: true);
     }
 
+    WidgetCommandTimer? timer(Object? t) {
+      if (t is! Map) return null;
+      final c = str(t, 'companyId');
+      final task = str(t, 'taskId');
+      final since = millis(t, 'runningSince');
+      if (c == null || task == null || since == null) return null;
+      return WidgetCommandTimer(
+        companyId: c,
+        taskId: task,
+        runningSince: since,
+      );
+    }
+
     final id = str(raw, 'id');
-    final userId = str(raw, 'userId');
-    final companyId = str(raw, 'companyId');
-    final taskId = str(raw, 'taskId');
-    final runningSince = millis(raw, 'runningSince');
-    final stoppedAt = millis(raw, 'stoppedAt');
+    // A batch's commands are the batch's user's, from the batch's source.
+    final user = userId ?? str(raw, 'userId');
+    final rawSource = raw['source'];
+    final from = source ?? (rawSource is String ? rawSource : '');
     final at = millis(raw, 'at');
-    if (kind == null || id == null || userId == null || at == null) {
+    if (kind == null || id == null || user == null || at == null) return null;
+    if (nested && kind == WidgetCommandKind.batch) return null;
+    // The widgets' open-the-app start needs the app on screen; a watch has
+    // its own starts, worked out in advance.
+    if (from == kWidgetCommandSourceWatch && kind == WidgetCommandKind.start) {
       return null;
     }
 
+    // A switch names the task it starts in `to`; every other kind at the top.
+    final target = kind == WidgetCommandKind.switchTo ? raw['to'] : raw;
+    if (target is! Map) return null;
+    final companyId = str(target, 'companyId');
+    final taskId = str(target, 'taskId');
+    final answer = str(target, 'answer');
+    final bookedStart = millis(target, 'bookedStart');
+    final bookedEnd = millis(raw, 'bookedEnd');
+    final runningSince = millis(raw, 'runningSince');
+    final stoppedAt = millis(raw, 'stoppedAt');
+    final stopAt = millis(raw, 'stopAt');
+    final switchAt = millis(raw, 'switchAt');
+
     final timers = <WidgetCommandTimer>[];
-    if (kind == WidgetCommandKind.stopAll) {
-      final list = raw['timers'];
-      if (list is! List) return null;
-      for (final t in list) {
-        if (t is! Map) return null;
-        final c = str(t, 'companyId');
-        final task = str(t, 'taskId');
-        final since = millis(t, 'runningSince');
-        if (c == null || task == null || since == null) return null;
-        timers.add(
-          WidgetCommandTimer(companyId: c, taskId: task, runningSince: since),
-        );
-      }
-      if (timers.isEmpty) return null;
-    } else if (companyId == null || taskId == null) {
-      return null;
+    final commands = <WidgetCommand>[];
+    WidgetCommandTimer? fromTimer;
+    switch (kind) {
+      case WidgetCommandKind.stopAll:
+        final list = raw['timers'];
+        if (list is! List) return null;
+        for (final t in list) {
+          final parsed = timer(t);
+          if (parsed == null) return null;
+          timers.add(parsed);
+        }
+        if (timers.isEmpty) return null;
+      case WidgetCommandKind.batch:
+        final list = raw['commands'];
+        if (list is! List ||
+            list.isEmpty ||
+            list.length > kWidgetCommandBatchMax) {
+          return null;
+        }
+        for (final c in list) {
+          final parsed = _parse(c, nested: true, userId: user, source: from);
+          if (parsed == null) return null;
+          commands.add(parsed);
+        }
+      case WidgetCommandKind.switchTo:
+        fromTimer = timer(raw['from']);
+        if (fromTimer == null) return null;
+        if (companyId == null || taskId == null) return null;
+      case _:
+        if (companyId == null || taskId == null) return null;
     }
     final needsSince = switch (kind) {
       WidgetCommandKind.stop ||
       WidgetCommandKind.undoStop ||
-      WidgetCommandKind.keepGoing => true,
+      WidgetCommandKind.keepGoing ||
+      WidgetCommandKind.cancelStart => true,
       _ => false,
     };
     if (needsSince && runningSince == null) return null;
     if (kind == WidgetCommandKind.undoStop && stoppedAt == null) return null;
+    // "Stopped at…" and "Switched at…" look back, never ahead of the tap.
+    if (stopAt != null && stopAt.isAfter(at)) return null;
+    if (switchAt != null && switchAt.isAfter(at)) return null;
+    // An answer names the booking it was offered for, and is one of two.
+    if (answer != null &&
+        (answer != 'booking' && answer != 'now' || bookedStart == null)) {
+      return null;
+    }
     return WidgetCommand(
       id: id,
       kind: kind,
-      userId: userId,
+      userId: user,
       companyId: companyId ?? '',
       taskId: taskId ?? '',
       runningSince: runningSince,
       stoppedAt: stoppedAt,
       timers: timers,
       at: at,
+      source: from,
+      stopAt: stopAt,
+      switchAt: kind == WidgetCommandKind.switchTo ? switchAt : null,
+      answer: answer,
+      bookedStart: bookedStart,
+      bookedEnd: bookedEnd,
+      from: fromTimer,
+      commands: commands,
     );
   }
 
@@ -186,12 +319,39 @@ class WidgetCommand {
     'id': id,
     'kind': kind.wire,
     'userId': userId,
-    if (companyId.isNotEmpty) 'companyId': companyId,
-    if (taskId.isNotEmpty) 'taskId': taskId,
+    if (source.isNotEmpty) 'source': source,
+    if (kind == WidgetCommandKind.switchTo) ...{
+      'from': from?.toJson(),
+      'to': {
+        'companyId': companyId,
+        'taskId': taskId,
+        if (answer != null) 'answer': answer,
+        if (bookedStart != null)
+          'bookedStart': bookedStart!.millisecondsSinceEpoch,
+      },
+      if (switchAt != null) 'switchAt': switchAt!.millisecondsSinceEpoch,
+    } else ...{
+      if (companyId.isNotEmpty) 'companyId': companyId,
+      if (taskId.isNotEmpty) 'taskId': taskId,
+      if (answer != null) 'answer': answer,
+      if (bookedStart != null)
+        'bookedStart': bookedStart!.millisecondsSinceEpoch,
+    },
     if (runningSince != null)
       'runningSince': runningSince!.millisecondsSinceEpoch,
     if (stoppedAt != null) 'stoppedAt': stoppedAt!.millisecondsSinceEpoch,
+    if (stopAt != null) 'stopAt': stopAt!.millisecondsSinceEpoch,
+    if (bookedEnd != null) 'bookedEnd': bookedEnd!.millisecondsSinceEpoch,
     if (timers.isNotEmpty) 'timers': [for (final t in timers) t.toJson()],
+    if (commands.isNotEmpty)
+      'commands': [
+        for (final c in commands)
+          {
+            for (final e in c.toJson().entries)
+              if (e.key != 'v' && e.key != 'userId' && e.key != 'source')
+                e.key: e.value,
+          },
+      ],
     'at': at.millisecondsSinceEpoch,
   };
 }

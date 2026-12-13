@@ -11,6 +11,7 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/services/home_widget_bridge.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
+import 'package:admin/domain/home_widgets/watch_state.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
 import 'package:admin/utils/perf_trace.dart';
@@ -53,6 +54,27 @@ const Duration kWidgetSessionFetchDelay = Duration(seconds: 10);
 /// well inside the widget's 12 h "may have been stopped elsewhere" threshold.
 const Duration kWidgetHeartbeat = Duration(hours: 1);
 
+/// What the watch projection needs besides the snapshot (docs/watch-apps.md).
+class WatchStateSources {
+  const WatchStateSources({
+    required this.results,
+    required this.recordOffers,
+    this.unsentTaskKeys,
+  });
+
+  /// The watch commands' results, as stored (`parseWatchResults`); a change
+  /// rewrites the projection.
+  final ValueListenable<String> results;
+
+  /// Keeps the starts a projection offers, to check the watch's starts
+  /// against (`recordWatchOffers`).
+  final Future<void> Function(TimerSurface block) recordOffers;
+
+  /// `company|task` keys with rows still in the outbox, for a result's
+  /// `saved`; null says nothing is saved.
+  final Future<Set<String>> Function()? unsentTaskKeys;
+}
+
 /// Keeps the home-screen widgets' snapshot in step with the app — see
 /// `docs/home-screen-widgets.md`.
 ///
@@ -72,6 +94,7 @@ class HomeWidgetPublisher {
     this.heartbeatEvery = const Duration(minutes: 30),
     this.sessionFetchDelay = kWidgetSessionFetchDelay,
     this.timer,
+    this.watch,
     bool? timerSupported,
     DateTime Function()? now,
     Date Function()? today,
@@ -97,6 +120,14 @@ class HomeWidgetPublisher {
   /// What the snapshot's `timer` block follows (docs/timer-everywhere.md);
   /// null writes it off.
   final TimerSurfaceSettings? timer;
+
+  /// The watch projection's other sources; null writes none (a test, a
+  /// platform with no watch).
+  final WatchStateSources? watch;
+
+  /// Whether a watch app was installed at the last rebuild.
+  bool _watchInstalled = false;
+  String? _lastWatch;
 
   /// Whether this platform has a timer outside the app to feed
   /// ([timerSurfacePlatform]).
@@ -169,6 +200,25 @@ class HomeWidgetPublisher {
     return _rebuildSerially();
   }
 
+  DateTime? _lastLook;
+
+  /// A watch app opened and asked for a fresh look (decision D3): the
+  /// projection is rebuilt from the cache and sent again, at most once a
+  /// minute. The bounded `client_status=is_running` fetch D3 also describes
+  /// is not built yet (docs/watch-apps.md).
+  Future<void> watchLook() {
+    final now = _now();
+    final last = _lastLook;
+    if (last != null && now.difference(last) < const Duration(minutes: 1)) {
+      return Future.value();
+    }
+    _lastLook = now;
+    _lastWatch = null;
+    _pending?.cancel();
+    _pending = null;
+    return _rebuildSerially();
+  }
+
   /// [key] in the app's language, or null before the strings have loaded.
   String? translate(String key, [Map<String, String>? params]) =>
       _tr?.call(key, params);
@@ -198,6 +248,7 @@ class HomeWidgetPublisher {
     for (final l in timer?.listenables ?? const <Listenable>[]) {
       l.addListener(schedule);
     }
+    watch?.results.addListener(schedule);
     _onSession();
   }
 
@@ -324,18 +375,24 @@ class HomeWidgetPublisher {
     _blockedUserId = session.value?.userId;
     _generation++;
     _lastBase = _lastTimers = _lastFigures = _lastTimerBlock = null;
+    _lastWatch = null;
     _reloadedParts = const {};
     _lastWriteAt = null;
     _wroteSignedIn = false;
     if (!bridge.supported) return;
     final tr = _tr;
+    final stub = WidgetSnapshot.signedOut(
+      strings: tr == null ? const {} : widgetStrings(tr),
+      rtl: _rtl,
+    );
     await bridge.write(
-      WidgetSnapshot.signedOut(
-        strings: tr == null ? const {} : widgetStrings(tr),
-        rtl: _rtl,
-      ).toJson(writtenAt: _now()),
+      stub.toJson(writtenAt: _now()),
       // The Live Activity ends and the notification goes with the session.
       timer: true,
+      // The watch forgets names, recents and the start list at once.
+      watch: watch == null
+          ? null
+          : buildWatchState(snapshot: stub, writtenAt: _now()),
     );
     if (dropCommands) await bridge.deleteAllCommands();
   }
@@ -356,6 +413,7 @@ class HomeWidgetPublisher {
         final showFigures = installed.kinds.any((k) => k != WidgetKind.timer);
         final showTimers = installed.kinds.contains(WidgetKind.timer);
         final wanted = {s.currentCompanyId, ...installed.companyIds};
+        _watchInstalled = watch != null && installed.watch;
         final timerSurface = await _timerSurface(s);
         return buildWidgetSnapshot(
           userId: s.userId,
@@ -392,25 +450,65 @@ class HomeWidgetPublisher {
   /// is installed — the Live Activity and the notification need no widget.
   Future<TimerSurface> _timerSurface(AuthSession s) async {
     final settings = timer;
-    if (settings == null || !_timerSupported || !settings.enabled.value) {
+    final wantsWatch = _watchInstalled;
+    if (settings == null ||
+        !_timerSupported ||
+        (!settings.enabled.value && !wantsWatch)) {
       return const TimerSurface.off();
     }
-    return buildTimerSurface(
-      enabled: true,
+    final block = buildTimerSurface(
+      enabled: settings.enabled.value,
+      watch: wantsWatch,
       appLock: s.biometricEnabled,
       lockScreenNames: settings.lockScreenNames.value,
       animate: settings.animate.value,
       stillOnItAfter: settings.stillOnIt,
       activeCompanyId: s.currentCompanyId,
-      companies: [for (final c in s.companies) await reader.readTimer(s, c)],
+      companies: [
+        for (final c in s.companies)
+          await reader.readTimer(s, c, watch: wantsWatch),
+      ],
       now: _now(),
       keepGoing: settings.keepGoings,
       inFormTaskId: settings.inForm.value,
+    );
+    // Every start offered to the wrist is kept, to check the watch's starts
+    // against what it was offered (docs/watch-apps.md).
+    if (wantsWatch) await watch?.recordOffers(block);
+    return block;
+  }
+
+  /// The watch projection for [snapshot], or null with no watch app.
+  Future<Map<String, Object?>?> _watchState(WidgetSnapshot snapshot) async {
+    final sources = watch;
+    if (sources == null || !_watchInstalled) return null;
+    final now = _now();
+    final results = parseWatchResults(sources.results.value)
+        .where((r) => now.difference(r.handledAt ?? r.at) <= kWatchResultKeep)
+        .toList();
+    Set<String> unsent = const {};
+    if (results.isNotEmpty) {
+      try {
+        unsent = await sources.unsentTaskKeys?.call() ?? const {};
+      } catch (_) {}
+    }
+    return buildWatchState(
+      snapshot: snapshot,
+      writtenAt: DateTime.fromMillisecondsSinceEpoch(0),
+      results: results,
+      unsentTaskKeys: unsent,
     );
   }
 
   Future<void> _write(WidgetSnapshot snapshot, int generation) async {
     final json = snapshot.comparable();
+    // The watch projection is compared on its own, without its write time.
+    final watchState = await _watchState(snapshot);
+    final watchText = watchState == null ? null : jsonEncode(watchState);
+    final watchChanged = watchText != null && watchText != _lastWatch;
+    Map<String, Object?>? watchOut(DateTime at) => watchState == null
+        ? null
+        : {...watchState, 'writtenAt': at.millisecondsSinceEpoch};
     final companies = (json['companies']! as List).cast<Map<String, Object?>>();
     // The timer block has its own reader (the Live Activity, the notification)
     // and reloads no widget: it is compared on its own.
@@ -450,6 +548,7 @@ class HomeWidgetPublisher {
         !timersChanged &&
         !figuresChanged &&
         !timerBlockChanged &&
+        !watchChanged &&
         !_timerReloadOwed) {
       // Nothing changed — but a widget reads `writtenAt` as "the app last
       // confirmed this", and after 12 h stops trusting a running timer
@@ -466,6 +565,7 @@ class HomeWidgetPublisher {
       final ok = await bridge.write(
         snapshot.toJson(writtenAt: now),
         reload: const {},
+        watch: watchOut(now),
       );
       if (ok && generation == _generation) _lastWriteAt = now;
       return;
@@ -502,6 +602,7 @@ class HomeWidgetPublisher {
       snapshot.toJson(writtenAt: now),
       reload: reload,
       timer: timerBlockChanged,
+      watch: watchChanged ? watchOut(now) : null,
     );
     // Not written: nothing is remembered, so the next rebuild tries again.
     if (!ok) return;
@@ -516,6 +617,7 @@ class HomeWidgetPublisher {
     _lastTimers = timers;
     _lastFigures = figures;
     _lastTimerBlock = timerBlock;
+    if (watchText != null) _lastWatch = watchText;
     _lastWriteAt = now;
     _wroteSignedIn = true;
   }
@@ -546,6 +648,7 @@ class HomeWidgetPublisher {
       for (final l in timer?.listenables ?? const <Listenable>[]) {
         l.removeListener(schedule);
       }
+      watch?.results.removeListener(schedule);
     }
     for (final sub in _subs) {
       unawaited(sub.cancel());

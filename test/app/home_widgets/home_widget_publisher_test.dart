@@ -30,12 +30,15 @@ import 'package:admin/utils/formatting.dart';
 /// is not a dev dependency.
 
 class _Write {
-  _Write(this.json, this.reload, {this.timer = false});
+  _Write(this.json, this.reload, {this.timer = false, this.watch});
   final Map<String, Object?> json;
   final Set<WidgetKind>? reload;
 
   /// The write said the `timer` block changed.
   final bool timer;
+
+  /// The watch projection it carried, if any.
+  final Map<String, Object?>? watch;
 }
 
 class _FakeBridge extends HomeWidgetBridge {
@@ -55,8 +58,9 @@ class _FakeBridge extends HomeWidgetBridge {
     Map<String, Object?> snapshot, {
     Set<WidgetKind>? reload,
     bool timer = false,
+    Map<String, Object?>? watch,
   }) async {
-    writes.add(_Write(snapshot, reload, timer: timer));
+    writes.add(_Write(snapshot, reload, timer: timer, watch: watch));
     return writeSucceeds;
   }
 
@@ -124,8 +128,9 @@ class _FakeReader implements HomeWidgetReader {
   @override
   Future<TimerSurfaceCompanyInput> readTimer(
     AuthSession session,
-    AuthCompany company,
-  ) async => TimerSurfaceCompanyInput(
+    AuthCompany company, {
+    bool watch = false,
+  }) async => TimerSurfaceCompanyInput(
     id: company.id,
     running: [
       if (company.id == session.currentCompanyId)

@@ -408,6 +408,173 @@ void main() {
     });
   });
 
+  // docs/watch-apps.md: what the wrist may start, worked out in advance.
+  group('for a watch', () {
+    TimerSurface watched(
+      List<Task> recent, {
+      List<Task> booked = const [],
+      bool enabled = true,
+      bool appLock = false,
+      bool Function(Task)? canEdit,
+    }) => buildTimerSurface(
+      enabled: enabled,
+      watch: true,
+      appLock: appLock,
+      lockScreenNames: false,
+      animate: true,
+      stillOnItAfter: StillOnItAfter.hours6,
+      activeCompanyId: 'co1',
+      companies: [
+        TimerSurfaceCompanyInput(
+          id: 'co1',
+          recent: recent,
+          booked: booked,
+          canEdit: canEdit ?? _yes,
+        ),
+      ],
+      now: _now,
+    );
+
+    test('the block is filled with the Live Activity off, and says so', () {
+      final s = watched([], enabled: false);
+      expect(s.enabled, isFalse);
+      expect(s.watch, isTrue);
+      final j = s.toJson();
+      expect(j['enabled'], isFalse);
+      expect(j['watch'], isTrue);
+      expect(j, contains('timers'));
+      final off = buildTimerSurface(
+        enabled: false,
+        appLock: false,
+        lockScreenNames: false,
+        animate: true,
+        stillOnItAfter: StillOnItAfter.hours6,
+        activeCompanyId: 'co1',
+        companies: const [],
+        now: _now,
+      );
+      expect(off.toJson(), {'v': 1, 'enabled': false});
+    });
+
+    test('a plain start lasts past midnight, up to 36 hours on the hour, '
+        'with when it was last worked (D15)', () {
+      final done = DateTime(2026, 10, 14, 8, 40);
+      final s = watched([
+        _task('t1', log: [_entry(DateTime(2026, 10, 14, 8), done)]),
+      ]);
+      final r = s.recent.single;
+      expect(r.quickStartUntil, DateTime(2026, 10, 14, 23));
+      expect(r.wristUntil, DateTime(2026, 10, 15, 23));
+      expect(r.lastWorked, done);
+      expect(r.answers, isEmpty);
+      expect(r.booking, isNull);
+    });
+
+    test('a booking under way offers From the booking and From now, until '
+        'its window closes (D4)', () {
+      final booking = _entry(
+        DateTime(2026, 10, 14, 10, 30),
+        DateTime(2026, 10, 14, 12, 30),
+      );
+      final s = watched(
+        [],
+        booked: [
+          _task('t4', log: [booking], dueDate: const Date(2026, 10, 14)),
+        ],
+      );
+      final r = s.recent.single;
+      expect(r.wristUntil, isNull);
+      expect(r.quickStartUntil, isNull);
+      expect(r.booking?.start, booking.start);
+      expect(r.booking?.end, booking.stop);
+      expect(r.answers.map((a) => a.answer), ['booking', 'now']);
+      expect(r.answers.first.startAt, booking.start);
+      expect(r.answers.last.startAt, isNull);
+      expect(r.answers.every((a) => a.wristUntil == booking.stop), isTrue);
+      final j = (s.toJson()['recent']! as List).single as Map;
+      expect((j['answers']! as List).length, 2);
+      expect(
+        (j['booking']! as Map)['start'],
+        booking.start!.millisecondsSinceEpoch,
+      );
+    });
+
+    test('a booking later today has the one answer, until it begins', () {
+      final booking = _entry(
+        DateTime(2026, 10, 14, 14),
+        DateTime(2026, 10, 14, 16),
+      );
+      final r = watched(
+        [],
+        booked: [
+          _task('t5', log: [booking]),
+        ],
+      ).recent.single;
+      expect(r.answers.map((a) => a.answer), ['now']);
+      expect(r.answers.single.wristUntil, booking.start);
+    });
+
+    test('another day, two bookings or a task it may not edit: no answers, '
+        'so it goes to the phone', () {
+      final tomorrow = _entry(
+        DateTime(2026, 10, 15, 9),
+        DateTime(2026, 10, 15, 10),
+      );
+      final later = _entry(
+        DateTime(2026, 10, 14, 14),
+        DateTime(2026, 10, 14, 15),
+      );
+      final s = watched(
+        [],
+        booked: [
+          _task('a', log: [tomorrow]),
+          _task('b', log: [later, tomorrow]),
+        ],
+      );
+      expect(s.recent.every((r) => r.answers.isEmpty), isTrue);
+      final locked = watched(
+        [],
+        booked: [
+          _task('c', log: [later]),
+        ],
+        canEdit: (_) => false,
+      );
+      expect(locked.recent.single.answers, isEmpty);
+    });
+
+    test('a booked task also in the recent list is listed once', () {
+      final booking = _entry(
+        DateTime(2026, 10, 14, 14),
+        DateTime(2026, 10, 14, 16),
+      );
+      final t = _task('t5', log: [booking]);
+      expect(watched([t], booked: [t]).recent, hasLength(1));
+    });
+
+    test('without a watch nothing of this is written', () {
+      final s = _build(
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            recent: [
+              _task(
+                't1',
+                log: [
+                  _entry(DateTime(2026, 10, 14, 8), DateTime(2026, 10, 14, 9)),
+                ],
+              ),
+            ],
+            canEdit: _yes,
+          ),
+        ],
+      );
+      final j = (s.toJson()['recent']! as List).single as Map;
+      expect(j.keys, isNot(contains('wristUntil')));
+      expect(j.keys, isNot(contains('lastWorked')));
+      expect(s.toJson(), isNot(contains('watch')));
+    });
+  });
+
   test('the Keep going store keeps the newest twenty and reads back', () {
     var stored = '';
     for (var i = 0; i < 25; i++) {

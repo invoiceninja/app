@@ -1,0 +1,164 @@
+{
+  "_comment": "The watch relay's envelope check (docs/watch-apps.md § The relay checks the envelope; the app checks the meaning). Read by the Swift contract test (tools/widget_snapshot_contract.swift), the Kotlin WatchRelayTest and the Dart widget_command_test. Each case is a message from the watch, checked against v1_watch.json at `now`. `expect` is `queued` or the refusal reason; `payloadText` is sent as raw text instead of `payload`. Cases run in order against one relay, so a later case can be a duplicate of an earlier one. A `pad` of PAD_TO_17000 is replaced by 17,000 x characters by each test. Hand-written: add a case whenever a rule changes.",
+  "now": 1791977400000,
+  "state": "v1_watch.json",
+  "cases": [
+    {
+      "name": "a stop",
+      "payload": {"v": 1, "id": "A1", "kind": "stop", "userId": "u1", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "at": 1791977000000},
+      "expect": "queued"
+    },
+    {
+      "name": "a stop at an earlier time",
+      "payload": {"v": 1, "id": "A2", "kind": "stop", "userId": "u1", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "stopAt": 1791975000000, "at": 1791977000000},
+      "expect": "queued"
+    },
+    {
+      "name": "a quick start",
+      "payload": {"v": 1, "id": "A3", "kind": "quickStart", "userId": "u1", "companyId": "co1", "taskId": "t2", "at": 1791977000000},
+      "expect": "queued"
+    },
+    {
+      "name": "a booked start from the booking",
+      "payload": {"v": 1, "id": "A4", "kind": "quickStart", "userId": "u1", "companyId": "co1", "taskId": "t4", "answer": "booking", "bookedStart": 1791975600000, "at": 1791977000000},
+      "expect": "queued"
+    },
+    {
+      "name": "a switch at an earlier time",
+      "payload": {"v": 1, "id": "A5", "kind": "switch", "userId": "u1", "from": {"companyId": "co1", "taskId": "t1", "runningSince": 1791972000000}, "to": {"companyId": "co1", "taskId": "t2"}, "switchAt": 1791976000000, "at": 1791977000000},
+      "expect": "queued"
+    },
+    {
+      "name": "Wrong task? as one batch",
+      "payload": {"v": 1, "id": "A6", "kind": "batch", "userId": "u1", "at": 1791977008000, "commands": [
+        {"id": "A6-1", "kind": "cancelStart", "companyId": "co1", "taskId": "t2", "runningSince": 1791977000000, "at": 1791977008000},
+        {"id": "A6-2", "kind": "quickStart", "companyId": "co1", "taskId": "t3", "at": 1791977000000}
+      ]},
+      "expect": "queued"
+    },
+    {
+      "name": "Change end time as one batch",
+      "payload": {"v": 1, "id": "A7", "kind": "batch", "userId": "u1", "at": 1791977100000, "commands": [
+        {"id": "A7-1", "kind": "undoStop", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "stoppedAt": 1791977000000, "at": 1791977100000},
+        {"id": "A7-2", "kind": "stop", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "stopAt": 1791976000000, "at": 1791977100000}
+      ]},
+      "expect": "queued"
+    },
+    {
+      "name": "a keep going and an Undo Stop all",
+      "payload": {"v": 1, "id": "A8", "kind": "keepGoing", "userId": "u1", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "at": 1791977000000},
+      "expect": "queued"
+    },
+    {
+      "name": "a tap from a watch clock ahead of the phone's is clamped to now",
+      "payload": {"v": 1, "id": "A9", "kind": "stop", "userId": "u1", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "at": 1791977460000},
+      "expect": "queued",
+      "queuedAt": 1791977400000
+    },
+    {
+      "name": "unknown fields ride along",
+      "payload": {"v": 1, "id": "A10", "kind": "stop", "userId": "u1", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "at": 1791977000000, "somethingNew": {"a": [1, 2]}},
+      "expect": "queued"
+    },
+    {
+      "name": "a second copy of the same id",
+      "payload": {"v": 1, "id": "A1", "kind": "stop", "userId": "u1", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "at": 1791977000000},
+      "expect": "duplicate"
+    },
+    {
+      "name": "not JSON",
+      "payloadText": "{\"v\": 1, \"id\": \"B1\", \"kind\": ",
+      "expect": "malformed"
+    },
+    {
+      "name": "a JSON array",
+      "payloadText": "[1, 2, 3]",
+      "expect": "malformed"
+    },
+    {
+      "name": "empty",
+      "payloadText": "",
+      "expect": "malformed"
+    },
+    {
+      "name": "too large",
+      "payload": {"v": 1, "id": "B2", "kind": "stop", "userId": "u1", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "at": 1791977000000, "pad": "PAD_TO_17000"},
+      "expect": "tooLarge"
+    },
+    {
+      "name": "a newer watch",
+      "payload": {"v": 2, "id": "B3", "kind": "stop", "userId": "u1", "at": 1791977000000},
+      "expect": "version"
+    },
+    {
+      "name": "no version",
+      "payload": {"id": "B4", "kind": "stop", "userId": "u1", "at": 1791977000000},
+      "expect": "version"
+    },
+    {
+      "name": "an unknown kind",
+      "payload": {"v": 1, "id": "B5", "kind": "deleteEverything", "userId": "u1", "at": 1791977000000},
+      "expect": "unknownKind"
+    },
+    {
+      "name": "the widgets' open-the-app start is not the watch's",
+      "payload": {"v": 1, "id": "B6", "kind": "start", "userId": "u1", "companyId": "co1", "taskId": "t2", "at": 1791977000000},
+      "expect": "unknownKind"
+    },
+    {
+      "name": "an id that could name a path",
+      "payload": {"v": 1, "id": "../../snapshot", "kind": "stop", "userId": "u1", "at": 1791977000000},
+      "expect": "malformed"
+    },
+    {
+      "name": "a kind that is not a string",
+      "payload": {"v": 1, "id": "B7", "kind": 7, "userId": "u1", "at": 1791977000000},
+      "expect": "unknownKind"
+    },
+    {
+      "name": "a tap time that is not a number",
+      "payload": {"v": 1, "id": "B8", "kind": "stop", "userId": "u1", "at": "yesterday"},
+      "expect": "malformed"
+    },
+    {
+      "name": "another user's",
+      "payload": {"v": 1, "id": "B9", "kind": "stop", "userId": "u2", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "at": 1791977000000},
+      "expect": "wrongUser"
+    },
+    {
+      "name": "older than seven days",
+      "payload": {"v": 1, "id": "B10", "kind": "stop", "userId": "u1", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "at": 1791372000000},
+      "expect": "expired"
+    },
+    {
+      "name": "a batch in a batch",
+      "payload": {"v": 1, "id": "B11", "kind": "batch", "userId": "u1", "at": 1791977000000, "commands": [
+        {"id": "B11-1", "kind": "batch", "at": 1791977000000, "commands": []}
+      ]},
+      "expect": "unknownKind"
+    },
+    {
+      "name": "an empty batch",
+      "payload": {"v": 1, "id": "B12", "kind": "batch", "userId": "u1", "at": 1791977000000, "commands": []},
+      "expect": "malformed"
+    },
+    {
+      "name": "a batch of seven",
+      "payload": {"v": 1, "id": "B13", "kind": "batch", "userId": "u1", "at": 1791977000000, "commands": [
+        {"id": "B13-1", "kind": "keepGoing", "at": 1791977000000},
+        {"id": "B13-2", "kind": "keepGoing", "at": 1791977000000},
+        {"id": "B13-3", "kind": "keepGoing", "at": 1791977000000},
+        {"id": "B13-4", "kind": "keepGoing", "at": 1791977000000},
+        {"id": "B13-5", "kind": "keepGoing", "at": 1791977000000},
+        {"id": "B13-6", "kind": "keepGoing", "at": 1791977000000},
+        {"id": "B13-7", "kind": "keepGoing", "at": 1791977000000}
+      ]},
+      "expect": "malformed"
+    }
+  ],
+  "signedOut": {
+    "state": "v1_watch_signed_out.json",
+    "payload": {"v": 1, "id": "C1", "kind": "stop", "userId": "u1", "companyId": "co1", "taskId": "t1", "runningSince": 1791972000000, "at": 1791977000000},
+    "expect": "wrongUser"
+  }
+}

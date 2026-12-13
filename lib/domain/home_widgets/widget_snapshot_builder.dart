@@ -89,6 +89,17 @@ const List<String> kWidgetStringKeys = [
   'timer_this_session',
   'timer_task_estimate_label',
   'stop_all',
+  // The watch apps (docs/watch-apps.md): a booked job's answers and a
+  // refused command's "Not recorded" notice.
+  'booked_from_to',
+  'start_from_booking',
+  'start_from_now',
+  'watch_not_recorded',
+  'watch_not_recorded_changed',
+  'watch_not_recorded_expired',
+  'watch_not_recorded_not_allowed',
+  'watch_not_recorded_booking',
+  'watch_not_recorded_missing',
 ];
 
 /// Everything the builder needs about one company, read by the publisher
