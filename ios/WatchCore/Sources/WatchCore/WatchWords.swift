@@ -64,6 +64,7 @@ struct WatchWords {
     "watch_not_recorded_not_allowed": "you can't change this task",
     "watch_not_recorded_booking": "the booking changed",
     "watch_not_recorded_missing": "the task isn't on your phone",
+    "watch_not_recorded_unreadable": "your phone couldn't read it",
   ]
 
   /// The watch app's own words (English).
@@ -114,10 +115,12 @@ struct WatchWords {
     "stop_now_bills": "Stop now · bills :duration",
     "change_end_time": "Change end time",
     "undo_stop_both": "Undo Stop both",
+    "stop_both": "Stop both",
     "undo_stop_all": "Undo Stop all",
     "both_stopped": "Both stopped",
     "count_stopped": ":count stopped",
     "stopped_row": "Stopped · :duration",
+    "stopped_duration": "Stopped :duration",
     "status_saved": "Saved to Invoice Ninja",
     "status_waiting": "Waiting for iPhone",
     "status_on_phone": "On iPhone · syncs online",

@@ -308,6 +308,46 @@ final class EngineTests: XCTestCase {
     XCTAssertNil(running(e, at: now + 2000))
   }
 
+  func testCancelIsOnlyForThisWatchsStartInThePhonesWindow() throws {
+    var e = Fixtures.engine("v1_watch.json") { j in Fixtures.timer(&j) { $0["timers"] = [] } }
+    let q = try XCTUnwrap(e.start(row(e, "t2"), now: now))
+    reply(&e, q)
+    // The phone resumed a rounded entry: its runningSince is earlier.
+    let applied: [String: Any] = [
+      "id": q.id, "kind": "quickStart", "outcome": "applied", "at": now, "companyId": "co1",
+      "taskId": "t2", "from": now, "runningSince": now - 120_000, "handledAt": now + 1000,
+      "saved": false, "priorStop": now - 60_000,
+    ]
+    e.receive(later(now + 1000, results: [applied], timers: []), now: now + 1000)
+    let t = try XCTUnwrap(running(e, at: now + 1000)?.timer)
+    XCTAssertEqual(t.since, now - 120_000, "shown where the phone started it")
+    var late = e
+    XCTAssertNil(late.cancelStart(t, now: now + WatchEngine.cancelWindow + 1), "past the phone's 35 s")
+    let c = try XCTUnwrap(e.cancelStart(t, now: now + 2000))
+    XCTAssertEqual(Fixtures.int(Fixtures.body(c)["runningSince"]), now, "the start's own from")
+    // Never for a timer started elsewhere.
+    var f = Fixtures.engine()
+    XCTAssertNil(f.cancelStart(f.running(now: now)[0], now: now))
+  }
+
+  func testAnUnreadableBatchIsRefusedForEveryMember() throws {
+    var e = Fixtures.engine()
+    let q = e.stop(e.running(now: now)[0], now: now)
+    reply(&e, q)
+    let group = try XCTUnwrap(idle(e)?.stopped?.group)
+    let b = try XCTUnwrap(e.changeEndTime(group: group, stopAt: now - 60_000, now: now + 2000))
+    reply(&e, b)
+    let refused: [String: Any] = [
+      "id": b.id, "kind": "batch", "outcome": "refused", "reason": "unreadable", "at": now + 2000,
+      "companyId": "", "taskId": "", "handledAt": now + 3000,
+    ]
+    e.receive(later(now + 4000, results: [refused]), now: now + 4000)
+    XCTAssertEqual(e.local.notices.map(\.reason), ["unreadable"])
+    var english = e
+    english.projection?.strings = [:]
+    XCTAssertTrue(english.text(e.local.notices[0], names: true).hasSuffix("your phone couldn't read it"))
+  }
+
   func testWrongTaskKeepsTheTapTime() throws {
     var e = Fixtures.engine("v1_watch.json") { j in Fixtures.timer(&j) { $0["timers"] = [] } }
     let q = e.start(row(e, "t2"), now: now)
