@@ -86,12 +86,26 @@ ok "installed $(basename "$apk")"
 # The notification prompt would cover the first screen.
 adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS 2>/dev/null || true
 
+# The app's first screen, as drawn: its words in the window's tree (a fresh
+# Wear image can still be "Starting…" well after boot_completed, so ask again
+# for up to two minutes, relaunching on the way).
+drawn() {
+  local i
+  for i in $(seq 1 24); do
+    adb shell uiautomator dump /sdcard/wear-ui.xml >/dev/null 2>&1 || true
+    if adb shell cat /sdcard/wear-ui.xml 2>/dev/null | grep -q "Looking for your phone"; then
+      return 0
+    fi
+    sleep 5
+    if ((i % 4 == 0)); then adb shell am start -n "$activity" >/dev/null 2>&1 || true; fi
+  done
+  return 1
+}
+
 # 1. Cold launch.
 adb shell am start -W -n "$activity" >/dev/null || fail "launch"
+drawn || fail "cold launch: the app's first screen was never drawn"
 sleep "$settle"
-adb shell dumpsys activity activities | grep -q "topResumedActivity.*$pkg_re" ||
-  adb shell dumpsys activity activities | grep -q "mResumedActivity.*$pkg_re" ||
-  fail "cold launch: the activity is not on top"
 shot 1-cold-launch
 check "cold launch"
 
@@ -99,28 +113,35 @@ check "cold launch"
 adb shell input keyevent KEYCODE_HOME
 sleep 3
 adb shell am start -W -n "$activity" >/dev/null || fail "relaunch"
-sleep 5
+drawn || fail "home and back: the app's screen was never drawn"
 shot 2-back
 check "home and back"
 
-# 3. The tile, through the Wear emulator's debug surface (absent on some
-# images: noted, not failed).
-if adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component "$tile" 2>&1 | grep -q "result=1\|Broadcast completed"; then
-  adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation show-tile --ei index 0 >/dev/null 2>&1 || true
-  sleep 8
-  shot 3-tile
-  check "tile added and shown"
-  adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation clear-tiles >/dev/null 2>&1 || true
-else
-  note "no debug surface on this image: the tile was not added"
-  adb shell am start -W -n "$activity" >/dev/null || true
-fi
+# 3. The tile, through the Wear emulator's debug surface: added (result=1),
+# shown, and our TimerTileService bound and asked for it (its own log line).
+added="$(adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component "$tile" 2>&1 || true)"
+echo "$added" >"$out/add-tile.txt"
+echo "$added" | grep -q "result=1" || fail "tile: the debug surface didn't add it: $added"
+adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation show-tile --ei index 0 >"$out/show-tile.txt" 2>&1 || true
+asked=0
+for i in $(seq 1 15); do
+  if adb logcat -d -s TimerTile:I 2>/dev/null | grep -q "Tile requested"; then
+    asked=1
+    break
+  fi
+  sleep 2
+done
+((asked)) || fail "tile: added, but TimerTileService was never asked for it"
+sleep 3
+shot 3-tile
+check "tile added, shown and built"
+adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation clear-tiles >/dev/null 2>&1 || true
 
 # 4. Force-stop, cold launch again.
 adb shell am force-stop "$pkg"
 sleep 2
 adb shell am start -W -n "$activity" >/dev/null || fail "launch after force-stop"
-sleep "$settle"
+drawn || fail "cold launch after a force-stop: the screen was never drawn"
 shot 4-cold-again
 check "cold launch after a force-stop"
 
