@@ -28,6 +28,7 @@ class WatchDrainJob : JobService() {
   override fun onStartJob(params: JobParameters): Boolean {
     this.params = params
     startedAt = System.currentTimeMillis()
+    WatchRelay.drainGate.started()
     main.post { ask() }
     return true
   }
@@ -48,6 +49,9 @@ class WatchDrainJob : JobService() {
       if (reply == null && System.currentTimeMillis() - startedAt < BOOT_BUDGET_MS) {
         // Dart is still booting: the call waits in the buffer, or is answered null.
         main.postDelayed({ ask() }, NOT_READY_RETRY_MS)
+      } else if (reply != null && WatchRelay.drainGate.takeAgain()) {
+        // A command came in while this drain ran: one more, same engine.
+        ask()
       } else {
         finish(reply)
       }
@@ -64,6 +68,8 @@ class WatchDrainJob : JobService() {
     giveBack()
     params?.let { jobFinished(it, false) }
     params = null
+    // One came in between the last drain and the end: a new run for it.
+    if (WatchRelay.drainGate.finished()) WatchRelay.scheduleDrain(app, afterRun = true)
   }
 
   private fun giveBack() {
@@ -75,6 +81,7 @@ class WatchDrainJob : JobService() {
   /** The system stopped the job (its time, or quota): try again later. */
   override fun onStopJob(params: JobParameters): Boolean {
     main.removeCallbacksAndMessages(null)
+    WatchRelay.drainGate.stopped()
     giveBack()
     this.params = null
     return true

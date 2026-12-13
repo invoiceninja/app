@@ -49,6 +49,9 @@ object WatchRelay {
 
   private const val DRAIN_JOB_ID = 0x1A7C4
 
+  /** Whether a command schedules the drain job, or the running one drains again. */
+  val drainGate = WatchDrainGate()
+
   /**
    * The verdict on [bytes] and the ids to remember after it — the whole
    * decision, with no files and no Android, for `WatchRelayTest`.
@@ -79,6 +82,8 @@ object WatchRelay {
             WidgetStore.readWatchRelaySeen(app),
             System.currentTimeMillis(),
         )
+    // One line per message, which the launch smoke reads (step 3b).
+    Log.i(TAG, "Watch command ${verdict.reason}")
     var reply = verdict.reply()
     val command = verdict.command
     if (verdict.queued && command != null) {
@@ -165,8 +170,15 @@ object WatchRelay {
    * Data Layer listener may not start a foreground service. Below Android 12,
    * or out of expedited quota, an ordinary job due at once.
    */
-  fun scheduleDrain(context: Context) {
+  fun scheduleDrain(context: Context, afterRun: Boolean = false) {
     val scheduler = context.getSystemService(JobScheduler::class.java) ?: return
+    // Never over a running job: scheduling its id again stops it, engine and
+    // all, mid-drain. It drains once more instead (and the live engine, if
+    // any, was pinged above).
+    val pending = scheduler.getPendingJob(DRAIN_JOB_ID) != null
+    // [afterRun]: the job that owes it has given its engine back, so
+    // replacing it (the system may still count it running) stops nothing.
+    if (!afterRun && drainGate.request(pending) != WatchDrainGate.Ask.SCHEDULE) return
     val component = ComponentName(context, WatchDrainJob::class.java)
     if (Build.VERSION.SDK_INT >= 31) {
       val expedited = JobInfo.Builder(DRAIN_JOB_ID, component).setExpedited(true).build()
