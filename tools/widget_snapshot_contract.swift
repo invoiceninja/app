@@ -446,6 +446,66 @@ check(!WatchRelayCore.installedChanged(previous: true, now: true), "installed: u
 check(WatchRelayCore.installedChanged(previous: true, now: false), "installed: removed")
 check(WatchRelayCore.installedChanged(previous: false, now: true), "installed: added")
 
+// The Apple Watch app's side (ios/WatchCore): every command it builds, from
+// its own reducer over the golden projection, passes the iPhone relay's
+// envelope check — the two Swift halves of one contract agree.
+if let stateData = FileManager.default.contents(atPath: "\(dir)/v1_watch.json"),
+  let state = try? JSONSerialization.jsonObject(with: stateData) as? [String: Any],
+  let projection = WatchProjection.decode(stateData)
+{
+  let tap = projection.writtenAt + 5_000
+  var engine = WatchEngine(projection: nil)
+  engine.receive(projection, now: tap)
+  var built: [QueuedCommand] = []
+  let t = engine.running(now: tap)
+  check(t.count == 1, "watch: the fixture's running timer")
+  for row in engine.startRows(now: tap) {
+    var e = engine
+    if case .booked(let answers) = row.kind {
+      for a in answers {
+        var f = engine
+        if let q = f.start(row, answer: a, now: tap) { built.append(q) }
+        if let first = t.first, let q = f.switchTo(from: first, row: row, answer: a, now: tap) { built.append(q) }
+      }
+    } else if let q = e.start(row, now: tap) {
+      built.append(q)
+      if let running = e.running(now: tap).first(where: { $0.ref.taskId == row.recent.taskId }) {
+        e.receive(RelayReply(id: q.id, queued: true, reason: nil), now: tap)
+        if let c = e.cancelStart(running, now: tap + 1_000) { built.append(c) }
+      }
+    }
+  }
+  if let first = t.first {
+    var e = engine
+    if let q = e.stop(first, stopAt: tap - 60_000, now: tap) {
+      built.append(q)
+      e.receive(RelayReply(id: q.id, queued: true, reason: nil), now: tap)
+      if let group = e.local.stops.first?.group {
+        if let b = e.changeEndTime(group: group, stopAt: tap - 120_000, now: tap + 2_000) { built.append(b) }
+      }
+    }
+    var f = engine
+    if let q = f.stopAll([first], now: tap) {
+      built.append(q)
+      f.receive(RelayReply(id: q.id, queued: true, reason: nil), now: tap)
+      if let group = f.local.stops.first?.group, let u = f.undoStop(group: group, now: tap + 1_000) {
+        built.append(u)
+      }
+    }
+    var g = engine
+    if let q = g.keepGoing(first, now: tap) { built.append(q) }
+  }
+  let kinds = Set(built.map(\.kind))
+  check(
+    kinds == ["quickStart", "switch", "cancelStart", "stop", "batch", "stopAll", "undoStop", "keepGoing"],
+    "watch: every kind built (\(kinds.sorted()))")
+  for q in built {
+    let verdict = WatchRelayCore.check(Data(q.json.utf8), state: state, nowMs: tap + 3_000, seen: [])
+    check(verdict.queued, "watch: its \(q.kind) passes the relay (\(verdict.reason))")
+  }
+  print("Watch app commands checked: \(built.count)")
+}
+
 if failures > 0 {
   print("\(failures) widget snapshot contract check(s) failed")
   exit(1)
