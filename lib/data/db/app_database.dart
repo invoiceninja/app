@@ -264,7 +264,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 24;
+  int get schemaVersion => 25;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -418,6 +418,14 @@ class AppDatabase extends _$AppDatabase {
     // `IF NOT EXISTS` would leave the installed one on bare `name`, which the
     // planner can't use, and page 1 sorted every client again. The step drops
     // the old index; the index pass below creates the new one.
+    //
+    // v24 → v25: no table or column either. The billing documents' Number sort
+    // became natural (`documentNumberSortKey`: a blank number highest, then
+    // the shorter number, then the text), so every index that ends in their
+    // sort key changed expression and name (`numberSortIndexName`,
+    // `parentRecordIndexName`, `activeRecordIndexName`). The step drops the
+    // `LOWER(number)` ones, which no list can walk any more; the index pass
+    // below creates the new ones.
     onUpgrade: (m, from, to) async {
       // One transaction, and every step safe to run twice. drift calls
       // `onUpgrade` outside any transaction and bumps `user_version` only after
@@ -539,6 +547,19 @@ class AppDatabase extends _$AppDatabase {
               await customStatement(
                 'DROP INDEX IF EXISTS idx_${t}_company_sort',
               );
+            }
+          }
+          if (from < 25) {
+            // Replaced by the natural-number-sort indexes the index pass below
+            // creates. `IF EXISTS`: safe to re-run.
+            for (final t in kNumberSortedTables) {
+              for (final old in [
+                'idx_${t}_company_number',
+                'idx_${t}_company_active',
+                for (final fk in kIndexedForeignKeys) 'idx_${t}_company_$fk',
+              ]) {
+                await customStatement('DROP INDEX IF EXISTS $old');
+              }
             }
           }
           // Create any declared table this database is missing, before the
@@ -1211,7 +1232,7 @@ Future<void> createPerformanceIndexes(AppDatabase db) async {
     for (final fk in kIndexedForeignKeys) {
       if (!columns.contains(fk)) continue;
       await db.customStatement(
-        'CREATE INDEX IF NOT EXISTS idx_${t}_company_$fk '
+        'CREATE INDEX IF NOT EXISTS ${parentRecordIndexName(t, fk)} '
         'ON $t (company_id, $fk${sortKey == null ? '' : ', $sortKey'})',
       );
     }
@@ -1219,7 +1240,7 @@ Future<void> createPerformanceIndexes(AppDatabase db) async {
 }
 
 /// The expression [table]'s list is ordered by when the user has not picked a
-/// sort: `LOWER(number)` for the billing documents, [kDefaultSortIndexes]
+/// sort: [kNumberSortKey] for the billing documents, [kDefaultSortIndexes]
 /// for the other lists, else `updated_at` (tasks) when the table has one.
 ///
 /// The parent-record indexes end in it. Ordered by its default and filtered to
@@ -1229,7 +1250,7 @@ Future<void> createPerformanceIndexes(AppDatabase db) async {
 /// twenty invoices among five thousand read all five thousand. With the sort
 /// key trailing, one index serves both.
 String? defaultSortKeyOf(String table, Set<String> columns) {
-  if (kNumberSortedTables.contains(table)) return 'LOWER(number)';
+  if (kNumberSortedTables.contains(table)) return kNumberSortKey;
   final listed = kDefaultSortIndexes[table];
   if (listed != null) return listed;
   return columns.contains('updated_at') ? 'updated_at' : null;
@@ -1250,6 +1271,14 @@ const kIndexedForeignKeys = <String>[
   'invoice_id',
 ];
 
+/// The name of [table]'s [kIndexedForeignKeys] index on [fk]. A billing
+/// document's ends in [kNumberSortKey], and was renamed when that changed
+/// (v25); the upgrade drops the old name.
+String parentRecordIndexName(String table, String fk) =>
+    kNumberSortedTables.contains(table)
+    ? 'idx_${table}_company_${fk}_natural'
+    : 'idx_${table}_company_$fk';
+
 /// Targeted indexes for the high-cardinality Client filter columns
 /// (`country_id` / `group_settings_id`) that the generic
 /// [createPerformanceIndexes] loop doesn't cover (it only indexes
@@ -1266,8 +1295,8 @@ Future<void> createClientFilterIndexes(AppDatabase db) async {
   );
 }
 
-/// The tables whose list opens sorted by `LOWER(number)` — the five billing
-/// documents (`InvoiceDao._sortExpression` and its siblings).
+/// The tables whose list opens sorted by Number ([kNumberSortKey]) — the five
+/// billing documents (`InvoiceDao._sortExpression` and its siblings).
 const kNumberSortedTables = <String>[
   'invoices',
   'quotes',
@@ -1276,10 +1305,28 @@ const kNumberSortedTables = <String>[
   'recurring_invoices',
 ];
 
+/// `documentNumberSortKey` (`entity_query_helpers.dart`) as SQL: the order the
+/// billing documents' lists open in. A blank number highest, then the shorter
+/// number, then the text, case-insensitively (docs/entity-lists.md § A
+/// document number sorts naturally, a blank one highest).
+///
+/// Every index that ends in it must match what drift emits for that helper
+/// expression for expression — the `''` a literal, never a bound `?` — or the
+/// planner silently stops using it; `migration_test` checks the plans.
+/// Changing it needs new index names and a schema bump that drops the old
+/// ones: `IF NOT EXISTS` leaves an installed index as it was.
+const kNumberSortKey =
+    "printf('%d%010d%s', number = '', LENGTH(number), LOWER(number))";
+
+/// The name of [table]'s Number-sort index (v25: the natural key; v12's
+/// `idx_<table>_company_number` was on `LOWER(number)`).
+String numberSortIndexName(String table) =>
+    'idx_${table}_company_number_natural';
+
 /// An expression index matching the billing documents' default list order.
 ///
-/// Each of their lists opens on `ORDER BY LOWER(number) <dir>, id`, and no
-/// index served `LOWER(number)`, so SQLite sorted every row of the company —
+/// Each of their lists opens on `ORDER BY <kNumberSortKey> <dir>, id`, and no
+/// index served the number, so SQLite sorted every row of the company —
 /// whole rows, payload included — in a temporary B-tree to return the first
 /// fifty: 20 ms of SQL for page 1 of 5,000 invoices, on every emission of the
 /// list (`invoices.list_first_page`, docs/performance-tracking.md). With the
@@ -1288,15 +1335,14 @@ const kNumberSortedTables = <String>[
 /// serves either direction, and the `id` tie-break only orders the rare run
 /// of equal numbers.
 ///
-/// The expression must stay byte-for-byte what drift emits for
-/// `number.lower()` — `LOWER("number")` matches `LOWER(number)` — or the
-/// planner silently stops using it; `migration_test` checks the plan of each
-/// table's real first-page query.
+/// The expression must stay what drift emits for `documentNumberSortKey`
+/// ([kNumberSortKey]) or the planner silently stops using it; `migration_test`
+/// checks the plan of each table's real first-page query.
 Future<void> createListSortIndexes(AppDatabase db) async {
   for (final t in kNumberSortedTables) {
     await db.customStatement(
-      'CREATE INDEX IF NOT EXISTS idx_${t}_company_number '
-      'ON $t (company_id, LOWER(number))',
+      'CREATE INDEX IF NOT EXISTS ${numberSortIndexName(t)} '
+      'ON $t (company_id, $kNumberSortKey)',
     );
   }
   for (final MapEntry(key: t, value: sortKey) in kDefaultSortIndexes.entries) {
@@ -1337,7 +1383,7 @@ Future<void> createActiveRecordIndexes(AppDatabase db) async {
     final t = table.actualTableName;
     final covered = kActiveRecordIndexColumns[t];
     await db.customStatement(
-      'CREATE INDEX IF NOT EXISTS idx_${t}_company_active '
+      'CREATE INDEX IF NOT EXISTS ${activeRecordIndexName(t)} '
       'ON $t (company_id, is_deleted, archived_at'
       '${covered == null ? '' : ', $covered'})',
     );
@@ -1350,19 +1396,20 @@ Future<void> createActiveRecordIndexes(AppDatabase db) async {
 /// invoices, expenses and purchase orders), so its count never touches a row.
 ///
 /// The billing documents lead with `status_id` and then their list's sort,
-/// `LOWER(number)`: a status tab that is one status (Draft, Paid) then walks
+/// [kNumberSortKey]: a status tab that is one status (Draft, Paid) then walks
 /// its first fifty in order instead of sorting every row of that status. A
 /// mode that reads the payload (a task's `upcoming`, an expense's
 /// `assigned_to_me`) can't be covered; it still reads only its own rows.
 /// `migration_test` checks every count's plan.
 const kActiveRecordIndexColumns = <String, String>{
   'invoices':
-      'status_id, LOWER(number), balance, due_date, partial_due_date, '
+      'status_id, $kNumberSortKey, balance, due_date, partial_due_date, '
       'client_id, assigned_user_id',
-  'quotes': 'status_id, LOWER(number), invoice_id, due_date, assigned_user_id',
-  'credits': 'status_id, LOWER(number), balance, assigned_user_id',
-  'purchase_orders': 'status_id, LOWER(number), vendor_id, assigned_user_id',
-  'recurring_invoices': 'status_id, LOWER(number), assigned_user_id',
+  'quotes':
+      'status_id, $kNumberSortKey, invoice_id, due_date, assigned_user_id',
+  'credits': 'status_id, $kNumberSortKey, balance, assigned_user_id',
+  'purchase_orders': 'status_id, $kNumberSortKey, vendor_id, assigned_user_id',
+  'recurring_invoices': 'status_id, $kNumberSortKey, assigned_user_id',
   'payments': 'status_id, date, amount, applied',
   'expenses': 'is_paid, invoice_id, should_be_invoiced, vendor_id',
   // `id`: the overdue / unpaid-expenses / open-PO counts match it against a
@@ -1374,6 +1421,14 @@ const kActiveRecordIndexColumns = <String, String>{
   'bank_transactions': 'status_id, date',
   'recurring_expenses': 'status_id, remaining_cycles, last_sent_date',
 };
+
+/// The name of [table]'s [createActiveRecordIndexes] index. A billing
+/// document's carries [kNumberSortKey], and was renamed when that changed
+/// (v25); the upgrade drops the old name.
+String activeRecordIndexName(String table) =>
+    kNumberSortedTables.contains(table)
+    ? 'idx_${table}_company_active_natural'
+    : 'idx_${table}_company_active';
 
 /// The other lists' default order, as each DAO's `_sortExpression` emits it
 /// for the list view model's `defaultSortField` — the same reason as the

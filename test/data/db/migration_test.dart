@@ -86,6 +86,9 @@ void main() {
     // default-sort indexes for case-insensitive ones, which the index tests
     // pin.
     24: '27e3dad5490290619f6fc8eef55da4a7b8ea0ec61a5f1a702bad7d8bf19cee00',
+    // Byte-identical to v24: v25 only swaps the billing documents' Number-sort
+    // indexes for natural-order ones, which the index tests pin.
+    25: '27e3dad5490290619f6fc8eef55da4a7b8ea0ec61a5f1a702bad7d8bf19cee00',
   };
 
   // The live schema version the Dart code declares. (Building one throwaway DB
@@ -436,7 +439,7 @@ void main() {
         final rows = await db.customSelect('PRAGMA index_list($t)').get();
         expect(
           rows.map((r) => r.data['name']),
-          contains('idx_${t}_company_number'),
+          contains(numberSortIndexName(t)),
           reason:
               'the upgrade must reach installed databases, not only '
               'fresh ones',
@@ -464,9 +467,8 @@ void main() {
       expect(
         await indexesOn('invoices'),
         containsAll(<String>[
-          'idx_invoices_company_client_id',
-          'idx_invoices_company_vendor_id',
-          'idx_invoices_company_project_id',
+          for (final fk in ['client_id', 'vendor_id', 'project_id'])
+            parentRecordIndexName('invoices', fk),
         ]),
       );
       expect(
@@ -489,7 +491,7 @@ void main() {
         final rows = await db.customSelect('PRAGMA index_list($t)').get();
         expect(
           rows.map((r) => r.data['name']),
-          contains('idx_${t}_company_active'),
+          contains(activeRecordIndexName(t)),
           reason: 'the upgrade must reach installed databases',
         );
       }
@@ -780,6 +782,124 @@ void main() {
       await rerun.close();
     });
 
+    test('v24 → v25 swaps the billing documents\' LOWER(number) indexes for '
+        'natural-order ones the lists walk', () async {
+      final schema = await verifier.schemaAt(24);
+      // What v24's index pass left on an installed database: the Number-sort,
+      // active-record and parent-record indexes, each on `LOWER(number)`.
+      final old = <String, List<String>>{};
+      for (final t in kNumberSortedTables) {
+        final columns = schema.rawDatabase
+            .select("SELECT name FROM pragma_table_info('$t')")
+            .map((r) => r['name'] as String)
+            .toSet();
+        final statements = <String, String>{
+          'idx_${t}_company_number': 'company_id, LOWER(number)',
+          'idx_${t}_company_active':
+              'company_id, is_deleted, archived_at, status_id, LOWER(number)',
+          for (final fk in kIndexedForeignKeys)
+            if (columns.contains(fk))
+              'idx_${t}_company_$fk': 'company_id, $fk, LOWER(number)',
+        };
+        for (final MapEntry(key: name, value: on) in statements.entries) {
+          schema.rawDatabase.execute('CREATE INDEX $name ON $t ($on)');
+        }
+        old[t] = statements.keys.toList();
+      }
+
+      final recorder = _SelectRecorder();
+      final db = AppDatabase(schema.newConnection().interceptWith(recorder));
+      await verifier.migrateAndValidate(db, schemaVersion);
+      for (final MapEntry(key: t, value: names) in old.entries) {
+        final now = (await db.customSelect('PRAGMA index_list($t)').get()).map(
+          (r) => r.data['name'],
+        );
+        for (final name in names) {
+          expect(
+            now,
+            isNot(contains(name)),
+            reason: 'the LOWER(number) index no list can walk is dropped',
+          );
+        }
+        expect(now, contains(numberSortIndexName(t)));
+        expect(now, contains(activeRecordIndexName(t)));
+      }
+      final reads = <String, Future<Object?> Function()>{
+        'invoices': () => db.invoiceDao
+            .watchPage(companyId: 'co', offset: 0, limit: 50)
+            .first,
+        'quotes': () =>
+            db.quoteDao.watchPage(companyId: 'co', offset: 0, limit: 50).first,
+        'credits': () =>
+            db.creditDao.watchPage(companyId: 'co', offset: 0, limit: 50).first,
+        'purchase_orders': () => db.purchaseOrderDao
+            .watchPage(companyId: 'co', offset: 0, limit: 50)
+            .first,
+        'recurring_invoices': () => db.recurringInvoiceDao
+            .watchPage(companyId: 'co', offset: 0, limit: 50)
+            .first,
+      };
+      for (final MapEntry(key: table, value: read) in reads.entries) {
+        final detail = await _planOf(db, recorder, table, read);
+        expect(detail, contains(numberSortIndexName(table)));
+        expect(detail, isNot(contains('USE TEMP B-TREE FOR ORDER BY')));
+      }
+      final paid = await _planOf(
+        db,
+        recorder,
+        'invoices',
+        () => db.invoiceDao
+            .watchPage(
+              companyId: 'co',
+              offset: 0,
+              limit: 50,
+              badgeModeId: 'paid',
+            )
+            .first,
+      );
+      expect(paid, contains(activeRecordIndexName('invoices')));
+      expect(paid, isNot(contains('USE TEMP B-TREE FOR ORDER BY')));
+      final narrowed = await _planOf(
+        db,
+        recorder,
+        'invoices',
+        () => db.invoiceDao
+            .watchPage(companyId: 'co', offset: 0, limit: 50, clientId: 'c1')
+            .first,
+      );
+      expect(
+        narrowed,
+        contains(parentRecordIndexName('invoices', 'client_id')),
+      );
+      expect(narrowed, isNot(contains('USE TEMP B-TREE FOR ORDER BY')));
+      await db.close();
+    });
+
+    test('the v24 → v25 step re-runs cleanly', () async {
+      // A kill between the step's commit and drift's `user_version` write
+      // re-runs the whole upgrade: the step must be a no-op.
+      final schema = await verifier.schemaAt(24);
+      final first = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(first, schemaVersion);
+      await first.customStatement('PRAGMA user_version = 24');
+      await first.close();
+      final rerun = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(rerun, schemaVersion);
+      final names =
+          (await rerun.customSelect('PRAGMA index_list(invoices)').get()).map(
+            (r) => r.data['name'],
+          );
+      expect(
+        names,
+        containsAll(<String>[
+          numberSortIndexName('invoices'),
+          activeRecordIndexName('invoices'),
+          parentRecordIndexName('invoices', 'client_id'),
+        ]),
+      );
+      await rerun.close();
+    });
+
     test('a pre-squash v1 database missing a table still migrates', () async {
       // `user_version = 1` is not one schema. v1 was re-squashed repeatedly
       // while the app was pre-beta, so tables joined the baseline with no
@@ -988,7 +1108,7 @@ void main() {
         final detail = plan.map((r) => r.data['detail'] as String).join(' | ');
         expect(
           detail,
-          contains('idx_${table}_company_number'),
+          contains(numberSortIndexName(table)),
           reason: '$table page 1 should walk its sort index, got: $detail',
         );
         expect(
@@ -1174,7 +1294,7 @@ void main() {
             table,
             () => count(mode.id).first,
           );
-          final index = 'INDEX idx_${table}_company_active';
+          final index = 'INDEX ${activeRecordIndexName(table)}';
           expect(
             detail,
             contains(
@@ -1244,7 +1364,7 @@ void main() {
         final detail = await _planOf(db, recorder, table, read);
         expect(
           detail,
-          contains('idx_${table}_company_active'),
+          contains(activeRecordIndexName(table)),
           reason: '$table status tab, got: $detail',
         );
         expect(
@@ -1280,7 +1400,7 @@ void main() {
         final detail = await _planOf(db, recorder, table, read);
         expect(
           detail,
-          contains('idx_${table}_company_$fk'),
+          contains(parentRecordIndexName(table, fk)),
           reason: '$table narrowed by $fk should use its index, got: $detail',
         );
         expect(

@@ -127,6 +127,13 @@ Number stays a local sort (`server_list_sort.dart`). Numbers whose prefixes
 differ in length (`INV-0099` beside `R-0100`) can still order differently from
 the server. Pinned by `test/data/db/dao/document_number_sort_test.dart`.
 
+The five billing documents' Number-sort, parent-record and active-record
+indexes are built on the same expression (`kNumberSortKey`, `app_database.dart`,
+schema v25), so page 1 still walks an index instead of sorting every row. The
+key is one `printf('%d%010d%s', number = '', LENGTH(number), LOWER(number))`,
+every argument a literal: a bound `''` (drift's `.equals('')`) can match no
+index. `migration_test` checks each list's plan.
+
 ### Money columns end-aligned, emphasis per column
 
 Every money column declares `align: ColumnAlign.end`, and its header follows the column's `align` (`_HeaderCell`, sort arrow on the start side), so a figure's last digit and its label end at one x down the table; `CellSlot` and the header both resolve `AlignmentDirectional`, so RTL mirrors them. The figures line up because `moneyTextStyle` is JetBrains Mono with tabular figures, falling back to Inter Tight for the currency signs the mono face lacks (`lib/app/design_tokens.dart`).

@@ -57,10 +57,15 @@ Expression<bool> entityStateFilter({
 /// only in their counter, the common case, order by the counter. The server
 /// orders by the number's digits alone, which no SQLite expression can do,
 /// so Number is never sorted on the wire (`server_list_sort.dart`).
+///
+/// The billing documents' indexes are built on this exact expression
+/// (`kNumberSortKey`, `app_database.dart`): every argument is a literal, never
+/// a bound `?`, which no index can match. Change one, change both, with new
+/// index names (docs/migrations.md).
 Expression<String> documentNumberSortKey(Expression<String> number) =>
     FunctionCallExpression<String>('printf', [
       const Constant('%d%010d%s'),
-      number.equals(''),
+      number.equalsExp(const Constant('')),
       number.length,
       number.lower(),
     ]);
