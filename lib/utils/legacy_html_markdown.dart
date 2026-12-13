@@ -26,9 +26,13 @@
 /// So every tag is mapped onto its markdown equivalent, or — where there
 /// isn't one — onto a newline that at least keeps the text.
 ///
-/// Known lossy edges, each preferred over deleting the text: table cells
-/// flatten to paragraphs, and HTML inside a fenced code block is rewritten
-/// like any other (there is no fence tracking). **A table is no longer
+/// Code is taken out before anything else runs ([_protectCode]): a `<pre>`
+/// becomes a fenced code block holding its decoded text, and a fence already
+/// in the input is carried through untouched, so nothing in code is ever
+/// rewritten as markup.
+///
+/// Known lossy edge, preferred over deleting the text: table cells flatten to
+/// paragraphs. **A table is no longer
 /// expected to arrive here at all** — `MarkdownTextField` shows a value that
 /// contains one as HTML source instead (invoiceninja/app#174), because
 /// flattening is the *good* outcome: a cell tag written in a shape
@@ -113,9 +117,9 @@ final _kInlineFencePattern = RegExp(
 /// text. (This comment used to say the deserializer drops the whole element.
 /// That stopped being true when unmapped inline tags began to be removed
 /// rather than left in place — a `<style>` block's CSS now reaches the editor
-/// as a paragraph. Known, and outside what #174 changed.) `pre` holds text
-/// the user typed, so it is mapped (losing the monospace block, keeping the
-/// words).
+/// as a paragraph. Known, and outside what #174 changed.) `pre` is listed so
+/// that a raw one is still caught by [foldLeftRawHtmlBlock]; a well-formed
+/// one never reaches the tag loop as itself ([_protectCode]).
 const _kBlockTags = <String>{
   'address',
   'article',
@@ -219,8 +223,12 @@ final _kRawBlockLine = RegExp(
 /// reached the editor as a blank document. The pattern stays strict — loosening
 /// it is what eats prose — so the caller asks this instead and shows the value
 /// as source.
+///
+/// Fenced code is skipped: its lines are literal text to the parser, so a
+/// `<div>` written as code is not a block that is about to be deleted.
 bool foldLeftRawHtmlBlock(String markdown) =>
-    markdown.contains('<') && _kRawBlockLine.hasMatch(markdown);
+    markdown.contains('<') &&
+    _kRawBlockLine.hasMatch(markdown.replaceAll(_kFencePattern, ''));
 
 /// Rewrites legacy HTML in [input] into markdown super_editor can parse.
 ///
@@ -233,7 +241,11 @@ bool foldLeftRawHtmlBlock(String markdown) =>
 String markdownFromLegacyHtml(String input) {
   if (!input.contains('<')) return input.trim();
 
-  var text = input.replaceAllMapped(_kAnchorPattern, (match) {
+  // Code comes out first, before any rule below can rewrite what is in it.
+  final code = <String>[];
+  var text = _protectCode(input, code);
+
+  text = text.replaceAllMapped(_kAnchorPattern, (match) {
     final href = _hrefOf(match.group(1) ?? '');
     final label = match.group(2) ?? '';
     return href.isEmpty ? label : '[$label]($href)';
@@ -384,6 +396,30 @@ String markdownFromLegacyHtml(String input) {
         ..writeText('---')
         ..requestBreak(2);
       continue;
+    }
+
+    // A code block [_protectCode] took out. Fenced at the top level, where
+    // markdown has a code block; inside a list item a fence would end the
+    // list, so there it keeps only its words, as every `<pre>` used to.
+    if (tag == 'pre') {
+      final body = _codeAt(match.group(0)!, code);
+      if (body != null) {
+        if (body.trim().isEmpty) {
+          // An empty block shows nothing; a fence would make it a box.
+          out.requestBreak(2);
+        } else if (listStack.isEmpty) {
+          out
+            ..releaseBreaks()
+            ..requestBreak(2)
+            ..writeText(_fenced(body))
+            ..requestBreak(2);
+        } else {
+          out
+            ..requestBreak(1)
+            ..writeText(_escapeCodeText(body).replaceAll(RegExp(r'\n+'), '\n'));
+        }
+        continue;
+      }
     }
 
     // `<br>` is a line break the author typed inside a paragraph, so it
@@ -571,3 +607,105 @@ String _attributeOf(String attributes, String name) {
   final raw = match.group(1) ?? match.group(2) ?? match.group(3) ?? '';
   return decodeHtmlEntities(raw);
 }
+
+/// `<pre …>…</pre>`: non-greedy, since a `<pre>` cannot nest, and `dotAll`.
+final _kPrePattern = RegExp(
+  '<pre\\b$kHtmlAttrs\\s*>(.*?)</pre\\s*>',
+  caseSensitive: false,
+  dotAll: true,
+);
+
+/// A fenced code block already in the input: CommonMark's up to three spaces
+/// of indent, three or more backticks and an info string, then the body up to
+/// a closing fence at least as long. The input is markdown here when the
+/// value is a legacy markdown note, or this fold's own output on its next run.
+final _kFencePattern = RegExp(
+  r'^ {0,3}(`{3,})[^`\n]*\n([\s\S]*?)\n {0,3}\1`*[ \t]*$',
+  multiLine: true,
+);
+
+/// The tag a protected code block is replaced with until the tag loop reaches
+/// it. Self-closing, and carrying an `=value` attribute, so [kHtmlTagPattern]
+/// matches it like any other tag.
+final _kCodeSlot = RegExp(r'data-in-code="(\d+)"');
+
+/// Takes every `<pre>` block and every markdown fence out of [input], in
+/// document order, into [code], leaving a placeholder `<pre>` tag in each
+/// one's place.
+///
+/// Code is the one place where text that looks like markup is *content*. Left
+/// in, every rule of the fold would rewrite it: `<code>` would become a
+/// backtick, a `<div>` in the code a paragraph break, and the monospace block
+/// itself plain paragraphs. That last one used to happen to every `<pre>`, the
+/// app's own output included: the editor writes a code block as
+/// `<pre><code>a<br>b</code></pre>`, so Preformatted came back as plain text
+/// on the next edit.
+///
+/// A fence is protected as well as a `<pre>`, and whichever comes first wins,
+/// because this fold's own output is fenced code holding *decoded* text: on
+/// the next run `<pre>x</pre>` written as code would otherwise be read as a
+/// tag, and the fold would stop being idempotent.
+String _protectCode(String input, List<String> code) {
+  final out = StringBuffer();
+  var cursor = 0;
+  while (cursor < input.length) {
+    // Searched from the cursor within the whole input, not a substring, so a
+    // fence's `^` still means the start of a line.
+    final pre = _kPrePattern.allMatches(input, cursor).firstOrNull;
+    final fence = _kFencePattern.allMatches(input, cursor).firstOrNull;
+    if (pre == null && fence == null) break;
+    final usePre = fence == null || (pre != null && pre.start < fence.start);
+    final match = usePre ? pre : fence;
+    out.write(input.substring(cursor, match!.start));
+    code.add(usePre ? _preText(match.group(1)!) : match.group(2)!);
+    out.write('<pre data-in-code="${code.length - 1}"/>');
+    cursor = match.end;
+  }
+  out.write(input.substring(cursor));
+  return out.toString();
+}
+
+/// The text a `<pre>` shows: `<br>`s are its line breaks (the editor writes
+/// them; TipTap writes literal newlines), its other tags (`<code>`, a
+/// highlighter's `<span>`s) are dropped, and its entities decoded, since a
+/// fenced code block is literal and nothing downstream decodes inside one.
+/// Without the decoding `&lt;` would gain an `&amp;` on every save.
+String _preText(String inner) {
+  var text = inner
+      .replaceAll('\r\n', '\n')
+      .replaceAll(RegExp(r'<br\s*/?>|</br\s*>', caseSensitive: false), '\n')
+      .replaceAll(kHtmlTagPattern, '');
+  text = decodeHtmlEntities(text);
+  // An HTML parser drops one newline straight after `<pre>`, and a trailing
+  // one is padding: the editor's code block never ends in a line break.
+  if (text.startsWith('\n')) text = text.substring(1);
+  return text.replaceAll(RegExp(r'\n+$'), '');
+}
+
+/// The code a placeholder tag from [_protectCode] stands for, or null when
+/// [tag] is not one of them.
+String? _codeAt(String tag, List<String> code) {
+  final match = _kCodeSlot.firstMatch(tag);
+  if (match == null) return null;
+  final index = int.parse(match.group(1)!);
+  return index < code.length ? code[index] : null;
+}
+
+/// [body] as a fenced code block, with a fence longer than any run of
+/// backticks inside it so the code can't close it early.
+String _fenced(String body) {
+  var longest = 0;
+  for (final run in RegExp('`+').allMatches(body)) {
+    if (run.group(0)!.length > longest) longest = run.group(0)!.length;
+  }
+  final fence = '`' * (longest >= 3 ? longest + 1 : 3);
+  return '$fence\n$body\n$fence';
+}
+
+/// Code written into a list item's text instead of a fence: the brackets and
+/// ampersands are entities again, so the deserializer shows them as text
+/// rather than reading them as HTML.
+String _escapeCodeText(String code) => code
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;');

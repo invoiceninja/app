@@ -160,6 +160,9 @@ Future<void> _switchToSource(WidgetTester tester) async {
   await tester.pump(); // `_enterEditing`'s post-frame callback
   await tester.pump(); // the editor mounts, with its toolbar
   await tester.pump(); // and takes focus
+  // On a narrow phone the toolbar scrolls, and `</>` is its last button.
+  await tester.ensureVisible(find.byTooltip('Source Code'));
+  await tester.pump();
   await tester.tap(find.byTooltip('Source Code'));
   await tester.pump(); // the swap
   await tester.pump(); // focus lands on the box

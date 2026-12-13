@@ -3719,5 +3719,11 @@
   "add_line": "Shto rresht",
   "add_item": "Shto artikull",
   "add": "Shto",
-  "multiple_client_error": "Gabim: regjistrimet u përkasin më shumë se një klienti"
+  "multiple_client_error": "Gabim: regjistrimet u përkasin më shumë se një klienti",
+  "paragraph": "Paragraf",
+  "heading_1": "Titull 1",
+  "heading_2": "Titull 2",
+  "heading_3": "Titull 3",
+  "heading_4": "Titull 4",
+  "preformatted": "I paraformatuar"
 }

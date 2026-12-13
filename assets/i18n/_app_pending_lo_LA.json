@@ -3712,5 +3712,11 @@
   "gallery_category_portal_styles": "ຮູບແບບປະຕູລູກຄ້າ",
   "gallery_category_sets": "ຊຸດ",
   "gallery_also_quotes": "ໃຊ້ກັບວົງຢືມໄດ້ນຳ",
-  "add_items": "ເພີ່ມລາຍການ"
+  "add_items": "ເພີ່ມລາຍການ",
+  "paragraph": "ວັກ",
+  "heading_1": "ຫົວຂໍ້ 1",
+  "heading_2": "ຫົວຂໍ້ 2",
+  "heading_3": "ຫົວຂໍ້ 3",
+  "heading_4": "ຫົວຂໍ້ 4",
+  "preformatted": "ຈັດຮູບແບບໄວ້ລ່ວງໜ້າ"
 }

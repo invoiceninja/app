@@ -3633,5 +3633,11 @@
   "gallery_category_sets": "Sæt",
   "gallery_also_quotes": "også pristilbud",
   "gallery_version_n": "Version :version",
-  "add_items": "Tilføj varer"
+  "add_items": "Tilføj varer",
+  "paragraph": "Afsnit",
+  "heading_1": "Overskrift 1",
+  "heading_2": "Overskrift 2",
+  "heading_3": "Overskrift 3",
+  "heading_4": "Overskrift 4",
+  "preformatted": "Forudformateret"
 }

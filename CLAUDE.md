@@ -543,7 +543,7 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 `lib/ui/core/widgets/markdown_text_field.dart` (`super_editor`, pinned by SHA) is the shared WYSIWYG editor for every markdown-bearing field. → `docs/rich-text-editing.md`
 
 - **One-way data flow:** the parent owns the stored string (`initialValue` + `externalValueKey`); the widget emits HTML via `onChanged`. → `docs/rich-text-editing.md`
-- **Editor internals** (values shown as source, safe server content, report flattening, break handling, read-only pointer blocking, scroll hosts, caret reveal and colour, `height` as a floor) → `docs/rich-text-editing.md`
+- **Editor internals** (values shown as source, safe server content, report flattening, break handling, code blocks, the format menu and heading styles, toolbar menus and focus, read-only pointer blocking, scroll hosts, caret reveal and colour, `height` as a floor) → `docs/rich-text-editing.md`
 - **These fields are HTML on the wire, so the editor emits HTML — and that HTML must carry no newline characters.** → `docs/rich-text-editing.md`
 - **A read-only render of a notes field goes through `plainTextFromHtml`, and so does every "is it empty" gate in front of one.** → `docs/rich-text-editing.md`
 - **A field with no editor converts at its seams: seeded from a stored value ⇒ `htmlFromEditableValue`; always typed ⇒ `htmlFromPlainText`.** → `docs/rich-text-editing.md`

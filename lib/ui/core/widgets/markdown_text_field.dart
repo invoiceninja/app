@@ -8,11 +8,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:super_editor/super_editor.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/legacy_material_theme.dart';
 import 'package:admin/app/user_activity_notification.dart';
 import 'package:admin/domain/email_template_variables.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart';
+import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/core/widgets/html_inline_svg.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -1440,6 +1442,135 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     _editor.execute([request]);
   }
 
+  /// The block style of the line the caret is on, for the toolbar's format
+  /// menu. A list item reads as a paragraph: its style is the list.
+  _BlockStyle _currentBlockStyle() {
+    final selection = _composer.selection;
+    if (selection == null) return _BlockStyle.paragraph;
+    final node = _document.getNodeById(selection.extent.nodeId);
+    return node is ParagraphNode ? _BlockStyle.of(node) : _BlockStyle.paragraph;
+  }
+
+  /// The format menu: every paragraph or list item the selection touches
+  /// becomes [style], as the web app's `setParagraph` / `toggleHeading` /
+  /// `setCodeBlock` do.
+  ///
+  /// Two things the web app also does: a heading picked again turns back into
+  /// a paragraph (`toggleHeading`), and a list item becomes a plain block
+  /// rather than a list item with a heading in it. Code holds no variable
+  /// chips (`templateVariableNodeHoldsChips`), so a block going into
+  /// Preformatted gets its `$tokens` back as text, and one leaving it gets
+  /// them back as chips — the text changes length then, so the node is
+  /// replaced rather than retyped, and the selection is clamped after.
+  ///
+  /// [selection] is the one captured before a sheet took the focus; the
+  /// toolbar's own menu passes none and the live one is used.
+  void _applyBlockStyle(_BlockStyle style, {DocumentSelection? selection}) {
+    final at = selection ?? _composer.selection;
+    if (at == null || _htmlMode) return;
+    if (_document.getNodeById(at.base.nodeId) == null ||
+        _document.getNodeById(at.extent.nodeId) == null) {
+      // Reseeded while a sheet was up: the captured nodes are gone.
+      return;
+    }
+    final nodes = [
+      for (final node in _document.getNodesInside(at.base, at.extent))
+        if (node is ParagraphNode || node is ListItemNode) node as TextNode,
+    ];
+    if (nodes.isEmpty) return;
+    final target =
+        style.isHeading &&
+            nodes.every((n) => n is ParagraphNode && _BlockStyle.of(n) == style)
+        ? _BlockStyle.paragraph
+        : style;
+    final scope = widget.templateVariables;
+    final requests = <EditRequest>[];
+    for (final node in nodes) {
+      final wasCode =
+          node is ParagraphNode &&
+          _BlockStyle.of(node) == _BlockStyle.preformatted;
+      final toCode = target == _BlockStyle.preformatted;
+      var text = node.text;
+      if (toCode && !wasCode) text = detokenizeTemplateVariableText(text);
+      if (wasCode && !toCode && scope != null) {
+        text = tokenizeTemplateVariableText(text, scope);
+      }
+      if (node is ParagraphNode && identical(text, node.text)) {
+        requests.add(
+          ChangeParagraphBlockTypeRequest(
+            nodeId: node.id,
+            blockType: target.blockType,
+          ),
+        );
+      } else {
+        requests.add(
+          ReplaceNodeRequest(
+            existingNodeId: node.id,
+            newNode: ParagraphNode(
+              id: node.id,
+              text: text,
+              metadata: {'blockType': target.blockType},
+            ),
+          ),
+        );
+      }
+    }
+    _editor.execute([
+      ...requests,
+      ChangeSelectionRequest(
+        DocumentSelection(
+          base: _clampToNode(at.base),
+          extent: _clampToNode(at.extent),
+        ),
+        SelectionChangeType.alteredContent,
+        SelectionReason.contentChange,
+      ),
+    ]);
+    // The toolbar repaints on composer changes, and a block's type is not
+    // one: the selection can be exactly what it was. Its menu names the style.
+    if (mounted) setState(() {});
+  }
+
+  /// [position], pulled back inside its node's text when the node got shorter.
+  DocumentPosition _clampToNode(DocumentPosition position) {
+    final node = _document.getNodeById(position.nodeId);
+    final offset = position.nodePosition;
+    if (node is! TextNode || offset is! TextNodePosition) return position;
+    if (offset.offset <= node.text.length) return position;
+    return DocumentPosition(
+      nodeId: position.nodeId,
+      nodePosition: TextNodePosition(offset: node.text.length),
+    );
+  }
+
+  /// The format menu on a touch screen: a bottom sheet. Its route takes the
+  /// focus, which tears the editor down, so the selection is captured first
+  /// and the editor re-entered on it afterwards — picked or not, so the
+  /// keyboard comes back either way. The same dance as [_insertVariable].
+  Future<void> _pickBlockStyle() async {
+    final selection = _composer.selection;
+    final current = _currentBlockStyle();
+    final pick = await showModalBottomSheet<_BlockStyle>(
+      context: context,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) => _BlockStyleSheet(current: current),
+    );
+    if (!mounted || _htmlMode || selection == null) return;
+    if (pick != null) {
+      _applyBlockStyle(pick, selection: selection);
+    } else if (_document.getNodeById(selection.extent.nodeId) != null) {
+      _editor.execute([
+        ChangeSelectionRequest(
+          selection,
+          SelectionChangeType.placeCaret,
+          SelectionReason.userInteraction,
+        ),
+      ]);
+    }
+    _enterEditing();
+  }
+
   @override
   Widget build(BuildContext context) {
     final t = context.inTheme;
@@ -1559,6 +1690,10 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
               _MarkdownToolbar(
                 composer: _composer,
                 isActive: _selectionHas,
+                editorFocusNode: _focusNode,
+                blockStyle: _currentBlockStyle,
+                onBlockStyle: (style) => _applyBlockStyle(style),
+                onBlockStyleSheet: _pickBlockStyle,
                 onBold: () => _toggleAttribution(boldAttribution),
                 onItalic: () => _toggleAttribution(italicsAttribution),
                 onUnderline: () => _toggleAttribution(underlineAttribution),
@@ -1873,10 +2008,45 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
             ),
           },
         ),
+        // After the rule above, which merges its 14 px over every block, the
+        // defaults' heading sizes included: without these a heading was body
+        // text in bold. Sizes are the web app's (`TipTapEditor.tsx`: 2em,
+        // 1.5em, 1.17em, 1em); h5 and h6 (`##### ` still makes one) read as h4.
+        for (final (type, size, top) in _kHeadingStyles)
+          StyleRule(
+            BlockSelector(type),
+            (doc, docNode) => {
+              Styles.padding: CascadingPadding.only(top: top),
+              Styles.textStyle: TextStyle(
+                fontSize: size,
+                fontWeight: FontWeight.w700,
+                height: 1.25,
+              ),
+            },
+          ),
+        StyleRule(
+          const BlockSelector('code'),
+          (doc, docNode) => {
+            Styles.textStyle: const TextStyle(
+              fontFamily: kMonoFontFamily,
+              fontSize: 13,
+            ),
+          },
+        ),
       ],
     );
   }
 }
+
+/// Block type, font size and top padding for each heading level.
+const _kHeadingStyles = <(String, double, double)>[
+  ('header1', 28, 12),
+  ('header2', 21, 10),
+  ('header3', 16.5, 8),
+  ('header4', 14, 6),
+  ('header5', 14, 6),
+  ('header6', 14, 6),
+];
 
 /// Sizes the editor and gives SuperEditor/SuperReader their own (closer)
 /// sliver host.
@@ -2076,6 +2246,10 @@ class _MarkdownToolbar extends StatelessWidget {
   const _MarkdownToolbar({
     required this.composer,
     required this.isActive,
+    required this.editorFocusNode,
+    required this.blockStyle,
+    required this.onBlockStyle,
+    required this.onBlockStyleSheet,
     required this.onBold,
     required this.onItalic,
     required this.onUnderline,
@@ -2090,6 +2264,18 @@ class _MarkdownToolbar extends StatelessWidget {
   /// (or composer preferences when the selection is collapsed). Used to paint
   /// the active state of the corresponding button.
   final bool Function(Attribution) isActive;
+
+  /// The editor's focus node, which the format menu keeps the focus on.
+  final FocusNode editorFocusNode;
+
+  /// The style of the caret's block, read on every composer change.
+  final _BlockStyle Function() blockStyle;
+
+  /// The format menu's pick, on a pointer device.
+  final ValueChanged<_BlockStyle> onBlockStyle;
+
+  /// Opens the format menu as a bottom sheet, on a touch screen.
+  final VoidCallback onBlockStyleSheet;
 
   final VoidCallback onBold;
   final VoidCallback onItalic;
@@ -2123,45 +2309,57 @@ class _MarkdownToolbar extends StatelessWidget {
         // preferences when the selection is collapsed) changes.
         listenable: composer,
         builder: (context, _) {
-          return Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _ToolbarButton(
-                icon: Icons.format_bold,
-                tooltip: context.tr('bold'),
-                active: isActive(boldAttribution),
-                onPressed: onBold,
-              ),
-              _ToolbarButton(
-                icon: Icons.format_italic,
-                tooltip: context.tr('italic'),
-                active: isActive(italicsAttribution),
-                onPressed: onItalic,
-              ),
-              _ToolbarButton(
-                icon: Icons.format_underline,
-                tooltip: context.tr('underline'),
-                active: isActive(underlineAttribution),
-                onPressed: onUnderline,
-              ),
-              const SizedBox(width: InSpacing.sm),
-              _ToolbarButton(
-                icon: Icons.format_list_bulleted,
-                tooltip: context.tr('bullet_list'),
-                onPressed: onBulletList,
-              ),
-              _ToolbarButton(
-                icon: Icons.format_list_numbered,
-                tooltip: context.tr('numbered_list'),
-                onPressed: onNumberedList,
-              ),
-              const SizedBox(width: InSpacing.sm),
-              _ToolbarButton(
-                icon: Icons.code,
-                tooltip: context.tr('source_code'),
-                onPressed: onSource,
-              ),
-            ],
+          // Scrolls rather than overflowing: a narrow field, a long
+          // translation of the format menu's labels, or a large text scale.
+          return SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _BlockStyleButton(
+                  editorFocusNode: editorFocusNode,
+                  current: blockStyle(),
+                  onSelected: onBlockStyle,
+                  onOpenSheet: onBlockStyleSheet,
+                ),
+                const SizedBox(width: InSpacing.xs),
+                _ToolbarButton(
+                  icon: Icons.format_bold,
+                  tooltip: context.tr('bold'),
+                  active: isActive(boldAttribution),
+                  onPressed: onBold,
+                ),
+                _ToolbarButton(
+                  icon: Icons.format_italic,
+                  tooltip: context.tr('italic'),
+                  active: isActive(italicsAttribution),
+                  onPressed: onItalic,
+                ),
+                _ToolbarButton(
+                  icon: Icons.format_underline,
+                  tooltip: context.tr('underline'),
+                  active: isActive(underlineAttribution),
+                  onPressed: onUnderline,
+                ),
+                const SizedBox(width: InSpacing.sm),
+                _ToolbarButton(
+                  icon: Icons.format_list_bulleted,
+                  tooltip: context.tr('bullet_list'),
+                  onPressed: onBulletList,
+                ),
+                _ToolbarButton(
+                  icon: Icons.format_list_numbered,
+                  tooltip: context.tr('numbered_list'),
+                  onPressed: onNumberedList,
+                ),
+                const SizedBox(width: InSpacing.sm),
+                _ToolbarButton(
+                  icon: Icons.code,
+                  tooltip: context.tr('source_code'),
+                  onPressed: onSource,
+                ),
+              ],
+            ),
           );
         },
       ),
@@ -2185,15 +2383,22 @@ class _ToolbarButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final t = context.inTheme;
+    // A finger needs the full target; compact density would take 8 back off
+    // it (CLAUDE.md § touch targets, trap 2).
+    final touch = Env.isTouchPrimary;
+    final size = touch ? InSizes.touchTarget : 32.0;
     return IconButton(
       icon: Icon(icon, size: 18),
       tooltip: tooltip,
       onPressed: onPressed,
-      visualDensity: VisualDensity.compact,
+      visualDensity: touch ? VisualDensity.standard : VisualDensity.compact,
       padding: const EdgeInsets.all(4),
-      constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+      constraints: BoxConstraints(minWidth: size, minHeight: size),
       color: active ? t.accent : t.ink2,
       style: ButtonStyle(
+        // The constraints above are the target; `padded` would inflate the
+        // layout to 48 on a phone (CLAUDE.md § touch targets, trap 3).
+        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         backgroundColor: WidgetStateProperty.resolveWith(
           (states) => active ? t.accentSoft : null,
         ),
@@ -2305,6 +2510,257 @@ class _HtmlSourceStrip extends StatelessWidget {
           // Beside the reason, which wraps on its own.
           if (forced && !previewing) ?preview,
         ],
+      ),
+    );
+  }
+}
+
+/// The format menu's choices, in the web app's order (`TipTapEditor.tsx`
+/// `formatItems`): Paragraph, Heading 1–4, Preformatted.
+enum _BlockStyle {
+  paragraph('paragraph', paragraphAttribution),
+  heading1('heading_1', header1Attribution),
+  heading2('heading_2', header2Attribution),
+  heading3('heading_3', header3Attribution),
+  heading4('heading_4', header4Attribution),
+  preformatted('preformatted', codeAttribution);
+
+  const _BlockStyle(this.labelKey, this.blockType);
+
+  final String labelKey;
+  final Attribution blockType;
+
+  bool get isHeading =>
+      this == heading1 ||
+      this == heading2 ||
+      this == heading3 ||
+      this == heading4;
+
+  /// The style [node] shows. Heading 5 and 6 (typing `##### ` still makes
+  /// one, and the server keeps them) read as Heading 4, which is how they are
+  /// drawn; a blockquote reads as a paragraph.
+  static _BlockStyle of(ParagraphNode node) {
+    final type = node.getMetadataValue('blockType');
+    if (type == header1Attribution) return heading1;
+    if (type == header2Attribution) return heading2;
+    if (type == header3Attribution) return heading3;
+    if (type == header4Attribution ||
+        type == header5Attribution ||
+        type == header6Attribution) {
+      return heading4;
+    }
+    if (type == codeAttribution) return preformatted;
+    return paragraph;
+  }
+
+  /// How the item is drawn in the menu: in its own style, as the web app's
+  /// menu does not but every word processor's does, scaled to fit a menu row.
+  TextStyle previewStyle(InTheme t) => switch (this) {
+    paragraph => TextStyle(fontSize: 14, color: t.ink),
+    heading1 => TextStyle(
+      fontSize: 22,
+      fontWeight: FontWeight.w700,
+      color: t.ink,
+    ),
+    heading2 => TextStyle(
+      fontSize: 18,
+      fontWeight: FontWeight.w700,
+      color: t.ink,
+    ),
+    heading3 => TextStyle(
+      fontSize: 16,
+      fontWeight: FontWeight.w700,
+      color: t.ink,
+    ),
+    heading4 => TextStyle(
+      fontSize: 14,
+      fontWeight: FontWeight.w700,
+      color: t.ink,
+    ),
+    preformatted => TextStyle(
+      fontFamily: kMonoFontFamily,
+      fontSize: 13,
+      color: t.ink,
+    ),
+  };
+}
+
+/// The toolbar's format menu trigger: the caret's style by name, as wide as
+/// the widest name so the toolbar doesn't shift as the caret moves.
+///
+/// On a pointer device it opens a menu in place, and nothing about that menu
+/// may take the focus from the editor: a blurred `MarkdownTextField` drops
+/// back to its reader, which takes the toolbar, and this menu, down before the
+/// click lands. A `MenuAnchor` takes it twice by default: on open (a post-frame
+/// `setFirstFocus` into the menu, skipped when it has a `childFocusNode`, so
+/// it is handed the editor's own) and on hover (`requestFocusOnHover`). The
+/// toolbar is pointer-only anyway: it exists only while the editor has focus.
+/// On a touch screen it asks the field for a sheet instead.
+class _BlockStyleButton extends StatelessWidget {
+  const _BlockStyleButton({
+    required this.editorFocusNode,
+    required this.current,
+    required this.onSelected,
+    required this.onOpenSheet,
+  });
+
+  final FocusNode editorFocusNode;
+  final _BlockStyle current;
+  final ValueChanged<_BlockStyle> onSelected;
+  final VoidCallback onOpenSheet;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    final touch = Env.isTouchPrimary;
+
+    Widget trigger(VoidCallback onPressed) => Tooltip(
+      message: context.tr('format'),
+      waitDuration: InTooltip.hintDelay,
+      child: TextButton(
+        onPressed: onPressed,
+        style: TextButton.styleFrom(
+          foregroundColor: t.ink2,
+          minimumSize: Size(0, touch ? InSizes.touchTarget : 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          padding: EdgeInsetsDirectional.only(start: touch ? 6 : 8, end: 2),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(InRadii.r1),
+          ),
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w500),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // A phone's toolbar has a finger's width per button to spend, so
+            // there the style is an icon, and its name is what is read out.
+            if (touch)
+              Semantics(
+                label: context.tr(current.labelKey),
+                child: const Icon(Icons.text_fields, size: 20),
+              )
+            else
+              // Every name laid out, only the current one shown: the Stack
+              // takes the widest, in whatever language the labels are in.
+              Stack(
+                children: [
+                  for (final style in _BlockStyle.values)
+                    if (style == current)
+                      Text(context.tr(style.labelKey))
+                    else
+                      ExcludeSemantics(
+                        child: Opacity(
+                          opacity: 0,
+                          child: Text(context.tr(style.labelKey)),
+                        ),
+                      ),
+                ],
+              ),
+            const Icon(Icons.expand_more, size: 18),
+          ],
+        ),
+      ),
+    );
+
+    if (touch) return trigger(onOpenSheet);
+    return BackDismissibleMenuAnchor(
+      childFocusNode: editorFocusNode,
+      menuChildren: [
+        for (final style in _BlockStyle.values)
+          MenuItemButton(
+            requestFocusOnHover: false,
+            onPressed: () => onSelected(style),
+            leadingIcon: SizedBox(
+              width: 18,
+              child: style == current
+                  ? Icon(Icons.check, size: 18, color: t.accentInk)
+                  : null,
+            ),
+            child: Text(
+              context.tr(style.labelKey),
+              style: style.previewStyle(t),
+            ),
+          ),
+      ],
+      builder: (context, controller, _) => trigger(
+        () => controller.isOpen ? controller.close() : controller.open(),
+      ),
+    );
+  }
+}
+
+/// The format menu as a bottom sheet, for a touch screen: one row per style,
+/// drawn in that style, the current one checked. Pops the pick.
+class _BlockStyleSheet extends StatelessWidget {
+  const _BlockStyleSheet({required this.current});
+
+  final _BlockStyle current;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = context.inTheme;
+    return SafeArea(
+      top: false,
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(20, 0, 20, 8),
+              child: Semantics(
+                header: true,
+                headingLevel: 1,
+                child: Text(
+                  context.tr('format'),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: t.ink3,
+                  ),
+                ),
+              ),
+            ),
+            for (final style in _BlockStyle.values)
+              Semantics(
+                selected: style == current,
+                button: true,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).pop(style),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 48),
+                    child: Padding(
+                      padding: const EdgeInsetsDirectional.symmetric(
+                        horizontal: 20,
+                        vertical: 8,
+                      ),
+                      child: Row(
+                        children: [
+                          SizedBox(
+                            width: 28,
+                            child: style == current
+                                ? Icon(
+                                    Icons.check,
+                                    size: 20,
+                                    color: t.accentInk,
+                                  )
+                                : null,
+                          ),
+                          Expanded(
+                            child: Text(
+                              context.tr(style.labelKey),
+                              style: style.previewStyle(t),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            const SizedBox(height: InSpacing.sm),
+          ],
+        ),
       ),
     );
   }

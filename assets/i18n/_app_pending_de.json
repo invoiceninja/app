@@ -3714,5 +3714,11 @@
   "gallery_category_portal_styles": "Portal-Stile",
   "gallery_also_quotes": "auch Angebote",
   "gallery_version_n": "Version :version",
-  "gallery_category_sets": "Sets"
+  "gallery_category_sets": "Sets",
+  "paragraph": "Absatz",
+  "heading_1": "Überschrift 1",
+  "heading_2": "Überschrift 2",
+  "heading_3": "Überschrift 3",
+  "heading_4": "Überschrift 4",
+  "preformatted": "Vorformatiert"
 }

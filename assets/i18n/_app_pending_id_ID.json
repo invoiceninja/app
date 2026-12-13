@@ -3639,5 +3639,11 @@
   "add_line": "Tambah baris",
   "add_item": "Tambah item",
   "add": "Tambah",
-  "multiple_client_error": "Kesalahan: catatan milik lebih dari satu klien"
+  "multiple_client_error": "Kesalahan: catatan milik lebih dari satu klien",
+  "paragraph": "Paragraf",
+  "heading_1": "Judul 1",
+  "heading_2": "Judul 2",
+  "heading_3": "Judul 3",
+  "heading_4": "Judul 4",
+  "preformatted": "Praformat"
 }

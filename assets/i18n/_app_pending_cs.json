@@ -3719,5 +3719,11 @@
   "add_items": "Přidat položky",
   "add_line": "Přidat řádek",
   "add": "Přidat",
-  "multiple_client_error": "Chyba: záznamy patří více než jednomu klientovi"
+  "multiple_client_error": "Chyba: záznamy patří více než jednomu klientovi",
+  "paragraph": "Odstavec",
+  "heading_1": "Nadpis 1",
+  "heading_2": "Nadpis 2",
+  "heading_3": "Nadpis 3",
+  "heading_4": "Nadpis 4",
+  "preformatted": "Předformátovaný"
 }

@@ -3713,5 +3713,11 @@
   "gallery_category_sets": "Conjuntos",
   "gallery_also_quotes": "também orçamentos",
   "gallery_privacy_use": "use :placeholder",
-  "add_items": "Adicionar itens"
+  "add_items": "Adicionar itens",
+  "paragraph": "Parágrafo",
+  "heading_1": "Título 1",
+  "heading_2": "Título 2",
+  "heading_3": "Título 3",
+  "heading_4": "Título 4",
+  "preformatted": "Pré-formatado"
 }

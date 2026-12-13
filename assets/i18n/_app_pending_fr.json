@@ -3711,5 +3711,11 @@
   "gallery_also_quotes": "aussi pour les devis",
   "gallery_version_n": "Version :version",
   "gallery_page_n": "Page :n",
-  "add_items": "Ajouter des articles"
+  "add_items": "Ajouter des articles",
+  "paragraph": "Paragraphe",
+  "heading_1": "Titre 1",
+  "heading_2": "Titre 2",
+  "heading_3": "Titre 3",
+  "heading_4": "Titre 4",
+  "preformatted": "Préformaté"
 }

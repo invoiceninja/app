@@ -371,16 +371,19 @@ void main() {
     await tester.pump();
     expect(find.byType(SuperEditor), findsOneWidget);
 
+    await tester.ensureVisible(find.byIcon(Icons.format_list_numbered));
     await tester.tap(find.byIcon(Icons.format_list_numbered));
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(controller.flush(), '<ol><li>One</li></ol>');
 
+    await tester.ensureVisible(find.byIcon(Icons.format_list_numbered));
     await tester.tap(find.byIcon(Icons.format_list_numbered));
     await tester.pump();
     expect(tester.takeException(), isNull);
     expect(controller.flush(), '<p>One</p>');
 
+    await tester.ensureVisible(find.byIcon(Icons.format_list_bulleted));
     await tester.tap(find.byIcon(Icons.format_list_bulleted));
     await tester.pump();
     expect(tester.takeException(), isNull);

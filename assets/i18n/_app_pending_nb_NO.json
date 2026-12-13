@@ -3719,5 +3719,11 @@
   "add_line": "Legg til linje",
   "add_item": "Legg til vare",
   "add": "Legg til",
-  "multiple_client_error": "Feil: postene tilhører mer enn én kunde"
+  "multiple_client_error": "Feil: postene tilhører mer enn én kunde",
+  "paragraph": "Avsnitt",
+  "heading_1": "Overskrift 1",
+  "heading_2": "Overskrift 2",
+  "heading_3": "Overskrift 3",
+  "heading_4": "Overskrift 4",
+  "preformatted": "Forhåndsformatert"
 }

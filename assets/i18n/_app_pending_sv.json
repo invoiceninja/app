@@ -3699,5 +3699,11 @@
   "gallery_category_sets": "Set",
   "gallery_also_quotes": "även offerter",
   "gallery_version_n": "Version :version",
-  "add_items": "Lägg till artiklar"
+  "add_items": "Lägg till artiklar",
+  "paragraph": "Stycke",
+  "heading_1": "Rubrik 1",
+  "heading_2": "Rubrik 2",
+  "heading_3": "Rubrik 3",
+  "heading_4": "Rubrik 4",
+  "preformatted": "Förformaterad"
 }

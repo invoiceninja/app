@@ -225,6 +225,13 @@ void main() {
       '<p>See <a href="https://x.test">this</a></p>',
       '<pre><code>x = 1</code></pre>',
       '<table><thead><tr><th>a</th></tr></thead></table>',
+      // The format menu's blocks (Paragraph, Heading 1-4, Preformatted), and
+      // the h5 / h6 that `##### ` and the web app's source view can make.
+      '<h1>One</h1><h3>Three</h3><h4>Four</h4><h5>Five</h5><h6>Six</h6>',
+      '<pre><code>a<br>b</code></pre>',
+      '<pre><code>&lt;div&gt; a &amp;&amp; b</code></pre>',
+      '<p>x</p><pre><code>line 1\n  line 2</code></pre><p>y</p>',
+      '<pre><code>has ``` inside</code></pre>',
     ];
 
     for (final stored in corpus) {
@@ -234,6 +241,41 @@ void main() {
         expect(once, isNot(contains('\n')));
       });
     }
+  });
+
+  group('open-and-save keeps the format menu blocks', () {
+    // Stability alone would pass for a block that degrades once and then
+    // holds, which is exactly what `<pre>` used to do: the editor's own
+    // Preformatted came back as plain paragraphs on the next edit.
+    test('every heading level and a code block come back as they went in', () {
+      for (final stored in [
+        '<h1>One</h1>',
+        '<h2>Two</h2>',
+        '<h3>Three</h3>',
+        '<h4>Four</h4>',
+        '<pre><code>a<br>  b</code></pre>',
+        '<pre><code>&lt;div&gt; a &amp;&amp; b</code></pre>',
+      ]) {
+        expect(cycle(stored), stored);
+      }
+    });
+
+    test("the web app's code block reads as the editor's own", () {
+      // TipTap writes literal newlines and a language class.
+      expect(
+        cycle('<pre><code class="language-js">a\nb</code></pre>'),
+        '<pre><code>a<br>b</code></pre>',
+      );
+    });
+
+    test('a code block is never shown as source', () {
+      expect(
+        richEditorCannotHold(
+          '<pre><code>&lt;div&gt;a&lt;/div&gt;</code></pre>',
+        ),
+        isFalse,
+      );
+    });
   });
 
   group('open-and-save preserves a blank line', () {

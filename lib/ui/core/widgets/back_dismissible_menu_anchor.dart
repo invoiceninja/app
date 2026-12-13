@@ -44,6 +44,7 @@ class BackDismissibleMenuAnchor extends StatefulWidget {
     required this.menuChildren,
     required this.builder,
     this.consumeOutsideTap = false,
+    this.childFocusNode,
   });
 
   /// Passed through to [MenuAnchor.menuChildren].
@@ -59,6 +60,15 @@ class BackDismissibleMenuAnchor extends StatefulWidget {
   /// tap should only dismiss the menu rather than also activating whatever it
   /// landed on.
   final bool consumeOutsideTap;
+
+  /// Passed through to [MenuAnchor.childFocusNode]. With none, opening the
+  /// menu moves the focus into it (a post-frame `setFirstFocus`); with one,
+  /// the anchor asks *that* node for the focus instead. A menu on a text
+  /// editor's toolbar passes the editor's own node, so opening it leaves the
+  /// caret and the selection where they are (`MarkdownTextField`'s format
+  /// menu: a blurred editor drops back to its reader, toolbar and menu with
+  /// it).
+  final FocusNode? childFocusNode;
 
   @override
   State<BackDismissibleMenuAnchor> createState() =>
@@ -126,6 +136,7 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
       reservedPadding: reserved,
       controller: _controller,
       consumeOutsideTap: widget.consumeOutsideTap,
+      childFocusNode: widget.childFocusNode,
       menuChildren: widget.menuChildren,
       onOpen: _claim,
       onClose: _release,

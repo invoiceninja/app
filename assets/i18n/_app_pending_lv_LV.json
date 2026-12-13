@@ -3723,5 +3723,11 @@
   "add_line": "Pievienot rindu",
   "add_item": "Pievienot pozīciju",
   "add": "Pievienot",
-  "multiple_client_error": "Kļūda: ieraksti pieder vairāk nekā vienam klientam"
+  "multiple_client_error": "Kļūda: ieraksti pieder vairāk nekā vienam klientam",
+  "paragraph": "Rindkopa",
+  "heading_1": "Virsraksts 1",
+  "heading_2": "Virsraksts 2",
+  "heading_3": "Virsraksts 3",
+  "heading_4": "Virsraksts 4",
+  "preformatted": "Iepriekš formatēts"
 }

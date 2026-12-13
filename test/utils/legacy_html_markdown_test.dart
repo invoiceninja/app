@@ -435,4 +435,102 @@ void main() {
       );
     });
   });
+
+  group('code blocks', () {
+    // `<pre>` used to be a plain block tag: its monospace block was lost and
+    // its text became paragraphs, the editor's own Preformatted output
+    // included, so that degraded on the next edit. And `<code>` inside it
+    // became a backtick, and HTML written as code was rewritten as markup.
+
+    test('a <pre> becomes a fenced code block holding its text', () {
+      expect(
+        markdownFromLegacyHtml('<pre><code>a<br>b</code></pre>'),
+        '```\na\nb\n```',
+      );
+      // TipTap writes literal newlines rather than `<br>`.
+      expect(
+        markdownFromLegacyHtml('<p>x</p><pre><code>a\nb</code></pre><p>y</p>'),
+        'x\n\n```\na\nb\n```\n\ny',
+      );
+    });
+
+    test('entities are decoded, so nothing is escaped twice on a save', () {
+      expect(
+        markdownFromLegacyHtml(
+          '<pre><code>&lt;div&gt; if (a &amp;&amp; b)</code></pre>',
+        ),
+        '```\n<div> if (a && b)\n```',
+      );
+    });
+
+    test('markup inside code is content, not markup', () {
+      expect(
+        markdownFromLegacyHtml(
+          '<pre><code>&lt;strong&gt;x&lt;/strong&gt; <span>y</span></code></pre>',
+        ),
+        '```\n<strong>x</strong> y\n```',
+      );
+    });
+
+    test('a highlighter class and a leading newline are not content', () {
+      expect(
+        markdownFromLegacyHtml(
+          '<pre class="hl"><code class="language-js">\nlet a;\n</code></pre>',
+        ),
+        '```\nlet a;\n```',
+      );
+    });
+
+    test('the fence is longer than any backtick run in the code', () {
+      expect(
+        markdownFromLegacyHtml('<pre>has ``` inside</pre>'),
+        '````\nhas ``` inside\n````',
+      );
+    });
+
+    test('an empty <pre> leaves nothing behind', () {
+      expect(markdownFromLegacyHtml('<p>a</p><pre></pre><p>b</p>'), 'a\n\nb');
+    });
+
+    test('inside a list item it keeps its words, as it always did', () {
+      expect(
+        markdownFromLegacyHtml(
+          '<ul><li><pre><code>a<br>b</code></pre></li></ul>',
+        ),
+        '- a\nb',
+      );
+      expect(
+        markdownFromLegacyHtml('<ul><li><pre>&lt;b&gt;</pre></li></ul>'),
+        '- &lt;b&gt;',
+      );
+    });
+
+    test('is idempotent, including over decoded HTML in a fence', () {
+      for (final input in [
+        '<pre><code>&lt;div&gt;a<br>b</code></pre>',
+        '<pre><code>&lt;pre&gt;x&lt;/pre&gt;</code></pre>',
+        '<p>Intro</p><pre>a\n\nb</pre><p>Outro</p>',
+        '<p>x</p>\n```\n<div>kept</div>\n```',
+      ]) {
+        final once = markdownFromLegacyHtml(input);
+        expect(markdownFromLegacyHtml(once), once, reason: input);
+      }
+    });
+
+    test('a fence already in the value is carried through untouched', () {
+      expect(
+        markdownFromLegacyHtml('<p>x</p>\n\n```\n<div>a</div>\n```'),
+        'x\n\n```\n<div>a</div>\n```',
+      );
+    });
+
+    test('a block tag written as code is not a raw block about to be lost', () {
+      final folded = markdownFromLegacyHtml(
+        '<pre><code>&lt;div&gt;a&lt;/div&gt;</code></pre>',
+      );
+      expect(foldLeftRawHtmlBlock(folded), isFalse);
+      // A raw one outside code still is.
+      expect(foldLeftRawHtmlBlock('$folded\n\n<div hidden>b</div>'), isTrue);
+    });
+  });
 }

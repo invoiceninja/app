@@ -1986,6 +1986,8 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Toast notifications | ✅ | ✅ | ✅ | ✅ | |
 | Markdown editor (rich text) | ✅ | ✅ | ✅ | ✅ | |
 | HTML source view for notes / terms / footer / templates — a table is kept intact instead of flattened (invoiceninja/app#174) | ✅ | ✅ | ✅ | | |
+| Rich text — format menu with the web app's list (Paragraph, Heading 1–4, Preformatted), headings at the web app's sizes; a heading picked again is a paragraph; a sheet on touch | ✅ | ❌ | ✅ | | Before this, headings typed with `#` drew as body text; `docs/rich-text-editing.md` |
+| Rich text — tables shown and edited visually (React's Insert table, add / delete row and column, delete table); a table made elsewhere is never rewritten | ✅ | ❌ | ❌ | | Planned: `~/.claude/plans/notes-editor-tables.md`; today a table opens as HTML source |
 | Restore-on-restart (resume last screen) | 🟡 | ✅ | ✅ | ✅ | |
 | Encrypted local persistence | — | ❌ | ✅ | ✅ | |
 
