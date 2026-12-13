@@ -25,9 +25,34 @@ PROFILES = {
   'HomeWidgets' => 'Invoice Ninja Home Widgets App Store',
 }.freeze
 
+# The Apple Watch app and its complications (docs/watch-apps.md), embedded in
+# the Runner. Pinned like the rest when their profiles are installed;
+# `--without-watch` (the workflow passes it while those profiles' secrets are
+# unset) takes the watch app out of this runner's copy of the project
+# instead, so a release still archives, without the watch app, until they
+# exist.
+WATCH_PROFILES = {
+  'InvoiceNinjaWatch' => 'Invoice Ninja Watch App Store',
+  'WatchWidgets' => 'Invoice Ninja Watch Widgets App Store',
+}.freeze
+
 project = Xcodeproj::Project.open(File.expand_path('../ios/Runner.xcodeproj', __dir__))
 
-PROFILES.each do |target_name, profile|
+profiles = PROFILES
+if ARGV.include?('--without-watch')
+  runner = project.targets.find { |t| t.name == 'Runner' } or abort 'No Runner target'
+  runner.copy_files_build_phases.select { |p| p.name == 'Embed Watch Content' }.each do |phase|
+    runner.build_phases.delete(phase)
+  end
+  runner.dependencies.select { |d| d.target&.name == 'InvoiceNinjaWatch' }.each do |dep|
+    runner.dependencies.delete(dep)
+  end
+  puts 'Runner: the watch app is left out of this archive'
+else
+  profiles = PROFILES.merge(WATCH_PROFILES)
+end
+
+profiles.each do |target_name, profile|
   target = project.targets.find { |t| t.name == target_name }
   abort "No #{target_name} target in ios/Runner.xcodeproj" unless target
   config = target.build_configurations.find { |c| c.name == 'Release' }

@@ -16,6 +16,10 @@
         <string>Invoice Ninja Share Extension App Store</string>
         <key>com.invoiceninja.admin.HomeWidgets</key>
         <string>Invoice Ninja Home Widgets App Store</string>
+        <key>com.invoiceninja.admin.watchkitapp</key>
+        <string>Invoice Ninja Watch App Store</string>
+        <key>com.invoiceninja.admin.watchkitapp.WatchWidgets</key>
+        <string>Invoice Ninja Watch Widgets App Store</string>
     </dict>
     <key>uploadSymbols</key>
     <true/>

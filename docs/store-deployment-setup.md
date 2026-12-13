@@ -90,6 +90,17 @@ Accounts and **roles** that must exist before any credential can be minted. The 
 > (`IOS_HOME_WIDGETS_APPSTORE_PROVISIONING_PROFILE_BASE64`) — §3E steps 1 and
 > 3. Until then every iOS App Store dispatch fails at the profile step.
 >
+> **The Apple Watch app (docs/watch-apps.md) adds two more**, embedded in the
+> iPhone app: `com.invoiceninja.admin.watchkitapp` (the watch app) and
+> `com.invoiceninja.admin.watchkitapp.WatchWidgets` (its complications), both
+> with App Groups → `group.com.invoiceninja.admin`. Each needs its App ID, an
+> App Store profile named exactly "Invoice Ninja Watch App Store" /
+> "Invoice Ninja Watch Widgets App Store" (`ios/ExportOptions.plist`) and its
+> secret (`IOS_WATCH_APPSTORE_PROVISIONING_PROFILE_BASE64`,
+> `IOS_WATCH_WIDGETS_APPSTORE_PROVISIONING_PROFILE_BASE64`). Until both
+> secrets are set the dispatch does **not** fail: it archives without the
+> watch app and says so as a warning.
+>
 > **The macOS widgets add the same on the Mac side:** the Mac app and its
 > widgets share a team-prefixed App Group,
 > `NPC44Y2C98.com.invoiceninja.admin.widgets`. A group that starts with the team
@@ -178,6 +189,8 @@ Environment secrets, not repository secrets: only the `fdroid-sign` job can read
 | `IOS_APPSTORE_PROVISIONING_PROFILE_BASE64` | iOS App Store profile | `base64 -i profile.mobileprovision` |
 | `IOS_SHARE_EXTENSION_APPSTORE_PROVISIONING_PROFILE_BASE64` | iOS App Store profile for the Share Extension (`com.invoiceninja.admin.ShareExtension`) | `base64 -i share-extension.mobileprovision` |
 | `IOS_HOME_WIDGETS_APPSTORE_PROVISIONING_PROFILE_BASE64` | iOS App Store profile for the home-screen widgets (`com.invoiceninja.admin.HomeWidgets`) | `base64 -i home-widgets.mobileprovision` |
+| `IOS_WATCH_APPSTORE_PROVISIONING_PROFILE_BASE64` | App Store profile for the Apple Watch app (`com.invoiceninja.admin.watchkitapp`, "Invoice Ninja Watch App Store"); unset: the build ships without the watch app | `base64 -i watch.mobileprovision` |
+| `IOS_WATCH_WIDGETS_APPSTORE_PROVISIONING_PROFILE_BASE64` | App Store profile for the Apple Watch complications (`com.invoiceninja.admin.watchkitapp.WatchWidgets`, "Invoice Ninja Watch Widgets App Store") | `base64 -i watch-widgets.mobileprovision` |
 
 ### Apple — macOS only
 
@@ -342,6 +355,8 @@ The App IDs must have the capabilities the entitlements files declare, or `xcode
 | iOS | `com.invoiceninja.admin` | **Sign in with Apple**, **Associated Domains** (`APP_LINKS.md`), **App Groups** → `group.com.invoiceninja.admin` | `ios/Runner/Runner.entitlements` |
 | iOS Share Extension | `com.invoiceninja.admin.ShareExtension` | **App Groups** → `group.com.invoiceninja.admin` | `ios/ShareExtension/ShareExtension.entitlements` |
 | iOS home-screen widgets | `com.invoiceninja.admin.HomeWidgets` | **App Groups** → `group.com.invoiceninja.admin` | `ios/HomeWidgets/HomeWidgets.entitlements` |
+| Apple Watch app | `com.invoiceninja.admin.watchkitapp` | **App Groups** → `group.com.invoiceninja.admin` | `ios/InvoiceNinjaWatch/InvoiceNinjaWatch.entitlements` |
+| Apple Watch complications | `com.invoiceninja.admin.watchkitapp.WatchWidgets` | **App Groups** → `group.com.invoiceninja.admin` | `ios/WatchWidgets/WatchWidgets.entitlements` |
 | macOS | `com.invoiceninja.admin` | **Sign in with Apple**, **App Sandbox**, **Keychain Sharing**, **App Groups** → `NPC44Y2C98.com.invoiceninja.admin.widgets` | `macos/Runner/Release.entitlements` |
 | macOS home-screen widgets | `com.invoiceninja.admin.HomeWidgets` | **App Sandbox**, **App Groups** → `NPC44Y2C98.com.invoiceninja.admin.widgets` | `macos/HomeWidgets/HomeWidgets.entitlements` |
 

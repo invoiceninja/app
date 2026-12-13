@@ -506,7 +506,9 @@ jobs:
   apple-ios:
     runs-on: xcode-27
     needs: [invariants, analyze, unit-tests]
-    timeout-minutes: 80
+    # 100: the watch app's Simulator tests (and, on an image without the
+    # watchOS runtime, its download) came on top of the 80 the build took.
+    timeout-minutes: 100
     steps:
       - uses: actions/checkout@v5
 
@@ -544,6 +546,16 @@ jobs:
         timeout-minutes: 30
         run: tools/native_tests_apple.sh ios
 
+      # The Apple Watch app (docs/watch-apps.md § Apple Watch app): its core's
+      # tests on the Mac, then its test bundle on a watchOS Simulator (the
+      # reducer, the commands, the queue, the store, and every screen,
+      # state and complication family rendered). Downloads the watchOS
+      # runtime if the image has none.
+      - name: Apple Watch app tests (watchOS Simulator)
+        run: tools/watch_app_test.sh
+
+      # Builds the Runner with the Apple Watch app embedded (Watch/), which
+      # flutter_tools finds by its WKCompanionAppBundleIdentifier.
       - name: Build iOS (no codesign)
         run: flutter build ios --no-codesign
 
