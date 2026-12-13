@@ -186,7 +186,7 @@ LineItem textLineItem() => emptyLineItem().copyWith(quantity: Decimal.zero);
 ///   * `productCost` = the product's `cost` (markup/profit reporting).
 ///   * `quantity` follows the company toggles: quantity disabled → always 1;
 ///     otherwise `default_quantity` → 1, else the product's stored quantity
-///     (a 0/blank product quantity falls back to 1). On a product row this
+///     (a 0 is kept: a heading line on a quote, as React keeps it). On a product row this
 ///     deliberately overwrites any quantity already on [base] — filling a
 ///     product resets the line to the product's defaults, matching React's
 ///     `useHandleProductChange`. An hourly row keeps its hours (below).
@@ -253,7 +253,10 @@ LineItem lineItemFromProduct(
   if (!enableProductQuantity || defaultQuantity) {
     quantity = Decimal.one;
   } else {
-    quantity = product.quantity > Decimal.zero ? product.quantity : Decimal.one;
+    // React's own fill (`product?.quantity ?? 1`): a product saved with
+    // quantity 0 is a heading line on a quote, so its 0 is kept (beta
+    // feedback, 2026-12-13).
+    quantity = product.quantity;
   }
   final hourly = base != null && base.typeId == LineItemType.task;
   final billedTask = hourly && (base.taskId ?? '').isNotEmpty;

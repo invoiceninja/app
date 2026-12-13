@@ -165,11 +165,25 @@ void main() {
       expect(li.quantity, Decimal.parse('4'));
     });
 
-    test('#4 quantity enabled but product quantity 0 falls back to 1', () {
+    test('#4 quantity enabled: a product quantity of 0 is kept, as React '
+        'does (a heading line on a quote)', () {
       final p = makeProduct(quantity: Decimal.zero);
       final li = lineItemFromProduct(p, enableProductQuantity: true);
-      expect(li.quantity, Decimal.one);
+      expect(li.quantity, Decimal.zero);
     });
+
+    test(
+      '#4b with Default Quantity on, a product quantity of 0 is still 1',
+      () {
+        final p = makeProduct(quantity: Decimal.zero);
+        final li = lineItemFromProduct(
+          p,
+          enableProductQuantity: true,
+          defaultQuantity: true,
+        );
+        expect(li.quantity, Decimal.one);
+      },
+    );
 
     test('tax category + custom values propagate (not just tax bands)', () {
       final p = makeProduct(taxId: 'cat-3', customValue1: 'engraved');
