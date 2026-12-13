@@ -36,6 +36,11 @@ struct LocalStart: Codable, Equatable {
   var ref: TimerRef {
     TimerRef(companyId: companyId, taskId: taskId, runningSince: confirmedSince ?? runningSince)
   }
+
+  /// The session as this watch made it: a `cancelStart` names the start by
+  /// its own `from` (the tap or the booked start), whatever the phone
+  /// resumed instead.
+  var made: TimerRef { TimerRef(companyId: companyId, taskId: taskId, runningSince: runningSince) }
 }
 
 /// A stop made on this watch: the session is hidden from the running list,
@@ -78,7 +83,7 @@ struct Notice: Codable, Equatable, Identifiable {
   var to: Int64
   /// The task's name as the app showed it ("" under App Lock).
   var title: String
-  /// `changed`, `expired`, `not_allowed`, `booking`, `missing`.
+  /// `changed`, `expired`, `not_allowed`, `booking`, `missing`, `unreadable`.
   var reason: String
   var posted = false
   var seen = false
@@ -127,6 +132,9 @@ struct WatchEngine {
   static let undoWindow: Int64 = 15 * 60_000
   /// Undo Stop appears with the stamp and takes taps only from here (D13).
   static let undoGuard: Int64 = 800
+  /// The phone takes a Cancel only this soon after the start's tap
+  /// (`kWatchCancelWindow`).
+  static let cancelWindow: Int64 = 35_000
   /// Wrong task? / Cancel after a wrist start (D12); 30 s with VoiceOver.
   static let wrongTaskWindow: Int64 = 10_000
   static let wrongTaskWindowVoiceOver: Int64 = 30_000
@@ -237,7 +245,10 @@ struct WatchEngine {
 
   /// One result of this watch's commands.
   private mutating func fold(_ r: WatchProjection.Result, now: Int64) {
-    for i in local.starts.indices where local.starts[i].commandId == r.id {
+    // A result keyed by a batch's own id (`unreadable`) is about every member.
+    let members = local.queue.first { $0.id == r.id }?.memberIds ?? []
+    let ids = Set([r.id] + members)
+    for i in local.starts.indices where ids.contains(local.starts[i].commandId) {
       switch r.outcome {
       case "applied", "waiting":
         local.starts[i].applied = r.outcome == "applied"
@@ -246,12 +257,12 @@ struct WatchEngine {
       case "refused" where !local.starts[i].refused:
         local.starts[i].refused = true
         let s = local.starts[i]
-        notice(r.id, from: r.from ?? s.runningSince, to: r.to ?? ownEnd(of: s.ref, now: now),
+        notice(r.id + (s.commandId == r.id ? "" : s.commandId), from: r.from ?? s.runningSince, to: r.to ?? ownEnd(of: s.ref, now: now),
                title: s.title, reason: r.reason ?? "changed")
       default: break
       }
     }
-    for i in local.stops.indices where local.stops[i].commandId == r.id {
+    for i in local.stops.indices where ids.contains(local.stops[i].commandId) {
       switch r.outcome {
       case "refused" where local.stops[i].bySwitch:
         // The switch wrote nothing: `from` runs again.
@@ -259,14 +270,14 @@ struct WatchEngine {
       case "refused" where !local.stops[i].refused:
         local.stops[i].refused = true
         let s = local.stops[i]
-        notice(r.id, from: r.from ?? s.ref.runningSince, to: r.to ?? s.stopAt, title: s.title,
+        notice(r.id + (s.commandId == r.id ? "" : s.commandId), from: r.from ?? s.ref.runningSince, to: r.to ?? s.stopAt, title: s.title,
                reason: r.reason ?? "changed")
       case "skipped":
         local.stops[i].elsewhere = true
       default: break
       }
     }
-    for i in local.stops.indices where local.stops[i].undoCommandId == r.id {
+    for i in local.stops.indices where local.stops[i].undoCommandId.map(ids.contains) == true {
       if r.outcome == "refused" {
         // The stop stands; the time since it is not recorded.
         local.stops[i].undone = false
@@ -289,7 +300,7 @@ struct WatchEngine {
     guard !local.noticed.contains(id) else { return }
     local.noticed.append(id)
     if local.noticed.count > 300 { local.noticed.removeFirst(local.noticed.count - 300) }
-    let known = ["changed", "expired", "not_allowed", "booking", "missing"]
+    let known = ["changed", "expired", "not_allowed", "booking", "missing", "unreadable"]
     local.notices.append(
       Notice(id: id, from: from, to: max(from, to), title: title,
              reason: known.contains(reason) ? reason : "missing"))
@@ -444,7 +455,7 @@ struct WatchEngine {
 
   /// Where the change made by [commandId] (sent as [envelopeId]) is.
   func status(commandId: String, envelopeId: String) -> TimeStatus {
-    if let r = projection?.result(commandId) {
+    if let r = projection?.result(commandId) ?? projection?.result(envelopeId) {
       switch r.outcome {
       case "refused": return .notRecorded
       case "skipped": return .elsewhere
@@ -549,6 +560,29 @@ struct WatchEngine {
     return StoppedModel(
       group: stops.first?.group ?? "", rows: rows, status: status,
       undoFrom: tap + Self.undoGuard, undoUntil: tap + Self.undoWindow)
+  }
+
+  /// The moments after [now] at which the screen changes by itself: Wrong
+  /// task? ends, Double Tap arms, Still on it? asks, Undo takes taps and
+  /// closes, a start offer runs out. The app redraws only then (the clocks
+  /// are system text).
+  func nextChanges(now: Int64, voiceOver: Bool = false) -> [Int64] {
+    var out: Set<Int64> = []
+    let window = voiceOver ? Self.wrongTaskWindowVoiceOver : Self.wrongTaskWindow
+    for t in running(now: now) {
+      if let at = t.startedHereAt { out.insert(at + window) }
+      out.insert(t.since + Self.doubleTapAfter)
+      if let ask = t.stillOnItAt { out.insert(ask) }
+    }
+    for s in local.stops where !s.undone {
+      out.insert(s.stoppedAt + Self.undoGuard)
+      out.insert(s.stoppedAt + Self.undoWindow)
+    }
+    for r in projection?.recent ?? [] {
+      if let u = r.wristUntil { out.insert(u) }
+      for a in r.answers { out.insert(a.wristUntil) }
+    }
+    return out.filter { $0 > now }.sorted().prefix(8).map { $0 }
   }
 
   // MARK: - Taps
@@ -683,8 +717,10 @@ struct WatchEngine {
       local.starts.remove(at: i)
       return nil
     }
+    // Only a start this watch made, in the phone's window after its tap.
+    guard now - s.at <= Self.cancelWindow else { return nil }
     local.starts[i].cancelled = true
-    return enqueue(factory.cancelStart(s.ref, booking: s.answer == nil ? nil : s.booking, at: now))
+    return enqueue(factory.cancelStart(s.made, booking: s.answer == nil ? nil : s.booking, at: now))
   }
 
   /// Wrong task?: the pick replaces the start and keeps its tap time.
@@ -710,7 +746,8 @@ struct WatchEngine {
       local.starts.append(record(r, draft: q, envelope: q.id, at: s.at, since: startsAt, answer: answer?.answer))
       return enqueue(q)
     }
-    let cancel = factory.cancelStart(s.ref, booking: s.answer == nil ? nil : s.booking, at: now)
+    guard now - s.at <= Self.cancelWindow else { return nil }
+    let cancel = factory.cancelStart(s.made, booking: s.answer == nil ? nil : s.booking, at: now)
     let batch = factory.batch([cancel, q], at: now)
     local.starts[i].cancelled = true
     local.starts.append(record(r, draft: q, envelope: batch.id, at: s.at, since: startsAt, answer: answer?.answer))
@@ -805,6 +842,8 @@ struct WatchEngine {
   mutating func markPosted(_ id: String) {
     for i in local.notices.indices where local.notices[i].id == id { local.notices[i].posted = true }
   }
+
+  mutating func welcomed() { local.welcomed = true }
 
   mutating func markSeen(_ id: String) {
     for i in local.notices.indices where local.notices[i].id == id { local.notices[i].seen = true }

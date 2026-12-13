@@ -68,7 +68,7 @@ extension WatchEngine {
     guard signedIn, let p = projection else { return f }
     let w = words
     for key in FaceState.labelKeys { f.labels[key] = w.phone(key) }
-    for key in ["nothing_running", "timer", "timers_count", "status_waiting", "more_timers"] {
+    for key in ["nothing_running", "timer", "timers_count", "status_waiting", "more_timers", "stopped_duration"] {
       f.labels[key] = w.own(key)
     }
     let running = running(now: now)
