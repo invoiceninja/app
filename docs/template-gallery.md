@@ -1,6 +1,6 @@
 # Template gallery
 
-Companion to CLAUDE.md § Strict rules (the online-only exceptions to the Drift rule). The template gallery is the community gallery on invoiceninja.org (the "User Portal", repo `~/Code/user-portal`): invoice designs, templates, email styles and client portal styles that users browse and add. This doc covers how the app reads it, when any of it shows, and what Add does today. The plan behind it is `~/Code/user-portal/PLAN.md` (sections 3c, 3d, 3g, 3h, 3j, 5a) and the API contract is `~/Code/user-portal/docs/gallery-api.md`.
+Companion to CLAUDE.md § Strict rules (the online-only exceptions to the Drift rule). The template gallery is the community gallery on invoiceninja.org (the "User Portal", repo `~/Code/user-portal`): invoice designs, templates, email styles and client portal styles that users browse and add. This doc covers how the app reads it, when any of it shows, and how Add goes through the user's server. The plan behind it is `~/Code/user-portal/PLAN.md` (sections 3c, 3d, 3g, 3h, 3j, 5a) and the API contract is `~/Code/user-portal/docs/gallery-api.md`.
 
 ## The gallery is read online, straight from invoiceninja.org
 
@@ -53,21 +53,32 @@ Categories, their labels and counts come from `GET /categories`, never from a li
 
 Preview images come from the gallery's media host. On the web, `Image.network` uses `WebHtmlElementStrategy.fallback`: when the media host sends no CORS headers the image is still drawn as a plain `<img>` — a preview is only looked at, never read back.
 
-## Add, until the server can add from the gallery
+## Add asks the user's server to import by ID, and never retries on its own
 
-> **The contract below is out of date.** After review (2026-12-05) server PR A (invoiceninja/invoiceninja#13552) is one call, `POST /api/v1/gallery/import {id}`, which makes ordinary designs out of an item or a set and keeps nothing: no undo, levels, "Use it for", preview or "already added", and an email or portal style is not imported at all (`skipped`, `not_a_design`). The contract is `~/Code/user-portal/docs/server-gallery-api.md` v0.3. The confirm dialog has to be replaced by a much smaller one before `talksToGalleryEndpoints` is switched on; until then Add is the by-hand steps, and what follows describes code nobody reaches.
+**Add goes through the user's Invoice Ninja server, never straight from the app into a design**: `POST /api/v1/gallery/import {"id": …}` (invoiceninja/invoiceninja#13552, merged 2026-12-11), an item ID or a set ID. The server fetches the item from invoiceninja.org itself, checks it and creates ordinary designs; it keeps no gallery data, so there is no undo, level, "Use it for", preview or "already added". `ServerGalleryImportRepository` (`lib/data/repositories/gallery_import_repository.dart`) reads every answer into a `GalleryImportOutcome`; the merged PHP (`GalleryController`, `GalleryImporter`, `GalleryException`) is the contract, and `test/data/gallery/gallery_import_repository_test.dart` pins each shape:
 
-**Add goes through the user's Invoice Ninja server, never straight from the app into a design** (PLAN 5a): the server fetches the item from the gallery itself, checks it again, creates the copy, sets "Use it for" at the chosen level and keeps a backup for Undo. Those endpoints (`GET /api/v1/gallery/items`, `POST …/preview`, `POST …/import`, `POST …/imports/{id}/undo`) are server PR A and don't exist yet.
+| The server answers | Outcome | The dialog |
+|---|---|---|
+| 200 `{data: [...]}` — the skipped items, then the added ones (`id`, `status: added`, `kind`, `design_id`, `name`); the order is not relied on | `GalleryImportAdded` | Added, or *2 of 3 were added* with each reason; a set's styles (`not_a_design`) stay links, not failures |
+| 404 `not_found`, 410 `withdrawn` (the message is the author's reason), 422 `requires_newer_version` / `not_a_design`, each `{message, code, data}` | `GalleryImportRefused` | *Couldn't add …* with the reason in the user's language |
+| 404 with no `code` ("Route does not exist"), 405, a redirect | by hand, `notSupported` — remembered for that server | the by-hand steps (an older server) |
+| 502 `gallery_unreachable` (also any malformed gallery answer or a blank / broken design: nothing saved) | by hand, `unreachable` | *Couldn't add …*, the steps, Try again |
+| 503 `disabled` (`GALLERY_ENABLED=false`) | by hand, `disabled` | the steps, no Try again |
+| any other 502 / 503, a 401 / 403 refusal | by hand, `unavailable` | the steps |
+| sent, then a timeout; a 500 / 504; a 2xx it can't read | `GalleryImportNoAnswer` | *No answer from your server* |
+| not sent (offline), 429, a 4xx with no code | `GalleryImportNotSent` | an error line above Add, which stays |
 
-- **Until the app is wired to PR A, every server gets the by-hand steps.** `ServerGalleryImportRepository.talksToGalleryEndpoints` is `false`, so `isSupported()` answers false without asking: a build that knew only that the endpoints exist would open the dialog on a server that has them and fail every call. Flip it in the change that implements `info` / `preview` / `add` / `undo` (and renders the PDF preview).
-- **`startGalleryAdd`** (`lib/ui/features/gallery/widgets/gallery_add_dialog.dart`) asks `GalleryImportRepository.isSupported()`. `ServerGalleryImportRepository.probe()` (used once it's switched on) answers it by requesting the endpoint: a server without it 404s or redirects (unsupported, cached), a non-admin's 403 still proves it exists, and offline is not cached. **Unsupported → the by-hand steps** (`showGalleryAddByHandDialog`, below); supported → the confirm dialog. Every server today is unsupported.
-- **The confirm dialog is built against `FakeGalleryImportRepository`**, an in-memory stand-in shaped like PLAN 5a. `--dart-define=IN_GALLERY_FAKE_IMPORT=true` uses it in a running app, with the current values read from this device's settings, to see and try the dialog before PR A. The app's side of the contract is `lib/domain/gallery/gallery_add.dart` (`GalleryAddRequest.toJson`: `ids`, `set_id`, `use_for`, `level`, `restyle_existing`, `change_overrides`, `settings`); PR A should match it, or it changes here.
-- **What the dialog shows (PLAN 3h, 3j):** the header (name, creator, version, Safety-checked); the server's preview with sample data; one **Where** row (All clients / A group / One client), which re-reads the current values for that level and drops purchase-order designs below the company; **Use it for**, the item's main purpose pre-ticked, each target with what it uses now ("now: Plain (from the company)"); **What happens** — the copy line, email/portal replace with a backup, the portal check, Turn on Attach PDF for a receipt when it's off, Also restyle documents (invoice/quote/credit/PO only), Change the clients with their own setting too, the portal sign-in tick before a group or client gets a portal style, English-only labels; the fixed-fields line highlighted right above Add.
-- **Blocking states replace Add**: not an admin ("Ask an admin of …"), a hosted plan without custom designs (Upgrade, withheld on a store build that sells nothing), a server older than the item's `min_version` ("This server runs 5.13.2"). A blocked dialog still says what Add would do.
-- **Outcomes:** already added (when, and Add another copy), added (with Undo and Open it), a set's partial result ("2 of 3 added") with each failure's reason — the server's safety check (Report a problem), the server couldn't reach the gallery (Add it by hand), plan, version, withdrawn.
-- **Record previews** ("Preview with: one of your invoices") wait for the server's preview endpoint: the fake has no records to render.
+- **The import is not repeat-safe**: a second one adds a second copy ("Sidebar 2"). So a request that may have reached the server and lost its answer is never sent again on its own — the dialog says it may have been added and offers Open Custom Designs, and refreshes the designs in the background. Only a request that provably never left the device, or a refusal that saved nothing, leaves Add in place.
+- **Support is learned from the import itself**, never probed first: an older server's 404 has no `code`, and every gallery error has one. `talksToGalleryEndpoints` is a kill switch (true since the merge); false sends every server to the by-hand steps without asking.
+- **The server makes the name unique**, counting deleted designs too, so the dialog warns when one of the designs Custom Designs lists already has the name ("This adds a second one") and the Added state names the copy the server made.
+- **After adding, the new designs are fetched into Drift** (`DesignRepository.refreshByIds` with the returned `design_id`s), so Custom Designs and every design picker list them at once rather than after the next `/refresh`. A failed fetch is left to that refresh.
+- **Email and portal styles never reach the server** (it imports designs only): their Add is the by-hand steps, and a set lists them as links to their own pages.
+- **The gate is the server's**: admin plus the API feature, as for creating a design. `galleryAddBlockedText` says so before asking (a non-admin is sent to an admin; a hosted plan without custom designs is told so); a refusal the app didn't foresee falls back to the by-hand steps.
+- `startGalleryAdd` (`lib/ui/features/gallery/widgets/gallery_add_dialog.dart`) chooses; `GalleryAddViewModel` holds the one import and its outcome; the dialog closes into `showGalleryAddByHandDialog` / `showGallerySetByHandDialog` with the reason. The approved mockup is `~/Desktop/template-gallery-add-mockup/add-dialog.png`.
 
-**By hand.** With no endpoints, Add says so and gives the steps with the code to paste — or, to someone who can't follow them, why: a non-admin is sent to an admin, and a hosted plan without custom designs is told so for a design or template.
+## By hand, Add gives the steps with the code to paste
+
+Add says why it is by hand (a style, an older server, a server that couldn't reach the gallery or has adding turned off) and gives the steps with the code to paste — or, to someone who can't follow them, why: a non-admin is sent to an admin, and a hosted plan without custom designs is told so for a design or template.
 
 - a design or template as the Custom Designs export (`Design.toApiJson`'s shape, `is_template` and `entities` kept, a block design's `blocks` inside `design`), which Settings › Invoice Design › Custom Designs › New Design › Import Design reads;
 - an email style as its HTML (Email Design: Custom), a portal style as its CSS (Client Portal › Customize › Custom CSS).
@@ -88,4 +99,4 @@ The code is built by `galleryByHandCode` (`lib/domain/gallery/gallery_by_hand.da
 
 ## Tests
 
-`test/domain/gallery/` (links, presentation, by-hand code), `test/data/gallery/gallery_client_test.dart` (parsing, error codes, the availability check and its back-off) and `test/ui/features/gallery/` (the browse view model, the gate, the screens, Add's copied code, the loading grid's geometry).
+`test/domain/gallery/` (links, presentation, by-hand code), `test/data/gallery/gallery_client_test.dart` (parsing, error codes, the availability check and its back-off), `test/data/gallery/gallery_import_repository_test.dart` (every answer of the import) and `test/ui/features/gallery/` (the browse view model, the gate, the screens, the Add dialog's states, the designs fetched after adding, Add's copied code, the loading grid's geometry).

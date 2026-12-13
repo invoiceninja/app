@@ -1,275 +1,319 @@
 import 'dart:async';
 
-import 'package:admin/data/models/gallery/gallery_models.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/api_exception.dart';
-import 'package:admin/domain/gallery/gallery_add.dart';
 
-/// Adding gallery items through the user's Invoice Ninja server (PLAN 5a):
-/// the server fetches the item from the gallery itself, checks it again,
-/// creates the copy and sets "Use it for" at the chosen level, and keeps a
-/// backup for Undo. The app never writes a gallery item into a design on its
-/// own.
-///
-/// The server's endpoints are PR A. [ServerGalleryImportRepository] only
-/// detects whether a server has them; [FakeGalleryImportRepository] stands in
-/// for them, in tests and behind `IN_GALLERY_FAKE_IMPORT`
-/// (docs/template-gallery.md).
+/// Adding gallery items through the user's Invoice Ninja server
+/// (invoiceninja/invoiceninja#13552): `POST /api/v1/gallery/import {id}`, an
+/// item ID or a set ID. The server fetches the item from invoiceninja.org
+/// itself, checks it and creates ordinary designs; it keeps nothing, so there
+/// is no undo, level, "Use it for" or preview. The app never writes a gallery
+/// item into a design on its own (docs/template-gallery.md).
 abstract interface class GalleryImportRepository {
-  /// Whether this server has the gallery endpoints: true, false (Add shows
-  /// the by-hand steps), or null when it couldn't tell (offline, a server
-  /// error) — which is no reason to say the server can't.
-  Future<bool?> isSupported();
-
-  /// What the dialog needs for [ids] at [level]: plan, version, already
-  /// added, current values, overrides below.
-  Future<Map<String, GalleryAddInfo>> info(
-    List<String> ids,
-    GalleryLevel level,
-  );
-
-  /// The item rendered by this server, with sample data.
-  Future<GalleryAddPreview> preview(GalleryItem item);
-
-  Future<List<GalleryAddItemResult>> add(GalleryAddRequest request);
-
-  /// Archives the copy and restores what it replaced — until the copy is
-  /// first used.
-  Future<void> undo(String importId);
+  /// Adds [id] (an item ID, or a set ID `s-…`). Never throws: every answer,
+  /// and every failure, is a [GalleryImportOutcome].
+  Future<GalleryImportOutcome> add(String id);
 }
 
-/// Thrown by a repository call that failed as a whole (offline, refused).
-/// [code] words it: `network`, `forbidden`, `unsupported`, `failed`.
-class GalleryImportException implements Exception {
-  const GalleryImportException(this.code);
+/// The route, for tests and the docs.
+const String kGalleryImportPath = '/api/v1/gallery/import';
 
+/// One entry of the import's `data`: an item added (with the design it
+/// became) or skipped (with the server's reason).
+class GalleryImportItemResult {
+  const GalleryImportItemResult({
+    required this.id,
+    required this.added,
+    this.kind = '',
+    this.designId = '',
+    this.name = '',
+    this.code = '',
+    this.message = '',
+  });
+
+  /// Null for an entry that isn't one: an answer we can't read.
+  static GalleryImportItemResult? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final id = json['id'];
+    final status = json['status'];
+    if (id is! String || status is! String) return null;
+    String s(String key) => json[key] is String ? json[key] as String : '';
+    final added = status == 'added';
+    if (added && s('design_id').isEmpty) return null;
+    return GalleryImportItemResult(
+      id: id,
+      added: added,
+      kind: s('kind'),
+      designId: s('design_id'),
+      name: s('name'),
+      code: s('code'),
+      message: s('message'),
+    );
+  }
+
+  /// The gallery item's ID.
+  final String id;
+  final bool added;
+
+  /// `design` or `template`, for an added one.
+  final String kind;
+
+  /// The new design's hashed id, for an added one.
+  final String designId;
+
+  /// The new design's name, for an added one — the server makes it unique,
+  /// so a second copy of "Sidebar" is "Sidebar 2".
+  final String name;
+
+  /// Why it was skipped: `not_found`, `withdrawn`, `not_a_design`,
+  /// `requires_newer_version`.
   final String code;
 
+  /// The server's English sentence for [code].
+  final String message;
+
   @override
-  String toString() => 'GalleryImportException($code)';
+  String toString() =>
+      'GalleryImportItemResult($id, ${added ? 'added $designId' : code})';
 }
 
-/// The user's server. Until PR A ships it answers [isSupported] only, by
-/// asking for the endpoint: a server without it 404s (or redirects to its
-/// web client), one with it answers — or refuses a non-admin, which still
-/// proves the endpoint exists.
+/// Why Add falls back to the by-hand steps.
+enum GalleryByHandReason {
+  /// The server has no import route (an older Invoice Ninja).
+  notSupported,
+
+  /// The server couldn't get the item from invoiceninja.org, or what it got
+  /// wasn't a design it could save (`gallery_unreachable`, 502). Nothing
+  /// was saved.
+  unreachable,
+
+  /// Adding from the gallery is turned off on this server (`disabled`, 503).
+  disabled,
+
+  /// Any other refusal that leaves the by-hand steps open: a 502 / 503 from
+  /// something in front of the server, a 401 / 403.
+  unavailable,
+}
+
+/// Why nothing happened and asking again is safe.
+enum GalleryNotSentReason {
+  /// The request never left the device.
+  offline,
+
+  /// 429: too many adds in a minute.
+  busy,
+
+  /// The server refused the request itself (a 4xx with no gallery code).
+  failed,
+}
+
+sealed class GalleryImportOutcome {
+  const GalleryImportOutcome();
+}
+
+/// 200: at least one item was added. [results] lists the skipped ones, then
+/// the added ones.
+final class GalleryImportAdded extends GalleryImportOutcome {
+  const GalleryImportAdded(this.results);
+
+  final List<GalleryImportItemResult> results;
+
+  List<GalleryImportItemResult> get added => [
+    for (final r in results)
+      if (r.added) r,
+  ];
+
+  List<GalleryImportItemResult> get skipped => [
+    for (final r in results)
+      if (!r.added) r,
+  ];
+}
+
+/// Nothing was added, for a reason about the item: 404 `not_found`, 410
+/// `withdrawn`, 422 `requires_newer_version` / `not_a_design`. [results] has
+/// each item's reason when the server sent them (it does for an item it
+/// found).
+final class GalleryImportRefused extends GalleryImportOutcome {
+  const GalleryImportRefused({
+    required this.code,
+    required this.message,
+    this.results = const [],
+  });
+
+  final String code;
+  final String message;
+  final List<GalleryImportItemResult> results;
+}
+
+/// Nothing was added, and the by-hand steps still work.
+final class GalleryImportByHand extends GalleryImportOutcome {
+  const GalleryImportByHand(this.reason, {this.message = ''});
+
+  final GalleryByHandReason reason;
+
+  /// The server's own sentence, when it sent one.
+  final String message;
+}
+
+/// The request may have reached the server and its answer was lost (a
+/// timeout, a 500, an unreadable 200). The import is not repeat-safe — a
+/// second one adds a second copy — so this is never retried on its own.
+final class GalleryImportNoAnswer extends GalleryImportOutcome {
+  const GalleryImportNoAnswer();
+}
+
+/// Nothing happened, and asking again is safe.
+final class GalleryImportNotSent extends GalleryImportOutcome {
+  const GalleryImportNotSent(this.reason);
+
+  final GalleryNotSentReason reason;
+}
+
+/// One answer from the server: its status and its body as JSON (null when
+/// empty or not JSON).
+typedef GalleryImportResponse = ({int statusCode, Object? json});
+
+/// Sends the import's body. Throws what `ApiClient.postJsonRaw` throws.
+typedef GalleryImportPost =
+    Future<GalleryImportResponse> Function(
+      Map<String, Object?> body,
+      Duration timeout,
+    );
+
+/// The user's server. Whether it can add from the gallery is learned from the
+/// import itself: an older server answers 404 with no `code`.
 class ServerGalleryImportRepository implements GalleryImportRepository {
   ServerGalleryImportRepository(ApiClient api)
-    : _get = ((path, query) => api.getOneWithQuery(path, query: query));
+    : _post = ((body, timeout) async {
+        final r = await api.postJsonRaw(
+          kGalleryImportPath,
+          body: body,
+          timeout: timeout,
+        );
+        return (statusCode: r.statusCode, json: r.json);
+      });
 
-  /// For tests: [get] stands in for `ApiClient.getOneWithQuery`.
-  ServerGalleryImportRepository.withGet(this._get);
+  /// For tests: [post] stands in for `ApiClient.postJsonRaw`.
+  ServerGalleryImportRepository.withPost(this._post);
 
-  final Future<dynamic> Function(String path, Map<String, String> query) _get;
-  bool? _supported;
+  final GalleryImportPost _post;
 
-  /// Whether this app can talk to the server's gallery endpoints. False
-  /// until [info], [preview], [add] and [undo] are wired to PR A: a build
-  /// that only knew the endpoints exist would open the confirm dialog on a
-  /// server that has them and fail every call, with no way to the by-hand
-  /// steps. Flip it in the same change that implements them.
-  static const bool talksToGalleryEndpoints = false;
+  /// Whether this app adds through the server at all. A kill switch: false
+  /// gives every server the by-hand steps without asking.
+  static const bool talksToGalleryEndpoints = true;
+
+  /// The server asks invoiceninja.org up to twice (a set, then its items),
+  /// each with a 5 s connect and 10 s answer budget.
+  static const Duration timeout = Duration(seconds: 45);
+
+  bool _unsupported = false;
+
+  /// True once this server answered as one without the route: every later
+  /// Add goes straight to the by-hand steps.
+  bool get knownUnsupported => !talksToGalleryEndpoints || _unsupported;
 
   @override
-  Future<bool?> isSupported() async =>
-      talksToGalleryEndpoints ? probe() : false;
-
-  /// Asks the server whether it has the gallery endpoints, and keeps the
-  /// answer (true, false, or null when it couldn't tell).
-  Future<bool?> probe() async {
-    final known = _supported;
-    if (known != null) return known;
-    try {
-      await _get('/api/v1/gallery/items', const {'ids': ''});
-      return _supported = true;
-    } on PermissionDeniedException {
-      // Refused to a non-admin: the endpoint exists.
-      return _supported = true;
-    } on PlanRequiredException {
-      // Refused for the plan: the endpoint exists, and the dialog says so.
-      return _supported = true;
-    } on ValidationException {
-      // It checked the (empty) request: the endpoint exists.
-      return _supported = true;
-    } on NotFoundException {
-      return _supported = false;
-    } on ServerException catch (e) {
-      final status = e.statusCode;
-      // Redirected (to the web client) or not found: no such API route.
-      if ((status >= 300 && status < 400) || status == 404 || status == 405) {
-        return _supported = false;
-      }
-      // Any other refusal is the route answering.
-      if (status >= 400 && status < 500) return _supported = true;
-      // A 5xx is a bad moment, not an answer: asked again next time.
-      return null;
-    } on FormatException {
-      // An HTML page where JSON belongs: a web client answered.
-      return _supported = false;
-    } on ApiException {
-      // Offline, rate-limited, a password or sign-in prompt: no answer.
-      return null;
+  Future<GalleryImportOutcome> add(String id) async {
+    if (knownUnsupported) {
+      return const GalleryImportByHand(GalleryByHandReason.notSupported);
     }
+    final GalleryImportResponse response;
+    try {
+      response = await _post({'id': id}, timeout);
+    } on PermissionDeniedException {
+      // Not an admin, or a plan without the API feature.
+      return const GalleryImportByHand(GalleryByHandReason.unavailable);
+    } on RequestNotSentException {
+      return const GalleryImportNotSent(GalleryNotSentReason.offline);
+    } on NetworkException {
+      // Sent, and no answer came back: it may have been added.
+      return const GalleryImportNoAnswer();
+    } on ClientTooOldException catch (e) {
+      final status = e.statusCode ?? 0;
+      return status >= 200 && status < 300
+          ? const GalleryImportNoAnswer()
+          : const GalleryImportNotSent(GalleryNotSentReason.failed);
+    } on ServerException catch (e) {
+      // `postJsonRaw` throws one for a redirect (an older server's web
+      // client).
+      if (e.statusCode >= 300 && e.statusCode < 400) {
+        _unsupported = true;
+        return const GalleryImportByHand(GalleryByHandReason.notSupported);
+      }
+      return const GalleryImportNotSent(GalleryNotSentReason.failed);
+    } on ApiException {
+      // Demo mode, a session that just ended: nothing was sent.
+      return const GalleryImportNotSent(GalleryNotSentReason.failed);
+    }
+    return _read(response);
   }
 
-  // The rest arrives with the endpoints; nothing calls these while
-  // [isSupported] is false.
-  @override
-  Future<Map<String, GalleryAddInfo>> info(
-    List<String> ids,
-    GalleryLevel level,
-  ) => throw const GalleryImportException('unsupported');
+  GalleryImportOutcome _read(GalleryImportResponse response) {
+    final status = response.statusCode;
+    final body = response.json;
+    final map = body is Map ? body : null;
+    final code = map?['code'] is String ? map!['code'] as String : '';
+    final message = map?['message'] is String ? map!['message'] as String : '';
+    List<GalleryImportItemResult>? results() {
+      final data = map?['data'];
+      if (data is! List) return null;
+      final out = <GalleryImportItemResult>[];
+      for (final entry in data) {
+        final r = GalleryImportItemResult.fromJson(entry);
+        if (r == null) return null;
+        out.add(r);
+      }
+      return out;
+    }
 
-  @override
-  Future<GalleryAddPreview> preview(GalleryItem item) =>
-      throw const GalleryImportException('unsupported');
-
-  @override
-  Future<List<GalleryAddItemResult>> add(GalleryAddRequest request) =>
-      throw const GalleryImportException('unsupported');
-
-  @override
-  Future<void> undo(String importId) =>
-      throw const GalleryImportException('unsupported');
-}
-
-/// An in-memory stand-in for the server's gallery endpoints, shaped like
-/// PLAN 5a: the confirm dialog's every state can be reached with it.
-class FakeGalleryImportRepository implements GalleryImportRepository {
-  FakeGalleryImportRepository({
-    this.planAllows = true,
-    this.serverVersion = '5.15.0',
-    this.currentValuesOf,
-    this.overriddenBelow = const {},
-    this.rejectIds = const {},
-    this.unreachable = false,
-    this.latency = const Duration(milliseconds: 250),
-    DateTime Function()? clock,
-  }) : _clock = clock ?? DateTime.now;
-
-  /// False for a hosted Free plan.
-  bool planAllows;
-
-  /// This server's version, against each item's `min_version`.
-  String serverVersion;
-
-  /// What each target uses now at a level; the app wires this to its local
-  /// settings so the fake shows real current values.
-  final Future<Map<GalleryUseTarget, String>> Function(GalleryLevel level)?
-  currentValuesOf;
-  final Map<GalleryUseTarget, int> overriddenBelow;
-
-  /// Items the server's safety check refuses.
-  final Set<String> rejectIds;
-
-  /// The server can't reach the gallery.
-  bool unreachable;
-  final Duration latency;
-  final DateTime Function() _clock;
-
-  final Map<String, GalleryAlreadyAdded> _added = {};
-  final Map<String, String> _importsById = {};
-  final Map<String, String> _minVersions = {};
-  int _next = 1;
-
-  /// Items added, by id — for tests.
-  Map<String, GalleryAlreadyAdded> get addedItems => Map.unmodifiable(_added);
-
-  /// Imports undone, for tests.
-  final List<String> undone = [];
-
-  /// What [add] was asked, for tests.
-  final List<GalleryAddRequest> requests = [];
-
-  /// Tells the fake an item's `min_version`, as the real server reads it
-  /// from the gallery.
-  void knowItem(GalleryItem item) => _minVersions[item.id] = item.minVersion;
-
-  void markAdded(String id, GalleryAlreadyAdded added) => _added[id] = added;
-
-  @override
-  Future<bool?> isSupported() async => true;
-
-  @override
-  Future<Map<String, GalleryAddInfo>> info(
-    List<String> ids,
-    GalleryLevel level,
-  ) async {
-    await Future<void>.delayed(latency);
-    final current = await currentValuesOf?.call(level) ?? const {};
-    return {
-      for (final id in ids)
-        id: GalleryAddInfo(
-          id: id,
-          planAllows: planAllows,
-          serverVersionOk: _compare(_minVersions[id] ?? '', serverVersion) <= 0,
-          alreadyAdded: _added[id],
-          currentValues: current,
-          overriddenBelow: level is GalleryCompanyLevel
-              ? overriddenBelow
-              : const {},
-        ),
-    };
+    if (status >= 200 && status < 300) {
+      final read = results();
+      // A 2xx we can't read was still a 2xx: something may have been added.
+      if (read == null || !read.any((r) => r.added)) {
+        return const GalleryImportNoAnswer();
+      }
+      return GalleryImportAdded(read);
+    }
+    if (status == 404 || status == 405) {
+      if (status == 404 && code.isNotEmpty) {
+        return GalleryImportRefused(
+          code: code,
+          message: message,
+          results: results() ?? const [],
+        );
+      }
+      // "Route does not exist": a server without the import.
+      _unsupported = true;
+      return const GalleryImportByHand(GalleryByHandReason.notSupported);
+    }
+    if ((status == 410 || status == 422) && code.isNotEmpty) {
+      return GalleryImportRefused(
+        code: code,
+        message: message,
+        results: results() ?? const [],
+      );
+    }
+    if (status == 429) {
+      return const GalleryImportNotSent(GalleryNotSentReason.busy);
+    }
+    if (status == 502 || status == 503) {
+      final reason = switch (code) {
+        'gallery_unreachable' => GalleryByHandReason.unreachable,
+        'disabled' => GalleryByHandReason.disabled,
+        _ => GalleryByHandReason.unavailable,
+      };
+      return GalleryImportByHand(reason, message: message);
+    }
+    if (status == 401 || status == 403) {
+      return GalleryImportByHand(
+        GalleryByHandReason.unavailable,
+        message: message,
+      );
+    }
+    if (status >= 400 && status < 500) {
+      return const GalleryImportNotSent(GalleryNotSentReason.failed);
+    }
+    // A 500 or 504: the server may have saved before it failed.
+    return const GalleryImportNoAnswer();
   }
-
-  @override
-  Future<GalleryAddPreview> preview(GalleryItem item) async {
-    await Future<void>.delayed(latency);
-    return GalleryAddPreview(
-      imageUrl: item.previews.isEmpty ? null : item.previews.first.url,
-    );
-  }
-
-  @override
-  Future<List<GalleryAddItemResult>> add(GalleryAddRequest request) async {
-    requests.add(request);
-    await Future<void>.delayed(latency);
-    return [
-      for (final id in request.ids)
-        if (unreachable)
-          GalleryAddItemResult(id: id, added: false, errorCode: 'unreachable')
-        else if (!planAllows)
-          GalleryAddItemResult(id: id, added: false, errorCode: 'plan_required')
-        else if (rejectIds.contains(id))
-          GalleryAddItemResult(id: id, added: false, errorCode: 'rejected')
-        else
-          _addOne(id),
-    ];
-  }
-
-  GalleryAddItemResult _addOne(String id) {
-    final importId = 'imp_${_next++}';
-    _importsById[importId] = id;
-    _added[id] = GalleryAlreadyAdded(
-      addedAt: _clock(),
-      version: 1,
-      designId: 'gal_$id',
-    );
-    return GalleryAddItemResult(
-      id: id,
-      added: true,
-      importId: importId,
-      designId: 'gal_$id',
-    );
-  }
-
-  @override
-  Future<void> undo(String importId) async {
-    await Future<void>.delayed(latency);
-    final id = _importsById.remove(importId);
-    if (id != null) _added.remove(id);
-    undone.add(importId);
-  }
-}
-
-int _compare(String a, String b) {
-  List<int> parts(String v) =>
-      v.split('.').take(3).map((p) => int.tryParse(p) ?? 0).toList();
-  final x = parts(a), y = parts(b);
-  for (var i = 0; i < 3; i++) {
-    final xi = i < x.length ? x[i] : 0;
-    final yi = i < y.length ? y[i] : 0;
-    if (xi != yi) return xi.compareTo(yi);
-  }
-  return 0;
 }
