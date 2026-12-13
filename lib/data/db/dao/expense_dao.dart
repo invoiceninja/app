@@ -334,7 +334,7 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
   Expression _sortExpression(Expenses e, String field) {
     switch (field) {
       case ExpenseFieldIds.number:
-        return e.number.lower();
+        return documentNumberSortKey(e.number);
       case ExpenseFieldIds.date:
         return e.date;
       case ExpenseFieldIds.paymentDate:

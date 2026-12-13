@@ -317,7 +317,7 @@ class RecurringExpenseDao
   Expression _sortExpression(RecurringExpenses e, String field) {
     switch (field) {
       case RecurringExpenseFieldIds.number:
-        return e.number.lower();
+        return documentNumberSortKey(e.number);
       case RecurringExpenseFieldIds.date:
         return e.date;
       case RecurringExpenseFieldIds.paymentDate:

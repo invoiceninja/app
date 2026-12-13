@@ -377,7 +377,7 @@ class QuoteDao extends BaseEntityDao<$QuotesTable, QuoteRow>
   Expression _sortExpression(Quotes e, String field) {
     switch (field) {
       case QuoteFieldIds.number:
-        return e.number.lower();
+        return documentNumberSortKey(e.number);
       case QuoteFieldIds.status:
         return e.statusId;
       case QuoteFieldIds.clientId:

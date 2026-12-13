@@ -41,3 +41,26 @@ Expression<bool> entityStateFilter({
   }
   return acc!;
 }
+
+/// The key a document number sorts by: natural order, a blank number highest.
+///
+/// A number is text, and ordered as text `10` came before `9`, `15/2026`
+/// before `2/2026`, so under the Invoices list's default (Number, newest
+/// first) a new invoice whose counter had grown a digit sorted below the older
+/// ones. A draft with no number yet (a company that numbers on send, or a
+/// create still queued) sorted last of all (beta feedback, 2026-12-13).
+///
+/// admin-portal ordered numbers with `compareNatural` and a blank one as the
+/// highest, so a new draft led a newest-first list. This key comes close to
+/// that in plain SQL: blank last ascending, then the shorter number first,
+/// then the text, case-insensitively. Numbers that share a pattern and differ
+/// only in their counter, the common case, order by the counter. The server
+/// orders by the number's digits alone, which no SQLite expression can do,
+/// so Number is never sorted on the wire (`server_list_sort.dart`).
+Expression<String> documentNumberSortKey(Expression<String> number) =>
+    FunctionCallExpression<String>('printf', [
+      const Constant('%d%010d%s'),
+      number.equals(''),
+      number.length,
+      number.lower(),
+    ]);

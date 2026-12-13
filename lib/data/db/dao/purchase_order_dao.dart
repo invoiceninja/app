@@ -253,7 +253,7 @@ class PurchaseOrderDao
   Expression _sortExpression(PurchaseOrders e, String field) {
     switch (field) {
       case PurchaseOrderFieldIds.number:
-        return e.number.lower();
+        return documentNumberSortKey(e.number);
       case PurchaseOrderFieldIds.status:
         return e.statusId;
       case PurchaseOrderFieldIds.clientId:

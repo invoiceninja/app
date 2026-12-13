@@ -333,7 +333,7 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
   Expression _sortExpression(Invoices e, String field) {
     switch (field) {
       case InvoiceFieldIds.number:
-        return e.number.lower();
+        return documentNumberSortKey(e.number);
       case InvoiceFieldIds.status:
         return e.statusId;
       case InvoiceFieldIds.clientId:

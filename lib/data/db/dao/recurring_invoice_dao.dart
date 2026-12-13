@@ -270,7 +270,7 @@ class RecurringInvoiceDao
   Expression _sortExpression(RecurringInvoices e, String field) {
     switch (field) {
       case RecurringInvoiceFieldIds.number:
-        return e.number.lower();
+        return documentNumberSortKey(e.number);
       case RecurringInvoiceFieldIds.status:
         // Sorts on the stored status_id, so a "pending" row (active with no
         // last_sent_date — a UI-computed pseudo-status) groups with active

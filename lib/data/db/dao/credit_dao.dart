@@ -277,7 +277,7 @@ class CreditDao extends BaseEntityDao<$CreditsTable, CreditRow>
   Expression _sortExpression(Credits e, String field) {
     switch (field) {
       case CreditFieldIds.number:
-        return e.number.lower();
+        return documentNumberSortKey(e.number);
       case CreditFieldIds.status:
         return e.statusId;
       case CreditFieldIds.clientId:

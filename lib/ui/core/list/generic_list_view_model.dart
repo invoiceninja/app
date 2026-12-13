@@ -1038,9 +1038,11 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
 
   Future<void> _hydrate() async {
     if (isEmbedded) {
-      // Don't read the shared standalone-list filter slot. Mark ready (so the
-      // watch subscription + actions engage) with the in-memory default state
-      // (the locked parent scope) as the baseline.
+      // Don't read the shared standalone-list filter slot — only its sort,
+      // which a record's tab shares with the list. Mark ready (so the watch
+      // subscription + actions engage) with the in-memory default state (the
+      // locked parent scope) as the baseline.
+      await _adoptListSort();
       _hydrated = true;
       _lastSeenSlot = currentSnapshot();
       return;
@@ -1068,6 +1070,55 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       // reflects the pre-intent disk state.
       _lastSeenSlot = currentSnapshot();
     }
+  }
+
+  /// A list in a record's tab opens on the sort of that entity's list: one
+  /// sort per table. Beta feedback (2026-12-13): a sort picked in a client's
+  /// Invoices tab was gone on the next client, and on the same client
+  /// reopened. React's record tabs start from the table's saved sort;
+  /// admin-portal's tab was the list itself. The rest of the slot (search,
+  /// filters) stays the list's own, so no filter crosses between the two.
+  /// Written back by [setSort] ([_saveSortForList]).
+  Future<void> _adoptListSort() async {
+    try {
+      final slot = _slotIn((await navStateDao.current())?.filtersJson);
+      final field = slot?['sortField'];
+      final ascending = slot?['sortAscending'];
+      if (field is String && isValidColumnId(field) && ascending is bool) {
+        _sortField = field;
+        _sortAscending = ascending;
+      }
+    } catch (e, st) {
+      _log.warning('Failed to read the list sort; using the default', e, st);
+    }
+  }
+
+  /// A sort picked in a record's tab becomes the sort of that entity's list
+  /// (and so of every record's tab) — the sort keys of the list's slot only.
+  Future<void> _saveSortForList() async {
+    try {
+      await _writeSlot(
+        (slot) => {
+          ...?slot,
+          if (slot == null) ..._defaultSnapshot(),
+          'sortField': _sortField,
+          'sortAscending': _sortAscending,
+        },
+      );
+    } catch (e, st) {
+      _log.warning('Failed to save the list sort', e, st);
+    }
+  }
+
+  /// This company + entity's slot in a `nav_state.filters_json` blob, or null.
+  Map<String, dynamic>? _slotIn(String? raw) {
+    if (raw == null || raw.isEmpty) return null;
+    final decoded = jsonDecode(raw);
+    if (decoded is! Map) return null;
+    final company = decoded[companyId];
+    if (company is! Map) return null;
+    final entity = company[entityType.name];
+    return entity is Map ? Map<String, dynamic>.from(entity) : null;
   }
 
   /// Overwrite the VM's filter+sort+search state from a snapshot map (the
@@ -1694,6 +1745,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     if (field == _sortField && ascending == _sortAscending) return;
     _sortField = field;
     _sortAscending = ascending;
+    if (isEmbedded) unawaited(_saveSortForList());
     await _resetAndReload(ignoreCursor: false);
   }
 
@@ -2117,26 +2169,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
 
   Future<void> _persist() async {
     try {
-      final row = await navStateDao.current();
-      final existing = row?.filtersJson;
-      Map<String, dynamic> doc;
-      if (existing == null || existing.isEmpty) {
-        doc = <String, dynamic>{};
-      } else {
-        final decoded = jsonDecode(existing);
-        doc = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
-      }
-      final companyBlob = doc[companyId];
-      final companyMap = companyBlob is Map<String, dynamic>
-          ? Map<String, dynamic>.from(companyBlob)
-          : <String, dynamic>{};
-      final written = currentSnapshot();
-      companyMap[entityType.name] = written;
-      doc[companyId] = companyMap;
-      await navStateDao.saveFilters(
-        filtersJson: jsonEncode(doc),
-        now: _now().millisecondsSinceEpoch,
-      );
+      final written = await _writeSlot((_) => currentSnapshot());
       // Record what we just wrote so the watch's own echo is skipped — what
       // was WRITTEN, not the state after the await: a keystroke landing during
       // the write made the echo look like an external change, and the list
@@ -2145,6 +2178,38 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     } catch (e, st) {
       _log.warning('Failed to persist filters_json', e, st);
     }
+  }
+
+  /// Replace this company + entity's slot in `nav_state.filters_json` with
+  /// [next] of the slot there now (null when there is none), leaving every
+  /// other slot as it is. Returns what was written.
+  Future<Map<String, dynamic>> _writeSlot(
+    Map<String, dynamic> Function(Map<String, dynamic>? slot) next,
+  ) async {
+    final row = await navStateDao.current();
+    final existing = row?.filtersJson;
+    Map<String, dynamic> doc;
+    if (existing == null || existing.isEmpty) {
+      doc = <String, dynamic>{};
+    } else {
+      final decoded = jsonDecode(existing);
+      doc = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
+    }
+    final companyBlob = doc[companyId];
+    final companyMap = companyBlob is Map<String, dynamic>
+        ? Map<String, dynamic>.from(companyBlob)
+        : <String, dynamic>{};
+    final current = companyMap[entityType.name];
+    final written = next(
+      current is Map ? Map<String, dynamic>.from(current) : null,
+    );
+    companyMap[entityType.name] = written;
+    doc[companyId] = companyMap;
+    await navStateDao.saveFilters(
+      filtersJson: jsonEncode(doc),
+      now: _now().millisecondsSinceEpoch,
+    );
+    return written;
   }
 
   /// Subscribe to `nav_state.filters_json` so saved-view applies (which write

@@ -912,64 +912,58 @@ void main() {
     vm.dispose();
   });
 
-  test(
-    'embedded list neither hydrates from nor persists to the shared '
-    'nav_state slot (a detail tab must not corrupt the standalone list)',
-    () async {
-      // The standalone list has a persisted "resume where you left off" view.
-      await db.navStateDao.saveFilters(
-        filtersJson:
-            '{"co":{"invoice":{"search":"acme","states":["archived"],'
-            '"sortField":"number","sortAscending":false,'
-            '"customFilters":{},"extraFilters":{"country_id":["US"]}}}}',
-        now: 0,
-      );
+  test('embedded list neither hydrates from nor persists the shared nav_state '
+      'slot\'s search and filters (a detail tab must not corrupt the standalone '
+      'list; only the sort is shared, embedded_list_sort_test.dart)', () async {
+    // The standalone list has a persisted "resume where you left off" view.
+    await db.navStateDao.saveFilters(
+      filtersJson:
+          '{"co":{"invoice":{"search":"acme","states":["archived"],'
+          '"sortField":"number","sortAscending":false,'
+          '"customFilters":{},"extraFilters":{"country_id":["US"]}}}}',
+      now: 0,
+    );
 
-      final vm = _EmbeddedFakeInvoiceListViewModel(
-        companyId: 'co',
-        navStateDao: db.navStateDao,
-        userSettings: UserSettingsRepository(db: db),
-        searchDebounce: const Duration(milliseconds: 1),
-        persistDebounce: const Duration(milliseconds: 1),
-      );
-      await settle();
+    final vm = _EmbeddedFakeInvoiceListViewModel(
+      companyId: 'co',
+      navStateDao: db.navStateDao,
+      userSettings: UserSettingsRepository(db: db),
+      searchDebounce: const Duration(milliseconds: 1),
+      persistDebounce: const Duration(milliseconds: 1),
+    );
+    await settle();
 
-      // 1) It did NOT inherit the standalone list's persisted view — it starts
-      //    from its own locked-scope defaults.
-      expect(vm.isEmbedded, isTrue);
-      expect(
-        vm.search,
-        '',
-        reason: 'embedded must not hydrate the shared slot',
-      );
-      expect(vm.states, {EntityState.active});
-      expect(vm.extraFilters, isEmpty);
+    // 1) It did NOT inherit the standalone list's persisted view — it starts
+    //    from its own locked-scope defaults.
+    expect(vm.isEmbedded, isTrue);
+    expect(vm.search, '', reason: 'embedded must not hydrate the shared slot');
+    expect(vm.states, {EntityState.active});
+    expect(vm.extraFilters, isEmpty);
 
-      // 2) Interacting with the embedded list must NOT write the shared slot.
-      await vm.setExtraFilter(serverKey: 'country_id', values: {'CA'});
-      vm.setSearch('zzz'); // debounced, fire-and-forget
-      await Future<void>.delayed(const Duration(milliseconds: 30));
-      await settle();
+    // 2) Interacting with the embedded list must NOT write the shared slot.
+    await vm.setExtraFilter(serverKey: 'country_id', values: {'CA'});
+    vm.setSearch('zzz'); // debounced, fire-and-forget
+    await Future<void>.delayed(const Duration(milliseconds: 30));
+    await settle();
 
-      final row = await db.navStateDao.current();
-      expect(
-        row!.filtersJson!.contains('"acme"'),
-        isTrue,
-        reason: "standalone list's saved search is preserved",
-      );
-      expect(
-        row.filtersJson!.contains('"zzz"'),
-        isFalse,
-        reason: 'embedded search must not leak into the shared slot',
-      );
-      expect(
-        row.filtersJson!.contains('"CA"'),
-        isFalse,
-        reason: 'embedded filter must not leak into the shared slot',
-      );
-      vm.dispose();
-    },
-  );
+    final row = await db.navStateDao.current();
+    expect(
+      row!.filtersJson!.contains('"acme"'),
+      isTrue,
+      reason: "standalone list's saved search is preserved",
+    );
+    expect(
+      row.filtersJson!.contains('"zzz"'),
+      isFalse,
+      reason: 'embedded search must not leak into the shared slot',
+    );
+    expect(
+      row.filtersJson!.contains('"CA"'),
+      isFalse,
+      reason: 'embedded filter must not leak into the shared slot',
+    );
+    vm.dispose();
+  });
 
   group('local-only filter auto-chain (M4)', () {
     const short = [FakeInvoice(id: 'inv_9', number: 'INV-009', amount: 1)];

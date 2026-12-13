@@ -72,6 +72,37 @@ repeats the parent down every row. The drop is render-only (`columnIds` and the
 stored layout keep the id) and never leaves no columns at all. Pinned by
 `generic_list_view_model_embedded_columns_test.dart`.
 
+### A record's tab shares its list's sort, and nothing else
+
+**A list in a record's tab opens on the sort saved for that entity's list, and a
+sort picked in the tab is written back as that list's sort — search and filters
+never cross.** Beta feedback (2026-12-13): a sort by date picked on one client's
+Invoices tab was gone on the next client, and on the same client reopened; the
+tab went back to Number. The tab kept its sort in memory only, because the
+embedded list reads and writes no part of the `nav_state` slot (one client's
+search must not land on the Invoices list). React's record tabs start from the
+table's saved sort; admin-portal's tab was the Invoices list itself, so its sort
+was shared both ways. `_adoptListSort` reads only `sortField` / `sortAscending`
+(both, and only for a column the VM accepts), and `setSort` on an embedded list
+writes only those two keys (`_saveSortForList`); a standalone list on screen
+picks the change up through its `nav_state` watch. Pinned by
+`test/ui/core/list/embedded_list_sort_test.dart`.
+
+### A document number sorts naturally, a blank one highest
+
+**Number sorts by `documentNumberSortKey` (`entity_query_helpers.dart`): blank
+last ascending, then the shorter number, then the text, case-insensitively.**
+As text, `10` sorted before `9` and `15/2026` before `2/2026`, so under the
+default (Number, newest first) a new invoice whose counter had grown a digit
+sat below the older ones, and a draft with no number yet (a company that
+numbers on send, or a create still queued) sat last of all (beta feedback,
+2026-12-13). admin-portal used `compareNatural` with a blank number as the
+highest. The server orders by the number's digits alone
+(`REGEXP_REPLACE(number,'[^0-9]+','')+0`), which SQLite cannot express, so
+Number stays a local sort (`server_list_sort.dart`). Numbers whose prefixes
+differ in length (`INV-0099` beside `R-0100`) can still order differently from
+the server. Pinned by `test/data/db/dao/document_number_sort_test.dart`.
+
 ### Money columns end-aligned, emphasis per column
 
 Every money column declares `align: ColumnAlign.end`, and its header follows the column's `align` (`_HeaderCell`, sort arrow on the start side), so a figure's last digit and its label end at one x down the table; `CellSlot` and the header both resolve `AlignmentDirectional`, so RTL mirrors them. The figures line up because `moneyTextStyle` is JetBrains Mono with tabular figures, falling back to Inter Tight for the currency signs the mono face lacks (`lib/app/design_tokens.dart`).
