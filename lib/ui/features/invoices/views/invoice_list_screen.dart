@@ -193,6 +193,32 @@ class InvoiceListScreen extends StatelessWidget {
           pluralSuccessKey: 'marked_sent_invoices',
           nothingKey: 'nothing_to_send',
         ),
+        // One payment for the selection's client, beside Mark Paid as in v1
+        // and React (beta feedback, 5.1.44). Gated on `create_payment` like
+        // the single Enter Payment; invoices of two clients are refused.
+        EntityListBulkAction(
+          actionId: 'enter_payment',
+          icon: Icons.payments_outlined,
+          tooltipKey: 'enter_payment',
+          // Unused: `onSelection` opens the form, which toasts on its Save.
+          singleSuccessKey: 'enter_payment',
+          pluralSuccessKey: 'enter_payment',
+          nothingKey: 'nothing_to_update',
+          isAvailable: (ctx) =>
+              ctx.read<Services>().auth.session.value?.currentCompany?.can(
+                'create_payment',
+              ) ??
+              false,
+          onSelection: (ctx, sel) {
+            final services = ctx.read<Services>();
+            return InvoiceActions.enterPayment(
+              ctx,
+              services,
+              services.auth.session.value!.currentCompanyId,
+              sel.cast<Invoice>(),
+            );
+          },
+        ),
         EntityListBulkAction(
           actionId: 'mark_paid',
           icon: Icons.price_check_outlined,

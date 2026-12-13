@@ -3722,5 +3722,6 @@
   "add_items": "Pievienot pozīcijas",
   "add_line": "Pievienot rindu",
   "add_item": "Pievienot pozīciju",
-  "add": "Pievienot"
+  "add": "Pievienot",
+  "multiple_client_error": "Kļūda: ieraksti pieder vairāk nekā vienam klientam"
 }

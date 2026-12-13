@@ -139,6 +139,7 @@ The sources for each column are:
 | recurring expense | archive / restore / delete, start, stop | Y | Y | Y | Y → Y |
 | invoice | archive / restore / delete, mark_sent, mark_paid, auto_bill, email, template, print / download | Y | Y | Y | Y → Y |
 | invoice | `cancel` | Y | Y | Y | — → **Y** |
+| invoice | enter payment (client-side: opens one payment for the selection's client) | — | Y | Y | — → **Y** (beta feedback, 5.1.44) |
 | invoice | `set_payment_link` | Y | | | — → — (neither client offers it) |
 | quote | archive / restore / delete, mark_sent, approve, convert_to_invoice, email, template, print / download | Y | Y | Y | Y → Y |
 | quote | `cancel` | develop | | | Y → Y (server ≥ 5.13.44) |

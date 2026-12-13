@@ -3718,5 +3718,6 @@
   "add_items": "Shto artikuj",
   "add_line": "Shto rresht",
   "add_item": "Shto artikull",
-  "add": "Shto"
+  "add": "Shto",
+  "multiple_client_error": "Gabim: regjistrimet u përkasin më shumë se një klienti"
 }

@@ -3634,5 +3634,6 @@
   "gallery_also_quotes": "també per a pressupostos",
   "add_items": "Afegeix articles",
   "add_item": "Afegeix un article",
-  "add": "Afegeix"
+  "add": "Afegeix",
+  "multiple_client_error": "Error: els registres pertanyen a més d'un client"
 }

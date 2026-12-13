@@ -3719,5 +3719,6 @@
   "gallery_also_quotes": "teklifler için de",
   "add_items": "Öge Ekle",
   "add_line": "Satır Ekle",
-  "add": "Ekle"
+  "add": "Ekle",
+  "multiple_client_error": "Hata: kayıtlar birden fazla müşteriye ait"
 }

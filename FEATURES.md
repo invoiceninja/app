@@ -271,6 +271,7 @@ the honest default.
 | Invoice — refund / credit application | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — cancel | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — bulk cancel from the list (sent / partial only, never paid or unsaved) | ✅ | ✅ | ✅ | | docs/bulk-actions.md |
+| Invoice — bulk Enter Payment beside Mark Paid: one payment for the selection's client, each invoice applied at what it owes (invoices of two clients are refused) | ✅ | ✅ | ✅ | | Beta feedback; docs/bulk-actions.md |
 | Invoice — rectify (reversal / correction) | ✅ | ❌ | ✅ | ✅ | |
 | Invoice — email to client | ✅ | ✅ | ✅ | ✅ | |
 | Send Email — saved messages: keep a subject and body under a name and pick it on a later send (synced, the user's own) | ❌ | ❌ | ✅ | | invoiceninja#1938, #7539; hosted Free can't change an email's text, so it isn't offered there |

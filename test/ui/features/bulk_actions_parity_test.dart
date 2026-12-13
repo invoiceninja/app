@@ -349,6 +349,39 @@ void main() {
     );
   });
 
+  test('invoices: Enter Payment beside Mark Paid — the selection the '
+      'single Enter Payment takes, and nothing queued (it opens the '
+      'payment form)', () async {
+    final vm = InvoiceListViewModel(
+      repo: InvoiceRepository(
+        db: db,
+        api: _NoInvoicesApi(),
+        settings: _UnusedSettings(),
+      ),
+      companyId: 'co',
+      navStateDao: db.navStateDao,
+      userSettings: userSettings,
+    );
+    addTearDown(vm.dispose);
+    final enter = vm.bulkActionById('enter_payment')!;
+    Invoice inv(String status, {String id = 'i1', bool isDeleted = false}) =>
+        Invoice.fromApi(
+          InvoiceApi(id: id, statusId: status, isDeleted: isDeleted),
+        );
+
+    expect(enter.labelKey, 'enter_payment');
+    // It stops at the payment form, which is the confirmation.
+    expect(enter.confirm, isFalse);
+    expect(enter.eligible(inv('1')), isTrue, reason: 'draft');
+    expect(enter.eligible(inv('2')), isTrue, reason: 'sent');
+    expect(enter.eligible(inv('3')), isTrue, reason: 'partial');
+    expect(enter.eligible(inv('4')), isFalse, reason: 'paid');
+    expect(enter.eligible(inv('5')), isFalse, reason: 'cancelled');
+    expect(enter.eligible(inv('6')), isFalse, reason: 'reversed');
+    expect(enter.eligible(inv('2', isDeleted: true)), isFalse);
+    expect(enter.eligible(inv('2', id: 'tmp_x')), isFalse, reason: 'tmp');
+  });
+
   test('recurring invoices offer no Run Template — the server has no '
       'template action there, so every row dead-lettered', () {
     final vm = RecurringInvoiceListViewModel(

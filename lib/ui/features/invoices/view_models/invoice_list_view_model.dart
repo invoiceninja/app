@@ -179,6 +179,21 @@ class InvoiceListViewModel extends GenericListViewModel<Invoice>
           !i.isPaid && !i.isCancelled && !i.isReversed && !i.isDeleted,
       apply: (id) => repo.markPaid(companyId: companyId, id: id),
     ),
+    // Selection-level: the list screen's onSelection opens one payment for
+    // the selection's client (`InvoiceActions.enterPayment`). Mirrors the
+    // single Enter Payment's gate (`invoice_actions.dart` canEnterPayment)
+    // and its tmpGate; no confirm, the payment form is the confirmation.
+    BulkAction<Invoice>(
+      id: 'enter_payment',
+      labelKey: 'enter_payment',
+      eligible: (i) =>
+          !i.isPaid &&
+          !i.isCancelled &&
+          !i.isReversed &&
+          !i.isDeleted &&
+          !i.id.startsWith('tmp_'),
+      apply: (_) async {},
+    ),
     BulkAction<Invoice>(
       // Outward-facing and hard to reverse over a whole selection — the
       // single-record twin already prompts. `_onBulk` shows one dialog when

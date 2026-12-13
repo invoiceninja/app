@@ -3718,5 +3718,6 @@
   "gallery_also_quotes": "také nabídky",
   "add_items": "Přidat položky",
   "add_line": "Přidat řádek",
-  "add": "Přidat"
+  "add": "Přidat",
+  "multiple_client_error": "Chyba: záznamy patří více než jednomu klientovi"
 }

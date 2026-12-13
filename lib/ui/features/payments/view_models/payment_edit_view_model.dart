@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:logging/logging.dart';
 
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/payment.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
@@ -824,3 +825,27 @@ Payment emptyPayment() => Payment(
   createdAt: DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
   archivedAt: null,
 );
+
+/// A new payment for [invoices], applying what each one owes — what an
+/// invoice's Enter Payment opens, from its record or over a list selection
+/// (React's `useEnterPayment`, v1's `EntityAction.newPayment`). The user can
+/// lower an amount for a part payment; the form's Amount follows the rows.
+/// Null for no invoices, or for invoices of more than one client: a payment
+/// has one.
+Payment? paymentForInvoices(Iterable<Invoice> invoices) {
+  final clientIds = {for (final i in invoices) i.clientId};
+  if (clientIds.length != 1) return null;
+  return emptyPayment().copyWith(
+    clientId: clientIds.single,
+    paymentables: [
+      for (final i in invoices)
+        Paymentable(
+          invoiceId: i.id,
+          // A draft's `balance` is still zero on the server; what is owed on
+          // it is its amount.
+          amount: i.balanceOrAmount,
+          refunded: Decimal.zero,
+        ),
+    ],
+  );
+}

@@ -3638,5 +3638,6 @@
   "add_items": "Tambahkan item",
   "add_line": "Tambah baris",
   "add_item": "Tambah item",
-  "add": "Tambah"
+  "add": "Tambah",
+  "multiple_client_error": "Kesalahan: catatan milik lebih dari satu klien"
 }

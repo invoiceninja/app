@@ -3631,5 +3631,6 @@
   "gallery_version_n": "Version :version",
   "gallery_page_n": "Page :n",
   "add_items": "Ajouter des articles",
-  "add": "Ajouter"
+  "add": "Ajouter",
+  "multiple_client_error": "Erreur: les enregistrements appartiennent à plus d'un client"
 }

@@ -3718,5 +3718,6 @@
   "add_items": "Legg til varer",
   "add_line": "Legg til linje",
   "add_item": "Legg til vare",
-  "add": "Legg til"
+  "add": "Legg til",
+  "multiple_client_error": "Feil: postene tilhører mer enn én kunde"
 }

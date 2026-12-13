@@ -27,6 +27,8 @@ import 'package:admin/domain/upgrade/upgrade_launcher.dart';
 import 'package:admin/domain/run_template.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/l10n/tap_to_pay_names.dart';
+import 'package:admin/ui/core/list/entity_list_screen_scaffold.dart'
+    show SelectionActionOutcome;
 import 'package:admin/ui/core/detail/activity_note_actions.dart';
 import 'package:admin/ui/core/detail/copy_entity_link.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
@@ -716,6 +718,39 @@ class InvoiceActions {
   /// — unless [warn] is false: Enter Payment only opens the editor, and the
   /// warning comes at its Save, when the payment is actually recorded.
   /// False to stop.
+  /// Opens the payment editor on one payment for [invoices], each applied at
+  /// what it owes ([paymentForInvoices]) — an invoice's Enter Payment, and
+  /// the list's bulk Enter Payment beside Mark Paid (React's and v1's).
+  /// Invoices of more than one client are refused with React's
+  /// `multiple_client_error`, keeping the selection
+  /// ([SelectionActionOutcome.cancelled]); so is a card charge still
+  /// unanswered on one of them (the payment's Save warns about it).
+  static Future<SelectionActionOutcome?> enterPayment(
+    BuildContext context,
+    Services services,
+    String companyId,
+    List<Invoice> invoices,
+  ) async {
+    final draft = paymentForInvoices(invoices);
+    if (draft == null) {
+      if (invoices.isNotEmpty) {
+        Notify.error(context, context.tr('multiple_client_error'));
+      }
+      return SelectionActionOutcome.cancelled;
+    }
+    if (!await cardPaymentsSettled(context, services, companyId, [
+      for (final i in invoices) i.id,
+    ], warn: false)) {
+      return SelectionActionOutcome.cancelled;
+    }
+    if (!context.mounted) return SelectionActionOutcome.cancelled;
+    // `/payments/new` defaults to the slide-over sidebar (see
+    // `_kEditDefaultsToSlide`); do not force `?view=full` here.
+    services.stageCreateDraft('/payments', draft);
+    context.go('/payments/new');
+    return null;
+  }
+
   static Future<bool> cardPaymentsSettled(
     BuildContext context,
     Services services,
@@ -1026,35 +1061,7 @@ class InvoiceActions {
 
       case InvoiceAction.enterPayment:
         if (tmpGate()) return;
-        // The payment's Save warns about a charge still unanswered.
-        if (!await cardPaymentsSettled(context, services, companyId, [
-          invoice.id,
-        ], warn: false)) {
-          return;
-        }
-        if (!context.mounted) return;
-        // Open the payment editor prefilled with this client + an invoice
-        // allocation seeded to the outstanding balance. The user can lower
-        // the amount for a partial payment — the allocations section + VM
-        // auto-sync `amount` from the paymentables.
-        // `/payments/new` defaults to the slide-over sidebar (see
-        // `_kEditDefaultsToSlide`); do not force `?view=full` here.
-        services.stageCreateDraft(
-          '/payments',
-          emptyPayment().copyWith(
-            clientId: invoice.clientId,
-            paymentables: [
-              Paymentable(
-                invoiceId: invoice.id,
-                // A draft's `balance` is still zero on the server; what is
-                // owed on it is its amount.
-                amount: invoice.balanceOrAmount,
-                refunded: Decimal.zero,
-              ),
-            ],
-          ),
-        );
-        context.go('/payments/new');
+        await enterPayment(context, services, companyId, [invoice]);
 
       case InvoiceAction.cloneGroup:
         break; // Submenu parent — never dispatched; children carry the action.

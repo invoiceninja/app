@@ -3639,5 +3639,6 @@
   "add_items": "Voeg items by",
   "add_line": "Voeg reël by",
   "add_item": "Voeg item by",
-  "add": "Voeg by"
+  "add": "Voeg by",
+  "multiple_client_error": "Fout: rekords behoort aan meer as een kliënt"
 }

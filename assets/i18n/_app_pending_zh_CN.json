@@ -3721,5 +3721,6 @@
   "add_items": "添加明细项",
   "add_line": "添加行",
   "add_item": "添加项目",
-  "add": "添加"
+  "add": "添加",
+  "multiple_client_error": "错误：记录属于多个客户"
 }
