@@ -90,7 +90,12 @@ jobs:
       # capabilities; the Share Extension's (com.invoiceninja.admin.ShareExtension,
       # invoiceninja/app#173) and the home-screen widgets'
       # (com.invoiceninja.admin.HomeWidgets, docs/home-screen-widgets.md) the
-      # cert and App Groups — or the archive fails.
+      # cert and App Groups — or the archive fails. The Apple Watch app's
+      # (com.invoiceninja.admin.watchkitapp) and its complications'
+      # (com.invoiceninja.admin.watchkitapp.WatchWidgets, docs/watch-apps.md)
+      # the cert and App Groups too; while either secret is unset the watch app
+      # is left out of the archive with a warning (watch=false below), so a
+      # release never fails for want of them.
       # Mirrors the Android keystore-from-base64 injection: CI holds zero signing
       # material until here; the decoded profiles are wiped at the end.
       - name: Install provisioning profiles
@@ -98,6 +103,9 @@ jobs:
           PROFILE_BASE64: ${{ secrets.IOS_APPSTORE_PROVISIONING_PROFILE_BASE64 }}
           SHARE_EXTENSION_PROFILE_BASE64: ${{ secrets.IOS_SHARE_EXTENSION_APPSTORE_PROVISIONING_PROFILE_BASE64 }}
           HOME_WIDGETS_PROFILE_BASE64: ${{ secrets.IOS_HOME_WIDGETS_APPSTORE_PROVISIONING_PROFILE_BASE64 }}
+          WATCH_PROFILE_BASE64: ${{ secrets.IOS_WATCH_APPSTORE_PROVISIONING_PROFILE_BASE64 }}
+          WATCH_WIDGETS_PROFILE_BASE64: ${{ secrets.IOS_WATCH_WIDGETS_APPSTORE_PROVISIONING_PROFILE_BASE64 }}
+        id: profiles
         run: |
           set -euo pipefail
           if [ -z "${PROFILE_BASE64:-}" ]; then
@@ -117,6 +125,14 @@ jobs:
           echo "$PROFILE_BASE64" | base64 --decode > "$PROFILE_DIR/appstore.mobileprovision"
           echo "$SHARE_EXTENSION_PROFILE_BASE64" | base64 --decode > "$PROFILE_DIR/appstore-share-extension.mobileprovision"
           echo "$HOME_WIDGETS_PROFILE_BASE64" | base64 --decode > "$PROFILE_DIR/appstore-home-widgets.mobileprovision"
+          if [ -n "${WATCH_PROFILE_BASE64:-}" ] && [ -n "${WATCH_WIDGETS_PROFILE_BASE64:-}" ]; then
+            echo "$WATCH_PROFILE_BASE64" | base64 --decode > "$PROFILE_DIR/appstore-watch.mobileprovision"
+            echo "$WATCH_WIDGETS_PROFILE_BASE64" | base64 --decode > "$PROFILE_DIR/appstore-watch-widgets.mobileprovision"
+            echo "watch=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "::warning::IOS_WATCH_APPSTORE_PROVISIONING_PROFILE_BASE64 / IOS_WATCH_WIDGETS_APPSTORE_PROVISIONING_PROFILE_BASE64 are not both set — this build ships WITHOUT the Apple Watch app (docs/store-deployment-setup.md)."
+            echo "watch=false" >> "$GITHUB_OUTPUT"
+          fi
 
       # --config-only writes the build settings (incl. the IN_SENTRY_DSN
       # dart-define, baked into the AOT binary at compile time) WITHOUT building,
@@ -196,7 +212,11 @@ jobs:
           # The xcodeproj gem ships with CocoaPods, which the runner has (and
           # `flutter build ios` needs) — installed here only if that ever changes.
           ruby -e 'require "xcodeproj"' 2>/dev/null || gem install xcodeproj --no-document
-          ruby tools/ci_ios_target_profiles.rb
+          if [ "${{ steps.profiles.outputs.watch }}" = "true" ]; then
+            ruby tools/ci_ios_target_profiles.rb
+          else
+            ruby tools/ci_ios_target_profiles.rb --without-watch
+          fi
 
       # Archive with MANUAL signing on the command line (identity + team suit
       # every target; the per-target profiles were pinned above). No
@@ -319,3 +339,5 @@ jobs:
           rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/appstore.mobileprovision"
           rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/appstore-share-extension.mobileprovision"
           rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/appstore-home-widgets.mobileprovision"
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/appstore-watch.mobileprovision"
+          rm -f "$HOME/Library/MobileDevice/Provisioning Profiles/appstore-watch-widgets.mobileprovision"
