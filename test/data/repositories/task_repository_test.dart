@@ -57,6 +57,14 @@ void main() {
 
   TaskRepository makeRepo() => TaskRepository(db: db, api: _FakeTasksApi());
 
+  /// A repository on a fixed clock: the planner reads the calendar day
+  /// (claim vs. claimOtherDay, a booking's due date), so a fixture built from
+  /// the wall clock failed in the half hour after local midnight. Local
+  /// times, so every day boundary holds in any zone (CLAUDE.md § Strict
+  /// rules).
+  TaskRepository clockedRepo(DateTime clock) =>
+      TaskRepository(db: db, api: _FakeTasksApi(), now: () => clock);
+
   test('addComment enqueues one add_comment row against the task, with '
       'trimmed notes', () async {
     final repo = makeRepo();
@@ -182,39 +190,69 @@ void main() {
       expect(stored.isRunning, isTrue);
     });
 
-    test('a live booking becomes the running entry — no second row', () async {
-      final repo = makeRepo();
-      final now = DateTime.now();
+    // On an injected clock, at noon and just after midnight: built from the
+    // wall clock it failed in the half hour after local midnight, when the
+    // booking began on the day before its due date.
+    for (final clock in [
+      DateTime(2026, 9, 14, 12),
+      DateTime(2026, 9, 14, 0, 40),
+    ]) {
+      test('a live booking becomes the running entry — no second row '
+          '(${clock.hour}:${clock.minute})', () async {
+        final repo = clockedRepo(clock);
+        final created = await repo.create(
+          companyId: 'co',
+          draft: task(
+            // A live booking needs the task's own `due_date` to be a booking
+            // at all — without it a block spanning `now` is an ordinary
+            // forward-looking timesheet row, which must never be claimed.
+            dueDate: Date(clock.year, clock.month, clock.day),
+            timeLog: [
+              block(
+                clock.subtract(const Duration(minutes: 30)),
+                const Duration(hours: 2),
+              ),
+            ],
+          ),
+        );
+
+        final result = await repo.startTimer(
+          companyId: 'co',
+          taskId: created.entity.id,
+        );
+
+        expect(result, TaskStartResult.claimed);
+        final stored = await repo
+            .watch(companyId: 'co', id: created.entity.id)
+            .first;
+        // The point: ONE entry, not two. Appending here is the 422 —
+        // `checkTimeLog` rejects an entry that starts inside another.
+        expect(stored!.timeLog, hasLength(1));
+        expect(stored.timeLog.single.isRunning, isTrue);
+        expect(stored.isRunning, isTrue);
+      });
+    }
+
+    test('just after midnight, a booking still live from yesterday asks '
+        'first (another day), and writes nothing until confirmed', () async {
+      final clock = DateTime(2026, 9, 14, 0, 10);
+      final repo = clockedRepo(clock);
+      final start = clock.subtract(const Duration(minutes: 30));
       final created = await repo.create(
         companyId: 'co',
         draft: task(
-          // A live booking needs the task's own `due_date` to be a booking at
-          // all — without it a block spanning `now` is an ordinary
-          // forward-looking timesheet row, which must never be claimed.
-          dueDate: Date(now.year, now.month, now.day),
-          timeLog: [
-            block(
-              now.subtract(const Duration(minutes: 30)),
-              const Duration(hours: 2),
-            ),
-          ],
+          dueDate: Date(start.year, start.month, start.day),
+          timeLog: [block(start, const Duration(hours: 2))],
         ),
       );
-
-      final result = await repo.startTimer(
-        companyId: 'co',
-        taskId: created.entity.id,
+      expect(
+        await repo.startTimer(companyId: 'co', taskId: created.entity.id),
+        TaskStartResult.needsConfirmation,
       );
-
-      expect(result, TaskStartResult.claimed);
       final stored = await repo
           .watch(companyId: 'co', id: created.entity.id)
           .first;
-      // The point: ONE entry, not two. Appending here is the 422 —
-      // `checkTimeLog` rejects an entry that starts inside another.
-      expect(stored!.timeLog, hasLength(1));
-      expect(stored.timeLog.single.isRunning, isTrue);
-      expect(stored.isRunning, isTrue);
+      expect(stored!.isRunning, isFalse);
     });
 
     test('a booking on another day writes NOTHING until confirmed', () async {
@@ -276,8 +314,9 @@ void main() {
     });
 
     test('a claim can carry the task onto the In-progress status', () async {
-      final repo = makeRepo();
-      final now = DateTime.now();
+      // An injected clock, as above: the booking must start on its due date.
+      final now = DateTime(2026, 9, 14, 12);
+      final repo = clockedRepo(now);
       final created = await repo.create(
         companyId: 'co',
         draft: task(
