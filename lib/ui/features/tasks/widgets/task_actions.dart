@@ -227,7 +227,13 @@ class TaskActions {
     required String taskId,
     required String Function(String key) tr,
     DateTime? at,
+    TaskClaimFrom? answer,
+    DateTime? bookedStart,
   }) async {
+    // [answer] is a watch's answer to a booking (docs/watch-apps.md), offered
+    // for the booking that began at [bookedStart]: it claims that booking as
+    // of [at], or nothing.
+    assert(answer == null || (bookedStart != null && at != null));
     // The server's copy first, as in [startFromWidget], but for less long:
     // the menu has closed and nothing says the click was heard.
     try {
@@ -255,11 +261,13 @@ class TaskActions {
       dueDate: task.dueDate,
       estimatedSeconds: task.estimatedSeconds,
       roundUpSeconds: roundUpSeconds,
+      claimFrom: answer ?? TaskClaimFrom.now,
     );
-    if (plan.outcome != TaskStartOutcome.append &&
-        plan.outcome != TaskStartOutcome.resume) {
-      return false;
-    }
+    final planned = answer == null
+        ? plan.outcome == TaskStartOutcome.append ||
+              plan.outcome == TaskStartOutcome.resume
+        : plan.outcome == TaskStartOutcome.claim;
+    if (!planned) return false;
     final statuses = await services.taskStatuses
         .watchAll(companyId: companyId)
         .first;
@@ -269,9 +277,12 @@ class TaskActions {
       startStatusId: _inProgressIn(statuses, task, tr)?.id,
       roundUpSeconds: roundUpSeconds,
       startAt: at,
+      claimFrom: answer ?? TaskClaimFrom.now,
+      bookedStart: answer == null ? null : bookedStart,
     );
     return result == TaskStartResult.started ||
-        result == TaskStartResult.resumed;
+        result == TaskStartResult.resumed ||
+        (answer != null && result == TaskStartResult.claimed);
   }
 
   /// The menu bar's New Task: one already running, In progress, and named

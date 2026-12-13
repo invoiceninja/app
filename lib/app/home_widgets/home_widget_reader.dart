@@ -217,8 +217,9 @@ class HomeWidgetReader {
   /// tasks the user can't see.
   Future<TimerSurfaceCompanyInput> readTimer(
     AuthSession session,
-    AuthCompany company,
-  ) async {
+    AuthCompany company, {
+    bool watch = false,
+  }) async {
     final id = company.id;
     if (!company.moduleEnabled(EntityType.task) || !company.can('view_task')) {
       return TimerSurfaceCompanyInput(id: id);
@@ -243,8 +244,15 @@ class HomeWidgetReader {
                 .first)
             .where((t) => own(t) && !t.isRunning)
             .toList();
+    // The watch's booked jobs (docs/watch-apps.md): the active company's
+    // own bookings that haven't ended, read only when a watch app wants them.
+    final booked = watch && id == session.currentCompanyId
+        ? (await tasks.watchBookedTasks(companyId: id).first)
+              .where((t) => own(t) && !t.isRunning)
+              .toList()
+        : const <Task>[];
     Set<String> ids(String Function(Task t) of) => {
-      for (final t in [...running, ...recent])
+      for (final t in [...running, ...recent, ...booked])
         if (of(t).isNotEmpty) of(t),
     };
     final clientIds = ids((t) => t.clientId);
@@ -254,6 +262,7 @@ class HomeWidgetReader {
       id: id,
       running: running,
       recent: recent,
+      booked: booked,
       clientNames: clientIds.isEmpty
           ? const {}
           : {

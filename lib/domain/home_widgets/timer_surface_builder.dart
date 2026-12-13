@@ -13,6 +13,7 @@ class TimerSurfaceCompanyInput {
     required this.id,
     this.running = const [],
     this.recent = const [],
+    this.booked = const [],
     this.clientNames = const {},
     this.projectNames = const {},
     this.canEdit,
@@ -26,6 +27,11 @@ class TimerSurfaceCompanyInput {
   /// The user's own recently worked tasks that aren't running — for Today and,
   /// in the active company, the recent list.
   final List<Task> recent;
+
+  /// The user's own tasks with a booking that hasn't ended: the watch offers
+  /// the ones booked today with the answers worked out in advance (D4), even
+  /// when nothing touched them lately.
+  final List<Task> booked;
   final Map<String, String> clientNames;
   final Map<String, String> projectNames;
 
@@ -49,8 +55,12 @@ TimerSurface buildTimerSurface({
   required DateTime now,
   Map<String, DateTime> keepGoing = const {},
   String? inFormTaskId,
+  bool watch = false,
 }) {
-  if (!enabled) return const TimerSurface.off();
+  // A watch app fills the block even with the Live Activity or the
+  // notification off (docs/watch-apps.md); `enabled` still says whether they
+  // show it.
+  if (!enabled && !watch) return const TimerSurface.off();
   // While App Lock is on nothing is named outside the app: the Lock Screen,
   // the Island and the notification are readable by whoever holds the phone.
   final names = !appLock;
@@ -107,8 +117,15 @@ TimerSurface buildTimerSurface({
   final active = companies.where((c) => c.id == activeCompanyId).firstOrNull;
   final recent = <TimerSurfaceTask>[];
   if (active != null) {
-    for (final t in recentlyTimed(active.recent)) {
+    final seen = <String>{};
+    final candidates = [
+      for (final t in [...active.booked, ...active.recent])
+        if (seen.add(t.id)) t,
+    ];
+    for (final t in recentlyTimed(candidates)) {
       if (t.isRunning || t.isDeleted) continue;
+      final canEdit = active.canEdit?.call(t) ?? false;
+      final booked = watch ? wristAnswers(t, now: now, canEdit: canEdit) : null;
       recent.add(
         TimerSurfaceTask(
           companyId: active.id,
@@ -116,11 +133,13 @@ TimerSurface buildTimerSurface({
           title: named(widgetTaskTitle(t)),
           client: named(active.clientNames[t.clientId] ?? ''),
           project: named(active.projectNames[t.projectId] ?? ''),
-          quickStartUntil: quickStartUntil(
-            t,
-            now: now,
-            canEdit: active.canEdit?.call(t) ?? false,
-          ),
+          quickStartUntil: quickStartUntil(t, now: now, canEdit: canEdit),
+          wristUntil: watch
+              ? wristQuickStartUntil(t, now: now, canEdit: canEdit)
+              : null,
+          lastWorked: watch ? _lastWorked(t, now) : null,
+          booking: booked?.booking,
+          answers: booked?.answers ?? const [],
         ),
       );
       if (recent.length == kTimerSurfaceRecentTasks) break;
@@ -128,7 +147,8 @@ TimerSurface buildTimerSurface({
   }
 
   return TimerSurface(
-    enabled: true,
+    enabled: enabled,
+    watch: watch,
     names: names,
     lockScreenNames: lockScreenNames && names,
     animate: animate,
@@ -183,6 +203,109 @@ DateTime? quickStartUntil(
     }
   }
   return until;
+}
+
+/// Until when the watch may start [task] in place as a plain start (decision
+/// D15): the same rule as [quickStartUntil] (a plain `append`, a task the
+/// user may edit that the server knows), but valid until the task's next
+/// entry begins or ends, or [kWristQuickStartMaxValidity] from [now] down to
+/// the hour: no local midnight, which changes nothing for a plain start, so
+/// the first start of the morning works from last night's snapshot.
+DateTime? wristQuickStartUntil(
+  Task task, {
+  required DateTime now,
+  required bool canEdit,
+}) {
+  if (!_startable(task, canEdit)) return null;
+  final plan = planTaskStart(
+    task.timeLog,
+    now: now,
+    dueDate: task.dueDate,
+    estimatedSeconds: task.estimatedSeconds,
+  );
+  if (plan.outcome != TaskStartOutcome.append) return null;
+  final far = now.add(kWristQuickStartMaxValidity).toLocal();
+  return _nextEntryEdge(
+    task,
+    now: now,
+    until: DateTime(far.year, far.month, far.day, far.hour),
+  );
+}
+
+/// A booked task's answers for the watch (decision D4), each planned in
+/// advance with its own validity: both while the booking is under way, only
+/// `now` for one later today (`bookedStartChoice`). Null when starting it is
+/// not a same-day claim, so it goes to the phone.
+({TimerSurfaceBooking booking, List<TimerSurfaceAnswer> answers})? wristAnswers(
+  Task task, {
+  required DateTime now,
+  required bool canEdit,
+}) {
+  if (!_startable(task, canEdit)) return null;
+  final choice = bookedStartChoice(
+    task.timeLog,
+    now: now,
+    dueDate: task.dueDate,
+    estimatedSeconds: task.estimatedSeconds,
+  );
+  if (choice == null) return null;
+  final start = choice.booking.start!;
+  final end = choice.booking.stop!;
+  final local = now.toLocal();
+  // The day decides a claim (another day asks first), and the window's end
+  // makes a live booking a late one.
+  var until = DateTime(local.year, local.month, local.day + 1);
+  if (end.isBefore(until)) until = end;
+  until = _nextEntryEdge(task, now: now, until: until);
+  return (
+    booking: TimerSurfaceBooking(start: start, end: end),
+    answers: [
+      for (final a in choice.answers)
+        TimerSurfaceAnswer(
+          answer: a.name,
+          startAt: a == TaskClaimFrom.booking ? start : null,
+          // A booking later today has one answer until it begins; the next
+          // snapshot after that offers both.
+          wristUntil: until,
+        ),
+    ],
+  );
+}
+
+bool _startable(Task task, bool canEdit) =>
+    canEdit &&
+    !task.isRunning &&
+    !task.isInvoiced &&
+    !task.isDeleted &&
+    task.id.isNotEmpty &&
+    !task.id.startsWith('tmp_');
+
+/// [until], or the first moment before it that one of [task]'s entries
+/// begins or ends after [now].
+DateTime _nextEntryEdge(
+  Task task, {
+  required DateTime now,
+  required DateTime until,
+}) {
+  var out = until;
+  for (final e in task.timeLog) {
+    for (final t in [e.start, e.stop]) {
+      if (t != null && t.isAfter(now) && t.isBefore(out)) out = t;
+    }
+  }
+  return out;
+}
+
+/// The end of [task]'s latest worked (not booked) entry, before [now].
+DateTime? _lastWorked(Task task, DateTime now) {
+  DateTime? latest;
+  for (final e in task.timeLog) {
+    final stop = e.stop;
+    if (stop == null || stop.isAfter(now)) continue;
+    if (isTimeEntryBooking(e, now: now, dueDate: task.dueDate)) continue;
+    if (latest == null || stop.isAfter(latest)) latest = stop;
+  }
+  return latest;
 }
 
 /// The local day of the latest worked start in [tasks] — a booking is a plan,

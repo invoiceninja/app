@@ -28,6 +28,12 @@ const int kTimerSurfaceRecentTasks = 5;
 /// snapshot it came from is rewritten long before, while the app runs.
 const Duration kQuickStartMaxValidity = Duration(hours: 12);
 
+/// The longest a start offered to the watch stays valid (decision D15): the
+/// first start of the morning must work from last night's snapshot, and the
+/// wrist may sit far from the phone. Down to the hour, like
+/// [kQuickStartMaxValidity]; the app plans again when it applies the start.
+const Duration kWristQuickStartMaxValidity = Duration(hours: 36);
+
 /// How long after a Stop its Undo Stop may be tapped — the stopped card's
 /// life on the Lock Screen. A later one is refused, since it would bill the
 /// time since the stop as worked.
@@ -74,6 +80,7 @@ class TimerSurface {
     this.timers = const [],
     this.runningCount = 0,
     this.recent = const [],
+    this.watch = false,
   });
 
   /// Signed out, switched off, or nothing to say: the activity ends and the
@@ -90,7 +97,8 @@ class TimerSurface {
       lastStartDay = null,
       timers = const [],
       runningCount = 0,
-      recent = const [];
+      recent = const [],
+      watch = false;
 
   /// Device Settings → Running timer → Live Activity / Timer notification.
   final bool enabled;
@@ -139,10 +147,21 @@ class TimerSurface {
   /// work first, at most [kTimerSurfaceRecentTasks].
   final List<TimerSurfaceTask> recent;
 
+  /// A watch app is installed and wants the content (docs/watch-apps.md):
+  /// the block is filled when [enabled] **or** this, so the watch works with
+  /// the Live Activity or the notification off. An old reader still treats
+  /// `enabled: false` as "end everything"; the iPhone leaves its own 8-hour
+  /// "Still on it?" reminder to the watch (one owner per notification, D11).
+  final bool watch;
+
+  /// Whether the block carries its content.
+  bool get filled => enabled || watch;
+
   Map<String, Object?> toJson() => {
     'v': kTimerContractVersion,
     'enabled': enabled,
-    if (enabled) ...{
+    if (watch) 'watch': true,
+    if (filled) ...{
       'names': names,
       'lockScreenNames': lockScreenNames && names,
       'animate': animate,
@@ -216,6 +235,45 @@ class TimerSurfaceTimer {
   };
 }
 
+/// A booking of a [TimerSurfaceTask], claimed when it is started today.
+class TimerSurfaceBooking {
+  const TimerSurfaceBooking({required this.start, required this.end});
+
+  final DateTime start;
+  final DateTime end;
+
+  Map<String, Object?> toJson() => {
+    'start': start.millisecondsSinceEpoch,
+    'end': end.millisecondsSinceEpoch,
+  };
+}
+
+/// One start a booked task offers the watch, worked out in advance by
+/// `planTaskStart` (decision D4): `booking` keeps the booked start
+/// ([startAt]), `now` runs from the tap.
+class TimerSurfaceAnswer {
+  const TimerSurfaceAnswer({
+    required this.answer,
+    required this.wristUntil,
+    this.startAt,
+  });
+
+  /// `booking` or `now` (`TaskClaimFrom.name`).
+  final String answer;
+
+  /// The booked start, for `booking`.
+  final DateTime? startAt;
+
+  /// A tap before this may start it on the wrist.
+  final DateTime wristUntil;
+
+  Map<String, Object?> toJson() => {
+    'answer': answer,
+    if (startAt != null) 'startAt': startAt!.millisecondsSinceEpoch,
+    'wristUntil': wristUntil.millisecondsSinceEpoch,
+  };
+}
+
 class TimerSurfaceTask {
   const TimerSurfaceTask({
     required this.companyId,
@@ -224,6 +282,10 @@ class TimerSurfaceTask {
     this.client = '',
     this.project = '',
     this.quickStartUntil,
+    this.wristUntil,
+    this.lastWorked,
+    this.booking,
+    this.answers = const [],
   });
 
   final String companyId;
@@ -238,6 +300,22 @@ class TimerSurfaceTask {
   /// opens the app on the task instead.
   final DateTime? quickStartUntil;
 
+  /// Until when the watch may start it in place as a plain start (D15): the
+  /// task's next entry, or [kWristQuickStartMaxValidity]. Null when it can't
+  /// (as for [quickStartUntil]) or when it is a booked start ([answers]).
+  final DateTime? wristUntil;
+
+  /// The end of its latest worked entry: "Resume last task, stopped 5:40 PM"
+  /// under App Lock, where no name leaves the app.
+  final DateTime? lastWorked;
+
+  /// The booking a start today would claim, with [answers]; null otherwise.
+  final TimerSurfaceBooking? booking;
+
+  /// The booked starts the watch may make (D4); empty for none, and then a
+  /// booked task goes to the phone.
+  final List<TimerSurfaceAnswer> answers;
+
   Map<String, Object?> toJson() => {
     'companyId': companyId,
     'taskId': taskId,
@@ -247,6 +325,10 @@ class TimerSurfaceTask {
     'quickStart': quickStartUntil != null,
     if (quickStartUntil != null)
       'validUntil': quickStartUntil!.millisecondsSinceEpoch,
+    if (wristUntil != null) 'wristUntil': wristUntil!.millisecondsSinceEpoch,
+    if (lastWorked != null) 'lastWorked': lastWorked!.millisecondsSinceEpoch,
+    if (booking != null) 'booking': booking!.toJson(),
+    if (answers.isNotEmpty) 'answers': [for (final a in answers) a.toJson()],
   };
 }
 

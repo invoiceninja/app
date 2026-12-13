@@ -810,6 +810,13 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     return due.first;
   });
 
+  /// Every task with a booking that hasn't ended (the SQL superset
+  /// [watchDueNow] picks from): what the watch offers as booked jobs
+  /// (docs/watch-apps.md), even when nothing touched them lately.
+  Stream<List<Task>> watchBookedTasks({required String companyId}) => db.taskDao
+      .watchBooked(companyId: companyId)
+      .map((rows) => [for (final row in rows) _fromRow(row)]);
+
   /// Undo a Stop made outside the app: run the session that started at
   /// [runningSince] again, from its own start, so the time since the stop is
   /// billed as worked. Only while that session is still the task's last entry

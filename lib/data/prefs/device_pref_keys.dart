@@ -695,6 +695,26 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// Every start the phone offered a watch app (`WatchOffer`: a plain quick
+  /// start or a booked answer, with its `wristUntil`), as JSON, kept 36 hours
+  /// past each so a start tapped on the wrist with the phone away is checked
+  /// against what it was offered (docs/watch-apps.md). Names the account's
+  /// tasks.
+  static const timerWatchOffers = PrefKey<String>(
+    'timer_watch_offers_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
+  /// The results of the watch's commands (`WatchCommandResult`), as JSON, the
+  /// last day's: relayed back so the watch says where its time is and names
+  /// a span the phone refused (docs/watch-apps.md).
+  static const timerWatchResults = PrefKey<String>(
+    'timer_watch_results_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -767,6 +787,8 @@ abstract final class DevicePrefKeys {
     timerStartedHere,
     timerQueuedStops,
     timerNotificationOffered,
+    timerWatchOffers,
+    timerWatchResults,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

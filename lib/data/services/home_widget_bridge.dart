@@ -16,6 +16,7 @@ class InstalledWidgets {
     this.kinds = const {},
     this.companyIds = const {},
     this.periods = const {},
+    this.watch = false,
   });
 
   static const InstalledWidgets none = InstalledWidgets();
@@ -26,6 +27,11 @@ class InstalledWidgets {
   /// nothing here; it follows the active one.
   final Set<String> companyIds;
   final Set<WidgetPeriod> periods;
+
+  /// A watch app is installed on a paired watch and wants the timer
+  /// (docs/watch-apps.md): iOS `WCSession.isWatchAppInstalled`, Android the
+  /// Wear relay's capability check. Not a widget: [isEmpty] ignores it.
+  final bool watch;
 
   bool get isEmpty => kinds.isEmpty;
 
@@ -47,6 +53,7 @@ class InstalledWidgets {
         for (final p in strings(raw['periods']))
           if (WidgetPeriod.fromWire(p) case final period?) period,
       },
+      watch: raw['watch'] == true,
     );
   }
 }
@@ -94,6 +101,15 @@ class HomeWidgetBridge {
     _listen();
   }
 
+  Future<void> Function()? _onWatchLook;
+
+  /// Answers a watch app's `look` (decision D3) while the app runs: the
+  /// publisher writes the projection again.
+  set onWatchLook(Future<void> Function()? handler) {
+    _onWatchLook = handler;
+    _listen();
+  }
+
   /// Fires when a widget queued a command while the app was running (macOS,
   /// or an Android widget tapped with the app in the background).
   ///
@@ -137,6 +153,10 @@ class HomeWidgetBridge {
         _widgetsChanged.add(null);
       case 'drainCommands':
         return await _onDrainCommands?.call();
+      case 'watchLook':
+        // A watch app opened and asks for a fresh look (decision D3): the
+        // projection is rewritten from the cache now.
+        await _onWatchLook?.call();
     }
     return null;
   }
@@ -149,14 +169,19 @@ class HomeWidgetBridge {
   /// [timer] says the snapshot's `timer` block changed: the native side then
   /// updates the Live Activity or the timer notification from it
   /// (docs/timer-everywhere.md), which no widget reload reaches.
+  ///
+  /// [watch] is a new watch projection (docs/watch-apps.md): the native side
+  /// keeps it as `watch.json` and relays it to the watch app verbatim.
   Future<bool> write(
     Map<String, Object?> snapshot, {
     Set<WidgetKind>? reload,
     bool timer = false,
+    Map<String, Object?>? watch,
   }) async => (await _call<void>('write', {
     'json': jsonEncode(snapshot),
     if (reload != null) 'reload': [for (final k in reload) k.wire],
     if (timer) 'timer': true,
+    if (watch != null) 'watch': jsonEncode(watch),
   })).ok;
 
   /// The placed widgets, or null when the native side didn't answer — which
