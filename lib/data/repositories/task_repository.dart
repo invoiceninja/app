@@ -64,6 +64,28 @@ enum TimerReopenResult {
   changedElsewhere,
 }
 
+/// What [TaskRepository.cancelStartedTimer] did.
+enum TimerCancelResult {
+  cancelled,
+
+  /// No such task here.
+  missing,
+
+  /// Nothing runs: stopped already, or the start never landed.
+  notRunning,
+
+  /// Invoiced, deleted, or the caller's edit rule refused it.
+  refused,
+
+  /// The running entry isn't the one that start made: changed elsewhere.
+  changedElsewhere,
+}
+
+/// Whether [a] and [b] fall in the same whole second: the wire log holds
+/// seconds, so a time the server echoed has lost its milliseconds.
+bool _sameSecond(DateTime a, DateTime b) =>
+    a.millisecondsSinceEpoch ~/ 1000 == b.millisecondsSinceEpoch ~/ 1000;
+
 /// Source of truth for Task data. Mirrors `ProductRepository`'s shape with
 /// two task-specific additions:
 ///   * `watchAllForKanban` — un-paginated stream for the kanban board.
@@ -620,8 +642,10 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     }
     if (only != null && !only(task)) return TimerStopResult.refused;
     final start = task.timeLog.last.start;
+    // To the second: the wire log holds whole seconds, so a start the server
+    // has echoed has lost the milliseconds a watch's own tap time still has.
     if (runningSince != null &&
-        (start == null || !start.isAtSameMomentAs(runningSince))) {
+        (start == null || !_sameSecond(start, runningSince))) {
       return TimerStopResult.changedElsewhere;
     }
     final now = DateTime.now();
@@ -671,6 +695,13 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
   /// that moment (never later than now), and anything but a plain start —
   /// a booking to claim, an entry logged since — is [TaskStartResult.blocked]
   /// with nothing written.
+  ///
+  /// [claimFrom] is the answer to a live booking (the phone's booking prompt,
+  /// or an answer the watch was offered): [TaskClaimFrom.booking] keeps the
+  /// booked start. With [startAt], a claim is allowed only when the caller
+  /// names the booking it was offered ([bookedStart], whole seconds) and the
+  /// plan as of [startAt] claims exactly that booking, the same day; anything
+  /// else is [TaskStartResult.blocked] with nothing written.
   Future<TaskStartResult> startTimer({
     required String companyId,
     required String taskId,
@@ -679,6 +710,8 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     String? startStatusId,
     int roundUpSeconds = 1,
     DateTime? startAt,
+    TaskClaimFrom claimFrom = TaskClaimFrom.now,
+    DateTime? bookedStart,
   }) async {
     final row = await db.taskDao
         .watchById(companyId: companyId, id: taskId)
@@ -701,17 +734,26 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       dueDate: task.dueDate,
       estimatedSeconds: task.estimatedSeconds,
       roundUpSeconds: roundUpSeconds,
+      claimFrom: claimFrom,
     );
     if (plan.outcome == TaskStartOutcome.blocked) {
       return TaskStartResult.blocked;
     }
-    // A start made earlier is only ever a plain one: as of a past moment, an
-    // entry logged since reads as a booking, and claiming it would turn
-    // worked time into the running entry.
-    if (startAt != null &&
-        plan.outcome != TaskStartOutcome.append &&
-        plan.outcome != TaskStartOutcome.resume) {
-      return TaskStartResult.blocked;
+    // A start made earlier is a plain one, or the claim of the very booking
+    // it was offered: as of a past moment, an entry logged since reads as a
+    // booking, and claiming that would turn worked time into the running
+    // entry.
+    if (startAt != null) {
+      final claimedStart = plan.claimed?.start;
+      final ok = bookedStart == null
+          ? plan.outcome == TaskStartOutcome.append ||
+                plan.outcome == TaskStartOutcome.resume
+          // An answer to a booking claims that booking or nothing: a plain
+          // start in its place would bill something the user didn't pick.
+          : plan.outcome == TaskStartOutcome.claim &&
+                claimedStart != null &&
+                _sameSecond(claimedStart, bookedStart);
+      if (!ok) return TaskStartResult.blocked;
     }
     final needsConfirm =
         plan.outcome == TaskStartOutcome.claimOtherDay ||
@@ -806,6 +848,47 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       task: task.copyWith(timeLog: entries),
     );
     return TimerReopenResult.reopened;
+  }
+
+  /// Take back a start made outside the app — a watch's Cancel or Wrong
+  /// task? (docs/watch-apps.md): the running entry that start made goes,
+  /// only while it is still the task's last entry, running, and begun at
+  /// [runningSince] (to the second). A start that claimed a booking puts the
+  /// booking back instead ([bookedStart]–[bookedEnd]), so nothing booked is
+  /// lost. Through the outbox, like every timer write.
+  Future<TimerCancelResult> cancelStartedTimer({
+    required String companyId,
+    required String taskId,
+    required DateTime runningSince,
+    DateTime? bookedStart,
+    DateTime? bookedEnd,
+    bool Function(Task task)? only,
+  }) async {
+    final row = await db.taskDao
+        .watchById(companyId: companyId, id: taskId)
+        .first;
+    if (row == null) return TimerCancelResult.missing;
+    final task = _fromRow(row);
+    final log = sortTimeLog(task.timeLog);
+    final last = log.lastOrNull;
+    if (last == null || !last.isRunning) return TimerCancelResult.notRunning;
+    if (task.isInvoiced || task.isDeleted) return TimerCancelResult.refused;
+    if (only != null && !only(task)) return TimerCancelResult.refused;
+    if (last.start == null || !_sameSecond(last.start!, runningSince)) {
+      return TimerCancelResult.changedElsewhere;
+    }
+    final restore = bookedStart != null && bookedEnd != null
+        ? last.copyWith(start: bookedStart, stop: bookedEnd)
+        : null;
+    final entries = [...log]..removeLast();
+    if (restore != null) entries.add(restore);
+    final next = sortTimeLog(entries);
+    if (timeLogProblem(next) != null) return TimerCancelResult.changedElsewhere;
+    await save(
+      companyId: companyId,
+      task: task.copyWith(timeLog: next),
+    );
+    return TimerCancelResult.cancelled;
   }
 
   /// Put a task's `time_log` and status back — the inverse of a claim, for the

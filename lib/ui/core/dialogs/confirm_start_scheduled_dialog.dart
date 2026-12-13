@@ -12,8 +12,8 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// `services.confirmActions`, for opposite reasons to
 /// `confirm_sign_out_dialog.dart`'s: starting a timer is local, private and
 /// reversible, so it is *not* a verb CLAUDE.md § Action confirmations would
-/// tag at all — a live booking claims in one tap with Undo and never reaches
-/// here. What this guards is narrower and not a preference: the server forbids
+/// tag at all — a live booking asks only From the booking or From now
+/// (`showBookedStartDialog`) and never reaches here. What this guards is narrower and not a preference: the server forbids
 /// a running entry that precedes a future block, so claiming is the **only**
 /// legal way to start, and it overwrites a booking. Two cases earn the tap:
 ///

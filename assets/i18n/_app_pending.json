@@ -3950,5 +3950,17 @@
   "expense_delete_duplicate_title": "Delete this duplicate?",
   "expense_delete_duplicate_message": ":number already has the receipt, so this expense, :current, is deleted. A deleted expense can be restored from the Deleted filter.",
   "expense_duplicate_deleted": "Deleted. :number already has the receipt.",
-  "expense_duplicate_gone": ":number is no longer on this device, so nothing was moved."
+  "expense_duplicate_gone": ":number is no longer on this device, so nothing was moved.",
+  "booked_from_to": "Booked :start – :end",
+  "start_from_booking": "From the booking",
+  "start_from_now": "From now",
+  "start_from_booking_detail": "Bills from :time, when the booking began.",
+  "start_from_now_detail": "Starts at :time and moves the booking to now.",
+  "booking_started_from_its_start": "Running from the booking's :time start",
+  "watch_not_recorded_changed": "the task changed on another device",
+  "watch_not_recorded_expired": "it reached your phone too late",
+  "watch_not_recorded_not_allowed": "you can't change this task",
+  "watch_not_recorded_booking": "the booking changed",
+  "watch_not_recorded_missing": "the task isn't on your phone",
+  "watch_not_recorded": "Not recorded · :span on :task: :reason"
 }

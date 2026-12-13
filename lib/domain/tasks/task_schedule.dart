@@ -112,6 +112,21 @@ enum TaskStartOutcome {
   resume,
 }
 
+/// Where a claimed booking's running entry starts — the two answers the
+/// phone's booking prompt and the watch offer for a booking whose window is
+/// open now (docs/task-scheduling.md § A live booking starts from the booking
+/// or from now).
+enum TaskClaimFrom {
+  /// The booked entry runs from the tap: its start moves to now. The only
+  /// answer for a booking that hasn't begun.
+  now,
+
+  /// The booked entry keeps its own start (8:00 for a job reached at 8:12),
+  /// so the minutes since it began are billed. Only while its window is open;
+  /// for a booking that hasn't begun the plan is [TaskStartOutcome.blocked].
+  booking,
+}
+
 /// The outcome plus the log it implies. [entries] is left untouched for
 /// [TaskStartOutcome.blocked]; [claimed] is the booking that would be
 /// consumed, for the copy the caller shows.
@@ -451,6 +466,7 @@ TaskStartPlan planTaskStart(
   Date? dueDate,
   int estimatedSeconds = 0,
   int roundUpSeconds = 1,
+  TaskClaimFrom claimFrom = TaskClaimFrom.now,
 }) {
   final sorted = sortTimeLog(entries);
 
@@ -543,11 +559,67 @@ TaskStartPlan planTaskStart(
   // equal entries, and claiming both would open two timers.
   final index = booked.single;
   final claimed = log[index];
-  final next = [...log]..[index] = claimed.copyWith(start: now, stop: null);
+  // From the booking: the entry keeps its own start, which only a booking
+  // already under way has; one that hasn't begun can't run from its future.
+  final fromBooking = claimFrom == TaskClaimFrom.booking;
+  if (fromBooking && claimed.start!.isAfter(now)) return blocked();
+  final next = [...log]
+    ..[index] = fromBooking
+        ? claimed.copyWith(stop: null)
+        : claimed.copyWith(start: now, stop: null);
   final sameDay = _localDate(claimed) == _dayOf(now);
   return legal((
     outcome: sameDay ? TaskStartOutcome.claim : TaskStartOutcome.claimOtherDay,
     entries: sortTimeLog(next),
     claimed: claimed,
   ));
+}
+
+/// A booked start's answers: the starts [planTaskStart] would write for a
+/// task whose one booking is claimed today, each worked out in advance. What
+/// the phone's booking prompt and the watch offer (docs/task-scheduling.md
+/// § A live booking starts from the booking or from now).
+typedef BookedStartChoice = ({
+  /// The booking that would be claimed, as it stands.
+  TimeEntry booking,
+
+  /// [TaskClaimFrom.booking] first when the booking is under way (and its
+  /// plan is legal), then [TaskClaimFrom.now]; only [TaskClaimFrom.now] for
+  /// a booking later today.
+  List<TaskClaimFrom> answers,
+});
+
+/// The answers for starting [entries] at [now], or null when starting it is
+/// not a same-day claim: a plain start (nothing to ask), or one only the
+/// phone can settle (a booking on another day, a late one, two bookings, a
+/// log with no legal start).
+BookedStartChoice? bookedStartChoice(
+  List<TimeEntry> entries, {
+  required DateTime now,
+  Date? dueDate,
+  int estimatedSeconds = 0,
+  int roundUpSeconds = 1,
+}) {
+  TaskStartPlan plan(TaskClaimFrom from) => planTaskStart(
+    entries,
+    now: now,
+    dueDate: dueDate,
+    estimatedSeconds: estimatedSeconds,
+    roundUpSeconds: roundUpSeconds,
+    claimFrom: from,
+  );
+  final fromNow = plan(TaskClaimFrom.now);
+  final booking = fromNow.claimed;
+  if (fromNow.outcome != TaskStartOutcome.claim || booking == null) {
+    return null;
+  }
+  final live = !booking.start!.isAfter(now);
+  final fromBooking = live ? plan(TaskClaimFrom.booking) : null;
+  return (
+    booking: booking,
+    answers: [
+      if (fromBooking?.outcome == TaskStartOutcome.claim) TaskClaimFrom.booking,
+      TaskClaimFrom.now,
+    ],
+  );
 }

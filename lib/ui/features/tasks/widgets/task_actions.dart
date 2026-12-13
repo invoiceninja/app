@@ -32,6 +32,7 @@ import 'package:admin/domain/run_template.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/dialogs/booked_start_dialog.dart';
 import 'package:admin/ui/core/dialogs/confirm_start_scheduled_dialog.dart';
 import 'package:admin/ui/core/detail/activity_note_actions.dart';
 import 'package:admin/ui/core/detail/copy_entity_link.dart';
@@ -1128,6 +1129,13 @@ class TaskActions {
     final resumedMsg = lastEntry?.start == null
         ? null
         : resumedDetail(lastEntry!.start!);
+    // Read now, used after the booking question's await.
+    final l10n = Localization.of(context);
+    String clock(DateTime t) {
+      final local = t.toLocal();
+      return formatTimeOfDay(local.hour, local.minute, military: military);
+    }
+
     final undoLabel = context.tr('undo');
     final formatter = services.formatterIfReady(companyId);
 
@@ -1166,6 +1174,35 @@ class TaskActions {
       clientId: task.clientId,
     );
 
+    // A booking under way asks where its time starts: from the booking, or
+    // from now — the same two answers the watch offers. A booking later
+    // today has only "now" and starts in one tap, as before.
+    var claimFrom = TaskClaimFrom.now;
+    final choice = bookedStartChoice(
+      task.timeLog,
+      now: DateTime.now(),
+      dueDate: task.dueDate,
+      estimatedSeconds: task.estimatedSeconds,
+      roundUpSeconds: roundUpSeconds,
+    );
+    if (choice != null && choice.answers.length > 1) {
+      if (!context.mounted) return null;
+      final picked = await showBookedStartDialog(
+        context,
+        bookedAt: clock(choice.booking.start!),
+        bookedUntil: clock(choice.booking.stop!),
+        nowAt: clock(DateTime.now()),
+        subject: _confirmSubject(task),
+      );
+      if (picked == null) return null;
+      claimFrom = picked;
+    }
+    final fromBookingDetail = claimFrom == TaskClaimFrom.booking
+        ? l10n?.lookup('booking_started_from_its_start', {
+            'time': clock(choice!.booking.start!),
+          })
+        : null;
+
     Future<TaskStartResult> start({bool confirmed = false}) =>
         services.tasks.startTimer(
           companyId: companyId,
@@ -1173,6 +1210,7 @@ class TaskActions {
           confirmClaim: confirmed,
           startStatusId: startStatusId,
           roundUpSeconds: roundUpSeconds,
+          claimFrom: claimFrom,
         );
 
     var result = await start();
@@ -1213,7 +1251,7 @@ class TaskActions {
         toasts?.success(
           startedMsg,
           detail: switch (result) {
-            TaskStartResult.claimed => claimedDetail,
+            TaskStartResult.claimed => fromBookingDetail ?? claimedDetail,
             // Both, when a resume also moved the card's status.
             TaskStartResult.resumed => [
               resumedMsg,
