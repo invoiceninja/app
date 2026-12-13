@@ -13,7 +13,9 @@ import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/app/home_widgets/home_widget_reader.dart';
 import 'package:admin/app/home_widgets/timer_surface_settings.dart';
+import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
+import 'package:admin/domain/home_widgets/watch_state.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/services/home_widget_bridge.dart';
@@ -234,9 +236,11 @@ class _Rig {
     Duration? heartbeat,
     Duration sessionFetchDelay = Duration.zero,
     TimerSurfaceSettings? timer,
+    WatchStateSources? watch,
   }) : session = ValueNotifier(session) {
     publisher = HomeWidgetPublisher(
       timer: timer,
+      watch: watch,
       timerSupported: timer != null,
       heartbeatEvery: heartbeat,
       sessionFetchDelay: sessionFetchDelay,
@@ -292,6 +296,75 @@ class _TimerPrefs {
 }
 
 void main() {
+  group('the watch projection (docs/watch-apps.md)', () {
+    testWidgets('with a watch app: the block fills even with the Live Activity '
+        'off, the projection goes with the write, and its offers are kept', (
+      tester,
+    ) async {
+      final prefs = _TimerPrefs()..enabled.value = false;
+      final results = ValueNotifier('');
+      final offered = <TimerSurface>[];
+      final rig = _Rig(
+        session: _session(),
+        timer: prefs.settings,
+        watch: WatchStateSources(
+          results: results,
+          recordOffers: (block) async => offered.add(block),
+        ),
+      );
+      rig.bridge.installedValue = const InstalledWidgets(watch: true);
+      rig.start();
+      addTearDown(rig.dispose);
+      await tester.pump(const Duration(seconds: 3));
+      final write = rig.bridge.writes.last;
+      final block = write.json['timer']! as Map;
+      expect(block['enabled'], isFalse);
+      expect(block['watch'], isTrue);
+      expect(write.watch?['v'], kWatchContractVersion);
+      expect(write.watch?['userId'], 'u1');
+      expect((write.watch?['timer']! as Map)['watch'], isTrue);
+      expect(offered, isNotEmpty);
+
+      // A result changes the projection alone: it is written again.
+      final before = rig.bridge.writes.length;
+      results.value = recordWatchResults(const [], [
+        WatchCommandResult(
+          id: 'c1',
+          kind: 'stop',
+          outcome: WatchOutcome.applied,
+          at: rig.clock,
+          handledAt: rig.clock,
+        ),
+      ], rig.clock);
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.bridge.writes.length, before + 1);
+      final again = rig.bridge.writes.last.watch!;
+      expect(((again['results']! as List).single as Map)['saved'], isTrue);
+
+      await rig.publisher.signOut();
+      expect(rig.bridge.writes.last.watch?['signedIn'], isFalse);
+    });
+
+    testWidgets('without a watch app no projection is written', (tester) async {
+      final prefs = _TimerPrefs();
+      final rig = _Rig(
+        session: _session(),
+        timer: prefs.settings,
+        watch: WatchStateSources(
+          results: ValueNotifier(''),
+          recordOffers: (_) async {},
+        ),
+      )..start();
+      addTearDown(rig.dispose);
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.bridge.writes.last.watch, isNull);
+      expect(
+        (rig.bridge.writes.last.json['timer']! as Map).containsKey('watch'),
+        isFalse,
+      );
+    });
+  });
+
   group('the timer block (docs/timer-everywhere.md)', () {
     testWidgets('a timer change says so, and reloads the Timer widget only', (
       tester,

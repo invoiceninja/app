@@ -1,0 +1,178 @@
+# The watch apps' contract with the phone
+
+Companion to CLAUDE.md § Architecture — at a glance. What the Apple Watch app and the Wear OS app are built against: the projection the phone sends them, the commands they send back, how each is checked and applied, how a refusal comes back, and the native relays that carry both. The approved design (v4, D1–D19, Hillel's answers) is `~/.claude/plans/watch-app-design/DESIGN.md`; this doc is the frozen phone side of its build step 1. The timer outside the app it extends is `docs/timer-everywhere.md`; the queued commands it reuses are `docs/home-screen-widgets.md` § The only write is a queued command.
+
+```
+Dart (the only place any task rule runs)                 native relay (no Dart)                     watch
+ buildTimerSurface(watch: true)  ─► timer block
+ buildWatchState(snapshot, results) ─► bridge.write(watch:) ─► watch.json ─► iOS: WatchRelay  ── applicationContext "watchState" ─► last state
+                                                                          └► Android: WatchRelay ─► store_services WearRelay ── DataItem /timer/state ─► last state
+ HomeWidgetCommands (outbox)  ◄── commands/<id>.json ◄── WatchRelayCore / WatchRelayCheck (envelope) ◄── message / user info / DataItem "command"
+   checkWatchStart (offers)                               reply {v, id, status, reason} ──────────────► the tap's verdict
+   results ─► timer_watch_results ─► the next projection's "results" ─────────────────────────────────► where the time is
+ drainCommandsOnly (Android, WatchDrainJob) ─► {.., results} ─► DataItem /timer/drain ────────────────► at once
+```
+
+Code: `lib/domain/home_widgets/watch_state.dart` (the projection, results, offers, `checkWatchStart`), `timer_surface.dart` / `timer_surface_builder.dart` (`watch`, `wristUntil`, `answers`, `lastWorked`), `widget_command.dart` (the command kinds), `lib/app/home_widgets/home_widget_commands.dart` (applying them), `home_widget_publisher.dart` (`WatchStateSources`, `watchLook`), `lib/domain/tasks/task_schedule.dart` (`TaskClaimFrom`, `bookedStartChoice`). iOS: `ios/Runner/WatchRelay.swift`, `ios/Runner/WatchRelayCore.swift`. Android: `homewidgets/WatchRelay.kt`, `WatchRelayCheck.kt`, `WatchCommandReceiver.kt`, `WatchDrainJob.kt`; the store build's `packages/store_services/android/.../WearRelay.kt`. Fixtures: `test/fixtures/home_widgets/v1_watch.json`, `v1_watch_locked.json`, `v1_watch_signed_out.json`, `watch_relay_cases.json`.
+
+## A watch app reads only the projection Dart builds, relayed verbatim, and holds no token
+
+**The watch reads only the projection Dart builds (`buildWatchState`), which the phone app's native relay sends unchanged: the snapshot's `timer` block plus the user, the companies' names, the words and the results of the watch's own commands — no token, no money, no figures.**
+
+The watch never calls the API and never runs a task rule: `planTaskStart`, the outbox, idempotency and company binding stay in Dart (D1). It is as fresh as the phone's last write; a look (below) asks for a fresh one.
+
+| Field | What |
+|---|---|
+| `v` | `kWatchContractVersion`, `1`. A newer one: the watch says "Update Invoice Ninja on your phone" and sends nothing. |
+| `writtenAt` | Epoch ms of the write. Re-confirmed hourly while a timer runs. |
+| `signedIn` | False: forget names, recents, the start list and queued commands for anyone else. Only `v`, `writtenAt`, `signedIn` (and `userId` when signed in with no watch content) are sent then. |
+| `userId` | Every command carries it back. A different one: wipe as for signed out. |
+| `activeCompanyId` | Starts are offered only here (D16, v1). |
+| `rtl` | The app's language reads right to left. |
+| `names` | The app and the Wear tile name tasks (false under App Lock, D7). |
+| `faceNames` | Complications, the Smart Stack and any notification the watch posts name tasks (Show names, never under App Lock, never in Always-On). Default false. |
+| `companies[]` | `{id, name}` only, to tell timers apart and say "Starts in Dev's Electric". |
+| `strings` | The words in the app's language, `kWatchStringKeys`: the Lock Screen's timer words plus `booked_from_to`, `start_from_booking`, `start_from_now`, `watch_not_recorded` (`:span on :task: :reason`) and its reasons `watch_not_recorded_<reason>`. Words a watch shows before any projection (its first run, "Install on your phone") live in the watch app's own catalog. |
+| `timer` | The `timer` block, `docs/timer-everywhere.md` § The timer outside the app reads only the snapshot's `timer` block, with the watch fields below. |
+| `results[]` | The last day's results of this watch's commands, newest first (below). |
+
+The `timer` block for a watch adds (all additive; `timer.v` stays `1`):
+
+| Field | What |
+|---|---|
+| `watch` | `true`: a watch app is installed. The block is filled when `enabled` **or** `watch`, so the watch works with the Live Activity or the notification off; `enabled` still says whether those show it. |
+| `timers[]` | As for the Lock Screen: each running timer with `companyId`, `taskId`, names, `client`, `runningSince` (the guard every command about it carries back), `workedSoFar`, `estimate`, `canStop`, `inForm`, `stillOnItAt`. |
+| `todayDone`, `todayStart`, `day` | Today, as the Lock Screen ticks it. |
+| `recent[].wristUntil` | A plain one-tap start, valid for a tap before this (D15): until the task's next entry begins or ends, or 36 hours (`kWristQuickStartMaxValidity`) on the hour. |
+| `recent[].lastWorked` | The end of its last worked entry: "Resume last task · stopped 5:40 PM". |
+| `recent[].booking` | `{start, end}` of the booking a start today would claim. |
+| `recent[].answers[]` | The booked starts worked out in advance (D4): `{answer: "booking", startAt, wristUntil}` (the booked entry keeps its start) and `{answer: "now", wristUntil}` (it runs from the tap). Both while the booking is under way; only `now` for a booking later today ("Start now · moves the booking"); none for another day, a late booking, two bookings, an invoiced or `tmp_` task — those show **Send to iPhone** / **Open on phone**. |
+
+- **Under App Lock** `names` and `faceNames` are false, every name is `""`, and `recent` holds one entry: the watch shows **Resume last task** with its company and `lastWorked`.
+- **Booked jobs** come from the active company's bookings that haven't ended (`TaskRepository.watchBookedTasks`) as well as the recent list, so a job booked weeks ago is offered on its day.
+- **Size**: under `kWatchStateMaxBytes` (48 KB; the fixture is about 4 KB). A relay drops a larger one rather than truncate it.
+
+## Every watch command is a queued command, stamped at the tap
+
+**A watch sends the same queued commands the Lock Screen writes (`WidgetCommand`, `v: 1`), stamped at the tap, with `source: "watch"` set by the relay; the phone applies them through the outbox, oldest `at` first, each id once.**
+
+Common fields: `v: 1`, `id` (`^[A-Za-z0-9-]{1,64}$`, unique per tap, a UUID), `kind`, `userId` (the projection's), `at` (epoch ms of the tap). A time is epoch ms; the phone compares a session to the whole second, as the server stores it, so the watch's milliseconds never matter.
+
+| `kind` | Fields | Applied |
+|---|---|---|
+| `stop` | `companyId`, `taskId`, `runningSince`, `stopAt`? | Stops at `stopAt` ("Stopped at…", ≤ `at`) or `at`, only if the running entry still starts at `runningSince`. |
+| `stopAll` | `timers: [{companyId, taskId, runningSince}]`, `stopAt`? | Each as a `stop`; a timer of another company keeps the command for it. |
+| `quickStart` | `companyId`, `taskId`, `answer`?, `bookedStart`? | Plain: starts at `at` if it was offered (`wristUntil`) and is still a plain start. With `answer` (`booking` / `now`) and the offered booking's `bookedStart`: claims that booking as of the tap, from its start or from the tap, or writes nothing. |
+| `switch` | `from: {companyId, taskId, runningSince}`, `to: {companyId, taskId, answer?, bookedStart?}`, `switchAt`? | Starts `to` (as a `quickStart`) at `switchAt` ("Switched at…", ≤ `at`) or `at`, then stops `from` at the same moment only if the start ran. A refused switch writes nothing: `from` is shown running again. A `from` in another company is stopped once that company is active, the start not made twice. |
+| `cancelStart` | `companyId`, `taskId`, `runningSince`, `bookedStart`?, `bookedEnd`? | Cancel within the first 10 s: removes the entry that start made, only while it is the task's last entry, running, begun at `runningSince`; a claimed booking is put back as `bookedStart`–`bookedEnd`. |
+| `undoStop` | `companyId`, `taskId`, `runningSince`, `stoppedAt` | Reopens the session (`stoppedAt` is the Stop's **tap**, not its `stopAt`), refused 15 min after it. |
+| `keepGoing` | `companyId`, `taskId`, `runningSince` | Moves Still on it? on; writes nothing to the server. |
+| `batch` | `commands: [...]` (1–6, no batch inside) | Each in order, on its own guards, as one tap: **Wrong task?** = `cancelStart` + `quickStart` of the right task at the original `at`; **Change end time** = `undoStop` + `stop` with `stopAt`; **Undo Stop both** = `undoStop`s. A member carries `id`, `kind`, `at` and its own fields; it takes the batch's `userId` and source. |
+
+- **Not `start`**: the widgets' open-the-app start needs the phone's screen; a watch's `start` is refused.
+- **How long a start keeps**: a watch's `quickStart` or `switch` is applied up to 36 hours after its tap (the phone may be in the van all day); the Lock Screen's 12. Every other command 7 days.
+- **Order**: the watch keeps its queue in tap order and sends it oldest first; the phone applies by `at`. A batch is one command so its order is exact.
+- **The `runningSince` a wrist start writes**: the tap, or `bookedStart` for From the booking. When the phone resumed a rounded entry instead (`docs/task-scheduling.md` § A Start inside the rounding tail), its result's `runningSince` says the real start; the phone also maps the tap to it for later commands, so a queued stop still lands.
+
+## The relay checks the envelope; the app checks the meaning
+
+**The native relay refuses, before anything is written, a message that is too large, not a JSON object, a different `v`, a bad `id`, a kind off the allow-list, a bad `at`, another user's (or any while signed out), older than 7 days, or an id it already took; Dart then refuses a start the phone never offered for that tap (`checkWatchStart`) and re-plans everything else as of the tap.**
+
+The design put every check in the relay; they are split so that each rule has one implementation. The envelope is mirrored in Swift (`WatchRelayCore`) and Kotlin (`WatchRelayCheck`) and pinned by one fixture both run, `watch_relay_cases.json`; the meaning needs the task rules, which live only in Dart.
+
+| Reason | When |
+|---|---|
+| `tooLarge` | Over 16 KB. |
+| `malformed` | Not a JSON object, a bad `id`, a missing or non-numeric `at`, a batch that is empty, over 6, or holds a non-object. |
+| `version` | `v` isn't `1`. |
+| `unknownKind` | Not `stop`, `stopAll`, `undoStop`, `keepGoing`, `quickStart`, `switch`, `cancelStart`, `batch` (a batch member: not a batch). |
+| `wrongUser` | Signed out, no projection yet, or `userId` isn't the projection's. |
+| `expired` | `at` more than 7 days ago. |
+| `duplicate` | The id was taken before (the last 500 are kept). Replied as `queued`: the first copy was. |
+| `notWritten` | The file couldn't be written. Try again. |
+
+- **A watch clock ahead of the phone** is clamped: `at` past the phone's now becomes now.
+- **What Dart checks** (`HomeWidgetCommands`, for `source: "watch"`): a `quickStart` or `switch` must match an offer the phone sent — every offer of the last 36 hours past its `wristUntil` is kept (`timer_watch_offers_json`), so a tap on an older projection still counts — tapped before its `wristUntil`; then `planTaskStart` as of the tap, the session guards, the edit rule and the company binding, exactly as for the Lock Screen's commands.
+- **The reply** to every message: `{v: 1, id, status: "queued" | "refused", reason?}`. Queued means on the phone, not on the server.
+
+## A refused command comes back to the watch that made it, with its span
+
+**Every watch command gets a result (`WatchCommandResult`) in the next projection's `results` (and, on Android, in the drain's reply): `applied`, `waiting` (for another company), `skipped` (nothing to do), or `refused` with a `reason` and the span it leaves unrecorded; the watch, not the phone, posts "Not recorded" (D5, D11).**
+
+| Field | What |
+|---|---|
+| `id` | The command's (a batch member's own id). |
+| `kind`, `at`, `companyId`, `taskId` | As sent. |
+| `outcome` | `applied`, `refused`, `waiting`, `skipped`. |
+| `reason` | With `refused`: `changed` (the task changed on another device), `expired`, `not_allowed`, `booking` (the booking or the plan changed), `missing` (no such task, or the start wasn't offered). |
+| `from`, `to` | A refused start: `from` its start (the tap, `switchAt`, or `bookedStart`), no `to` — the watch ends the span at its own stop of that timer, or now. A refused stop: `from` the session's start, `to` its stop. A refused Undo: `from` the stop. An applied start: `from` as sent. |
+| `runningSince` | An applied start: where the phone started it. |
+| `saved` | An applied result: `true` once its task has nothing left in the outbox — only then "Saved to Invoice Ninja". |
+| `handledAt` | Results go a day after. |
+
+- **The phone says nothing of its own** for a watch's command: `onOutcome` returns for `source: "watch"` (one owner per notification).
+- **The notice**: `watch_not_recorded` filled with `span` ("9:14 – 11:06 AM (1h 52m)", formatted by the watch), `task` and `reason` (`watch_not_recorded_<reason>`), with Send to iPhone / Open on phone and the failure haptic.
+
+## The iPhone relays through WatchConnectivity and drains when Dart next runs
+
+**`WatchRelay` (Runner, activated in `didFinishLaunching`) sends the projection as the application context and takes the watch's commands as messages or user info, each checked and queued as `commands/<id>.json` with the Darwin notification a Live Activity button posts; Dart applies them when it next runs — at once if it is running.**
+
+| Direction | Call | Keys |
+|---|---|---|
+| phone → watch | `updateApplicationContext` (and `sendMessage` while reachable) | `["watchState": <projection JSON string>]` |
+| watch → phone | `sendMessage(_:replyHandler:)` when reachable, else `transferUserInfo` | `["command": <command JSON string>]` |
+| phone → watch | the reply handler, or `transferUserInfo` for a command that came as user info or a message without one | `["reply": <reply JSON string>]` |
+| watch → phone | `sendMessage(_:replyHandler:)` | `["look": true]`, answered `["watchState": json]` |
+
+- **`installed()` says `watch: true`** once the session is active with a paired watch and the watch app installed (`isWatchAppInstalled`); a change pings `widgetsChanged`, so the block is rebuilt with `timer.watch`.
+- **One owner per notification (D11)**: with `timer.watch` true the iPhone does not schedule its own 8-hour "Still on it?" reminder (`TimerActivityController.scheduleReminder`); the Live Activity still asks silently at its `staleDate`, and the watch posts its own from `stillOnItAt`.
+- **Not built (spike-gated, D2 / spike 1)**: running the app's engine with `--timer-drain` from a WatchConnectivity wake. Until that spike passes, a wrist command reaches the server when the app next runs, and the watch says "Syncs when Invoice Ninja opens on iPhone" for a command whose result hasn't come back.
+
+## The Wear OS relay lives in the store build, and the app module only hands over
+
+**Everything that touches Play services' Wearable API is in `packages/store_services` (`WearListener`, `WearRelayReceiver`), which reaches the app module's `WatchCommandReceiver` and is reached from `WatchRelay` by explicit broadcasts to a named component; the F-Droid build has neither the plugin nor the Wearable library, so its broadcasts go nowhere.** → `docs/fdroid.md`
+
+| Path | Kind | What |
+|---|---|---|
+| `/timer/state` | DataItem, phone → watch, urgent | The projection (bytes, UTF-8 JSON). |
+| `/timer/cmd` | Message, watch → phone | A command, when connected. |
+| `/timer/cmd/<id>` | DataItem, watch → phone | A command queued while away; the phone deletes it once handed over (a copy delivered again is a `duplicate`). |
+| `/timer/look` | Message, watch → phone | A fresh look (D3). |
+| `/timer/reply` | Message, phone → the sending node | The verdict. |
+| `/timer/drain` | DataItem, phone → watch, urgent | The last drain's reply: `{v, kind: "drain", signedIn, synced, waiting, unsent, notApplied, results}`, or `{v, kind: "drain", unknown: true}` when Dart never answered. |
+
+- **Capabilities**: the phone app declares `invoice_ninja_phone` (`store_services` `res/values/wear.xml`), the watch app must declare `invoice_ninja_watch`; the phone reads it (`FILTER_ALL`) at every engine start and on `CAPABILITY_CHANGED` for `installed().watch`.
+- **The drain (D2)**: a queued command schedules `WatchDrainJob`, an expedited job (Android 12+; an ordinary job due at once below, or out of quota), because a Data Layer listener may not start a foreground service. It borrows the app's one engine (`AppEngine.beginDrain`, `--timer-drain`), asks `drainCommands` once Dart answers (40 s boot budget), and sends the reply as `/timer/drain`.
+- **The Wear app must** use the same package name and signing key (the Data Layer connects only those), turn off bridging of the phone's timer notification (`BridgingManager`, D9), and ship as a Wear module in the same Play listing (`standalone=false`).
+
+## What each watch must do
+
+- Decode the projection leniently (every field optional), check `v`, and treat a missing projection, `signedIn: false` or a different `userId` as signed out.
+- Show names in the app and the Wear tile only with `names`; on complications, the Smart Stack and its notifications only with `faceNames`, never in Always-On.
+- Start in place only from a `recent[]` entry with `wristUntil` (plain) or one of its `answers`, tapped before that `wristUntil`; send `answer` with the entry's `booking.start` as `bookedStart`. Anything else: Send to iPhone / Open on phone.
+- Stamp every command at the tap (`at`), keep a queue in tap order, send it oldest first, retry until a reply says `queued` (or `duplicate`), and keep it across restarts for the same user only.
+- Show a start running at once, from the tap (or `startAt` for From the booking); show a stop stopped at once. Then follow `results`: `refused` → the "Not recorded" notice with its span and the failure haptic; `applied` without `saved` → "Waiting for iPhone" / "On iPhone · syncs online"; `saved` → "Saved to Invoice Ninja".
+- Carry `runningSince` exactly as the projection (or the result) gave it in every command about a timer; for a timer it started itself, its own `at` (or `bookedStart`).
+- Wrong task? = one `batch` (`cancelStart` + `quickStart` at the original `at`); Change end time = one `batch` (`undoStop` with the Stop's tap as `stoppedAt` + `stop` with `stopAt`); Undo Stop both = one `batch` of `undoStop`s.
+- Post Still on it? itself at `stillOnItAt` (moved on by Keep going); the iPhone doesn't while `timer.watch` is true.
+- Never send `start`, never hold a token, never call the server.
+
+## What CI tests, and what needs a device
+
+**Every rule above that can run without a watch is tested in CI: the Dart contract in the unit tests, the envelope check in Swift and Kotlin against one fixture, the Data Layer decoding in the store build's JVM tests, and the Android receiver and listener in the launch smoke.**
+
+| What | Where | CI job |
+|---|---|---|
+| The projection, golden fixtures, names, App Lock, results, offers, `checkWatchStart` | `test/domain/home_widgets/watch_state_test.dart` | unit-tests |
+| Command parsing (every kind, junk, nested, the relay cases) | `test/domain/home_widgets/widget_command_test.dart` | unit-tests |
+| Applying watch commands (offers, 36 h, answers, switch, batches, aliases, results, drain) | `test/app/home_widgets/watch_commands_test.dart` | unit-tests |
+| `wristUntil`, answers, booked jobs, `timer.watch` | `test/domain/home_widgets/timer_surface_builder_test.dart` | unit-tests |
+| From the booking / From now | `task_schedule_test.dart`, `task_repository_test.dart`, `booked_start_dialog_test.dart` | unit-tests |
+| The iPhone envelope check (the shared cases, junk, size, the seen cap) and the projection's decode | `tools/widget_snapshot_contract.swift` | apple-ios |
+| The iPhone Runner with `WatchRelay` compiles | `flutter build ios --no-codesign` | apple-ios |
+| The Android envelope check (the shared cases, junk and random bytes), the drain reply, the action names both sides use | `android/app/src/test/.../WatchRelayTest.kt` | build-android (store), build-android-foss |
+| The Data Layer paths and payload decoding | `packages/store_services/android/src/test/.../WearPathsTest.kt` | build-android (store) |
+| The receiver in a cold process (junk and signed-out commands), the listener after R8 | `tools/check_android_launch.sh` step 3b | android-smoke |
+| No Wearable library in the F-Droid build | the FOSS classpath grep (`com.google.android.gms`), the deleted plugin folder | build-android-foss |
+
+Needs a device (the design's spikes): WatchConnectivity delivery and order on reconnect, the iPhone drain from a watch wake (spike 1), the expedited job's latency and quota and Data Layer delivery after reconnect (spike 7), `BridgingManager`, and everything on the watches themselves.

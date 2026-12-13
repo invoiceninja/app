@@ -44,6 +44,7 @@ The block (every field optional on the native side; `enabled: false` carries not
 | `timers[]` | Newest first, at most 3: `companyId`, `taskId`, `title`, `client`, `project`, `runningSince` (ms), `workedSoFar` (s), `estimate` (s, absent for none), `canStop`, `inForm`, `stillOnItAt` (ms, absent for Never). |
 | `runningCount` | Every running timer, of which `timers` is the newest few. |
 | `recent[]` | The active company's recently worked tasks that aren't running, newest work first, at most 5: `companyId`, `taskId`, `title`, `client`, `project`, `quickStart`, `validUntil` (ms, only when `quickStart`). |
+| `watch` | A watch app is installed (docs/watch-apps.md): the block is filled with `enabled` false too, and carries the wrist's `recent[].wristUntil`, `lastWorked`, `booking` and `answers`. |
 
 The words the native side draws come in the snapshot's `strings`, in the app's language: `timer_running`, `timer_running_count`, `timer_since`, `timer_since_yesterday`, `timer_task_of_estimate`, `timer_started`, `timer_stopped_at`, `timer_tap_to_undo`, `timer_syncs_when_online`, `timer_stopped_elsewhere`, `timer_still_on_it`, `timer_keep_going`, `timer_stop_now`, `timer_stopped_earlier`, `timer_open_task`, `timer_choose_task`, `timer_switch`, `timer_this_session`, `timer_task_estimate_label`, plus `task`, `today`, `stop`, `stop_all`, `resume`, `undo`, `syncing`, `widget_stopped_syncs`. Android's notification channel is named by the widgets' `widget_timer_name` ("Running timer", in the device's language). Text the OS shows before any snapshot exists (gallery names, the Control's title) stays in the native string catalogs.
 
@@ -88,6 +89,8 @@ Common fields: `v: 1`, `id` (unique per tap; the file is named after it), `kind`
 | `undoStop` | `companyId`, `taskId`, `runningSince`, `stoppedAt` | Reopens that session (`TaskRepository.reopenStoppedTimer`) if it is still the task's last entry and nothing runs; refused more than `kTimerUndoWindow` (15 min) after `stoppedAt`. Waits for its company. |
 | `keepGoing` | `companyId`, `taskId`, `runningSince` | Records the Keep going (`DevicePrefKeys.timerKeepGoing`); writes nothing to the server, so it never waits. |
 | `start` | `companyId`, `taskId` | The widgets' open-the-app start, unchanged. |
+
+A watch adds `switch`, `cancelStart` and `batch`, `stopAt` on a stop, `answer` / `bookedStart` on a quick start, and `source: "watch"`: docs/watch-apps.md § Every watch command is a queued command, stamped at the tap.
 
 - **Order matters**: a Stop and its Undo, or a quick start and its Stop, can both be waiting when the app next runs. Native code lists the files by their own `at` (never a file timestamp), and the app applies them in that order.
 - **Outcomes the user hears about** (`Services` `onOutcome`): a stop or Stop all changed elsewhere, waiting for another company, or expired (as before); a quick start or an Undo Stop that couldn't be applied (`timer_start_not_applied`, `timer_undo_not_applied`). Everything else is quiet.
@@ -209,7 +212,7 @@ Stop / Keep going / Undo ─► LiveActivityIntent.perform() in the APP's proces
 
 **The activity's `staleDate` is its earliest running row's `stillOnItAt`; past it the system re-renders with `context.isStale` and the views draw the wary amber ninja with "?", "Still on it?", the session in amber, Stop now / Keep going and "Stopped earlier? Pick the time ›".** A state updated after that moment draws the question too (`askingRow` against `asOf`), which is why an activity requested after the moment (the app coming to the front hours in) is requested with no `staleDate`: in the Simulator a request carrying one already past put nothing on screen.
 
-- **The 8-hour limit**: iOS ends an activity 8 hours after it starts. Keep going starts a fresh one. Where the user already lets the app notify (authorized or provisional — the app never asks for this), a local notification at the 8-hour mark says "Still on it?" with "Since 9:42 AM"; a tap opens the app, whose return starts a fresh activity.
+- **The 8-hour limit**: iOS ends an activity 8 hours after it starts. Keep going starts a fresh one. Where the user already lets the app notify (authorized or provisional — the app never asks for this), a local notification at the 8-hour mark says "Still on it?" with "Since 9:42 AM"; a tap opens the app, whose return starts a fresh activity. With a watch app installed (`timer.watch`) it isn't scheduled: the watch asks (one owner per notification, docs/watch-apps.md).
 
 ## Names on the Lock Screen follow Show names, in the Island they follow App Lock only
 
