@@ -119,7 +119,7 @@ struct FaceView: View {
           .widgetAccentable()
       }
       big
-      Text(verbatim: footnote)
+      footnote
         .font(.system(size: 13))
         .foregroundStyle(.secondary)
         .lineLimit(1)
@@ -172,31 +172,48 @@ struct FaceView: View {
     }
   }
 
-  private var footnote: String {
+  /// The line under the clock. Every figure in it ticks as system text (or
+  /// is fixed), so a face written minutes ago still reads right and the app
+  /// never reloads the complications only for the time.
+  @ViewBuilder
+  private var footnote: some View {
     let f = WatchFormat()
-    let today = "\(state.label("today")) \(f.duration(state.todaySeconds))"
     switch state.kind {
     case .running:
-      if !dim && !state.name.isEmpty { return state.name }
-      if let start = state.taskStart {
-        let task = Int((state.asOf - start) / 1000)
-        return "\(state.label("task")) \(f.duration(task)) · \(today)"
+      if !dim && !state.name.isEmpty {
+        Text(verbatim: state.name)
+      } else if let start = state.taskStart {
+        Text("\(state.label("task")) \(Self.ticking(Date(ms: start))) · \(today)")
+      } else {
+        today
       }
-      return today
     case .stillOnIt:
-      return since.map { WatchFormat.fill(state.label("timer_since"), ["time": f.time($0.ms)]) } ?? ""
+      Text(verbatim: since.map { WatchFormat.fill(state.label("timer_since"), ["time": f.time($0.ms)]) } ?? "")
     case .several:
       if let other = state.otherSince {
-        return WatchFormat.fill(
-          state.label("more_timers"),
-          ["count": "\(max(1, state.count - 1))", "duration": f.duration(Int((state.asOf - other) / 1000))])
+        let parts = WatchFormat.fill(state.label("more_timers"), ["count": "\(max(1, state.count - 1))"])
+          .components(separatedBy: ":duration")
+        Text("\(parts.first ?? "")\(Self.ticking(Date(ms: other)))\(parts.dropFirst().joined())")
+      } else {
+        today
       }
-      return today
     case .stopped:
-      if state.waiting > 0 { return state.label("status_waiting") }
-      return today
-    case .idle, .none: return today
+      if state.waiting > 0 { Text(verbatim: state.label("status_waiting")) } else { today }
+    case .idle, .none:
+      today
     }
+  }
+
+  /// "Today 2h 51m": counting up with exactly one timer, else as written.
+  private var today: Text {
+    if let from = state.todayFrom {
+      return Text("\(state.label("today")) \(Self.ticking(Date(ms: from)))")
+    }
+    return Text(verbatim: "\(state.label("today")) \(WatchFormat().duration(state.todaySeconds))")
+  }
+
+  static func ticking(_ from: Date) -> Text {
+    Text(.durationOffset(to: from), format: minutesFormat)
   }
 
   // MARK: Inline: minutes only, never a name.
@@ -254,8 +271,9 @@ struct FaceView: View {
     switch state.kind {
     case .running, .several, .stillOnIt:
       let words = state.kind == .stillOnIt ? state.label("timer_still_on_it") : state.label("timer_running")
-      let session = since.map { f.duration(Int((state.asOf - $0.ms) / 1000)) } ?? ""
-      return [words, session, state.name].filter { !$0.isEmpty }.joined(separator: ", ")
+      // Since, not a duration: a face may be read long after it was written.
+      let session = since.map { WatchFormat.fill(state.label("timer_since"), ["time": f.time($0.ms)]) } ?? ""
+      return [words, session, dim ? "" : state.name].filter { !$0.isEmpty }.joined(separator: ", ")
     case .stopped:
       return WatchFormat.fill(state.label("timer_stopped_at"), ["time": f.time(state.stoppedAt ?? state.asOf)])
     case .idle, .none:

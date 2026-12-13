@@ -38,7 +38,8 @@ struct WatchStopTimerIntent: AppIntent {
   /// Stops every running timer in the files' engine; how many it stopped.
   static func stopInFiles(now: Int64) -> Int {
     var engine = WatchFiles.engine()
-    let running = engine.running(now: now)
+    // Never a timer the user may not stop.
+    let running = engine.running(now: now).filter(\.canStop)
     guard !running.isEmpty else { return 0 }
     if running.count == 1 {
       engine.stop(running[0], now: now)

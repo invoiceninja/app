@@ -52,12 +52,14 @@ struct FaceProvider: TimelineProvider {
     if let past { list.append(FaceEntry(date: now.ms, state: past.state)) }
     list += future
     if list.isEmpty { list = [FaceEntry(date: now.ms, state: FaceState(asOf: now.ms))] }
-    return list.map { e in
+    return list.enumerated().map { i, e in
       FaceTimelineEntry(
         date: Date(ms: e.date), state: e.state,
         // D8: lead the Smart Stack only while the mirrored Live Activity
         // isn't the truth; never when nothing runs or waits.
-        relevance: e.state.boost ? TimelineEntryRelevance(score: 100, duration: 15 * 60) : TimelineEntryRelevance(score: 0))
+        relevance: e.state.boost
+          ? TimelineEntryRelevance(score: 100, duration: list.boostSeconds(at: i))
+          : TimelineEntryRelevance(score: 0))
     }
   }
 

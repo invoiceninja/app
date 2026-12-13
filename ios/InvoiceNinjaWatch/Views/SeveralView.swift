@@ -21,27 +21,9 @@ struct SeveralView: View {
           card(t)
         }
         ForEach(model.stopped) { row in
-          VStack(alignment: .leading, spacing: 2) {
-            HStack(spacing: 4) {
-              Image(systemName: "checkmark.square.fill").foregroundStyle(WatchPalette.green)
-                .accessibilityHidden(true)
-              Text(verbatim: row.title.isEmpty ? w.phone("timer_running") : row.title).font(.headline)
-                .fixedSize(horizontal: false, vertical: true)
-            }
-            HStack {
-              Text(verbatim: w.own("stopped_row", ["duration": f.duration(row.seconds)]))
-                .font(.footnote).foregroundStyle(.secondary)
-              Spacer()
-              UndoButton(title: w.phone("undo"), from: row.undoFrom, now: store.now) {
-                store.undoStop(group: row.stop.group)
-              }
-              .fixedSize()
-            }
-          }
-          .padding(8)
-          .background(RoundedRectangle(cornerRadius: 12).fill(WatchPalette.card))
+          StoppedCard(row: row)
         }
-        if count > 1 {
+        if model.timers.filter(\.canStop).count > 1 {
           WristButton(
             title: count == 2 ? w.own("stop_both") : w.phone("stop_all"),
             symbol: "stop.fill", kind: .stop
@@ -66,6 +48,7 @@ struct SeveralView: View {
         SessionClock(since: Date(ms: t.since), size: 26)
         Text(verbatim: dim ? w.phone("timer_running") : name).font(.body.weight(.semibold)).lineLimit(2)
         Text(verbatim: [tell, t.title.isEmpty ? since : ""].filter { !$0.isEmpty }.joined(separator: " · "))
+          .wristName()
           .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
       }
       .accessibilityElement(children: .ignore)
@@ -84,6 +67,37 @@ struct SeveralView: View {
         .frame(width: 48)
         .opacity(dim ? 0.4 : 1)
         .accessibilityLabel(Text(verbatim: w.own("stop_task", ["task": name])))
+      }
+    }
+    .padding(8)
+    .background(RoundedRectangle(cornerRadius: 12).fill(WatchPalette.card))
+  }
+}
+
+/// A timer stopped from the several-timers screen: its name in full, then
+/// "Stopped · 12m" and its own Undo (from 800 ms, for 15 minutes).
+struct StoppedCard: View {
+  let row: StoppedRow
+  @EnvironmentObject private var store: WatchStore
+
+  var body: some View {
+    let w = store.words
+    VStack(alignment: .leading, spacing: 2) {
+      HStack(spacing: 4) {
+        Image(systemName: "checkmark.square.fill").foregroundStyle(WatchPalette.green)
+          .accessibilityHidden(true)
+        Text(verbatim: row.title.isEmpty ? w.phone("timer_running") : row.title).font(.headline)
+          .fixedSize(horizontal: false, vertical: true)
+          .wristName()
+      }
+      HStack {
+        Text(verbatim: w.own("stopped_row", ["duration": store.format.duration(row.seconds)]))
+          .font(.footnote).foregroundStyle(.secondary)
+        Spacer()
+        UndoButton(title: w.phone("undo"), from: row.undoFrom, now: store.now) {
+          store.undoStop(group: row.stop.group)
+        }
+        .fixedSize()
       }
     }
     .padding(8)

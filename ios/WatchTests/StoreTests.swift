@@ -5,9 +5,17 @@ import XCTest
 
 final class FakeTransport: WatchTransport {
   var reachable = true
+  /// False: the session can't take it (not activated).
+  var accepts = true
+  var outstanding: Set<String> = []
   var sent: [QueuedCommand] = []
   var looks = 0
-  func send(_ command: QueuedCommand) { sent.append(command) }
+  func send(_ command: QueuedCommand) -> Bool {
+    guard accepts else { return false }
+    sent.append(command)
+    return true
+  }
+  func outstandingIds() -> Set<String> { outstanding }
   func look() { looks += 1 }
 }
 
@@ -83,11 +91,15 @@ final class StoreTests: XCTestCase {
   func testWakeSendsWhatWaitsAndLooks() throws {
     let s = store()
     s.receive(stateJSON: fixtureJSON)
-    transport.reachable = false
+    // The session couldn't take it (not activated yet).
+    transport.accepts = false
     s.stop(try XCTUnwrap(s.engine.running(now: now).first))
-    transport.sent = []
+    XCTAssertTrue(transport.sent.isEmpty)
+    transport.accepts = true
     s.wake()
-    XCTAssertEqual(transport.sent.count, 1, "unsent: sent again")
+    XCTAssertEqual(transport.sent.count, 1, "unsent: sent on the next open")
+    s.wake()
+    XCTAssertEqual(transport.sent.count, 1, "handed off: not again")
     XCTAssertGreaterThan(transport.looks, 0)
   }
 

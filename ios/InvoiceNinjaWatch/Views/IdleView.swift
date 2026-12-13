@@ -29,6 +29,9 @@ struct IdleView: View {
           }
           .accessibilityElement(children: .combine)
         }
+        ForEach(model.cards) { card in
+          StoppedCard(row: card)
+        }
         WaitingLine(count: model.waiting, words: w)
         if let heading = model.heading {
           Text(verbatim: heading).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
@@ -71,6 +74,7 @@ struct StoppedBlock: View {
           .minimumScaleFactor(0.5)
           .lineLimit(1)
         Text(verbatim: row.title.isEmpty ? w.phone("timer_running") : row.title)
+          .wristName()
           .font(.headline).lineLimit(2).frame(maxWidth: .infinity)
           .multilineTextAlignment(.center)
         Text(verbatim: f.span(row.stop.ref.runningSince, row.stop.stopAt).components(separatedBy: " (").first ?? "")
@@ -84,6 +88,7 @@ struct StoppedBlock: View {
         ForEach(model.rows) { row in
           HStack {
             Text(verbatim: row.title.isEmpty ? w.phone("timer_running") : row.title).lineLimit(1)
+              .wristName()
             Spacer()
             Text(verbatim: f.duration(row.seconds)).monospacedDigit()
           }
@@ -184,7 +189,8 @@ struct StartRowButton: View {
     switch purpose {
     case .start: store.start(row, answer: answer)
     case .switchFrom(let t): store.switchTo(from: t, row: row, answer: answer, switchAt: switchAt)
-    case .wrongTask(let t): store.wrongTask(t, pick: row, answer: answer)
+    case .wrongTask(let t):
+      if !store.wrongTask(t, pick: row, answer: answer) { store.hint = store.words.own("too_late_to_swap") }
     }
     dismiss()
   }
@@ -210,9 +216,10 @@ struct RowLabel: View {
           Text(verbatim: [company, stopped].filter { !$0.isEmpty }.joined(separator: " · "))
             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else {
-          Text(verbatim: row.recent.title).font(.body.weight(.semibold)).lineLimit(2)
+          Text(verbatim: row.recent.title).font(.body.weight(.semibold)).lineLimit(2).wristName()
           if !row.recent.client.isEmpty {
             Text(verbatim: row.recent.client).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+              .wristName()
           }
         }
         if let b = row.recent.booking {
@@ -253,7 +260,7 @@ struct BookedQuestionView: View {
     let name = row.recent.title.isEmpty ? w.own("resume_last_task") : row.recent.title
     ScrollView {
       VStack(alignment: .leading, spacing: 6) {
-        Text(verbatim: name).font(.headline).lineLimit(3).accessibilityAddTraits(.isHeader)
+        Text(verbatim: name).font(.headline).lineLimit(3).accessibilityAddTraits(.isHeader).wristName()
         if let b = row.recent.booking {
           Text(verbatim: w.phone("booked_from_to", ["start": f.time(b.start), "end": f.time(b.end)]))
             .font(.footnote).foregroundStyle(.secondary)
@@ -303,7 +310,8 @@ struct BookedQuestionView: View {
     switch purpose {
     case .start: store.start(row, answer: a)
     case .switchFrom(let t): store.switchTo(from: t, row: row, answer: a, switchAt: switchAt)
-    case .wrongTask(let t): store.wrongTask(t, pick: row, answer: a)
+    case .wrongTask(let t):
+      if !store.wrongTask(t, pick: row, answer: a) { store.hint = store.words.own("too_late_to_swap") }
     }
     dismiss()
   }
@@ -318,12 +326,30 @@ struct PickTaskView: View {
   @State private var switchAt: Int64?
 
   var body: some View {
+    if case .wrongTask(let t) = purpose {
+      // The phone takes the swap only in the first seconds after the start's
+      // tap: past them the list says so instead of doing nothing.
+      let deadline = store.engine.wrongTaskDeadline(t) ?? 0
+      TimelineView(.explicit([Date(), Date(ms: deadline)])) { context in
+        if max(context.date.ms, store.now) >= deadline {
+          MessageView(title: store.words.own("wrong_task"), message: store.words.own("too_late_to_swap"), pose: .awake)
+        } else {
+          list
+        }
+      }
+    } else {
+      list
+    }
+  }
+
+  private var list: some View {
     let w = store.words
     let rows = store.engine.startRows(now: store.now)
-    ScrollView {
+    return ScrollView {
       VStack(alignment: .leading, spacing: 6) {
         if case .switchFrom(let t) = purpose {
           Text(verbatim: w.own("then_stops", ["task": t.title.isEmpty ? w.own("this_timer") : t.title]))
+            .wristName()
             .font(.footnote).foregroundStyle(.secondary)
           if pickTime {
             NavigationLink {

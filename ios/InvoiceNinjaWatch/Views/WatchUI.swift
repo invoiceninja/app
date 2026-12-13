@@ -226,6 +226,20 @@ struct NinjaHero: View {
   }
 }
 
+/// A task's or a client's name: hidden in Always-On (DESIGN.md: never a name
+/// on a dimmed screen), and marked privacy-sensitive for the system.
+struct WristName: ViewModifier {
+  @Environment(\.isLuminanceReduced) private var dim
+
+  func body(content: Content) -> some View {
+    content.privacySensitive().redacted(reason: dim ? .privacy : [])
+  }
+}
+
+extension View {
+  func wristName() -> some View { modifier(WristName()) }
+}
+
 extension WatchStore {
   var words: WatchWords { engine.words }
   var format: WatchFormat { engine.format }

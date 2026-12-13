@@ -2,7 +2,7 @@ import Foundation
 import UserNotifications
 
 protocol WatchNotifying: AnyObject {
-  func requestAuthorization()
+  func requestAuthorizationIfUndetermined()
   func scheduleStillOnIt(engine: WatchEngine, now: Int64)
   func post(_ notice: Notice, engine: WatchEngine)
 }
@@ -39,7 +39,16 @@ final class WatchNotifier: NSObject, WatchNotifying, UNUserNotificationCenterDel
     ])
   }
 
-  func requestAuthorization() {
+  /// Asks once, from the foreground (the store's `wake`), while the user
+  /// hasn't answered.
+  func requestAuthorizationIfUndetermined() {
+    center.getNotificationSettings { [weak self] settings in
+      guard settings.authorizationStatus == .notDetermined else { return }
+      self?.requestAuthorization()
+    }
+  }
+
+  private func requestAuthorization() {
     center.requestAuthorization(options: [.alert, .sound]) { granted, _ in
       // Schedule again on the next change, now that it can.
       if granted { DispatchQueue.main.async { self.lastSchedule = [:] } }

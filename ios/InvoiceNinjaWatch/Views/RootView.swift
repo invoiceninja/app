@@ -143,6 +143,7 @@ struct NoticeView: View {
           .foregroundStyle(WatchPalette.amber)
           .accessibilityAddTraits(.isHeader)
         Text(verbatim: store.engine.text(notice, names: store.engine.namesShown(now: store.now)))
+          .wristName()
           .font(.body)
         Text(verbatim: store.words.own("check_phone")).font(.footnote).foregroundStyle(.secondary)
         WristButton(title: store.words.own("ok")) { dismiss() }

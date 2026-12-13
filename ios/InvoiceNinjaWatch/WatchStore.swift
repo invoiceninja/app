@@ -46,9 +46,17 @@ final class WatchStore: ObservableObject {
 
   private var cast = NinjaCast()
   private var cueId = 0
+  /// The bytes of `local.json` as this store last wrote or read them: a
+  /// different file means another process (the Stop timer Control in the
+  /// widget extension) changed it, and it is adopted before anything here
+  /// changes or saves it.
+  private var savedLocal: Data?
+  /// The face as last written, without the moment it was worked out.
+  private var drawnFace: [FaceEntry]?
 
   init(engine: WatchEngine? = nil) {
     self.engine = engine ?? WatchFiles.engine()
+    if engine == nil { savedLocal = WatchFiles.read(WatchFiles.localURL) }
   }
 
   var now: Int64 { clock().ms }
@@ -59,17 +67,36 @@ final class WatchStore: ObservableObject {
     if persist { reloadFromFiles() }
     if let link = transport as? WatchLink, let state = link.receivedState { receive(stateJSON: state) }
     flush()
+    // A message lost with the app (no reply, no transfer held): again.
+    if let transport {
+      for q in engine.resendable(now: now, outstanding: transport.outstandingIds()) {
+        if transport.send(q) { engine.handedOff(q.id, now: now) }
+      }
+      save()
+    }
     transport?.look()
+    // Asked here, in the foreground, never from a background delivery.
+    if engine.signedIn { notifier?.requestAuthorizationIfUndetermined() }
     refreshSideEffects()
   }
 
-  private func reloadFromFiles() {
-    var fresh = WatchFiles.engine()
-    // Keep a newer projection held in memory.
-    if let mine = engine.projection, (fresh.projection?.writtenAt ?? 0) < mine.writtenAt {
-      fresh.projection = mine
+  /// Adopts `local.json` when another process changed it since this store
+  /// last saw it (a Stop timer Control queued a stop there).
+  private func adoptDisk() {
+    guard persist, let data = WatchFiles.read(WatchFiles.localURL), data != savedLocal else { return }
+    savedLocal = data
+    if let local = try? JSONDecoder().decode(WatchLocal.self, from: data), local != engine.local {
+      engine.local = local
     }
-    if fresh.local != engine.local || fresh.projection != engine.projection { engine = fresh }
+  }
+
+  private func reloadFromFiles() {
+    adoptDisk()
+    // A projection saved by a background delivery this store didn't see.
+    if let (p, _) = WatchFiles.loadProjection(), p.writtenAt > (engine.projection?.writtenAt ?? 0) {
+      engine.receive(p, now: now)
+      save()
+    }
   }
 
   func reachabilityChanged() {
@@ -85,19 +112,19 @@ final class WatchStore: ObservableObject {
   func receive(stateJSON text: String) {
     let data = Data(text.utf8)
     guard let p = WatchProjection.decode(data) else { return }
+    adoptDisk()
     let before = engine.local.notices.count
-    let hadUser = engine.signedIn
     engine.receive(p, now: now)
     if engine.projection == p, persist { WatchFiles.saveProjection(data) }
     save()
     if engine.local.notices.count > before { haptic(.refused) }
-    if engine.signedIn && !hadUser { notifier?.requestAuthorization() }
     flush()
     refreshSideEffects()
   }
 
   func receive(replyJSON text: String) {
     guard let reply = RelayReply.decode(text) else { return }
+    adoptDisk()
     let before = engine.local.notices.count
     engine.receive(reply, now: now)
     save()
@@ -105,15 +132,30 @@ final class WatchStore: ObservableObject {
     refreshSideEffects()
   }
 
-  /// Sends every unsent command, oldest tap first.
+  /// Sends every unsent command, oldest tap first; each one handed over is
+  /// marked so (answered from now on, never deleted).
   func flush() {
     guard let transport else { return }
-    for q in engine.toSend() { transport.send(q) }
+    var handed = false
+    for q in engine.toSend() where transport.send(q) {
+      engine.handedOff(q.id, now: now)
+      handed = true
+    }
+    if handed { save() }
+  }
+
+  /// A transfer WatchConnectivity gave up on.
+  func sendFailed(_ id: String) {
+    adoptDisk()
+    engine.sendFailed(id)
+    save()
+    flush()
   }
 
   // MARK: - Taps
 
   func start(_ row: StartRow, answer: WatchProjection.Answer? = nil) {
+    adoptDisk()
     let q = engine.start(row, answer: answer, now: now)
     commit(q, haptic: .start)
     if q != nil { play(.start(first: false), opening: .asleep, to: .awake) }
@@ -121,6 +163,7 @@ final class WatchStore: ObservableObject {
 
   func stop(_ t: RunningTimer, stopAt: Int64? = nil, fromSeveral: Bool = false) {
     let ran = TimeInterval(max(0, now - t.since)) / 1000
+    adoptDisk()
     let q = engine.stop(t, stopAt: stopAt, now: now, fromSeveral: fromSeveral)
     commit(q, haptic: .stop)
     if q != nil {
@@ -134,30 +177,39 @@ final class WatchStore: ObservableObject {
   }
 
   func stopAll(_ timers: [RunningTimer]) {
+    adoptDisk()
     let q = engine.stopAll(timers, now: now)
     commit(q, haptic: .stop)
     if q != nil { play(.stopped(after: 0), opening: .wink, to: .stamped) }
   }
 
   func switchTo(from t: RunningTimer, row: StartRow, answer: WatchProjection.Answer? = nil, switchAt: Int64? = nil) {
+    adoptDisk()
     let q = engine.switchTo(from: t, row: row, answer: answer, switchAt: switchAt, now: now)
     commit(q, haptic: .switched)
     if q != nil { play(.start(first: false), opening: .stamped, to: .awake) }
   }
 
   func cancelStart(_ t: RunningTimer) {
+    adoptDisk()
     let had = engine.local
     let q = engine.cancelStart(t, now: now)
     commit(q, haptic: .stop, changed: had != engine.local)
   }
 
-  func wrongTask(_ t: RunningTimer, pick row: StartRow, answer: WatchProjection.Answer? = nil) {
+  /// False when it is too late to swap (the phone takes a Cancel only in
+  /// the first seconds), so the picker can say so.
+  @discardableResult
+  func wrongTask(_ t: RunningTimer, pick row: StartRow, answer: WatchProjection.Answer? = nil) -> Bool {
+    adoptDisk()
     let had = engine.local
     let q = engine.wrongTask(t, pick: row, answer: answer, now: now)
     commit(q, haptic: .start, changed: had != engine.local)
+    return had != engine.local
   }
 
   func undoStop(group: String) {
+    adoptDisk()
     let had = engine.local
     let q = engine.undoStop(group: group, now: now)
     commit(q, haptic: .undo, changed: had != engine.local)
@@ -165,10 +217,12 @@ final class WatchStore: ObservableObject {
   }
 
   func changeEndTime(group: String, stopAt: Int64) {
+    adoptDisk()
     commit(engine.changeEndTime(group: group, stopAt: stopAt, now: now), haptic: .stop)
   }
 
   func keepGoing(_ t: RunningTimer) {
+    adoptDisk()
     let q = engine.keepGoing(t, now: now)
     commit(q, haptic: .start)
     if q != nil { play(.start(first: false), opening: .crouch, to: .awake, move: .salute) }
@@ -180,6 +234,7 @@ final class WatchStore: ObservableObject {
   }
 
   func welcomeDone() {
+    adoptDisk()
     engine.welcomed()
     save()
   }
@@ -187,13 +242,16 @@ final class WatchStore: ObservableObject {
   func clearHint() { hint = nil }
 
   func seen(_ notice: Notice) {
+    adoptDisk()
     engine.markSeen(notice.id)
     save()
   }
 
   /// Stop timer from Siri, the Action button or a Control, in this process.
   func stopFromIntent() -> Int {
-    let running = engine.running(now: now)
+    adoptDisk()
+    // Never a timer the user may not stop.
+    let running = engine.running(now: now).filter(\.canStop)
     if running.count == 1 { stop(running[0]) } else if !running.isEmpty { stopAll(running) }
     return running.count
   }
@@ -203,18 +261,31 @@ final class WatchStore: ObservableObject {
     // At commit (≤ 150 ms), before anything else.
     haptic(kind)
     save()
-    if let q, engine.toSend().contains(where: { $0.id == q.id }) { transport?.send(q) }
+    if let q, engine.toSend().contains(where: { $0.id == q.id }), transport?.send(q) == true {
+      engine.handedOff(q.id, now: now)
+      save()
+    }
     refreshSideEffects()
   }
 
   private func save() {
-    if persist { WatchFiles.saveLocal(engine.local) }
+    guard persist, let data = try? JSONEncoder().encode(engine.local), data != savedLocal else { return }
+    WatchFiles.write(data, to: WatchFiles.localURL)
+    savedLocal = data
   }
 
   /// The complications, Still on it? and the notices, after any change.
   func refreshSideEffects() {
     let t = now
-    if persist, WatchFiles.saveFace(engine.faceTimeline(now: t)) { reloadFaces() }
+    adoptDisk()
+    // The complications' reload budget is small: only when what they draw
+    // changed, never for the moment it was worked out.
+    let face = engine.faceTimeline(now: t)
+    if face.drawn != drawnFace {
+      drawnFace = face.drawn
+      if persist { WatchFiles.saveFace(face) }
+      reloadFaces()
+    }
     guard let notifier else { return }
     notifier.scheduleStillOnIt(engine: engine, now: t)
     for n in engine.local.notices where !n.posted {

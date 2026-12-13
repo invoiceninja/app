@@ -42,11 +42,13 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     link.onState = { [weak store] in store?.receive(stateJSON: $0) }
     link.onReply = { [weak store] in store?.receive(replyJSON: $0) }
     link.onReachability = { [weak store] in store?.reachabilityChanged() }
+    link.onSendFailed = { [weak store] in store?.sendFailed($0) }
     if !fixtureRun { WatchNotifier.shared.install(words: store.engine.words) }
     WatchNotifier.shared.onAction = { [weak store] action, ref in
       guard let store else { return }
       let t = store.engine.running(now: store.now).first { $0.ref.same(ref) }
-      guard let t else { return }
+      // Never for a timer the user may not stop (as the app's Stop).
+      guard let t, t.canStop || action != WatchNotifier.stopNowAction else { return }
       switch action {
       case WatchNotifier.stopNowAction: store.stop(t)
       case WatchNotifier.keepGoingAction: store.keepGoing(t)
@@ -91,9 +93,12 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
     finishWhenDelivered(attempt: 0)
   }
 
+  /// Kept open until the session has activated and delivered everything
+  /// pending, for at most 15 s.
   private func finishWhenDelivered(attempt: Int) {
     guard !pending.isEmpty else { return }
-    if WatchLink.shared.hasContentPending && attempt < 20 {
+    let link = WatchLink.shared
+    if (!link.activated || link.hasContentPending) && attempt < 30 {
       DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { self.finishWhenDelivered(attempt: attempt + 1) }
       return
     }

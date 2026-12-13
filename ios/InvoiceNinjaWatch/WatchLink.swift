@@ -5,7 +5,11 @@ import WatchConnectivity
 /// without WatchConnectivity.
 protocol WatchTransport: AnyObject {
   var reachable: Bool { get }
-  func send(_ command: QueuedCommand)
+  /// Hands [command] to WatchConnectivity; false when the session can't take
+  /// it yet (it stays unsent, and is sent on the next pass).
+  func send(_ command: QueuedCommand) -> Bool
+  /// The ids of the commands WatchConnectivity still holds as transfers.
+  func outstandingIds() -> Set<String>
   func look()
 }
 
@@ -24,6 +28,8 @@ final class WatchLink: NSObject, WCSessionDelegate, WatchTransport {
   @MainActor var onState: ((String) -> Void)?
   @MainActor var onReply: ((String) -> Void)?
   @MainActor var onReachability: (() -> Void)?
+  /// A transfer WatchConnectivity gave up on: the command's id.
+  @MainActor var onSendFailed: ((String) -> Void)?
 
   private var session: WCSession? { WCSession.isSupported() ? WCSession.default : nil }
 
@@ -45,8 +51,8 @@ final class WatchLink: NSObject, WCSessionDelegate, WatchTransport {
   /// missed it (it arrived before activation finished).
   var receivedState: String? { session?.receivedApplicationContext["watchState"] as? String }
 
-  func send(_ command: QueuedCommand) {
-    guard let session, activated else { return }
+  func send(_ command: QueuedCommand) -> Bool {
+    guard let session, activated else { return false }
     if session.isReachable {
       session.sendMessage(
         command.message,
@@ -57,6 +63,20 @@ final class WatchLink: NSObject, WCSessionDelegate, WatchTransport {
     } else {
       transfer(command)
     }
+    return true
+  }
+
+  func outstandingIds() -> Set<String> {
+    guard let session, activated else { return [] }
+    return Set(session.outstandingUserInfoTransfers.compactMap { Self.id(of: $0.userInfo) })
+  }
+
+  /// The id inside a `["command": json]` dictionary.
+  private static func id(of info: [String: Any]) -> String? {
+    guard let text = info["command"] as? String,
+      let json = (try? JSONSerialization.jsonObject(with: Data(text.utf8))) as? [String: Any]
+    else { return nil }
+    return json["id"] as? String
   }
 
   /// Queued by the system; skipped when the same command is already queued.
@@ -121,6 +141,11 @@ final class WatchLink: NSObject, WCSessionDelegate, WatchTransport {
 
   func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
     handle(userInfo)
+  }
+
+  func session(_ session: WCSession, didFinish userInfoTransfer: WCSessionUserInfoTransfer, error: Error?) {
+    guard error != nil, let id = Self.id(of: userInfoTransfer.userInfo) else { return }
+    Task { @MainActor in self.onSendFailed?(id) }
   }
 
   func sessionReachabilityDidChange(_ session: WCSession) {
