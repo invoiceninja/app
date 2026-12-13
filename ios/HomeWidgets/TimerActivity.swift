@@ -634,28 +634,59 @@
     private static func scheduleReminder(_ state: TimerActivityState) {
       let center = UNUserNotificationCenter.current()
       center.removePendingNotificationRequests(withIdentifiers: [reminderId])
+      UserDefaults.standard.removeObject(forKey: leftToWatchKey)
       guard let row = state.running.first else { return }
-      // With a watch app installed the watch asks "Still on it?" itself: one
-      // owner per notification (docs/watch-apps.md, decision D11). The Live
-      // Activity still asks silently at its staleDate.
-      if WidgetFiles.readSnapshot().flatMap({ TimerSurface.parse(snapshot: $0) })?.watch == true {
+      let title = state.label("timer_still_on_it")
+      let body = TimerActivityText.since(row.since, state)
+      let fireAt = Date().addingTimeInterval(8 * 60 * 60)
+      // A watch app that has proven alive asks "Still on it?" itself: one
+      // owner per notification (docs/watch-apps.md, decision D11). Kept
+      // here, to be put back should the watch app go (`restoreReminder`).
+      // The Live Activity still asks silently at its staleDate.
+      let block = WidgetFiles.readSnapshot().flatMap { TimerSurface.parse(snapshot: $0) }
+      if WatchReminderPolicy.leaveToWatch(block: block, heardAt: WidgetFiles.watchHeardAt(), now: Date()) {
+        UserDefaults.standard.set(
+          ["fireAt": fireAt.timeIntervalSince1970, "title": title, "body": body], forKey: leftToWatchKey)
         return
       }
+      add(title: title, body: body, fireAt: fireAt)
+    }
+
+    private static func add(title: String, body: String, fireAt: Date) {
+      let center = UNUserNotificationCenter.current()
+      let wait = fireAt.timeIntervalSinceNow
+      guard wait > 1 else { return }
       center.getNotificationSettings { settings in
         guard
           settings.authorizationStatus == .authorized
             || settings.authorizationStatus == .provisional
         else { return }
         let content = UNMutableNotificationContent()
-        content.title = state.label("timer_still_on_it")
-        content.body = TimerActivityText.since(row.since, state)
+        content.title = title
+        content.body = body
         content.threadIdentifier = "timer"
-        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: 8 * 60 * 60, repeats: false)
+        let trigger = UNTimeIntervalNotificationTrigger(timeInterval: wait, repeats: false)
         center.add(UNNotificationRequest(identifier: reminderId, content: content, trigger: trigger))
       }
     }
 
+    /// The watch app went (or stopped answering): the reminder left to it is
+    /// scheduled after all, for the moment it was due.
+    static func restoreReminder() {
+      guard
+        let kept = UserDefaults.standard.dictionary(forKey: leftToWatchKey),
+        let fireAt = (kept["fireAt"] as? Double).map(Date.init(timeIntervalSince1970:)),
+        let title = kept["title"] as? String, let body = kept["body"] as? String
+      else { return }
+      UserDefaults.standard.removeObject(forKey: leftToWatchKey)
+      add(title: title, body: body, fireAt: fireAt)
+    }
+
+    /// The reminder a watch app was trusted with (`scheduleReminder`).
+    private static let leftToWatchKey = "timerActivity.reminderLeftToWatch"
+
     private static func cancelReminder() {
+      UserDefaults.standard.removeObject(forKey: leftToWatchKey)
       UNUserNotificationCenter.current().removePendingNotificationRequests(withIdentifiers: [
         reminderId
       ])

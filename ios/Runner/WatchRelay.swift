@@ -111,6 +111,8 @@ final class WatchRelay: NSObject, WCSessionDelegate {
     replyHandler: @escaping ([String: Any]) -> Void
   ) {
     queue.async {
+      // Proof the watch app is alive (WatchReminderPolicy).
+      WidgetFiles.recordWatchHeard()
       if message["look"] as? Bool == true {
         let state = WidgetFiles.readWatchState().flatMap { String(data: $0, encoding: .utf8) }
         replyHandler(state.map { ["watchState": $0] } ?? [:])
@@ -123,6 +125,7 @@ final class WatchRelay: NSObject, WCSessionDelegate {
 
   func session(_ session: WCSession, didReceiveMessage message: [String: Any]) {
     queue.async {
+      WidgetFiles.recordWatchHeard()
       if message["look"] as? Bool == true {
         if let data = WidgetFiles.readWatchState() { self.send(data) }
         DispatchQueue.main.async { self.onLook?() }
@@ -135,12 +138,31 @@ final class WatchRelay: NSObject, WCSessionDelegate {
 
   func session(_ session: WCSession, didReceiveUserInfo userInfo: [String: Any] = [:]) {
     queue.async {
+      WidgetFiles.recordWatchHeard()
       let reply = self.accept(userInfo)
       session.transferUserInfo(["reply": self.replyText(reply)])
     }
   }
 
   // MARK: - Session life
+
+  /// The watch app's presence as last told to the app.
+  private static let installedKey = "watchRelay.installed"
+
+  /// Tells the app only when the watch app came or went — never on a plain
+  /// launch's activation, which would cost every iPhone user a widget fetch.
+  /// When it went, the 8-hour reminder left to it is scheduled after all.
+  private func noteInstalled() {
+    let now = isWatchAppInstalled
+    let defaults = UserDefaults.standard
+    let previous = defaults.object(forKey: Self.installedKey) as? Bool
+    defaults.set(now, forKey: Self.installedKey)
+    guard WatchRelayCore.installedChanged(previous: previous, now: now) else { return }
+    if !now, #available(iOS 17.0, *) {
+      TimerActivityController.restoreReminder()
+    }
+    DispatchQueue.main.async { self.onWatchChanged?() }
+  }
 
   func session(
     _ session: WCSession, activationDidCompleteWith activationState: WCSessionActivationState,
@@ -149,14 +171,14 @@ final class WatchRelay: NSObject, WCSessionDelegate {
     guard activationState == .activated else { return }
     queue.async {
       if let data = WidgetFiles.readWatchState() { self.send(data) }
+      self.noteInstalled()
     }
-    DispatchQueue.main.async { self.onWatchChanged?() }
   }
 
   /// Paired, unpaired, the watch app installed or removed: the app rebuilds
   /// with `timer.watch` changed.
   func sessionWatchStateDidChange(_ session: WCSession) {
-    DispatchQueue.main.async { self.onWatchChanged?() }
+    queue.async { self.noteInstalled() }
   }
 
   func sessionDidBecomeInactive(_ session: WCSession) {}
