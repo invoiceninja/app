@@ -594,4 +594,114 @@ void main() {
       }
     });
   });
+
+  group('From the booking or from now (watch apps, D4)', () {
+    final now = DateTime(2026, 9, 14, 8, 12);
+    final today = Date(2026, 9, 14);
+    final live = block(DateTime(2026, 9, 14, 8), const Duration(hours: 2));
+
+    test('From the booking keeps the booked start and runs it', () {
+      final plan = planTaskStart(
+        [live],
+        now: now,
+        dueDate: today,
+        claimFrom: TaskClaimFrom.booking,
+      );
+      expect(plan.outcome, TaskStartOutcome.claim);
+      expect(plan.entries.single.start, DateTime(2026, 9, 14, 8));
+      expect(plan.entries.single.stop, isNull);
+      expect(plan.claimed, live);
+      expect(timeLogProblem(plan.entries), isNull);
+    });
+
+    test('From now still moves the booked start to the tap', () {
+      final plan = planTaskStart([live], now: now, dueDate: today);
+      expect(plan.entries.single.start, now);
+    });
+
+    test('From the booking keeps earlier worked time before it', () {
+      final worked = block(DateTime(2026, 9, 14, 6), const Duration(hours: 1));
+      final plan = planTaskStart(
+        [worked, live],
+        now: now,
+        dueDate: today,
+        claimFrom: TaskClaimFrom.booking,
+      );
+      expect(plan.outcome, TaskStartOutcome.claim);
+      expect(plan.entries, [worked, live.copyWith(stop: null)]);
+    });
+
+    test('a booking that has not begun cannot run from its start', () {
+      final later = block(DateTime(2026, 9, 14, 14), const Duration(hours: 2));
+      final plan = planTaskStart(
+        [later],
+        now: now,
+        claimFrom: TaskClaimFrom.booking,
+      );
+      expect(plan.outcome, TaskStartOutcome.blocked);
+      expect(plan.entries, [later]);
+    });
+
+    test('a live booking offers both answers, From the booking first', () {
+      final choice = bookedStartChoice([live], now: now, dueDate: today);
+      expect(choice?.booking, live);
+      expect(choice?.answers, [TaskClaimFrom.booking, TaskClaimFrom.now]);
+    });
+
+    test('a booking later today has the one answer: now', () {
+      final later = block(DateTime(2026, 9, 14, 14), const Duration(hours: 2));
+      final choice = bookedStartChoice([later], now: now);
+      expect(choice?.answers, [TaskClaimFrom.now]);
+    });
+
+    test('nothing to ask for a plain start', () {
+      final worked = block(DateTime(2026, 9, 13, 9), const Duration(hours: 1));
+      expect(bookedStartChoice([worked], now: now), isNull);
+      expect(bookedStartChoice(const [], now: now), isNull);
+    });
+
+    test('the phone settles another day, a late booking and two bookings', () {
+      final tomorrow = block(
+        DateTime(2026, 9, 15, 9),
+        const Duration(hours: 1),
+      );
+      expect(bookedStartChoice([tomorrow], now: now), isNull);
+      final late = block(DateTime(2026, 9, 14, 6), const Duration(hours: 1));
+      expect(
+        bookedStartChoice(
+          [late],
+          now: now,
+          dueDate: today,
+          estimatedSeconds: 3600,
+        ),
+        isNull,
+      );
+      final second = block(DateTime(2026, 9, 14, 14), const Duration(hours: 1));
+      expect(
+        bookedStartChoice([live, second], now: now, dueDate: today),
+        isNull,
+      );
+    });
+
+    test('every answer offered is a log the server accepts', () {
+      final worked = block(DateTime(2026, 9, 14, 6), const Duration(hours: 1));
+      for (final log in [
+        [live],
+        [worked, live],
+        [block(DateTime(2026, 9, 14, 14), const Duration(hours: 2))],
+      ]) {
+        final choice = bookedStartChoice(log, now: now, dueDate: today)!;
+        for (final answer in choice.answers) {
+          final plan = planTaskStart(
+            log,
+            now: now,
+            dueDate: today,
+            claimFrom: answer,
+          );
+          expect(plan.outcome, TaskStartOutcome.claim, reason: '$answer');
+          expect(timeLogProblem(plan.entries), isNull, reason: '$answer');
+        }
+      }
+    });
+  });
 }

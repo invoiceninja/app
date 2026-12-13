@@ -24,3 +24,16 @@ invoiceninja/app#220: with 15-minute rounding, a timer stopped at 09:07 is store
 
 Tests: `test/domain/tasks/task_schedule_test.dart` (group "planTaskStart in the rounding tail"), `task_rounding_test.dart`, `task_repository_test.dart`, `task_edit_timer_card_test.dart`.
 
+
+## A live booking starts from the booking or from now
+
+**A booking whose window is open now is started with one of two answers: From the booking (`TaskClaimFrom.booking`: the booked entry keeps its start and bills the minutes since, 8:00 for a job reached at 8:12) or From now (`TaskClaimFrom.now`: its start moves to the tap, the long-standing claim); a booking later today has only From now, and the phone and the watch offer exactly the answers `bookedStartChoice` gives.**
+
+From the booking is new in the watch apps' design (`~/.claude/plans/watch-app-design/DESIGN.md`, D4), and Hillel's answer to its question was that the phone's own prompt offers the same choices, so the wrist and the phone agree. Before it, a live booking claimed in one tap and always moved the booked start to now, so the minutes between the booking's start and the tap were lost.
+
+- **One planner.** `planTaskStart(claimFrom:)` writes either answer; `bookedStartChoice` asks it for both and keeps only those it returns as a same-day `claim` checked against `timeLogProblem`. From the booking on a booking that hasn't begun is `blocked`: a running entry can't start in the future, and a running entry before an unfinished booking is the server's runningNotLast refusal, which is why a booking later today has the one answer.
+- **No question where there is no choice.** A plain start (`append`, `resume`) asks nothing; a booking on another day or a late one keeps its confirmation (`showConfirmStartScheduledDialog`); two bookings are still `blocked`. `bookedStartChoice` returns null for all of them, so the watch sends them to the phone.
+- **The phone asks only while the window is open.** `TaskActions._beginTimer` shows `showBookedStartDialog` (Cancel, From now, From the booking; the booking's span and what each bills) when `bookedStartChoice` offers two answers, and passes the pick to `TaskRepository.startTimer(claimFrom:)`. The toast names the start it kept (`booking_started_from_its_start`) and its Undo puts the booking back, as for every claim. The bulk toolbar and the menu bar never ask: bulk claims from now, the menu bar opens the task.
+- **A start answered elsewhere and applied later** (a watch's answer, applied as of its tap) names the booking it was offered (`startTimer(startAt:, bookedStart:)`): it claims that booking, the same day, or writes nothing. A plain start in its place would bill something the user didn't pick (docs/watch-apps.md).
+
+Tests: `test/domain/tasks/task_schedule_test.dart` (group "From the booking or from now"), `test/data/repositories/task_repository_test.dart` (group "a watch answer to a booking"), `test/ui/core/dialogs/booked_start_dialog_test.dart`.

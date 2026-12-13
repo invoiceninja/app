@@ -13,6 +13,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/tasks_api.dart';
 import 'package:admin/domain/sync/mutation.dart';
+import 'package:admin/domain/tasks/task_schedule.dart' show TaskClaimFrom;
 
 /// Task-specific repository behavior the base contract doesn't probe:
 /// the kanban invoiced-exclusion (B6) and the bulk `startTimer` op (B7).
@@ -480,6 +481,11 @@ void main() {
       d.millisecondsSinceEpoch ~/ 1000 * 1000,
     );
 
+    List<(int?, int?)> spans(List<TimeEntry> log) => [
+      for (final e in log)
+        (e.start?.millisecondsSinceEpoch, e.stop?.millisecondsSinceEpoch),
+    ];
+
     Future<int> queued() async => (await db.outboxDao.nextReady(
       companyId: 'co',
       now: 9999999999999,
@@ -591,6 +597,174 @@ void main() {
         );
       },
     );
+
+    // docs/watch-apps.md: a booked start answered on the wrist, applied as of
+    // the tap, and a wrist start taken back.
+    group('a watch answer to a booking', () {
+      final clock = DateTime(2026, 9, 14, 12);
+      final booking = TimeEntry(
+        start: DateTime(2026, 9, 14, 11, 30),
+        stop: DateTime(2026, 9, 14, 13, 30),
+      );
+      final tap = DateTime(2026, 9, 14, 11, 42);
+
+      Future<(TaskRepository, String)> booked() async {
+        final repo = TaskRepository(
+          db: db,
+          api: _FakeTasksApi(),
+          now: () => clock,
+        );
+        final id = (await repo.create(
+          companyId: 'co',
+          draft: task(
+            timeLog: [booking],
+          ).copyWith(dueDate: const Date(2026, 9, 14)),
+        )).entity.id;
+        return (repo, id);
+      }
+
+      test('From the booking runs it from its own start', () async {
+        final (repo, id) = await booked();
+        expect(
+          await repo.startTimer(
+            companyId: 'co',
+            taskId: id,
+            startAt: tap,
+            claimFrom: TaskClaimFrom.booking,
+            bookedStart: booking.start,
+          ),
+          TaskStartResult.claimed,
+        );
+        final after = await repo.watch(companyId: 'co', id: id).first;
+        expect(after!.isRunning, isTrue);
+        expect(
+          after.timeLog.single.start!.isAtSameMomentAs(booking.start!),
+          isTrue,
+        );
+      });
+
+      test('From now runs it from the tap', () async {
+        final (repo, id) = await booked();
+        expect(
+          await repo.startTimer(
+            companyId: 'co',
+            taskId: id,
+            startAt: tap,
+            bookedStart: booking.start,
+          ),
+          TaskStartResult.claimed,
+        );
+        final after = await repo.watch(companyId: 'co', id: id).first;
+        expect(after!.timeLog.single.start!.isAtSameMomentAs(tap), isTrue);
+      });
+
+      test('an answer to another booking, or with none named, writes '
+          'nothing', () async {
+        final (repo, id) = await booked();
+        expect(
+          await repo.startTimer(
+            companyId: 'co',
+            taskId: id,
+            startAt: tap,
+            bookedStart: DateTime(2026, 9, 14, 9),
+          ),
+          TaskStartResult.blocked,
+        );
+        expect(
+          await repo.startTimer(companyId: 'co', taskId: id, startAt: tap),
+          TaskStartResult.blocked,
+        );
+        final after = await repo.watch(companyId: 'co', id: id).first;
+        expect(spans(after!.timeLog), spans([booking]));
+      });
+
+      test('Cancel puts a claimed booking back as it was', () async {
+        final (repo, id) = await booked();
+        await repo.startTimer(
+          companyId: 'co',
+          taskId: id,
+          startAt: tap,
+          bookedStart: booking.start,
+        );
+        expect(
+          await repo.cancelStartedTimer(
+            companyId: 'co',
+            taskId: id,
+            runningSince: tap,
+            bookedStart: booking.start,
+            bookedEnd: booking.stop,
+          ),
+          TimerCancelResult.cancelled,
+        );
+        final after = await repo.watch(companyId: 'co', id: id).first;
+        expect(spans(after!.timeLog), spans([booking]));
+        expect(after.isRunning, isFalse);
+      });
+    });
+
+    test('Cancel removes the entry a wrist start made, only that one, and '
+        'compares to the second', () async {
+      final repo = makeRepo();
+      final earlier = TimeEntry(
+        start: secs(DateTime.now().subtract(const Duration(hours: 3))),
+        stop: secs(DateTime.now().subtract(const Duration(hours: 2))),
+      );
+      final since = secs(DateTime.now().subtract(const Duration(seconds: 8)));
+      final id = (await repo.create(
+        companyId: 'co',
+        draft: task(
+          timeLog: [
+            earlier,
+            TimeEntry(start: since, stop: null),
+          ],
+        ),
+      )).entity.id;
+      expect(
+        await repo.cancelStartedTimer(
+          companyId: 'co',
+          taskId: id,
+          runningSince: since.add(const Duration(seconds: 5)),
+        ),
+        TimerCancelResult.changedElsewhere,
+      );
+      expect(
+        await repo.cancelStartedTimer(
+          companyId: 'co',
+          taskId: id,
+          // The watch's tap time keeps its milliseconds; the log doesn't.
+          runningSince: since.add(const Duration(milliseconds: 420)),
+        ),
+        TimerCancelResult.cancelled,
+      );
+      final after = await repo.watch(companyId: 'co', id: id).first;
+      expect(spans(after!.timeLog), spans([earlier]));
+      expect(
+        await repo.cancelStartedTimer(
+          companyId: 'co',
+          taskId: id,
+          runningSince: since,
+        ),
+        TimerCancelResult.notRunning,
+      );
+    });
+
+    test('a Stop guarded by a tap time with milliseconds still stops the '
+        'session the server echoed in whole seconds', () async {
+      final repo = makeRepo();
+      final since = secs(DateTime.now().subtract(const Duration(minutes: 20)));
+      final id = (await repo.create(
+        companyId: 'co',
+        draft: task(timeLog: [TimeEntry(start: since, stop: null)]),
+      )).entity.id;
+      expect(
+        await repo.stopRunningTimer(
+          companyId: 'co',
+          taskId: id,
+          runningSince: since.add(const Duration(milliseconds: 730)),
+        ),
+        TimerStopResult.stopped,
+      );
+    });
 
     test("Undo Stop honours the caller's edit rule", () async {
       final (repo, id, start) = await stopped();
