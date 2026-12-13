@@ -254,6 +254,8 @@ void main() {
         '<h3>Three</h3>',
         '<h4>Four</h4>',
         '<pre><code>a<br>  b</code></pre>',
+        // Enter at the start of a code block: a blank first line.
+        '<pre><code><br>x</code></pre>',
         '<pre><code>&lt;div&gt; a &amp;&amp; b</code></pre>',
       ]) {
         expect(cycle(stored), stored);

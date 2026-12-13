@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A [MenuAnchor] that Android's **back** gesture closes, instead of navigating
@@ -98,6 +99,14 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
   }
 
   void _claim() {
+    // A menu whose focus stays on its child ([BackDismissibleMenuAnchor
+    // .childFocusNode]) never sees Esc: the anchor's own dismiss shortcut
+    // wraps only the anchor's subtree, and the focused child (a text editor)
+    // is not in it. So Esc is listened for directly while such a menu is open.
+    if (widget.childFocusNode != null && !_listeningForEscape) {
+      HardwareKeyboard.instance.addHandler(_onKey);
+      _listeningForEscape = true;
+    }
     if (_child != null) return;
     final root = _root;
     if (root == null) return;
@@ -107,10 +116,26 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
   }
 
   void _release() {
+    if (_listeningForEscape) {
+      HardwareKeyboard.instance.removeHandler(_onKey);
+      _listeningForEscape = false;
+    }
     // `removeCallback` is what un-registers us: the child forgets itself from
     // its parent once it has no callbacks left.
     _child?.removeCallback(_onBack);
     _child = null;
+  }
+
+  bool _listeningForEscape = false;
+
+  bool _onKey(KeyEvent event) {
+    if (event is! KeyDownEvent ||
+        event.logicalKey != LogicalKeyboardKey.escape ||
+        !_controller.isOpen) {
+      return false;
+    }
+    _controller.close();
+    return true;
   }
 
   Future<bool> _onBack() async {

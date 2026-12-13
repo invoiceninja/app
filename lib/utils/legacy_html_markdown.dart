@@ -28,8 +28,10 @@
 ///
 /// Code is taken out before anything else runs ([_protectCode]): a `<pre>`
 /// becomes a fenced code block holding its decoded text, and a fence already
-/// in the input is carried through untouched, so nothing in code is ever
-/// rewritten as markup.
+/// in the input keeps its body (its info string is dropped and its length
+/// recomputed), so nothing in code is ever rewritten as markup. A `<pre>`
+/// inside a blockquote or a heading comes out as a code block without its
+/// wrapper; the text survives.
 ///
 /// Known lossy edge, preferred over deleting the text: table cells flatten to
 /// paragraphs. **A table is no longer
@@ -656,6 +658,11 @@ String _protectCode(String input, List<String> code) {
     if (pre == null && fence == null) break;
     final usePre = fence == null || (pre != null && pre.start < fence.start);
     final match = usePre ? pre : fence;
+    if (usePre && _kPreKeepsMarkup.hasMatch(match!.group(1)!)) {
+      out.write(input.substring(cursor, match.end));
+      cursor = match.end;
+      continue;
+    }
     out.write(input.substring(cursor, match!.start));
     code.add(usePre ? _preText(match.group(1)!) : match.group(2)!);
     out.write('<pre data-in-code="${code.length - 1}"/>');
@@ -673,14 +680,27 @@ String _protectCode(String input, List<String> code) {
 String _preText(String inner) {
   var text = inner
       .replaceAll('\r\n', '\n')
+      // An HTML parser drops one *literal* newline straight after `<pre>`
+      // (and so after its `<code>`). Only that one: a `<br>` there is a blank
+      // first line the user typed (Enter at the start of a code block), and
+      // stripping after the conversion below lost it on every open.
+      .replaceFirstMapped(
+        RegExp(r'^(<code\b[^>]*>)?\n', caseSensitive: false),
+        (match) => match.group(1) ?? '',
+      )
       .replaceAll(RegExp(r'<br\s*/?>|</br\s*>', caseSensitive: false), '\n')
+      // Pasted code can wrap each line in a block; the line ends with it.
+      .replaceAll(RegExp(r'</(?:p|div|li)\s*>', caseSensitive: false), '\n')
       .replaceAll(kHtmlTagPattern, '');
   text = decodeHtmlEntities(text);
-  // An HTML parser drops one newline straight after `<pre>`, and a trailing
-  // one is padding: the editor's code block never ends in a line break.
-  if (text.startsWith('\n')) text = text.substring(1);
+  // A trailing break is padding: the editor's code block never ends in one.
   return text.replaceAll(RegExp(r'\n+$'), '');
 }
+
+/// A `<pre>` holding an image or a link is not left to [_protectCode]: code
+/// keeps only text, and the picture or the address would be gone without the
+/// field ever being shown as source. The tag loop folds it as it always did.
+final _kPreKeepsMarkup = RegExp(r'<(?:img|a)\b', caseSensitive: false);
 
 /// The code a placeholder tag from [_protectCode] stands for, or null when
 /// [tag] is not one of them.

@@ -488,6 +488,34 @@ void main() {
       );
     });
 
+    test('a typed blank first line survives; only the parser newline goes', () {
+      expect(
+        markdownFromLegacyHtml('<pre><code><br>x</code></pre>'),
+        '```\n\nx\n```',
+      );
+      expect(markdownFromLegacyHtml('<pre>\n\nx</pre>'), '```\n\nx\n```');
+    });
+
+    test('lines wrapped in blocks inside a <pre> stay lines', () {
+      expect(
+        markdownFromLegacyHtml('<pre><div>line1</div><div>line2</div></pre>'),
+        '```\nline1\nline2\n```',
+      );
+    });
+
+    test('a <pre> with an image or a link keeps them', () {
+      expect(
+        markdownFromLegacyHtml(
+          '<pre><img src="https://x.test/a.png" alt="a"></pre>',
+        ),
+        '![a](https://x.test/a.png)',
+      );
+      expect(
+        markdownFromLegacyHtml('<pre><a href="https://x.test">x</a></pre>'),
+        '[x](https://x.test)',
+      );
+    });
+
     test('an empty <pre> leaves nothing behind', () {
       expect(markdownFromLegacyHtml('<p>a</p><pre></pre><p>b</p>'), 'a\n\nb');
     });

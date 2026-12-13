@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -150,6 +151,25 @@ void main() {
     await tester.pump();
     await tester.pump();
     expect(controller.flush(), '<h3>One</h3>');
+  }, variant: desktop);
+
+  testWidgets('Esc closes the menu and leaves the editor as it was', (
+    tester,
+  ) async {
+    // The focus stays on the editor while the menu is open, so the anchor's
+    // own dismiss shortcut never sees the key.
+    final controller = await _pump(tester, '<p>One</p>');
+    await _startEditing(tester);
+    await tester.tap(_trigger('Paragraph'));
+    await tester.pump();
+    expect(find.byType(MenuItemButton), findsNWidgets(6));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(MenuItemButton), findsNothing);
+    expect(find.byType(SuperEditor), findsOneWidget);
+    expect(controller.flush(), '<p>One</p>');
   }, variant: desktop);
 
   testWidgets('a list item becomes a plain heading', (tester) async {
