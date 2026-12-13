@@ -928,7 +928,21 @@ void goEntityRecord(BuildContext context, EntityType type, String id) {
 /// referenced record's full-width view — editing is reached from the
 /// view's Edit button. `?view=full` is explicit so it survives the
 /// cross-entity hop (unlike [goEntity], which drops `view`).
+///
+/// Except a row's own Number in a list embedded in a record's tab: that link
+/// opens the record as the row does ([goEntityRecord]), in the slide-over
+/// panel over the list narrowed to the tab's rows. Beta feedback (2026-12-13):
+/// the number of an invoice on a client's Invoices tab opened a full-window
+/// card, where the old app showed the invoice beside the list. A link in the
+/// same tab to another entity (the invoice's recurring invoice) still opens
+/// full width.
 void goEntityFullDetail(BuildContext context, String basePath, String id) {
+  final rowType = EmbeddedListScope.rowTypeOf(context);
+  if (rowType != null &&
+      context.read<Services>().entityRegistry[rowType]?.routePath == basePath) {
+    goEntityRecord(context, rowType, id);
+    return;
+  }
   GoRouter.of(context).go('$basePath/$id?view=full');
 }
 

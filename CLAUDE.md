@@ -206,7 +206,7 @@ Token-based visual language.
 - **Keyboard shortcuts** (discoverability, the one focus node and its keepers, the `G`-leader table, one cap per glyph with the key's printed name) → `docs/keyboard.md`
 
 - **Task status colours resolve through `taskStatusColors`, never an inline parse of `TaskStatus.color`** — `''`, `#fff` and `#ffffff` all mean unset. → `docs/tasks-views.md`
-- **List rows and values: one destination per narrow row, a navigation action never reaches an edit screen, an em dash only in a labelled slot, KPI zeros and count-agnostic KPI layouts.** → `docs/row-actions-and-values.md`
+- **List rows and values: one destination per narrow row, a tab row's Number opens like the row, a navigation action never reaches an edit screen, an em dash only in a labelled slot, KPI zeros and count-agnostic KPI layouts.** → `docs/row-actions-and-values.md`
 
 - **Never ask `contacts.isNotEmpty` or `invitations.isNotEmpty`; ask `isBlank` / `hasSendHistory` per row** (invitation `key` + `can_sign`, server-typed emails, repeated names) → `docs/contacts-and-invitations.md`
 - **Record comments and activity rows** (card gaps, the comments card, the history strip, notes vs comments, Viewed pills, linked rows, the shared activity fetch, tones) → `docs/comments-and-activity.md`

@@ -52,6 +52,11 @@ class EmbeddedListScope extends InheritedWidget {
     return scope.standaloneIntent?.call();
   }
 
+  /// The rows' entity when [context] is inside an embedded list, else null.
+  /// No dependency, like [rowIntentOf].
+  static EntityType? rowTypeOf(BuildContext context) =>
+      context.getInheritedWidgetOfExactType<EmbeddedListScope>()?.entityType;
+
   @override
   bool updateShouldNotify(EmbeddedListScope oldWidget) => false;
 }
