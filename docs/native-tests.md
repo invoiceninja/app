@@ -145,7 +145,19 @@ nothing to name) into a cold process; then a snapshot made from `v1_timer.json` 
 around now, written into `no_backup/home_widgets` as the app's own (root, `chown`,
 `restorecon`), a `TICK` broadcast, and `dumpsys notification` must list id 7301; then the
 notification's own Stop for that timer, and 7302 (the stopped card) must follow. On API 36
-that is the Live Update's `ProgressStyle`. The files are removed after, so no later step reads
+that is the Live Update's `ProgressStyle`.
+
+That Stop is a shell broadcast, not the notification's PendingIntent, so no tap stands behind
+it and Android 12+ refuses the drain's foreground service from the background
+(`ForegroundServiceStartNotAllowedException`, logged as "Drain service not started"). The
+step checks that refusal's fallback (`TimerDrainService.start`): the command stays queued for
+the app's next run, the stopped card shows, nothing crashes. Then it makes the app exempt from
+battery optimization (`dumpsys deviceidle whitelist +pkg`), one of Android's documented
+exemptions, as a tap's PendingIntent is another, and the same Stop must start the drain and
+see it end. `aRefusedDrainKeepsTheStopQueuedForTheNextRun` (Robolectric) checks the fallback on
+the JVM: the command kept, the record `LATER`, the card still posted. A refused start leaves a
+service record behind that `dumpsys activity services` still lists, so the step force-stops
+before waiting on a drain. The files are removed after, so no later step reads
 a snapshot it didn't write. No step places a widget on a home screen: `cmd appwidget` can only
 grant binding, and a launcher's pin dialog is not something to drive in CI; the drawing is
 `WidgetRenderTest`'s.

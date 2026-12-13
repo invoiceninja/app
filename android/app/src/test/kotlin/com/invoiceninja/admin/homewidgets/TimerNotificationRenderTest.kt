@@ -3,7 +3,9 @@ package com.invoiceninja.admin.homewidgets
 import android.app.Application
 import android.app.Notification
 import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
@@ -200,6 +202,36 @@ class TimerNotificationRenderTest {
     settle()
     assertTrue("nothing queued: ${WidgetStore.commands(context)}", WidgetStore.commands(context).isEmpty())
     assertNotNull("still running", running())
+  }
+
+  /**
+   * A Stop's drain refused by Android (a background start it didn't allow:
+   * `ForegroundServiceStartNotAllowedException` on 12+, `IllegalStateException`
+   * before) must lose nothing: the command stays queued for the app's next
+   * run, the stopped card says so (LATER, not "Syncing" for ever), and
+   * nothing is thrown.
+   */
+  @Test
+  fun aRefusedDrainKeepsTheStopQueuedForTheNextRun() {
+    write(timer("t1"))
+    TimerNotifications.update(context)
+    val sent = TimerActions.stop(context, listOf(TimerBlock.timer(timer("t1"))!!), now)
+    assertTrue("a Stop for the active company asks for a drain", sent)
+    val refusing =
+        object : ContextWrapper(context) {
+          override fun startForegroundService(service: Intent): ComponentName? =
+              throw IllegalStateException("startForegroundService() not allowed")
+        }
+    TimerDrainService.start(refusing)
+    settle()
+    val commands = WidgetStore.commands(context)
+    assertEquals("the Stop is still queued", 1, commands.size)
+    assertEquals("stop", JSONObject(commands.single()["json"]!!).getString("kind"))
+    assertEquals(
+        listOf(TimerNotificationState.Phase.LATER),
+        WidgetStore.readTimerState(context).stops.map { it.phase })
+    assertNotNull("the stopped card stays", stopped())
+    assertNull("its session is hidden as stopped", running())
   }
 
   @Test

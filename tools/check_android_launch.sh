@@ -612,21 +612,57 @@ PY
         fail "the running timer notification was not posted from the snapshot (notifications.txt)"
       ok "the running timer notification was posted from the snapshot alone"
 
-      # Its Stop, for that timer: the session is queued as stopped and the
-      # stopped card replaces the running one; the drain it starts is the
-      # one step 3 checks, so it is only waited out here.
+      # Its Stop, for that timer, as a bare broadcast. A real tap sends the
+      # notification's PendingIntent, which lets the drain's foreground service
+      # start from the background; a shell broadcast doesn't, so Android 12+
+      # refuses it, and this checks the fallback (TimerDrainService.start): the
+      # Stop stays queued for the app's next run, the stopped card shows, and
+      # nothing crashes.
       # Only what names the session: no space or quote to survive the shell.
       timers="$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["timer"]["timers"][0]; print(json.dumps([{k: t[k] for k in ("companyId","taskId","runningSince")}], separators=(",",":")))' "$out/snapshot.json")"
-      said="$(sh_ "am broadcast -f 32 -n $receiver -a $pkg.timer.STOP --es timers '$timers'")"
+      stop="am broadcast -f 32 -n $receiver -a $pkg.timer.STOP --es timers '$timers'"
+      mark="$(lines)"
+      said="$(sh_ "$stop")"
       grep -q 'Broadcast completed' <<<"$said" || fail "notification Stop: am said: $said"
       sleep 4
       crashes 'notification Stop'
       sh_ dumpsys notification --noredact >"$out/notifications-stopped.txt"
       grep -qE "pkg=$pkg_re .*id=7302|id=7302 .*pkg=$pkg_re|$pkg_re\|7302\|" "$out/notifications-stopped.txt" ||
         fail "the stopped card was not posted after the notification's Stop (notifications-stopped.txt)"
-      if has TimerDrainService; then await_drain_end 'notification Stop' >/dev/null; fi
+      sh_ "ls $data/commands" | grep -E '\.json$' >/dev/null ||
+        fail "notification Stop: no command was queued"
+      if logged_since "$mark" 'TimerDrainService: Drain service not started'; then
+        ok "a Stop whose drain Android refused stayed queued for the next run, under the stopped card"
+      elif has TimerDrainService; then
+        await_drain_end 'notification Stop' >/dev/null
+        ok "the notification's Stop queued the session, posted the stopped card and drained"
+      fi
       crashes 'notification Stop drain'
-      ok "the notification's Stop queued the session and posted the stopped card"
+
+      # The drain such a Stop starts when Android allows it: with the app
+      # exempt from battery optimization (one of Android's documented
+      # exemptions, as a notification tap's PendingIntent is another) the same
+      # broadcast must start the drain, which ends well inside its budget.
+      # After a force-stop: a refused start leaves a service record behind.
+      if has TimerDrainService; then
+        sh_ am force-stop "$pkg" >/dev/null
+        sh_ "rm -rf $data/commands $data/timer_notification.json" >/dev/null
+        sh_ "am broadcast -f 32 -n $receiver -a $pkg.timer.TICK" >/dev/null
+        sleep 3
+        sh_ dumpsys deviceidle whitelist "+$pkg" >/dev/null
+        mark="$(lines)"
+        said="$(sh_ "$stop")"
+        grep -q 'Broadcast completed' <<<"$said" || fail "exempt Stop: am said: $said"
+        waited="$(await_drain_end 'exempt Stop')"
+        read -r ran seen <<<"$waited"
+        sh_ dumpsys deviceidle whitelist "-$pkg" >/dev/null
+        crashes 'exempt Stop'
+        drain_refused 'exempt Stop' "$mark"
+        [ "$seen" = 1 ] || fail "exempt Stop: the drain service was never seen running"
+        [ "$ran" -lt "$boot_budget" ] ||
+          fail "exempt Stop: the drain ran ${ran} s, its boot budget: Dart never answered"
+        ok "with the app exempt, the notification's Stop started the drain, which ended in ${ran} s"
+      fi
     else
       warn "skipped the timer notification: the snapshot could not be written as the app's"
     fi
