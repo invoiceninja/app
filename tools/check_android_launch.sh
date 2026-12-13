@@ -14,6 +14,9 @@
 #      drain service it starts, each into a cold process with no UI.
 #   4. A normal launch after that, then a launch while a drain is booting
 #      Dart (the activity adopts the drain's engine).
+#   4b. Each widget provider's update, the rollover and the widget's Stop
+#      into a cold process, then the running timer notification posted from a
+#      snapshot alone, and its Stop (docs/native-tests.md).
 # Every step fails on a crash (Java, native, ANR), an R8 symptom in the app's
 # own log lines, a dead process, or a screen the app never drew on. Steps whose
 # components a build doesn't have (main before the Android Live Update) are
@@ -34,6 +37,8 @@ pkg_re='com\.invoiceninja\.admin'
 activity="$pkg/.MainActivity"
 receiver="$pkg/.homewidgets.TimerActionReceiver"
 drain="$pkg/.homewidgets.TimerDrainService"
+# The golden snapshots the Dart builder writes (docs/home-screen-widgets.md).
+fixtures="$(cd "$(dirname "$0")/.." && pwd)/test/fixtures/home_widgets"
 # TimerDrainService.BOOT_BUDGET_MS: a drain still running this long never
 # heard back from Dart.
 boot_budget=40
@@ -407,6 +412,97 @@ if [ "$drain_ran" = 1 ]; then
   fi
   drew 'adopt' 06-adopted
   ok "opened during a drain: the activity adopted the drain's engine and drew, same process"
+fi
+
+# --- 4b. the home-screen widgets and the timer notification, from the files --
+
+# docs/native-tests.md. Robolectric draws every widget and notification on the
+# JVM; this runs their release code under R8 on a real Android: each widget
+# provider's update and the rollover into a cold process, then the running
+# timer notification posted from a snapshot written where the app writes it,
+# and its Stop. Needs root (none of it is exported, and the files are the
+# app's own); a build without the components skips it.
+if ! has SnapshotWidgetProvider; then
+  note "skipped the widgets: this build has none"
+elif [ "$rooted" != 1 ]; then
+  warn "skipped the widgets and the notification: no adb root, and they are not exported"
+else
+  for provider in SnapshotWidgetProvider AttentionWidgetProvider TimerWidgetProvider; do
+    sh_ am force-stop "$pkg" >/dev/null
+    sleep 1
+    said="$(sh_ "am broadcast -f 32 -n $pkg/.homewidgets.$provider -a android.appwidget.action.APPWIDGET_UPDATE --eia appWidgetIds 1")"
+    grep -q 'Broadcast completed' <<<"$said" || fail "$provider update: am said: $said"
+    sleep 3
+    crashes "$provider update"
+  done
+  said="$(sh_ "am broadcast -f 32 -n $pkg/.homewidgets.WidgetRolloverReceiver -a $pkg.homewidgets.ROLLOVER")"
+  grep -q 'Broadcast completed' <<<"$said" || fail "rollover: am said: $said"
+  # The widget's Stop with nothing to name: dropped, never a crash.
+  said="$(sh_ "am broadcast -f 32 -n $pkg/.homewidgets.WidgetCommandReceiver -a $pkg.homewidgets.STOP")"
+  grep -q 'Broadcast completed' <<<"$said" || fail "widget Stop: am said: $said"
+  sleep 3
+  crashes 'widget updates'
+  ok "each widget provider, the rollover and the widget's Stop ran under R8 with no crash"
+
+  if has TimerActionReceiver && command -v python3 >/dev/null; then
+    # A signed-in snapshot with one timer running for ten minutes, from the
+    # golden fixture, written where WidgetStore reads it, as the app's own.
+    sh_ am force-stop "$pkg" >/dev/null
+    data="/data/data/$pkg/no_backup/home_widgets"
+    now_ms="$(($(date +%s) * 1000))"
+    python3 - "$fixtures/v1_timer.json" "$now_ms" >"$out/snapshot.json" <<'PY'
+import json, sys, time
+snapshot = json.load(open(sys.argv[1]))
+now = int(sys.argv[2])
+snapshot["writtenAt"] = now - 60_000
+block = snapshot["timer"]
+block["day"] = block["lastStartDay"] = time.strftime("%Y-%m-%d")
+block["todayStart"] = now - 600_000
+block["timers"] = block["timers"][:1]
+block["runningCount"] = 1
+timer = block["timers"][0]
+timer["runningSince"] = now - 600_000
+timer["stillOnItAt"] = now + 6 * 3_600_000
+snapshot["activeCompanyId"] = timer["companyId"]
+print(json.dumps(snapshot))
+PY
+    owner="$(sh_ stat -c %u "/data/data/$pkg")"
+    if adb push "$out/snapshot.json" /data/local/tmp/ninja-snapshot.json >/dev/null 2>&1 &&
+      [ -n "$owner" ] &&
+      sh_ "mkdir -p $data && cp /data/local/tmp/ninja-snapshot.json $data/snapshot.json && chown -R $owner:$owner /data/data/$pkg/no_backup && chmod -R u+rwX /data/data/$pkg/no_backup && restorecon -R /data/data/$pkg/no_backup && echo written" | grep written >/dev/null; then
+      mark="$(lines)"
+      said="$(sh_ "am broadcast -f 32 -n $receiver -a $pkg.timer.TICK")"
+      grep -q 'Broadcast completed' <<<"$said" || fail "notification tick: am said: $said"
+      sleep 4
+      crashes 'notification from the snapshot'
+      sh_ dumpsys notification --noredact >"$out/notifications.txt"
+      grep -qE "pkg=$pkg_re .*id=7301|id=7301 .*pkg=$pkg_re|$pkg_re\|7301\|" "$out/notifications.txt" ||
+        fail "the running timer notification was not posted from the snapshot (notifications.txt)"
+      ok "the running timer notification was posted from the snapshot alone"
+
+      # Its Stop, for that timer: the session is queued as stopped and the
+      # stopped card replaces the running one; the drain it starts is the
+      # one step 3 checks, so it is only waited out here.
+      # Only what names the session: no space or quote to survive the shell.
+      timers="$(python3 -c 'import json,sys; t=json.load(open(sys.argv[1]))["timer"]["timers"][0]; print(json.dumps([{k: t[k] for k in ("companyId","taskId","runningSince")}], separators=(",",":")))' "$out/snapshot.json")"
+      said="$(sh_ "am broadcast -f 32 -n $receiver -a $pkg.timer.STOP --es timers '$timers'")"
+      grep -q 'Broadcast completed' <<<"$said" || fail "notification Stop: am said: $said"
+      sleep 4
+      crashes 'notification Stop'
+      sh_ dumpsys notification --noredact >"$out/notifications-stopped.txt"
+      grep -qE "pkg=$pkg_re .*id=7302|id=7302 .*pkg=$pkg_re|$pkg_re\|7302\|" "$out/notifications-stopped.txt" ||
+        fail "the stopped card was not posted after the notification's Stop (notifications-stopped.txt)"
+      if has TimerDrainService; then await_drain_end 'notification Stop' >/dev/null; fi
+      crashes 'notification Stop drain'
+      ok "the notification's Stop queued the session and posted the stopped card"
+    else
+      warn "skipped the timer notification: the snapshot could not be written as the app's"
+    fi
+    # Gone again, so nothing after this step reads a snapshot it didn't write.
+    sh_ am force-stop "$pkg" >/dev/null
+    sh_ "rm -rf $data /data/local/tmp/ninja-snapshot.json" >/dev/null
+    sh_ cmd notification cancel_all "$pkg" >/dev/null 2>&1 || true
+  fi
 fi
 
 # --- 5. the system's own record of how the process ended ---------------------

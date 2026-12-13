@@ -60,7 +60,7 @@ Plus two non-negotiables carried from admin-portal:
 | Setup: entitlements, dev login, Google Sign-In IDs, app icons | `docs/setup.md` |
 | Release builds, Sentry DSN, iOS archive, F-Droid, stores | `docs/setup.md` § Release builds with Sentry · `docs/fdroid.md` · `docs/store-deployment-setup.md` |
 | Release notes, What's New, the first-run Welcome / setup | § Release Notes · `docs/release-notes.md` · `docs/whats-new-dialog.md` · `docs/first-run-welcome.md` |
-| CI workflows, perf benchmarks, integration tests | `.github/workflows/_test.yaml` · `docs/performance-tracking.md` · `docs/integration-tests.md` |
+| CI workflows, perf benchmarks, integration tests, native (Swift / Kotlin / C++) tests | `.github/workflows/_test.yaml` · `docs/performance-tracking.md` · `docs/integration-tests.md` · `docs/native-tests.md` |
 | Server-side filter gaps / required API changes | `BACKEND.md` |
 | A runtime error or a stale outbox row | § Diagnostics log · `docs/diagnostics.md` |
 | Desktop window state, the title bar, its drawn buttons | `docs/desktop-window-state.md` |
@@ -566,6 +566,7 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 
 - **CI runs only `app_smoke_test.dart`, on headless Chrome, and it blocks — never re-add `continue-on-error`; the macOS suite (incl. `demo/*`) is local-only, via `tools/run_integration_local.sh` (no Metal on hosted runners).** → `docs/integration-tests.md`
 - **CI launches the store release APK on API 34 and 36 emulators (`android-smoke`) and fails on any crash, ANR, R8 symptom or blank screen; a new way the Android app starts (a service, a receiver, a launch argument) gets a step in `tools/check_android_launch.sh`.** → `docs/android-launch-smoke.md`
+- **Native logic gets a native unit test that CI runs on its own platform — Swift in `native_tests/apple` (it compiles the shipping files through symlinks, one per `ios/HomeWidgets` file), Kotlin in `android/app/src/test` (Robolectric for anything drawn or posted), C++ runner logic in headers `native_tests/cpp` includes — and anything native code reads from the snapshot or Dart is bounded before it is used.** → `docs/native-tests.md`
 
 ## Diagnostics log
 
