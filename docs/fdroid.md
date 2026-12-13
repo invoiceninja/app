@@ -112,6 +112,12 @@ pub-level checks can't see a Gradle artifact, so three others do:
   `play-services-wearable` line in any other `build.gradle*`, a `com.google.android.gms` name in the
   app module's Kotlin, an `android/` folder in the twin, or a prepare script that stops
   deleting (or snapshotting) it.
+- **The Wear OS app (`wear/`) is its own Gradle build** on the Data Layer (`play-services-wearable`),
+  never included by `android/settings.gradle.kts`, so the phone APK, its AAB and the F-Droid build
+  are what they were. `prepare_foss.sh` deletes `wear/` beside the plugin (step 4; the snapshot
+  carries it back without its Gradle caches), CI's `build-android-foss` fails if it survived, and
+  `store_sdk_boundary_test` fails if the phone build ever includes it or the script stops deleting
+  it. The F-Droid listing has no watch app (`docs/watch-apps.md`).
 
 The lint test compares the two packages' public declarations. CI's `build-android-foss` job
 compiles the app against the twin.

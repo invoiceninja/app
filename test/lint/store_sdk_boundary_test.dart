@@ -311,12 +311,23 @@ void main() {
   group('ML Kit stays in the store package\'s Android plugin', () {
     test('no other Gradle file names it', () {
       final offenders = <String>[];
-      for (final dir in ['android', 'packages']) {
+      for (final dir in ['android', 'packages', 'wear']) {
+        if (!Directory(dir).existsSync()) continue;
         for (final f in Directory(dir).listSync(recursive: true)) {
           if (f is! File) continue;
           final name = f.uri.pathSegments.last;
           if (!name.startsWith('build.gradle')) continue;
           if (f.path.startsWith('packages/store_services/android/')) continue;
+          // The Wear OS app's own build needs the Data Layer, and nothing
+          // else: no ML Kit, no code scanner (checked below).
+          if (f.path.startsWith('wear/')) {
+            final text = f.readAsStringSync();
+            if (text.contains('com.google.mlkit') ||
+                text.contains('play-services-code-scanner')) {
+              offenders.add(f.path);
+            }
+            continue;
+          }
           final text = f.readAsStringSync();
           if (text.contains('com.google.mlkit') ||
               text.contains('play-services-code-scanner') ||
@@ -354,6 +365,30 @@ void main() {
       expect(
         File('packages/store_services_foss/pubspec.yaml').readAsStringSync(),
         isNot(contains('plugin:')),
+      );
+    });
+
+    // The Wear OS app (docs/watch-apps.md) is a store-only build on the
+    // Data Layer: never part of the phone's Gradle build, which the F-Droid
+    // build is, and deleted before F-Droid's scan like the plugin.
+    test('the Wear OS app is its own build, store only', () {
+      expect(
+        File('android/settings.gradle.kts').readAsStringSync(),
+        isNot(contains('wear')),
+        reason: 'the phone build (and so the F-Droid one) never includes it',
+      );
+      expect(
+        File('wear/build.gradle.kts').readAsStringSync(),
+        contains('play-services-wearable'),
+      );
+      final script = File('tools/prepare_foss.sh').readAsStringSync();
+      expect(script, contains('rm -rf wear'));
+      expect(
+        RegExp(
+          r'store_files\(\)[\s\S]*?packages/store_services/android wear',
+        ).hasMatch(script),
+        isTrue,
+        reason: 'the --restore snapshot must carry the deleted Wear app',
       );
     });
 

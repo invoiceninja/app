@@ -33,7 +33,9 @@
 #      the committed lock of the FOSS graph, then fail if a non-free package is
 #      in it, or if any package is pinned differently from the store build's lock.
 #   4. Delete packages/store_services/android — the store package's ML Kit
-#      plugin, whose build.gradle F-Droid's scan would read (docs/fdroid.md).
+#      plugin, whose build.gradle F-Droid's scan would read (docs/fdroid.md) —
+#      and wear/, the Wear OS app, a store-only build on Play services'
+#      Data Layer (docs/watch-apps.md).
 #
 # Needs network for the sqlite3mc download and pub get — run it where F-Droid
 # runs `prebuild` — except with --offline, which needs none. Set FLUTTER to the SDK's flutter binary if it isn't on PATH.
@@ -152,9 +154,10 @@ sqlite3mc_present() {
 
 store_files() {
   local f
-  # The store package's Android plugin (ML Kit) — step 4 deletes it, so the
-  # snapshot carries it back, uncommitted edits included.
-  for f in pubspec.yaml pubspec.lock packages/store_services/android \
+  # The store package's Android plugin (ML Kit) and the Wear OS app — step 4
+  # deletes them, so the snapshot carries them back, uncommitted edits
+  # included.
+  for f in pubspec.yaml pubspec.lock packages/store_services/android wear \
     macos/Flutter/GeneratedPluginRegistrant.swift \
     {linux,windows}/flutter/generated_plugin_registrant.{cc,h} \
     {linux,windows}/flutter/generated_plugins.cmake \
@@ -169,7 +172,7 @@ if [[ "${1:-}" == "--restore" ]]; then
   if [[ ! -f "$BACKUP" ]]; then
     echo "No $BACKUP — nothing to restore (was .dart_tool cleaned?)." >&2
     echo "Recover with: rm -f pubspec_overrides.yaml && git checkout -- \\" >&2
-    echo "  pubspec.yaml pubspec.lock packages/store_services/android \\" >&2
+    echo "  pubspec.yaml pubspec.lock packages/store_services/android wear \\" >&2
     echo "  && $FLUTTER pub get" >&2
     exit 1
   fi
@@ -223,7 +226,8 @@ fi
 if ! is_prepared; then
   mkdir -p .dart_tool
   # shellcheck disable=SC2046
-  tar -cf "$BACKUP" $(store_files)
+  # Not the Wear app's Gradle caches: rebuilt, never restored.
+  tar -cf "$BACKUP" --exclude=wear/.gradle --exclude=wear/.kotlin --exclude=wear/build $(store_files)
 fi
 
 # 1. The FOSS twin of store_services.
@@ -302,5 +306,8 @@ if $WEB; then
 fi
 rm -rf packages/store_services/android
 echo "Removed packages/store_services/android (ML Kit) from the FOSS tree."
+# The Wear OS app links Play services' Wearable Data Layer: store only.
+rm -rf wear
+echo "Removed wear/ (the Wear OS app, Play services) from the FOSS tree."
 
 echo "FOSS build prepared. Next: $FLUTTER build apk --release"
