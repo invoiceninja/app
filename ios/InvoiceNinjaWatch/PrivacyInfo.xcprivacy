@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The Apple Watch app's own privacy manifest: Apple checks each binary in
+     the app against the manifests in its own bundle. Nothing is collected or
+     tracked: the watch shows what the iPhone app sends it and sends back only
+     timer commands, to the paired iPhone, never to a server. It calls no
+     required-reason API (its state is files in its App Group; no
+     UserDefaults, no file timestamps, no boot time, no disk space) —
+     ios_privacy_manifest_test checks that against its Swift. Keep in step
+     with ios/Runner/PrivacyInfo.xcprivacy (docs/going-live.md). -->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array/>
+</dict>
+</plist>

@@ -1,0 +1,6 @@
+// The Apple Watch app's base configuration (docs/watch-apps.md).
+//
+// Only here for FLUTTER_BUILD_NAME / FLUTTER_BUILD_NUMBER, which Info.plist
+// uses so the watch app's version always matches the iPhone app's (App Store
+// validation rejects a mismatch) — the same reason as HomeWidgets.xcconfig.
+#include? "../Flutter/Generated.xcconfig"

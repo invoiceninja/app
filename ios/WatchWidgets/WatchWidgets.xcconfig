@@ -1,0 +1,5 @@
+// The Apple Watch complications' base configuration (docs/watch-apps.md).
+//
+// Only here for FLUTTER_BUILD_NAME / FLUTTER_BUILD_NUMBER: the extension's
+// version must match the watch app's and the iPhone app's.
+#include? "../Flutter/Generated.xcconfig"
