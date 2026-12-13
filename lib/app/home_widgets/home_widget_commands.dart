@@ -358,6 +358,13 @@ class HomeWidgetCommands {
         final results = [..._passResults];
         _passResults.clear();
         _drainResults.addAll(results);
+        // Only a drain (Android) takes them: elsewhere the newest few wait.
+        if (_drainResults.length > kWatchResultsKept) {
+          _drainResults.removeRange(
+            0,
+            _drainResults.length - kWatchResultsKept,
+          );
+        }
         try {
           await recordWatchResults?.call(results);
         } catch (e, st) {

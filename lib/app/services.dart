@@ -3160,13 +3160,16 @@ class Services implements SidebarBadgeContext {
         // The watch apps' projection (docs/watch-apps.md).
         watch: WatchStateSources(
           results: _LateListenable(() => services.timerWatchResults),
-          recordOffers: (block) => services.timerWatchOffers.set(
-            recordWatchOffers(
-              parseWatchOffers(services.timerWatchOffers.value),
+          recordOffers: (block) async {
+            final was = services.timerWatchOffers.value;
+            final next = recordWatchOffers(
+              parseWatchOffers(was),
               block,
               DateTime.now(),
-            ),
-          ),
+            );
+            // Most rebuilds offer what was offered: no write then.
+            if (next != was) await services.timerWatchOffers.set(next);
+          },
           unsentTaskKeys: () async {
             final companyId = auth.session.value?.currentCompanyId;
             if (companyId == null) return const <String>{};
