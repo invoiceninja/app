@@ -100,6 +100,9 @@ interface WristCallbacks {
   fun pickEndTime(stopped: StoppedView, item: StoppedItem)
 
   fun booked(task: RecentTask, from: TimerView?)
+
+  /** The in-app Not recorded notices were read (notifications off). */
+  fun noticesSeen(actionIds: Set<String>)
 }
 
 /** Everything a root screen draws from. */
@@ -152,6 +155,7 @@ fun RootScreen(frame: Frame, on: WristCallbacks) {
     is WristState.Ready ->
         when {
           !frame.firstRunDone -> FirstRunScreen(on)
+          state.notices.isNotEmpty() -> NoticeScreen(state, on)
           state.stillOnIt(frame.now) != null -> StillOnItScreen(frame, state, state.stillOnIt(frame.now)!!, on)
           state.running.size == 1 -> RunningScreen(frame, state, state.running.single(), on)
           state.running.size > 1 -> SeveralScreen(frame, state, on)
@@ -165,6 +169,28 @@ fun Message(look: Look, title: String, body: String?, edge: Edge?) {
   EdgeScreen(edge = edge) {
     item { MessageBody(look, title, body, animate = true) }
     if (edge != null) edgeRoom()
+  }
+}
+
+/**
+ * A refused command the watch couldn't post as a notification (notifications
+ * off): said in the app instead, until it is read.
+ */
+@Composable
+fun NoticeScreen(state: WristState.Ready, on: WristCallbacks) {
+  val context = LocalContext.current
+  val texts = remember(state.words) { Texts(context, state.words) }
+  val notice = state.notices.first()
+  EdgeScreen(edge = Edge(stringResource(R.string.done), { on.noticesSeen(state.notices.map { it.actionId }.toSet()) })) {
+    item { MessageBody(Look.WARY, stringResource(R.string.not_recorded_title), texts.notice(notice, state.names), animate = false) }
+    item {
+      CompactButton(
+          onClick = { on.openOnPhone(notice.companyId, notice.taskId) },
+          colors = neutralColors(),
+          label = { Text(stringResource(R.string.open_on_phone)) },
+      )
+    }
+    edgeRoom()
   }
 }
 

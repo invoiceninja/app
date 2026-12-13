@@ -14,6 +14,8 @@ import java.util.concurrent.Executors
  * (docs/deep-links.md, the custom-scheme fallback it still parses).
  */
 object RemotePhone {
+  private val executor = Executors.newSingleThreadExecutor()
+
   const val PLAY_LISTING = "market://details?id=com.invoiceninja.admin"
 
   /** The deep link to a task, or to the task list. */
@@ -28,7 +30,7 @@ object RemotePhone {
     try {
       val intent =
           Intent(Intent.ACTION_VIEW, Uri.parse(link)).addCategory(Intent.CATEGORY_BROWSABLE)
-      RemoteActivityHelper(context.applicationContext, Executors.newSingleThreadExecutor())
+      RemoteActivityHelper(context.applicationContext, executor)
           .startRemoteActivity(intent)
     } catch (e: Exception) {
       Log.w("RemotePhone", "Phone not opened", e)

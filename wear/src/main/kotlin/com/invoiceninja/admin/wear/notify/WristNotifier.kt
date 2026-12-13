@@ -47,7 +47,9 @@ object WristNotifier {
       running(context, ready, now)
       stillOnIt(wrist, ready, now)
     }
-    if (ready != null && ready.notices.isNotEmpty()) {
+    // Posted only where it can be seen; otherwise the app shows the notice
+    // (RootScreen) and marks it seen there.
+    if (ready != null && ready.notices.isNotEmpty() && canPost(manager, CHANNEL_NOT_RECORDED)) {
       val texts = Texts(context, ready.words)
       for (notice in ready.notices) {
         val intent =
@@ -78,6 +80,11 @@ object WristNotifier {
       wrist.markNotified(ready.notices.map { it.actionId }.toSet())
     }
   }
+
+  /** Notifications allowed, and this channel not turned off. */
+  fun canPost(manager: NotificationManagerCompat, channel: String): Boolean =
+      manager.areNotificationsEnabled() &&
+          manager.getNotificationChannelCompat(channel)?.importance != NotificationManagerCompat.IMPORTANCE_NONE
 
   private fun running(context: Context, state: WristState.Ready, now: Long) {
     val texts = Texts(context, state.words)

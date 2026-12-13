@@ -78,7 +78,14 @@ class Wrist(
           }
           cached
         } ?: return null
-    return if (now - store.lastHeardAt > WristModel.FORGET_AFTER_MS) p.forgetNamesAndRecents() else p
+    if (now - store.lastHeardAt > WristModel.FORGET_AFTER_MS && store.lastHeardAt > 0) {
+      // Seven days without the phone: the names and recents go from the
+      // watch's storage, not only from the screen.
+      val forgotten = ProjectionCodec.forgetNames(text)
+      if (forgotten != null && forgotten != text) store.projection = forgotten
+      return p.forgetNamesAndRecents()
+    }
+    return p
   }
 
   fun state(now: Long = clock()): WristState =
@@ -98,8 +105,11 @@ class Wrist(
       }
 
   /** A tap on the wrist: kept, shown at once, sent when it can be. */
-  fun tap(action: WristAction) {
-    synchronized(lock) { store.actions = store.actions + action }
+  fun tap(action: WristAction) = tap(listOf(action))
+
+  fun tap(actions: List<WristAction>) {
+    if (actions.isEmpty()) return
+    synchronized(lock) { store.actions = store.actions + actions }
     refresh()
     flush()
   }
@@ -148,8 +158,10 @@ class Wrist(
   fun onReply(text: String?) {
     val reply = ProjectionCodec.decodeReply(text) ?: return
     synchronized(lock) { store.actions = WristModel.absorbReply(store.actions, reply) }
+    // A `wrongUser` or `notWritten` waits for the next projection, the phone's
+    // return or the app opening: never resent from here, or a phone that
+    // keeps refusing would be sent the same command in a loop.
     refresh()
-    if (!reply.queued) flush()
   }
 
   /** Where the phone app is installed (CAPABILITY_CHANGED). */

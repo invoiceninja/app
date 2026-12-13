@@ -75,7 +75,8 @@ class WristTaps(private val builder: CommandBuilder = CommandBuilder()) {
     // The phone takes a cancelStart only for a start this watch made, within 35 s.
     val start = requireNotNull(timer.wristStart) { "Cancel is only for a start this watch made" }
     val booking = bookingOf(start)
-    val built = builder.cancelStart(userId, at, ref(timer), booking)
+    // The start as this watch sent it: the phone matches its own result's `from`.
+    val built = builder.cancelStart(userId, at, TimerRef(timer.companyId, timer.taskId, start.from), booking)
     return action(
         userId,
         built,
@@ -88,8 +89,9 @@ class WristTaps(private val builder: CommandBuilder = CommandBuilder()) {
    * as one batch, so the time since then lands on the right task.
    */
   fun wrongTask(userId: String, at: Long, timer: TimerView, to: RecentTask): WristAction {
-    val original = requireNotNull(timer.wristStart) { "Wrong task? is only for a start this watch made" }.at
-    val cancel = builder.cancelStartMember(at, ref(timer), bookingOf(timer.wristStart))
+    val made = requireNotNull(timer.wristStart) { "Wrong task? is only for a start this watch made" }
+    val original = made.at
+    val cancel = builder.cancelStartMember(at, TimerRef(timer.companyId, timer.taskId, made.from), bookingOf(made))
     val start = builder.quickStartMember(original, StartRef(to.companyId, to.taskId))
     val built = builder.batch(userId, at, listOf(cancel, start))
     return action(
@@ -102,28 +104,32 @@ class WristTaps(private val builder: CommandBuilder = CommandBuilder()) {
     )
   }
 
-  /** Undo Stop (and Undo Stop both): the sessions run again, as one tap. */
-  fun undoStop(userId: String, at: Long, stopped: StoppedView, info: (StoppedItem) -> TimerInfo): WristAction {
-    val members =
-        stopped.items.map { builder.undoStopMember(at, TimerRef(it.companyId, it.taskId, it.runningSince), stopped.at) }
-    val built =
-        if (members.size == 1) {
-          val item = stopped.items.single()
-          builder.undoStop(userId, at, TimerRef(item.companyId, item.taskId, item.runningSince), stopped.at)
-        } else {
-          builder.batch(userId, at, members)
-        }
-    val effects =
-        stopped.items.mapIndexed { i, item ->
-          Effect.Reopen(
-              if (members.size == 1) built.id else members[i].id,
-              TaskRef(item.companyId, item.taskId),
-              item.runningSince,
-              info(item),
-          )
-        }
-    return action(userId, built, effects)
-  }
+  /**
+   * Undo Stop (and Undo Stop both): the sessions run again. One command for
+   * up to six (a batch's limit), more in further batches, never a throw.
+   */
+  fun undoStop(userId: String, at: Long, stopped: StoppedView, info: (StoppedItem) -> TimerInfo): List<WristAction> =
+      stopped.items.chunked(CommandBuilder.MAX_BATCH).filter { it.isNotEmpty() }.map { items ->
+        val members =
+            items.map { builder.undoStopMember(at, TimerRef(it.companyId, it.taskId, it.runningSince), stopped.at) }
+        val built =
+            if (members.size == 1) {
+              val item = items.single()
+              builder.undoStop(userId, at, TimerRef(item.companyId, item.taskId, item.runningSince), stopped.at)
+            } else {
+              builder.batch(userId, at, members)
+            }
+        val effects =
+            items.mapIndexed { i, item ->
+              Effect.Reopen(
+                  if (members.size == 1) built.id else members[i].id,
+                  TaskRef(item.companyId, item.taskId),
+                  item.runningSince,
+                  info(item),
+              )
+            }
+        action(userId, built, effects)
+      }
 
   /** Change end time: Undo Stop and a stop at [stopAt], as one tap. */
   fun changeEndTime(

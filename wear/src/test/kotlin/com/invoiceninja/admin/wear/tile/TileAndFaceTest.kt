@@ -159,11 +159,11 @@ class TileAndFaceTest {
         )
     wrist.onProjection(Fixtures.text("v1_watch.json"))
     assertTrue(TileClicks.handle(wrist, "stop|co1|t1|1791972000000", now))
-    assertFalse("a second press doesn't stop twice", TileClicks.handle(wrist, "stop|co1|t1|1791972000000", now))
+    assertFalse("a second press doesn't stop twice", TileClicks.handle(wrist, "stop|co1|t1|1791972000000|r2", now))
     val stopped = (wrist.state(now) as WristState.Ready).stopped!!
-    assertFalse("Undo inside 800 ms", TileClicks.handle(wrist, "undo|${stopped.actionId}", now + 500))
+    assertFalse("Undo inside 800 ms", TileClicks.handle(wrist, "undo|${stopped.actionId}|r3", now + 500))
     now += 900
-    assertTrue(TileClicks.handle(wrist, "undo|${stopped.actionId}", now))
+    assertTrue(TileClicks.handle(wrist, "undo|${stopped.actionId}|r4", now))
     assertEquals(1, (wrist.state(now) as WristState.Ready).running.size)
     // A start only for an offered task, and junk does nothing.
     assertFalse(TileClicks.handle(wrist, "start|co1|t3", now))

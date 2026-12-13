@@ -20,6 +20,8 @@ import java.time.ZoneId
 /** The Invoice Ninja tile: built from the one state; its taps are queued commands. */
 class TimerTileService : TileService() {
   override fun onTileRequest(requestParams: RequestBuilders.TileRequest): ListenableFuture<TileBuilders.Tile> {
+    // tools/check_wear_launch.sh waits for this line: the tile host bound us and asked.
+    Log.i("TimerTile", "Tile requested")
     val tile =
         try {
           val wrist = Wrist.get(this)

@@ -99,6 +99,8 @@ data class WristStart(
     val bookedStart: Long?,
     val bookedEnd: Long?,
     val where: Where,
+    /** The start as this watch sent it (its tap, or the booking's start): what a cancelStart names. */
+    val from: Long,
 )
 
 data class StoppedItem(

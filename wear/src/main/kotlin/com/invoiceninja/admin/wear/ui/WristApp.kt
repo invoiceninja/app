@@ -145,6 +145,15 @@ private class AppCallbacks(
 ) : WristCallbacks {
   private fun ready(): WristState.Ready? = wrist.state() as? WristState.Ready
 
+  /** A tap's command built and kept; a bad one is logged, never a crash under the finger. */
+  private fun safely(what: String, block: () -> Unit) {
+    try {
+      block()
+    } catch (e: Exception) {
+      android.util.Log.w("WristApp", "Tap not made: $what", e)
+    }
+  }
+
   private fun home() {
     if (nav.currentDestination?.route != ROOT) nav.popBackStack(ROOT, false)
   }
@@ -152,7 +161,7 @@ private class AppCallbacks(
   override fun stop(timer: TimerView, stopAt: Long?) {
     val user = ready()?.userId ?: return
     buzz(Haptics.Kind.STOP)
-    wrist.tap(wrist.taps.stop(user, wrist.now(), timer, stopAt))
+    safely("tap") { wrist.tap(wrist.taps.stop(user, wrist.now(), timer, stopAt)) }
     home()
   }
 
@@ -160,26 +169,26 @@ private class AppCallbacks(
     val user = ready()?.userId ?: return
     if (timers.isEmpty()) return
     buzz(Haptics.Kind.STOP)
-    wrist.tap(wrist.taps.stopAll(user, wrist.now(), timers))
+    safely("tap") { wrist.tap(wrist.taps.stopAll(user, wrist.now(), timers)) }
   }
 
   override fun start(task: RecentTask) {
     val user = ready()?.userId ?: return
     buzz(Haptics.Kind.START)
-    wrist.tap(wrist.taps.start(user, wrist.now(), task))
+    safely("tap") { wrist.tap(wrist.taps.start(user, wrist.now(), task)) }
   }
 
   override fun startBooked(task: RecentTask, answer: Answer) {
     val user = ready()?.userId ?: return
     buzz(Haptics.Kind.START)
-    wrist.tap(wrist.taps.startBooked(user, wrist.now(), task, answer))
+    safely("tap") { wrist.tap(wrist.taps.startBooked(user, wrist.now(), task, answer)) }
     home()
   }
 
   override fun switchTo(from: TimerView, to: RecentTask, answer: Answer?, switchAt: Long?) {
     val user = ready()?.userId ?: return
     buzz(Haptics.Kind.SWITCH)
-    wrist.tap(wrist.taps.switch(user, wrist.now(), from, to, answer, switchAt))
+    safely("tap") { wrist.tap(wrist.taps.switch(user, wrist.now(), from, to, answer, switchAt)) }
     this.switchAt.value = null
     home()
   }
@@ -187,32 +196,32 @@ private class AppCallbacks(
   override fun cancel(timer: TimerView) {
     val user = ready()?.userId ?: return
     buzz(Haptics.Kind.STOP)
-    wrist.tap(wrist.taps.cancel(user, wrist.now(), timer))
+    safely("tap") { wrist.tap(wrist.taps.cancel(user, wrist.now(), timer)) }
   }
 
   override fun wrongTask(timer: TimerView, to: RecentTask) {
     val user = ready()?.userId ?: return
     buzz(Haptics.Kind.SWITCH)
-    wrist.tap(wrist.taps.wrongTask(user, wrist.now(), timer, to))
+    safely("tap") { wrist.tap(wrist.taps.wrongTask(user, wrist.now(), timer, to)) }
   }
 
   override fun undo(stopped: StoppedView) {
     val user = ready()?.userId ?: return
     if (wrist.now() < stopped.undoArmedAt) return
     buzz(Haptics.Kind.UNDO)
-    wrist.tap(wrist.taps.undoStop(user, wrist.now(), stopped) { info(stopped, it) })
+    safely("tap") { wrist.tap(wrist.taps.undoStop(user, wrist.now(), stopped) { info(stopped, it) }) }
   }
 
   override fun changeEndTime(stopped: StoppedView, item: StoppedItem, stopAt: Long) {
     val user = ready()?.userId ?: return
     buzz(Haptics.Kind.STOP)
-    wrist.tap(wrist.taps.changeEndTime(user, wrist.now(), stopped, item, stopAt, info(stopped, item)))
+    safely("tap") { wrist.tap(wrist.taps.changeEndTime(user, wrist.now(), stopped, item, stopAt, info(stopped, item))) }
     home()
   }
 
   override fun keepGoing(timer: TimerView) {
     val user = ready()?.userId ?: return
-    wrist.tap(wrist.taps.keepGoing(user, wrist.now(), timer))
+    safely("tap") { wrist.tap(wrist.taps.keepGoing(user, wrist.now(), timer)) }
   }
 
   override fun openOnPhone(companyId: String?, taskId: String?) {
@@ -251,6 +260,10 @@ private class AppCallbacks(
           changeEndTime(stopped, item, it)
         }
     nav.navigate(PICK)
+  }
+
+  override fun noticesSeen(actionIds: Set<String>) {
+    wrist.markNotified(actionIds)
   }
 
   override fun booked(task: RecentTask, from: TimerView?) {
