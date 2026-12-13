@@ -863,12 +863,22 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
   /// [runningSince] (to the second). A start that claimed a booking puts the
   /// booking back instead ([bookedStart]–[bookedEnd]), so nothing booked is
   /// lost. Through the outbox, like every timer write.
+  ///
+  /// [startedAt] is when the start being taken back began (its tap, or the
+  /// booked start it kept). A running entry that began before it was not
+  /// made by that start: it is a rounded entry the start resumed
+  /// (docs/task-scheduling.md § A Start inside the rounding tail), holding
+  /// work from before. Removing it would delete that work, so it is put back
+  /// as it was, stopped at [restoreStop] (its stop before the resume), or,
+  /// with no [restoreStop], left alone ([TimerCancelResult.changedElsewhere]).
   Future<TimerCancelResult> cancelStartedTimer({
     required String companyId,
     required String taskId,
     required DateTime runningSince,
     DateTime? bookedStart,
     DateTime? bookedEnd,
+    DateTime? startedAt,
+    DateTime? restoreStop,
     bool Function(Task task)? only,
   }) async {
     final row = await db.taskDao
@@ -884,9 +894,20 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     if (last.start == null || !_sameSecond(last.start!, runningSince)) {
       return TimerCancelResult.changedElsewhere;
     }
-    final restore = bookedStart != null && bookedEnd != null
-        ? last.copyWith(start: bookedStart, stop: bookedEnd)
-        : null;
+    int secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+    final resumed = startedAt != null && secs(last.start!) < secs(startedAt);
+    final TimeEntry? restore;
+    if (resumed) {
+      // Work from before this start: stopped where it was, never removed.
+      if (restoreStop == null || restoreStop.isBefore(last.start!)) {
+        return TimerCancelResult.changedElsewhere;
+      }
+      restore = last.copyWith(stop: restoreStop);
+    } else {
+      restore = bookedStart != null && bookedEnd != null
+          ? last.copyWith(start: bookedStart, stop: bookedEnd)
+          : null;
+    }
     final entries = [...log]..removeLast();
     if (restore != null) entries.add(restore);
     final next = sortTimeLog(entries);

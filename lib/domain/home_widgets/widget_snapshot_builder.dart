@@ -100,6 +100,7 @@ const List<String> kWidgetStringKeys = [
   'watch_not_recorded_not_allowed',
   'watch_not_recorded_booking',
   'watch_not_recorded_missing',
+  'watch_not_recorded_unreadable',
 ];
 
 /// Everything the builder needs about one company, read by the publisher

@@ -3757,5 +3757,6 @@
   "watch_not_recorded_not_allowed": "you can't change this task",
   "watch_not_recorded_booking": "the booking changed",
   "watch_not_recorded_missing": "the task isn't on your phone",
+  "watch_not_recorded_unreadable": "your phone couldn't read it",
   "watch_not_recorded": "Not recorded · :span on :task: :reason"
 }

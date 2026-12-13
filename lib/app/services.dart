@@ -88,7 +88,8 @@ import 'package:admin/domain/home_widgets/watch_state.dart'
         recordWatchResults;
 import 'package:admin/domain/home_widgets/widget_command.dart'
     show WidgetCommandKind;
-import 'package:admin/domain/tasks/task_schedule.dart' show TaskClaimFrom;
+import 'package:admin/domain/tasks/task_schedule.dart'
+    show TaskClaimFrom, sortTimeLog;
 import 'package:admin/app/home_widgets/home_widget_publisher.dart';
 import 'package:admin/app/home_widgets/home_widget_reader.dart';
 import 'package:admin/app/home_widgets/timer_surface_settings.dart';
@@ -3272,6 +3273,8 @@ class Services implements SidebarBadgeContext {
               required runningSince,
               bookedStart,
               bookedEnd,
+              startedAt,
+              restoreStop,
               required only,
             }) async => entities.tasks.cancelStartedTimer(
               companyId: companyId,
@@ -3279,18 +3282,21 @@ class Services implements SidebarBadgeContext {
               runningSince: runningSince,
               bookedStart: bookedStart,
               bookedEnd: bookedEnd,
+              startedAt: startedAt,
+              restoreStop: restoreStop,
               only: only,
             ),
-        runningStart: (companyId, taskId) async {
+        lastEntry: (companyId, taskId) async {
           final task = await entities.tasks
               .watch(
                 companyId: companyId,
                 id: await entities.tasks.resolveId(taskId),
               )
               .first;
-          return task != null && task.isRunning
-              ? task.timeLog.last.start
-              : null;
+          final last = task == null
+              ? null
+              : sortTimeLog(task.timeLog).lastOrNull;
+          return last == null ? null : (start: last.start, stop: last.stop);
         },
         watchOffers: () => parseWatchOffers(services.timerWatchOffers.value),
         watchResults: () => parseWatchResults(services.timerWatchResults.value),

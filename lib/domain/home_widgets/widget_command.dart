@@ -52,7 +52,11 @@ enum WidgetCommandKind {
   /// Several of the above, applied in order as one tap: Wrong task?
   /// (`cancelStart` + `quickStart` at the original tap), Change end time
   /// (`undoStop` + `stop` with `stopAt`), Undo Stop both.
-  batch('batch');
+  batch('batch'),
+
+  /// Never on the wire: a watch command the app could not read
+  /// ([WidgetCommand.unreadableFrom]), kept only to answer the watch.
+  unreadable('');
 
   const WidgetCommandKind(this.wire);
   final String wire;
@@ -115,7 +119,11 @@ class WidgetCommand {
     this.bookedEnd,
     this.from,
     this.commands = const [],
+    this.sentKind = '',
   });
+
+  /// An [WidgetCommandKind.unreadable] command's `kind` as sent.
+  final String sentKind;
 
   /// Unique per tap; the file is named after it, and the app applies each id
   /// once.
@@ -180,6 +188,38 @@ class WidgetCommand {
   /// these, so nothing here may throw.
   static WidgetCommand? tryParse(Object? raw) => _parse(raw, nested: false);
 
+  /// What a queued file holds: [tryParse], else, for a watch's,
+  /// [unreadableFrom] so it is still answered.
+  static WidgetCommand? read(Object? raw, String fileId) =>
+      tryParse(raw) ?? unreadableFrom(raw, fileId);
+
+  /// A watch's command [tryParse] couldn't read, as far as it can be read: a
+  /// [WidgetCommandKind.unreadable] carrying its id (or the file's), user and
+  /// tap, so the app can answer it `refused` instead of leaving the watch
+  /// waiting. Null for anything that isn't a watch's (`source: "watch"`, set
+  /// by the relay).
+  static WidgetCommand? unreadableFrom(Object? raw, String fileId) {
+    if (raw is! Map || raw['source'] != kWidgetCommandSourceWatch) return null;
+    final user = raw['userId'];
+    if (user is! String || user.isEmpty) return null;
+    final rawId = raw['id'];
+    final id = rawId is String && rawId.isNotEmpty
+        ? rawId
+        : fileId.replaceAll(RegExp(r'\.json$'), '');
+    final at = raw['at'];
+    final kind = raw['kind'];
+    return WidgetCommand(
+      id: id,
+      kind: WidgetCommandKind.unreadable,
+      userId: user,
+      at: at is num && at.isFinite && at > 0 && at < 8640000000000000
+          ? DateTime.fromMillisecondsSinceEpoch(at.toInt(), isUtc: true)
+          : DateTime.now().toUtc(),
+      source: kWidgetCommandSourceWatch,
+      sentKind: kind is String ? kind : '',
+    );
+  }
+
   static WidgetCommand? _parse(
     Object? raw, {
     required bool nested,
@@ -224,6 +264,7 @@ class WidgetCommand {
     final from = source ?? (rawSource is String ? rawSource : '');
     final at = millis(raw, 'at');
     if (kind == null || id == null || user == null || at == null) return null;
+    if (kind == WidgetCommandKind.unreadable) return null;
     if (nested && kind == WidgetCommandKind.batch) return null;
     // The widgets' open-the-app start needs the app on screen; a watch has
     // its own starts, worked out in advance.
@@ -285,9 +326,10 @@ class WidgetCommand {
     };
     if (needsSince && runningSince == null) return null;
     if (kind == WidgetCommandKind.undoStop && stoppedAt == null) return null;
-    // "Stopped at…" and "Switched at…" look back, never ahead of the tap.
-    if (stopAt != null && stopAt.isAfter(at)) return null;
-    if (switchAt != null && switchAt.isAfter(at)) return null;
+    // "Stopped at…" and "Switched at…" look back, never ahead of the tap: one
+    // ahead (a watch clock ahead of the phone, whose relay clamped the tap
+    // to the phone's now) is the tap, never dropped.
+    DateTime? notAfterTap(DateTime? t) => t != null && t.isAfter(at) ? at : t;
     // An answer names the booking it was offered for, and is one of two.
     if (answer != null &&
         (answer != 'booking' && answer != 'now' || bookedStart == null)) {
@@ -304,8 +346,10 @@ class WidgetCommand {
       timers: timers,
       at: at,
       source: from,
-      stopAt: stopAt,
-      switchAt: kind == WidgetCommandKind.switchTo ? switchAt : null,
+      stopAt: notAfterTap(stopAt),
+      switchAt: kind == WidgetCommandKind.switchTo
+          ? notAfterTap(switchAt)
+          : null,
       answer: answer,
       bookedStart: bookedStart,
       bookedEnd: bookedEnd,
