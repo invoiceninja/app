@@ -10,7 +10,8 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:admin/app/linux_package.dart';
-import 'package:admin/data/db/database_opener.dart' show localStoreExists;
+import 'package:admin/data/db/database_opener.dart'
+    show localStoreExists, localStoreOpensWith;
 import 'package:admin/data/services/token_storage.dart'
     show kDbEncryptionKeyName;
 
@@ -52,24 +53,40 @@ enum SecretBackend {
 /// there and never mints a key in another one.
 const kSecretBackendMarkerName = 'secret_backend';
 
-/// The [SecretBackend.appFolder] file.
+/// The [SecretBackend.appFolder] folder, made 0700 before anything is
+/// written in it, and its file.
+const kAppFolderSecretsDir = 'secrets';
 const kAppFolderSecretsName = 'secrets.json';
 
-/// The runner's channel (`linux/runner/secret_service.cc`). `lookup` returns
-/// the plugin's JSON blob or null, `store` replaces it, `clear` removes it.
-class SecretServiceChannel {
-  const SecretServiceChannel([
-    this._channel = const MethodChannel('invoice_ninja/secret_service'),
-  ]);
+/// How long a probe in front of `runApp` may take (`snapctl`, the facts the
+/// keyring screen reads): boot must always reach `runApp`.
+const kSecretProbeBudget = Duration(seconds: 3);
 
+/// The runner's channel (`linux/runner/secret_service.cc`): this app's own
+/// item in the host keyring, one per [package] (`flatpak` or `snap`), never
+/// the plugin's. `lookup` returns its JSON blob, or null only when there is no
+/// such item (a keyring left locked is a `KeyringLocked` error), `store`
+/// replaces it, `clear` removes it.
+class SecretServiceChannel {
+  const SecretServiceChannel({
+    required this.package,
+    MethodChannel channel = const MethodChannel('invoice_ninja/secret_service'),
+  }) : _channel = channel;
+
+  final String package;
   final MethodChannel _channel;
 
-  Future<String?> lookup() => _channel.invokeMethod<String>('lookup');
+  Future<String?> lookup() =>
+      _channel.invokeMethod<String>('lookup', {'package': package});
 
-  Future<void> store(String value) => _channel.invokeMethod('store', value);
+  Future<void> store(String value) =>
+      _channel.invokeMethod('store', {'package': package, 'value': value});
 
-  Future<void> clear() => _channel.invokeMethod('clear');
+  Future<void> clear() => _channel.invokeMethod('clear', {'package': package});
 }
+
+/// The item a packaging keeps in the host keyring.
+String secretServicePackageName(LinuxPackage package) => package.name;
 
 /// Whether a Flatpak may talk to the host keyring: its effective
 /// permissions, written to `/.flatpak-info` at launch with the user's
@@ -139,11 +156,14 @@ enum AppFolderOutcome { adopted, refusedStoreExists, failed }
 ///   straight there. No marker, or [SecretBackend.keyring], tries the plugin.
 /// - When the plugin throws inside a sandbox that may talk to the host keyring,
 ///   the host keyring is tried directly ([SecretServiceChannel]). The switch is
-///   made only where it cannot strand a key: no store yet; or a store whose
-///   key is in the host keyring, because no portal keyring file exists and no
-///   marker says the plugin held it. The marker is written before anything is.
-/// - [useAppFolder] keeps the secrets in a 0600 file instead, by consent, and
-///   only while no store exists.
+///   made only where it cannot strand a key: no store yet; or a store that the
+///   host keyring's key provably opens ([keyOpensStore]), with no portal
+///   keyring file and no marker saying the plugin held it. The marker is
+///   written before anything is.
+/// - A database key a blob backend already holds is never overwritten, and a
+///   blob that can't be read is an error, never "no key".
+/// - [useAppFolder] keeps the secrets in a 0600 file in a 0700 folder
+///   instead, by consent, and only while no store exists.
 class LinuxSecretStorage extends FlutterSecureStoragePlatform {
   LinuxSecretStorage({
     required FlutterSecureStoragePlatform keyring,
@@ -152,10 +172,12 @@ class LinuxSecretStorage extends FlutterSecureStoragePlatform {
     required Future<bool> Function() storeExists,
     required Future<bool> Function() servicePermitted,
     required Future<bool> Function() portalKeyringExists,
-    SecretServiceChannel service = const SecretServiceChannel(),
+    required SecretServiceChannel service,
+    Future<bool> Function(String key)? keyOpensStore,
     Future<void> Function(String path) restrictToOwner = restrictFileToOwner,
   }) : _keyring = keyring,
        _service = service,
+       _keyOpensStore = keyOpensStore ?? ((_) async => false),
        _supportDirectory = supportDirectory,
        _storeExists = storeExists,
        _servicePermitted = servicePermitted,
@@ -169,6 +191,7 @@ class LinuxSecretStorage extends FlutterSecureStoragePlatform {
   final Future<bool> Function() _storeExists;
   final Future<bool> Function() _servicePermitted;
   final Future<bool> Function() _portalKeyringExists;
+  final Future<bool> Function(String key) _keyOpensStore;
   final Future<void> Function(String path) _restrictToOwner;
 
   /// The one installed by [install]; null off Linux.
@@ -187,6 +210,8 @@ class LinuxSecretStorage extends FlutterSecureStoragePlatform {
       storeExists: localStoreExists,
       servicePermitted: () => sandboxMayTalkToSecretService(package),
       portalKeyringExists: portalKeyringFileExists,
+      service: SecretServiceChannel(package: secretServicePackageName(package)),
+      keyOpensStore: localStoreOpensWith,
     );
     FlutterSecureStoragePlatform.instance = storage;
     return _installed = storage;
@@ -211,8 +236,11 @@ class LinuxSecretStorage extends FlutterSecureStoragePlatform {
   Future<File> _markerFile() async =>
       File(p.join((await _dir()).path, kSecretBackendMarkerName));
 
+  Future<Directory> _appFolderDir() async =>
+      Directory(p.join((await _dir()).path, kAppFolderSecretsDir));
+
   Future<File> _appFolderFile() async =>
-      File(p.join((await _dir()).path, kAppFolderSecretsName));
+      File(p.join((await _appFolderDir()).path, kAppFolderSecretsName));
 
   Future<SecretBackend?> _readMarker() async {
     try {
@@ -301,9 +329,14 @@ class LinuxSecretStorage extends FlutterSecureStoragePlatform {
       _log.warning('Host keyring unreachable too', e);
       return false;
     }
-    if (storeExists && !blob.containsKey(kDbEncryptionKeyName)) {
-      _log.warning('A store exists and the host keyring has no key for it');
-      return false;
+    if (storeExists) {
+      // Only a key that provably opens this store: the item is the
+      // packaging's, and another install of it may have put its own key there.
+      final key = blob[kDbEncryptionKeyName];
+      if (key == null || !await _keyOpensStore(key)) {
+        _log.warning('A store exists and the host keyring has no key for it');
+        return false;
+      }
     }
     try {
       await _writeMarker(SecretBackend.service);
@@ -365,10 +398,12 @@ class LinuxSecretStorage extends FlutterSecureStoragePlatform {
     }
   }
 
-  /// Created empty, restricted, then filled and renamed over the old one:
-  /// the secrets never sit in a file anyone else can read.
+  /// In a folder only the owner can enter, made so before anything is written
+  /// in it; created empty, restricted, then filled and renamed over the old
+  /// one: the secrets never sit where anyone else can read them.
   Future<void> _writeOwnerOnly(File file, String text) async {
     await file.parent.create(recursive: true);
+    await _restrictToOwner(file.parent.path);
     final tmp = File('${file.path}.tmp');
     await tmp.writeAsString('', flush: true);
     await _restrictToOwner(tmp.path);
@@ -376,22 +411,39 @@ class LinuxSecretStorage extends FlutterSecureStoragePlatform {
     await tmp.rename(file.path);
   }
 
+  /// Null or empty is no blob. Anything else that isn't a JSON object is an
+  /// error: read as "no key", it would have a new key minted over the store.
   static Map<String, String> _decode(String? text) {
     if (text == null || text.trim().isEmpty) return {};
-    final decoded = jsonDecode(text);
-    if (decoded is! Map) return {};
+    final Object? decoded;
+    try {
+      decoded = jsonDecode(text);
+    } on FormatException catch (e) {
+      throw PlatformException(
+        code: 'StorageError',
+        message: 'The stored secrets are not readable: ${e.message}',
+      );
+    }
+    if (decoded is! Map) {
+      throw PlatformException(
+        code: 'StorageError',
+        message: 'The stored secrets are not a JSON object',
+      );
+    }
     return decoded.map((k, v) => MapEntry('$k', '$v'));
   }
 
-  /// What the keyring screen needs. Never throws.
+  /// What the keyring screen needs. Never throws, and answers within
+  /// [kSecretProbeBudget] per probe, with the answers that change nothing.
   Future<KeyringFallbackFacts> facts() async {
     var permitted = false;
     var storeExists = true;
     try {
-      permitted = sandboxed && await _servicePermitted();
+      permitted =
+          sandboxed && await _servicePermitted().timeout(kSecretProbeBudget);
     } catch (_) {}
     try {
-      storeExists = await _storeExists();
+      storeExists = await _storeExists().timeout(kSecretProbeBudget);
     } catch (_) {}
     return KeyringFallbackFacts(
       sandboxed: sandboxed,
@@ -435,7 +487,21 @@ class LinuxSecretStorage extends FlutterSecureStoragePlatform {
     required Map<String, String> options,
   }) => _run(
     (keyring) => keyring.write(key: key, value: value, options: options),
-    (blob, write) => write({...blob, key: value}),
+    (blob, write) {
+      // A key that may encrypt a store, this install's or another's, is
+      // never replaced: the caller reads it again instead.
+      final held = blob[key];
+      if (key == kDbEncryptionKeyName &&
+          held != null &&
+          held.length == 64 &&
+          held != value) {
+        throw PlatformException(
+          code: 'KeyExists',
+          message: 'A database key is already stored; not replacing it',
+        );
+      }
+      return write({...blob, key: value});
+    },
   );
 
   @override
@@ -477,10 +543,11 @@ class LinuxSecretStorage extends FlutterSecureStoragePlatform {
 
 typedef _BlobWriter = Future<void> Function(Map<String, String> blob);
 
-/// `chmod 600`, then proof of it: dart:io has no chmod, and a secrets file
-/// anyone else can read is refused, not kept.
+/// `chmod go-rwx` (a file ends up 0600, a folder 0700), then proof of it:
+/// dart:io has no chmod, and a secrets file or folder anyone else can read is
+/// refused, not kept.
 Future<void> restrictFileToOwner(String path) async {
-  final result = await Process.run('chmod', ['600', path]);
+  final result = await Process.run('chmod', ['go-rwx', path]);
   final mode = (await FileStat.stat(path)).mode;
   if (result.exitCode != 0 || mode & 0x3F != 0) {
     throw FileSystemException(
@@ -502,11 +569,11 @@ Future<bool> sandboxMayTalkToSecretService(LinuxPackage package) async {
         if (!await info.exists()) return false;
         return flatpakInfoGrantsSecretService(await info.readAsString());
       case LinuxPackage.snap:
-        final result = await Process.run('snapctl', [
-          'is-connected',
-          'password-manager-service',
-        ]);
-        return result.exitCode == 0;
+        return await exitCodeWithin('snapctl', [
+              'is-connected',
+              'password-manager-service',
+            ]) ==
+            0;
       case LinuxPackage.none:
         return false;
     }
@@ -529,5 +596,27 @@ Future<bool> portalKeyringFileExists({Map<String, String>? environment}) async {
     return await File(p.join(dataHome, 'keyrings', 'default.keyring')).exists();
   } catch (_) {
     return true;
+  }
+}
+
+/// Runs [executable] and returns its exit code, or null if it hasn't exited
+/// within [budget] (it is then killed) or can't be started. Never throws.
+Future<int?> exitCodeWithin(
+  String executable,
+  List<String> arguments, {
+  Duration budget = kSecretProbeBudget,
+}) async {
+  try {
+    final process = await Process.start(executable, arguments);
+    unawaited(process.stdout.drain<void>());
+    unawaited(process.stderr.drain<void>());
+    try {
+      return await process.exitCode.timeout(budget);
+    } on TimeoutException {
+      process.kill(ProcessSignal.sigkill);
+      return null;
+    }
+  } catch (_) {
+    return null;
   }
 }

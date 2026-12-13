@@ -225,11 +225,12 @@ Two things the fix had to get around:
 **The fallback.** The runner registers `invoice_ninja/secret_service`
 (`linux/runner/secret_service.cc`), which uses libsecret's SecretService API (lookup, store,
 clear), never the Simple API, so the backend choice is skipped. Its item is its own, schema and
-label `com.invoiceninja.admin/SecretService`, attribute `account =
-com.invoiceninja.admin.secretService`, in the default collection, holding the same JSON object of
-keys the plugin keeps. It is a separate item on purpose: an AppImage on the same machine uses the
-plugin's item for its own store, and sharing one would let a sign-out in one delete the other's
-tokens. (The plugin's item is not addressable anyway: `SecretStorage` builds its schema from
+label `com.invoiceninja.admin/SecretService`, attributes `account =
+com.invoiceninja.admin.secretService` and `package = flatpak` or `snap`, in the default
+collection, holding the same JSON object of keys the plugin keeps. One item per packaging, and
+never the plugin's: an AppImage, a Flatpak and a Snap on one machine each have their own store,
+and sharing an item would let one sign-out delete another's tokens, or hand one install another's
+key. (The plugin's item is not addressable anyway: `SecretStorage` builds its schema from
 `label.c_str()` before `setLabel` reallocates the string, so the item is stored with
 `xdg:schema = +`, measured with `secret-tool search`.)
 
@@ -242,14 +243,31 @@ tokens. (The plugin's item is not addressable anyway: `SecretStorage` builds its
    only if the sandbox may reach it — `/.flatpak-info`'s `[Session Bus Policy]` grants
    `org.freedesktop.secrets` `talk` or `own` (the user's overrides are merged into that file at
    launch), or the bus as a whole; in a Snap, `snapctl is-connected password-manager-service`.
-3. **Never strand a key.** With a store on disk, it switches only if the marker does not say
-   `keyring`, there is no portal keyring file (`$XDG_DATA_HOME/keyrings/default.keyring`, where
-   the portal's file backend kept any earlier key) and the host keyring item already holds
-   `invoiceninja.db.key.v1`. Otherwise the error stands and the keyring screen shows. With no
-   store, it switches.
+3. **Never strand a key.** With a store on disk (or a reset's snapshot awaiting salvage,
+   `localStoreExists`), it switches only if the marker does not say `keyring`, there is no portal
+   keyring file (`$XDG_DATA_HOME/keyrings/default.keyring`, where the portal's file backend kept
+   any earlier key), and the host keyring item's `invoiceninja.db.key.v1` provably opens that
+   store (`localStoreOpensWith`: the unlock pragmas and one SELECT, read-only in effect, never
+   creating a file). Another install of the same packaging may have put its own key in the item.
+   Otherwise the error stands and the keyring screen shows. With no store, it switches.
 4. **The marker is written before anything is stored there.** If it cannot be written, there is no
    switch: unremembered, the next launch would look in the plugin first, find nothing once the
    portal works again, and mint a new key over the store.
+
+**A read that could not see the item is an error, never "no key".** `secret_service_lookup_sync`
+returns null with no error for an item whose collection stays locked because the unlock prompt was
+dismissed or could not be shown (measured in the Focal container: a password-protected `login`
+keyring, locked, no display). An empty read makes `_getOrCreateDbKey` mint a new key, which a
+later, accepted prompt writes over the old one: a key-lost store. So the runner searches
+(`SECRET_SEARCH_UNLOCK | SECRET_SEARCH_LOAD_SECRETS`) and answers `KeyringLocked` while any
+matching item is still locked or its secret can't be read, as the plugin's warm-up does (same
+container: the old lookup returned null, the new one `KeyringLocked`). In Dart a blob that is not
+a JSON object is an error too, and a blob backend never replaces a 64-character
+`invoiceninja.db.key.v1` it already holds (`KeyExists`): the write fails, and Try again reads the
+key that is there.
+
+Every probe in front of `runApp` is bounded (`kSecretProbeBudget`): `snapctl` is killed after it
+(`exitCodeWithin`), and the keyring screen's `facts()` answers with the values that change nothing.
 
 Outside a sandbox the plugin already talks to the host keyring, so there is nothing to fall back
 to. Pinned by `test/data/services/linux_secret_storage_test.dart`, and measured with the app
@@ -296,9 +314,9 @@ close the window.
   distro build (which already talk to the keyring) or for a sandbox that already has the grant.
   Either command takes effect at the next launch, so the copy says to quit and reopen.
 - **Keep the key in the app's folder** is the last resort, for a desktop with no keyring at all.
-  After a confirmation whose default is Cancel, `useAppFolder` writes `secrets.json` (created
-  empty, `chmod 600` and checked, then filled and renamed into place) and the `app_folder`
-  marker. It is refused while a store exists: that store's key is in a keyring the app cannot
+  After a confirmation whose default is Cancel, `useAppFolder` writes `secrets/secrets.json` (the
+  folder made `0700` and checked before anything is written in it, the file created empty,
+  `0600` and checked, then filled and renamed into place) and the `app_folder` marker. It is refused while a store exists: that store's key is in a keyring the app cannot
   read now, and a new key would leave it unreadable for good, so the screen says so instead
   and points at Try again (§ The app folder holds the key only before a store exists,
   docs/migrations.md). The trade-off is stated on the screen: anyone who can read the user's files

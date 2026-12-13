@@ -678,7 +678,11 @@ from must never change under a store. `LinuxSecretStorage` keeps that true:
   while the marker says the plugin held it or a portal keyring file exists;
 - `useAppFolder` (the keyring screen's last resort, by consent) refuses outright while
   `localStoreExists()`, and the screen says the data on the device opens only with the key in the
-  keyring.
+  keyring;
+- `localStoreExists()` counts a reset's snapshot awaiting salvage (a `.salvage` marker) as a
+  store: it is encrypted with the same key, and the salvage must still open it;
+- the host-keyring fallback moves a store only to a key `localStoreOpensWith` proves opens it, and
+  a blob backend never overwrites a database key it already holds.
 
 docs/flatpak.md § A Flatpak whose Secret portal fails falls back to the host keyring has the
 mechanism and § The keyring screen is never a dead end the screen.

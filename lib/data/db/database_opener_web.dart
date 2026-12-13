@@ -268,3 +268,6 @@ Future<void> deleteRetainedStore(String path) async {}
 /// Web half of [localStoreExists]: the browser's store has no keychain key,
 /// and the only caller (`LinuxSecretStorage`) never runs on web.
 Future<bool> localStoreExists() async => false;
+
+/// Web half of [localStoreOpensWith]: never asked on web.
+Future<bool> localStoreOpensWith(String key) async => false;

@@ -338,7 +338,18 @@ Future<void> _bootstrap({bool forDrain = false}) async {
           // A new screen per attempt, so a failed retry is announced.
           key: ValueKey(keyringAttempts),
           package: detectLinuxPackage(),
-          facts: await linuxSecrets?.facts(),
+          // Bounded probe by probe inside, and here as a whole: nothing in
+          // front of `runApp` may wait unbounded. A timeout reads as the
+          // answers that change nothing: the command stays, and the
+          // app-folder option is refused.
+          facts: await linuxSecrets?.facts().timeout(
+            kSecretProbeBudget * 3,
+            onTimeout: () => const KeyringFallbackFacts(
+              sandboxed: true,
+              servicePermitted: false,
+              storeExists: true,
+            ),
+          ),
           onUseAppFolder: linuxSecrets?.useAppFolder,
           detail: e.message,
           stillFailing: keyringAttempts > 0,

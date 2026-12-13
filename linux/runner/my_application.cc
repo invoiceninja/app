@@ -2,6 +2,7 @@
 
 #include <flutter_linux/flutter_linux.h>
 #include <glib/gstdio.h>
+#include <libsecret/secret.h>
 
 #include <cerrno>
 
@@ -325,35 +326,53 @@ static void tray_method_cb(FlMethodChannel* channel, FlMethodCall* method_call,
   }
 }
 
-// lookup / store / clear on the plugin's item in the host keyring. A failure
-// is a PlatformException carrying libsecret's message, as the plugin's is.
+// lookup / store / clear on this app's item in the host keyring, for the
+// packaging named in the arguments map's "package" ("flatpak" or "snap"). A
+// failure is a PlatformException carrying libsecret's message, as the plugin's
+// is; a keyring left locked is code "KeyringLocked".
 static void secret_service_method_cb(FlMethodChannel* channel,
                                      FlMethodCall* method_call,
                                      gpointer user_data) {
   const gchar* method = fl_method_call_get_name(method_call);
+  FlValue* args = fl_method_call_get_args(method_call);
   g_autoptr(FlMethodResponse) response = nullptr;
   g_autoptr(GError) secret_error = nullptr;
 
-  if (g_strcmp0(method, "lookup") == 0) {
+  const gboolean is_map =
+      args != nullptr && fl_value_get_type(args) == FL_VALUE_TYPE_MAP;
+  FlValue* package_value =
+      is_map ? fl_value_lookup_string(args, "package") : nullptr;
+  FlValue* value_value = is_map ? fl_value_lookup_string(args, "value") : nullptr;
+  const gchar* package =
+      package_value != nullptr &&
+              fl_value_get_type(package_value) == FL_VALUE_TYPE_STRING
+          ? fl_value_get_string(package_value)
+          : nullptr;
+
+  if (package == nullptr || package[0] == '\0') {
+    response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+        "Bad arguments", "the package is required", nullptr));
+  } else if (g_strcmp0(method, "lookup") == 0) {
     g_autofree gchar* value = nullptr;
-    if (ninja_secret_service_lookup(KEYRING_APPLICATION_ID, &value,
+    if (ninja_secret_service_lookup(KEYRING_APPLICATION_ID, package, &value,
                                     &secret_error)) {
       g_autoptr(FlValue) result =
           value == nullptr ? fl_value_new_null() : fl_value_new_string(value);
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(result));
     }
   } else if (g_strcmp0(method, "store") == 0) {
-    FlValue* args = fl_method_call_get_args(method_call);
-    if (args == nullptr || fl_value_get_type(args) != FL_VALUE_TYPE_STRING) {
+    if (value_value == nullptr ||
+        fl_value_get_type(value_value) != FL_VALUE_TYPE_STRING) {
       response = FL_METHOD_RESPONSE(fl_method_error_response_new(
           "Bad arguments", "store takes the value as a string", nullptr));
-    } else if (ninja_secret_service_store(KEYRING_APPLICATION_ID,
-                                          fl_value_get_string(args),
+    } else if (ninja_secret_service_store(KEYRING_APPLICATION_ID, package,
+                                          fl_value_get_string(value_value),
                                           &secret_error)) {
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
     }
   } else if (g_strcmp0(method, "clear") == 0) {
-    if (ninja_secret_service_clear(KEYRING_APPLICATION_ID, &secret_error)) {
+    if (ninja_secret_service_clear(KEYRING_APPLICATION_ID, package,
+                                   &secret_error)) {
       response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
     }
   } else {
@@ -361,12 +380,15 @@ static void secret_service_method_cb(FlMethodChannel* channel,
   }
 
   if (response == nullptr) {
+    const gboolean locked =
+        secret_error != nullptr &&
+        g_error_matches(secret_error, SECRET_ERROR, SECRET_ERROR_IS_LOCKED);
     g_autofree gchar* message = g_utf8_make_valid(
         secret_error != nullptr ? secret_error->message : "Libsecret error",
         -1);
     g_warning("secret_service %s: %s", method, message);
-    response = FL_METHOD_RESPONSE(
-        fl_method_error_response_new("Libsecret error", message, nullptr));
+    response = FL_METHOD_RESPONSE(fl_method_error_response_new(
+        locked ? "KeyringLocked" : "Libsecret error", message, nullptr));
   }
 
   g_autoptr(GError) error = nullptr;

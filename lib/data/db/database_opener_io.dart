@@ -25,15 +25,62 @@ Future<File> _dbFile() async {
 }
 
 /// Whether this device already has a local store: the file a key in the
-/// keychain encrypts. Read before a key may be kept anywhere new
+/// keychain encrypts, or a reset's snapshot still waiting for its salvage
+/// (encrypted with the same key). Read before a key may be kept anywhere new
 /// (`LinuxSecretStorage`), so that a new key never lands beside a store the
 /// old one still unlocks. Never throws: an unreadable directory reads as a
 /// store, the answer that changes nothing.
 Future<bool> localStoreExists() async {
   try {
-    return await (await _dbFile()).exists();
+    return await localStoreExistsAt(await _dbFile());
   } catch (_) {
     return true;
+  }
+}
+
+/// [localStoreExists] for the store at [file] — exposed for tests. A salvage
+/// marker counts whatever it names: a half-written one is still a snapshot
+/// the key must keep opening.
+Future<bool> localStoreExistsAt(File file) async {
+  try {
+    if (await file.exists()) return true;
+    return await File(p.join(file.parent.path, _kSalvageMarkerName)).exists();
+  } catch (_) {
+    return true;
+  }
+}
+
+/// Whether [key] opens this device's store (or, with none live, the snapshot
+/// awaiting salvage): the proof `LinuxSecretStorage` needs before it moves a
+/// store to a key it found somewhere new. False on any doubt. Never creates
+/// a file.
+Future<bool> localStoreOpensWith(String key) async {
+  try {
+    final file = await _dbFile();
+    if (await file.exists()) return await storeOpensWithKey(file, key);
+    final (:name, unreadable: _) = await _pendingSalvageSnapshot(file.parent);
+    if (name == null) return false;
+    return await storeOpensWithKey(File(p.join(file.parent.path, name)), key);
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Reads [file]'s schema with [key] — only the unlock pragmas and one SELECT,
+/// so nothing is written and a missing file is never created. Exposed for
+/// tests.
+Future<bool> storeOpensWithKey(File file, String key) async {
+  if (!await file.exists()) return false;
+  raw.Database? database;
+  try {
+    database = raw.sqlite3.open(file.path, mode: raw.OpenMode.readWrite);
+    unlockStore(database, key);
+    database.select('SELECT count(*) FROM sqlite_master');
+    return true;
+  } catch (_) {
+    return false;
+  } finally {
+    database?.close();
   }
 }
 

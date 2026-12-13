@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -5,7 +6,11 @@ import 'package:flutter/services.dart';
 import 'package:flutter_secure_storage_platform_interface/flutter_secure_storage_platform_interface.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:path/path.dart' as p;
+import 'package:sqlite3/sqlite3.dart' as raw;
 
+import 'package:admin/app/linux_package.dart';
+import 'package:admin/data/db/database_opener_io.dart'
+    show localStoreExistsAt, storeOpensWithKey, unlockStore;
 import 'package:admin/data/services/linux_secret_storage.dart';
 import 'package:admin/data/services/token_storage.dart'
     show kDbEncryptionKeyName;
@@ -68,6 +73,9 @@ class _FakeService implements SecretServiceChannel {
   bool fails = false;
   int stores = 0;
 
+  @override
+  String get package => 'flatpak';
+
   void _check() {
     if (fails) {
       throw PlatformException(
@@ -98,14 +106,17 @@ class _FakeService implements SecretServiceChannel {
 }
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late Directory dir;
   late _FakeKeyring keyring;
   late _FakeService service;
   late bool storeExists;
   late bool permitted;
   late bool portalKeyring;
+  late Set<String> keysOpeningStore;
 
   setUp(() {
+    keysOpeningStore = {};
     dir = Directory.systemTemp.createTempSync('linux_secrets_');
     keyring = _FakeKeyring();
     service = _FakeService();
@@ -127,12 +138,14 @@ void main() {
         storeExists: () async => storeExists,
         servicePermitted: () async => permitted,
         portalKeyringExists: () async => portalKeyring,
+        keyOpensStore: (key) async => keysOpeningStore.contains(key),
       );
 
   File marker() => File(p.join(dir.path, kSecretBackendMarkerName));
   String? markerText() =>
       marker().existsSync() ? marker().readAsStringSync() : null;
-  File appFolderFile() => File(p.join(dir.path, kAppFolderSecretsName));
+  File appFolderFile() =>
+      File(p.join(dir.path, kAppFolderSecretsDir, kAppFolderSecretsName));
 
   Matcher throwsKeyringError() => throwsA(
     isA<PlatformException>().having(
@@ -237,6 +250,7 @@ void main() {
       keyring.fails = true;
       storeExists = true;
       service.blob = jsonEncode({kDbEncryptionKeyName: 'h' * 64});
+      keysOpeningStore = {'h' * 64};
       final s = storage();
       expect(await s.read(key: kDbEncryptionKeyName, options: {}), 'h' * 64);
       expect(markerText(), 'service');
@@ -305,6 +319,176 @@ void main() {
     });
   });
 
+  group('review 2026-12-13: no read that saw nothing becomes "no key"', () {
+    test('a host keyring blob that is not a JSON object fails the read', () {
+      keyring.fails = true;
+      service.blob = 'not json';
+      expect(
+        storage().read(key: kDbEncryptionKeyName, options: {}),
+        throwsA(isA<PlatformException>()),
+      );
+    });
+
+    test(
+      'an app-folder file that is not a JSON object fails the read',
+      () async {
+        final s = storage();
+        expect(await s.useAppFolder(), AppFolderOutcome.adopted);
+        appFolderFile().writeAsStringSync('{"truncated');
+        await expectLater(
+          storage().read(key: kDbEncryptionKeyName, options: {}),
+          throwsA(isA<PlatformException>()),
+        );
+      },
+    );
+
+    test('a database key already in the host keyring is never overwritten '
+        '(the plugin read, then its write failed)', () async {
+      service.blob = jsonEncode({kDbEncryptionKeyName: 'a' * 64});
+      final s = storage();
+      // The plugin answers the read (nothing there) and fails the write.
+      expect(await s.read(key: kDbEncryptionKeyName, options: {}), isNull);
+      keyring.fails = true;
+      await expectLater(
+        s.write(key: kDbEncryptionKeyName, value: 'b' * 64, options: {}),
+        throwsA(isA<PlatformException>()),
+      );
+      expect(jsonDecode(service.blob!), {kDbEncryptionKeyName: 'a' * 64});
+    });
+
+    test('facts() answers even when a probe never does', () async {
+      final s = LinuxSecretStorage(
+        keyring: keyring,
+        service: service,
+        sandboxed: true,
+        supportDirectory: () async => dir,
+        storeExists: () => Completer<bool>().future,
+        servicePermitted: () => Completer<bool>().future,
+        portalKeyringExists: () async => false,
+      );
+      final facts = await s.facts().timeout(const Duration(seconds: 10));
+      expect(facts.servicePermitted, isFalse);
+      expect(facts.storeExists, isTrue);
+    });
+  });
+
+  group('review 2026-12-13: a key is moved only where it is provably the '
+      "store's", () {
+    test(
+      'a host keyring key that does not open the store is never '
+      'switched to (another install of the packaging put it there)',
+      () async {
+        keyring.fails = true;
+        storeExists = true;
+        service.blob = jsonEncode({kDbEncryptionKeyName: 'o' * 64});
+        await expectLater(
+          storage().read(key: kDbEncryptionKeyName, options: {}),
+          throwsKeyringError(),
+        );
+        expect(markerText(), isNull);
+        expect(service.stores, 0);
+      },
+    );
+
+    test('each packaging has its own item: the channel names it', () async {
+      final calls = <MethodCall>[];
+      const channel = MethodChannel('test/secret_service');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (call) async {
+            calls.add(call);
+            return null;
+          });
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      const snap = SecretServiceChannel(package: 'snap', channel: channel);
+      await snap.lookup();
+      await snap.store('{}');
+      await snap.clear();
+      expect(calls.map((c) => c.arguments), [
+        {'package': 'snap'},
+        {'package': 'snap', 'value': '{}'},
+        {'package': 'snap'},
+      ]);
+      expect(secretServicePackageName(LinuxPackage.flatpak), 'flatpak');
+      expect(secretServicePackageName(LinuxPackage.snap), 'snap');
+    });
+
+    test('a probe that never exits is killed within its budget', () async {
+      final watch = Stopwatch()..start();
+      expect(
+        await exitCodeWithin('sleep', [
+          '30',
+        ], budget: const Duration(milliseconds: 300)),
+        isNull,
+      );
+      expect(watch.elapsed, lessThan(const Duration(seconds: 5)));
+      expect(await exitCodeWithin('true', const []), 0);
+      expect(await exitCodeWithin('/no/such/binary', const []), isNull);
+    });
+  });
+
+  group('the store the key must keep opening', () {
+    test('a snapshot awaiting salvage counts as a store', () async {
+      final store = File(p.join(dir.path, 'invoiceninja.sqlite'));
+      expect(await localStoreExistsAt(store), isFalse);
+      File(
+        p.join(dir.path, 'invoiceninja.sqlite.salvage'),
+      ).writeAsStringSync('invoiceninja.sqlite.broken.1\n0');
+      expect(await localStoreExistsAt(store), isTrue);
+    });
+
+    test(
+      'only its own key opens it, and a missing store is never created',
+      () async {
+        final store = File(p.join(dir.path, 'invoiceninja.sqlite'));
+        final key = 'ab' * 32;
+        final db = raw.sqlite3.open(store.path);
+        unlockStore(db, key);
+        db.execute('CREATE TABLE t (x INTEGER)');
+        db.close();
+        expect(await storeOpensWithKey(store, key), isTrue);
+        expect(await storeOpensWithKey(store, 'cd' * 32), isFalse);
+        final missing = File(p.join(dir.path, 'missing.sqlite'));
+        expect(await storeOpensWithKey(missing, key), isFalse);
+        expect(missing.existsSync(), isFalse);
+      },
+    );
+  });
+
+  group('a corrupt marker', () {
+    test('over a store: read as the plugin, so nothing switches', () async {
+      marker().writeAsStringSync('\u0000garbage');
+      keyring.fails = true;
+      storeExists = true;
+      service.blob = jsonEncode({kDbEncryptionKeyName: 'x' * 64});
+      await expectLater(
+        storage().read(key: kDbEncryptionKeyName, options: {}),
+        throwsKeyringError(),
+      );
+      expect(markerText(), '\u0000garbage');
+    });
+
+    test(
+      'with no store: nothing to strand, so the switch rewrites it',
+      () async {
+        marker().writeAsStringSync('service?');
+        keyring.fails = true;
+        final s = storage();
+        expect(await s.read(key: 'a', options: {}), isNull);
+        expect(markerText(), 'service');
+      },
+    );
+
+    test('a working plugin is used, and the marker left alone', () async {
+      marker().writeAsStringSync('nonsense');
+      keyring.data['a'] = '1';
+      expect(await storage().read(key: 'a', options: {}), '1');
+      expect(markerText(), 'nonsense');
+    });
+  });
+
   group('the app folder, by consent', () {
     test('refused while a store exists, writing nothing', () async {
       storeExists = true;
@@ -326,6 +510,8 @@ void main() {
         kDbEncryptionKeyName: 'f' * 64,
       });
       expect(file.statSync().mode & 0x1FF, 0x180); // 0600
+      // Inside a folder no one else can enter, from before the first byte.
+      expect(file.parent.statSync().mode & 0x1FF, 0x1C0); // 0700
       expect(keyring.calls, 0);
       expect(service.stores, 0);
 

@@ -11,24 +11,35 @@
 // flutter_secure_storage_linux uses, picks its file backend whenever the
 // desktop's Secret portal answers, and SECRET_BACKEND cannot override that
 // (secret-backend.c checks the sandbox first). When the portal's backend then
-// fails ("user interaction failed": gnome-keyring 3.36's portal reads only a
-// collection named "login"), granting the host keyring changes nothing. These
-// functions skip the backend choice and talk to the service directly, with the
-// plugin's schema and attribute, so the item is the very one the plugin reads
-// and writes outside a sandbox.
+// fails ("user interaction failed": gnome-keyring before 42 answers the portal
+// only from a keyring named "login"), granting the host keyring changes
+// nothing. These functions skip the backend choice and talk to the service
+// directly.
+//
+// The item is this app's own, never the plugin's: schema and label
+// "<keyring app id>/SecretService", attributes account =
+// "<keyring app id>.secretService" and package = |package| ("flatpak" or
+// "snap"), so a Flatpak and a Snap on one machine, and an AppImage using the
+// plugin's item, never share a key. Its value is the same JSON object of keys
+// the plugin keeps.
 //
 // No Flutter here, so the container test compiles it on its own.
 
-// The plugin's JSON blob, or null when there is none. FALSE on an error.
+// The JSON blob, or null only when no such item exists. An item that is still
+// locked after the unlock prompt (dismissed, or no prompt could be shown), or
+// whose secret can't be read, is an error (SECRET_ERROR_IS_LOCKED), never
+// null: a read that could not see the key must not look like "no key".
 gboolean ninja_secret_service_lookup(const gchar* keyring_app_id,
-                                     gchar** value, GError** error);
+                                     const gchar* package, gchar** value,
+                                     GError** error);
 
-// Replaces the blob, in the default collection, as the plugin's store does.
+// Replaces the blob, in the default collection.
 gboolean ninja_secret_service_store(const gchar* keyring_app_id,
-                                    const gchar* value, GError** error);
+                                    const gchar* package, const gchar* value,
+                                    GError** error);
 
 // Removes the blob. TRUE when there was none.
 gboolean ninja_secret_service_clear(const gchar* keyring_app_id,
-                                    GError** error);
+                                    const gchar* package, GError** error);
 
 #endif  // RUNNER_SECRET_SERVICE_H_
