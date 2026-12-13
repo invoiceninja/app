@@ -23,16 +23,9 @@
 
 namespace {
 
-// How long the heartbeat may be missing (or every heartbeat may report a
-// frame stuck short of the screen) before it is a hang. Counted only while
-// the window is on screen and the machine is awake.
-constexpr ULONGLONG kHangThresholdMs = 12000;
+// The threshold and its rules are HangDetector's (hang_detector.h).
+constexpr ULONGLONG kHangThresholdMs = HangDetector::kThresholdMs;
 constexpr DWORD kTickMs = 500;
-// A stuck frame counts only while heartbeats arrive at least this often.
-constexpr ULONGLONG kRasterNeedsPingsMs = 2500;
-// A tick longer than this (the watchdog itself starved, or suspended while a
-// dump was taken) counts as this much — never one jump past the threshold.
-constexpr ULONGLONG kMaxTickDeltaMs = 2000;
 // How often an open episode's sidecar is rewritten with its duration so far,
 // so a hang the user ends by killing the app still says how long it lasted.
 constexpr ULONGLONG kRewriteEveryMs = 15000;
@@ -688,7 +681,7 @@ void HangWatchdog::Run() {
   ULONGLONG last = UnbiasedMs();
   while (::WaitForSingleObject(stop_event_, kTickMs) == WAIT_TIMEOUT) {
     const ULONGLONG now = UnbiasedMs();
-    const ULONGLONG delta = std::min(now - last, kMaxTickDeltaMs);
+    const ULONGLONG delta = HangDetector::Delta(last, now);
     last = now;
     Tick(now, delta);
   }
@@ -708,46 +701,19 @@ void HangWatchdog::Tick(ULONGLONG now_ms, ULONGLONG delta_ms) {
     const bool pinged = pings_ != seen_pings_;
     seen_pings_ = pings_;
     if (pinged) {
-      silent_ms_ = 0;
       const CpuMark now_mark{now_ms, ProcessCpu(), ThreadCpu(platform_thread_)};
       ui_mark_ = now_mark;
-      if (!frame_pending_) {
-        raster_ms_ = 0;
-        raster_mark_ = now_mark;
-      }
-    } else if (shown) {
-      silent_ms_ += delta_ms;
+      if (!frame_pending_) raster_mark_ = now_mark;
     }
-    // On every tick, not only those a heartbeat landed on (it is half as
-    // frequent as the tick) — but only while heartbeats are arriving: once
-    // they stop, |frame_pending_| is stale and the stall is the UI's.
-    if (frame_pending_ && shown && silent_ms_ < kRasterNeedsPingsMs) {
-      raster_ms_ += delta_ms;
-    }
-
-    if (kind_ == Kind::kNone) {
-      if (silent_ms_ >= kHangThresholdMs) {
-        detected = Kind::kUi;
-        stalled = silent_ms_;
-        mark = ui_mark_;
-      } else if (raster_ms_ >= kHangThresholdMs) {
-        detected = Kind::kRaster;
-        stalled = raster_ms_;
-        mark = raster_mark_;
-      }
-      if (detected != Kind::kNone) {
-        kind_ = detected;
-        hang_started_ms_ = now_ms - stalled;
-        report = report_;
-      }
-    } else {
-      // Over once the heartbeat is back — for a raster stall, once it also
-      // says the frame got through.
-      recovered = pinged && (kind_ == Kind::kUi || !frame_pending_);
-      if (recovered) {
-        kind_ = Kind::kNone;
-        raster_ms_ = 0;
-      }
+    const HangDetector::Step step =
+        detector_.Tick(pinged, frame_pending_, shown, delta_ms);
+    detected = step.detected;
+    stalled = step.stalled_ms;
+    recovered = step.recovered;
+    if (detected != Kind::kNone) {
+      mark = detected == Kind::kUi ? ui_mark_ : raster_mark_;
+      hang_started_ms_ = now_ms - stalled;
+      report = report_;
     }
   }
 

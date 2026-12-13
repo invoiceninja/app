@@ -11,6 +11,8 @@
 #include <string>
 #include <thread>
 
+#include "hang_detector.h"
+
 // The Windows half of `invoice_ninja/hang_watchdog` (`HangWatchdog` in
 // lib/app/hang_watchdog.dart, docs/windows-hang-reports.md).
 //
@@ -43,7 +45,7 @@ class HangWatchdog {
   HangWatchdog& operator=(const HangWatchdog&) = delete;
 
  private:
-  enum class Kind { kNone, kUi, kRaster };
+  using Kind = HangDetector::Kind;
 
   // A point to measure CPU use from: when, and the process's and the platform
   // thread's CPU time then (100-ns units).
@@ -76,7 +78,7 @@ class HangWatchdog {
   HANDLE stop_event_ = nullptr;
   std::thread worker_;
 
-  // Guards the fields from here to |kind_|, which the platform thread's
+  // Guards the fields from here to |detector_|, which the platform thread's
   // heartbeat and the watchdog thread share. Never held across file I/O or
   // the dump.
   std::mutex mutex_;
@@ -86,15 +88,11 @@ class HangWatchdog {
   ULONGLONG pings_ = 0;
   bool ready_ = false;
   ULONGLONG seen_pings_ = 0;
-  // Awake, on-screen time with no heartbeat / with every heartbeat saying a
-  // frame is stuck.
-  ULONGLONG silent_ms_ = 0;
-  ULONGLONG raster_ms_ = 0;
   // At the last heartbeat, and at the last one with no frame stuck.
   CpuMark ui_mark_;
   CpuMark raster_mark_;
-  // The open episode's kind, or kNone.
-  Kind kind_ = Kind::kNone;
+  // The silences, and the open episode's kind.
+  HangDetector detector_;
 
   // Watchdog thread only.
   ULONGLONG hang_started_ms_ = 0;

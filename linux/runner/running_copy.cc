@@ -12,6 +12,9 @@
 
 #include <cerrno>
 #include <cstring>
+#include <string>
+
+#include "running_copy_request.h"
 
 // A copy that takes longer than this to answer is stuck.
 static constexpr int kAnswerMs = 2000;
@@ -75,14 +78,10 @@ gboolean ninja_show_running_copy() {
     if (token == nullptr) token = "";
     // The screen and the token, each with its end.
     g_autofree gchar* here = screen();
-    g_autoptr(GByteArray) request = g_byte_array_new();
-    g_byte_array_append(request, reinterpret_cast<const guint8*>(here),
-                        strlen(here) + 1);
-    g_byte_array_append(request, reinterpret_cast<const guint8*>(token),
-                        strlen(token) + 1);
+    const std::string request = ninja_show_request(here, token);
     char answer = 0;
-    shown = send(fd, request->data, request->len, MSG_NOSIGNAL) ==
-                static_cast<ssize_t>(request->len) &&
+    shown = send(fd, request.data(), request.size(), MSG_NOSIGNAL) ==
+                static_cast<ssize_t>(request.size()) &&
             readable_within(fd, kAnswerMs) && read(fd, &answer, 1) == 1 &&
             answer == kAnswer;
   } else if (errno == EAGAIN) {
@@ -107,17 +106,15 @@ static gboolean accept_cb(gint fd, GIOCondition condition, gpointer data) {
                              ? read(peer, request, sizeof(request))
                              : 0;
   // All of it, or it isn't from a copy of this app.
-  if (length > 1 && request[length - 1] == '\0') {
-    const char* token = request + strlen(request) + 1;
-    g_autofree gchar* here = screen();
-    if (token < request + length && strcmp(request, here) == 0) {
-      // GTK is handed this.
-      const gboolean usable =
-          token[0] != '\0' && g_utf8_validate(token, -1, nullptr);
-      listener->show(usable ? token : nullptr, listener->data);
-      if (send(peer, &kAnswer, 1, MSG_NOSIGNAL) < 0) {
-        g_debug("No answer to the other copy: %s", g_strerror(errno));
-      }
+  g_autofree gchar* here = screen();
+  const char* token = ninja_show_request_token(request, length, here);
+  if (token != nullptr) {
+    // GTK is handed this.
+    const gboolean usable =
+        token[0] != '\0' && g_utf8_validate(token, -1, nullptr);
+    listener->show(usable ? token : nullptr, listener->data);
+    if (send(peer, &kAnswer, 1, MSG_NOSIGNAL) < 0) {
+      g_debug("No answer to the other copy: %s", g_strerror(errno));
     }
   }
   close(peer);

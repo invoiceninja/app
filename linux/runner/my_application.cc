@@ -9,6 +9,7 @@
 #include "flutter/generated_plugin_registrant.h"
 #include "running_copy.h"
 #include "secret_service.h"
+#include "window_size.h"
 
 // Channel behind the app-painted title bar. The window is frameless (client-
 // side decorations with an empty titlebar), so every affordance a header bar
@@ -231,9 +232,10 @@ static void window_method_cb(FlMethodChannel* channel,
     // logs two Gtk-CRITICALs and aborts outright under G_DEBUG=fatal-criticals.
     // Bail BEFORE unmaximizing, or a bad payload leaves the window restored
     // with no resize applied.
-    if (width < 1.0 || height < 1.0) {
+    // And never NaN, infinite or huge: static_cast<gint> of one is undefined.
+    if (!ninja_content_size_ok(width, height)) {
       response = FL_METHOD_RESPONSE(fl_method_error_response_new(
-          "bad_args", "width and height must be >= 1", nullptr));
+          "bad_args", "width and height must be 1 to 100000", nullptr));
     } else {
       if (gtk_window_is_maximized(window)) {
         gtk_window_unmaximize(window);

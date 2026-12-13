@@ -9,6 +9,7 @@
 #include <vector>
 
 #include "resource.h"
+#include "tray_text.h"
 
 namespace {
 
@@ -53,16 +54,9 @@ std::string StringOf(const flutter::EncodableMap& map, const char* key) {
   return text == nullptr ? std::string() : *text;
 }
 
-// A menu takes `&` for its underlined letter.
+// A menu takes `&` for its underlined letter (TrayMenuLabel).
 std::wstring MenuText(const std::string& title, const std::string& time) {
-  std::wstring text;
-  for (const wchar_t c : Wide(title)) {
-    text += c == L'\t' ? L' ' : c;
-    if (c == L'&') text += c;
-  }
-  // After a tab, as a shortcut is: Windows lines those up at the far edge.
-  if (!time.empty()) text += L'\t' + Wide(time);
-  return text;
+  return Wide(TrayMenuLabel(title, time));
 }
 
 // The taskbar's own colour, which is not the apps'.
@@ -82,10 +76,7 @@ bool TaskbarIsLight() {
 // icon's colour is straight (not premultiplied) BGRA; its mask is ignored
 // where the colour has alpha, but there must be one.
 HICON IconFromRgba(int size, const std::vector<uint8_t>& rgba) {
-  if (size <= 0 || size > 256 ||
-      rgba.size() != static_cast<size_t>(size) * size * 4) {
-    return nullptr;
-  }
+  if (!TrayIconFits(size, rgba.size())) return nullptr;
   BITMAPV5HEADER header = {};
   header.bV5Size = sizeof(header);
   header.bV5Width = size;
@@ -186,7 +177,8 @@ TrayTimer::TrayTimer(flutter::BinaryMessenger* messenger, HWND main_window)
         data.uID = kIconId;
         data.uFlags = NIF_INFO;
         data.dwInfoFlags = NIIF_NONE;
-        ::lstrcpynW(data.szInfo, Wide(*text).c_str(), ARRAYSIZE(data.szInfo));
+        const std::wstring info = TrayFit(Wide(*text), ARRAYSIZE(data.szInfo));
+        ::lstrcpynW(data.szInfo, info.c_str(), ARRAYSIZE(data.szInfo));
         ::lstrcpynW(data.szInfoTitle, L"Invoice Ninja",
                     ARRAYSIZE(data.szInfoTitle));
         ::Shell_NotifyIconW(NIM_MODIFY, &data);
@@ -319,7 +311,8 @@ void TrayTimer::AddOrModify() {
   data.uFlags = NIF_MESSAGE | NIF_ICON | NIF_TIP | NIF_SHOWTIP;
   data.uCallbackMessage = kIconMessage;
   data.hIcon = drawn_icon_ != nullptr ? drawn_icon_ : icon_;
-  ::lstrcpynW(data.szTip, tip_.c_str(), ARRAYSIZE(data.szTip));
+  const std::wstring tip = TrayFit(tip_, ARRAYSIZE(data.szTip));
+  ::lstrcpynW(data.szTip, tip.c_str(), ARRAYSIZE(data.szTip));
   added_ = added_ && ::Shell_NotifyIconW(NIM_MODIFY, &data);
   if (!added_ && ::Shell_NotifyIconW(NIM_ADD, &data)) {
     added_ = true;
