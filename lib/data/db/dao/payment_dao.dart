@@ -387,17 +387,31 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
       );
     }
 
+    final mode = sortAscending ? OrderingMode.asc : OrderingMode.desc;
     q.orderBy([
-      (p) => OrderingTerm(
-        expression: _sortExpression(p, sortField),
-        mode: sortAscending ? OrderingMode.asc : OrderingMode.desc,
-      ),
+      (p) =>
+          OrderingTerm(expression: _sortExpression(p, sortField), mode: mode),
+      ..._enteredOrder(mode),
       (p) => OrderingTerm(expression: p.id),
     ]);
 
     q.limit(limit, offset: offset);
     return q.watch().distinctRows();
   }
+
+  /// The tie-break for rows the sort column can't tell apart, in the order
+  /// they were entered: a payment's `date` is date-only, so two of one day
+  /// tie, and the hashed id the tie used to fall to put an 8:00 payment above
+  /// an 11:20 one (beta feedback, 5.1.44). Runs with the sort, as the server
+  /// pages a tie by `id` in the sort's direction (`serverSortParams`) and
+  /// React lists payments `sort=id|desc`. A payment created on this device
+  /// and not sent yet has no `created_at` (0): it is the newest of all.
+  static List<OrderClauseGenerator<$PaymentsTable>> _enteredOrder(
+    OrderingMode mode,
+  ) => [
+    (p) => OrderingTerm(expression: p.createdAt.equals(0), mode: mode),
+    (p) => OrderingTerm(expression: p.createdAt, mode: mode),
+  ];
 
   Expression _sortExpression(Payments p, String field) {
     switch (field) {
@@ -477,6 +491,7 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
     }
     q.orderBy([
       (p) => OrderingTerm(expression: p.date, mode: OrderingMode.desc),
+      ..._enteredOrder(OrderingMode.desc),
     ]);
     return q.watch().distinctRows();
   }
@@ -562,6 +577,7 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
     }
     q.orderBy([
       (p) => OrderingTerm(expression: p.date, mode: OrderingMode.desc),
+      ..._enteredOrder(OrderingMode.desc),
     ]);
     return q.watch().distinctRows();
   }
@@ -590,6 +606,7 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
     }
     q.orderBy([
       (p) => OrderingTerm(expression: p.date, mode: OrderingMode.desc),
+      ..._enteredOrder(OrderingMode.desc),
     ]);
     return q.watch().distinctRows();
   }
