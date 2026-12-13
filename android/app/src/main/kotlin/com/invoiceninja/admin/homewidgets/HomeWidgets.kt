@@ -285,9 +285,15 @@ object HomeWidgets {
     val (y, mo, d) = m.destructured
     val month = mo.toInt()
     val day = d.toInt()
-    if (month !in 1..12 || day !in 1..31) return null
-    return epochDay(y.toInt(), month, day)
+    if (month !in 1..12 || day < 1) return null
+    // A day the month doesn't have ("02-31") is no date, not 3 March.
+    val year = y.toInt()
+    if (epochDay(year, month, day) >= nextMonth(year, month)) return null
+    return epochDay(year, month, day)
   }
+
+  private fun nextMonth(year: Int, month: Int): Long =
+      if (month == 12) epochDay(year + 1, 1, 1) else epochDay(year, month + 1, 1)
 
   /** Today, in the device's time zone, as a day number. */
   internal fun today(): Long {

@@ -10,7 +10,6 @@ import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import com.invoiceninja.admin.homewidgets.TimerNotificationChannel
 import java.io.File
-import org.json.JSONArray
 
 /**
  * A `FragmentActivity` because `local_auth` needs one.
@@ -271,33 +270,9 @@ class MainActivity : FlutterFragmentActivity() {
   private fun launchedFromHistory(intent: Intent?): Boolean =
       intent != null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
 
-  /**
-   * Every claimed share's files. A path outside `filesDir/shared_intake` is
-   * dropped to "unreadable" — only [ShareReceiverActivity]'s own copies ever
-   * belong there, and nothing else may be attached and uploaded.
-   */
-  private fun takeShares(): List<Map<String, String?>> {
-    val root = runCatching { File(filesDir, INTAKE_FOLDER).canonicalFile }.getOrNull()
-    val out = mutableListOf<Map<String, String?>>()
-    for (share in Handoff.drainShares()) {
-      val entries = runCatching { JSONArray(share) }.getOrNull() ?: continue
-      for (i in 0 until entries.length()) {
-        val entry = entries.optJSONObject(i) ?: continue
-        var path = entry.optString("path", "")
-        var issue: String? = if (entry.has("issue")) entry.optString("issue") else null
-        if (path.isNotEmpty() && !isInside(root, path)) {
-          path = ""
-          issue = "unreadable"
-        }
-        out.add(mapOf("path" to path, "name" to entry.optString("name", ""), "issue" to issue))
-      }
-    }
-    return out
-  }
-
-  private fun isInside(root: File?, path: String): Boolean {
-    if (root == null) return false
-    val file = runCatching { File(path).canonicalFile }.getOrNull() ?: return false
-    return file.path.startsWith(root.path + File.separator)
-  }
+  /** Every claimed share's files ([SharedIntake.entries]). */
+  private fun takeShares(): List<Map<String, String?>> =
+      SharedIntake.entries(
+          Handoff.drainShares(),
+          runCatching { File(filesDir, INTAKE_FOLDER).canonicalFile }.getOrNull())
 }

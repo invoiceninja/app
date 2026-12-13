@@ -52,6 +52,7 @@ dependencies {
     // and never in the app module.
     implementation 'com.google.android.gms:play-services-wearable:19.0.0'
 
-    // JVM unit tests only (WearPathsTest), never on the release classpath.
+    // JVM unit tests only (`./gradlew :store_services:testDebugUnitTest`,
+    // docs/native-tests.md, WearPathsTest): never on the app's runtime classpath.
     testImplementation 'junit:junit:4.13.2'
 }
