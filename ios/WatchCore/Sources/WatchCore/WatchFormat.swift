@@ -1,0 +1,87 @@
+import Foundation
+
+/// The watch's numbers and times, in the watch's locale and time zone (on a
+/// trip, Since is the watch's local time).
+struct WatchFormat {
+  var locale: Locale = .autoupdatingCurrent
+  var timeZone: TimeZone = .autoupdatingCurrent
+  var calendar: Calendar {
+    var c = Calendar(identifier: .gregorian)
+    c.locale = locale
+    c.timeZone = timeZone
+    return c
+  }
+
+  /// "1h 24m", "12m", "0m": hours and minutes, never seconds and never
+  /// "1:24" (DESIGN.md § Always-On) — the phone's `TimerFace.minutes`.
+  func duration(_ seconds: Int) -> String {
+    Duration.seconds(max(0, seconds)).formatted(
+      .units(allowed: [.hours, .minutes], width: .narrow, fractionalPart: .hide(rounded: .down))
+        .locale(locale))
+  }
+
+  /// "1:24:07": the session clock as drawn when it is not ticking (a stop's
+  /// frozen time, a test, VoiceOver's text).
+  func clock(_ seconds: Int) -> String {
+    let s = max(0, seconds)
+    let h = s / 3600
+    let m = (s % 3600) / 60
+    let sec = s % 60
+    return String(format: "%d:%02d:%02d", h, m, sec)
+  }
+
+  /// "9:42 AM".
+  func time(_ ms: Int64) -> String {
+    var style = Date.FormatStyle(date: .omitted, time: .shortened).locale(locale)
+    style.timeZone = timeZone
+    return Date(ms: ms).formatted(style)
+  }
+
+  /// "Mon 6:40 PM" — for a projection from another day ("as of").
+  func dayTime(_ ms: Int64, now: Int64) -> String {
+    if calendar.isDate(Date(ms: ms), inSameDayAs: Date(ms: now)) { return time(ms) }
+    var style = Date.FormatStyle().weekday(.abbreviated).hour().minute().locale(locale)
+    style.timeZone = timeZone
+    return Date(ms: ms).formatted(style)
+  }
+
+  /// "9:14 – 11:06 AM (1h 52m)": a span the watch names in a notice.
+  func span(_ from: Int64, _ to: Int64) -> String {
+    let a = Date(ms: from)
+    let b = Date(ms: max(from, to))
+    var style = Date.IntervalFormatStyle(date: .omitted, time: .shortened).locale(locale)
+    style.timeZone = timeZone
+    return "\((a..<b).formatted(style)) (\(duration(Int((max(from, to) - from) / 1000))))"
+  }
+
+  /// Whether [since] was before today's midnight: "Since yesterday 9:42 PM".
+  func beforeToday(_ since: Int64, now: Int64) -> Bool {
+    Date(ms: since) < calendar.startOfDay(for: Date(ms: now))
+  }
+
+  func midnight(_ now: Int64) -> Int64 { calendar.startOfDay(for: Date(ms: now)).ms }
+
+  func nextMidnight(_ now: Int64) -> Int64 {
+    let start = calendar.startOfDay(for: Date(ms: now))
+    return (calendar.date(byAdding: .day, value: 1, to: start) ?? start.addingTimeInterval(86_400)).ms
+  }
+
+  /// `yyyy-MM-dd` of [ms] in the watch's calendar — the form `timer.day` takes.
+  func iso(_ ms: Int64) -> String {
+    let f = DateFormatter()
+    f.calendar = Calendar(identifier: .gregorian)
+    f.locale = Locale(identifier: "en_US_POSIX")
+    f.timeZone = timeZone
+    f.dateFormat = "yyyy-MM-dd"
+    return f.string(from: Date(ms: ms))
+  }
+
+  /// Fills `:name` placeholders, longest name first (as `Localization.lookup`).
+  static func fill(_ template: String, _ params: [String: String]) -> String {
+    var out = template
+    for (k, v) in params.sorted(by: { $0.key.count > $1.key.count }) {
+      out = out.replacingOccurrences(of: ":\(k)", with: v)
+    }
+    return out
+  }
+}
