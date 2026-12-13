@@ -3630,10 +3630,10 @@
   "gallery_also_quotes": "también presupuestos",
   "add_items": "Añadir artículos",
   "paragraph": "Párrafo",
-  "heading_1": "Encabezado 1",
-  "heading_2": "Encabezado 2",
-  "heading_3": "Encabezado 3",
-  "heading_4": "Encabezado 4",
+  "heading_1": "Título 1",
+  "heading_2": "Título 2",
+  "heading_3": "Título 3",
+  "heading_4": "Título 4",
   "preformatted": "Preformateado",
   "keyring_unavailable_title": "No se puede acceder al llavero",
   "keyring_unavailable_body": "Invoice Ninja cifra sus datos en este dispositivo y guarda la clave en el llavero del sistema, pero no ha podido acceder al llavero.",
@@ -3652,5 +3652,7 @@
   "keyring_app_folder_confirm_action": "Guardarla ahí",
   "keyring_app_folder_refused": "Aquí no es posible: los datos que ya hay en este dispositivo solo se abren con la clave de tu llavero. Todo lo ya sincronizado está a salvo en tu servidor.",
   "keyring_app_folder_failed": "No se ha podido guardar la clave en la carpeta de la aplicación.",
-  "table_deleted": "Tabla eliminada"
+  "table_deleted": "Tabla eliminada",
+  "notes_table": "Tabla",
+  "text_format": "Formato"
 }

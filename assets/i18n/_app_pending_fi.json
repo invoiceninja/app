@@ -3656,5 +3656,7 @@
   "keyring_app_folder_confirm_action": "Säilytä siellä",
   "keyring_app_folder_refused": "Se ei ole mahdollista tässä: tällä laitteella jo olevat tiedot avautuvat vain avainnippusi avaimella. Kaikki jo synkronoitu on turvassa palvelimellasi.",
   "keyring_app_folder_failed": "Avainta ei voitu säilyttää sovelluksen kansiossa.",
-  "table_deleted": "Taulukko poistettu"
+  "table_deleted": "Taulukko poistettu",
+  "notes_table": "Taulukko",
+  "text_format": "Muotoilu"
 }

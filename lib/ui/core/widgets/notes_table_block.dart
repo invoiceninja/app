@@ -5,6 +5,8 @@ import 'package:html/dom.dart' as dom;
 import 'package:material_ui/material_ui.dart';
 import 'package:super_editor/super_editor.dart';
 
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/html_inline_svg.dart';
 import 'package:admin/utils/html_table.dart';
 import 'package:admin/utils/notes_html.dart';
@@ -150,18 +152,38 @@ class HtmlTableComponent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final t = context.inTheme;
+    // Selected whole (the first Backspace after a table does this, as in the
+    // web app) or with the caret beside it: an accent ring, since a selection
+    // tint over white paper, and a caret at its edge, are both close to
+    // invisible, and the second Backspace removes what is selected.
+    final sel = selection;
+    final ring = sel == null
+        ? null
+        : sel.isCollapsed
+        ? Border.all(color: t.accent)
+        : Border.all(color: t.accent, width: 2);
+    final words = plainTextFromHtml(html, singleLine: true);
     return IgnorePointer(
-      child: SelectableBox(
-        selection: selection,
-        selectionColor: selectionColor,
-        child: BoxComponent(
-          key: componentKey,
-          opacity: opacity,
-          child: Semantics(
-            // What a screen reader can do with a table it can't enter: read
-            // its words, in order.
-            label: plainTextFromHtml(html, singleLine: true),
-            child: ExcludeSemantics(child: NotesTablePaper(html: html)),
+      child: BoxComponent(
+        key: componentKey,
+        opacity: opacity,
+        child: Semantics(
+          // What a screen reader can do with a table it can't enter: say what
+          // it is and read its words, in order. A fresh table has none.
+          label: words.isEmpty
+              ? context.tr('notes_table')
+              : '${context.tr('notes_table')}: $words',
+          selected: sel != null && !sel.isCollapsed,
+          child: ExcludeSemantics(
+            child: DecoratedBox(
+              position: DecorationPosition.foreground,
+              decoration: BoxDecoration(
+                border: ring,
+                borderRadius: BorderRadius.circular(InRadii.r1),
+              ),
+              child: NotesTablePaper(html: html),
+            ),
           ),
         ),
       ),
@@ -169,9 +191,11 @@ class HtmlTableComponent extends StatelessWidget {
   }
 }
 
-/// A stored table drawn on paper, scaled down to the width there is when it
-/// can't fit: a table is laid out as wide as its content needs, and a document
-/// block cannot scroll sideways.
+/// A stored table drawn on paper, at most as wide as the field: a block in a
+/// document cannot scroll sideways. A table sized wider than that (in px)
+/// is laid out to the field's width, its text wrapping, which on a phone
+/// reads better than the table scaled down; only one whose content cannot
+/// wrap that far is scaled down to fit.
 ///
 /// The table keeps the direction it was written in (`dir` aside, the web
 /// app's left-to-right), as the PDF prints it.
@@ -183,10 +207,16 @@ class NotesTablePaper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ColoredBox(
+    final t = context.inTheme;
+    return DecoratedBox(
       // Paper, as the source Preview: the colours in stored HTML are chosen
-      // for it.
-      color: Colors.white,
+      // for it. Rounded like every surface, with a hairline so the sheet
+      // has an edge against a dark field.
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(InRadii.r1),
+        border: Border.all(color: t.border),
+      ),
       child: Padding(
         padding: const EdgeInsets.all(4),
         child: Directionality(
@@ -202,6 +232,11 @@ class NotesTablePaper extends StatelessWidget {
                 constraints: BoxConstraints(maxWidth: constraints.maxWidth),
                 child: HtmlWidget(
                   html,
+                  // Synchronously: past 10 000 characters (any embedded
+                  // image) it builds in the background and first lays out as
+                  // a "Loading" box, which the caret reveal and taps then
+                  // measure against.
+                  buildAsync: false,
                   textStyle: const TextStyle(color: Colors.black, fontSize: 13),
                   customStylesBuilder: _cellStyles,
                   customWidgetBuilder: htmlInlineSvgBuilder,
@@ -215,12 +250,23 @@ class NotesTablePaper extends StatelessWidget {
   }
 }
 
-/// What `HtmlWidget` leaves out of a stored table: the web app editor's grid
-/// and header fill, and the widths a `<colgroup>` gives its columns. A cell's
+/// What `HtmlWidget` leaves out of a stored table: the web app editor's
+/// `width: 100%` for a table that sets no width of its own, its grid and
+/// header fill, and the widths a `<colgroup>` gives its columns. A cell's
 /// own `style` still wins where it sets the same property, since these are
 /// only what the stored HTML did not say.
 Map<String, String>? _cellStyles(dom.Element element) {
   final tag = element.localName;
+  // TipTap writes `min-width: 75px` (25 px a column) on every table nobody
+  // resized, and `HtmlWidget` lays that out as the width: one letter a line.
+  // The web app's editor draws such a table at `width: 100%`.
+  if (tag == 'table') {
+    final own = element.attributes['style'] ?? '';
+    final sized =
+        element.attributes.containsKey('width') ||
+        RegExp(r'(^|;)\s*width\s*:', caseSensitive: false).hasMatch(own);
+    return sized ? null : const {'width': '100%'};
+  }
   // TipTap wraps every cell's text in a `<p>`; with a paragraph's default
   // margin each row is three lines tall.
   if (tag == 'p' && _inCell(element)) {
@@ -238,7 +284,7 @@ Map<String, String>? _cellStyles(dom.Element element) {
     styles['border'] = '1px solid #d6cfbf';
   }
   if (!presentation && !own.contains('padding')) {
-    styles['padding'] = '6px 8px';
+    styles['padding'] = '8px 12px';
   }
   if (tag == 'th' && !own.contains('background')) {
     styles['background-color'] = '#f1eee6';

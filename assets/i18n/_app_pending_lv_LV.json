@@ -3747,5 +3747,7 @@
   "keyring_app_folder_confirm_action": "Glabāt tur",
   "keyring_app_folder_refused": "Šeit tas nav iespējams: dati, kas jau ir šajā ierīcē, atveras tikai ar atslēgu jūsu atslēgu saišķī. Viss jau sinhronizētais ir drošībā jūsu serverī.",
   "keyring_app_folder_failed": "Neizdevās glabāt atslēgu lietotnes mapē.",
-  "table_deleted": "Tabula izdzēsta"
+  "table_deleted": "Tabula izdzēsta",
+  "notes_table": "Tabula",
+  "text_format": "Formatējums"
 }

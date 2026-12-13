@@ -3656,5 +3656,7 @@
   "keyring_app_folder_confirm_action": "La conserver là",
   "keyring_app_folder_refused": "Ce n'est pas possible ici : les données déjà présentes sur cet appareil ne s'ouvrent qu'avec la clé de votre trousseau. Tout ce qui est déjà synchronisé est en sécurité sur votre serveur.",
   "keyring_app_folder_failed": "Impossible de conserver la clé dans le dossier de l'app.",
-  "table_deleted": "Tableau supprimé"
+  "table_deleted": "Tableau supprimé",
+  "notes_table": "Tableau",
+  "text_format": "Mise en forme"
 }

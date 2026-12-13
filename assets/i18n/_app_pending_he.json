@@ -3655,5 +3655,7 @@
   "keyring_app_folder_confirm_action": "לשמור שם",
   "keyring_app_folder_refused": "זה לא אפשרי כאן: הנתונים שכבר נמצאים במכשיר הזה נפתחים רק עם המפתח שבמחזיק המפתחות שלכם. כל מה שכבר סונכרן שמור בבטחה בשרת שלכם.",
   "keyring_app_folder_failed": "לא ניתן היה לשמור את המפתח בתיקיית האפליקציה.",
-  "table_deleted": "הטבלה נמחקה"
+  "table_deleted": "הטבלה נמחקה",
+  "notes_table": "טבלה",
+  "text_format": "עיצוב"
 }

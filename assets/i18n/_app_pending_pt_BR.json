@@ -3737,5 +3737,7 @@
   "keyring_app_folder_confirm_action": "Guardar lá",
   "keyring_app_folder_refused": "Isso não é possível aqui: os dados que já estão neste dispositivo só abrem com a chave do seu chaveiro. Tudo o que já foi sincronizado está seguro no seu servidor.",
   "keyring_app_folder_failed": "Não foi possível guardar a chave na pasta do app.",
-  "table_deleted": "Tabela excluída"
+  "table_deleted": "Tabela excluída",
+  "notes_table": "Tabela",
+  "text_format": "Formatação"
 }

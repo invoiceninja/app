@@ -3738,5 +3738,7 @@
   "keyring_app_folder_confirm_action": "Dort aufbewahren",
   "keyring_app_folder_refused": "Das ist hier nicht möglich: Die Daten, die bereits auf diesem Gerät sind, lassen sich nur mit dem Schlüssel in Ihrem Schlüsselbund öffnen. Alles bereits Synchronisierte ist auf Ihrem Server sicher.",
   "keyring_app_folder_failed": "Der Schlüssel konnte nicht im Ordner der App aufbewahrt werden.",
-  "table_deleted": "Tabelle gelöscht"
+  "table_deleted": "Tabelle gelöscht",
+  "notes_table": "Tabelle",
+  "text_format": "Format"
 }

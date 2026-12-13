@@ -3736,5 +3736,7 @@
   "keyring_app_folder_confirm_action": "Daar bewaren",
   "keyring_app_folder_refused": "Dat kan hier niet: de gegevens die al op dit apparaat staan, openen alleen met de sleutel in je sleutelbos. Alles wat al gesynchroniseerd is, staat veilig op je server.",
   "keyring_app_folder_failed": "Kon de sleutel niet in de map van de app bewaren.",
-  "table_deleted": "Tabel verwijderd"
+  "table_deleted": "Tabel verwijderd",
+  "notes_table": "Tabel",
+  "text_format": "Opmaak"
 }

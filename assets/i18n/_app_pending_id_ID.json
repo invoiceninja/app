@@ -3663,5 +3663,7 @@
   "keyring_app_folder_confirm_action": "Simpan di sana",
   "keyring_app_folder_refused": "Ini tidak mungkin di sini: data yang sudah ada di perangkat ini hanya dapat dibuka dengan kunci di keyring Anda. Semua yang sudah disinkronkan aman di server Anda.",
   "keyring_app_folder_failed": "Tidak dapat menyimpan kunci di folder aplikasi.",
-  "table_deleted": "Tabel dihapus"
+  "table_deleted": "Tabel dihapus",
+  "notes_table": "Tabel",
+  "text_format": "Format"
 }

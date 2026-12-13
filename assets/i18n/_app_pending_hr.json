@@ -3654,5 +3654,7 @@
   "keyring_app_folder_confirm_action": "Čuvaj ga tamo",
   "keyring_app_folder_refused": "Ovdje to nije moguće: podaci koji su već na ovom uređaju otvaraju se samo ključem iz vašeg privjeska ključeva. Sve što je već sinkronizirano sigurno je na vašem poslužitelju.",
   "keyring_app_folder_failed": "Ključ nije bilo moguće spremiti u mapu aplikacije.",
-  "table_deleted": "Tablica izbrisana"
+  "table_deleted": "Tablica je izbrisana",
+  "notes_table": "Tablica",
+  "text_format": "Oblikovanje"
 }

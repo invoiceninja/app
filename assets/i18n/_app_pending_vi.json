@@ -3615,5 +3615,7 @@
   "keyring_app_folder_confirm_action": "Giữ ở đó",
   "keyring_app_folder_refused": "Không thể làm vậy ở đây: dữ liệu đã có trên thiết bị này chỉ mở được bằng khóa trong chuỗi khóa của bạn. Mọi thứ đã đồng bộ đều an toàn trên máy chủ của bạn.",
   "keyring_app_folder_failed": "Không thể giữ khóa trong thư mục của ứng dụng.",
-  "table_deleted": "Đã xóa bảng"
+  "table_deleted": "Đã xóa bảng",
+  "notes_table": "Bảng",
+  "text_format": "Định dạng"
 }

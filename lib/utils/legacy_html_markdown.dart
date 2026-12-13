@@ -408,8 +408,10 @@ String markdownFromLegacyHtml(String input) {
       final body = _codeAt(match.group(0)!, code);
       if (body != null) {
         if (body.trim().isEmpty) {
-          // An empty block shows nothing; a fence would make it a box.
-          out.requestBreak(2);
+          // An empty block shows nothing; a fence would make it a box. Inside
+          // a list a paragraph break would end the list, so there it is one
+          // line, as any block is.
+          out.requestBreak(listStack.isEmpty ? 2 : 1);
         } else if (listStack.isEmpty) {
           out
             ..releaseBreaks()
@@ -419,7 +421,10 @@ String markdownFromLegacyHtml(String input) {
         } else {
           out
             ..requestBreak(1)
-            ..writeText(_escapeCodeText(body).replaceAll(RegExp(r'\n+'), '\n'));
+            ..writeText(_escapeCodeText(body).replaceAll(RegExp(r'\n+'), '\n'))
+            // The block ends its line: text after it in the item is not
+            // joined onto the code's last word.
+            ..requestBreak(1);
         }
         continue;
       }

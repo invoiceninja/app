@@ -3655,5 +3655,7 @@
   "keyring_app_folder_confirm_action": "Przechowuj tam",
   "keyring_app_folder_refused": "Tutaj to niemożliwe: dane, które już są na tym urządzeniu, otwierają się tylko kluczem z Twojego pęku kluczy. Wszystko, co już zsynchronizowano, jest bezpieczne na Twoim serwerze.",
   "keyring_app_folder_failed": "Nie udało się przechować klucza w folderze aplikacji.",
-  "table_deleted": "Tabela usunięta"
+  "table_deleted": "Tabela usunięta",
+  "notes_table": "Tabela",
+  "text_format": "Formatowanie"
 }

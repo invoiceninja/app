@@ -172,6 +172,88 @@ void main() {
     expect(controller.flush(), '<p>One</p>');
   }, variant: desktop);
 
+  testWidgets('Esc closes the menu and nothing behind the field', (
+    tester,
+  ) async {
+    // A HardwareKeyboard handler can't stop a key, so the editor's own
+    // keyboard action closes the menu and halts it.
+    final controller = MarkdownFieldController();
+    final toasts = ToastController();
+    addTearDown(toasts.dispose);
+    await tester.pumpWidget(
+      ChangeNotifierProvider<ToastController>.value(
+        value: toasts,
+        child: MaterialApp(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: kTestLocalizationsDelegates,
+          supportedLocales: kTestSupportedLocales,
+          home: Builder(
+            builder: (context) => Scaffold(
+              body: Center(
+                child: TextButton(
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => Dialog(
+                      child: SizedBox(
+                        width: 480,
+                        child: MarkdownTextField(
+                          label: 'Terms',
+                          showLabel: false,
+                          controller: controller,
+                          initialValue: '<p>One</p>',
+                          onChanged: (_) {},
+                        ),
+                      ),
+                    ),
+                  ),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await _startEditing(tester);
+    await tester.tap(_trigger('Paragraph'));
+    await tester.pump();
+    expect(find.byType(MenuItemButton), findsNWidgets(6));
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(MenuItemButton), findsNothing);
+    expect(find.byType(Dialog), findsOneWidget, reason: 'Esc stopped');
+  }, variant: desktop);
+
+  testWidgets('⌘⌥2 makes the line a Heading 2, as in the web app', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, '<p>One</p>');
+    await _startEditing(tester);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.altLeft);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    await tester.pump();
+    expect(controller.flush(), '<h2>One</h2>');
+  }, variant: desktop);
+
+  testWidgets('Preformatted shows no marks, since it saves none', (
+    tester,
+  ) async {
+    final controller = await _pump(tester, '<p>a <strong>bold</strong> b</p>');
+    await _startEditing(tester);
+    await _pick(tester, 'Paragraph', 'Preformatted');
+    expect(controller.flush(), '<pre><code>a bold b</code></pre>');
+    await _pick(tester, 'Preformatted', 'Paragraph');
+    // The bold is gone for good, as in the web app's code block.
+    expect(controller.flush(), '<p>a bold b</p>');
+  }, variant: desktop);
+
   testWidgets('a list item becomes a plain heading', (tester) async {
     final controller = await _pump(tester, '<ul><li>One</li></ul>');
     await _startEditing(tester);

@@ -3723,5 +3723,7 @@
   "keyring_app_folder_confirm_action": "Förvara den där",
   "keyring_app_folder_refused": "Det går inte här: de data som redan finns på den här enheten öppnas bara med nyckeln i din nyckelring. Allt som redan har synkroniserats är säkert på din server.",
   "keyring_app_folder_failed": "Det gick inte att förvara nyckeln i appens mapp.",
-  "table_deleted": "Tabell borttagen"
+  "table_deleted": "Tabell borttagen",
+  "notes_table": "Tabell",
+  "text_format": "Formatering"
 }

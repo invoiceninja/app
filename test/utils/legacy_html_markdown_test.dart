@@ -516,6 +516,17 @@ void main() {
       );
     });
 
+    test('a <pre> in a list item ends its line, and keeps the list', () {
+      expect(
+        markdownFromLegacyHtml('<ol><li>a<pre>b</pre>c</li></ol>'),
+        '1. a\nb\nc',
+      );
+      expect(
+        markdownFromLegacyHtml('<ul><li>a<pre></pre>b</li><li>c</li></ul>'),
+        '- a\nb\n- c',
+      );
+    });
+
     test('an empty <pre> leaves nothing behind', () {
       expect(markdownFromLegacyHtml('<p>a</p><pre></pre><p>b</p>'), 'a\n\nb');
     });

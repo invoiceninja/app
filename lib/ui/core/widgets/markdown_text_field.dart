@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_widget_from_html_core/flutter_widget_from_html_core.dart'
     show HtmlWidget;
 import 'package:material_ui/material_ui.dart';
@@ -19,6 +20,7 @@ import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/core/widgets/html_inline_svg.dart';
 import 'package:admin/ui/core/widgets/notes_table_block.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/core/widgets/selection_edge_affinity.dart';
 import 'package:admin/ui/core/widgets/template_variables/markdown_template_variables.dart';
 import 'package:admin/ui/core/widgets/template_variables/template_default_badge.dart';
@@ -629,7 +631,12 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     if (widget.externalValueKey != oldWidget.externalValueKey ||
         defaultChanged) {
       final next = widget.initialValue ?? '';
-      if (next != _lastEmitted) {
+      // `_held` too: the parent holds the stored string until the first emit,
+      // and `_lastEmitted` is its canonical form, which differs for a value
+      // the writer normalizes (a table's line breaks, legacy text). A key bump
+      // carrying the very value already seeded is not a new value, and
+      // reseeding then would drop typing still inside the debounce.
+      if (next != _lastEmitted && next != _held) {
         _seedDocument(next);
       } else if (defaultChanged && _lastEmitted.isEmpty) {
         if (_isPristine && !_editing) {
@@ -667,6 +674,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
         }
       }
     }
+    _dropTableUndo();
     WidgetsBinding.instance.removeObserver(this);
     widget.controller?._detach(_flushNow);
     widget.values?.removeListener(_onValuesChanged);
@@ -837,7 +845,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     // The document is hidden behind the source box and is not the value; an
     // edit to it there (a late chip Undo) must not be emitted over the source.
     if (_isApplyingExternal || _htmlMode) return;
-    _offerTableUndo(log);
+    _offerTableUndo();
     // Before the debounce: a host whose dirty flag is read during build can't
     // wait for `onChanged`. `_isApplyingExternal` above is what keeps this to
     // genuine user edits — a seed installs a *new* document and this listener
@@ -853,95 +861,182 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     if (mounted) const UserActivityNotification().dispatch(context);
   }
 
-  /// The document's node ids in order, as of the last change. A removal event
-  /// names the node but not its place, and the place is what Undo needs.
+  /// The document's node ids in order, and its tables by id, as of the last
+  /// change. A table's place is what its Undo needs; the tables themselves
+  /// are how a removal is found at all (see [_offerTableUndo]).
   List<String> _nodeOrder = const [];
+  Map<String, HtmlTableNode> _tables = const {};
 
-  void _recordNodeOrder() =>
-      _nodeOrder = [for (final node in _document) node.id];
+  void _recordNodeOrder() {
+    _nodeOrder = [for (final node in _document) node.id];
+    _tables = {
+      for (final node in _document)
+        if (node is HtmlTableNode) node.id: node,
+    };
+  }
+
+  /// The Undo of the newest "Table deleted" toast while it is up, for ⌘Z /
+  /// Ctrl+Z in the editor ([_editorKeys]): super_editor's own undo runs
+  /// there, and with its history off it does nothing.
+  VoidCallback? _pendingTableUndo;
+  Timer? _pendingTableUndoExpiry;
+  (ToastController, int)? _tableToast;
+
+  void _dropTableUndo() {
+    _pendingTableUndoExpiry?.cancel();
+    _pendingTableUndoExpiry = null;
+    _pendingTableUndo = null;
+    final toast = _tableToast;
+    _tableToast = null;
+    if (toast != null) toast.$1.dismiss(toast.$2);
+  }
 
   /// A table can leave the document by any of the ways a block can: a second
-  /// Backspace after it, a range deletion or typing over one, a cut. It is
-  /// deletable, as in the web app, and super_editor's history is off in this
-  /// app, so each removal is offered back, from wherever it came: one toast per
-  /// change, whose Undo restores every table that change took, in order.
+  /// Backspace after it, a range deletion or typing over one, a cut, a soft
+  /// keyboard's delete. It is deletable, as in the web app, and super_editor's
+  /// history is off in this app, so each removal is offered back, from
+  /// wherever it came: one toast per change, whose Undo restores every table
+  /// that change took, in order.
   ///
-  /// Each goes back into the empty paragraph super_editor left in its place
-  /// (it keeps the table's id), else after the nearest node before it that
-  /// still exists, a table restored by the same Undo included. A change that
-  /// emptied the body and brought the default back is undone as the chip Undo
-  /// does it: the value from before the change is restored.
-  void _offerTableUndo(DocumentChangeLog log) {
+  /// Found by comparing the tables before the change with the document after
+  /// it, not from the change's events: several of super_editor's paths (a
+  /// soft keyboard's delete, a selected block deleted or typed over) replace
+  /// the block with a paragraph under the same id and report a change, not a
+  /// removal.
+  ///
+  /// Each table goes back into the empty paragraph super_editor left in its
+  /// place, else after the nearest node before it that still exists, a table
+  /// restored by the same Undo included. A change that emptied the body and
+  /// brought the default back is undone as the chip Undo does it: the value
+  /// from before the change is restored.
+  void _offerTableUndo() {
     final order = _nodeOrder;
+    final before = _tables;
     _recordNodeOrder();
     final removed = [
-      for (final change in log.changes)
-        if (change is NodeRemovedEvent && change.removedNode is HtmlTableNode)
-          change.removedNode as HtmlTableNode,
+      for (final MapEntry(key: id, value: table) in before.entries)
+        if (_document.getNodeById(id) is! HtmlTableNode) table,
     ]..sort((a, b) => order.indexOf(a.id).compareTo(order.indexOf(b.id)));
     if (removed.isEmpty || !mounted) return;
     final document = _document;
     final valueBefore = _lastEmitted;
     var done = false;
-    Notify.info(
-      context,
-      context.tr('table_deleted'),
-      action: NotifyAction(context.tr('undo'), undo: true, () {
-        if (!mounted || _htmlMode || done) return;
-        if (!identical(document, _document)) {
-          // Only our own reseed of the default is undone, and only while the
-          // default is untouched; any other reseed was a later choice.
-          if (identical(document, _clearedDocument) &&
-              _serialize() == _defaultSerialized) {
-            done = true;
-            _restore(valueBefore);
-          }
-          return;
+    void undo() {
+      if (!mounted || _htmlMode || done) return;
+      done = true;
+      _dropTableUndo();
+      if (!identical(document, _document)) {
+        // Only our own reseed of the default is undone, and only while the
+        // default is untouched; any other reseed was a later choice.
+        if (identical(document, _clearedDocument) &&
+            _serialize() == _defaultSerialized) {
+          _restore(valueBefore);
         }
-        done = true;
-        // Old id -> the id it is back under (a new one, or the paragraph that
-        // kept it), for the tables after it to anchor on.
-        final back = <String, String>{};
-        final present = {for (final node in _document) node.id};
-        final requests = <EditRequest>[];
-        for (final table in removed) {
-          final again = HtmlTableNode(
-            id: Editor.createNodeId(),
-            html: table.html,
-          );
-          back[table.id] = again.id;
-          final stand = _document.getNodeById(table.id);
-          if (stand is ParagraphNode && stand.text.toPlainText().isEmpty) {
-            requests.add(
-              ReplaceNodeRequest(existingNodeId: table.id, newNode: again),
-            );
-            continue;
-          }
-          String? anchor;
-          for (var i = order.indexOf(table.id) - 1; i >= 0; i--) {
-            final id = order[i];
-            if (back.containsKey(id)) {
-              anchor = back[id];
-              break;
-            }
-            if (present.contains(id)) {
-              anchor = id;
-              break;
-            }
-          }
+        return;
+      }
+      // Old id -> the id it is back under, for the tables after it.
+      final back = <String, String>{};
+      final present = {for (final node in _document) node.id};
+      final requests = <EditRequest>[];
+      for (final table in removed) {
+        final again = HtmlTableNode(
+          id: Editor.createNodeId(),
+          html: table.html,
+        );
+        back[table.id] = again.id;
+        final stand = _document.getNodeById(table.id);
+        if (stand is ParagraphNode && stand.text.toPlainText().isEmpty) {
           requests.add(
-            anchor == null
-                ? InsertNodeAtIndexRequest(nodeIndex: 0, newNode: again)
-                : InsertNodeAfterNodeRequest(
-                    existingNodeId: anchor,
-                    newNode: again,
-                  ),
+            ReplaceNodeRequest(existingNodeId: table.id, newNode: again),
           );
+          continue;
         }
-        _editor.execute(requests);
-      }),
+        String? anchor;
+        for (var i = order.indexOf(table.id) - 1; i >= 0; i--) {
+          final id = order[i];
+          if (back.containsKey(id)) {
+            anchor = back[id];
+            break;
+          }
+          if (present.contains(id)) {
+            anchor = id;
+            break;
+          }
+        }
+        requests.add(
+          anchor == null
+              ? InsertNodeAtIndexRequest(nodeIndex: 0, newNode: again)
+              : InsertNodeAfterNodeRequest(
+                  existingNodeId: anchor,
+                  newNode: again,
+                ),
+        );
+      }
+      _editor.execute(requests);
+    }
+
+    _dropTableUndo();
+    final toasts = Notify.capture(context);
+    final id = toasts?.show(
+      variant: NotifyVariant.info,
+      message: context.tr('table_deleted'),
+      action: NotifyAction(context.tr('undo'), undo, undo: true),
     );
+    if (toasts != null && id != null) _tableToast = (toasts, id);
+    _pendingTableUndo = undo;
+    // As long as the toast offers it; after that ⌘Z is super_editor's again.
+    _pendingTableUndoExpiry = Timer(const Duration(seconds: 8), () {
+      _pendingTableUndo = null;
+      _tableToast = null;
+    });
   }
+
+  /// Keys the field handles before super_editor's own (`defaultImeKeyboardActions`
+  /// follows).
+  ///
+  /// - **Esc** closes an open toolbar menu, and goes no further. The menu
+  ///   keeps the focus on the editor, so its own dismiss shortcut never sees
+  ///   the key, and a `HardwareKeyboard` handler cannot stop it travelling
+  ///   on to a dialog behind the field.
+  /// - **⌘Z / Ctrl+Z** runs the "Table deleted" Undo while it is offered.
+  /// - **⌘⌥0–4, ⌘⌥C** (macOS only) set Paragraph, Heading 1–4, Preformatted:
+  ///   the web app's (TipTap's) block shortcuts. Not Ctrl+Alt elsewhere: on
+  ///   Windows that is AltGr, and AltGr+0 types `}` on a German keyboard.
+  ExecutionInstruction _editorKeys({
+    required SuperEditorContext editContext,
+    required KeyEvent keyEvent,
+  }) {
+    if (keyEvent is! KeyDownEvent && keyEvent is! KeyRepeatEvent) {
+      return ExecutionInstruction.continueExecution;
+    }
+    final keyboard = HardwareKeyboard.instance;
+    final key = keyEvent.logicalKey;
+    if (key == LogicalKeyboardKey.escape && _formatMenu.isOpen) {
+      _formatMenu.close();
+      return ExecutionInstruction.haltExecution;
+    }
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
+    final command = mac ? keyboard.isMetaPressed : keyboard.isControlPressed;
+    final pending = _pendingTableUndo;
+    if (pending != null &&
+        command &&
+        !keyboard.isShiftPressed &&
+        keyEvent.physicalKey == PhysicalKeyboardKey.keyZ) {
+      pending();
+      return ExecutionInstruction.haltExecution;
+    }
+    if (mac && keyboard.isMetaPressed && keyboard.isAltPressed) {
+      final style = _kBlockStyleKeys[keyEvent.physicalKey];
+      if (style != null) {
+        _applyBlockStyle(style);
+        return ExecutionInstruction.haltExecution;
+      }
+    }
+    return ExecutionInstruction.continueExecution;
+  }
+
+  /// The format menu's controller, so Esc in the editor can close it.
+  final _formatMenu = MenuController();
 
   void _reportEditing(bool editing) {
     if (_reportedEditing == editing) return;
@@ -1240,24 +1335,59 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
     return true;
   }
 
-  /// Whether [globalPosition] is on a table in the reader: an exact hit, not
-  /// the nearest position, so a tap beside a table still places the caret.
-  bool _readerTableAt(Offset globalPosition) {
+  /// The table under [globalPosition] in the reader, by node id: an exact
+  /// hit, not the nearest position, so a tap beside a table still places the
+  /// caret.
+  String? _readerTableAt(Offset globalPosition) {
     final Object? layout = _readerLayoutKey.currentState;
-    if (layout is! DocumentLayout) return false;
+    if (layout is! DocumentLayout) return null;
     final position = layout.getDocumentPositionAtOffset(
       layout.getDocumentOffsetFromAncestorOffset(globalPosition),
     );
-    return position != null &&
-        _document.getNodeById(position.nodeId) is HtmlTableNode;
+    if (position == null) return null;
+    return _document.getNodeById(position.nodeId) is HtmlTableNode
+        ? position.nodeId
+        : null;
   }
 
   /// A tap on a table. Its cells can't be edited in the document, so for now
-  /// the field shows its source, where they can, and the strip above the box
-  /// is the way back. (The table editor will open here instead.)
-  void _onTableTap() {
+  /// the field shows its source with that table's markup selected, where
+  /// they can, and the strip above the box is the way back. (The table editor
+  /// will open here instead.)
+  void _onTableTap(String tableId) {
     if (!widget.enabled || widget.readOnly || _htmlMode) return;
+    // Which table, counted among the document's: the box holds the same
+    // tables in the same order, so that one is selected there.
+    final tables = _document.whereType<HtmlTableNode>().toList();
+    final index = tables.indexWhere((t) => t.id == tableId);
     _showSource();
+    if (index < 0) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_htmlMode) return;
+      final range = _tableRangeInBox(index);
+      if (range != null) _htmlController.selection = range;
+    });
+  }
+
+  /// Where the [index]th top-level table sits in the source box's text.
+  TextSelection? _tableRangeInBox(int index) {
+    final segments = splitTopLevelTables(_htmlController.text);
+    if (segments == null) return null;
+    var offset = 0;
+    var seen = 0;
+    for (final segment in segments) {
+      if (segment is StoredTableSegment) {
+        if (seen == index) {
+          return TextSelection(
+            baseOffset: offset,
+            extentOffset: offset + segment.html.length,
+          );
+        }
+        seen++;
+      }
+      offset += segment.html.length;
+    }
+    return null;
   }
 
   /// The document position under [globalPosition], from the reader's layout.
@@ -1417,8 +1547,9 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
   /// taps straight from one markdown field to another.
   void _enterEditing({Offset? at}) {
     if (_editing) return;
-    if (at != null && _readerTableAt(at)) {
-      _onTableTap();
+    final table = at == null ? null : _readerTableAt(at);
+    if (table != null) {
+      _onTableTap(table);
       return;
     }
     // Where the user actually pointed, resolved against the READER's layout —
@@ -1642,7 +1773,13 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
           _BlockStyle.of(node) == _BlockStyle.preformatted;
       final toCode = target == _BlockStyle.preformatted;
       var text = node.text;
-      if (toCode && !wasCode) text = detokenizeTemplateVariableText(text);
+      if (toCode && !wasCode) {
+        // Code is plain text, as in the web app's code block: the writer saves
+        // none of its marks, so the editor shows none either.
+        text = AttributedText(
+          detokenizeTemplateVariableText(text).toPlainText(),
+        );
+      }
       if (wasCode && !toCode && scope != null) {
         text = tokenizeTemplateVariableText(text, scope);
       }
@@ -1788,6 +1925,12 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
                     focusNode: _focusNode,
                     documentLayoutKey: _editorLayoutKey,
                     componentBuilders: _kComponentBuilders,
+                    // The field's own keys first, then the default IME list
+                    // super_editor would otherwise pick for itself.
+                    keyboardActions: [
+                      _editorKeys,
+                      ...defaultImeKeyboardActions,
+                    ],
                     // The reader had no editing focus to hand over, so grab focus on
                     // mount ([_takeFocusOnMount] where this is dropped). Caret lands at the document edge rather than the exact
                     // tap offset — an accepted tradeoff for never colliding IME
@@ -1844,6 +1987,7 @@ class _MarkdownTextFieldState extends State<MarkdownTextField>
                 composer: _composer,
                 isActive: _selectionHas,
                 editorFocusNode: _focusNode,
+                formatMenu: _formatMenu,
                 blockStyle: _currentBlockStyle,
                 onBlockStyle: (style) => _applyBlockStyle(style),
                 onBlockStyleSheet: _pickBlockStyle,
@@ -2216,7 +2360,7 @@ class _HtmlTableTapDelegate extends ContentTapDelegate {
   _HtmlTableTapDelegate({required this.document, required this.onTableTap});
 
   final Document document;
-  final VoidCallback onTableTap;
+  final ValueChanged<String> onTableTap;
 
   @override
   TapHandlingInstruction onTap(DocumentTapDetails details) {
@@ -2228,7 +2372,7 @@ class _HtmlTableTapDelegate extends ContentTapDelegate {
         document.getNodeById(position.nodeId) is! HtmlTableNode) {
       return TapHandlingInstruction.continueHandling;
     }
-    onTableTap();
+    onTableTap(position.nodeId);
     return TapHandlingInstruction.halt;
   }
 }
@@ -2240,6 +2384,52 @@ class _HtmlTableTapDelegate extends ContentTapDelegate {
 const _kNodeSerializers = <DocumentNodeMarkdownSerializer>[
   HtmlTableMarkdownSerializer(),
 ];
+
+/// The web app's (TipTap's) block shortcuts, ⌘⌥ + key, macOS only
+/// (`_editorKeys`). Physical keys: with ⌥ held, a digit's logical key is
+/// whatever the layout types for it.
+final _kBlockStyleKeys = <PhysicalKeyboardKey, _BlockStyle>{
+  PhysicalKeyboardKey.digit0: _BlockStyle.paragraph,
+  PhysicalKeyboardKey.digit1: _BlockStyle.heading1,
+  PhysicalKeyboardKey.digit2: _BlockStyle.heading2,
+  PhysicalKeyboardKey.digit3: _BlockStyle.heading3,
+  PhysicalKeyboardKey.digit4: _BlockStyle.heading4,
+  PhysicalKeyboardKey.keyC: _BlockStyle.preformatted,
+};
+
+/// The same, as the menu shows them.
+final _kBlockStyleActivators = <_BlockStyle, SingleActivator>{
+  _BlockStyle.paragraph: const SingleActivator(
+    LogicalKeyboardKey.digit0,
+    meta: true,
+    alt: true,
+  ),
+  _BlockStyle.heading1: const SingleActivator(
+    LogicalKeyboardKey.digit1,
+    meta: true,
+    alt: true,
+  ),
+  _BlockStyle.heading2: const SingleActivator(
+    LogicalKeyboardKey.digit2,
+    meta: true,
+    alt: true,
+  ),
+  _BlockStyle.heading3: const SingleActivator(
+    LogicalKeyboardKey.digit3,
+    meta: true,
+    alt: true,
+  ),
+  _BlockStyle.heading4: const SingleActivator(
+    LogicalKeyboardKey.digit4,
+    meta: true,
+    alt: true,
+  ),
+  _BlockStyle.preformatted: const SingleActivator(
+    LogicalKeyboardKey.keyC,
+    meta: true,
+    alt: true,
+  ),
+};
 
 /// Block type, font size and top padding for each heading level.
 const _kHeadingStyles = <(String, double, double)>[
@@ -2450,6 +2640,7 @@ class _MarkdownToolbar extends StatelessWidget {
     required this.composer,
     required this.isActive,
     required this.editorFocusNode,
+    required this.formatMenu,
     required this.blockStyle,
     required this.onBlockStyle,
     required this.onBlockStyleSheet,
@@ -2470,6 +2661,9 @@ class _MarkdownToolbar extends StatelessWidget {
 
   /// The editor's focus node, which the format menu keeps the focus on.
   final FocusNode editorFocusNode;
+
+  /// The format menu's controller, owned by the field (Esc closes it).
+  final MenuController formatMenu;
 
   /// The style of the caret's block, read on every composer change.
   final _BlockStyle Function() blockStyle;
@@ -2521,6 +2715,7 @@ class _MarkdownToolbar extends StatelessWidget {
               children: [
                 _BlockStyleButton(
                   editorFocusNode: editorFocusNode,
+                  menuController: formatMenu,
                   current: blockStyle(),
                   onSelected: onBlockStyle,
                   onOpenSheet: onBlockStyleSheet,
@@ -2802,12 +2997,14 @@ enum _BlockStyle {
 class _BlockStyleButton extends StatelessWidget {
   const _BlockStyleButton({
     required this.editorFocusNode,
+    required this.menuController,
     required this.current,
     required this.onSelected,
     required this.onOpenSheet,
   });
 
   final FocusNode editorFocusNode;
+  final MenuController menuController;
   final _BlockStyle current;
   final ValueChanged<_BlockStyle> onSelected;
   final VoidCallback onOpenSheet;
@@ -2818,12 +3015,19 @@ class _BlockStyleButton extends StatelessWidget {
     final touch = Env.isTouchPrimary;
 
     Widget trigger(VoidCallback onPressed) => Tooltip(
-      message: context.tr('format'),
+      message: context.tr('text_format'),
       waitDuration: InTooltip.hintDelay,
       child: TextButton(
         onPressed: onPressed,
         style: TextButton.styleFrom(
-          foregroundColor: t.ink2,
+          // On touch the trigger is an icon, so a style other than Paragraph
+          // is shown the way B / I / U show theirs.
+          foregroundColor: touch && current != _BlockStyle.paragraph
+              ? t.accent
+              : t.ink2,
+          backgroundColor: touch && current != _BlockStyle.paragraph
+              ? t.accentSoft
+              : null,
           minimumSize: Size(0, touch ? InSizes.touchTarget : 32),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           padding: EdgeInsetsDirectional.only(start: touch ? 6 : 8, end: 2),
@@ -2866,12 +3070,17 @@ class _BlockStyleButton extends StatelessWidget {
     );
 
     if (touch) return trigger(onOpenSheet);
+    final mac = defaultTargetPlatform == TargetPlatform.macOS;
     return BackDismissibleMenuAnchor(
       childFocusNode: editorFocusNode,
+      controller: menuController,
       menuChildren: [
         for (final style in _BlockStyle.values)
           MenuItemButton(
             requestFocusOnHover: false,
+            // Shown, not registered: the editor handles the keys
+            // (`_editorKeys`), and only on macOS.
+            shortcut: mac ? _kBlockStyleActivators[style] : null,
             onPressed: () => onSelected(style),
             leadingIcon: SizedBox(
               width: 18,
@@ -2879,9 +3088,13 @@ class _BlockStyleButton extends StatelessWidget {
                   ? Icon(Icons.check, size: 18, color: t.accentInk)
                   : null,
             ),
-            child: Text(
-              context.tr(style.labelKey),
-              style: style.previewStyle(t),
+            child: Semantics(
+              selected: style == current,
+              inMutuallyExclusiveGroup: true,
+              child: Text(
+                context.tr(style.labelKey),
+                style: style.previewStyle(t),
+              ),
             ),
           ),
       ],
@@ -2915,7 +3128,7 @@ class _BlockStyleSheet extends StatelessWidget {
                 header: true,
                 headingLevel: 1,
                 child: Text(
-                  context.tr('format'),
+                  context.tr('text_format'),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,

@@ -3736,5 +3736,7 @@
   "keyring_app_folder_confirm_action": "Conservala lì",
   "keyring_app_folder_refused": "Qui non è possibile: i dati già presenti su questo dispositivo si aprono solo con la chiave del tuo portachiavi. Tutto ciò che è già sincronizzato è al sicuro sul tuo server.",
   "keyring_app_folder_failed": "Impossibile conservare la chiave nella cartella dell'app.",
-  "table_deleted": "Tabella eliminata"
+  "table_deleted": "Tabella eliminata",
+  "notes_table": "Tabella",
+  "text_format": "Formato"
 }

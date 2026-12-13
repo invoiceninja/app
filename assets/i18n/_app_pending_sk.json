@@ -3652,5 +3652,7 @@
   "keyring_app_folder_confirm_action": "Uchovávať tam",
   "keyring_app_folder_refused": "Tu to nie je možné: údaje, ktoré už sú v tomto zariadení, sa otvoria len kľúčom z vašej kľúčenky. Všetko, čo je už synchronizované, je na vašom serveri v bezpečí.",
   "keyring_app_folder_failed": "Kľúč sa nepodarilo uložiť do priečinka aplikácie.",
-  "table_deleted": "Tabuľka bola odstránená"
+  "table_deleted": "Tabuľka bola odstránená",
+  "notes_table": "Tabuľka",
+  "text_format": "Formátovanie"
 }

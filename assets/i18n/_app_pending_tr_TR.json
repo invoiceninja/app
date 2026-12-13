@@ -3744,5 +3744,7 @@
   "keyring_app_folder_confirm_action": "Orada sakla",
   "keyring_app_folder_refused": "Burada bu mümkün değil: bu cihazda zaten bulunan veriler yalnızca anahtarlığınızdaki anahtarla açılır. Zaten eşitlenmiş her şey sunucunuzda güvende.",
   "keyring_app_folder_failed": "Anahtar uygulamanın klasöründe saklanamadı.",
-  "table_deleted": "Tablo silindi"
+  "table_deleted": "Tablo silindi",
+  "notes_table": "Tablo",
+  "text_format": "Biçim"
 }

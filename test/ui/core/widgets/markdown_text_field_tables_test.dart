@@ -33,9 +33,11 @@ Future<_Harness> _pump(
   String value, {
   String? defaultValue,
   InTheme theme = InTheme.light,
+  Object? externalValueKey,
+  _Harness? harness,
 }) async {
-  final h = _Harness();
-  addTearDown(h.toasts.dispose);
+  final h = harness ?? _Harness();
+  if (harness == null) addTearDown(h.toasts.dispose);
   await tester.pumpWidget(
     ChangeNotifierProvider<ToastController>.value(
       value: h.toasts,
@@ -51,6 +53,7 @@ Future<_Harness> _pump(
                 label: 'Footer',
                 initialValue: value,
                 defaultValue: defaultValue,
+                externalValueKey: externalValueKey,
                 height: 120,
                 controller: h.flush,
                 onChanged: h.emitted.add,
@@ -86,6 +89,24 @@ Editor _editor(WidgetTester tester) =>
 
 MutableDocument _document(WidgetTester tester) =>
     _editor(tester).context.find<MutableDocument>(Editor.documentKey);
+
+void _select(WidgetTester tester, DocumentSelection selection) {
+  _editor(tester).execute([
+    ChangeSelectionRequest(
+      selection,
+      SelectionChangeType.placeCaret,
+      SelectionReason.userInteraction,
+    ),
+  ]);
+}
+
+DocumentPosition _edge(String nodeId, {required bool downstream}) =>
+    DocumentPosition(
+      nodeId: nodeId,
+      nodePosition: downstream
+          ? const UpstreamDownstreamNodePosition.downstream()
+          : const UpstreamDownstreamNodePosition.upstream(),
+    );
 
 void _placeCaret(WidgetTester tester, String nodeId, int offset) {
   _editor(tester).execute([
@@ -277,6 +298,126 @@ void main() {
     expect(find.byType(HtmlTableComponent), findsOneWidget);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
+  testWidgets('a soft keyboard\'s delete offers the table back too', (
+    tester,
+  ) async {
+    // super_editor's IME path replaces the block with a paragraph under the
+    // table's own id and reports a change, not a removal.
+    final h = await _pump(tester, '$kTipTapTable<p>After</p>');
+    await _startEditing(tester);
+    final after = _document(
+      tester,
+    ).firstWhere((n) => n is ParagraphNode && n.text.toPlainText() == 'After');
+    _placeCaret(tester, after.id, 0);
+    await tester.pump();
+    await tester.ime.backspace(getter: imeClientGetter);
+    await tester.pump();
+    await tester.ime.backspace(getter: imeClientGetter);
+    await tester.pump(_debounce);
+    expect(_document(tester).whereType<HtmlTableNode>(), isEmpty);
+    expect(h.emitted.last, isNot(contains('<table')));
+    expect(h.toasts.toasts.last.message, 'Table deleted');
+
+    h.toasts.toasts.last.action!.onPressed();
+    await tester.pump();
+    await tester.pump(_debounce);
+    expect(h.emitted.last, '$kTipTapTable<p>After</p>');
+  });
+
+  testWidgets('typing over a selected table offers it back', (tester) async {
+    final h = await _pump(tester, '<p>One</p>$kTipTapTable<p>Two</p>');
+    await _startEditing(tester);
+    final table = _document(tester).whereType<HtmlTableNode>().single;
+    _select(
+      tester,
+      DocumentSelection(
+        base: _edge(table.id, downstream: false),
+        extent: _edge(table.id, downstream: true),
+      ),
+    );
+    await tester.pump();
+    await tester.typeImeText('X');
+    await tester.pump();
+    expect(_document(tester).whereType<HtmlTableNode>(), isEmpty);
+    expect(h.toasts.toasts.last.message, 'Table deleted');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('⌘Z in the editor brings back the table it just lost', (
+    tester,
+  ) async {
+    // super_editor's own undo takes ⌘Z, and its history is off here.
+    final h = await _pump(tester, '$kTipTapTable<p>After</p>');
+    await _startEditing(tester);
+    final table = _document(tester).whereType<HtmlTableNode>().single;
+    _select(
+      tester,
+      DocumentSelection.collapsed(position: _edge(table.id, downstream: true)),
+    );
+    await tester.pump();
+    await tester.pressBackspace();
+    await tester.pump(_debounce);
+    expect(_document(tester).whereType<HtmlTableNode>(), isEmpty);
+    expect(h.emitted.last, isNot(contains('<table')));
+
+    await tester.pressCmdZ(tester);
+    await tester.pump();
+    await tester.pump(_debounce);
+    expect(_document(tester).whereType<HtmlTableNode>(), hasLength(1));
+    expect(h.emitted.last, '$kTipTapTable<p>After</p>');
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('the toast and its ⌘Z go when the field does', (tester) async {
+    final h = await _pump(tester, '$kTipTapTable<p>After</p>');
+    await _startEditing(tester);
+    final table = _document(tester).whereType<HtmlTableNode>().single;
+    _select(
+      tester,
+      DocumentSelection.collapsed(position: _edge(table.id, downstream: true)),
+    );
+    await tester.pump();
+    await tester.pressBackspace();
+    await tester.pump();
+    expect(h.toasts.toasts, isNotEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 1));
+    expect(h.toasts.toasts, isEmpty);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  testWidgets('a tap on a table selects its markup in the source', (
+    tester,
+  ) async {
+    await _pump(tester, '<p>Intro</p>$kTipTapTable<p>Outro</p>');
+    await tester.tap(find.byType(HtmlTableComponent));
+    await tester.pump();
+    await tester.pump();
+    final box = tester.widget<TextField>(find.byType(TextField)).controller!;
+    expect(box.selection.textInside(box.text), kTipTapTable);
+  });
+
+  testWidgets('a table the web app never resized is as wide as the field', (
+    tester,
+  ) async {
+    // TipTap writes `min-width: 75px` on it, which `HtmlWidget` laid out as
+    // the width: one letter a line.
+    await _pump(tester, kTipTapTable);
+    final paper = tester.getSize(find.byType(NotesTablePaper));
+    expect(paper.width, greaterThan(400));
+    expect(paper.height, lessThan(120));
+  });
+
+  testWidgets('a key bump carrying the stored value keeps what is typed', (
+    tester,
+  ) async {
+    // A TinyMCE table's canonical form drops its line breaks, so the stored
+    // string is not what the field last emitted; it is still not new.
+    final h = await _pump(tester, kTinyMceTable, externalValueKey: 1);
+    await _startEditing(tester);
+    await tester.typeImeText('Hello');
+    await _pump(tester, kTinyMceTable, externalValueKey: 2, harness: h);
+    await tester.pump(_debounce);
+    expect(h.emitted.last, contains('Hello'));
+  });
+
   testWidgets('a default holding a table is shown as a table too', (
     tester,
   ) async {
@@ -299,15 +440,15 @@ void main() {
     await _pump(tester, kStoredTableCorpus['merged']!, theme: InTheme.dark);
     expect(find.byType(HtmlTableComponent), findsOneWidget);
     expect(tester.takeException(), isNull);
-    final paper = tester.widget<ColoredBox>(
+    final paper = tester.widget<DecoratedBox>(
       find
           .descendant(
             of: find.byType(NotesTablePaper),
-            matching: find.byType(ColoredBox),
+            matching: find.byType(DecoratedBox),
           )
           .first,
     );
-    expect(paper.color, Colors.white);
+    expect((paper.decoration as BoxDecoration).color, Colors.white);
   });
 
   testWidgets('every stored shape draws without an error', (tester) async {

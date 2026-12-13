@@ -3657,5 +3657,7 @@
   "keyring_app_folder_confirm_action": "Gem den der",
   "keyring_app_folder_refused": "Det er ikke muligt her: de data, der allerede er på denne enhed, kan kun åbnes med nøglen i din nøglering. Alt, der allerede er synkroniseret, er sikkert på din server.",
   "keyring_app_folder_failed": "Kunne ikke gemme nøglen i appens mappe.",
-  "table_deleted": "Tabel slettet"
+  "table_deleted": "Tabel slettet",
+  "notes_table": "Tabel",
+  "text_format": "Formatering"
 }

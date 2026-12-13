@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// A [MenuAnchor] that Android's **back** gesture closes, instead of navigating
@@ -46,6 +45,7 @@ class BackDismissibleMenuAnchor extends StatefulWidget {
     required this.builder,
     this.consumeOutsideTap = false,
     this.childFocusNode,
+    this.controller,
   });
 
   /// Passed through to [MenuAnchor.menuChildren].
@@ -68,8 +68,14 @@ class BackDismissibleMenuAnchor extends StatefulWidget {
   /// editor's toolbar passes the editor's own node, so opening it leaves the
   /// caret and the selection where they are (`MarkdownTextField`'s format
   /// menu: a blurred editor drops back to its reader, toolbar and menu with
-  /// it).
+  /// it). Such a menu never sees Esc (the anchor's dismiss shortcut wraps
+  /// only its own subtree), so the child handles Esc itself, through
+  /// [controller].
   final FocusNode? childFocusNode;
+
+  /// The menu's controller, for a caller that has to close it from outside
+  /// (the editor's Esc, above). Null: the anchor makes its own.
+  final MenuController? controller;
 
   @override
   State<BackDismissibleMenuAnchor> createState() =>
@@ -77,7 +83,7 @@ class BackDismissibleMenuAnchor extends StatefulWidget {
 }
 
 class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
-  final MenuController _controller = MenuController();
+  late final MenuController _controller = widget.controller ?? MenuController();
 
   /// Cached in [didChangeDependencies] rather than read on open: `Router.of`
   /// depends on an inherited widget, and taking that dependency lazily from a
@@ -99,14 +105,6 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
   }
 
   void _claim() {
-    // A menu whose focus stays on its child ([BackDismissibleMenuAnchor
-    // .childFocusNode]) never sees Esc: the anchor's own dismiss shortcut
-    // wraps only the anchor's subtree, and the focused child (a text editor)
-    // is not in it. So Esc is listened for directly while such a menu is open.
-    if (widget.childFocusNode != null && !_listeningForEscape) {
-      HardwareKeyboard.instance.addHandler(_onKey);
-      _listeningForEscape = true;
-    }
     if (_child != null) return;
     final root = _root;
     if (root == null) return;
@@ -116,26 +114,10 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
   }
 
   void _release() {
-    if (_listeningForEscape) {
-      HardwareKeyboard.instance.removeHandler(_onKey);
-      _listeningForEscape = false;
-    }
     // `removeCallback` is what un-registers us: the child forgets itself from
     // its parent once it has no callbacks left.
     _child?.removeCallback(_onBack);
     _child = null;
-  }
-
-  bool _listeningForEscape = false;
-
-  bool _onKey(KeyEvent event) {
-    if (event is! KeyDownEvent ||
-        event.logicalKey != LogicalKeyboardKey.escape ||
-        !_controller.isOpen) {
-      return false;
-    }
-    _controller.close();
-    return true;
   }
 
   Future<bool> _onBack() async {

@@ -3743,5 +3743,7 @@
   "keyring_app_folder_confirm_action": "Oppbevar den der",
   "keyring_app_folder_refused": "Det er ikke mulig her: dataene som allerede er på denne enheten, kan bare åpnes med nøkkelen i nøkkelringen din. Alt som allerede er synkronisert, er trygt på serveren din.",
   "keyring_app_folder_failed": "Kunne ikke oppbevare nøkkelen i appens mappe.",
-  "table_deleted": "Tabell slettet"
+  "table_deleted": "Tabellen er slettet",
+  "notes_table": "Tabell",
+  "text_format": "Formatering"
 }

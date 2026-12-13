@@ -459,7 +459,7 @@ When an upstream fix ships: follow the revert, verify, then **delete the entry**
 
 ## 35. super_editor: a stylesheet rule's `maxWidth` (any key but `textStyle` / `padding`) never overrides an earlier rule
 
-- Issue / waiting on: not yet reported upstream (Flutter-Bounty-Hunters/super_editor, `packages/super_editor/lib/src/default_editor/layout_single_column/_styler_shylesheet.dart`, `_mergeStyles`; still present on `main` 2026-12-13). ProseMirror document port planned (#2955), which may change this layer. • Found: 2026-12-13, pre-existing • super_editor: `8705fe9`
+- Issue / waiting on: [super_editor#3208](https://github.com/Flutter-Bounty-Hunters/super_editor/issues/3208), fix PR [#3209](https://github.com/Flutter-Bounty-Hunters/super_editor/pull/3209) (open, 2026-12-13) (`packages/super_editor/lib/src/default_editor/layout_single_column/_styler_shylesheet.dart`, `_mergeStyles`; still present on `main` 2026-12-13). ProseMirror document port planned (#2955), which may change this layer. • Found: 2026-12-13, pre-existing • super_editor: `8705fe9`
 - Symptom: every notes field wider than ~664 px (desktop: Defaults, billing-doc notes, templates) drew its content centred at 640 px, tables included.
 - Root cause: `_mergeStyles` merges `TextStyle` and `CascadingPadding` with the later rule winning, but for any other key keeps the *first* value: its comment says "Try to merge. If we can't, then overwrite", and there is no overwrite branch. The default stylesheet's all-block rule sets `maxWidth: 640`, so `MarkdownTextField`'s later `maxWidth: double.infinity` was ignored.
 - Commit ref: the commit `git log --grep 'upstream-workarounds entry 35'` finds (a commit cannot carry its own hash; `git revert` of it drops the `addRulesBefore` rule and its test)

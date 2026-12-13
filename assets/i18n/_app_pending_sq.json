@@ -3743,5 +3743,7 @@
   "keyring_app_folder_confirm_action": "Mbaje atje",
   "keyring_app_folder_refused": "Kjo nuk është e mundur këtu: të dhënat që janë tashmë në këtë pajisje hapen vetëm me çelësin në mbajtësen tuaj të çelësave. Gjithçka e sinkronizuar tashmë është e sigurt në serverin tuaj.",
   "keyring_app_folder_failed": "Çelësi nuk mund të mbahej në dosjen e aplikacionit.",
-  "table_deleted": "Tabela u fshi"
+  "table_deleted": "Tabela u fshi",
+  "notes_table": "Tabela",
+  "text_format": "Formatimi"
 }
