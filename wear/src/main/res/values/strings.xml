@@ -1,0 +1,102 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The watch's own words (docs/watch-apps.md): what it shows before any
+     projection, and what only the watch says. Everything that names the
+     timer comes from the phone's `strings`, in the app's language. -->
+<resources>
+    <string name="app_name" translatable="false">Invoice Ninja</string>
+    <string name="tile_label">Timer</string>
+    <string name="complication_label">Timer</string>
+
+    <string name="looking_title">Looking for your phone…</string>
+    <string name="looking_body">Open Invoice Ninja on your phone once, signed in.</string>
+    <string name="still_looking_title">Still looking</string>
+    <string name="still_looking_body">Is Invoice Ninja signed in on this phone? Open it once.</string>
+    <string name="install_title">Install on your phone</string>
+    <string name="install_body">This watch app shows the timers of Invoice Ninja on your phone.</string>
+    <string name="signed_out_title">Signed out</string>
+    <string name="signed_out_body">Sign in to Invoice Ninja on your phone to see your timers here.</string>
+    <string name="update_title">Update Invoice Ninja on your phone</string>
+    <string name="update_body">This watch app needs the phone app\'s newest version.</string>
+    <string name="first_run_title">Your timers are here</string>
+    <string name="first_run_body">Swipe left from your watch face and tap + to add the Invoice Ninja tile.</string>
+    <string name="done">Done</string>
+    <string name="open_on_phone">Open on phone</string>
+    <string name="check_your_phone">Check your phone</string>
+
+    <string name="nothing_running">Nothing running</string>
+    <string name="today_value">Today %1$s</string>
+    <string name="today_value_all">Today %1$s · all</string>
+    <string name="starts_in">Starts in %1$s</string>
+    <string name="more_tasks">More tasks</string>
+    <string name="open_timers">Open timers</string>
+    <string name="timers_count">%1$d timers</string>
+    <string name="plus_more">+%1$d more · %2$s</string>
+    <string name="as_of">as of %1$s</string>
+    <string name="open_phone_to_start">Open Invoice Ninja on your phone to start tasks here.</string>
+    <string name="needs_your_phone">Needs your phone</string>
+    <string name="resume_last_task">Resume last task</string>
+    <string name="company_stopped">%1$s · stopped %2$s</string>
+    <plurals name="changes_waiting">
+        <item quantity="one">%1$d change waiting for phone</item>
+        <item quantity="other">%1$d changes waiting for phone</item>
+    </plurals>
+
+    <string name="switch_hint">⇄ Switch: turn the crown</string>
+    <string name="wrong_task_hint">Wrong task? Turn the crown</string>
+    <string name="cancel">Cancel</string>
+    <string name="wrong_task">Wrong task?</string>
+    <string name="wrong_task_sub">Keeps the time you tapped</string>
+    <string name="switch_to">Switch to</string>
+    <string name="then_stops">Then stops %1$s</string>
+    <string name="switch_now">Now</string>
+    <string name="switch_task">Switch task</string>
+    <string name="stopped_earlier">Stopped earlier?</string>
+    <string name="stopped_earlier_sub">Pick the time it ended</string>
+    <string name="stopped_at">Stopped at…</string>
+    <string name="switched_at">Switched at…</string>
+    <string name="change_end_time">Change end time</string>
+    <string name="time_bills">%1$s · %2$s</string>
+    <string name="stop_now_bills">Stop now · bills %1$s</string>
+    <string name="stop_both">Stop both</string>
+    <string name="both_stopped">Both stopped</string>
+    <string name="all_stopped">All stopped</string>
+    <string name="stopped_duration">Stopped · %1$s</string>
+    <string name="booked_later">Start now</string>
+    <string name="booked_later_sub">Moves the %1$s booking to now</string>
+    <string name="since_time">Since %1$s</string>
+    <string name="starts_time">Starts %1$s</string>
+    <string name="from_the_booking_at">From the booking (%1$s)</string>
+    <string name="task_over">Task %1$s · %2$s over</string>
+    <string name="task_worked">Task %1$s</string>
+    <string name="estimate_unknown">No estimate</string>
+    <string name="pick">Pick</string>
+    <string name="minus_minutes">−%1$dm</string>
+
+    <string name="where_waiting">Waiting for phone</string>
+    <string name="where_syncing">Syncing…</string>
+    <string name="where_on_phone">On phone · syncs online</string>
+    <string name="where_saved">Saved to Invoice Ninja</string>
+    <string name="where_not_recorded">Not recorded</string>
+
+    <string name="a_task">a task</string>
+    <string name="not_recorded_title">Not recorded</string>
+    <string name="unreachable_reason">it didn\'t reach your phone</string>
+
+    <!-- TalkBack. -->
+    <string name="cd_stop">Stop %1$s</string>
+    <string name="cd_stops">Stops %1$s</string>
+    <string name="cd_start">Start %1$s</string>
+    <string name="cd_start_from_booking">Start %1$s from the booking</string>
+    <string name="cd_start_from_now">Start %1$s from now</string>
+    <string name="cd_cancel_start">Cancel the start of %1$s</string>
+    <string name="cd_undo_stop">Undo Stop of %1$s</string>
+    <string name="cd_running">%1$s, running %2$s, %3$s</string>
+    <string name="cd_open_on_phone">Open %1$s on your phone</string>
+    <string name="cd_ninja">Invoice Ninja</string>
+
+    <!-- Notifications. -->
+    <string name="channel_running">Running timer</string>
+    <string name="channel_still_on_it">Still on it?</string>
+    <string name="channel_not_recorded">Not recorded</string>
+    <string name="timer_running_named">%1$s</string>
+</resources>
