@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
@@ -80,26 +81,30 @@ fun WristApp(wrist: Wrist, ambient: Ambient) {
         AppCallbacks(wrist, nav, switchAt, pick, booked, { Haptics.play(context, it, view) }, stoppedAtTitle, switchedAtTitle, endTimeTitle)
       }
 
+  // The destinations read the frame through a State: the nav graph keeps the
+  // lambdas it was first built with, so a value captured in them would stay
+  // the first one (the app stuck on its first screen).
+  val frame =
+      rememberUpdatedState(
+          Frame(
+              state = state,
+              now = now,
+              ambient = ambient.on,
+              burnIn = ambient.burnIn,
+              talkBack = talkBack,
+              firstRunDone = wrist.store.firstRunDone,
+              switchAt = switchAt.value,
+          ),
+      )
+
   CompositionLocalProvider(LocalClock provides wrist::now) {
   WristTheme {
     AppScaffold(timeText = { if (!ambient.on) TimeText() }) {
       SwipeDismissableNavHost(navController = nav, startDestination = ROOT) {
-        composable(ROOT) {
-          RootScreen(
-              Frame(
-                  state = state,
-                  now = now,
-                  ambient = ambient.on,
-                  burnIn = ambient.burnIn,
-                  talkBack = talkBack,
-                  firstRunDone = wrist.store.firstRunDone,
-                  switchAt = switchAt.value,
-              ),
-              on,
-          )
-        }
+        composable(ROOT) { RootScreen(frame.value, on) }
         composable(BOOKED) {
-          val ready = state as? WristState.Ready
+          val now = frame.value.now
+          val ready = frame.value.state as? WristState.Ready
           val (task, from) = booked.value ?: return@composable
           val answers =
               ready?.starts?.filterIsInstance<StartRow.Booked>()?.firstOrNull { it.recent.taskId == task.taskId }?.answers
@@ -110,7 +115,7 @@ fun WristApp(wrist: Wrist, ambient: Ambient) {
         }
         composable(PICK) {
           val request = pick.value ?: return@composable
-          PickTimeScreen(request, (state as? WristState.Ready)?.words ?: com.invoiceninja.admin.wear.model.Words())
+          PickTimeScreen(request, (frame.value.state as? WristState.Ready)?.words ?: com.invoiceninja.admin.wear.model.Words())
         }
         composable(PHONE) {
           Message(

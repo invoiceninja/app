@@ -78,7 +78,8 @@ object WristModel {
               wristStart = null,
           )
     }
-    var extraDone = 0L
+    // Sessions stopped on the wrist and not yet in the phone's todayDone, by session.
+    val stoppedHere = mutableMapOf<Pair<TaskRef, Long>, Long>()
     val midnight = LocalDate.now(Clock(now, zone)).atStartOfDay(zone).toInstant().toEpochMilli()
     for (action in mine) {
       for (effect in action.effects) {
@@ -130,10 +131,12 @@ object WristModel {
           is Effect.Stop ->
               if (index >= 0) {
                 running.removeAt(index)
-                extraDone += ((effect.stopAt - maxOf(effect.runningSince, midnight)) / 1000).coerceAtLeast(0)
+                stoppedHere[effect.task to effect.runningSince] = effect.stopAt
               }
           is Effect.Cancel -> if (index >= 0) running.removeAt(index)
-          is Effect.Reopen ->
+          is Effect.Reopen -> {
+              // Undone: the session runs again, so it isn't done time too.
+              stoppedHere.remove(effect.task to effect.runningSince)
               if (index < 0) {
                 running.add(
                     0,
@@ -153,6 +156,7 @@ object WristModel {
                     ),
                 )
               }
+          }
           is Effect.Keep ->
               if (index >= 0) {
                 val after = block?.stillOnItAfter
@@ -166,7 +170,9 @@ object WristModel {
     val today = LocalDate.now(Clock(now, zone)).toString()
     val done = if (block?.day == today) block.todayDone else 0L
     val todaySeconds =
-        done + extraDone + running.sumOf { ((now - maxOf(it.runningSince, midnight)) / 1000).coerceAtLeast(0) }
+        done +
+            stoppedHere.entries.sumOf { (key, stopAt) -> ((stopAt - maxOf(key.second, midnight)) / 1000).coerceAtLeast(0) } +
+            running.sumOf { ((now - maxOf(it.runningSince, midnight)) / 1000).coerceAtLeast(0) }
 
     val runningTasks = running.map { it.companyId to it.taskId }.toSet()
     val starts = startRows(projection, runningTasks, now)
