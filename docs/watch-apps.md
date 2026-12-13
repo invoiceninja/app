@@ -160,6 +160,33 @@ The design put every check in the relay; they are split so that each rule has on
 - Send a Cancel (or Wrong task?) only for a start this watch made, within its first seconds, with that start's own `runningSince`; the phone refuses any other.
 - Never send `start`, never hold a token, never call the server.
 
+## The Apple Watch app is a companion target whose logic is Foundation-only and tested on the Mac and the watchOS Simulator
+
+**The Apple Watch app is `InvoiceNinjaWatch` (watchOS 11, SwiftUI) embedded in the Runner's `Watch/`, with its complications in `WatchWidgets`; every rule it runs lives in `ios/WatchCore` (Foundation only, `swift test`), and a release never signs it without its own App Store profiles.**
+
+| Target | Bundle id | What |
+|---|---|---|
+| `InvoiceNinjaWatch` | `com.invoiceninja.admin.watchkitapp` | The app: `ios/InvoiceNinjaWatch/` (store, link, notifier, views), `ios/WatchShared/`, `ios/WatchCore/Sources/WatchCore/`, the ninja (`HomeWidgets/NinjaView.swift`, `NinjaCast.swift`), the iPhone's `AppIcon.icon` (it has a watchOS circle). |
+| `WatchWidgets` | `com.invoiceninja.admin.watchkitapp.WatchWidgets` | The complications (circular, corner, rectangular, inline), the Smart Stack card (the rectangular one with relevance), and on watchOS 26 the Stop timer Control. Reads only `face.json`. |
+| `InvoiceNinjaWatchTests` | — | Hosted by the app: the core's tests plus `ios/WatchTests/` (the store, every screen, state and family rendered). Scheme `InvoiceNinjaWatch`. |
+
+All three are added by `tools/add_watch_app_target.rb` (idempotent; rerun it after adding a file). Each sets `SUPPORTED_PLATFORMS = "watchos watchsimulator"`: the project's own settings (Flutter's template) say `iphoneos`, and a watch target that inherits it is compiled for iOS by the Runner's build (`'accessoryCorner' is unavailable in iOS`), while its own scheme still builds. `flutter build ios` finds the companion through `ios/InvoiceNinjaWatch/Info.plist`'s `WKCompanionAppBundleIdentifier` and leaves `-sdk` off; one side effect is that a `flutter run` / `flutter build ios --simulator` without a device id now refuses ("A device ID is required").
+
+**How it is built:**
+
+- **One reducer.** `WatchEngine` folds in the projection (`receive`), the relay's replies and the results, and every tap is a method returning the queued command: `start` (plain or a booked answer), `stop` (with `stopAt`), `stopAll`, `switchTo` (with `switchAt`), `cancelStart`, `wrongTask`, `undoStop`, `changeEndTime`, `keepGoing`. It keeps what the projection doesn't show yet (`LocalStart`, `LocalStop`, `KeepGoing`), so a start runs from the tap and a stop is stopped at once; `screen(now:)` and `face(now:)` are derived, never stored. A start or Undo still unsent is deleted instead of sent with its cancel.
+- **Where your time is**: `status(commandId:envelopeId:)` — unsent → Waiting for iPhone; taken by the relay, no result → Syncs when Invoice Ninja opens on iPhone (the iPhone drain from a watch wake is spike 1); applied → On iPhone · syncs online, or Saved to Invoice Ninja once `saved`; refused → Not recorded, posted once by the watch with its span (`Notice`).
+- **The transport** (`WatchLink`): `sendMessage` with a reply while reachable, else `transferUserInfo` (skipped when the same command is already outstanding); a `look` on every open and every reachability change; background deliveries finish in `WKWatchConnectivityRefreshBackgroundTask`.
+- **Files** (`WatchFiles`, App Group `group.com.invoiceninja.admin` on the watch): `projection.json`, `local.json` (the queue and wrist state), `face.json` (the complications' timeline: entries only at state changes). Complete until first unlock, never backed up.
+- **Words**: the projection's `strings` first, the watch's own catalog (`WatchWords.ownEnglish`, looked up in a `Watch` strings table) for everything else. The watch's own words are English until a `Watch.strings` translation is added.
+- **The Stop timer App Intent** (`WatchStopTimerIntent`, Siri phrases in `WatchShortcuts`): in the app's process it stops through the store and sends at once; in the widget extension (the Control) it queues in the files and the app sends on its next run.
+- **Double Tap** is `.handGestureShortcut(.primaryAction)` on Stop once the session has run 5 s and on Still on it?'s Stop now; never on the stopped screen or with several timers.
+- **Debug only**: `-INWatchFixture <path>` loads a projection as if the phone sent it, for Simulator screenshots without a paired iPhone (`watch_app_wiring_test` keeps it inside `#if DEBUG`).
+
+**Not built, and why** (each a design spike or a missing contract message): Send to iPhone (the contract has no message for it: the row and the notice say to open the app on the iPhone instead); Add face / `CLKWatchFaceLibrary` (spike 12) and the Smart Stack's Auto-Launch line (spike 11); Smart Stack buttons (spike 14); a 15-minute fast-spin step in the time picker (5-minute detents and the presets only); the tap cast beyond the salute.
+
+**Signing**: two App IDs with App Groups (`group.com.invoiceninja.admin`), two App Store profiles named in `ios/ExportOptions.plist` and pinned by `tools/ci_ios_target_profiles.rb` (`Invoice Ninja Watch App Store`, `Invoice Ninja Watch Widgets App Store`), installed from `IOS_WATCH_APPSTORE_PROVISIONING_PROFILE_BASE64` and `IOS_WATCH_WIDGETS_APPSTORE_PROVISIONING_PROFILE_BASE64`. While either secret is unset `appstore-ios.yml` archives without the watch app (`--without-watch`) and says so as a warning.
+
 ## What CI tests, and what needs a device
 
 **Every rule above that can run without a watch is tested in CI: the Dart contract in the unit tests, the envelope check in Swift and Kotlin against one fixture, the Data Layer decoding in the store build's JVM tests, and the Android receiver and listener in the launch smoke.**
@@ -172,14 +199,18 @@ The design put every check in the relay; they are split so that each rule has on
 | `wristUntil`, answers, booked jobs, `timer.watch` | `test/domain/home_widgets/timer_surface_builder_test.dart` | unit-tests |
 | From the booking / From now | `task_schedule_test.dart`, `task_repository_test.dart`, `booked_start_dialog_test.dart` | unit-tests |
 | The iPhone envelope check (the shared cases, junk, size, the seen cap) and the projection's decode | `tools/widget_snapshot_contract.swift` | apple-ios |
-| The iPhone Runner with `WatchRelay` compiles | `flutter build ios --no-codesign` | apple-ios |
+| The iPhone Runner with `WatchRelay` and the embedded watch app compiles | `flutter build ios --no-codesign` | apple-ios |
+| The watch's core: projection decode (fixtures, junk, random damage), every command and batch, the queue and replies, the reducer through a morning, the face and its timeline, "1h 24m" | `ios/WatchCore/Tests` (`swift test`, then again on the Simulator) | apple-ios (`tools/watch_app_test.sh`) |
+| Every command the watch builds passes the iPhone relay's check | `tools/widget_snapshot_contract.swift` | apple-ios |
+| The watch store (haptic at commit, sends, junk in), every screen, state and complication family rendered without a crash, at three sizes, an accessibility size and Always-On | `ios/WatchTests/` on a watchOS Simulator | apple-ios (`tools/watch_app_test.sh`) |
+| The watch embedded before Thin Binary, its companion id, its profiles, one App Group, no token or network, WatchConnectivity only in the app, the fixture loader Debug-only, its English the app's | `test/lint/watch_app_wiring_test.dart`, `ios_privacy_manifest_test.dart` | unit-tests |
 | The Android envelope check (the shared cases, junk and random bytes), the drain reply, the action names both sides use; the drain job never scheduled over itself | `android/app/src/test/.../WatchRelayTest.kt`, `WatchDrainGateTest.kt` | build-android (store), build-android-foss |
 | The iPhone's reminder policy and the watch app's presence changes | `tools/widget_snapshot_contract.swift` | apple-ios |
 | The Data Layer paths and payload decoding | `packages/store_services/android/src/test/.../WearPathsTest.kt` | build-android (store) |
 | The receiver in a cold process (junk and signed-out commands, each proven by the relay's own `Watch command <reason>` line; fails on CI without root), the listener after R8 | `tools/check_android_launch.sh` step 3b | android-smoke |
 | No Wearable library in the F-Droid build | the FOSS classpath grep (`com.google.android.gms`), the deleted plugin folder | build-android-foss |
 
-Needs a device (the design's spikes): WatchConnectivity delivery and order on reconnect, the iPhone drain from a watch wake (spike 1), the expedited job's latency and quota and Data Layer delivery after reconnect (spike 7), `BridgingManager`, and everything on the watches themselves.
+Needs a device (the design's spikes): WatchConnectivity delivery and order on reconnect, the iPhone drain from a watch wake (spike 1), the expedited job's latency and quota and Data Layer delivery after reconnect (spike 7), `BridgingManager`, and everything on the watches themselves: Double Tap, the haptics, Always-On, complications on a real face (spike 17), the Smart Stack relevance against the mirrored Live Activity (spike 16), Siri and the Action button, and the watchOS 26 Control.
 
 ## The contract changes since the first freeze are additive
 
