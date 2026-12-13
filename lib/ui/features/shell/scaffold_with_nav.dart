@@ -360,6 +360,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
           index == widget.navigationShell.currentIndex ||
           entersAtInitialLocation(kBranchOrder.elementAtOrNull(index)),
     );
+    announceBranchEntry(kBranchOrder.elementAtOrNull(index));
   }
 
   /// Whether [primary] is parked inside a branch that is no longer on screen.

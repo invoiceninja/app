@@ -88,6 +88,30 @@ writes only those two keys (`_saveSortForList`); a standalone list on screen
 picks the change up through its `nav_state` watch. Pinned by
 `test/ui/core/list/embedded_list_sort_test.dart`.
 
+### A record tab's scope is not the list's own filter
+
+**A row opened from a record's tab hands the list it opens over that tab's
+scope (`standaloneIntent`, `ListFilterIntent.handover`), and the list shows it
+but never saves it; opening the list from the side menu puts back the user's
+own filters.** A client's Invoices tab hands the Invoices list the client chip,
+so the list beside the invoice is that client's invoices (beta feedback,
+2026-11-20). The intent went through the dashboard drill-down path, which saves
+what it applies as the working filter, so the Invoices list kept the last
+client opened that way, after a restart and whenever the user came back to it
+(beta feedback, 2026-12-13: "In the list of Invoices it remembers the last
+client"). Now `_applyIntentState` keeps what the list showed before
+(`_beforeHandover`, kept across a second client's tab) and the scope as handed
+over (`_handoverSnapshot`): `_schedulePersist` saves nothing while the list
+still matches the scope, and `_persist` writes the earlier state if a write
+was already pending. A sidebar row, a drawer row or a `G`-leader jump calls
+`announceBranchEntry` after the branch switch, which `ListEntrySignal` carries
+to the list's VM (`endHandover`). The record pane that was open stays open; only
+the list beside it changes. Any filter, sort or search the user changes while
+the scope shows makes it theirs, and it is saved and kept like any other
+filter; so does a saved view applied over it. A dashboard drill-down is
+unchanged. Pinned by `test/ui/core/list/row_scope_handover_test.dart` and
+`test/ui/features/shell/branch_company_gate_test.dart`.
+
 ### A document number sorts naturally, a blank one highest
 
 **Number sorts by `documentNumberSortKey` (`entity_query_helpers.dart`): blank

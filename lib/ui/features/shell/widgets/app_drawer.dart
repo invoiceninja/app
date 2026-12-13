@@ -70,6 +70,7 @@ class AppDrawer extends StatelessWidget {
                   index == nav.currentIndex ||
                   entersAtInitialLocation(kBranchOrder.elementAtOrNull(index)),
             );
+            announceBranchEntry(kBranchOrder.elementAtOrNull(index));
           },
         ),
       ),

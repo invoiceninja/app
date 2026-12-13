@@ -1,4 +1,5 @@
 import 'package:admin/domain/entity_registry.dart';
+import 'package:admin/ui/core/list/list_entry_signal.dart';
 
 /// Decides whether entering a shell branch must reset it to its initial
 /// location after a company switch.
@@ -58,3 +59,11 @@ class BranchCompanyGate {
 /// company's changes.
 bool entersAtInitialLocation(BranchSpec? branch) =>
     branch is FixedBranch && branch.kind == FixedBranchKind.outbox;
+
+/// Tells the list in [branch], when it is an entity's, that the user opened
+/// it from the side menu (a sidebar or drawer row, a `G`-leader jump). A scope
+/// a record's tab handed that list (a client's invoices) gives way to the
+/// user's own filters (`ListEntrySignal`). Called after the branch switch.
+void announceBranchEntry(BranchSpec? branch) {
+  if (branch is EntityBranch) ListEntrySignal.announce(branch.type);
+}

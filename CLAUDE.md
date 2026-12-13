@@ -448,6 +448,7 @@ Rule of thumb: small / mostly-read / company-shared (≲ a few hundred rows) →
 - **Column coverage, saved widths, embedded lists and the Client / Vendor id lists** → `docs/entity-lists.md`
 - **Real Drift column ⇒ `sortable: true` plus a `_sortExpression` case in the DAO. Derived or payload-only ⇒ `sortable: false` plus an entry in `sortable_columns_test`'s `displayOnly` map.** → `docs/entity-lists.md`
 - **Custom-field slots go through `customFieldColumns` (`custom_field_columns.dart`), never a hand-written `custom1` column.** → `docs/entity-lists.md`
+- **A record tab's scope is not the list's own filter: the list a row opens over shows it, never saves it, and the side menu puts back the user's own (`ListFilterIntent.handover`, `ListEntrySignal`).** → `docs/entity-lists.md`
 - **A record's tab shares its list's sort, and nothing else — it opens on the list's saved sort and writes a picked sort back.** → `docs/entity-lists.md`
 - **A document number sorts naturally, a blank one highest (`documentNumberSortKey`), never as plain text.** → `docs/entity-lists.md`
 

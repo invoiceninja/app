@@ -19,6 +19,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart';
 import 'package:admin/domain/server_list_sort.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
+import 'package:admin/ui/core/list/list_entry_signal.dart';
 import 'package:admin/ui/core/widgets/notify.dart' show formatNotifyError;
 import 'package:admin/utils/pause_while_offstage.dart';
 import 'package:admin/utils/search_fold.dart';
@@ -637,6 +638,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
       states: _states,
       sortField: sortField,
       sortAscending: _sortAscending,
+      handover: true,
     );
   }
 
@@ -902,6 +904,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   StreamSubscription<List<T>>? _watchSub;
   StreamSubscription<List<String>?>? _columnsSub;
   StreamSubscription<NavStateData?>? _navStateSub;
+  StreamSubscription<EntityType>? _entrySub;
   final List<StreamSubscription<List<String>>> _customValuesSubs = [];
   Timer? _searchTimer;
 
@@ -989,7 +992,12 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     _subscribeCustomValues();
     // Embedded lists ignore saved-view / nav_state writes — they're scoped to
     // a parent record, not the user's standalone "resume where you left off".
-    if (!isEmbedded) _subscribeNavState();
+    if (!isEmbedded) {
+      _subscribeNavState();
+      _entrySub = ListEntrySignal.entries.listen((type) {
+        if (type == entityType) endHandover();
+      });
+    }
     await _loadInitialPage();
   }
 
@@ -1361,6 +1369,40 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// the list would be a surprise. (This is the one place the "reset every
   /// dimension" rule doesn't apply.)
   void _applyIntentState(ListFilterIntent intent) {
+    // A second tab's scope still returns to what the user had before the
+    // first one; any other intent is the user's new working filter.
+    _beforeHandover = intent.handover
+        ? (_beforeHandover ?? currentSnapshot())
+        : null;
+    _applyIntentFilters(intent);
+    _handoverSnapshot = intent.handover ? currentSnapshot() : null;
+  }
+
+  /// What the list showed before a record's tab handed it a scope
+  /// ([ListFilterIntent.handover]), or null when none is showing. This, not
+  /// the scope, is what [_persist] saves, and [endHandover] puts it back.
+  Map<String, dynamic>? _beforeHandover;
+
+  /// The scope as it was handed over. The first [_schedulePersist] that finds
+  /// the list somewhere else means the user changed a filter, sort or search
+  /// while it showed, and the scope is theirs from then on.
+  Map<String, dynamic>? _handoverSnapshot;
+
+  /// Back to the user's own filters after a record's tab handed the list a
+  /// scope, when the user opens the list from the side menu
+  /// ([ListEntrySignal]). Beta feedback (2026-12-13): "In the list of Invoices
+  /// it remembers the last client." A no-op when no scope is showing, or once
+  /// the user has made it theirs by changing a filter.
+  void endHandover() {
+    final before = _beforeHandover;
+    if (before == null || _disposed) return;
+    _beforeHandover = null;
+    _handoverSnapshot = null;
+    _applyDecoded(before);
+    unawaited(_resetAndReload(ignoreCursor: true));
+  }
+
+  void _applyIntentFilters(ListFilterIntent intent) {
     _cancelPendingSearch();
     _search = intent.search.trim();
     // `intent.states` is public API on `ListFilterIntent` but no dashboard
@@ -2163,13 +2205,32 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   void _schedulePersist() {
     // Embedded lists never write the shared standalone-list slot.
     if (isEmbedded || !_hydrated) return;
+    final handedOver = _handoverSnapshot;
+    if (handedOver != null) {
+      // Still the scope a record's tab handed over: not the user's to save.
+      if (const DeepCollectionEquality.unordered().equals(
+        currentSnapshot(),
+        handedOver,
+      )) {
+        return;
+      }
+      // The user changed something while it showed, so it is theirs now.
+      _beforeHandover = null;
+      _handoverSnapshot = null;
+    }
     _persistTimer?.cancel();
     _persistTimer = Timer(_persistDebounce, _persist);
   }
 
   Future<void> _persist() async {
     try {
-      final written = await _writeSlot((_) => currentSnapshot());
+      // A write scheduled before a scope was handed over saves what the user
+      // had, never the scope.
+      final written = await _writeSlot(
+        (_) =>
+            (_handoverSnapshot != null ? _beforeHandover : null) ??
+            currentSnapshot(),
+      );
       // Record what we just wrote so the watch's own echo is skipped — what
       // was WRITTEN, not the state after the await: a keystroke landing during
       // the write made the echo look like an external change, and the list
@@ -2280,6 +2341,9 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
         return;
       }
       // A genuine external change to this entity's slot (saved-view apply).
+      // It replaces a scope a record's tab handed over, too.
+      _beforeHandover = null;
+      _handoverSnapshot = null;
       _applyDecoded(slot);
       _lastSeenSlot = currentSnapshot();
       unawaited(_resetAndReload(ignoreCursor: true));
@@ -2688,6 +2752,7 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     _watchSub?.cancel();
     _columnsSub?.cancel();
     _navStateSub?.cancel();
+    _entrySub?.cancel();
     for (final s in _customValuesSubs) {
       s.cancel();
     }

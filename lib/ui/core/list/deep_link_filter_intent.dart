@@ -23,8 +23,18 @@ class ListFilterIntent {
     this.sortField,
     this.sortAscending,
     this.search = '',
+    this.handover = false,
     String? token,
   }) : token = token ?? 'lfi_${DateTime.now().microsecondsSinceEpoch}';
+
+  /// A record's tab handing the list its scope for the record it opened
+  /// (`GenericListViewModel.standaloneIntent`: a client's invoices), rather
+  /// than a filter for the user to keep (a dashboard drill-down). The list
+  /// shows it but never saves it, and goes back to the user's own filters when
+  /// it is opened from the side menu, unless the user has changed a filter
+  /// meanwhile (docs/entity-lists.md § A record tab's scope is not the list's
+  /// own filter).
+  final bool handover;
 
   /// Free-text search the list opens with — the search palette's "Search
   /// Clients for 'Pro'" row, the way past the global search's caps. Empty
