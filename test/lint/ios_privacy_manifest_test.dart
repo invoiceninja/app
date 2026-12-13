@@ -6,7 +6,8 @@ import 'package:flutter_test/flutter_test.dart';
 /// against the privacy manifests in its own bundle, and an upload whose code
 /// calls a required-reason API its manifest doesn't declare gets ITMS-91053.
 /// The Runner and the HomeWidgets extension both compile
-/// `ios/HomeWidgets/TimerActivity.swift`, so both carry a manifest.
+/// `ios/HomeWidgets/TimerActivity.swift`, so both carry a manifest; so do the
+/// Apple Watch app and its complications.
 void main() {
   /// A required-reason category, and the Swift that reaches it.
   const categories = {
@@ -86,14 +87,46 @@ void main() {
     );
   });
 
-  test('both manifests are copied into their bundles', () {
+  // The Apple Watch app and its complications (docs/watch-apps.md): each
+  // binary is checked on its own, so each carries its own manifest. Both
+  // compile the shared watch files, the core and the ninja.
+  List<File> watchShared() => [
+    ...swiftIn('ios/WatchShared'),
+    ...swiftIn('ios/WatchCore/Sources/WatchCore'),
+    File('ios/HomeWidgets/NinjaView.swift'),
+    File('ios/HomeWidgets/NinjaCast.swift'),
+  ];
+
+  test('the Apple Watch app declares every one it calls', () {
+    expectDeclared(
+      'InvoiceNinjaWatch',
+      code([
+        ...swiftIn('ios/InvoiceNinjaWatch'),
+        ...swiftIn('ios/InvoiceNinjaWatch/Views'),
+        ...watchShared(),
+      ]),
+      'ios/InvoiceNinjaWatch/PrivacyInfo.xcprivacy',
+    );
+  });
+
+  test('the Apple Watch complications declare every one they call', () {
+    expectDeclared(
+      'WatchWidgets',
+      code([...swiftIn('ios/WatchWidgets'), ...watchShared()]),
+      'ios/WatchWidgets/PrivacyInfo.xcprivacy',
+    );
+  });
+
+  test('every manifest is copied into its bundle', () {
     final pbx = File('ios/Runner.xcodeproj/project.pbxproj').readAsStringSync();
     expect(
       RegExp(
         r'PrivacyInfo\.xcprivacy in Resources \*/,',
       ).allMatches(pbx).length,
-      2,
-      reason: 'the Runner and HomeWidgets Resources phases each list one',
+      4,
+      reason:
+          'the Runner, HomeWidgets, InvoiceNinjaWatch and WatchWidgets '
+          'Resources phases each list one',
     );
   });
 }

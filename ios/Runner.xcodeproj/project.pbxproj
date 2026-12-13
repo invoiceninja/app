@@ -7,56 +7,109 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		01F8BFEF3A6983AEC1F10EF7 /* NinjaCast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6551CED09F035E6CE75D37C1 /* NinjaCast.swift */; };
+		0398D1BD3555A21C5F9023C6 /* Fixtures.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AA78ABDF841E8745477E19C /* Fixtures.swift */; };
 		047C5288B109C475691D8899 /* ShareViewController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C3A016208579E5A2222E8AD /* ShareViewController.swift */; };
+		059E1401BA3573AD7F32864D /* WatchLink.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2DF838BAA53AE39D35433990 /* WatchLink.swift */; };
+		05C3FBF7B84385E401879A15 /* WatchRelayCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EA60C3A3AD2D5F593ED0C2 /* WatchRelayCore.swift */; };
+		05ED3CC43EE309EB30D54C73 /* WatchStopIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35D849A8F673AF75C0D60AEF /* WatchStopIntent.swift */; };
 		07BA1EADE0BEADC7E7BB425D /* TimerActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CBB642E2673091BD9419855 /* TimerActivity.swift */; };
+		0A2E0179AB9F306C2BDCD9D0 /* WatchFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5ADFA3CCD477D887D91ADFE /* WatchFormat.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		17AB895E0D7AF65BA9DEC7E9 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6E8A309ED12E3B1802B16B36 /* Pods_RunnerTests.framework */; };
+		1D3457AA0CCC688C6C170BF5 /* WatchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4ACFB2340254F65C205A177 /* WatchEngine.swift */; };
+		209240CC6A2CD1129F5396F5 /* WatchWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 8103769AF15D86935DFEF274 /* WatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		215BB8D8934BE8D8805599C8 /* FaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 129304492B909C79C219BBE0 /* FaceViews.swift */; };
+		2386523CBFC1429AE4C68E47 /* WatchWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AB5FB1A0DFB523D82377D75 /* WatchWords.swift */; };
+		252E3E275DB4C2E819589071 /* WatchProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80498999403CFF2B9CCBC29 /* WatchProjection.swift */; };
 		25869C53870D0077C3E6B1C9 /* NinjaCast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6551CED09F035E6CE75D37C1 /* NinjaCast.swift */; };
+		2AA2E13F7F04267B143901FF /* NinjaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0784415CA3C4068196AD8CD /* NinjaView.swift */; };
+		2BF12E304E18C45B1E084EE2 /* NinjaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0784415CA3C4068196AD8CD /* NinjaView.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
 		412C422733192EC5DD268E99 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 57EB66E4CD8AE19F6B369261 /* Localizable.xcstrings */; };
+		4218C8682D1EAC6F63048577 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = 6A1552C65A51AC327D0D8FF6 /* PrivacyInfo.xcprivacy */; };
 		43DDA836CA47DDBEDE467F0D /* StopTimerIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 212AD3379636B25BAF3A388D /* StopTimerIntent.swift */; };
+		46A39DCCA1A3305C95AD2F31 /* WatchProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80498999403CFF2B9CCBC29 /* WatchProjection.swift */; };
 		46A66EFB1C1E53E3ADE1FCFA /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACBFE0960EE2945DCD78BB0E /* WidgetViews.swift */; };
+		4E3A85805B92D63DB7577430 /* WatchPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01D65E99ECD01B68045AD35 /* WatchPalette.swift */; };
 		5026B14296EE5D9DB839BA8D /* InfoPlist.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 48294FEEF325DEDEE8C269C3 /* InfoPlist.xcstrings */; };
+		53CC81BC1F4FB961BC1D8E4E /* FaceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1BB8A2D6DA38603AB426F06 /* FaceState.swift */; };
 		5514A5729D916F115BFA4D5A /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D573200A269522DFAD2245C7 /* WidgetIntents.swift */; };
 		5D9F1F40D3C73838AC0D22FE /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = D573200A269522DFAD2245C7 /* WidgetIntents.swift */; };
 		5E8FABB18876022746F35036 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 95FA372DB9A5FE1EEF1253DF /* Pods_Runner.framework */; };
+		5EC59056074F52B1CF3F0C51 /* InvoiceNinjaWatchApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AB57863F3B647F7A4CA13026 /* InvoiceNinjaWatchApp.swift */; };
+		6640C5CEEA1CAE759FAE0E86 /* WatchStopIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 35D849A8F673AF75C0D60AEF /* WatchStopIntent.swift */; };
+		664896C5461D67E190D75986 /* WatchNotifier.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6FB7BE53579B4E358117B825 /* WatchNotifier.swift */; };
+		67E409D96E084BDE3DCBE2C3 /* WatchStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 89D609C88D47A22499A5FAE0 /* WatchStore.swift */; };
 		68704BBC976906C36F38AD0F /* TimerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */; };
 		705586406056955F7164BF77 /* ShareExtension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = F07724B61E6B57FC676E1181 /* ShareExtension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		7225BD2247CA9F5786D1C971 /* HomeWidgets.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = 4BAAA6F49AD314BD4D32F23F /* HomeWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		79F2202B4B4664B01B95F9F1 /* WatchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4ACFB2340254F65C205A177 /* WatchEngine.swift */; };
+		7C7C86406BDB21E83830D1A1 /* SeveralView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 64C9A61C6B4555ABEFAA0565 /* SeveralView.swift */; };
+		7E2E92FE97891E0F885C7A0D /* NinjaCast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6551CED09F035E6CE75D37C1 /* NinjaCast.swift */; };
+		7EB2BB89F576DA721588A8E1 /* InvoiceNinjaWatch.app in Embed Watch Content */ = {isa = PBXBuildFile; fileRef = 3870FAA42048D6887D79945F /* InvoiceNinjaWatch.app */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		8183BCDA6E2FAC9ED1D5DD15 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2050729860B40D52266C9808 /* RootView.swift */; };
 		81B829B3BC6D64E30C450476 /* TimerActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3CBB642E2673091BD9419855 /* TimerActivity.swift */; };
+		81BC2A96EC12CB4D6E6E4FCC /* WatchUI.swift in Sources */ = {isa = PBXBuildFile; fileRef = 565BB80857701E5CB78C1E72 /* WatchUI.swift */; };
+		8514D69F925F2108FA6C5921 /* RenderTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8F1488198F3962976DB5E239 /* RenderTests.swift */; };
+		8AE910E2B3402DAA563B1839 /* WatchWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 363B54076A58D91A9200BFF1 /* WatchWidgetsBundle.swift */; };
+		946387FE7E3FBEB10276C99D /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = F93668D82FD86E7E00DECF6C /* AppIcon.icon */; };
 		94CE83923E3D43A3FF5ED2E0 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B2C4A6146A5020E90BF4F11B /* PrivacyInfo.xcprivacy */; };
 		95AA5EAAF2A3FB0918D96FF0 /* NinjaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0784415CA3C4068196AD8CD /* NinjaView.swift */; };
 		96750A118112F0C76581A0A9 /* SnapshotWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 13272CC7730710C4F556ED1D /* SnapshotWidget.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		9C810197CFCE1C656BA3F6B7 /* WatchFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E2BB7596D76DFF2CED3D70 /* WatchFiles.swift */; };
+		A2227A50F5A49980BB81EDBC /* FaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 129304492B909C79C219BBE0 /* FaceViews.swift */; };
 		A3E4A36BDDACE9AF7728C014 /* TimerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */; };
 		A8653B2B820AA345431AE346 /* WidgetFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B0B96067A92232E48238F2 /* WidgetFiles.swift */; };
+		ADD7615CA0339AE7E4D25B0B /* RunningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 15B27E17238434E4131E72CA /* RunningView.swift */; };
 		AEFEA872B5C78BD951236CA3 /* Localizable.xcstrings in Resources */ = {isa = PBXBuildFile; fileRef = 731949CA7A605A86CC85E118 /* Localizable.xcstrings */; };
 		B06E95BE725364F640FF7C21 /* TimerActivityWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F8E8EE4F41F18AEF3C9B568 /* TimerActivityWidget.swift */; };
 		B76A491B420735E2C3E49F92 /* TimerWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70933BF8F3A64F6AFA33CBFD /* TimerWidget.swift */; };
 		B7EAA4757368E9B35562A6CB /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = EBBF9AA8E27191B6CD623BCB /* PrivacyInfo.xcprivacy */; };
+		BA4E5DFA2658CB0BA9A0BD99 /* WatchRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A750AFDBE870DA2558524E0 /* WatchRelay.swift */; };
+		BB2F25E71B24A63C11F44102 /* StoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA78D1940CDFA51068B4303B /* StoreTests.swift */; };
 		BB36B55DF1B9DC0B26F2A684 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 712DEB545FB165EAC34F083F /* WidgetSnapshot.swift */; };
 		BEA4B113C78DBBCAF28AB5FD /* NinjaCast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6551CED09F035E6CE75D37C1 /* NinjaCast.swift */; };
 		C0D10203BF72EAD690D055E5 /* WidgetSnapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 712DEB545FB165EAC34F083F /* WidgetSnapshot.swift */; };
 		C1715917AE98A2BE04C47065 /* AttentionWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9069DC1C5A75A41722E56779 /* AttentionWidget.swift */; };
+		C21471E20882F947265BF6B0 /* WatchPalette.swift in Sources */ = {isa = PBXBuildFile; fileRef = C01D65E99ECD01B68045AD35 /* WatchPalette.swift */; };
+		C5725A1B90C88941E8A98EEB /* ProjectionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5CB8ADF131F396F9BA4C20BA /* ProjectionTests.swift */; };
+		C80582BBA207DE55ADDAC9A6 /* WatchFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E2BB7596D76DFF2CED3D70 /* WatchFiles.swift */; };
+		CB42E70F90B0CA4D1BB0F9F4 /* TimePickerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 18FFC07200E7DC4BEC5E3D40 /* TimePickerView.swift */; };
+		CB539B5D40EC321EE78B5702 /* WatchCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3157E3D2B8E95E1D05C4742 /* WatchCommands.swift */; };
+		CF019682CB2D315FB8760A53 /* WatchWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AB5FB1A0DFB523D82377D75 /* WatchWords.swift */; };
+		CFB20065979014767DA3E5D6 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B6CADFDB52E803559E3CFE33 /* PrivacyInfo.xcprivacy */; };
+		D0CC3B40B3F99AD6A08D1C0E /* WatchFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5ADFA3CCD477D887D91ADFE /* WatchFormat.swift */; };
 		D343A1E6BBD8EBA71463361A /* AppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F456AFA7477456239B85B69C /* AppShortcuts.swift */; };
 		DB96A26462024590DA85E9E5 /* HomeWidgetsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8523DB43B65DEB9641FCB403 /* HomeWidgetsBridge.swift */; };
-		BA4E5DFA2658CB0BA9A0BD99 /* WatchRelay.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A750AFDBE870DA2558524E0 /* WatchRelay.swift */; };
-		05C3FBF7B84385E401879A15 /* WatchRelayCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20EA60C3A3AD2D5F593ED0C2 /* WatchRelayCore.swift */; };
 		DE39D549057145876A3D9302 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 36B3990DA62B3E6352D4D828 /* AppShortcuts.strings */; };
+		DE6BA18DF9142847983CBADF /* FaceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1BB8A2D6DA38603AB426F06 /* FaceState.swift */; };
+		E1A7074462E5269A7141A10C /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C646EAF2CEB7E3E9CC7456 /* EngineTests.swift */; };
 		E3A1B205ECA602CF01CC4D67 /* timer_silence.caf in Resources */ = {isa = PBXBuildFile; fileRef = CA02056E8588EE66CB71AB2A /* timer_silence.caf */; };
 		E72A66D5EC9C90EDAB0AA61A /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A15CE5788DC7342A081EB8F /* Controls.swift */; };
 		E7FAB4A64F2B6FF81B5809CD /* HomeWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A93C6F0F461CCB20F878806 /* HomeWidgetsBundle.swift */; };
+		F6D200B1E2DE206E0825DEB8 /* WatchShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF49E620E6578AA7F4A7912F /* WatchShortcuts.swift */; };
 		F84C9C87973568D1956F1213 /* WidgetFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B0B96067A92232E48238F2 /* WidgetFiles.swift */; };
 		F93668D92FD86E7E00DECF6C /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = F93668D82FD86E7E00DECF6C /* AppIcon.icon */; };
+		FB804D35BE1426E2C55C662F /* IdleView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28CE9A6B705CA8FA77F04832 /* IdleView.swift */; };
+		FD272A2A26E9283615AEEA4F /* WatchCommands.swift in Sources */ = {isa = PBXBuildFile; fileRef = E3157E3D2B8E95E1D05C4742 /* WatchCommands.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
+		0746BF55250CECD82AD8E03F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 44C484A7C11C7DEA7ACD55A5;
+			remoteInfo = WatchWidgets;
+		};
 		2BB55AC0EB2990A15B739B66 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
@@ -71,12 +124,26 @@
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
 		};
+		9B3387C98ACF89709203120A /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A028E94D22BD88CFEBDB78BA;
+			remoteInfo = InvoiceNinjaWatch;
+		};
 		ABCA42BB5B9646F8F6D1D4F1 /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
 			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
 			proxyType = 1;
 			remoteGlobalIDString = 041D11C710461CA484CBE9A9;
 			remoteInfo = HomeWidgets;
+		};
+		EFF7D5AB488669A4F92CC89C /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = A028E94D22BD88CFEBDB78BA;
+			remoteInfo = InvoiceNinjaWatch;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -103,23 +170,57 @@
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		CA842CEEB1070AF9E779F0A5 /* Embed App Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				209240CC6A2CD1129F5396F5 /* WatchWidgets.appex in Embed App Extensions */,
+			);
+			name = "Embed App Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		DF240F8DAA1E87B0813DBCE2 /* Embed Watch Content */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "$(CONTENTS_FOLDER_PATH)/Watch";
+			dstSubfolderSpec = 16;
+			files = (
+				7EB2BB89F576DA721588A8E1 /* InvoiceNinjaWatch.app in Embed Watch Content */,
+			);
+			name = "Embed Watch Content";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		052720135186E4EE8506E1DC /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		052AF71C8C819245CED8A537 /* he */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = he; path = he.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		077EBF0E57AD86DD664E7F32 /* sv */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = sv; path = sv.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		129304492B909C79C219BBE0 /* FaceViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FaceViews.swift; sourceTree = "<group>"; };
 		13272CC7730710C4F556ED1D /* SnapshotWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SnapshotWidget.swift; sourceTree = "<group>"; };
 		13C04FA30F01EAEE026A3DD6 /* ar */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ar; path = ar.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
+		15B27E17238434E4131E72CA /* RunningView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RunningView.swift; sourceTree = "<group>"; };
 		18C8D6FFE828D1C5321A7035 /* da */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = da; path = da.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		18FFC07200E7DC4BEC5E3D40 /* TimePickerView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimePickerView.swift; sourceTree = "<group>"; };
 		203597834FDFAF2CD0EFDF0B /* th */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = th; path = th.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		2050729860B40D52266C9808 /* RootView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		20EA60C3A3AD2D5F593ED0C2 /* WatchRelayCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRelayCore.swift; sourceTree = "<group>"; };
 		212AD3379636B25BAF3A388D /* StopTimerIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StopTimerIntent.swift; sourceTree = "<group>"; };
 		22ED1E4018116ABDAE36DEED /* zh-Hant */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "zh-Hant"; path = "zh-Hant.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		28CE9A6B705CA8FA77F04832 /* IdleView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = IdleView.swift; sourceTree = "<group>"; };
+		296B90B28B9126DFC3CAE7BC /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		2DF838BAA53AE39D35433990 /* WatchLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		332535795ECA05581A44829C /* pl */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		35D849A8F673AF75C0D60AEF /* WatchStopIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchStopIntent.swift; sourceTree = "<group>"; };
+		363B54076A58D91A9200BFF1 /* WatchWidgetsBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchWidgetsBundle.swift; sourceTree = "<group>"; };
+		3870FAA42048D6887D79945F /* InvoiceNinjaWatch.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = InvoiceNinjaWatch.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3AB5FB1A0DFB523D82377D75 /* WatchWords.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WatchWords.swift; path = Sources/WatchCore/WatchWords.swift; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		3CBB642E2673091BD9419855 /* TimerActivity.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerActivity.swift; sourceTree = "<group>"; };
 		48294FEEF325DEDEE8C269C3 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
@@ -128,18 +229,28 @@
 		4DC388AA18870FCBE4E34338 /* lv */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = lv; path = lv.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		4EB628925E4794DDCD6DCAFA /* nl */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = nl; path = nl.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		4F2182418F608E92E53537C6 /* el */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = el; path = el.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		54286635EDB8DF2FEDADFDAF /* WatchWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = WatchWidgets.xcconfig; sourceTree = "<group>"; };
 		55259B4809312E6F7A69C610 /* de */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = de; path = de.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		565BB80857701E5CB78C1E72 /* WatchUI.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchUI.swift; sourceTree = "<group>"; };
 		57EB66E4CD8AE19F6B369261 /* Localizable.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; path = Localizable.xcstrings; sourceTree = "<group>"; };
 		584B03C0093A923A3CB1D8CB /* ja */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ja; path = ja.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		59124DE099F588117CB3D1FA /* pt-BR */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "pt-BR.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		5CB8ADF131F396F9BA4C20BA /* ProjectionTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ProjectionTests.swift; path = Tests/WatchCoreTests/ProjectionTests.swift; sourceTree = "<group>"; };
+		64C9A61C6B4555ABEFAA0565 /* SeveralView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SeveralView.swift; sourceTree = "<group>"; };
 		6551CED09F035E6CE75D37C1 /* NinjaCast.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NinjaCast.swift; sourceTree = "<group>"; };
 		65AF7840BE80FFE24C65FB0A /* it */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		6A1552C65A51AC327D0D8FF6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		6A750AFDBE870DA2558524E0 /* WatchRelay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRelay.swift; sourceTree = "<group>"; };
+		6AA78ABDF841E8745477E19C /* Fixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Fixtures.swift; path = Tests/WatchCoreTests/Fixtures.swift; sourceTree = "<group>"; };
+		6B612FFB5E649A3569D03CE2 /* WatchWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = WatchWidgets.entitlements; sourceTree = "<group>"; };
 		6BF2A6C52365AAF3390A8FA3 /* et */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = et; path = et.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		6C0BEBEEBBE40B9786BC5DB2 /* mk */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = mk; path = mk.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		6E29EDD2906B40F629EE689E /* nb */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = nb; path = nb.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		6E5D50019F74B7AB2C16F6F1 /* fa */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fa; path = fa.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		6E8A309ED12E3B1802B16B36 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
 		6E94166D948E58BD88BC2636 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
+		6FB7BE53579B4E358117B825 /* WatchNotifier.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchNotifier.swift; sourceTree = "<group>"; };
+		70322CC92BEA0455CAD1D294 /* InvoiceNinjaWatch.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = InvoiceNinjaWatch.xcconfig; sourceTree = "<group>"; };
 		70933BF8F3A64F6AFA33CBFD /* TimerWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerWidget.swift; sourceTree = "<group>"; };
 		712DEB545FB165EAC34F083F /* WidgetSnapshot.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetSnapshot.swift; sourceTree = "<group>"; };
 		731949CA7A605A86CC85E118 /* Localizable.xcstrings */ = {isa = PBXFileReference; includeInIndex = 1; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -151,13 +262,15 @@
 		7AA2E5684B2C1E2FF921D78E /* hr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = hr; path = hr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		7F8E8EE4F41F18AEF3C9B568 /* TimerActivityWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerActivityWidget.swift; sourceTree = "<group>"; };
+		8103769AF15D86935DFEF274 /* WatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		84E2BB7596D76DFF2CED3D70 /* WatchFiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchFiles.swift; sourceTree = "<group>"; };
 		8523DB43B65DEB9641FCB403 /* HomeWidgetsBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetsBridge.swift; sourceTree = "<group>"; };
-		6A750AFDBE870DA2558524E0 /* WatchRelay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRelay.swift; sourceTree = "<group>"; };
-		20EA60C3A3AD2D5F593ED0C2 /* WatchRelayCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRelayCore.swift; sourceTree = "<group>"; };
 		8564601F3023833114187E11 /* vi */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		89D609C88D47A22499A5FAE0 /* WatchStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchStore.swift; sourceTree = "<group>"; };
 		8C3A016208579E5A2222E8AD /* ShareViewController.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ShareViewController.swift; sourceTree = "<group>"; };
 		8E048B92CE8B239795646D8D /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		8E9F575DB142A38D2C270ACF /* fr-CH */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "fr-CH"; path = "fr-CH.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		8F1488198F3962976DB5E239 /* RenderTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = RenderTests.swift; sourceTree = "<group>"; };
 		8F4D049CA73922582BE1F00C /* sl */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = sl; path = sl.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		9069DC1C5A75A41722E56779 /* AttentionWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AttentionWidget.swift; sourceTree = "<group>"; };
 		94B0B96067A92232E48238F2 /* WidgetFiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetFiles.swift; sourceTree = "<group>"; };
@@ -174,20 +287,27 @@
 		9BA66B61C403D4BE203F663F /* fr-CA */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
 		A0784415CA3C4068196AD8CD /* NinjaView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NinjaView.swift; sourceTree = "<group>"; };
 		A4451201EBBC7D61C70AF745 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		A4ACFB2340254F65C205A177 /* WatchEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WatchEngine.swift; path = Sources/WatchCore/WatchEngine.swift; sourceTree = "<group>"; };
 		A52B2D614D6EB4C811F6CC30 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		A581F346CB18C554EAC66933 /* HomeWidgets.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = HomeWidgets.entitlements; sourceTree = "<group>"; };
 		A5AEAA0CC862DBC80D38CE97 /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
 		A5EEAC9ECC59DE5EB338E218 /* es-419 */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "es-419"; path = "es-419.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
 		A6C6CEEC3527E856ADC77A53 /* ShareExtension.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = ShareExtension.entitlements; sourceTree = "<group>"; };
 		A91BC63E28DB1519A873B80C /* fi */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fi; path = fi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		AB57863F3B647F7A4CA13026 /* InvoiceNinjaWatchApp.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = InvoiceNinjaWatchApp.swift; sourceTree = "<group>"; };
 		ACBFE0960EE2945DCD78BB0E /* WidgetViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
 		B008E51900E827FE1BF13910 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
 		B2C4A6146A5020E90BF4F11B /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+		B6CADFDB52E803559E3CFE33 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		B9580EEE226BD2C749247FD8 /* zh-Hans */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		B973795E97D22025AC1D2A5B /* InvoiceNinjaWatch.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = InvoiceNinjaWatch.entitlements; sourceTree = "<group>"; };
 		BA16FCE44BB8333B63B9B054 /* km */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = km; path = km.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		BB156D0F0D77F85E019C4BC3 /* sq */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = sq; path = sq.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		BB95AFBB52B0E7436FCC706F /* ro */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ro; path = ro.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		BC9A31C1186498C969150ACD /* pt-PT */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "pt-PT"; path = "pt-PT.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		BF49E620E6578AA7F4A7912F /* WatchShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchShortcuts.swift; sourceTree = "<group>"; };
+		C01D65E99ECD01B68045AD35 /* WatchPalette.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchPalette.swift; sourceTree = "<group>"; };
+		C1BB8A2D6DA38603AB426F06 /* FaceState.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = FaceState.swift; path = Sources/WatchCore/FaceState.swift; sourceTree = "<group>"; };
 		CA02056E8588EE66CB71AB2A /* timer_silence.caf */ = {isa = PBXFileReference; includeInIndex = 1; path = timer_silence.caf; sourceTree = "<group>"; };
 		CB8FEB4C5413296A60B74CEB /* ShareExtension.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = ShareExtension.xcconfig; sourceTree = "<group>"; };
 		CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerSurface.swift; sourceTree = "<group>"; };
@@ -198,16 +318,23 @@
 		D580BE2276BB608587338B26 /* sr-Latn */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "sr-Latn"; path = "sr-Latn.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
 		D9E8B29F0FA03ADB778206CA /* hu */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = hu; path = hu.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		DA6C76E6BF1D98711238F8DB /* es */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = es; path = es.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		DA78D1940CDFA51068B4303B /* StoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = StoreTests.swift; sourceTree = "<group>"; };
 		DA8988623AE1F8EE3DE2F302 /* af */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = af; path = af.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		E0C5401F32DE17D7DCF6FDF7 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
+		E2FF6BD5C60EF187BA42D994 /* InvoiceNinjaWatchTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = InvoiceNinjaWatchTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		E3157E3D2B8E95E1D05C4742 /* WatchCommands.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WatchCommands.swift; path = Sources/WatchCore/WatchCommands.swift; sourceTree = "<group>"; };
+		E5ADFA3CCD477D887D91ADFE /* WatchFormat.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WatchFormat.swift; path = Sources/WatchCore/WatchFormat.swift; sourceTree = "<group>"; };
 		E5BFE161BB582664C2D054BF /* tr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = tr; path = tr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		EAA9BEC51EC1FC744E1224E9 /* cs */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = cs; path = cs.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		EB04E14A3E96A88B1761EEA2 /* HomeWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = HomeWidgets.xcconfig; sourceTree = "<group>"; };
 		EBBF9AA8E27191B6CD623BCB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F07724B61E6B57FC676E1181 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F456AFA7477456239B85B69C /* AppShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppShortcuts.swift; sourceTree = "<group>"; };
+		F4C646EAF2CEB7E3E9CC7456 /* EngineTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = EngineTests.swift; path = Tests/WatchCoreTests/EngineTests.swift; sourceTree = "<group>"; };
+		F5CCD3076AFCD1D6555FECA4 /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		F5FD8968482D182C4D1005E1 /* ca */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ca; path = ca.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		F6610B7FD889C307C2CAA82F /* lt */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = lt; path = lt.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
+		F80498999403CFF2B9CCBC29 /* WatchProjection.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WatchProjection.swift; path = Sources/WatchCore/WatchProjection.swift; sourceTree = "<group>"; };
 		F93668D82FD86E7E00DECF6C /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; path = AppIcon.icon; sourceTree = "<group>"; };
 		FEEA187B9BC62B867AB23FD3 /* ru */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = ru; path = ru.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		FEFA5B3E4970CED37E1D17E7 /* bg */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = bg; path = bg.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
@@ -229,12 +356,33 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		2F261AC79C0D8B07D8466557 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		93B9D676EB947AB0293C7D06 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EB1CF9000F007C117D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
 				78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */,
 				5E8FABB18876022746F35036 /* Pods_Runner.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		AC7204EB81C940E09E939F0D /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -255,6 +403,46 @@
 				6E8A309ED12E3B1802B16B36 /* Pods_RunnerTests.framework */,
 			);
 			name = Frameworks;
+			sourceTree = "<group>";
+		};
+		14087C28BE2D095ED9AA17F8 /* InvoiceNinjaWatch */ = {
+			isa = PBXGroup;
+			children = (
+				E206105CF3DD19FDF9D278EB /* Views */,
+				AB57863F3B647F7A4CA13026 /* InvoiceNinjaWatchApp.swift */,
+				2DF838BAA53AE39D35433990 /* WatchLink.swift */,
+				6FB7BE53579B4E358117B825 /* WatchNotifier.swift */,
+				BF49E620E6578AA7F4A7912F /* WatchShortcuts.swift */,
+				89D609C88D47A22499A5FAE0 /* WatchStore.swift */,
+				296B90B28B9126DFC3CAE7BC /* Info.plist */,
+				B973795E97D22025AC1D2A5B /* InvoiceNinjaWatch.entitlements */,
+				70322CC92BEA0455CAD1D294 /* InvoiceNinjaWatch.xcconfig */,
+				6A1552C65A51AC327D0D8FF6 /* PrivacyInfo.xcprivacy */,
+			);
+			name = InvoiceNinjaWatch;
+			path = InvoiceNinjaWatch;
+			sourceTree = "<group>";
+		};
+		160A10B48D147C06E8260E67 /* WatchTests */ = {
+			isa = PBXGroup;
+			children = (
+				8F1488198F3962976DB5E239 /* RenderTests.swift */,
+				DA78D1940CDFA51068B4303B /* StoreTests.swift */,
+			);
+			name = WatchTests;
+			path = WatchTests;
+			sourceTree = "<group>";
+		};
+		2B31ACF0C6BF9C4E0FA314D1 /* WatchShared */ = {
+			isa = PBXGroup;
+			children = (
+				129304492B909C79C219BBE0 /* FaceViews.swift */,
+				84E2BB7596D76DFF2CED3D70 /* WatchFiles.swift */,
+				C01D65E99ECD01B68045AD35 /* WatchPalette.swift */,
+				35D849A8F673AF75C0D60AEF /* WatchStopIntent.swift */,
+			);
+			name = WatchShared;
+			path = WatchShared;
 			sourceTree = "<group>";
 		};
 		3136FAD5E4EC39B469C0A1C8 /* HomeWidgets */ = {
@@ -305,6 +493,23 @@
 			path = ShareExtension;
 			sourceTree = "<group>";
 		};
+		781B0E20EB289B7641492FD6 /* WatchCore */ = {
+			isa = PBXGroup;
+			children = (
+				C1BB8A2D6DA38603AB426F06 /* FaceState.swift */,
+				E3157E3D2B8E95E1D05C4742 /* WatchCommands.swift */,
+				A4ACFB2340254F65C205A177 /* WatchEngine.swift */,
+				E5ADFA3CCD477D887D91ADFE /* WatchFormat.swift */,
+				F80498999403CFF2B9CCBC29 /* WatchProjection.swift */,
+				3AB5FB1A0DFB523D82377D75 /* WatchWords.swift */,
+				F4C646EAF2CEB7E3E9CC7456 /* EngineTests.swift */,
+				6AA78ABDF841E8745477E19C /* Fixtures.swift */,
+				5CB8ADF131F396F9BA4C20BA /* ProjectionTests.swift */,
+			);
+			name = WatchCore;
+			path = WatchCore;
+			sourceTree = "<group>";
+		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
 			isa = PBXGroup;
 			children = (
@@ -328,6 +533,11 @@
 				11E76E944466BC8E92F1BB8B /* Frameworks */,
 				471D735C305ED508ADA3FA44 /* ShareExtension */,
 				3136FAD5E4EC39B469C0A1C8 /* HomeWidgets */,
+				14087C28BE2D095ED9AA17F8 /* InvoiceNinjaWatch */,
+				2B31ACF0C6BF9C4E0FA314D1 /* WatchShared */,
+				9BC71CF2CB7A76A8E121827C /* WatchWidgets */,
+				160A10B48D147C06E8260E67 /* WatchTests */,
+				781B0E20EB289B7641492FD6 /* WatchCore */,
 			);
 			sourceTree = "<group>";
 		};
@@ -338,6 +548,9 @@
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
 				F07724B61E6B57FC676E1181 /* ShareExtension.appex */,
 				4BAAA6F49AD314BD4D32F23F /* HomeWidgets.appex */,
+				3870FAA42048D6887D79945F /* InvoiceNinjaWatch.app */,
+				8103769AF15D86935DFEF274 /* WatchWidgets.appex */,
+				E2FF6BD5C60EF187BA42D994 /* InvoiceNinjaWatchTests.xctest */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -368,6 +581,19 @@
 			path = Runner;
 			sourceTree = "<group>";
 		};
+		9BC71CF2CB7A76A8E121827C /* WatchWidgets */ = {
+			isa = PBXGroup;
+			children = (
+				363B54076A58D91A9200BFF1 /* WatchWidgetsBundle.swift */,
+				F5CCD3076AFCD1D6555FECA4 /* Info.plist */,
+				6B612FFB5E649A3569D03CE2 /* WatchWidgets.entitlements */,
+				54286635EDB8DF2FEDADFDAF /* WatchWidgets.xcconfig */,
+				B6CADFDB52E803559E3CFE33 /* PrivacyInfo.xcprivacy */,
+			);
+			name = WatchWidgets;
+			path = WatchWidgets;
+			sourceTree = "<group>";
+		};
 		D6AF4DEF50CA68E764445DB5 /* Pods */ = {
 			isa = PBXGroup;
 			children = (
@@ -379,6 +605,20 @@
 				8E048B92CE8B239795646D8D /* Pods-RunnerTests.profile.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		E206105CF3DD19FDF9D278EB /* Views */ = {
+			isa = PBXGroup;
+			children = (
+				28CE9A6B705CA8FA77F04832 /* IdleView.swift */,
+				2050729860B40D52266C9808 /* RootView.swift */,
+				15B27E17238434E4131E72CA /* RunningView.swift */,
+				64C9A61C6B4555ABEFAA0565 /* SeveralView.swift */,
+				18FFC07200E7DC4BEC5E3D40 /* TimePickerView.swift */,
+				565BB80857701E5CB78C1E72 /* WatchUI.swift */,
+			);
+			name = Views;
+			path = Views;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -420,6 +660,41 @@
 			productReference = 331C8081294A63A400263BE5 /* RunnerTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		44C484A7C11C7DEA7ACD55A5 /* WatchWidgets */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = CFFCDA2E9DCB88414AE882FC /* Build configuration list for PBXNativeTarget "WatchWidgets" */;
+			buildPhases = (
+				0B191DA127FA5A7AD91F5D65 /* Sources */,
+				AC7204EB81C940E09E939F0D /* Frameworks */,
+				A8D6727D9C254C2340B0C7AB /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = WatchWidgets;
+			productName = WatchWidgets;
+			productReference = 8103769AF15D86935DFEF274 /* WatchWidgets.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		94F38AECB62CC27926B3D9D2 /* InvoiceNinjaWatchTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 544E79636F5F614159F9A29E /* Build configuration list for PBXNativeTarget "InvoiceNinjaWatchTests" */;
+			buildPhases = (
+				021220698F9453CC51D2FEB7 /* Sources */,
+				2F261AC79C0D8B07D8466557 /* Frameworks */,
+				C4980A2A37712D7D8ED5CF1B /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				91B800E889D9F41B0123044B /* PBXTargetDependency */,
+			);
+			name = InvoiceNinjaWatchTests;
+			productName = InvoiceNinjaWatchTests;
+			productReference = E2FF6BD5C60EF187BA42D994 /* InvoiceNinjaWatchTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 		97C146ED1CF9000F007C117D /* Runner */ = {
 			isa = PBXNativeTarget;
 			buildConfigurationList = 97C147051CF9000F007C117D /* Build configuration list for PBXNativeTarget "Runner" */;
@@ -431,6 +706,7 @@
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
 				7C00AC2A7AF585554FE242FF /* Embed Foundation Extensions */,
+				DF240F8DAA1E87B0813DBCE2 /* Embed Watch Content */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				9B0B8B7924C4E640DBCC713D /* [CP] Embed Pods Frameworks */,
 			);
@@ -439,6 +715,7 @@
 			dependencies = (
 				0FA48C85410CB2C3D56C60D9 /* PBXTargetDependency */,
 				45C8F7B91F47F1D7C8B121CB /* PBXTargetDependency */,
+				20AB2D426056E0440EF15E31 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -446,6 +723,25 @@
 			);
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
+			productType = "com.apple.product-type.application";
+		};
+		A028E94D22BD88CFEBDB78BA /* InvoiceNinjaWatch */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 97B865130B905F1AB1A9C973 /* Build configuration list for PBXNativeTarget "InvoiceNinjaWatch" */;
+			buildPhases = (
+				F7014D2133D6DAD476DA6226 /* Sources */,
+				93B9D676EB947AB0293C7D06 /* Frameworks */,
+				BAD868BC3B9E4A3BD9D375F0 /* Resources */,
+				CA842CEEB1070AF9E779F0A5 /* Embed App Extensions */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				7654DD5AA9C4B724BBB13A60 /* PBXTargetDependency */,
+			);
+			name = InvoiceNinjaWatch;
+			productName = InvoiceNinjaWatch;
+			productReference = 3870FAA42048D6887D79945F /* InvoiceNinjaWatch.app */;
 			productType = "com.apple.product-type.application";
 		};
 		EB45DB5B3B178CEDE8F380B8 /* ShareExtension */ = {
@@ -549,6 +845,9 @@
 				331C8080294A63A400263BE5 /* RunnerTests */,
 				EB45DB5B3B178CEDE8F380B8 /* ShareExtension */,
 				041D11C710461CA484CBE9A9 /* HomeWidgets */,
+				A028E94D22BD88CFEBDB78BA /* InvoiceNinjaWatch */,
+				44C484A7C11C7DEA7ACD55A5 /* WatchWidgets */,
+				94F38AECB62CC27926B3D9D2 /* InvoiceNinjaWatchTests */,
 			);
 		};
 /* End PBXProject section */
@@ -575,6 +874,30 @@
 				DE39D549057145876A3D9302 /* AppShortcuts.strings in Resources */,
 				94CE83923E3D43A3FF5ED2E0 /* PrivacyInfo.xcprivacy in Resources */,
 				E3A1B205ECA602CF01CC4D67 /* timer_silence.caf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A8D6727D9C254C2340B0C7AB /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				CFB20065979014767DA3E5D6 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BAD868BC3B9E4A3BD9D375F0 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				4218C8682D1EAC6F63048577 /* PrivacyInfo.xcprivacy in Resources */,
+				946387FE7E3FBEB10276C99D /* AppIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		C4980A2A37712D7D8ED5CF1B /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -692,6 +1015,38 @@
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
+		021220698F9453CC51D2FEB7 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8514D69F925F2108FA6C5921 /* RenderTests.swift in Sources */,
+				BB2F25E71B24A63C11F44102 /* StoreTests.swift in Sources */,
+				E1A7074462E5269A7141A10C /* EngineTests.swift in Sources */,
+				0398D1BD3555A21C5F9023C6 /* Fixtures.swift in Sources */,
+				C5725A1B90C88941E8A98EEB /* ProjectionTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		0B191DA127FA5A7AD91F5D65 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8AE910E2B3402DAA563B1839 /* WatchWidgetsBundle.swift in Sources */,
+				215BB8D8934BE8D8805599C8 /* FaceViews.swift in Sources */,
+				C80582BBA207DE55ADDAC9A6 /* WatchFiles.swift in Sources */,
+				C21471E20882F947265BF6B0 /* WatchPalette.swift in Sources */,
+				6640C5CEEA1CAE759FAE0E86 /* WatchStopIntent.swift in Sources */,
+				DE6BA18DF9142847983CBADF /* FaceState.swift in Sources */,
+				CB539B5D40EC321EE78B5702 /* WatchCommands.swift in Sources */,
+				79F2202B4B4664B01B95F9F1 /* WatchEngine.swift in Sources */,
+				0A2E0179AB9F306C2BDCD9D0 /* WatchFormat.swift in Sources */,
+				252E3E275DB4C2E819589071 /* WatchProjection.swift in Sources */,
+				CF019682CB2D315FB8760A53 /* WatchWords.swift in Sources */,
+				2BF12E304E18C45B1E084EE2 /* NinjaView.swift in Sources */,
+				7E2E92FE97891E0F885C7A0D /* NinjaCast.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		331C807D294A63A400263BE5 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -750,6 +1105,36 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		F7014D2133D6DAD476DA6226 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				5EC59056074F52B1CF3F0C51 /* InvoiceNinjaWatchApp.swift in Sources */,
+				059E1401BA3573AD7F32864D /* WatchLink.swift in Sources */,
+				664896C5461D67E190D75986 /* WatchNotifier.swift in Sources */,
+				F6D200B1E2DE206E0825DEB8 /* WatchShortcuts.swift in Sources */,
+				67E409D96E084BDE3DCBE2C3 /* WatchStore.swift in Sources */,
+				FB804D35BE1426E2C55C662F /* IdleView.swift in Sources */,
+				8183BCDA6E2FAC9ED1D5DD15 /* RootView.swift in Sources */,
+				ADD7615CA0339AE7E4D25B0B /* RunningView.swift in Sources */,
+				7C7C86406BDB21E83830D1A1 /* SeveralView.swift in Sources */,
+				CB42E70F90B0CA4D1BB0F9F4 /* TimePickerView.swift in Sources */,
+				81BC2A96EC12CB4D6E6E4FCC /* WatchUI.swift in Sources */,
+				A2227A50F5A49980BB81EDBC /* FaceViews.swift in Sources */,
+				9C810197CFCE1C656BA3F6B7 /* WatchFiles.swift in Sources */,
+				4E3A85805B92D63DB7577430 /* WatchPalette.swift in Sources */,
+				05ED3CC43EE309EB30D54C73 /* WatchStopIntent.swift in Sources */,
+				53CC81BC1F4FB961BC1D8E4E /* FaceState.swift in Sources */,
+				FD272A2A26E9283615AEEA4F /* WatchCommands.swift in Sources */,
+				1D3457AA0CCC688C6C170BF5 /* WatchEngine.swift in Sources */,
+				D0CC3B40B3F99AD6A08D1C0E /* WatchFormat.swift in Sources */,
+				46A39DCCA1A3305C95AD2F31 /* WatchProjection.swift in Sources */,
+				2386523CBFC1429AE4C68E47 /* WatchWords.swift in Sources */,
+				2AA2E13F7F04267B143901FF /* NinjaView.swift in Sources */,
+				01F8BFEF3A6983AEC1F10EF7 /* NinjaCast.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -758,6 +1143,12 @@
 			name = ShareExtension;
 			target = EB45DB5B3B178CEDE8F380B8 /* ShareExtension */;
 			targetProxy = 2BB55AC0EB2990A15B739B66 /* PBXContainerItemProxy */;
+		};
+		20AB2D426056E0440EF15E31 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = InvoiceNinjaWatch;
+			target = A028E94D22BD88CFEBDB78BA /* InvoiceNinjaWatch */;
+			targetProxy = EFF7D5AB488669A4F92CC89C /* PBXContainerItemProxy */;
 		};
 		331C8086294A63A400263BE5 /* PBXTargetDependency */ = {
 			isa = PBXTargetDependency;
@@ -769,6 +1160,18 @@
 			name = HomeWidgets;
 			target = 041D11C710461CA484CBE9A9 /* HomeWidgets */;
 			targetProxy = ABCA42BB5B9646F8F6D1D4F1 /* PBXContainerItemProxy */;
+		};
+		7654DD5AA9C4B724BBB13A60 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = WatchWidgets;
+			target = 44C484A7C11C7DEA7ACD55A5 /* WatchWidgets */;
+			targetProxy = 0746BF55250CECD82AD8E03F /* PBXContainerItemProxy */;
+		};
+		91B800E889D9F41B0123044B /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = InvoiceNinjaWatch;
+			target = A028E94D22BD88CFEBDB78BA /* InvoiceNinjaWatch */;
+			targetProxy = 9B3387C98ACF89709203120A /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -925,6 +1328,38 @@
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Profile;
+		};
+		229916D57D91400D3202CC87 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 54286635EDB8DF2FEDADFDAF /* WatchWidgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = WatchWidgets/WatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = NPC44Y2C98;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WatchWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.invoiceninja.admin.watchkitapp.WatchWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
 		};
 		249021D3217E4FDB00AE95B9 /* Profile */ = {
 			isa = XCBuildConfiguration;
@@ -1108,6 +1543,134 @@
 				VALIDATE_PRODUCT = YES;
 			};
 			name = Profile;
+		};
+		5F4E969741A805D4AC9476D7 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NPC44Y2C98;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.invoiceninja.admin.watchkitapp.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/InvoiceNinjaWatch.app/InvoiceNinjaWatch";
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
+		60CCFA82FDD6EA1735DDA7A8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NPC44Y2C98;
+				ENABLE_PREVIEWS = NO;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.invoiceninja.admin.watchkitapp.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/InvoiceNinjaWatch.app/InvoiceNinjaWatch";
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		6EB61201AD24226BD9095183 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 54286635EDB8DF2FEDADFDAF /* WatchWidgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = WatchWidgets/WatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = NPC44Y2C98;
+				ENABLE_PREVIEWS = NO;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WatchWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.invoiceninja.admin.watchkitapp.WatchWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
+		};
+		726250258DE31048F5ECE19F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 70322CC92BEA0455CAD1D294 /* InvoiceNinjaWatch.xcconfig */;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = InvoiceNinjaWatch/InvoiceNinjaWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = NPC44Y2C98;
+				ENABLE_PREVIEWS = NO;
+				ENABLE_TESTABILITY = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = InvoiceNinjaWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.invoiceninja.admin.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Debug;
 		};
 		8F9CD53A473531D66EF7BD5D /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -1302,6 +1865,131 @@
 			};
 			name = Release;
 		};
+		996AB768DC98421A8BA98711 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = NPC44Y2C98;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.invoiceninja.admin.watchkitapp.tests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/InvoiceNinjaWatch.app/InvoiceNinjaWatch";
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Profile;
+		};
+		9CA380CD7DCF98E9FF9DC955 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 54286635EDB8DF2FEDADFDAF /* WatchWidgets.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = WatchWidgets/WatchWidgets.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = NPC44Y2C98;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = WatchWidgets/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.invoiceninja.admin.watchkitapp.WatchWidgets;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Profile;
+		};
+		A9D02B970964A38C1F7DF02E /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 70322CC92BEA0455CAD1D294 /* InvoiceNinjaWatch.xcconfig */;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = InvoiceNinjaWatch/InvoiceNinjaWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = NPC44Y2C98;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = InvoiceNinjaWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.invoiceninja.admin.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Profile;
+		};
+		D9786AECB08C7C6474E7F577 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 70322CC92BEA0455CAD1D294 /* InvoiceNinjaWatch.xcconfig */;
+			buildSettings = {
+				ALWAYS_EMBED_SWIFT_STANDARD_LIBRARIES = YES;
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = InvoiceNinjaWatch/InvoiceNinjaWatch.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEVELOPMENT_TEAM = NPC44Y2C98;
+				ENABLE_PREVIEWS = NO;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = InvoiceNinjaWatch/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.invoiceninja.admin.watchkitapp;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = watchos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "watchos watchsimulator";
+				SWIFT_STRICT_CONCURRENCY = minimal;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 4;
+				VALIDATE_PRODUCT = YES;
+				WATCHOS_DEPLOYMENT_TARGET = 11.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -1311,6 +1999,16 @@
 				331C8088294A63A400263BE5 /* Debug */,
 				331C8089294A63A400263BE5 /* Release */,
 				331C808A294A63A400263BE5 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		544E79636F5F614159F9A29E /* Build configuration list for PBXNativeTarget "InvoiceNinjaWatchTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				5F4E969741A805D4AC9476D7 /* Release */,
+				60CCFA82FDD6EA1735DDA7A8 /* Debug */,
+				996AB768DC98421A8BA98711 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
@@ -1335,6 +2033,16 @@
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
 		};
+		97B865130B905F1AB1A9C973 /* Build configuration list for PBXNativeTarget "InvoiceNinjaWatch" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D9786AECB08C7C6474E7F577 /* Release */,
+				726250258DE31048F5ECE19F /* Debug */,
+				A9D02B970964A38C1F7DF02E /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
 		97C146E91CF9000F007C117D /* Build configuration list for PBXProject "Runner" */ = {
 			isa = XCConfigurationList;
 			buildConfigurations = (
@@ -1351,6 +2059,16 @@
 				97C147061CF9000F007C117D /* Debug */,
 				97C147071CF9000F007C117D /* Release */,
 				249021D4217E4FDB00AE95B9 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CFFCDA2E9DCB88414AE882FC /* Build configuration list for PBXNativeTarget "WatchWidgets" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				229916D57D91400D3202CC87 /* Release */,
+				6EB61201AD24226BD9095183 /* Debug */,
+				9CA380CD7DCF98E9FF9DC955 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

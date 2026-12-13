@@ -1,4 +1,4 @@
-#if os(iOS)
+#if os(iOS) || os(watchOS)
   import SwiftUI
 
   // The logo's envelope and the ninja in it, at the logo's own proportions,

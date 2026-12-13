@@ -522,7 +522,8 @@ struct WatchEngine {
       let model = RunningModel(
         timer: t, today: today, wrongTaskUntil: wrongUntil,
         startStatus: start.map { status(commandId: $0.commandId, envelopeId: $0.envelopeId) },
-        switchRows: startRows(now: now), showCompany: company, waiting: waitingCount,
+        // One timer: its client tells it apart; the company only on cards.
+        switchRows: startRows(now: now), showCompany: false, waiting: waitingCount,
         doubleTapFrom: t.ref.runningSince + Self.doubleTapAfter)
       if let ask = t.stillOnItAt, ask <= now { return .stillOnIt(model) }
       return .running(model)
