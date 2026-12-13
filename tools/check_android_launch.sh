@@ -393,7 +393,9 @@ if has WatchCommandReceiver && [ "$rooted" = 1 ]; then
   sh_ am force-stop "$pkg" >/dev/null
   sleep 1
   watch_receiver="$pkg/.homewidgets.WatchCommandReceiver"
-  for payload in 'not json' '{"v":1,"id":"smoke-1","kind":"stop","userId":"u1","companyId":"c","taskId":"t","runningSince":1,"at":1}'; do
+  for case in 'malformed|not json' 'wrongUser|{"v":1,"id":"smoke-1","kind":"stop","userId":"u1","companyId":"c","taskId":"t","runningSince":1,"at":1}'; do
+    expected="${case%%|*}"
+    payload="${case#*|}"
     mark="$(lines)"
     said="$(sh_ "am broadcast -f 32 -n $watch_receiver -a $pkg.watch.COMMAND --es payload '$payload' --es node smoke-node")"
     grep -q 'Broadcast completed' <<<"$said" || fail "watch command: am said: $said"
@@ -402,8 +404,15 @@ if has WatchCommandReceiver && [ "$rooted" = 1 ]; then
     if logged_since "$mark" "cmp=$pkg_re/\.MainActivity|Displayed $pkg_re/"; then
       fail "watch command: a command from the watch opened the app's UI"
     fi
+    # The relay's own line: the receiver ran and the check answered.
+    logged_since "$mark" "WatchRelay: Watch command $expected" ||
+      fail "watch command: no 'Watch command $expected' line (the receiver never ran?)"
   done
   ok "the watch relay's receiver refused a junk and a signed-out command in a cold process, no UI"
+elif has WatchCommandReceiver && [ -n "${CI:-}" ]; then
+  # CI's emulator is a google_apis image, where root works: a run without it
+  # would pass with the receiver never started.
+  fail "watch command: no adb root on CI, and the receiver is not exported"
 elif has WatchCommandReceiver; then
   warn "skipped the watch relay's receiver: no adb root, and it is not exported"
 fi
