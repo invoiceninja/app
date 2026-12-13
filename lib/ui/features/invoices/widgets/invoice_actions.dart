@@ -708,16 +708,6 @@ class InvoiceActions {
     Invoice invoice,
   ) => cardPaymentsSettled(context, services, companyId, [invoice.id]);
 
-  /// Before another payment is recorded on any of [invoiceIds] (Mark Paid,
-  /// Enter Payment, a bulk Mark Paid, a new payment allocated to them): a
-  /// card payment taken on this device that may have been charged is
-  /// checked with the server first. If it turns out to have been charged it
-  /// is recorded now, and the user is told and stopped — the balance they
-  /// were about to pay isn't owed any more. If it still can't be answered
-  /// they are warned that recording a payment by hand could count it twice
-  /// — unless [warn] is false: Enter Payment only opens the editor, and the
-  /// warning comes at its Save, when the payment is actually recorded.
-  /// False to stop.
   /// Opens the payment editor on one payment for [invoices], each applied at
   /// what it owes ([paymentForInvoices]) — an invoice's Enter Payment, and
   /// the list's bulk Enter Payment beside Mark Paid (React's and v1's).
@@ -751,6 +741,16 @@ class InvoiceActions {
     return null;
   }
 
+  /// Before another payment is recorded on any of [invoiceIds] (Mark Paid,
+  /// Enter Payment, a bulk Mark Paid, a new payment allocated to them): a
+  /// card payment taken on this device that may have been charged is
+  /// checked with the server first. If it turns out to have been charged it
+  /// is recorded now, and the user is told and stopped — the balance they
+  /// were about to pay isn't owed any more. If it still can't be answered
+  /// they are warned that recording a payment by hand could count it twice
+  /// — unless [warn] is false: Enter Payment only opens the editor, and the
+  /// warning comes at its Save, when the payment is actually recorded.
+  /// False to stop.
   static Future<bool> cardPaymentsSettled(
     BuildContext context,
     Services services,
