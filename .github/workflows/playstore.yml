@@ -209,3 +209,97 @@ jobs:
       - name: Remove signing material
         if: always()
         run: rm -f android/app/key.jks android/key.properties
+
+  # The Wear OS app (docs/watch-apps.md § Publishing the Wear OS app), the
+  # same listing's Wear OS form factor: its own bundle (versionCode 1000000 +
+  # the build number), signed with the same key, on the track's Wear OS twin
+  # (`wear:production`, ...). Off until the repo variable WEAR_PLAY_ENABLED is
+  # 'true', which Hillel sets once the Wear OS form factor is added in the Play
+  # Console; until then this job is skipped, so Deploy to all never fails on
+  # it. It runs after the phone's bundle is up, never in its way.
+  deploy-wear:
+    needs: [test, deploy-play]
+    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') && needs.deploy-play.result == 'success' && vars.WEAR_PLAY_ENABLED == 'true' }}
+    name: Build and Publish Wear OS Bundle
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Release plan and What's new
+        id: plan
+        env:
+          TRACK: ${{ inputs.track || 'production' }}
+          ROLLOUT: ${{ inputs.rollout || '100' }}
+        run: |
+          set -euo pipefail
+          raw="$(grep -m1 '^version:' pubspec.yaml)"
+          build="${raw##*+}"; build="${build//[^0-9]/}"
+          notes="fastlane/metadata/android/en-US/changelogs/$((build * 10 + 1)).txt"
+          mkdir -p distribution/whatsnew
+          cp "$notes" distribution/whatsnew/whatsnew-en-US
+          echo "track=wear:$TRACK" >> "$GITHUB_OUTPUT"
+          echo "rollout=$ROLLOUT" >> "$GITHUB_OUTPUT"
+          echo "fraction=$(awk -v p="$ROLLOUT" 'BEGIN { printf "%.2f", p / 100 }')" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.5.0'
+
+      # The phone's keystore, where wear/build.gradle.kts reads it (the same
+      # paths as the phone build's): the Data Layer connects only apps with
+      # the same package name and signing key.
+      - name: Inject Android signing config
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is empty — cannot produce a Play-signed bundle." >&2
+            exit 1
+          fi
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/key.jks
+          {
+            echo "storePassword=${ANDROID_KEYSTORE_PASSWORD}"
+            echo "keyPassword=${ANDROID_KEY_PASSWORD}"
+            echo "keyAlias=${ANDROID_KEY_ALIAS}"
+            echo "storeFile=key.jks"
+          } > android/key.properties
+
+      - name: Build the Wear OS bundle (release)
+        run: gradle -p wear --no-daemon testDebugUnitTest bundleRelease
+
+      - name: Publish to Google Play (${{ steps.plan.outputs.track }})
+        if: steps.plan.outputs.rollout == '100'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.invoiceninja.admin
+          releaseFiles: build/wear/outputs/bundle/release/invoice-ninja-wear-release.aab
+          track: ${{ steps.plan.outputs.track }}
+          status: completed
+          whatsNewDirectory: distribution/whatsnew
+
+      - name: Publish to Google Play (${{ steps.plan.outputs.track }}, ${{ steps.plan.outputs.rollout }}% rollout)
+        if: steps.plan.outputs.rollout != '100'
+        uses: r0adkll/upload-google-play@v1
+        with:
+          serviceAccountJsonPlainText: ${{ secrets.PLAY_SERVICE_ACCOUNT_JSON }}
+          packageName: com.invoiceninja.admin
+          releaseFiles: build/wear/outputs/bundle/release/invoice-ninja-wear-release.aab
+          track: ${{ steps.plan.outputs.track }}
+          status: inProgress
+          userFraction: ${{ steps.plan.outputs.fraction }}
+          whatsNewDirectory: distribution/whatsnew
+
+      - name: Remove signing material
+        if: always()
+        run: rm -f android/app/key.jks android/key.properties
