@@ -226,6 +226,7 @@ struct RowLabel: View {
       Spacer(minLength: 4)
       Image(systemName: symbol).foregroundStyle(cue).accessibilityHidden(true)
     }
+    .multilineTextAlignment(.leading)
     .padding(.vertical, 4)
     .frame(maxWidth: .infinity, alignment: .leading)
     .contentShape(Rectangle())

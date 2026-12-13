@@ -17,7 +17,7 @@ struct RunningView: View {
     let now = store.now
     let w = store.words
     ScrollView {
-      VStack(alignment: .leading, spacing: 6) {
+      VStack(alignment: .leading, spacing: 4) {
         RunningHero(timer: t, today: model.today, showCompany: model.showCompany)
         if model.startStatus == .waiting {
           StatusBox(status: .waiting, words: w)
@@ -146,9 +146,9 @@ struct RunningHero: View {
     let sinceText = WatchFormat.fill(
       w.phone(f.beforeToday(timer.since, now: now) ? "timer_since_yesterday" : "timer_since"),
       ["time": f.time(timer.since)])
-    VStack(alignment: .leading, spacing: 2) {
+    VStack(alignment: .leading, spacing: 0) {
       HStack(spacing: 6) {
-        NinjaHero(pose: pose, width: 30, badge: pose == .wary ? "?" : nil)
+        NinjaHero(pose: pose, width: 28, badge: pose == .wary ? "?" : nil)
         TodayText(today: today, now: now, ticking: true)
       }
       SessionClock(since: since, color: clockColor)

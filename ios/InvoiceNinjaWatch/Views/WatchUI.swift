@@ -1,4 +1,5 @@
 import SwiftUI
+import WatchKit
 
 /// The pieces every screen shares. Secondary text uses the system styles and
 /// never goes below `.footnote` (DESIGN.md § Text sizes), so it scales with
@@ -9,7 +10,9 @@ import SwiftUI
 struct SessionClock: View {
   let since: Date
   var color: Color = WatchPalette.running
-  var size: CGFloat = 40
+  /// 40 pt at 45 mm and up, 36 on the smaller screens (DESIGN.md: 46 / 40);
+  /// it scales down to fit either way.
+  var size: CGFloat = WKInterfaceDevice.current().screenBounds.width >= 198 ? 40 : 36
   @Environment(\.isLuminanceReduced) private var dim
 
   var body: some View {
@@ -204,8 +207,10 @@ struct NinjaHero: View {
     // The stage's pose only while it is about this state's picture.
     let shown = stage.cue.move != nil && Self.family(stage.pose) == Self.family(pose) ? stage.pose : pose
     NinjaView(pose: shown, width: width, badge: badge, moving: stage.moving, cue: stage.cue)
-      .frame(minWidth: 44, minHeight: 44)
-      .contentShape(Rectangle())
+      // Its own 44 pt tap area (the salute), without taking 44 pt of height
+      // from the clock on a 41 mm screen.
+      .frame(width: max(width, 44) - 14)
+      .contentShape(Rectangle().inset(by: -7))
       .onTapGesture { store.salute() }
       .accessibilityHidden(true)
   }
