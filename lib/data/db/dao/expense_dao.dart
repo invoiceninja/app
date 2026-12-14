@@ -16,6 +16,7 @@ import 'package:admin/data/db/dao/entity_query_helpers.dart';
 import 'package:admin/data/db/tables/expenses_table.dart';
 import 'package:admin/data/models/api/expense_api_model.dart';
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/value/money.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
@@ -443,6 +444,52 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
           ])
           ..limit(1);
     return (await q.getSingleOrNull())?.readTable(expenses).categoryId;
+  }
+
+  /// The stored expenses a new one may duplicate (`docs/expense-duplicates.md`):
+  /// the vendor's within [dayWindow] days of [date], those named in [ids]
+  /// (the owners of recorded fingerprints), and any whose payload holds one of
+  /// [fileNames] as a document name. Not deleted. `findDuplicateExpenses`
+  /// decides which of them match; this only narrows the rows it reads.
+  Future<List<ExpenseRow>> duplicateCandidates({
+    required String companyId,
+    String vendorId = '',
+    Date? date,
+    int dayWindow = 3,
+    Set<String> ids = const {},
+    Set<String> fileNames = const {},
+    int limit = 50,
+  }) {
+    final q = select(expenses);
+    q.where((e) {
+      final any = <Expression<bool>>[
+        if (vendorId.isNotEmpty && date != null)
+          e.vendorId.equals(vendorId) &
+              e.date.isBetweenValues(
+                date.addDays(-dayWindow).toIso(),
+                date.addDays(dayWindow).toIso(),
+              ),
+        if (ids.isNotEmpty) e.id.isIn(ids),
+        // The name as `jsonEncode` writes it inside the documents array; the
+        // size is compared in Dart.
+        for (final name in fileNames)
+          if (name.isNotEmpty)
+            FunctionCallExpression<int>('instr', [
+              e.payload,
+              Variable.withString('"name":${jsonEncode(name)}'),
+            ]).isBiggerThanValue(0),
+      ];
+      if (any.isEmpty) return const Constant(false);
+      return e.companyId.equals(companyId) &
+          e.isDeleted.equals(false) &
+          any.reduce((a, b) => a | b);
+    });
+    q
+      ..orderBy([
+        (e) => OrderingTerm(expression: e.date, mode: OrderingMode.desc),
+      ])
+      ..limit(limit);
+    return q.get();
   }
 
   /// Cheap streams used by cross-entity navigation (vendor/client/project

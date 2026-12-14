@@ -423,6 +423,15 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.timerQueuedStops.set('[]'),
     (s) => s.timerQueuedStops.value.isEmpty,
   ),
+  // Both name the account's expenses.
+  DevicePrefKeys.receiptFingerprints: _Probe(
+    (s) => s.receiptFingerprints.set('{"co":[["fp","e1"]]}'),
+    (s) => s.receiptFingerprints.value.isEmpty,
+  ),
+  DevicePrefKeys.expenseDuplicatesKept: _Probe(
+    (s) => s.expenseDuplicatesKept.set('{"co":["a|b"]}'),
+    (s) => s.expenseDuplicatesKept.value.isEmpty,
+  ),
   DevicePrefKeys.productPickerSort: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.productPickerSort, 'custom2'),
     (s) => s.devicePrefs.read(DevicePrefKeys.productPickerSort) == null,

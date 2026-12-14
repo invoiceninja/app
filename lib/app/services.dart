@@ -1122,6 +1122,22 @@ class Services implements SidebarBadgeContext {
     fallback: '',
   );
 
+  /// Fingerprints of the receipts this device attached to expenses
+  /// (`recordReceiptFingerprints`), for the duplicate check.
+  late final DevicePref<String> receiptFingerprints = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.receiptFingerprints,
+    fallback: '',
+  );
+
+  /// Pairs of expenses kept though they looked like duplicates
+  /// (`recordKeptBoth`).
+  late final DevicePref<String> expenseDuplicatesKept = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.expenseDuplicatesKept,
+    fallback: '',
+  );
+
   /// The timer panel's Stops for companies that aren't active
   /// (`QueuedTimerStop`), waiting for their company to be opened.
   late final DevicePref<String> timerQueuedStops = DevicePref<String>(

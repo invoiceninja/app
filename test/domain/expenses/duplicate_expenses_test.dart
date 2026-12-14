@@ -1,0 +1,220 @@
+import 'dart:typed_data';
+
+import 'package:decimal/decimal.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/data/models/domain/document.dart';
+import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/expenses/duplicate_expenses.dart';
+import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
+
+void main() {
+  final d = Decimal.parse;
+  Expense exp(
+    String id, {
+    String vendor = 'v1',
+    String amount = '14.23',
+    Date? date = const Date(2026, 12, 12),
+    String currency = '',
+    bool deleted = false,
+    List<Document> docs = const [],
+    String tax = '0',
+    bool inclusive = false,
+  }) => emptyExpense().copyWith(
+    id: id,
+    vendorId: vendor,
+    amount: d(amount),
+    date: date,
+    currencyId: currency,
+    isDeleted: deleted,
+    documents: docs,
+    taxAmount1: d(tax),
+    usesInclusiveTaxes: inclusive,
+    calculateTaxByAmount: true,
+    createdAt: DateTime(2026, 12, date?.day ?? 1),
+  );
+
+  final draft = exp('', date: const Date(2026, 12, 14));
+
+  List<String> ids(List<DuplicateMatch> m) => [for (final x in m) x.expense.id];
+
+  test('same vendor, amount and currency within three days match', () {
+    final m = findDuplicateExpenses(
+      candidate: draft,
+      companyCurrencyId: '1',
+      others: [
+        exp('a'), // 2 days
+        exp('b', date: const Date(2026, 12, 10)), // 4 days: too far
+        exp('c', vendor: 'v2'),
+        exp('d', amount: '14.24'),
+        exp('e', currency: '2'),
+        exp('f', deleted: true),
+      ],
+    );
+    expect(ids(m), ['a']);
+    expect(m.single.reason, DuplicateReason.sameDetails);
+    expect(m.single.daysApart, 2);
+  });
+
+  test('a missing currency is the company currency on either side', () {
+    final m = findDuplicateExpenses(
+      candidate: draft,
+      companyCurrencyId: '1',
+      others: [exp('a', currency: '1')],
+    );
+    expect(ids(m), ['a']);
+  });
+
+  test('the total matches a saved net amount plus its tax', () {
+    // The read fills 14.23 inclusive; the saved one holds 13.10 + 1.13.
+    final m = findDuplicateExpenses(
+      candidate: draft.copyWith(usesInclusiveTaxes: true),
+      companyCurrencyId: '1',
+      others: [exp('a', amount: '13.10', tax: '1.13')],
+    );
+    expect(ids(m), ['a']);
+  });
+
+  test('nothing matches on details until vendor, amount and date are '
+      'all set', () {
+    for (final c in [
+      draft.copyWith(vendorId: ''),
+      draft.copyWith(amount: Decimal.zero),
+      draft.copyWith(date: null),
+    ]) {
+      expect(
+        findDuplicateExpenses(
+          candidate: c,
+          companyCurrencyId: '1',
+          others: [exp('a', vendor: c.vendorId)],
+        ),
+        isEmpty,
+      );
+    }
+  });
+
+  test('the expense itself and dismissed ones are skipped', () {
+    final saved = exp('a');
+    expect(
+      findDuplicateExpenses(
+        candidate: saved,
+        companyCurrencyId: '1',
+        others: [saved, exp('b'), exp('c')],
+        dismissed: {'c'},
+      ).map((m) => m.expense.id),
+      ['b'],
+    );
+  });
+
+  group('the same file', () {
+    const doc = Document(id: 'doc', name: 'IMG_4471.jpg', size: 1834);
+    test('by a fingerprint this device recorded, whatever the details', () {
+      final m = findDuplicateExpenses(
+        candidate: emptyExpense(),
+        companyCurrencyId: '1',
+        files: const [
+          DuplicateFileProbe(name: 'x.jpg', size: 9, fingerprint: 'abc'),
+        ],
+        fingerprintOwners: const {'abc': 'a'},
+        others: [exp('a', vendor: 'other', amount: '99')],
+      );
+      expect(ids(m), ['a']);
+      expect(m.single.reason, DuplicateReason.sameFile);
+    });
+
+    test('by the same name and size on a stored document', () {
+      final m = findDuplicateExpenses(
+        candidate: emptyExpense(),
+        companyCurrencyId: '1',
+        files: const [DuplicateFileProbe(name: 'IMG_4471.jpg', size: 1834)],
+        others: [
+          exp('a', docs: const [doc]),
+          exp('b', docs: const [Document(name: 'IMG_4471.jpg', size: 1835)]),
+        ],
+      );
+      expect(ids(m), ['a']);
+    });
+
+    test('a zero size proves nothing', () {
+      expect(
+        findDuplicateExpenses(
+          candidate: emptyExpense(),
+          companyCurrencyId: '1',
+          files: const [DuplicateFileProbe(name: 'a.pdf', size: 0)],
+          others: [
+            exp('a', docs: const [Document(name: 'a.pdf')]),
+          ],
+        ),
+        isEmpty,
+      );
+    });
+  });
+
+  test('a file match comes first, then the nearest date, then the newest; '
+      'at most three', () {
+    final m = findDuplicateExpenses(
+      candidate: draft,
+      companyCurrencyId: '1',
+      files: const [
+        DuplicateFileProbe(name: 'r.jpg', size: 1, fingerprint: 'fp'),
+      ],
+      fingerprintOwners: const {'fp': 'far'},
+      others: [
+        exp('three', date: const Date(2026, 12, 11)),
+        exp('one-later', date: const Date(2026, 12, 15)),
+        exp('one-earlier', date: const Date(2026, 12, 13)),
+        exp('far', vendor: 'x', date: const Date(2026, 1, 1)),
+      ],
+    );
+    expect(ids(m), ['far', 'one-later', 'one-earlier']);
+  });
+
+  test('a fingerprint is the SHA-256 of the bytes', () {
+    expect(
+      receiptFingerprint(Uint8List.fromList('abc'.codeUnits)),
+      'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad',
+    );
+  });
+
+  group('what the device remembers', () {
+    test('fingerprints are kept per company, newest last, and move to a '
+        'new owner', () {
+      var j = recordReceiptFingerprints('', 'co', ['a', 'b'], 'tmp_1');
+      j = recordReceiptFingerprints(j, 'other', ['a'], 'x');
+      j = recordReceiptFingerprints(j, 'co', ['a'], 'e2');
+      expect(receiptFingerprintOwners(j, 'co'), {'b': 'tmp_1', 'a': 'e2'});
+      expect(receiptFingerprintOwners(j, 'other'), {'a': 'x'});
+      j = remapReceiptFingerprintOwner(j, 'co', 'tmp_1', 'e1');
+      expect(receiptFingerprintOwners(j, 'co'), {'b': 'e1', 'a': 'e2'});
+    });
+
+    test('the oldest go past the cap', () {
+      var j = '';
+      for (var i = 0; i < kDuplicateMemoryCap + 2; i++) {
+        j = recordReceiptFingerprints(j, 'co', ['f$i'], 'e');
+      }
+      final owners = receiptFingerprintOwners(j, 'co');
+      expect(owners.length, kDuplicateMemoryCap);
+      expect(owners.containsKey('f0'), isFalse);
+      expect(owners.containsKey('f${kDuplicateMemoryCap + 1}'), isTrue);
+    });
+
+    test('kept-both pairs read from either side', () {
+      var j = recordKeptBoth('', 'co', 'b', 'a');
+      j = recordKeptBoth(j, 'co', 'a', 'b');
+      j = recordKeptBoth(j, 'co', 'c', 'a');
+      expect(keptBothWith(j, 'co', 'a'), {'b', 'c'});
+      expect(keptBothWith(j, 'co', 'b'), {'a'});
+      expect(keptBothWith(j, 'other', 'a'), isEmpty);
+    });
+
+    test('an unreadable store reads as empty', () {
+      expect(receiptFingerprintOwners('not json', 'co'), isEmpty);
+      expect(receiptFingerprintOwners('{"co":[1,["x"],["f","e"]]}', 'co'), {
+        'f': 'e',
+      });
+      expect(keptBothWith('[]', 'co', 'a'), isEmpty);
+    });
+  });
+}

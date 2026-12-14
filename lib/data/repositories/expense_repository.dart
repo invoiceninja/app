@@ -20,6 +20,7 @@ import 'package:admin/data/repositories/entity_comment_mutations.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/expenses_api.dart';
 import 'package:admin/domain/entity_state.dart';
+import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/sync/mutation.dart';
@@ -156,6 +157,55 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
           activeClientsOnly: activeClientsOnly,
         )
         .map((rows) => rows.map(_fromRow).toList(growable: false));
+  }
+
+  /// The stored expenses [candidate] may duplicate, most likely first
+  /// (`findDuplicateExpenses`, docs/expense-duplicates.md). Read from the
+  /// device only: a prompt that waited on the network would arrive after the
+  /// user had saved.
+  ///
+  /// [fingerprintOwners] is what this device recorded
+  /// (`receiptFingerprintOwners`); an owner still named by its `tmp_` id is
+  /// looked up under the id its create landed as.
+  Future<List<DuplicateMatch>> possibleDuplicates({
+    required String companyId,
+    required Expense candidate,
+    required String companyCurrencyId,
+    List<DuplicateFileProbe> files = const [],
+    Map<String, String> fingerprintOwners = const {},
+    Set<String> dismissed = const {},
+  }) async {
+    final fingerprints = {
+      for (final f in files)
+        if (f.fingerprint != null) f.fingerprint!,
+    };
+    var owners = {
+      for (final e in fingerprintOwners.entries)
+        if (fingerprints.contains(e.key)) e.key: e.value,
+    };
+    final remapped = await db.idRemapDao.resolveAllAnyType(owners.values);
+    if (remapped.isNotEmpty) {
+      owners = owners.map((k, v) => MapEntry(k, remapped[v] ?? v));
+    }
+    final rows = await db.expenseDao.duplicateCandidates(
+      companyId: companyId,
+      vendorId: canMatchDetails(candidate) ? candidate.vendorId : '',
+      date: candidate.date,
+      dayWindow: kDuplicateDayWindow,
+      ids: owners.values.toSet(),
+      fileNames: {
+        for (final f in files)
+          if (f.size > 0) f.name,
+      },
+    );
+    return findDuplicateExpenses(
+      candidate: candidate,
+      others: rows.map(_fromRow),
+      companyCurrencyId: companyCurrencyId,
+      files: files,
+      fingerprintOwners: owners,
+      dismissed: dismissed,
+    );
   }
 
   /// The category of the last expense recorded for [vendorId] (null for none).

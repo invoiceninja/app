@@ -4,12 +4,15 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/api/document_api_model.dart';
 import 'package:admin/data/models/api/expense_api_model.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/services/expenses_api.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/expenses/duplicate_expenses.dart';
 
 import '_base_entity_repository_contract.dart';
 
@@ -245,6 +248,96 @@ void main() {
       await seed(repo);
       final all = await repo.watchPage(companyId: co).first;
       expect(all.map((e) => e.number).toSet(), {'L', 'P', 'I', 'D'});
+    });
+  });
+
+  group('possible duplicates', () {
+    const co = 'co';
+    late AppDatabase db;
+    late ExpenseRepository repo;
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      repo = ExpenseRepository(db: db, api: _FakeExpensesApi());
+    });
+    tearDown(() => db.close());
+
+    Future<void> saved(
+      String id, {
+      String vendorId = 'v1',
+      String amount = '14.23',
+      String date = '2026-12-12',
+      bool deleted = false,
+      List<DocumentApi>? documents,
+    }) => repo.applyRefreshDelta(
+      companyId: co,
+      bundle: [
+        ExpenseApi(
+          id: id,
+          number: id,
+          vendorId: vendorId,
+          amount: amount,
+          date: date,
+          isDeleted: deleted,
+          documents: documents,
+          updatedAt: 1700000000,
+        ),
+      ],
+    );
+
+    final draft = Expense.fromApi(
+      const ExpenseApi(id: '', vendorId: 'v1', amount: '14.23'),
+    ).copyWith(date: const Date(2026, 12, 14));
+
+    Future<List<String>> ids({
+      Expense? candidate,
+      List<DuplicateFileProbe> files = const [],
+      Map<String, String> owners = const {},
+    }) async => [
+      for (final m in await repo.possibleDuplicates(
+        companyId: co,
+        candidate: candidate ?? draft,
+        companyCurrencyId: '1',
+        files: files,
+        fingerprintOwners: owners,
+      ))
+        m.expense.id,
+    ];
+
+    test('reads the vendor\'s expenses within three days off the device, '
+        'never deleted ones', () async {
+      await saved('near');
+      await saved('far', date: '2026-12-01');
+      await saved('gone', deleted: true);
+      await saved('other', vendorId: 'v2');
+      expect(await ids(), ['near']);
+    });
+
+    test('finds a file by its name and size, and a fingerprint\'s owner '
+        'under the id its create landed as', () async {
+      await saved(
+        'byname',
+        vendorId: 'x',
+        date: '2025-01-01',
+        documents: const [DocumentApi(id: 'd', name: 'IMG_1.jpg', size: 77)],
+      );
+      await saved('landed', vendorId: 'y', date: '2025-01-01');
+      await db.idRemapDao.remember(
+        tempId: 'tmp_abc',
+        realId: 'landed',
+        entityType: 'expense',
+        now: 1,
+      );
+      expect(
+        await ids(
+          candidate: Expense.fromApi(const ExpenseApi(id: '')),
+          files: const [
+            DuplicateFileProbe(name: 'IMG_1.jpg', size: 77),
+            DuplicateFileProbe(name: 'scan.pdf', size: 5, fingerprint: 'fp'),
+          ],
+          owners: const {'fp': 'tmp_abc', 'unrelated': 'byname'},
+        ),
+        unorderedEquals(['byname', 'landed']),
+      );
     });
   });
 

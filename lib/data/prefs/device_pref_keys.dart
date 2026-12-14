@@ -703,6 +703,26 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// Fingerprints of receipts this device attached to expenses, as JSON
+  /// `{companyId: [[sha256, expenseId], ...]}`, newest last
+  /// (`recordReceiptFingerprints`). The server's document hash is a random
+  /// name, so this is how New Expense knows a file was attached before
+  /// (docs/expense-duplicates.md). It names the account's expenses.
+  static const receiptFingerprints = PrefKey<String>(
+    'receipt_fingerprints_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
+  /// Expenses the user chose to keep though they looked like duplicates, as
+  /// JSON `{companyId: ["idA|idB", ...]}` (`recordKeptBoth`), so a saved
+  /// expense's prompt stays hidden. It names the account's expenses.
+  static const expenseDuplicatesKept = PrefKey<String>(
+    'expense_duplicates_kept_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -776,6 +796,8 @@ abstract final class DevicePrefKeys {
     timerQueuedStops,
     timerNotificationOffered,
     invoiceTaskLines,
+    receiptFingerprints,
+    expenseDuplicatesKept,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
