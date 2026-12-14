@@ -12,6 +12,9 @@
 #      text) and a trip to the background and back, in the same process.
 #   3. A force-stop, then the timer notification's Stop broadcast and the
 #      drain service it starts, each into a cold process with no UI.
+#   3b. The reminders' boot receiver (flutter_local_notifications), as after
+#      an update, into a cold process: with nothing scheduled and with one
+#      reminder planted, whose alarm must come back.
 #   4. A normal launch after that, then a launch while a drain is booting
 #      Dart (the activity adopts the drain's engine).
 # Every step fails on a crash (Java, native, ANR), an R8 symptom in the app's
@@ -369,6 +372,76 @@ else
     fi
     drain_ran=1
   fi
+fi
+
+# --- 3b. the reminders' boot receiver, into a cold process -------------------
+
+# flutter_local_notifications' ScheduledNotificationBootReceiver runs after
+# every reboot and every update (BOOT_COMPLETED, MY_PACKAGE_REPLACED): it reads
+# the scheduled reminders back from its SharedPreferences with GSON, which R8
+# can break, and sets their alarms again (docs/tracking-reminders.md). It must
+# start the process cold with no UI and no Flutter engine. Run with nothing
+# scheduled, then with one reminder planted as the plugin saves it: its alarm
+# must come back. Not exported, and the planting needs root.
+boot_receiver="$pkg/com.dexterous.flutterlocalnotifications.ScheduledNotificationBootReceiver"
+prefs_dir="/data/data/$pkg/shared_prefs"
+scheduled_prefs="$prefs_dir/scheduled_notifications.xml"
+if ! has ScheduledNotificationBootReceiver; then
+  note "skipped the reminders' boot receiver: this build has no reminders"
+elif [ "$rooted" != 1 ]; then
+  warn "skipped the reminders' boot receiver: no adb root, and it is not exported"
+else
+  # Sends the update broadcast to a stopped app; fails on a crash, on UI, or on
+  # an engine.
+  boot_reschedule() {
+    sh_ am force-stop "$pkg" >/dev/null
+    sleep 1
+    [ -z "$(pid_now)" ] || fail "$1: force-stop: the process is still there"
+    local mark said
+    mark="$(lines)"
+    said="$(sh_ "am broadcast -f 32 -n $boot_receiver -a android.intent.action.MY_PACKAGE_REPLACED")"
+    grep -q 'Broadcast completed' <<<"$said" || fail "$1: am said: $said"
+    sleep 5
+    crashes "$1"
+    if logged_since "$mark" "cmp=$pkg_re/\.MainActivity|Displayed $pkg_re/"; then
+      fail "$1: the boot receiver opened the app's UI"
+    fi
+    if since "$mark" | grep -E -- "$dart_tag|AppEngine: " >/dev/null; then
+      fail "$1: the boot receiver started a Flutter engine"
+    fi
+    if logged_since "$mark" "Start proc [0-9]+:$pkg_re/.*broadcast"; then
+      ok "$1: ran in a cold process with no UI and no engine"
+    else
+      warn "$1: no process start seen for the broadcast (it may have run in a live one)"
+    fi
+  }
+
+  sh_ rm -f "$scheduled_prefs" >/dev/null
+  boot_reschedule "reminders' boot receiver, nothing scheduled"
+
+  # One "Start tracking?" as LocalNotifications.schedule leaves it: zoned
+  # (UTC), inexact, with its three buttons; far ahead, so it never shows here.
+  # The force-stop above cleared every alarm, so one now is the receiver's.
+  json='[{"id":7101,"title":"Start tracking?","body":"No timer is running.","icon":"ic_stat_ninja","channelId":"time_tracking","channelName":"Reminders","channelDescription":"Notifications on this device.","payload":"start","scheduledDateTime":"2099-01-05T09:15:00","timeZoneName":"UTC","scheduleMode":"inexactAllowWhileIdle","actions":[{"id":"start_timer","title":"Start timer","showsUserInterface":true},{"id":"later","title":"Later","showsUserInterface":true},{"id":"not_today","title":"Not today","showsUserInterface":true}]}]'
+  xml_json="$(sed -e 's/&/\&amp;/g' -e 's/"/\&quot;/g' <<<"$json")"
+  tmp_prefs="$(mktemp)"
+  printf '%s\n' \
+    "<?xml version='1.0' encoding='utf-8' standalone='yes' ?>" \
+    '<map>' \
+    "    <string name=\"scheduled_notifications\">$xml_json</string>" \
+    '</map>' >"$tmp_prefs"
+  adb push "$tmp_prefs" /data/local/tmp/scheduled_notifications.xml >/dev/null
+  rm -f "$tmp_prefs"
+  owner="$(sh_ stat -c %u:%g "/data/data/$pkg")"
+  sh_ "mkdir -p $prefs_dir && cp /data/local/tmp/scheduled_notifications.xml $scheduled_prefs && chown $owner $prefs_dir $scheduled_prefs && chmod 660 $scheduled_prefs && restorecon -R $prefs_dir" >/dev/null
+  boot_reschedule "reminders' boot receiver, a reminder scheduled"
+  if sh_ dumpsys alarm | grep -E -- "$pkg_re" >/dev/null; then
+    ok "the scheduled reminder's alarm was set again (GSON read it back after R8)"
+  else
+    fail "reminders' boot receiver: the scheduled reminder's alarm was not set again (GSON under R8?)"
+  fi
+  sh_ am force-stop "$pkg" >/dev/null
+  sh_ rm -f "$scheduled_prefs" >/dev/null
 fi
 
 # --- 4. relaunch: after a drain, and during one ------------------------------
