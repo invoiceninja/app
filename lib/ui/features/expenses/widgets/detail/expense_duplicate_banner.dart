@@ -89,19 +89,17 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
     }
     final companyId = widget.companyId;
     final kept = _services.expenseDuplicatesKept.value;
-    final currency =
-        _services.company
-            .peek(companyId: companyId, id: companyId)
-            ?.settings
-            .currencyId ??
-        '';
     unawaited(
-      _services.expenses
-          .olderDuplicates(
-            companyId: companyId,
-            expenses: [e],
-            companyCurrencyId: currency,
-            dismissedFor: (id) => keptBothWith(kept, companyId, id),
+      _services.company
+          .watchCompany(companyId)
+          .first
+          .then(
+            (company) => _services.expenses.olderDuplicates(
+              companyId: companyId,
+              expenses: [e],
+              companyCurrencyId: company?.settings.currencyId ?? '',
+              dismissedFor: (id) => keptBothWith(kept, companyId, id),
+            ),
           )
           .then((found) {
             if (!mounted || run != _run) return;

@@ -97,9 +97,8 @@ class ExpenseListScreen extends StatelessWidget {
         vendorId: vendorId,
         projectId: projectId,
         duplicatesKept: services.expenseDuplicatesKept,
-        companyCurrencyId: () =>
-            services.company
-                .peek(companyId: companyId, id: companyId)
+        companyCurrencyId: () async =>
+            (await services.company.watchCompany(companyId).first)
                 ?.settings
                 .currencyId ??
             '',

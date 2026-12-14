@@ -212,12 +212,18 @@ class _ExpenseSettingsBody extends StatelessWidget {
                   userEmail: services.auth.session.value?.userEmail ?? '',
                 )) {
                   MailboxForwardVerdict.accepted => const SizedBox.shrink(),
-                  MailboxForwardVerdict.notLetIn =>
-                    const _CompanySendersWarning(
-                      messageKey: 'mailbox_company_senders_off',
-                    ),
-                  MailboxForwardVerdict.banned => const _CompanySendersWarning(
-                    messageKey: 'mailbox_sender_banned',
+                  MailboxForwardVerdict.notLetIn => _CompanySendersWarning(
+                    message: context.tr('mailbox_company_senders_off', {
+                      'label': context.tr(
+                        'inbound_mailbox_allow_company_users',
+                      ),
+                      'allow': context.tr('inbound_mailbox_whitelist'),
+                    }),
+                  ),
+                  MailboxForwardVerdict.banned => _CompanySendersWarning(
+                    message: context.tr('mailbox_sender_banned', {
+                      'banned': context.tr('inbound_mailbox_blacklist'),
+                    }),
                   ),
                 },
                 SettingsSwitchTile(
@@ -367,9 +373,9 @@ class _DefaultPaymentTypePicker extends StatelessWidget {
 /// Under Allow Company Senders when nothing would let a forwarded receipt in:
 /// mail a user forwards comes from their own address.
 class _CompanySendersWarning extends StatelessWidget {
-  const _CompanySendersWarning({required this.messageKey});
+  const _CompanySendersWarning({required this.message});
 
-  final String messageKey;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
@@ -388,11 +394,7 @@ class _CompanySendersWarning extends StatelessWidget {
         const SizedBox(width: InSpacing.xs),
         Expanded(
           child: Text(
-            context.tr(messageKey, {
-              'label': context.tr('inbound_mailbox_allow_company_users'),
-              'allow': context.tr('inbound_mailbox_whitelist'),
-              'banned': context.tr('inbound_mailbox_blacklist'),
-            }),
+            message,
             style: TextStyle(color: tokens.warning, fontSize: 13),
           ),
         ),

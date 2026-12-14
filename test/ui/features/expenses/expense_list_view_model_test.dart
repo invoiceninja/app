@@ -150,7 +150,7 @@ void main() {
         searchDebounce: const Duration(milliseconds: 1),
         persistDebounce: const Duration(milliseconds: 1),
         duplicatesKept: kept,
-        companyCurrencyId: () => '1',
+        companyCurrencyId: () async => '1',
       );
       addTearDown(vm.dispose);
       await settle();

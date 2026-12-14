@@ -128,8 +128,6 @@ void main() {
         // field is surfaced.
         'setStatusId': 'no status control on the recurring form yet',
         'setPaymentDate': 'no Payment card on the recurring form yet',
-        'setPaymentTypeId': 'no Payment card on the recurring form yet',
-        'setTransactionReference': 'no Payment card on the recurring form yet',
         'setTransactionId': 'no Banking card on the recurring form yet',
         'setBankId': 'no Banking card on the recurring form yet',
       },

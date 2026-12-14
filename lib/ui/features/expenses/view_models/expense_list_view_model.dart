@@ -30,7 +30,7 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
     this.vendorId,
     this.projectId,
     this.duplicatesKept,
-    String Function()? companyCurrencyId,
+    Future<String> Function()? companyCurrencyId,
   }) : _companyCurrencyId = companyCurrencyId {
     // The "Possible duplicate" flags follow the loaded rows and the pairs the
     // user kept: off without the preference (a test, an embedded host that
@@ -48,7 +48,7 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
   final ValueListenable<String>? duplicatesKept;
 
   /// The company's currency, for an expense with none of its own.
-  final String Function()? _companyCurrencyId;
+  final Future<String> Function()? _companyCurrencyId;
 
   /// When non-null, scopes the watch + fetch to one client.
   final String? clientId;
@@ -83,13 +83,16 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
     _duplicatesFor = rows;
     final run = ++_duplicatesRun;
     final keptJson = kept.value;
+    final currency = _companyCurrencyId?.call() ?? Future.value('');
     unawaited(
-      repo
-          .olderDuplicates(
-            companyId: companyId,
-            expenses: rows,
-            companyCurrencyId: _companyCurrencyId?.call() ?? '',
-            dismissedFor: (id) => keptBothWith(keptJson, companyId, id),
+      currency
+          .then(
+            (currencyId) => repo.olderDuplicates(
+              companyId: companyId,
+              expenses: rows,
+              companyCurrencyId: currencyId,
+              dismissedFor: (id) => keptBothWith(keptJson, companyId, id),
+            ),
           )
           .then((next) {
             if (isDisposed || run != _duplicatesRun) return;
