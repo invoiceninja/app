@@ -2,7 +2,7 @@
 # Google Play's Wear OS screenshots, taken from the app itself: the Wear app's
 # debug build on a large round Wear OS emulator, fed fictional projections
 # through its DebugBridgeReceiver (docs/watch-apps.md § The Wear OS app) and
-# driven with adb's taps and drags, as a user would.
+# driven with adb's taps and swipes, as a user would.
 #
 #   tools/wear_store_shots.sh <debug-apk> [out-dir]
 #
@@ -15,7 +15,7 @@
 #   03-start    nothing running: the start list
 #   04-booked   a job booked for now: From the booking / From now
 #   05-stopped  just stopped: Saved to Invoice Ninja, Undo Stop
-#   06-tile     the tile, the timer running
+#   06-tile     the tile, the timer running, swiped to from the watch face
 # Each screen is its own step: one that fails is reported and the rest still
 # run (the script fails only with no screenshot at all). Every step's UI tree
 # and a screenshot of a failure go to out-dir/work. The clock is set to a
@@ -129,15 +129,11 @@ tap() {
   # shellcheck disable=SC2086
   adb shell input tap $xy
 }
-# A drag held still before lifting, so the list stops where the finger does.
+# A slow swipe: slow enough that the list doesn't fling past where it ends.
 drag() {
-  local x="$1" from="$2" to="$3" i
-  adb shell input motionevent DOWN "$x" "$from"
-  for i in 1 2 3 4 5 6; do
-    adb shell input motionevent MOVE "$x" $((from + (to - from) * i / 6))
-  done
-  sleep 0.5
-  adb shell input motionevent UP "$x" "$to"
+  local d=$(($3 - $2))
+  ((d < 0)) && d=$((-d))
+  adb shell input swipe "$1" "$2" "$1" "$3" $((d * 12 + 300))
   sleep 1.5
 }
 # Scrolls until the node saying $1 has its top edge at $2 (px from the top).
@@ -185,13 +181,17 @@ switch_list() {
   shot 02-switch
 }
 
-# 06: the tile, through the Wear emulator's debug surface.
+# 06: the tile: added through the Wear emulator's debug surface (index 0,
+# the first after the watch face), then shown as a user would, by swiping
+# left from the watch face.
 tile_shot() {
   local added
   added="$(adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation add-tile --ecn component "$tile" 2>&1)"
   echo "$added" >"$work/add-tile.txt"
   grep -q "result=1" <<<"$added" || { missed "06-tile: the debug surface didn't add it"; return 1; }
-  adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation show-tile --ei index 0 >"$work/show-tile.txt" 2>&1
+  adb shell input keyevent KEYCODE_HOME
+  sleep 3
+  adb shell input swipe $((w * 85 / 100)) $((h / 2)) $((w * 15 / 100)) $((h / 2)) 300
   shot 06-tile 6
   adb shell am broadcast -a com.google.android.wearable.app.DEBUG_SURFACE --es operation clear-tiles >/dev/null 2>&1
 }
