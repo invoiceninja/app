@@ -10,6 +10,7 @@ import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/setup_checklist.dart';
 import 'package:admin/ui/features/dashboard/view_models/setup_checklist_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/setup_checklist_card.dart';
+import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 
 import '../../shell/_shell_test_helpers.dart';
 
@@ -76,10 +77,17 @@ void main() {
     await welcome.noteSetupCompleted(userKey: null, companyId: 'c1');
     final opened = await pumpSlot(tester, f);
     expect(find.text('Start getting paid'), findsOneWidget);
-    expect(find.text('1 of 5 complete'), findsOneWidget);
+    expect(find.text('1 of 6 complete'), findsOneWidget);
     // Every step is named, in order, and only the next has a button.
     final lefts = [
-      for (final id in ['business', 'clients', 'logo', 'invoice', 'payments'])
+      for (final id in [
+        'business',
+        'clients',
+        'logo',
+        'terms',
+        'invoice',
+        'payments',
+      ])
         tester.getTopLeft(find.byKey(ValueKey('setup_checklist_step_$id'))).dx,
     ];
     expect(lefts, [...lefts]..sort());
@@ -151,7 +159,7 @@ void main() {
     );
     await pumpSlot(tester, f);
     expect(find.text('Uploading…'), findsOneWidget);
-    expect(find.text('2 of 5 complete'), findsOneWidget);
+    expect(find.text('2 of 6 complete'), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('setup_checklist_step_logo')));
     await tester.pump();
     expect(find.byKey(const ValueKey('setup_checklist_logo')), findsNothing);
@@ -228,7 +236,7 @@ void main() {
     addTearDown(f.dispose);
     await welcome.noteSetupCompleted(userKey: null, companyId: 'c1');
     final opened = await pumpSlot(tester, f);
-    expect(find.text('1 of 5 complete'), findsOneWidget);
+    expect(find.text('1 of 6 complete'), findsOneWidget);
     expect(find.text('Set up your business'), findsNothing);
     expect(find.text('Add your clients'), findsOneWidget);
     expect(find.text('Send your first invoice'), findsNothing);
@@ -242,6 +250,89 @@ void main() {
       find.byKey(const ValueKey('setup_checklist_text_invoice')),
     );
     expect(opened, [kChecklistInvoiceRoute]);
+  });
+
+  // Payment terms and reminders, which new users miss most: a step of its
+  // own before the first invoice, opening both pages, and done once the
+  // company has terms or a reminder on.
+  testWidgets('the terms step opens payment terms and reminders', (
+    tester,
+  ) async {
+    final handle = tester.ensureSemantics();
+    final f = await fixture();
+    addTearDown(f.dispose);
+    await welcome.noteSetupCompleted(userKey: null, companyId: 'c1');
+    final reveal = SettingsRevealController();
+    addTearDown(reveal.dispose);
+    final opened = <String>[];
+    await tester.pumpWidget(
+      wrapWithShell(
+        f.services,
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider<WelcomeController?>.value(value: welcome),
+            ChangeNotifierProvider<SettingsRevealController?>.value(
+              value: reveal,
+            ),
+          ],
+          child: ListView(
+            children: [
+              DashboardSetupChecklistSlot(
+                companyId: 'c1',
+                onNavigate: opened.add,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    final step = find.byKey(const ValueKey('setup_checklist_step_terms'));
+    expect(
+      tester.getTopLeft(step).dx,
+      greaterThan(
+        tester
+            .getTopLeft(find.byKey(const ValueKey('setup_checklist_step_logo')))
+            .dx,
+      ),
+    );
+    expect(
+      tester.getTopLeft(step).dx,
+      lessThan(
+        tester
+            .getTopLeft(
+              find.byKey(const ValueKey('setup_checklist_step_invoice')),
+            )
+            .dx,
+      ),
+    );
+    await tester.tap(step);
+    await tester.pump();
+    expect(find.text('Set terms and reminders'), findsNWidgets(2));
+    await tester.tap(find.byKey(const ValueKey('setup_checklist_terms')));
+    expect(reveal.request?.route, kChecklistTermsRoute);
+    expect(reveal.request?.label, 'Invoice Payment Terms');
+    await tester.tap(find.byKey(const ValueKey('setup_checklist_reminders')));
+    expect(opened, [kChecklistTermsRoute, kChecklistRemindersRoute]);
+
+    // Net 30 set on the company (here or on the web) ticks it.
+    final company = (await f.services.company.get('c1'))!;
+    await f.services.company.updateCompany(
+      draft: company.copyWith(
+        settings: company.settings.copyWith(paymentTerms: '30'),
+      ),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 200));
+    }
+    expect(find.text('2 of 6 complete'), findsOneWidget);
+    expect(
+      tester.getSemantics(step),
+      isSemantics(label: 'Set terms and reminders, Done', isChecked: true),
+    );
+    handle.dispose();
   });
 
   testWidgets('a non-admin never sees it', (tester) async {
@@ -292,10 +383,10 @@ void main() {
     changes.notifyListeners();
     expect(told, greaterThan(0));
     expect(vm.rows.last.item, SetupChecklistItem.tapToPay);
-    expect(countedTotal(vm.rows), 5);
+    expect(countedTotal(vm.rows), 6);
     expect(nextChecklistItem(vm.rows), isNot(SetupChecklistItem.tapToPay));
     offered = true;
     expect(vm.rows.last.isComplete, isTrue);
-    expect(completedCount(vm.rows), lessThan(5));
+    expect(completedCount(vm.rows), lessThan(6));
   });
 }

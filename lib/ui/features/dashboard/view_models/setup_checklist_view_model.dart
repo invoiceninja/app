@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/repositories/company_repository.dart'
     show kCompanyWireName;
@@ -24,6 +25,7 @@ class SetupChecklistViewModel extends ChangeNotifier {
     required ValueListenable<AuthSession?> session,
     required this.welcome,
     this.drain,
+    Stream<CompanySettings?>? settings,
     bool? Function()? tapToPay,
     Listenable? tapToPayChanges,
   }) : _db = db,
@@ -51,7 +53,11 @@ class SetupChecklistViewModel extends ChangeNotifier {
             companyWireName: kCompanyWireName,
           )
           .listen(_onOutbox),
+      ?settings?.listen(
+        (s) => _set(() => _termsOrReminders = termsOrRemindersSet(s)),
+      ),
     ];
+    if (settings == null) _termsOrReminders = false;
     _onSession();
   }
 
@@ -77,6 +83,9 @@ class SetupChecklistViewModel extends ChangeNotifier {
   int? _drafts;
   int? _clients;
   int? _gateways;
+
+  /// Null until the company's settings answer (the terms step's tick).
+  bool? _termsOrReminders;
   bool _outboxRead = false;
   bool _hasLogo = false;
   LogoUploadState _logoUpload = LogoUploadState.none;
@@ -92,6 +101,7 @@ class SetupChecklistViewModel extends ChangeNotifier {
       _drafts != null &&
       _clients != null &&
       _gateways != null &&
+      _termsOrReminders != null &&
       _outboxRead;
 
   SetupChecklistFacts get facts => SetupChecklistFacts(
@@ -100,6 +110,7 @@ class SetupChecklistViewModel extends ChangeNotifier {
     sentInvoice: (_invoices ?? 0) - (_drafts ?? 0) > 0,
     hasGateway: (_gateways ?? 0) > 0,
     hasClient: (_clients ?? 0) > 0,
+    hasTermsOrReminders: _termsOrReminders ?? false,
     tapToPay: _tapToPay?.call(),
   );
 

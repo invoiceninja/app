@@ -1962,6 +1962,8 @@
   "checklist_logo_body": "It appears on every invoice and quote.",
   "checklist_logo_uploading": "Uploading…",
   "checklist_logo_failed": "Your logo didn't upload.",
+  "checklist_terms_title": "Set terms and reminders",
+  "checklist_terms_body": "Choose when invoices are due, and remind clients automatically.",
   "checklist_invoice_title": "Send your first invoice",
   "checklist_invoice_body": "Your client gets a link to view and pay it.",
   "checklist_payments_title": "Get paid online",

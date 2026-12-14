@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/domain/setup_checklist.dart';
 
 /// The dashboard checklist's rows (docs/first-run-welcome.md): ordered for
@@ -27,7 +28,7 @@ void main() {
     expect(stateOf(f, SetupChecklistItem.logo), ChecklistRowState.uploading);
     final rows = setupChecklistRows(f);
     expect(completedCount(rows), 3);
-    expect(nextChecklistItem(rows), SetupChecklistItem.invoice);
+    expect(nextChecklistItem(rows), SetupChecklistItem.terms);
   });
 
   test('a failed upload is not done, and leads so Retry is first', () {
@@ -44,8 +45,65 @@ void main() {
     expect(stateOf(f, SetupChecklistItem.logo), ChecklistRowState.done);
   });
 
+  // Payment terms and reminders are what new users miss most: the step sits
+  // after the logo and before the first invoice, which they shape.
+  test('terms and reminders come after the logo, before the invoice', () {
+    final rows = setupChecklistRows(
+      const SetupChecklistFacts(hasLogo: true, hasClient: true),
+    );
+    expect(rows.map((r) => r.item).toList().sublist(2, 5), [
+      SetupChecklistItem.logo,
+      SetupChecklistItem.terms,
+      SetupChecklistItem.invoice,
+    ]);
+    expect(nextChecklistItem(rows), SetupChecklistItem.terms);
+    expect(countedTotal(rows), 6);
+  });
+
+  test('terms count as done once payment terms are set or a reminder is '
+      'on, from the company settings', () {
+    expect(termsOrRemindersSet(null), isFalse);
+    expect(termsOrRemindersSet(const CompanySettings()), isFalse);
+    // A new company's defaults: no terms, every reminder off.
+    expect(
+      termsOrRemindersSet(
+        const CompanySettings(
+          paymentTerms: '',
+          enableReminder1: false,
+          enableReminder2: false,
+          enableReminder3: false,
+          enableReminderEndless: false,
+        ),
+      ),
+      isFalse,
+    );
+    // Net 0 is a choice too.
+    expect(
+      termsOrRemindersSet(const CompanySettings(paymentTerms: '0')),
+      isTrue,
+    );
+    expect(
+      termsOrRemindersSet(const CompanySettings(paymentTerms: '30')),
+      isTrue,
+    );
+    expect(
+      termsOrRemindersSet(const CompanySettings(enableReminder2: true)),
+      isTrue,
+    );
+    expect(
+      termsOrRemindersSet(const CompanySettings(enableReminderEndless: true)),
+      isTrue,
+    );
+    const f = SetupChecklistFacts(hasTermsOrReminders: true);
+    expect(stateOf(f, SetupChecklistItem.terms), ChecklistRowState.done);
+  });
+
   test('sending the first invoice comes before payments', () {
-    const f = SetupChecklistFacts(hasLogo: true, hasClient: true);
+    const f = SetupChecklistFacts(
+      hasLogo: true,
+      hasClient: true,
+      hasTermsOrReminders: true,
+    );
     expect(
       nextChecklistItem(setupChecklistRows(f)),
       SetupChecklistItem.invoice,
@@ -73,6 +131,7 @@ void main() {
       sentInvoice: true,
       hasGateway: true,
       hasClient: true,
+      hasTermsOrReminders: true,
     );
     final rows = setupChecklistRows(f);
     expect(nextChecklistItem(rows), isNull);
@@ -93,7 +152,7 @@ void main() {
     );
     final rows = setupChecklistRows(f);
     expect(rows.last.item, SetupChecklistItem.tapToPay);
-    expect(countedTotal(rows), 5);
+    expect(countedTotal(rows), 6);
     expect(completedCount(rows), 4);
     expect(nextChecklistItem(rows), SetupChecklistItem.clients);
     final all = setupChecklistRows(
@@ -102,6 +161,7 @@ void main() {
         sentInvoice: true,
         hasGateway: true,
         hasClient: true,
+        hasTermsOrReminders: true,
         tapToPay: false,
       ),
     );

@@ -17,6 +17,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 import 'package:admin/ui/features/dashboard/view_models/setup_checklist_view_model.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_density.dart';
+import 'package:admin/ui/features/settings/state/settings_reveal_controller.dart';
 
 /// The routes the checklist leads to.
 const String kChecklistLogoRoute = '/settings/company_details/logo';
@@ -24,6 +25,11 @@ const String kChecklistInvoiceRoute = '/invoices/new';
 const String kChecklistGatewayRoute = '/settings/company_gateways/new';
 const String kChecklistClientRoute = '/clients/new';
 const String kChecklistImportRoute = '/settings/import_export';
+
+/// The terms step's two pages: the company's default payment terms (Payment
+/// Settings › Defaults, where the field is revealed) and the reminders.
+const String kChecklistTermsRoute = '/settings/online_payments/defaults';
+const String kChecklistRemindersRoute = '/settings/templates_and_reminders';
 
 /// The Tap to Pay on iPhone row's action: the enable screen, a full-screen
 /// step on the root navigator (`showTapToPayEnableScreen`), not a path.
@@ -59,7 +65,7 @@ class _DashboardSetupChecklistSlotState
   /// The card is collapsing (Hide or Done) before its state is written.
   bool _collapsing = false;
 
-  /// All four done was seen in this session: the card stays to say so, and
+  /// Every step done was seen in this session: the card stays to say so, and
   /// Done (or the next visit) retires it.
   bool _celebrated = false;
 
@@ -123,6 +129,11 @@ class _DashboardSetupChecklistSlotState
           session: services.auth.session,
           welcome: _welcome!,
           drain: (id) => services.sync.drainOnce(companyId: id),
+          // Default payment terms and the reminder switches live in the
+          // company's settings blob.
+          settings: services.company
+              .watchCompany(widget.companyId)
+              .map((c) => c?.settings),
           // Offered only to someone who can finish it here (the invoice
           // action's facts, iPhone only); never counted.
           tapToPay: () {
@@ -302,11 +313,11 @@ class _RevealOnceState extends State<_RevealOnce>
   }
 }
 
-/// The card itself: the five steps side by side, each under its segment of
+/// The card itself: the six steps side by side, each under its segment of
 /// the progress bar, and below them the one to do next with its button.
 /// Tapping a step that isn't done shows that one instead.
 ///
-/// Where five titles don't fit across (a phone, large text) a step is its
+/// Where six titles don't fit across (a phone, large text) a step is its
 /// segment and its number, and the panel below names it.
 class SetupChecklistCard extends StatefulWidget {
   const SetupChecklistCard({
@@ -380,7 +391,10 @@ class _SetupChecklistCardState extends State<SetupChecklistCard> {
       child: LayoutBuilder(
         builder: (context, constraints) {
           final scale = MediaQuery.textScalerOf(context).scale(1);
-          final roomy = constraints.maxWidth >= 560 * scale.clamp(1.0, 2.0);
+          // About 112 px a title: two lines for the longest, not three.
+          final roomy =
+              constraints.maxWidth >=
+              112 * steps.length * scale.clamp(1.0, 2.0);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -530,6 +544,7 @@ class _SetupChecklistCardState extends State<SetupChecklistCard> {
     'checklist_clients_body',
   ),
   SetupChecklistItem.logo => ('setup_logo_title', 'checklist_logo_body'),
+  SetupChecklistItem.terms => ('checklist_terms_title', 'checklist_terms_body'),
   SetupChecklistItem.invoice => (
     'checklist_invoice_title',
     'checklist_invoice_body',
@@ -547,6 +562,7 @@ class _SetupChecklistCardState extends State<SetupChecklistCard> {
   SetupChecklistItem.business => null,
   SetupChecklistItem.clients => ('new_client', kChecklistClientRoute),
   SetupChecklistItem.logo => ('setup_add_logo', kChecklistLogoRoute),
+  SetupChecklistItem.terms => ('payment_terms', kChecklistTermsRoute),
   SetupChecklistItem.invoice => ('create_invoice', kChecklistInvoiceRoute),
   SetupChecklistItem.payments => ('connect', kChecklistGatewayRoute),
   SetupChecklistItem.tapToPay => (
@@ -555,8 +571,24 @@ class _SetupChecklistCardState extends State<SetupChecklistCard> {
   ),
 };
 
+/// A step's second, quieter way in: its button key, label key and route.
+(String, String, String)? _secondaryFor(SetupChecklistItem item) =>
+    switch (item) {
+      SetupChecklistItem.clients => (
+        'setup_checklist_import',
+        'import',
+        kChecklistImportRoute,
+      ),
+      SetupChecklistItem.terms => (
+        'setup_checklist_reminders',
+        'reminders',
+        kChecklistRemindersRoute,
+      ),
+      _ => null,
+    };
+
 /// One step: its segment of the bar, then Done or its number, then its title
-/// where there is room for five.
+/// where there is room for six.
 class _Step extends StatelessWidget {
   const _Step({
     required this.row,
@@ -766,20 +798,33 @@ class _Panel extends StatelessWidget {
         ),
       ],
     );
-    final secondary = row.item == SetupChecklistItem.clients
-        ? TextButton(
-            key: const ValueKey('setup_checklist_import'),
+    // Payment Settings holds more than the terms; the field is revealed
+    // (scrolled to and flashed) as a settings search hit's is.
+    void go(String route) {
+      if (route == kChecklistTermsRoute) {
+        context.read<SettingsRevealController?>()?.reveal(
+          route: route,
+          label: context.tr('invoice_payment_terms'),
+        );
+      }
+      onNavigate(route);
+    }
+
+    final second = _secondaryFor(row.item);
+    final secondary = second == null
+        ? null
+        : TextButton(
+            key: ValueKey(second.$1),
             style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
-            onPressed: () => onNavigate(kChecklistImportRoute),
-            child: Text(context.tr('import')),
-          )
-        : null;
+            onPressed: () => go(second.$3),
+            child: Text(context.tr(second.$2)),
+          );
     final primary = action == null
         ? null
         : FilledButton(
             key: ValueKey('setup_checklist_${row.id}'),
             style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
-            onPressed: () => onNavigate(action.$2),
+            onPressed: () => go(action.$2),
             child: Text(context.tr(action.$1)),
           );
     final Widget buttons = failed
@@ -803,7 +848,7 @@ class _Panel extends StatelessWidget {
         : InkWell(
             key: ValueKey('setup_checklist_text_${row.id}'),
             borderRadius: BorderRadius.circular(InRadii.r2),
-            onTap: () => onNavigate(action.$2),
+            onTap: () => go(action.$2),
             child: words,
           );
     final pad = InSpacing.lg(context);

@@ -256,6 +256,8 @@ void main() {
       kChecklistGatewayRoute,
       kChecklistClientRoute,
       kChecklistImportRoute,
+      kChecklistTermsRoute,
+      kChecklistRemindersRoute,
     };
     final dead = [
       for (final r in routes)

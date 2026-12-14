@@ -1991,7 +1991,7 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Onboarding tour (coach marks over the UI) | ✅ | 🟡 | ❌ | ✅ | removed — product decision; the first-run Welcome and the setup checklist below replace it without coach marks |
 | New-company setup wizard (two steps: business name / currency / invoice language, then logo; live invoice preview; admins only) | ✅ | ✅ | ✅ | | rebuilt Nov 2026, not yet AI-reviewed; docs/first-run-welcome.md |
 | First-run Welcome for an existing account (Get started, or What's changed for a previous-app user; sheet on phones; reopen from About / palette) | — | — | ✅ | | docs/first-run-welcome.md |
-| Dashboard setup checklist for a new company (logo, first sent invoice, online payments, clients; ticks from local data) | — | — | ✅ | | |
+| Dashboard setup checklist for a new company (clients, logo, payment terms and reminders, first sent invoice, online payments; ticks from local data) | — | — | ✅ | | The terms step opens Payment Settings › Defaults (Invoice Payment Terms revealed) and Templates & Reminders; done once default payment terms are set or an invoice reminder is on |
 | Contact-us dialog | ✅ | ✅ | ✅ | ✅ | |
 | About dialog | ✅ | ✅ | ✅ | ✅ | |
 | Contact Us — attach images and an opt-in screenshot of the app, marked up with pen, box and redact | 🟡 | ❌ | ✅ | | React attaches images and a screenshot without markup; `docs/feedback-screenshots.md` |
