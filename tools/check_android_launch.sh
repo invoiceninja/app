@@ -336,9 +336,18 @@ if ! has TimerActionReceiver; then
 elif [ "$rooted" != 1 ]; then
   warn "skipped the Stop broadcast and the drain: no adb root, and they are not exported"
 else
-  sh_ am force-stop "$pkg" >/dev/null
-  sleep 1
-  [ -z "$(pid_now)" ] || fail "force-stop: the process is still there"
+  # A job the system had already dispatched (Google's datatransport
+  # JobInfoSchedulerService, seen on API 36 at 0.2 s) can start the package
+  # again just after a force-stop; stop it again, so the Stop below still
+  # meets a cold process. Three tries, then it is a real failure.
+  for try in 1 2 3; do
+    sh_ am force-stop "$pkg" >/dev/null
+    sleep 1
+    [ -z "$(pid_now)" ] && break
+    [ "$try" = 3 ] && fail "force-stop: the process is still there after 3 tries"
+    why="$({ grep -E "Start proc [0-9]+:$pkg_re/" "$log" || true; } | tail -1 | sed 's/.* for //')"
+    warn "force-stop: the process came back (${why:-no Start proc line}), stopping it again"
+  done
 
   # The Stop button's own broadcast (TimerActionReceiver.stop), for no timer:
   # nothing is queued, so it starts no drain. -f 32 reaches a stopped package.
