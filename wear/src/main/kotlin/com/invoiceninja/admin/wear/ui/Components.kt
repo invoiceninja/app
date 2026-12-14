@@ -4,6 +4,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -14,11 +15,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -62,14 +72,18 @@ fun EdgeScreen(
     content: TransformingLazyColumnScope.() -> Unit,
 ) {
   ScreenScaffold(scrollState = state, modifier = modifier) { padding ->
-    Box(Modifier.fillMaxSize()) {
-      TransformingLazyColumn(
-          state = state,
-          contentPadding = padding,
-          modifier = Modifier.fillMaxSize().testTag("root"),
-          horizontalAlignment = Alignment.CenterHorizontally,
-      ) {
-        content()
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+      val room = remember(state) { EdgeRoomSpace(state) }
+      room.viewport = constraints.maxHeight
+      CompositionLocalProvider(LocalEdgeRoom provides room) {
+        TransformingLazyColumn(
+            state = state,
+            contentPadding = padding,
+            modifier = Modifier.fillMaxSize().testTag("root").onGloballyPositioned { room.column = it },
+            horizontalAlignment = Alignment.CenterHorizontally,
+        ) {
+          content()
+        }
       }
       if (edge != null) {
         val atTop = !state.canScrollBackward
@@ -102,9 +116,40 @@ fun EdgeScreen(
   }
 }
 
-/** Room for the edge button under the hero, so nothing sits behind it at the top. */
+/** The column [edgeRoom] measures itself against. */
+private class EdgeRoomSpace(val state: TransformingLazyColumnState) {
+  var viewport = 0
+  var column: LayoutCoordinates? = null
+}
+
+private val LocalEdgeRoom = staticCompositionLocalOf<EdgeRoomSpace?> { null }
+
+/**
+ * Room for the edge button under the hero: down to the bottom of the screen
+ * with the list at its top, so what follows starts below the screen and only
+ * the crown brings it up, never behind the button (a fixed height let the next
+ * row show under it, cut by the bezel). Measured only at the top, where the
+ * positions are the list's own; the button fades as soon as the list scrolls.
+ */
 fun TransformingLazyColumnScope.edgeRoom() {
-  item { Spacer(Modifier.height(64.dp)) }
+  item { EdgeRoom() }
+}
+
+@Composable
+private fun EdgeRoom() {
+  val space = LocalEdgeRoom.current
+  val least = with(LocalDensity.current) { 64.dp.roundToPx() }
+  var height by remember { mutableIntStateOf(least) }
+  Spacer(
+      Modifier.fillMaxWidth()
+          .height(with(LocalDensity.current) { height.toDp() })
+          .onGloballyPositioned { coordinates ->
+            val column = space?.column?.takeIf { it.isAttached } ?: return@onGloballyPositioned
+            if (space.viewport == 0 || space.state.canScrollBackward) return@onGloballyPositioned
+            val top = column.localPositionOf(coordinates, Offset.Zero).y
+            height = maxOf(0, space.viewport - top.toInt())
+          },
+  )
 }
 
 @Composable

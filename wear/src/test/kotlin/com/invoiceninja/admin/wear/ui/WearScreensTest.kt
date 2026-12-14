@@ -5,12 +5,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasText
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import androidx.wear.compose.material3.AppScaffold
 import com.invoiceninja.admin.wear.Fixtures
 import com.invoiceninja.admin.wear.Fixtures.NOW
@@ -236,6 +238,8 @@ class WearScreensTest {
       getJSONObject("timer").getJSONArray("timers").getJSONObject(0).put("workedSoFar", 9000)
     }
     show("running_over_estimate", Frame(state(p), NOW))
+    // Under the crown, below the edge.
+    compose.onNodeWithTag("root").performScrollToNode(hasText("Task 4h · 1h over"))
     compose.onNodeWithText("Task 4h · 1h over").assertExists()
   }
 
@@ -320,6 +324,7 @@ class WearScreensTest {
         Frame(state(idle { put("companies", JSONArray().put(JSONObject().put("id", "co1").put("name", "Dev's Electric"))) }), NOW),
     )
     compose.onNodeWithText("Starts in Dev's Electric").assertDoesNotExist()
+    compose.onNodeWithTag("root").performScrollToNode(hasContentDescription("Start Logo refresh"))
     compose.onNodeWithContentDescription("Start Logo refresh").performClick()
     assertEquals(listOf("start t2"), calls)
   }
@@ -360,8 +365,9 @@ class WearScreensTest {
     val stop = taps.stop("u1", NOW - 200, s.single!!)
     show("stopped_first_800ms", Frame(state(p, listOf(stop)), NOW))
     compose.onNodeWithText("Waiting for phone").assertExists()
-    compose.onNodeWithText("Change end time").assertExists()
     compose.onNodeWithTag("edge").assertIsNotEnabled()
+    compose.onNodeWithTag("root").performScrollToNode(hasText("Change end time"))
+    compose.onNodeWithText("Change end time").assertExists()
   }
 
   @Test

@@ -1,10 +1,13 @@
 package com.invoiceninja.admin.wear.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
 import com.invoiceninja.admin.wear.Fixtures
 import com.invoiceninja.admin.wear.Link
 import com.invoiceninja.admin.wear.Wrist
@@ -70,6 +73,8 @@ class WristAppTest {
 
     compose.onNodeWithContentDescription("Stop Homepage hero redesign").performClick()
     compose.waitForIdle()
+    // Under the crown, below Undo Stop.
+    compose.onNodeWithTag("root").performScrollToNode(hasText("Change end time"))
     compose.onNodeWithText("Change end time").assertExists()
     assertEquals(listOf("stop"), wrist.store.actions.map { it.kind })
   }

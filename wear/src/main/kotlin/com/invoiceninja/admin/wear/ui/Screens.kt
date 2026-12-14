@@ -544,7 +544,19 @@ fun IdleScreen(frame: Frame, state: WristState.Ready, on: WristCallbacks) {
         }
       }
     }
-    if (stopped != null) edgeRoom()
+    if (stopped != null) {
+      edgeRoom()
+      // Under the crown: nothing tappable sits just above Undo Stop.
+      stopped.items.singleOrNull()?.let { single ->
+        item {
+          CompactButton(
+              onClick = { on.pickEndTime(stopped, single) },
+              colors = neutralColors(),
+              label = { Text(stringResource(R.string.change_end_time)) },
+          )
+        }
+      }
+    }
     if (state.waiting > 0) {
       item { StatusChip(pluralStringResource(R.plurals.changes_waiting, state.waiting, state.waiting)) }
     }
@@ -592,7 +604,7 @@ private fun StartRowButton(row: StartRow, state: WristState.Ready, on: WristCall
   }
 }
 
-/** The stamped card: the frozen time, the task, the span, where the time is, Change end time. */
+/** The stamped card: the frozen time, the task, the span, where the time is (Change end time follows, under the crown). */
 @Composable
 private fun StoppedCard(stopped: StoppedView, state: WristState.Ready, texts: Texts, on: WristCallbacks) {
   Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.fillMaxWidth().testTag("stopped")) {
@@ -609,12 +621,6 @@ private fun StoppedCard(stopped: StoppedView, state: WristState.Ready, texts: Te
       )
       Spacer(Modifier.height(2.dp))
       StatusChip(texts.where(stopped.where))
-      Spacer(Modifier.height(2.dp))
-      CompactButton(
-          onClick = { on.pickEndTime(stopped, item) },
-          colors = neutralColors(),
-          label = { Text(stringResource(R.string.change_end_time)) },
-      )
     } else {
       Centered(
           stringResource(if (stopped.items.size == 2) R.string.both_stopped else R.string.all_stopped),
