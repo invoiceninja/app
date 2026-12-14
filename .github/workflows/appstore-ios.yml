@@ -235,6 +235,21 @@ jobs:
             CODE_SIGN_IDENTITY="Apple Distribution" \
             DEVELOPMENT_TEAM=NPC44Y2C98
 
+      # The watch app is in the archive exactly when its profiles were
+      # installed: a build without them must not carry an unsigned Watch/, and
+      # one with them must carry it (docs/watch-apps.md).
+      - name: Verify the Apple Watch app is in the archive only when signed for it
+        run: |
+          set -euo pipefail
+          app="$(find build/ios/archive/Runner.xcarchive/Products/Applications -maxdepth 1 -name '*.app' | head -n1)"
+          if [ "${{ steps.profiles.outputs.watch }}" = "true" ]; then
+            [ -d "$app/Watch/InvoiceNinjaWatch.app" ] || { echo "::error::The watch profiles are installed but the archive has no Watch/InvoiceNinjaWatch.app." >&2; exit 1; }
+            echo "The archive carries the Apple Watch app."
+          else
+            [ ! -e "$app/Watch" ] || { echo "::error::The archive carries Watch/ although the watch profiles are not installed." >&2; exit 1; }
+            echo "The archive has no Apple Watch app, as its profiles are not installed."
+          fi
+
       # Prove the compile-time values reached the shipped binary. The pre-action
       # above is exactly the kind of thing that drops them silently (it did),
       # and a TestFlight build without the DSN reports nothing. The xcconfig
