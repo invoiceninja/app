@@ -24,8 +24,8 @@ String? mailboxRecipeAddress({required String saved, required String typed}) {
 /// What the mailbox does with mail the user forwards: it comes from their own
 /// [userEmail], so it is checked as the server's `validateExpenseSender` checks
 /// it — the allow list (an address or a domain, the comma-split entries exactly
-/// as typed), then the banned list, then Allow All Senders, then Allow Company
-/// Senders. With no [userEmail] the lists can't be checked, so an allow list
+/// as typed, letter case included: the server's `in_array` is case-sensitive),
+/// then the banned list, then Allow All Senders, then Allow Company Senders. With no [userEmail] the lists can't be checked, so an allow list
 /// that holds anything is taken to let the user in.
 enum MailboxForwardVerdict { accepted, notLetIn, banned }
 
@@ -36,17 +36,15 @@ MailboxForwardVerdict mailboxForwardVerdict({
   required String bannedList,
   required String userEmail,
 }) {
-  final from = userEmail.trim().toLowerCase();
+  final from = userEmail.trim();
   if (from.isEmpty) {
     return allowCompanyUsers || allowUnknown || allowList.trim().isNotEmpty
         ? MailboxForwardVerdict.accepted
         : MailboxForwardVerdict.notLetIn;
   }
   final domain = from.split('@').last;
-  bool holds(String list) => list
-      .split(',')
-      .map((e) => e.toLowerCase())
-      .any((e) => e == from || e == domain);
+  bool holds(String list) =>
+      list.split(',').any((e) => e == from || e == domain);
   if (holds(allowList)) return MailboxForwardVerdict.accepted;
   if (holds(bannedList)) return MailboxForwardVerdict.banned;
   return allowUnknown || allowCompanyUsers

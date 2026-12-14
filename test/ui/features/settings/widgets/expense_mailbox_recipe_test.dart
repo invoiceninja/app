@@ -115,6 +115,17 @@ void main() {
       );
     });
 
+    test('the lists match letter case exactly, as the server does', () {
+      // in_array() is case-sensitive: an allow list entry in other capitals
+      // lets nothing in, and a banned one bans nothing.
+      expect(verdict(allow: 'Me@Acme.co'), MailboxForwardVerdict.notLetIn);
+      expect(verdict(allow: 'ACME.CO'), MailboxForwardVerdict.notLetIn);
+      expect(
+        verdict(company: true, banned: 'ME@ACME.CO'),
+        MailboxForwardVerdict.accepted,
+      );
+    });
+
     test('without the user address an allow list is trusted', () {
       expect(
         verdict(allow: 'x.com', email: ''),
