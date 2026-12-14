@@ -250,6 +250,13 @@ void main() {
       expect(partial.draft.calculateTaxByAmount, isTrue);
       expect(partial.draft.taxName1, 'NY Sales');
       expect(partial.draft.taxAmount1, Decimal.parse('0.56'));
+      // Filled, but flagged: 8.625% of the 13.67 net is 1.18, and no
+      // subtotal says the rest is untaxed.
+      expect(partial.filled[ReceiptFillField.tax1], ReceiptConfidence.check);
+      expect(
+        partial.reasons[ReceiptFillField.tax1],
+        ReceiptCheckReason.taxRateDiffers,
+      );
 
       // 19% of a 23.80 gross is 3.80: the rate holds, By rate it is.
       final whole = fill(
@@ -306,5 +313,88 @@ void main() {
       read(total: '22.50', totalConfidence: ReceiptConfidence.check),
     );
     expect(r.filled[ReceiptFillField.amount], ReceiptConfidence.check);
+  });
+
+  group('arithmetic', () {
+    ReceiptRead scanned({
+      required String total,
+      String? subtotal,
+      List<ReceiptTax> taxes = const [],
+      ReceiptCheckReason? totalReason,
+    }) => ReceiptRead(
+      scan: ReceiptScan(
+        total: ReceiptField(
+          Decimal.parse(total),
+          totalReason == null
+              ? ReceiptConfidence.sure
+              : ReceiptConfidence.check,
+          reason: totalReason,
+        ),
+        subtotal: subtotal == null ? null : Decimal.parse(subtotal),
+        taxes: taxes,
+      ),
+    );
+    final salesTax = ReceiptTax(
+      name: 'TAX',
+      rate: Decimal.parse('8.625'),
+      amount: Decimal.parse('1.13'),
+    );
+
+    test('totals that differ fill the total, flagged with why, and still '
+        'fill a tax that agrees with its rate', () {
+      final r = fill(
+        scanned(total: '14.83', subtotal: '13.10', taxes: [salesTax]),
+      );
+      expect(r.draft.amount, Decimal.parse('14.83'));
+      expect(r.filled[ReceiptFillField.amount], ReceiptConfidence.check);
+      expect(
+        r.reasons[ReceiptFillField.amount],
+        ReceiptCheckReason.totalsDiffer,
+      );
+      expect(r.draft.taxAmount1, Decimal.parse('1.13'));
+      expect(r.offeredTaxes, isEmpty);
+      expect(r.arithmetic?.totalsMatch, isFalse);
+    });
+
+    test('a tax that fails is offered, not filled', () {
+      final r = fill(
+        scanned(
+          total: '13.44',
+          subtotal: '12.00',
+          taxes: [
+            ReceiptTax(
+              name: 'GST',
+              rate: Decimal.parse('5'),
+              amount: Decimal.parse('0.60'),
+            ),
+            ReceiptTax(
+              name: 'PST',
+              rate: Decimal.parse('7'),
+              amount: Decimal.parse('1.40'),
+            ),
+          ],
+        ),
+      );
+      expect(r.draft.taxName1, 'GST 5%');
+      expect(r.draft.taxAmount1, Decimal.parse('0.60'));
+      expect(r.draft.taxName2, '');
+      expect(r.draft.taxAmount2, Decimal.zero);
+      expect(r.offeredTaxes.single.label, 'PST 7%');
+      expect(r.offeredTaxes.single.expected, Decimal.parse('0.84'));
+    });
+
+    test('sums that agree make a guessed total sure', () {
+      final r = fill(
+        scanned(
+          total: '14.23',
+          subtotal: '13.10',
+          taxes: [salesTax],
+          totalReason: ReceiptCheckReason.largestAmount,
+        ),
+      );
+      expect(r.filled[ReceiptFillField.amount], ReceiptConfidence.sure);
+      expect(r.reasons, isNot(contains(ReceiptFillField.amount)));
+      expect(r.arithmetic?.totalsMatch, isTrue);
+    });
   });
 }

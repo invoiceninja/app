@@ -159,6 +159,8 @@ class ReceiptScanner {
 
     return ReceiptScan(
       total: withTotal.total,
+      // The subtotal belongs with the total it adds up to.
+      subtotal: withTotal.subtotal,
       taxes: withTotal.taxes.isNotEmpty
           ? withTotal.taxes
           : first((p) => p.taxes.isEmpty ? null : p.taxes) ?? const [],

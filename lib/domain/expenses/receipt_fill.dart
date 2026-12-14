@@ -13,6 +13,7 @@ import 'package:decimal/decimal.dart';
 
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/value/currency.dart';
+import 'package:admin/domain/expenses/receipt_checks.dart';
 import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
 
@@ -54,13 +55,41 @@ class ReceiptFillContext {
 }
 
 class ReceiptFillResult {
-  const ReceiptFillResult(this.draft, this.filled);
+  const ReceiptFillResult(
+    this.draft,
+    this.filled, {
+    this.reasons = const {},
+    this.offeredTaxes = const [],
+    this.arithmetic,
+  });
 
   /// The draft with the read applied (the input itself when nothing fit).
   final Expense draft;
 
   /// Which fields the read filled, and how sure it was of each.
   final Map<ReceiptFillField, ReceiptConfidence> filled;
+
+  /// Why a field in [filled] is [ReceiptConfidence.check].
+  final Map<ReceiptFillField, ReceiptCheckReason> reasons;
+
+  /// Taxes the read found but did not fill, because they failed the
+  /// arithmetic — offered under the taxes with Use.
+  final List<OfferedReceiptTax> offeredTaxes;
+
+  /// The cross-checks the read was put through (`checkReceiptArithmetic`).
+  final ReceiptArithmetic? arithmetic;
+}
+
+/// A tax a read found and didn't fill ([ReceiptFillResult.offeredTaxes]),
+/// with what its rate of the net comes to when that is why.
+class OfferedReceiptTax {
+  const OfferedReceiptTax({required this.tax, this.expected, this.net});
+  final ReceiptTax tax;
+  final Decimal? expected;
+  final Decimal? net;
+
+  /// "PST 7%" — the label a Use fills the tax name with.
+  String get label => _taxLabel(tax);
 }
 
 /// [draft] with [read] applied to its blank, untouched fields.
@@ -83,9 +112,30 @@ ReceiptFillResult fillExpenseFromReceipt({
 }) {
   final scan = read.scan;
   final filled = <ReceiptFillField, ReceiptConfidence>{};
+  final reasons = <ReceiptFillField, ReceiptCheckReason>{};
   var next = draft;
 
-  final total = scan.total;
+  final code = scan.currencyCode;
+  final precision =
+      (code == null
+          ? null
+          : ctx.currencies.values
+                .where((c) => c.code.toUpperCase() == code)
+                .firstOrNull
+                ?.precision) ??
+      2;
+  final arithmetic = checkReceiptArithmetic(scan, precision: precision);
+
+  var total = scan.total;
+  if (total != null) {
+    if (arithmetic.totalsMatch == false) {
+      total = total.withCheck(ReceiptCheckReason.totalsDiffer);
+    } else if (arithmetic.totalsMatch == true &&
+        total.reason == ReceiptCheckReason.largestAmount) {
+      // The sums vouch for a total found without a TOTAL line.
+      total = ReceiptField(total.value, ReceiptConfidence.sure);
+    }
+  }
   if (total != null &&
       draft.amount == Decimal.zero &&
       !busy.contains(ReceiptFillField.amount)) {
@@ -94,6 +144,7 @@ ReceiptFillResult fillExpenseFromReceipt({
       next = next.copyWith(foreignAmount: total.value * next.exchangeRate);
     }
     filled[ReceiptFillField.amount] = total.confidence;
+    if (total.reason != null) reasons[ReceiptFillField.amount] = total.reason!;
   }
 
   final date = scan.date;
@@ -108,6 +159,7 @@ ReceiptFillResult fillExpenseFromReceipt({
       next = next.copyWith(paymentDate: date.value);
     }
     filled[ReceiptFillField.date] = date.confidence;
+    if (date.reason != null) reasons[ReceiptFillField.date] = date.reason!;
   }
 
   final vendorId = read.vendorId;
@@ -156,11 +208,31 @@ ReceiptFillResult fillExpenseFromReceipt({
   }
 
   final tiers = ctx.enabledTaxTiers.clamp(0, 3);
+  final offered = <OfferedReceiptTax>[];
   if (tiers > 0 &&
       scan.taxes.isNotEmpty &&
       !_hasTax(draft) &&
       !busy.contains(ReceiptFillField.tax1)) {
-    next = _fillTaxes(next, scan.taxes, tiers, ctx, filled, total?.value);
+    final passing = <ReceiptTax>[];
+    for (var i = 0; i < scan.taxes.length; i++) {
+      if (arithmetic.taxFills(i)) {
+        passing.add(scan.taxes[i]);
+      } else if (scan.taxes[i].amount != null) {
+        offered.add(
+          OfferedReceiptTax(
+            tax: scan.taxes[i],
+            expected: arithmetic.expectedTaxes[i],
+            net: arithmetic.net,
+          ),
+        );
+      }
+    }
+    next = _fillTaxes(next, passing, tiers, ctx, filled, total?.value);
+    if (arithmetic.taxVerdicts.contains(ReceiptTaxVerdict.doubtful) &&
+        filled.containsKey(ReceiptFillField.tax1)) {
+      filled[ReceiptFillField.tax1] = ReceiptConfidence.check;
+      reasons[ReceiptFillField.tax1] = ReceiptCheckReason.taxRateDiffers;
+    }
     // A receipt's total includes its tax — so inclusive, but only for an
     // amount the receipt gave: a net amount the user typed stays net.
     if (filled.containsKey(ReceiptFillField.tax1) &&
@@ -184,7 +256,13 @@ ReceiptFillResult fillExpenseFromReceipt({
     }
   }
 
-  return ReceiptFillResult(next, filled);
+  return ReceiptFillResult(
+    next,
+    filled,
+    reasons: reasons,
+    offeredTaxes: offered,
+    arithmetic: arithmetic,
+  );
 }
 
 bool _hasTax(Expense d) =>

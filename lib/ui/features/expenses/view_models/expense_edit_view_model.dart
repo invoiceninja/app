@@ -12,6 +12,7 @@ import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/mileage.dart';
+import 'package:admin/domain/expenses/receipt_checks.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
@@ -259,6 +260,114 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         : null;
   }
 
+  /// Why [field]'s marker asks to be checked, and the read behind it — for
+  /// the reason line under the field (`docs/receipt-ocr.md`). Null when [receiptMarker] is, or the read was sure.
+  ({ReceiptCheckReason reason, ReceiptRead read, ReceiptArithmetic? sums})?
+  receiptCheck(ReceiptFillField field) {
+    if (receiptMarker(field) != ReceiptConfidence.check) return null;
+    final r = _reads.lastWhereOrNull((r) => r.filled.containsKey(field));
+    final reason = r?.reasons[field];
+    if (r == null || reason == null) return null;
+    return (reason: reason, read: r.read, sums: r.arithmetic);
+  }
+
+  /// The newest read's cross-checks, for the strip's one line: totals that
+  /// match, or how many values to check and taxes not filled.
+  ReceiptArithmetic? get receiptArithmetic =>
+      showsReceiptBanner && !isReadingReceipt
+      ? _reads.lastOrNull?.arithmetic
+      : null;
+
+  /// Taxes the newest read found and did not fill because they failed a
+  /// check, offered under the taxes with Use — while the form can still
+  /// take one.
+  List<OfferedReceiptTax> get receiptOfferedTaxes {
+    if (!acceptsDocuments || isReadingReceipt) return const [];
+    final r = _reads.lastOrNull;
+    if (r == null || r.offered.isEmpty || _freeTaxSlot(r) == null) {
+      return const [];
+    }
+    return List.unmodifiable(r.offered);
+  }
+
+  /// The tax slot under which [receiptOfferedTaxes] are drawn: the one a
+  /// Use fills.
+  ReceiptFillField? get receiptOfferSlot {
+    if (receiptOfferedTaxes.isEmpty) return null;
+    return _freeTaxSlot(_reads.last);
+  }
+
+  ReceiptFillField? _freeTaxSlot(_AppliedReceiptRead r) {
+    final d = draft;
+    final slots = [
+      (ReceiptFillField.tax1, d.taxName1, d.taxRate1, d.taxAmount1),
+      (ReceiptFillField.tax2, d.taxName2, d.taxRate2, d.taxAmount2),
+      (ReceiptFillField.tax3, d.taxName3, d.taxRate3, d.taxAmount3),
+    ].take(r.taxTiers);
+    for (final (slot, name, rate, amount) in slots) {
+      if (name.isEmpty && rate == Decimal.zero && amount == Decimal.zero) {
+        return slot;
+      }
+    }
+    return null;
+  }
+
+  /// Puts [offer] in the first empty tax slot, By amount as printed, marked
+  /// From receipt; Undo takes it back with the rest of the read.
+  void useReceiptOfferedTax(OfferedReceiptTax offer) {
+    if (isSaving) return;
+    final r = _reads.lastOrNull;
+    if (r == null || !r.offered.contains(offer)) return;
+    final slot = _freeTaxSlot(r);
+    final amount = offer.tax.amount;
+    if (slot == null || amount == null) return;
+    var d = draft;
+    if (!d.calculateTaxByAmount) {
+      // A tax already in By rate keeps what it comes to, as an amount.
+      d = d.copyWith(
+        calculateTaxByAmount: true,
+        taxAmount1: d.taxAmount1Computed,
+        taxAmount2: d.taxAmount2Computed,
+        taxAmount3: d.taxAmount3Computed,
+        taxRate1: Decimal.zero,
+        taxRate2: Decimal.zero,
+        taxRate3: Decimal.zero,
+      );
+    }
+    d = switch (slot) {
+      ReceiptFillField.tax1 => d.copyWith(
+        taxName1: offer.label,
+        taxAmount1: amount,
+      ),
+      ReceiptFillField.tax2 => d.copyWith(
+        taxName2: offer.label,
+        taxAmount2: amount,
+      ),
+      _ => d.copyWith(taxName3: offer.label, taxAmount3: amount),
+    };
+    // The receipt's total includes its tax, as the read itself would have.
+    if (!_userTouchedInclusive &&
+        r.filled.containsKey(ReceiptFillField.amount)) {
+      d = d.copyWith(usesInclusiveTaxes: true);
+    }
+    r.offered = [...r.offered]..remove(offer);
+    r.filled[slot] = ReceiptConfidence.sure;
+    r.after = r.after.copyWith(
+      calculateTaxByAmount: d.calculateTaxByAmount,
+      usesInclusiveTaxes: d.usesInclusiveTaxes,
+      taxName1: d.taxName1,
+      taxRate1: d.taxRate1,
+      taxAmount1: d.taxAmount1,
+      taxName2: d.taxName2,
+      taxRate2: d.taxRate2,
+      taxAmount2: d.taxAmount2,
+      taxName3: d.taxName3,
+      taxRate3: d.taxRate3,
+      taxAmount3: d.taxAmount3,
+    );
+    updateDraft(d);
+  }
+
   static Object? _value(Expense e, ReceiptFillField f) => switch (f) {
     ReceiptFillField.amount => e.amount,
     ReceiptFillField.date => e.date,
@@ -387,7 +496,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       userChoseInclusive: _userTouchedInclusive,
       busy: _focused,
     );
-    if (result.filled.isEmpty && _unmatchedVendorOf(read, before) == null) {
+    if (result.filled.isEmpty &&
+        result.offeredTaxes.isEmpty &&
+        _unmatchedVendorOf(read, before) == null) {
       _receiptFailed = true;
       notifyListeners();
       return;
@@ -400,6 +511,10 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         before: before,
         after: result.draft,
         inclusiveTouchedBefore: _userTouchedInclusive,
+        reasons: result.reasons,
+        offered: result.offeredTaxes,
+        arithmetic: result.arithmetic,
+        taxTiers: ctx.enabledTaxTiers.clamp(0, 3),
       ),
     );
     _receiptBannerVisible = true;
@@ -1027,13 +1142,29 @@ class _AppliedReceiptRead {
     required this.before,
     required this.after,
     required this.inclusiveTouchedBefore,
+    this.reasons = const {},
+    this.offered = const [],
+    this.arithmetic,
+    this.taxTiers = 0,
   });
 
   final UploadSource source;
   final ReceiptRead read;
   final Map<ReceiptFillField, ReceiptConfidence> filled;
   final Expense before;
-  final Expense after;
+
+  /// What the read left — moved on by a Use of an offered tax, so Undo and
+  /// the markers treat that tax as the read's.
+  Expense after;
+
+  final Map<ReceiptFillField, ReceiptCheckReason> reasons;
+
+  /// Taxes the read found and didn't fill, still not used.
+  List<OfferedReceiptTax> offered;
+  final ReceiptArithmetic? arithmetic;
+
+  /// The company's expense tax tiers when the read landed.
+  final int taxTiers;
 
   /// Whether the user had set the inclusive switch when the read landed —
   /// a change since means Undo leaves the switch alone.

@@ -55,7 +55,8 @@ section and `receipt_read_banner.dart`.
   takes its rate back only if no rate was typed since, and the converted amount is recomputed
   from the amount the form holds now. The file's Read button comes back.
 - **Markers**: "From receipt" under each filled field, "From receipt — check" for a guess
-  (a fallback total, a total with an empty tip line, an ambiguous date). A marker stays while the
+  (a fallback total, a total with an empty tip line, an ambiguous date, sums that don't add up),
+  with the reason on the line under it. A marker stays while the
   user is in the field and goes when they leave it changed — not on the first keystroke, which
   would shift the form under a finger. The amount and all three tax slots count as
   one field. Markers and the strip go once the form can no longer take a receipt.
@@ -63,6 +64,41 @@ section and `receipt_read_banner.dart`.
 Tests: `receipt_parser_test.dart`, `receipt_fill_test.dart`, `vendor_matcher_test.dart`,
 `receipt_scanner_test.dart`, `receipt_text_recognizer_test.dart`, `expense_receipt_read_test.dart`,
 `receipt_read_banner_test.dart`.
+
+## A receipt value that fails its arithmetic is flagged, and a tax that fails is offered with Use, never filled
+
+Before a read fills anything, `checkReceiptArithmetic` (`lib/domain/expenses/receipt_checks.dart`)
+puts it through two checks, each figure allowed one coin of rounding:
+
+- **Subtotal + tax = total**, when the receipt prints all three. The parser reads the subtotal
+  (`ReceiptScan.subtotal`, from a SUBTOTAL / NET row, never above the total) for this alone; it
+  never fills a field.
+- **Each tax agrees with its rate** on the net: the subtotal, else total − the taxes.
+
+What follows:
+
+- **The sums agree:** every printed tax fills, even one whose rate covers only some lines
+  (untaxed groceries), and a total found without a TOTAL line becomes sure.
+- **The sums fail:** the total still fills — it is the labelled figure the user paid — marked
+  "check" with the sums under it (`ReceiptCheckReason.totalsDiffer`). A tax that agrees with its
+  own rate still fills: with a tip, the tax is right and only the total differs. A tax nothing
+  vouches for is not filled.
+- **A tax off its own rate** beside other taxes is not filled. It is offered under the taxes
+  ("On receipt: PST 7% 1.40 · Use", with what the rate comes to), and Use puts it in the first
+  free slot By amount, marked From receipt, undone with the rest of the read
+  (`useReceiptOfferedTax`).
+- **A receipt's only tax off its rate, with no subtotal,** fills and is flagged
+  (`taxRateDiffers`): a rate printed for some lines only is common, and the amount is usually
+  right. Leaving it blank regressed the untaxed-groceries receipt.
+- **Nothing to check against** (no subtotal, no rate): fills as before.
+
+Every "check" carries its reason on a second line under the marker (`receiptCheckReasonText`):
+the sums, "no TOTAL line", a blank tip line, or the other way a date reads. The strip adds one
+line: "Totals match: …", or "Totals don't match: check the amount, PST 7% not filled". Use has a
+44 px target on touch and a screen-reader label naming the tax.
+
+Tests: `receipt_checks_test.dart`, `receipt_fill_test.dart` § arithmetic,
+`receipt_parser_test.dart` § subtotal, `receipt_read_banner_test.dart` § arithmetic checks.
 
 ## When a receipt is read
 

@@ -681,6 +681,7 @@ the honest default.
 | Expense — attach documents while creating (queued with the form, uploaded on save; works offline) — app#173 | — | — | ✅ | | |
 | Expense — Scan Receipt in the dashboard's create menu: camera, then New Expense with the photo attached (phone / tablet) | — | — | ✅ | | |
 | Expense — read a receipt photo or PDF into New Expense on the device (amount, date, tax, vendor match, currency; Undo; iOS, Android store builds, macOS, Windows) | — | — | ✅ | | |
+| Expense — receipt read cross-checked: subtotal + tax = total and each tax against its rate; a failing total flagged with the sums, a failing tax offered with Use instead of filled, every "check" with its reason | — | — | ✅ | | `docs/receipt-ocr.md` |
 | Expense — comments | ✅ | ✅ | ✅ | ✅ | |
 | Expense — activities | ✅ | ✅ | ✅ | ✅ | |
 | Expense — custom fields | ✅ | ✅ | ✅ | ✅ | |

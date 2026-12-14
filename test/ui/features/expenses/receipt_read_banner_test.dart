@@ -50,14 +50,20 @@ void main() {
     'notes.txt',
   );
 
-  ExpenseEditViewModel form(_FakeScanner? scanner, {List<UploadSource>? docs}) {
+  ExpenseEditViewModel form(
+    _FakeScanner? scanner, {
+    List<UploadSource>? docs,
+    int tiers = 0,
+  }) {
     final vm = ExpenseEditViewModel(
       repo: repo,
       companyId: 'co',
       initialDocuments: docs ?? [photo],
       receiptScanner: scanner,
-      receiptFillContext: () async =>
-          ReceiptFillContext(receiptNote: (n) => 'Receipt #$n'),
+      receiptFillContext: () async => ReceiptFillContext(
+        enabledTaxTiers: tiers,
+        receiptNote: (n) => 'Receipt #$n',
+      ),
     );
     addTearDown(vm.dispose);
     return vm;
@@ -108,6 +114,115 @@ void main() {
     await tester.pump();
     expect(find.text('Filled from receipt'), findsNothing);
     expect(vm.draft.amount, Decimal.zero);
+  });
+
+  group('arithmetic checks', () {
+    // GST 5% of 12.00 is 0.60, PST 7% of it 0.84 — the 1.40 printed is off,
+    // and 12.00 + 2.00 is not the 13.44 total.
+    final read = ReceiptRead(
+      scan: ReceiptScan(
+        total: ReceiptField(Decimal.parse('13.44'), ReceiptConfidence.sure),
+        subtotal: Decimal.parse('12.00'),
+        taxes: [
+          ReceiptTax(
+            name: 'GST',
+            rate: Decimal.parse('5'),
+            amount: Decimal.parse('0.60'),
+          ),
+          ReceiptTax(
+            name: 'PST',
+            rate: Decimal.parse('7'),
+            amount: Decimal.parse('1.40'),
+          ),
+        ],
+      ),
+    );
+
+    Future<ExpenseEditViewModel> readIt(WidgetTester tester) async {
+      final scanner = _FakeScanner();
+      final vm = form(scanner, tiers: 2);
+      await pump(
+        tester,
+        ListenableBuilder(
+          listenable: vm,
+          builder: (_, _) => Column(
+            children: [
+              ReceiptReadBanner(vm: vm),
+              ?ReceiptFieldMarker.of(vm, ReceiptFillField.amount),
+              ?ReceiptFieldMarker.of(vm, ReceiptFillField.tax1),
+              ?ReceiptFieldMarker.of(vm, ReceiptFillField.tax2),
+            ],
+          ),
+        ),
+      );
+      unawaited(vm.readReceipt(photo));
+      await tester.pump();
+      scanner.finish(read);
+      await tester.pump();
+      await tester.pump();
+      return vm;
+    }
+
+    testWidgets('the strip says what failed; the amount says why; the '
+        'failing tax is offered with Use', (tester) async {
+      final vm = await readIt(tester);
+      expect(
+        find.textContaining("Totals don't match: check the amount"),
+        findsOneWidget,
+      );
+      expect(find.textContaining('PST 7% not filled'), findsOneWidget);
+      expect(find.text('From receipt: check'), findsOneWidget);
+      expect(find.textContaining('A tip, or a misread digit?'), findsOne);
+      expect(vm.draft.taxName1, 'GST 5%');
+      expect(vm.draft.taxName2, '');
+      expect(find.textContaining('On receipt: PST 7%'), findsOneWidget);
+      expect(find.textContaining('so it was not filled'), findsOneWidget);
+    });
+
+    testWidgets('Use fills the free slot, marked From receipt, and Undo takes '
+        'it back with the rest', (tester) async {
+      final vm = await readIt(tester);
+      await tester.tap(find.text('Use'));
+      await tester.pump();
+      expect(vm.draft.taxName2, 'PST 7%');
+      expect(vm.draft.taxAmount2, Decimal.parse('1.40'));
+      expect(vm.draft.calculateTaxByAmount, isTrue);
+      expect(vm.receiptMarker(ReceiptFillField.tax2), ReceiptConfidence.sure);
+      expect(find.text('Use'), findsNothing);
+      expect(find.textContaining('PST 7% not filled'), findsNothing);
+
+      vm.undoReceiptRead();
+      await tester.pump();
+      expect(vm.draft.taxName1, '');
+      expect(vm.draft.taxName2, '');
+      expect(vm.draft.amount, Decimal.zero);
+    });
+
+    testWidgets('totals that match say so', (tester) async {
+      final scanner = _FakeScanner();
+      final vm = form(scanner, tiers: 2);
+      await pump(tester, ReceiptReadBanner(vm: vm));
+      unawaited(vm.readReceipt(photo));
+      await tester.pump();
+      scanner.finish(
+        ReceiptRead(
+          scan: ReceiptScan(
+            total: ReceiptField(Decimal.parse('12.00'), ReceiptConfidence.sure),
+            subtotal: Decimal.parse('10.00'),
+            taxes: [
+              ReceiptTax(
+                name: 'VAT',
+                rate: Decimal.parse('20'),
+                amount: Decimal.parse('2.00'),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('Totals match'), findsOneWidget);
+    });
   });
 
   testWidgets('a read that found nothing says so', (tester) async {

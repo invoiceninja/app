@@ -3776,5 +3776,19 @@
   "task_lines_one_line": "1 line",
   "task_lines_n_lines": ":count lines",
   "task_lines_one_task": "1 task",
-  "task_lines_n_tasks": ":count tasks"
+  "task_lines_n_tasks": ":count tasks",
+  "receipt_why_totals_differ": "Subtotal :subtotal + tax :tax is :sum, not :total. A tip, or a misread digit?",
+  "receipt_why_largest_amount": "No TOTAL line: this is the largest amount near the bottom.",
+  "receipt_why_empty_tip": "The tip line is blank, so the total may not include a tip.",
+  "receipt_why_ambiguous_date": ":date could also be :other.",
+  "receipt_why_tax_rate": ":rate of :net is :expected, not :amount. Part of the receipt may be untaxed.",
+  "receipt_on_receipt_tax": "On receipt: :tax :amount",
+  "receipt_offer_rate": ":rate of :net is :expected, so it was not filled.",
+  "receipt_offer_sums": "Not filled, because the receipt doesn't add up.",
+  "receipt_use": "Use",
+  "receipt_use_tax": "Use :tax from the receipt",
+  "receipt_totals_match": "Totals match: :subtotal + tax :tax = :total",
+  "receipt_totals_differ": "Totals don't match",
+  "receipt_check_the_amount": "check the amount",
+  "receipt_tax_not_filled": ":tax not filled"
 }

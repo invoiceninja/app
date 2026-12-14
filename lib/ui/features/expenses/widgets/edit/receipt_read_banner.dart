@@ -9,6 +9,7 @@ import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/receipt_checks_view.dart';
 
 /// The New Expense strip that says a receipt is being read, what it filled,
 /// or that it couldn't be read (`docs/receipt-ocr.md`). Lives in the edit
@@ -217,6 +218,8 @@ class _ReceiptReadBannerState extends State<ReceiptReadBanner>
                     ],
                   ),
                 ),
+              if (state == ReceiptBannerState.filled)
+                ?_arithmeticLine(context, vm),
               // The bar holds the place the values line takes once the read
               // lands, so the strip barely moves.
               if (reading)
@@ -232,6 +235,41 @@ class _ReceiptReadBannerState extends State<ReceiptReadBanner>
           ),
         );
       },
+    );
+  }
+
+  /// "Totals match: …" or what doesn't, under the values.
+  Widget? _arithmeticLine(BuildContext context, ExpenseEditViewModel vm) {
+    final line = receiptArithmeticLine(context, vm);
+    if (line == null) return null;
+    final tokens = context.inTheme;
+    final color = line.ok ? tokens.ink2 : tokens.warning;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 26, bottom: 2),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 1),
+            child: Icon(
+              line.ok ? Icons.check_circle : Icons.warning_amber_rounded,
+              size: 14,
+              color: line.ok ? tokens.paid : tokens.warning,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              line.text,
+              style: TextStyle(
+                color: color,
+                fontSize: 13,
+                fontWeight: line.ok ? FontWeight.w400 : FontWeight.w600,
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -298,10 +336,39 @@ class ReceiptFieldMarker extends StatelessWidget {
 
   final ReceiptConfidence confidence;
 
-  /// The marker for [field] on [vm], or null when it has none.
+  /// The marker for [field] on [vm], or null when it has none — with the
+  /// reason under it when the read asks for a check, and for the taxes the
+  /// ones the read found and did not fill.
   static Widget? of(ExpenseEditViewModel vm, ReceiptFillField field) {
     final c = vm.receiptMarker(field);
-    return c == null ? null : ReceiptFieldMarker(confidence: c);
+    final offers = field == vm.receiptOfferSlot
+        ? ReceiptOfferedTaxes(vm: vm)
+        : null;
+    if (c == null) return offers;
+    return Builder(
+      builder: (context) {
+        final why = receiptCheckReasonText(context, vm, field);
+        final marker = ReceiptFieldMarker(confidence: c);
+        if (why == null && offers == null) return marker;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MergeSemantics(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  marker,
+                  if (why != null) ReceiptCheckReasonLine(text: why),
+                ],
+              ),
+            ),
+            ?offers,
+          ],
+        );
+      },
+    );
   }
 
   @override

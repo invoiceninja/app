@@ -244,6 +244,54 @@ void main() {
     });
   });
 
+  group('subtotal and why a value needs checking', () {
+    ReceiptScan rows(List<String> lines, {String company = 'USD'}) =>
+        parseReceiptRows(
+          [
+            for (var i = 0; i < lines.length; i++)
+              ReceiptRow([OcrFragment(lines[i], 0, i * 0.1, 1, 0.05)]),
+          ],
+          ReceiptParseContext(
+            today: today,
+            currencies: currencies,
+            companyCurrency: currencies.firstWhere((c) => c.code == company),
+          ),
+        );
+
+    test('a SUBTOTAL or NET row is read, never above the total', () {
+      final s = rows(['SUBTOTAL 13.10', 'TAX 8.625% 1.13', 'TOTAL 14.23']);
+      expect(s.subtotal, Decimal.parse('13.10'));
+      expect(
+        rows(['Net 10.00', 'VAT 2.00', 'Total 12.00']).subtotal,
+        Decimal.parse('10.00'),
+      );
+      // "Net à payer" is the total, not a net.
+      expect(rows(['Net a payer 12.00']).subtotal, isNull);
+      // A VAT summary row is a tax, not the subtotal.
+      expect(rows(['VAT 20% net 10.00 2.00', 'Total 12.00']).subtotal, isNull);
+      expect(rows(['Subtotal 99.00', 'Total 12.00']).subtotal, isNull);
+    });
+
+    test('a guessed total says why', () {
+      expect(
+        rows(['COFFEE', 'LATTE 4.50', 'MUFFIN 3.25']).total?.reason,
+        ReceiptCheckReason.largestAmount,
+      );
+      expect(
+        rows(['TOTAL 14.23', 'TIP']).total?.reason,
+        ReceiptCheckReason.emptyTip,
+      );
+      expect(rows(['TOTAL 14.23']).total?.reason, isNull);
+    });
+
+    test('a date that reads both ways keeps the other reading', () {
+      final d = rows(['DATE 03/04/${today.year}', 'TOTAL 1.00']).date!;
+      expect(d.reason, ReceiptCheckReason.ambiguousDate);
+      expect(d.alternative, isNotNull);
+      expect(d.alternative, isNot(d.value));
+    });
+  });
+
   group('cleanVendorName', () {
     test('a till line becomes a name', () {
       expect(cleanVendorName('SQ *BLUE BOTTLE #102'), 'Blue Bottle');

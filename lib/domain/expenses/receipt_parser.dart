@@ -63,10 +63,48 @@ enum ReceiptConfidence {
   check,
 }
 
+/// Why a value is marked to check (`docs/receipt-ocr.md`).
+enum ReceiptCheckReason {
+  /// No TOTAL line: the largest amount near the bottom.
+  largestAmount,
+
+  /// A TIP line left blank: the total may not include the tip.
+  emptyTip,
+
+  /// A numeric date that reads both ways (`03/04`); [ReceiptField.alternative]
+  /// is the other reading.
+  ambiguousDate,
+
+  /// Subtotal + tax is not the total (`checkReceiptArithmetic`).
+  totalsDiffer,
+
+  /// The only tax's rate of the net is not its amount, and no subtotal
+  /// settles it.
+  taxRateDiffers,
+}
+
 class ReceiptField<T> {
-  const ReceiptField(this.value, this.confidence);
+  const ReceiptField(
+    this.value,
+    this.confidence, {
+    this.reason,
+    this.alternative,
+  });
   final T value;
   final ReceiptConfidence confidence;
+
+  /// Why it is [ReceiptConfidence.check]; null when sure.
+  final ReceiptCheckReason? reason;
+
+  /// The other way the value reads, for [ReceiptCheckReason.ambiguousDate].
+  final T? alternative;
+
+  ReceiptField<T> withCheck(ReceiptCheckReason why) => ReceiptField(
+    value,
+    ReceiptConfidence.check,
+    reason: why,
+    alternative: alternative,
+  );
 }
 
 /// One tax line. Either half may be missing ("VAT 19%" with no amount, or a
@@ -82,6 +120,7 @@ class ReceiptTax {
 class ReceiptScan {
   const ReceiptScan({
     this.total,
+    this.subtotal,
     this.date,
     this.taxes = const [],
     this.vendorName,
@@ -90,6 +129,10 @@ class ReceiptScan {
   });
 
   final ReceiptField<Decimal>? total;
+
+  /// The amount before tax, from a SUBTOTAL / NET row — read only to check
+  /// the arithmetic, never filled (`checkReceiptArithmetic`).
+  final Decimal? subtotal;
   final ReceiptField<Date>? date;
   final List<ReceiptTax> taxes;
 
@@ -406,6 +449,26 @@ const _notTotalWords = [
   'loyalty',
   'balance 0',
   'previous balance',
+];
+
+/// The amount before tax.
+const _subtotalWords = [
+  'subtotal',
+  'sub total',
+  'sub-total',
+  'zwischensumme',
+  'sous-total',
+  'sous total',
+  'subtotaal',
+  'subtotale',
+  'delsumma',
+  'mellemsum',
+  'net',
+  'netto',
+  'nettobetrag',
+  'total ht',
+  'net total',
+  'total net',
 ];
 
 const _taxWords = [
@@ -840,7 +903,15 @@ List<ReceiptField<Date>> _datesIn(
       DateOrder.ymd => dayFirstHint ? DateOrder.dmy : DateOrder.mdy,
     };
     final pick = readings.firstWhere((r) => r.$2 == preferred).$1;
-    out.add(ReceiptField(pick, ReceiptConfidence.check));
+    final other = readings.firstWhere((r) => r.$2 != preferred).$1;
+    out.add(
+      ReceiptField(
+        pick,
+        ReceiptConfidence.check,
+        reason: ReceiptCheckReason.ambiguousDate,
+        alternative: other,
+      ),
+    );
   }
   for (final m in _dayMonthName.allMatches(row.folded)) {
     final month = _monthOf(m[2]!);
@@ -1101,10 +1172,35 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
         if (best == null || a.value > best) best = a.value;
       }
     }
-    if (best != null) total = ReceiptField(best, ReceiptConfidence.check);
+    if (best != null) {
+      total = ReceiptField(
+        best,
+        ReceiptConfidence.check,
+        reason: ReceiptCheckReason.largestAmount,
+      );
+    }
   }
   if (total != null && tipWithoutAmount) {
-    total = ReceiptField(total.value, ReceiptConfidence.check);
+    total = total.reason == ReceiptCheckReason.largestAmount
+        ? total
+        : total.withCheck(ReceiptCheckReason.emptyTip);
+  }
+
+  // Subtotal: the last SUBTOTAL / NET row with an amount below the total.
+  // Only for the arithmetic check, so a wrong one costs a "check" flag.
+  Decimal? subtotal;
+  for (final row in rows) {
+    final f = row.folded;
+    if (!_hasWord(f, _subtotalWords)) continue;
+    if (_hasWord(f, _strongTotalWords) || _hasWord(f, _taxWords)) continue;
+    final money = _moneyIn(
+      row,
+      precision,
+    ).where((a) => a.value > Decimal.zero).toList();
+    if (money.isEmpty) continue;
+    final v = money.last.value;
+    if (total != null && v > total.value) continue;
+    subtotal = v;
   }
 
   // Taxes: one per tax row, de-duplicated by rate.
@@ -1167,6 +1263,7 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
 
   return ReceiptScan(
     total: total,
+    subtotal: subtotal,
     date: date,
     taxes: taxes,
     vendorName: _vendorIn(rows),

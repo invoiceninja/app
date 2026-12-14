@@ -298,6 +298,7 @@ Single dates and times go through `InDateField` / `InTimeField` (`lib/ui/core/wi
 ### Receipt OCR
 
 - **Receipt OCR fills only fields that are unedited and blank, never creates or guesses a vendor, and writes the receipt's number to private notes — never Number or transaction reference.** → `docs/receipt-ocr.md`
+- **A receipt value that fails its arithmetic is flagged, and a tax that fails is offered with Use, never filled.** → `docs/receipt-ocr.md`
 
 ## Settings screens
 
