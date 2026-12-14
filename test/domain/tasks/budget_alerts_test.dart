@@ -3,14 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/domain/tasks/budget_alerts.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
 
-BudgetCheck _check(double usedHours, {String id = 't1'}) => BudgetCheck(
-  subject: BudgetSubject.taskEstimate(id),
-  kind: BudgetKind.taskEstimate,
-  figure: TimeBudget(used: usedHours * 3600, budget: 10 * 3600),
-  name: 'Design',
-  companyId: 'co',
-  entityId: id,
-);
+BudgetCheck _check(double usedHours, {String id = 't1', bool mine = true}) =>
+    BudgetCheck(
+      subject: BudgetSubject.taskEstimate(id),
+      kind: BudgetKind.taskEstimate,
+      figure: TimeBudget(used: usedHours * 3600, budget: 10 * 3600),
+      name: 'Design',
+      companyId: 'co',
+      entityId: id,
+      mine: mine,
+    );
 
 void main() {
   const thresholds = [80, 100];
@@ -60,6 +62,33 @@ void main() {
     expect(
       collectBudgetAlerts(
         checks: [_check(11)],
+        ledger: ledger,
+        thresholds: thresholds,
+      ),
+      isEmpty,
+    );
+  });
+
+  test('someone else\'s crossing is recorded, never announced: not then, '
+      'and not later as news', () {
+    final ledger = BudgetAlertLedger();
+    collectBudgetAlerts(
+      checks: [_check(5, mine: false)],
+      ledger: ledger,
+      thresholds: thresholds,
+    );
+    expect(
+      collectBudgetAlerts(
+        checks: [_check(10.5, mine: false)],
+        ledger: ledger,
+        thresholds: thresholds,
+      ),
+      isEmpty,
+    );
+    // Assigned to the user since: still not news.
+    expect(
+      collectBudgetAlerts(
+        checks: [_check(10.6)],
         ledger: ledger,
         thresholds: thresholds,
       ),

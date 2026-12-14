@@ -12,6 +12,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/tasks/budget_alerts.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
+import 'package:admin/domain/menu_bar/menu_bar_state.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
@@ -22,11 +23,13 @@ import 'package:admin/ui/features/tasks/widgets/reminder_host.dart';
 /// or its project's hours or money budget, at the percentages Device Settings
 /// → Time Tracking → Budget alerts chose (docs/budget-alerts.md).
 ///
-/// Two things cross one: a running timer (the user's own, the timer panel's
-/// list, checked each minute) and a save (any task of the open company
-/// changing, the weekly sheet's and the form's included). Each threshold is
-/// announced once ([BudgetAlertLedger]), and a budget first seen is recorded,
-/// not announced. Mounted once, around the shell.
+/// Two things cross one: a running timer (the timer panel's list, checked
+/// each minute) and a save (any task of the open company changing, the
+/// weekly sheet's and the form's included). Only the user's own are told: a
+/// task of theirs (`isOwnTimer`), or a project with one of theirs in it;
+/// anyone else's crossing is recorded quietly. Each threshold is announced
+/// once ([BudgetAlertLedger]), and a budget first seen is recorded, not
+/// announced. Mounted once, around the shell.
 class BudgetAlertHost extends StatefulWidget {
   const BudgetAlertHost({super.key, required this.child});
 
@@ -102,13 +105,21 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
     _seenUpdates = {for (final t in tasks) t.id: t.updatedAt};
     if (changed.isEmpty) return;
     final running = {for (final p in _panel.running) p.taskId};
+    final userId = _userId;
     final checks = <BudgetCheck>[];
     final now = DateTime.now();
     final projects = <String>{};
     for (final t in changed) {
       // A running one is the timers' to check, each minute.
       if (running.contains(t.id)) continue;
-      checks.add(_estimateCheck(companyId, t, t.workedTime(now)));
+      checks.add(
+        _estimateCheck(
+          companyId,
+          t,
+          t.workedTime(now),
+          mine: isOwnTimer(t, userId),
+        ),
+      );
       if (t.projectId.isNotEmpty) projects.add(t.projectId);
     }
     for (final projectId in projects) {
@@ -117,7 +128,9 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
         companyId: companyId,
         projectId: projectId,
       );
-      if (inputs != null) checks.addAll(_projectChecks(companyId, inputs, now));
+      if (inputs != null) {
+        checks.addAll(_projectChecks(companyId, inputs, now, userId: userId));
+      }
     }
     _announce(checks);
   }
@@ -127,15 +140,26 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
     _checking = true;
     try {
       final now = DateTime.now();
+      final userId = _userId;
       final checks = <BudgetCheck>[];
       for (final t in _panel.running) {
         final session = now.difference(t.since);
         final worked =
             t.workedBefore + (session.isNegative ? Duration.zero : session);
-        checks.add(_estimateCheck(t.companyId, t.task, worked));
+        // A teammate's task timed here is still theirs: not announced.
+        checks.add(
+          _estimateCheck(
+            t.companyId,
+            t.task,
+            worked,
+            mine: isOwnTimer(t.task, userId),
+          ),
+        );
         final inputs = t.projectBudget?.withTask(t.task);
         if (inputs != null) {
-          checks.addAll(_projectChecks(t.companyId, inputs, now));
+          checks.addAll(
+            _projectChecks(t.companyId, inputs, now, userId: userId),
+          );
         }
       }
       _announce(checks, fromTimers: true);
@@ -144,25 +168,36 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
     }
   }
 
-  BudgetCheck _estimateCheck(String companyId, Task task, Duration worked) =>
-      BudgetCheck(
-        subject: BudgetSubject.taskEstimate(task.id),
-        kind: BudgetKind.taskEstimate,
-        figure: taskEstimateFigure(
-          worked: worked,
-          estimatedSeconds: task.estimatedSeconds,
-        ),
-        name: widgetTaskTitle(task),
-        companyId: companyId,
-        entityId: task.id,
-      );
+  /// The signed-in user, whose own tasks (`isOwnTimer`) are announced.
+  String get _userId => _services.auth.session.value?.userId ?? '';
+
+  BudgetCheck _estimateCheck(
+    String companyId,
+    Task task,
+    Duration worked, {
+    required bool mine,
+  }) => BudgetCheck(
+    subject: BudgetSubject.taskEstimate(task.id),
+    kind: BudgetKind.taskEstimate,
+    figure: taskEstimateFigure(
+      worked: worked,
+      estimatedSeconds: task.estimatedSeconds,
+    ),
+    name: widgetTaskTitle(task),
+    companyId: companyId,
+    entityId: task.id,
+    mine: mine,
+  );
 
   List<BudgetCheck> _projectChecks(
     String companyId,
     ProjectBudgetInputs inputs,
-    DateTime now,
-  ) {
+    DateTime now, {
+    required String userId,
+  }) {
     final p = inputs.project;
+    // The whole project's figure, told only to someone with a task in it.
+    final mine = inputs.tasks.any((t) => isOwnTimer(t, userId));
     return [
       BudgetCheck(
         subject: BudgetSubject.projectHours(p.id),
@@ -172,6 +207,7 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
         companyId: companyId,
         entityId: p.id,
         currencyId: inputs.currencyId,
+        mine: mine,
       ),
       BudgetCheck(
         subject: BudgetSubject.projectAmount(p.id),
@@ -181,6 +217,7 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
         companyId: companyId,
         entityId: p.id,
         currencyId: inputs.currencyId,
+        mine: mine,
       ),
     ];
   }

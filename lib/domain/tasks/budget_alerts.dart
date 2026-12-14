@@ -14,7 +14,13 @@ class BudgetCheck {
     required this.companyId,
     required this.entityId,
     this.currencyId = '',
+    this.mine = true,
   });
+
+  /// Whether the user is told of a crossing: their own task (`isOwnTimer`),
+  /// or a project with one of theirs in it. Anyone else's is recorded
+  /// quietly, so it is not news later either.
+  final bool mine;
 
   /// The client's currency, for writing a money figure.
   final String currencyId;
@@ -48,7 +54,8 @@ class BudgetAlert {
 ///
 /// A budget seen for the first time is recorded without an alert: opening the
 /// app on an old overrun is not news. Only a crossing seen happen is. One
-/// alert per subject per call, the highest threshold crossed.
+/// alert per subject per call, the highest threshold crossed. A check that
+/// isn't [BudgetCheck.mine] is recorded and never announced.
 List<BudgetAlert> collectBudgetAlerts({
   required Iterable<BudgetCheck> checks,
   required BudgetAlertLedger ledger,
@@ -66,7 +73,7 @@ List<BudgetAlert> collectBudgetAlerts({
       continue;
     }
     final threshold = ledger.take(check.subject, check.figure, thresholds);
-    if (threshold == null) continue;
+    if (threshold == null || !check.mine) continue;
     final alert = BudgetAlert(check: check, threshold: threshold);
     if (check.kind == BudgetKind.taskEstimate) {
       alerts.add(alert);

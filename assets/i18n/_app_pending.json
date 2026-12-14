@@ -3775,7 +3775,7 @@
   "budget_alert_project_over": ":name is over budget",
   "time_tracking": "Time Tracking",
   "budget_alerts": "Budget alerts",
-  "budget_alerts_help": "Tell me when a task's estimate or a project's budget is nearly used, while I log time on this device.",
+  "budget_alerts_help": "Tell me when one of my tasks nears its estimate, or a project I have tasks in nears its budget.",
   "budget_alerts_alert_me": "Alert me",
   "budget_alerts_alert_me_help": "A message in the app, as a threshold is crossed.",
   "budget_alerts_at": "Alert at",
