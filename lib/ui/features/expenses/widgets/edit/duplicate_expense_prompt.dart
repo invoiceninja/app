@@ -101,6 +101,7 @@ class DuplicateExpensePrompt extends StatelessWidget {
                       children: [
                         Semantics(
                           header: true,
+                          headingLevel: 2,
                           child: Text(
                             title,
                             style: TextStyle(
