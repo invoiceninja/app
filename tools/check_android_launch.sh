@@ -82,6 +82,21 @@ trap cleanup EXIT
 sh_() { { adb shell "$@" 2>&1 || true; } | tr -d '\r'; }
 pid_now() { { adb shell pidof "$pkg" 2>/dev/null || true; } | tr -d '\r' | awk '{print $1}'; }
 lines() { wc -l <"$log" | tr -d ' '; }
+# Force-stops the app so the next step meets a cold process. A job the system
+# had already dispatched (Google's datatransport JobInfoSchedulerService, seen
+# on API 36 at 0.2 s) can start the package again just after a force-stop, so
+# it is stopped again, named in a warning; three tries, then a real failure.
+stop_cold() {
+  local try why
+  for try in 1 2 3; do
+    sh_ am force-stop "$pkg" >/dev/null
+    sleep 1
+    [ -z "$(pid_now)" ] && return 0
+    [ "$try" = 3 ] && fail "$1: force-stop: the process is still there after 3 tries"
+    why="$({ grep -E "Start proc [0-9]+:$pkg_re/" "$log" || true; } | tail -1 | sed 's/.* for //')"
+    warn "$1: force-stop: the process came back (${why:-no Start proc line}), stopping it again"
+  done
+}
 since() { tail -n "+$(($1 + 1))" "$log"; }
 # Whether the log since line $1 has a line matching $2. No grep -q on a pipe:
 # under pipefail its early exit fails the writer, and the answer with it.
@@ -336,18 +351,7 @@ if ! has TimerActionReceiver; then
 elif [ "$rooted" != 1 ]; then
   warn "skipped the Stop broadcast and the drain: no adb root, and they are not exported"
 else
-  # A job the system had already dispatched (Google's datatransport
-  # JobInfoSchedulerService, seen on API 36 at 0.2 s) can start the package
-  # again just after a force-stop; stop it again, so the Stop below still
-  # meets a cold process. Three tries, then it is a real failure.
-  for try in 1 2 3; do
-    sh_ am force-stop "$pkg" >/dev/null
-    sleep 1
-    [ -z "$(pid_now)" ] && break
-    [ "$try" = 3 ] && fail "force-stop: the process is still there after 3 tries"
-    why="$({ grep -E "Start proc [0-9]+:$pkg_re/" "$log" || true; } | tail -1 | sed 's/.* for //')"
-    warn "force-stop: the process came back (${why:-no Start proc line}), stopping it again"
-  done
+  stop_cold "the Stop broadcast"
 
   # The Stop button's own broadcast (TimerActionReceiver.stop), for no timer:
   # nothing is queued, so it starts no drain. -f 32 reaches a stopped package.
@@ -411,9 +415,7 @@ else
   # Sends the update broadcast to a stopped app; fails on a crash, on UI, or on
   # an engine.
   boot_reschedule() {
-    sh_ am force-stop "$pkg" >/dev/null
-    sleep 1
-    [ -z "$(pid_now)" ] || fail "$1: force-stop: the process is still there"
+    stop_cold "$1"
     local mark said
     mark="$(lines)"
     said="$(sh_ "am broadcast -f 32 -n $boot_receiver -a android.intent.action.MY_PACKAGE_REPLACED")"
