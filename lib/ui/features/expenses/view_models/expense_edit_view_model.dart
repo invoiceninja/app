@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
 import 'package:decimal/decimal.dart';
@@ -46,6 +47,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     Future<ReceiptFillContext> Function()? receiptFillContext,
     Future<String?> Function(String vendorId)? categoryForVendor,
     DuplicateLookup? duplicateLookup,
+    Future<Uint8List> Function(String documentId)? downloadDocument,
     void Function(Iterable<String> fingerprints, String expenseId)?
     recordFingerprints,
     Stream<ExpenseBankOrigin?>? bankOrigin,
@@ -53,7 +55,8 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
        _duplicateLookup = existing == null ? duplicateLookup : null,
        _recordFingerprints = recordFingerprints,
        _categoryForVendor = categoryForVendor,
-       _receiptScanner = existing == null ? receiptScanner : null,
+       _receiptScanner = receiptScanner,
+       _downloadDocument = downloadDocument,
        _receiptFillContext = receiptFillContext,
        super(
          initialDraft: cloneFrom ?? existing ?? emptyExpense(),
@@ -433,10 +436,14 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// What the strip above the form says, if anything. Gone once the form
   /// can no longer take a receipt (saved, or the record already exists).
   ReceiptBannerState get receiptBannerState {
-    if (!acceptsDocuments) return ReceiptBannerState.none;
+    if (!_receiptUiLive) return ReceiptBannerState.none;
+    if (_downloadingDocument != null) return ReceiptBannerState.downloading;
     if (_readingSource != null) return ReceiptBannerState.reading;
     if (_receiptFailed) return ReceiptBannerState.failed;
     final last = _reads.lastOrNull;
+    if (last == null && unreadSavedReceipt != null) {
+      return ReceiptBannerState.unread;
+    }
     if (!_receiptBannerVisible || last == null) return ReceiptBannerState.none;
     return last.filled.isEmpty
         ? ReceiptBannerState.vendorOnly
@@ -459,7 +466,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// The receipt's vendor line when it matched none of the company's
   /// vendors — offered as a create at the vendor field until one is picked.
   String? get unmatchedReceiptVendor {
-    if (!acceptsDocuments) return null;
+    if (!_receiptUiLive) return null;
     final read = _reads.lastOrNull?.read;
     final name = read?.scan.vendorName;
     if (name == null || read?.vendorId != null) return null;
@@ -469,7 +476,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// "From receipt" on [field] while it still holds what the read put there
   /// (or the user is still in it), with how sure the read was.
   ReceiptConfidence? receiptMarker(ReceiptFillField field) {
-    if (!acceptsDocuments) return null;
+    if (!_receiptUiLive) return null;
     final read = _reads.lastWhereOrNull((r) => r.filled.containsKey(field));
     if (read == null) return null;
     final confidence = read.filled[field];
@@ -501,7 +508,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// check, offered under the taxes with Use — while the form can still
   /// take one.
   List<OfferedReceiptTax> get receiptOfferedTaxes {
-    if (!acceptsDocuments || isReadingReceipt) return const [];
+    if (!_receiptUiLive || isReadingReceipt) return const [];
     final r = _reads.lastOrNull;
     if (r == null || r.offered.isEmpty || _freeTaxSlot(r) == null) {
       return const [];
@@ -672,11 +679,139 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     }
   }
 
+  // ── Reading a saved expense's receipt ──────────────────────────────
+
+  final Future<Uint8List> Function(String documentId)? _downloadDocument;
+
+  /// The saved document being fetched to read, for the strip.
+  Document? _downloadingDocument;
+
+  /// The saved documents read on this form, by id, and the bytes each was
+  /// read from.
+  final Map<String, UploadSource> _savedReads = {};
+  bool _unreadDismissed = false;
+
+  /// The date a saved expense's receipt printed, when it isn't the date the
+  /// expense holds: offered under the date with Use, never filled — the
+  /// expense's own date was set by a person or the mailbox.
+  Date? _offeredDate;
+
+  bool get _receiptUiLive => isCreate ? acceptsDocuments : !isDisposed;
+
+  /// Whether this saved expense's own receipts can be read here: a device
+  /// with an engine and a way to fetch the file.
+  bool get canReadSavedReceipt =>
+      _receiptSupported &&
+      !isCreate &&
+      !isSaving &&
+      _downloadDocument != null &&
+      _readingSource == null &&
+      _downloadingDocument == null;
+
+  /// Whether [doc] looks like a receipt the engine reads (by its type or
+  /// name; the bytes decide once fetched).
+  static bool isReadableDocument(Document doc) {
+    final t = '${doc.type} ${doc.name}'.toLowerCase();
+    return RegExp(r'\b(jpe?g|png|gif|webp|heic|heif|pdf)\b').hasMatch(t) ||
+        RegExp(
+          r'\.(jpe?g|png|gif|webp|heic|heif|pdf)$',
+        ).hasMatch(doc.name.toLowerCase());
+  }
+
+  /// The document being fetched, for its row.
+  Document? get downloadingDocument => _downloadingDocument;
+
+  bool savedReceiptWasRead(Document doc) => _savedReads.containsKey(doc.id);
+
+  /// The saved receipt the strip offers to read: on an expense with no
+  /// amount yet (one the mailbox made, say), the first readable file not
+  /// read here, until the user hides the offer.
+  Document? get unreadSavedReceipt {
+    if (_unreadDismissed || !canReadSavedReceipt || _reads.isNotEmpty) {
+      return null;
+    }
+    if (draft.amount != Decimal.zero) return null;
+    return draft.documents
+        .where((d) => isReadableDocument(d) && !savedReceiptWasRead(d))
+        .firstOrNull;
+  }
+
+  /// Close the offer to read an unread receipt.
+  void dismissUnreadReceipt() {
+    _unreadDismissed = true;
+    notifyListeners();
+  }
+
+  /// The receipt's date when it differs from the saved expense's (see
+  /// [_offeredDate]), while the field still holds what it held.
+  Date? get offeredReceiptDate => _receiptUiLive ? _offeredDate : null;
+
+  /// Takes the receipt's date: the date field, From receipt.
+  void useOfferedReceiptDate() {
+    final date = _offeredDate;
+    final r = _reads.lastOrNull;
+    if (date == null || r == null || isSaving) return;
+    _offeredDate = null;
+    var d = draft.copyWith(date: date);
+    if (_paymentDateFollowsDate && d.paymentDate != null) {
+      d = d.copyWith(paymentDate: date);
+    }
+    r.filled[ReceiptFillField.date] = ReceiptConfidence.sure;
+    r.after = r.after.copyWith(date: date, paymentDate: d.paymentDate);
+    updateDraft(d);
+  }
+
+  /// Fetch [doc] and read it into this saved expense's blank, untouched
+  /// fields. Needs a connection: the outbox keeps no copy of an uploaded
+  /// file. Nothing is saved until Save.
+  Future<void> readSavedReceipt(Document doc) async {
+    final scanner = _receiptScanner;
+    final download = _downloadDocument;
+    if (scanner == null || download == null || isCreate) return;
+    // The engine's answer first: it is what [canReadSavedReceipt] reads.
+    if (!await _engineReady(scanner) || !canReadSavedReceipt) return;
+    final generation = ++_receiptGeneration;
+    _downloadingDocument = doc;
+    _receiptFailed = false;
+    _receiptBannerVisible = false;
+    notifyListeners();
+    Uint8List bytes;
+    try {
+      bytes = await download(doc.id);
+    } catch (_) {
+      if (generation != _receiptGeneration || isDisposed) return;
+      _downloadingDocument = null;
+      _receiptFailed = true;
+      _savedReadOffline = true;
+      notifyListeners();
+      return;
+    }
+    if (generation != _receiptGeneration || isDisposed) return;
+    _downloadingDocument = null;
+    _savedReadOffline = false;
+    final source = BytesUploadSource(bytes, doc.name);
+    if (!await ReceiptScanner.isReadable(source)) {
+      if (generation != _receiptGeneration || isDisposed) return;
+      _receiptFailed = true;
+      notifyListeners();
+      return;
+    }
+    _savedReads[doc.id] = source;
+    await _read(source, saved: true);
+  }
+
+  /// The last fetch of a saved receipt failed, most likely offline.
+  bool _savedReadOffline = false;
+  bool get savedReceiptNeedsConnection =>
+      _savedReadOffline && receiptBannerState == ReceiptBannerState.failed;
+
   /// Read [source] and fill the form's blank, untouched fields from it.
-  Future<void> readReceipt(UploadSource source) async {
+  Future<void> readReceipt(UploadSource source) => _read(source, saved: false);
+
+  Future<void> _read(UploadSource source, {required bool saved}) async {
     final scanner = _receiptScanner;
     if (scanner == null || !await _engineReady(scanner)) return;
-    if (!canReadReceipt) return;
+    if (saved ? isCreate : !canReadReceipt) return;
     final generation = ++_receiptGeneration;
     final saves = _saveCount;
     _readingSource = source;
@@ -699,8 +834,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     // the record turned out to exist, the file was removed. Nothing lands.
     if (isSaving ||
         _saveCount != saves ||
-        !acceptsDocuments ||
-        !documents.contains(source)) {
+        (!saved && (!acceptsDocuments || !documents.contains(source)))) {
       notifyListeners();
       return;
     }
@@ -716,15 +850,18 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     final result = fillExpenseFromReceipt(
       draft: before,
       baseline: createBaseline,
-      prefilled: prefilled,
+      // A saved expense's date is never replaced: it is offered instead.
+      prefilled: saved || prefilled,
       read: read,
       ctx: ctx,
       paymentDateFollowsDate: _paymentDateFollowsDate,
       userChoseInclusive: _userTouchedInclusive,
       busy: _focused,
     );
+    final datePrinted = read.scan.date?.value;
     if (result.filled.isEmpty &&
         result.offeredTaxes.isEmpty &&
+        !(saved && datePrinted != null && datePrinted != before.date) &&
         _unmatchedVendorOf(read, before) == null) {
       _receiptFailed = true;
       notifyListeners();
@@ -745,6 +882,10 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       ),
     );
     _receiptBannerVisible = true;
+    final printed = read.scan.date?.value;
+    _offeredDate = saved && printed != null && printed != before.date
+        ? printed
+        : null;
     if (result.draft != before) {
       // Through updateDraft, not seedCreateDefault: what a receipt says is
       // the user's content, and makes the form dirty.
@@ -765,6 +906,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   void cancelReceiptRead() {
     _receiptGeneration++;
     _readingSource = null;
+    _downloadingDocument = null;
     notifyListeners();
   }
 
@@ -782,6 +924,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   void undoReceiptRead() {
     if (isSaving || _reads.isEmpty) return;
     final r = _reads.removeLast();
+    _offeredDate = null;
     final before = r.before;
     final after = r.after;
     var d = draft;
@@ -866,6 +1009,8 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     _reads.clear();
     _receiptBannerVisible = false;
     _receiptFailed = false;
+    _offeredDate = null;
+    _savedReads.clear();
   }
 
   @override
@@ -1356,6 +1501,9 @@ Expense emptyExpense() => Expense(
 /// What the strip above New Expense says about a receipt read.
 enum ReceiptBannerState {
   none,
+
+  /// A saved expense's receipt is being fetched to read.
+  downloading,
   reading,
 
   /// The read filled fields.
@@ -1366,6 +1514,10 @@ enum ReceiptBannerState {
 
   /// Nothing could be read.
   failed,
+
+  /// A saved expense with no amount has a receipt nobody read here:
+  /// offered.
+  unread,
 }
 
 /// One read that changed the form: what it filled, and the form either side

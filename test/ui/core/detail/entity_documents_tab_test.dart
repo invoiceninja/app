@@ -41,6 +41,7 @@ Future<void> _pump(
   Future<void> Function(Document)? onToggleVisibility,
   Future<void> Function(Document, String)? onRename,
   Services? services,
+  Widget? Function(Document)? rowAction,
 }) async {
   final app = MaterialApp(
     theme: buildInTheme(InTheme.light),
@@ -57,6 +58,7 @@ Future<void> _pump(
           onDelete: onDelete ?? (_) async {},
           onToggleVisibility: onToggleVisibility ?? (_) async {},
           onRename: onRename,
+          rowAction: rowAction,
         ),
       ),
     ),
@@ -306,6 +308,26 @@ void main() {
         expect(find.text('Set private'), findsNothing);
       },
     );
+  });
+
+  testWidgets('a row action sits on each row its builder returns one for', (
+    tester,
+  ) async {
+    final docs = [_docA, _docA.copyWith(id: 'd2', name: 'notes.txt')];
+    await _pump(
+      tester,
+      entityId: 'e1',
+      documents: docs,
+      rowAction: (d) => d.id == 'd2'
+          ? null
+          : IconButton(
+              key: ValueKey('act-${d.id}'),
+              onPressed: () {},
+              icon: const Icon(Icons.document_scanner_outlined),
+            ),
+    );
+    expect(find.byKey(const ValueKey('act-d1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('act-d2')), findsNothing);
   });
 }
 

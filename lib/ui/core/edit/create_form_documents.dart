@@ -8,6 +8,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/services/shared_intake_files.dart';
+import 'package:admin/data/models/domain/document.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
 import 'package:admin/l10n/localization.dart';
@@ -146,15 +147,26 @@ class FormDocumentsPanel extends StatelessWidget {
 /// [FormDocumentsPanel] in a Documents card — the shape on every card-based
 /// form.
 class FormDocumentsCard extends StatelessWidget {
-  const FormDocumentsCard({super.key, required this.vm, this.receipt});
+  const FormDocumentsCard({
+    super.key,
+    required this.vm,
+    this.receipt,
+    this.savedRowAction,
+  });
 
   final GenericEditViewModel<Object?> vm;
   final PendingDocumentReceiptReading? receipt;
 
+  /// An extra control on each of a saved record's files (see
+  /// [SavedRecordDocumentsPanel.rowAction]).
+  final Widget? Function(Document doc)? savedRowAction;
+
   @override
   Widget build(BuildContext context) => DashboardCardShell(
     title: context.tr('documents'),
-    child: FormDocumentsPanel(vm: vm, receipt: receipt),
+    child: vm.offersDocuments || savedRowAction == null
+        ? FormDocumentsPanel(vm: vm, receipt: receipt)
+        : SavedRecordDocumentsPanel(vm: vm, rowAction: savedRowAction),
   );
 }
 
@@ -168,9 +180,16 @@ class FormDocumentsCard extends StatelessWidget {
 /// (`GenericEditViewModel.watchSavedDocumentsLive`) and folds it into the
 /// draft, so the form's Save never writes back the list it opened with.
 class SavedRecordDocumentsPanel extends StatefulWidget {
-  const SavedRecordDocumentsPanel({super.key, required this.vm});
+  const SavedRecordDocumentsPanel({
+    super.key,
+    required this.vm,
+    this.rowAction,
+  });
 
   final GenericEditViewModel<Object?> vm;
+
+  /// An extra control on each file's row, before its menu.
+  final Widget? Function(Document doc)? rowAction;
 
   @override
   State<SavedRecordDocumentsPanel> createState() =>
@@ -225,6 +244,7 @@ class _SavedRecordDocumentsPanelState extends State<SavedRecordDocumentsPanel> {
             documents: vm.savedDocuments ?? const [],
             repo: repo,
             padded: false,
+            rowAction: widget.rowAction,
             // The company's date format, as on the record's own tab. The
             // edit screen already built it, so this is the cached one.
             formatter: _formatter(context, companyId),

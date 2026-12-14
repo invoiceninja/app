@@ -11,6 +11,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/document.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/services/expenses_api.dart';
@@ -223,6 +224,34 @@ void main() {
       await tester.pump();
       expect(find.textContaining('Totals match'), findsOneWidget);
     });
+  });
+
+  testWidgets('a saved expense with no amount offers its unread receipt', (
+    tester,
+  ) async {
+    final vm = ExpenseEditViewModel(
+      repo: repo,
+      companyId: 'co',
+      existing: emptyExpense().copyWith(
+        id: 'e1',
+        documents: const [Document(id: 'd1', name: 'r.pdf', type: 'pdf')],
+      ),
+      receiptScanner: _FakeScanner(),
+      downloadDocument: (_) async => Uint8List(0),
+      receiptFillContext: () async =>
+          ReceiptFillContext(receiptNote: (n) => 'Receipt #$n'),
+    );
+    addTearDown(vm.dispose);
+    await pump(tester, ReceiptReadBanner(vm: vm));
+    await tester.pump();
+    expect(
+      find.text("This expense has a receipt that hasn't been read"),
+      findsOneWidget,
+    );
+    expect(find.text('Read receipt'), findsOneWidget);
+    await tester.tap(find.text('Hide'));
+    await tester.pump();
+    expect(find.text('Read receipt'), findsNothing);
   });
 
   testWidgets('a read that found nothing says so', (tester) async {

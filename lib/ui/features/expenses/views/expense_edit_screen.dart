@@ -103,6 +103,8 @@ class ExpenseEditScreen extends StatelessWidget {
               .lastCategoryForVendor(companyId: companyId, vendorId: vendorId),
           // A likely duplicate is asked about, never blocked
           // (docs/expense-duplicates.md).
+          // Read receipt on a saved expense fetches its file first.
+          downloadDocument: services.documentsApi.download,
           duplicateLookup: (candidate, files, dismissed) async {
             final company = await services.company
                 .watchCompany(companyId)

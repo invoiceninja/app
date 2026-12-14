@@ -211,3 +211,57 @@ class ReceiptOfferedTaxes extends StatelessWidget {
     text: '${context.tr('receipt_totals_differ')}: ${parts.join(', ')}',
   );
 }
+
+/// A saved expense's receipt printed another date: "On receipt: 10 Dec
+/// 2026 · Use", never filled over the date the expense holds.
+class ReceiptOfferedDate extends StatelessWidget {
+  const ReceiptOfferedDate({super.key, required this.vm});
+  final ExpenseEditViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final date = vm.offeredReceiptDate;
+    if (date == null) return const SizedBox.shrink();
+    final tokens = context.inTheme;
+    final formatter = context.read<Services>().formatterIfReady(vm.companyId);
+    final shown = formatter?.date(date.toIso()) ?? date.toIso();
+    final label = context.tr('receipt_on_receipt_date', {'date': shown});
+    final touch = Env.isTouchPrimary;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            Icon(Icons.warning_amber_rounded, size: 13, color: tokens.warning),
+            const SizedBox(width: 4),
+            Text(label, style: TextStyle(color: tokens.warning, fontSize: 12)),
+            const SizedBox(width: 4),
+            Semantics(
+              label: context.tr('receipt_use_tax', {'tax': label}),
+              excludeSemantics: true,
+              button: true,
+              child: TextButton(
+                style: TextButton.styleFrom(
+                  minimumSize: Size(touch ? 44 : 32, touch ? 44 : 28),
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  tapTargetSize: touch
+                      ? MaterialTapTargetSize.padded
+                      : MaterialTapTargetSize.shrinkWrap,
+                  textStyle: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                onPressed: vm.isSaving ? null : vm.useOfferedReceiptDate,
+                child: Text(context.tr('receipt_use')),
+              ),
+            ),
+          ],
+        ),
+        ReceiptCheckReasonLine(text: context.tr('receipt_offer_date')),
+      ],
+    );
+  }
+}

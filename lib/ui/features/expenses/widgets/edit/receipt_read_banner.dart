@@ -75,6 +75,8 @@ class _ReceiptReadBannerState extends State<ReceiptReadBanner>
     _announced = key;
     final message = switch (state) {
       ReceiptBannerState.reading => context.tr('reading_receipt'),
+      ReceiptBannerState.downloading => context.tr('receipt_getting'),
+      ReceiptBannerState.unread => context.tr('receipt_unread'),
       ReceiptBannerState.filled => [
         context.tr('receipt_filled'),
         for (final v in _values(context, vm)) '${v.label} ${v.value}',
@@ -122,11 +124,29 @@ class _ReceiptReadBannerState extends State<ReceiptReadBanner>
         );
         switch (state) {
           case ReceiptBannerState.reading:
-            title = context.tr('reading_receipt');
+          case ReceiptBannerState.downloading:
+            title = state == ReceiptBannerState.reading
+                ? context.tr('reading_receipt')
+                : context.tr('receipt_getting');
             actions.add(
               TextButton(
                 onPressed: vm.cancelReceiptRead,
                 child: Text(context.tr('cancel')),
+              ),
+            );
+          case ReceiptBannerState.unread:
+            title = context.tr('receipt_unread');
+            final doc = vm.unreadSavedReceipt;
+            actions.add(
+              TextButton(
+                onPressed: doc == null ? null : () => vm.readSavedReceipt(doc),
+                child: Text(context.tr('read_receipt')),
+              ),
+            );
+            actions.add(
+              TextButton(
+                onPressed: vm.dismissUnreadReceipt,
+                child: Text(context.tr('hide')),
               ),
             );
           case ReceiptBannerState.filled:
@@ -146,10 +166,14 @@ class _ReceiptReadBannerState extends State<ReceiptReadBanner>
             actions.add(hide());
           case ReceiptBannerState.failed:
           case ReceiptBannerState.none:
-            title = context.tr('receipt_not_readable');
+            title = vm.savedReceiptNeedsConnection
+                ? context.tr('receipt_needs_connection')
+                : context.tr('receipt_not_readable');
             actions.add(hide());
         }
-        final reading = state == ReceiptBannerState.reading;
+        final reading =
+            state == ReceiptBannerState.reading ||
+            state == ReceiptBannerState.downloading;
         final valueStyle = TextStyle(color: tokens.ink2, fontSize: 13);
 
         return Container(
@@ -220,6 +244,18 @@ class _ReceiptReadBannerState extends State<ReceiptReadBanner>
                 ),
               if (state == ReceiptBannerState.filled)
                 ?_arithmeticLine(context, vm),
+              // A saved expense: a read changes the form, not the record.
+              if (state == ReceiptBannerState.filled && !vm.isCreate)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: 26,
+                    bottom: 2,
+                  ),
+                  child: Text(
+                    context.tr('receipt_save_to_keep'),
+                    style: TextStyle(color: tokens.ink3, fontSize: 12.5),
+                  ),
+                ),
               // The bar holds the place the values line takes once the read
               // lands, so the strip barely moves.
               if (reading)
@@ -341,8 +377,10 @@ class ReceiptFieldMarker extends StatelessWidget {
   /// ones the read found and did not fill.
   static Widget? of(ExpenseEditViewModel vm, ReceiptFillField field) {
     final c = vm.receiptMarker(field);
-    final offers = field == vm.receiptOfferSlot
+    final Widget? offers = field == vm.receiptOfferSlot
         ? ReceiptOfferedTaxes(vm: vm)
+        : field == ReceiptFillField.date && vm.offeredReceiptDate != null
+        ? ReceiptOfferedDate(vm: vm)
         : null;
     if (c == null) return offers;
     return Builder(

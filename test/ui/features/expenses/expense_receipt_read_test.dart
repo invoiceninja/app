@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/document.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
@@ -473,6 +474,112 @@ void main() {
     addTearDown(form.dispose);
     await pumpEventQueue();
     expect(form.canReadReceipt, isFalse);
+  });
+
+  group('a saved expense', () {
+    final jpeg = Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0, 0, 0, 0, 0, 0]);
+    const receipt = Document(id: 'd1', name: 'Invoice_88412.jpg', type: 'jpeg');
+    final mailboxExpense = emptyExpense().copyWith(
+      id: 'e1',
+      date: const Date(2026, 12, 14),
+      privateNotes: 'From billing@adobe.com',
+      documents: const [receipt],
+    );
+
+    ExpenseEditViewModel savedForm(
+      _FakeScanner scanner, {
+      Future<Uint8List> Function(String id)? download,
+    }) {
+      final v = ExpenseEditViewModel(
+        repo: repo,
+        companyId: 'co',
+        existing: mailboxExpense,
+        receiptScanner: scanner,
+        downloadDocument: download ?? (_) async => jpeg,
+        receiptFillContext: () async =>
+            ReceiptFillContext(receiptNote: (n) => 'Receipt #$n'),
+      );
+      addTearDown(v.dispose);
+      return v;
+    }
+
+    final adobe = ReceiptRead(
+      scan: ReceiptScan(
+        total: ReceiptField(Decimal.parse('59.99'), ReceiptConfidence.sure),
+        date: const ReceiptField(Date(2026, 12, 10), ReceiptConfidence.sure),
+      ),
+      vendorId: 'adobe',
+    );
+
+    test('offers its unread receipt while it has no amount', () async {
+      final form = savedForm(_FakeScanner());
+      await form.autoReadReceipt(const []); // lets the engine answer
+      expect(form.unreadSavedReceipt, receipt);
+      expect(form.receiptBannerState, ReceiptBannerState.unread);
+      form.dismissUnreadReceipt();
+      expect(form.unreadSavedReceipt, isNull);
+    });
+
+    test('fetches and reads it into blank fields, keeps the date it holds '
+        'and offers the printed one', () async {
+      final scanner = _FakeScanner();
+      final form = savedForm(scanner);
+      final reading = form.readSavedReceipt(receipt);
+      await pumpEventQueue();
+      expect(form.isReadingReceipt, isTrue);
+      scanner.finish(adobe);
+      await reading;
+
+      expect(form.draft.amount, Decimal.parse('59.99'));
+      expect(form.draft.vendorId, 'adobe');
+      expect(form.draft.date, const Date(2026, 12, 14));
+      expect(form.offeredReceiptDate, const Date(2026, 12, 10));
+      expect(form.receiptMarker(ReceiptFillField.amount), isNotNull);
+      expect(form.savedReceiptWasRead(receipt), isTrue);
+      expect(form.isDirty, isTrue, reason: 'nothing saved until Save');
+
+      form.useOfferedReceiptDate();
+      expect(form.draft.date, const Date(2026, 12, 10));
+      expect(form.offeredReceiptDate, isNull);
+      expect(form.receiptMarker(ReceiptFillField.date), ReceiptConfidence.sure);
+
+      form.undoReceiptRead();
+      expect(form.draft.amount, Decimal.zero);
+      expect(form.draft.date, const Date(2026, 12, 14));
+    });
+
+    test('a fetch that fails says it needs a connection', () async {
+      final form = savedForm(
+        _FakeScanner(),
+        download: (_) async => throw Exception('offline'),
+      );
+      await form.readSavedReceipt(receipt);
+      expect(form.receiptBannerState, ReceiptBannerState.failed);
+      expect(form.savedReceiptNeedsConnection, isTrue);
+    });
+
+    test('a value the expense already holds is never replaced', () async {
+      final scanner = _FakeScanner();
+      final v = ExpenseEditViewModel(
+        repo: repo,
+        companyId: 'co',
+        existing: mailboxExpense.copyWith(
+          amount: Decimal.parse('60'),
+          vendorId: 'other',
+        ),
+        receiptScanner: scanner,
+        downloadDocument: (_) async => jpeg,
+        receiptFillContext: () async =>
+            ReceiptFillContext(receiptNote: (n) => 'Receipt #$n'),
+      );
+      addTearDown(v.dispose);
+      final reading = v.readSavedReceipt(receipt);
+      await pumpEventQueue();
+      scanner.finish(adobe);
+      await reading;
+      expect(v.draft.amount, Decimal.parse('60'));
+      expect(v.draft.vendorId, 'other');
+    });
   });
 }
 

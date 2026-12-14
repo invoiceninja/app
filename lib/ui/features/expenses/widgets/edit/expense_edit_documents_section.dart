@@ -1,6 +1,9 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/document.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/edit/create_form_documents.dart';
 import 'package:admin/ui/core/widgets/attachments_plan_gate.dart';
@@ -25,9 +28,18 @@ class ExpenseEditDocumentsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // A saved expense's own documents (invoiceninja/app#205): no receipt
-    // reading there — its fields were filled when it was made.
-    if (!vm.offersDocuments) return FormDocumentsCard(vm: vm);
+    // A saved expense's own documents (invoiceninja/app#205), each readable
+    // one with Read receipt (docs/receipt-ocr.md).
+    if (!vm.offersDocuments) {
+      return FormDocumentsCard(
+        vm: vm,
+        savedRowAction: (doc) =>
+            ExpenseEditViewModel.isReadableDocument(doc) &&
+                (vm.canReadSavedReceipt || vm.downloadingDocument == doc)
+            ? ReadSavedReceiptButton(vm: vm, document: doc)
+            : null,
+      );
+    }
     final panel = CreateFormDocumentsPanel(
       vm: vm,
       receipt: (
@@ -105,6 +117,66 @@ class _SeparateReceipts extends StatelessWidget {
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Read receipt on a saved expense's file: an icon button with a tooltip
+/// (the row's name needs the width), disabled while offline — the file has
+/// to be fetched — or while another read runs.
+class ReadSavedReceiptButton extends StatelessWidget {
+  const ReadSavedReceiptButton({
+    super.key,
+    required this.vm,
+    required this.document,
+  });
+
+  final ExpenseEditViewModel vm;
+  final Document document;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final busy = vm.downloadingDocument == document;
+    final read = vm.savedReceiptWasRead(document);
+    Stream<bool>? online;
+    try {
+      online = context.read<Services>().connectivity.isOnlineStream;
+    } catch (_) {
+      online = null; // a widget test's fake Services
+    }
+    return StreamBuilder<bool>(
+      stream: online,
+      initialData: true,
+      builder: (context, snap) {
+        final isOnline = snap.data ?? true;
+        final enabled = isOnline && vm.canReadSavedReceipt && !read;
+        final tip = !isOnline
+            ? context.tr('receipt_needs_connection')
+            : read
+            ? context.tr('receipt_already_read')
+            : context.tr('read_receipt');
+        return IconButton(
+          tooltip: tip,
+          onPressed: enabled ? () => vm.readSavedReceipt(document) : null,
+          style: IconButton.styleFrom(
+            backgroundColor: enabled ? tokens.accentSoft : null,
+            foregroundColor: tokens.accentInk,
+          ),
+          icon: busy
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              : Icon(
+                  isOnline
+                      ? Icons.document_scanner_outlined
+                      : Icons.cloud_off_outlined,
+                  size: 20,
+                ),
+        );
+      },
     );
   }
 }

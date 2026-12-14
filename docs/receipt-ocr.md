@@ -113,7 +113,15 @@ Tests: `receipt_checks_test.dart`, `receipt_fill_test.dart` § arithmetic,
   HEIC not on Windows, which needs the Store's HEIF/HEVC extensions). Hidden once that file was
   read; back after Undo. Sized from the row's own width: the file size gives way below 420 px,
   and below 340 px the button is an icon with a `read_receipt` tooltip.
-- **Never** on an existing expense (out of scope), and nowhere without an engine.
+- **On a saved expense**: a Read receipt icon on each readable file of the Edit Expense
+  Documents card (`ReadSavedReceiptButton`, through `EntityDocumentsTab.rowAction`), and the
+  strip's offer, "This expense has a receipt that hasn't been read", while the expense has no
+  amount (a mailbox expense the server couldn't read). The file is fetched first
+  (`DocumentsApi.download`): the outbox keeps no copy, so it needs a connection, and offline the
+  icon is disabled and says so. The read fills only blank, untouched fields; the date the
+  expense holds is never replaced, and the receipt's own date is offered under it with Use. The
+  strip adds "Save to keep these values": nothing reaches the record until Save.
+- Nowhere without an engine.
 - **Said up front**: where the form can read one (`canReadReceipt`), the Documents card opens
   with one line — "We'll fill in the amount, date and tax from a receipt." (app-local
   `receipt_fill_hint`) — because nothing else tells a user the photo they attach fills the form.

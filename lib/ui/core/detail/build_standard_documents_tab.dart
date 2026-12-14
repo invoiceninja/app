@@ -67,6 +67,7 @@ EntityDocumentsTab entityDocumentsTabFor({
   Formatter? formatter,
   bool readOnly = false,
   bool padded = true,
+  Widget? Function(Document doc)? rowAction,
 }) {
   final owner = repo;
   final parentType = owner is BaseEntityRepository
@@ -86,6 +87,7 @@ EntityDocumentsTab entityDocumentsTabFor({
     formatter: formatter,
     readOnly: readOnly,
     padded: padded,
+    rowAction: rowAction,
     onUpload: (sources) async {
       for (final s in sources) {
         await repo.uploadDocument(

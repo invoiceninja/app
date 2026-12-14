@@ -684,6 +684,7 @@ the honest default.
 | Expense — Scan Receipt in the dashboard's create menu: camera, then New Expense with the photo attached (phone / tablet) | — | — | ✅ | | |
 | Expense — read a receipt photo or PDF into New Expense on the device (amount, date, tax, vendor match, currency; Undo; iOS, Android store builds, macOS, Windows) | — | — | ✅ | | |
 | Expense — receipt read cross-checked: subtotal + tax = total and each tax against its rate; a failing total flagged with the sums, a failing tax offered with Use instead of filled, every "check" with its reason | — | — | ✅ | | `docs/receipt-ocr.md` |
+| Expense — read a receipt on a saved expense (mailbox-created or older): Read receipt on each readable file of Edit Expense, offered when the amount is blank; fills only blank fields, offers the receipt's date | — | — | ✅ | | `docs/receipt-ocr.md` |
 | Expense — each value says where it came from: From receipt, From bank (amount, date, currency of the linked transaction), From rule (vendor, category the matching bank rule set), From history (the vendor's last category) | — | — | ✅ | | `docs/expense-value-sources.md` |
 | Expense — comments | ✅ | ✅ | ✅ | ✅ | |
 | Expense — activities | ✅ | ✅ | ✅ | ✅ | |

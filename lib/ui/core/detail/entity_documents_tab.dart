@@ -39,7 +39,12 @@ class EntityDocumentsTab extends StatefulWidget {
     this.readOnly = false,
     this.onRename,
     this.padded = true,
+    this.rowAction,
   });
+
+  /// An extra control on a file's row, before its ⋮ menu — New Expense's
+  /// Read receipt on a saved expense. Null for most records.
+  final Widget? Function(Document doc)? rowAction;
 
   /// Server id of the parent entity. When it starts with `tmp_`, only the
   /// "save first" banner renders — the entity has to round-trip to the
@@ -139,6 +144,7 @@ class _EntityDocumentsTabState extends State<EntityDocumentsTab> {
               onDelete: widget.onDelete,
               onToggleVisibility: widget.onToggleVisibility,
               onRename: widget.onRename == null ? null : _onRename,
+              rowAction: widget.rowAction,
             ),
           ],
         ],
@@ -217,8 +223,10 @@ class _DocumentList extends StatelessWidget {
     required this.onDelete,
     required this.onToggleVisibility,
     this.onRename,
+    this.rowAction,
   });
 
+  final Widget? Function(Document doc)? rowAction;
   final List<Document> documents;
   final Formatter? formatter;
   final bool readOnly;
@@ -250,6 +258,7 @@ class _DocumentList extends StatelessWidget {
                 onDelete: onDelete,
                 onToggleVisibility: onToggleVisibility,
                 onRename: onRename,
+                action: rowAction?.call(documents[i]),
               ),
             ],
           ],
@@ -258,6 +267,11 @@ class _DocumentList extends StatelessWidget {
     );
   }
 }
+
+/// [menu], with [action] before it when there is one.
+Widget _withAction(Widget? action, Widget menu) => action == null
+    ? menu
+    : Row(mainAxisSize: MainAxisSize.min, children: [action, menu]);
 
 class _DocumentRow extends StatelessWidget {
   const _DocumentRow({
@@ -270,9 +284,11 @@ class _DocumentRow extends StatelessWidget {
     required this.onDelete,
     required this.onToggleVisibility,
     this.onRename,
+    this.action,
   });
 
   final Document doc;
+  final Widget? action;
   final bool narrow;
   final Formatter? formatter;
   final bool readOnly;
@@ -353,13 +369,16 @@ class _DocumentRow extends StatelessWidget {
               // menu: a document that is there to be read must stay openable
               // and downloadable. Dropping the whole menu left the row with no
               // way to view it.
-              trailing: _ActionsMenu(
-                doc: doc,
-                onView: onView,
-                onDownload: onDownload,
-                onDelete: readOnly ? null : onDelete,
-                onToggleVisibility: readOnly ? null : onToggleVisibility,
-                onRename: readOnly ? null : onRename,
+              trailing: _withAction(
+                action,
+                _ActionsMenu(
+                  doc: doc,
+                  onView: onView,
+                  onDownload: onDownload,
+                  onDelete: readOnly ? null : onDelete,
+                  onToggleVisibility: readOnly ? null : onToggleVisibility,
+                  onRename: readOnly ? null : onRename,
+                ),
               ),
             )
           : _WideLayout(
@@ -373,13 +392,16 @@ class _DocumentRow extends StatelessWidget {
               // menu: a document that is there to be read must stay openable
               // and downloadable. Dropping the whole menu left the row with no
               // way to view it.
-              trailing: _ActionsMenu(
-                doc: doc,
-                onView: onView,
-                onDownload: onDownload,
-                onDelete: readOnly ? null : onDelete,
-                onToggleVisibility: readOnly ? null : onToggleVisibility,
-                onRename: readOnly ? null : onRename,
+              trailing: _withAction(
+                action,
+                _ActionsMenu(
+                  doc: doc,
+                  onView: onView,
+                  onDownload: onDownload,
+                  onDelete: readOnly ? null : onDelete,
+                  onToggleVisibility: readOnly ? null : onToggleVisibility,
+                  onRename: readOnly ? null : onRename,
+                ),
               ),
             ),
     );
