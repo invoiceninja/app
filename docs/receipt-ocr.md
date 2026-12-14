@@ -136,6 +136,18 @@ Tests: `receipt_checks_test.dart`, `receipt_fill_test.dart` § arithmetic,
   icon is disabled and says so. The read fills only blank, untouched fields; the date the
   expense holds is never replaced, and the receipt's own date is offered under it with Use. The
   strip adds "Save to keep these values": nothing reaches the record until Save.
+  - "Needs a connection" only for a fetch that never reached the server (`NetworkException`);
+    a refusal (a file deleted on the server, a 403) is an ordinary failed read.
+  - A file is "Already read" only once a read of it landed (`_AppliedReceiptRead
+    .savedDocumentId`), so a cancel, a read that found nothing or an Undo leaves it to try again.
+  - A Save tapped while the file downloads stops the read, as one tapped while the engine reads.
+  - Save on a form that stays open (After Saving: Edit Record) ends the read in
+    `adoptSavedRecord`: no strip, markers, Undo or date offer survive into the saved record.
+  - A read whose one finding is a different date shows no strip, only the date's offer, which
+    goes once the field holds that date.
+  - HEIC files get no button on Windows, where the engine can't read them.
+  - The connection stream is held per row in widget state; `isOnlineStream` is a new stream
+    and probe each time it is read, and the row rebuilds on every keystroke.
 - Nowhere without an engine.
 - **Said up front**: where the form can read one (`canReadReceipt`), the Documents card opens
   with one line — "We'll fill in the amount, date and tax from a receipt." (app-local

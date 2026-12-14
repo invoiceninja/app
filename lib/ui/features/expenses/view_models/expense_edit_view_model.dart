@@ -3,7 +3,8 @@ import 'dart:typed_data';
 
 import 'package:collection/collection.dart';
 import 'package:decimal/decimal.dart';
-import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, VoidCallback, defaultTargetPlatform, kIsWeb;
 
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/expense.dart';
@@ -11,6 +12,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
+import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/expense_value_sources.dart';
 import 'package:admin/domain/expenses/mileage.dart';
@@ -722,9 +724,6 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// The saved document being fetched to read, for the strip.
   Document? _downloadingDocument;
 
-  /// The saved documents read on this form, by id, and the bytes each was
-  /// read from.
-  final Map<String, UploadSource> _savedReads = {};
   bool _unreadDismissed = false;
 
   /// The date a saved expense's receipt printed, when it isn't the date the
@@ -746,18 +745,27 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
 
   /// Whether [doc] looks like a receipt the engine reads (by its type or
   /// name; the bytes decide once fetched).
+  /// HEIC only where the engine reads it (`ReceiptScanner.isReadable`: not
+  /// on Windows), or the button would offer a read that always fails.
   static bool isReadableDocument(Document doc) {
+    final heic = kIsWeb || defaultTargetPlatform != TargetPlatform.windows
+        ? '|heic|heif'
+        : '';
     final t = '${doc.type} ${doc.name}'.toLowerCase();
-    return RegExp(r'\b(jpe?g|png|gif|webp|heic|heif|pdf)\b').hasMatch(t) ||
+    return RegExp('\\b(jpe?g|png|gif|webp$heic|pdf)\\b').hasMatch(t) ||
         RegExp(
-          r'\.(jpe?g|png|gif|webp|heic|heif|pdf)$',
+          '\\.(jpe?g|png|gif|webp$heic|pdf)\$',
         ).hasMatch(doc.name.toLowerCase());
   }
 
   /// The document being fetched, for its row.
   Document? get downloadingDocument => _downloadingDocument;
 
-  bool savedReceiptWasRead(Document doc) => _savedReads.containsKey(doc.id);
+  /// Whether [doc] was read into this form: only a read that landed, and
+  /// not one undone since — a cancel, a read that found nothing or an Undo
+  /// leaves the file to try again.
+  bool savedReceiptWasRead(Document doc) =>
+      _reads.any((r) => r.savedDocumentId == doc.id);
 
   /// The saved receipt the strip offers to read: on an expense with no
   /// amount yet (one the mailbox made, say), the first readable file not
@@ -780,7 +788,8 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
 
   /// The receipt's date when it differs from the saved expense's (see
   /// [_offeredDate]), while the field still holds what it held.
-  Date? get offeredReceiptDate => _receiptUiLive ? _offeredDate : null;
+  Date? get offeredReceiptDate =>
+      _receiptUiLive && _offeredDate != draft.date ? _offeredDate : null;
 
   /// Takes the receipt's date: the date field, From receipt.
   void useOfferedReceiptDate() {
@@ -807,6 +816,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     // The engine's answer first: it is what [canReadSavedReceipt] reads.
     if (!await _engineReady(scanner) || !canReadSavedReceipt) return;
     final generation = ++_receiptGeneration;
+    // A Save tapped while the file downloads stops the read, as one tapped
+    // while the engine reads does.
+    final saves = _saveCount;
     _downloadingDocument = doc;
     _receiptFailed = false;
     _receiptBannerVisible = false;
@@ -814,11 +826,13 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     Uint8List bytes;
     try {
       bytes = await download(doc.id);
-    } catch (_) {
+    } catch (e) {
       if (generation != _receiptGeneration || isDisposed) return;
       _downloadingDocument = null;
       _receiptFailed = true;
-      _savedReadOffline = true;
+      // Only a fetch that never reached the server is "needs a connection";
+      // a refusal (a deleted file, a 403) is a read that failed.
+      _savedReadOffline = e is NetworkException;
       notifyListeners();
       return;
     }
@@ -832,8 +846,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       notifyListeners();
       return;
     }
-    _savedReads[doc.id] = source;
-    await _read(source, saved: true);
+    await _read(source, saved: true, savedDocumentId: doc.id, saves: saves);
   }
 
   /// The last fetch of a saved receipt failed, most likely offline.
@@ -844,12 +857,17 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// Read [source] and fill the form's blank, untouched fields from it.
   Future<void> readReceipt(UploadSource source) => _read(source, saved: false);
 
-  Future<void> _read(UploadSource source, {required bool saved}) async {
+  Future<void> _read(
+    UploadSource source, {
+    required bool saved,
+    String? savedDocumentId,
+    int? saves,
+  }) async {
     final scanner = _receiptScanner;
     if (scanner == null || !await _engineReady(scanner)) return;
     if (saved ? isCreate : !canReadReceipt) return;
     final generation = ++_receiptGeneration;
-    final saves = _saveCount;
+    saves ??= _saveCount;
     _readingSource = source;
     _receiptFailed = false;
     // The strip is about this read now, not the one before it.
@@ -915,9 +933,15 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         offered: result.offeredTaxes,
         arithmetic: result.arithmetic,
         taxTiers: ctx.enabledTaxTiers.clamp(0, 3),
+        savedDocumentId: savedDocumentId,
       ),
     );
-    _receiptBannerVisible = true;
+    // A saved read whose one finding is another date has nothing for the
+    // strip to say (no value, no Undo): the date's own offer says it.
+    _receiptBannerVisible =
+        result.filled.isNotEmpty ||
+        result.offeredTaxes.isNotEmpty ||
+        _unmatchedVendorOf(read, before) != null;
     final printed = read.scan.date?.value;
     _offeredDate = saved && printed != null && printed != before.date
         ? printed
@@ -1058,7 +1082,18 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     _receiptBannerVisible = false;
     _receiptFailed = false;
     _offeredDate = null;
-    _savedReads.clear();
+  }
+
+  /// After Save on a form that stays open (After Saving: Edit Record), the
+  /// read is history: its strip, markers, Undo and date offer go, as they
+  /// would on a reopened form.
+  @override
+  void adoptSavedRecord(Expense stored) {
+    _receiptGeneration++;
+    _readingSource = null;
+    _downloadingDocument = null;
+    _clearReceiptRead();
+    super.adoptSavedRecord(stored);
   }
 
   @override
@@ -1582,7 +1617,12 @@ class _AppliedReceiptRead {
     this.offered = const [],
     this.arithmetic,
     this.taxTiers = 0,
+    this.savedDocumentId,
   });
+
+  /// The saved document this read came from (Read receipt on a saved
+  /// expense), else null.
+  final String? savedDocumentId;
 
   final UploadSource source;
   final ReceiptRead read;

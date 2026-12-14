@@ -10,6 +10,7 @@ import 'package:admin/data/models/domain/document.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
+import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/expenses_api.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
@@ -651,11 +652,92 @@ void main() {
     test('a fetch that fails says it needs a connection', () async {
       final form = savedForm(
         _FakeScanner(),
-        download: (_) async => throw Exception('offline'),
+        download: (_) async => throw const NetworkException('offline'),
       );
       await form.readSavedReceipt(receipt);
       expect(form.receiptBannerState, ReceiptBannerState.failed);
       expect(form.savedReceiptNeedsConnection, isTrue);
+    });
+
+    test('a fetch the server refuses is a failed read, not "needs a '
+        'connection"', () async {
+      final form = savedForm(
+        _FakeScanner(),
+        download: (_) async => throw const ServerException(400, 'gone'),
+      );
+      await form.readSavedReceipt(receipt);
+      expect(form.receiptBannerState, ReceiptBannerState.failed);
+      expect(form.savedReceiptNeedsConnection, isFalse);
+    });
+
+    test('a file is "already read" only once a read landed, and again '
+        'readable after a cancel, an empty read or Undo', () async {
+      final scanner = _FakeScanner();
+      final form = savedForm(scanner);
+      var reading = form.readSavedReceipt(receipt);
+      await pumpEventQueue();
+      form.cancelReceiptRead();
+      scanner.finish(adobe);
+      await reading;
+      expect(form.savedReceiptWasRead(receipt), isFalse, reason: 'cancelled');
+
+      reading = form.readSavedReceipt(receipt);
+      await pumpEventQueue();
+      scanner.finish(null);
+      await reading;
+      expect(form.savedReceiptWasRead(receipt), isFalse, reason: 'empty');
+
+      reading = form.readSavedReceipt(receipt);
+      await pumpEventQueue();
+      scanner.finish(adobe);
+      await reading;
+      expect(form.savedReceiptWasRead(receipt), isTrue);
+      form.undoReceiptRead();
+      expect(form.savedReceiptWasRead(receipt), isFalse, reason: 'undone');
+    });
+
+    test('Save on a form that stays open ends the read', () async {
+      final scanner = _FakeScanner();
+      final form = savedForm(scanner);
+      final reading = form.readSavedReceipt(receipt);
+      await pumpEventQueue();
+      scanner.finish(adobe);
+      await reading;
+      expect(form.showsReceiptBanner, isTrue);
+      expect(form.offeredReceiptDate, isNotNull);
+
+      form.adoptSavedRecord(form.draft);
+      expect(form.showsReceiptBanner, isFalse);
+      expect(form.receiptMarker(ReceiptFillField.amount), isNull);
+      expect(form.offeredReceiptDate, isNull);
+      expect(form.lastReceiptRead, isNull, reason: 'nothing left to Undo');
+    });
+
+    test('the date offer goes once the field holds that date, and a read '
+        'whose only finding is the date shows no strip', () async {
+      final scanner = _FakeScanner();
+      final v = ExpenseEditViewModel(
+        repo: repo,
+        companyId: 'co',
+        existing: mailboxExpense.copyWith(
+          amount: Decimal.parse('59.99'),
+          vendorId: 'adobe',
+        ),
+        receiptScanner: scanner,
+        downloadDocument: (_) async => jpeg,
+        receiptFillContext: () async =>
+            ReceiptFillContext(receiptNote: (n) => 'Receipt #$n'),
+      );
+      addTearDown(v.dispose);
+      final reading = v.readSavedReceipt(receipt);
+      await pumpEventQueue();
+      scanner.finish(adobe);
+      await reading;
+      expect(v.offeredReceiptDate, const Date(2026, 12, 10));
+      expect(v.showsReceiptBanner, isFalse);
+
+      v.setDate(const Date(2026, 12, 10));
+      expect(v.offeredReceiptDate, isNull);
     });
 
     test('a value the expense already holds is never replaced', () async {

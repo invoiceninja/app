@@ -124,7 +124,7 @@ class _SeparateReceipts extends StatelessWidget {
 /// Read receipt on a saved expense's file: an icon button with a tooltip
 /// (the row's name needs the width), disabled while offline — the file has
 /// to be fetched — or while another read runs.
-class ReadSavedReceiptButton extends StatelessWidget {
+class ReadSavedReceiptButton extends StatefulWidget {
   const ReadSavedReceiptButton({
     super.key,
     required this.vm,
@@ -135,21 +135,37 @@ class ReadSavedReceiptButton extends StatelessWidget {
   final Document document;
 
   @override
+  State<ReadSavedReceiptButton> createState() => _ReadSavedReceiptButtonState();
+}
+
+class _ReadSavedReceiptButtonState extends State<ReadSavedReceiptButton> {
+  // Held for the row's life: `isOnlineStream` is a fresh stream (and a new
+  // probe) each time it is read, and the row rebuilds on every keystroke.
+  Stream<bool>? _online;
+  bool _lastOnline = true;
+
+  @override
+  void initState() {
+    super.initState();
+    try {
+      _online = context.read<Services>().connectivity.isOnlineStream;
+    } catch (_) {
+      _online = null; // a widget test's fake Services
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final vm = widget.vm;
+    final document = widget.document;
     final tokens = context.inTheme;
     final busy = vm.downloadingDocument == document;
     final read = vm.savedReceiptWasRead(document);
-    Stream<bool>? online;
-    try {
-      online = context.read<Services>().connectivity.isOnlineStream;
-    } catch (_) {
-      online = null; // a widget test's fake Services
-    }
     return StreamBuilder<bool>(
-      stream: online,
-      initialData: true,
+      stream: _online,
+      initialData: _lastOnline,
       builder: (context, snap) {
-        final isOnline = snap.data ?? true;
+        final isOnline = _lastOnline = snap.data ?? true;
         final enabled = isOnline && vm.canReadSavedReceipt && !read;
         final tip = !isOnline
             ? context.tr('receipt_needs_connection')
