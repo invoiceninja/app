@@ -611,7 +611,7 @@ the honest default.
 | Vendor — currency / language / classification / tax-exempt / routing id | ✅ | ✅ | ✅ | ✅ | |
 | Vendor — custom fields | ✅ | ✅ | ✅ | ✅ | |
 | Vendor — view vendor expenses / POs / recurring expenses | ✅ | ✅ | ✅ | ✅ | |
-| Vendor — archive / restore / delete / purge | ✅ | ✅ | ✅ | ✅ | |
+| Vendor — archive / restore / delete | ✅ | ✅ | ✅ | ✅ | No app purges a vendor: the server has no vendor purge route (only clients, users and companies have one) |
 | Vendor — bulk actions | ✅ | ✅ | ✅ | ✅ | |
 | Vendor — import (CSV) | ✅ | 🟡 | ✅ | ✅ | |
 | Vendor — tags (attach via picker, list `tag_ids` filter + column, detail chips) | ✅ | — | ✅ | | |
