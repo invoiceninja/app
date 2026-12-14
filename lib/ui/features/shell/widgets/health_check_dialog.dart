@@ -4,14 +4,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/api/health_check_api_model.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
-
-const String _kDocsUrl = 'https://invoiceninja.github.io/docs';
 
 enum _HealthCheckLevel { info, warning }
 
@@ -192,13 +191,13 @@ class _HealthCheckBody extends StatelessWidget {
           title: context.tr('invalid_file_permissions'),
           isValid: false,
           subtitle: response.filePermissions,
-          url: '$_kDocsUrl/self-host-installation/#file-permissions',
+          url: DocsLinks.selfHostFilePermissions,
         ),
       if (!isDocker && !response.envWritable)
         _HealthListTile(
           title: context.tr('env_not_writable'),
           isValid: false,
-          url: '$_kDocsUrl/self-host-installation/#file-permissions',
+          url: DocsLinks.selfHostFilePermissions,
         ),
       if (!response.execEnabled)
         _HealthListTile(
@@ -236,14 +235,14 @@ class _HealthCheckBody extends StatelessWidget {
           title: context.tr('queue_not_enabled'),
           subtitle: context.tr('queue_not_enabled_help'),
           level: _HealthCheckLevel.info,
-          url: '$_kDocsUrl/self-host-installation/#final-setup-steps',
+          url: DocsLinks.selfHostFinalSetupSteps,
         ),
       if (!response.pdfEngine.toLowerCase().startsWith('snappdf'))
         _HealthListTile(
           title: context.tr('snappdf_not_enabled'),
           subtitle: context.tr('snappdf_not_enabled_help'),
           level: _HealthCheckLevel.info,
-          url: '$_kDocsUrl/self-host-troubleshooting/#pdf-conversion-issues',
+          url: DocsLinks.selfHostPdfConversion,
         ),
       if (response.trailingSlash)
         _HealthListTile(
@@ -256,7 +255,7 @@ class _HealthCheckBody extends StatelessWidget {
           title: context.tr('exchange_rate_not_configured'),
           subtitle: context.tr('exchange_rate_not_configured_help'),
           level: _HealthCheckLevel.info,
-          url: '$_kDocsUrl/self-host-installation/#currency-conversion',
+          url: DocsLinks.selfHostCurrencyConversion,
         ),
     ];
 

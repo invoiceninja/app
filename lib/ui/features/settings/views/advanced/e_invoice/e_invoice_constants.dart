@@ -15,6 +15,7 @@ library;
 
 // ignore_for_file: constant_identifier_names
 
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/domain/upgrade/billing_host.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
 
@@ -140,12 +141,6 @@ const String kFranceCountryId = '250';
 const String kFranceReportingTenDay = 'ten_day';
 const String kFranceReportingMonthly = 'monthly';
 
-/// External help URL for the e-invoicing docs. Rendered as a `LinkText` at
-/// the top of the body so users can find background on the field set without
-/// leaving the page.
-const String kEInvoiceHelpUrl =
-    'https://invoiceninja.github.io/docs/user-guide/einvoicing';
-
 /// Hosted-billing purchase links for PEPPOL credit packs. Verbatim from React
 /// `peppol/Onboarding.tsx:341,353` (the `BuyCredits` step). Surfaced by
 /// [PeppolBuyCreditsLinks] on the onboarding + preferences cards; hosted-only
@@ -161,7 +156,7 @@ const String kPeppolBuy1000Url =
 /// the VERIFACTU info card.
 Future<void> launchEInvoiceHelpUrl() async {
   // Silent — failing to open a help link is non-blocking.
-  await launchExternalUri(Uri.parse(kEInvoiceHelpUrl));
+  await launchExternalUri(Uri.parse(DocsLinks.eInvoicing));
 }
 
 /// Country ids (`company.settings.country_id`) supported by the PEPPOL

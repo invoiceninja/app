@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/static_template.dart';
@@ -60,8 +61,6 @@ const kTemplatesRemindersSearchKeys = <String>[
 ];
 
 const double _kPreviewBreakpoint = 1100;
-const String _kDocsUrl =
-    'https://invoiceninja.github.io/en/advanced-settings/#templates_and_reminders';
 
 class TemplatesRemindersBody extends StatefulWidget {
   const TemplatesRemindersBody({super.key});
@@ -460,7 +459,8 @@ class _ViewDocsButton extends StatelessWidget {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: OutlinedButton.icon(
-        onPressed: () => unawaited(launchUrl(Uri.parse(_kDocsUrl))),
+        onPressed: () =>
+            unawaited(launchUrl(Uri.parse(DocsLinks.templatesAndReminders))),
         icon: const Icon(Icons.open_in_new, size: 16),
         label: Text(context.tr('view_docs')),
         style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),

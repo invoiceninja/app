@@ -5,6 +5,7 @@ import 'package:flutter/semantics.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/serving_server.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
@@ -813,7 +814,7 @@ class _HostedLinks extends StatelessWidget {
     );
     final docs = TextButton.icon(
       key: const ValueKey('login_documentation'),
-      onPressed: () => openExternalUrl(context, kDocsUrl),
+      onPressed: () => openExternalUrl(context, DocsLinks.home),
       icon: const Icon(Icons.menu_book_outlined, size: 16),
       label: Text(context.tr('documentation')),
     );

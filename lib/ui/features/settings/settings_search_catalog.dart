@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 export 'package:admin/domain/plan_gate.dart'
     show kProGatedSettings, kEnterpriseGatedSettings;
 
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/menu_bar/menu_bar_timer_host.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
@@ -104,9 +105,6 @@ import 'package:admin/app/version.dart';
 // field and forgetting to update keys now requires editing the same file. A
 // few tabs whose screens never grew a list keep their keys inline below.
 
-/// The public user guide.
-const String kDocsBaseUrl = 'https://invoiceninja.github.io/docs';
-
 /// The docs URL of the settings section titled [titleKey], or null. Keyed on
 /// the title because that is what every settings page hands its scaffold; a
 /// drill-in page (a user's edit screen) carries its own title and so gets no
@@ -147,14 +145,15 @@ class SettingsSectionDef {
     this.docsPath,
   });
 
-  /// This section's page in the public user guide, relative to [kDocsBaseUrl]
+  /// This section's page in the public user guide, under the guide's `docs/`
   /// (`user-guide/basic-settings#company_details`) — React's settings "Learn
   /// more" map (invoiceninja/ui#3391). Every path and anchor was checked
   /// against the live site; `settings_docs_links_test` pins the shape.
   final String? docsPath;
 
   /// The full docs URL, or null when the section has none.
-  String? get docsUrl => docsPath == null ? null : '$kDocsBaseUrl/$docsPath';
+  String? get docsUrl =>
+      docsPath == null ? null : docsPageUrl('docs/$docsPath');
 
   /// Stable identifier; matches the leading path segment after `/settings/`.
   final String slug;

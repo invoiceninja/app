@@ -8,10 +8,6 @@ import 'package:admin/app/env.dart';
 /// External URLs the login screen needs.
 const String kStatusUrl = 'https://status.invoiceninja.com';
 
-/// The documentation site's root — React's login links here too. Not
-/// `…/docs`: that base 404s.
-const String kDocsUrl = 'https://invoiceninja.github.io';
-
 /// Hosted React, "Invoice Ninja Web" on the invoicing.co landing page
 /// (docs/web-deploy.md § Going live).
 const String kHostedReactUrl = 'https://app.invoicing.co';

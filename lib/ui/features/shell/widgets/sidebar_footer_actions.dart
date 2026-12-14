@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
@@ -15,7 +16,6 @@ import 'package:admin/ui/core/utils/router_state.dart';
 
 /// The support forum — also offered by the command palette's Help hits.
 const String kSupportForumUrl = 'https://forum.invoiceninja.com';
-const String _kDocsBaseUrl = 'https://invoiceninja.github.io/en';
 
 /// Bottom row pinned to the sidebar: Contact Us, Support Forum, User Guide,
 /// About, a theme switcher — and, on the wide layout, the collapse toggle
@@ -323,21 +323,21 @@ class _CollapseToggleButton extends StatelessWidget {
 /// table can be unit-tested without pumping a widget tree; the command
 /// palette's User Guide hit uses it too.
 String userGuideUrl(String location) {
-  if (location.startsWith('/clients')) return '$_kDocsBaseUrl/clients';
-  if (location.startsWith('/dashboard')) return '$_kDocsBaseUrl/user-guide';
+  if (location.startsWith('/clients')) return docsPageUrl('en/clients');
+  if (location.startsWith('/dashboard')) return docsPageUrl('en/user-guide');
   if (location.startsWith('/settings/company_details')) {
-    return '$_kDocsBaseUrl/basic-settings';
+    return docsPageUrl('en/basic-settings');
   }
   if (location.startsWith('/settings')) {
-    return '$_kDocsBaseUrl/advanced-settings';
+    return docsPageUrl('en/advanced-settings');
   }
-  // The docs site has no page at the bare `/en` base — it 404s. Every route
+  // The docs site has no page at the bare `en/` base — it 404s. Every route
   // without a specific mapping (Invoices, Products, Tasks, Reports, …) reaches
   // this line, so returning the base sent most of the app to a "page not
   // found". `/user-guide` is the docs landing page and is what Dashboard
   // already uses. Found while fixing issue #12: once the Android launch bug was
   // fixed, this was the next thing standing between the button and a useful page.
-  return '$_kDocsBaseUrl/user-guide';
+  return docsPageUrl('en/user-guide');
 }
 
 Future<void> _openExternal(BuildContext context, String url) async {

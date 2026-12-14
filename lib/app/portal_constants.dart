@@ -13,12 +13,6 @@ const kClientPortalModeSubdomain = 'subdomain';
 /// self-hosted.
 const kClientPortalModeDomain = 'domain';
 
-/// Docs URL surfaced by the "View Docs" button on the Settings tab when the
-/// account is on enterprise + hosted + domain mode. Mirrors admin-portal
-/// `kDocsCustomDomainUrl`.
-const kDocsCustomDomainUrl =
-    'https://invoiceninja.github.io/docs/hosted/hosted-custom-domain';
-
 /// Twenty registration-form fields the Client Portal Registration tab exposes
 /// as a hide/optional/require matrix. Order matches React `Registration.tsx`
 /// — first/last name, contact, address, custom, public notes, VAT. Key

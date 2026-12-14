@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/portal_constants.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
@@ -347,5 +348,5 @@ class _PortalConfigurationSectionState
 
 Future<void> _openDocs(BuildContext context) async {
   /* best-effort link — nothing to say if it doesn't open */
-  await launchExternalUri(Uri.parse(kDocsCustomDomainUrl));
+  await launchExternalUri(Uri.parse(DocsLinks.hostedCustomDomain));
 }

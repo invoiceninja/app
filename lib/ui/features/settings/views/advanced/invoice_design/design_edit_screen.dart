@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
@@ -29,9 +30,6 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// sit side-by-side; below it the editor is full-width and the preview is a
 /// "Preview" button → full-screen modal. Matches General Settings.
 const double _kSplitBreakpoint = 1024;
-
-const String _kTemplateDocsUrl =
-    'https://invoiceninja.github.io/docs/advanced-topics/templates';
 
 /// One editable template section. Ordered to match the editor tabs.
 enum _Section {
@@ -526,7 +524,8 @@ class _TemplateToggle extends StatelessWidget {
         secondary: IconButton(
           tooltip: context.tr('view_docs'),
           icon: const Icon(Icons.help_outline, size: 18),
-          onPressed: () => unawaited(launchUrl(Uri.parse(_kTemplateDocsUrl))),
+          onPressed: () =>
+              unawaited(launchUrl(Uri.parse(DocsLinks.designTemplates))),
         ),
       ),
     );

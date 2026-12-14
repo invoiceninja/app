@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
@@ -27,11 +28,8 @@ const kAccountManagementIntegrationsSearchKeys = <String>[
   'chrome_extension',
 ];
 
-/// External URLs the Integrations tab opens. Matched against admin-portal's
-/// `kApiDocsUrl` / `kZapierUrl` so the docs target stays consistent across
-/// clients.
-const String _kApiDocsUrl =
-    'https://invoiceninja.github.io/docs/api-reference/invoice-ninja-api-reference/';
+/// The Zapier listing the Integrations tab opens, matching admin-portal's
+/// `kZapierUrl`. The API docs link is [DocsLinks.apiReference].
 const String _kZapierUrl = 'https://zapier.com/apps/invoice-ninja/integrations';
 
 /// Account Management → Integrations. A pure hub of link tiles — API Tokens /
@@ -156,7 +154,7 @@ class AccountManagementIntegrationsScreen extends StatelessWidget {
           child: Align(
             alignment: AlignmentDirectional.centerStart,
             child: OutlinedButton.icon(
-              onPressed: () => _openExternal(context, _kApiDocsUrl),
+              onPressed: () => _openExternal(context, DocsLinks.apiReference),
               icon: const Icon(Icons.open_in_new, size: 16),
               label: Text(context.tr('api_docs')),
               style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
