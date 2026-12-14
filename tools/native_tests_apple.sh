@@ -30,11 +30,33 @@ for runtime in ios:
 sys.exit("no available iPhone simulator")
 ')"
     echo "iOS Simulator: $udid"
-    xcodebuild test \
-      -scheme HomeWidgetsTests \
-      -destination "id=$udid" \
-      -derivedDataPath .build/xcode \
-      CODE_SIGNING_ALLOWED=NO
+    # Booted and settled first, and one more try on a rebooted device when the
+    # Simulator never ran the tests ("The test runner hung before establishing
+    # connection", CI 2026-12-14, with the code of a green run); a failing test
+    # still fails at once. The same guard as tools/watch_app_test.sh.
+    boot_ready() {
+      xcrun simctl boot "$udid" 2>/dev/null || true
+      xcrun simctl bootstatus "$udid" -b >/dev/null
+    }
+    test_log="$(mktemp)"
+    run_tests() {
+      xcodebuild test \
+        -scheme HomeWidgetsTests \
+        -destination "id=$udid" \
+        -derivedDataPath .build/xcode \
+        CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$test_log"
+    }
+    boot_ready
+    if ! run_tests; then
+      if grep -Eq 'termination assertions|test runner hung before establishing connection|Failed to install or launch the test runner|Test runner never began executing tests' "$test_log"; then
+        echo "::warning::The iOS Simulator never ran the tests (the test host was refused or its runner hung); rebooting it and trying once more."
+        xcrun simctl shutdown "$udid" 2>/dev/null || true
+        boot_ready
+        run_tests
+      else
+        exit 1
+      fi
+    fi
     ;;
   *)
     echo "usage: $0 [macos|ios]" >&2
