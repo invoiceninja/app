@@ -422,9 +422,6 @@ class VendorRepository extends BaseEntityRepository<Vendor, VendorApi>
     return SaveResult(entity: vendor, outboxRowId: rowId);
   }
 
-  /// Permanently destroy the vendor (irreversible). Outbox row carries
-  /// `requiresPassword=true` so the sync engine prompts via
-  /// `ConfirmPasswordSheet` before hitting `POST /vendors/:id/purge`.
   /// Queue a document upload for this vendor.
   @override
   Future<void> uploadDocument({
