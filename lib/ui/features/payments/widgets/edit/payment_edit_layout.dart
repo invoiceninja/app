@@ -311,8 +311,8 @@ class _ReceivedFromSection extends StatelessWidget {
 }
 
 /// The payment itself, two fields to a row so it fits the slide-over panel
-/// the editor opens in: Amount | Currency, Date | Type, Number | Transaction
-/// reference.
+/// the editor opens in: Amount | Currency, Date | Number (a saved payment
+/// only), Type | Transaction reference.
 class _DetailsSection extends StatelessWidget {
   const _DetailsSection({
     required this.vm,
@@ -340,6 +340,10 @@ class _DetailsSection extends StatelessWidget {
           ),
           right: _CurrencyPicker(vm: vm),
         ),
+        // Number only on a saved payment, beside its date: a new one gets the
+        // next number from the server, and React and v1 show no Number field
+        // on create either. Date keeps the left slot either way, so nothing
+        // that may hold focus moves when a create becomes an edit.
         FormFieldPair(
           left: InDateField(
             labelText: context.tr('date'),
@@ -348,21 +352,25 @@ class _DetailsSection extends StatelessWidget {
             onChanged: (dt) =>
                 vm.setDate(dt == null ? null : Date(dt.year, dt.month, dt.day)),
           ),
-          right: _PaymentTypePicker(vm: vm),
+          right: vm.isCreate
+              ? const SizedBox.shrink()
+              : LabeledField(
+                  label: context.tr('number'),
+                  child: TextFormField(
+                    initialValue: vm.draft.number,
+                    decoration: InputDecoration(
+                      labelText: context.tr('number'),
+                      errorText: vm.fieldErrorFor('number'),
+                    ),
+                    onChanged: vm.setNumber,
+                    autocorrect: false,
+                  ),
+                ),
         ),
+        // The type and its reference side by side, and one after the other
+        // on a phone, never split by another field (invoiceninja/app#248).
         FormFieldPair(
-          left: LabeledField(
-            label: context.tr('number'),
-            child: TextFormField(
-              initialValue: vm.draft.number,
-              decoration: InputDecoration(
-                labelText: context.tr('number'),
-                errorText: vm.fieldErrorFor('number'),
-              ),
-              onChanged: vm.setNumber,
-              autocorrect: false,
-            ),
-          ),
+          left: _PaymentTypePicker(vm: vm),
           right: LabeledField(
             label: context.tr('transaction_reference'),
             child: TextFormField(
