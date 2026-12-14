@@ -65,6 +65,34 @@ void main() {
   TaskRepository clockedRepo(DateTime clock) =>
       TaskRepository(db: db, api: _FakeTasksApi(), now: () => clock);
 
+  test('saveInOrder queues its saves as one batch, in order: the task that '
+      'gains time goes first, so the one that loses it waits on it', () async {
+    final repo = makeRepo();
+    await repo.saveInOrder(
+      companyId: 'co',
+      tasks: [
+        task(statusId: 's1').copyWith(id: 'gains'),
+        task(statusId: 's1').copyWith(id: 'loses'),
+      ],
+    );
+    final rows = await db.outboxDao.nextReady(
+      companyId: 'co',
+      now: 9999999999999,
+    );
+    expect(rows.map((r) => r.entityId), ['gains', 'loses']);
+    final batch = rows.first.batchId;
+    expect(batch, isNotNull);
+    expect(rows.last.batchId, batch);
+    expect(
+      (await db.outboxDao.earlierRowsOfBatch(
+        companyId: 'co',
+        batchId: batch!,
+        beforeId: rows.last.id,
+      )).map((r) => r.entityId),
+      ['gains'],
+    );
+  });
+
   test('addComment enqueues one add_comment row against the task, with '
       'trimmed notes', () async {
     final repo = makeRepo();

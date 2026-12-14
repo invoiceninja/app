@@ -520,8 +520,50 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         runningSince,
       );
     }
-    var rowId = 0;
+    late SaveResult<Task> result;
     await db.transaction(() async {
+      result = await _write(companyId, task, tagNames);
+    });
+    return result;
+  }
+
+  /// Saves [tasks] in order as one outbox batch (`docs/sync.md` § A change
+  /// queued in a batch waits for the batch's earlier rows): each goes only
+  /// once those before it have landed, and dies if one of them failed. Moving
+  /// time between tasks offline (`docs/entry-bulk-edit.md`) queues the task
+  /// that gains it first, so the one that loses it is never emptied before
+  /// the time is safe elsewhere. A task gaining a running timer here is not
+  /// announced as started (no batch starts one).
+  Future<List<SaveResult<Task>>> saveInOrder({
+    required String companyId,
+    required List<Task> tasks,
+  }) async {
+    final ready = <(Task, String)>[];
+    for (var task in tasks) {
+      task = task.copyWith(
+        tagIds: await canonicalizeTagIds(task.tagIds),
+        timeLog: sortTimeLog(task.timeLog),
+      );
+      ready.add((task, await resolveTagNames(companyId, task.tagIds)));
+    }
+    final batchId = 'tasks_${uuid.v4()}';
+    final results = <SaveResult<Task>>[];
+    await db.transaction(() async {
+      for (final (task, tagNames) in ready) {
+        results.add(await _write(companyId, task, tagNames, batchId: batchId));
+      }
+    });
+    return results;
+  }
+
+  /// The write of a [save], inside its transaction.
+  Future<SaveResult<Task>> _write(
+    String companyId,
+    Task task,
+    String tagNames, {
+    String? batchId,
+  }) async {
+    {
       // If this entity's offline create already drained while the edit
       // form was open, id_remap now points the tmp id at the real row (the
       // tmp row was deleted). Saving under the stale tmp id would resurrect
@@ -557,14 +599,15 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         entityId: task.id,
         kind: MutationKind.update,
       );
-      rowId = await enqueueMutation(
+      final rowId = await enqueueMutation(
         companyId: companyId,
         entityId: task.id,
         kind: MutationKind.update,
         payload: task.toApiJson(preserveTempId: true),
+        batchId: batchId,
       );
-    });
-    return SaveResult(entity: task, outboxRowId: rowId);
+      return SaveResult(entity: task, outboxRowId: rowId);
+    }
   }
 
   /// Mass-update one whitelisted column on [task] — the `bulk_update` bulk
