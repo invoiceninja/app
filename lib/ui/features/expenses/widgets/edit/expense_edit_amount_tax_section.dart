@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/domain/expenses/expense_value_sources.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/field_action_button.dart';
@@ -8,6 +9,7 @@ import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.d
 import 'package:admin/ui/features/expenses/widgets/edit/duplicate_expense_prompt.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_identity_section.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_tax_section.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/expense_value_source_label.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/mileage_dialog.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
 
@@ -91,7 +93,7 @@ extension on ExpenseEditAmountTaxSection {
   /// The receipt marker, and on a phone a short duplicate note: the prompt
   /// above the form is out of sight there while the keyboard is up.
   Widget? _amountHelper(BuildContext context) {
-    final marker = ReceiptFieldMarker.of(vm, ReceiptFillField.amount);
+    final marker = ExpenseValueSourceLabel.of(vm, ExpenseSourcedField.amount);
     final phone = MediaQuery.sizeOf(context).shortestSide < 600;
     if (!phone || vm.possibleDuplicates.isEmpty) return marker;
     return Column(

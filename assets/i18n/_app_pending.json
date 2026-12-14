@@ -3840,5 +3840,10 @@
   "duplicate_attach_confirm_body": "This new expense is not saved, and what you typed in it is discarded.",
   "duplicate_attached": "Receipt attached to :number",
   "duplicate_note": "May be a duplicate of :number",
-  "duplicate_see": "See"
+  "duplicate_see": "See",
+  "from_bank": "From bank",
+  "from_rule": "From rule",
+  "from_rule_named": "From rule · :name",
+  "from_deleted_rule": "From rule · a deleted rule",
+  "from_history_vendor": "From history · last used for this vendor"
 }

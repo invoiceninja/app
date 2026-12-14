@@ -11,6 +11,7 @@ import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/upload_source.dart';
+import 'package:admin/domain/expenses/expense_value_sources.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/expenses/receipt_checks.dart';
@@ -47,6 +48,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     DuplicateLookup? duplicateLookup,
     void Function(Iterable<String> fingerprints, String expenseId)?
     recordFingerprints,
+    Stream<ExpenseBankOrigin?>? bankOrigin,
   }) : _laterReceipts = existing == null ? [...laterReceipts] : [],
        _duplicateLookup = existing == null ? duplicateLookup : null,
        _recordFingerprints = recordFingerprints,
@@ -78,6 +80,62 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         }),
       );
     }
+    _bankOriginSub = bankOrigin?.listen((origin) {
+      _bankOrigin = origin;
+      notifyListeners();
+    }, onError: (Object _) {});
+  }
+
+  // ── Where the values came from (docs/expense-value-sources.md) ──────
+
+  StreamSubscription<ExpenseBankOrigin?>? _bankOriginSub;
+  ExpenseBankOrigin? _bankOrigin;
+
+  /// The From bank / From rule / From history label each field carries
+  /// now: a pure function of the draft, so an edited value loses its label.
+  /// A rule wins over history. From receipt is the field's receipt marker,
+  /// which the form draws in preference to these.
+  Map<ExpenseSourcedField, SourcedValue> get valueSources {
+    final now = _currentValueSources();
+    // A field the user is in keeps the label it had when they went in, as a
+    // receipt marker does: dropping it on the first key would shift the form
+    // under the finger. It goes when they leave the field changed.
+    final held = <ExpenseSourcedField, SourcedValue>{
+      ...now,
+      for (final e in _heldSources.entries)
+        if (_focused.contains(_receiptFieldOf(e.key))) e.key: e.value,
+    };
+    _heldSources = {
+      for (final e in held.entries)
+        if (now.containsKey(e.key) || _focused.contains(_receiptFieldOf(e.key)))
+          e.key: e.value,
+    };
+    return held;
+  }
+
+  Map<ExpenseSourcedField, SourcedValue> _heldSources = const {};
+
+  static ReceiptFillField? _receiptFieldOf(ExpenseSourcedField f) =>
+      switch (f) {
+        ExpenseSourcedField.amount => ReceiptFillField.amount,
+        ExpenseSourcedField.date => ReceiptFillField.date,
+        ExpenseSourcedField.currency => ReceiptFillField.currency,
+        ExpenseSourcedField.vendor => ReceiptFillField.vendor,
+        ExpenseSourcedField.category => null,
+      };
+
+  Map<ExpenseSourcedField, SourcedValue> _currentValueSources() {
+    final bank = bankSourcesFor(draft, _bankOrigin);
+    if (!isCategoryFromVendor ||
+        bank.containsKey(ExpenseSourcedField.category)) {
+      return bank;
+    }
+    return {
+      ...bank,
+      ExpenseSourcedField.category: const SourcedValue(
+        ExpenseValueSource.history,
+      ),
+    };
   }
 
   final ExpenseRepository repo;
@@ -556,7 +614,10 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     final changed = focused
         ? (after > 0 && _focused.add(field))
         : (after == 0 && _focused.remove(field));
-    if (changed && !focused && _reads.any((r) => r.filled.containsKey(field))) {
+    if (changed &&
+        !focused &&
+        (_reads.any((r) => r.filled.containsKey(field)) ||
+            _heldSources.isNotEmpty)) {
       notifyListeners();
     }
     if (changed &&
@@ -818,6 +879,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     _receiptGeneration++;
     _duplicateGeneration++;
     _duplicateTimer?.cancel();
+    unawaited(_bankOriginSub?.cancel());
     _unregisterShareTarget?.call();
     discardFiles(_laterReceipts);
     _laterReceipts.clear();

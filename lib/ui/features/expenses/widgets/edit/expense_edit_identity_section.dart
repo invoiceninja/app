@@ -6,6 +6,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/expenses/expense_value_sources.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/entity_name_dialog.dart';
@@ -16,7 +17,6 @@ import 'package:admin/ui/core/widgets/entity_tags_field.dart';
 import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/core/widgets/formatter_host_mixin.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
-import 'package:admin/ui/core/widgets/last_used_marker.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/clients/widgets/edit/client_edit_field_pair.dart';
 import 'package:admin/ui/core/widgets/form_field_pair.dart';
@@ -24,6 +24,7 @@ import 'package:admin/ui/features/clients/widgets/client_picker_field_with_creat
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/expense_categories/widgets/expense_category_picker_field.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/expense_value_source_label.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
 import 'package:admin/ui/features/vendors/widgets/vendor_inline_create.dart';
 import 'package:admin/ui/features/projects/widgets/project_picker_field.dart';
@@ -140,7 +141,7 @@ class _ExpenseDateFieldState extends State<ExpenseDateField>
         labelText: context.tr('date'),
         value: vm.draft.date?.toDateTime(),
         formatter: formatter,
-        helper: ReceiptFieldMarker.of(vm, ReceiptFillField.date),
+        helper: ExpenseValueSourceLabel.of(vm, ExpenseSourcedField.date),
         onChanged: (picked) {
           if (picked == null) return;
           vm.setDate(Date(picked.year, picked.month, picked.day));
@@ -159,7 +160,7 @@ class _VendorPicker extends StatelessWidget {
     final picker = VendorPickerField(
       companyId: vm.companyId,
       selectedId: vm.draft.vendorId,
-      helper: ReceiptFieldMarker.of(vm, ReceiptFillField.vendor),
+      helper: ExpenseValueSourceLabel.of(vm, ExpenseSourcedField.vendor),
       onChanged: (v) {
         // Don't auto-clear the client when the vendor changes — per
         // the UX spec a user routinely logs the same expense against
@@ -344,9 +345,7 @@ class _CategoryPicker extends StatelessWidget {
       selectedId: vm.draft.categoryId,
       onChanged: (c) => vm.setCategoryId(c?.id ?? ''),
       errorText: vm.fieldErrorFor('category_id'),
-      helper: vm.isCategoryFromVendor
-          ? const LastUsedMarker('last_used_for_this_vendor')
-          : null,
+      helper: ExpenseValueSourceLabel.of(vm, ExpenseSourcedField.category),
       footerBuilder: (footerContext) {
         final accent = Theme.of(footerContext).colorScheme.primary;
         return InkWell(
@@ -403,7 +402,7 @@ class ExpenseCurrencyPicker extends StatelessWidget {
         idOf: (c) => c.id,
         onChanged: (c) => vm.setCurrencyId(c?.id ?? ''),
         errorText: vm.fieldErrorFor('currency_id'),
-        helper: ReceiptFieldMarker.of(vm, ReceiptFillField.currency),
+        helper: ExpenseValueSourceLabel.of(vm, ExpenseSourcedField.currency),
       ),
     );
   }

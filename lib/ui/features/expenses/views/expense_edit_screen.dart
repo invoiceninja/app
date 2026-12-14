@@ -23,6 +23,7 @@ import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/duplicate_expense_prompt.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_layout.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/expense_value_source_label.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_actions.dart';
 
@@ -91,6 +92,13 @@ class ExpenseEditScreen extends StatelessWidget {
           discardFiles: services.sharedIntakeFiles.delete,
           // While this New Expense is open, a share joins it.
           registerShareTarget: services.sharedFiles.registerAttachTarget,
+          // Where a bank-made expense's values came from
+          // (docs/expense-value-sources.md).
+          bankOrigin: watchExpenseBankOriginIn(
+            services,
+            companyId,
+            existing?.transactionId,
+          ),
           categoryForVendor: (vendorId) => services.expenses
               .lastCategoryForVendor(companyId: companyId, vendorId: vendorId),
           // A likely duplicate is asked about, never blocked
