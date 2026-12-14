@@ -451,6 +451,66 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
     return (await q.getSingleOrNull())?.readTable(expenses).categoryId;
   }
 
+  /// The vendor's expenses dated [since] or later, newest first, at most
+  /// [limit]: what `predictExpenseCategory` reads. Archived ones count, as
+  /// history; deleted ones and those with no date don't.
+  ///
+  /// Served by `idx_expenses_company_vendor_id` (company, vendor, date): a
+  /// range read of the vendor's rows, never the company's.
+  Future<List<ExpenseRow>> recentForVendor({
+    required String companyId,
+    required String vendorId,
+    required Date since,
+    int limit = 50,
+  }) => _recentFor(
+    companyId: companyId,
+    parent: expenses.vendorId,
+    parentId: vendorId,
+    since: since,
+    limit: limit,
+  );
+
+  /// [recentForVendor] for a client's expenses: what `predictBillable`
+  /// reads. Served by `idx_expenses_company_client_id`.
+  Future<List<ExpenseRow>> recentForClient({
+    required String companyId,
+    required String clientId,
+    required Date since,
+    int limit = 50,
+  }) => _recentFor(
+    companyId: companyId,
+    parent: expenses.clientId,
+    parentId: clientId,
+    since: since,
+    limit: limit,
+  );
+
+  Future<List<ExpenseRow>> _recentFor({
+    required String companyId,
+    required GeneratedColumn<String> parent,
+    required String parentId,
+    required Date since,
+    required int limit,
+  }) async {
+    if (parentId.isEmpty) return const [];
+    final q = select(expenses)
+      ..where(
+        (e) =>
+            e.companyId.equals(companyId) &
+            parent.equals(parentId) &
+            e.isDeleted.equals(false) &
+            e.date.isBiggerOrEqualValue(since.toIso()),
+      )
+      // As [latestCategoryForVendor]: a same-day local edit is the newer.
+      ..orderBy([
+        (e) => OrderingTerm(expression: e.date, mode: OrderingMode.desc),
+        (e) => OrderingTerm(expression: e.isDirty, mode: OrderingMode.desc),
+        (e) => OrderingTerm(expression: e.createdAt, mode: OrderingMode.desc),
+      ])
+      ..limit(limit);
+    return q.get();
+  }
+
   /// The stored expenses a new one may duplicate (`docs/expense-duplicates.md`):
   /// the vendor's within [dayWindow] days of [date], those named in [ids]
   /// (the owners of recorded fingerprints), and any whose payload holds one of

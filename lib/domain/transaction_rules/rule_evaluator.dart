@@ -20,11 +20,11 @@ bool ruleCriterionMatches(BankTransaction tx, RuleCriterion c) {
   if (c.searchKey.isEmpty || c.operator.isEmpty) return false;
   switch (c.searchKey) {
     case kRuleSearchKeyDescription:
-      return _stringMatch(tx.description, c.operator, c.value);
+      return ruleTextMatches(tx.description, c.operator, c.value);
     case kRuleSearchKeyParticipant:
-      return _stringMatch(tx.participant, c.operator, c.value);
+      return ruleTextMatches(tx.participant, c.operator, c.value);
     case kRuleSearchKeyParticipantName:
-      return _stringMatch(tx.participantName, c.operator, c.value);
+      return ruleTextMatches(tx.participantName, c.operator, c.value);
     case kRuleSearchKeyAmount:
       return _numberMatch(tx.amount, c.operator, c.value);
     default:
@@ -54,7 +54,11 @@ int transactionRuleMatchCount(
   TransactionRule rule,
 ) => transactions.where((t) => transactionRuleMatches(t, rule)).length;
 
-bool _stringMatch(String field, String op, String value) {
+/// Whether [field] satisfies a string criterion (`is`, `contains`,
+/// `starts_with`, `is_empty`), compared case-insensitively and trimmed, as
+/// the preview compares a line's description or participant. Also how a
+/// vendor name is held against a rule (`predictExpenseCategory`).
+bool ruleTextMatches(String field, String op, String value) {
   final f = field.toLowerCase().trim();
   final v = value.toLowerCase().trim();
   switch (op) {

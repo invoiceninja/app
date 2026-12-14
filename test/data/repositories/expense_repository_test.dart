@@ -705,6 +705,47 @@ void main() {
       },
     );
 
+    test('recent expenses for a vendor and a client: a year back from today, '
+        'newest first, mapped to the domain model', () async {
+      Future<void> put(String id, String date) => repo.create(
+        companyId: co,
+        draft: Expense.fromApi(
+          ExpenseApi(
+            id: 'tmp_$id',
+            vendorId: 'v1',
+            clientId: 'c1',
+            categoryId: 'fuel',
+            date: date,
+            shouldBeInvoiced: true,
+          ),
+        ),
+      );
+      await put('old', '2025-12-13');
+      await put('a', '2026-01-10');
+      await put('b', '2026-09-01');
+      const today = Date(2026, 12, 14);
+      final vendor = await repo.recentExpensesForVendor(
+        companyId: co,
+        vendorId: 'v1',
+        today: today,
+      );
+      expect(
+        [for (final e in vendor) e.date?.toIso()],
+        ['2026-09-01', '2026-01-10'],
+      );
+      expect(vendor.first.categoryId, 'fuel');
+      final client = await repo.recentExpensesForClient(
+        companyId: co,
+        clientId: 'c1',
+        today: today,
+      );
+      expect(
+        [for (final e in client) e.date?.toIso()],
+        ['2026-09-01', '2026-01-10'],
+      );
+      expect(client.every((e) => e.shouldBeInvoiced), isTrue);
+    });
+
     test(
       'is null with none, or with no vendor; a failed fetch is quiet',
       () async {

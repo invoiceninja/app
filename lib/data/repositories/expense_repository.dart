@@ -22,6 +22,7 @@ import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/expenses_api.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
+import 'package:admin/domain/expenses/expense_defaults.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/sync/mutation.dart';
@@ -386,6 +387,41 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
 
   /// `companyId|vendorId` pairs [lastCategoryForVendor] already fetched.
   final Set<String> _vendorExpensesFetched = {};
+
+  /// The vendor's expenses in the history window ending [today] (default:
+  /// today), newest first, at most [limit]; not deleted. What
+  /// `predictExpenseCategory` reads (`lib/domain/expenses/expense_defaults.dart`).
+  /// Device only: [lastCategoryForVendor] is what fetches a vendor's page.
+  Future<List<Expense>> recentExpensesForVendor({
+    required String companyId,
+    required String vendorId,
+    Date? today,
+    int limit = kExpenseHistoryLimit,
+  }) async {
+    final rows = await db.expenseDao.recentForVendor(
+      companyId: companyId,
+      vendorId: vendorId,
+      since: expenseHistorySince(today ?? Date.today()),
+      limit: limit,
+    );
+    return rows.map(_fromRow).toList(growable: false);
+  }
+
+  /// [recentExpensesForVendor] for a client: what `predictBillable` reads.
+  Future<List<Expense>> recentExpensesForClient({
+    required String companyId,
+    required String clientId,
+    Date? today,
+    int limit = kExpenseHistoryLimit,
+  }) async {
+    final rows = await db.expenseDao.recentForClient(
+      companyId: companyId,
+      clientId: clientId,
+      since: expenseHistorySince(today ?? Date.today()),
+      limit: limit,
+    );
+    return rows.map(_fromRow).toList(growable: false);
+  }
 
   Stream<List<Expense>> watchForClient({
     required String companyId,
