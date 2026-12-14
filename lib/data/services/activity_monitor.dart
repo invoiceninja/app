@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dbus/dbus.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +12,9 @@ abstract class ActivityMonitor {
   /// Seconds since the last keyboard or mouse input; null when this desktop
   /// can't say.
   Future<Duration?> idle();
+
+  /// The one monitor the app uses (the idle host and the settings card).
+  static final ActivityMonitor shared = forPlatform();
 
   /// The monitor for this platform: Mac and Windows over the runner's
   /// `invoice_ninja/activity` channel, Linux over GNOME's idle monitor, and
@@ -76,16 +81,21 @@ class LinuxActivityMonitor implements ActivityMonitor {
         name: 'org.gnome.Mutter.IdleMonitor',
         path: DBusObjectPath('/org/gnome/Mutter/IdleMonitor/Core'),
       );
-      final reply = await object.callMethod(
-        'org.gnome.Mutter.IdleMonitor',
-        'GetIdletime',
-        const [],
-        replySignature: DBusSignature('t'),
-      );
+      final reply = await object
+          .callMethod(
+            'org.gnome.Mutter.IdleMonitor',
+            'GetIdletime',
+            const [],
+            replySignature: DBusSignature('t'),
+          )
+          .timeout(const Duration(seconds: 2));
       final ms = reply.returnValues.first.asUint64();
       return Duration(milliseconds: ms);
     } catch (_) {
       _available = false;
+      final client = _client;
+      _client = null;
+      if (client != null) unawaited(client.close());
       return null;
     }
   }

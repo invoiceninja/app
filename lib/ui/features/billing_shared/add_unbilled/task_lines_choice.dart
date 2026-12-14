@@ -168,7 +168,10 @@ class TaskLinesStrip extends StatelessWidget {
       context: context,
       useSafeArea: true,
       showDragHandle: true,
-      builder: (sheet) => Padding(
+      // Four two-line choices outgrow the default 9/16 cap on a landscape
+      // phone or at a large text scale: as tall as they need, and scrolling.
+      isScrollControlled: true,
+      builder: (sheet) => SingleChildScrollView(
         padding: EdgeInsetsDirectional.only(bottom: InSpacing.lg(sheet)),
         child: Column(
           mainAxisSize: MainAxisSize.min,

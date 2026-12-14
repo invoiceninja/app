@@ -618,6 +618,7 @@ class ProjectActions {
           personNames: personNames,
           noProjectLabel: labels.noProject,
           unassignedLabel: labels.unassigned,
+          unknownPersonLabel: labels.unknownPerson,
         ),
       );
     }

@@ -304,4 +304,37 @@ void main() {
     expect(before.single.quantity, Decimal.parse('2'));
     expect(_heading(before.single.notes), isNull);
   });
+
+  test('by person: someone the user list does not name still heads their '
+      'run, never filed under the person before', () {
+    final lines = tasksToLineItems(
+      [
+        _task('a', assignedUserId: 'u1', entries: [_entry(_noon(2), 1)]),
+        _task('gone', assignedUserId: 'u9', entries: [_entry(_noon(2), 1)]),
+      ],
+      company: _company(),
+      now: _now,
+      grouping: TaskLineGrouping.byPerson,
+      personNames: {'u1': 'Amy'},
+      unknownPersonLabel: 'Unknown user',
+    );
+    expect(lines.map((l) => _heading(l.notes)), ['Amy', 'Unknown user']);
+  });
+
+  test('by project: a project that could not be loaded is not "No project", '
+      'and the heading is not repeated in the item column', () {
+    final lines = tasksToLineItems(
+      [
+        _task('w', projectId: 'p', entries: [_entry(_noon(2), 1)]),
+        _task('x', projectId: 'missing', entries: [_entry(_noon(2), 1)]),
+      ],
+      projectsById: {'p': _project('p', 'Website')},
+      company: _company(showProject: true, header: false),
+      now: _now,
+      grouping: TaskLineGrouping.byProject,
+      noProjectLabel: 'No project',
+    );
+    expect(lines.map((l) => _heading(l.notes)), ['Website', null]);
+    expect(lines.first.productKey, '');
+  });
 }

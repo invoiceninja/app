@@ -99,6 +99,10 @@ void main() {
         isNull,
       );
       expect(
+        tracker.sample(_t(10, 6), const Duration(minutes: 5, seconds: 50)),
+        isNull,
+      );
+      expect(
         tracker.sample(_t(10, 9), const Duration(minutes: 8, seconds: 50)),
         isNull,
       );
@@ -127,4 +131,48 @@ void main() {
       expect((a.from, a.to, a.slept), (_t(18), _t(23), true));
     });
   });
+
+  group('AwayQueue', () {
+    test('a stretch after work in between waits its turn instead of merging '
+        'across it', () {
+      final queue = AwayQueue()
+        ..add(AwayPeriod(from: _t(10), to: _t(10, 20)))
+        ..add(AwayPeriod(from: _t(14), to: _t(14, 30)));
+      expect(queue.current!.to, _t(10, 20));
+      queue.answered(queue.current!);
+      expect(queue.current!.from, _t(14));
+      queue.answered(queue.current!);
+      expect(queue.isEmpty, isTrue);
+    });
+
+    test('a stretch that runs on merges, and after an answer only the part '
+        'that came later is left', () {
+      final queue = AwayQueue()..add(AwayPeriod(from: _t(10), to: _t(10, 20)));
+      final asked = queue.current!;
+      queue.add(AwayPeriod(from: _t(10, 21), to: _t(10, 40)));
+      expect(queue.current!.to, _t(10, 40));
+      queue.answered(asked);
+      expect(
+        (queue.current!.from, queue.current!.to),
+        (_t(10, 20), _t(10, 40)),
+      );
+    });
+  });
+
+  test('a stopped tracker does not read the gap since as a sleep', () {
+    final tracker = IdleTracker(threshold: const Duration(minutes: 5));
+    tracker.sample(_t(9), Duration.zero);
+    tracker.stop();
+    expect(tracker.sample(_t(11), Duration.zero), isNull);
+  });
+
+  test(
+    'a sleep past the idle threshold asks, even if input had not stopped',
+    () {
+      final tracker = IdleTracker(threshold: const Duration(minutes: 5));
+      tracker.sample(_t(9), Duration.zero);
+      final a = tracker.sample(_t(9, 20), Duration.zero)!;
+      expect((a.from, a.slept), (_t(9), true));
+    },
+  );
 }

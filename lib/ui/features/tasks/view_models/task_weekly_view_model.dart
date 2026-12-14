@@ -34,6 +34,7 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
     Duration flushDelay = const Duration(milliseconds: 1800),
     this.prefs,
     this.budgetLoader,
+    this.canEdit,
   }) : _firstDayOfWeek = firstDayOfWeek,
        _now = now,
        _flushDelay = flushDelay,
@@ -46,6 +47,10 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
   /// Where rows added without time, and the templates, are kept. Null keeps
   /// them in memory only (tests that don't care).
   final DevicePrefsStore? prefs;
+
+  /// Whether this user may edit a task (`canEditRecord`); a copy leaves out
+  /// what the server would refuse. Null allows all.
+  final bool Function(Task task)? canEdit;
 
   /// Loads a project's budget inputs (`loadProjectBudget`); null draws no
   /// budget markers.
@@ -99,13 +104,13 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
   ).thresholds;
 
   WeeklyAddedRows _added = WeeklyAddedRows();
-  List<WeeklyTemplate> _templates = const [];
+  List<WeeklyTemplate> _allTemplates = const [];
 
   void _onPrefs() {
     final store = prefs;
     if (store == null) return;
     _added = WeeklyAddedRows.decode(store.read(DevicePrefKeys.weeklyAddedRows));
-    _templates = decodeWeeklyTemplates(
+    _allTemplates = decodeWeeklyTemplates(
       store.read(DevicePrefKeys.weeklyTemplates),
     );
     if (!_disposed) notifyListeners();
@@ -116,7 +121,7 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
 
   Future<void> _writeTemplates() async => prefs?.write(
     DevicePrefKeys.weeklyTemplates,
-    encodeWeeklyTemplates(_templates),
+    encodeWeeklyTemplates(_allTemplates),
   );
 
   final TaskRepository repo;
@@ -234,7 +239,7 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
   List<Task> _rowsFrom(Iterable<Task> tasks) {
     final list = <Task>[];
     final added = <Task>[];
-    final addedIds = _added.rowsFor(weekStart);
+    final addedIds = _added.rowsFor(companyId, weekStart);
     for (final t in tasks) {
       if (_hasTimeThisWeek(t.id)) {
         list.add(t);
@@ -275,36 +280,60 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
 
   /// A row kept only on this device: added to the week, with no time yet.
   bool isDeviceOnlyRow(String taskId) =>
-      !_hasTimeThisWeek(taskId) && _added.rowsFor(weekStart).contains(taskId);
+      !_hasTimeThisWeek(taskId) &&
+      _added.rowsFor(companyId, weekStart).contains(taskId);
 
   /// Adds [task] to the visible week as a row without time.
   Future<void> addRow(Task task) => addRows([task.id]);
 
   Future<void> addRows(Iterable<String> taskIds) async {
-    _added.add(weekStart, taskIds);
+    _added.add(companyId, weekStart, taskIds);
     if (!_disposed) notifyListeners();
     await _writeAdded();
   }
 
   Future<void> removeAddedRow(String taskId) async {
-    _added.remove(weekStart, taskId);
+    _added.remove(companyId, weekStart, taskId);
     if (!_disposed) notifyListeners();
     await _writeAdded();
   }
 
-  /// What copying last week into the visible one would do. Every task this
-  /// device holds is considered, not only the filtered ones: a copy that
-  /// silently left out what a filter hides would read as a lost week.
-  WeekCopyPlan planCopy({required bool withHours}) => planCopyLastWeek(
-    tasks: _tasksById.values,
-    weekStart: weekStart,
-    now: _now(),
-    withHours: withHours,
-  );
+  /// What copying last week into the visible one would do: over the tasks the
+  /// sheet's filters show and this user may edit, as the sheet holds them
+  /// (an edit not yet saved included). Kept until the tasks or the week
+  /// change, since the menu that shows it rebuilds with every keystroke.
+  WeekCopyPlan planCopy({required bool withHours}) {
+    final key = '${weekStart.toIso()}|$withHours|$_generation';
+    final cached = _plans[key];
+    if (cached != null) return cached;
+    if (_plans.length > 8) _plans.clear();
+    return _plans[key] = planCopyLastWeek(
+      tasks: [
+        for (final t in _filtered)
+          if (canEdit?.call(t) ?? true) taskWithEdits(t.id) ?? t,
+      ],
+      weekStart: weekStart,
+      now: _now(),
+      withHours: withHours,
+    );
+  }
+
+  final Map<String, WeekCopyPlan> _plans = {};
+
+  /// Bumped whenever what a plan reads changes.
+  int _generation = 0;
+
+  @override
+  void notifyListeners() {
+    _generation++;
+    super.notifyListeners();
+  }
 
   /// Carries out [plan]: its tasks join the week, and each new log is saved
-  /// (one save per task, through the outbox). A task that changed since the
-  /// plan was made is left alone. Returns how many saves failed.
+  /// (one save per task, through the outbox). A task whose log is no longer
+  /// the one the plan was made from (an edit typed meanwhile, waiting or
+  /// being saved, or a change synced in) is left alone, never written over.
+  /// Returns how many tasks were left alone or failed.
   Future<int> applyCopy(WeekCopyPlan plan) async {
     final rowsWithoutHours = [
       for (final t in plan.copiedTasks)
@@ -315,7 +344,12 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
     for (final MapEntry(key: id, value: log) in plan.newLogs.entries) {
       final task = _tasksById[id];
       final planned = plan.rows.firstWhere((r) => r.task.id == id).task;
-      if (task == null || task.updatedAt != planned.updatedAt) {
+      final busy =
+          (_pending[id] ?? const {}).isNotEmpty || _flushing.contains(id);
+      if (task == null ||
+          busy ||
+          TimeEntry.encodeLog(_logsFor(id)) !=
+              TimeEntry.encodeLog(planned.timeLog)) {
         failed++;
         continue;
       }
@@ -338,16 +372,22 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
     return failed;
   }
 
-  List<WeeklyTemplate> get templates => _templates;
+  /// The open company's templates (one saved before templates named their
+  /// company shows everywhere).
+  List<WeeklyTemplate> get templates => [
+    for (final t in _allTemplates)
+      if (t.companyId.isEmpty || t.companyId == companyId) t,
+  ];
 
   /// Saves [taskIds] as a template called [name].
   Future<void> saveTemplate(String name, List<String> taskIds) async {
-    _templates = [
-      ..._templates,
+    _allTemplates = [
+      ..._allTemplates,
       WeeklyTemplate(
         id: '${_now().microsecondsSinceEpoch}',
         name: name.trim(),
         taskIds: taskIds,
+        companyId: companyId,
       ),
     ];
     if (!_disposed) notifyListeners();
@@ -355,8 +395,8 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
   }
 
   Future<void> renameTemplate(String id, String name) async {
-    _templates = [
-      for (final t in _templates)
+    _allTemplates = [
+      for (final t in _allTemplates)
         t.id == id ? t.copyWith(name: name.trim()) : t,
     ];
     if (!_disposed) notifyListeners();
@@ -364,8 +404,8 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
   }
 
   Future<void> deleteTemplate(String id) async {
-    _templates = [
-      for (final t in _templates)
+    _allTemplates = [
+      for (final t in _allTemplates)
         if (t.id != id) t,
     ];
     if (!_disposed) notifyListeners();
@@ -590,7 +630,7 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
     final stale = <String>{
       for (final id in _added.allTaskIds)
         if (id.startsWith('tmp_') && !_tasksById.containsKey(id)) id,
-      for (final t in _templates)
+      for (final t in _allTemplates)
         for (final id in t.taskIds)
           if (id.startsWith('tmp_') && !_tasksById.containsKey(id)) id,
     };
@@ -604,9 +644,9 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
         _added.remap(tmp, real);
         addedChanged = true;
       }
-      if (_templates.any((t) => t.taskIds.contains(tmp))) {
-        _templates = [
-          for (final t in _templates)
+      if (_allTemplates.any((t) => t.taskIds.contains(tmp))) {
+        _allTemplates = [
+          for (final t in _allTemplates)
             t.copyWith(
               taskIds: [
                 for (final id in t.taskIds)

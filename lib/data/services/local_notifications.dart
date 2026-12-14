@@ -52,6 +52,10 @@ class LocalNotifications {
   static bool get schedulesWhileClosed =>
       !kIsWeb && defaultTargetPlatform != TargetPlatform.linux;
 
+  /// Reminders are offered where a notification can be shown without a
+  /// user's gesture to ask first: every platform but the web.
+  static bool get offered => !kIsWeb;
+
   static const _channelId = 'time_tracking';
 
   /// Darwin categories, one per set of buttons: their ids are the
@@ -234,13 +238,19 @@ class LocalNotifications {
     String? category,
   }) async {
     if (!_ready) return;
-    await _plugin.show(
-      id: id,
-      title: title,
-      body: body,
-      notificationDetails: _details(category),
-      payload: payload,
-    );
+    try {
+      await _plugin.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: _details(category),
+        payload: payload,
+      );
+    } catch (e) {
+      // Refused by the platform (permission withdrawn, a bus not allowed):
+      // nothing to show, and nothing to crash over.
+      debugPrint('Notification not shown: $e');
+    }
   }
 
   /// Shows at [at], replacing whatever [id] had scheduled.
@@ -255,6 +265,7 @@ class LocalNotifications {
     await cancel(id);
     if (!_ready) return;
     if (!schedulesWhileClosed) {
+      _held.remove(id)?.cancel();
       final wait = at.difference(DateTime.now());
       _held[id] = Timer(wait.isNegative ? Duration.zero : wait, () {
         _held.remove(id);
@@ -270,15 +281,19 @@ class LocalNotifications {
       });
       return;
     }
-    await _plugin.zonedSchedule(
-      id: id,
-      scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
-      notificationDetails: _details(category),
-      androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
-      title: title,
-      body: body,
-      payload: payload,
-    );
+    try {
+      await _plugin.zonedSchedule(
+        id: id,
+        scheduledDate: tz.TZDateTime.from(at.toUtc(), tz.UTC),
+        notificationDetails: _details(category),
+        androidScheduleMode: AndroidScheduleMode.inexactAllowWhileIdle,
+        title: title,
+        body: body,
+        payload: payload,
+      );
+    } catch (e) {
+      debugPrint('Notification not scheduled: $e');
+    }
   }
 
   Future<void> cancel(int id) async {

@@ -777,6 +777,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
         personNames: _personNames,
         noProjectLabel: context.tr('no_project'),
         unassignedLabel: context.tr('unassigned'),
+        unknownPersonLabel: context.tr('task_lines_unknown_person'),
         projectsById: _projectsById,
         company: _company,
         formatter: widget.formatter,

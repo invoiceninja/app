@@ -93,8 +93,8 @@ void main() {
     to: DateTime.utc(2026, 3, 9, 15, 4),
   );
 
-  testWidgets('the four answers in their fixed order; a key in the first '
-      'second does nothing; then 2 is Stop at', (tester) async {
+  testWidgets('the four answers in their fixed order; the first key a second '
+      'after opening answers', (tester) async {
     await pump(tester, short)();
     expect(find.text('You were away for 23 min'), findsOneWidget);
     final order = [
@@ -108,13 +108,11 @@ void main() {
     ];
     expect([...tops]..sort(), tops);
 
-    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-    await tester.pump();
-    expect(find.byType(IdlePromptDialog), findsOneWidget);
-
-    await tester.pump(const Duration(seconds: 1));
+    // The guard runs from when the prompt opened, so a key in its first
+    // second does nothing and the first key after it works (it used to
+    // start at the first key, swallowing it however late it came).
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 1050)),
+      () => Future<void>.delayed(const Duration(milliseconds: 1100)),
     );
     await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
     await tester.pumpAndSettle();
@@ -152,5 +150,23 @@ void main() {
     await tester.tap(find.text('Back'));
     await tester.pumpAndSettle();
     expect(find.byKey(const Key('away_choice_keep')), findsOneWidget);
+  });
+
+  testWidgets('a key in the first second does nothing; Later and Esc in the '
+      'second step', (tester) async {
+    await pump(tester, short)();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(find.byType(IdlePromptDialog), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('away_choice_newEntry')));
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('away_choice_keep')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('away_later')));
+    await tester.pumpAndSettle();
+    expect(find.byType(IdlePromptDialog), findsNothing);
   });
 }

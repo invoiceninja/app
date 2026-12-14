@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -84,8 +85,11 @@ class _ReminderHostState extends State<ReminderHost>
     _onSession();
     _responses = _notifications.responses.listen(_onResponse);
     // Started only once a reminder is on: nothing touches notifications for
-    // a user who never asked for them.
-    _onPrefs();
+    // a user who never asked for them. After the first frame: starting reads
+    // the localized strings, which initState may not.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _onPrefs();
+    });
   }
 
   @override
@@ -156,8 +160,34 @@ class _ReminderHostState extends State<ReminderHost>
   bool _sameDay(DateTime a, DateTime b) =>
       a.year == b.year && a.month == b.month && a.day == b.day;
 
+  bool _rescheduling = false;
+  bool _again = false;
+
+  /// One at a time: a stop moves both the tasks and the timer panel, and two
+  /// overlapping passes would schedule a reminder twice. A request made
+  /// during a pass runs once after it.
   Future<void> _reschedule() async {
-    if (!mounted) return;
+    if (_rescheduling) {
+      _again = true;
+      return;
+    }
+    _rescheduling = true;
+    try {
+      do {
+        _again = false;
+        await _reschedulePass();
+      } while (_again && mounted);
+    } catch (e) {
+      // A platform that refused (a past date, a bus not allowed): the next
+      // change tries again.
+      debugPrint('Reminders not rescheduled: $e');
+    } finally {
+      _rescheduling = false;
+    }
+  }
+
+  Future<void> _reschedulePass() async {
+    if (!mounted || kIsWeb) return;
     final prefs = _prefs;
     final now = DateTime.now();
     if (!prefs.anyOn || _services.auth.session.value == null) {
@@ -177,7 +207,11 @@ class _ReminderHostState extends State<ReminderHost>
     final pendingStart = stored.pendingStart;
     if (pendingStart != null && !pendingStart.isAfter(now)) {
       if (_sameDay(pendingStart, now)) {
-        log = log.copyWith(startsFired: log.startsFired + 1);
+        // Counted, and its gap remembered: once per gap.
+        log = log.copyWith(
+          startsFired: log.startsFired + 1,
+          remindedGap: stored.pendingGap,
+        );
       }
       log = log.copyWith(clearPendingStart: true);
     }
@@ -187,7 +221,17 @@ class _ReminderHostState extends State<ReminderHost>
       log = log.copyWith(clearPendingLog: true);
     }
 
-    // The day as this device knows it.
+    // The day as this device knows it. Logged is as of today's log reminder
+    // when that is still to come, so a timer running now counts the time it
+    // will have run by then, not only what it has so far.
+    final logTime = DateTime(
+      now.year,
+      now.month,
+      now.day,
+      prefs.logAt ~/ 60,
+      prefs.logAt % 60,
+    );
+    final asOf = logTime.isAfter(now) ? logTime : now;
     var logged = Duration.zero;
     DateTime? idleSince;
     for (final t in _own) {
@@ -197,7 +241,7 @@ class _ReminderHostState extends State<ReminderHost>
         if (start == null || !_sameDay(start, now) || start.isAfter(now)) {
           continue;
         }
-        logged += e.durationUpTo(now);
+        logged += e.durationUpTo(e.isRunning ? asOf : now);
         if (stop != null &&
             !stop.isAfter(now) &&
             (idleSince == null || stop.isAfter(idleSince))) {
@@ -253,6 +297,9 @@ class _ReminderHostState extends State<ReminderHost>
       log.copyWith(
         pendingStart: startAt,
         clearPendingStart: startAt == null,
+        pendingGap: startAt == null
+            ? null
+            : startGapFrom(prefs: prefs, now: now, idleSince: idleSince),
         pendingLog: logAt,
         clearPendingLog: logAt == null,
       ),
@@ -276,22 +323,20 @@ class _ReminderHostState extends State<ReminderHost>
     switch (r.actionId) {
       case 'later':
         if (r.payload == 'log') {
-          await _notifications.schedule(
-            id: kLogReminderId,
-            at: now.add(const Duration(hours: 1)),
-            title: context.tr('reminder_log_title'),
-            body: context.tr('reminder_log_body_generic'),
-            payload: 'log',
-            category: LocalNotifications.logCategory,
+          await _saveLog(
+            log.copyWith(logSnoozedUntil: now.add(const Duration(hours: 1))),
           );
+          await _reschedule();
           return;
         }
         await _saveLog(
           log.copyWith(snoozedUntil: now.add(const Duration(minutes: 30))),
         );
+        await _reschedule();
         return;
       case 'not_today':
         await _saveLog(log.copyWith(silenced: true));
+        await _reschedule();
         return;
       case 'log_time':
         _openDaily();

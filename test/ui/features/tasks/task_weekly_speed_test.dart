@@ -182,7 +182,8 @@ void main() {
     await _tick();
     final plan = vm.planCopy(withHours: true);
     ctrl.add([
-      _t('a', log: [_e(1, 9, 2)]).copyWith(updatedAt: DateTime.utc(2026)),
+      // A change synced in from elsewhere: another entry on this task.
+      _t('a', log: [_e(1, 9, 2), _e(8, 13, 1)]),
     ]);
     await _tick();
     expect(await vm.applyCopy(plan), 1);
@@ -228,6 +229,43 @@ void main() {
     await _tick();
     expect(vm.rows.map((t) => t.id), ['real']);
     expect(vm.templates.single.taskIds, ['real']);
+    vm.dispose();
+  });
+
+  test(
+    'a copy never writes over a cell typed while the dialog was open',
+    () async {
+      final vm = build();
+      ctrl.add([
+        _t('a', log: [_e(1, 9, 2)]),
+      ]);
+      await _tick();
+      final plan = vm.planCopy(withHours: true);
+      // Typed into this Monday after the plan was made; saved by the debounce.
+      vm.editCell('a', vm.weekDays.first, duration: '5');
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      final typed = repo.savedTasks.length;
+      expect(await vm.applyCopy(plan), 1);
+      expect(repo.savedTasks.length, typed);
+      vm.dispose();
+    },
+  );
+
+  test('templates are listed for their own company', () async {
+    final vm = build();
+    ctrl.add([_t('a')]);
+    await _tick();
+    await vm.saveTemplate('Mine', ['a']);
+    final other = TaskWeeklyViewModel(
+      repo: repo,
+      prefs: prefs,
+      companyId: 'other',
+      focus: Date(2026, 6, 10),
+      now: () => _now,
+    );
+    expect(vm.templates.single.name, 'Mine');
+    expect(other.templates, isEmpty);
+    other.dispose();
     vm.dispose();
   });
 }

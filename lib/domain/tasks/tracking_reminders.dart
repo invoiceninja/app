@@ -127,7 +127,20 @@ class ReminderLog {
     this.logFired = false,
     this.pendingStart,
     this.pendingLog,
+    this.pendingGap,
+    this.remindedGap,
+    this.logSnoozedUntil,
   });
+
+  /// The start of the gap [pendingStart] was scheduled for.
+  final DateTime? pendingGap;
+
+  /// The start of the gap a "Start tracking?" already went off for: that gap
+  /// is not reminded again (once per gap), unless Later asked for it.
+  final DateTime? remindedGap;
+
+  /// Later on "Log today's time": not before this.
+  final DateTime? logSnoozedUntil;
 
   /// When the scheduled "Start tracking?" goes off: once it has passed, it
   /// counts towards the day's limit. Kept across days, unlike the counts.
@@ -161,6 +174,7 @@ class ReminderLog {
           day: dayKey(now),
           pendingStart: pendingStart,
           pendingLog: pendingLog,
+          pendingGap: pendingGap,
         );
 
   static String dayKey(DateTime t) =>
@@ -189,6 +203,9 @@ class ReminderLog {
         logFired: m['logFired'] == true,
         pendingStart: at('pendingStart'),
         pendingLog: at('pendingLog'),
+        pendingGap: at('pendingGap'),
+        remindedGap: at('remindedGap'),
+        logSnoozedUntil: at('logSnoozedUntil'),
       );
     } on FormatException {
       return const ReminderLog();
@@ -205,6 +222,10 @@ class ReminderLog {
     if (pendingStart != null)
       'pendingStart': pendingStart!.millisecondsSinceEpoch,
     if (pendingLog != null) 'pendingLog': pendingLog!.millisecondsSinceEpoch,
+    if (pendingGap != null) 'pendingGap': pendingGap!.millisecondsSinceEpoch,
+    if (remindedGap != null) 'remindedGap': remindedGap!.millisecondsSinceEpoch,
+    if (logSnoozedUntil != null)
+      'logSnoozedUntil': logSnoozedUntil!.millisecondsSinceEpoch,
   });
 
   ReminderLog copyWith({
@@ -216,6 +237,9 @@ class ReminderLog {
     bool clearPendingStart = false,
     DateTime? pendingLog,
     bool clearPendingLog = false,
+    DateTime? pendingGap,
+    DateTime? remindedGap,
+    DateTime? logSnoozedUntil,
   }) => ReminderLog(
     day: day,
     startsFired: startsFired ?? this.startsFired,
@@ -224,11 +248,25 @@ class ReminderLog {
     logFired: logFired ?? this.logFired,
     pendingStart: clearPendingStart ? null : pendingStart ?? this.pendingStart,
     pendingLog: clearPendingLog ? null : pendingLog ?? this.pendingLog,
+    pendingGap: clearPendingStart ? null : pendingGap ?? this.pendingGap,
+    remindedGap: remindedGap ?? this.remindedGap,
+    logSnoozedUntil: logSnoozedUntil ?? this.logSnoozedUntil,
   );
 }
 
 DateTime _at(DateTime day, int minutes) =>
     DateTime(day.year, day.month, day.day, minutes ~/ 60, minutes % 60);
+
+/// Where today's gap without a timer begins: the later of the work day's
+/// start and the last stop ([idleSince]).
+DateTime startGapFrom({
+  required ReminderPrefs prefs,
+  required DateTime now,
+  DateTime? idleSince,
+}) {
+  final start = _at(now, prefs.workStart);
+  return idleSince == null || idleSince.isBefore(start) ? start : idleSince;
+}
 
 /// When "Start tracking?" should next go off, or null for not today.
 ///
@@ -253,8 +291,11 @@ DateTime? nextStartReminder({
   final start = _at(now, prefs.workStart);
   final end = _at(now, prefs.workEnd);
   if (!end.isAfter(start)) return null;
-  var from = idleSince == null || idleSince.isBefore(start) ? start : idleSince;
+  final from = startGapFrom(prefs: prefs, now: now, idleSince: idleSince);
   final snooze = today.snoozedUntil;
+  final snoozed = snooze != null && snooze.isAfter(now);
+  // Once per gap: this one already went off, and Later didn't ask again.
+  if (today.remindedGap == from && !snoozed) return null;
   var fire = from.add(Duration(minutes: prefs.afterMinutes));
   if (snooze != null && snooze.isAfter(fire)) fire = snooze;
   // A gap that already ran its length while the app was closed: now, not in
@@ -278,6 +319,13 @@ DateTime? nextLogReminder({
 }) {
   if (!prefs.logOn || prefs.workDays.isEmpty) return null;
   final today = log.on(now);
+  final snooze = today.logSnoozedUntil;
+  if (snooze != null &&
+      snooze.isAfter(now) &&
+      ReminderLog.dayKey(snooze) == today.day &&
+      loggedToday.inMinutes < prefs.lessThanMinutes) {
+    return snooze;
+  }
   final todays = _at(now, prefs.logAt);
   if (prefs.workDays.contains(now.weekday) &&
       todays.isAfter(now) &&

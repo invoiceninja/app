@@ -192,4 +192,78 @@ void main() {
       );
     });
   });
+
+  test('once per gap: a gap already reminded is not reminded again, unless '
+      'Later asked', () {
+    final now = _mon(14);
+    final idle = _mon(11);
+    final gap = startGapFrom(prefs: on, now: now, idleSince: idle);
+    final reminded = ReminderLog(
+      day: ReminderLog.dayKey(now),
+      startsFired: 1,
+      remindedGap: gap,
+    );
+    expect(
+      nextStartReminder(
+        prefs: on,
+        log: reminded,
+        now: now,
+        timerRunning: false,
+        idleSince: idle,
+      ),
+      isNull,
+    );
+    expect(
+      nextStartReminder(
+        prefs: on,
+        log: reminded.copyWith(snoozedUntil: _mon(14, 30)),
+        now: now,
+        timerRunning: false,
+        idleSince: idle,
+      ),
+      _mon(14, 30),
+    );
+    // A new gap (a stop after the reminded one) is reminded.
+    expect(
+      nextStartReminder(
+        prefs: on,
+        log: reminded,
+        now: now,
+        timerRunning: false,
+        idleSince: _mon(13, 50),
+      ),
+      _mon(14, 5),
+    );
+  });
+
+  test('Later on the log reminder: an hour on, even after it went off', () {
+    final now = _mon(17, 35);
+    expect(
+      nextLogReminder(
+        prefs: on,
+        log: ReminderLog(
+          day: ReminderLog.dayKey(now),
+          logFired: true,
+          logSnoozedUntil: _mon(18, 35),
+        ),
+        now: now,
+        loggedToday: const Duration(hours: 2),
+      ),
+      _mon(18, 35),
+    );
+  });
+
+  test('the new fields survive a round trip', () {
+    final log = ReminderLog(
+      day: '2026-03-09',
+      pendingGap: _mon(9),
+      remindedGap: _mon(10),
+      logSnoozedUntil: _mon(18),
+    );
+    final back = ReminderLog.decode(log.encode());
+    expect(
+      (back.pendingGap, back.remindedGap, back.logSnoozedUntil),
+      (_mon(9), _mon(10), _mon(18)),
+    );
+  });
 }

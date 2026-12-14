@@ -88,8 +88,8 @@ class WeekCopyPlan {
 /// time this week keeps it: nothing is overwritten. Without hours, only the
 /// rows are copied.
 ///
-/// A day in the future gets its time all the same, which makes it a booking
-/// until the day comes (`docs/task-scheduling.md`), as a typed cell does.
+/// Days after today get nothing: their time would be a booking, which the
+/// sheet doesn't show as worked (`docs/task-scheduling.md`).
 WeekCopyPlan planCopyLastWeek({
   required Iterable<Task> tasks,
   required Date weekStart,
@@ -160,8 +160,14 @@ WeekCopyPlan planCopyLastWeek({
           d.differenceInDays(weekStart),
     };
     final added = <TimeEntry>[];
+    final nowLocal = now.toLocal();
+    final today = Date(nowLocal.year, nowLocal.month, nowLocal.day);
     for (final MapEntry(key: offset, value: entries) in perDay.entries) {
       if (taken.contains(offset)) continue;
+      // A day still to come would get its time as a booking, which the sheet
+      // doesn't show as worked and won't let a typed cell overlap: copied up
+      // to today only, the rest left to fill in.
+      if (weekStart.addDays(offset).differenceInDays(today) > 0) continue;
       for (final e in entries) {
         final worked = e.durationUpTo(now);
         if (worked <= Duration.zero) continue;
@@ -239,7 +245,10 @@ class WeeklyAddedRows {
       if (map is! Map) return WeeklyAddedRows();
       return WeeklyAddedRows({
         for (final MapEntry(:key, :value) in map.entries)
-          if (key is String && Date.tryParse(key) != null && value is List)
+          if (key is String &&
+              key.contains('|') &&
+              Date.tryParse(key.split('|').last) != null &&
+              value is List)
             key: [
               for (final id in value)
                 if (id is String && id.isNotEmpty) id,
@@ -252,29 +261,39 @@ class WeeklyAddedRows {
 
   String encode() => jsonEncode(_byWeek);
 
+  /// The key of [companyId]'s week starting [weekStart]: ids are a company's
+  /// own, so each company keeps its own rows.
+  static String _key(String companyId, Date weekStart) =>
+      '$companyId|${weekStart.toIso()}';
+
   /// The task ids added to the week starting [weekStart], in the order added.
-  List<String> rowsFor(Date weekStart) =>
-      List.unmodifiable(_byWeek[weekStart.toIso()] ?? const []);
+  List<String> rowsFor(String companyId, Date weekStart) =>
+      List.unmodifiable(_byWeek[_key(companyId, weekStart)] ?? const []);
 
   /// Adds [taskIds] to the week (each once, keeping the first place).
-  void add(Date weekStart, Iterable<String> taskIds) {
-    final key = weekStart.toIso();
+  void add(String companyId, Date weekStart, Iterable<String> taskIds) {
+    final key = _key(companyId, weekStart);
     final list = _byWeek.remove(key) ?? <String>[];
     for (final id in taskIds) {
       if (id.isNotEmpty && !list.contains(id)) list.add(id);
     }
     _byWeek[key] = list;
-    final keys = _byWeek.keys.toList()..sort();
-    while (keys.length > maxWeeks) {
-      _byWeek.remove(keys.removeAt(0));
+    // The oldest weeks go first, whichever company they belong to; never the
+    // one just added to.
+    final keys = _byWeek.keys.toList()
+      ..sort((a, b) => a.split('|').last.compareTo(b.split('|').last));
+    while (keys.length > maxWeeks * 4) {
+      final oldest = keys.removeAt(0);
+      if (oldest == key) continue;
+      _byWeek.remove(oldest);
     }
   }
 
   /// Every task id any week names.
   Set<String> get allTaskIds => {for (final l in _byWeek.values) ...l};
 
-  void remove(Date weekStart, String taskId) {
-    final key = weekStart.toIso();
+  void remove(String companyId, Date weekStart, String taskId) {
+    final key = _key(companyId, weekStart);
     final list = _byWeek[key];
     if (list == null) return;
     list.remove(taskId);
@@ -302,13 +321,22 @@ class WeeklyTemplate {
     required this.id,
     required this.name,
     required this.taskIds,
+    this.companyId = '',
   });
 
   final String id;
+
+  /// The company whose tasks it names.
+  final String companyId;
   final String name;
   final List<String> taskIds;
 
-  Map<String, Object> toJson() => {'id': id, 'name': name, 'tasks': taskIds};
+  Map<String, Object> toJson() => {
+    'id': id,
+    'name': name,
+    'tasks': taskIds,
+    'company': companyId,
+  };
 
   static WeeklyTemplate? fromJson(Object? json) {
     if (json is! Map) return null;
@@ -318,6 +346,7 @@ class WeeklyTemplate {
     if (id is! String || id.isEmpty || name is! String || tasks is! List) {
       return null;
     }
+    final company = json['company'];
     return WeeklyTemplate(
       id: id,
       name: name,
@@ -325,6 +354,7 @@ class WeeklyTemplate {
         for (final t in tasks)
           if (t is String && t.isNotEmpty) t,
       ],
+      companyId: company is String ? company : '',
     );
   }
 
@@ -333,6 +363,7 @@ class WeeklyTemplate {
         id: id,
         name: name ?? this.name,
         taskIds: taskIds ?? this.taskIds,
+        companyId: companyId,
       );
 }
 

@@ -15,7 +15,7 @@ Tasks Release 1. Mockups: `~/.claude/plans/tasks-expenses/tasks-r1-design/` (are
 
 - **Mac:** `CGEventSource.secondsSinceLastEventType(.combinedSessionState, kCGAnyInputEventType)`. It is sandbox-safe and needs no Accessibility permission.
 - **Windows:** `GetLastInputInfo` against `GetTickCount`. The 32-bit difference survives the 49.7-day wrap.
-- **Linux:** GNOME's `org.gnome.Mutter.IdleMonitor` `GetIdletime` on the session bus, on X11 and Wayland. Anywhere it doesn't answer (another desktop, or a sandbox not allowed to talk to it), the monitor gives up for the run. The Idle time card then says "Not available on this desktop" instead of offering a choice that would do nothing.
+- **Linux:** GNOME's `org.gnome.Mutter.IdleMonitor` `GetIdletime` on the session bus, on X11 and Wayland. Anywhere it doesn't answer within two seconds (another desktop, or a sandbox not allowed to talk to it), the monitor closes its connection and gives up for the run. One monitor is shared (`ActivityMonitor.shared`), and one read runs at a time. The Idle time card then says "Not available on this desktop" instead of offering a choice that would do nothing.
   - XScreenSaver over FFI is not built.
   - A Flatpak needs `--talk-name=org.gnome.Mutter.IdleMonitor`. The manifest is Hillel's to change (CLAUDE.md § Strict rules).
 - **Phones and web** read nothing (`NoActivityMonitor`).
@@ -28,7 +28,9 @@ Automatic timesheets will add to this channel: it is the app's one place for rea
 
 - Sleep is noticed the way `TrayBridge` already does: by the timer standing still. The process sleeps with the computer, so every platform notices it alike.
 - Only timers that ran through it count: a timer started during the time away (on another device, say) is left out.
-- A second stretch before the first is answered is merged into one question (`AwayPeriod.merge`).
+- **Stretches merge only when they touch** (`AwayPeriod.touches`: back for two minutes at most in between). One after work in between waits its turn in `AwayQueue` and is asked about next. Merging across the work would let one answer (Stop at, the default past two hours) delete it. After an answer only the part that came later stays.
+- **Only timers the panel's own Stop could change are asked about:** the user's own, in the open company, `canStop`, and not open in their edit form, whose draft would undo the answer at Save.
+- **A stopped ticker forgets its last sample** (`IdleTracker.stop`), so a timer started hours later isn't greeted with a sleep. A sample gap past the threshold (and at least a minute) is a sleep, whether or not input had stopped first.
 
 ## The prompt: four answers in one order
 
@@ -43,8 +45,9 @@ How the prompt behaves:
 
 - **The default is chosen by length, not reason:** over two hours away defaults to Stop at, anything shorter to Discard and continue (`defaultIdleChoice`). A night or a long lunch reads as the day having ended; a short lid-close in a meeting should continue.
 - **Keys 1 to 4 pick a row; Enter picks the default.**
-- **Keys are ignored for the first second.** The keystroke that ended the time away (often Enter, in a chat) must not answer it. The guard is in the prompt itself.
-- **Esc decides later:** nothing changes, and the question waits as "Away 23 min ?" on the floating timer (`AwayChip`), and is asked again when the app comes back to the front. It never resolves to Keep on its own.
+- **Keys are ignored for the first second after the prompt opens** (the time is taken when it is built; taking it at the first key swallowed that key however late it came). The keystroke that ended the time away (often Enter, in a chat) must not answer it. The guard is in the prompt itself.
+- **Enter picks the default only while the prompt itself has focus:** on a row or button tabbed to, it is that control's.
+- **Esc, or the Later button, decides later:** in the second step Esc goes back a step. nothing changes, and the question waits as "Away 23 min ?" on the floating timer (`AwayChip`), and is asked again when the app comes back to the front. It never resolves to Keep on its own.
 - **The app is behind:** a notification ("You were away for 23 min") whose tap brings it forward to ask.
 - **Each answer re-reads the task and saves through the outbox** (`applyAwayToLog`, `addAwayEntry`). An edit the server would refuse (an overlap on the other task, or a running entry there) is not sent, and says so.
 - **The choice applies to every listed timer.** "Choose for each" (a review NICE) is not built.

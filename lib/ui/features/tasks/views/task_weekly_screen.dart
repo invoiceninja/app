@@ -126,6 +126,14 @@ class _TaskWeeklyScreenState extends State<TaskWeeklyScreen> {
       companyId: _companyId,
       projectId: projectId,
     ),
+    canEdit: (t) =>
+        _services.auth.session.value?.canEditRecord(
+          'task',
+          createdBy: t.userId,
+          assignedTo: t.assignedUserId,
+          recordId: t.id,
+        ) ??
+        false,
     companyId: _companyId,
     firstDayOfWeek: _formatter?.settings.firstDayOfWeek ?? 0,
     focus: widget.focusDate,

@@ -51,10 +51,26 @@ class IdleHost extends StatefulWidget {
 class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   late final Services _services;
   late final TimerPanelController _panel;
-  final ActivityMonitor _monitor = ActivityMonitor.forPlatform();
+  final ActivityMonitor _monitor = ActivityMonitor.shared;
   final IdleTracker _tracker = IdleTracker(threshold: null);
+  final AwayQueue _queue = AwayQueue();
   Timer? _ticker;
   bool _asking = false;
+  bool _sampling = false;
+
+  /// The timers an answer may change: the user's own, in the open company,
+  /// stoppable here, and not open in their edit form (whose draft would undo
+  /// the answer at Save) — the panel's own Stop rules.
+  List<PanelTimer> _answerable(AwayPeriod away) => [
+    for (final t in _panel.running)
+      if (t.since.isBefore(away.from) &&
+          t.activeCompany &&
+          t.canStop &&
+          !t.inForm)
+        t,
+  ];
+
+  void _publish() => pendingAway.value = _queue.current;
 
   bool get _enabled => Env.isDesktop;
 
@@ -91,9 +107,10 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   void _onTimers() {
     final running = _panel.running.isNotEmpty;
     if (!running) {
-      _tracker.reset();
+      _tracker.stop();
       // Nothing left to apply it to.
-      pendingAway.value = null;
+      _queue.clear();
+      _publish();
     }
     if (running == (_ticker != null)) return;
     _ticker?.cancel();
@@ -104,15 +121,22 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   }
 
   Future<void> _sample() async {
-    final minutes = idleMinutesOf(_services.idleMinutesPref.value);
-    _tracker.threshold = minutes == 0 ? null : Duration(minutes: minutes);
-    final idle = await _monitor.idle();
+    // One read at a time: a bus that is slow to answer must not pile them up.
+    if (_sampling) return;
+    _sampling = true;
+    final Duration? idle;
+    try {
+      final minutes = idleMinutesOf(_services.idleMinutesPref.value);
+      _tracker.threshold = minutes == 0 ? null : Duration(minutes: minutes);
+      idle = await _monitor.idle();
+    } finally {
+      _sampling = false;
+    }
     final away = _tracker.sample(DateTime.now(), idle);
     if (away == null || !mounted) return;
-    // Only timers that ran through it.
-    if (!_panel.running.any((t) => t.since.isBefore(away.from))) return;
-    final pending = pendingAway.value;
-    pendingAway.value = pending == null ? away : pending.merge(away);
+    if (_answerable(away).isEmpty) return;
+    _queue.add(away);
+    _publish();
     final resumed =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
     if (resumed) {
@@ -140,14 +164,12 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   }
 
   Future<void> _ask() async {
-    final away = pendingAway.value;
+    final away = _queue.current;
     if (away == null || _asking || !mounted) return;
-    final timers = [
-      for (final t in _panel.running)
-        if (t.since.isBefore(away.from)) t,
-    ];
+    final timers = _answerable(away);
     if (timers.isEmpty) {
-      pendingAway.value = null;
+      _queue.answered(away);
+      _publish();
       return;
     }
     _asking = true;
@@ -162,7 +184,8 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
       if (decision == null || !mounted) return;
       final error = context.tr('an_error_occurred');
       await _apply(away, timers, decision);
-      if (pendingAway.value == away) pendingAway.value = null;
+      _queue.answered(away);
+      _publish();
       _tracker.reset();
       // One answer: the menu bar's own sleep offer goes too.
       if (away.slept) unawaited(clearMenuBarSleep?.call());
@@ -172,6 +195,8 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
     } finally {
       _asking = false;
     }
+    // The next stretch, if one waited behind this one.
+    if (mounted && _queue.current != null) unawaited(_ask());
   }
 
   Future<void> _apply(
@@ -181,13 +206,13 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   ) async {
     final tasks = _services.tasks;
     for (final t in timers) {
-      final fresh = await tasks
-          .watch(companyId: t.companyId, id: t.taskId)
-          .first;
-      if (fresh == null) continue;
-      final log = applyAwayToLog(fresh.timeLog, away, decision.choice);
-      if (log == null || identical(log, fresh.timeLog)) continue;
       try {
+        final fresh = await tasks
+            .watch(companyId: t.companyId, id: t.taskId)
+            .first;
+        if (fresh == null) continue;
+        final log = applyAwayToLog(fresh.timeLog, away, decision.choice);
+        if (log == null || identical(log, fresh.timeLog)) continue;
         await tasks.save(
           companyId: t.companyId,
           task: fresh.copyWith(timeLog: log),
@@ -306,7 +331,9 @@ class _IdlePromptDialogState extends State<IdlePromptDialog> {
   /// ended the time away must not answer it.
   static const _guard = Duration(seconds: 1);
 
-  late final DateTime _opened = DateTime.now();
+  /// Set as the prompt is built, not at the first key (a `late` field would
+  /// be): the guard runs from when the user could first see it.
+  final DateTime _opened = DateTime.now();
   late final IdleChoice _default = defaultIdleChoice(widget.away);
   bool _secondStep = false;
   Task? _task;
@@ -333,7 +360,15 @@ class _IdlePromptDialogState extends State<IdlePromptDialog> {
   }
 
   KeyEventResult _onKey(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent || _secondStep) return KeyEventResult.ignored;
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    if (_secondStep) {
+      // Esc goes back a step; everything else is the fields'.
+      if (event.logicalKey != LogicalKeyboardKey.escape) {
+        return KeyEventResult.ignored;
+      }
+      setState(() => _secondStep = false);
+      return KeyEventResult.handled;
+    }
     if (!_armed) return KeyEventResult.handled;
     final key = event.logicalKey;
     final index = switch (key) {
@@ -347,8 +382,11 @@ class _IdlePromptDialogState extends State<IdlePromptDialog> {
       _choose(IdleChoice.values[index]);
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.enter ||
-        key == LogicalKeyboardKey.numpadEnter) {
+    // Enter on the prompt itself picks the default; on a focused row or
+    // button it is that control's (its own activate shortcut).
+    if ((key == LogicalKeyboardKey.enter ||
+            key == LogicalKeyboardKey.numpadEnter) &&
+        _focus.hasPrimaryFocus) {
       _choose(_default);
       return KeyEventResult.handled;
     }
@@ -426,7 +464,14 @@ class _IdlePromptDialogState extends State<IdlePromptDialog> {
                   ),
                 ),
               ]
-            : null,
+            // The way to decide later without a keyboard.
+            : [
+                TextButton(
+                  key: const Key('away_later'),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(context.tr('later')),
+                ),
+              ],
       ),
     );
   }
@@ -502,13 +547,17 @@ class _IdlePromptDialogState extends State<IdlePromptDialog> {
               child: Wrap(
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
-                  Text(
-                    context.tr('away_ask_after', {
-                      'minutes':
-                          '${idleMinutesOf(context.read<Services>().idleMinutesPref.value)}',
-                    }),
-                    style: TextStyle(color: tokens.ink3, fontSize: 12),
-                  ),
+                  if (idleMinutesOf(
+                        context.read<Services>().idleMinutesPref.value,
+                      ) >
+                      0)
+                    Text(
+                      context.tr('away_ask_after', {
+                        'minutes':
+                            '${idleMinutesOf(context.read<Services>().idleMinutesPref.value)}',
+                      }),
+                      style: TextStyle(color: tokens.ink3, fontSize: 12),
+                    ),
                   TextButton(
                     onPressed: () {
                       Navigator.of(context).pop();

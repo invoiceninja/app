@@ -21,13 +21,57 @@ class AwayPeriod {
 
   Duration get length => to.difference(from);
 
-  /// The same stretch, grown to cover [later] too: a second idle period
-  /// before the first is answered is one question.
+  /// Whether [later] runs on from this one (a few minutes back at most in
+  /// between): only then are they one stretch away.
+  bool touches(AwayPeriod later) =>
+      !later.from.isAfter(to.add(const Duration(minutes: 2)));
+
+  /// The same stretch, grown to cover [later] too; only for one that
+  /// [touches] it, or the work in between would be counted as time away.
   AwayPeriod merge(AwayPeriod later) => AwayPeriod(
     from: from.isBefore(later.from) ? from : later.from,
     to: to.isAfter(later.to) ? to : later.to,
     slept: slept || later.slept,
   );
+}
+
+/// The time away not yet answered, oldest first: the one asked about is
+/// [current]. A stretch that runs on from the newest is merged into it; one
+/// after work in between waits its turn (merging them would let one answer
+/// stop the timer hours back, deleting the work between).
+class AwayQueue {
+  final List<AwayPeriod> _items = [];
+
+  AwayPeriod? get current => _items.isEmpty ? null : _items.first;
+
+  bool get isEmpty => _items.isEmpty;
+
+  void add(AwayPeriod away) {
+    if (_items.isNotEmpty && _items.last.touches(away)) {
+      _items[_items.length - 1] = _items.last.merge(away);
+    } else {
+      _items.add(away);
+    }
+  }
+
+  /// [answered] has been answered: it leaves the queue, and if the stretch it
+  /// came from has grown since (more time away merged in while the prompt was
+  /// open), only the part after it stays to be asked about.
+  void answered(AwayPeriod answered) {
+    if (_items.isEmpty) return;
+    final first = _items.first;
+    if (first.to.isAfter(answered.to) && !first.from.isAfter(answered.from)) {
+      _items[0] = AwayPeriod(
+        from: answered.to,
+        to: first.to,
+        slept: first.slept,
+      );
+    } else {
+      _items.removeAt(0);
+    }
+  }
+
+  void clear() => _items.clear();
 }
 
 /// The four answers, in the order the prompt always lists them.
@@ -132,7 +176,17 @@ class IdleTracker {
   AwayPeriod? sample(DateTime now, Duration? idle) {
     final last = _lastSample;
     _lastSample = now;
-    if (last != null && now.difference(last) >= sleepThreshold) {
+    // Samples that stopped are a sleep: half an hour always asks; with idle
+    // time on, any sleep past its threshold (and a minute, so a missed tick
+    // is not one) asks too, whether or not input had already stopped.
+    final t0 = threshold;
+    final gapLimit = t0 == null
+        ? sleepThreshold
+        : [
+            sleepThreshold,
+            t0 > const Duration(minutes: 1) ? t0 : const Duration(minutes: 1),
+          ].reduce((a, b) => a < b ? a : b);
+    if (last != null && now.difference(last) >= gapLimit) {
       // The sleep began around the last sample, or earlier if input had
       // already stopped then.
       final from = _idleSince ?? last;
@@ -157,8 +211,15 @@ class IdleTracker {
     return null;
   }
 
-  /// Forgets the idle in progress (a timer stopped, the prompt answered).
+  /// Forgets the idle in progress (the prompt answered).
   void reset() {
     _idleSince = null;
+  }
+
+  /// Sampling stopped (no timer runs): the next sample starts afresh, not
+  /// measured against this one as a sleep.
+  void stop() {
+    _idleSince = null;
+    _lastSample = null;
   }
 }

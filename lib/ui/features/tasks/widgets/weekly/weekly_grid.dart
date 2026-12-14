@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -343,6 +344,24 @@ class WeeklyGrid extends StatelessWidget {
                         context.tr('weekly_device_row'),
                         key: ValueKey('weekly_device_row_${task.id}'),
                         style: secondaryStyle,
+                      ),
+                      // A wrong pick or template can be taken back.
+                      IconButton(
+                        key: ValueKey('weekly_remove_row_${task.id}'),
+                        tooltip: context.tr('remove'),
+                        style: IconButton.styleFrom(
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
+                        constraints: BoxConstraints.tightFor(
+                          width: Env.isTouchPrimary ? 44 : 28,
+                          height: Env.isTouchPrimary ? 44 : 28,
+                        ),
+                        padding: EdgeInsets.zero,
+                        iconSize: 14,
+                        icon: Icon(Icons.close, color: tokens.ink3),
+                        onPressed: () => context
+                            .read<TaskWeeklyViewModel>()
+                            .removeAddedRow(task.id),
                       ),
                     ],
                   ),

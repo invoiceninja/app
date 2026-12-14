@@ -194,38 +194,41 @@ void main() {
   group('WeeklyAddedRows', () {
     test('adds each task once, per week, and round-trips', () {
       final rows = WeeklyAddedRows()
-        ..add(_thisWeek, ['a', 'b'])
-        ..add(_thisWeek, ['b', 'c'])
-        ..add(_thisWeek.addDays(7), ['z']);
+        ..add('co', _thisWeek, ['a', 'b'])
+        ..add('co', _thisWeek, ['b', 'c'])
+        ..add('co', _thisWeek.addDays(7), ['z']);
       final back = WeeklyAddedRows.decode(rows.encode());
-      expect(back.rowsFor(_thisWeek), ['a', 'b', 'c']);
-      expect(back.rowsFor(_thisWeek.addDays(7)), ['z']);
-      expect(back.rowsFor(_thisWeek.addDays(-7)), isEmpty);
+      expect(back.rowsFor('co', _thisWeek), ['a', 'b', 'c']);
+      expect(back.rowsFor('co', _thisWeek.addDays(7)), ['z']);
+      expect(back.rowsFor('co', _thisWeek.addDays(-7)), isEmpty);
     });
 
     test('remove, and remap after a sync renames an offline task', () {
-      final rows = WeeklyAddedRows()..add(_thisWeek, ['tmp_1', 'b']);
+      final rows = WeeklyAddedRows()..add('co', _thisWeek, ['tmp_1', 'b']);
       rows.remap('tmp_1', 'real');
-      rows.remove(_thisWeek, 'b');
-      expect(rows.rowsFor(_thisWeek), ['real']);
-      rows.remove(_thisWeek, 'real');
+      rows.remove('co', _thisWeek, 'b');
+      expect(rows.rowsFor('co', _thisWeek), ['real']);
+      rows.remove('co', _thisWeek, 'real');
       expect(rows.encode(), '{}');
     });
 
     test('keeps the newest weeks only', () {
       final rows = WeeklyAddedRows();
-      for (var i = 0; i < WeeklyAddedRows.maxWeeks + 2; i++) {
-        rows.add(_thisWeek.addDays(7 * i), ['t$i']);
+      for (var i = 0; i < WeeklyAddedRows.maxWeeks * 4 + 2; i++) {
+        rows.add('co', _thisWeek.addDays(7 * i), ['t$i']);
       }
-      expect(rows.rowsFor(_thisWeek), isEmpty);
+      expect(rows.rowsFor('co', _thisWeek), isEmpty);
       expect(
-        rows.rowsFor(_thisWeek.addDays(7 * (WeeklyAddedRows.maxWeeks + 1))),
-        ['t${WeeklyAddedRows.maxWeeks + 1}'],
+        rows.rowsFor(
+          'co',
+          _thisWeek.addDays(7 * (WeeklyAddedRows.maxWeeks * 4 + 1)),
+        ),
+        ['t${WeeklyAddedRows.maxWeeks * 4 + 1}'],
       );
     });
 
     test('a broken value reads as nothing', () {
-      expect(WeeklyAddedRows.decode('{oops').rowsFor(_thisWeek), isEmpty);
+      expect(WeeklyAddedRows.decode('{oops').rowsFor('co', _thisWeek), isEmpty);
       expect(WeeklyAddedRows.decode('{"not a date":["a"]}').encode(), '{}');
     });
   });
@@ -257,5 +260,34 @@ void main() {
       );
       expect(rows.map((t) => t.id), ['a']);
     });
+  });
+
+  test('a copy made early in the week stops at today: later days would be '
+      'bookings the sheet hides', () {
+    final plan = planCopyLastWeek(
+      tasks: [
+        _task('t', [_e(2, 9, 60), _e(4, 9, 60), _e(6, 9, 60)]),
+      ],
+      weekStart: _thisWeek,
+      // Wednesday the 11th, evening.
+      now: DateTime(2026, 3, 11, 20),
+      withHours: true,
+    );
+    expect(
+      _localTimes(plan.newLogs['t']!).where(
+        (t) =>
+            !t.startsWith('2 ') && !t.startsWith('4 ') && !t.startsWith('6 '),
+      ),
+      ['9 9:00-9 10:00', '11 9:00-11 10:00'],
+    );
+    expect(plan.rows.single.copied, const Duration(hours: 2));
+  });
+
+  test('kept rows are each company\'s own', () {
+    final rows = WeeklyAddedRows()
+      ..add('a', _thisWeek, ['x'])
+      ..add('b', _thisWeek, ['y']);
+    expect(rows.rowsFor('a', _thisWeek), ['x']);
+    expect(rows.rowsFor('b', _thisWeek), ['y']);
   });
 }

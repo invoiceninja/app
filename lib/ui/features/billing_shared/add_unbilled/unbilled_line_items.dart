@@ -41,6 +41,7 @@ class TaskNoteLabels {
     required this.project,
     this.noProject = 'No project',
     this.unassigned = 'Unassigned',
+    this.unknownPerson = 'Unknown user',
   });
 
   /// Read the labels synchronously, before any `await`.
@@ -50,12 +51,14 @@ class TaskNoteLabels {
     project: context.tr('project'),
     noProject: context.tr('no_project'),
     unassigned: context.tr('unassigned'),
+    unknownPerson: context.tr('task_lines_unknown_person'),
   );
 
   /// The headings of the runs with no project / nobody, when tasks are
   /// grouped by project / by person.
   final String noProject;
   final String unassigned;
+  final String unknownPerson;
 
   final String hour;
   final String hours;
@@ -113,6 +116,10 @@ LineItem taskToLineItem(
   /// project at all, not only when it chose that column: a grouping that
   /// heads its runs with something else has no project header to print.
   bool projectInServiceColumn = false,
+
+  /// Leaves the item column empty: the run's heading already names the
+  /// project (grouped by project).
+  bool projectInHeading = false,
 }) {
   final projectName = project?.name.trim() ?? '';
   String customValue(int slot, String own) =>
@@ -149,7 +156,8 @@ LineItem taskToLineItem(
     // When the project isn't going into the description it goes here, into the
     // item/service column (`product_key`). Mirrors v1's `productKey` ternary.
     productKey:
-        (company?.invoiceTaskProject ?? false) &&
+        !projectInHeading &&
+            (company?.invoiceTaskProject ?? false) &&
             (projectInServiceColumn ||
                 !(company?.invoiceTaskProjectHeader ?? false))
         ? (project?.name.trim() ?? '')
@@ -226,6 +234,9 @@ List<LineItem> tasksToLineItems(
   /// The heading of the run nobody is assigned to (and nobody created) under
   /// [TaskLineGrouping.byPerson].
   String unassignedLabel = 'Unassigned',
+
+  /// The heading of a person the user list doesn't name.
+  String unknownPersonLabel = 'Unknown user',
 }) {
   if (grouping != TaskLineGrouping.perTask) {
     return _groupedTaskLines(
@@ -244,6 +255,7 @@ List<LineItem> tasksToLineItems(
       personNames: personNames,
       noProjectLabel: noProjectLabel,
       unassignedLabel: unassignedLabel,
+      unknownPersonLabel: unknownPersonLabel,
     );
   }
   // Cluster by project, then run chronologically inside each. Ordered by
@@ -336,6 +348,7 @@ List<LineItem> _groupedTaskLines(
   required Map<String, String> personNames,
   required String noProjectLabel,
   required String unassignedLabel,
+  required String unknownPersonLabel,
 }) {
   Project? projectOf(Task t) => projectsById[t.projectId] ?? fallbackProject;
   // As [tasksToLineItems] orders its projects: named first by name, then
@@ -382,11 +395,16 @@ List<LineItem> _groupedTaskLines(
         case TaskLineGrouping.byProject:
           final first = slices.firstWhere((s) => projectKey(s.task) == key);
           final name = projectOf(first.task)?.name.trim() ?? '';
-          return name.isNotEmpty ? name : noProjectLabel;
+          if (name.isNotEmpty) return name;
+          // "No project" only for tasks that have none; one whose project
+          // couldn't be loaded is not "no project", so it gets no heading.
+          return first.task.projectId.isEmpty ? noProjectLabel : null;
         case TaskLineGrouping.byPerson:
           if (key.isEmpty) return unassignedLabel;
           final name = personName(key);
-          return name.isNotEmpty ? name : null;
+          // Someone not in the user list (removed, or not loaded) still
+          // heads their run, or it would print under the previous person.
+          return name.isNotEmpty ? name : unknownPersonLabel;
         case TaskLineGrouping.perTask:
           return null;
       }
@@ -441,6 +459,7 @@ List<LineItem> _groupedTaskLines(
             // A project heading already names it; any other heading takes the
             // project header's place, so the project moves to the item column.
             projectInServiceColumn: grouping != TaskLineGrouping.byProject,
+            projectInHeading: grouping == TaskLineGrouping.byProject,
           ),
           run.items[i].day,
         ),
@@ -569,6 +588,7 @@ List<LineItem> projectInvoiceLineItems({
   Map<String, String> personNames = const {},
   String noProjectLabel = 'No project',
   String unassignedLabel = 'Unassigned',
+  String unknownPersonLabel = 'Unknown user',
 }) {
   final billableTasks = [
     for (final t in tasks)
@@ -603,6 +623,7 @@ List<LineItem> projectInvoiceLineItems({
       personNames: personNames,
       noProjectLabel: noProjectLabel,
       unassignedLabel: unassignedLabel,
+      unknownPersonLabel: unknownPersonLabel,
     ),
   ];
 }

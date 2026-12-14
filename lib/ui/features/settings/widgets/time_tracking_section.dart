@@ -157,6 +157,8 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
 
   @override
   Widget build(BuildContext context) {
+    // The web can't show one without a gesture to ask first.
+    if (!LocalNotifications.offered) return const SizedBox.shrink();
     return ValueListenableBuilder<String>(
       valueListenable: context.read<Services>().trackingRemindersPref,
       builder: (context, raw, _) {
@@ -366,7 +368,7 @@ class IdleTimeSection extends StatefulWidget {
 }
 
 class _IdleTimeSectionState extends State<IdleTimeSection> {
-  late final Future<bool> _readable = ActivityMonitor.forPlatform().idle().then(
+  late final Future<bool> _readable = ActivityMonitor.shared.idle().then(
     (d) => d != null,
   );
 

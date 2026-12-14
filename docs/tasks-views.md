@@ -206,14 +206,14 @@ Pinned by `task_repository_test.dart` (the three streams) and `running_timer_doc
   - Rows and hours confirms first. The dialog lists each task with what will be copied, and the skipped ones struck through with why.
   - Each worked entry of last week is copied a week on: the same weekday, the same wall-clock time (kept across a DST change), description and billable flag. It used to stack everything at 09:00, which overlapped tasks for no reason.
   - A booking last week is a plan, so it isn't copied.
-  - A day with time this week is left alone.
+  - A day with time this week is left alone, and so is every day after today: its time would be a booking, which the sheet doesn't count as worked and won't let a typed cell overlap.
   - Skipped tasks: an invoiced one, an archived or deleted one, and one whose timer runs (the sheet refuses time on a running task: the server wants the running entry last). Also skipped is any task whose new log the server would refuse (`timeLogProblem`: a booking in the way).
-  - Every task the device holds is considered, not only the filtered ones, since a filter silently shrinking a copy would read as lost time.
-  - One save per task, through the outbox, from the plan's own log. A task that changed since the dialog opened is left out and the toast says so.
+  - Only the tasks the sheet's filters show and this user may edit (`canEditRecord`) are copied: an admin filtered to their own work must not write last week onto a colleague's tasks, and a task the server would refuse is a dead outbox row.
+  - One save per task, through the outbox. A task whose log is no longer the one the plan was made from (an edit typed meanwhile, waiting or being saved, or a change synced in) is left out, never written over, and the toast says so. A local save doesn't move `updated_at`, so that is not what's compared. The plan is computed once per change, not per build.
 - **Add row** under the rows is a find-or-create task field: the tasks this user may edit that aren't on the sheet or invoiced, plus "Create" (`TaskRepository.create`, so it queues offline).
-- **A row without time** is `DevicePrefKeys.weeklyAddedRows`, per week (the newest 12 weeks), account scope, kept for the same user's return. It shows after the worked rows, in the order added, marked **This device** with a tooltip. An invoiced task's row is not shown.
+- **A row without time** is `DevicePrefKeys.weeklyAddedRows`, per week (the newest 12 weeks), account scope, kept for the same user's return. It is per company. It shows after the worked rows, in the order added, marked **This device** with a tooltip and an ✕ to take it off. An invoiced task's row is not shown.
   - A row for a task created offline follows its `tmp_` id to the real one when the create lands (`TaskRepository.resolveId`), in the rows and the templates alike. Without that the row would vanish at the first sync.
-- **Templates** (`DevicePrefKeys.weeklyTemplates`) are tasks only, never hours.
+- **Templates** (`DevicePrefKeys.weeklyTemplates`) are tasks only, never hours, each named for its company and listed only there.
   - *Save rows as template…* takes a name and a tick per row.
   - Applying one adds its tasks as rows, leaving out those already on the sheet and any that is invoiced, archived or deleted. It never replaces the sheet.
   - *Manage templates…* renames and deletes.
