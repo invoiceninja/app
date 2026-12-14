@@ -2,7 +2,8 @@
 # The Apple Watch app's tests (docs/watch-apps.md § Apple Watch app): the
 # core's on the Mac (`swift test`), then the whole test bundle — the core's
 # again, the store, and every screen and complication rendered — on a
-# watchOS Simulator. macOS only; CI's apple-ios job.
+# watchOS Simulator, and then the app itself, launched and kept up for 20 s.
+# macOS only; CI's apple-ios job.
 #
 #   tools/watch_app_test.sh [derived-data-path]
 #
@@ -81,4 +82,28 @@ xcodebuild test \
   -derivedDataPath "$dd" \
   COMPILER_INDEX_STORE_ENABLE=NO \
   CODE_SIGNING_ALLOWED=NO
+
+# The whole app, launched as a user would: RootView's NavigationStack, sheet
+# and TimelineView run in a real window, which the render tests' ImageRenderer
+# cannot draw. With no iPhone it waits on Looking; it must still be alive
+# 20 s later and leave no crash report.
+app="$dd/Build/Products/Debug-watchsimulator/InvoiceNinjaWatch.app"
+reports="$HOME/Library/Logs/DiagnosticReports"
+marker="$(mktemp)"
+xcrun simctl boot "$udid" 2>/dev/null || true
+xcrun simctl bootstatus "$udid" -b >/dev/null
+xcrun simctl install "$udid" "$app"
+pid="$(xcrun simctl launch "$udid" com.invoiceninja.admin.watchkitapp | awk '{print $NF}')"
+sleep 20
+crashes="$(find "$reports" -name 'InvoiceNinjaWatch*' -newer "$marker" 2>/dev/null || true)"
+alive=yes
+kill -0 "$pid" 2>/dev/null || alive=no
+xcrun simctl terminate "$udid" com.invoiceninja.admin.watchkitapp 2>/dev/null || true
 xcrun simctl shutdown "$udid" 2>/dev/null || true
+rm -f "$marker"
+if [ "$alive" != yes ] || [ -n "$crashes" ]; then
+  echo "::error::The watch app did not stay up for 20 s after launch (pid $pid, alive: $alive)." >&2
+  for f in $crashes; do head -c 6000 "$f" >&2; echo >&2; done
+  exit 1
+fi
+echo "The watch app launched and stayed up (pid $pid)."

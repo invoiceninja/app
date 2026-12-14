@@ -96,13 +96,15 @@ final class RenderTests: XCTestCase {
       let s = store(engine)
       let at = name == "still on it" ? Int64(1_791_993_600_000) : now
       s.clock = { Date(ms: at) }
+      // ScreenContent, not ScreenView or RootView: ImageRenderer cannot draw
+      // a NavigationStack or a sheet (a SwiftUI fatal error on CI's runtime).
+      // The whole app, stack and all, is launched by tools/watch_app_test.sh.
       for size in [CGSize(width: 176, height: 215), CGSize(width: 198, height: 242), CGSize(width: 205, height: 251)] {
-        render(ScreenView(screen: engine.screen(now: at)), s, size: size)
+        render(ScreenContent(screen: engine.screen(now: at)), s, size: size)
       }
-      render(ScreenView(screen: engine.screen(now: at)), s, dynamic: .accessibility3)
-      render(RootView(), s)
+      render(ScreenContent(screen: engine.screen(now: at)), s, dynamic: .accessibility3)
       // Always-On: the same layout, dimmed.
-      render(ScreenView(screen: engine.screen(now: at)).environment(\.isLuminanceReduced, true), s)
+      render(ScreenContent(screen: engine.screen(now: at)).environment(\.isLuminanceReduced, true), s)
       _ = name
     }
   }

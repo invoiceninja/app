@@ -41,21 +41,30 @@ struct RootView: View {
 
 struct ScreenView: View {
   let screen: WatchScreen
+
+  var body: some View {
+    NavigationStack { ScreenContent(screen: screen) }
+  }
+}
+
+/// A screen without its NavigationStack, which is all the render tests can
+/// draw: ImageRenderer cannot flatten the stack's platform view controller,
+/// and on CI's watchOS runtime that ends in a SwiftUI fatal error.
+struct ScreenContent: View {
+  let screen: WatchScreen
   @EnvironmentObject private var store: WatchStore
 
   var body: some View {
-    NavigationStack {
-      Group {
-        switch screen {
-        case .looking: LookingView(launchedAt: store.launchedAt)
-        case .updatePhone: MessageView(title: store.words.own("update_phone_title"), message: store.words.own("update_phone_body"), pose: .doze)
-        case .signedOut: MessageView(title: store.words.own("signed_out_title"), message: store.words.own("signed_out_body"), pose: .doze)
-        case .running(let m): RunningView(model: m)
-        case .stillOnIt(let m): StillOnItView(model: m)
-        case .several(let m): SeveralView(model: m)
-        case .idle(let m):
-          if store.engine.local.welcomed || m.stopped != nil { IdleView(model: m) } else { WelcomeView() }
-        }
+    Group {
+      switch screen {
+      case .looking: LookingView(launchedAt: store.launchedAt)
+      case .updatePhone: MessageView(title: store.words.own("update_phone_title"), message: store.words.own("update_phone_body"), pose: .doze)
+      case .signedOut: MessageView(title: store.words.own("signed_out_title"), message: store.words.own("signed_out_body"), pose: .doze)
+      case .running(let m): RunningView(model: m)
+      case .stillOnIt(let m): StillOnItView(model: m)
+      case .several(let m): SeveralView(model: m)
+      case .idle(let m):
+        if store.engine.local.welcomed || m.stopped != nil { IdleView(model: m) } else { WelcomeView() }
       }
     }
   }
