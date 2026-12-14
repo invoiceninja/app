@@ -344,6 +344,7 @@ void main() {
         'invoice_task_lines',
         'weekly_added_rows_json',
         'weekly_templates_json',
+        'pinned_timers_json',
         'budget_alerts_json',
         'budget_alerts_announced_json',
         'tracking_reminders_json',

@@ -419,6 +419,13 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.devicePrefs.read(DevicePrefKeys.weeklyTemplates) == null,
   ),
+  DevicePrefKeys.pinnedTimers: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.pinnedTimers,
+      '[{"id":"1","company":"co1","task":"t1"}]',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.pinnedTimers) == null,
+  ),
   // How this device wants budget alerts: nobody's data.
   DevicePrefKeys.budgetAlerts: _Probe(
     (s) => s.devicePrefs.write(

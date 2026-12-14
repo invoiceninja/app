@@ -798,6 +798,15 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Pinned timers (`PinnedTimers`): a task and a description per pin,
+  /// started in one tap from the timer panel and the menu bar. They name the
+  /// account's tasks.
+  static const pinnedTimers = PrefKey<String>(
+    'pinned_timers_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -882,6 +891,7 @@ abstract final class DevicePrefKeys {
     idleMinutes,
     timerWatchOffers,
     timerWatchResults,
+    pinnedTimers,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -912,6 +922,7 @@ abstract final class DevicePrefKeys {
     timerQueuedStops.name,
     weeklyAddedRows.name,
     weeklyTemplates.name,
+    pinnedTimers.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the
