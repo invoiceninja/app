@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/router.dart' show buildRouter;
 import 'package:admin/app/services.dart';
@@ -101,6 +102,10 @@ void main() {
       for (final (query, route) in [
         ('where do I change the invoice footer', 'company_details/defaults'),
         ('payment reminders', 'templates_and_reminders'),
+        ('reminders', 'templates_and_reminders'),
+        if (kRemindersShipped)
+          ('remind me to start a timer', 'device_settings/time_tracking'),
+        ('time tracking reminders', 'device_settings/time_tracking'),
         ('default payment terms', 'online_payments/defaults'),
         ('dark mode', 'device_settings'),
         ('change my password', 'user_details/password'),

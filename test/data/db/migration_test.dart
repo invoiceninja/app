@@ -341,6 +341,16 @@ void main() {
         'timer_notification_offered',
         'timer_watch_offers_json',
         'timer_watch_results_json',
+        'invoice_task_lines',
+        'weekly_added_rows_json',
+        'weekly_templates_json',
+        'budget_alerts_json',
+        'budget_alerts_announced_json',
+        'tracking_reminders_json',
+        'tracking_reminder_log_json',
+        'idle_minutes',
+        'receipt_fingerprints_json',
+        'expense_duplicates_kept_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

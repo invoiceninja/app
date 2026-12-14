@@ -347,8 +347,10 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
 }
 
 /// What settings search finds of the Reminders card.
+///
+/// Not the card's title: a search for "payment reminders" or "reminders"
+/// belongs to Templates & Reminders, and the fields name these well enough.
 const kTrackingRemindersSearchKeys = <String>[
-  'time_tracking_reminders',
   'remind_start_timer',
   'remind_log_time',
   'work_days',

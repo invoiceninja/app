@@ -3780,7 +3780,7 @@
   "budget_alerts_alert_me_help": "A message in the app, as a threshold is crossed.",
   "budget_alerts_at": "Alert at",
   "budget_alerts_at_help": "Counts a task's estimated duration, and a project's budgeted hours and budgeted amount.",
-  "time_tracking_reminders": "Reminders",
+  "time_tracking_reminders": "Timer reminders",
   "time_tracking_reminders_help": "Notifications on this device. Nothing is sent until you switch one on.",
   "reminders_as_notifications": "Reminders come as notifications",
   "reminders_as_notifications_help": "Only on your work days and at the times you choose. Your device asks for permission next.",
