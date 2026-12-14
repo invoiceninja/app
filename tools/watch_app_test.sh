@@ -78,8 +78,11 @@ echo "watchOS Simulator: $udid ($runtime)"
 # Booted and settled first: xcodebuild boots a shut-down device itself and
 # then asks it to launch the test host at once, which watchOS can refuse
 # while it is still starting ("Busy: Application has termination
-# assertions"; CI, 2026-12-14). That refusal, and only that, gets one more
-# try on a freshly rebooted device. Only this device is ever shut down.
+# assertions"), or the test runner can hang without ever connecting ("The
+# test runner hung before establishing connection"; both on CI, 2026-12-14,
+# with the code of a green run). Those Simulator failures, where no test ran,
+# and only those, get one more try on a freshly rebooted device; a failing
+# test still fails at once. Only this device is ever shut down.
 boot_ready() {
   xcrun simctl boot "$udid" 2>/dev/null || true
   xcrun simctl bootstatus "$udid" -b >/dev/null
@@ -96,8 +99,8 @@ run_tests() {
 }
 boot_ready
 if ! run_tests; then
-  if grep -q 'termination assertions' "$test_log"; then
-    echo "::warning::The watch Simulator refused to launch the test host (termination assertions); rebooting it and trying once more."
+  if grep -Eq 'termination assertions|test runner hung before establishing connection|Failed to install or launch the test runner|Test runner never began executing tests' "$test_log"; then
+    echo "::warning::The watch Simulator never ran the tests (the test host was refused or its runner hung); rebooting it and trying once more."
     xcrun simctl shutdown "$udid" 2>/dev/null || true
     boot_ready
     run_tests
