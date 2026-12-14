@@ -3,6 +3,7 @@ import 'package:decimal/decimal.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/domain/product_tax_categories.dart';
+import 'package:admin/utils/formatting.dart';
 
 /// Builds the invoice line item for the "Invoice expense" / "Add to invoice"
 /// expense actions. A pure mapping (no `BuildContext`) so the billing math is
@@ -36,15 +37,36 @@ import 'package:admin/domain/product_tax_categories.dart';
 /// does when it invoices a project's expenses (`ProjectRepository`) and React
 /// does for "Invoice expense" — the line then shows them under the company's
 /// `product1..4` labels, an expense line being a product row.
+///
+/// [markupPercent] is the markup the user bills expenses at: the `cost` is
+/// `base × fx × (1 + markup / 100)`, on whichever base the invoice's tax mode
+/// takes (gross or net). The tax rates are left as they are, so the tax
+/// scales with the marked-up price — tax is charged on the full billed
+/// price. A by-amount tax's rate is still reconstructed against the expense's
+/// own (unmarked-up) net, which is what keeps it the same *rate*: the line
+/// then totals the marked-up gross. A zero or negative markup changes
+/// nothing, so the line is exactly what it is without one.
+///
+/// A marked-up cost is rounded to [precision], the invoice currency's
+/// decimal places, so the line shows a clean price — and on a one-unit line
+/// that price is exactly what the server bills (`qty × cost` rounded at 2,
+/// then at the currency precision in the subtotal). Without a markup the cost
+/// is not rounded, as before.
 LineItem expenseInvoiceLineItem(
   Expense expense, {
   required bool invoiceInclusive,
+  Decimal? markupPercent,
+  int precision = 2,
 }) {
   final hasConversion =
       expense.invoiceCurrencyId.isNotEmpty &&
       expense.foreignAmount > Decimal.zero;
   final fx = hasConversion ? expense.effectiveExchangeRate : Decimal.one;
   final base = invoiceInclusive ? expense.grossAmount : expense.netAmount;
+  final markup = markupPercent ?? Decimal.zero;
+  final cost = markup > Decimal.zero
+      ? (base * fx * (Decimal.one + _percent(markup))).round(scale: precision)
+      : base * fx;
   final item = emptyLineItem().copyWith(
     expenseId: expense.id,
     // Physical Goods, as React's expense line is — and what the server gives
@@ -52,7 +74,7 @@ LineItem expenseInvoiceLineItem(
     taxCategoryId: kDefaultTaxCategoryId,
     notes: expense.publicNotes,
     quantity: Decimal.one,
-    cost: base * fx,
+    cost: cost,
     customValue1: expense.customValue1,
     customValue2: expense.customValue2,
     customValue3: expense.customValue3,
@@ -80,6 +102,51 @@ LineItem expenseInvoiceLineItem(
     taxName3: expense.taxName3,
     taxRate3: rateFor(expense.taxRate3, expense.taxAmount3),
   );
+}
+
+Decimal _percent(Decimal value) =>
+    (value / Decimal.fromInt(100)).toDecimal(scaleOnInfinitePrecision: 10);
+
+/// The largest expense markup, in percent, [parseExpenseMarkupPercent] takes.
+final Decimal kMaxExpenseMarkupPercent = Decimal.fromInt(1000);
+
+/// The most decimal places an expense markup percent may carry.
+const int kExpenseMarkupPercentScale = 4;
+
+/// Whether [value] is a markup percent [expenseInvoiceLineItem] may be given:
+/// 0 to [kMaxExpenseMarkupPercent] inclusive, with at most
+/// [kExpenseMarkupPercentScale] decimal places.
+bool isValidExpenseMarkupPercent(Decimal value) =>
+    value >= Decimal.zero &&
+    value <= kMaxExpenseMarkupPercent &&
+    value.scale <= kExpenseMarkupPercentScale;
+
+/// Reads a typed expense markup percent: blank is no markup (zero), a
+/// trailing `%` is allowed, and the company's decimal comma is honoured
+/// ([parseDecimal]). Null for anything that is not a plain number, or not
+/// [isValidExpenseMarkupPercent] (negative, over 1000, more than four
+/// decimal places).
+///
+/// Plain numbers only: [parseDecimal] reads garbage as zero and works out
+/// arithmetic, so the text is checked to be digits and separators first —
+/// `abc` must not save as "no markup".
+Decimal? parseExpenseMarkupPercent(
+  String? input, {
+  bool useCommaAsDecimalPlace = false,
+}) {
+  var text = (input ?? '').replaceAll(RegExp(r'\s'), '');
+  if (text.endsWith('%')) text = text.substring(0, text.length - 1);
+  if (text.isEmpty) return Decimal.zero;
+  if (!RegExp(r'^\+?[0-9]*[.,]?[0-9]*$').hasMatch(text) ||
+      !RegExp('[0-9]').hasMatch(text)) {
+    return null;
+  }
+  final value = parseDecimal(
+    text,
+    useCommaAsDecimalPlace: useCommaAsDecimalPlace,
+  );
+  if (value == null || !isValidExpenseMarkupPercent(value)) return null;
+  return value;
 }
 
 /// Whether [e] can go on an invoice from a bulk selection (the expense list's

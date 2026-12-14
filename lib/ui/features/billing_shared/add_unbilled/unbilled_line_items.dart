@@ -131,9 +131,7 @@ LineItem taskToLineItem(
   final composed = company == null
       ? [
           if (heading != null && heading.trim().isNotEmpty)
-            '<div class="project-header">'
-                '${const HtmlEscape(HtmlEscapeMode.element).convert(heading.trim())}'
-                '</div>',
+            _lineHeading(heading),
           task.description.trim(),
         ].join('\n').trim()
       : taskInvoiceNotes(
@@ -546,10 +544,23 @@ int? _projectLabelledTaskFieldSlot(Company? company, String projectLabel) {
   return null;
 }
 
-LineItem expenseToLineItem(Expense expense, {required bool invoiceInclusive}) {
-  final notes = expense.publicNotes.trim().isNotEmpty
+/// One expense as an invoice line; see [expenseInvoiceLineItem] for the
+/// money ([markupPercent], [precision]). The notes are the public notes, else
+/// the expense's `#number`; a [heading] goes above them, as a task line's
+/// does ([expensesToLineItems]).
+LineItem expenseToLineItem(
+  Expense expense, {
+  required bool invoiceInclusive,
+  Decimal? markupPercent,
+  int precision = 2,
+  String? heading,
+}) {
+  final own = expense.publicNotes.trim().isNotEmpty
       ? expense.publicNotes.trim()
       : (expense.number.isNotEmpty ? '#${expense.number}' : '');
+  final notes = heading != null && heading.trim().isNotEmpty
+      ? [_lineHeading(heading), own].join('\n').trim()
+      : own;
   // Delegate the money math to the canonical converter so the billed cost
   // honors the TARGET DOC's inclusive/exclusive tax mode (gross when the
   // doc extracts tax from the line, net when it adds tax on top) plus the
@@ -561,7 +572,170 @@ LineItem expenseToLineItem(Expense expense, {required bool invoiceInclusive}) {
   return expenseInvoiceLineItem(
     expense,
     invoiceInclusive: invoiceInclusive,
+    markupPercent: markupPercent,
+    precision: precision,
   ).copyWith(notes: notes);
+}
+
+/// A run's heading as it opens its first line's notes — the markup a task
+/// line's heading uses (`taskToLineItem`), HTML-escaped.
+String _lineHeading(String heading) =>
+    '<div class="project-header">'
+    '${const HtmlEscape(HtmlEscapeMode.element).convert(heading.trim())}'
+    '</div>';
+
+/// Convert expenses into invoice lines, laid out by [grouping].
+///
+/// A line never stands for two expenses (`invoice_line_grouping.dart`), so
+/// every grouping keeps one line per expense, each with its own `expense_id`:
+/// a grouping only orders the lines into runs and heads the first line of
+/// each run. [ExpenseLineGrouping.perExpense] is exactly [expenseToLineItem]
+/// over [expenses], in their order.
+///
+/// * [ExpenseLineGrouping.byCategory] / [ExpenseLineGrouping.byVendor]: runs
+///   by name (case-insensitive, then id, so two of one name stay apart), the
+///   run with none ([noCategoryLabel] / [noVendorLabel]) last. A run whose
+///   category or vendor [categoryNames] / [vendorNames] can't name gets no
+///   heading: it is not "none", and a wrong name is worse than none.
+/// * [ExpenseLineGrouping.byDate]: a run per expense date, in date order,
+///   headed by the date ([Formatter.date], ISO without a [formatter]); the
+///   undated last, unheaded.
+///
+/// Inside a run, by expense date (undated last), then input order.
+List<LineItem> expensesToLineItems(
+  List<Expense> expenses, {
+  required bool invoiceInclusive,
+  Decimal? markupPercent,
+  int precision = 2,
+  ExpenseLineGrouping grouping = ExpenseLineGrouping.perExpense,
+
+  /// Category id → name, for [ExpenseLineGrouping.byCategory]'s headings.
+  Map<String, String> categoryNames = const {},
+
+  /// Vendor id → name, for [ExpenseLineGrouping.byVendor]'s headings.
+  Map<String, String> vendorNames = const {},
+  Formatter? formatter,
+  String noCategoryLabel = 'No category',
+  String noVendorLabel = 'No vendor',
+}) {
+  LineItem line(Expense e, String? heading) => expenseToLineItem(
+    e,
+    invoiceInclusive: invoiceInclusive,
+    markupPercent: markupPercent,
+    precision: precision,
+    heading: heading,
+  );
+  if (grouping == ExpenseLineGrouping.perExpense) {
+    return [for (final e in expenses) line(e, null)];
+  }
+  return [
+    for (final run in _expenseRuns(
+      expenses,
+      grouping: grouping,
+      categoryNames: categoryNames,
+      vendorNames: vendorNames,
+      formatter: formatter,
+      noCategoryLabel: noCategoryLabel,
+      noVendorLabel: noVendorLabel,
+    ))
+      for (var i = 0; i < run.items.length; i++)
+        line(run.items[i], i == 0 ? run.heading : null),
+  ];
+}
+
+/// How many headings [expensesToLineItems] prints for [expenses] under
+/// [grouping] — the line count never changes (one per expense), so this is
+/// what a grouping choice can show beside itself.
+int expenseLineHeadingCount(
+  List<Expense> expenses,
+  ExpenseLineGrouping grouping, {
+  Map<String, String> categoryNames = const {},
+  Map<String, String> vendorNames = const {},
+}) {
+  if (grouping == ExpenseLineGrouping.perExpense) return 0;
+  return _expenseRuns(
+    expenses,
+    grouping: grouping,
+    categoryNames: categoryNames,
+    vendorNames: vendorNames,
+    formatter: null,
+    noCategoryLabel: 'none',
+    noVendorLabel: 'none',
+  ).where((r) => r.heading != null && r.heading!.trim().isNotEmpty).length;
+}
+
+/// The runs of every [ExpenseLineGrouping] but one line per expense.
+List<LineRun<Expense>> _expenseRuns(
+  List<Expense> expenses, {
+  required ExpenseLineGrouping grouping,
+  required Map<String, String> categoryNames,
+  required Map<String, String> vendorNames,
+  required Formatter? formatter,
+  required String noCategoryLabel,
+  required String noVendorLabel,
+}) {
+  // Inside a run: by date, the undated last, then the order given (the sort
+  // is stable on the index).
+  final indexed = [for (var i = 0; i < expenses.length; i++) (i, expenses[i])]
+    ..sort((a, b) {
+      final da = a.$2.date;
+      final db = b.$2.date;
+      final c = da == null
+          ? (db == null ? 0 : 1)
+          : (db == null ? -1 : da.compareTo(db));
+      return c != 0 ? c : a.$1.compareTo(b.$1);
+    });
+  final sorted = [for (final (_, e) in indexed) e];
+
+  String idOf(Expense e) => switch (grouping) {
+    ExpenseLineGrouping.byCategory => e.categoryId,
+    ExpenseLineGrouping.byVendor => e.vendorId,
+    ExpenseLineGrouping.byDate => e.date?.toIso() ?? '',
+    ExpenseLineGrouping.perExpense => '',
+  };
+  String nameOf(String id) => switch (grouping) {
+    ExpenseLineGrouping.byCategory => (categoryNames[id] ?? '').trim(),
+    ExpenseLineGrouping.byVendor => (vendorNames[id] ?? '').trim(),
+    _ => '',
+  };
+
+  return clusterIntoRuns<Expense>(
+    sorted,
+    keyOf: idOf,
+    headingOf: (id) {
+      switch (grouping) {
+        case ExpenseLineGrouping.byCategory:
+        case ExpenseLineGrouping.byVendor:
+          if (id.isEmpty) {
+            return grouping == ExpenseLineGrouping.byCategory
+                ? noCategoryLabel
+                : noVendorLabel;
+          }
+          final name = nameOf(id);
+          return name.isNotEmpty ? name : null;
+        case ExpenseLineGrouping.byDate:
+          if (id.isEmpty) return null;
+          return formatter?.date(id) ?? id;
+        case ExpenseLineGrouping.perExpense:
+          return null;
+      }
+    },
+    runOrder: (id) {
+      switch (grouping) {
+        case ExpenseLineGrouping.byCategory:
+        case ExpenseLineGrouping.byVendor:
+          // Named by name, then anything unnamed, then none.
+          if (id.isEmpty) return '2';
+          final name = nameOf(id);
+          return name.isNotEmpty ? '0${name.toLowerCase()} $id' : '1$id';
+        case ExpenseLineGrouping.byDate:
+          // ISO dates sort as dates; the undated after them.
+          return id.isEmpty ? '~' : id;
+        case ExpenseLineGrouping.perExpense:
+          return '';
+      }
+    },
+  );
 }
 
 /// Line items for the "Invoice Project" action: pending (uninvoiced, billable)
@@ -594,6 +768,20 @@ List<LineItem> projectInvoiceLineItems({
   String noProjectLabel = 'No project',
   String unassignedLabel = 'Unassigned',
   String unknownPersonLabel = 'Unknown user',
+
+  /// The markup the expenses are billed at; see [expenseInvoiceLineItem].
+  Decimal? markupPercent,
+
+  /// The invoice currency's decimal places, which a marked-up cost is
+  /// rounded to.
+  int precision = 2,
+
+  /// How the expenses become lines; see [expensesToLineItems].
+  ExpenseLineGrouping expenseGrouping = ExpenseLineGrouping.perExpense,
+  Map<String, String> categoryNames = const {},
+  Map<String, String> vendorNames = const {},
+  String noCategoryLabel = 'No category',
+  String noVendorLabel = 'No vendor',
 }) {
   final billableTasks = [
     for (final t in tasks)
@@ -605,11 +793,24 @@ List<LineItem> projectInvoiceLineItems({
         t,
   ];
   return <LineItem>[
-    for (final e in expenses)
-      if (!e.id.startsWith('tmp_') &&
-          e.isPending &&
-          !excludedExpenseIds.contains(e.id))
-        expenseToLineItem(e, invoiceInclusive: invoiceInclusive),
+    ...expensesToLineItems(
+      [
+        for (final e in expenses)
+          if (!e.id.startsWith('tmp_') &&
+              e.isPending &&
+              !excludedExpenseIds.contains(e.id))
+            e,
+      ],
+      invoiceInclusive: invoiceInclusive,
+      markupPercent: markupPercent,
+      precision: precision,
+      grouping: expenseGrouping,
+      categoryNames: categoryNames,
+      vendorNames: vendorNames,
+      formatter: formatter,
+      noCategoryLabel: noCategoryLabel,
+      noVendorLabel: noVendorLabel,
+    ),
     ...tasksToLineItems(
       billableTasks,
       fallbackProject: project,

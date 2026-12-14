@@ -2,6 +2,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/api/expense_api_model.dart';
+import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/domain/expense_invoice_line_item.dart';
@@ -172,6 +173,204 @@ void main() {
         );
       },
     );
+  });
+
+  group('expenseInvoiceLineItem markup', () {
+    Decimal d(String v) => Decimal.parse(v);
+    BillingTotalsResult totals(LineItem item, {required bool inclusive}) =>
+        computeTotals(
+          BillingTotalsInput(
+            lineItems: [item],
+            discount: Decimal.zero,
+            isAmountDiscount: true,
+            usesInclusiveTaxes: inclusive,
+          ),
+          2,
+        );
+
+    test('exclusive invoice: the net is marked up, the tax goes on top', () {
+      final expense = Expense.fromApi(
+        const ExpenseApi(amount: '100', taxName1: 'GST', taxRate1: '10'),
+      );
+      final item = expenseInvoiceLineItem(
+        expense,
+        invoiceInclusive: false,
+        markupPercent: d('10'),
+      );
+      expect(item.cost, d('110'));
+      expect(item.taxRate1, d('10'));
+      final t = totals(item, inclusive: false);
+      expect(t.total, d('121'));
+      expect(t.taxBreakdown['GST'], d('11'));
+    });
+
+    test('inclusive invoice: the gross is marked up, the tax extracted', () {
+      final expense = Expense.fromApi(
+        const ExpenseApi(
+          amount: '110',
+          taxName1: 'GST',
+          taxRate1: '10',
+          usesInclusiveTaxes: true,
+        ),
+      );
+      final item = expenseInvoiceLineItem(
+        expense,
+        invoiceInclusive: true,
+        markupPercent: d('10'),
+      );
+      expect(item.cost, d('121'));
+      expect(item.taxRate1, d('10'));
+      final t = totals(item, inclusive: true);
+      expect(t.total, d('121'));
+      expect(t.taxBreakdown['GST'], d('11'));
+    });
+
+    test('applies after the currency conversion', () {
+      final expense = Expense.fromApi(
+        const ExpenseApi(
+          amount: '100',
+          taxName1: 'GST',
+          taxRate1: '10',
+          invoiceCurrencyId: '2',
+          exchangeRate: '1.2',
+          foreignAmount: '120',
+        ),
+      );
+      final item = expenseInvoiceLineItem(
+        expense,
+        invoiceInclusive: false,
+        markupPercent: d('25'),
+      );
+      expect(item.cost, d('150')); // 100 × 1.2 × 1.25
+      expect(totals(item, inclusive: false).total, d('165'));
+    });
+
+    for (final inclusive in [false, true]) {
+      test('by-amount tax keeps its rate, so the line totals the marked-up '
+          'gross (inclusive: $inclusive)', () {
+        final expense = Expense.fromApi(
+          const ExpenseApi(
+            amount: '100',
+            taxName1: 'GST',
+            taxAmount1: '10',
+            calculateTaxByAmount: true,
+          ),
+        );
+        final item = expenseInvoiceLineItem(
+          expense,
+          invoiceInclusive: inclusive,
+          markupPercent: d('10'),
+        );
+        // Reconstructed against the unmarked-up net: 10 / 100.
+        expect(item.taxRate1, d('10'));
+        expect(item.cost, inclusive ? d('121') : d('110'));
+        final t = totals(item, inclusive: inclusive);
+        // The expense's gross (110) marked up by 10 %.
+        expect(t.total, d('121'));
+        expect(t.taxBreakdown['GST'], d('11'));
+      });
+    }
+
+    test('zero or negative markup leaves the line exactly as without one', () {
+      final expense = Expense.fromApi(
+        const ExpenseApi(
+          amount: '10.01',
+          taxName1: 'GST',
+          taxRate1: '7.5',
+          invoiceCurrencyId: '2',
+          exchangeRate: '1.2345',
+          foreignAmount: '12.36',
+        ),
+      );
+      final plain = expenseInvoiceLineItem(expense, invoiceInclusive: false);
+      // No markup, no rounding: the converted cost as it always was.
+      expect(plain.cost, d('12.357345'));
+      expect(
+        expenseInvoiceLineItem(
+          expense,
+          invoiceInclusive: false,
+          markupPercent: Decimal.zero,
+        ),
+        plain,
+      );
+      expect(
+        expenseInvoiceLineItem(
+          expense,
+          invoiceInclusive: false,
+          markupPercent: d('-15'),
+        ),
+        plain,
+      );
+    });
+
+    test('a marked-up cost is rounded to the invoice currency precision', () {
+      final expense = Expense.fromApi(const ExpenseApi(amount: '10.01'));
+      LineItem at(int precision) => expenseInvoiceLineItem(
+        expense,
+        invoiceInclusive: false,
+        markupPercent: d('12.5'),
+        precision: precision,
+      );
+      // 10.01 × 1.125 = 11.26125
+      expect(at(2).cost, d('11.26'));
+      expect(at(0).cost, d('11'));
+      expect(at(3).cost, d('11.261'));
+    });
+  });
+
+  group('parseExpenseMarkupPercent', () {
+    Decimal d(String v) => Decimal.parse(v);
+
+    test('blank is no markup', () {
+      expect(parseExpenseMarkupPercent(null), Decimal.zero);
+      expect(parseExpenseMarkupPercent(''), Decimal.zero);
+      expect(parseExpenseMarkupPercent('  '), Decimal.zero);
+    });
+
+    test('plain numbers, a trailing percent sign, the bounds', () {
+      expect(parseExpenseMarkupPercent('15'), d('15'));
+      expect(parseExpenseMarkupPercent(' 12.5 % '), d('12.5'));
+      expect(parseExpenseMarkupPercent('0'), Decimal.zero);
+      expect(parseExpenseMarkupPercent('1000'), d('1000'));
+      expect(parseExpenseMarkupPercent('.5'), d('0.5'));
+    });
+
+    test('up to four decimal places', () {
+      expect(parseExpenseMarkupPercent('1.2345'), d('1.2345'));
+      expect(parseExpenseMarkupPercent('1.23450'), d('1.2345'));
+      expect(parseExpenseMarkupPercent('1.23456'), isNull);
+    });
+
+    test('a decimal comma', () {
+      expect(
+        parseExpenseMarkupPercent('12,5', useCommaAsDecimalPlace: true),
+        d('12.5'),
+      );
+      expect(
+        parseExpenseMarkupPercent('7,25%', useCommaAsDecimalPlace: true),
+        d('7.25'),
+      );
+    });
+
+    test('out of range or not a number is null, never zero', () {
+      expect(parseExpenseMarkupPercent('-5'), isNull);
+      expect(parseExpenseMarkupPercent('1000.0001'), isNull);
+      expect(parseExpenseMarkupPercent('1001'), isNull);
+      expect(parseExpenseMarkupPercent('abc'), isNull);
+      expect(parseExpenseMarkupPercent('10x'), isNull);
+      expect(parseExpenseMarkupPercent('5*2'), isNull);
+      expect(parseExpenseMarkupPercent('%'), Decimal.zero);
+      expect(parseExpenseMarkupPercent('.'), isNull);
+      expect(parseExpenseMarkupPercent('1.2.3'), isNull);
+    });
+
+    test('isValidExpenseMarkupPercent', () {
+      expect(isValidExpenseMarkupPercent(Decimal.zero), isTrue);
+      expect(isValidExpenseMarkupPercent(d('1000')), isTrue);
+      expect(isValidExpenseMarkupPercent(d('0.0001')), isTrue);
+      expect(isValidExpenseMarkupPercent(d('0.00001')), isFalse);
+      expect(isValidExpenseMarkupPercent(d('-0.01')), isFalse);
+    });
   });
 
   // invoiceninja/ui#3382 — the bulk Invoice / Add to invoice selection rule.

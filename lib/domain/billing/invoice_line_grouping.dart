@@ -1,4 +1,4 @@
-/// How billable records (tasks now, expenses next) are laid out as invoice
+/// How billable records (tasks and expenses) are laid out as invoice
 /// lines, and the clustering every layout shares.
 ///
 /// **A line never merges two records.** The server ties a task (or expense)
@@ -37,6 +37,33 @@ enum TaskLineGrouping {
   static TaskLineGrouping fromId(String? id) => values.firstWhere(
     (g) => g.id == id,
     orElse: () => TaskLineGrouping.perTask,
+  );
+}
+
+/// How the expenses added to an invoice become lines. Every layout keeps one
+/// line per expense (see the library comment); the groupings only order the
+/// lines into runs and head the first line of each.
+enum ExpenseLineGrouping {
+  /// One line per expense, in the order given: what the app always did.
+  perExpense('per_expense'),
+
+  /// Under a heading per expense category, categories by name.
+  byCategory('by_category'),
+
+  /// Under a heading per vendor, vendors by name.
+  byVendor('by_vendor'),
+
+  /// Under a heading per expense date, in date order.
+  byDate('by_date');
+
+  const ExpenseLineGrouping(this.id);
+
+  /// The stored value. Never rename one: a remembered choice is keyed on it.
+  final String id;
+
+  static ExpenseLineGrouping fromId(String? id) => values.firstWhere(
+    (g) => g.id == id,
+    orElse: () => ExpenseLineGrouping.perExpense,
   );
 }
 
