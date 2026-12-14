@@ -643,7 +643,28 @@ jobs:
       # Builds the Runner with the Apple Watch app embedded (Watch/), which
       # flutter_tools finds by its WKCompanionAppBundleIdentifier.
       - name: Build iOS (no codesign)
-        run: flutter build ios --no-codesign
+        run: |
+          set -euo pipefail
+          flutter build ios --no-codesign
+          [ -d build/ios/iphoneos/Runner.app/Watch/InvoiceNinjaWatch.app ] \
+            || { echo "::error::Runner.app has no Watch/InvoiceNinjaWatch.app"; exit 1; }
+
+      # What App Store iOS archives while the watch profiles' secrets are
+      # unset: tools/ci_ios_target_profiles.rb --without-watch takes the watch
+      # app out of the runner's copy of the project, and the app must still
+      # build, with no Watch/ inside. The project is put back afterwards.
+      - name: Build iOS without the watch app (as a release before its profiles exist)
+        run: |
+          set -euo pipefail
+          ruby -e 'require "xcodeproj"' 2>/dev/null || gem install xcodeproj --no-document
+          ruby tools/ci_ios_target_profiles.rb --without-watch
+          rm -rf build/ios/iphoneos/Runner.app
+          flutter build ios --no-codesign
+          [ -d build/ios/iphoneos/Runner.app ] || { echo "::error::no Runner.app"; exit 1; }
+          if [ -e build/ios/iphoneos/Runner.app/Watch ]; then
+            echo "::error::--without-watch left Watch/ in Runner.app"; exit 1
+          fi
+          git checkout -- ios/Runner.xcodeproj
 
   apple-macos:
     runs-on: macos-26
