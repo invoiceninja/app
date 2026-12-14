@@ -64,7 +64,10 @@ the wiring lint fails until it has one.
   contract with Dart; these are the edges around it.
 
 What it covers: every widget view (Business snapshot, Needs attention, Running timer) drawn
-with `ImageRenderer` in every family it offers, from every golden fixture, none, signed out,
+in every family it offers — to a bitmap with `ImageRenderer` on the iOS Simulator, and laid
+out in an `NSHostingView` on a Mac, where `ImageRenderer` now and then returns no image on
+CI's hosted runner (no GPU, no display) for a view that drew the run before; the layout still
+runs every body, which `testRenderEvaluatesTheBody` checks — from every golden fixture, none, signed out,
 too new, locked and right to left, the fixture's day, a month on and a year before, every
 figure, period and Hide amounts choice, with a Stop queued, and from 150 malformed snapshots;
 every Live Activity face (`TimerCardBody`, `TimerSmall`, `TimerExpandedBody`, `TimerMinimal`,

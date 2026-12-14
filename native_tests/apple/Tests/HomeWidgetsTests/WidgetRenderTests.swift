@@ -6,8 +6,8 @@ import XCTest
 
 /// Every home-screen widget drawn in every family it offers, from every
 /// golden snapshot and from none, signed out, too new, with the clock past
-/// its periods and with a Stop queued: each must lay out to a picture, which
-/// is what WidgetKit does with it (docs/native-tests.md).
+/// its periods and with a Stop queued: each must lay out, and on iOS draw to
+/// a picture, which is what WidgetKit does with it (docs/native-tests.md).
 @MainActor
 final class WidgetRenderTests: XCTestCase {
   static let sizes: [WidgetFamily: CGSize] = {
@@ -48,12 +48,41 @@ final class WidgetRenderTests: XCTestCase {
     ("before", Fixtures.fixtureNoon.addingTimeInterval(-400 * 86_400)),
   ]
 
+  /// On an iOS Simulator the view is drawn to a bitmap, which must come
+  /// back. On a Mac it is laid out in a hosting view instead: `ImageRenderer`
+  /// there now and then returns no image on CI's hosted runner (no GPU, no
+  /// display), for views that drew the run before, so a bitmap would make the
+  /// result chance. The layout still evaluates every view's body, which is
+  /// where a bad value would trap; the bitmaps are the iOS run's.
   func render<V: View>(_ view: V, _ family: WidgetFamily, _ what: String) {
     let size = Self.sizes[family]!
-    let renderer = ImageRenderer(
-      content: view.environment(\.drawnFamily, family).frame(width: size.width, height: size.height))
-    renderer.proposedSize = ProposedViewSize(size)
-    XCTAssertNotNil(renderer.cgImage, "\(what) in \(family) drew nothing")
+    let content = view.environment(\.drawnFamily, family).frame(width: size.width, height: size.height)
+    #if os(iOS)
+      let renderer = ImageRenderer(content: content)
+      renderer.proposedSize = ProposedViewSize(size)
+      XCTAssertNotNil(renderer.uiImage, "\(what) in \(family) drew nothing")
+    #else
+      let host = NSHostingView(rootView: content)
+      host.frame = CGRect(origin: .zero, size: size)
+      host.layoutSubtreeIfNeeded()
+      XCTAssertEqual(host.fittingSize, size, "\(what) in \(family) did not lay out")
+    #endif
+  }
+
+  /// What `render` proves on either platform: each view's body ran.
+  func testRenderEvaluatesTheBody() {
+    final class Count { var bodies = 0 }
+    struct Probe: View {
+      let count: Count
+      @Environment(\.drawnFamily) var family
+      var body: some View {
+        count.bodies += 1
+        return Text(family == .systemMedium ? "medium" : "other")
+      }
+    }
+    let count = Count()
+    render(Probe(count: count), .systemMedium, "probe")
+    XCTAssertGreaterThan(count.bodies, 0)
   }
 
   func testSnapshotWidget() {
