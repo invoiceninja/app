@@ -1200,6 +1200,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | Inbound Mailbox — Whitelist | ✅ | ✅ | ✅ | ✅ | |
 | Inbound Mailbox — Blacklist | ✅ | ✅ | ✅ | ✅ | |
 | Inbound Mailbox — Allow Unknown | ✅ | ✅ | ✅ | ✅ | |
+| Expense Mailbox — auto-forward recipe (Outlook steps, why Gmail can't yet, other apps) and a warning when forwarded mail would be dropped | — | — | ✅ | | `docs/expense-mailbox.md` |
 | Enter Taxes | ✅ | ✅ | ✅ | ✅ | |
 | Inclusive Taxes | ✅ | ✅ | ✅ | ✅ | |
 | Configure Categories (link) | ✅ | ✅ | ✅ | ✅ | |

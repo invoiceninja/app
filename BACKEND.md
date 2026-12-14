@@ -3964,3 +3964,9 @@ Two figures worth knowing about, neither a bug: `weighted_*` multiplies what a c
 `TaskRepository::roundTimeLog` runs on every entry of every save. With `task_round_to_nearest` set and `task_round_up` off, `if ($interval <= $this->task_round_to_nearest) return $start_time;` also catches an interval *equal* to the increment. So under 15-minute rounding down, 20 minutes is stored as 15, and the next save of that task, for any reason, stores it as 0. **Fix:** `<` in place of `<=`.
 
 **Client status:** task merging reads the kept task back and empties nothing when its time is not what was sent. An ordinary edit has no such guard.
+
+## Gmail can't auto-forward to the expense mailbox — **O (found 2026-12-14 for the mailbox recipe; release 3 candidate, ask Hillel before any PR)**
+
+Gmail turns on forwarding to a new address only after that address confirms with a code Gmail mails to it. `InboundMailEngine` drops mail with no attachment, so the confirmation is never seen and Gmail users can't forward receipts to the mailbox automatically. **Ask:** keep mail from `forwarding-noreply@google.com` (or any mail with no attachment, for a short time after the mailbox is set up) and show it somewhere the user can read the code, such as the system log or a notice on Expense Settings.
+
+**Client status:** the recipe's Gmail tab says it can't be set up yet and offers forwarding by hand (`docs/expense-mailbox.md`).

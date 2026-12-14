@@ -7,9 +7,12 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/payment_type.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/payments/widgets/payment_type_picker_field.dart';
 import 'package:admin/ui/features/settings/view_models/expense_settings_view_model.dart';
+import 'package:admin/ui/features/settings/widgets/expense_mailbox_recipe.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/segmented_choice_field.dart';
 import 'package:admin/ui/features/settings/widgets/settings_company_scoped_host.dart';
@@ -90,6 +93,9 @@ class _ExpenseSettingsBody extends StatelessWidget {
     // the mailbox config (which is meaningless on hosted).
     final isSelfHosted = !(services.auth.session.value?.isHosted ?? true);
     final formatter = services.formatterIfReady(vm.companyId);
+    // The address as last saved: the recipe and the Copy button never hand
+    // over a half-typed one.
+    final savedMailbox = (vm.initialCompany?.expenseMailbox ?? '').trim();
 
     return SettingsFormShell(
       subtitle: context.tr('expense_settings_subtitle'),
@@ -164,7 +170,23 @@ class _ExpenseSettingsBody extends StatelessWidget {
                   autocorrect: false,
                   onChanged: (v) =>
                       vm.updateCompany((c) => c.copyWith(expenseMailbox: v)),
+                  suffix: savedMailbox.isEmpty
+                      ? null
+                      : IconButton(
+                          tooltip: context.tr('copy'),
+                          icon: const Icon(Icons.copy_outlined, size: 18),
+                          onPressed: () =>
+                              copyToClipboard(context, savedMailbox),
+                        ),
                 ),
+                // Once the address is saved: a recipe built on a half-typed
+                // one would send the user's mail nowhere.
+                if (mailboxRecipeAddress(
+                      saved: savedMailbox,
+                      typed: draft.expenseMailbox,
+                    )
+                    case final address?)
+                  ExpenseMailboxRecipe(address: address),
                 SettingsSwitchTile(
                   label: context.tr('inbound_mailbox_allow_company_users'),
                   help: context.tr('inbound_mailbox_allow_company_users_help'),
@@ -173,6 +195,15 @@ class _ExpenseSettingsBody extends StatelessWidget {
                     (c) => c.copyWith(inboundMailboxAllowCompanyUsers: v),
                   ),
                 ),
+                // Mail a user forwards comes from their own address; with
+                // company senders refused and nobody on the allow list, the
+                // server drops it.
+                if (mailboxDropsForwardedMail(
+                  allowCompanyUsers: draft.inboundMailboxAllowCompanyUsers,
+                  allowUnknown: draft.inboundMailboxAllowUnknown,
+                  allowList: draft.inboundMailboxWhitelist,
+                ))
+                  const _CompanySendersWarning(),
                 SettingsSwitchTile(
                   label: context.tr('inbound_mailbox_allow_vendors'),
                   help: context.tr('inbound_mailbox_allow_vendors_help'),
@@ -313,6 +344,37 @@ class _DefaultPaymentTypePicker extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+}
+
+/// Under Allow Company Senders when nothing would let a forwarded receipt in:
+/// mail a user forwards comes from their own address.
+class _CompanySendersWarning extends StatelessWidget {
+  const _CompanySendersWarning();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 1),
+          child: Icon(
+            Icons.warning_amber_rounded,
+            size: 16,
+            color: tokens.warning,
+          ),
+        ),
+        const SizedBox(width: InSpacing.xs),
+        Expanded(
+          child: Text(
+            context.tr('mailbox_company_senders_off'),
+            style: TextStyle(color: tokens.warning, fontSize: 13),
+          ),
+        ),
+      ],
     );
   }
 }

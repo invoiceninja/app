@@ -60,6 +60,7 @@ class SettingsTextField extends StatefulWidget {
     this.textCapitalization = TextCapitalization.none,
     this.autofillHints,
     this.autocorrect = true,
+    this.suffix,
   }) : assert(
          (labelKey == null) != (labelText == null),
          'Pass exactly one of labelKey or labelText',
@@ -105,6 +106,9 @@ class SettingsTextField extends StatefulWidget {
   /// VAT / registration numbers, hostnames, API keys. Also drives
   /// `enableSuggestions`, which travels with it.
   final bool autocorrect;
+
+  /// A trailing button inside the box (the mailbox address's Copy).
+  final Widget? suffix;
 
   @override
   State<SettingsTextField> createState() => _SettingsTextFieldState();
@@ -164,6 +168,7 @@ class _SettingsTextFieldState extends State<SettingsTextField> {
           helperText: widget.helperText,
           helperMaxLines: widget.helperMaxLines,
           errorText: widget.errorText,
+          suffixIcon: widget.suffix,
         ),
         keyboardType: widget.keyboardType,
         // A number, phone, email or URL reads LTR in every language.
