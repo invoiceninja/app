@@ -51,8 +51,24 @@ final _eur = Currency(
   exchangeRate: Decimal.parse('0.9'),
 );
 
+Currency _currency(String id, String code, int precision) => Currency(
+  id: id,
+  name: code,
+  code: code,
+  symbol: code,
+  precision: precision,
+  thousandSeparator: ',',
+  decimalSeparator: '.',
+  swapCurrencySymbol: false,
+  exchangeRate: Decimal.one,
+);
+
+// Whole yen, and the Kuwaiti dinar's three decimals.
+final _jpy = _currency('11', 'JPY', 0);
+final _kwd = _currency('83', 'KWD', 3);
+
 final _lookups = ReportLookups(
-  currencies: {'1': _usd, '3': _eur},
+  currencies: {'1': _usd, '3': _eur, '11': _jpy, '83': _kwd},
   companyCurrencyId: '1',
 );
 
@@ -288,6 +304,90 @@ void main() {
         },
       );
       expect(expenseTaxFetchFilters(_query()), isEmpty);
+    });
+  });
+
+  group("each currency's own decimal places, as the server's export", () {
+    test('yen: whole yen, inclusive and exclusive', () {
+      final p = _build([
+        _expense(
+          'a',
+          amount: '1234',
+          inclusive: true,
+          taxName1: 'JCT',
+          taxRate1: '10',
+          currencyId: '11',
+        ),
+        _expense(
+          'b',
+          date: '2026-12-09',
+          amount: '1999',
+          taxName1: 'JCT',
+          taxRate1: '8',
+          currencyId: '11',
+        ),
+      ]);
+      // 1234 − 1234 / 1.1 = 112.18…, which the server rounds to 112.
+      expect(_num(p, 0, 'expense_tax.amount'), d('112'));
+      expect(_num(p, 0, 'expense.net_amount'), d('1122'));
+      expect(_num(p, 0, 'expense.amount'), d('1234'));
+      // 1999 × 8% = 159.92 → 160.
+      expect(_num(p, 1, 'expense_tax.amount'), d('160'));
+      expect(_num(p, 1, 'expense.amount'), d('2159'));
+    });
+
+    test('yen: two inclusive rates, each rounded on its own', () {
+      final p = _build([
+        _expense(
+          'a',
+          amount: '1000',
+          inclusive: true,
+          taxName1: 'A',
+          taxRate1: '10',
+          taxName2: 'B',
+          taxRate2: '10',
+          currencyId: '11',
+        ),
+      ]);
+      // InclusiveTax::backout: round(1000 × 10 / 120, 0) = 83 each.
+      expect(_num(p, 0, 'expense_tax.amount'), d('83'));
+      expect(_num(p, 1, 'expense_tax.amount'), d('83'));
+      expect(_num(p, 0, 'expense.net_amount'), d('834'));
+    });
+
+    test('dinar: three decimals, by rate and by amount', () {
+      final p = _build([
+        _expense(
+          'a',
+          amount: '12.345',
+          taxName1: 'VAT',
+          taxRate1: '5',
+          currencyId: '83',
+        ),
+        _expense(
+          'b',
+          date: '2026-12-09',
+          amount: '10',
+          byAmount: true,
+          taxName1: 'VAT',
+          taxAmount1: '0.6174',
+          currencyId: '83',
+        ),
+      ]);
+      // 12.345 × 5% = 0.61725 → 0.617, where two places gave 0.62.
+      expect(_num(p, 0, 'expense_tax.amount'), d('0.617'));
+      expect(_num(p, 0, 'expense.amount'), d('12.962'));
+      expect(_num(p, 1, 'expense_tax.amount'), d('0.617'));
+      expect(_num(p, 1, 'expense.amount'), d('10.617'));
+    });
+
+    test('a dollar expense is as before: two places', () {
+      final p = _build([
+        _expense('a', amount: '19.99', taxName1: 'VAT', taxRate1: '7.25'),
+      ]);
+      // 19.99 × 7.25% = 1.449275 → 1.45.
+      expect(_num(p, 0, 'expense_tax.amount'), d('1.45'));
+      expect(_num(p, 0, 'expense.amount'), d('21.44'));
     });
   });
 

@@ -49,6 +49,36 @@ void main() {
       );
     });
 
+    test('rounds to the precision it is given (0 for yen, 3 for dinar)', () {
+      expect(
+        expenseTierTaxAmount(
+          amount: _d('1999'),
+          rate: _d('8'),
+          usesInclusiveTaxes: false,
+          precision: 0,
+        ),
+        _d('160'),
+      );
+      expect(
+        expenseTierTaxAmount(
+          amount: _d('12.345'),
+          rate: _d('5'),
+          usesInclusiveTaxes: false,
+          precision: 3,
+        ),
+        _d('0.617'),
+      );
+      expect(
+        expenseTierTaxAmount(
+          amount: _d('1234'),
+          rate: _d('10'),
+          usesInclusiveTaxes: true,
+          precision: 0,
+        ),
+        _d('112'),
+      );
+    });
+
     test('exclusive: fractional rate rounds to 2', () {
       expect(
         expenseTierTaxAmount(

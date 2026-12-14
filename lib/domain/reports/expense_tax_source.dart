@@ -9,6 +9,7 @@ import 'package:admin/data/repositories/expense_category_repository.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/vendor_repository.dart';
 import 'package:admin/domain/entity_state.dart';
+import 'package:admin/domain/expense_tax_math.dart';
 import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/record_report_source.dart';
 import 'package:admin/domain/reports/report_column_types.dart';
@@ -92,6 +93,15 @@ RecordReportSource<Expense> expenseTaxReportSource({
         .first;
     // Each rate as the company writes a percentage, for the Tax column.
     final formatRate = await percent?.call();
+    final currencyMap = currencies();
+    final companyCurrency = await companyCurrencyId();
+    // As [ReportLookups.currencyOr]: a by-amount rate is worked out on the
+    // net at the expense currency's precision, so its label must be too.
+    int precisionOf(Expense e) =>
+        (currencyMap[e.currencyId.isEmpty ? companyCurrency : e.currencyId] ??
+                currencyMap[companyCurrency])
+            ?.precision ??
+        2;
     return ReportLookups(
       names: {
         'client': {for (final c in clientRows) c.id: c.displayName},
@@ -100,13 +110,13 @@ RecordReportSource<Expense> expenseTaxReportSource({
         if (formatRate != null)
           kExpenseTaxRateLabels: {
             for (final e in records)
-              for (final line in expenseTaxLines(e))
+              for (final line in expenseTaxLines(e, precision: precisionOf(e)))
                 line.rate.toString(): formatRate(line.rate),
           },
       },
       remap: remap,
-      currencies: currencies(),
-      companyCurrencyId: await companyCurrencyId(),
+      currencies: currencyMap,
+      companyCurrencyId: companyCurrency,
     );
   },
   build: (records, query, lookups) =>
@@ -114,7 +124,9 @@ RecordReportSource<Expense> expenseTaxReportSource({
   namesToFetch: (records, query, lookups) {
     final kept = [
       for (final e in records)
-        if (_matches(e, query, lookups) && expenseTaxLines(e).isNotEmpty) e,
+        if (_matches(e, query, lookups) &&
+            expenseTaxLines(e, precision: _precisionOf(e, lookups)).isNotEmpty)
+          e,
     ];
     return {
       'client': unnamedIds(lookups, 'client', kept.map((e) => e.clientId)),
@@ -152,33 +164,82 @@ Map<String, Set<String>> expenseTaxFetchFilters(ReportQuery query) => {
 typedef ExpenseTaxLine = ({String name, Decimal rate, Decimal amount});
 
 /// [expense]'s tax lines — each tier with a name or a non-zero amount, in
-/// tier order.
+/// tier order — with each amount rounded to [precision], the expense
+/// currency's decimal places.
 ///
-/// The amount is the tier's computed one (`taxAmount1Computed`, …), so a
-/// tax by rate, by amount and inclusive all come out as the expense screens
-/// show them. By amount, the rate is what the amount is of the net, as v1
-/// computed it: a rate the expense still stores from before it switched to
-/// amounts is not what was charged.
-List<ExpenseTaxLine> expenseTaxLines(Expense expense) {
-  final net = expense.netAmount;
-  Decimal rateOf(Decimal stored, Decimal amount) {
+/// The amount is worked out as the expense screens work it out
+/// ([expenseTierTaxAmount]), so a tax by rate, by amount and inclusive all
+/// come out as they show them — but rounded as the server's `ExpenseExport`
+/// rounds (`$expense->currency->precision`), not always to two places: a yen
+/// expense's tax is whole yen, a dinar's has three decimals, and the
+/// report's sums agree with the server's. By amount, the rate is what the
+/// amount is of the net, as v1 computed it: a rate the expense still stores
+/// from before it switched to amounts is not what was charged.
+List<ExpenseTaxLine> expenseTaxLines(Expense expense, {int precision = 2}) =>
+    expenseTaxAmountsAt(expense, precision).lines;
+
+/// [expense]'s net, amount (tax included) and tax lines at [precision], as
+/// the server's `ExpenseExport::calcTaxes` works them out: each tax rounded
+/// on its own, the net (inclusive) or the amount (exclusive) what is left.
+({Decimal net, Decimal gross, List<ExpenseTaxLine> lines}) expenseTaxAmountsAt(
+  Expense expense,
+  int precision,
+) {
+  final totalRate = expense.taxRate1 + expense.taxRate2 + expense.taxRate3;
+  Decimal tierAmount(Decimal rate, Decimal stored) =>
+      expense.calculateTaxByAmount
+      ? stored.round(scale: precision)
+      : expenseTierTaxAmount(
+          amount: expense.amount,
+          rate: rate,
+          usesInclusiveTaxes: expense.usesInclusiveTaxes,
+          totalRate: totalRate,
+          precision: precision,
+        );
+  final tiers = [
+    (
+      expense.taxName1,
+      expense.taxRate1,
+      tierAmount(expense.taxRate1, expense.taxAmount1),
+    ),
+    (
+      expense.taxName2,
+      expense.taxRate2,
+      tierAmount(expense.taxRate2, expense.taxAmount2),
+    ),
+    (
+      expense.taxName3,
+      expense.taxRate3,
+      tierAmount(expense.taxRate3, expense.taxAmount3),
+    ),
+  ];
+  final tax = tiers.fold(Decimal.zero, (sum, t) => sum + t.$3);
+  final amount = expense.amount.round(scale: precision);
+  final net = expense.usesInclusiveTaxes ? amount - tax : amount;
+  final gross = expense.usesInclusiveTaxes ? amount : amount + tax;
+  Decimal rateOf(Decimal stored, Decimal taxAmount) {
     if (!expense.calculateTaxByAmount) return stored;
     if (net == Decimal.zero) return Decimal.zero;
-    return (amount * Decimal.fromInt(100) / net)
+    return (taxAmount * Decimal.fromInt(100) / net)
         .toDecimal(scaleOnInfinitePrecision: 10)
         .round(scale: 2);
   }
 
-  return [
-    for (final (name, rate, amount) in [
-      (expense.taxName1, expense.taxRate1, expense.taxAmount1Computed),
-      (expense.taxName2, expense.taxRate2, expense.taxAmount2Computed),
-      (expense.taxName3, expense.taxRate3, expense.taxAmount3Computed),
-    ])
-      if (name.trim().isNotEmpty || amount != Decimal.zero)
-        (name: name.trim(), rate: rateOf(rate, amount), amount: amount),
-  ];
+  return (
+    net: net,
+    gross: gross,
+    lines: [
+      for (final (name, rate, taxAmount) in tiers)
+        if (name.trim().isNotEmpty || taxAmount != Decimal.zero)
+          (name: name.trim(), rate: rateOf(rate, taxAmount), amount: taxAmount),
+    ],
+  );
 }
+
+/// The decimal places [e]'s amounts are rounded to in the report: its
+/// currency's, else two.
+int _precisionOf(Expense e, ReportLookups lookups) =>
+    lookups.currencyOr(e.currencyId)?.precision ?? 2;
 
 /// The report's columns, the default ones first.
 const List<String> kExpenseTaxColumnIds = [
@@ -312,7 +373,11 @@ ReportPreview buildExpenseTaxPreview({
     columns: reportColumnsOf(kExpenseTaxColumnIds, _kColumns, query),
     rows: [
       for (final e in kept)
-        for (final line in expenseTaxLines(e)) _row(e, line, query, lookups),
+        for (final line in expenseTaxAmountsAt(
+          e,
+          _precisionOf(e, lookups),
+        ).lines)
+          _row(e, line, query, lookups),
     ],
   );
 }
@@ -341,6 +406,7 @@ ReportRow _row(
   ReportLookups lookups,
 ) {
   final currency = lookups.currencyOr(e.currencyId);
+  final amounts = expenseTaxAmountsAt(e, currency?.precision ?? 2);
   final rateText =
       lookups.names[kExpenseTaxRateLabels]?[line.rate.toString()] ??
       '${line.rate}%';
@@ -355,9 +421,9 @@ ReportRow _row(
     'expense.category_id': reportText(lookups.nameOf('category', e.categoryId)),
     'expense_tax.name': reportText(line.name),
     'expense_tax.rate': reportNumber(line.rate),
-    'expense.net_amount': reportMoney(e.netAmount),
+    'expense.net_amount': reportMoney(amounts.net),
     'expense_tax.amount': reportMoney(line.amount),
-    'expense.amount': reportMoney(e.grossAmount),
+    'expense.amount': reportMoney(amounts.gross),
     'expense_tax.tax': reportText(_taxKey(e, line, rateText, query)),
     'expense.payment_date': reportDate(e.paymentDate),
     'client.name': reportText(
