@@ -63,22 +63,6 @@ class _HealthCheckDialogState extends State<_HealthCheckDialog> {
     }
   }
 
-  Future<void> _clearCache() async {
-    setState(() {
-      _busy = true;
-      _response = null;
-    });
-    try {
-      await context.read<Services>().system.clearCache();
-      if (!mounted) return;
-      await _runCheck();
-    } catch (e) {
-      if (!mounted) return;
-      setState(() => _busy = false);
-      Notify.error(context, context.tr('clear_cache'), error: e);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
@@ -94,10 +78,10 @@ class _HealthCheckDialogState extends State<_HealthCheckDialog> {
       actions: _busy || _response == null
           ? const []
           : [
-              TextButton(
-                onPressed: _clearCache,
-                child: Text(context.tr('clear_cache')),
-              ),
+              // No Clear Cache: the server's PingController ignores
+              // `clear_cache` (BACKEND.md § Found writing the user guide,
+              // item 2), so the button cleared nothing. Bring it back with
+              // the server fix.
               TextButton(
                 onPressed: _runCheck,
                 child: Text(context.tr('refresh')),
