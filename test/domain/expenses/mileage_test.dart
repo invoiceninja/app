@@ -1,7 +1,10 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/repositories/user_settings_repository.dart'
+    show applySettingsPatch;
 import 'package:admin/domain/expenses/mileage.dart';
+import 'package:admin/domain/expenses/mileage_rates.dart';
 
 Decimal _d(String v) => Decimal.parse(v);
 
@@ -94,5 +97,310 @@ void main() {
       expect(none.rate, isNull);
       expect(none.unit, isNull);
     }
+  });
+
+  group('vehicles', () {
+    const key = MileageDefaults.settingsKey;
+    const carId = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
+    const vanId = '6ec0bd7f-11c0-43da-975e-2a8ad9ebae0b';
+
+    Map<String, dynamic> stored(Map<String, Object?> mileage) => {key: mileage};
+
+    test('a store from before vehicles still reads, and charges as before', () {
+      final old = MileageDefaults.fromSettings(
+        stored({'rate': '0.3', 'unit': 'km'}),
+      );
+      expect(old.vehicles, isEmpty);
+      expect(old.defaultVehicle, isNull);
+      final charged = old.rateFor(old.defaultVehicle);
+      expect(charged.rate, _d('0.3'));
+      expect(charged.unit, MileageUnit.km);
+    });
+
+    test('vehicles read by name, each its own rate or a preset', () {
+      final defaults = MileageDefaults.fromSettings(
+        stored({
+          'rate': '0.3',
+          'unit': 'km',
+          'default_vehicle_id': vanId,
+          'vehicles': {
+            vanId: {'name': 'Van', 'unit': 'km', 'rate': '0.41'},
+            carId: {
+              'name': ' audi ',
+              'unit': 'mi',
+              'preset_id': 'gb_hmrc_2026_car_first',
+              'rate': '0.45',
+            },
+          },
+        }),
+      );
+      expect(defaults.vehicles.map((v) => v.name), ['audi', 'Van']);
+      expect(defaults.defaultVehicle!.id, vanId);
+      expect(defaults.rateFor(defaults.vehicleById(vanId)).rate, _d('0.41'));
+      final car = defaults.vehicleById(carId)!;
+      expect(car.preset!.id, 'gb_hmrc_2026_car_first');
+      expect(car.effectiveRate, _d('0.55'), reason: 'the preset wins');
+      expect(defaults.rateFor(null).rate, _d('0.3'));
+    });
+
+    test("a preset this build doesn't know falls back to the own rate", () {
+      final defaults = MileageDefaults.fromSettings(
+        stored({
+          'vehicles': {
+            carId: {
+              'name': 'Car',
+              'unit': 'mi',
+              'preset_id': 'us_irs_2031',
+              'rate': '0.8',
+            },
+            vanId: {'name': 'Van', 'unit': 'mi', 'preset_id': 'us_irs_2031'},
+          },
+        }),
+      );
+      final car = defaults.vehicles.single;
+      expect(car.preset, isNull);
+      expect(car.presetId, 'us_irs_2031', reason: 'kept for the newer build');
+      expect(car.effectiveRate, _d('0.8'));
+      expect(car.toJson()['preset_id'], 'us_irs_2031');
+    });
+
+    test('a preset supplies a unit the vehicle left out', () {
+      final v = MileageVehicle.fromJson({
+        'name': 'Car',
+        'preset_id': 'ca_cra_2026_first',
+      }, id: carId)!;
+      expect(v.unit, MileageUnit.km);
+      expect(v.effectiveRate, _d('0.73'));
+    });
+
+    test('malformed entries are dropped, the rest kept', () {
+      final defaults = MileageDefaults.fromSettings(
+        stored({
+          'vehicles': {
+            carId: {'name': 'Car', 'unit': 'km', 'rate': '0.3'},
+            'a.b': {'name': 'Dotted id', 'unit': 'km', 'rate': '0.3'},
+            'no-name': {'unit': 'km', 'rate': '0.3'},
+            'blank-name': {'name': '  ', 'unit': 'km', 'rate': '0.3'},
+            'number-name': {'name': 7, 'unit': 'km', 'rate': '0.3'},
+            'no-unit': {'name': 'X', 'unit': 'furlong', 'rate': '0.3'},
+            'no-rate': {'name': 'X', 'unit': 'km'},
+            'bad-rate': {'name': 'X', 'unit': 'km', 'rate': 'abc'},
+            'negative': {'name': 'X', 'unit': 'km', 'rate': '-1'},
+            'zero': {'name': 'X', 'unit': 'km', 'rate': '0'},
+            'not-a-map': 'Car',
+            'x' * 65: {'name': 'Long id', 'unit': 'km', 'rate': '0.3'},
+          },
+        }),
+      );
+      expect(defaults.vehicles.map((v) => v.id), [carId]);
+      for (final junk in <Object?>[null, 'x', 7, true]) {
+        expect(
+          MileageDefaults.fromSettings(stored({'vehicles': junk})).vehicles,
+          isEmpty,
+        );
+      }
+    });
+
+    test('a list is read too (what PHP makes of an emptied object)', () {
+      expect(
+        MileageDefaults.fromSettings(stored({'vehicles': []})).vehicles,
+        isEmpty,
+      );
+      final listed = MileageDefaults.fromSettings(
+        stored({
+          'vehicles': [
+            {'id': carId, 'name': 'Car', 'unit': 'km', 'rate': '0.3'},
+            {'id': carId, 'name': 'Twin', 'unit': 'km', 'rate': '0.4'},
+            {'name': 'No id', 'unit': 'km', 'rate': '0.3'},
+          ],
+        }),
+      );
+      expect(listed.vehicles.single.name, 'Car');
+    });
+
+    test('names are capped; the list is bounded', () {
+      final long = MileageVehicle.fromJson({
+        'name': '🚗' * 150,
+        'unit': 'km',
+        'rate': '1',
+      }, id: carId)!;
+      expect(long.name.runes, hasLength(MileageVehicle.maxNameLength));
+      expect(long.name, '🚗' * MileageVehicle.maxNameLength);
+      final many = MileageDefaults.fromSettings(
+        stored({
+          'vehicles': {
+            for (var i = 0; i < 80; i++)
+              'v$i': {'name': 'V$i', 'unit': 'km', 'rate': '1'},
+          },
+        }),
+      );
+      expect(many.vehicles, hasLength(MileageDefaults.maxVehicles));
+    });
+
+    test('a default naming a removed vehicle falls to the first', () {
+      final defaults = MileageDefaults.fromSettings(
+        stored({
+          'default_vehicle_id': 'gone',
+          'vehicles': {
+            vanId: {'name': 'Van', 'unit': 'km', 'rate': '0.4'},
+            carId: {'name': 'Car', 'unit': 'km', 'rate': '0.3'},
+          },
+        }),
+      );
+      expect(defaults.defaultVehicle!.name, 'Car');
+    });
+
+    group('written through applySettingsPatch', () {
+      Map<String, dynamic> start() => {
+        'flutter_dashboard': {'panels': 'x'},
+        key: {
+          'rate': '0.3',
+          'unit': 'km',
+          'default_vehicle_id': vanId,
+          'vehicles': {
+            vanId: {'name': 'Van', 'unit': 'km', 'rate': '0.41'},
+          },
+        },
+      };
+
+      test('the last-used rate leaves the vehicles alone', () {
+        final next = applySettingsPatch(
+          start(),
+          MileageDefaults(rate: _d('0.5'), unit: MileageUnit.mile).toPatch(),
+        );
+        final read = MileageDefaults.fromSettings(next);
+        expect(read.rate, _d('0.5'));
+        expect(read.unit, MileageUnit.mile);
+        expect(read.vehicles.single.id, vanId);
+        expect(read.defaultVehicleId, vanId);
+        expect(next['flutter_dashboard'], {'panels': 'x'});
+      });
+
+      test('adding or editing one vehicle keeps the others', () {
+        final car = MileageVehicle.create(
+          name: 'Car',
+          unit: MileageUnit.km,
+          preset: mileageRatePresetById('gb_hmrc_2026_car_first'),
+        );
+        expect(car.id, matches(RegExp(r'^[0-9a-f-]{36}$')));
+        expect(car.unit, MileageUnit.mile, reason: "the preset's unit");
+        expect(car.rate, _d('0.55'), reason: 'the fallback for older builds');
+        var settings = applySettingsPatch(
+          start(),
+          MileageDefaults.vehiclePatch(car),
+        );
+        var read = MileageDefaults.fromSettings(settings);
+        expect(read.vehicles, [car, read.vehicleById(vanId)]);
+        expect(read.vehicleById(car.id), car, reason: 'round-trips');
+
+        final van = read.vehicleById(vanId)!.withRate(_d('0.45'));
+        settings = applySettingsPatch(
+          settings,
+          MileageDefaults.vehiclePatch(van),
+        );
+        read = MileageDefaults.fromSettings(settings);
+        expect(read.vehicleById(vanId)!.rate, _d('0.45'));
+        expect(read.vehicleById(car.id), car);
+        expect(read.rate, _d('0.3'));
+      });
+
+      test('removing the default vehicle clears the default too', () {
+        final before = MileageDefaults.fromSettings(start());
+        final settings = applySettingsPatch(
+          start(),
+          before.removeVehiclePatch(vanId),
+        );
+        final read = MileageDefaults.fromSettings(settings);
+        expect(read.vehicles, isEmpty);
+        expect(read.defaultVehicleId, isNull);
+        expect(read.rate, _d('0.3'));
+        // Removing another vehicle leaves the default.
+        expect(before.removeVehiclePatch(carId).keys, ['$key.vehicles.$carId']);
+      });
+
+      test('a vehicle written over the list shape PHP returns', () {
+        final settings = applySettingsPatch(
+          {
+            key: {'vehicles': <Object?>[]},
+          },
+          MileageDefaults.vehiclePatch(
+            MileageVehicle(
+              id: carId,
+              name: 'Car',
+              unit: MileageUnit.km,
+              rate: _d('0.3'),
+            ),
+          ),
+        );
+        expect(
+          MileageDefaults.fromSettings(settings).vehicles.single.id,
+          carId,
+        );
+      });
+
+      test("a newer build's keys on a vehicle survive an edit here", () {
+        final settings = applySettingsPatch(
+          {
+            key: {
+              'vehicles': {
+                carId: {
+                  'name': 'Car',
+                  'unit': 'km',
+                  'rate': '0.3',
+                  'colour': 'red',
+                },
+              },
+            },
+          },
+          MileageDefaults.vehiclePatch(
+            MileageDefaults.fromSettings({
+              key: {
+                'vehicles': {
+                  carId: {
+                    'name': 'Car',
+                    'unit': 'km',
+                    'rate': '0.3',
+                    'colour': 'red',
+                  },
+                },
+              },
+            }).vehicles.single.renamed('Audi'),
+          ),
+        );
+        final stored = (settings[key] as Map)['vehicles'][carId] as Map;
+        expect(stored['colour'], 'red');
+        expect(stored['name'], 'Audi');
+      });
+
+      test('the default is set and cleared', () {
+        var settings = applySettingsPatch(
+          start(),
+          MileageDefaults.defaultVehiclePatch(carId),
+        );
+        expect(MileageDefaults.fromSettings(settings).defaultVehicleId, carId);
+        settings = applySettingsPatch(
+          settings,
+          MileageDefaults.defaultVehiclePatch(null),
+        );
+        expect(MileageDefaults.fromSettings(settings).defaultVehicleId, isNull);
+      });
+    });
+
+    test('withPreset and withRate switch what the vehicle charges', () {
+      final v = MileageVehicle(
+        id: carId,
+        name: 'Car',
+        unit: MileageUnit.km,
+        rate: _d('0.3'),
+      );
+      final irs = v.withPreset(mileageRatePresetById('us_irs_2026'));
+      expect(irs.effectiveRate, _d('0.725'));
+      expect(irs.effectiveUnit, MileageUnit.mile);
+      final own = irs.withRate(_d('0.5'), unit: MileageUnit.km);
+      expect(own.presetId, isNull);
+      expect(own.effectiveRate, _d('0.5'));
+      expect(own.effectiveUnit, MileageUnit.km);
+      expect(own.toJson(), {'name': 'Car', 'unit': 'km', 'rate': '0.5'});
+    });
   });
 }

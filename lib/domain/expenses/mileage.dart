@@ -1,5 +1,9 @@
+import 'package:collection/collection.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart';
+import 'package:uuid/uuid.dart';
+
+import 'package:admin/domain/expenses/mileage_rates.dart';
 
 /// A trip charged by distance, worked out on the expense form
 /// (invoiceninja/invoiceninja#2053, #4809). The server knows nothing of it:
@@ -27,31 +31,285 @@ enum MileageUnit {
       const {'840', '826', '430', '104'}.contains(countryId) ? mile : km;
 }
 
-/// The rate and unit last used, in `company_user.settings`, so they follow the
-/// user and stay with the company whose currency the rate is in.
+/// A vehicle the user charges trips for: its own rate, or a statutory one
+/// ([MileageRatePreset]) that a new tax year's entry replaces when the user
+/// picks it.
+///
+/// Stored in `flutter_mileage.vehicles`, an object keyed by [id], so each
+/// vehicle is its own settings path ([MileageDefaults.vehiclePatch]): saving
+/// one never writes over another, even one edited on another device.
+@immutable
+class MileageVehicle {
+  const MileageVehicle({
+    required this.id,
+    required this.name,
+    required this.unit,
+    this.presetId,
+    this.rate,
+    Map<String, Object?> extra = const {},
+  }) : _extra = extra;
+
+  /// A new vehicle with a fresh id. With a [preset], its rate and unit are
+  /// stored too, so a build that doesn't know the preset still charges it.
+  factory MileageVehicle.create({
+    required String name,
+    required MileageUnit unit,
+    MileageRatePreset? preset,
+    Decimal? rate,
+  }) => MileageVehicle(
+    id: const Uuid().v4(),
+    name: cappedName(name),
+    unit: preset?.unit ?? unit,
+    presetId: preset?.id,
+    rate: preset?.rate ?? rate,
+  );
+
+  static const int maxNameLength = 100;
+
+  /// What an id may be: it is a segment of a dotted settings path, so no dot.
+  static final RegExp _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+  static String cappedName(String name) {
+    final trimmed = name.trim();
+    if (trimmed.length <= maxNameLength) return trimmed;
+    // Cut on a whole character, never half of a surrogate pair.
+    return String.fromCharCodes(trimmed.runes.take(maxNameLength)).trimRight();
+  }
+
+  /// [raw] as a vehicle, or null when it can't be one: no usable id or name,
+  /// no unit, or no rate (neither a preset this build knows nor its own).
+  /// [id] is the key it was stored under, which wins over a stored `id`.
+  static MileageVehicle? fromJson(Object? raw, {String? id}) {
+    if (raw is! Map) return null;
+    final vehicleId = id ?? raw['id'];
+    if (vehicleId is! String || !_idPattern.hasMatch(vehicleId)) return null;
+    final name = raw['name'];
+    if (name is! String || name.trim().isEmpty) return null;
+    final storedPreset = raw['preset_id'];
+    final presetId = storedPreset is String && _idPattern.hasMatch(storedPreset)
+        ? storedPreset
+        : null;
+    final preset = mileageRatePresetById(presetId);
+    final parsedRate = raw['rate'] == null
+        ? null
+        : Decimal.tryParse('${raw['rate']}');
+    final rate = parsedRate != null && parsedRate > Decimal.zero
+        ? parsedRate
+        : null;
+    final unit = MileageUnit.byId(raw['unit']) ?? preset?.unit;
+    if (unit == null || (preset == null && rate == null)) return null;
+    return MileageVehicle(
+      id: vehicleId,
+      name: cappedName(name),
+      unit: unit,
+      presetId: presetId,
+      rate: rate,
+      extra: {
+        for (final MapEntry(:key, :value) in raw.entries)
+          if (key is String && !_ownKeys.contains(key)) key: value,
+      },
+    );
+  }
+
+  static const Set<String> _ownKeys = {
+    'id',
+    'name',
+    'unit',
+    'preset_id',
+    'rate',
+  };
+
+  final String id;
+  final String name;
+
+  /// The unit of the vehicle's own [rate]; a known preset's unit wins
+  /// ([effectiveUnit]).
+  final MileageUnit unit;
+
+  /// Kept as stored even when this build doesn't know it, so editing the
+  /// vehicle here doesn't take a newer build's choice away.
+  final String? presetId;
+
+  /// The vehicle's own rate, per [unit]: what it charges without a preset,
+  /// or with one this build doesn't know.
+  final Decimal? rate;
+
+  /// Keys a newer build stored on the vehicle, written back unchanged.
+  final Map<String, Object?> _extra;
+
+  MileageRatePreset? get preset => mileageRatePresetById(presetId);
+
+  Decimal? get effectiveRate => preset?.rate ?? rate;
+
+  MileageUnit get effectiveUnit => preset?.unit ?? unit;
+
+  /// The vehicle charging [preset]'s rate, or its own (null) from now on.
+  MileageVehicle withPreset(MileageRatePreset? preset) => MileageVehicle(
+    id: id,
+    name: name,
+    unit: preset?.unit ?? unit,
+    presetId: preset?.id,
+    rate: preset?.rate ?? rate,
+    extra: _extra,
+  );
+
+  /// The vehicle charging its own [rate] per [unit], with no preset.
+  MileageVehicle withRate(Decimal rate, {MileageUnit? unit}) => MileageVehicle(
+    id: id,
+    name: name,
+    unit: unit ?? this.unit,
+    rate: rate,
+    extra: _extra,
+  );
+
+  MileageVehicle renamed(String name) => MileageVehicle(
+    id: id,
+    name: cappedName(name),
+    unit: unit,
+    presetId: presetId,
+    rate: rate,
+    extra: _extra,
+  );
+
+  /// As stored under `flutter_mileage.vehicles.<id>`: the key is the id.
+  Map<String, Object?> toJson() => {
+    ..._extra,
+    'name': name,
+    'unit': unit.id,
+    'preset_id': ?presetId,
+    'rate': ?rate?.toString(),
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is MileageVehicle &&
+      other.id == id &&
+      other.name == name &&
+      other.unit == unit &&
+      other.presetId == presetId &&
+      other.rate == rate &&
+      const DeepCollectionEquality().equals(other._extra, _extra);
+
+  @override
+  int get hashCode => Object.hash(id, name, unit, presetId, rate);
+
+  @override
+  String toString() => 'MileageVehicle($id, $name)';
+}
+
+/// The rate and unit last used, and the user's vehicles, in
+/// `company_user.settings`, so they follow the user and stay with the company
+/// whose currency the rates are in. [rate] and [unit] are what a trip charges
+/// with no vehicle (and all a store from before vehicles holds).
 @immutable
 class MileageDefaults {
-  const MileageDefaults({this.rate, this.unit});
+  const MileageDefaults({
+    this.rate,
+    this.unit,
+    this.vehicles = const [],
+    this.defaultVehicleId,
+  });
 
   static const String settingsKey = 'flutter_mileage';
+
+  /// More than anyone drives; a bound on what a corrupt store can cost.
+  static const int maxVehicles = 50;
 
   factory MileageDefaults.fromSettings(Map<String, dynamic>? settings) {
     final raw = settings?[settingsKey];
     if (raw is! Map) return const MileageDefaults();
     final rate = Decimal.tryParse('${raw['rate']}');
+    final defaultId = raw['default_vehicle_id'];
     return MileageDefaults(
       rate: rate != null && rate > Decimal.zero ? rate : null,
       unit: MileageUnit.byId(raw['unit']),
+      vehicles: _vehiclesFrom(raw['vehicles']),
+      defaultVehicleId: defaultId is String && defaultId.isNotEmpty
+          ? defaultId
+          : null,
     );
+  }
+
+  /// The stored vehicles, by name. An object keyed by id is the shape this
+  /// app writes; a list (what PHP makes of an emptied object, or a hand edit)
+  /// is read too, each entry carrying its `id`.
+  static List<MileageVehicle> _vehiclesFrom(Object? raw) {
+    final Iterable<MileageVehicle?> parsed;
+    if (raw is Map) {
+      parsed = raw.entries.map(
+        (e) => e.key is String
+            ? MileageVehicle.fromJson(e.value, id: e.key as String)
+            : null,
+      );
+    } else if (raw is List) {
+      parsed = raw.map(MileageVehicle.fromJson);
+    } else {
+      return const [];
+    }
+    final byId = <String, MileageVehicle>{};
+    for (final vehicle in parsed) {
+      if (vehicle != null) byId.putIfAbsent(vehicle.id, () => vehicle);
+    }
+    final sorted = byId.values.toList()
+      ..sort((a, b) {
+        final byName = a.name.toLowerCase().compareTo(b.name.toLowerCase());
+        return byName != 0 ? byName : a.id.compareTo(b.id);
+      });
+    return List.unmodifiable(sorted.take(maxVehicles));
   }
 
   final Decimal? rate;
   final MileageUnit? unit;
 
-  /// For `UserSettingsRepository.patchSettings`.
+  /// By name (case folded), then id.
+  final List<MileageVehicle> vehicles;
+
+  /// As stored; it may name a vehicle since removed ([defaultVehicle]).
+  final String? defaultVehicleId;
+
+  MileageVehicle? vehicleById(String? id) {
+    if (id == null) return null;
+    for (final vehicle in vehicles) {
+      if (vehicle.id == id) return vehicle;
+    }
+    return null;
+  }
+
+  /// The vehicle a new trip starts on: the chosen default while it is still
+  /// there, else the first; null with no vehicles.
+  MileageVehicle? get defaultVehicle =>
+      vehicleById(defaultVehicleId) ??
+      (vehicles.isEmpty ? null : vehicles.first);
+
+  /// What a trip on [vehicle] charges per what unit; with none, the rate and
+  /// unit last used.
+  ({Decimal? rate, MileageUnit? unit}) rateFor(MileageVehicle? vehicle) =>
+      vehicle == null
+      ? (rate: rate, unit: unit)
+      : (rate: vehicle.effectiveRate, unit: vehicle.effectiveUnit);
+
+  /// For `UserSettingsRepository.patchSettings`: the rate and unit last used.
+  /// Vehicles are written one at a time ([vehiclePatch]), so a value built
+  /// without them takes none away.
   Map<String, Object?> toPatch() => {
     '$settingsKey.rate': rate?.toString(),
     '$settingsKey.unit': unit?.id,
+  };
+
+  /// Adds [vehicle], or replaces the one with its id, leaving the others.
+  static Map<String, Object?> vehiclePatch(MileageVehicle vehicle) => {
+    '$settingsKey.vehicles.${vehicle.id}': vehicle.toJson(),
+  };
+
+  /// Removes the vehicle [id], and the default when it named that vehicle.
+  Map<String, Object?> removeVehiclePatch(String id) => {
+    '$settingsKey.vehicles.$id': null,
+    if (defaultVehicleId == id) '$settingsKey.default_vehicle_id': null,
+  };
+
+  /// Makes [id] the vehicle a new trip starts on; null clears it.
+  static Map<String, Object?> defaultVehiclePatch(String? id) => {
+    '$settingsKey.default_vehicle_id': id,
   };
 }
 
