@@ -91,7 +91,12 @@ const kBudgetAlertsSearchKeys = <String>[
 /// system's notification prompt comes only when one is turned on, after a
 /// line saying what will show.
 class TrackingRemindersSection extends StatefulWidget {
-  const TrackingRemindersSection({super.key});
+  const TrackingRemindersSection({super.key, this.ignoreGate = false});
+
+  /// Shows the card whether or not reminders ship ([kRemindersShipped]): for
+  /// the card's own tests.
+  @visibleForTesting
+  final bool ignoreGate;
 
   @override
   State<TrackingRemindersSection> createState() =>
@@ -158,7 +163,9 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
   @override
   Widget build(BuildContext context) {
     // The web can't show one without a gesture to ask first.
-    if (!LocalNotifications.offered) return const SizedBox.shrink();
+    if (!LocalNotifications.offered && !(widget.ignoreGate && !kIsWeb)) {
+      return const SizedBox.shrink();
+    }
     return ValueListenableBuilder<String>(
       valueListenable: context.read<Services>().trackingRemindersPref,
       builder: (context, raw, _) {

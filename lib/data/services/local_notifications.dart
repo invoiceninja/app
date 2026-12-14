@@ -4,6 +4,13 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:timezone/timezone.dart' as tz;
 
+/// Whether the time-tracking reminders ship: the Reminders card, the
+/// reminder host, and every local notification (a budget alert's, the away
+/// prompt's) stay off until true. Held back from 5.1.46 until a reminder's
+/// buttons are checked on an Android device (docs/tracking-reminders.md); the
+/// one switch to lift.
+const bool kRemindersShipped = false;
+
 /// A button on a notification.
 class LocalNotificationAction {
   const LocalNotificationAction(this.id, this.label);
@@ -54,7 +61,7 @@ class LocalNotifications {
 
   /// Reminders are offered where a notification can be shown without a
   /// user's gesture to ask first: every platform but the web.
-  static bool get offered => !kIsWeb;
+  static bool get offered => kRemindersShipped && !kIsWeb;
 
   static const _channelId = 'time_tracking';
 

@@ -16,6 +16,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
+import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/app/show_seconds_controller.dart';
@@ -165,7 +166,7 @@ const kDeviceSettingsDataSearchKeys = <String>[
 const kDeviceSettingsTimeTrackingSearchKeys = <String>[
   'time_tracking',
   ...kBudgetAlertsSearchKeys,
-  ...kTrackingRemindersSearchKeys,
+  if (kRemindersShipped) ...kTrackingRemindersSearchKeys,
   ...kIdleTimeSearchKeys,
 ];
 

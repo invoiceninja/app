@@ -9,6 +9,20 @@ Companion to CLAUDE.md § Tasks layout view. The two reminders (when each goes o
 
 Tasks Release 1. Mockups: `~/.claude/plans/tasks-expenses/tasks-r1-design/` (area `reminders`).
 
+## Held back from 5.1.46 behind `kRemindersShipped`
+
+**`kRemindersShipped` (`lib/data/services/local_notifications.dart`) is false until a reminder's buttons are checked on an Android device:**
+
+- the Reminders card hides and its settings-search keys go;
+- `ReminderHost` is not mounted;
+- a budget alert and the away prompt never start notifications. They stay in-app: the alert as a toast, the prompt asked on return, with the away chip.
+
+The receivers, the plugin and the code all ship, so lifting it is the one constant. Before lifting:
+
+- an emulator step in `tools/check_android_launch.sh` that delivers each button the way the plugin does, cold and warm, and asserts the handler acted;
+- the MSIX toast activator for Windows;
+- Open settings in the refused-permission state.
+
 ## Two reminders, both off by default
 
 **"Start tracking?" goes off once per gap inside work hours with no timer running, at most three a day. "Log today's time" goes off at the chosen hour on a work day when today has less than the chosen time logged.** Both are device preferences (`DevicePrefKeys.trackingReminders`), off until switched on, on Device Settings → Time Tracking → Reminders.

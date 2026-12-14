@@ -51,6 +51,7 @@ import 'package:admin/ui/features/shell/widgets/window_caption_strip.dart';
 import 'package:admin/ui/features/shell/widgets/show_company_picker.dart';
 import 'package:admin/ui/features/shell/widgets/system_back_gate.dart';
 import 'package:admin/ui/features/shell/widgets/sync_event_listener.dart';
+import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/ui/features/tasks/widgets/budget_alert_host.dart';
 import 'package:admin/ui/features/tasks/widgets/idle_host.dart';
 import 'package:admin/ui/features/tasks/widgets/reminder_host.dart';
@@ -640,7 +641,9 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
         // Budget alerts as their thresholds are crossed, on every branch.
         child: AssistantReturnScope(
           child: BudgetAlertHost(
-            child: ReminderHost(child: IdleHost(child: _buildShell(context))),
+            child: kRemindersShipped
+                ? ReminderHost(child: IdleHost(child: _buildShell(context)))
+                : IdleHost(child: _buildShell(context)),
           ),
         ),
       ),

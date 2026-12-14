@@ -13,6 +13,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/services/activity_monitor.dart';
+import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/tasks/idle_time.dart';
 import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/l10n/localization.dart';
@@ -148,6 +149,8 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
 
   /// The app is behind: a notification, whose tap brings it forward to ask.
   void _notify(AwayPeriod away) {
+    // Held back with the reminders: the chip and the ask on return cover it.
+    if (!kRemindersShipped) return;
     final notifications = _services.localNotifications;
     final title = _title(context, away);
     final body = context.tr('away_notification_body');

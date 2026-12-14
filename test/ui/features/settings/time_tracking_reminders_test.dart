@@ -4,6 +4,7 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/tasks/tracking_reminders.dart';
 import 'package:admin/ui/features/settings/widgets/time_tracking_section.dart';
 
@@ -29,7 +30,9 @@ void main() {
       wrapWithShell(
         fixture.services,
         const Scaffold(
-          body: SingleChildScrollView(child: TrackingRemindersSection()),
+          body: SingleChildScrollView(
+            child: TrackingRemindersSection(ignoreGate: true),
+          ),
         ),
       ),
     );
@@ -66,4 +69,31 @@ void main() {
     expect(find.text('Remind at'), findsOneWidget);
     expect(find.text('6 h'), findsOneWidget);
   });
+
+  testWidgets(
+    'held back: with reminders not shipping, the card shows nothing',
+    (tester) async {
+      final fixture = await buildFixture(
+        companies: [
+          FakeCompany(id: 'co1', name: 'Co', isAdmin: true, isOwner: true),
+        ],
+        online: true,
+        httpClient: MockClient((_) async => throw http.ClientException('x')),
+      );
+      addTearDown(fixture.dispose);
+      await tester.pumpWidget(
+        wrapWithShell(
+          fixture.services,
+          const Scaffold(
+            body: SingleChildScrollView(child: TrackingRemindersSection()),
+          ),
+        ),
+      );
+      await tester.pump();
+      expect(
+        find.text('Remind me to start a timer'),
+        kRemindersShipped ? findsOneWidget : findsNothing,
+      );
+    },
+  );
 }
