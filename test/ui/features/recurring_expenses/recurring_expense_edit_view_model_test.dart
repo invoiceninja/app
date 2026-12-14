@@ -234,4 +234,45 @@ void main() {
       expect(vm.isDirty, isFalse);
     });
   });
+
+  group('Mark paid', () {
+    test('turning it off clears the payment fields, and turning it back on '
+        'before Save brings them back', () {
+      final vm = createVm()
+        ..setPaymentTypeId('5')
+        ..setTransactionReference('SO-1');
+      expect(vm.markPaid, isTrue);
+      expect(vm.showsPaymentFields, isTrue);
+
+      vm.setMarkPaid(false);
+      expect(vm.draft.paymentTypeId, '');
+      expect(vm.draft.transactionReference, '');
+      expect(vm.showsPaymentFields, isFalse);
+
+      vm.setMarkPaid(true);
+      expect(vm.draft.paymentTypeId, '5');
+      expect(vm.draft.transactionReference, 'SO-1');
+    });
+
+    test('turned on with nothing set, it shows the fields empty', () {
+      final vm = createVm()..setMarkPaid(true);
+      expect(vm.markPaid, isFalse);
+      expect(vm.showsPaymentFields, isTrue);
+      vm.setMarkPaid(false);
+      expect(vm.showsPaymentFields, isFalse);
+    });
+
+    test('a save sends the payment type and reference', () async {
+      final vm = createVm()
+        ..setVendorId('v1')
+        ..setAmount('50')
+        ..setFrequencyId(kRecurringFrequencyMonthly)
+        ..setMarkPaid(true)
+        ..setPaymentTypeId('5')
+        ..setTransactionReference('SO-1');
+      final saved = await vm.save();
+      expect(saved?.paymentTypeId, '5');
+      expect(saved?.transactionReference, 'SO-1');
+    });
+  });
 }

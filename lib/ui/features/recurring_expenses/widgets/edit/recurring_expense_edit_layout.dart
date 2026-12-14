@@ -15,6 +15,7 @@ import 'package:admin/ui/features/recurring_expenses/widgets/edit/recurring_expe
 import 'package:admin/ui/features/recurring_expenses/widgets/edit/recurring_expense_edit_identity_section.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/edit/recurring_expense_edit_invoicing_section.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/edit/recurring_expense_edit_notes_section.dart';
+import 'package:admin/ui/features/recurring_expenses/widgets/edit/recurring_expense_edit_payment_section.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/edit/recurring_expense_edit_schedule_section.dart';
 import 'package:admin/ui/core/edit/create_form_documents.dart';
 
@@ -66,6 +67,8 @@ class RecurringExpenseEditLayout extends StatelessWidget {
               RecurringExpenseEditIdentitySection(vm: vm),
               const SizedBox(height: kFormCardGap),
               RecurringExpenseEditInvoicingSection(vm: vm),
+              const SizedBox(height: kFormCardGap),
+              RecurringExpenseEditPaymentSection(vm: vm),
             ],
           ),
         ),
@@ -97,6 +100,8 @@ class RecurringExpenseEditLayout extends StatelessWidget {
         RecurringExpenseEditIdentitySection(vm: vm),
         const SizedBox(height: kFormCardGap),
         RecurringExpenseEditInvoicingSection(vm: vm),
+        const SizedBox(height: kFormCardGap),
+        RecurringExpenseEditPaymentSection(vm: vm),
         const SizedBox(height: kFormCardGap),
         RecurringExpenseEditNotesSection(vm: vm),
         const SizedBox(height: kFormCardGap),

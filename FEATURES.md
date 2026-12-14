@@ -715,6 +715,7 @@ the honest default.
 | Recurring expense — archive / restore / delete / purge | ✅ | ✅ | ✅ | ✅ | |
 | Recurring expense — bulk actions | ✅ | ✅ | ✅ | ✅ | |
 | Recurring expense — tags (attach via picker, list `tag_ids` filter + column, detail chips) | ✅ | — | ✅ | | |
+| Recurring expense — Mark paid: payment type and transaction reference, carried to each expense it creates (no payment date: the server never copies it, so v1 hides it too) | ✅ | ✅ | ✅ | | React also shows a Date the server ignores |
 
 ---
 

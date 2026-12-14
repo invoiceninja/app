@@ -80,6 +80,8 @@ class RecurringExpenseEditViewModel
   @override
   void reset({required RecurringExpense emptyDraft}) {
     _userTouchedInclusive = false;
+    _stashedPayment = null;
+    _markPaidShown = false;
     super.reset(emptyDraft: emptyDraft);
   }
 
@@ -189,6 +191,63 @@ class RecurringExpenseEditViewModel
   // ── Payment ────────────────────────────────────────────────────────
 
   void setPaymentDate(Date? d) => updateDraft(draft.copyWith(paymentDate: d));
+
+  /// Whether the Payment card's "Mark paid" is on: any of the payment fields
+  /// set, as React reads it (`AdditionalInfo.tsx`).
+  bool get markPaid =>
+      draft.paymentTypeId.isNotEmpty ||
+      draft.transactionReference.isNotEmpty ||
+      draft.paymentDate != null;
+
+  /// The payment fields "Mark paid" took off, so turning it back on before
+  /// Save brings them back: a stray tap loses nothing.
+  ({String paymentTypeId, String transactionReference, Date? paymentDate})?
+  _stashedPayment;
+
+  /// Turns "Mark paid" on (bringing back what turning it off took, if
+  /// anything) or off (clearing the payment fields, kept aside until the form
+  /// closes).
+  void setMarkPaid(bool on) {
+    if (on == showsPaymentFields) return;
+    if (on) {
+      _markPaidShown = true;
+      final s = _stashedPayment;
+      _stashedPayment = null;
+      if (s != null) {
+        updateDraft(
+          draft.copyWith(
+            paymentTypeId: s.paymentTypeId,
+            transactionReference: s.transactionReference,
+            paymentDate: s.paymentDate,
+          ),
+        );
+      } else {
+        // Nothing to bring back: the switch shows the two fields, empty.
+        notifyListeners();
+      }
+      return;
+    }
+    _markPaidShown = false;
+    _stashedPayment = (
+      paymentTypeId: draft.paymentTypeId,
+      transactionReference: draft.transactionReference,
+      paymentDate: draft.paymentDate,
+    );
+    updateDraft(
+      draft.copyWith(
+        paymentTypeId: '',
+        transactionReference: '',
+        paymentDate: null,
+      ),
+    );
+  }
+
+  /// "Mark paid" turned on with nothing typed yet — no payment field is set,
+  /// but the fields show.
+  bool _markPaidShown = false;
+
+  /// Whether the Payment card shows its fields.
+  bool get showsPaymentFields => markPaid || _markPaidShown;
   void setPaymentTypeId(String v) =>
       updateDraft(draft.copyWith(paymentTypeId: v));
   void setTransactionReference(String v) =>
