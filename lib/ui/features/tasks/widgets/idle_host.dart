@@ -273,12 +273,15 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
 /// The notification id of "You were away".
 const kAwayNotificationId = 7104;
 
-String _minutesText(Duration d) {
+/// "23 min", "2 h 5 min", in the user's language.
+String _minutesText(BuildContext context, Duration d) {
   final m = (d.inSeconds / 60).round();
-  if (m < 60) return '$m min';
   final h = m ~/ 60;
   final r = m % 60;
-  return r == 0 ? '$h h' : '$h h $r min';
+  final hours = context.tr('hours_short_count', {'count': '$h'});
+  final minutes = context.tr('minutes_short_count', {'count': '$r'});
+  if (h == 0) return minutes;
+  return r == 0 ? hours : '$hours $minutes';
 }
 
 String _title(BuildContext context, AwayPeriod away) => context.tr(
@@ -287,7 +290,7 @@ String _title(BuildContext context, AwayPeriod away) => context.tr(
             ? 'away_mac_slept'
             : 'away_computer_slept')
       : 'away_for',
-  {'duration': _minutesText(away.length)},
+  {'duration': _minutesText(context, away.length)},
 );
 
 /// The prompt's answer.
@@ -415,7 +418,7 @@ class _IdlePromptDialogState extends State<IdlePromptDialog> {
     final away = widget.away;
     final from = _time(context, away.from);
     final to = _time(context, away.to);
-    final length = _minutesText(away.length);
+    final length = _minutesText(context, away.length);
     return Focus(
       focusNode: _focus,
       autofocus: true,

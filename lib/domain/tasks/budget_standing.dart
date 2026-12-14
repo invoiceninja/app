@@ -294,14 +294,17 @@ class BudgetAlertLedger {
     final before = _alerted[subject.key];
     if (reached == null) {
       // Seen, below every threshold: 0, so climbing again is news.
+      _alerted.remove(subject.key);
       _alerted[subject.key] = 0;
       _trim();
       return null;
     }
     if (before != null && reached <= before) {
       // Fell back from a higher one: remember the lower, so climbing again
-      // announces the higher again.
-      if (reached < before) _alerted[subject.key] = reached;
+      // announces the higher again. Moved to the end either way: the cap
+      // evicts what was seen longest ago, not what was first recorded.
+      _alerted.remove(subject.key);
+      _alerted[subject.key] = reached;
       return null;
     }
     _alerted.remove(subject.key);

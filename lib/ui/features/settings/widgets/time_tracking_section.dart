@@ -202,16 +202,8 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
                 icon: const Icon(Icons.info_outline),
                 title: context.tr('reminders_while_open'),
               ),
-            SettingRow.toggle(
-              icon: const Icon(Icons.play_circle_outline),
-              title: context.tr('remind_start_timer'),
-              subtitle: context.tr('remind_start_timer_help'),
-              value: p.startOn,
-              onChanged: (on) => on
-                  ? _turnOn(p.copyWith(startOn: true))
-                  : _save(p.copyWith(startOn: false)),
-            ),
-            if (p.startOn) ...[
+            // Both reminders keep to the work days.
+            if (p.anyOn)
               SettingRow(
                 icon: const Icon(Icons.calendar_today_outlined),
                 title: context.tr('work_days'),
@@ -234,6 +226,16 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
                   ],
                 ),
               ),
+            SettingRow.toggle(
+              icon: const Icon(Icons.play_circle_outline),
+              title: context.tr('remind_start_timer'),
+              subtitle: context.tr('remind_start_timer_help'),
+              value: p.startOn,
+              onChanged: (on) => on
+                  ? _turnOn(p.copyWith(startOn: true))
+                  : _save(p.copyWith(startOn: false)),
+            ),
+            if (p.startOn) ...[
               SettingRow(
                 icon: const Icon(Icons.schedule),
                 title: context.tr('work_hours'),

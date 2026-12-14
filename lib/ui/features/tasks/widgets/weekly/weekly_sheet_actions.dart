@@ -319,7 +319,7 @@ class _CopyHoursDialog extends StatelessWidget {
       WeekCopySkip.invoiced => 'invoiced',
       WeekCopySkip.inactive => 'archived',
       WeekCopySkip.running => 'running',
-      WeekCopySkip.conflict => 'copy_skipped_booked',
+      WeekCopySkip.conflict => 'copy_skipped_conflict',
     });
     return AlertDialog(
       title: Text(title),

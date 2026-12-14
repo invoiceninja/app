@@ -314,7 +314,10 @@ class _ReminderHostState extends State<ReminderHost>
   String _hours(Duration d) {
     final h = d.inHours;
     final m = d.inMinutes % 60;
-    return h == 0 ? '${m}m' : (m == 0 ? '${h}h' : '${h}h ${m}m');
+    final hours = context.tr('hours_short_count', {'count': '$h'});
+    final minutes = context.tr('minutes_short_count', {'count': '$m'});
+    if (h == 0) return minutes;
+    return m == 0 ? hours : '$hours $minutes';
   }
 
   Future<void> _onResponse(LocalNotificationResponse r) async {

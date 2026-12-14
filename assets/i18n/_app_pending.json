@@ -3846,7 +3846,7 @@
   "copy_nothing_last_week": "Nothing was logged last week",
   "copy_hours_title": "Copy :hours hours from last week to :tasks?",
   "copy_hours_body": "Each task gets last week's entries on the same weekday, at the same times, up to today. A day that already has time this week keeps it, and days after today are left for you to fill in.",
-  "copy_skipped_booked": "Booked",
+  "copy_skipped_conflict": "Can't be copied",
   "copy_skipped_note": "Skipped tasks keep their time as it is.",
   "copied_rows": "Added :tasks to this week",
   "copied_hours": "Copied :hours hours to :tasks",
