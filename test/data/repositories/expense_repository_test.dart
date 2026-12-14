@@ -159,6 +159,51 @@ void main() {
     });
   });
 
+  group("ExpenseRepository — a deleted client's expenses", () {
+    const co = 'co';
+    late AppDatabase db;
+    late ExpenseRepository repo;
+
+    setUp(() async {
+      db = AppDatabase(NativeDatabase.memory());
+      repo = ExpenseRepository(db: db, api: _FakeExpensesApi());
+      await db.clientDao.upsert(
+        ClientsCompanion.insert(
+          id: 'gone',
+          companyId: co,
+          updatedAt: 1000,
+          payload: '{}',
+          name: 'Gone',
+          number: '1',
+          email: '',
+          displayName: 'Gone',
+          balance: '0',
+          isDeleted: const Value(true),
+        ),
+      );
+      await repo.create(
+        companyId: co,
+        draft: Expense.fromApi(
+          const ExpenseApi(id: 'tmp_g', number: 'G', clientId: 'gone'),
+        ),
+      );
+      await repo.create(
+        companyId: co,
+        draft: Expense.fromApi(const ExpenseApi(id: 'tmp_n', number: 'N')),
+      );
+    });
+    tearDown(() => db.close());
+
+    test('the list hides them; a read that asks keeps them', () async {
+      final listed = await repo.watchPage(companyId: co).first;
+      expect(listed.map((e) => e.number), ['N']);
+      final kept = await repo
+          .watchPage(companyId: co, excludeDeletedClients: false)
+          .first;
+      expect(kept.map((e) => e.number).toSet(), {'G', 'N'});
+    });
+  });
+
   // The expense status filter (`client_status`) is applied as a local Drift
   // predicate over the denormalized invoice_id / should_be_invoiced / is_paid
   // columns. Mirrors admin-portal `Expense.matchesStatuses`, including the

@@ -58,6 +58,9 @@ RecordReportSource<Expense> expenseTaxReportSource({
               'date,${query.start!.toIso()},${query.end!.toIso()}',
             },
         },
+        // The fetch keeps a deleted client's expenses, as `ExpenseExport`
+        // and v1 do; so does the read, or their tax is left out.
+        excludeDeletedClients: false,
       )
       .first,
   readLookups: (companyId, records) async {
@@ -153,12 +156,13 @@ typedef ExpenseTaxLine = ({String name, Decimal rate, Decimal amount});
 ///
 /// The amount is the tier's computed one (`taxAmount1Computed`, …), so a
 /// tax by rate, by amount and inclusive all come out as the expense screens
-/// show them. By amount, the rate is what the amount is of the net, unless
-/// the expense stores one.
+/// show them. By amount, the rate is what the amount is of the net, as v1
+/// computed it: a rate the expense still stores from before it switched to
+/// amounts is not what was charged.
 List<ExpenseTaxLine> expenseTaxLines(Expense expense) {
   final net = expense.netAmount;
   Decimal rateOf(Decimal stored, Decimal amount) {
-    if (!expense.calculateTaxByAmount || stored != Decimal.zero) return stored;
+    if (!expense.calculateTaxByAmount) return stored;
     if (net == Decimal.zero) return Decimal.zero;
     return (amount * Decimal.fromInt(100) / net)
         .toDecimal(scaleOnInfinitePrecision: 10)
@@ -230,7 +234,8 @@ final Map<String, ReportColumnSpec> _kColumns = {
     type: ReportColumnType.money,
     aggregation: ReportAggregation.oncePerRecord,
   ),
-  // Name and rate together ("VAT 20%") — what the report groups by.
+  // Name and rate together ("VAT 20%") — what the report groups by. A tax
+  // by amount is its name alone: its rate is worked out per expense.
   'expense_tax.tax': _text('tax'),
   'expense.payment_date': (
     labelKey: 'payment_date',
@@ -312,6 +317,23 @@ ReportPreview buildExpenseTaxPreview({
   );
 }
 
+/// The group a line falls in: its name and rate ("VAT 20%"), or the rate
+/// alone when it has no name. A tax by amount has no rate of its own — the
+/// one shown is its amount over the net, different on almost every receipt —
+/// so it is the name alone, and a nameless one is "Tax": one group each,
+/// never one per receipt.
+String _taxKey(
+  Expense e,
+  ExpenseTaxLine line,
+  String rateText,
+  ReportQuery query,
+) {
+  if (e.calculateTaxByAmount) {
+    return line.name.isEmpty ? query.label('tax') : line.name;
+  }
+  return line.name.isEmpty ? rateText : '${line.name} $rateText';
+}
+
 ReportRow _row(
   Expense e,
   ExpenseTaxLine line,
@@ -336,9 +358,7 @@ ReportRow _row(
     'expense.net_amount': reportMoney(e.netAmount),
     'expense_tax.amount': reportMoney(line.amount),
     'expense.amount': reportMoney(e.grossAmount),
-    'expense_tax.tax': reportText(
-      line.name.isEmpty ? rateText : '${line.name} $rateText',
-    ),
+    'expense_tax.tax': reportText(_taxKey(e, line, rateText, query)),
     'expense.payment_date': reportDate(e.paymentDate),
     'client.name': reportText(
       lookups.nameOf('client', e.clientId),

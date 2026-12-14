@@ -1,11 +1,20 @@
 import 'package:decimal/decimal.dart';
+import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/db/app_database.dart';
+
 import 'package:admin/data/models/api/expense_api_model.dart';
+import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/domain/expense_category.dart';
 import 'package:admin/data/models/domain/report_preview.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/repositories/client_repository.dart';
+import 'package:admin/data/repositories/expense_category_repository.dart';
+import 'package:admin/data/repositories/expense_repository.dart';
+import 'package:admin/data/repositories/vendor_repository.dart';
 import 'package:admin/domain/reports/expense_tax_source.dart';
 import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/record_report_source.dart';
@@ -72,6 +81,8 @@ Expense _expense(
   String taxName2 = '',
   String taxRate2 = '0',
   String taxAmount2 = '0',
+  String taxName3 = '',
+  String taxAmount3 = '0',
   bool inclusive = false,
   bool byAmount = false,
   bool isDeleted = false,
@@ -89,6 +100,8 @@ Expense _expense(
     'tax_name2': taxName2,
     'tax_rate2': taxRate2,
     'tax_amount2': taxAmount2,
+    'tax_name3': taxName3,
+    'tax_amount3': taxAmount3,
     'uses_inclusive_taxes': inclusive,
     'calculate_tax_by_amount': byAmount,
     'is_deleted': isDeleted,
@@ -194,6 +207,20 @@ void main() {
       expect(_num(p, 0, 'expense_tax.amount'), d('15'));
       expect(_num(p, 0, 'expense_tax.rate'), d('15'));
       expect(_num(p, 0, 'expense.amount'), d('115'));
+    });
+
+    test('by amount: the rate is worked out even when one is stored', () {
+      // A rate left from before the expense switched to amounts.
+      final p = _build([
+        _expense(
+          'a',
+          byAmount: true,
+          taxName1: 'GST',
+          taxRate1: '20',
+          taxAmount1: '15',
+        ),
+      ]);
+      expect(_num(p, 0, 'expense_tax.rate'), d('15'));
     });
 
     test('a deleted expense only when deleted ones are included', () {
@@ -305,6 +332,47 @@ void main() {
       expect(city.numericTotals['expense_tax.amount'], {'1': d('5')});
     });
 
+    test('taxes by amount group by name, not by each receipt\'s rate', () {
+      // 20.02%, 20.04% and 20% of their nets: one VAT, as v1 grouped them.
+      final p = _build([
+        _expense(
+          'a',
+          amount: '10.99',
+          byAmount: true,
+          taxName1: 'VAT',
+          taxAmount1: '2.20',
+        ),
+        _expense(
+          'b',
+          amount: '4.99',
+          byAmount: true,
+          taxName1: 'VAT',
+          taxAmount1: '1.00',
+        ),
+        _expense(
+          'c',
+          byAmount: true,
+          taxName1: 'VAT',
+          taxAmount1: '20',
+          taxAmount3: '3',
+        ),
+        _expense('d', byAmount: true, taxAmount1: '4'),
+      ]);
+      // The Rate column still shows what each receipt charged.
+      expect(
+        [for (var i = 0; i < 3; i++) _num(p, i, 'expense_tax.rate')],
+        [d('20.02'), d('20.04'), d('20')],
+      );
+      final view = _compute(p, group: 'expense_tax.tax');
+      final byKey = {for (final g in view.groups) g.key: g};
+      // A nameless tax by amount is one group too, never one per rate.
+      expect(byKey.keys.toSet(), {'VAT', 'tax'});
+      expect(byKey['VAT']!.numericTotals['expense_tax.amount'], {
+        '1': d('23.20'),
+      });
+      expect(byKey['tax']!.numericTotals['expense_tax.amount'], {'1': d('7')});
+    });
+
     test('expenses in two currencies are totalled apart', () {
       final view = _compute(
         _build([
@@ -323,6 +391,36 @@ void main() {
     });
   });
 
+  test("the device read keeps a deleted client's expenses, as the fetch "
+      'and the server export do', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final expenses = _Expenses([
+      _expense('a', taxName1: 'VAT', taxRate1: '20'),
+    ]);
+    final source = expenseTaxReportSource(
+      expenses: expenses,
+      clients: _Clients(),
+      vendors: _Vendors(),
+      categories: _Categories(),
+      idRemap: db.idRemapDao,
+      currencies: () => {'1': _usd},
+      companyCurrencyId: () async => '1',
+    );
+    final p = await source.refresh(
+      _query(start: Date(2026, 12, 1), end: Date(2026, 12, 31)),
+    );
+    expect(
+      expenses.pages.single.namedArguments[#excludeDeletedClients],
+      isFalse,
+    );
+    expect(
+      expenses.reads.single.namedArguments[#excludeDeletedClients],
+      isFalse,
+    );
+    expect(p.rows, hasLength(1));
+  });
+
   test('the registry groups by tax first and names its figures', () {
     final def = reportDefinitionFor('expense_tax');
     expect(def.isLocal, isTrue);
@@ -331,4 +429,47 @@ void main() {
     expect(def.measureLabelKeys['expense.amount'], 'taxed_spend');
     expect(def.requiredPermission, 'view_expense');
   });
+}
+
+class _Expenses implements ExpenseRepository {
+  _Expenses(this.held);
+  final List<Expense> held;
+  final List<Invocation> pages = [];
+  final List<Invocation> reads = [];
+
+  @override
+  dynamic noSuchMethod(Invocation i) {
+    if (i.memberName == #ensurePageLoaded) {
+      pages.add(i);
+      return Future<bool>.value(false);
+    }
+    if (i.memberName == #watchPage) {
+      reads.add(i);
+      return Stream<List<Expense>>.value(held);
+    }
+    return super.noSuchMethod(i);
+  }
+}
+
+class _Clients implements ClientRepository {
+  @override
+  dynamic noSuchMethod(Invocation i) {
+    if (i.memberName == #getByIds) return Future.value(const <Client>[]);
+    return super.noSuchMethod(i);
+  }
+}
+
+class _Vendors implements VendorRepository {
+  @override
+  dynamic noSuchMethod(Invocation i) => super.noSuchMethod(i);
+}
+
+class _Categories implements ExpenseCategoryRepository {
+  @override
+  dynamic noSuchMethod(Invocation i) {
+    if (i.memberName == #watchPage) {
+      return Stream<List<ExpenseCategory>>.value(const []);
+    }
+    return super.noSuchMethod(i);
+  }
 }

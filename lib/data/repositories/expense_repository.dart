@@ -83,6 +83,9 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     Map<int, Set<String>> customFilters = const {},
     // Status-tab filter — see `list_status_tabs.dart`.
     String? badgeModeId,
+    // False keeps the expenses of a deleted client, which the list hides
+    // (the server's `without_deleted_clients`) and a report must count.
+    bool excludeDeletedClients = true,
   }) {
     assert(
       loadedPages >= 1,
@@ -116,6 +119,7 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
           dateValue: date.value,
           dateStart: dateRange.start,
           dateEnd: dateRange.end,
+          excludeDeletedClients: excludeDeletedClients,
         )
         .map((rows) {
           final items = rows.map(_fromRow);

@@ -196,6 +196,7 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
     String? dateStart,
     String? dateEnd,
     String? badgeModeId,
+    bool excludeDeletedClients = true,
   }) {
     final q = select(expenses)..where((e) => e.companyId.equals(companyId));
     // The search field's custom-field and Date chips, mirroring the server's
@@ -242,8 +243,12 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
     // Workspace list: hide rows of soft-deleted clients (offline parity with
     // the server `without_deleted_clients` filter). Suppressed under an explicit
     // client scope so a client's detail tabs still show its rows. Client-less
-    // expenses (empty client_id) are preserved by the helper.
-    if ((clientId == null || clientId.isEmpty) && clientIds.isEmpty) {
+    // expenses (empty client_id) are preserved by the helper. Skipped when
+    // [excludeDeletedClients] is false: the Expense Tax report keeps them, as
+    // the server's `ExpenseExport` does.
+    if (excludeDeletedClients &&
+        (clientId == null || clientId.isEmpty) &&
+        clientIds.isEmpty) {
       q.where(
         (e) =>
             clientNotDeletedFilter(clientId: e.clientId, companyId: companyId),
