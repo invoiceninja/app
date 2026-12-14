@@ -322,4 +322,42 @@ void main() {
       await screen.quiet();
     },
   );
+
+  final slowDownload = Completer<void>();
+  _bannerTest(
+    'a move that ends after the user went elsewhere does not pull them back',
+    open: 'e431',
+    online: true,
+    routed: true,
+    server: MockClient((request) async {
+      if (request.url.path.endsWith('/documents/d1/download')) {
+        await slowDownload.future;
+        return http.Response.bytes([1, 2, 3], 200);
+      }
+      throw http.ClientException('offline (test)');
+    }),
+    body: (tester, screen) async {
+      await screen.untilFound(_move, 'the Move button');
+      await tester.tap(_move);
+      await screen.untilFound(find.text('Move and delete'), 'the confirm');
+      await tester.tap(find.text('Move and delete'));
+      await screen.quiet();
+      // While the receipt downloads, the user opens something else.
+      screen.router!.go('/invoices');
+      await screen.until(
+        () => screen.location == '/invoices',
+        'the user going elsewhere',
+      );
+      slowDownload.complete();
+      final db = screen.services.db;
+      await screen.quiet();
+      expect(screen.location, '/invoices');
+      final rows = await tester.runAsync(() => db.select(db.outbox).get());
+      expect(
+        [for (final r in rows!) r.mutationKind],
+        contains('delete'),
+        reason: 'the move went through; only the jump was skipped',
+      );
+    },
+  );
 }

@@ -4592,6 +4592,68 @@ void main() {
       expect(disp.lastRow!.id, rows.delete);
     });
 
+    test(
+      'a delete waiting on an upload that may already have gone through '
+      'arms no retry: the user decides, so nothing polls each minute',
+      () async {
+        final engine = makeEngine(_ProgrammableDispatcher());
+        final rows = await move();
+        await db.outboxDao.markUnconfirmed(id: rows.upload, error: 'timeout');
+
+        await engine.drainOnce(companyId: 'co');
+
+        expect(
+          (await db.outboxDao.byId(rows.delete))!.lastError,
+          kWaitingForBatchError,
+        );
+        expect(await engine.debugNextRetryIn('co'), isNull);
+      },
+    );
+
+    test(
+      '…but one waiting on an upload in its own backoff still retries',
+      () async {
+        final engine = makeEngine(
+          _ProgrammableDispatcher()
+            ..queueThrow(const ServerException(503, 'Maintenance')),
+        );
+        await move();
+
+        await engine.drainOnce(companyId: 'co');
+
+        expect(await engine.debugNextRetryIn('co'), isNotNull);
+      },
+    );
+
+    test('discarding everything queued drops the delete with its upload, '
+        'announcing nothing', () async {
+      final engine = makeEngine(_ProgrammableDispatcher());
+      final events = <SyncEvent>[];
+      engine.events.listen(events.add);
+      final rows = await move();
+
+      await engine.discardPendingFor('co');
+      await pumpEventQueue();
+
+      expect(await db.outboxDao.byId(rows.upload), isNull);
+      expect(await db.outboxDao.byId(rows.delete), isNull);
+      expect(events.whereType<DeadEvent>(), isEmpty);
+    });
+
+    test('pruning an old failed upload fails the delete it held, so '
+        'resolving another hold never sends it', () async {
+      final engine = makeEngine(_ProgrammableDispatcher());
+      final rows = await move();
+      await db.outboxDao.markDead(id: rows.upload, error: 'too big');
+
+      await engine.pruneDeadRows(companyId: 'co', ttl: Duration.zero);
+
+      expect(await db.outboxDao.byId(rows.upload), isNull);
+      final delete = await db.outboxDao.byId(rows.delete);
+      expect(delete!.state, 'dead');
+      expect(delete.lastError, kBatchRowDiscardedError);
+    });
+
     test('uploads of one batch wait on nothing, and a row with no batch is '
         'not held', () async {
       final disp = _ProgrammableDispatcher()

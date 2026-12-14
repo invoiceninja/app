@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show TableUpdateQuery;
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:logging/logging.dart';
 
 import 'package:admin/domain/entity_registry.dart';
@@ -824,6 +825,9 @@ class SyncRepository {
       batchId: batchId,
       afterId: row.id,
     )) {
+      // Discarded in the same Discard as [row]: no failure to announce, and
+      // no record to fetch back for a change the user just dropped.
+      if (_discardingTogether.contains(later.id)) continue;
       await _markDead(
         later,
         kBatchRowDiscardedError,
@@ -1122,10 +1126,23 @@ class SyncRepository {
       companyId: companyId,
     );
     if (doomed.isEmpty) return 0;
+    // A pruned row vanishes without landing, as a discarded one does, so
+    // what its batch queued after it may no longer go: a duplicate expense's
+    // delete held behind another change would otherwise go once that change
+    // is resolved, its receipt never on the other expense.
+    // After the prune, or a follower as old as it would be pruned with it
+    // unseen, where it should show as failed.
     final removed = await db.outboxDao.pruneDead(
       olderThanMs: cutoff,
       companyId: companyId,
     );
+    final released = <OutboxRow>[];
+    for (final row in doomed) {
+      await _failBatchFollowers(row, released.add);
+    }
+    for (final r in released) {
+      unawaited(_refetchDiscarded(r));
+    }
     // Delete first, reconcile second: `_reconcileDiscardedDirty` probes for a
     // surviving edit row for the same entity, and its doc requires the row
     // being abandoned to be gone already so it cannot match itself.
@@ -1159,10 +1176,19 @@ class SyncRepository {
   /// it pending, where the guard's re-check still catches it).
   Future<void> discardPendingFor(String companyId) async {
     final rows = await db.outboxDao.pendingRowsForCompany(companyId);
-    for (final row in rows) {
-      await discardOutboxRow(row.id);
+    _discardingTogether.addAll(rows.map((r) => r.id));
+    try {
+      for (final row in rows) {
+        await discardOutboxRow(row.id);
+      }
+    } finally {
+      _discardingTogether.removeAll(rows.map((r) => r.id));
     }
   }
+
+  /// The rows one Discard drops together ([discardPendingFor]): a batch row
+  /// among them is not failed for an earlier one going first.
+  final Set<int> _discardingTogether = {};
 
   /// Discard every `pending` outbox row for one entity — the conflict sheet's
   /// "discard my changes" path (both variants). Scoped to the conflicted
@@ -1596,6 +1622,10 @@ class SyncRepository {
     }
   }
 
+  @visibleForTesting
+  Future<Duration?> debugNextRetryIn(String companyId) =>
+      _nextRetryIn(companyId);
+
   Future<Duration?> _nextRetryIn(String companyId) async {
     final now = _now().millisecondsSinceEpoch;
     final pass = _lastPass[companyId];
@@ -1632,7 +1662,37 @@ class SyncRepository {
       entityId: row.entityId,
       beforeId: row.id,
     );
-    return ahead == null;
+    if (ahead != null) return false;
+    return _batchRetriesByItself(row);
+  }
+
+  /// A row waiting for its batch ([kWaitingForBatchError]) retries by itself
+  /// only while every earlier row of the batch does: one `unconfirmed`, or
+  /// parked past the next refresh (a 409's year, a refusal's), waits for the
+  /// user, and re-checking the waiting row each minute meanwhile would run a
+  /// full drain pass a minute for nothing. Once that row is resent and lands,
+  /// the next pass sends the waiting one.
+  Future<bool> _batchRetriesByItself(OutboxRow row) async {
+    final batchId = row.batchId;
+    if (batchId == null || row.lastError != kWaitingForBatchError) {
+      return true;
+    }
+    final soon =
+        _now().millisecondsSinceEpoch + kRefreshInterval.inMilliseconds;
+    for (final earlier in await db.outboxDao.earlierRowsOfBatch(
+      companyId: row.companyId,
+      batchId: batchId,
+      beforeId: row.id,
+    )) {
+      // A dead one: the next pass fails this row too, so let it come.
+      if (earlier.state == 'dead') return true;
+      if (earlier.state == 'unconfirmed') return false;
+      if (earlier.state == 'pending' &&
+          (earlier.nextAttemptAt > soon || !await _retriesByItself(earlier))) {
+        return false;
+      }
+    }
+    return true;
   }
 
   /// Re-arm parked password-required rows for [companyId], then kick a drain.

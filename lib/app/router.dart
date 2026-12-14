@@ -915,13 +915,16 @@ void goEntityRecord(BuildContext context, EntityType type, String id) =>
 /// [goEntityRecord] with everything it reads from [context] read now, run
 /// when called: for a jump made after an await that may unmount the caller —
 /// a banner whose record the awaited write deletes. A `mounted` check there
-/// skips the jump exactly when it matters.
+/// skips the jump exactly when it matters. What a `mounted` check also did
+/// is kept: the jump is skipped once the user has gone somewhere else or
+/// switched company while the await ran.
 VoidCallback goEntityRecordLater(
   BuildContext context,
   EntityType type,
   String id,
 ) {
-  final handlers = context.read<Services>().entityRegistry[type];
+  final services = context.read<Services>();
+  final handlers = services.entityRegistry[type];
   if (handlers == null || handlers.routePath.isEmpty) return () {};
   final router = GoRouter.of(context);
   final path = entityRecordPath(
@@ -930,7 +933,14 @@ VoidCallback goEntityRecordLater(
     hasDetailScreen: handlers.detailBuilder != null,
   );
   final extra = EmbeddedListScope.rowIntentOf(context, type);
-  return () => router.go(path, extra: extra);
+  String here() => router.routerDelegate.currentConfiguration.uri.toString();
+  String? company() => services.auth.credentials.value?.companyId;
+  final from = here();
+  final fromCompany = company();
+  return () {
+    if (here() != from || company() != fromCompany) return;
+    router.go(path, extra: extra);
+  };
 }
 
 /// Navigate to a record's **full-width view** (detail) screen. Used by
