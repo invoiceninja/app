@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/db/dao/product_dao.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/billing/line_item_type.dart';
@@ -19,6 +20,7 @@ import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/repositories/search_fetch.dart';
 import 'package:admin/data/services/barcode_scanner.dart';
+import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/domain/date_placeholders.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/l10n/localization.dart';
@@ -27,6 +29,7 @@ import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/overflow_tooltip_text.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/product_stock_label.dart';
 import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_result.dart';
@@ -200,6 +203,12 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
   GroupSetting? _group;
   Map<String, Project> _projectsById = const {};
 
+  /// How the picked tasks become lines; remembered on the device.
+  TaskLineGrouping _taskLines = TaskLineGrouping.perTask;
+
+  /// User id → name, for "grouped by person"; loaded when first chosen.
+  Map<String, String> _personNames = const {};
+
   @override
   void initState() {
     super.initState();
@@ -232,6 +241,8 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
     _productSort =
         services.devicePrefs.read(DevicePrefKeys.productPickerSort) ??
         ProductFieldIds.productKey;
+    _taskLines = TaskLinesPref.read(services.devicePrefs);
+    if (_taskLines == TaskLineGrouping.byPerson) _loadPersonNames();
     _subscribeProducts(initial: true);
     context.read<BarcodeScanner?>()?.isSupported().then((ok) {
       if (ok && mounted) setState(() => _canScan = true);
@@ -327,6 +338,28 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
             );
     });
   }
+
+  Future<void> _loadPersonNames() async {
+    final names = await loadPersonNames(
+      context.read<Services>(),
+      widget.companyId,
+    );
+    if (mounted) setState(() => _personNames = names);
+  }
+
+  void _setTaskLines(TaskLineGrouping grouping) {
+    setState(() => _taskLines = grouping);
+    final prefs = context.read<Services>().devicePrefs;
+    TaskLinesPref.write(prefs, grouping);
+    if (grouping == TaskLineGrouping.byPerson && _personNames.isEmpty) {
+      _loadPersonNames();
+    }
+  }
+
+  List<Task> get _pickedTasks => [
+    for (final t in _tasks)
+      if (_selTasks.contains(t.id)) t,
+  ];
 
   Future<void> _loadLookupMaps() async {
     final services = context.read<Services>();
@@ -740,10 +773,11 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
     // a line belongs to (an invoice has one `project_id`, a line item none).
     out.addAll(
       tasksToLineItems(
-        [
-          for (final t in _tasks)
-            if (_selTasks.contains(t.id)) t,
-        ],
+        _pickedTasks,
+        grouping: _taskLines,
+        personNames: _personNames,
+        noProjectLabel: context.tr('no_project'),
+        unassignedLabel: context.tr('unassigned'),
         projectsById: _projectsById,
         company: _company,
         formatter: widget.formatter,
@@ -1006,6 +1040,13 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
           _tabBody(activeTab, maxListHeight),
           Divider(height: 1, color: tokens.border),
           if (widget.filterAtBottom) filterField,
+          if (_selTasks.isNotEmpty)
+            TaskLinesStrip(
+              grouping: _taskLines,
+              taskCount: _pickedTasks.length,
+              lineCountFor: (g) => taskLineCount(_pickedTasks, g),
+              onChanged: _setTaskLines,
+            ),
           _Footer(
             tokens: tokens,
             count: count,

@@ -12,7 +12,12 @@ import 'package:admin/domain/private_notes_tone.dart';
 import 'package:admin/app/list_density_controller.dart';
 import 'package:admin/app/resync_controller.dart';
 import 'package:admin/app/menu_bar/menu_bar_timer_host.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/task_lines_pref.dart';
+import 'package:admin/data/models/domain/enabled_modules.dart';
+import 'package:admin/domain/billing/invoice_line_grouping.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/app/show_seconds_controller.dart';
 import 'package:admin/app/always_show_scrollbars_controller.dart';
 import 'package:admin/app/document_thumbnails_controller.dart';
@@ -138,6 +143,7 @@ const kDeviceSettingsFormsSearchKeys = <String>[
   'print_after_saving_help',
   'items_section_help',
   'default_tab',
+  'task_lines',
   'spell_check',
   ...kAssignedUsersSearchKeys,
 ];
@@ -557,8 +563,14 @@ class _ItemsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final defaultTab = context.read<Services>().defaultItemsTab;
+    final services = context.read<Services>();
+    final defaultTab = services.defaultItemsTab;
+    final prefs = services.devicePrefs;
     final spellCheck = context.read<SpellCheckController?>();
+    final tasksOn = isModuleEnabled(
+      services.auth.session.value?.currentCompany?.enabledModules ?? 0,
+      EnabledModule.tasks,
+    );
     return FormSection(
       title: context.tr('items'),
       description: context.tr('items_section_help'),
@@ -591,6 +603,55 @@ class _ItemsSection extends StatelessWidget {
             ),
           ),
         ),
+        // How tasks added to an invoice become lines: the choice the Add
+        // items sheet and the Add to invoice dialog remember.
+        if (tasksOn)
+          ListenableBuilder(
+            listenable: prefs,
+            builder: (context, _) {
+              final tokens = context.inTheme;
+              return SettingRow(
+                icon: const Icon(Icons.view_agenda_outlined),
+                title: context.tr('task_lines'),
+                subtitle: context.tr('task_lines_help'),
+                control: DropdownButtonHideUnderline(
+                  child: Container(
+                    key: const ValueKey('task_lines_setting'),
+                    constraints: BoxConstraints(
+                      minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 36,
+                    ),
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 12,
+                      end: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: tokens.border),
+                      borderRadius: BorderRadius.circular(InRadii.r1),
+                    ),
+                    alignment: AlignmentDirectional.centerStart,
+                    child: DropdownButton<TaskLineGrouping>(
+                      value: TaskLinesPref.read(prefs),
+                      isDense: true,
+                      borderRadius: BorderRadius.circular(InRadii.r2),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: tokens.ink),
+                      items: [
+                        for (final g in TaskLineGrouping.values)
+                          DropdownMenuItem(
+                            value: g,
+                            child: Text(g.shortLabel(context)),
+                          ),
+                      ],
+                      onChanged: (g) {
+                        if (g != null) TaskLinesPref.write(prefs, g);
+                      },
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
         // Only where the platform has a checker (not Linux, not web) —
         // elsewhere the switch would toggle nothing.
         if (spellCheck != null && platformSupportsSpellCheck)

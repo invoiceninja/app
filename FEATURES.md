@@ -551,6 +551,7 @@ the honest default.
 | Task — set the status and assignee while creating one from a quote / invoice line | ❌ | ❌ | ✅ | | |
 | Task — add to existing invoice | ✅ | ✅ | ✅ | | |
 | Task — bulk invoice / add to invoice from a multi-select (multi-client rejected, multi-project grouped) | ✅ | ✅ | ✅ | | |
+| Task — invoice task lines: one per task, one per day (dated lines), or one per task grouped by project or by person, chosen in Add items, Add to invoice and Device Settings, remembered on the device | — | — | ✅ | | Never merges two tasks into a line: the server links a task to its invoice only through a line's `task_id` (BACKEND.md H25, docs/invoice-task-lines.md) |
 | Task — merge the selected tasks into one (its time, descriptions and estimate; the others emptied and archived) | ❌ | ❌ | ✅ | | invoiceninja#4926, #12286; online only, one client, no overlapping time |
 | Task — move some of its time to another task (⋮ → Move Time) | ❌ | ❌ | ✅ | | invoiceninja#9205; online only, not a running entry, not to or from an invoiced task |
 | Task — generated line items carry the project header + time-log details per Task Settings (`invoice_task_project` / `_project_header` / `_datelog` / `_timelog` / `_hours` / `_item_description`) | 🟡 | ✅ | ✅ | | |

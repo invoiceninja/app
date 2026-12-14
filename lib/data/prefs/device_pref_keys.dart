@@ -695,6 +695,14 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// How tasks added to an invoice become lines (`TaskLineGrouping.id`); one
+  /// line per task when unset. Remembered from the last choice.
+  static const invoiceTaskLines = PrefKey<String>(
+    'invoice_task_lines',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -767,6 +775,7 @@ abstract final class DevicePrefKeys {
     timerStartedHere,
     timerQueuedStops,
     timerNotificationOffered,
+    invoiceTaskLines,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

@@ -1,14 +1,20 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/services.dart';
+import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/models/domain/invoice.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/domain/billing/invoice_lock.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
 
 /// Pick an existing editable invoice for the active [clientId] so a task /
 /// expense / project's line items can be appended to it. Returns the chosen
@@ -26,6 +32,11 @@ Future<Invoice?> showAddToInvoiceDialog(
   required String companyId,
   required String clientId,
   required Formatter formatter,
+
+  /// The tasks being added, when they are: the dialog then asks how they
+  /// become lines, and remembers the choice (`TaskLinesPref`) for the caller
+  /// to read once it returns.
+  List<Task>? tasks,
 }) {
   return showDialog<Invoice?>(
     context: context,
@@ -35,6 +46,7 @@ Future<Invoice?> showAddToInvoiceDialog(
       companyId: companyId,
       clientId: clientId,
       formatter: formatter,
+      tasks: tasks,
     ),
   );
 }
@@ -45,12 +57,14 @@ class _AddToInvoiceDialog extends StatefulWidget {
     required this.companyId,
     required this.clientId,
     required this.formatter,
+    required this.tasks,
   });
 
   final Services services;
   final String companyId;
   final String clientId;
   final Formatter formatter;
+  final List<Task>? tasks;
 
   @override
   State<_AddToInvoiceDialog> createState() => _AddToInvoiceDialogState();
@@ -58,6 +72,10 @@ class _AddToInvoiceDialog extends StatefulWidget {
 
 class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
   Invoice? _selected;
+
+  late TaskLineGrouping _taskLines = TaskLinesPref.read(
+    widget.services.devicePrefs,
+  );
 
   /// Hoisted, never rebuilt in `build`. `StreamBuilder` compares streams by
   /// identity, so a fresh `watchForClient(...)` per build resubscribes to the
@@ -195,6 +213,8 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
     final label = context.tr('action_add_to_invoice');
     return AlertDialog(
       title: Text(label),
+      // The task lines' four choices can outgrow a landscape phone.
+      scrollable: widget.tasks?.isNotEmpty ?? false,
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: StreamBuilder<List<Invoice>>(
@@ -218,6 +238,18 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
                   const SizedBox(height: 12),
                   const LinearProgressIndicator(minHeight: 2),
                 ],
+                if (widget.tasks case final tasks? when tasks.isNotEmpty) ...[
+                  const SizedBox(height: 16),
+                  Text(
+                    context.tr('task_lines'),
+                    style: LabeledField.textStyle(context),
+                  ),
+                  TaskLinesRadioGroup(
+                    grouping: _taskLines,
+                    lineCountFor: (g) => taskLineCount(tasks, g),
+                    onChanged: (g) => setState(() => _taskLines = g),
+                  ),
+                ],
               ],
             );
           },
@@ -236,7 +268,12 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
           // never fires the primary), so no Enter hint.
           autofocus: false,
           showEnterHint: false,
-          onPressed: () => Navigator.of(context).pop(_selected),
+          onPressed: () {
+            if (widget.tasks?.isNotEmpty ?? false) {
+              TaskLinesPref.write(widget.services.devicePrefs, _taskLines);
+            }
+            Navigator.of(context).pop(_selected);
+          },
         ),
       ],
     );

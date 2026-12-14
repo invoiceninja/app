@@ -4,8 +4,10 @@ import 'package:uuid/uuid.dart';
 
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/project.dart';
+import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/quick_create.dart';
@@ -583,6 +585,11 @@ class ProjectActions {
               .watchByRealId(companyId: companyId, id: client.groupSettingsId)
               .first;
 
+    final grouping = TaskLinesPref.read(services.devicePrefs);
+    final personNames = grouping == TaskLineGrouping.byPerson
+        ? await loadPersonNames(services, companyId)
+        : const <String, String>{};
+
     final out = <LineItem>[];
     for (final project in projects) {
       final tasks = await services.tasks
@@ -607,6 +614,10 @@ class ProjectActions {
           hourLabel: labels.hour,
           hoursLabel: labels.hours,
           projectFieldLabel: labels.project,
+          grouping: grouping,
+          personNames: personNames,
+          noProjectLabel: labels.noProject,
+          unassignedLabel: labels.unassigned,
         ),
       );
     }

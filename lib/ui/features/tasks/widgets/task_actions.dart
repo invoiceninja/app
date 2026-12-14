@@ -14,6 +14,7 @@ import 'package:admin/ui/core/list/entity_list_screen_scaffold.dart'
     show SelectionActionOutcome;
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/domain/company.dart';
@@ -22,6 +23,7 @@ import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/data/models/domain/task_status.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/domain/entity_type.dart';
@@ -892,9 +894,17 @@ class TaskActions {
       companyId: companyId,
       clientId: ctx.clientId,
     );
+    final grouping = TaskLinesPref.read(services.devicePrefs);
+    final personNames = grouping == TaskLineGrouping.byPerson
+        ? await loadPersonNames(services, companyId)
+        : const <String, String>{};
     if (!context.mounted) return;
     final lineItems = tasksToLineItems(
       billable,
+      grouping: grouping,
+      personNames: personNames,
+      noProjectLabel: context.tr('no_project'),
+      unassignedLabel: context.tr('unassigned'),
       projectsById: ctx.projectsById,
       company: ctx.company,
       formatter: ctx.formatter,
@@ -954,16 +964,26 @@ class TaskActions {
       companyId: companyId,
       clientId: clientId,
       formatter: formatter,
+      tasks: billable,
     );
     if (target == null || !context.mounted) return;
     final existing = await InvoiceAppendContext.of(services, companyId, target);
     final ctx = await _TaskInvoiceContext.load(services, companyId, billable);
+    // Chosen in the dialog just now.
+    final grouping = TaskLinesPref.read(services.devicePrefs);
+    final personNames = grouping == TaskLineGrouping.byPerson
+        ? await loadPersonNames(services, companyId)
+        : const <String, String>{};
     if (!context.mounted) return;
     final fresh = billable
         .where((t) => !existing.taskIds.contains(t.id))
         .toList();
     final lineItems = tasksToLineItems(
       fresh,
+      grouping: grouping,
+      personNames: personNames,
+      noProjectLabel: context.tr('no_project'),
+      unassignedLabel: context.tr('unassigned'),
       projectsById: ctx.projectsById,
       company: ctx.company,
       formatter: ctx.formatter,

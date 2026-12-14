@@ -399,6 +399,11 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.timerLockScreenNames.set(true),
     (s) => !s.timerLockScreenNames.value,
   ),
+  // How this device likes its task lines: nobody's data, so it stays.
+  DevicePrefKeys.invoiceTaskLines: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.invoiceTaskLines, 'per_day'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.invoiceTaskLines) == null,
+  ),
   // Offered once per device, whoever signs in.
   DevicePrefKeys.timerNotificationOffered: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.timerNotificationOffered, true),

@@ -3759,5 +3759,22 @@
   "mailbox_forward_other_body": "Any mail app with rules can do it: forward mail that has an attachment, from the senders you choose, to this address. Or forward receipts by hand.",
   "mailbox_company_senders_off": "Mail you forward comes from your own address: turn on Allow Company Senders, or add your address to the allow list, or it is dropped.",
   "expense_tax": "Expense Tax",
-  "taxed_spend": "Taxed spend"
+  "taxed_spend": "Taxed spend",
+  "task_lines": "Task lines",
+  "task_lines_help": "How tasks added to an invoice become lines.",
+  "task_lines_per_task": "One per task",
+  "task_lines_per_day": "One per day",
+  "task_lines_by_project": "One per task, grouped by project",
+  "task_lines_by_person": "One per task, grouped by person",
+  "task_lines_by_project_short": "Grouped by project",
+  "task_lines_by_person_short": "Grouped by person",
+  "task_lines_per_task_help": "Each task's time on one line.",
+  "task_lines_per_day_help": "A dated line for each day a task was worked.",
+  "task_lines_by_project_help": "Under a heading for each project.",
+  "task_lines_by_person_help": "Under a heading for each person, from who the task is assigned to.",
+  "task_lines_summary": ":tasks → :lines",
+  "task_lines_one_line": "1 line",
+  "task_lines_n_lines": ":count lines",
+  "task_lines_one_task": "1 task",
+  "task_lines_n_tasks": ":count tasks"
 }

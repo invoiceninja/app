@@ -39,6 +39,8 @@ class TaskNoteLabels {
     required this.hour,
     required this.hours,
     required this.project,
+    this.noProject = 'No project',
+    this.unassigned = 'Unassigned',
   });
 
   /// Read the labels synchronously, before any `await`.
@@ -46,7 +48,14 @@ class TaskNoteLabels {
     hour: context.tr('hour'),
     hours: context.tr('hours'),
     project: context.tr('project'),
+    noProject: context.tr('no_project'),
+    unassigned: context.tr('unassigned'),
   );
+
+  /// The headings of the runs with no project / nobody, when tasks are
+  /// grouped by project / by person.
+  final String noProject;
+  final String unassigned;
 
   final String hour;
   final String hours;
@@ -297,6 +306,19 @@ List<LineItem> tasksToLineItems(
   ];
 }
 
+/// How many lines [tasks] become under [grouping], without building them:
+/// what the Task lines choice shows beside each option.
+int taskLineCount(
+  List<Task> tasks,
+  TaskLineGrouping grouping, {
+  DateTime? now,
+}) => grouping == TaskLineGrouping.perDay
+    ? tasks.fold(
+        0,
+        (sum, t) => sum + _daySlices(t, now ?? DateTime.now()).length,
+      )
+    : tasks.length;
+
 /// [tasksToLineItems] for every grouping but one line per task.
 List<LineItem> _groupedTaskLines(
   List<Task> tasks, {
@@ -543,6 +565,10 @@ List<LineItem> projectInvoiceLineItems({
   String hourLabel = 'hour',
   String hoursLabel = 'hours',
   String projectFieldLabel = 'Project',
+  TaskLineGrouping grouping = TaskLineGrouping.perTask,
+  Map<String, String> personNames = const {},
+  String noProjectLabel = 'No project',
+  String unassignedLabel = 'Unassigned',
 }) {
   final billableTasks = [
     for (final t in tasks)
@@ -573,6 +599,10 @@ List<LineItem> projectInvoiceLineItems({
       hourLabel: hourLabel,
       hoursLabel: hoursLabel,
       projectFieldLabel: projectFieldLabel,
+      grouping: grouping,
+      personNames: personNames,
+      noProjectLabel: noProjectLabel,
+      unassignedLabel: unassignedLabel,
     ),
   ];
 }
