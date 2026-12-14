@@ -60,6 +60,6 @@ A screen that already holds the project's tasks passes them in live (`ProjectBud
 - **The alert is a toast:** amber for a threshold, red for over. It is "Design reached 80% of its estimate" or "Q1 relaunch is over budget", with the figure as detail and Open for a task or project in the open company. `BudgetAlertHost` is mounted once around the shell (`ScaffoldWithNav`).
 - **Settings:** Device Settings → Time Tracking → Budget alerts (`DevicePrefKeys.budgetAlerts`, device scope), on at 80 % and 100 % when unset. The choices are 50 / 75 / 80 / 90 / 100. Turning the switch off stops alerts; the last threshold can't be unticked, since none at all is the switch's job.
 
-Not yet: a system notification when a running timer crosses a threshold with the app in the background. It comes with the reminders' notifications.
+A running timer that crosses one with the app in the background also goes out as a system notification (docs/tracking-reminders.md § Budget alerts in the background).
 
 Tests: `test/domain/tasks/budget_standing_test.dart`, `budget_alerts_test.dart`, `test/ui/features/tasks/timer_panel/timer_panel_budget_test.dart`, `widgets/edit/task_edit_project_budget_test.dart`, `weekly_sheet_speed_widget_test.dart` (the marker), `budget_alert_host_test.dart`.

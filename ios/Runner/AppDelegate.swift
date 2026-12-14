@@ -5,6 +5,7 @@ import Flutter
 import ImageIO
 import ProximityReader
 import UIKit
+import UserNotifications
 import Vision
 import VisionKit
 
@@ -15,6 +16,9 @@ import VisionKit
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     if #available(iOS 17.0, *) { TimerActivityHost.install() }
+    // The time-tracking reminders (flutter_local_notifications): the plugin
+    // answers through the app delegate, which forwards to it.
+    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

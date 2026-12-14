@@ -42,6 +42,8 @@ class FlutterWindow : public Win32Window {
   // Receives theme pushes from Dart (invoice_ninja/native_window_theme) and
   // forwards the resolved brightness to the native caption styling.
   std::unique_ptr<flutter::MethodChannel<>> theme_channel_;
+  // How long the keyboard and mouse have been idle (docs/idle-detection.md).
+  std::unique_ptr<flutter::MethodChannel<>> activity_channel_;
 
   // Drives the app-painted title bar: window drag / minimize / maximize /
   // close / system menu from Dart, and the chrome pushes back the other way.

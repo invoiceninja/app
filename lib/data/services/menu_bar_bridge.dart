@@ -15,6 +15,10 @@ class MenuBarBridge {
   /// Brings the app's window forward, reopening one the user closed.
   Future<void> showWindow() => _channel.invokeMethod<void>('showWindow');
 
+  /// Withdraws the offer to stop when the computer slept: the app's "You
+  /// were away" prompt has answered it (docs/idle-detection.md).
+  Future<void> clearSleep() => _channel.invokeMethod<void>('clearSleep');
+
   /// What the user chose, and what to answer. Null stops listening.
   void listen(
     Future<Object?> Function(String method, Map<String, Object?> arguments)?

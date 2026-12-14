@@ -43,6 +43,11 @@ String? get menuBarNameKey => kIsWeb
 /// Connects [MenuBarTimer] to the widget tree: the app's strings, and the
 /// router. Draws nothing; `main.dart` mounts it where
 /// [menuBarTimerSupported].
+/// Withdraws the menu bar's (or tray's) offer to stop when the computer
+/// slept, once the app's own "You were away" prompt has been answered. Null
+/// where no menu bar timer is mounted.
+Future<void> Function()? clearMenuBarSleep;
+
 class MenuBarTimerHost extends StatefulWidget {
   const MenuBarTimerHost({
     super.key,
@@ -148,6 +153,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     super.initState();
     widget.router.routerDelegate.addListener(_onRoute);
     _timer.attach();
+    clearMenuBarSleep = _timer.clearSleep;
   }
 
   @override
@@ -217,6 +223,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
   @override
   void dispose() {
     widget.router.routerDelegate.removeListener(_onRoute);
+    if (clearMenuBarSleep == _timer.clearSleep) clearMenuBarSleep = null;
     _timer.dispose();
     _usedOn.dispose();
     _totals.dispose();

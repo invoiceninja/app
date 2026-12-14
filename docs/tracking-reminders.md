@@ -1,0 +1,50 @@
+# Time-tracking reminders and local notifications
+
+Companion to CLAUDE.md § Tasks layout view. The two reminders (when each goes off, and what the device can and can't know at that moment), how they're scheduled on each platform, the permission ask, and what a tap or a button does. Code:
+
+- `lib/domain/tasks/tracking_reminders.dart`: the rules, the settings and the day's log.
+- `lib/data/services/local_notifications.dart`: the notifications, over `flutter_local_notifications`.
+- `lib/ui/features/tasks/widgets/reminder_host.dart`: scheduling and responses.
+- `lib/ui/features/settings/widgets/time_tracking_section.dart`: the Reminders card.
+
+Tasks Release 1. Mockups: `~/.claude/plans/tasks-expenses/tasks-r1-design/` (area `reminders`).
+
+## Two reminders, both off by default
+
+**"Start tracking?" goes off once per gap inside work hours with no timer running, at most three a day. "Log today's time" goes off at the chosen hour on a work day when today has less than the chosen time logged.** Both are device preferences (`DevicePrefKeys.trackingReminders`), off until switched on, on Device Settings → Time Tracking → Reminders.
+
+- **Start tracking?:**
+  - Work days (Monday to Friday by default), work hours (9:00 to 5:00), and after no timer for 15 / 30 / 60 min.
+  - The gap runs from the later of the work day's start and the last stop today. A gap that ran out while the app was closed goes off a minute later, never in the past.
+  - Buttons: **Start timer** (the timer panel), **Later** (30 min), **Not today** (silenced until tomorrow).
+  - The day's count, the silence and the snooze are `DevicePrefKeys.trackingReminderLog`. A scheduled time that has passed counts as fired the next time the app looks.
+- **Log today's time:**
+  - At 5:30 PM by default, when today has less than 6 h (the review's default: 8 h would nag most freelancers daily).
+  - Buttons: **Log time** (Daily, today) and **Later** (one hour).
+  - Today's notification names today's total. A later day's can't, so it says "Check today's time before you finish".
+- **What the device knows:** the user's own tasks (`isOwnTimer`) among the open company's recently worked ones, and the timer panel's running list. Time logged elsewhere since this device last saw it is not known, so a reminder can still go off then. That is the price of reminding with no server.
+
+## Scheduled ahead, rescheduled on every change
+
+**Each reminder is one scheduled notification (`kStartReminderId`, `kLogReminderId`), replaced whenever something it depends on changes, and cancelled when it no longer applies.**
+
+- **What reschedules:**
+  - A change to the settings.
+  - A change to the timer panel (a timer starts or stops).
+  - The open company's recently worked tasks emitting (a save).
+  - The app coming to the front.
+  - One minute past midnight.
+- **Android, iOS, macOS and Windows** schedule at an absolute instant (`TZDateTime` in UTC), so a time worked out in local wall-clock terms survives a DST change. Android schedules inexactly (`inexactAllowWhileIdle`), so no exact-alarm permission is asked for. `RECEIVE_BOOT_COMPLETED` and the plugin's boot receiver put the schedule back after a restart. Core library desugaring is on for the plugin.
+- **Linux and web** have no scheduler, so the reminder is held in a timer while the app runs, and the card says so ("On this device, reminders show only while the app is open").
+- **Flatpak:** notifications go over `org.freedesktop.Notifications`, which the Flatpak needs to be allowed to talk to. The manifest is Hillel's to change (CLAUDE.md § Strict rules).
+- **Every button opens the app**, which applies it. A background isolate would have no store to write Later or Not today to.
+
+## Permission is asked when a reminder is turned on, never at launch
+
+**Turning a reminder on starts the notifications (`startTrackingNotifications`), and if they aren't allowed yet, a dialog first says what will show; Continue raises the system's prompt.** Refused, the card shows "Notifications are off for Invoice Ninja" with Allow notifications. Nothing touches notifications for a user who never turns a reminder on. That is also what keeps App Review's "ask when needed, with a reason" rule.
+
+## Budget alerts in the background
+
+**A running timer that crosses a budget threshold while the app isn't in front also goes out as a notification** (`kBudgetAlertNotificationId`, from `BudgetAlertHost`), where notifications are allowed. The plugin asks nothing then. A tap opens the timer panel (docs/budget-alerts.md).
+
+Tests: `test/domain/tasks/tracking_reminders_test.dart` (the rules), `test/ui/features/settings/time_tracking_reminders_test.dart` (the card and the ask). The plugin itself is not under test: a widget test has no notification platform, so `LocalNotifications` starts unready and everything it does is a no-op there.

@@ -125,7 +125,16 @@ class ReminderLog {
     this.silenced = false,
     this.snoozedUntil,
     this.logFired = false,
+    this.pendingStart,
+    this.pendingLog,
   });
+
+  /// When the scheduled "Start tracking?" goes off: once it has passed, it
+  /// counts towards the day's limit. Kept across days, unlike the counts.
+  final DateTime? pendingStart;
+
+  /// The same, for "Log today's time".
+  final DateTime? pendingLog;
 
   /// `YYYY-MM-DD`, the local day these counts are for.
   final String day;
@@ -146,8 +155,13 @@ class ReminderLog {
   static const maxStartsPerDay = 3;
 
   /// The log as it stands on [now]'s day: a new day starts clean.
-  ReminderLog on(DateTime now) =>
-      day == dayKey(now) ? this : ReminderLog(day: dayKey(now));
+  ReminderLog on(DateTime now) => day == dayKey(now)
+      ? this
+      : ReminderLog(
+          day: dayKey(now),
+          pendingStart: pendingStart,
+          pendingLog: pendingLog,
+        );
 
   static String dayKey(DateTime t) =>
       '${t.year.toString().padLeft(4, '0')}-'
@@ -160,6 +174,9 @@ class ReminderLog {
       final m = jsonDecode(raw);
       if (m is! Map) return const ReminderLog();
       final snooze = m['snoozedUntil'];
+      DateTime? at(String key) => m[key] is num
+          ? DateTime.fromMillisecondsSinceEpoch((m[key] as num).toInt())
+          : null;
       return ReminderLog(
         day: m['day'] is String ? m['day'] as String : '',
         startsFired: m['startsFired'] is num
@@ -170,6 +187,8 @@ class ReminderLog {
             ? DateTime.fromMillisecondsSinceEpoch(snooze.toInt())
             : null,
         logFired: m['logFired'] == true,
+        pendingStart: at('pendingStart'),
+        pendingLog: at('pendingLog'),
       );
     } on FormatException {
       return const ReminderLog();
@@ -183,6 +202,9 @@ class ReminderLog {
     if (snoozedUntil != null)
       'snoozedUntil': snoozedUntil!.millisecondsSinceEpoch,
     'logFired': logFired,
+    if (pendingStart != null)
+      'pendingStart': pendingStart!.millisecondsSinceEpoch,
+    if (pendingLog != null) 'pendingLog': pendingLog!.millisecondsSinceEpoch,
   });
 
   ReminderLog copyWith({
@@ -190,12 +212,18 @@ class ReminderLog {
     bool? silenced,
     DateTime? snoozedUntil,
     bool? logFired,
+    DateTime? pendingStart,
+    bool clearPendingStart = false,
+    DateTime? pendingLog,
+    bool clearPendingLog = false,
   }) => ReminderLog(
     day: day,
     startsFired: startsFired ?? this.startsFired,
     silenced: silenced ?? this.silenced,
     snoozedUntil: snoozedUntil ?? this.snoozedUntil,
     logFired: logFired ?? this.logFired,
+    pendingStart: clearPendingStart ? null : pendingStart ?? this.pendingStart,
+    pendingLog: clearPendingLog ? null : pendingLog ?? this.pendingLog,
   );
 }
 

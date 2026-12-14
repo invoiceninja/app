@@ -57,6 +57,9 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+        // flutter_local_notifications (the time-tracking reminders) needs
+        // core library desugaring, whatever the minSdk.
+        isCoreLibraryDesugaringEnabled = true
     }
 
     defaultConfig {
@@ -248,6 +251,7 @@ flutter {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // JVM unit tests only (`./gradlew :app:testDebugUnitTest`) — never on the
     // app's runtime classpath, so the F-Droid build ships nothing new. org.json
     // because android.jar's copy is a stub that throws on the JVM.

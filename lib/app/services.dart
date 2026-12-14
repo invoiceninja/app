@@ -9,6 +9,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:admin/app/portal_links_notice_controller.dart';
 import 'package:admin/app/background_launch.dart';
+import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/data/services/timer_notification_bridge.dart';
 import 'package:admin/data/services/gallery/gallery_client.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance.dart';
@@ -1275,6 +1276,11 @@ class Services implements SidebarBadgeContext {
   /// regardless of where it fired (e.g. from a sheet that then pops). Cleared
   /// on logout. No DI deps, so it's field-initialized like [searchFocus].
   final ToastController toasts = ToastController();
+
+  /// Local notifications: the time-tracking reminders and the budget alert
+  /// for a timer that crosses one in the background. Started only once the
+  /// user turns a reminder on (`ReminderHost`).
+  late final LocalNotifications localNotifications = LocalNotifications();
 
   /// Where an incoming deep link goes — shared by the OS bridge
   /// (`AppDeepLinks`) and the command palette's paste-a-link path. `late`

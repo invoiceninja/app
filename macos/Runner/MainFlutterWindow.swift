@@ -131,6 +131,7 @@ class MainFlutterWindow: NSWindow {
     HomeWidgetsBridge.register(messenger: flutterViewController.engine.binaryMessenger)
 
     connectMenuBarTimer(flutterViewController.engine.binaryMessenger)
+    MainFlutterWindow.connectActivity(flutterViewController.engine.binaryMessenger)
 
     installSplash(
       initial: initial,
@@ -614,6 +615,9 @@ extension MainFlutterWindow {
       case "showWindow":
         self?.bringBack()
         result(nil)
+      case "clearSleep":
+        self?.menuBarTimer.clearSleep()
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }
@@ -929,6 +933,34 @@ final class NinjaReceiptOcr {
       }
     default:
       result(FlutterMethodNotImplemented)
+    }
+  }
+}
+
+/// How long the keyboard and mouse have been idle, for the timer's "You were
+/// away" prompt (docs/idle-detection.md). `CGEventSource`'s combined session
+/// state: readable from the sandbox, with no Accessibility permission, and
+/// it says only how long ago the last input was, never what it was. The
+/// channel every desktop answers; automatic timesheets will add to it.
+extension MainFlutterWindow {
+  static var activityChannel: FlutterMethodChannel?
+
+  static func connectActivity(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "invoice_ninja/activity", binaryMessenger: messenger)
+    activityChannel = channel
+    channel.setMethodCallHandler { call, result in
+      switch call.method {
+      case "idleSeconds":
+        // kCGAnyInputEventType: any keyboard, mouse or trackpad event.
+        guard let any = CGEventType(rawValue: ~0) else {
+          result(nil)
+          return
+        }
+        result(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any))
+      default:
+        result(FlutterMethodNotImplemented)
+      }
     }
   }
 }

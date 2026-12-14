@@ -13,6 +13,7 @@ import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/utils/haptics.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/tasks/widgets/idle_host.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
@@ -419,6 +420,8 @@ class _Pill extends StatelessWidget {
             dotColor: clockColor,
             style: _durationStyle(clockColor, fontSize: 13),
           ),
+          // Time away put off with Esc: the question waits here.
+          AwayChip(color: tokens.warningOnInverse),
           if (!minimized) ...[
             const SizedBox(width: 10),
             // Gives up its room first when the pane is narrow.

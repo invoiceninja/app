@@ -435,6 +435,25 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.devicePrefs.read(DevicePrefKeys.budgetAlertsAnnounced) == null,
   ),
+  // When this device's owner works: nobody's data.
+  DevicePrefKeys.trackingReminders: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.trackingReminders,
+      '{"startOn":true}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.trackingReminders) == null,
+  ),
+  DevicePrefKeys.trackingReminderLog: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.trackingReminderLog,
+      '{"day":"2026-03-09","silenced":true}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.trackingReminderLog) == null,
+  ),
+  DevicePrefKeys.idleMinutes: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.idleMinutes, '15'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.idleMinutes) == null,
+  ),
   // Offered once per device, whoever signs in.
   DevicePrefKeys.timerNotificationOffered: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.timerNotificationOffered, true),

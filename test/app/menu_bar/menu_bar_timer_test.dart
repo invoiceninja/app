@@ -79,6 +79,9 @@ class _FakeBridge implements MenuBarBridge {
   Future<void> showWindow() async => windows++;
 
   @override
+  Future<void> clearSleep() async {}
+
+  @override
   void listen(
     Future<Object?> Function(String method, Map<String, Object?> arguments)?
     onChoice,

@@ -92,6 +92,30 @@ bool FlutterWindow::OnCreate() {
         result->Error("bad_args", "expected a 'brightness' string");
       });
 
+  // How long the keyboard and mouse have been idle, for the timer's "You
+  // were away" prompt (docs/idle-detection.md): GetLastInputInfo says only
+  // when the last input was, for this session, never what it was. The
+  // channel every desktop answers; automatic timesheets will add to it.
+  activity_channel_ = std::make_unique<flutter::MethodChannel<>>(
+      flutter_controller_->engine()->messenger(), "invoice_ninja/activity",
+      &flutter::StandardMethodCodec::GetInstance());
+  activity_channel_->SetMethodCallHandler([](const auto& call, auto result) {
+    if (call.method_name() != "idleSeconds") {
+      result->NotImplemented();
+      return;
+    }
+    LASTINPUTINFO info{};
+    info.cbSize = sizeof(info);
+    if (!::GetLastInputInfo(&info)) {
+      result->Success();
+      return;
+    }
+    // dwTime is a 32-bit tick count; the difference wraps correctly in
+    // 32 bits even after GetTickCount's 49.7-day rollover.
+    const DWORD idle_ms = ::GetTickCount() - info.dwTime;
+    result->Success(flutter::EncodableValue(idle_ms / 1000.0));
+  });
+
   // Drives the app-painted title bar. The window has no OS caption once the
   // custom frame is on, so every affordance a caption provided is routed back
   // here. Window mechanics stay in Win32Window; this is only the adapter.

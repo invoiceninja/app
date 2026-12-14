@@ -604,6 +604,9 @@ class MenuBarTimer {
     refresh();
   }
 
+  /// The app's idle prompt answered a sleep: the menu stops offering it.
+  Future<void> clearSleep() => bridge.clearSleep();
+
   void dispose() {
     _disposed = true;
     _closeStreams();

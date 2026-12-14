@@ -17,6 +17,7 @@ import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
+import 'package:admin/ui/features/tasks/widgets/reminder_host.dart';
 
 /// Announces a budget threshold the moment it is crossed: a task's estimate,
 /// or its project's hours or money budget, at the percentages Device Settings
@@ -251,6 +252,22 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
       _services.toasts.error(title, detail: detail, action: action);
     } else {
       _services.toasts.warning(title, detail: detail, action: action);
+    }
+    // In the background the toast waits unseen: a running timer's crossing
+    // goes out as a notification too (where notifications are allowed; the
+    // plugin asks nothing here).
+    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
+      final notifications = _services.localNotifications;
+      unawaited(
+        startTrackingNotifications(context, notifications).then(
+          (_) => notifications.show(
+            id: kBudgetAlertNotificationId,
+            title: title,
+            body: detail,
+            payload: 'budget',
+          ),
+        ),
+      );
     }
   }
 

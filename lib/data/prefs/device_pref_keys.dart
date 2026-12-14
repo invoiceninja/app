@@ -755,6 +755,29 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Device Settings → Time Tracking → Reminders (`ReminderPrefs`): both
+  /// off when unset.
+  static const trackingReminders = PrefKey<String>(
+    'tracking_reminders_json',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
+  /// What the reminders did today and what is scheduled (`ReminderLog`).
+  static const trackingReminderLog = PrefKey<String>(
+    'tracking_reminder_log_json',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
+  /// Device Settings → Time Tracking → Idle time: ask about idle time after
+  /// this many minutes with a timer running; `0` never. Five when unset.
+  static const idleMinutes = PrefKey<String>(
+    'idle_minutes',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -834,6 +857,9 @@ abstract final class DevicePrefKeys {
     weeklyTemplates,
     budgetAlerts,
     budgetAlertsAnnounced,
+    trackingReminders,
+    trackingReminderLog,
+    idleMinutes,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

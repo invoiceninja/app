@@ -240,6 +240,13 @@ class TrayBridge implements MenuBarBridge {
   Future<void> showWindow() => _host.send('showWindow');
 
   @override
+  Future<void> clearSleep() async {
+    if (_sleptAt == null) return;
+    _sleptAt = null;
+    await _drawAll();
+  }
+
+  @override
   void listen(
     Future<Object?> Function(String method, Map<String, Object?> arguments)?
     onChoice,

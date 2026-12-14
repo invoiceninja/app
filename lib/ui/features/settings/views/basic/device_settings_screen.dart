@@ -165,6 +165,8 @@ const kDeviceSettingsDataSearchKeys = <String>[
 const kDeviceSettingsTimeTrackingSearchKeys = <String>[
   'time_tracking',
   ...kBudgetAlertsSearchKeys,
+  ...kTrackingRemindersSearchKeys,
+  ...kIdleTimeSearchKeys,
 ];
 
 /// The tab slugs below the bare URL, in display order — the `:tab(…)`
@@ -561,7 +563,13 @@ class _TimeTrackingTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return const SettingsFormShell(sections: [BudgetAlertsSection()]);
+    return const SettingsFormShell(
+      sections: [
+        IdleTimeSection(),
+        BudgetAlertsSection(),
+        TrackingRemindersSection(),
+      ],
+    );
   }
 }
 

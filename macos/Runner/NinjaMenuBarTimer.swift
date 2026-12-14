@@ -609,6 +609,14 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     }
   }
 
+  /// The app's "You were away" prompt answered the sleep: no offer here too
+  /// (docs/idle-detection.md).
+  func clearSleep() {
+    guard sleptAt != nil else { return }
+    sleptAt = nil
+    renderBar()
+  }
+
   private func addKeepAllTime(to menu: NSMenu) {
     guard sleptAt != nil else { return }
     menu.addItem(row(text("keepAllTime")) { [weak self] in

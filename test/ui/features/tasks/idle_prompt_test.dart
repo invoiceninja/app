@@ -1,0 +1,156 @@
+import 'package:decimal/decimal.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/domain/tasks/idle_time.dart';
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
+import 'package:admin/ui/features/tasks/widgets/idle_host.dart';
+
+import '../shell/_shell_test_helpers.dart';
+
+/// "You were away": the four answers in one order whatever the default,
+/// Enter on the default, keys 1 to 4, and keys ignored in the first second
+/// so the keystroke that ended the time away can't answer it.
+final _since = DateTime.utc(2026, 3, 9, 13);
+
+PanelTimer _timer() => PanelTimer(
+  companyId: 'co1',
+  companyName: 'Co',
+  activeCompany: true,
+  task: Task(
+    id: 't1',
+    number: '1',
+    description: 'Homepage redesign',
+    rate: Decimal.zero,
+    invoiceId: '',
+    clientId: '',
+    projectId: '',
+    statusId: '',
+    statusOrder: 0,
+    assignedUserId: '',
+    timeLog: [TimeEntry(start: _since, stop: null)],
+    customValue1: '',
+    customValue2: '',
+    customValue3: '',
+    customValue4: '',
+    updatedAt: _since,
+    createdAt: _since,
+    archivedAt: null,
+    isDeleted: false,
+  ),
+  since: _since,
+  workedBefore: Duration.zero,
+  canStop: true,
+);
+
+void main() {
+  Future<IdleDecision?> Function() pump(WidgetTester tester, AwayPeriod away) {
+    IdleDecision? result;
+    var done = false;
+    return () async {
+      final fixture = await buildFixture(
+        companies: [
+          FakeCompany(id: 'co1', name: 'Co', isAdmin: true, isOwner: true),
+        ],
+        online: true,
+        httpClient: MockClient((_) async => throw http.ClientException('x')),
+      );
+      addTearDown(fixture.dispose);
+      tester.view.physicalSize = const Size(1200, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        wrapWithShell(
+          fixture.services,
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () async {
+                result = await showDialog<IdleDecision>(
+                  context: context,
+                  builder: (_) =>
+                      IdlePromptDialog(away: away, timers: [_timer()]),
+                );
+                done = true;
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return done ? result : null;
+    };
+  }
+
+  final short = AwayPeriod(
+    from: DateTime.utc(2026, 3, 9, 14, 41),
+    to: DateTime.utc(2026, 3, 9, 15, 4),
+  );
+
+  testWidgets('the four answers in their fixed order; a key in the first '
+      'second does nothing; then 2 is Stop at', (tester) async {
+    await pump(tester, short)();
+    expect(find.text('You were away for 23 min'), findsOneWidget);
+    final order = [
+      'away_choice_discardAndContinue',
+      'away_choice_stopAt',
+      'away_choice_keep',
+      'away_choice_newEntry',
+    ];
+    final tops = [
+      for (final k in order) tester.getTopLeft(find.byKey(Key(k))).dy,
+    ];
+    expect([...tops]..sort(), tops);
+
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
+    expect(find.byType(IdlePromptDialog), findsOneWidget);
+
+    await tester.pump(const Duration(seconds: 1));
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 1050)),
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit2);
+    await tester.pumpAndSettle();
+    expect(find.byType(IdlePromptDialog), findsNothing);
+  });
+
+  testWidgets('a long time away defaults to Stop at; the order stays', (
+    tester,
+  ) async {
+    final night = AwayPeriod(
+      from: DateTime.utc(2026, 3, 9, 1),
+      to: DateTime.utc(2026, 3, 9, 8),
+      slept: true,
+    );
+    await pump(tester, night)();
+    final stop = find.byKey(const Key('away_choice_stopAt'));
+    expect(
+      find.descendant(of: stop, matching: find.text('Enter')),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .getTopLeft(find.byKey(const Key('away_choice_discardAndContinue')))
+          .dy,
+      lessThan(tester.getTopLeft(stop).dy),
+    );
+  });
+
+  testWidgets('a new entry is a second step, with Back', (tester) async {
+    await pump(tester, short)();
+    await tester.tap(find.byKey(const Key('away_choice_newEntry')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('away_task')), findsOneWidget);
+    expect(find.text('Log 23 min'), findsOneWidget);
+    await tester.tap(find.text('Back'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('away_choice_keep')), findsOneWidget);
+  });
+}
