@@ -305,6 +305,19 @@ class CompaniesApi extends BaseEntityApi<CompanyItemApi, CompanyItemApi> {
     );
   }
 
+  /// Work out every sent invoice's reminder dates again from the settings as
+  /// they are now — `POST /api/v1/invoices/update_reminders`, which only
+  /// dispatches the server's `UpdateReminders` job. Takes no body; admin
+  /// only (403 otherwise). The reply is a status message, ignored.
+  Future<void> updateReminders({required String idempotencyKey}) async {
+    await client.mutate(
+      method: 'POST',
+      path: '/api/v1/invoices/update_reminders',
+      idempotencyKey: idempotencyKey,
+      body: const <String, dynamic>{},
+    );
+  }
+
   /// Live fetch of the PEPPOL credit quota. Out-of-outbox; the Preferences
   /// card calls this on mount and ignores network errors.
   Future<dynamic> getEInvoiceQuota() {

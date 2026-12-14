@@ -182,6 +182,15 @@ enum MutationKind {
   /// client/group route it here via `customActions`.
   setDefaultDesign,
 
+  /// `POST /api/v1/invoices/update_reminders` — the server works out every
+  /// sent invoice's reminder dates again from the settings as they are now.
+  /// Queued behind a company / group / client save that changed a reminder
+  /// setting (`ReminderRescheduling`), on the saved record so it goes once
+  /// that save has landed. Empty payload; the server reads nothing from the
+  /// request. Company rows go through `CompanySyncDispatcher`, client and
+  /// group rows through `customActions`.
+  updateReminders,
+
   /// `POST /quotes/{id}/approve` — manually mark a quote as approved by
   /// the client (override of the portal-driven flow). Quote-only.
   /// Payload is `{'id': id}`.
@@ -380,6 +389,7 @@ enum MutationKind {
     'assign_group' => MutationKind.assignGroup,
     'set_tax_id' => MutationKind.setTaxId,
     'set_default_design' => MutationKind.setDefaultDesign,
+    'update_reminders' => MutationKind.updateReminders,
     'approve' => MutationKind.approve,
     'convert_to_invoice' => MutationKind.convertToInvoice,
     'convert_to_project' => MutationKind.convertToProject,
@@ -444,6 +454,7 @@ enum MutationKind {
     MutationKind.assignGroup => 'assign_group',
     MutationKind.setTaxId => 'set_tax_id',
     MutationKind.setDefaultDesign => 'set_default_design',
+    MutationKind.updateReminders => 'update_reminders',
     MutationKind.approve => 'approve',
     MutationKind.convertToInvoice => 'convert_to_invoice',
     MutationKind.convertToProject => 'convert_to_project',
@@ -553,6 +564,8 @@ enum MutationKind {
     MutationKind.assignGroup ||
     MutationKind.setTaxId ||
     MutationKind.setDefaultDesign ||
+    // Recomputes the dates from the current settings: a replay is the same.
+    MutationKind.updateReminders ||
     MutationKind.uploadEInvoiceCertificate ||
     MutationKind.peppolUpdate ||
     MutationKind.eInvoicePaymentMeans ||

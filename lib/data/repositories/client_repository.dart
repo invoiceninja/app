@@ -24,6 +24,7 @@ import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/tag_denormalization.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/embedded_documents_owner.dart';
+import 'package:admin/data/repositories/reminder_reschedule.dart';
 import 'package:admin/data/repositories/entity_comment_mutations.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/models/value/parsing.dart';
@@ -38,7 +39,9 @@ import 'package:admin/utils/search_fold.dart';
 /// Page size is fixed at [pageSize]. Subsequent pages are fetched only on
 /// demand — list screens call [ensurePageLoaded] near the scroll edge.
 class ClientRepository extends BaseEntityRepository<Client, ClientApi>
-    with EntityCommentMutations<Client, ClientApi>
+    with
+        EntityCommentMutations<Client, ClientApi>,
+        ReminderRescheduling<Client, ClientApi>
     implements PendingUploadsRepository, EmbeddedDocumentsOwner {
   ClientRepository({
     required super.db,
@@ -537,6 +540,10 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
         }
       }
 
+      final before = (await db.clientDao.getByIds(
+        companyId: companyId,
+        ids: [client.id],
+      )).map(_fromRow).firstOrNull?.settings;
       final companion = _domainToCompanion(client, companyId, isDirty: true);
       await db.clientDao.upsert(companion);
       await dedupPendingMutations(
@@ -549,6 +556,12 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
         entityId: client.id,
         kind: MutationKind.update,
         payload: client.toApiJson(preserveTempId: true),
+      );
+      await queueReminderReschedule(
+        companyId: companyId,
+        entityId: client.id,
+        before: before,
+        after: client.settings,
       );
       for (final u in designDefaultUpdates) {
         await enqueueMutation(

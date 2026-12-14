@@ -57,6 +57,7 @@ import 'package:admin/data/repositories/product_repository.dart';
 import 'package:admin/data/repositories/project_repository.dart';
 import 'package:admin/data/repositories/payment_link_repository.dart';
 import 'package:admin/data/repositories/recurring_expense_repository.dart';
+import 'package:admin/data/repositories/reminder_reschedule.dart';
 import 'package:admin/data/repositories/schedule_repository.dart';
 import 'package:admin/data/repositories/settings_repository.dart';
 import 'package:admin/data/repositories/tag_repository.dart';
@@ -710,6 +711,9 @@ List<DocumentParentSlice> _documentParentSlices(
       // "Update all records" design retro-apply (shared factory; group uses
       // the same handler).
       ...setDefaultDesignHandlers<ClientApi>(reg.companiesApi),
+      // POST /invoices/update_reminders behind a client save that changed a
+      // reminder setting (`ReminderRescheduling`).
+      ...updateRemindersHandlers<ClientApi>(reg.companiesApi),
       // Client locations — standalone /api/v1/locations resource, read-
       // embedded on the client. After the write lands, re-pull the parent
       // client and return its envelope so the dispatcher upserts it (the
@@ -1284,6 +1288,9 @@ _wireRecurringExpense(_EntityWiring reg) {
       // POST /designs/set/default settings_level=group_settings — the
       // group-scope "Update all records" design retro-apply (shared factory).
       ...setDefaultDesignHandlers<GroupSettingApi>(reg.companiesApi),
+      // POST /invoices/update_reminders behind a group save that changed a
+      // reminder setting (`ReminderRescheduling`).
+      ...updateRemindersHandlers<GroupSettingApi>(reg.companiesApi),
     },
   );
 

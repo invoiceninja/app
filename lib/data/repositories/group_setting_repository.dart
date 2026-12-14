@@ -12,6 +12,7 @@ import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/embedded_documents_owner.dart';
+import 'package:admin/data/repositories/reminder_reschedule.dart';
 import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/group_settings_api.dart';
@@ -26,6 +27,7 @@ import 'package:admin/data/models/value/parsing.dart';
 /// the outbox.
 class GroupSettingRepository
     extends BaseEntityRepository<GroupSetting, GroupSettingApi>
+    with ReminderRescheduling<GroupSetting, GroupSettingApi>
     implements DocumentBearingRepository, EmbeddedDocumentsOwner {
   GroupSettingRepository({
     required super.db,
@@ -252,6 +254,10 @@ class GroupSettingRepository
       final resolvedId = await resolveId(group.id);
       if (resolvedId != group.id) group = group.copyWith(id: resolvedId);
 
+      final before = (await db.groupSettingDao.getByIds(
+        companyId: companyId,
+        ids: [group.id],
+      )).map(_fromRow).firstOrNull?.settings;
       final companion = _domainToCompanion(group, companyId, isDirty: true);
       await db.groupSettingDao.upsert(companion);
       await dedupPendingMutations(
@@ -264,6 +270,12 @@ class GroupSettingRepository
         entityId: group.id,
         kind: MutationKind.update,
         payload: group.toApiJson(preserveTempId: true),
+      );
+      await queueReminderReschedule(
+        companyId: companyId,
+        entityId: group.id,
+        before: before,
+        after: group.settings,
       );
       for (final u in designDefaultUpdates) {
         await enqueueMutation(

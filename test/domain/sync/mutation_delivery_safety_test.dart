@@ -74,6 +74,7 @@ void main() {
     MutationKind.assignGroup: idempotent, // an absolute value
     MutationKind.setTaxId: idempotent, // an absolute value
     MutationKind.setDefaultDesign: idempotent,
+    MutationKind.updateReminders: idempotent,
     MutationKind.uploadEInvoiceCertificate: idempotent,
     MutationKind.peppolUpdate: idempotent,
     MutationKind.eInvoicePaymentMeans: idempotent,

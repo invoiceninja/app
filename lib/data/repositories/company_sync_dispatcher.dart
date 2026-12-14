@@ -6,6 +6,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/company_api_model.dart';
 import 'package:admin/data/repositories/company_repository.dart';
 import 'package:admin/data/repositories/document_repository.dart';
+import 'package:admin/data/repositories/reminder_reschedule.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/companies_api.dart';
 import 'package:admin/data/services/documents_api.dart';
@@ -128,6 +129,10 @@ class CompanySyncDispatcher implements SyncDispatcher {
     // E-Invoice / PEPPOL custom actions — each routes to its own endpoint;
     // server returns the refreshed company envelope so we apply it back
     // into Drift the same way the standard settings PUT does.
+    if (kind == MutationKind.updateReminders) {
+      await sendReminderReschedule(api, row);
+      return;
+    }
     if (await _dispatchEInvoice(row, kind)) return;
     if (kind != MutationKind.update) {
       _log.warning('Unexpected mutation kind for company: $kind — skipping.');

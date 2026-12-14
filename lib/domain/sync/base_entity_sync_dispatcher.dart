@@ -288,6 +288,9 @@ class BaseEntitySyncDispatcher<TItem, TInner>
       // apply, wired via `customActions` on the Client + GroupSetting
       // dispatchers (company scope fires it inline from CompanySyncDispatcher).
       case MutationKind.setDefaultDesign:
+      // Client + group settings — `updateRemindersHandlers` in `customActions`
+      // (company rows go through CompanySyncDispatcher).
+      case MutationKind.updateReminders:
       // Invoice-only — wired via `customActions` on the Invoice dispatcher.
       case MutationKind.paymentScheduleCreate:
       case MutationKind.paymentScheduleCreateCustom:

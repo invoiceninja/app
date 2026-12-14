@@ -14,6 +14,7 @@ import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/auth/auth_helpers.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/embedded_documents_owner.dart';
+import 'package:admin/data/repositories/reminder_reschedule.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/companies_api.dart';
 import 'package:admin/domain/entity_type.dart';
@@ -37,6 +38,7 @@ final _log = Logger('CompanyRepository');
 const String kCompanyWireName = 'company';
 
 class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
+    with ReminderRescheduling<Company, CompanyApi>
     implements EmbeddedDocumentsOwner {
   CompanyRepository({
     required super.db,
@@ -186,7 +188,9 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
       .first;
 
   /// Persist a settings change. Writes the new settings JSON to Drift
-  /// (optimistic) and enqueues a `PUT /companies/{id}` outbox row.
+  /// (optimistic) and enqueues a `PUT /companies/{id}` outbox row — and,
+  /// when a reminder setting changed, an `update_reminders` row behind it
+  /// (`ReminderRescheduling`).
   ///
   /// [extraOutboxPayload] piggybacks one-shot control keys onto the outbox
   /// payload **without** touching the Drift snapshot. The dispatcher pops
@@ -217,6 +221,7 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
       ...draft.settings.toJson(),
     };
     final rowId = await db.transaction(() async {
+      final stored = await db.companiesDao.byId(draft.id);
       await (db.update(
         db.companies,
       )..where((c) => c.id.equals(draft.id))).write(
@@ -337,12 +342,19 @@ class CompanyRepository extends BaseEntityRepository<Company, CompanyApi>
           updatedAt: Value(_nowSeconds()),
         ),
       );
-      return enqueueMutation(
+      final rowId = await enqueueMutation(
         companyId: draft.id,
         entityId: draft.id,
         kind: MutationKind.update,
         payload: outboxPayload,
       );
+      await queueReminderReschedule(
+        companyId: draft.id,
+        entityId: draft.id,
+        before: stored == null ? null : _decodeSettingsMap(stored.settings),
+        after: mergedSettings,
+      );
+      return rowId;
     });
     // Settings JSON (date_format_id, currency, decimal separator, …) just
     // changed on disk; drop the stale memoized Formatter for this company.
