@@ -21,6 +21,10 @@ on:
         description: Percent of users to roll out to (100 = everyone; less = a staged rollout)
         type: string
         default: '100'
+      wear_only:
+        description: Only the Wear OS bundle, to the track above (Play's first Wear release must be on a testing track, e.g. alpha = closed testing). The phone is not uploaded.
+        type: boolean
+        default: false
   # Also called by deploy-all.yml, whose release job has already run the
   # suite once for this commit. `skip_tests` exists only on the call: a manual
   # dispatch cannot skip the test gate.
@@ -56,7 +60,7 @@ jobs:
     needs: test
     # A skipped `needs` skips this job too unless it states its own condition;
     # `skipped` is deploy-all.yml's skip_tests, never a failed suite.
-    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    if: ${{ !cancelled() && !inputs.wear_only && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
     name: Build and Publish App Bundle
     runs-on: ubuntu-latest
     # Stripe Terminal added ~12 MB of dex for R8 (docs/in-person-payments.md).
@@ -219,7 +223,9 @@ jobs:
   # it. It runs after the phone's bundle is up, never in its way.
   deploy-wear:
     needs: [test, deploy-play]
-    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') && needs.deploy-play.result == 'success' && vars.WEAR_PLAY_ENABLED == 'true' }}
+    # After the phone's bundle, once WEAR_PLAY_ENABLED is on; or alone, on a
+    # manual `wear_only` dispatch (the first Wear release, to a testing track).
+    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') && ((needs.deploy-play.result == 'success' && vars.WEAR_PLAY_ENABLED == 'true') || (inputs.wear_only && needs.deploy-play.result == 'skipped')) }}
     name: Build and Publish Wear OS Bundle
     runs-on: ubuntu-latest
     timeout-minutes: 30
