@@ -1,0 +1,8 @@
+- An Apple Watch app for your timer
+- Weekly timesheet: copy last week, task rows, templates
+- Estimates and budgets shown where you log time
+- Choose how tasks become invoice lines
+- New Expense spots duplicates and checks receipts
+- Expense Tax report, Mark paid on recurring expenses
+- Global tags, a payment terms and reminders setup step
+- Pickers show every client and vendor

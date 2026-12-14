@@ -309,6 +309,70 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.46',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.watch_outlined,
+        title: 'Your timer on your wrist',
+        body:
+            'The new Apple Watch app starts, stops and switches your timer, '
+            'and shows how long it has run.',
+      ),
+      ReleaseHighlight(
+        icon: Icons.content_copy_outlined,
+        title: 'Copy last week',
+        body:
+            'The weekly timesheet copies last week\'s rows, adds any task as a '
+            'row, and saves rows as templates.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+      ),
+      ReleaseHighlight(
+        icon: Icons.receipt_long_outlined,
+        title: 'No more duplicate expenses',
+        body:
+            'New Expense spots one you already have and checks a scanned '
+            'receipt before it fills the form.',
+        target: ReleaseHighlightRoute('/expenses', module: EntityType.expense),
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: An Apple Watch app: start, stop and switch your timer from '
+        'your wrist',
+      ),
+      ReleaseNoteItem(
+        'Added: Copy last week on the weekly timesheet, add any task as a row, '
+        'save rows as templates, and see what\'s left of a task\'s estimate or '
+        'project\'s budget wherever you log time',
+      ),
+      ReleaseNoteItem(
+        'Added: Choose how tasks become invoice lines: one per task, one per '
+        'day, or grouped by project or by person',
+      ),
+      ReleaseNoteItem(
+        'Updated: Starting a booked task asks whether to count from the '
+        'booking or from now, and on the desktop, coming back to a running '
+        'timer after time away asks what to do with that time',
+      ),
+      ReleaseNoteItem(
+        'Added: New Expense spots likely duplicates and checks a scanned '
+        'receipt before it fills the form, plus an Expense Tax report and '
+        'Mark paid on recurring expenses',
+      ),
+      ReleaseNoteItem(
+        'Added: Create Global tags in the app, a setup step for payment terms '
+        'and reminders, and the payment form keeps Type beside Transaction '
+        'Reference ([#248](https://github.com/invoiceninja/app/issues/248))',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Client and vendor pickers show every record, reminders turned '
+        'on later reach invoices already sent, and Run Template says what '
+        'it\'s waiting for '
+        '([#249](https://github.com/invoiceninja/app/issues/249))',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.45',
     highlights: [
       ReleaseHighlight(
