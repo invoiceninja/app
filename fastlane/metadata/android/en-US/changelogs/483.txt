@@ -1,0 +1,6 @@
+- Enter Payment for several invoices at once from the Invoices list
+- A format menu in notes, terms and footers, with headings
+- Tables made in the web app show as tables in notes
+- Linux Flatpak and Snap open where the keyring can't be reached
+- A client's tabs keep the list's sort
+- A day's payments list newest first

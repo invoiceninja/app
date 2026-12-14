@@ -309,6 +309,68 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.45',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.payments_outlined,
+        title: 'Pay several invoices at once',
+        body:
+            'Select invoices in the Invoices list and choose Enter Payment to '
+            'record one payment for all of them.',
+        target: ReleaseHighlightRoute('/invoices', module: EntityType.invoice),
+      ),
+      ReleaseHighlight(
+        icon: Icons.format_size,
+        title: 'Headings in your notes',
+        body:
+            'Notes, terms and footers have a format menu with headings and '
+            'preformatted text.',
+      ),
+      ReleaseHighlight(
+        icon: Icons.table_chart_outlined,
+        title: 'Tables in your notes',
+        body:
+            'A table made in the web app shows in your notes as a table, '
+            'and deleting one offers Undo.',
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: Enter Payment for several invoices at once from the Invoices '
+        'list, beside Mark Paid',
+      ),
+      ReleaseNoteItem(
+        'Added: A format menu in notes, terms and footers (Paragraph, Heading 1 '
+        'to 4 and Preformatted), with headings at the web app\'s sizes',
+      ),
+      ReleaseNoteItem(
+        'Updated: A table made in the web app shows in notes as a table '
+        'instead of as HTML source, deleting one offers Undo, and notes use '
+        'the app\'s font and the field\'s full width',
+      ),
+      ReleaseNoteItem(
+        'Fixed: The Linux Flatpak and Snap now open where the sandbox can\'t '
+        'reach the keyring (such as Linux Mint 20), and the keyring screen '
+        'offers Try again',
+        hiddenOn: {
+          ReleaseNoteSurface.nativePhone,
+          ReleaseNoteSurface.appleStore,
+        },
+      ),
+      ReleaseNoteItem(
+        'Fixed: A client\'s tabs keep the list\'s sort and open an invoice '
+        'beside the list, a new invoice sorts first by Number, and the '
+        'Invoices list no longer keeps the last client opened from a client\'s '
+        'tab',
+      ),
+      ReleaseNoteItem(
+        'Fixed: A day\'s payments list newest first, a product saved with '
+        'quantity 0 keeps its 0 on the line, and Add Items is translated in '
+        'every language',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.44',
     highlights: [
       ReleaseHighlight(
