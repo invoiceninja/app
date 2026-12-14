@@ -117,3 +117,65 @@ Future<String> _resolve() async {
     return InstallChannel.unknown;
   }
 }
+
+/// The "Update required" screen's instruction (`ClientTooOldScreen`): where
+/// a user gets a newer copy of this build, as an `_app_pending.json` key.
+///
+/// One key per place rather than one key with a `:store` placeholder, so
+/// each language can inflect the store's name ("App Storesta", "App
+/// Store'dan"). Store names are proper nouns and stay as they are.
+///
+/// An Apple build names only Apple's store (App Review 2.3.10,
+/// docs/mobile-app-promo.md): iOS is always the App Store (TestFlight
+/// included, as it ships to the App Store), macOS always the Mac App Store.
+/// An AppImage, a source build and an unknown platform get "from where you
+/// installed it"; the web reloads, which loads the build its server serves.
+String updateRequiredInstructionKey(String installChannel) =>
+    switch (installChannel) {
+      InstallChannel.web => 'update_required_reload_page',
+      InstallChannel.appStore ||
+      InstallChannel.testFlight => 'update_required_from_app_store',
+      InstallChannel.macAppStore => 'update_required_from_mac_app_store',
+      InstallChannel.googlePlay => 'update_required_from_google_play',
+      InstallChannel.androidFoss => 'update_required_from_f_droid',
+      InstallChannel.microsoftStore => 'update_required_from_microsoft_store',
+      InstallChannel.flatpak => 'update_required_from_flathub',
+      InstallChannel.snap => 'update_required_from_snap_store',
+      _ => 'update_required_from_install_source',
+    };
+
+/// [updateRequiredInstructionKey] for a build surface, every input explicit.
+///
+/// Unlike the sign-up's channel, a debug or profile run is not unknown here:
+/// it is the build of its platform (a debug Mac run is still the Mac App
+/// Store build), and the iPhone's receipt is never read, so this is
+/// synchronous and stays off the platform channel on the launch path.
+String updateRequiredInstructionKeyFor({
+  required bool isWeb,
+  required TargetPlatform platform,
+  required bool isStoreBuild,
+  LinuxPackage linuxPackage = LinuxPackage.none,
+  bool isAppImage = false,
+}) => updateRequiredInstructionKey(
+  installChannelFor(
+    isWeb: isWeb,
+    isRelease: true,
+    platform: platform,
+    isStoreBuild: isStoreBuild,
+    linuxPackage: linuxPackage,
+    isAppImage: isAppImage,
+  ),
+);
+
+/// [updateRequiredInstructionKeyFor] for the running build. Never throws: a
+/// failed Linux probe reads as a plain install.
+String updateRequiredInstructionKeyForThisBuild() {
+  final isLinux = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+  return updateRequiredInstructionKeyFor(
+    isWeb: kIsWeb,
+    platform: defaultTargetPlatform,
+    isStoreBuild: StoreReview.isStoreBuild,
+    linuxPackage: isLinux ? detectLinuxPackage() : LinuxPackage.none,
+    isAppImage: isLinux && runsFromAppImage(),
+  );
+}

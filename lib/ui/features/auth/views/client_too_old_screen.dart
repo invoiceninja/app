@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/install_channel.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/local_data_disposer.dart';
 import 'package:admin/l10n/localization.dart';
@@ -16,6 +17,7 @@ class ClientTooOldScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final services = context.read<Services>();
+    final instructionKey = updateRequiredInstructionKeyForThisBuild();
     return Scaffold(
       body: SafeArea(
         child: ValueListenableBuilder<({String minRequired, String current})?>(
@@ -46,10 +48,18 @@ class ClientTooOldScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
                       Text(
-                        context.tr('update_required_body', {
+                        context.tr('update_required_versions', {
                           'current': current,
                           'min': min,
                         }),
+                        style: theme.textTheme.bodyMedium,
+                        textAlign: TextAlign.center,
+                      ),
+                      const SizedBox(height: 8),
+                      // Where this build updates from: its own store only,
+                      // so an Apple build never names another (2.3.10).
+                      Text(
+                        context.tr(instructionKey),
                         style: theme.textTheme.bodyMedium,
                         textAlign: TextAlign.center,
                       ),
