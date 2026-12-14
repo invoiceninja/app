@@ -168,11 +168,12 @@ String updateRequiredInstructionKeyFor({
 );
 
 /// [updateRequiredInstructionKeyFor] for the running build. Never throws: a
-/// failed Linux probe reads as a plain install.
-String updateRequiredInstructionKeyForThisBuild() {
-  final isLinux = !kIsWeb && defaultTargetPlatform == TargetPlatform.linux;
+/// failed Linux probe reads as a plain install. [isWeb] is a parameter only so
+/// a test can render the web screen.
+String updateRequiredInstructionKeyForThisBuild({bool isWeb = kIsWeb}) {
+  final isLinux = !isWeb && defaultTargetPlatform == TargetPlatform.linux;
   return updateRequiredInstructionKeyFor(
-    isWeb: kIsWeb,
+    isWeb: isWeb,
     platform: defaultTargetPlatform,
     isStoreBuild: StoreReview.isStoreBuild,
     linuxPackage: isLinux ? detectLinuxPackage() : LinuxPackage.none,

@@ -173,13 +173,16 @@ void main() {
   });
 
   group('the screen', () {
-    Future<String> pumpScreen(WidgetTester tester) async {
+    Future<String> pumpScreen(
+      WidgetTester tester, {
+      ClientTooOldScreen screen = const ClientTooOldScreen(),
+    }) async {
       await tester.pumpWidget(
         Provider<Services>.value(
           value: _TooOldServices(),
-          child: const MaterialApp(
+          child: MaterialApp(
             localizationsDelegates: kTestLocalizationsDelegates,
-            home: ClientTooOldScreen(),
+            home: screen,
           ),
         ),
       );
@@ -223,6 +226,38 @@ void main() {
       expect(text, contains('Please update from Google Play and try again.'));
       expect(text, isNot(contains('App Store')));
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    final reloadButton = find.byKey(const ValueKey('client_too_old_reload'));
+
+    testWidgets('a native build has no Reload, only Sign out', (tester) async {
+      await pumpScreen(tester);
+      expect(reloadButton, findsNothing);
+      expect(find.text('Sign out'), findsOneWidget);
+    });
+
+    testWidgets('the web offers Reload beside Sign out, and it reloads', (
+      tester,
+    ) async {
+      var reloads = 0;
+      final text = await pumpScreen(
+        tester,
+        screen: ClientTooOldScreen(isWeb: true, reload: () => reloads++),
+      );
+      expect(text, contains('Please reload the page and try again.'));
+      expect(reloadButton, findsOneWidget);
+      expect(
+        find.descendant(of: reloadButton, matching: find.text('Reload')),
+        findsOneWidget,
+      );
+      // Side by side, Sign out first and the primary at the end.
+      final signOut = tester.getCenter(find.text('Sign out'));
+      final reload = tester.getCenter(reloadButton);
+      expect(reload.dy, moreOrLessEquals(signOut.dy, epsilon: 1));
+      expect(reload.dx, greaterThan(signOut.dx));
+
+      await tester.tap(reloadButton);
+      expect(reloads, 1);
+    });
   });
 }
 

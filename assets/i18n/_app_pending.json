@@ -1435,6 +1435,7 @@
   "update_required_reload_page": "Please reload the page and try again.",
   "update_required_versions": "Your Invoice Ninja client is at v:current. This server requires at least v:min.",
   "update_required_title": "Update required",
+  "reload": "Reload",
   "update_view": "Update view",
   "updated": "Updated",
   "updated_between": "Updated between",
