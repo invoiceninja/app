@@ -68,12 +68,21 @@ Tests: `receipt_parser_test.dart`, `receipt_fill_test.dart`, `vendor_matcher_tes
 ## A receipt value that fails its arithmetic is flagged, and a tax that fails is offered with Use, never filled
 
 Before a read fills anything, `checkReceiptArithmetic` (`lib/domain/expenses/receipt_checks.dart`)
-puts it through two checks, each figure allowed one coin of rounding:
+puts it through two checks, each figure allowed one coin of rounding. The coin is the receipt's
+currency's, else the expense's, else the company's (`ReceiptFillContext.companyCurrencyId`): a
+yen receipt is checked to the yen, never to two places.
 
 - **Subtotal + tax = total**, when the receipt prints all three. The parser reads the subtotal
-  (`ReceiptScan.subtotal`, from a SUBTOTAL / NET row, never above the total) for this alone; it
-  never fills a field.
+  (`ReceiptScan.subtotal`, from a SUBTOTAL / NET row above the total row, with cents where the
+  currency has them, so `Terms: Net 30` is not one) for this alone; it never fills a field. A
+  subtotal equal to the total (`SUBTOTAL 42.30 / TOTAL 42.30 / GST INCL. 3.85`) already holds the
+  tax, so it is set aside and the taxes are checked on total − taxes.
 - **Each tax agrees with its rate** on the net: the subtotal, else total − the taxes.
+- **Split rates agree together.** Two or more different rates that each tax their own lines
+  (7% food and 19% the rest, 5.5% and 20%, 8% and 10%) are no rate of the whole net, but the
+  bases their amounts imply (Σ amount × 100 / rate) add up to it, within each amount's rounding
+  grown by its rate. Then every one of them agrees. Without this a German grocery receipt filled
+  no tax at all.
 
 What follows:
 
@@ -86,7 +95,11 @@ What follows:
 - **A tax off its own rate** beside other taxes is not filled. It is offered under the taxes
   ("On receipt: PST 7% 1.40 · Use", with what the rate comes to), and Use puts it in the first
   free slot By amount, marked From receipt, undone with the rest of the read
-  (`useReceiptOfferedTax`).
+  (`useReceiptOfferedTax`). Use switches the form to By amount after turning on inclusive taxes
+  (while the amount is still the one read), so a tax the user set By rate keeps what it comes to
+  on the inclusive total. Undo takes back the slot Use filled and the read's own untouched slots;
+  a slot the user typed into is theirs, and with a tax of their own on the form the mode stays.
+  A tax with no free slot (every enabled tier taken) is still named in the strip.
 - **A receipt's only tax off its rate, with no subtotal,** fills and is flagged
   (`taxRateDiffers`): a rate printed for some lines only is common, and the amount is usually
   right. Leaving it blank regressed the untaxed-groceries receipt.
@@ -94,8 +107,10 @@ What follows:
 
 Every "check" carries its reason on a second line under the marker (`receiptCheckReasonText`):
 the sums, "no TOTAL line", a blank tip line, or the other way a date reads. The strip adds one
-line: "Totals match: …", or "Totals don't match: check the amount, PST 7% not filled". Use has a
-44 px target on touch and a screen-reader label naming the tax.
+line: "Totals match: …", or "Totals don't match: check the amount, PST 7% not filled" — "Taxes
+don't match their rates: …" when no subtotal was printed, as then no totals were compared. Rates
+are written in the company's number format (`5,5 %`). Use has a 44 px target on touch and a
+screen-reader label naming the tax and its amount.
 
 Tests: `receipt_checks_test.dart`, `receipt_fill_test.dart` § arithmetic,
 `receipt_parser_test.dart` § subtotal, `receipt_read_banner_test.dart` § arithmetic checks.

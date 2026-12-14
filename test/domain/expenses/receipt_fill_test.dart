@@ -397,4 +397,64 @@ void main() {
       expect(r.arithmetic?.totalsMatch, isTrue);
     });
   });
+
+  test('a receipt in the company currency is checked to its own precision: '
+      'a yen tax rounded down is not flagged', () {
+    final yen = Currency(
+      id: '7',
+      name: 'Yen',
+      code: 'JPY',
+      symbol: '¥',
+      precision: 0,
+      thousandSeparator: ',',
+      decimalSeparator: '.',
+      swapCurrencySymbol: false,
+      exchangeRate: Decimal.parse('150'),
+    );
+    final r = fill(
+      read(
+        total: '1332',
+        taxes: [
+          ReceiptTax(
+            name: 'TAX',
+            rate: Decimal.parse('8'),
+            amount: Decimal.parse('98'),
+          ),
+        ],
+      ),
+      context: ReceiptFillContext(
+        enabledTaxTiers: 1,
+        currencies: {...currencies, '7': yen},
+        companyCurrencyId: '7',
+        receiptNote: (n) => 'Receipt #$n',
+      ),
+    );
+    expect(r.filled.keys, contains(ReceiptFillField.tax1));
+    expect(r.reasons[ReceiptFillField.tax1], isNull);
+  });
+
+  test('a split-rate receipt (19% and 7%) fills both taxes', () {
+    final r = fill(
+      read(
+        total: '23.47',
+        taxes: [
+          ReceiptTax(
+            name: 'MwSt',
+            rate: Decimal.parse('19'),
+            amount: Decimal.parse('2.96'),
+          ),
+          ReceiptTax(
+            name: 'MwSt',
+            rate: Decimal.parse('7'),
+            amount: Decimal.parse('0.32'),
+          ),
+        ],
+      ),
+    );
+    expect(
+      r.filled.keys,
+      containsAll([ReceiptFillField.tax1, ReceiptFillField.tax2]),
+    );
+    expect(r.offeredTaxes, isEmpty);
+  });
 }

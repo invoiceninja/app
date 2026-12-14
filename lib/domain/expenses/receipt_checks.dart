@@ -74,12 +74,21 @@ ReceiptArithmetic checkReceiptArithmetic(
 }) {
   final unit = Decimal.parse('1e-$precision');
   final total = scan.total?.value;
-  final subtotal = scan.subtotal;
   final amounts = [for (final t in scan.taxes) t.amount];
   final printed = amounts.whereType<Decimal>().toList();
   final taxSum = printed.isEmpty
       ? null
       : printed.fold(Decimal.zero, (a, b) => a + b);
+  // `SUBTOTAL 42.30 / TOTAL 42.30 / GST INCL. 3.85`: a subtotal equal to the
+  // total already holds the tax, so it is no net to check against.
+  final subtotal =
+      scan.subtotal != null &&
+          total != null &&
+          taxSum != null &&
+          taxSum > Decimal.zero &&
+          (scan.subtotal! - total).abs() <= unit
+      ? null
+      : scan.subtotal;
 
   bool? totalsMatch;
   if (total != null &&
@@ -96,11 +105,17 @@ ReceiptArithmetic checkReceiptArithmetic(
           ? total - taxSum
           : null);
 
+  // Two or more rates that each tax only their own lines (7% food and 19%
+  // the rest, 5.5% and 20%, 8% and 10%): no one rate is of the whole net,
+  // but the bases the amounts imply add up to it.
+  final splitRates =
+      totalsMatch != true && net != null && _basesAddUp(scan.taxes, net, unit);
+
   final verdicts = <ReceiptTaxVerdict>[];
   final expected = <int, Decimal>{};
   for (var i = 0; i < scan.taxes.length; i++) {
     final t = scan.taxes[i];
-    if (totalsMatch == true) {
+    if (totalsMatch == true || splitRates) {
       // The sums vouch for every printed amount, even one taxing only some
       // lines (8.625% printed, untaxed groceries).
       verdicts.add(ReceiptTaxVerdict.agrees);
@@ -139,4 +154,28 @@ ReceiptArithmetic checkReceiptArithmetic(
     net: net,
     expectedTaxes: expected,
   );
+}
+
+/// Whether [taxes] are rates on separate parts of [net]: two or more, each
+/// with a rate and an amount, the rates all different, and Σ amount × 100 /
+/// rate within rounding of [net]. Each printed amount may be off by up to a
+/// [unit], which a rate of r% grows to 100 / r units of base.
+bool _basesAddUp(List<ReceiptTax> taxes, Decimal net, Decimal unit) {
+  if (taxes.length < 2) return false;
+  var bases = Decimal.zero;
+  var tolerance = unit;
+  final rates = <Decimal>{};
+  for (final t in taxes) {
+    final rate = t.rate;
+    final amount = t.amount;
+    if (rate == null || amount == null || rate <= Decimal.zero) return false;
+    if (!rates.add(rate)) return false;
+    bases += (amount * Decimal.fromInt(100) / rate).toDecimal(
+      scaleOnInfinitePrecision: 6,
+    );
+    tolerance += (unit * Decimal.fromInt(100) / rate).toDecimal(
+      scaleOnInfinitePrecision: 6,
+    );
+  }
+  return (bases - net).abs() <= tolerance;
 }

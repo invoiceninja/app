@@ -35,6 +35,7 @@ class ReceiptFillContext {
     this.enabledTaxTiers = 0,
     this.taxRates = const [],
     this.currencies = const {},
+    this.companyCurrencyId = '',
     required this.receiptNote,
   });
 
@@ -49,6 +50,10 @@ class ReceiptFillContext {
   /// The statics catalogue by id, for the receipt's currency code and the
   /// cross-currency rate.
   final Map<String, Currency> currencies;
+
+  /// The company's currency: a receipt that names no currency of its own is
+  /// read, and checked, in the expense's — else this one.
+  final String companyCurrencyId;
 
   /// "Receipt #1001", localised — appended to the private notes.
   final String Function(String number) receiptNote;
@@ -115,10 +120,16 @@ ReceiptFillResult fillExpenseFromReceipt({
   final reasons = <ReceiptFillField, ReceiptCheckReason>{};
   var next = draft;
 
+  // The receipt's own currency, else the expense's, else the company's: a
+  // yen receipt is checked to the yen, not to two places.
   final code = scan.currencyCode;
   final precision =
       (code == null
-          ? null
+          ? ctx
+                .currencies[draft.currencyId.isNotEmpty
+                    ? draft.currencyId
+                    : ctx.companyCurrencyId]
+                ?.precision
           : ctx.currencies.values
                 .where((c) => c.code.toUpperCase() == code)
                 .firstOrNull

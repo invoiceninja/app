@@ -19,6 +19,13 @@ String _money(BuildContext context, ExpenseEditViewModel vm, Decimal v) {
   return formatter?.money(v, clientCurrencyId: currencyId) ?? v.toString();
 }
 
+/// A printed rate in the company's number format (`5,5 %` where it writes
+/// a decimal comma). The double is for display only.
+String _rate(BuildContext context, ExpenseEditViewModel vm, Decimal rate) {
+  final formatter = context.read<Services>().formatterIfReady(vm.companyId);
+  return formatter?.percent(rate.toDouble()) ?? '$rate%';
+}
+
 /// The sentence saying why [field] is marked to check, or null.
 String? receiptCheckReasonText(
   BuildContext context,
@@ -65,7 +72,7 @@ String? receiptCheckReasonText(
         return null;
       }
       return context.tr('receipt_why_tax_rate', {
-        'rate': '${tax!.rate}%',
+        'rate': _rate(context, vm, tax!.rate!),
         'net': net == null ? '' : m(net),
         'expected': m(expected),
         'amount': m(tax.amount!),
@@ -117,7 +124,7 @@ class ReceiptOfferedTaxes extends StatelessWidget {
     final net = o.net;
     final why = expected != null && rate != null && net != null
         ? context.tr('receipt_offer_rate', {
-            'rate': '$rate%',
+            'rate': _rate(context, vm, rate),
             'net': _money(context, vm, net),
             'expected': _money(context, vm, expected),
           })
@@ -144,9 +151,12 @@ class ReceiptOfferedTaxes extends StatelessWidget {
               ),
               const SizedBox(width: 4),
               Semantics(
-                label: context.tr('receipt_use_tax', {'tax': label}),
+                label: context.tr('receipt_use_tax', {
+                  'tax': '${o.label} $amount',
+                }),
                 excludeSemantics: true,
                 button: true,
+                onTap: vm.isSaving ? null : () => vm.useReceiptOfferedTax(o),
                 child: TextButton(
                   style: TextButton.styleFrom(
                     minimumSize: Size(touch ? 44 : 32, touch ? 44 : 28),
@@ -183,7 +193,7 @@ class ReceiptOfferedTaxes extends StatelessWidget {
   final sums = vm.receiptArithmetic;
   if (sums == null) return null;
   final scan = vm.lastReceiptRead?.scan;
-  final offers = vm.receiptOfferedTaxes;
+  final offers = vm.receiptTaxesNotFilled;
   if (sums.totalsMatch == true && offers.isEmpty) {
     final subtotal = sums.subtotal;
     final tax = sums.taxSum;
@@ -208,7 +218,10 @@ class ReceiptOfferedTaxes extends StatelessWidget {
   if (parts.isEmpty) return null;
   return (
     ok: false,
-    text: '${context.tr('receipt_totals_differ')}: ${parts.join(', ')}',
+    // Only a receipt that printed all three sums can fail them; without a
+    // subtotal it is the taxes' rates that didn't add up.
+    text:
+        '${context.tr(sums.totalsMatch == false ? 'receipt_totals_differ' : 'receipt_taxes_differ')}: ${parts.join(', ')}',
   );
 }
 
@@ -239,9 +252,10 @@ class ReceiptOfferedDate extends StatelessWidget {
             Text(label, style: TextStyle(color: tokens.warning, fontSize: 12)),
             const SizedBox(width: 4),
             Semantics(
-              label: context.tr('receipt_use_tax', {'tax': label}),
+              label: context.tr('receipt_use_date', {'date': shown}),
               excludeSemantics: true,
               button: true,
+              onTap: vm.isSaving ? null : vm.useOfferedReceiptDate,
               child: TextButton(
                 style: TextButton.styleFrom(
                   minimumSize: Size(touch ? 44 : 32, touch ? 44 : 28),

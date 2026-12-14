@@ -272,6 +272,20 @@ void main() {
       expect(rows(['Subtotal 99.00', 'Total 12.00']).subtotal, isNull);
     });
 
+    test('payment terms are not the subtotal', () {
+      // `Net 30` is the terms: a whole number, and below the total.
+      final s = rows([
+        'Subtotal 100.00',
+        'Tax 8% 8.00',
+        'Total 108.00',
+        'Terms: Net 30',
+      ]);
+      expect(s.subtotal, Decimal.parse('100.00'));
+      expect(rows(['Tax 8% 8.00', 'Total 108.00', 'Net 30']).subtotal, isNull);
+      // Nor is a NET row printed under the total.
+      expect(rows(['Total 12.00', 'Net 10.00']).subtotal, isNull);
+    });
+
     test('a guessed total says why', () {
       expect(
         rows(['COFFEE', 'LATTE 4.50', 'MUFFIN 3.25']).total?.reason,

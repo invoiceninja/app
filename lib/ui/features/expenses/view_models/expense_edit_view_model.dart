@@ -516,6 +516,14 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     return List.unmodifiable(r.offered);
   }
 
+  /// Every tax the newest read found and did not fill, whether or not a
+  /// slot is free for a Use: the strip names them, so a tax with nowhere to
+  /// go (every enabled tier taken) is never dropped without a word.
+  List<OfferedReceiptTax> get receiptTaxesNotFilled {
+    if (!_receiptUiLive || isReadingReceipt) return const [];
+    return List.unmodifiable(_reads.lastOrNull?.offered ?? const []);
+  }
+
   /// The tax slot under which [receiptOfferedTaxes] are drawn: the one a
   /// Use fills.
   ReceiptFillField? get receiptOfferSlot {
@@ -547,7 +555,17 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     final slot = _freeTaxSlot(r);
     final amount = offer.tax.amount;
     if (slot == null || amount == null) return;
-    var d = draft;
+    final was = draft;
+    var d = was;
+    // The receipt's total includes its tax, as the read itself would have —
+    // while the amount is still the one it read. Set before any By rate tax
+    // is frozen into an amount, so that amount is what the tax comes to on
+    // the total as it now reads.
+    if (!_userTouchedInclusive &&
+        r.filled.containsKey(ReceiptFillField.amount) &&
+        d.amount == r.after.amount) {
+      d = d.copyWith(usesInclusiveTaxes: true);
+    }
     if (!d.calculateTaxByAmount) {
       // A tax already in By rate keeps what it comes to, as an amount.
       d = d.copyWith(
@@ -571,26 +589,44 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       ),
       _ => d.copyWith(taxName3: offer.label, taxAmount3: amount),
     };
-    // The receipt's total includes its tax, as the read itself would have.
-    if (!_userTouchedInclusive &&
-        r.filled.containsKey(ReceiptFillField.amount)) {
-      d = d.copyWith(usesInclusiveTaxes: true);
-    }
     r.offered = [...r.offered]..remove(offer);
     r.filled[slot] = ReceiptConfidence.sure;
-    r.after = r.after.copyWith(
+    // What Undo takes back: the slot Use filled, the read's own slots the
+    // user left alone (as Use converted them), and the mode and switch.
+    // A slot the user typed into keeps its own value in `after`, so Undo
+    // sees it as theirs and leaves it.
+    var after = r.after.copyWith(
       calculateTaxByAmount: d.calculateTaxByAmount,
       usesInclusiveTaxes: d.usesInclusiveTaxes,
-      taxName1: d.taxName1,
-      taxRate1: d.taxRate1,
-      taxAmount1: d.taxAmount1,
-      taxName2: d.taxName2,
-      taxRate2: d.taxRate2,
-      taxAmount2: d.taxAmount2,
-      taxName3: d.taxName3,
-      taxRate3: d.taxRate3,
-      taxAmount3: d.taxAmount3,
     );
+    for (final f in const [
+      ReceiptFillField.tax1,
+      ReceiptFillField.tax2,
+      ReceiptFillField.tax3,
+    ]) {
+      final ours =
+          f == slot ||
+          (r.filled.containsKey(f) && _value(was, f) == _value(r.after, f));
+      if (!ours) continue;
+      after = switch (f) {
+        ReceiptFillField.tax1 => after.copyWith(
+          taxName1: d.taxName1,
+          taxRate1: d.taxRate1,
+          taxAmount1: d.taxAmount1,
+        ),
+        ReceiptFillField.tax2 => after.copyWith(
+          taxName2: d.taxName2,
+          taxRate2: d.taxRate2,
+          taxAmount2: d.taxAmount2,
+        ),
+        _ => after.copyWith(
+          taxName3: d.taxName3,
+          taxRate3: d.taxRate3,
+          taxAmount3: d.taxAmount3,
+        ),
+      };
+    }
+    r.after = after;
     updateDraft(d);
   }
 
@@ -985,7 +1021,19 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
           ),
         };
       }
-      if (untouched.length == taxSlots.length) {
+      // A tax of the user's own (a slot the read didn't fill that differs
+      // from before it) is in the mode it is in now — Use may have turned
+      // its rate into an amount — so the mode stays.
+      final ownTax =
+          [
+            ReceiptFillField.tax1,
+            ReceiptFillField.tax2,
+            ReceiptFillField.tax3,
+          ].any(
+            (f) =>
+                !r.filled.containsKey(f) && _value(d, f) != _value(before, f),
+          );
+      if (untouched.length == taxSlots.length && !ownTax) {
         if (d.calculateTaxByAmount == after.calculateTaxByAmount) {
           d = d.copyWith(calculateTaxByAmount: before.calculateTaxByAmount);
         }

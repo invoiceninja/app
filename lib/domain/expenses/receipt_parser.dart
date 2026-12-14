@@ -1126,6 +1126,7 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
 
   // Total: the last TOTAL-like row with an amount.
   ReceiptField<Decimal>? total;
+  int? totalRow;
   var tipWithoutAmount = false;
   for (var i = 0; i < rows.length; i++) {
     final row = rows[i];
@@ -1157,6 +1158,7 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
     // not a new total.
     if (taxRow && total != null && value < total.value) continue;
     total = ReceiptField(value, ReceiptConfidence.sure);
+    totalRow = i;
   }
   if (total == null) {
     // The largest decimal amount in the lower part that isn't change, cash,
@@ -1186,17 +1188,22 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
         : total.withCheck(ReceiptCheckReason.emptyTip);
   }
 
-  // Subtotal: the last SUBTOTAL / NET row with an amount below the total.
-  // Only for the arithmetic check, so a wrong one costs a "check" flag.
+  // Subtotal: the last SUBTOTAL / NET row above the total with an amount
+  // not over it. Only for the arithmetic check, so a wrong one costs a
+  // "check" flag. A whole number in a currency with cents is not one:
+  // `Terms: Net 30` under the total is the payment terms.
   Decimal? subtotal;
-  for (final row in rows) {
+  for (var i = 0; i < rows.length; i++) {
+    if (totalRow != null && i >= totalRow) break;
+    final row = rows[i];
     final f = row.folded;
     if (!_hasWord(f, _subtotalWords)) continue;
     if (_hasWord(f, _strongTotalWords) || _hasWord(f, _taxWords)) continue;
-    final money = _moneyIn(
-      row,
-      precision,
-    ).where((a) => a.value > Decimal.zero).toList();
+    final money = _moneyIn(row, precision)
+        .where(
+          (a) => a.value > Decimal.zero && (a.hasDecimals || precision == 0),
+        )
+        .toList();
     if (money.isEmpty) continue;
     final v = money.last.value;
     if (total != null && v > total.value) continue;

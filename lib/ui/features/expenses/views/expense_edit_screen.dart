@@ -148,6 +148,7 @@ class ExpenseEditScreen extends StatelessWidget {
                   (name: r.name, rate: numToDecimal(r.rate)),
               ],
               currencies: services.statics.currencies,
+              companyCurrencyId: company?.settings.currencyId ?? '',
               receiptNote: (number) =>
                   localization?.lookup('receipt_number_note', {
                     'number': number,

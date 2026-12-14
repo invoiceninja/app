@@ -145,4 +145,69 @@ void main() {
     );
     expect(a.totalsMatch, isTrue);
   });
+
+  test('two rates that each tax their own lines (7% food, 19% the rest) '
+      'agree when the bases they imply add up to the net', () {
+    // de_supermarket: no subtotal, net = 23.47 - 3.28 = 20.19, and
+    // 2.96 / 19% + 0.32 / 7% = 15.58 + 4.57 = 20.15.
+    final a = checkReceiptArithmetic(
+      scan(
+        total: '23.47',
+        taxes: [
+          tax('MwSt', rate: '19', amount: '2.96'),
+          tax('MwSt', rate: '7', amount: '0.32'),
+        ],
+      ),
+    );
+    expect(a.taxVerdicts, [ReceiptTaxVerdict.agrees, ReceiptTaxVerdict.agrees]);
+    // Bases that don't add up still fail.
+    final b = checkReceiptArithmetic(
+      scan(
+        total: '23.47',
+        taxes: [
+          tax('MwSt', rate: '19', amount: '1.96'),
+          tax('MwSt', rate: '7', amount: '1.32'),
+        ],
+      ),
+    );
+    expect(b.taxVerdicts, [
+      ReceiptTaxVerdict.disagrees,
+      ReceiptTaxVerdict.disagrees,
+    ]);
+  });
+
+  test('a subtotal equal to the total already holds the tax', () {
+    final a = checkReceiptArithmetic(
+      scan(
+        total: '42.30',
+        subtotal: '42.30',
+        taxes: [tax('GST', amount: '3.85')],
+      ),
+    );
+    expect(a.totalsMatch, isNull);
+    expect(a.taxVerdicts, [ReceiptTaxVerdict.unchecked]);
+    // Its rate is checked on the total less the tax.
+    final b = checkReceiptArithmetic(
+      scan(
+        total: '12.00',
+        subtotal: '12.00',
+        taxes: [tax('VAT', rate: '20', amount: '2.00')],
+      ),
+    );
+    expect(b.totalsMatch, isNull);
+    expect(b.taxVerdicts, [ReceiptTaxVerdict.agrees]);
+  });
+
+  test('a 0-decimal currency is checked to the unit', () {
+    // ¥1,332 with 8% tax ¥98: 8% of 1,234 is 98.72, rounded to ¥99. The
+    // printed ¥98 (rounded down) is within one yen.
+    final a = checkReceiptArithmetic(
+      scan(
+        total: '1332',
+        taxes: [tax('TAX', rate: '8', amount: '98')],
+      ),
+      precision: 0,
+    );
+    expect(a.taxVerdicts, [ReceiptTaxVerdict.agrees]);
+  });
 }
