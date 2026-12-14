@@ -679,6 +679,7 @@ class AuthCompany {
     required this.isOwner,
     this.logoUrl,
     this.enabledModules = 0,
+    this.enabledExpenseTaxRates = 0,
     this.oauthPasswordRequired = false,
     this.assistant = AssistantAvailability.missing,
   });
@@ -703,6 +704,11 @@ class AuthCompany {
   /// without watching the full Company stream — same pattern as [permissions].
   /// Defaults to 0 (no modules) for older persisted rows / test fixtures.
   final int enabledModules;
+
+  /// `Company.enabled_expense_tax_rates` — how many tax tiers an expense
+  /// offers (0–3). Carried for the same reason as [enabledModules]: the
+  /// Expense Tax report is listed only when it is above zero.
+  final int enabledExpenseTaxRates;
 
   final bool isAdmin;
   final bool isOwner;

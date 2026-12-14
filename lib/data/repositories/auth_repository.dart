@@ -1980,6 +1980,7 @@ class AuthRepository {
               logoUrl: logoUrl,
               permissions: c.permissions,
               enabledModules: c.enabledModules,
+              enabledExpenseTaxRates: c.enabledExpenseTaxRates,
               isAdmin: c.isAdmin,
               isOwner: c.isOwner,
               oauthPasswordRequired: c.oauthPasswordRequired,
@@ -2879,6 +2880,7 @@ class AuthRepository {
               logoUrl: companyLogoUrl(uc.company.settings),
               permissions: uc.permissions,
               enabledModules: uc.company.enabledModules,
+              enabledExpenseTaxRates: uc.company.enabledExpenseTaxRates,
               isAdmin: uc.isAdmin,
               isOwner: uc.isOwner,
               oauthPasswordRequired: uc.company.oauthPasswordRequired,
@@ -3063,6 +3065,7 @@ class AuthRepository {
       logoUrl: logoUrl,
       permissions: c.permissions,
       enabledModules: c.enabledModules,
+      enabledExpenseTaxRates: c.enabledExpenseTaxRates,
       isAdmin: c.isAdmin,
       isOwner: c.isOwner,
       oauthPasswordRequired: c.oauthPasswordRequired,
@@ -3112,6 +3115,7 @@ class AuthRepository {
           existing.logoUrl != logoUrl ||
           existing.permissions != row.permissions ||
           existing.enabledModules != row.enabledModules ||
+          existing.enabledExpenseTaxRates != row.enabledExpenseTaxRates ||
           existing.isAdmin != row.isAdmin ||
           existing.isOwner != row.isOwner ||
           existing.oauthPasswordRequired != row.oauthPasswordRequired ||
@@ -3126,6 +3130,7 @@ class AuthRepository {
           logoUrl: logoUrl,
           permissions: row.permissions,
           enabledModules: row.enabledModules,
+          enabledExpenseTaxRates: row.enabledExpenseTaxRates,
           isAdmin: row.isAdmin,
           isOwner: row.isOwner,
           oauthPasswordRequired: row.oauthPasswordRequired,

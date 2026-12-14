@@ -128,6 +128,8 @@ class ReportDefinition {
     this.collapsesToRecord = false,
     this.isLocal = false,
     this.rowsAreTimeEntries = false,
+    this.requiresExpenseTaxes = false,
+    this.measureLabelKeys = const {},
     this.defaultFilterValues = const {},
     this.defaultColumnIds = const [],
     this.category = ReportCategory.records,
@@ -307,6 +309,17 @@ class ReportDefinition {
   /// empty state and the "built on this device" line say "time entries"
   /// instead of "rows" / "records".
   final bool rowsAreTimeEntries;
+
+  /// Whether the report is listed only for a company whose expenses carry
+  /// taxes (`enabled_expense_tax_rates` above zero) — Expense Tax, which has
+  /// no row to show otherwise. v1 listed it on the same rule.
+  final bool requiresExpenseTaxes;
+
+  /// A headline figure's name where the column's own header would not say
+  /// what the figure adds up: measure id → localization key. Expense Tax's
+  /// `expense.amount` is every taxed expense's amount once ("Taxed spend"),
+  /// while the column beside each tax line still reads "Amount".
+  final Map<String, String> measureLabelKeys;
 
   /// Canonical default values. Used by the "Filters (N)" badge counter
   /// (non-default = bumped) and by "Reset filters". Excludes `dateRange`

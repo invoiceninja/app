@@ -71,6 +71,8 @@ List<ReportFilterOption>? reportStatusOptions(
         (id: 'partially_unapplied', labelKey: 'partially_unapplied'),
       ];
     case 'expense':
+    // Built on the device, which reads the same five the server's way.
+    case 'expense_tax':
       return const [
         (id: 'logged', labelKey: 'logged'),
         (id: 'pending', labelKey: 'pending'),

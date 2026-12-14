@@ -17,6 +17,7 @@ const Map<String, String> kReportTagEntityTypes = {
   'credit_item': 'credit',
   'payment': 'payment',
   'expense': 'expense',
+  'expense_tax': 'expense',
   'recurring_expense': 'recurring_expense',
   'transaction': 'bank_transaction',
   'task': 'task',
@@ -30,9 +31,9 @@ const Map<String, String> kReportTagEntityTypes = {
   'project': 'project',
 };
 
-/// The 28 reports we mirror from React (`useReports.ts`), and four that v1
-/// had and the server cannot produce — Task Items, Credit Items, Recurring
-/// Expenses and Transactions, built on the device
+/// The 28 reports we mirror from React (`useReports.ts`), and five that v1
+/// had and the server cannot produce — Task Items, Credit Items, Expense
+/// Tax, Recurring Expenses and Transactions, built on the device
 /// ([ReportDefinition.isLocal]). Each entry carries
 /// its endpoint, `supportsPreview`, the server-side `filterFields` the settings
 /// panel renders, and `defaultFilterValues`. Field visibility mirrors
@@ -262,6 +263,64 @@ const kReportDefinitions = <ReportDefinition>[
       ReportFilterField.includeDeleted,
     ],
     defaultFilterValues: {'date_range': 'all', 'date_key': 'date'},
+  ),
+  // Built on the device (`expenseTaxReportSource`): a row per tax line of
+  // each expense, which no server export writes. An expense's net and amount
+  // repeat on each of its lines and are totalled once per expense.
+  ReportDefinition(
+    identifier: 'expense_tax',
+    isLocal: true,
+    requiresExpenseTaxes: true,
+    category: ReportCategory.expenses,
+    defaultRange: ReportDatePreset.thisYear,
+    defaultColumnIds: [
+      'expense.number',
+      'expense.date',
+      'expense.vendor_id',
+      'expense.category_id',
+      'expense_tax.name',
+      'expense_tax.rate',
+      'expense.net_amount',
+      'expense_tax.amount',
+      'expense.amount',
+    ],
+    headlineMeasureIds: [
+      'expense_tax.amount',
+      'expense.net_amount',
+      'expense.amount',
+    ],
+    measureLabelKeys: {'expense.amount': 'taxed_spend'},
+    // Also set on the columns themselves; listed here so the row count is
+    // called a count — the rows are tax lines, not expenses.
+    oncePerRecordColumnIds: {'expense.net_amount', 'expense.amount'},
+    starterViews: [
+      // Name and rate: "VAT 20%" and "VAT 0%" are two lines of a return.
+      ReportStarterView(labelKey: 'tax', group: 'expense_tax.tax'),
+      ReportStarterView(
+        labelKey: 'month',
+        group: 'expense.date',
+        subgroup: ReportSubgroup.month,
+      ),
+      ReportStarterView(labelKey: 'category', group: 'expense.category_id'),
+      ReportStarterView(labelKey: 'vendor', group: 'expense.vendor_id'),
+    ],
+    dateRangeKey: 'date',
+    // Never called — see `isLocal`.
+    endpoint: '',
+    labelKey: 'expense_tax',
+    icon: EntityType.expense,
+    requiredPermission: 'view_expense',
+    filterFields: [
+      ReportFilterField.dateRange,
+      ReportFilterField.status,
+      ReportFilterField.clientsMulti,
+      ReportFilterField.vendorsMulti,
+      ReportFilterField.categoriesMulti,
+      ReportFilterField.projectsMulti,
+      ReportFilterField.tagsMulti,
+      ReportFilterField.includeDeleted,
+    ],
+    defaultFilterValues: {'date_range': 'all'},
   ),
   // Built on the device (`recurringExpensesReportSource`): the server has a
   // recurring-invoice report and no recurring-expense one.

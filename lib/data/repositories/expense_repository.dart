@@ -246,6 +246,11 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     Set<EntityState> states = const {EntityState.active},
     Map<String, Set<String>> extraFilters = const {},
     bool ignoreCursor = false,
+    // False for the Expense Tax report's sweep: it keeps the expenses of an
+    // archived client, as the server's expense report does (`ExpenseExport`
+    // reads no client state), where the list's `without_deleted_clients`
+    // drops them.
+    bool excludeDeletedClients = true,
   }) => ensurePageLoadedTemplate(
     companyId: companyId,
     page: page,
@@ -258,7 +263,7 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       'date': 'date_range',
     }, now: now()),
     ignoreCursor: ignoreCursor,
-    excludeDeletedClients: true,
+    excludeDeletedClients: excludeDeletedClients,
     // `?include=documents` — same rationale as Project/Client.
     staticFilters: const {'include': 'documents'},
     listCall: api.list,

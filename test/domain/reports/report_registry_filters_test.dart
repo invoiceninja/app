@@ -52,6 +52,16 @@ void main() {
         'includeDeleted',
       ],
       'transaction': ['dateRange', 'status', 'tagsMulti', 'includeDeleted'],
+      'expense_tax': [
+        'dateRange',
+        'status',
+        'clientsMulti',
+        'vendorsMulti',
+        'categoriesMulti',
+        'projectsMulti',
+        'tagsMulti',
+        'includeDeleted',
+      ],
       'expense': [
         'dateRange',
         'status',

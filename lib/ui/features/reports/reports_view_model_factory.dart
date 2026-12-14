@@ -1,9 +1,12 @@
+import 'package:decimal/decimal.dart';
+
 import 'package:admin/app/services.dart';
 import 'package:admin/app/version.dart';
 import 'package:admin/data/models/domain/company_custom_fields.dart';
 import 'package:admin/data/models/value/payment_type.dart';
 import 'package:admin/domain/payment_types.dart';
 import 'package:admin/domain/reports/credit_items_source.dart';
+import 'package:admin/domain/reports/expense_tax_source.dart';
 import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/recurring_expenses_source.dart';
 import 'package:admin/domain/reports/task_items_source.dart';
@@ -79,6 +82,19 @@ class ReportsViewModelFactory {
         idRemap: s.db.idRemapDao,
         currencies: () => s.statics.currencies,
         companyCurrencyId: companyCurrency,
+      ),
+      'expense_tax' => expenseTaxReportSource(
+        expenses: s.expenses,
+        clients: s.clients,
+        vendors: s.vendors,
+        categories: s.expenseCategories,
+        idRemap: s.db.idRemapDao,
+        currencies: () => s.statics.currencies,
+        companyCurrencyId: companyCurrency,
+        percent: () async {
+          final f = await s.formatterFor(companyId);
+          return (Decimal rate) => f.percent(rate.toDouble());
+        },
       ),
       'recurring_expense' => recurringExpensesReportSource(
         recurringExpenses: s.recurringExpenses,

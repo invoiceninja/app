@@ -544,6 +544,7 @@ void main() {
   group('the reports v1 built on its device', () {
     for (final report in const [
       'credit_item',
+      'expense_tax',
       'recurring_expense',
       'transaction',
     ]) {

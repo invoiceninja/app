@@ -884,7 +884,8 @@ The company-wide list of every uploaded file, whatever record it is attached to 
 | Report — shows an existing email schedule of the report | ❌ | ❌ | ✅ | — | |
 | Report — credit item | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/credits?date_range=`, a row per line item with its net and gross totals, tax, profit and markup ("Credit Items"). Download this view / group totals only — no server file, email or schedule. |
 | Report — task item | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/tasks?activity_dates`, a row per time entry kept or dropped by its own day ("Task Items"). Download this view / group totals only — no server file, email or schedule. |
-| Report — invoice tax / payment tax / expense tax | ❌ | ✅ | ❌ | — | v1 computes it from its local store; the server's tax summary and tax period reports cover the ground |
+| Report — invoice tax / payment tax | ❌ | ✅ | ❌ | — | v1 computes it from its local store; the server's tax summary and tax period reports cover the ground |
+| Report — expense tax | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/expenses?date_range=`, a row per tax line of each expense, its net and amount totalled once per expense ("Expense Tax"). Listed only when expense taxes are on. Download this view / group totals only — no server file, email or schedule. |
 | Report — recurring expense | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/recurring_expenses`, the range on the next send date ("Recurring Expenses"). Download this view / group totals only — no server file, email or schedule. |
 | Report — transaction | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/bank_transactions?date_range=`, deposits and withdrawals totalled apart ("Transactions"). Download this view / group totals only — no server file, email or schedule. |
 

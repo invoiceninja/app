@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/models/domain/report_definition.dart';
 import 'package:admin/data/models/domain/report_payload.dart';
 import 'package:admin/domain/reports/credit_items_source.dart';
+import 'package:admin/domain/reports/expense_tax_source.dart';
 import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/recurring_expenses_source.dart';
 import 'package:admin/domain/reports/report_registry.dart';
@@ -521,6 +522,7 @@ final Map<String, Set<String>> _kDeviceColumns = {
   'credit_item': kCreditItemsColumnIds.toSet(),
   'recurring_expense': kRecurringExpensesColumnIds.toSet(),
   'transaction': kTransactionsColumnIds.toSet(),
+  'expense_tax': kExpenseTaxColumnIds.toSet(),
 };
 
 Map<String, dynamic> _bundle(String name) =>
@@ -604,6 +606,7 @@ void main() {
       buildCreditItemsPreview(credits: const [], query: query),
       buildRecurringExpensesPreview(recurringExpenses: const [], query: query),
       buildTransactionsPreview(transactions: const [], query: query),
+      buildExpenseTaxPreview(expenses: const [], query: query),
     ]) {
       for (final c in p.columns) {
         expect(resolves(c.displayLabel), isTrue, reason: c.identifier);
@@ -636,6 +639,14 @@ void main() {
   test("every report's name resolves", () {
     for (final d in kReportDefinitions) {
       expect(resolves(d.labelKey), isTrue, reason: d.identifier);
+    }
+  });
+
+  test("every headline figure's own name resolves", () {
+    for (final d in kReportDefinitions) {
+      for (final key in d.measureLabelKeys.values) {
+        expect(resolves(key), isTrue, reason: '${d.identifier}: $key');
+      }
     }
   });
 

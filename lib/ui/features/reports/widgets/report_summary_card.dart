@@ -234,7 +234,14 @@ class ReportSummaryCard extends StatelessWidget {
     return [
       _Measure(id: kReportCountSeriesId, label: _countLabel(context)),
       for (final c in ordered)
-        _Measure(id: c.identifier, label: c.displayLabel, column: c),
+        _Measure(
+          id: c.identifier,
+          label: switch (vm.definition.measureLabelKeys[c.identifier]) {
+            final key? => context.tr(key),
+            null => c.displayLabel,
+          },
+          column: c,
+        ),
     ];
   }
 

@@ -13,13 +13,19 @@ import 'package:admin/domain/reports/report_registry.dart';
 /// and its module switched on. A general financial report carries
 /// `view_reports` and stays whatever its [ReportDefinition.icon] is: that
 /// icon is a glyph hint, not a capability — profit and loss borrows the
-/// invoice icon and is not an invoices-module feature.
+/// invoice icon and is not an invoices-module feature. Expense Tax also
+/// needs the company to have expense taxes on
+/// ([ReportDefinition.requiresExpenseTaxes]).
 ///
 /// A null company (no session yet) allows everything; the shell does not
 /// reach this screen without one.
 bool canOpenReport(ReportDefinition definition, AuthCompany? company) {
   if (company == null) return true;
   if (!company.can(definition.requiredPermission)) return false;
+  // Nothing to report: no expense can carry a tax.
+  if (definition.requiresExpenseTaxes && company.enabledExpenseTaxRates <= 0) {
+    return false;
+  }
   if (definition.requiredPermission == 'view_reports') return true;
   return isEntityModuleEnabledForCompany(
     definition.icon,
@@ -70,6 +76,7 @@ const List<String> _kGalleryOrder = [
   'aged_receivable_detailed_report',
   'client_balance_report',
   'expense',
+  'expense_tax',
   'recurring_expense',
   'purchase_order',
   'purchase_order_item',
