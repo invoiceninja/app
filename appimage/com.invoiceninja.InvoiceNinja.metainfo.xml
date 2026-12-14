@@ -89,6 +89,20 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.46" date="2026-12-14">
+      <description>
+        <ul>
+          <li>An Apple Watch app for your timer</li>
+          <li>Weekly timesheet: copy last week, task rows, templates</li>
+          <li>Estimates and budgets shown where you log time</li>
+          <li>Choose how tasks become invoice lines</li>
+          <li>New Expense spots duplicates and checks receipts</li>
+          <li>Expense Tax report, Mark paid on recurring expenses</li>
+          <li>Global tags, a payment terms and reminders setup step</li>
+          <li>Pickers show every client and vendor</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.45" date="2026-12-14">
       <description>
         <ul>
