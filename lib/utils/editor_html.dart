@@ -383,8 +383,9 @@ void _writeAttributed(StringBuffer buffer, AttributedText text) =>
 /// Turns one [AttributedText] into inline HTML.
 ///
 /// Mirrors super_editor's own `AttributedTextMarkdownSerializer` step for step
-/// — same visitor, same open/close ordering, link marker outside the style
-/// marks — so a span this app can produce is a span this writer can express.
+/// — same visitor, link marker outside the style marks — so a span this app
+/// can produce is a span this writer can express. One ordering differs: code
+/// is always the innermost tag ([_kStyleOrder]).
 class _InlineHtmlWriter extends AttributionVisitor {
   _InlineHtmlWriter(this._buffer);
 
@@ -477,6 +478,14 @@ class _InlineHtmlWriter extends AttributionVisitor {
   }
 
   void _push(String tag, String markup) {
+    // Code stays innermost: a mark (or a link) starting inside a code span
+    // closes the code, opens, and reopens the code inside it.
+    if (tag != 'code' && _open.contains('code')) {
+      _pop('code');
+      _push(tag, markup);
+      _push('code', _openMarkup['code']!);
+      return;
+    }
     _open.add(tag);
     _openMarkup[tag] = markup;
     _buffer.write(markup);
@@ -527,14 +536,19 @@ bool _isSafeHref(String uri) {
       (scheme == 'data' && uri.toLowerCase().startsWith('data:image/'));
 }
 
-/// Open order, mirroring `AttributedTextMarkdownSerializer`'s; closing runs in
-/// reverse so the marks pair up.
+/// Open order; closing runs in reverse so the marks pair up.
+///
+/// Code comes **last**, so it is the innermost tag (`<strong><code>`), and
+/// [_InlineHtmlWriter._push] keeps it innermost when a mark starts inside it.
+/// The markdown serializer opens code first, but code holds only text: a
+/// `<strong>` inside `<code>` reached the fold as a code span holding `**`,
+/// so the second save printed the asterisks and an `&amp;` more.
 const _kStyleOrder = <Attribution>[
-  codeAttribution,
   boldAttribution,
   italicsAttribution,
   strikethroughAttribution,
   underlineAttribution,
+  codeAttribution,
 ];
 
 final _kStyleTags = <Attribution, String>{

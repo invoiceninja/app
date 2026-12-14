@@ -571,5 +571,40 @@ void main() {
       // A raw one outside code still is.
       expect(foldLeftRawHtmlBlock('$folded\n\n<div hidden>b</div>'), isTrue);
     });
+
+    test('a tag with a valueless attribute in a <pre> is dropped', () {
+      // The strict tag pattern refused `<span nowrap>`, so it was kept as
+      // the code's text.
+      expect(
+        markdownFromLegacyHtml('<pre><span nowrap>x</span></pre>'),
+        '```\nx\n```',
+      );
+    });
+  });
+
+  group('inline code', () {
+    test('a mark inside the code goes outside the span', () {
+      expect(
+        markdownFromLegacyHtml('<code><strong>&lt;b&gt;</strong></code>'),
+        '**`<b>`**',
+      );
+      expect(
+        markdownFromLegacyHtml('<code>a<em>b</em>c</code>'),
+        '`a`*`b`*`c`',
+      );
+    });
+
+    test('backticks in the HTML are text: prose between two spans, bold '
+        'included, is never taken for code', () {
+      final out = markdownFromLegacyHtml(
+        '<p>Use `x` and <strong>bold</strong> and `y`</p>',
+      );
+      expect(out, contains('**bold**'));
+      expect(out, isNot(contains('<strong>')));
+    });
+
+    test('a private-use character in the note does not switch it off', () {
+      expect(markdownFromLegacyHtml(' <code>&lt;b&gt;</code>'), ' `<b>`');
+    });
   });
 }

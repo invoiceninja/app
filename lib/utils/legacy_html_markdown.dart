@@ -247,8 +247,8 @@ String markdownFromLegacyHtml(String input) {
   // Code comes out first, before any rule below can rewrite what is in it.
   final code = <String>[];
   var text = _protectCode(input, code);
-  final inlineCode = <String>[];
-  text = _protectInlineCode(text, inlineCode);
+  final slots = _inlineCodeSlotsFor(text);
+  if (slots != null) text = _protectInlineCode(text, slots);
 
   text = text.replaceAllMapped(_kAnchorPattern, (match) {
     final href = _hrefOf(match.group(1) ?? '');
@@ -455,11 +455,11 @@ String markdownFromLegacyHtml(String input) {
   if (tail.trim().isNotEmpty) out.writeText(tail);
 
   final folded = out.toString().trim();
-  return inlineCode.isEmpty
+  return slots == null || slots.code.isEmpty
       ? folded
       : folded.replaceAllMapped(
-          _kInlineCodeSlot,
-          (match) => _codeSpan(inlineCode[int.parse(match.group(1)!)]),
+          slots.pattern,
+          (match) => _codeSpan(slots.code[int.parse(match.group(1)!)]),
         );
 }
 
@@ -705,11 +705,23 @@ String _preText(String inner) {
       .replaceAll(RegExp(r'<br\s*/?>|</br\s*>', caseSensitive: false), '\n')
       // Pasted code can wrap each line in a block; the line ends with it.
       .replaceAll(RegExp(r'</(?:p|div|li)\s*>', caseSensitive: false), '\n')
-      .replaceAll(kHtmlTagPattern, '');
+      .replaceAll(_kTagInPre, '');
   text = decodeHtmlEntities(text);
   // A trailing break is padding: the editor's code block never ends in one.
   return text.replaceAll(RegExp(r'\n+$'), '');
 }
+
+/// Any tag inside a `<pre>`, valueless attributes included (`<span nowrap>`).
+///
+/// [kHtmlTagPattern] is strict so that prose is never eaten, but a `<pre>`'s
+/// inner HTML has its brackets as entities, so a `<` before a letter there is
+/// a tag to a browser too; with the strict pattern `<span nowrap>` was kept
+/// as code text. An attribute can't hold a bare `<`, which ends a near miss
+/// at the next bracket rather than the end of the input, and the
+/// alternatives start with different characters, so nothing backtracks far.
+final _kTagInPre = RegExp(
+  r'''</?[a-zA-Z][a-zA-Z0-9-]*(?:\s(?:[^<>"']|"[^"]*"|'[^']*')*)?/?>''',
+);
 
 /// A `<pre>` holding an image or a link is not left to [_protectCode]: code
 /// keeps only text, and the picture or the address would be gone without the
@@ -744,35 +756,107 @@ String _escapeCodeText(String code) => code
     .replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;');
 
-/// Inline `<code>` holding only text, an entity among it (`&lt;`, `&amp;`).
+/// A style mark that may sit inside inline `<code>`: the old writer opened
+/// `<code>` outside the marks, so 5.1.44 stored bold code as
+/// `<code><strong>…</strong></code>`, and other editors can write it too.
+const _kMarkInCode =
+    '</?(?:strong|b|em|i|u|s|strike|del|span)\\b$kHtmlAttrs\\s*/?>';
+
+/// Inline `<code>` on one line, holding text and style marks. The two
+/// alternatives start with different characters, so a near miss is one pass,
+/// not a backtracking blow-up.
 final _kInlineCodePattern = RegExp(
-  '<code\\b$kHtmlAttrs\\s*>([^<\\n]*&[^<\\n]*)</code\\s*>',
+  '<code\\b$kHtmlAttrs\\s*>((?:[^<\\n]|$_kMarkInCode)*)</code\\s*>',
   caseSensitive: false,
 );
 
-/// What [_protectInlineCode] leaves in a code span's place: private-use
-/// characters around its index, which no rule of the fold reads as markup and
-/// which, being text, keep the whitespace around them.
-final _kInlineCodeSlot = RegExp('(\\d+)');
+final _kMarkInCodePattern = RegExp(_kMarkInCode, caseSensitive: false);
 
-/// Takes inline code holding an entity out of [input] into [code], decoded,
-/// until the fold has run ([markdownFromLegacyHtml] puts it back as a code
-/// span).
+/// What [_protectInlineCode] leaves in a code span's place: two private-use
+/// characters the input does not hold, around the span's index. No rule of
+/// the fold reads them as markup and, being text, they keep the whitespace
+/// around them.
+class _InlineCodeSlots {
+  _InlineCodeSlots(this.open, this.close)
+    : pattern = RegExp('$open(\\d+)$close');
+
+  final String open;
+  final String close;
+  final RegExp pattern;
+  final code = <String>[];
+
+  String add(String text) {
+    code.add(text);
+    return '$open${code.length - 1}$close';
+  }
+}
+
+/// Slots made of two private-use characters [input] does not contain, or
+/// null in the absurd case that it holds every one of them. A fixed pair
+/// switched the protection off for a note that happened to hold it, and each
+/// save then added an `&amp;`.
+_InlineCodeSlots? _inlineCodeSlotsFor(String input) {
+  final used = {
+    for (final rune in input.runes)
+      if (rune >= 0xE000 && rune <= 0xF8FF) rune,
+  };
+  final free = <int>[];
+  for (var rune = 0xE000; rune <= 0xF8FF && free.length < 2; rune++) {
+    if (!used.contains(rune)) free.add(rune);
+  }
+  if (free.length < 2) return null;
+  return _InlineCodeSlots(
+    String.fromCharCode(free[0]),
+    String.fromCharCode(free[1]),
+  );
+}
+
+/// Takes inline code holding an entity or a style mark out of [input] into
+/// [slots], decoded, until the fold has run ([markdownFromLegacyHtml] puts
+/// each back as a code span).
 ///
 /// A code span is literal to markdown, so nothing downstream decodes inside
 /// one: left to the inline-fence rule, `<code>&lt;b&gt;</code>` opened as the
 /// four characters `&lt;`, and the writer stored them as `&amp;lt;`, one more
 /// `&amp;` on every save. Decoded in place, its `<b>` would be read as a tag
-/// by the rules below, hence the slot. Code with no entity in it keeps the
-/// inline-fence rule.
-String _protectInlineCode(String input, List<String> code) {
-  if (input.contains('')) return input;
-  return input.replaceAllMapped(_kInlineCodePattern, (match) {
-    final text = decodeHtmlEntities(match.group(1)!);
-    if (text.trim().isEmpty) return match.group(0)!;
-    code.add(text);
-    return '${code.length - 1}';
-  });
+/// by the rules below, hence the slot. A mark inside the code stays a tag
+/// *between* slots (`<code>a<strong>b</strong></code>` folds to
+/// `` `a`**`b`** ``): inside the span its `**` would be the code's text.
+/// Code with neither keeps the inline-fence rule.
+///
+/// Backticks already in the input are left to the rules as they were: in
+/// HTML they are text, and pairing them up would take the prose between two
+/// spans (`` `x` and <strong>bold</strong> and `y` ``) for code.
+String _protectInlineCode(String input, _InlineCodeSlots slots) =>
+    input.replaceAllMapped(
+      _kInlineCodePattern,
+      (match) => _slotHtmlCode(match, slots),
+    );
+
+/// One HTML `<code>` matched by [_kInlineCodePattern], as slots with its marks
+/// between them, or as it was when it holds neither an entity nor a mark.
+String _slotHtmlCode(Match match, _InlineCodeSlots slots) {
+  final inner = match.group(1)!;
+  if (!inner.contains('&') && !inner.contains('<')) return match.group(0)!;
+  final words = decodeHtmlEntities(inner.replaceAll(_kMarkInCodePattern, ''));
+  if (words.trim().isEmpty) return match.group(0)!;
+  final out = StringBuffer();
+  var cursor = 0;
+  void writeText(String raw) {
+    if (raw.isEmpty) return;
+    // Spaces alone between two marks stay plain text: a code span of only
+    // spaces does not come back as written.
+    final decoded = decodeHtmlEntities(raw);
+    out.write(decoded.trim().isEmpty ? raw : slots.add(decoded));
+  }
+
+  for (final mark in _kMarkInCodePattern.allMatches(inner)) {
+    writeText(inner.substring(cursor, mark.start));
+    out.write(mark.group(0));
+    cursor = mark.end;
+  }
+  writeText(inner.substring(cursor));
+  return out.toString();
 }
 
 /// [text] as a markdown code span: fenced by a backtick run longer than any

@@ -267,6 +267,121 @@ void main() {
     );
   });
 
+  group('marked inline code keeps its text across saves', () {
+    // The writer used to open `<code>` outside the style marks, and the fold
+    // turned `<code><strong>…</strong></code>` into a code span holding
+    // `**…**`: the second save printed the asterisks, and the entities gained
+    // an `&amp;`.
+    String thrice(String stored) {
+      final once = cycle(stored);
+      final twice = cycle(once);
+      expect(cycle(twice), twice, reason: 'a third save changes nothing');
+      expect(twice, once, reason: 'a second save changes nothing');
+      return once;
+    }
+
+    test('bold code, with and without an entity', () {
+      for (final stored in [
+        '<p><strong><code>&lt;b&gt;</code></strong></p>',
+        '<p><strong><code>ab</code></strong></p>',
+        '<p>x <em><code>a &amp; b</code></em> y</p>',
+        '<p><strong><em><code>&lt;i&gt;</code></em></strong></p>',
+      ]) {
+        expect(thrice(stored), stored, reason: stored);
+      }
+    });
+
+    test('code is written inside the style marks', () {
+      expect(
+        htmlOf('**`<b>`**'),
+        '<p><strong><code>&lt;b&gt;</code></strong></p>',
+      );
+    });
+
+    test('a mark that starts inside code still leaves code innermost', () {
+      // Code over "abcd", bold over "cdef": partially overlapping spans.
+      final text = AttributedText(
+        'abcdef',
+        AttributedSpans(
+          attributions: [
+            const SpanMarker(
+              attribution: codeAttribution,
+              offset: 0,
+              markerType: SpanMarkerType.start,
+            ),
+            const SpanMarker(
+              attribution: boldAttribution,
+              offset: 2,
+              markerType: SpanMarkerType.start,
+            ),
+            const SpanMarker(
+              attribution: codeAttribution,
+              offset: 3,
+              markerType: SpanMarkerType.end,
+            ),
+            const SpanMarker(
+              attribution: boldAttribution,
+              offset: 5,
+              markerType: SpanMarkerType.end,
+            ),
+          ],
+        ),
+      );
+      final html = htmlFromEditorDocument(
+        MutableDocument(
+          nodes: [ParagraphNode(id: '1', text: text)],
+        ),
+      );
+      expect(html, '<p><code>ab</code><strong><code>cd</code>ef</strong></p>');
+      expect(cycle(cycle(html)), cycle(html));
+      expect(cycle(html), html);
+    });
+
+    test('code stored by the old writer, marks inside it, reads right', () {
+      // What 5.1.44's first save wrote for bold code.
+      expect(
+        cycle('<p><code><strong>&lt;b&gt;</strong></code></p>'),
+        '<p><strong><code>&lt;b&gt;</code></strong></p>',
+      );
+      expect(
+        cycle('<p><code>a<strong>b</strong>c</code></p>'),
+        '<p><code>a</code><strong><code>b</code></strong><code>c</code></p>',
+      );
+    });
+  });
+
+  test('a note already holding a private-use character still keeps its '
+      'inline code', () {
+    // The fold's inline-code slot is made of private-use characters; one in
+    // the note used to switch the protection off, so `&lt;` gained an `&amp;`
+    // on every save.
+    for (final stored in [
+      '<p> x <code>&lt;b&gt;</code></p>',
+      '<p> <code>a &amp; b</code> 0</p>',
+    ]) {
+      final once = cycle(stored);
+      expect(once, stored);
+      expect(cycle(once), once);
+    }
+  });
+
+  test('a tag with a valueless attribute inside a <pre> is dropped, its '
+      'text kept', () {
+    expect(
+      cycle('<pre><span nowrap>x</span></pre>'),
+      '<pre><code>x</code></pre>',
+    );
+    expect(
+      cycle('<pre><code><span class=hl nowrap>a</span><br>b</code></pre>'),
+      '<pre><code>a<br>b</code></pre>',
+    );
+    // Prose with a lone bracket in it is still text.
+    expect(
+      cycle('<pre>a &lt; b <i data-x="1 > 0" hidden>c</i></pre>'),
+      '<pre><code>a &lt; b c</code></pre>',
+    );
+  });
+
   group('open-and-save keeps the format menu blocks', () {
     // Stability alone would pass for a block that degrades once and then
     // holds, which is exactly what `<pre>` used to do: the editor's own
