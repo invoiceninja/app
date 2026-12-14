@@ -3852,5 +3852,21 @@
   "receipt_save_to_keep": "Save to keep these values.",
   "receipt_on_receipt_date": "On receipt: :date",
   "receipt_offer_date": "The date this expense holds is kept; the receipt's is usually the one for tax.",
-  "receipt_already_read": "Already read"
+  "receipt_already_read": "Already read",
+  "possible_duplicate": "Possible duplicate",
+  "expense_may_be_duplicate": "This may be a duplicate",
+  "expense_came_in_by_email": "Came in by email.",
+  "expense_duplicate_same_file": "The same file as :number.",
+  "expense_duplicate_same_day": "Same vendor and amount as :number, on the same day.",
+  "expense_duplicate_one_day": "Same vendor and amount as :number, 1 day apart.",
+  "expense_duplicate_days": "Same vendor and amount as :number, :count days apart.",
+  "expense_duplicate_open": "Open :number",
+  "expense_move_receipt_to": "Move receipt to :number",
+  "expense_keep_both": "Keep both",
+  "expense_move_needs_connection": "Moving a receipt needs a connection.",
+  "expense_move_receipt_title": "Move the receipt to :number?",
+  "expense_move_receipt_message": ":file is added to :number, then this expense, :current, is deleted. A deleted expense can be restored from the Deleted filter.",
+  "expense_move_receipts_message": ":count files are added to :number, then this expense, :current, is deleted. A deleted expense can be restored from the Deleted filter.",
+  "expense_move_and_delete": "Move and delete",
+  "expense_receipt_moved": "Receipt moved to :number"
 }

@@ -26,6 +26,7 @@ Future<bool> showConfirmActionDialog(
   String? message,
   String? subject,
   bool destructive = false,
+  String? confirmLabel,
 }) async {
   final confirmed = await showDialog<bool>(
     context: context,
@@ -84,7 +85,9 @@ Future<bool> showConfirmActionDialog(
             variant: destructive
                 ? DialogActionVariant.destructive
                 : DialogActionVariant.primary,
-            label: title,
+            // The title restates the action, unless the title is a question
+            // and the button needs its own verb ([confirmLabel]).
+            label: confirmLabel ?? title,
             // Never focused, never advertised — see the Cancel comment above.
             autofocus: false,
             showEnterHint: false,

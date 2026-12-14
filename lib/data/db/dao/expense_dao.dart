@@ -471,11 +471,12 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
               ),
         if (ids.isNotEmpty) e.id.isIn(ids),
         // The name as `jsonEncode` writes it inside the documents array; the
-        // size is compared in Dart.
+        // size is compared in Dart. The documents column first: an upload
+        // writes there, not into the payload.
         for (final name in fileNames)
           if (name.isNotEmpty)
             FunctionCallExpression<int>('instr', [
-              e.payload,
+              coalesce([e.documents, e.payload]),
               Variable.withString('"name":${jsonEncode(name)}'),
             ]).isBiggerThanValue(0),
       ];
@@ -490,6 +491,53 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
       ])
       ..limit(limit);
     return q.get();
+  }
+
+  /// [duplicateCandidates] for many expenses in one read — the list's
+  /// "Possible duplicate" flags (`docs/expense-duplicates.md`): each vendor's
+  /// expenses dated within one of its [vendorWindows] (inclusive ISO date
+  /// ranges), and any whose documents hold one of [fileNames]. Not deleted.
+  ///
+  /// The terms are OR-ed as a balanced tree: a long page makes hundreds of
+  /// them, and a left-deep chain past 1000 is more than SQLite will parse.
+  Future<List<ExpenseRow>> duplicateCandidatesForMany({
+    required String companyId,
+    Map<String, List<(Date, Date)>> vendorWindows = const {},
+    Set<String> fileNames = const {},
+    int limit = 2000,
+  }) {
+    final q = select(expenses);
+    q.where((e) {
+      final any = <Expression<bool>>[
+        for (final entry in vendorWindows.entries)
+          if (entry.key.isNotEmpty)
+            for (final (from, to) in entry.value)
+              e.vendorId.equals(entry.key) &
+                  e.date.isBetweenValues(from.toIso(), to.toIso()),
+        for (final name in fileNames)
+          if (name.isNotEmpty)
+            FunctionCallExpression<int>('instr', [
+              coalesce([e.documents, e.payload]),
+              Variable.withString('"name":${jsonEncode(name)}'),
+            ]).isBiggerThanValue(0),
+      ];
+      if (any.isEmpty) return const Constant(false);
+      return e.companyId.equals(companyId) &
+          e.isDeleted.equals(false) &
+          _anyOf(any);
+    });
+    q
+      ..orderBy([
+        (e) => OrderingTerm(expression: e.date, mode: OrderingMode.desc),
+      ])
+      ..limit(limit);
+    return q.get();
+  }
+
+  static Expression<bool> _anyOf(List<Expression<bool>> terms) {
+    if (terms.length == 1) return terms.single;
+    final mid = terms.length ~/ 2;
+    return _anyOf(terms.sublist(0, mid)) | _anyOf(terms.sublist(mid));
   }
 
   /// Cheap streams used by cross-entity navigation (vendor/client/project

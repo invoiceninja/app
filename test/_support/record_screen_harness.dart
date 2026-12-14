@@ -182,6 +182,7 @@ void recordScreenTest(
   Size size = const Size(480, 2000),
   Future<void> Function(WidgetTester tester, RecordScreen screen)? beforeSettle,
   TargetPlatformVariant? variant,
+  String plan = 'pro',
 }) {
   testWidgets(description, variant: variant ?? const DefaultTestVariant(), (
     tester,
@@ -198,6 +199,7 @@ void recordScreenTest(
         closeStreamsSynchronously: true,
         httpClient: httpClient,
         online: online,
+        plan: plan,
       );
       await seedUsd(fixture.services, companyId: company.id);
       await seed(fixture.services);

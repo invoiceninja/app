@@ -29,6 +29,7 @@ import 'package:admin/ui/features/expenses/view_models/expense_detail_view_model
 import 'package:admin/ui/features/expenses/widgets/detail/expense_detail_header.dart';
 import 'package:admin/ui/features/expenses/widgets/detail/expense_detail_profile.dart';
 import 'package:admin/ui/features/expenses/widgets/detail/expense_detail_standing.dart';
+import 'package:admin/ui/features/expenses/widgets/detail/expense_duplicate_banner.dart';
 import 'package:admin/ui/features/expenses/widgets/detail/expense_linked_names.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_actions.dart';
 import 'package:admin/utils/formatting.dart';
@@ -119,15 +120,32 @@ class _ExpenseDetailScreenState extends State<ExpenseDetailScreen>
       // A deleted expense is read-only until restored.
       isReadOnly: (e) => e.isDeleted,
       onRefresh: _record.refresh,
-      bannerForItem: (context, e) => recordStateBanner<ExpenseAction>(
-        context,
-        items: ExpenseActions.itemsFor(context, e, (a) => _dispatch(e, a)),
-        restoreKind: ExpenseAction.restore,
-        entityId: e.id,
-        isDeleted: e.isDeleted,
-        archivedAt: e.archivedAt,
-        formatter: formatter,
-      ),
+      bannerForItem: (context, e) {
+        final state = recordStateBanner<ExpenseAction>(
+          context,
+          items: ExpenseActions.itemsFor(context, e, (a) => _dispatch(e, a)),
+          restoreKind: ExpenseAction.restore,
+          entityId: e.id,
+          isDeleted: e.isDeleted,
+          archivedAt: e.archivedAt,
+          formatter: formatter,
+        );
+        // A deleted expense is past deciding whether it is a duplicate.
+        if (e.isDeleted) return state;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ?state,
+            ExpenseDuplicateBanner(
+              key: ValueKey('expense-duplicate-${e.id}'),
+              expense: e,
+              companyId: _companyId,
+              formatter: formatter,
+            ),
+          ],
+        );
+      },
       bodyBuilder: (context, e) => _body(context, e),
     );
   }

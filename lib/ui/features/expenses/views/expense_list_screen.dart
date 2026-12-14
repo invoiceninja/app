@@ -96,6 +96,13 @@ class ExpenseListScreen extends StatelessWidget {
         clientId: clientId,
         vendorId: vendorId,
         projectId: projectId,
+        duplicatesKept: services.expenseDuplicatesKept,
+        companyCurrencyId: () =>
+            services.company
+                .peek(companyId: companyId, id: companyId)
+                ?.settings
+                .currencyId ??
+            '',
       ),
       sortOptions: (context) => [
         SortOption(id: ExpenseFieldIds.date, label: context.tr('date')),
@@ -130,6 +137,7 @@ class ExpenseListScreen extends StatelessWidget {
           selecting: options.selecting,
           selected: vm.isSelected(expense.id) || isUrlSelected,
           urlSelected: isUrlSelected,
+          possibleDuplicate: vm.possibleDuplicates.containsKey(expense.id),
           onTap: options.selecting
               ? () => vm.toggleSelected(expense.id)
               : isUrlSelected

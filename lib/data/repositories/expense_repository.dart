@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' show Value, BooleanExpressionOperators;
@@ -24,9 +25,11 @@ import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/sync/mutation.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/value/money.dart';
 import 'package:admin/data/models/value/parsing.dart';
 import 'package:admin/domain/bulk_update_columns.dart';
+import 'package:admin/utils/document_preview.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 
 /// Source of truth for Expense data. The UI watches Drift via [watchPage]
@@ -206,6 +209,96 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       fingerprintOwners: owners,
       dismissed: dismissed,
     );
+  }
+
+  /// For each of [expenses] (a list's loaded rows, or one record), the older
+  /// stored expense it most likely duplicates (`olderDuplicateOf`), keyed by
+  /// its id; an expense with none is absent. One store read for the whole
+  /// batch (`ExpenseDao.duplicateCandidatesForMany`), so a list flags every
+  /// row without a query per row. [dismissedFor] gives the ids the user kept
+  /// both with, per expense.
+  Future<Map<String, DuplicateMatch>> olderDuplicates({
+    required String companyId,
+    required List<Expense> expenses,
+    required String companyCurrencyId,
+    Set<String> Function(String expenseId)? dismissedFor,
+  }) async {
+    final probes = expenses.where(canHaveDuplicate).toList();
+    if (probes.isEmpty) return const {};
+    // Each vendor's dates, each widened by the window, overlapping ones
+    // merged: a page of one vendor's daily expenses is one range, not fifty.
+    final dates = <String, List<Date>>{};
+    final fileNames = <String>{};
+    for (final e in probes) {
+      if (canMatchDetails(e)) {
+        (dates[e.vendorId] ??= []).add(e.date!);
+      }
+      for (final f in fileProbesOf(e)) {
+        if (f.size > 0 && f.name.isNotEmpty) fileNames.add(f.name);
+      }
+    }
+    final windows = <String, List<(Date, Date)>>{};
+    for (final MapEntry(key: vendorId, value: list) in dates.entries) {
+      list.sort();
+      final merged = <(Date, Date)>[];
+      for (final d in list) {
+        final from = d.addDays(-kDuplicateDayWindow);
+        final to = d.addDays(kDuplicateDayWindow);
+        if (merged.isNotEmpty && from.compareTo(merged.last.$2) <= 0) {
+          merged.last = (merged.last.$1, to);
+        } else {
+          merged.add((from, to));
+        }
+      }
+      windows[vendorId] = merged;
+    }
+    final rows = await db.expenseDao.duplicateCandidatesForMany(
+      companyId: companyId,
+      vendorWindows: windows,
+      fileNames: fileNames,
+    );
+    final others = rows.map(_fromRow).toList(growable: false);
+    return {
+      for (final e in probes)
+        if (olderDuplicateOf(
+              e: e,
+              others: others,
+              companyCurrencyId: companyCurrencyId,
+              dismissed: dismissedFor?.call(e.id) ?? const {},
+            )
+            case final m?)
+          e.id: m,
+    };
+  }
+
+  /// "Move receipt" on a duplicate (`docs/expense-duplicates.md`): fetches
+  /// each of [from]'s receipts with [download], then queues them as uploads
+  /// to [toId] and [from]'s delete behind them, in one transaction. Nothing
+  /// is queued unless every file arrived, so a failed fetch leaves both
+  /// expenses as they were. The delete is the ordinary one: password-gated
+  /// at the drain, and restorable. Returns the files it queued.
+  Future<List<BytesUploadSource>> moveReceiptsAndDelete({
+    required String companyId,
+    required Expense from,
+    required String toId,
+    required Future<Uint8List> Function(String documentId) download,
+  }) async {
+    final files = <BytesUploadSource>[];
+    for (final d in receiptDocumentsOf(from)) {
+      final bytes = await download(d.id);
+      // The server streams before it reads the file, so one missing from
+      // storage arrives as an empty 200.
+      if (bytes.isEmpty) throw EmptyDocumentException(d.name);
+      files.add(BytesUploadSource(bytes, documentFileName(d.name, d.type)));
+    }
+    if (files.isEmpty) return files;
+    await db.transaction(() async {
+      for (final f in files) {
+        await uploadDocument(companyId: companyId, entityId: toId, source: f);
+      }
+      await delete(companyId: companyId, id: from.id);
+    });
+    return files;
   }
 
   /// The category of the last expense recorded for [vendorId] (null for none).
@@ -833,4 +926,13 @@ Expense expenseWithBulkUpdate(
     default:
       throw ArgumentError('Unsupported expense bulk_update column: $column');
   }
+}
+
+/// A document whose download came back empty: the server had no file to send.
+class EmptyDocumentException implements Exception {
+  const EmptyDocumentException(this.name);
+  final String name;
+
+  @override
+  String toString() => 'EmptyDocumentException($name)';
 }

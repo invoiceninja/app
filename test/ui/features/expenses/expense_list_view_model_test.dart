@@ -1,4 +1,5 @@
 import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
@@ -8,6 +9,7 @@ import 'package:admin/data/repositories/user_settings_repository.dart';
 import 'package:admin/data/services/expenses_api.dart';
 import 'package:admin/data/db/dao/expense_dao.dart';
 import 'package:admin/domain/entity_state.dart';
+import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_list_view_model.dart';
 
 /// First coverage for `ExpenseListViewModel`. Mirrors
@@ -115,6 +117,58 @@ void main() {
 
       expect(vm.initialError, isNull);
       expect(vm.items.map((e) => e.id), ['e1']);
+    });
+  });
+
+  group('possible duplicates', () {
+    ExpenseApi twin(String id, int createdAt, {String date = '2026-12-12'}) =>
+        ExpenseApi(
+          id: id,
+          number: id,
+          vendorId: 'v1',
+          amount: '59.99',
+          date: date,
+          createdAt: createdAt,
+          updatedAt: 100,
+        );
+
+    test('flags the newer of two alike expenses only, and drops the flag '
+        'once the pair is kept', () async {
+      api.pages[1] = [
+        twin('old', 1700000000),
+        twin('new', 1700500000, date: '2026-12-14'),
+        // Same vendor and amount, but a week away: not a match.
+        twin('far', 1700900000, date: '2026-12-21'),
+      ];
+      final kept = ValueNotifier<String>('');
+      addTearDown(kept.dispose);
+      final vm = ExpenseListViewModel(
+        repo: repo,
+        navStateDao: db.navStateDao,
+        userSettings: UserSettingsRepository(db: db),
+        companyId: 'co',
+        searchDebounce: const Duration(milliseconds: 1),
+        persistDebounce: const Duration(milliseconds: 1),
+        duplicatesKept: kept,
+        companyCurrencyId: () => '1',
+      );
+      addTearDown(vm.dispose);
+      await settle();
+      expect(vm.items, hasLength(3));
+      expect(vm.possibleDuplicates.keys, ['new']);
+      expect(vm.possibleDuplicates['new']!.expense.id, 'old');
+
+      kept.value = recordKeptBoth(kept.value, 'co', 'new', 'old');
+      await settle();
+      expect(vm.possibleDuplicates, isEmpty);
+    });
+
+    test('no flags without the kept-pairs preference', () async {
+      api.pages[1] = [twin('old', 1700000000), twin('new', 1700500000)];
+      final vm = vmFor();
+      await settle();
+      expect(vm.items, hasLength(2));
+      expect(vm.possibleDuplicates, isEmpty);
     });
   });
 

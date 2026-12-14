@@ -13,6 +13,7 @@ import 'package:admin/ui/core/widgets/leading_select_slot.dart';
 import 'package:admin/ui/core/widgets/vendor_name_label.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_status_pill.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_actions.dart';
+import 'package:admin/ui/features/expenses/widgets/possible_duplicate_chip.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 
 /// Cached locale-only fallback for the narrow-tile amount when no
@@ -41,6 +42,7 @@ class ExpenseListTile extends StatefulWidget {
     this.urlSelected = false,
     this.selecting = false,
     this.hideBottomDivider = false,
+    this.possibleDuplicate = false,
   });
 
   final Expense expense;
@@ -67,6 +69,11 @@ class ExpenseListTile extends StatefulWidget {
   /// directly above the selected one). Computed by the list scaffold and
   /// passed straight to [SelectableListRow.hideBottomDivider].
   final bool hideBottomDivider;
+
+  /// The row looks like an older expense on the device
+  /// (`ExpenseListViewModel.possibleDuplicates`): shows
+  /// [PossibleDuplicateChip].
+  final bool possibleDuplicate;
 
   @override
   State<ExpenseListTile> createState() => _ExpenseListTileState();
@@ -124,7 +131,17 @@ class _ExpenseListTileState extends State<ExpenseListTile> {
           ),
           const SizedBox(width: kColCellGap),
         ],
-        const SizedBox(width: kColWPillSlot),
+        // The end slot, reserved whether or not it holds the chip, so the
+        // row's columns line up with their headers.
+        SizedBox(
+          width: kColWPillSlot,
+          child: w.possibleDuplicate
+              ? const Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: PossibleDuplicateChip(maxLines: 2),
+                )
+              : null,
+        ),
       ],
     );
   }
@@ -183,15 +200,26 @@ class _ExpenseListTileState extends State<ExpenseListTile> {
           overflow: TextOverflow.ellipsis,
           style: const TextStyle(fontWeight: FontWeight.w600),
         ),
-        if (e.vendorId.isNotEmpty) ...[
+        if (e.vendorId.isNotEmpty || widget.possibleDuplicate) ...[
           const SizedBox(height: 2),
-          VendorNameLabel(
-            vendorId: e.vendorId,
-            style: TextStyle(
-              color: tokens.ink2,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
+          Row(
+            children: [
+              if (e.vendorId.isNotEmpty)
+                Flexible(
+                  child: VendorNameLabel(
+                    vendorId: e.vendorId,
+                    style: TextStyle(
+                      color: tokens.ink2,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              if (e.vendorId.isNotEmpty && widget.possibleDuplicate)
+                Text(' · ', style: TextStyle(color: tokens.ink3, fontSize: 12)),
+              if (widget.possibleDuplicate)
+                const Flexible(child: PossibleDuplicateChip()),
+            ],
           ),
         ],
       ],

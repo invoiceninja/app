@@ -61,4 +61,52 @@ On a new expense it lasts as long as the form. For a saved expense (one the mail
 it is a pair in `DevicePrefKeys.expenseDuplicatesKept` (`recordKeptBoth`), so another device
 may ask again; a synced "reviewed" flag needs the server (release 3).
 
-Tests: `duplicate_expenses_test.dart`, `expense_repository_test.dart` § possible duplicates.
+## A saved expense is flagged only as the newer of a pair, worked out once per list of rows
+
+Mostly for what the expense mailbox brings in: a receipt the user already entered arrives again
+as its own expense. The same rule as a new expense (`findDuplicateExpenses`), with the saved
+expense's own documents as its files, over the expenses that came before it
+(`olderDuplicateOf`, `isOlderExpense`: created earlier, the id breaking a tie, a `tmp_` or
+unstamped record the newest). So of two alike expenses only the newer is flagged, and the older
+never points back at it.
+
+- **The list.** `ExpenseListViewModel.possibleDuplicates` is recomputed when the loaded rows
+  change (a new list instance; Drift re-emits on any write, and identical rows are dropped by
+  `listEquals` first) or the kept pairs change. One store read covers every row
+  (`ExpenseRepository.olderDuplicates` → `ExpenseDao.duplicateCandidatesForMany`): each vendor's
+  dates widened by the window and merged into ranges, OR-ed with the rows' file names, the terms
+  built as a balanced tree because a left-deep chain of a few hundred passes SQLite's depth
+  limit. The rows are never queried one by one, and a row draws a flag it is handed
+  (`ExpenseListTile.possibleDuplicate`, `PossibleDuplicateChip`): on the second line on a phone,
+  in the end slot (wrapping to two lines) on the wide table.
+- **The record screen.** `ExpenseDuplicateBanner`, under the state banner in
+  `bannerForItem`, asks the same method for its one expense, so the banner and the chip never
+  disagree. Not on a deleted expense.
+- **Came in by email** is said only when the expense holds the email body the mailbox attaches
+  (`E-Mail.html`, `InboundMailEngine::processHtmlBodyToDocument`): nothing else on the record
+  says where it came from.
+
+## The mailbox's email body is never a match and never moved
+
+Every expense made from one email carries the same `E-Mail.html`, so two receipts in one email
+would match each other by name and size. `receiptDocumentsOf` leaves it out of the file probes and
+out of Move.
+
+## Move receipt queues the files to the older expense, then this one's delete, and needs a connection
+
+Move fetches each receipt (`DocumentsApi.download`), then in one transaction queues an upload of
+each to the other expense (`BytesUploadSource`, the ordinary `documentUpload` row) and this
+expense's ordinary delete behind them (`ExpenseRepository.moveReceiptsAndDelete`). Nothing is
+queued unless every file arrived (an empty body is a missing file), so a failed fetch changes
+nothing. The delete keeps its password gate at the drain, and is restorable from the Deleted
+filter, with its files still on it: a failed upload loses nothing. The moved files' fingerprints
+are recorded against the other expense, and the screen goes to it: this one is deleted.
+
+- **Online only**: the bytes have to be fetched. Offline the button is disabled and a line says why.
+- **Not offered** when this expense is invoiced or linked to a bank transaction (deleting it would
+  undo either), has no receipt, or either expense is unsynced, and only where the user may edit
+  both and attach documents. A confirm dialog names the file and both expenses first.
+
+Tests: `duplicate_expenses_test.dart`, `expense_repository_test.dart` § possible duplicates and
+§ saved duplicates, `expense_list_view_model_test.dart` § possible duplicates,
+`expense_duplicate_banner_test.dart`.

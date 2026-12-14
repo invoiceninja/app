@@ -217,4 +217,98 @@ void main() {
       expect(keptBothWith('[]', 'co', 'a'), isEmpty);
     });
   });
+
+  group('saved expenses', () {
+    const mailBody = Document(id: 'm', name: 'E-Mail.html', size: 900);
+    const receipt = Document(id: 'r', name: 'Invoice_88412.pdf', size: 4200);
+    final older = exp(
+      'e425',
+      docs: const [receipt],
+    ).copyWith(createdAt: DateTime.utc(2026, 12, 12));
+    final newer = exp(
+      'e431',
+      date: const Date(2026, 12, 14),
+      docs: const [receipt, mailBody],
+    ).copyWith(createdAt: DateTime.utc(2026, 12, 14));
+
+    test('the newer one is flagged, never the older', () {
+      final others = [older, newer];
+      final m = olderDuplicateOf(
+        e: newer,
+        others: others,
+        companyCurrencyId: '1',
+      );
+      expect(m?.expense.id, 'e425');
+      expect(m?.reason, DuplicateReason.sameFile);
+      expect(
+        olderDuplicateOf(e: older, others: others, companyCurrencyId: '1'),
+        isNull,
+      );
+    });
+
+    test('a pair kept is not flagged again', () {
+      expect(
+        olderDuplicateOf(
+          e: newer,
+          others: [older],
+          companyCurrencyId: '1',
+          dismissed: keptBothWith(
+            recordKeptBoth('', 'co', 'e425', 'e431'),
+            'co',
+            'e431',
+          ),
+        ),
+        isNull,
+      );
+    });
+
+    test('an unsynced record is the newest; a tie goes by id', () {
+      final local = newer.copyWith(id: 'tmp_1', createdAt: DateTime.utc(2020));
+      expect(isOlderExpense(older, local), isTrue);
+      expect(isOlderExpense(local, older), isFalse);
+      final twin = older.copyWith(id: 'e426');
+      expect(isOlderExpense(older, twin), isTrue);
+      expect(isOlderExpense(twin, older), isFalse);
+    });
+
+    test('the mailbox email body is never a match, nor a receipt', () {
+      final a = exp(
+        'a',
+        vendor: 'x',
+        docs: const [mailBody],
+      ).copyWith(createdAt: DateTime.utc(2026));
+      final b = exp(
+        'b',
+        vendor: 'y',
+        docs: const [mailBody],
+      ).copyWith(createdAt: DateTime.utc(2027));
+      expect(
+        olderDuplicateOf(e: b, others: [a], companyCurrencyId: '1'),
+        isNull,
+      );
+      expect(cameInByEmail(b), isTrue);
+      expect(cameInByEmail(older), isFalse);
+      expect(receiptDocumentsOf(newer).map((x) => x.name), [
+        'Invoice_88412.pdf',
+      ]);
+    });
+
+    test('Move receipt is not offered on an invoiced, bank-linked, unsynced '
+        'or receipt-less expense', () {
+      expect(moveReceiptOffered(newer, older), isTrue);
+      expect(
+        moveReceiptOffered(newer.copyWith(invoiceId: 'i1'), older),
+        isFalse,
+      );
+      expect(
+        moveReceiptOffered(newer.copyWith(transactionId: 't1'), older),
+        isFalse,
+      );
+      expect(moveReceiptOffered(newer.copyWith(id: 'tmp_x'), older), isFalse);
+      expect(
+        moveReceiptOffered(newer.copyWith(documents: const [mailBody]), older),
+        isFalse,
+      );
+    });
+  });
 }

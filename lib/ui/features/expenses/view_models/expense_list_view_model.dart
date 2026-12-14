@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
 import 'package:admin/data/db/dao/expense_dao.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
@@ -5,6 +9,7 @@ import 'package:admin/domain/columns/column_definition.dart';
 import 'package:admin/domain/columns/expense_columns.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/core/list/standard_crud_bulk_actions.dart';
 import 'package:admin/ui/features/bulk_update/bulk_update_dialog.dart';
@@ -24,9 +29,26 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
     this.clientId,
     this.vendorId,
     this.projectId,
-  });
+    this.duplicatesKept,
+    String Function()? companyCurrencyId,
+  }) : _companyCurrencyId = companyCurrencyId {
+    // The "Possible duplicate" flags follow the loaded rows and the pairs the
+    // user kept: off without the preference (a test, an embedded host that
+    // never shows them).
+    if (duplicatesKept != null) {
+      addListener(_onRowsMaybeChanged);
+      duplicatesKept!.addListener(_recomputeDuplicates);
+    }
+  }
 
   final ExpenseRepository repo;
+
+  /// `Services.expenseDuplicatesKept`: the pairs kept though they looked
+  /// alike (`recordKeptBoth`). Null turns the duplicate flags off.
+  final ValueListenable<String>? duplicatesKept;
+
+  /// The company's currency, for an expense with none of its own.
+  final String Function()? _companyCurrencyId;
 
   /// When non-null, scopes the watch + fetch to one client.
   final String? clientId;
@@ -37,6 +59,67 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
   /// When non-null, scopes the watch + fetch to one project. Used by the
   /// embedded list inside `ProjectDetailScreen`'s Expenses tab.
   final String? projectId;
+
+  /// The older expense each loaded row most likely duplicates
+  /// (`ExpenseRepository.olderDuplicates`): the row's "Possible duplicate"
+  /// chip. Worked out once per distinct list of rows, in one store read for
+  /// all of them, never per row as it is drawn.
+  Map<String, DuplicateMatch> get possibleDuplicates => _duplicates;
+  Map<String, DuplicateMatch> _duplicates = const {};
+
+  /// The rows [_duplicates] was last worked out for.
+  List<Expense>? _duplicatesFor;
+  int _duplicatesRun = 0;
+
+  void _onRowsMaybeChanged() {
+    if (identical(items, _duplicatesFor)) return;
+    _recomputeDuplicates();
+  }
+
+  void _recomputeDuplicates() {
+    final kept = duplicatesKept;
+    if (kept == null || isDisposed) return;
+    final rows = items;
+    _duplicatesFor = rows;
+    final run = ++_duplicatesRun;
+    final keptJson = kept.value;
+    unawaited(
+      repo
+          .olderDuplicates(
+            companyId: companyId,
+            expenses: rows,
+            companyCurrencyId: _companyCurrencyId?.call() ?? '',
+            dismissedFor: (id) => keptBothWith(keptJson, companyId, id),
+          )
+          .then((next) {
+            if (isDisposed || run != _duplicatesRun) return;
+            if (_sameMatches(next, _duplicates)) return;
+            _duplicates = next;
+            notifyListeners();
+          })
+          .catchError((Object _) {
+            // A flag is a hint: a failed read leaves the last one standing.
+          }),
+    );
+  }
+
+  static bool _sameMatches(
+    Map<String, DuplicateMatch> a,
+    Map<String, DuplicateMatch> b,
+  ) {
+    if (a.length != b.length) return false;
+    for (final MapEntry(:key, :value) in a.entries) {
+      final o = b[key];
+      if (o == null || o.expense != value.expense) return false;
+    }
+    return true;
+  }
+
+  @override
+  void dispose() {
+    duplicatesKept?.removeListener(_recomputeDuplicates);
+    super.dispose();
+  }
 
   @override
   Set<String> get lockedFilterKeyIds => {

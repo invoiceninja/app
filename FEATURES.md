@@ -670,6 +670,7 @@ the honest default.
 | Expense — mileage calculator (distance or odometer readings × rate fills the amount and a line of the notes; the rate and unit are remembered per company and sync) | ❌ | ❌ | ✅ | | invoiceninja#2053, #4809 |
 | Expense — several receipts attached to a new expense become an expense each, entered one after another | ❌ | ❌ | ✅ | | invoiceninja#2505 |
 | Expense — New Expense asks when it may be a duplicate (the same receipt file, or the same vendor and amount within 3 days): Keep both, Open it, or Attach to it; never blocks Save | — | — | ✅ | | `docs/expense-duplicates.md` |
+| Expense — a saved expense that looks like an older one (mostly mailbox-made) is marked Possible duplicate on the list, and its record offers Open, Move receipt (to the older one, then delete this one; online) and Keep both | — | — | ✅ | | `docs/expense-duplicates.md` |
 | Expense — a new expense takes the category of the vendor's last one, until the user picks another | ❌ | ❌ | ✅ | | invoiceninja#2140 |
 | Expense — bulk change category (works offline; a category is required, as on the server) | ✅ | ❌ | ✅ | | Beta feedback; one `bulk_categorize` outbox row per expense (docs/bulk-actions.md) |
 | Expense — link to vendor | ✅ | ✅ | ✅ | ✅ | |

@@ -1,5 +1,7 @@
+import 'dart:typed_data';
+
 import 'package:decimal/decimal.dart';
-import 'package:drift/drift.dart' show Value;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -338,6 +340,139 @@ void main() {
         ),
         unorderedEquals(['byname', 'landed']),
       );
+    });
+  });
+
+  group('saved duplicates', () {
+    const co = 'co';
+    late AppDatabase db;
+    late ExpenseRepository repo;
+    setUp(() {
+      db = AppDatabase(NativeDatabase.memory());
+      repo = ExpenseRepository(db: db, api: _FakeExpensesApi());
+    });
+    tearDown(() => db.close());
+
+    Future<void> saved(
+      String id, {
+      required int createdAt,
+      String vendorId = 'v1',
+      String amount = '59.99',
+      String date = '2026-12-12',
+      List<DocumentApi>? documents,
+    }) => repo.applyRefreshDelta(
+      companyId: co,
+      bundle: [
+        ExpenseApi(
+          id: id,
+          number: id,
+          vendorId: vendorId,
+          amount: amount,
+          date: date,
+          documents: documents,
+          createdAt: createdAt,
+          updatedAt: 1700000000,
+        ),
+      ],
+    );
+
+    Future<List<Expense>> all(List<String> ids) async => [
+      for (final id in ids) (await repo.watch(companyId: co, id: id).first)!,
+    ];
+
+    test('one read flags each newer expense with its older match', () async {
+      await saved('old', createdAt: 1700000000);
+      await saved('new', createdAt: 1700500000, date: '2026-12-14');
+      // A mailbox expense with no vendor or amount: matched by its file.
+      await saved(
+        'scan',
+        createdAt: 1600000000,
+        vendorId: 'x',
+        amount: '0',
+        date: '2025-01-01',
+        documents: const [DocumentApi(id: 'd1', name: 'r.pdf', size: 42)],
+      );
+      await saved(
+        'mail',
+        createdAt: 1700900000,
+        vendorId: '',
+        amount: '0',
+        date: '2026-12-15',
+        documents: const [
+          DocumentApi(id: 'd2', name: 'r.pdf', size: 42),
+          DocumentApi(id: 'd3', name: 'E-Mail.html', size: 9),
+        ],
+      );
+      final found = await repo.olderDuplicates(
+        companyId: co,
+        expenses: await all(['old', 'new', 'scan', 'mail']),
+        companyCurrencyId: '1',
+      );
+      expect(found.map((k, v) => MapEntry(k, v.expense.id)), {
+        'new': 'old',
+        'mail': 'scan',
+      });
+
+      final kept = recordKeptBoth('', co, 'old', 'new');
+      final after = await repo.olderDuplicates(
+        companyId: co,
+        expenses: await all(['old', 'new']),
+        companyCurrencyId: '1',
+        dismissedFor: (id) => keptBothWith(kept, co, id),
+      );
+      expect(after, isEmpty);
+    });
+
+    test('Move receipt queues the upload to the other expense, then this '
+        "one's delete", () async {
+      await saved('old', createdAt: 1700000000);
+      await saved(
+        'new',
+        createdAt: 1700500000,
+        documents: const [
+          DocumentApi(id: 'd1', name: 'Invoice_88412.pdf', type: 'pdf'),
+          DocumentApi(id: 'd2', name: 'E-Mail.html', type: 'html'),
+        ],
+      );
+      final asked = <String>[];
+      final files = await repo.moveReceiptsAndDelete(
+        companyId: co,
+        from: (await all(['new'])).single,
+        toId: 'old',
+        download: (id) async {
+          asked.add(id);
+          return Uint8List.fromList([1, 2, 3]);
+        },
+      );
+      // The receipt, not the mailbox's copy of the email.
+      expect(asked, ['d1']);
+      expect(files.single.fileName, 'Invoice_88412.pdf');
+      final rows = await (db.select(
+        db.outbox,
+      )..orderBy([(r) => OrderingTerm(expression: r.id)])).get();
+      expect(
+        [for (final r in rows) '${r.mutationKind} ${r.entityId}'],
+        ['document_upload old', 'delete new'],
+      );
+      expect(rows.last.requiresPassword, isTrue);
+    });
+
+    test('a failed download queues nothing', () async {
+      await saved(
+        'new',
+        createdAt: 1700500000,
+        documents: const [DocumentApi(id: 'd1', name: 'a.pdf', type: 'pdf')],
+      );
+      await expectLater(
+        repo.moveReceiptsAndDelete(
+          companyId: co,
+          from: (await all(['new'])).single,
+          toId: 'old',
+          download: (_) async => Uint8List(0),
+        ),
+        throwsA(isA<EmptyDocumentException>()),
+      );
+      expect(await db.select(db.outbox).get(), isEmpty);
     });
   });
 

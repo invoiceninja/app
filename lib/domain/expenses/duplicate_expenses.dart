@@ -178,6 +178,83 @@ int _moreLikelyFirst(DuplicateMatch a, DuplicateMatch b) {
   return b.expense.createdAt.compareTo(a.expense.createdAt);
 }
 
+/// The name the server gives the email body it keeps with an expense the
+/// expense mailbox made (`InboundMailEngine::processHtmlBodyToDocument`).
+/// Nothing else on an expense says it came in by email.
+const String kMailboxBodyDocumentName = 'E-Mail.html';
+
+/// Whether [e] holds the email body the expense mailbox attaches to every
+/// expense it makes: the only sign the app can read that it came in by email.
+bool cameInByEmail(Expense e) =>
+    e.documents.any((d) => d.name == kMailboxBodyDocumentName);
+
+/// [e]'s files other than the mailbox's email body. Two expenses made from
+/// one email each carry the same body, so it is never a reason to match, and
+/// it is not the receipt a user moves.
+List<Document> receiptDocumentsOf(Expense e) => [
+  for (final d in e.documents)
+    if (d.name != kMailboxBodyDocumentName) d,
+];
+
+/// A saved expense's own files, as the duplicate check sees them.
+List<DuplicateFileProbe> fileProbesOf(Expense e) => [
+  for (final d in receiptDocumentsOf(e))
+    DuplicateFileProbe(name: d.name, size: d.size),
+];
+
+/// Whether [other] came before [e]: created earlier, the id breaking a tie.
+/// A record not yet stamped by the server (a `tmp_` id, or no creation time)
+/// is the newest there is. The flag on a pair goes on the newer one only.
+bool isOlderExpense(Expense other, Expense e) {
+  int stamp(Expense x) =>
+      x.id.startsWith('tmp_') || x.createdAt.millisecondsSinceEpoch <= 0
+      ? 1 << 62
+      : x.createdAt.millisecondsSinceEpoch;
+  final a = stamp(other);
+  final b = stamp(e);
+  if (a != b) return a < b;
+  return other.id.compareTo(e.id) < 0;
+}
+
+/// The older saved expense [e] most likely duplicates, or null: the rule of
+/// [findDuplicateExpenses] over [others] that came before it
+/// ([isOlderExpense]), its files being its own documents. [dismissed] holds
+/// the ids the user kept both with.
+DuplicateMatch? olderDuplicateOf({
+  required Expense e,
+  required Iterable<Expense> others,
+  required String companyCurrencyId,
+  Set<String> dismissed = const {},
+}) {
+  if (e.isDeleted) return null;
+  final matches = findDuplicateExpenses(
+    candidate: e,
+    others: others.where((o) => isOlderExpense(o, e)),
+    companyCurrencyId: companyCurrencyId,
+    files: fileProbesOf(e),
+    dismissed: dismissed,
+  );
+  return matches.isEmpty ? null : matches.first;
+}
+
+/// Whether [e] could have an older duplicate at all: it has the details the
+/// details rule needs, or a file to compare.
+bool canHaveDuplicate(Expense e) =>
+    !e.isDeleted &&
+    (canMatchDetails(e) || fileProbesOf(e).any((f) => f.size > 0));
+
+/// Whether "Move receipt" is offered on [e], a duplicate of [other]: [e] has
+/// a receipt to move, both are on the server, and [e] is neither invoiced nor
+/// linked to a bank transaction (deleting it would undo either).
+bool moveReceiptOffered(Expense e, Expense other) =>
+    receiptDocumentsOf(e).isNotEmpty &&
+    !e.id.startsWith('tmp_') &&
+    !other.id.startsWith('tmp_') &&
+    e.invoiceId.isEmpty &&
+    e.transactionId.isEmpty &&
+    !e.isDeleted &&
+    !other.isDeleted;
+
 /// The most fingerprints, and kept-both pairs, remembered per company.
 const int kDuplicateMemoryCap = 500;
 
