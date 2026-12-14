@@ -113,6 +113,22 @@ void main() {
       expect(lines[0].notes, isNot(equals(lines[1].notes)));
     });
 
+    test('a day with a stray second is no 0.000 line; the hours still add '
+        'up', () {
+      final start = _noon(3);
+      final task = _task(
+        't',
+        entries: [_entry(_noon(2), 2), '[$start,${start + 1},"",true]'],
+      );
+      final lines = tasksToLineItems(
+        [task],
+        company: _company(),
+        now: _now,
+        grouping: TaskLineGrouping.perDay,
+      );
+      expect(lines.map((l) => l.quantity), [Decimal.parse('2')]);
+    });
+
     test('dates the line even with no company to print it', () {
       final lines = tasksToLineItems(
         [

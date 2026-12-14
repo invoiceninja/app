@@ -37,6 +37,25 @@ final ValueNotifier<AwayPeriod?> pendingAway = ValueNotifier(null);
 /// timer's chip calls it.
 void Function()? askAboutAway;
 
+/// What happens to a stretch away: asked about now, kept until a timer can
+/// take the answer, or dropped once no timer that ran through it is left.
+enum AwayStep { ask, wait, drop }
+
+/// [running] as the panel lists it. A timer the user can stop that ran
+/// through the stretch keeps it; one that is open in its edit form (whose
+/// draft would undo the answer at Save) or in another company makes it wait.
+@visibleForTesting
+AwayStep awayStepFor(AwayPeriod away, List<PanelTimer> running) {
+  final through = [
+    for (final t in running)
+      if (t.since.isBefore(away.from) && t.canStop) t,
+  ];
+  if (through.isEmpty) return AwayStep.drop;
+  return through.any((t) => t.activeCompany && !t.inForm)
+      ? AwayStep.ask
+      : AwayStep.wait;
+}
+
 /// Notices time away while one of the user's own timers runs, on the
 /// desktop, and asks what to do with it (docs/idle-detection.md). Mounted
 /// once, around the shell.
@@ -72,6 +91,10 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   ];
 
   void _publish() => pendingAway.value = _queue.current;
+
+  /// A stretch waits for a timer to take its answer (its form closed, its
+  /// company opened): asked about then.
+  bool _waiting = false;
 
   bool get _enabled => Env.isDesktop;
 
@@ -113,6 +136,21 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
       _queue.clear();
       _publish();
     }
+    final waiting = _queue.current;
+    if (_waiting && waiting != null) {
+      switch (awayStepFor(waiting, _panel.running)) {
+        case AwayStep.ask
+            when WidgetsBinding.instance.lifecycleState ==
+                AppLifecycleState.resumed:
+          _waiting = false;
+          unawaited(_ask());
+        case AwayStep.drop:
+          _waiting = false;
+          _queue.answered(waiting);
+          _publish();
+        case _:
+      }
+    }
     if (running == (_ticker != null)) return;
     _ticker?.cancel();
     _ticker = running
@@ -135,12 +173,17 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
     }
     final away = _tracker.sample(DateTime.now(), idle);
     if (away == null || !mounted) return;
-    if (_answerable(away).isEmpty) return;
+    // Kept even when no timer can take the answer yet (open in its form, in
+    // another company): asked about once one can, never kept on its own.
+    final step = awayStepFor(away, _panel.running);
+    if (step == AwayStep.drop) return;
     _queue.add(away);
     _publish();
     final resumed =
         WidgetsBinding.instance.lifecycleState == AppLifecycleState.resumed;
-    if (resumed) {
+    if (step == AwayStep.wait) {
+      _waiting = true;
+    } else if (resumed) {
       unawaited(_ask());
     } else {
       _notify(pendingAway.value!);
@@ -169,12 +212,19 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   Future<void> _ask() async {
     final away = _queue.current;
     if (away == null || _asking || !mounted) return;
-    final timers = _answerable(away);
-    if (timers.isEmpty) {
-      _queue.answered(away);
-      _publish();
-      return;
+    switch (awayStepFor(away, _panel.running)) {
+      case AwayStep.drop:
+        _queue.answered(away);
+        _publish();
+        if (_queue.current != null) unawaited(_ask());
+        return;
+      case AwayStep.wait:
+        _waiting = true;
+        return;
+      case AwayStep.ask:
+        break;
     }
+    final timers = _answerable(away);
     _asking = true;
     try {
       final decision = await showDialog<IdleDecision>(

@@ -18,10 +18,15 @@ import '../shell/_shell_test_helpers.dart';
 /// so the keystroke that ended the time away can't answer it.
 final _since = DateTime.utc(2026, 3, 9, 13);
 
-PanelTimer _timer() => PanelTimer(
+PanelTimer _timer({
+  bool activeCompany = true,
+  bool inForm = false,
+  bool canStop = true,
+}) => PanelTimer(
   companyId: 'co1',
   companyName: 'Co',
-  activeCompany: true,
+  activeCompany: activeCompany,
+  inForm: inForm,
   task: Task(
     id: 't1',
     number: '1',
@@ -45,10 +50,32 @@ PanelTimer _timer() => PanelTimer(
   ),
   since: _since,
   workedBefore: Duration.zero,
-  canStop: true,
+  canStop: canStop,
 );
 
 void main() {
+  group('awayStepFor', () {
+    final away = AwayPeriod(
+      from: _since.add(const Duration(hours: 1)),
+      to: _since.add(const Duration(hours: 2)),
+    );
+    test('a timer open in its form, or in another company, keeps the '
+        'stretch for later rather than leaving it billed unasked', () {
+      expect(awayStepFor(away, [_timer(inForm: true)]), AwayStep.wait);
+      expect(awayStepFor(away, [_timer(activeCompany: false)]), AwayStep.wait);
+      expect(awayStepFor(away, [_timer()]), AwayStep.ask);
+    });
+    test('dropped once no timer that ran through it is left', () {
+      expect(awayStepFor(away, const []), AwayStep.drop);
+      expect(awayStepFor(away, [_timer(canStop: false)]), AwayStep.drop);
+      final later = AwayPeriod(
+        from: _since.subtract(const Duration(hours: 1)),
+        to: _since,
+      );
+      expect(awayStepFor(later, [_timer()]), AwayStep.drop);
+    });
+  });
+
   Future<IdleDecision?> Function() pump(WidgetTester tester, AwayPeriod away) {
     IdleDecision? result;
     var done = false;

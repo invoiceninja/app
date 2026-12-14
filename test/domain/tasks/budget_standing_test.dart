@@ -1,6 +1,10 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/api/project_api_model.dart';
+import 'package:admin/data/models/api/task_api_model.dart';
+import 'package:admin/data/models/domain/project.dart';
+import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
 
 BudgetFigure _hours(double used, double budget) =>
@@ -107,6 +111,24 @@ void main() {
         expect(words.budget, '0.60');
       },
     );
+
+    test('a view\'s tasks go over the loaded ones: an archived task it '
+        'doesn\'t hold still counts, as the server counts it; a task moved '
+        'to another project stops counting', () {
+      Task task(String id, {String project = 'p1', String log = '[]'}) =>
+          Task.fromApi(TaskApi(id: id, projectId: project, timeLog: log));
+      final loaded = ProjectBudgetInputs(
+        project: Project.fromApi(ProjectApi(id: 'p1', budgetedHours: 10)),
+        tasks: [task('archived'), task('a'), task('moved')],
+      );
+      final held = loaded.withTasks([
+        task('a', log: '[[1000,4600,"",true]]'),
+        task('moved', project: 'p2'),
+        task('elsewhere', project: 'p2'),
+      ]);
+      expect(held.tasks.map((t) => t.id), ['archived', 'a']);
+      expect(held.tasks.last.timeLog, hasLength(1));
+    });
 
     test('a project\'s server hours drop the bookings it counts and its '
         'rounding', () {

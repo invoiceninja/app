@@ -65,10 +65,6 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
     super.dispose();
   }
 
-  List<int> get _thresholds => BudgetAlertPrefs.decode(
-    _services.devicePrefs.read(DevicePrefKeys.budgetAlerts),
-  ).active;
-
   void _onSession() {
     final companyId = _services.auth.session.value?.currentCompanyId;
     if (companyId == _companyId) return;
@@ -191,7 +187,12 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
 
   void _announce(List<BudgetCheck> checks, {bool fromTimers = false}) {
     if (checks.isEmpty || !mounted) return;
-    final thresholds = _thresholds;
+    // Recorded while switched off too, quietly: switching alerts back on
+    // must not announce a crossing made while they were off, days late.
+    final prefs = BudgetAlertPrefs.decode(
+      _services.devicePrefs.read(DevicePrefKeys.budgetAlerts),
+    );
+    final thresholds = prefs.thresholds;
     if (thresholds.isEmpty) return;
     final before = _services.devicePrefs.read(
       DevicePrefKeys.budgetAlertsAnnounced,
@@ -212,6 +213,7 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
         ),
       );
     }
+    if (prefs.active.isEmpty) return;
     for (final alert in alerts) {
       _show(alert, fromTimers: fromTimers);
     }

@@ -10,6 +10,7 @@ import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/task_repository.dart';
@@ -79,12 +80,28 @@ class _FakeRepo implements TaskRepository {
   Object? noSuchMethod(Invocation i) => throw UnimplementedError();
 }
 
+/// A store whose writes wait until [release]: a disk that takes its time.
+class _SlowPrefs extends DevicePrefsStore {
+  _SlowPrefs() : super(null);
+  final _gate = Completer<void>();
+  void release() => _gate.complete();
+
+  @override
+  Future<void> write<T extends Object>(PrefKey<T> key, T? value) async {
+    await _gate.future;
+    return super.write(key, value);
+  }
+}
+
 void main() {
   Future<(TaskWeeklyViewModel, _FakeRepo)> pump(
     WidgetTester tester,
-    List<Task> tasks,
-  ) async {
-    tester.view.physicalSize = const Size(1400, 900);
+    List<Task> tasks, {
+    Size size = const Size(1400, 900),
+    Future<void> Function(TaskWeeklyViewModel vm)? before,
+    DevicePrefsStore? prefs,
+  }) async {
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final controller = StreamController<List<Task>>();
@@ -92,13 +109,14 @@ void main() {
     final repo = _FakeRepo(controller);
     final vm = TaskWeeklyViewModel(
       repo: repo,
-      prefs: DevicePrefsStore(null),
+      prefs: prefs ?? DevicePrefsStore(null),
       companyId: 'co',
       firstDayOfWeek: 1,
       focus: Date(2026, 6, 10),
       now: () => DateTime(2026, 6, 10, 20),
     );
     addTearDown(vm.dispose);
+    await before?.call(vm);
     controller.add(tasks);
     await tester.pumpWidget(
       MaterialApp(
@@ -179,5 +197,43 @@ void main() {
     expect(find.text('2h left'), findsOneWidget);
     expect(find.text('1h over'), findsOneWidget);
     expect(find.byKey(const ValueKey('weekly_budget_c')), findsNothing);
+  });
+
+  testWidgets('on a phone the empty week\'s Copy last week and Templates '
+      'wrap rather than overflow', (tester) async {
+    await pump(
+      tester,
+      [
+        _t('a', 'Design', log: [_e(1, 9, 2)]),
+      ],
+      size: const Size(360, 800),
+      before: (vm) => vm.saveTemplate('Retainers', ['a']),
+    );
+    expect(find.byKey(const Key('weekly_templates_menu')), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a double click on Save template saves one template', (
+    tester,
+  ) async {
+    final prefs = _SlowPrefs();
+    final (vm, _) = await pump(tester, [
+      _t('a', 'Design', log: [_e(8, 9, 1)]),
+    ], prefs: prefs);
+    unawaited(
+      showSaveWeeklyTemplateDialog(tester.element(find.byType(WeeklyGrid)), vm),
+    );
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('weekly_template_name')),
+      'Retainers',
+    );
+    await tester.pump();
+    final save = find.widgetWithText(FilledButton, 'Save');
+    await tester.tap(save);
+    await tester.tap(save, warnIfMissed: false);
+    prefs.release();
+    await tester.pumpAndSettle();
+    expect(vm.templates, hasLength(1));
   });
 }

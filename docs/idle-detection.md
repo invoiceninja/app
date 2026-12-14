@@ -30,6 +30,7 @@ Automatic timesheets will add to this channel: it is the app's one place for rea
 - Only timers that ran through it count: a timer started during the time away (on another device, say) is left out.
 - **Stretches merge only when they touch** (`AwayPeriod.touches`: back for two minutes at most in between). One after work in between waits its turn in `AwayQueue` and is asked about next. Merging across the work would let one answer (Stop at, the default past two hours) delete it. After an answer only the part that came later stays.
 - **Only timers the panel's own Stop could change are asked about:** the user's own, in the open company, `canStop`, and not open in their edit form, whose draft would undo the answer at Save.
+- **A stretch no timer can take yet waits, it is never dropped (`awayStepFor`):** when the only timer that ran through it is open in its form or in another company, the chip keeps it, and the prompt opens once the form closes or the company opens. It used to be dropped, which left a lunch hour billed with the form left open. It goes only when no timer it could apply to is left.
 - **A stopped ticker forgets its last sample** (`IdleTracker.stop`), so a timer started hours later isn't greeted with a sleep. A sample gap past the threshold (and at least a minute) is a sleep, whether or not input had stopped first.
 
 ## The prompt: four answers in one order

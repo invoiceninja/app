@@ -113,7 +113,11 @@ String taskInvoiceNotes(
       project.name.trim().isNotEmpty) {
     // `.project-header` is styled by every stock design; an `<h2>` from `##`
     // is styled by none. See the note above the function.
-    buffer.write('<div class="project-header">${project.name.trim()}</div>\n');
+    buffer.write(
+      '<div class="project-header">'
+      '${const HtmlEscape(HtmlEscapeMode.element).convert(project.name.trim())}'
+      '</div>\n',
+    );
   }
 
   buffer.write(task.description);

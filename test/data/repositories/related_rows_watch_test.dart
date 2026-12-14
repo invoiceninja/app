@@ -132,4 +132,44 @@ void main() {
         .first;
     expect(counted.map((t) => t.id), unorderedEquals(['t_active', 't_none']));
   });
+
+  test('a project\'s budget reads its archived tasks too, as the server\'s '
+      'project hours do; deleted ones stay out', () async {
+    final s = await seeded();
+    for (final (id, archivedAt, isDeleted) in [
+      ('t_open', 0, false),
+      ('t_archived', 1710000000, false),
+      ('t_deleted', 1710000000, true),
+    ]) {
+      await s.tasks.applyUpdateResponse(
+        companyId: 'co1',
+        serverResponse: TaskApi(
+          id: id,
+          projectId: 'p1',
+          description: id,
+          timeLog: '[]',
+          archivedAt: archivedAt,
+          isDeleted: isDeleted,
+          updatedAt: 1710000000,
+          createdAt: 1700000000,
+        ),
+      );
+    }
+    Future<List<String>> ids({bool includeArchived = false}) async => [
+      for (final t
+          in await s.tasks
+              .watchForProject(
+                companyId: 'co1',
+                projectId: 'p1',
+                includeArchived: includeArchived,
+              )
+              .first)
+        t.id,
+    ];
+    expect(await ids(), ['t_open']);
+    expect(
+      await ids(includeArchived: true),
+      unorderedEquals(['t_open', 't_archived']),
+    );
+  });
 }

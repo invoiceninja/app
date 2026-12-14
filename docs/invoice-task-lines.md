@@ -24,12 +24,12 @@ Expenses have the same limit (`expense_id`), so expense grouping (Release 2) has
   - Each line is the task's own line, built from that day's entries. The company's date log is switched on for these lines, so every line prints its date; with no company, a time-details block carries it.
   - A booking is no day's work.
   - A task with no billable worked time stays one line, billed on its estimate, after the days.
-  - The days' hours add up to exactly what the task bills as one line (the money can differ by a cent a day, since the server rounds each line). Each day is rounded to three decimals, so the last day takes the difference.
+  - The days' hours add up to exactly what the task bills as one line (the money can differ by a cent a day, since the server rounds each line). Each day is rounded to three decimals, so the last day takes the difference. A day whose time rounds to no hours (a stray second) is no line, rather than a 0.000 line at 0.00.
 - **Grouped by project / by person:** one line per task, gathered into runs; the first line of each run is headed (`<div class="project-header">`, the class every stock design styles).
   - By project, the heading is the project, or "No project", and it shows even when the company's project setting is off.
   - By person, the heading is the task's assignee, else its creator, else "Unassigned"; someone the user list doesn't name (removed, or not loaded) is "Unknown user", never filed under the person before.
   - By project, a task whose project couldn't be loaded gets no heading (it is not "No project"), and the project is not repeated in the item column. A time entry records no user, so the task is the finest grain.
-  - A heading is HTML-escaped, since it may be anyone's name.
+  - A heading is HTML-escaped, since it may be anyone's name, and so is One per task's project header ("R&D <EU>" used to lose "<EU>").
 - With any choice but By project, the project moves to the item column whenever the company shows the project at all. Another heading has taken the project header's place.
 
 ## Where the choice is made, and remembered

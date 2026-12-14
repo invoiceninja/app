@@ -80,10 +80,9 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
     if (inputs == null) return null;
     return inputs.withTasks([
       for (final t in _tasksById.values)
-        if (t.projectId == projectId)
-          _optimisticLog[t.id] == null
-              ? t
-              : t.copyWith(timeLog: _optimisticLog[t.id]!),
+        _optimisticLog[t.id] == null
+            ? t
+            : t.copyWith(timeLog: _optimisticLog[t.id]!),
     ]);
   }
 

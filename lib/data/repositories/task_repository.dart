@@ -354,11 +354,13 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
   /// Active, non-deleted tasks for a single project. Backs the "Tasks"
   /// card on the Project detail screen.
   ///
-  /// [activeClientsOnly]: see `TaskDao.watchForProject`.
+  /// [activeClientsOnly]: see `TaskDao.watchForProject`. [includeArchived]
+  /// adds the archived tasks (not deleted), as the server's project hours do.
   Stream<List<Task>> watchForProject({
     required String companyId,
     required String projectId,
     bool activeClientsOnly = false,
+    bool includeArchived = false,
   }) {
     if (projectId.isEmpty) {
       return Stream<List<Task>>.value(const <Task>[]);
@@ -368,6 +370,7 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
           companyId: companyId,
           projectId: projectId,
           activeClientsOnly: activeClientsOnly,
+          includeArchived: includeArchived,
         )
         .map((rows) => rows.map(_fromRow).toList(growable: false));
   }

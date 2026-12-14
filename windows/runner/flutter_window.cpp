@@ -243,6 +243,7 @@ void FlutterWindow::OnDestroy() {
   // Tear the channels down before the engine/messenger they borrow from.
   window_channel_ = nullptr;
   theme_channel_ = nullptr;
+  activity_channel_ = nullptr;
   spell_checker_ = nullptr;
   // Joins its worker, so nothing is posted to this window after it's gone.
   receipt_ocr_ = nullptr;

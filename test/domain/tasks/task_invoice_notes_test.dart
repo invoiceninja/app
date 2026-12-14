@@ -286,6 +286,19 @@ void main() {
       expect(on, contains('Wireframes'));
     });
 
+    test('a project name is written as text: "R&D <EU>" prints whole', () {
+      final notes = taskInvoiceNotes(
+        _task(description: 'Design work', timeLog: _oneHour),
+        company: _company(project: true),
+        project: _project(name: 'R&D <EU>'),
+        includeProjectHeader: true,
+      );
+      expect(
+        notes,
+        '<div class="project-header">R&amp;D &lt;EU&gt;</div>\nDesign work',
+      );
+    });
+
     test('header and time details combine, header first', () {
       final notes = taskInvoiceNotes(
         _task(description: 'Design work', timeLog: _oneHour),

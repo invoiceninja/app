@@ -7,6 +7,8 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/ui/features/tasks/widgets/budget_alert_host.dart';
 
 import '../shell/_shell_test_helpers.dart';
@@ -67,6 +69,40 @@ void main() {
     expect(toasts.single.detail, '10m over 1h');
 
     await tester.runAsync(() => seed(80, 3));
+    await settle();
+    expect(fixture.services.toasts.toasts, hasLength(1));
+
+    // Switched off, a second task goes over; switched back on, a later save
+    // of it is not announced as news.
+    Future<void> alerts({required bool on}) =>
+        fixture.services.devicePrefs.write(
+          DevicePrefKeys.budgetAlerts,
+          BudgetAlertPrefs(enabled: on).encode(),
+        );
+    Future<void> seed2(int minutes, int updated) => fixture.db.taskDao.upsert(
+      TasksCompanion.insert(
+        id: 't2',
+        companyId: 'co1',
+        updatedAt: updated,
+        description: const Value('Copy'),
+        payload: jsonEncode({
+          'id': 't2',
+          'description': 'Copy',
+          'estimated_duration': 3600,
+          'updated_at': updated,
+          'time_log': jsonEncode([
+            [start, start + minutes * 60, '', true],
+          ]),
+        }),
+      ),
+    );
+    await tester.runAsync(() => seed2(30, 4));
+    await settle();
+    await tester.runAsync(() => alerts(on: false));
+    await tester.runAsync(() => seed2(70, 5));
+    await settle();
+    await tester.runAsync(() => alerts(on: true));
+    await tester.runAsync(() => seed2(75, 6));
     await settle();
     expect(fixture.services.toasts.toasts, hasLength(1));
     await tester.pumpWidget(const SizedBox.shrink());

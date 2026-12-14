@@ -17,7 +17,12 @@ Future<ProjectBudgetInputs?> loadProjectBudget(
   final probe = ProjectBudgetInputs(project: project, tasks: const []);
   if (!probe.hasBudget) return null;
   final tasks = await services.tasks
-      .watchForProject(companyId: companyId, projectId: projectId)
+      .watchForProject(
+        companyId: companyId,
+        projectId: projectId,
+        // The server counts archived tasks' time in the project's hours.
+        includeArchived: true,
+      )
       .first;
   final company = await services.company.get(companyId);
   final client = project.clientId.isEmpty

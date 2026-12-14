@@ -743,6 +743,7 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
     required String companyId,
     required String projectId,
     bool activeClientsOnly = false,
+    bool includeArchived = false,
   }) {
     final q = select(tasks)
       ..where(
@@ -750,7 +751,7 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
             t.companyId.equals(companyId) &
             t.projectId.equals(projectId) &
             t.isDeleted.equals(false) &
-            t.archivedAt.isNull() &
+            (includeArchived ? const Constant(true) : t.archivedAt.isNull()) &
             (activeClientsOnly
                 ? clientActiveFilter(clientId: t.clientId, companyId: companyId)
                 : const Constant(true)),

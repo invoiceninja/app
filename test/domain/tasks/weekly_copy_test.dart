@@ -283,6 +283,24 @@ void main() {
     expect(plan.rows.single.copied, const Duration(hours: 2));
   });
 
+  test('a copy made early in the day copies today only up to now: later '
+      'hours would be bookings, which hide them and block Start', () {
+    final plan = planCopyLastWeek(
+      tasks: [
+        _task('t', [_e(2, 7, 60), _e(2, 8, 60), _e(2, 13, 240)]),
+      ],
+      weekStart: _thisWeek,
+      // Monday the 9th, 08:30.
+      now: DateTime(2026, 3, 9, 8, 30),
+      withHours: true,
+    );
+    expect(_localTimes(plan.newLogs['t']!).where((t) => t.startsWith('9 ')), [
+      '9 7:00-9 8:00',
+      '9 8:00-9 8:30',
+    ]);
+    expect(plan.rows.single.copied, const Duration(minutes: 90));
+  });
+
   test('kept rows are each company\'s own', () {
     final rows = WeeklyAddedRows()
       ..add('a', _thisWeek, ['x'])

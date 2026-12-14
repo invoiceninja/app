@@ -513,7 +513,12 @@ List<_TaskSlice> _daySlices(Task task, DateTime now) {
   }
   final slices = <_TaskSlice>[
     for (final MapEntry(key: day, value: entries) in byDay.entries)
-      if (task.copyWith(timeLog: entries).billableDuration(now) > Duration.zero)
+      // A day whose time rounds to no hours (a stray second) is no line: it
+      // would print 0.000 at 0.00; the task's last day keeps its total.
+      if (_hours(
+            task.copyWith(timeLog: entries).billableDuration(now).inSeconds,
+          ) >
+          Decimal.zero)
         _TaskSlice(task.copyWith(timeLog: entries), day),
   ];
   return slices.isEmpty ? [_TaskSlice(task, null)] : slices;

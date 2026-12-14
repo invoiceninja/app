@@ -394,15 +394,25 @@ class ProjectBudgetInputs {
   /// The client's currency, for writing the money figure.
   String get currencyId => client?.currencyId ?? '';
 
-  /// The same inputs over [tasks] instead (a screen that already holds the
-  /// project's tasks, live).
-  ProjectBudgetInputs withTasks(List<Task> tasks) => ProjectBudgetInputs(
-    project: project,
-    tasks: tasks,
-    client: client,
-    group: group,
-    company: company,
-  );
+  /// The same inputs with [held] as a view holds them (edits included),
+  /// over the loaded tasks: a held task counts only while it is on this
+  /// project, and a loaded one the view doesn't hold (archived, which the
+  /// server counts too) still counts.
+  ProjectBudgetInputs withTasks(Iterable<Task> held) {
+    final byId = {for (final t in held) t.id: t};
+    return ProjectBudgetInputs(
+      project: project,
+      tasks: [
+        for (final t in tasks)
+          if (!byId.containsKey(t.id)) t,
+        for (final t in byId.values)
+          if (t.projectId == project.id) t,
+      ],
+      client: client,
+      group: group,
+      company: company,
+    );
+  }
 
   /// The same inputs with [task] as it is now, for a draft (the task form)
   /// or a timer that has moved on since the load.

@@ -182,10 +182,14 @@ WeekCopyPlan planCopyLastWeek({
           l.minute,
           l.second,
         ).toUtc();
+        // Today's time still to come would be a booking too (and more than
+        // one blocks Start): copied up to now only.
+        if (!start.isBefore(now)) continue;
+        final stop = start.add(worked);
         added.add(
           TimeEntry(
             start: start,
-            stop: start.add(worked),
+            stop: stop.isAfter(now) ? now.toUtc() : stop,
             description: e.description,
             billable: e.billable,
           ),

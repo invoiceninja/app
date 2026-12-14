@@ -163,8 +163,12 @@ class WeeklyHeaderMenus extends StatelessWidget {
         children: [Text(label), const Icon(Icons.arrow_drop_down, size: 20)],
       ),
     );
-    return Row(
-      mainAxisSize: MainAxisSize.min,
+    // A Wrap: on a phone's empty week the two don't fit side by side.
+    return Wrap(
+      alignment: WrapAlignment.center,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: InSpacing.md(context),
+      runSpacing: InSpacing.sm,
       children: [
         BackDismissibleMenuAnchor(
           consumeOutsideTap: true,
@@ -181,8 +185,7 @@ class WeeklyHeaderMenus extends StatelessWidget {
             controller,
           ),
         ),
-        if (showTemplates) ...[
-          SizedBox(width: InSpacing.md(context)),
+        if (showTemplates)
           BackDismissibleMenuAnchor(
             consumeOutsideTap: true,
             menuChildren: _templateItems(context, vm),
@@ -193,7 +196,6 @@ class WeeklyHeaderMenus extends StatelessWidget {
               controller,
             ),
           ),
-        ],
       ],
     );
   }
@@ -473,6 +475,9 @@ class _SaveTemplateDialogState extends State<_SaveTemplateDialog> {
 
   bool get _canSave => _name.text.trim().isNotEmpty && _picked.isNotEmpty;
 
+  /// A second Enter or click while the first save writes saves nothing.
+  bool _saving = false;
+
   @override
   void dispose() {
     _name.dispose();
@@ -480,7 +485,8 @@ class _SaveTemplateDialogState extends State<_SaveTemplateDialog> {
   }
 
   Future<void> _save() async {
-    if (!_canSave) return;
+    if (!_canSave || _saving) return;
+    _saving = true;
     final saved = context.tr('template_saved');
     await widget.vm.saveTemplate(_name.text, [
       for (final t in widget.rows)
