@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/ui/core/widgets/picker_catalog.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/core/widgets/watch_builder.dart';
 
@@ -53,7 +54,29 @@ class EntityPickerField<T extends Object> extends StatefulWidget {
     this.onCreateRequested,
     this.createLabelKey,
     this.autofocus = false,
+    this.loadPage,
+    this.searchRemote,
+    this.catalogKey,
   });
+
+  /// What [loadPage] fills, when it is wider than [cacheKey]: a client-scoped
+  /// project list loads the company's whole catalogue once, not once per
+  /// client. Defaults to [cacheKey].
+  final Object? catalogKey;
+
+  /// Loads page [page] of the whole catalogue into the device's store, ignoring
+  /// the sync cursor, and says whether more pages remain (the repository's
+  /// `ensurePageLoaded(page:, ignoreCursor: true)`). The first focus fills the
+  /// rest of the catalogue in, once per session ([PickerCatalog]), so the
+  /// list shows every record and not only what has been browsed. Null for a
+  /// list that is always whole on the device (statuses, the user roster).
+  final Future<bool> Function(int page)? loadPage;
+
+  /// Server search for a typed query: fetch what matches into the store, then
+  /// return the matching records. Debounced here; what it finds joins the
+  /// local matches ([SearchableDropdownField.searchItems]). It reaches what
+  /// [loadPage]'s cap leaves out, and what hasn't loaded yet.
+  final Future<List<T>> Function(String query)? searchRemote;
 
   /// See [SearchableDropdownField.autofocus].
   final bool autofocus;
@@ -123,6 +146,35 @@ class _EntityPickerFieldState<T extends Object>
     extends State<EntityPickerField<T>> {
   StreamSubscription<T?>? _selectedWatch;
 
+  static const Duration _searchDebounce = Duration(milliseconds: 280);
+  int _searchSeq = 0;
+  final ValueNotifier<bool> _searching = ValueNotifier<bool>(false);
+
+  void _fillCatalog() {
+    final load = widget.loadPage;
+    if (load == null) return;
+    unawaited(
+      PickerCatalog.loadAll((T, widget.catalogKey ?? widget.cacheKey), load),
+    );
+  }
+
+  /// [EntityPickerField.searchRemote], debounced: a keystroke that a newer one
+  /// overtakes returns nothing (`RawAutocomplete` drops stale answers anyway),
+  /// so typing a name costs one request, not one per letter.
+  Future<List<T>> _search(String query) async {
+    final seq = ++_searchSeq;
+    await Future<void>.delayed(_searchDebounce);
+    if (!mounted || seq != _searchSeq) return const [];
+    _searching.value = true;
+    try {
+      return await widget.searchRemote!(query);
+    } catch (_) {
+      return const [];
+    } finally {
+      if (mounted && seq == _searchSeq) _searching.value = false;
+    }
+  }
+
   /// The entity [EntityPickerField.selectedId] names, resolved independently of
   /// the visible list. Sticky by design — see [_watchSelected].
   T? _resolved;
@@ -148,6 +200,7 @@ class _EntityPickerFieldState<T extends Object>
   @override
   void dispose() {
     _selectedWatch?.cancel();
+    _searching.dispose();
     super.dispose();
   }
 
@@ -283,10 +336,16 @@ class _EntityPickerFieldState<T extends Object>
           // for that window says the true thing.
           emptyHintKey: waiting ? null : widget.emptyHintKey,
           hintText: widget.hintText,
-          idleResults: widget.idleResults ?? 20,
+          // Every record on the device, not a first few: the popover's list is
+          // lazy, and a cap of 20 read as "A to part way through B" (forum,
+          // 2026-12-14). A filter may still pass a smaller number.
+          idleResults: widget.idleResults ?? options.length,
           optionLeadingBuilder: widget.optionLeadingBuilder,
           footerBuilder: widget.footerBuilder,
           autofocus: widget.autofocus,
+          onFocused: widget.loadPage == null ? null : _fillCatalog,
+          searchItems: widget.searchRemote == null ? null : _search,
+          searching: widget.searchRemote == null ? null : _searching,
           onCreateRequested: waiting || widget.onCreateRequested == null
               ? null
               : _create,

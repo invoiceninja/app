@@ -11,6 +11,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/session_permissions.dart';
 import 'package:admin/ui/core/widgets/escape_observer.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
+import 'package:admin/ui/core/widgets/picker_catalog.dart';
 import 'package:admin/ui/core/widgets/picker_dismissal.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_edit_field_decoration.dart';
 
@@ -124,7 +125,6 @@ class _ClientCreate implements _ClientOption {
 
 class _ClientPickerFieldState extends State<ClientPickerField> {
   static const double _optionExtent = 40.0;
-  static const int _idleResults = 20;
   static const int _maxResults = 50;
   static const Duration _searchDebounce = Duration(milliseconds: 280);
 
@@ -301,11 +301,35 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
 
   void _onFocusChange() {
     _optionsVisible = false;
-    if (_focusNode.hasFocus) return;
+    if (_focusNode.hasFocus) {
+      _fillCatalog();
+      return;
+    }
     if (_suppressBlurSnap) return;
     // Snap back to the committed client so half-typed text can't linger in a
     // field whose value is an id.
     _syncTextIfIdle();
+  }
+
+  /// The device holds only the clients that have been browsed, so the list an
+  /// untouched field offers stopped part way through the alphabet (forum,
+  /// 2026-12-14). The first focus fills the rest in, once per session
+  /// ([PickerCatalog]); a typed query still searches the server for anything
+  /// past its cap.
+  void _fillCatalog() {
+    if (!widget.enabled) return;
+    final clients = context.read<Services>().clients;
+    final companyId = widget.companyId;
+    unawaited(
+      PickerCatalog.loadAll(
+        (Client, companyId),
+        (page) => clients.ensurePageLoaded(
+          companyId: companyId,
+          page: page,
+          ignoreCursor: true,
+        ),
+      ),
+    );
   }
 
   /// Local rows for [query], narrowed by the SAME query the server fetch uses.
@@ -317,7 +341,9 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
       .watchPage(
         companyId: widget.companyId,
         search: query.isEmpty ? null : query,
-        loadedPages: 1,
+        // An untouched field offers every client on the device (the list is
+        // lazy); a typed query reads the newest page of matches.
+        loadedPages: query.isEmpty ? 100 : 1,
       )
       .first;
 
@@ -410,8 +436,9 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
         _scheduleWarmFetch(query);
       }
 
-      final limit = query.isEmpty ? _idleResults : _maxResults;
-      final visible = rows.take(limit).toList();
+      final visible = query.isEmpty
+          ? rows.toList()
+          : rows.take(_maxResults).toList();
       // Hoist the committed client to row 0 of the IDLE list, so it stays
       // visible in a long list AND — the load-bearing half — so the default
       // highlight is the value the field already holds. Without it, Enter or

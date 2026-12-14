@@ -76,6 +76,7 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
     this.createLabelKey,
     this.clearable = true,
     this.autofocus = false,
+    this.onFocused,
   });
 
   /// Resolved (already-translated) field label.
@@ -197,6 +198,12 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
   /// Takes focus once it is first laid out, opening its options: for a field
   /// that appears because the user asked for it (the weekly sheet's Add row).
   final bool autofocus;
+
+  /// Called each time the field gains focus: the moment a host whose [items]
+  /// is a window of its catalogue can start filling the rest in
+  /// (`EntityPickerField.loadPage`, invoiceninja/app forum: a vendor list cut
+  /// off at B).
+  final VoidCallback? onFocused;
 
   @override
   State<SearchableDropdownField<T>> createState() =>
@@ -381,6 +388,7 @@ class _SearchableDropdownFieldState<T extends Object>
     // carried into a fresh focus would make the first tap close a popover that
     // isn't there. Don't tidy it under the `hasFocus` guard.
     _optionsVisible = false;
+    if (_focusNode.hasFocus) widget.onFocused?.call();
     // On blur, snap the visible text back to the committed item's name —
     // otherwise the user could leave half-typed garbage in the field that
     // doesn't reflect any committed id.

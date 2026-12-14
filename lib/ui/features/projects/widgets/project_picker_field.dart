@@ -58,6 +58,31 @@ class ProjectPickerField extends StatelessWidget {
               clientId: clientId,
             ),
       watchById: (id) => services.projects.watch(companyId: companyId, id: id),
+      // The device holds only the projects that have been browsed: fill the
+      // company's catalogue in on first focus (once, whatever the client),
+      // and search the server as the user types, keeping the client's own.
+      catalogKey: companyId,
+      loadPage: (page) => services.projects.ensurePageLoaded(
+        companyId: companyId,
+        page: page,
+        ignoreCursor: true,
+      ),
+      searchRemote: (query) async {
+        await services.projects.ensurePageLoaded(
+          companyId: companyId,
+          page: 1,
+          search: query,
+        );
+        final found = await services.projects
+            .watchPage(companyId: companyId, search: query)
+            .first;
+        return clientId.isEmpty
+            ? found
+            : [
+                for (final p in found)
+                  if (p.clientId == clientId) p,
+              ];
+      },
       displayString: (p) => p.name.isEmpty ? p.id : p.name,
       idOf: (p) => p.id,
       emptyHintKey: 'no_records_found',

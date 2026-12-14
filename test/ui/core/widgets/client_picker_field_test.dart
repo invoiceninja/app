@@ -15,6 +15,7 @@ import 'package:admin/data/models/domain/contact.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/client_repository.dart';
 import 'package:admin/ui/core/widgets/client_picker_field.dart';
+import 'package:admin/ui/core/widgets/picker_catalog.dart';
 
 import '../../../_localization_helper.dart';
 
@@ -247,6 +248,7 @@ AuthSession _session({
 );
 
 void main() {
+  setUp(PickerCatalog.reset);
   late _FakeClientRepo repo;
   late _FakeServices services;
 
@@ -969,5 +971,30 @@ void main() {
         reason: 'blurring is not a selection — it must not re-fire onSelected',
       );
     });
+  });
+
+  // Forum, 2026-12-14: an expense's Client list stopped part way through B.
+  // An untouched field offered the first 20 clients of one page; now it offers
+  // every client on the device, and the first focus fills the rest in.
+  testWidgets('an untouched field offers every client, and fills the rest in', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      rows: [
+        for (var i = 0; i < 30; i++)
+          _client('c$i', name: 'Client ${i.toString().padLeft(2, '0')}'),
+      ],
+    );
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Client 29'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    expect(find.text('Client 29'), findsOneWidget);
+    // The catalogue's pages, with no search, as the field took focus.
+    expect(repo.fetches, contains(null));
   });
 }

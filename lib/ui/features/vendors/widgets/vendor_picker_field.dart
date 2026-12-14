@@ -46,6 +46,23 @@ class VendorPickerField extends StatelessWidget {
       itemsStream: () =>
           services.vendors.watchPage(companyId: companyId, loadedPages: 100),
       watchById: (id) => services.vendors.watch(companyId: companyId, id: id),
+      // The device holds only the vendors that have been browsed: fill the rest
+      // in on first focus, and search the server as the user types.
+      loadPage: (page) => services.vendors.ensurePageLoaded(
+        companyId: companyId,
+        page: page,
+        ignoreCursor: true,
+      ),
+      searchRemote: (query) async {
+        await services.vendors.ensurePageLoaded(
+          companyId: companyId,
+          page: 1,
+          search: query,
+        );
+        return services.vendors
+            .watchPage(companyId: companyId, search: query)
+            .first;
+      },
       // Falls back to the id: now that an out-of-window or offline-created
       // vendor actually resolves, a nameless one would otherwise render an
       // empty field with not even an ✕ to signal it.
