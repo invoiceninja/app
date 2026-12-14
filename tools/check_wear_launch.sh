@@ -88,12 +88,14 @@ adb shell pm grant "$pkg" android.permission.POST_NOTIFICATIONS 2>/dev/null || t
 
 # The app's first screen, as drawn: its words in the window's tree (a fresh
 # Wear image can still be "Starting…" well after boot_completed, so ask again
-# for up to two minutes, relaunching on the way).
+# for up to two minutes, relaunching on the way). With no phone that is
+# Looking, or Still looking once a minute has passed since the first look
+# (lookingSince is stored, so a later cold launch opens on Still looking).
 drawn() {
   local i
   for i in $(seq 1 24); do
     adb shell uiautomator dump /sdcard/wear-ui.xml >/dev/null 2>&1 || true
-    if adb shell cat /sdcard/wear-ui.xml 2>/dev/null | grep -q "Looking for your phone"; then
+    if adb shell cat /sdcard/wear-ui.xml 2>/dev/null | grep -qE "Looking for your phone|Still looking"; then
       return 0
     fi
     sleep 5
