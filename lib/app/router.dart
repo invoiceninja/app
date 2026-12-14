@@ -909,8 +909,14 @@ String? highlightSelectedIdFromRoute(BuildContext context) {
 /// Not for `EntityType.transactionRule` — that entity is owned by the
 /// settings router with no `MasterDetailLayout`; its list keeps a raw
 /// `context.go`.
-void goEntityRecord(BuildContext context, EntityType type, String id) =>
-    goEntityRecordLater(context, type, id)();
+void goEntityRecord(BuildContext context, EntityType type, String id) {
+  final jump = _entityRecordJump(context, type, id);
+  if (jump == null) return;
+  // Immediate: nothing is awaited, so there is no "has the user moved on"
+  // to check, and a row tap reads nothing but the registry and the router —
+  // never the session ([goEntityRecordLater] is the one that does).
+  jump.router.go(jump.path, extra: jump.extra);
+}
 
 /// [goEntityRecord] with everything it reads from [context] read now, run
 /// when called: for a jump made after an await that may unmount the caller —
@@ -923,24 +929,38 @@ VoidCallback goEntityRecordLater(
   EntityType type,
   String id,
 ) {
-  final services = context.read<Services>();
-  final handlers = services.entityRegistry[type];
-  if (handlers == null || handlers.routePath.isEmpty) return () {};
-  final router = GoRouter.of(context);
-  final path = entityRecordPath(
-    routePath: handlers.routePath,
-    id: id,
-    hasDetailScreen: handlers.detailBuilder != null,
-  );
-  final extra = EmbeddedListScope.rowIntentOf(context, type);
+  final jump = _entityRecordJump(context, type, id);
+  if (jump == null) return () {};
+  final router = jump.router;
+  final auth = context.read<Services>().auth;
   String here() => router.routerDelegate.currentConfiguration.uri.toString();
-  String? company() => services.auth.credentials.value?.companyId;
+  String? company() => auth.credentials.value?.companyId;
   final from = here();
   final fromCompany = company();
   return () {
     if (here() != from || company() != fromCompany) return;
-    router.go(path, extra: extra);
+    router.go(jump.path, extra: jump.extra);
   };
+}
+
+/// Where a record jump goes, read from [context] now: null when the entity
+/// has no route.
+({GoRouter router, String path, Object? extra})? _entityRecordJump(
+  BuildContext context,
+  EntityType type,
+  String id,
+) {
+  final handlers = context.read<Services>().entityRegistry[type];
+  if (handlers == null || handlers.routePath.isEmpty) return null;
+  return (
+    router: GoRouter.of(context),
+    path: entityRecordPath(
+      routePath: handlers.routePath,
+      id: id,
+      hasDetailScreen: handlers.detailBuilder != null,
+    ),
+    extra: EmbeddedListScope.rowIntentOf(context, type),
+  );
 }
 
 /// Navigate to a record's **full-width view** (detail) screen. Used by
