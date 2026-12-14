@@ -1289,7 +1289,6 @@ class InvoiceActions {
           context,
           entity: RunTemplateEntity.invoice,
           ids: [invoice.id],
-          hasUnsyncedEdits: invoice.isDirty,
           attachable: !invoice.isDeleted,
         );
     }

@@ -3963,5 +3963,9 @@
   "watch_not_recorded_booking": "the booking changed",
   "watch_not_recorded_missing": "the task isn't on your phone",
   "watch_not_recorded_unreadable": "your phone couldn't read it",
-  "watch_not_recorded": "Not recorded · :span on :task: :reason"
+  "watch_not_recorded": "Not recorded · :span on :task: :reason",
+  "run_template_saving_first": "Saving your changes first. The template runs as soon as they reach the server.",
+  "run_template_still_saving": "Your changes haven't reached the server yet, so the template would show the older version. Check the Outbox, or try again in a moment.",
+  "run_template_change_to_check": "A change to this record may already have reached the server. Check it in the Outbox, then run the template.",
+  "run_template_change_refused": "The server refused a change to this record. Fix or discard it in the Outbox, then run the template."
 }

@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -31,12 +32,17 @@ import 'package:admin/utils/file_names.dart';
 /// writes a record, and the PDF comes back only to the caller that started
 /// the job (`RunTemplateApi`, `docs/running-a-template.md`).
 ///
-/// [hasUnsyncedEdits] stops a record whose own save is still queued: the
-/// server would render its older copy. (The outbox row this replaced waited
-/// behind that save; a direct call does not.) The local `is_dirty` flag and
-/// the outbox can disagree, and the bulk bar sees only the flag, so every id
-/// is also checked against the outbox ([runTemplateHasQueuedChanges]), on the
-/// single and the bulk path alike.
+/// The server renders the copy of a record it has, so a record with a change
+/// it hasn't accepted would print its older copy. Every id is checked against
+/// the outbox ([runTemplateHold]), on the single and the bulk path alike, and
+/// the outbox decides, not the local `is_dirty` flag, which can outlive the
+/// change that set it (invoiceninja/app#249: "Sync before continuing", which
+/// a sync could not clear):
+/// - a change still on its way is sent now and waited for, up to [syncWait],
+///   and the run carries on once it lands ("Saving your changes first");
+/// - a change that may already have reached the server (`unconfirmed`) or
+///   that the server refused (`dead`) waits on the user, so the message says
+///   which and offers the Outbox.
 ///
 /// [attachable] is whether the PDF may be kept as one of the record's
 /// documents (invoiceninja/app#237): a single record, not deleted.
@@ -48,24 +54,50 @@ Future<bool> runTemplate(
   BuildContext context, {
   required RunTemplateEntity entity,
   required List<String> ids,
-  bool hasUnsyncedEdits = false,
   bool attachable = false,
+  @visibleForTesting Duration syncWait = const Duration(seconds: 45),
+  @visibleForTesting Duration syncPoll = const Duration(milliseconds: 250),
 }) async {
   if (ids.isEmpty) return false;
   final services = context.read<Services>();
   final session = services.auth.session.value;
-  if (hasUnsyncedEdits ||
-      (session != null &&
-          await runTemplateHasQueuedChanges(
-            services.db.outboxDao,
-            companyId: session.currentCompanyId,
-            entity: entity,
-            ids: ids,
-          ))) {
-    if (context.mounted) {
-      Notify.error(context, context.tr('sync_first_generic'));
+  if (session != null) {
+    final companyId = session.currentCompanyId;
+    Future<RunTemplateHold> hold() => runTemplateHold(
+      services.db.outboxDao,
+      companyId: companyId,
+      entity: entity,
+      ids: ids,
+    );
+    var held = await hold();
+    if (held == RunTemplateHold.saving && context.mounted) {
+      Notify.info(context, context.tr('run_template_saving_first'));
+      held = await awaitRunTemplateHold(
+        hold: hold,
+        // Sends what is waiting out a retry too, as the Sync button does.
+        flush: () => services.sync.flushNow(companyId: companyId),
+        wait: syncWait,
+        poll: syncPoll,
+      );
     }
-    return false;
+    if (held != RunTemplateHold.none) {
+      if (context.mounted) {
+        Notify.error(
+          context,
+          context.tr(switch (held) {
+            RunTemplateHold.saving => 'run_template_still_saving',
+            RunTemplateHold.needsCheck => 'run_template_change_to_check',
+            RunTemplateHold.refused => 'run_template_change_refused',
+            RunTemplateHold.none => 'sync_first_generic',
+          }),
+          action: NotifyAction(
+            context.tr('outbox'),
+            () => context.go('/sync/outbox'),
+          ),
+        );
+      }
+      return false;
+    }
   }
   if (!context.mounted) return false;
   final pdfBlock = session == null
@@ -170,26 +202,73 @@ DocumentBearingRepository runTemplateDocuments(
   RunTemplateEntity.task => services.tasks,
 };
 
-/// Whether any of [ids] still has a change of its fields in the outbox —
-/// `pending`, `in_flight` or `unconfirmed` (`OutboxDao.hasActiveRowsForEntity`,
-/// which leaves out a document upload or a comment). The server would render
-/// the copy it has, not the one on screen.
-Future<bool> runTemplateHasQueuedChanges(
+/// What stops [runTemplate] from rendering a record now, worst first.
+enum RunTemplateHold {
+  /// Nothing: the server has this device's copy of every record.
+  none,
+
+  /// A change is `pending` or `in_flight`: sending it and waiting helps.
+  saving,
+
+  /// A change is `unconfirmed`: it may already have reached the server, and
+  /// waits for the user's Check, Resend or Discard. No sync sends it.
+  needsCheck,
+
+  /// A change is `dead`: the server refused it, and it waits for the user.
+  refused,
+}
+
+/// The worst [RunTemplateHold] over [ids]: what the outbox holds of each
+/// record's fields (`OutboxDao.recordFieldRowStates`, which leaves out a
+/// document upload or a comment). A refused or unconfirmed change outranks a
+/// change on its way, since waiting cannot clear it.
+Future<RunTemplateHold> runTemplateHold(
   OutboxDao outbox, {
   required String companyId,
   required RunTemplateEntity entity,
   required List<String> ids,
 }) async {
+  var worst = RunTemplateHold.none;
   for (final id in ids) {
-    if (await outbox.hasActiveRowsForEntity(
+    final states = await outbox.recordFieldRowStates(
       companyId: companyId,
       entityType: entity.entityType.name,
       entityId: id,
-    )) {
-      return true;
-    }
+    );
+    final hold = states.contains('dead')
+        ? RunTemplateHold.refused
+        : states.contains('unconfirmed')
+        ? RunTemplateHold.needsCheck
+        : states.isNotEmpty
+        ? RunTemplateHold.saving
+        : RunTemplateHold.none;
+    if (hold.index > worst.index) worst = hold;
   }
-  return false;
+  return worst;
+}
+
+/// Sends what is queued ([flush]) and waits, up to [wait], while [hold] says
+/// a change is still on its way ([RunTemplateHold.saving]); returns the hold
+/// it ends on. A flush that fails (offline, refused) only ends the wait
+/// sooner or later with the same answer [hold] gives.
+Future<RunTemplateHold> awaitRunTemplateHold({
+  required Future<RunTemplateHold> Function() hold,
+  required Future<void> Function() flush,
+  required Duration wait,
+  required Duration poll,
+}) async {
+  try {
+    await flush();
+  } catch (_) {
+    // Offline or refused: [hold] still has the answer.
+  }
+  final waited = Stopwatch()..start();
+  var held = await hold();
+  while (held == RunTemplateHold.saving && waited.elapsed < wait) {
+    await Future<void>.delayed(poll);
+    held = await hold();
+  }
+  return held;
 }
 
 /// [runTemplate] as a list bulk bar's `onSelection`: [records] are the

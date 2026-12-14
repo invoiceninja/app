@@ -718,7 +718,6 @@ class TaskActions {
           context,
           entity: RunTemplateEntity.task,
           ids: [task.id],
-          hasUnsyncedEdits: task.isDirty,
           attachable: !task.isDeleted,
         );
       case TaskAction.logCall:

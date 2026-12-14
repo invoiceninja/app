@@ -523,7 +523,6 @@ class ClientActions {
           context,
           entity: RunTemplateEntity.client,
           ids: [client.id],
-          hasUnsyncedEdits: client.isDirty,
           attachable: !client.isDeleted,
         );
       case ClientAction.clientPortal:

@@ -1046,6 +1046,28 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
     return (await q.getSingleOrNull()) != null;
   }
 
+  /// The states of [entityId]'s rows that change its fields, in any state,
+  /// `dead` included. A document upload or a comment is left out
+  /// ([writesNoRecordField]): it never makes the server's copy of the record
+  /// differ from this device's. Empty when the server's copy is this one.
+  /// Run Template asks it before the server renders the record
+  /// (`runTemplateHold`).
+  Future<Set<String>> recordFieldRowStates({
+    required String companyId,
+    required String entityType,
+    required String entityId,
+  }) async {
+    final q = selectOnly(outbox, distinct: true)
+      ..addColumns([outbox.state])
+      ..where(
+        outbox.companyId.equals(companyId) &
+            outbox.entityType.equals(entityType) &
+            outbox.entityId.equals(entityId) &
+            _writesNoRecordField(outbox).not(),
+      );
+    return {for (final r in await q.get()) r.read(outbox.state)!};
+  }
+
   /// Emits whether [entityId] still has a change of its fields the server has
   /// not accepted: a row in ANY state, `dead` included — a rejected edit
   /// leaves its value in the local row, so the local copy is not the server's

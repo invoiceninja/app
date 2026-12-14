@@ -128,9 +128,9 @@ void main() {
     expect(results.single?.sendEmail, isTrue);
   });
 
-  // The bulk bar's `eligible` sees only `is_dirty`, and a record's own action
-  // passes only that flag too: the outbox is asked for every id as well.
-  group('runTemplateHasQueuedChanges', () {
+  // The outbox decides whether a record can be rendered, not the local
+  // `is_dirty` flag, which can outlive its change (invoiceninja/app#249).
+  group('runTemplateHold', () {
     late AppDatabase db;
     setUp(() => db = AppDatabase(NativeDatabase.memory()));
     tearDown(() => db.close());
@@ -148,45 +148,155 @@ void main() {
         entityId: id,
         mutationKind: kind,
         payload: payload,
-        idempotencyKey: 'k_$entityType$id$state',
+        idempotencyKey: 'k_$entityType$id$state$kind',
         nextAttemptAt: 0,
         createdAt: 0,
         state: Value(state),
       ),
     );
 
-    Future<bool> blocked(RunTemplateEntity entity, List<String> ids) =>
-        runTemplateHasQueuedChanges(
+    Future<RunTemplateHold> hold(RunTemplateEntity entity, List<String> ids) =>
+        runTemplateHold(
           db.outboxDao,
           companyId: 'co',
           entity: entity,
           ids: ids,
         );
 
-    test('a queued change to any selected record refuses the run', () async {
-      expect(await blocked(RunTemplateEntity.invoice, ['a', 'b']), isFalse);
-      await queue('invoice', 'b');
-      expect(await blocked(RunTemplateEntity.invoice, ['a', 'b']), isTrue);
-      expect(await blocked(RunTemplateEntity.invoice, ['a']), isFalse);
-      // Another record type with the same id is not this one.
-      expect(await blocked(RunTemplateEntity.quote, ['b']), isFalse);
+    test('nothing queued: nothing holds the run', () async {
+      expect(
+        await hold(RunTemplateEntity.invoice, ['a']),
+        RunTemplateHold.none,
+      );
     });
 
-    test('in flight and unconfirmed count; dead does not', () async {
+    test('a change on its way can be waited for', () async {
+      await queue('invoice', 'p');
       await queue('invoice', 'f', state: 'in_flight');
+      expect(
+        await hold(RunTemplateEntity.invoice, ['p']),
+        RunTemplateHold.saving,
+      );
+      expect(
+        await hold(RunTemplateEntity.invoice, ['f']),
+        RunTemplateHold.saving,
+      );
+    });
+
+    test('an unconfirmed or refused change waits on the user', () async {
       await queue('invoice', 'u', state: 'unconfirmed');
       await queue('invoice', 'd', state: 'dead');
-      expect(await blocked(RunTemplateEntity.invoice, ['f']), isTrue);
-      expect(await blocked(RunTemplateEntity.invoice, ['u']), isTrue);
-      expect(await blocked(RunTemplateEntity.invoice, ['d']), isFalse);
+      expect(
+        await hold(RunTemplateEntity.invoice, ['u']),
+        RunTemplateHold.needsCheck,
+      );
+      expect(
+        await hold(RunTemplateEntity.invoice, ['d']),
+        RunTemplateHold.refused,
+      );
+    });
+
+    test('the worst hold over the selection wins', () async {
+      await queue('invoice', 'p');
+      await queue('invoice', 'u', state: 'unconfirmed');
+      expect(
+        await hold(RunTemplateEntity.invoice, ['a', 'p', 'u']),
+        RunTemplateHold.needsCheck,
+      );
+      // A pending change behind an unconfirmed one of the same record can't
+      // go either.
+      await queue('invoice', 'u');
+      expect(
+        await hold(RunTemplateEntity.invoice, ['u']),
+        RunTemplateHold.needsCheck,
+      );
+    });
+
+    test('a comment or a document upload changes no field', () async {
+      await queue('invoice', 'c', kind: 'add_comment');
+      await queue('invoice', 'c', kind: 'document_upload', state: 'dead');
+      expect(
+        await hold(RunTemplateEntity.invoice, ['c']),
+        RunTemplateHold.none,
+      );
+    });
+
+    test('another record type with the same id is not this one', () async {
+      await queue('invoice', 'b');
+      expect(await hold(RunTemplateEntity.quote, ['b']), RunTemplateHold.none);
     });
 
     test(
       'rows are filed under the EntityType name, not the wire name',
       () async {
         await queue('purchaseOrder', 'po');
-        expect(await blocked(RunTemplateEntity.purchaseOrder, ['po']), isTrue);
+        expect(
+          await hold(RunTemplateEntity.purchaseOrder, ['po']),
+          RunTemplateHold.saving,
+        );
       },
     );
+  });
+
+  // What Run Template does with a change on its way (invoiceninja/app#249):
+  // send it and wait, instead of refusing at once.
+  group('awaitRunTemplateHold', () {
+    Future<RunTemplateHold> run(
+      List<RunTemplateHold> answers, {
+      Future<void> Function()? flush,
+      Duration wait = const Duration(seconds: 2),
+    }) {
+      var i = 0;
+      return awaitRunTemplateHold(
+        hold: () async => answers[i < answers.length - 1 ? i++ : i],
+        flush: flush ?? () async {},
+        wait: wait,
+        poll: const Duration(milliseconds: 5),
+      );
+    }
+
+    test('sends first, then carries on the moment the change lands', () async {
+      var flushed = 0;
+      expect(
+        await run([
+          RunTemplateHold.saving,
+          RunTemplateHold.saving,
+          RunTemplateHold.none,
+        ], flush: () async => flushed++),
+        RunTemplateHold.none,
+      );
+      expect(flushed, 1);
+    });
+
+    test('a change that never lands ends the wait still saving', () async {
+      final watch = Stopwatch()..start();
+      expect(
+        await run([
+          RunTemplateHold.saving,
+        ], wait: const Duration(milliseconds: 60)),
+        RunTemplateHold.saving,
+      );
+      expect(
+        watch.elapsed,
+        greaterThanOrEqualTo(const Duration(milliseconds: 60)),
+      );
+    });
+
+    test('a change that turns unconfirmed ends the wait at once', () async {
+      expect(
+        await run([RunTemplateHold.saving, RunTemplateHold.needsCheck]),
+        RunTemplateHold.needsCheck,
+      );
+    });
+
+    test('a flush that fails (offline) still waits on the outbox', () async {
+      expect(
+        await run([
+          RunTemplateHold.saving,
+          RunTemplateHold.none,
+        ], flush: () async => throw Exception('offline')),
+        RunTemplateHold.none,
+      );
+    });
   });
 }

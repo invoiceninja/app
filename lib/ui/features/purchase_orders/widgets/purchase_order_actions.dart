@@ -733,7 +733,6 @@ class PurchaseOrderActions {
           context,
           entity: RunTemplateEntity.purchaseOrder,
           ids: [po.id],
-          hasUnsyncedEdits: po.isDirty,
           attachable: !po.isDeleted,
         );
     }

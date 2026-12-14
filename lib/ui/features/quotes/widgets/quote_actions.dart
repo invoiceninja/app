@@ -768,7 +768,6 @@ class QuoteActions {
           context,
           entity: RunTemplateEntity.quote,
           ids: [quote.id],
-          hasUnsyncedEdits: quote.isDirty,
           attachable: !quote.isDeleted,
         );
     }

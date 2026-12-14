@@ -354,7 +354,6 @@ class PaymentActions {
           context,
           entity: RunTemplateEntity.payment,
           ids: [payment.id],
-          hasUnsyncedEdits: payment.isDirty,
           attachable: !payment.isDeleted,
         );
       case PaymentAction.logCall:
