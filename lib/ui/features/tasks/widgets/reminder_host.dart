@@ -79,7 +79,7 @@ class _ReminderHostState extends State<ReminderHost>
     _notifications = _services.localNotifications;
     WidgetsBinding.instance.addObserver(this);
     _panel.addListener(_reschedule);
-    _services.devicePrefs.addListener(_onPrefs);
+    _services.trackingRemindersPref.addListener(_onPrefs);
     _services.auth.session.addListener(_onSession);
     _onSession();
     _responses = _notifications.responses.listen(_onResponse);
@@ -92,7 +92,7 @@ class _ReminderHostState extends State<ReminderHost>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _panel.removeListener(_reschedule);
-    _services.devicePrefs.removeListener(_onPrefs);
+    _services.trackingRemindersPref.removeListener(_onPrefs);
     _services.auth.session.removeListener(_onSession);
     _tasks?.cancel();
     _responses?.cancel();
@@ -105,9 +105,8 @@ class _ReminderHostState extends State<ReminderHost>
     if (state == AppLifecycleState.resumed) _reschedule();
   }
 
-  ReminderPrefs get _prefs => ReminderPrefs.decode(
-    _services.devicePrefs.read(DevicePrefKeys.trackingReminders),
-  );
+  ReminderPrefs get _prefs =>
+      ReminderPrefs.decode(_services.trackingRemindersPref.value);
 
   ReminderLog _log(DateTime now) => ReminderLog.decode(
     _services.devicePrefs.read(DevicePrefKeys.trackingReminderLog),

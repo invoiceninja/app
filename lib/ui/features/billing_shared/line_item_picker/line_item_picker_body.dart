@@ -241,7 +241,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
     _productSort =
         services.devicePrefs.read(DevicePrefKeys.productPickerSort) ??
         ProductFieldIds.productKey;
-    _taskLines = TaskLinesPref.read(services.devicePrefs);
+    _taskLines = TaskLinesPref.read(services);
     if (_taskLines == TaskLineGrouping.byPerson) _loadPersonNames();
     _subscribeProducts(initial: true);
     context.read<BarcodeScanner?>()?.isSupported().then((ok) {
@@ -349,8 +349,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
 
   void _setTaskLines(TaskLineGrouping grouping) {
     setState(() => _taskLines = grouping);
-    final prefs = context.read<Services>().devicePrefs;
-    TaskLinesPref.write(prefs, grouping);
+    TaskLinesPref.write(context.read<Services>(), grouping);
     if (grouping == TaskLineGrouping.byPerson && _personNames.isEmpty) {
       _loadPersonNames();
     }

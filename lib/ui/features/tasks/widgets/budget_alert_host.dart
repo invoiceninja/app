@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -13,10 +12,10 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/tasks/budget_alerts.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
-import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
+import 'package:admin/ui/features/tasks/widgets/budget_format.dart';
 import 'package:admin/ui/features/tasks/widgets/reminder_host.dart';
 
 /// Announces a budget threshold the moment it is crossed: a task's estimate,
@@ -143,7 +142,7 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
           checks.addAll(_projectChecks(t.companyId, inputs, now));
         }
       }
-      _announce(checks);
+      _announce(checks, fromTimers: true);
     } finally {
       _checking = false;
     }
@@ -176,6 +175,7 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
         name: p.name,
         companyId: companyId,
         entityId: p.id,
+        currencyId: inputs.currencyId,
       ),
       BudgetCheck(
         subject: BudgetSubject.projectAmount(p.id),
@@ -184,34 +184,40 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
         name: p.name,
         companyId: companyId,
         entityId: p.id,
+        currencyId: inputs.currencyId,
       ),
     ];
   }
 
-  void _announce(List<BudgetCheck> checks) {
+  void _announce(List<BudgetCheck> checks, {bool fromTimers = false}) {
     if (checks.isEmpty || !mounted) return;
     final thresholds = _thresholds;
     if (thresholds.isEmpty) return;
-    final ledger = BudgetAlertLedger.decode(
-      _services.devicePrefs.read(DevicePrefKeys.budgetAlertsAnnounced),
+    final before = _services.devicePrefs.read(
+      DevicePrefKeys.budgetAlertsAnnounced,
     );
+    final ledger = BudgetAlertLedger.decode(before);
     final alerts = collectBudgetAlerts(
       checks: checks,
       ledger: ledger,
       thresholds: thresholds,
     );
-    unawaited(
-      _services.devicePrefs.write(
-        DevicePrefKeys.budgetAlertsAnnounced,
-        ledger.encode(),
-      ),
-    );
+    // Checked each minute while a timer runs: written only when it changed.
+    final after = ledger.encode();
+    if (after != before) {
+      unawaited(
+        _services.devicePrefs.write(
+          DevicePrefKeys.budgetAlertsAnnounced,
+          after,
+        ),
+      );
+    }
     for (final alert in alerts) {
-      _show(alert);
+      _show(alert, fromTimers: fromTimers);
     }
   }
 
-  void _show(BudgetAlert alert) {
+  void _show(BudgetAlert alert, {required bool fromTimers}) {
     final check = alert.check;
     final isProject = check.kind != BudgetKind.taskEstimate;
     final title = context.tr(
@@ -223,18 +229,13 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
       },
       {'name': check.name, 'percent': '${alert.threshold}'},
     );
-    String time(double seconds) =>
-        timerHoursMinutes(Duration(minutes: (seconds.abs() / 60).round()));
-    final formatter = _services.formatterIfReady(check.companyId);
-    String money(double v) {
-      final text = formatter?.money(Decimal.parse(v.abs().toStringAsFixed(2)));
-      return text == null || text.isEmpty ? v.abs().toStringAsFixed(2) : text;
-    }
-
     final detail = budgetFigureText(
       check.figure,
       tr: (key, p) => context.tr(key, p),
-      format: check.kind == BudgetKind.projectAmount ? money : time,
+      format: budgetFormat(
+        _services.formatterIfReady(check.companyId),
+        clientCurrencyId: check.currencyId,
+      ),
     );
     final active =
         check.companyId == _services.auth.session.value?.currentCompanyId;
@@ -253,19 +254,22 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
     } else {
       _services.toasts.warning(title, detail: detail, action: action);
     }
-    // In the background the toast waits unseen: a running timer's crossing
-    // goes out as a notification too (where notifications are allowed; the
-    // plugin asks nothing here).
-    if (WidgetsBinding.instance.lifecycleState != AppLifecycleState.resumed) {
-      final notifications = _services.localNotifications;
+    // With the window hidden (not merely behind another one, which a
+    // desktop also reports as inactive) the toast waits unseen: a running
+    // timer's crossing goes out as a notification too. Only where the user
+    // has started notifications by turning a reminder on: an alert never
+    // starts them, or asks for permission.
+    final state = WidgetsBinding.instance.lifecycleState;
+    final hidden =
+        state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
+    final notifications = _services.localNotifications;
+    if (fromTimers && hidden && notifications.isReady) {
       unawaited(
-        startTrackingNotifications(context, notifications).then(
-          (_) => notifications.show(
-            id: kBudgetAlertNotificationId,
-            title: title,
-            body: detail,
-            payload: 'budget',
-          ),
+        notifications.show(
+          id: kBudgetAlertNotificationId,
+          title: title,
+          body: detail,
+          payload: 'budget',
         ),
       );
     }

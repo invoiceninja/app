@@ -4,14 +4,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
 
 BudgetFigure _hours(double used, double budget) =>
-    BudgetFigure(used: used * 3600, budget: budget * 3600);
+    TimeBudget(used: used * 3600, budget: budget * 3600);
 
 void main() {
   const thresholds = [80, 100];
 
   group('BudgetFigure', () {
     test('no budget is no budget: no level, no threshold, no fraction', () {
-      const f = BudgetFigure(used: 5000, budget: 0);
+      const f = TimeBudget(used: 5000, budget: 0);
       expect(f.exists, isFalse);
       expect(f.fraction, 0);
       expect(f.isOver, isFalse);
@@ -37,7 +37,7 @@ void main() {
     test('remaining goes negative once overrun', () {
       final f = _hours(11.5, 10);
       expect(f.isOver, isTrue);
-      expect(f.remaining, -1.5 * 3600);
+      expect((f as TimeBudget).remaining, -1.5 * 3600);
     });
 
     test('reachedThreshold is the highest reached', () {
@@ -69,7 +69,7 @@ void main() {
             serverHours: 41,
             deviceWorked: const Duration(hours: 12),
           ).used,
-          41 * 3600,
+          41 * 3600 - 1800, // less the half hour its rounding may add
         );
         // The device has the running timer the server hasn't seen yet.
         expect(
@@ -88,8 +88,37 @@ void main() {
         budgetedAmount: Decimal.parse('5000'),
         billed: Decimal.parse('4360'),
       );
-      expect(f.remaining, 640);
+      expect(f.remaining, Decimal.parse('640'));
       expect(f.levelFor(thresholds), BudgetLevel.warning);
+    });
+
+    test(
+      'money is Decimal end to end: 0.1 + 0.2 of 0.60 leaves exactly 0.30',
+      () {
+        final f = projectAmountFigure(
+          budgetedAmount: Decimal.parse('0.60'),
+          billed: Decimal.parse('0.1') + Decimal.parse('0.2'),
+        );
+        expect(f.remaining, Decimal.parse('0.30'));
+        final words = f.words(
+          BudgetFormat(time: (d) => '', money: (v) => v.toStringAsFixed(2)),
+        );
+        expect(words.amount, '0.30');
+        expect(words.budget, '0.60');
+      },
+    );
+
+    test('a project\'s server hours drop the bookings it counts and its '
+        'rounding', () {
+      // 10 h worked and 30 h booked: the server says 40 h of a 50 h budget.
+      final f = projectHoursFigure(
+        budgetedHours: 50,
+        serverHours: 40,
+        deviceWorked: const Duration(hours: 10),
+        deviceBooked: const Duration(hours: 30),
+      );
+      expect(f.used, 10 * 3600);
+      expect(f.levelFor(thresholds), BudgetLevel.ok);
     });
   });
 

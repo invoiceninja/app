@@ -13,7 +13,11 @@ class BudgetCheck {
     required this.name,
     required this.companyId,
     required this.entityId,
+    this.currencyId = '',
   });
+
+  /// The client's currency, for writing a money figure.
+  final String currencyId;
 
   final BudgetSubject subject;
   final BudgetKind kind;
@@ -52,6 +56,9 @@ List<BudgetAlert> collectBudgetAlerts({
 }) {
   if (thresholds.isEmpty) return const [];
   final alerts = <BudgetAlert>[];
+  // A project's hours and money crossing together are one alert, the one
+  // further along: two toasts with one title would read as a repeat.
+  final byProject = <String, int>{};
   for (final check in checks) {
     if (!check.figure.exists) continue;
     if (!ledger.knows(check.subject)) {
@@ -59,8 +66,19 @@ List<BudgetAlert> collectBudgetAlerts({
       continue;
     }
     final threshold = ledger.take(check.subject, check.figure, thresholds);
-    if (threshold != null) {
-      alerts.add(BudgetAlert(check: check, threshold: threshold));
+    if (threshold == null) continue;
+    final alert = BudgetAlert(check: check, threshold: threshold);
+    if (check.kind == BudgetKind.taskEstimate) {
+      alerts.add(alert);
+      continue;
+    }
+    final key = '${check.companyId}|${check.entityId}';
+    final at = byProject[key];
+    if (at == null) {
+      byProject[key] = alerts.length;
+      alerts.add(alert);
+    } else if (threshold > alerts[at].threshold) {
+      alerts[at] = alert;
     }
   }
   return alerts;

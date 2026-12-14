@@ -1,18 +1,16 @@
 import 'package:admin/app/services.dart';
-import 'package:admin/data/prefs/device_pref_keys.dart';
-import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
 
 /// `DevicePrefKeys.invoiceTaskLines`: how tasks added to an invoice become
-/// lines, remembered from the last choice on this device. Read when the Add
-/// items sheet, the Add to invoice dialog or the Invoice action starts, and
-/// written when the user picks, so nothing app-wide has to hold it.
+/// lines, remembered from the last choice on this device. Through its one
+/// owner, `Services.invoiceTaskLinesPref`, so Device Settings' dropdown
+/// follows a choice made in the Add items sheet.
 abstract final class TaskLinesPref {
-  static TaskLineGrouping read(DevicePrefsStore prefs) =>
-      TaskLineGrouping.fromId(prefs.read(DevicePrefKeys.invoiceTaskLines));
+  static TaskLineGrouping read(Services services) =>
+      TaskLineGrouping.fromId(services.invoiceTaskLinesPref.value);
 
-  static Future<void> write(DevicePrefsStore prefs, TaskLineGrouping g) =>
-      prefs.write(DevicePrefKeys.invoiceTaskLines, g.id);
+  static Future<void> write(Services services, TaskLineGrouping g) =>
+      services.invoiceTaskLinesPref.set(g.id);
 }
 
 /// User id → name for the company's users, for "grouped by person"'s

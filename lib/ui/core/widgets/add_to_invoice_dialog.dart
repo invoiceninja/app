@@ -73,9 +73,7 @@ class _AddToInvoiceDialog extends StatefulWidget {
 class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
   Invoice? _selected;
 
-  late TaskLineGrouping _taskLines = TaskLinesPref.read(
-    widget.services.devicePrefs,
-  );
+  late TaskLineGrouping _taskLines = TaskLinesPref.read(widget.services);
 
   /// Hoisted, never rebuilt in `build`. `StreamBuilder` compares streams by
   /// identity, so a fresh `watchForClient(...)` per build resubscribes to the
@@ -270,7 +268,7 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
           showEnterHint: false,
           onPressed: () {
             if (widget.tasks?.isNotEmpty ?? false) {
-              TaskLinesPref.write(widget.services.devicePrefs, _taskLines);
+              TaskLinesPref.write(widget.services, _taskLines);
             }
             Navigator.of(context).pop(_selected);
           },

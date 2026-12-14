@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -21,6 +20,7 @@ import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
+import 'package:admin/ui/features/tasks/widgets/budget_format.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/utils/formatting.dart';
@@ -1230,10 +1230,11 @@ class _EstimateLine extends StatelessWidget {
         timer.workedBefore + (session.isNegative ? Duration.zero : session);
     final estimate = timer.estimate;
     String tr(String key, Map<String, String> p) => context.tr(key, p);
-    // To the nearest minute: what is left a few seconds into a session is
-    // still "8h", not "7h 59m".
-    String hours(double seconds) =>
-        timerHoursMinutes(Duration(minutes: (seconds / 60).round()));
+    final inputs = timer.projectBudget?.withTask(timer.task);
+    final format = budgetFormat(
+      services.formatterIfReady(timer.companyId),
+      clientCurrencyId: inputs?.currencyId ?? '',
+    );
 
     final taskLine = estimate == null
         ? _BudgetLine(
@@ -1247,22 +1248,15 @@ class _EstimateLine extends StatelessWidget {
             );
             return _BudgetLine(
               label: context.tr('task'),
-              value: budgetFigureText(figure, tr: tr, format: hours),
+              value: budgetFigureText(figure, tr: tr, format: format),
               fraction: figure.fraction,
               level: figure.levelFor(thresholds),
             );
           }();
 
-    final inputs = timer.projectBudget?.withTask(timer.task);
     if (inputs == null) return taskLine;
     final h = inputs.hoursAt(now);
     final a = inputs.amountAt(now);
-    final formatter = services.formatterIfReady(timer.companyId);
-    String money(double v) {
-      final text = formatter?.money(Decimal.parse(v.toStringAsFixed(2)));
-      return text == null || text.isEmpty ? v.toStringAsFixed(2) : text;
-    }
-
     final tighter = tighterFigure(h, a)!;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1273,13 +1267,7 @@ class _EstimateLine extends StatelessWidget {
         _BudgetLine(
           key: const Key('timer_project_budget'),
           label: context.tr('project'),
-          value: projectBudgetText(
-            hours: h,
-            amount: a,
-            tr: tr,
-            time: hours,
-            money: money,
-          ),
+          value: projectBudgetText(hours: h, amount: a, tr: tr, format: format),
           fraction: tighter.fraction,
           level: tighter.levelFor(thresholds),
         ),

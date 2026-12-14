@@ -113,6 +113,21 @@ void main() {
       reason: 'before API 33 the read unparcels the whole bundle and can throw',
     );
     expect(main, contains('intent.replaceExtras(null as Bundle?)'));
+    // The one exception, a reminder's tap (docs/tracking-reminders.md): what
+    // ReminderIntentExtras.from keeps (the notification plugin's two actions,
+    // its payload and button ids from fixed lists) is put back after the
+    // strip, and nothing else.
+    final reminder = read(
+      'android/app/src/main/kotlin/com/invoiceninja/admin/ReminderIntentExtras.kt',
+    );
+    expect(main, contains('val reminder = ReminderIntentExtras.from(intent)'));
+    expect(
+      main.indexOf('intent.replaceExtras(null as Bundle?)'),
+      lessThan(main.indexOf('for ((key, value) in reminder)')),
+      reason: 'the reminder fields go back only after every extra is gone',
+    );
+    expect(reminder, contains('private val payloads = setOf('));
+    expect(reminder, contains('private val buttons = setOf('));
     expect(main, isNot(contains('getParcelable')));
 
     String body(String signature) {

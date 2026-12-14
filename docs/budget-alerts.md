@@ -12,14 +12,10 @@ Tasks Release 1. The mockups are in `~/.claude/plans/tasks-expenses/tasks-r1-des
 
 ## Three budgets, each measured where it can be
 
-**A task's estimate, a project's budgeted hours and a project's budgeted amount are each a `BudgetFigure` (used against budget), and nothing that is a booking counts as used.**
+**A task's estimate and a project's budgeted hours are a `TimeBudget` (seconds); a project's budgeted amount is a `MoneyBudget`, Decimal end to end and written through `Formatter.money` in the client's currency (`budgetFormat`). Nothing that is a booking counts as used.**
 
 - **Task estimate:** `estimated_duration` against the task's worked time (`Task.workedTime`, so a booked block counts for nothing), the running session included.
-- **Project hours:** `budgeted_hours` against the larger of two counts:
-  - the server's `current_hours`, which `TaskRepository::save` keeps as a whole number of hours, only as fresh as the last fetch;
-  - the worked time of the project's tasks on this device, which is live but may miss tasks never loaded.
-
-  Neither over-counts, so the larger is the better floor.
+- **Project hours:** `budgeted_hours` against the larger of the worked time of the project's tasks on this device (live) and a floor from the server's `current_hours`. That figure (`TaskRepository::calculateProjectDuration`) sums every entry of every task, bookings included, rounded to a whole hour, so the floor drops the bookings this device knows of and half an hour. Taking the server's figure as it stood counted a project's bookings as used and announced "80 %" for 10 h worked and 30 h booked of 50 h.
 - **Project amount:** `budgeted_amount` against each task's billable worked hours at its rate, resolved through task → project → client → group → company (`resolveTaskRate`), as an invoice would bill them.
 
 A screen that already holds the project's tasks passes them in live (`ProjectBudgetInputs.withTasks`). The weekly sheet passes its unsaved edits this way, and the task form passes its draft (`withTask`). So the figures move as time is typed or the clock runs, not only after a save.

@@ -254,7 +254,17 @@ class MainActivity : FlutterFragmentActivity() {
   private fun sanitize(intent: Intent?): String? {
     if (intent == null) return null
     val token = runCatching { intent.getStringExtra(Handoff.EXTRA_TOKEN) }.getOrNull()
+    // A reminder's tap or button keeps the few plain fields the notifications
+    // plugin reads its response from (ReminderIntentExtras); nothing else.
+    val reminder = ReminderIntentExtras.from(intent)
     intent.replaceExtras(null as Bundle?)
+    for ((key, value) in reminder) {
+      when (value) {
+        is String -> intent.putExtra(key, value)
+        is Int -> intent.putExtra(key, value)
+        is Boolean -> intent.putExtra(key, value)
+      }
+    }
     return token
   }
 

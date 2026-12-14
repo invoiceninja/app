@@ -6,7 +6,7 @@ import 'package:admin/domain/tasks/budget_standing.dart';
 BudgetCheck _check(double usedHours, {String id = 't1'}) => BudgetCheck(
   subject: BudgetSubject.taskEstimate(id),
   kind: BudgetKind.taskEstimate,
-  figure: BudgetFigure(used: usedHours * 3600, budget: 10 * 3600),
+  figure: TimeBudget(used: usedHours * 3600, budget: 10 * 3600),
   name: 'Design',
   companyId: 'co',
   entityId: id,

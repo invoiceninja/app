@@ -7,10 +7,9 @@
 ///
 ///  * a task estimate against the task's worked time (`Task.workedTime`, so a
 ///    booking is never counted);
-///  * a project's hours against the larger of the server's `current_hours`
-///    and the worked time of the project's tasks on this device: the server's
-///    figure is rounded to whole hours and only as fresh as the last fetch, the
-///    device's can miss tasks it never loaded, and neither over-counts;
+///  * a project's hours against the larger of the worked time of the
+///    project's tasks on this device and a floor from the server's
+///    `current_hours` (see [projectHoursFigure]);
 ///  * a project's amount against its tasks' billable hours at their rates.
 library;
 
@@ -37,24 +36,19 @@ enum BudgetLevel {
   over,
 }
 
-/// One budget and what is used of it, in the budget's own unit (seconds for
-/// time, the money amount for money).
-class BudgetFigure {
-  const BudgetFigure({required this.used, required this.budget});
-
-  final double used;
-  final double budget;
+/// One budget and what is used of it: [TimeBudget] (seconds) or
+/// [MoneyBudget] (Decimal, as all money is). Levels and thresholds go by the
+/// share used, which is a ratio, not money.
+sealed class BudgetFigure {
+  const BudgetFigure();
 
   /// A budget of zero (or less) is no budget at all.
-  bool get exists => budget > 0;
+  bool get exists;
 
   /// What is used as a share of the budget (1.0 is 100 %); 0 with no budget.
-  double get fraction => exists ? (used < 0 ? 0 : used / budget) : 0;
+  double get fraction;
 
-  /// What is left; negative once overrun.
-  double get remaining => budget - used;
-
-  bool get isOver => exists && used > budget;
+  bool get isOver;
 
   /// Where this budget stands against [thresholds] (percentages).
   BudgetLevel levelFor(List<int> thresholds) {
@@ -81,42 +75,113 @@ class BudgetFigure {
     }
     return reached;
   }
+
+  /// What is left (or, over, by how much), and the budget, written by
+  /// [format]: the one place a figure becomes words.
+  ({String amount, String budget}) words(BudgetFormat format);
 }
 
-/// A task's estimate as a [BudgetFigure], in seconds.
-BudgetFigure taskEstimateFigure({
+/// How a figure's values are written: time and money each by their own
+/// formatter (money through `Formatter.money`, in the client's currency).
+class BudgetFormat {
+  const BudgetFormat({required this.time, required this.money});
+
+  /// A positive duration.
+  final String Function(Duration value) time;
+
+  /// A positive amount.
+  final String Function(Decimal value) money;
+}
+
+/// A time budget, in seconds.
+class TimeBudget extends BudgetFigure {
+  const TimeBudget({required this.used, required this.budget});
+
+  final double used;
+  final double budget;
+
+  @override
+  bool get exists => budget > 0;
+
+  @override
+  double get fraction => exists ? (used < 0 ? 0 : used / budget) : 0;
+
+  /// What is left; negative once overrun.
+  double get remaining => budget - used;
+
+  @override
+  bool get isOver => exists && used > budget;
+
+  @override
+  ({String amount, String budget}) words(BudgetFormat format) => (
+    amount: format.time(Duration(seconds: remaining.abs().round())),
+    budget: format.time(Duration(seconds: budget.round())),
+  );
+}
+
+/// A money budget: Decimal end to end.
+class MoneyBudget extends BudgetFigure {
+  MoneyBudget({required this.used, required this.budget});
+
+  final Decimal used;
+  final Decimal budget;
+
+  @override
+  bool get exists => budget > Decimal.zero;
+
+  @override
+  double get fraction =>
+      !exists || used <= Decimal.zero ? 0 : used.toDouble() / budget.toDouble();
+
+  /// What is left; negative once overrun.
+  Decimal get remaining => budget - used;
+
+  @override
+  bool get isOver => exists && used > budget;
+
+  @override
+  ({String amount, String budget}) words(BudgetFormat format) =>
+      (amount: format.money(remaining.abs()), budget: format.money(budget));
+}
+
+/// A task's estimate, in seconds.
+TimeBudget taskEstimateFigure({
   required Duration worked,
   required int estimatedSeconds,
-}) => BudgetFigure(
+}) => TimeBudget(
   used: worked.inSeconds.toDouble(),
   budget: estimatedSeconds > 0 ? estimatedSeconds.toDouble() : 0,
 );
 
-/// A project's budgeted hours as a [BudgetFigure], in seconds. [serverHours]
-/// is the project's `current_hours`; [deviceWorked] the worked time of the
-/// project's tasks this device holds. See the note at the top of the file.
-BudgetFigure projectHoursFigure({
+/// A project's budgeted hours, in seconds: the larger of what the device
+/// counts ([deviceWorked]) and a floor taken from the server's
+/// `current_hours` ([serverHours]).
+///
+/// The server's figure sums every entry of every task, bookings included,
+/// rounded to a whole hour (`TaskRepository::calculateProjectDuration`), so
+/// as a floor it drops the bookings this device knows of ([deviceBooked]) and
+/// up to the half hour its rounding may have added. It still counts tasks the
+/// device never loaded; the device's sum is live.
+TimeBudget projectHoursFigure({
   required double budgetedHours,
   required double serverHours,
   required Duration deviceWorked,
+  Duration deviceBooked = Duration.zero,
 }) {
-  final server = serverHours * 3600;
+  final serverFloor = serverHours * 3600 - deviceBooked.inSeconds - 1800;
   final device = deviceWorked.inSeconds.toDouble();
-  return BudgetFigure(
-    used: server > device ? server : device,
+  return TimeBudget(
+    used: serverFloor > device ? serverFloor : device,
     budget: budgetedHours > 0 ? budgetedHours * 3600 : 0,
   );
 }
 
-/// A project's budgeted amount as a [BudgetFigure]. [billed] is what its
-/// tasks' billable time comes to at their rates.
-BudgetFigure projectAmountFigure({
+/// A project's budgeted amount. [billed] is what its tasks' billable time
+/// comes to at their rates.
+MoneyBudget projectAmountFigure({
   required Decimal budgetedAmount,
   required Decimal billed,
-}) => BudgetFigure(
-  used: billed.toDouble(),
-  budget: budgetedAmount > Decimal.zero ? budgetedAmount.toDouble() : 0,
-);
+}) => MoneyBudget(used: billed, budget: budgetedAmount);
 
 /// The thresholds in percent a user may pick, in order.
 const kBudgetAlertThresholdChoices = <int>[50, 75, 80, 90, 100];
@@ -286,18 +351,22 @@ class ProjectBudgetInputs {
       project.budgetedHours > 0 || project.budgetedAmount > Decimal.zero;
 
   /// The project's hours budget at [now]; see [projectHoursFigure].
-  BudgetFigure hoursAt(DateTime now) => projectHoursFigure(
+  TimeBudget hoursAt(DateTime now) => projectHoursFigure(
     budgetedHours: project.budgetedHours,
     serverHours: project.currentHours,
     deviceWorked: tasks.fold(
       Duration.zero,
       (sum, t) => sum + t.workedTime(now),
     ),
+    deviceBooked: tasks.fold(
+      Duration.zero,
+      (sum, t) => sum + t.bookedTime(now),
+    ),
   );
 
   /// The project's money budget at [now]: each task's billable time at its
   /// rate (task, project, client, group, company).
-  BudgetFigure amountAt(DateTime now) {
+  MoneyBudget amountAt(DateTime now) {
     var billed = Decimal.zero;
     for (final t in tasks) {
       final seconds = t.billableDuration(now).inSeconds;
@@ -309,13 +378,18 @@ class ProjectBudgetInputs {
         group: group,
         company: company,
       );
-      billed += rate * Decimal.parse((seconds / 3600).toStringAsFixed(4));
+      // Seconds to hours exactly: a Decimal division, never a double.
+      billed += (rate * Decimal.fromInt(seconds) / Decimal.fromInt(3600))
+          .toDecimal(scaleOnInfinitePrecision: 6);
     }
     return projectAmountFigure(
       budgetedAmount: project.budgetedAmount,
       billed: billed,
     );
   }
+
+  /// The client's currency, for writing the money figure.
+  String get currencyId => client?.currencyId ?? '';
 
   /// The same inputs over [tasks] instead (a screen that already holds the
   /// project's tasks, live).
@@ -353,16 +427,16 @@ BudgetFigure? tighterFigure(BudgetFigure? a, BudgetFigure? b) {
 }
 
 /// One budget's words, leading with what is left: "29m left of 3h",
-/// "1h 10m over 3h"; money through [money]. [time] formats seconds.
+/// "1h 10m over 3h", "$640 left of $5,000".
 String budgetFigureText(
   BudgetFigure figure, {
   required String Function(String key, Map<String, String> params) tr,
-  required String Function(double value) format,
+  required BudgetFormat format,
 }) {
-  final over = figure.isOver;
-  return tr(over ? 'budget_over_of' : 'budget_left_of', {
-    'amount': format(over ? -figure.remaining : figure.remaining),
-    'budget': format(figure.budget),
+  final w = figure.words(format);
+  return tr(figure.isOver ? 'budget_over_of' : 'budget_left_of', {
+    'amount': w.amount,
+    'budget': w.budget,
   });
 }
 
@@ -370,20 +444,21 @@ String budgetFigureText(
 /// "7h · $640 left of 50h · $5,000". Either part alone when only one budget
 /// exists; an overrun part reads "over" on its own.
 String projectBudgetText({
-  required BudgetFigure hours,
-  required BudgetFigure amount,
+  required TimeBudget hours,
+  required MoneyBudget amount,
   required String Function(String key, Map<String, String> params) tr,
-  required String Function(double seconds) time,
-  required String Function(double amount) money,
+  required BudgetFormat format,
 }) {
   if (hours.exists && amount.exists && !hours.isOver && !amount.isOver) {
+    final h = hours.words(format);
+    final a = amount.words(format);
     return tr('budget_left_of', {
-      'amount': '${time(hours.remaining)} · ${money(amount.remaining)}',
-      'budget': '${time(hours.budget)} · ${money(amount.budget)}',
+      'amount': '${h.amount} · ${a.amount}',
+      'budget': '${h.budget} · ${a.budget}',
     });
   }
   return [
-    if (hours.exists) budgetFigureText(hours, tr: tr, format: time),
-    if (amount.exists) budgetFigureText(amount, tr: tr, format: money),
+    if (hours.exists) budgetFigureText(hours, tr: tr, format: format),
+    if (amount.exists) budgetFigureText(amount, tr: tr, format: format),
   ].join(' · ');
 }

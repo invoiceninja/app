@@ -585,7 +585,7 @@ class ProjectActions {
               .watchByRealId(companyId: companyId, id: client.groupSettingsId)
               .first;
 
-    final grouping = TaskLinesPref.read(services.devicePrefs);
+    final grouping = TaskLinesPref.read(services);
     final personNames = grouping == TaskLineGrouping.byPerson
         ? await loadPersonNames(services, companyId)
         : const <String, String>{};

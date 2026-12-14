@@ -1282,6 +1282,31 @@ class Services implements SidebarBadgeContext {
   /// user turns a reminder on (`ReminderHost`).
   late final LocalNotifications localNotifications = LocalNotifications();
 
+  /// The owners of the time-tracking preferences (Device Settings → Time
+  /// Tracking, and Forms → Items → Task lines). One each, shared: the store
+  /// doesn't notify on a write, so a second reader built on the store alone
+  /// would go stale. Write through these, never `devicePrefs.write`.
+  late final DevicePref<String> trackingRemindersPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.trackingReminders,
+    fallback: '',
+  );
+  late final DevicePref<String> budgetAlertsPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.budgetAlerts,
+    fallback: '',
+  );
+  late final DevicePref<String> idleMinutesPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.idleMinutes,
+    fallback: '',
+  );
+  late final DevicePref<String> invoiceTaskLinesPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.invoiceTaskLines,
+    fallback: '',
+  );
+
   /// Where an incoming deep link goes — shared by the OS bridge
   /// (`AppDeepLinks`) and the command palette's paste-a-link path. `late`
   /// because it closes over [auth] and [entityRegistry], and the `GoRouter` it

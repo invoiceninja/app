@@ -41,6 +41,9 @@ class LocalNotifications {
   bool _ready = false;
   Future<void>? _starting;
 
+  /// Started, and the platform accepted it.
+  bool get isReady => _ready;
+
   /// Taps and buttons, including the one that launched the app.
   Stream<LocalNotificationResponse> get responses => _responses.stream;
 
@@ -98,7 +101,7 @@ class LocalNotifications {
       ],
     );
     try {
-      await _plugin.initialize(
+      final ok = await _plugin.initialize(
         settings: InitializationSettings(
           android: const AndroidInitializationSettings('ic_stat_ninja'),
           iOS: darwin,
@@ -112,7 +115,9 @@ class LocalNotifications {
         ),
         onDidReceiveNotificationResponse: _onResponse,
       );
-      _ready = true;
+      // False where the platform refused (Windows' registration, say).
+      _ready = ok ?? true;
+      if (!_ready) return;
       final launch = await _plugin.getNotificationAppLaunchDetails();
       final response = launch?.notificationResponse;
       if ((launch?.didNotificationLaunchApp ?? false) && response != null) {

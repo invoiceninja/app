@@ -104,7 +104,7 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   }
 
   Future<void> _sample() async {
-    final minutes = idleMinutesOf(_services.devicePrefs);
+    final minutes = idleMinutesOf(_services.idleMinutesPref.value);
     _tracker.threshold = minutes == 0 ? null : Duration(minutes: minutes);
     final idle = await _monitor.idle();
     final away = _tracker.sample(DateTime.now(), idle);
@@ -505,7 +505,7 @@ class _IdlePromptDialogState extends State<IdlePromptDialog> {
                   Text(
                     context.tr('away_ask_after', {
                       'minutes':
-                          '${idleMinutesOf(context.read<Services>().devicePrefs)}',
+                          '${idleMinutesOf(context.read<Services>().idleMinutesPref.value)}',
                     }),
                     style: TextStyle(color: tokens.ink3, fontSize: 12),
                   ),

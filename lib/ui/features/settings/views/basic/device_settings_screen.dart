@@ -600,7 +600,6 @@ class _ItemsSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final services = context.read<Services>();
     final defaultTab = services.defaultItemsTab;
-    final prefs = services.devicePrefs;
     final spellCheck = context.read<SpellCheckController?>();
     final tasksOn = isModuleEnabled(
       services.auth.session.value?.currentCompany?.enabledModules ?? 0,
@@ -641,9 +640,9 @@ class _ItemsSection extends StatelessWidget {
         // How tasks added to an invoice become lines: the choice the Add
         // items sheet and the Add to invoice dialog remember.
         if (tasksOn)
-          ListenableBuilder(
-            listenable: prefs,
-            builder: (context, _) {
+          ValueListenableBuilder<String>(
+            valueListenable: services.invoiceTaskLinesPref,
+            builder: (context, _, _) {
               final tokens = context.inTheme;
               return SettingRow(
                 icon: const Icon(Icons.view_agenda_outlined),
@@ -665,7 +664,7 @@ class _ItemsSection extends StatelessWidget {
                     ),
                     alignment: AlignmentDirectional.centerStart,
                     child: DropdownButton<TaskLineGrouping>(
-                      value: TaskLinesPref.read(prefs),
+                      value: TaskLinesPref.read(services),
                       isDense: true,
                       borderRadius: BorderRadius.circular(InRadii.r2),
                       style: Theme.of(
@@ -679,7 +678,7 @@ class _ItemsSection extends StatelessWidget {
                           ),
                       ],
                       onChanged: (g) {
-                        if (g != null) TaskLinesPref.write(prefs, g);
+                        if (g != null) TaskLinesPref.write(services, g);
                       },
                     ),
                   ),

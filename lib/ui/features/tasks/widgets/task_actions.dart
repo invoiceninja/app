@@ -894,7 +894,7 @@ class TaskActions {
       companyId: companyId,
       clientId: ctx.clientId,
     );
-    final grouping = TaskLinesPref.read(services.devicePrefs);
+    final grouping = TaskLinesPref.read(services);
     final personNames = grouping == TaskLineGrouping.byPerson
         ? await loadPersonNames(services, companyId)
         : const <String, String>{};
@@ -970,7 +970,7 @@ class TaskActions {
     final existing = await InvoiceAppendContext.of(services, companyId, target);
     final ctx = await _TaskInvoiceContext.load(services, companyId, billable);
     // Chosen in the dialog just now.
-    final grouping = TaskLinesPref.read(services.devicePrefs);
+    final grouping = TaskLinesPref.read(services);
     final personNames = grouping == TaskLineGrouping.byPerson
         ? await loadPersonNames(services, companyId)
         : const <String, String>{};

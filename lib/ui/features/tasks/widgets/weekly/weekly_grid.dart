@@ -1,4 +1,3 @@
-import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -9,7 +8,6 @@ import 'package:admin/app/router.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
-import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/l10n/localization.dart';
@@ -21,6 +19,7 @@ import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/ui/features/tasks/view_models/task_weekly_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_cell_note_popover.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_merge.dart';
+import 'package:admin/ui/features/tasks/widgets/budget_format.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_sheet_actions.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -320,7 +319,10 @@ class WeeklyGrid extends StatelessWidget {
                     fgColor: tokens.accent,
                   ),
                 ],
-                WeeklyBudgetMarker(task: task, formatter: formatter),
+                // Gives way to the name's own room on a narrow row.
+                Flexible(
+                  child: WeeklyBudgetMarker(task: task, formatter: formatter),
+                ),
               ],
             ),
             if (context.read<TaskWeeklyViewModel>().isDeviceOnlyRow(task.id))
@@ -666,25 +668,21 @@ class WeeklyBudgetMarker extends StatelessWidget {
     final tightest = tighterFigure(tighterFigure(estimate, hours), amount);
     if (tightest == null) return const SizedBox.shrink();
 
-    String time(double seconds) =>
-        timerHoursMinutes(Duration(minutes: (seconds.abs() / 60).round()));
-    String money(double v) {
-      final text = formatter?.money(Decimal.parse(v.abs().toStringAsFixed(2)));
-      return text == null || text.isEmpty ? v.abs().toStringAsFixed(2) : text;
-    }
-
+    final format = budgetFormat(
+      formatter,
+      clientCurrencyId: project?.currencyId ?? '',
+    );
     String tr(String key, Map<String, String> p) => context.tr(key, p);
-    final format = identical(tightest, amount) ? money : time;
     final thresholds = vm.budgetThresholds;
     final level = tightest.levelFor(thresholds);
     final label = context.tr(tightest.isOver ? 'budget_over' : 'budget_left', {
-      'amount': format(tightest.remaining),
+      'amount': tightest.words(format).amount,
     });
     final tip = [
       if (estimate.exists)
-        '${context.tr('task')}: ${budgetFigureText(estimate, tr: tr, format: time)}',
+        '${context.tr('task')}: ${budgetFigureText(estimate, tr: tr, format: format)}',
       if (project != null && (hours!.exists || amount!.exists))
-        '${context.tr('project')}: ${projectBudgetText(hours: hours, amount: amount!, tr: tr, time: time, money: money)}',
+        '${context.tr('project')}: ${projectBudgetText(hours: hours, amount: amount!, tr: tr, format: format)}',
     ].join('\n');
     final dot = switch (level) {
       BudgetLevel.ok => null,
@@ -707,15 +705,21 @@ class WeeklyBudgetMarker extends StatelessWidget {
               ),
               const SizedBox(width: 4),
             ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: level == BudgetLevel.ok
-                    ? FontWeight.w400
-                    : FontWeight.w600,
-                color: level == BudgetLevel.over ? tokens.overdue : tokens.ink3,
-                fontFeatures: _tabular,
+            Flexible(
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: level == BudgetLevel.ok
+                      ? FontWeight.w400
+                      : FontWeight.w600,
+                  color: level == BudgetLevel.over
+                      ? tokens.overdue
+                      : tokens.ink3,
+                  fontFeatures: _tabular,
+                ),
               ),
             ),
           ],

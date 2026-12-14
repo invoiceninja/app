@@ -37,7 +37,8 @@ Tasks Release 1. Mockups: `~/.claude/plans/tasks-expenses/tasks-r1-design/` (are
 - **Android, iOS, macOS and Windows** schedule at an absolute instant (`TZDateTime` in UTC), so a time worked out in local wall-clock terms survives a DST change. Android schedules inexactly (`inexactAllowWhileIdle`), so no exact-alarm permission is asked for. `RECEIVE_BOOT_COMPLETED` and the plugin's boot receiver put the schedule back after a restart. Core library desugaring is on for the plugin.
 - **Linux and web** have no scheduler, so the reminder is held in a timer while the app runs, and the card says so ("On this device, reminders show only while the app is open").
 - **Flatpak:** notifications go over `org.freedesktop.Notifications`, which the Flatpak needs to be allowed to talk to. The manifest is Hillel's to change (CLAUDE.md § Strict rules).
-- **Every button opens the app**, which applies it. A background isolate would have no store to write Later or Not today to.
+- **Every button opens the app**, which applies it. On Android that opening goes through `MainActivity`, which strips every intent extra before Flutter sees the intent (a share-target safeguard); a reminder's tap keeps exactly the plugin's payload, button id, notification id and cancel flag, from fixed lists (`ReminderIntentExtras`, pinned by `share_target_wiring_test`). Without that every button arrived empty and opened the timer panel.
+- **The settings and the host share one owner per preference** (`Services.trackingRemindersPref` and its siblings): the store doesn't notify on a write, so a second reader built on the store alone never heard a switch turned on, and nothing was scheduled until the next launch. A background isolate would have no store to write Later or Not today to.
 
 ## Permission is asked when a reminder is turned on, never at launch
 

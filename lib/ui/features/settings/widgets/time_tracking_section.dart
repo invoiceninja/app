@@ -5,8 +5,6 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
-import 'package:admin/data/prefs/device_pref_keys.dart';
-import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/services/activity_monitor.dart';
 import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
@@ -27,15 +25,12 @@ class BudgetAlertsSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final prefs = context.read<Services>().devicePrefs;
-    return ListenableBuilder(
-      listenable: prefs,
-      builder: (context, _) {
-        final current = BudgetAlertPrefs.decode(
-          prefs.read(DevicePrefKeys.budgetAlerts),
-        );
-        Future<void> save(BudgetAlertPrefs next) =>
-            prefs.write(DevicePrefKeys.budgetAlerts, next.encode());
+    final pref = context.read<Services>().budgetAlertsPref;
+    return ValueListenableBuilder<String>(
+      valueListenable: pref,
+      builder: (context, raw, _) {
+        final current = BudgetAlertPrefs.decode(raw);
+        Future<void> save(BudgetAlertPrefs next) => pref.set(next.encode());
         return FormSection(
           title: context.tr('budget_alerts'),
           description: context.tr('budget_alerts_help'),
@@ -111,19 +106,15 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
   void initState() {
     super.initState();
     final services = context.read<Services>();
-    if (ReminderPrefs.decode(
-      services.devicePrefs.read(DevicePrefKeys.trackingReminders),
-    ).anyOn) {
+    if (ReminderPrefs.decode(services.trackingRemindersPref.value).anyOn) {
       services.localNotifications.permitted().then((ok) {
         if (mounted) setState(() => _permitted = ok);
       });
     }
   }
 
-  Future<void> _save(ReminderPrefs next) => context
-      .read<Services>()
-      .devicePrefs
-      .write(DevicePrefKeys.trackingReminders, next.encode());
+  Future<void> _save(ReminderPrefs next) =>
+      context.read<Services>().trackingRemindersPref.set(next.encode());
 
   /// Turning a reminder on: say what will show, then the system's prompt.
   Future<void> _turnOn(ReminderPrefs next) async {
@@ -166,13 +157,10 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
 
   @override
   Widget build(BuildContext context) {
-    final prefs = context.read<Services>().devicePrefs;
-    return ListenableBuilder(
-      listenable: prefs,
-      builder: (context, _) {
-        final p = ReminderPrefs.decode(
-          prefs.read(DevicePrefKeys.trackingReminders),
-        );
+    return ValueListenableBuilder<String>(
+      valueListenable: context.read<Services>().trackingRemindersPref,
+      builder: (context, raw, _) {
+        final p = ReminderPrefs.decode(raw);
         final tokens = context.inTheme;
         TimeOfDay tod(int minutes) =>
             TimeOfDay(hour: minutes ~/ 60, minute: minutes % 60);
@@ -360,8 +348,8 @@ const kTrackingRemindersSearchKeys = <String>[
 const kIdleMinuteChoices = [0, 5, 10, 15, 30];
 
 /// The stored idle threshold, in minutes: five when unset, 0 for Off.
-int idleMinutesOf(DevicePrefsStore prefs) {
-  final v = int.tryParse(prefs.read(DevicePrefKeys.idleMinutes) ?? '');
+int idleMinutesOf(String? stored) {
+  final v = int.tryParse(stored ?? '');
   return v != null && kIdleMinuteChoices.contains(v) ? v : 5;
 }
 
@@ -385,15 +373,15 @@ class _IdleTimeSectionState extends State<IdleTimeSection> {
   @override
   Widget build(BuildContext context) {
     if (!Env.isDesktop || kIsWeb) return const SizedBox.shrink();
-    final prefs = context.read<Services>().devicePrefs;
+    final pref = context.read<Services>().idleMinutesPref;
     return FutureBuilder<bool>(
       future: _readable,
       builder: (context, snap) {
         final readable = snap.data ?? true;
-        return ListenableBuilder(
-          listenable: prefs,
-          builder: (context, _) {
-            final minutes = idleMinutesOf(prefs);
+        return ValueListenableBuilder<String>(
+          valueListenable: pref,
+          builder: (context, raw, _) {
+            final minutes = idleMinutesOf(raw);
             return FormSection(
               title: context.tr('idle_time'),
               description: context.tr('idle_time_help'),
@@ -418,8 +406,7 @@ class _IdleTimeSectionState extends State<IdleTimeSection> {
                           ),
                       ],
                       selected: minutes,
-                      onChanged: (m) =>
-                          prefs.write(DevicePrefKeys.idleMinutes, '$m'),
+                      onChanged: (m) => pref.set('$m'),
                     ),
                   )
                 else

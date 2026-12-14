@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -13,11 +12,11 @@ import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/task_time_summary.dart';
-import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/show_seconds.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
+import 'package:admin/ui/features/tasks/widgets/budget_format.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -490,16 +489,11 @@ class _ProjectBudgetFigure extends StatelessWidget {
     final amount = inputs.amountAt(now);
     final tighter = tighterFigure(hours, amount);
     if (tighter == null) return const SizedBox.shrink();
-    final formatter = context.read<Services?>()?.formatterIfReady(companyId);
-    String time(double seconds) =>
-        timerHoursMinutes(Duration(minutes: (seconds.abs() / 60).round()));
-    String money(double v) {
-      final text = formatter?.money(Decimal.parse(v.abs().toStringAsFixed(2)));
-      return text == null || text.isEmpty ? v.abs().toStringAsFixed(2) : text;
-    }
-
+    final format = budgetFormat(
+      context.read<Services?>()?.formatterIfReady(companyId),
+      clientCurrencyId: inputs.currencyId,
+    );
     String tr(String key, Map<String, String> p) => context.tr(key, p);
-    final format = identical(tighter, hours) ? time : money;
     final level = tighter.levelFor(thresholds);
     final color = switch (level) {
       BudgetLevel.ok => tokens.accent,
@@ -517,14 +511,11 @@ class _ProjectBudgetFigure extends StatelessWidget {
           children: [
             Text(context.tr('project_budget'), style: muted),
             const SizedBox(height: 2),
-            LtrText(
-              tighter.isOver
-                  ? context.tr('budget_over', {
-                      'amount': format(tighter.remaining),
-                    })
-                  : context.tr('budget_left', {
-                      'amount': format(tighter.remaining),
-                    }),
+            // A sentence, so plain text: only a bare value is LtrText.
+            Text(
+              context.tr(tighter.isOver ? 'budget_over' : 'budget_left', {
+                'amount': tighter.words(format).amount,
+              }),
               style: _valueStyle(
                 context,
                 color: level == BudgetLevel.ok ? null : color,
@@ -544,7 +535,7 @@ class _ProjectBudgetFigure extends StatelessWidget {
             ),
             const SizedBox(height: InSpacing.xs),
             Text(
-              '${inputs.project.name} · ${projectBudgetText(hours: hours, amount: amount, tr: tr, time: time, money: money)}',
+              '${inputs.project.name} · ${projectBudgetText(hours: hours, amount: amount, tr: tr, format: format)}',
               style: muted,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
