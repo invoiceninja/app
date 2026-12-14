@@ -431,6 +431,16 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
   /// be neither queued nor kept. Cleared by [reset].
   bool _documentsHandedOver = false;
 
+  /// The form's files now belong to something else (New Expense attaching
+  /// them to an expense that already exists queued their uploads): cleared
+  /// without handing the app-owned copies back, which the queued rows name.
+  @protected
+  void handOverDocuments() {
+    _documents.clear();
+    _documentsHandedOver = true;
+    notifyListeners();
+  }
+
   /// Attach [sources]; false, with nothing attached, when the form can't take
   /// them ([acceptsDocuments]).
   bool addDocuments(Iterable<UploadSource> sources) {

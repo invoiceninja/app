@@ -4,19 +4,24 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shared_file_intake.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/value/parsing.dart';
 import 'package:admin/data/services/upload_source.dart';
+import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
+import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/edit/edit_action_filter.dart';
 import 'package:admin/ui/core/edit/carry_edit_entities.dart';
 import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/duplicate_expense_prompt.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_layout.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_actions.dart';
@@ -88,6 +93,34 @@ class ExpenseEditScreen extends StatelessWidget {
           registerShareTarget: services.sharedFiles.registerAttachTarget,
           categoryForVendor: (vendorId) => services.expenses
               .lastCategoryForVendor(companyId: companyId, vendorId: vendorId),
+          // A likely duplicate is asked about, never blocked
+          // (docs/expense-duplicates.md).
+          duplicateLookup: (candidate, files, dismissed) async {
+            final company = await services.company
+                .watchCompany(companyId)
+                .first;
+            return services.expenses.possibleDuplicates(
+              companyId: companyId,
+              candidate: candidate,
+              companyCurrencyId: company?.settings.currencyId ?? '',
+              files: files,
+              fingerprintOwners: receiptFingerprintOwners(
+                services.receiptFingerprints.value,
+                companyId,
+              ),
+              dismissed: dismissed,
+            );
+          },
+          recordFingerprints: (fingerprints, expenseId) => unawaited(
+            services.receiptFingerprints.set(
+              recordReceiptFingerprints(
+                services.receiptFingerprints.value,
+                companyId,
+                fingerprints,
+                expenseId,
+              ),
+            ),
+          ),
           // Reads a receipt photo or PDF into the form (docs/receipt-ocr.md).
           // Read as nullable: a test without one gets a form without it.
           receiptScanner: ctx.read<ReceiptScanner?>(),
@@ -168,7 +201,20 @@ class ExpenseEditScreen extends StatelessWidget {
                 ? '${ctx.tr('edit')} · #${vm.draft.number}'
                 : ctx.tr('edit')),
       bodyBuilder: (ctx, vm) => ExpenseEditLayout(vm: vm),
-      bannerBuilder: (ctx, vm) => ReceiptReadBanner(vm: vm),
+      bannerBuilder: (ctx, vm) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ReceiptReadBanner(vm: vm),
+          ListenableBuilder(
+            listenable: vm,
+            builder: (ctx, _) => DuplicateExpensePrompt(
+              vm: vm,
+              onAttach: (match) => attachToDuplicate(ctx, vm, match),
+            ),
+          ),
+        ],
+      ),
       resetToEmpty: (vm) => vm.resetToEmpty(),
       entityIdOf: (e) => e.id,
       actionsBuilder: (ctx, vm, onTap, saveButton) =>
@@ -210,6 +256,48 @@ class ExpenseEditScreen extends StatelessWidget {
       draftCodec: expenseDraftCodec,
     );
   }
+}
+
+/// New Expense's Attach to it: the form's files go to [match] (queued, so
+/// offline too) and the new expense is not saved. Asks first when that would
+/// throw away values the user typed. Then on to the next receipt when the
+/// user asked for an expense for each, else to [match]'s record, which shows
+/// the file.
+@visibleForTesting
+Future<void> attachToDuplicate(
+  BuildContext context,
+  ExpenseEditViewModel vm,
+  DuplicateMatch match,
+) async {
+  final number = match.expense.number.isNotEmpty
+      ? match.expense.number
+      : context.tr('expense');
+  if (vm.attachDiscardsTypedValues) {
+    final ok = await showConfirmActionDialog(
+      context,
+      title: context.tr('duplicate_attach_confirm_title', {'number': number}),
+      message: context.tr('duplicate_attach_confirm_body'),
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+  }
+  if (!await vm.attachToDuplicate(match)) return;
+  if (!context.mounted) return;
+  final services = context.read<Services>();
+  final later = vm.takeLaterReceipts();
+  vm.resetToEmpty();
+  Notify.success(context, context.tr('duplicate_attached', {'number': number}));
+  if (later.isNotEmpty) {
+    services.stageCreateDraft(
+      '/expenses',
+      emptyExpense(),
+      attachments: later.sublist(0, 1),
+      laterReceipts: later.sublist(1),
+    );
+    context.go(SharedFileIntake.kTarget);
+    return;
+  }
+  goEntityFullDetail(context, '/expenses', match.expense.id);
 }
 
 /// The draft a New Expense should open on from a staged seed — or null for

@@ -5,6 +5,7 @@ import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/duplicate_expense_prompt.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_identity_section.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_tax_section.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/mileage_dialog.dart';
@@ -76,11 +77,29 @@ class ExpenseEditAmountTaxSection extends StatelessWidget {
           _apply(slot, vm.setTaxAmount1, vm.setTaxAmount2, vm.setTaxAmount3, v),
       onUsesInclusiveTaxesChanged: vm.setUsesInclusiveTaxes,
       onCalculateByAmountChanged: vm.setCalculateTaxByAmount,
-      amountHelper: ReceiptFieldMarker.of(vm, ReceiptFillField.amount),
+      amountHelper: _amountHelper(context),
       taxHelpers: [
         ReceiptFieldMarker.of(vm, ReceiptFillField.tax1),
         ReceiptFieldMarker.of(vm, ReceiptFillField.tax2),
         ReceiptFieldMarker.of(vm, ReceiptFillField.tax3),
+      ],
+    );
+  }
+}
+
+extension on ExpenseEditAmountTaxSection {
+  /// The receipt marker, and on a phone a short duplicate note: the prompt
+  /// above the form is out of sight there while the keyboard is up.
+  Widget? _amountHelper(BuildContext context) {
+    final marker = ReceiptFieldMarker.of(vm, ReceiptFillField.amount);
+    final phone = MediaQuery.sizeOf(context).shortestSide < 600;
+    if (!phone || vm.possibleDuplicates.isEmpty) return marker;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ?marker,
+        DuplicateAmountNote(vm: vm),
       ],
     );
   }

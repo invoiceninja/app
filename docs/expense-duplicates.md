@@ -27,6 +27,34 @@ merged without that choice, and Save is never held back.
 - Only what is on the device is searched: a prompt that waited on the network would arrive
   after the user saved.
 
+## New Expense asks in the banner slot, once the user has finished the field
+
+`DuplicateExpensePrompt` sits under the receipt strip (`expense_edit_screen.dart`'s
+`bannerBuilder`), never as a dialog. The check (`ExpenseEditViewModel.checkDuplicates`, through
+the screen's `duplicateLookup`) runs 300 ms after a receipt read lands, a file is added or
+removed, or vendor, amount, date or currency change — but not while the amount or the date has
+focus (`ReceiptFieldFocus`), so it never flickers with each key; leaving the field runs it. It
+covers every way a receipt arrives (share, Scan Receipt, drop, paste, the phone tiles), because
+they all land on this form.
+
+- **Attach to it** is offered only when the form holds files and the match isn't the same file.
+  It is the filled button only when the match has no file of its own: two coffees with a receipt
+  each are usually two coffees. It queues one upload per file on the match (offline too),
+  records their fingerprints against it, and hands the files over (`handOverDocuments`, so the
+  queued rows keep them), then goes to the next receipt (Make an expense for each) or the
+  match's record. When the form holds values the user typed beyond what the read filled
+  (`attachDiscardsTypedValues`), it asks first. An upload can't be cleanly taken back once it
+  lands, so there is no Undo; the question stands in for it.
+- **Open EXP-xxxx**, and a tap on the card, go to the match's record (`goEntityFullDetail`);
+  the form's unsaved changes are kept like any other leave.
+- **Several matches** (up to three): "Attach to one…" asks which, the one with no receipt
+  preselected.
+- **A save** records the files' fingerprints against the new expense's id.
+- **On a phone** the prompt hides while the keyboard is up, like the strip, and the amount
+  carries "May be a duplicate of EXP-xxxx · See" (See closes the keyboard).
+
+Tests: `expense_duplicate_check_test.dart`.
+
 ## Keep both is remembered on this device
 
 On a new expense it lasts as long as the form. For a saved expense (one the mailbox brought in)

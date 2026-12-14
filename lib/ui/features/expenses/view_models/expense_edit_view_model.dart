@@ -12,6 +12,7 @@ import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/mileage.dart';
+import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/expenses/receipt_checks.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/domain/expenses/receipt_parser.dart';
@@ -43,7 +44,12 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     ReceiptScanner? receiptScanner,
     Future<ReceiptFillContext> Function()? receiptFillContext,
     Future<String?> Function(String vendorId)? categoryForVendor,
+    DuplicateLookup? duplicateLookup,
+    void Function(Iterable<String> fingerprints, String expenseId)?
+    recordFingerprints,
   }) : _laterReceipts = existing == null ? [...laterReceipts] : [],
+       _duplicateLookup = existing == null ? duplicateLookup : null,
+       _recordFingerprints = recordFingerprints,
        _categoryForVendor = categoryForVendor,
        _receiptScanner = existing == null ? receiptScanner : null,
        _receiptFillContext = receiptFillContext,
@@ -101,12 +107,167 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// A file attached on the form, or shared in, is offered to the receipt
   /// reader.
   @override
-  void onDocumentsAdded(List<UploadSource> added) =>
-      unawaited(autoReadReceipt(added));
+  void onDocumentsAdded(List<UploadSource> added) {
+    unawaited(autoReadReceipt(added));
+    _scheduleDuplicateCheck();
+  }
 
   @override
   void onDocumentRemoved(UploadSource source) {
     if (_readingSource == source) cancelReceiptRead();
+    _scheduleDuplicateCheck();
+  }
+
+  // ── Duplicate check (docs/expense-duplicates.md) ─────────────────────
+
+  final DuplicateLookup? _duplicateLookup;
+  final void Function(Iterable<String> fingerprints, String expenseId)?
+  _recordFingerprints;
+  final Map<UploadSource, String?> _fingerprints = {};
+  final Set<String> _keptBoth = {};
+  List<DuplicateMatch> _duplicates = const [];
+  int _duplicateGeneration = 0;
+  Timer? _duplicateTimer;
+
+  /// The field set the last check ran on, so a draft change that touches
+  /// none of vendor, amount, date or currency runs nothing.
+  Object? _duplicateKey;
+
+  /// The saved expenses this new one may duplicate, most likely first —
+  /// a prompt, never a block.
+  List<DuplicateMatch> get possibleDuplicates =>
+      isCreate && acceptsDocuments && !isSaving ? _duplicates : const [];
+
+  /// Whether a match can take this form's files: there are some.
+  bool get canAttachToDuplicate =>
+      documents.isNotEmpty && !isSaving && !isReadingReceipt;
+
+  /// Whether attaching would throw away values the user typed: the form
+  /// holds more than an untouched form, or the newest receipt read, left.
+  bool get attachDiscardsTypedValues {
+    final read = _reads.lastOrNull?.after;
+    return draft != (read ?? createBaseline) && draft != createBaseline;
+  }
+
+  /// Keep both: hide the prompt for these matches while the form is open.
+  void keepBothDuplicates() {
+    _keptBoth.addAll(_duplicates.map((m) => m.expense.id));
+    _duplicates = const [];
+    notifyListeners();
+  }
+
+  /// Attach this form's files to [match] instead of saving a new expense:
+  /// one queued upload each (offline too), the fingerprints recorded against
+  /// it, and the files handed over so leaving the form keeps them. The caller
+  /// closes the form. Returns false when nothing was attached.
+  Future<bool> attachToDuplicate(DuplicateMatch match) async {
+    if (!canAttachToDuplicate) return false;
+    final files = documents;
+    for (final f in files) {
+      await repo.uploadDocument(
+        companyId: companyId,
+        entityId: match.expense.id,
+        source: f,
+      );
+    }
+    final fps = [
+      for (final f in files)
+        if (_fingerprints[f] case final fp?) fp,
+    ];
+    if (fps.isNotEmpty) _recordFingerprints?.call(fps, match.expense.id);
+    _receiptGeneration++;
+    handOverDocuments();
+    return true;
+  }
+
+  /// Records this form's fingerprints against the expense its save made, so
+  /// the same file shared again is recognised.
+  void _rememberSavedFingerprints(String expenseId) {
+    final fps = _fingerprints.values.whereType<String>().toList();
+    if (fps.isNotEmpty) _recordFingerprints?.call(fps, expenseId);
+  }
+
+  /// Run the check soon: after a receipt read, a file added or removed, or
+  /// a change to vendor, amount, date or currency that the user has
+  /// finished — never while the amount or the date is being typed, so the
+  /// prompt doesn't flicker with each key.
+  void _scheduleDuplicateCheck() {
+    if (_duplicateLookup == null || !isCreate || isDisposed) return;
+    _duplicateTimer?.cancel();
+    _duplicateTimer = Timer(
+      const Duration(milliseconds: 300),
+      () => unawaited(checkDuplicates()),
+    );
+  }
+
+  /// Looks for matches now; the newest call wins.
+  Future<void> checkDuplicates() async {
+    final lookup = _duplicateLookup;
+    if (lookup == null || !isCreate || isDisposed) return;
+    if (_focused.contains(ReceiptFillField.amount) ||
+        _focused.contains(ReceiptFillField.date)) {
+      return;
+    }
+    final generation = ++_duplicateGeneration;
+    final files = <DuplicateFileProbe>[];
+    for (final f in documents) {
+      if (!_fingerprints.containsKey(f)) {
+        _fingerprints[f] = await _fingerprintOf(f);
+        if (generation != _duplicateGeneration || isDisposed) return;
+      }
+      int size;
+      try {
+        size = await f.length();
+      } catch (_) {
+        size = 0;
+      }
+      files.add(
+        DuplicateFileProbe(
+          name: f.fileName,
+          size: size,
+          fingerprint: _fingerprints[f],
+        ),
+      );
+    }
+    final d = draft;
+    _duplicateKey = (d.vendorId, d.amount, d.date, d.currencyId);
+    List<DuplicateMatch> found;
+    try {
+      found = await lookup(d, files, Set.of(_keptBoth));
+    } catch (_) {
+      found = const [];
+    }
+    if (generation != _duplicateGeneration || isDisposed) return;
+    final changed =
+        found.length != _duplicates.length ||
+        [
+          for (var i = 0; i < found.length; i++)
+            found[i].expense.id != _duplicates[i].expense.id ||
+                found[i].reason != _duplicates[i].reason,
+        ].any((x) => x);
+    if (!changed) return;
+    _duplicates = found;
+    notifyListeners();
+  }
+
+  /// 32 MB at most: a bigger file is a scan nobody shares twice, and hashing
+  /// it would hold the form.
+  static Future<String?> _fingerprintOf(UploadSource f) async {
+    try {
+      final length = await f.length();
+      if (length <= 0 || length > 32 * 1024 * 1024) return null;
+      return receiptFingerprint(await f.readRange(0, length));
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  void updateDraft(Expense next) {
+    super.updateDraft(next);
+    if (_duplicateLookup == null) return;
+    final key = (next.vendorId, next.amount, next.date, next.currencyId);
+    if (key != _duplicateKey) _scheduleDuplicateCheck();
   }
 
   // ── An expense for each receipt (invoiceninja/invoiceninja#2505) ─────
@@ -398,6 +559,11 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     if (changed && !focused && _reads.any((r) => r.filled.containsKey(field))) {
       notifyListeners();
     }
+    if (changed &&
+        !focused &&
+        (field == ReceiptFillField.amount || field == ReceiptFillField.date)) {
+      _scheduleDuplicateCheck();
+    }
   }
 
   /// Whether the engine still answers; a later "unsupported" (no OCR
@@ -650,6 +816,8 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   @override
   void dispose() {
     _receiptGeneration++;
+    _duplicateGeneration++;
+    _duplicateTimer?.cancel();
     _unregisterShareTarget?.call();
     discardFiles(_laterReceipts);
     _laterReceipts.clear();
@@ -676,6 +844,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         existingTempId: recoveryTempId,
       );
       rememberCreateTempId(result.entity.id);
+      _rememberSavedFingerprints(result.entity.id);
       return result;
     }
     return repo.save(companyId: companyId, expense: draft);
@@ -691,6 +860,11 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     _clearReceiptRead();
     discardFiles(_laterReceipts);
     _laterReceipts.clear();
+    _duplicateGeneration++;
+    _duplicateTimer?.cancel();
+    _duplicates = const [];
+    _keptBoth.clear();
+    _fingerprints.clear();
     super.reset(emptyDraft: emptyDraft);
     // The only way a rebased blank draft carries a payment date is the
     // company's mark-paid default being re-applied, which follows the date.
@@ -1170,3 +1344,12 @@ class _AppliedReceiptRead {
   /// a change since means Undo leaves the switch alone.
   final bool inclusiveTouchedBefore;
 }
+
+/// Finds the saved expenses a new one may duplicate
+/// (`ExpenseRepository.possibleDuplicates`, wired by the screen).
+typedef DuplicateLookup =
+    Future<List<DuplicateMatch>> Function(
+      Expense candidate,
+      List<DuplicateFileProbe> files,
+      Set<String> dismissed,
+    );
