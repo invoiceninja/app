@@ -95,6 +95,56 @@ void main() {
     },
   );
 
+  group("a batch's rows", () {
+    // A row of a batch that writes its record waits for the rows queued
+    // before it in the batch (docs/sync.md); a discard of one of those kills
+    // the rows after it that wait.
+    Future<int> inBatch(String kind, String entityId, {String? batch}) =>
+        db.outboxDao.enqueue(
+          OutboxCompanion.insert(
+            companyId: 'co',
+            entityType: 'expense',
+            entityId: entityId,
+            mutationKind: kind,
+            payload: jsonEncode({'id': entityId}),
+            idempotencyKey: 'k-$kind-$entityId',
+            nextAttemptAt: 0,
+            createdAt: 0,
+            batchId: Value(batch),
+          ),
+        );
+
+    test('earlierRowsOfBatch reads only the batch, before the row, in any '
+        'state', () async {
+      final upload = await inBatch('document_upload', 'older', batch: 'b1');
+      await inBatch('document_upload', 'older', batch: 'b2');
+      await inBatch('document_upload', 'older');
+      await db.outboxDao.markDead(id: upload, error: '413');
+      final delete = await inBatch('delete', 'newer', batch: 'b1');
+      final ahead = await db.outboxDao.earlierRowsOfBatch(
+        companyId: 'co',
+        batchId: 'b1',
+        beforeId: delete,
+      );
+      expect([for (final r in ahead) r.id], [upload]);
+      expect(ahead.single.state, 'dead');
+    });
+
+    test('laterRowsOfBatch reads the pending rows after it that write their '
+        'record', () async {
+      final upload = await inBatch('document_upload', 'older', batch: 'b1');
+      await inBatch('document_upload', 'older', batch: 'b1');
+      final delete = await inBatch('delete', 'newer', batch: 'b1');
+      await inBatch('delete', 'other', batch: 'b2');
+      final later = await db.outboxDao.laterRowsOfBatch(
+        companyId: 'co',
+        batchId: 'b1',
+        afterId: upload,
+      );
+      expect([for (final r in later) r.id], [delete]);
+    });
+  });
+
   group('watchAll', () {
     test(
       'emits every row for the company regardless of state, newest first',

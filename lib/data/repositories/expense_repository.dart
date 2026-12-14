@@ -261,46 +261,78 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       vendorWindows: windows,
       fileNames: fileNames,
     );
-    final others = rows.map(_fromRow).toList(growable: false);
-    return {
-      for (final e in probes)
-        if (olderDuplicateOf(
-              e: e,
-              others: others,
-              companyCurrencyId: companyCurrencyId,
-              dismissed: dismissedFor?.call(e.id) ?? const {},
-            )
-            case final m?)
-          e.id: m,
-    };
+    return olderDuplicatesAmong(
+      probes: probes,
+      candidates: rows.map(_fromRow).toList(growable: false),
+      companyCurrencyId: companyCurrencyId,
+      dismissedFor: dismissedFor,
+    );
   }
 
   /// "Move receipt" on a duplicate (`docs/expense-duplicates.md`): fetches
-  /// each of [from]'s receipts with [download], then queues them as uploads
-  /// to [toId] and [from]'s delete behind them, in one transaction. Nothing
-  /// is queued unless every file arrived, so a failed fetch leaves both
-  /// expenses as they were. The delete is the ordinary one: password-gated
-  /// at the drain, and restorable. Returns the files it queued.
+  /// each of [from]'s receipts that the expense [toId] does not already hold
+  /// ([receiptsToMove]) with [download], then queues them as uploads to it
+  /// and [from]'s delete behind them, in one transaction. Nothing is queued
+  /// unless every file arrived, so a failed fetch leaves both expenses as
+  /// they were; when [toId] holds every receipt already, only the delete is
+  /// queued.
+  ///
+  /// The uploads and the delete are one batch (`docs/sync.md` § A change
+  /// queued in a batch waits for the batch's earlier rows): the delete goes
+  /// only once every upload has landed, and never if one fails. The delete is
+  /// otherwise the ordinary one: password-gated at the drain, and restorable.
+  ///
+  /// Throws [DuplicateGoneException] when [toId] is no longer on the device
+  /// or is deleted — the match the user saw is stale. Returns the files it
+  /// queued.
   Future<List<BytesUploadSource>> moveReceiptsAndDelete({
     required String companyId,
     required Expense from,
     required String toId,
     required Future<Uint8List> Function(String documentId) download,
   }) async {
+    Future<Expense> target() async {
+      final rows = await db.expenseDao.getByIds(
+        companyId: companyId,
+        ids: [toId],
+      );
+      final to = rows.isEmpty ? null : _fromRow(rows.first);
+      if (to == null || to.isDeleted) throw const DuplicateGoneException();
+      return to;
+    }
+
+    if (receiptDocumentsOf(from).isEmpty) return const [];
     final files = <BytesUploadSource>[];
-    for (final d in receiptDocumentsOf(from)) {
+    for (final d in receiptsToMove(from, await target())) {
       final bytes = await download(d.id);
       // The server streams before it reads the file, so one missing from
       // storage arrives as an empty 200.
       if (bytes.isEmpty) throw EmptyDocumentException(d.name);
       files.add(BytesUploadSource(bytes, documentFileName(d.name, d.type)));
     }
-    if (files.isEmpty) return files;
     await db.transaction(() async {
+      // Again, now that nothing can change under the write: the downloads
+      // took a while.
+      await target();
+      final batchId = files.isEmpty ? null : 'move_${uuid.v4()}';
       for (final f in files) {
-        await uploadDocument(companyId: companyId, entityId: toId, source: f);
+        await enqueueMutation(
+          companyId: companyId,
+          entityId: toId,
+          kind: MutationKind.documentUpload,
+          payload: {'entity_id': toId, ...f.toPayload()},
+          batchId: batchId,
+        );
       }
-      await delete(companyId: companyId, id: from.id);
+      // [delete], in the batch.
+      await db.expenseDao.markDeletedDirty(companyId: companyId, id: from.id);
+      await enqueueMutation(
+        companyId: companyId,
+        entityId: from.id,
+        kind: MutationKind.delete,
+        payload: {'id': from.id},
+        batchId: batchId,
+      );
     });
     return files;
   }
@@ -930,6 +962,15 @@ Expense expenseWithBulkUpdate(
     default:
       throw ArgumentError('Unsupported expense bulk_update column: $column');
   }
+}
+
+/// The expense a duplicate's receipt was to move to is no longer on the
+/// device, or is deleted: the match on screen is stale.
+class DuplicateGoneException implements Exception {
+  const DuplicateGoneException();
+
+  @override
+  String toString() => 'DuplicateGoneException';
 }
 
 /// A document whose download came back empty: the server had no file to send.

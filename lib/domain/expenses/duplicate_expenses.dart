@@ -196,6 +196,18 @@ List<Document> receiptDocumentsOf(Expense e) => [
     if (d.name != kMailboxBodyDocumentName) d,
 ];
 
+/// The receipts of [e] that "Move receipt" adds to [other]: those [other]
+/// does not already hold by the same name and size, the rule the matcher
+/// uses ([_sharesAFile]; a zero size proves nothing). A mailbox expense
+/// matched by its file usually moves none — the delete is all that is left.
+List<Document> receiptsToMove(Expense e, Expense other) => [
+  for (final d in receiptDocumentsOf(e))
+    if (d.size <= 0 ||
+        d.name.isEmpty ||
+        !other.documents.any((o) => o.name == d.name && o.size == d.size))
+      d,
+];
+
 /// A saved expense's own files, as the duplicate check sees them.
 List<DuplicateFileProbe> fileProbesOf(Expense e) => [
   for (final d in receiptDocumentsOf(e))
@@ -235,6 +247,51 @@ DuplicateMatch? olderDuplicateOf({
     dismissed: dismissed,
   );
   return matches.isEmpty ? null : matches.first;
+}
+
+/// [olderDuplicateOf] for each of [probes] over [candidates], keyed by the
+/// probe's id; a probe with none is absent. For a list's loaded rows: each
+/// probe is compared only with the candidates that could match it — the same
+/// vendor, or a file of the same name and size — found through an index
+/// built once, never with every candidate (a few hundred rows against up to
+/// two thousand candidates, on the UI isolate). [dismissedFor] gives the ids
+/// a probe was kept with.
+Map<String, DuplicateMatch> olderDuplicatesAmong({
+  required Iterable<Expense> probes,
+  required List<Expense> candidates,
+  required String companyCurrencyId,
+  Set<String> Function(String expenseId)? dismissedFor,
+}) {
+  // Positions, so a probe's bucket keeps the candidates' order and ties sort
+  // as they would over the whole list.
+  final byVendor = <String, List<int>>{};
+  final byFile = <(String, int), List<int>>{};
+  for (var i = 0; i < candidates.length; i++) {
+    final c = candidates[i];
+    if (c.vendorId.isNotEmpty) (byVendor[c.vendorId] ??= []).add(i);
+    for (final d in c.documents) {
+      if (d.size > 0 && d.name.isNotEmpty) {
+        (byFile[(d.name, d.size)] ??= []).add(i);
+      }
+    }
+  }
+  final out = <String, DuplicateMatch>{};
+  for (final e in probes) {
+    final bucket = <int>{
+      if (canMatchDetails(e)) ...?byVendor[e.vendorId],
+      for (final f in fileProbesOf(e))
+        if (f.size > 0 && f.name.isNotEmpty) ...?byFile[(f.name, f.size)],
+    };
+    if (bucket.isEmpty) continue;
+    final match = olderDuplicateOf(
+      e: e,
+      others: [for (final i in bucket.toList()..sort()) candidates[i]],
+      companyCurrencyId: companyCurrencyId,
+      dismissed: dismissedFor?.call(e.id) ?? const {},
+    );
+    if (match != null) out[e.id] = match;
+  }
+  return out;
 }
 
 /// Whether [e] could have an older duplicate at all: it has the details the
@@ -320,6 +377,20 @@ Set<String> keptBothWith(String json, String companyId, String expenseId) {
     if (ids.length != 2) continue;
     if (ids[0] == expenseId) out.add(ids[1]);
     if (ids[1] == expenseId) out.add(ids[0]);
+  }
+  return out;
+}
+
+/// [keptBothWith] for every expense of [companyId] at once: [json] decoded a
+/// single time, for a list that asks about each of its rows.
+Map<String, Set<String>> keptBothIndex(String json, String companyId) {
+  final out = <String, Set<String>>{};
+  for (final e in _companyList(json, companyId)) {
+    if (e is! String) continue;
+    final ids = e.split('|');
+    if (ids.length != 2) continue;
+    (out[ids[0]] ??= {}).add(ids[1]);
+    (out[ids[1]] ??= {}).add(ids[0]);
   }
   return out;
 }

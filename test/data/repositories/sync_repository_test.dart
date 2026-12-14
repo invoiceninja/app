@@ -4451,6 +4451,164 @@ void main() {
   // `upsertAllPreservingDirty` skips dirty ids on every page fetch, `refreshAll`
   // and bundle apply. The record stayed invisible locally and refresh-frozen
   // forever while the server still had it, live.
+  group("a change queued in a batch waits for the batch's earlier rows", () {
+    // Move receipt on a duplicate expense: the receipt's upload to the other
+    // expense and this expense's delete are one batch. They are rows of two
+    // records, and an upload holds nothing back, so without the batch the
+    // delete went even when the upload failed — the receipt then lived only
+    // on a deleted expense.
+    Future<int> queue({
+      required String entityId,
+      required MutationKind kind,
+      String? batchId = 'move_1',
+      String key = 'k',
+    }) => db.outboxDao.enqueue(
+      OutboxCompanion.insert(
+        companyId: 'co',
+        entityType: 'client',
+        entityId: entityId,
+        mutationKind: kind.wireName,
+        payload: jsonEncode({'id': entityId}),
+        idempotencyKey: key,
+        nextAttemptAt: 0,
+        createdAt: 0,
+        batchId: Value(batchId),
+      ),
+    );
+
+    Future<({int upload, int delete})> move() async => (
+      upload: await queue(
+        entityId: 'older',
+        kind: MutationKind.documentUpload,
+        key: 'k-upload',
+      ),
+      delete: await queue(
+        entityId: 'newer',
+        kind: MutationKind.delete,
+        key: 'k-delete',
+      ),
+    );
+
+    test('an upload that fails holds back the delete queued with it', () async {
+      final disp = _ProgrammableDispatcher()
+        ..queueThrow(const ServerException(503, 'Maintenance'))
+        ..queueSuccess();
+      final engine = makeEngine(disp);
+      final rows = await move();
+
+      await engine.drainOnce(companyId: 'co');
+
+      expect(disp.dispatches, 1, reason: 'only the upload went');
+      final delete = await db.outboxDao.byId(rows.delete);
+      expect(delete!.state, 'pending');
+      expect(delete.lastError, kWaitingForBatchError);
+      expect(delete.attempts, 0, reason: 'waiting spends no budget');
+      expect(await engine.pendingWaitingOnAnotherCount('co'), 1);
+    });
+
+    test('an upload that may already have gone through holds it back too, '
+        'parked or not', () async {
+      final disp = _ProgrammableDispatcher()..queueSuccess();
+      final engine = makeEngine(disp);
+      final rows = await move();
+      await db.outboxDao.markUnconfirmed(id: rows.upload, error: 'timeout');
+
+      await engine.drainOnce(companyId: 'co');
+
+      expect(disp.dispatches, 0);
+      expect(
+        (await db.outboxDao.byId(rows.delete))!.lastError,
+        kWaitingForBatchError,
+      );
+    });
+
+    test('an upload that dies takes the delete with it, unsent', () async {
+      final disp = _ProgrammableDispatcher()
+        ..queueThrow(const ValidationException('too big', {}))
+        ..queueSuccess();
+      final engine = makeEngine(disp);
+      final rows = await move();
+
+      await engine.drainOnce(companyId: 'co');
+
+      expect(disp.dispatches, 1);
+      final delete = await db.outboxDao.byId(rows.delete);
+      expect(delete!.state, 'dead');
+      expect(delete.lastError, kBatchRowFailedError);
+    });
+
+    test('once the upload lands the delete goes, in the same pass', () async {
+      final disp = _ProgrammableDispatcher()
+        ..queueSuccess()
+        ..queueSuccess();
+      final engine = makeEngine(disp);
+      final rows = await move();
+
+      await engine.drainOnce(companyId: 'co');
+
+      expect(disp.dispatches, 2);
+      expect(disp.lastRow!.id, rows.delete);
+      expect(await db.outboxDao.byId(rows.delete), isNull, reason: 'sent');
+    });
+
+    test(
+      'a parked delete goes once its upload lands on a later pass',
+      () async {
+        final disp = _ProgrammableDispatcher()
+          ..queueThrow(const ServerException(503, 'Maintenance'))
+          ..queueSuccess()
+          ..queueSuccess();
+        final rows = await move();
+        await makeEngine(disp).drainOnce(companyId: 'co');
+        // Both waits are up.
+        await makeEngine(
+          disp,
+          nowMs: 1000 + const Duration(hours: 1).inMilliseconds,
+        ).drainOnce(companyId: 'co');
+
+        expect(disp.dispatches, 3);
+        expect(await db.outboxDao.byId(rows.upload), isNull);
+        expect(await db.outboxDao.byId(rows.delete), isNull);
+      },
+    );
+
+    test('discarding the upload kills the delete instead of sending it; Retry '
+        'sends it anyway', () async {
+      final disp = _ProgrammableDispatcher()..queueSuccess();
+      final engine = makeEngine(disp);
+      final rows = await move();
+
+      await engine.discardOutboxRow(rows.upload);
+
+      final delete = await db.outboxDao.byId(rows.delete);
+      expect(delete!.state, 'dead');
+      expect(delete.lastError, kBatchRowDiscardedError);
+      await engine.drainOnce(companyId: 'co');
+      expect(disp.dispatches, 0);
+
+      await db.outboxDao.retryDead(id: rows.delete, now: 0);
+      await engine.drainOnce(companyId: 'co');
+      expect(disp.dispatches, 1);
+      expect(disp.lastRow!.id, rows.delete);
+    });
+
+    test('uploads of one batch wait on nothing, and a row with no batch is '
+        'not held', () async {
+      final disp = _ProgrammableDispatcher()
+        ..queueThrow(const ServerException(503, 'Maintenance'))
+        ..queueSuccess()
+        ..queueSuccess();
+      final engine = makeEngine(disp);
+      await queue(entityId: 'older', kind: MutationKind.documentUpload);
+      await queue(entityId: 'older', kind: MutationKind.documentUpload);
+      await queue(entityId: 'other', kind: MutationKind.delete, batchId: null);
+
+      await engine.drainOnce(companyId: 'co');
+
+      expect(disp.dispatches, 3);
+    });
+  });
+
   group('per-entity ordering barrier', () {
     // `nextReady` is id-ordered, but a failed row was merely rescheduled and
     // the loop carried on — so mutation N+1 for the same record could be

@@ -132,32 +132,50 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
 
   Future<void> _move(Expense other) async {
     final e = widget.expense;
-    final receipts = receiptDocumentsOf(e);
-    if (receipts.isEmpty) return;
+    if (receiptDocumentsOf(e).isEmpty) return;
+    // What [other] already holds stays where it is: with nothing left to
+    // add, Move is the delete alone.
+    final toMove = receiptsToMove(e, other);
     final otherLabel = _label(other);
     final thisLabel = _label(e);
     final ok = await showConfirmActionDialog(
       context,
-      title: context.tr('expense_move_receipt_title', {'number': otherLabel}),
-      message: receipts.length == 1
+      title: toMove.isEmpty
+          ? context.tr('expense_delete_duplicate_title')
+          : context.tr('expense_move_receipt_title', {'number': otherLabel}),
+      message: toMove.isEmpty
+          ? context.tr('expense_delete_duplicate_message', {
+              'number': otherLabel,
+              'current': thisLabel,
+            })
+          : toMove.length == 1
           ? context.tr('expense_move_receipt_message', {
-              'file': receipts.single.name,
+              'file': toMove.single.name,
               'number': otherLabel,
               'current': thisLabel,
             })
           : context.tr('expense_move_receipts_message', {
-              'count': '${receipts.length}',
+              'count': '${toMove.length}',
               'number': otherLabel,
               'current': thisLabel,
             }),
       destructive: true,
-      confirmLabel: context.tr('expense_move_and_delete'),
+      confirmLabel: toMove.isEmpty
+          ? context.tr('delete')
+          : context.tr('expense_move_and_delete'),
     );
     if (!ok || !mounted) return;
     final toasts = Notify.capture(context);
     final l10n = Localization.of(context);
     String tr(String key, [Map<String, String>? params]) =>
         l10n?.lookup(key, params) ?? key;
+    // Read now: the move deletes this expense, which takes this banner off
+    // the screen before the jump below.
+    final goToOther = goEntityRecordLater(
+      context,
+      EntityType.expense,
+      other.id,
+    );
     setState(() => _moving = true);
     try {
       final files = await _services.expenses.moveReceiptsAndDelete(
@@ -177,9 +195,16 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
           other.id,
         ),
       );
-      toasts?.success(tr('expense_receipt_moved', {'number': otherLabel}));
+      toasts?.success(
+        files.isEmpty
+            ? tr('expense_duplicate_deleted', {'number': otherLabel})
+            : tr('expense_receipt_moved', {'number': otherLabel}),
+      );
       // This expense is deleted: go where the receipt is now.
-      if (mounted) goEntityRecord(context, EntityType.expense, other.id);
+      goToOther();
+    } on DuplicateGoneException {
+      toasts?.error(tr('expense_duplicate_gone', {'number': otherLabel}));
+      if (mounted) _check();
     } on NotFoundException {
       toasts?.error(tr('document_not_found'));
     } on EmptyDocumentException {
@@ -201,11 +226,16 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
     final other = match.expense;
     final tokens = context.inTheme;
     final otherLabel = _label(other);
+    // Nothing to add when [other] holds every receipt already: then Move is
+    // the delete alone, which needs neither a connection nor attachments.
+    final deleteOnly = receiptsToMove(e, other).isEmpty;
     final moveOffered =
         moveReceiptOffered(e, other) &&
         _mayEdit(e) &&
         _mayEdit(other) &&
-        (_services.auth.session.value?.canAttachDocuments ?? false);
+        (deleteOnly ||
+            (_services.auth.session.value?.canAttachDocuments ?? false));
+    final moveEnabled = (_online || deleteOnly) && !_moving;
     final days = match.daysApart ?? 0;
     final reason = match.reason == DuplicateReason.sameFile
         ? context.tr('expense_duplicate_same_file', {'number': otherLabel})
@@ -309,9 +339,7 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
                           style: OutlinedButton.styleFrom(
                             minimumSize: Size(64, buttonHeight),
                           ),
-                          onPressed: _online && !_moving
-                              ? () => _move(other)
-                              : null,
+                          onPressed: moveEnabled ? () => _move(other) : null,
                           icon: _moving
                               ? const SizedBox.square(
                                   dimension: 14,
@@ -320,15 +348,19 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
                                   ),
                                 )
                               : Icon(
-                                  _online
+                                  deleteOnly
+                                      ? Icons.delete_outline
+                                      : _online
                                       ? Icons.attach_file
                                       : Icons.cloud_off_outlined,
                                   size: 16,
                                 ),
                           label: Text(
-                            context.tr('expense_move_receipt_to', {
-                              'number': otherLabel,
-                            }),
+                            deleteOnly
+                                ? context.tr('expense_delete_duplicate')
+                                : context.tr('expense_move_receipt_to', {
+                                    'number': otherLabel,
+                                  }),
                           ),
                         ),
                       TextButton(
@@ -343,7 +375,7 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
                       ),
                     ],
                   ),
-                  if (moveOffered && !_online) ...[
+                  if (moveOffered && !deleteOnly && !_online) ...[
                     const SizedBox(height: InSpacing.sm),
                     Text(
                       context.tr('expense_move_needs_connection'),

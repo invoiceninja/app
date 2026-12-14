@@ -500,9 +500,110 @@ void main() {
         ['document_upload old', 'delete new'],
       );
       expect(rows.last.requiresPassword, isTrue);
+      // One batch: the delete waits for the upload (docs/sync.md).
+      expect(rows.first.batchId, isNotNull);
+      expect(rows.last.batchId, rows.first.batchId);
+      expect((await all(['new'])).single.isDeleted, isTrue);
     });
 
+    test('a receipt the other expense already holds is not uploaded again; '
+        'with every one there, Move is the delete alone', () async {
+      // The mailbox case: matched by the same file, so the older expense
+      // already has it.
+      await saved(
+        'old',
+        createdAt: 1700000000,
+        documents: const [
+          DocumentApi(id: 'd0', name: 'Invoice_88412.pdf', size: 4200),
+        ],
+      );
+      await saved(
+        'new',
+        createdAt: 1700500000,
+        documents: const [
+          DocumentApi(id: 'd1', name: 'Invoice_88412.pdf', size: 4200),
+          DocumentApi(id: 'd2', name: 'notes.pdf', size: 10),
+          DocumentApi(id: 'd3', name: 'E-Mail.html', size: 9),
+        ],
+      );
+      final asked = <String>[];
+      Future<Uint8List> download(String id) async {
+        asked.add(id);
+        return Uint8List.fromList([1]);
+      }
+
+      final files = await repo.moveReceiptsAndDelete(
+        companyId: co,
+        from: (await all(['new'])).single,
+        toId: 'old',
+        download: download,
+      );
+      expect(asked, ['d2']);
+      expect([for (final f in files) f.fileName], ['notes.pdf']);
+
+      await db.delete(db.outbox).go();
+      asked.clear();
+      await saved(
+        'new2',
+        createdAt: 1700600000,
+        documents: const [
+          DocumentApi(id: 'd4', name: 'Invoice_88412.pdf', size: 4200),
+        ],
+      );
+      final none = await repo.moveReceiptsAndDelete(
+        companyId: co,
+        from: (await all(['new2'])).single,
+        toId: 'old',
+        download: download,
+      );
+      expect(none, isEmpty);
+      expect(asked, isEmpty, reason: 'nothing to fetch');
+      final rows = await db.select(db.outbox).get();
+      expect(
+        [for (final r in rows) '${r.mutationKind} ${r.entityId}'],
+        ['delete new2'],
+      );
+      expect(rows.single.batchId, isNull, reason: 'it waits on nothing');
+    });
+
+    test(
+      'a match no longer on the device, or deleted, queues nothing',
+      () async {
+        await saved(
+          'new',
+          createdAt: 1700500000,
+          documents: const [DocumentApi(id: 'd1', name: 'a.pdf', size: 5)],
+        );
+        final from = (await all(['new'])).single;
+        Future<Uint8List> download(String _) async => Uint8List.fromList([1]);
+        await expectLater(
+          repo.moveReceiptsAndDelete(
+            companyId: co,
+            from: from,
+            toId: 'gone',
+            download: download,
+          ),
+          throwsA(isA<DuplicateGoneException>()),
+        );
+        await saved('old', createdAt: 1700000000);
+        await repo.delete(companyId: co, id: 'old');
+        await db.delete(db.outbox).go();
+        await expectLater(
+          repo.moveReceiptsAndDelete(
+            companyId: co,
+            from: from,
+            toId: 'old',
+            download: download,
+          ),
+          throwsA(isA<DuplicateGoneException>()),
+        );
+        expect(await db.select(db.outbox).get(), isEmpty);
+        expect((await all(['new'])).single.isDeleted, isFalse);
+      },
+    );
+
     test('a failed download queues nothing', () async {
+      await saved('old', createdAt: 1700000000);
       await saved(
         'new',
         createdAt: 1700500000,

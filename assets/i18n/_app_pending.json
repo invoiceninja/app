@@ -3945,5 +3945,10 @@
   "expense_move_receipt_message": ":file is added to :number, then this expense, :current, is deleted. A deleted expense can be restored from the Deleted filter.",
   "expense_move_receipts_message": ":count files are added to :number, then this expense, :current, is deleted. A deleted expense can be restored from the Deleted filter.",
   "expense_move_and_delete": "Move and delete",
-  "expense_receipt_moved": "Receipt moved to :number"
+  "expense_receipt_moved": "Receipt moved to :number",
+  "expense_delete_duplicate": "Delete this duplicate",
+  "expense_delete_duplicate_title": "Delete this duplicate?",
+  "expense_delete_duplicate_message": ":number already has the receipt, so this expense, :current, is deleted. A deleted expense can be restored from the Deleted filter.",
+  "expense_duplicate_deleted": "Deleted. :number already has the receipt.",
+  "expense_duplicate_gone": ":number is no longer on this device, so nothing was moved."
 }

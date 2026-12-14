@@ -480,6 +480,46 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
     return (await q.getSingleOrNull()) != null;
   }
 
+  /// The rows of [batchId] queued before row [beforeId], oldest first, in any
+  /// state: what a row of the batch that writes its record waits for (`docs/
+  /// sync.md` § A change queued in a batch waits for the batch's earlier
+  /// rows). A row that landed is gone, so an empty list means every one of
+  /// them did — or was discarded, which [laterRowsOfBatch] answers for.
+  Future<List<OutboxRow>> earlierRowsOfBatch({
+    required String companyId,
+    required String batchId,
+    required int beforeId,
+  }) =>
+      (select(outbox)
+            ..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.batchId.equals(batchId) &
+                  o.id.isSmallerThanValue(beforeId),
+            )
+            ..orderBy([(o) => OrderingTerm(expression: o.id)]))
+          .get();
+
+  /// The `pending` rows of [batchId] queued after row [afterId] that write
+  /// their record ([writesNoRecordField] false) — the ones that wait for it,
+  /// and so may not go once it is discarded.
+  Future<List<OutboxRow>> laterRowsOfBatch({
+    required String companyId,
+    required String batchId,
+    required int afterId,
+  }) =>
+      (select(outbox)
+            ..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.batchId.equals(batchId) &
+                  o.id.isBiggerThanValue(afterId) &
+                  o.state.equals('pending') &
+                  _writesNoRecordField(o).not(),
+            )
+            ..orderBy([(o) => OrderingTerm(expression: o.id)]))
+          .get();
+
   /// Make due now — error cleared — the `pending` rows of one record newer than
   /// [afterId] that the drain parked behind an `unconfirmed` row with
   /// [heldError], once that row is resent or discarded: they wait on nothing

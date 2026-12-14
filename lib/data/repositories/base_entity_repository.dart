@@ -397,6 +397,12 @@ abstract class BaseEntityRepository<TDomain, TApi> {
   /// Enqueue an outbox row. The caller has already written the local
   /// optimistic state to Drift; this just registers the pending sync.
   ///
+  /// Rows given one [batchId] are sent as a unit: a row of the batch that
+  /// writes its record waits for the batch's earlier rows to land, and is
+  /// not sent if one of them fails (`OutboxDao.earlierRowsOfBatch`,
+  /// `docs/sync.md` § A change queued in a batch waits for the batch's
+  /// earlier rows).
+  ///
   /// The drain kick (`onEnqueued`, typically `sync.drainOnce`) is scheduled
   /// on the next event-loop iteration via `Future(() => ...)` so it runs
   /// *after* any `db.transaction(...)` wrapping this call has committed —
@@ -433,6 +439,7 @@ abstract class BaseEntityRepository<TDomain, TApi> {
         requiresPassword: requiresPasswordFor(kind)
             ? const Value(true)
             : const Value.absent(),
+        batchId: Value.absentIfNull(batchId),
       ),
     );
     final kick = onEnqueued;

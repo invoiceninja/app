@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/expense_api_model.dart';
+import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/user_settings_repository.dart';
 import 'package:admin/data/services/expenses_api.dart';
@@ -59,6 +60,29 @@ class _FakeExpensesApi implements ExpensesApi {
 
 ExpenseApi _row(String id) => ExpenseApi(id: id, updatedAt: 100);
 
+/// Counts the list's duplicate runs.
+class _CountingExpenseRepository extends ExpenseRepository {
+  _CountingExpenseRepository({required super.db, required super.api});
+
+  int duplicateRuns = 0;
+
+  @override
+  Future<Map<String, DuplicateMatch>> olderDuplicates({
+    required String companyId,
+    required List<Expense> expenses,
+    required String companyCurrencyId,
+    Set<String> Function(String expenseId)? dismissedFor,
+  }) {
+    duplicateRuns++;
+    return super.olderDuplicates(
+      companyId: companyId,
+      expenses: expenses,
+      companyCurrencyId: companyCurrencyId,
+      dismissedFor: dismissedFor,
+    );
+  }
+}
+
 void main() {
   late AppDatabase db;
   late _FakeExpensesApi api;
@@ -90,6 +114,13 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await Future<void>.delayed(Duration.zero);
     }
+  }
+
+  /// Past the duplicate flags' 300 ms debounce, and their store read.
+  Future<void> settleDuplicates() async {
+    await settle();
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    await settle();
   }
 
   group('initial load', () {
@@ -153,14 +184,51 @@ void main() {
         companyCurrencyId: () async => '1',
       );
       addTearDown(vm.dispose);
-      await settle();
+      await settleDuplicates();
       expect(vm.items, hasLength(3));
       expect(vm.possibleDuplicates.keys, ['new']);
       expect(vm.possibleDuplicates['new']!.expense.id, 'old');
 
       kept.value = recordKeptBoth(kept.value, 'co', 'new', 'old');
-      await settle();
+      await settleDuplicates();
       expect(vm.possibleDuplicates, isEmpty);
+    });
+
+    test('the flags are worked out once the rows and kept pairs stop '
+        'changing, not once per change', () async {
+      api.pages[1] = [
+        twin('old', 1700000000),
+        twin('new', 1700500000, date: '2026-12-14'),
+      ];
+      final counting = _CountingExpenseRepository(db: db, api: api);
+      final kept = ValueNotifier<String>('');
+      addTearDown(kept.dispose);
+      final vm = ExpenseListViewModel(
+        repo: counting,
+        navStateDao: db.navStateDao,
+        userSettings: UserSettingsRepository(db: db),
+        companyId: 'co',
+        searchDebounce: const Duration(milliseconds: 1),
+        persistDebounce: const Duration(milliseconds: 1),
+        duplicatesKept: kept,
+        companyCurrencyId: () async => '1',
+      );
+      addTearDown(vm.dispose);
+      await settle();
+      // A burst, as a sync brings: rows written one after another, and a
+      // pair kept on another screen.
+      for (var i = 0; i < 3; i++) {
+        await counting.applyRefreshDelta(
+          companyId: 'co',
+          bundle: [twin('x$i', 1700900000 + i, date: '2027-0${i + 1}-01')],
+        );
+        await settle();
+      }
+      kept.value = recordKeptBoth('', 'co', 'x0', 'x1');
+      await settleDuplicates();
+
+      expect(counting.duplicateRuns, 1);
+      expect(vm.possibleDuplicates.keys, ['new']);
     });
 
     test('no flags without the kept-pairs preference', () async {

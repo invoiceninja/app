@@ -310,5 +310,66 @@ void main() {
         isFalse,
       );
     });
+
+    test('Move adds only the receipts the other does not hold by name and '
+        'size, never the email body', () {
+      const notes = Document(id: 'n', name: 'notes.pdf', size: 10);
+      const resized = Document(id: 'x', name: 'Invoice_88412.pdf', size: 99);
+      const unsized = Document(id: 'u', name: 'scan.jpg');
+      final from = newer.copyWith(
+        documents: const [receipt, mailBody, notes, resized, unsized],
+      );
+      expect(
+        [for (final d in receiptsToMove(from, older)) d.id],
+        ['n', 'x', 'u'],
+      );
+      expect(receiptsToMove(newer, older), isEmpty);
+    });
+
+    test("a list's rows are checked against an index, with the answers a "
+        'check of every row against every candidate gives', () {
+      // Vendors, amounts, dates and files mixed so every rule fires.
+      final all = <Expense>[
+        for (var i = 0; i < 60; i++)
+          exp(
+            'e$i',
+            vendor: i % 7 == 0 ? '' : 'v${i % 4}',
+            amount: i % 5 == 0 ? '0' : '${10 + i % 3}.00',
+            date: Date(2026, 12, 1 + i % 9),
+            docs: [
+              if (i % 3 == 0)
+                Document(id: 'd$i', name: 'r${i % 4}.pdf', size: 7),
+              if (i % 11 == 0) mailBody,
+            ],
+          ).copyWith(
+            createdAt: DateTime.utc(2026, 1, 1).add(Duration(hours: i)),
+          ),
+      ];
+      final kept = recordKeptBoth('', 'co', 'e12', 'e4');
+      final index = keptBothIndex(kept, 'co');
+      final fast = olderDuplicatesAmong(
+        probes: all.where(canHaveDuplicate),
+        candidates: all,
+        companyCurrencyId: '1',
+        dismissedFor: (id) => index[id] ?? const {},
+      );
+      final slow = {
+        for (final e in all.where(canHaveDuplicate))
+          if (olderDuplicateOf(
+                e: e,
+                others: all,
+                companyCurrencyId: '1',
+                dismissed: keptBothWith(kept, 'co', e.id),
+              )
+              case final m?)
+            e.id: m.expense.id,
+      };
+      expect(slow, isNotEmpty);
+      expect(fast.map((k, v) => MapEntry(k, v.expense.id)), slow);
+      expect(index, {
+        'e12': {'e4'},
+        'e4': {'e12'},
+      });
+    });
   });
 }

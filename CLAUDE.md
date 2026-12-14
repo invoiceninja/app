@@ -376,6 +376,7 @@ Every surface calls `guardedOnTap(context, item)`, never `item.onTap`; surfaces 
 - Logout / company-switch with active (pending / in-flight) outbox rows **prompts** the user (sync now / discard / cancel) — never silently drops user data.
 - **A change that may already have reached the server goes `unconfirmed` and is never re-sent on its own** — it waits for Check / Resend / Discard and holds back later changes to its record; a write the server accepted is done, whatever fails after it. → `docs/sync.md`
 - **A document upload or a comment holds nothing back — no later save of its record, no `/refresh` of the company — because it writes no field of the record (`writesNoRecordField`, and its SQL twin in `OutboxDao`).** → `docs/sync.md`
+- **A change queued in a batch waits for the batch's earlier rows (`outbox.batch_id`): it goes once they land and dies if one fails or is discarded — how a duplicate expense's delete waits for its moved receipts.** → `docs/sync.md`
 - **A failed (`dead`) change is still unsynced work — every destructive session end must count it.** → `docs/sync.md`
 - **Local data is destroyed only by its owners** — wipes through `LocalDataDisposer`, outbox deletes through the sync engine (`test/lint/local_data_disposal_test.dart`) — and `logout` takes a required `LocalDataPolicy`. → `docs/sync.md`
 - **A server copy of one record goes through `applyEchoTemplate` / `applyCreateResponseTemplate` — never a bare upsert — so it can't overwrite a newer queued edit.** → `docs/sync.md`

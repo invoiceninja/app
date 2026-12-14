@@ -31,15 +31,22 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
     this.projectId,
     this.duplicatesKept,
     Future<String> Function()? companyCurrencyId,
+    this.duplicatesDebounce = const Duration(milliseconds: 300),
   }) : _companyCurrencyId = companyCurrencyId {
     // The "Possible duplicate" flags follow the loaded rows and the pairs the
     // user kept: off without the preference (a test, an embedded host that
     // never shows them).
     if (duplicatesKept != null) {
       addListener(_onRowsMaybeChanged);
-      duplicatesKept!.addListener(_recomputeDuplicates);
+      duplicatesKept!.addListener(_scheduleDuplicates);
     }
   }
+
+  /// How long the rows and the kept pairs must stay put before the flags are
+  /// worked out again: a page load, a sync and a scroll re-emit the rows in
+  /// bursts, and each run reads the store and compares every row.
+  final Duration duplicatesDebounce;
+  Timer? _duplicatesTimer;
 
   final ExpenseRepository repo;
 
@@ -62,8 +69,8 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
 
   /// The older expense each loaded row most likely duplicates
   /// (`ExpenseRepository.olderDuplicates`): the row's "Possible duplicate"
-  /// chip. Worked out once per distinct list of rows, in one store read for
-  /// all of them, never per row as it is drawn.
+  /// chip. Worked out once the rows have stayed put for [duplicatesDebounce],
+  /// in one store read for all of them, never per row as it is drawn.
   Map<String, DuplicateMatch> get possibleDuplicates => _duplicates;
   Map<String, DuplicateMatch> _duplicates = const {};
 
@@ -73,7 +80,16 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
 
   void _onRowsMaybeChanged() {
     if (identical(items, _duplicatesFor)) return;
-    _recomputeDuplicates();
+    _duplicatesFor = items;
+    _scheduleDuplicates();
+  }
+
+  void _scheduleDuplicates() {
+    if (isDisposed) return;
+    // A run still on its way is stale now: its answer is dropped.
+    _duplicatesRun++;
+    _duplicatesTimer?.cancel();
+    _duplicatesTimer = Timer(duplicatesDebounce, _recomputeDuplicates);
   }
 
   void _recomputeDuplicates() {
@@ -82,7 +98,8 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
     final rows = items;
     _duplicatesFor = rows;
     final run = ++_duplicatesRun;
-    final keptJson = kept.value;
+    // Decoded once for the run, not once per row.
+    final keptPairs = keptBothIndex(kept.value, companyId);
     final currency = _companyCurrencyId?.call() ?? Future.value('');
     unawaited(
       currency
@@ -91,7 +108,7 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
               companyId: companyId,
               expenses: rows,
               companyCurrencyId: currencyId,
-              dismissedFor: (id) => keptBothWith(keptJson, companyId, id),
+              dismissedFor: (id) => keptPairs[id] ?? const {},
             ),
           )
           .then((next) {
@@ -120,7 +137,8 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
 
   @override
   void dispose() {
-    duplicatesKept?.removeListener(_recomputeDuplicates);
+    duplicatesKept?.removeListener(_scheduleDuplicates);
+    _duplicatesTimer?.cancel();
     super.dispose();
   }
 

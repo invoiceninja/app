@@ -909,17 +909,28 @@ String? highlightSelectedIdFromRoute(BuildContext context) {
 /// Not for `EntityType.transactionRule` — that entity is owned by the
 /// settings router with no `MasterDetailLayout`; its list keeps a raw
 /// `context.go`.
-void goEntityRecord(BuildContext context, EntityType type, String id) {
+void goEntityRecord(BuildContext context, EntityType type, String id) =>
+    goEntityRecordLater(context, type, id)();
+
+/// [goEntityRecord] with everything it reads from [context] read now, run
+/// when called: for a jump made after an await that may unmount the caller —
+/// a banner whose record the awaited write deletes. A `mounted` check there
+/// skips the jump exactly when it matters.
+VoidCallback goEntityRecordLater(
+  BuildContext context,
+  EntityType type,
+  String id,
+) {
   final handlers = context.read<Services>().entityRegistry[type];
-  if (handlers == null || handlers.routePath.isEmpty) return;
-  GoRouter.of(context).go(
-    entityRecordPath(
-      routePath: handlers.routePath,
-      id: id,
-      hasDetailScreen: handlers.detailBuilder != null,
-    ),
-    extra: EmbeddedListScope.rowIntentOf(context, type),
+  if (handlers == null || handlers.routePath.isEmpty) return () {};
+  final router = GoRouter.of(context);
+  final path = entityRecordPath(
+    routePath: handlers.routePath,
+    id: id,
+    hasDetailScreen: handlers.detailBuilder != null,
   );
+  final extra = EmbeddedListScope.rowIntentOf(context, type);
+  return () => router.go(path, extra: extra);
 }
 
 /// Navigate to a record's **full-width view** (detail) screen. Used by

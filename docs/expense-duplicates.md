@@ -70,9 +70,13 @@ expense's own documents as its files, over the expenses that came before it
 unstamped record the newest). So of two alike expenses only the newer is flagged, and the older
 never points back at it.
 
-- **The list.** `ExpenseListViewModel.possibleDuplicates` is recomputed when the loaded rows
-  change (a new list instance; Drift re-emits on any write, and identical rows are dropped by
-  `listEquals` first) or the kept pairs change. One store read covers every row
+- **The list.** `ExpenseListViewModel.possibleDuplicates` is recomputed 300 ms after the loaded
+  rows (a new list instance; Drift re-emits on any write, and identical rows are dropped by
+  `listEquals` first) or the kept pairs last changed (`duplicatesDebounce`): a sync re-emits the
+  rows in bursts. A run still out when they change again is dropped. The kept pairs are decoded
+  once per run (`keptBothIndex`), and each row is compared only with the candidates indexed under
+  its vendor or one of its files' name and size (`olderDuplicatesAmong`), never with all of up to
+  two thousand on the UI isolate. One store read covers every row
   (`ExpenseRepository.olderDuplicates` → `ExpenseDao.duplicateCandidatesForMany`): each vendor's
   dates widened by the window and merged into ranges, OR-ed with the rows' file names, the terms
   built as a balanced tree because a left-deep chain of a few hundred passes SQLite's depth
@@ -94,18 +98,37 @@ out of Move.
 
 ## Move receipt queues the files to the older expense, then this one's delete, and needs a connection
 
-Move fetches each receipt (`DocumentsApi.download`), then in one transaction queues an upload of
-each to the other expense (`BytesUploadSource`, the ordinary `documentUpload` row) and this
-expense's ordinary delete behind them (`ExpenseRepository.moveReceiptsAndDelete`). Nothing is
-queued unless every file arrived (an empty body is a missing file), so a failed fetch changes
-nothing. The delete keeps its password gate at the drain, and is restorable from the Deleted
-filter, with its files still on it: a failed upload loses nothing. The moved files' fingerprints
-are recorded against the other expense, and the screen goes to it: this one is deleted.
+Move fetches each receipt the other expense does not already hold (`DocumentsApi.download`),
+then in one transaction queues an upload of each to the other expense (`BytesUploadSource`, the
+ordinary `documentUpload` row) and this expense's ordinary delete behind them
+(`ExpenseRepository.moveReceiptsAndDelete`). Nothing is queued unless every file arrived (an
+empty body is a missing file), so a failed fetch changes nothing. The delete keeps its password
+gate at the drain, and is restorable from the Deleted filter, with its files still on it. The
+moved files' fingerprints are recorded against the other expense, and the screen goes to it:
+this one is deleted. The jump is resolved before the move starts (`goEntityRecordLater`): the
+delete takes the banner off the screen as it is queued, and a `mounted` check after the awaits
+skipped the jump.
 
-- **Online only**: the bytes have to be fetched. Offline the button is disabled and a line says why.
+- **A file the other expense already holds is not sent again** (`receiptsToMove`: the same name
+  and size, the matcher's rule; a zero size proves nothing). The mailbox case is matched by the
+  same file, so the older expense usually holds it already, and Move used to leave it there twice.
+  With every receipt already there, Move is the delete alone: the button says **Delete this
+  duplicate**, the confirm says the other expense already has the receipt, the toast says so,
+  and it needs neither a connection nor the attachments permission.
+- **The delete waits for the uploads.** They are one outbox batch (`docs/sync.md` § A change
+  queued in a batch waits for the batch's earlier rows): the delete goes only once every upload
+  has landed, waits while one retries or may already have gone through (`unconfirmed`), and dies
+  unsent — the expense coming back — if one dies or is discarded. The receipt never ends up only
+  on a deleted expense.
+- **The other expense is checked again** as Move starts and again inside the transaction: gone
+  from the device or deleted (another device, a sync, this one), Move queues nothing, says so
+  (`DuplicateGoneException`) and the banner checks again.
+- **Online only** when there is a file to send: the bytes have to be fetched. Offline the button
+  is disabled and a line says why.
 - **Not offered** when this expense is invoiced or linked to a bank transaction (deleting it would
   undo either), has no receipt, or either expense is unsynced, and only where the user may edit
-  both and attach documents. A confirm dialog names the file and both expenses first.
+  both (and attach documents, when there is a file to send). A confirm dialog names the file and
+  both expenses first.
 
 Tests: `duplicate_expenses_test.dart`, `expense_repository_test.dart` § possible duplicates and
 § saved duplicates, `expense_list_view_model_test.dart` § possible duplicates,

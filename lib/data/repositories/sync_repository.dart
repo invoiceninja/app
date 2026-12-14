@@ -65,6 +65,25 @@ const String kHeldBehindUnconfirmedError =
 const String kWaitingForReferencedRecordError =
     'Waiting for an unsynced referenced record to sync first';
 
+/// The `last_error` of a row the drain parked because rows queued before it in
+/// its batch have not landed yet — a duplicate expense's delete waiting for
+/// the receipts Move re-uploads to the other expense (`docs/sync.md` § A
+/// change queued in a batch waits for the batch's earlier rows).
+const String kWaitingForBatchError =
+    'Waiting for the files queued with it to upload';
+
+/// The `last_error` of a row of a batch the drain refused to send because a
+/// row queued before it in the batch failed.
+const String kBatchRowFailedError =
+    'Not sent: a file queued with it did not upload. Retry that file first, '
+    'or discard this change to keep the record as it is.';
+
+/// The `last_error` of a row of a batch refused because the user discarded a
+/// row queued before it in the batch. Retry sends it anyway.
+const String kBatchRowDiscardedError =
+    'Not sent: a file queued with it was discarded. Retry to send it anyway, '
+    'or discard this change to keep the record as it is.';
+
 /// The `last_error` of a `create` the drain refused to send because its record
 /// already exists on the server: the server ignores `Idempotency-Key`, so
 /// sending it would make the record twice.
@@ -448,6 +467,7 @@ class SyncRepository {
         errors: const [
           kHeldBehindUnconfirmedError,
           kWaitingForReferencedRecordError,
+          kWaitingForBatchError,
         ],
       );
 
@@ -514,7 +534,7 @@ class SyncRepository {
     bool keepRecord = false,
   }) async {
     String? drainFor;
-    OutboxRow? refetch;
+    final refetch = <OutboxRow>[];
     OutboxRow? discarded;
     var others = const <OutboxRow>[];
     final taken = await db.transaction(() async {
@@ -539,12 +559,14 @@ class SyncRepository {
       return _discardRow(
         row,
         (companyId) => drainFor = companyId,
-        (released) => refetch = released,
+        refetch.add,
         (rows) => others = rows,
       );
     });
     if (drainFor != null) unawaited(drainOnce(companyId: drainFor!));
-    if (refetch != null) unawaited(_refetchDiscarded(refetch!));
+    for (final r in refetch) {
+      unawaited(_refetchDiscarded(r));
+    }
     await _notifyDiscarded(discarded, others);
     return taken;
   }
@@ -664,7 +686,7 @@ class SyncRepository {
   /// drain this may kick starts after the commit, outside the transaction.
   Future<bool> discardOutboxRow(int id) async {
     String? drainFor;
-    OutboxRow? refetch;
+    final refetch = <OutboxRow>[];
     OutboxRow? discarded;
     var others = const <OutboxRow>[];
     final taken = await db.transaction(() async {
@@ -674,12 +696,14 @@ class SyncRepository {
       return _discardRow(
         row,
         (companyId) => drainFor = companyId,
-        (released) => refetch = released,
+        refetch.add,
         (rows) => others = rows,
       );
     });
     if (drainFor != null) unawaited(drainOnce(companyId: drainFor!));
-    if (refetch != null) unawaited(_refetchDiscarded(refetch!));
+    for (final r in refetch) {
+      unawaited(_refetchDiscarded(r));
+    }
     await _notifyDiscarded(discarded, others);
     return taken;
   }
@@ -711,6 +735,7 @@ class SyncRepository {
   ) async {
     final id = row.id;
     _noteDiscarded(id);
+    await _failBatchFollowers(row, refetch);
     if (row.state == 'in_flight') {
       await db.outboxDao.deleteRow(id);
       // Reconcile the optimistic is_dirty flag on an in_flight UPDATE/reorder:
@@ -779,6 +804,35 @@ class SyncRepository {
           : _ParentGone.discarded,
     );
     return localDeleted;
+  }
+
+  /// The rows queued after discarded [row] in its batch that wait for it
+  /// ([OutboxDao.laterRowsOfBatch]) die with [kBatchRowDiscardedError]: once
+  /// it is gone the drain would find nothing to wait for and send them, and a
+  /// duplicate expense's delete would go with its receipt never re-uploaded.
+  /// Dead, not deleted: Retry sends one anyway. Inside the discard's
+  /// transaction, so a drain can't send one in between; the record each
+  /// releases is handed to [refetch] for after the commit.
+  Future<void> _failBatchFollowers(
+    OutboxRow row,
+    void Function(OutboxRow released) refetch,
+  ) async {
+    final batchId = row.batchId;
+    if (batchId == null) return;
+    for (final later in await db.outboxDao.laterRowsOfBatch(
+      companyId: row.companyId,
+      batchId: batchId,
+      afterId: row.id,
+    )) {
+      await _markDead(
+        later,
+        kBatchRowDiscardedError,
+        null,
+        announce: _isActive(row.companyId),
+        refetchReleased: false,
+      );
+      refetch(later);
+    }
   }
 
   /// Whether discarding [row] deletes a record the server never saw from this
@@ -1742,6 +1796,42 @@ class SyncRepository {
           );
         }
         continue;
+      }
+      // A row of a batch that writes its record goes only once the rows
+      // queued before it in the batch have landed, and never if one failed:
+      // a duplicate expense's delete waits for its receipts to reach the
+      // other expense ([kWaitingForBatchError]). Uploads write no record
+      // field and wait on nothing here.
+      final batchId = row.batchId;
+      if (batchId != null &&
+          !writesNoRecordField(
+            mutationKind: row.mutationKind,
+            payload: row.payload,
+          )) {
+        final ahead = await db.outboxDao.earlierRowsOfBatch(
+          companyId: companyId,
+          batchId: batchId,
+          beforeId: row.id,
+        );
+        if (ahead.any((r) => r.state == 'dead')) {
+          await _markDead(row, kBatchRowFailedError, null);
+          continue;
+        }
+        if (ahead.isNotEmpty) {
+          // Vacates the `nextReady` window as the holds above do; one that
+          // lands in this pass has already gone, so this is a failed or
+          // parked one, which may take a while.
+          await db.outboxDao.scheduleRetry(
+            id: row.id,
+            attempts: row.attempts,
+            nextAttemptAt:
+                _now().millisecondsSinceEpoch +
+                const Duration(minutes: 1).inMilliseconds,
+            error: kWaitingForBatchError,
+          );
+          blockedEntities.add(entityKey);
+          continue;
+        }
       }
       var current = row;
       // Materialized once per row (the token scan regexes the full payload

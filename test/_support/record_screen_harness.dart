@@ -12,6 +12,7 @@ import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:provider/provider.dart';
 
@@ -31,6 +32,14 @@ class RecordScreen {
 
   final WidgetTester tester;
   final ShellFixture fixture;
+
+  /// The router the screen is on, for a test that passed `routed: true`:
+  /// the screen at `/`, any other location a page that names it.
+  GoRouter? router;
+
+  /// Where [router] is now.
+  String get location =>
+      router!.routerDelegate.currentConfiguration.uri.toString();
 
   Services get services => fixture.services;
 
@@ -77,6 +86,7 @@ class RecordScreen {
       await _round();
     }
     await tester.pumpWidget(const SizedBox.shrink());
+    router?.dispose();
     await tester.pump(const Duration(seconds: 2));
     await tester.runAsync(
       () => fixture.dispose().timeout(
@@ -183,6 +193,7 @@ void recordScreenTest(
   Future<void> Function(WidgetTester tester, RecordScreen screen)? beforeSettle,
   TargetPlatformVariant? variant,
   String plan = 'pro',
+  bool routed = false,
 }) {
   testWidgets(description, variant: variant ?? const DefaultTestVariant(), (
     tester,
@@ -205,6 +216,13 @@ void recordScreenTest(
       await seed(fixture.services);
     });
     final mounted = RecordScreen(tester, fixture);
+    final router = mounted.router = routed
+        ? GoRouter(
+            routes: [GoRoute(path: '/', builder: (_, _) => screen())],
+            errorBuilder: (_, state) =>
+                Material(child: Text('Went to ${state.uri}')),
+          )
+        : null;
     try {
       await tester.pumpWidget(
         MultiProvider(
@@ -215,13 +233,21 @@ void recordScreenTest(
               value: fixture.services.alwaysShowScrollbars,
             ),
           ],
-          child: MaterialApp(
-            theme: buildInTheme(InTheme.light),
-            scrollBehavior: const InScrollBehavior(),
-            localizationsDelegates: kTestLocalizationsDelegates,
-            supportedLocales: kTestSupportedLocales,
-            home: screen(),
-          ),
+          child: router != null
+              ? MaterialApp.router(
+                  theme: buildInTheme(InTheme.light),
+                  scrollBehavior: const InScrollBehavior(),
+                  localizationsDelegates: kTestLocalizationsDelegates,
+                  supportedLocales: kTestSupportedLocales,
+                  routerConfig: router,
+                )
+              : MaterialApp(
+                  theme: buildInTheme(InTheme.light),
+                  scrollBehavior: const InScrollBehavior(),
+                  localizationsDelegates: kTestLocalizationsDelegates,
+                  supportedLocales: kTestSupportedLocales,
+                  home: screen(),
+                ),
         ),
       );
       // Before any fake time has passed — i.e. before the 300 ms re-check.
