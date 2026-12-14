@@ -171,6 +171,13 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      # Gradle's dependency and wrapper caches. Without them every run
+      # downloads Robolectric and the Android artifacts from Maven Central,
+      # which rate-limits CI runners (429 Too Many Requests, four failed runs
+      # on 2026-12-14). Cached per job, so the FOSS graph never mixes with the
+      # store build's.
+      - uses: gradle/actions/setup-gradle@v4
+
       # Pinned — keep in lockstep with the analyze job.
       - uses: subosito/flutter-action@v2
         with:
@@ -383,6 +390,13 @@ jobs:
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+
+      # Gradle's dependency and wrapper caches. Without them every run
+      # downloads Robolectric and the Android artifacts from Maven Central,
+      # which rate-limits CI runners (429 Too Many Requests, four failed runs
+      # on 2026-12-14). Cached per job, so the FOSS graph never mixes with the
+      # store build's.
+      - uses: gradle/actions/setup-gradle@v4
 
       # Pinned — keep in lockstep with the analyze job.
       - uses: subosito/flutter-action@v2
