@@ -137,26 +137,32 @@ drag() {
   sleep 1.5
 }
 # Scrolls until the node saying $1 has its top edge at $2 (px from the top).
+# Every swipe starts above the edge button, which would take the touch.
 scroll_to() {
-  local top delta i
+  local top delta i low=$((h * 62 / 100)) high=$((h * 15 / 100))
   for i in $(seq 1 10); do
     if ! ui || ! top="$(py top "$work/ui.xml" "$1")"; then
-      drag "$cx" $((h * 3 / 4)) $((h / 4))
+      drag "$cx" "$low" "$high"
       continue
     fi
     delta=$((top - $2))
     ((delta > -10 && delta < 10)) && return 0
-    # The touch slop (8 dp) is the drag's, not the list's.
-    if ((delta > 0)); then delta=$((delta + 16)); else delta=$((delta - 16)); fi
-    ((delta > h * 3 / 5)) && delta=$((h * 3 / 5))
-    ((delta < -h * 3 / 5)) && delta=$((-h * 3 / 5))
-    drag "$cx" $((h / 2 + delta / 2)) $((h / 2 - delta / 2))
+    # The touch slop (8 dp) is the swipe's, not the list's.
+    if ((delta > 0)); then
+      delta=$((delta + 16))
+      ((delta > low - high)) && delta=$((low - high))
+      drag "$cx" "$low" $((low - delta))
+    else
+      delta=$((16 - delta))
+      ((delta > low - high)) && delta=$((low - high))
+      drag "$cx" "$high" $((high + delta))
+    fi
   done
   return 1
 }
 to_top() {
   local i
-  for i in 1 2 3; do drag "$cx" $((h / 5)) $((h * 4 / 5)); done
+  for i in 1 2 3; do drag "$cx" $((h * 15 / 100)) $((h * 80 / 100)); done
 }
 shot() {
   sleep "${2:-3}"
@@ -229,8 +235,11 @@ start_list() {
 # 04: the booked job: its row in the start list, then the choice.
 booked() {
   wait_for "Nothing running" || { missed "04-booked: not on the start list"; return 1; }
-  scroll_to "Safety inspection" $((h * 40 / 100)) || say "Safety inspection not centred"
-  tap "Safety inspection" "$cx" $((h / 2))
+  local xy
+  scroll_to "Safety inspection" $((h * 40 / 100)) || { missed "04-booked: its row not brought up"; return 1; }
+  xy="$(py find "$work/ui.xml" "Safety inspection")" || { missed "04-booked: no row"; return 1; }
+  # shellcheck disable=SC2086
+  adb shell input tap $xy
   wait_for "From the booking" || { missed "04-booked: the booked job's choice never showed"; return 1; }
   shot 04-booked
 }
