@@ -16,6 +16,7 @@ import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/billing/line_item_type.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/product.dart';
+import 'package:admin/ui/features/products/view_models/product_edit_view_model.dart';
 
 void main() {
   Product makeProduct({
@@ -184,6 +185,15 @@ void main() {
         expect(li.quantity, Decimal.one);
       },
     );
+
+    test('#4c a product made in the app (form or inline create) starts at '
+        'quantity 1, as the server and React do, so its line is not \$0', () {
+      for (final p in [emptyProduct(), emptyProductWithKey('NEW')]) {
+        expect(p.quantity, Decimal.one);
+        final li = lineItemFromProduct(p, enableProductQuantity: true);
+        expect(li.quantity, Decimal.one);
+      }
+    });
 
     test('tax category + custom values propagate (not just tax bands)', () {
       final p = makeProduct(taxId: 'cat-3', customValue1: 'engraved');

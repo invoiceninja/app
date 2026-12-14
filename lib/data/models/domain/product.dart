@@ -107,7 +107,10 @@ Product emptyProductWithKey(String productKey) {
     notes: '',
     cost: Decimal.zero,
     price: Decimal.zero,
-    quantity: Decimal.zero,
+    // The server's blank product (ProductFactory) and React's new product
+    // start at 1: with Product Quantity on and Default Quantity off a
+    // product's quantity fills the line as it is, so a 0 here was a $0 line.
+    quantity: Decimal.one,
     maxQuantity: Decimal.zero,
     productImage: '',
     inStockQuantity: Decimal.zero,
