@@ -22,7 +22,7 @@ on:
         type: string
         default: '100'
       wear_only:
-        description: Only the Wear OS bundle, to the track above (Play's first Wear release must be on a testing track, e.g. alpha = closed testing). The phone is not uploaded.
+        description: Only the Wear OS bundle, to the track above (Play's first Wear release must be on a testing track; Wear has internal and beta, no alpha). The phone is not uploaded.
         type: boolean
         default: false
   # Also called by deploy-all.yml, whose release job has already run the
@@ -244,6 +244,13 @@ jobs:
           notes="fastlane/metadata/android/en-US/changelogs/$((build * 10 + 1)).txt"
           mkdir -p distribution/whatsnew
           cp "$notes" distribution/whatsnew/whatsnew-en-US
+          # Play has no Wear twin of closed testing (alpha): the listing's
+          # Wear tracks are wear:production, wear:beta and wear:internal
+          # (2026-12-14, "Track(s) wear:alpha could not be found").
+          if [ "$TRACK" = alpha ]; then
+            echo "::error::Play has no Wear OS closed-testing track (wear:alpha). Use internal, beta or production."
+            exit 1
+          fi
           echo "track=wear:$TRACK" >> "$GITHUB_OUTPUT"
           echo "rollout=$ROLLOUT" >> "$GITHUB_OUTPUT"
           echo "fraction=$(awk -v p="$ROLLOUT" 'BEGIN { printf "%.2f", p / 100 }')" >> "$GITHUB_OUTPUT"
