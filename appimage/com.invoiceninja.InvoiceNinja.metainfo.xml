@@ -89,6 +89,17 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.45" date="2026-12-14">
+      <description>
+        <ul>
+          <li>Enter Payment for several invoices at once from the Invoices list</li>
+          <li>A format menu in notes, terms and footers, with headings</li>
+          <li>Tables made in the web app show as tables in notes</li>
+          <li>A client's tabs keep the list's sort</li>
+          <li>A day's payments list newest first</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.44" date="2026-12-11">
       <description>
         <ul>
