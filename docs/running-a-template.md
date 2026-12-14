@@ -67,14 +67,10 @@ record's actions menu and from its list's bulk bar:
   on and locked, with the reason under it. A 403 that gets through anyway is
   shown as `DocumentFetchRefused` — a sentence and no Retry, since every Retry
   would queue another job nobody can read.
-- **A record with unsynced edits is refused** (`sync_first_generic`), and is
-  not eligible in a list. The server would render its older copy: the outbox
-  row this replaced waited behind the record's own save, a direct call does
-  not. "Unsynced" is the `is_dirty` flag **and** the outbox: `runTemplate`
-  asks `OutboxDao.hasActiveRowsForEntity` (pending, in flight or unconfirmed)
-  for every id, because the flag and the queue can disagree and a list's
-  `eligible` is synchronous and sees only the flag. One queued record refuses
-  the whole run, and the selection is kept.
+- **A record with a change the server hasn't accepted is sent first or explained, never just refused** (invoiceninja/app#249). The server would render its older copy: the outbox row this replaced waited behind the record's own save, a direct call does not. The **outbox** decides, not the `is_dirty` flag, which can outlive its change, so "Sync before continuing" used to stay stuck after a sync: `runTemplateHold` reads `OutboxDao.recordFieldRowStates` (rows that change a field; comments and document uploads left out) for every id, worst first.
+  - `pending` / `in_flight` (**saving**): "Saving your changes first" shows, `flushNow` sends them, and `awaitRunTemplateHold` waits (45 s) while they're on their way; the run carries on the moment they land, or ends with "haven't reached the server yet" and an Outbox action.
+  - `unconfirmed` (**needsCheck**) and `dead` (**refused**): no wait, since no sync sends them; a message that says which, with an Outbox action.
+  - Nothing queued runs, whatever the flag says. A list's `eligible` is synchronous and still sees only the flag. One held record holds the whole run, and the selection is kept.
 - **An email run succeeds only on the words `"email sent"`.**
   `RunTemplateApi.start` throws a `FormatException` on any other 200, which
   surfaces as the Run Template error toast instead of "emailed".
