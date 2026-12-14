@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/widgets.dart';
 
@@ -10,10 +12,14 @@ import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/domain/expense_invoice_line_item.dart';
 import 'package:admin/domain/product_tax_categories.dart';
 import 'package:admin/domain/tasks/task_invoice_notes.dart';
 import 'package:admin/domain/tasks/task_rate.dart';
+import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -89,6 +95,15 @@ LineItem taskToLineItem(
   /// 1–4: the task custom field labelled "Project", which gets the
   /// project's name — see [tasksToLineItems]. Null when there is none.
   int? projectCustomFieldSlot,
+
+  /// The heading of the run this line starts (a grouping's day, person or
+  /// project); see [TaskLineGrouping].
+  String? heading,
+
+  /// Puts the project in the item column whenever the company shows the
+  /// project at all, not only when it chose that column: a grouping that
+  /// heads its runs with something else has no project header to print.
+  bool projectInServiceColumn = false,
 }) {
   final projectName = project?.name.trim() ?? '';
   String customValue(int slot, String own) =>
@@ -98,13 +113,20 @@ LineItem taskToLineItem(
   // With every Task Setting off (the default) this collapses to the task's
   // own description — the behaviour before the notes builder existed.
   final composed = company == null
-      ? task.description.trim()
+      ? [
+          if (heading != null && heading.trim().isNotEmpty)
+            '<div class="project-header">'
+                '${const HtmlEscape(HtmlEscapeMode.element).convert(heading.trim())}'
+                '</div>',
+          task.description.trim(),
+        ].join('\n').trim()
       : taskInvoiceNotes(
           task,
           company: company,
           formatter: formatter,
           project: project,
           includeProjectHeader: includeProjectHeader,
+          heading: heading,
           now: now,
           hourLabel: hourLabel,
           hoursLabel: hoursLabel,
@@ -119,7 +141,8 @@ LineItem taskToLineItem(
     // item/service column (`product_key`). Mirrors v1's `productKey` ternary.
     productKey:
         (company?.invoiceTaskProject ?? false) &&
-            !(company?.invoiceTaskProjectHeader ?? false)
+            (projectInServiceColumn ||
+                !(company?.invoiceTaskProjectHeader ?? false))
         ? (project?.name.trim() ?? '')
         : '',
     // task → project → client → group → company rate cascade. Falls back to
@@ -180,7 +203,40 @@ List<LineItem> tasksToLineItems(
   String hourLabel = 'hour',
   String hoursLabel = 'hours',
   String projectFieldLabel = 'Project',
+
+  /// How the tasks become lines. Anything but [TaskLineGrouping.perTask]
+  /// heads its runs itself; see [TaskLineGrouping].
+  TaskLineGrouping grouping = TaskLineGrouping.perTask,
+
+  /// User id → name, for [TaskLineGrouping.byPerson]'s headings.
+  Map<String, String> personNames = const {},
+
+  /// The heading of the project-less run under [TaskLineGrouping.byProject].
+  String noProjectLabel = 'No project',
+
+  /// The heading of the run nobody is assigned to (and nobody created) under
+  /// [TaskLineGrouping.byPerson].
+  String unassignedLabel = 'Unassigned',
 }) {
+  if (grouping != TaskLineGrouping.perTask) {
+    return _groupedTaskLines(
+      tasks,
+      grouping: grouping,
+      projectsById: projectsById,
+      fallbackProject: fallbackProject,
+      company: company,
+      formatter: formatter,
+      client: client,
+      group: group,
+      now: now ?? DateTime.now(),
+      hourLabel: hourLabel,
+      hoursLabel: hoursLabel,
+      projectFieldLabel: projectFieldLabel,
+      personNames: personNames,
+      noProjectLabel: noProjectLabel,
+      unassignedLabel: unassignedLabel,
+    );
+  }
   // Cluster by project, then run chronologically inside each. Ordered by
   // project *name*, not id: the id is a hash, so sorting on it puts the
   // projects in an order that looks random — and disagrees with the Add-items
@@ -239,6 +295,162 @@ List<LineItem> tasksToLineItems(
         );
       }(),
   ];
+}
+
+/// [tasksToLineItems] for every grouping but one line per task.
+List<LineItem> _groupedTaskLines(
+  List<Task> tasks, {
+  required TaskLineGrouping grouping,
+  required Map<String, Project> projectsById,
+  required Project? fallbackProject,
+  required Company? company,
+  required Formatter? formatter,
+  required Client? client,
+  required GroupSetting? group,
+  required DateTime now,
+  required String hourLabel,
+  required String hoursLabel,
+  required String projectFieldLabel,
+  required Map<String, String> personNames,
+  required String noProjectLabel,
+  required String unassignedLabel,
+}) {
+  Project? projectOf(Task t) => projectsById[t.projectId] ?? fallbackProject;
+  // As [tasksToLineItems] orders its projects: named first by name, then
+  // unresolved, then none.
+  String projectKey(Task t) {
+    final project = projectOf(t);
+    final name = project?.name.trim() ?? '';
+    if (name.isNotEmpty) return '0${name.toLowerCase()} ${project!.id}';
+    return t.projectId.isEmpty ? '2' : '1${t.projectId}';
+  }
+
+  // Inside a run: by project, then by when the work started.
+  int byProjectThenStart(_TaskSlice a, _TaskSlice b) {
+    final c = projectKey(a.task).compareTo(projectKey(b.task));
+    return c != 0 ? c : _firstStart(a.task).compareTo(_firstStart(b.task));
+  }
+
+  final slices = <_TaskSlice>[
+    for (final task in tasks)
+      if (grouping == TaskLineGrouping.perDay)
+        ..._daySlices(task, now)
+      else
+        _TaskSlice(task, null),
+  ]..sort(byProjectThenStart);
+
+  String personOf(Task t) =>
+      t.assignedUserId.isNotEmpty ? t.assignedUserId : t.userId;
+  String personName(String id) => (personNames[id] ?? '').trim();
+
+  final runs = clusterIntoRuns<_TaskSlice>(
+    slices,
+    keyOf: (s) => switch (grouping) {
+      TaskLineGrouping.perDay => s.day?.toIso() ?? '',
+      TaskLineGrouping.byProject => projectKey(s.task),
+      TaskLineGrouping.byPerson => personOf(s.task),
+      TaskLineGrouping.perTask => '',
+    },
+    headingOf: (key) {
+      switch (grouping) {
+        // Every line of a day carries its date (below), which reads better
+        // than a heading over the first of them.
+        case TaskLineGrouping.perDay:
+          return null;
+        case TaskLineGrouping.byProject:
+          final first = slices.firstWhere((s) => projectKey(s.task) == key);
+          final name = projectOf(first.task)?.name.trim() ?? '';
+          return name.isNotEmpty ? name : noProjectLabel;
+        case TaskLineGrouping.byPerson:
+          if (key.isEmpty) return unassignedLabel;
+          final name = personName(key);
+          return name.isNotEmpty ? name : null;
+        case TaskLineGrouping.perTask:
+          return null;
+      }
+    },
+    runOrder: (key) => switch (grouping) {
+      // Days in order; a task with no worked day (billed on its estimate)
+      // after them.
+      TaskLineGrouping.perDay => key.isEmpty ? '~' : key,
+      TaskLineGrouping.byProject => key,
+      // Named people by name, then anyone unnamed, then nobody.
+      TaskLineGrouping.byPerson =>
+        key.isEmpty
+            ? '2'
+            : personName(key).isNotEmpty
+            ? '0${personName(key).toLowerCase()} $key'
+            : '1$key',
+      TaskLineGrouping.perTask => '',
+    },
+  );
+
+  final projectSlot = _projectLabelledTaskFieldSlot(company, projectFieldLabel);
+  // One per day dates every line: the company's own date log, switched on
+  // for these lines, prints the day (and its times, if the company shows
+  // them) in the line's time details.
+  final lineCompany = grouping == TaskLineGrouping.perDay
+      ? company?.copyWith(invoiceTaskDatelog: true)
+      : company;
+  LineItem dated(LineItem line, Date? day) {
+    if (company != null || day == null) return line;
+    final text = formatter?.date(day.toIso()) ?? day.toIso();
+    return line.copyWith(
+      notes: '${line.notes}\n<div class="task-time-details">$text</div>'.trim(),
+    );
+  }
+
+  return <LineItem>[
+    for (final run in runs)
+      for (var i = 0; i < run.items.length; i++)
+        dated(
+          taskToLineItem(
+            run.items[i].task,
+            now: now,
+            project: projectOf(run.items[i].task),
+            client: client,
+            group: group,
+            company: lineCompany,
+            formatter: formatter,
+            hourLabel: hourLabel,
+            hoursLabel: hoursLabel,
+            projectCustomFieldSlot: projectSlot,
+            heading: i == 0 ? run.heading : null,
+            // A project heading already names it; any other heading takes the
+            // project header's place, so the project moves to the item column.
+            projectInServiceColumn: grouping != TaskLineGrouping.byProject,
+          ),
+          run.items[i].day,
+        ),
+  ];
+}
+
+/// A task, or the part of it worked on one [day].
+class _TaskSlice {
+  const _TaskSlice(this.task, this.day);
+  final Task task;
+  final Date? day;
+}
+
+/// [task] split by the local day each worked entry starts on, keeping the
+/// days with billable time. A booking is no day's work (it bills nothing),
+/// and a task with no billable worked time stays whole, so it is still billed
+/// on its estimate as one line, as [taskBillableHours] has it.
+List<_TaskSlice> _daySlices(Task task, DateTime now) {
+  final byDay = <Date, List<TimeEntry>>{};
+  for (final entry in task.timeLog) {
+    final start = entry.start;
+    if (start == null) continue;
+    if (isTimeEntryBooking(entry, now: now, dueDate: task.dueDate)) continue;
+    final local = start.toLocal();
+    (byDay[Date(local.year, local.month, local.day)] ??= []).add(entry);
+  }
+  final slices = <_TaskSlice>[
+    for (final MapEntry(key: day, value: entries) in byDay.entries)
+      if (task.copyWith(timeLog: entries).billableDuration(now) > Duration.zero)
+        _TaskSlice(task.copyWith(timeLog: entries), day),
+  ];
+  return slices.isEmpty ? [_TaskSlice(task, null)] : slices;
 }
 
 /// Sort key inside a project: the first logged start, falling back to the

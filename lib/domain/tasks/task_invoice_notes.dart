@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/domain/task.dart';
@@ -75,6 +77,12 @@ String taskInvoiceNotes(
   Formatter? formatter,
   Project? project,
   bool includeProjectHeader = false,
+
+  /// A heading the line's run is gathered under (a day, a person, a project
+  /// chosen as the grouping), printed in the project header's place and
+  /// whatever the company's project settings say: the user asked for it.
+  /// Escaped, since it may be a person's name.
+  String? heading,
   DateTime? now,
   String hourLabel = 'hour',
   String hoursLabel = 'hours',
@@ -91,7 +99,14 @@ String taskInvoiceNotes(
   // "Project Location" dropdown — says *where*: the description (here) or the
   // Service column (`product_key`, which `taskToLineItem` fills). All
   // [includeProjectHeader] itself means is "this line starts a project's run".
-  if (includeProjectHeader &&
+  final explicitHeading = heading?.trim() ?? '';
+  if (explicitHeading.isNotEmpty) {
+    buffer.write(
+      '<div class="project-header">'
+      '${const HtmlEscape(HtmlEscapeMode.element).convert(explicitHeading)}'
+      '</div>\n',
+    );
+  } else if (includeProjectHeader &&
       company.invoiceTaskProject &&
       company.invoiceTaskProjectHeader &&
       project != null &&
