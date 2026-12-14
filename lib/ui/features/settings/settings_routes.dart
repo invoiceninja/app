@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/data/models/api/tag_api_model.dart'
+    show kGlobalTagEntityType;
 import 'package:admin/app/services.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
@@ -627,11 +629,13 @@ final List<RouteBase> settingsRoutes = [
     path: 'tags',
     builder: (_, _) => const TagsScreen(),
     routes: [
-      // `?entityType=task|project` carries the active toggle into create.
+      // `?entityType=<type>` carries the list's picked scope into create;
+      // without one a new tag is Global, React's default.
       _settingsRoute(
         path: 'new',
         builder: (_, state) => TagsEditScreen(
-          entityType: state.uri.queryParameters['entityType'] ?? 'task',
+          entityType:
+              state.uri.queryParameters['entityType'] ?? kGlobalTagEntityType,
         ),
       ),
       _settingsRoute(

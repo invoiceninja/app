@@ -912,6 +912,27 @@ void main() {
       );
     });
 
+    // Tags apply to every record (a Global tag, or any of 14 types), so the
+    // page was wrongly hidden unless Tasks or Projects was on. React shows it
+    // to any admin at company scope.
+    test('tags shows for an admin whatever modules are on', () {
+      final tags = section('tags');
+      expect(tags.enabledBy, isNull);
+      const creditsOnly = 2;
+      for (final mask in [0, creditsOnly, EnabledModule.invoices.bitmask]) {
+        expect(_scope(enabledModules: mask).allowsSection(tags), isTrue);
+        expect(
+          _scope(
+            enabledModules: mask,
+            isAdminOrOwner: false,
+          ).allowsSection(tags),
+          isFalse,
+        );
+      }
+      // Company-level only, as in React (`isCompanySettingsActive`).
+      expect(_scope(isCascade: true).allowsSection(tags), isFalse);
+    });
+
     test('workflow_settings stays while invoices OR quotes is on', () {
       final wf = section('workflow_settings');
       // credits=2 only (non-zero, both invoices+quotes off) ⇒ hidden.

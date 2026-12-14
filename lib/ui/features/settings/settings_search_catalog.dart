@@ -266,15 +266,15 @@ const kSettingsSections = <SettingsSectionDef>[
     enabledBy: [EnabledModule.tasks],
     docsPath: 'user-guide/basic-settings#task_settings',
   ),
-  // Tags span tasks + projects; company-level + admin-managed (the server
-  // gates create/update to admins). The screen's toggle switches entity type.
+  // Tags apply to every record (Global, or any of 14 types), so no module
+  // gates them; company-level + admin-managed (the server gates create /
+  // update to admins). React: `(isAdmin || isOwner) && isCompanySettingsActive`.
   SettingsSectionDef(
     slug: 'tags',
     titleKey: 'tags',
     icon: Icons.local_offer_outlined,
     route: '/settings/tags',
     group: SettingsGroup.basic,
-    enabledBy: [EnabledModule.tasks, EnabledModule.projects],
     clientEditable: false,
     adminOnly: true,
     docsPath: 'user-guide/basic-settings#tag_settings',

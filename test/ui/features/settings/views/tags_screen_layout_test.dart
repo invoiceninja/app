@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart' show Value;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,6 +10,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
+import 'package:admin/ui/features/settings/views/advanced/tags_edit_screen.dart';
 import 'package:admin/ui/features/settings/views/advanced/tags_screen.dart';
 import 'package:admin/ui/features/settings/widgets/settings_page_intro.dart';
 
@@ -23,6 +25,7 @@ void main() {
   Future<ShellFixture> pumpTags(
     WidgetTester tester, {
     List<String> names = const [],
+    String entityType = 'global',
     Size size = const Size(1200, 900),
   }) async {
     tester.view.physicalSize = size;
@@ -50,7 +53,7 @@ void main() {
             TagsCompanion.insert(
               id: 't$i',
               companyId: 'co1',
-              entityType: const Value('task'),
+              entityType: Value(entityType),
               name: Value(name),
               updatedAt: 1,
               payload: '{}',
@@ -131,6 +134,83 @@ void main() {
       tester.getTopLeft(find.text('New Tag')).dy,
       greaterThan(tester.getTopLeft(find.text('Urgent')).dy),
     );
+  });
+
+  // Only React could make or list a Global tag (one usable on every
+  // record). The picker now offers Global first and starts on it, as React's
+  // create form does.
+  testWidgets('the Type picker starts on Global, its first option', (
+    tester,
+  ) async {
+    await pumpTags(tester, names: ['VIP']);
+    final picker = tester.widget<SearchableDropdownField<String>>(
+      find.byType(SearchableDropdownField<String>),
+    );
+    expect(picker.initialValue, 'global');
+    expect(picker.items.first, 'global');
+    expect(picker.items, hasLength(15));
+    expect(picker.displayString('global'), 'Global');
+    // A Global tag is listed under it.
+    expect(find.text('VIP'), findsOneWidget);
+  });
+
+  testWidgets('a task tag is not listed under Global', (tester) async {
+    await pumpTags(tester, names: ['Billable'], entityType: 'task');
+    expect(find.text('Billable'), findsNothing);
+  });
+
+  Future<void> pumpCreate(WidgetTester tester, {String? query}) async {
+    tester.view.physicalSize = const Size(1200, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fixture = await buildFixture(
+      companies: [const FakeCompany(id: 'co1', name: 'Co')],
+      closeStreamsSynchronously: true,
+    );
+    addTearDown(fixture.dispose);
+    final router = GoRouter(
+      initialLocation: '/new',
+      routes: [
+        GoRoute(
+          path: '/new',
+          builder: (_, _) => query == null
+              ? const TagsEditScreen()
+              : TagsEditScreen(entityType: query),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        ChangeNotifierProvider<SettingsLevelController>(
+          create: (_) => SettingsLevelController(),
+          child: Router.withConfig(config: router),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('New Tag offers the Type, Global by default', (tester) async {
+    await pumpCreate(tester);
+    final type = tester.widget<SearchableDropdownField<String>>(
+      find.byType(SearchableDropdownField<String>),
+    );
+    expect(type.label, 'Type');
+    expect(type.initialValue, 'global');
+    expect(type.items.first, 'global');
+    expect(type.displayString('global'), 'Global');
+    expect(type.displayString('recurring_invoice'), 'Recurring Invoice');
+  });
+
+  testWidgets('New Tag from a type\'s list starts on that type', (
+    tester,
+  ) async {
+    await pumpCreate(tester, query: 'invoice');
+    final type = tester.widget<SearchableDropdownField<String>>(
+      find.byType(SearchableDropdownField<String>),
+    );
+    expect(type.initialValue, 'invoice');
   });
 
   testWidgets('a 390 px phone lays out without overflow', (tester) async {

@@ -1182,7 +1182,8 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | Task Round To Nearest (preset seconds / custom) | ✅ | ✅ | ✅ | ✅ | |
 | Round To Seconds (when "Custom" selected) | ✅ | ✅ | ✅ | ✅ | |
 | Configure Statuses (link) | ✅ | ✅ | ✅ | ✅ | |
-| Manage Tags (Settings → Tags; list / create / edit / recolor / archive, entity-type picker over all 14 tag-bearing types, admin-gated) | ✅ | — | ✅ | | |
+| Manage Tags (Settings → Tags; list / create / edit / recolor / archive, entity-type picker over all 14 tag-bearing types, admin-gated) | ✅ | — | ✅ | | Shown to every admin at company scope, whatever modules are on, as in React (it used to need Tasks or Projects) |
+| Global tags (Settings → Tags: Global in the Type picker and the default, a Type field on New Tag, read-only on edit) | ✅ | — | ✅ | | A Global tag (`entity_type: global`) can go on any record; React's create defaults to it |
 | Tags — a comma splits typed or pasted text into separate tags; a tag name can't contain one | ✅ | — | ✅ | | |
 | Show Tasks Table | ✅ | ✅ | ✅ | | |
 | Invoice Task Datelog | ✅ | ✅ | ✅ | ✅ | |

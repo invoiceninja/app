@@ -3,27 +3,36 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/api/tag_api_model.dart';
 import 'package:admin/data/models/domain/tag.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/field_label.dart';
+import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/core/widgets/tag_pill.dart';
 import 'package:admin/ui/features/settings/view_models/tag_edit_view_model.dart';
+import 'package:admin/ui/features/settings/views/advanced/tags_screen.dart'
+    show tagScopeOptions;
 import 'package:admin/ui/features/settings/widgets/accent_swatch_grid.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_entity_edit_scaffold.dart';
 import 'package:admin/ui/features/settings/widgets/settings_text_field.dart';
 
-/// `/settings/tags/new` (with `?entityType=task|project`) and
+/// `/settings/tags/new` (with `?entityType=<type>`) and
 /// `/settings/tags/:id`. Create-or-edit a single Tag. Lifecycle + chrome are
-/// owned by [SettingsEntityEditScaffold]; this declares the name + color
-/// fields and a live pill preview. Admin/owner-gated (the server gates
+/// owned by [SettingsEntityEditScaffold]; this declares the name, type and
+/// color fields and a live pill preview. Admin/owner-gated (the server gates
 /// create/update to admins).
 class TagsEditScreen extends StatelessWidget {
-  const TagsEditScreen({this.existingId, this.entityType = 'task', super.key});
+  const TagsEditScreen({
+    this.existingId,
+    this.entityType = kGlobalTagEntityType,
+    super.key,
+  });
 
   final String? existingId;
 
-  /// Entity type for a new tag (`task` / `project`); ignored when editing
-  /// (the loaded tag's type wins).
+  /// The type a new tag starts on (the list's picked scope; Global, React's
+  /// default, without one). Ignored when editing: the loaded tag's type wins.
   final String entityType;
 
   @override
@@ -67,10 +76,53 @@ class TagsEditScreen extends StatelessWidget {
               errorText: vm.fieldErrorFor('name'),
               externalSyncKey: vm.original?.id,
             ),
+            _TypeField(vm: vm),
             _ColorField(vm: vm),
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The tag's scope, as React's Create offers it: Global (usable on every
+/// record) or one entity type. Picked on create; on edit it is shown but
+/// locked, as React's Edit disables it, since the server ignores a change.
+class _TypeField extends StatelessWidget {
+  const _TypeField({required this.vm});
+  final TagEditViewModel vm;
+
+  // The singular names React uses (`t(option.labelKey)`): "Global",
+  // "Recurring Invoice", "Transaction".
+  static String _labelFor(BuildContext context, String type) =>
+      context.tr(type);
+
+  @override
+  Widget build(BuildContext context) {
+    final type = vm.draft.entityType;
+    if (!vm.savesAsCreate) {
+      return LabeledField(
+        label: context.tr('type'),
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: context.tr('type'),
+            enabled: false,
+          ),
+          child: Text(_labelFor(context, type)),
+        ),
+      );
+    }
+    return SearchableDropdownField<String>(
+      label: context.tr('type'),
+      items: tagScopeOptions((t) => _labelFor(context, t)),
+      initialValue: type,
+      idOf: (t) => t,
+      displayString: (t) => _labelFor(context, t),
+      // A tag always has a scope.
+      clearable: false,
+      onChanged: (t) {
+        if (t != null) vm.setEntityType(t);
+      },
     );
   }
 }

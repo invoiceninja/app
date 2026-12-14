@@ -16,13 +16,25 @@ import 'package:admin/ui/features/settings/widgets/settings_entity_list_scaffold
 /// Search keys for the settings sidebar search. Colocated with the screen so
 /// adding / renaming a field updates both ends in one place. The page's own
 /// name isn't listed: search matches every section by its title.
-const kTagsSearchKeys = <String>['name', 'color'];
+const kTagsSearchKeys = <String>['name', 'type', 'color'];
 
-/// `/settings/tags` — manage tags, scoped to one tag-bearing entity type via
-/// the picker on the page's intro row. Tags are polymorphic (each tag belongs to exactly
-/// one entity type), so the picker also fixes the type on "+ New". Tap a row to
-/// edit. Admin/owner-gated for create. (Widened from the original Task/Project
-/// toggle to all 14 tag-bearing types — React #3242.)
+/// The scopes a tag can have, as React's `TAG_ENTITY_TYPE_OPTIONS` offers
+/// them: Global first (a tag usable on every record), then the 14 tag-bearing
+/// types in [labelFor]'s order. React also lists `transaction`, the server's
+/// alias of `bank_transaction`; it would show a second "Transaction", so it
+/// is left out.
+List<String> tagScopeOptions(String Function(String type) labelFor) => [
+  kGlobalTagEntityType,
+  ...kTagEntityTypes.toList()
+    ..sort((a, b) => labelFor(a).compareTo(labelFor(b))),
+];
+
+/// `/settings/tags` — manage tags, scoped to Global or one tag-bearing entity
+/// type via the picker on the page's intro row. Tags are polymorphic (each tag
+/// belongs to exactly one scope), so the picker also seeds the type on
+/// "+ New", where it can still be changed. Tap a row to edit. Admin/owner-gated
+/// for create. (Widened from the original Task/Project toggle to all 14
+/// tag-bearing types — React #3242 — and Global, React's default.)
 class TagsScreen extends StatefulWidget {
   const TagsScreen({super.key});
 
@@ -31,7 +43,9 @@ class TagsScreen extends StatefulWidget {
 }
 
 class _TagsScreenState extends State<TagsScreen> {
-  String _entityType = 'task';
+  // Global first, as React's create form defaults to it: tags apply to every
+  // record, not only tasks.
+  String _entityType = kGlobalTagEntityType;
 
   @override
   Widget build(BuildContext context) {
@@ -85,11 +99,11 @@ class _TagsScreenState extends State<TagsScreen> {
   }
 }
 
-/// Entity-type picker on the page's intro row. Widened from the original
-/// Task/Project segmented toggle to a searchable dropdown over all 14
-/// tag-bearing types (too many for a `SegmentedButton`). Labels + ordering
+/// Scope picker on the page's intro row. Widened from the original
+/// Task/Project segmented toggle to a searchable dropdown over Global and all
+/// 14 tag-bearing types (too many for a `SegmentedButton`). Labels + ordering
 /// come from the entity registry so a new tag-bearing entity shows up here for
-/// free. (React #3242 — one `/settings/tags` route per type on the web.)
+/// free. (React #3242; React's list filters on the same 15 scopes.)
 class _EntityTypeToggle extends StatelessWidget {
   const _EntityTypeToggle({required this.value, required this.onChanged});
 
@@ -101,10 +115,10 @@ class _EntityTypeToggle extends StatelessWidget {
     final registry = context.read<Services>().entityRegistry;
     // `effectiveLabelKey` is already the plural sidebar label (e.g. `tasks`,
     // `transactions`); fall back to the wire key if a type isn't registered.
-    String labelFor(String type) =>
-        context.tr(registry.byWireName(type)?.effectiveLabelKey ?? type);
-    final types = kTagEntityTypes.toList()
-      ..sort((a, b) => labelFor(a).compareTo(labelFor(b)));
+    String labelFor(String type) => type == kGlobalTagEntityType
+        ? context.tr('global')
+        : context.tr(registry.byWireName(type)?.effectiveLabelKey ?? type);
+    final types = tagScopeOptions(labelFor);
     // A fixed width: the intro row lays its actions out at their own width,
     // and the longest label ("Recurring Expenses") fits with the ▾.
     return SizedBox(

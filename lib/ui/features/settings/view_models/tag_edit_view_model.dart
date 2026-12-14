@@ -7,8 +7,9 @@ import 'package:admin/ui/features/settings/widgets/accent_swatch_grid.dart'
 
 /// Drives the `/settings/tags/new` + `/:id` edit screen. Optimistic —
 /// `save()` lands the draft in Drift via the repo; the outbox handles the
-/// server round-trip. `entityType` (`task` / `project`) is fixed at create
-/// time and read-only thereafter (the server ignores it on update).
+/// server round-trip. `entityType` (one of `kTagEntityTypes`, or `global` for
+/// a tag usable on every record) is picked on create and read-only thereafter
+/// (`UpdateTagRequest` drops it, as React's Edit disables the field).
 class TagEditViewModel extends GenericEditViewModel<Tag> {
   TagEditViewModel({
     required this.repo,
@@ -67,6 +68,13 @@ class TagEditViewModel extends GenericEditViewModel<Tag> {
   }
 
   void setColor(String v) => updateDraft(draft.copyWith(color: v));
+
+  /// The tag's scope. Only a new tag's can change: the server ignores
+  /// `entity_type` on update.
+  void setEntityType(String v) {
+    if (!savesAsCreate) return;
+    updateDraft(draft.copyWith(entityType: v));
+  }
 }
 
 Tag _emptyTag(String entityType) => Tag(
