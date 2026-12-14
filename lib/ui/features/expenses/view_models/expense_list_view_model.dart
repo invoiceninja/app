@@ -98,8 +98,7 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
     final rows = items;
     _duplicatesFor = rows;
     final run = ++_duplicatesRun;
-    // Decoded once for the run, not once per row.
-    final keptPairs = keptBothIndex(kept.value, companyId);
+    final keptJson = kept.value;
     final currency = _companyCurrencyId?.call() ?? Future.value('');
     unawaited(
       currency
@@ -108,7 +107,8 @@ class ExpenseListViewModel extends GenericListViewModel<Expense> {
               companyId: companyId,
               expenses: rows,
               companyCurrencyId: currencyId,
-              dismissedFor: (id) => keptPairs[id] ?? const {},
+              // Decoded once for the run, not once per row.
+              keptBothJson: keptJson,
             ),
           )
           .then((next) {

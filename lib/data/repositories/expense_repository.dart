@@ -226,9 +226,23 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     required List<Expense> expenses,
     required String companyCurrencyId,
     Set<String> Function(String expenseId)? dismissedFor,
+    // The stored kept-both pairs (`DevicePrefKeys.expenseDuplicatesKept`),
+    // read here so a pair kept on New Expense before its create landed
+    // still names the expense once its `tmp_` id is a real one.
+    String keptBothJson = '',
   }) async {
     final probes = expenses.where(canHaveDuplicate).toList();
     if (probes.isEmpty) return const {};
+    if (keptBothJson.isNotEmpty) {
+      final temps = keptBothTempIds(keptBothJson, companyId);
+      final kept = keptBothIndexRemapped(
+        keptBothJson,
+        companyId,
+        temps.isEmpty ? const {} : await db.idRemapDao.resolveAllAnyType(temps),
+      );
+      final also = dismissedFor;
+      dismissedFor = (id) => {...?kept[id], ...?also?.call(id)};
+    }
     // Each vendor's dates, each widened by the window, overlapping ones
     // merged: a page of one vendor's daily expenses is one range, not fifty.
     final dates = <String, List<Date>>{};

@@ -72,6 +72,7 @@ class _CountingExpenseRepository extends ExpenseRepository {
     required List<Expense> expenses,
     required String companyCurrencyId,
     Set<String> Function(String expenseId)? dismissedFor,
+    String keptBothJson = '',
   }) {
     duplicateRuns++;
     return super.olderDuplicates(
@@ -79,6 +80,7 @@ class _CountingExpenseRepository extends ExpenseRepository {
       expenses: expenses,
       companyCurrencyId: companyCurrencyId,
       dismissedFor: dismissedFor,
+      keptBothJson: keptBothJson,
     );
   }
 }

@@ -7,6 +7,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
@@ -444,12 +445,12 @@ class _PickMatchDialogState extends State<_PickMatchDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(context.tr('cancel')),
         ),
-        FilledButton(
-          style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
-          onPressed: _picked == null
-              ? null
-              : () => Navigator.of(context).pop(_picked),
-          child: Text(context.tr('duplicate_attach_short')),
+        // Starts disabled until a match is picked, so Enter can't reach it.
+        PrimaryDialogAction(
+          label: context.tr('duplicate_attach_short'),
+          enabled: _picked != null,
+          showEnterHint: false,
+          onPressed: () => Navigator.of(context).pop(_picked),
         ),
       ],
     );

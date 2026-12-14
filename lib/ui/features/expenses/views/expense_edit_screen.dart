@@ -131,6 +131,13 @@ class ExpenseEditScreen extends StatelessWidget {
               ),
             ),
           ),
+          recordKeptBoth: (expenseId, keptWith) {
+            var json = services.expenseDuplicatesKept.value;
+            for (final other in keptWith) {
+              json = recordKeptBoth(json, companyId, expenseId, other);
+            }
+            unawaited(services.expenseDuplicatesKept.set(json));
+          },
           // Reads a receipt photo or PDF into the form (docs/receipt-ocr.md).
           // Read as nullable: a test without one gets a form without it.
           receiptScanner: ctx.read<ReceiptScanner?>(),

@@ -98,7 +98,7 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
               companyId: companyId,
               expenses: [e],
               companyCurrencyId: company?.settings.currencyId ?? '',
-              dismissedFor: (id) => keptBothWith(kept, companyId, id),
+              keptBothJson: kept,
             ),
           )
           .then((found) {

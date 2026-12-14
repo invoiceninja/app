@@ -395,6 +395,34 @@ Map<String, Set<String>> keptBothIndex(String json, String companyId) {
   return out;
 }
 
+/// The `tmp_` ids in [companyId]'s kept-both pairs: expenses kept on New
+/// Expense before their create landed.
+Set<String> keptBothTempIds(String json, String companyId) => {
+  for (final e in _companyList(json, companyId))
+    if (e is String)
+      for (final id in e.split('|'))
+        if (id.startsWith('tmp_')) id,
+};
+
+/// [keptBothIndex] with each id in [remap] (a `tmp_` id to the real one its
+/// create got) read as its real id.
+Map<String, Set<String>> keptBothIndexRemapped(
+  String json,
+  String companyId,
+  Map<String, String> remap,
+) {
+  final out = <String, Set<String>>{};
+  for (final MapEntry(key: id, value: others) in keptBothIndex(
+    json,
+    companyId,
+  ).entries) {
+    (out[remap[id] ?? id] ??= {}).addAll({
+      for (final o in others) remap[o] ?? o,
+    });
+  }
+  return out;
+}
+
 /// [json] with [a] and [b] recorded as kept both, in either order.
 String recordKeptBoth(String json, String companyId, String a, String b) {
   final pair = ([a, b]..sort()).join('|');

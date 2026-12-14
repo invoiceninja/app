@@ -4,7 +4,7 @@ import 'dart:typed_data';
 import 'package:collection/collection.dart';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, VoidCallback, defaultTargetPlatform, kIsWeb;
+    show TargetPlatform, VoidCallback, compute, defaultTargetPlatform, kIsWeb;
 
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/expense.dart';
@@ -52,10 +52,12 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     Future<Uint8List> Function(String documentId)? downloadDocument,
     void Function(Iterable<String> fingerprints, String expenseId)?
     recordFingerprints,
+    void Function(String expenseId, Iterable<String> keptWith)? recordKeptBoth,
     Stream<ExpenseBankOrigin?>? bankOrigin,
   }) : _laterReceipts = existing == null ? [...laterReceipts] : [],
        _duplicateLookup = existing == null ? duplicateLookup : null,
        _recordFingerprints = recordFingerprints,
+       _recordKeptBoth = recordKeptBoth,
        _categoryForVendor = categoryForVendor,
        _receiptScanner = receiptScanner,
        _downloadDocument = downloadDocument,
@@ -75,6 +77,10 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         addDocuments,
       );
     }
+    // A form opened on files (the share sheet, Scan Receipt, a drop or a
+    // paste) checks them on their own: where no read fills anything (no
+    // engine, or nothing found) nothing else would set the check off.
+    if (documents.isNotEmpty) _scheduleDuplicateCheck();
     final scanner = _receiptScanner;
     if (scanner != null) {
       unawaited(
@@ -178,6 +184,8 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   @override
   void onDocumentRemoved(UploadSource source) {
     if (_readingSource == source) cancelReceiptRead();
+    // Its fingerprint goes with it: never recorded against this expense.
+    _fingerprints.remove(source);
     _scheduleDuplicateCheck();
   }
 
@@ -186,8 +194,11 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   final DuplicateLookup? _duplicateLookup;
   final void Function(Iterable<String> fingerprints, String expenseId)?
   _recordFingerprints;
+  final void Function(String expenseId, Iterable<String> keptWith)?
+  _recordKeptBoth;
   final Map<UploadSource, String?> _fingerprints = {};
   final Set<String> _keptBoth = {};
+  bool _attaching = false;
   List<DuplicateMatch> _duplicates = const [];
   int _duplicateGeneration = 0;
   Timer? _duplicateTimer;
@@ -203,13 +214,58 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
 
   /// Whether a match can take this form's files: there are some.
   bool get canAttachToDuplicate =>
-      documents.isNotEmpty && !isSaving && !isReadingReceipt;
+      documents.isNotEmpty && !isSaving && !isReadingReceipt && !_attaching;
 
-  /// Whether attaching would throw away values the user typed: the form
-  /// holds more than an untouched form, or the newest receipt read, left.
+  /// Whether attaching would throw away values the user typed: a field
+  /// that differs from the untouched form and that no receipt read filled
+  /// as it now stands. Typed before a read or after it, it counts.
   bool get attachDiscardsTypedValues {
-    final read = _reads.lastOrNull?.after;
-    return draft != (read ?? createBaseline) && draft != createBaseline;
+    if (draft == createBaseline) return false;
+    var fromReads = createBaseline;
+    // The form as the reads alone would have left it: each read's filled
+    // fields, as the form holds them now when they still hold its value.
+    for (final r in _reads) {
+      for (final f in r.filled.keys) {
+        if (_value(draft, f) != _value(r.after, f)) continue;
+        fromReads = switch (f) {
+          ReceiptFillField.amount => fromReads.copyWith(
+            amount: draft.amount,
+            foreignAmount: draft.foreignAmount,
+          ),
+          ReceiptFillField.date => fromReads.copyWith(
+            date: draft.date,
+            paymentDate: draft.paymentDate,
+          ),
+          ReceiptFillField.vendor => fromReads.copyWith(
+            vendorId: draft.vendorId,
+            categoryId: draft.categoryId,
+          ),
+          ReceiptFillField.currency => fromReads.copyWith(
+            currencyId: draft.currencyId,
+            exchangeRate: draft.exchangeRate,
+          ),
+          ReceiptFillField.tax1 ||
+          ReceiptFillField.tax2 ||
+          ReceiptFillField.tax3 => fromReads.copyWith(
+            taxName1: draft.taxName1,
+            taxRate1: draft.taxRate1,
+            taxAmount1: draft.taxAmount1,
+            taxName2: draft.taxName2,
+            taxRate2: draft.taxRate2,
+            taxAmount2: draft.taxAmount2,
+            taxName3: draft.taxName3,
+            taxRate3: draft.taxRate3,
+            taxAmount3: draft.taxAmount3,
+            calculateTaxByAmount: draft.calculateTaxByAmount,
+            usesInclusiveTaxes: draft.usesInclusiveTaxes,
+          ),
+          ReceiptFillField.notes => fromReads.copyWith(
+            privateNotes: draft.privateNotes,
+          ),
+        };
+      }
+    }
+    return draft != fromReads;
   }
 
   /// Keep both: hide the prompt for these matches while the form is open.
@@ -225,13 +281,20 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// closes the form. Returns false when nothing was attached.
   Future<bool> attachToDuplicate(DuplicateMatch match) async {
     if (!canAttachToDuplicate) return false;
+    // A second tap while the uploads queue would queue every file twice.
+    _attaching = true;
+    notifyListeners();
     final files = documents;
-    for (final f in files) {
-      await repo.uploadDocument(
-        companyId: companyId,
-        entityId: match.expense.id,
-        source: f,
-      );
+    try {
+      for (final f in files) {
+        await repo.uploadDocument(
+          companyId: companyId,
+          entityId: match.expense.id,
+          source: f,
+        );
+      }
+    } finally {
+      _attaching = false;
     }
     final fps = [
       for (final f in files)
@@ -246,8 +309,14 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// Records this form's fingerprints against the expense its save made, so
   /// the same file shared again is recognised.
   void _rememberSavedFingerprints(String expenseId) {
-    final fps = _fingerprints.values.whereType<String>().toList();
+    final fps = [
+      for (final f in documents)
+        if (_fingerprints[f] case final fp?) fp,
+    ];
     if (fps.isNotEmpty) _recordFingerprints?.call(fps, expenseId);
+    // Keep both on the form is kept for the saved expense too, or its list
+    // row and record would ask the same question straight away.
+    if (_keptBoth.isNotEmpty) _recordKeptBoth?.call(expenseId, _keptBoth);
   }
 
   /// Run the check soon: after a receipt read, a file added or removed, or
@@ -296,7 +365,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     _duplicateKey = (d.vendorId, d.amount, d.date, d.currencyId);
     List<DuplicateMatch> found;
     try {
-      found = await lookup(d, files, Set.of(_keptBoth));
+      // This form's own earlier attempt (a create the server refused, still
+      // on the device) is no duplicate of it.
+      found = await lookup(d, files, {..._keptBoth, ?recoveryTempId});
     } catch (_) {
       found = const [];
     }
@@ -319,7 +390,12 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     try {
       final length = await f.length();
       if (length <= 0 || length > 32 * 1024 * 1024) return null;
-      return receiptFingerprint(await f.readRange(0, length));
+      final bytes = await f.readRange(0, length);
+      // Off the UI isolate past a photo's size, as `photoBytesToSend` does:
+      // a 30 MB scan hashed inline holds the form for a visible moment.
+      return length > 256 * 1024
+          ? await compute(receiptFingerprint, bytes)
+          : receiptFingerprint(bytes);
     } catch (_) {
       return null;
     }

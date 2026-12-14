@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:decimal/decimal.dart';
@@ -18,6 +19,8 @@ import 'package:admin/data/services/expenses_api.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
+import 'package:admin/domain/expenses/receipt_parser.dart';
+import 'package:admin/domain/expenses/receipt_scanner.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/duplicate_expense_prompt.dart';
 import 'package:admin/utils/formatting.dart';
@@ -54,9 +57,19 @@ void main() {
   late List<DuplicateMatch> answer;
   late List<(List<String>, String)> recorded;
   late List<String> handedBack;
+  late List<(String, Set<String>)> keptRecorded;
 
-  ExpenseEditViewModel form({List<UploadSource> docs = const []}) {
+  final photo2 = BytesUploadSource(
+    Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 9, 9, 9]),
+    'IMG_2.jpg',
+  );
+
+  ExpenseEditViewModel form({
+    List<UploadSource> docs = const [],
+    ReceiptScanner? scanner,
+  }) {
     asked = [];
+    keptRecorded = [];
     recorded = [];
     handedBack = [];
     answer = const [];
@@ -75,6 +88,8 @@ void main() {
         ];
       },
       recordFingerprints: (fps, id) => recorded.add((fps.toList(), id)),
+      recordKeptBoth: (id, kept) => keptRecorded.add((id, kept.toSet())),
+      receiptScanner: scanner,
     );
     addTearDown(vm.dispose);
     return vm;
@@ -171,6 +186,105 @@ void main() {
       expect(recorded.single.$1, hasLength(1));
     },
   );
+
+  test('a file removed before Save leaves no fingerprint on the new '
+      'expense', () async {
+    final vm = form(docs: [photo, photo2]);
+    await vm.checkDuplicates();
+    vm.removeDocument(photo2);
+    vm
+      ..setVendorId('v1')
+      ..setAmount('5');
+    await vm.save();
+    expect(recorded.single.$1, [
+      receiptFingerprint(Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 1, 2, 3])),
+    ]);
+  });
+
+  test('a form opened on files checks them by themselves', () async {
+    form(docs: [photo]);
+    await Future<void>.delayed(const Duration(milliseconds: 400));
+    expect(asked, hasLength(1));
+    expect(asked.single.$2.single.name, 'IMG_1.jpg');
+  });
+
+  test('after a create the server refused, the form never matches its own '
+      'attempt', () async {
+    final vm = form();
+    vm.applyFailedSync(
+      rowId: 1,
+      errors: const {},
+      entityId: 'tmp_attempt',
+      message: 'The amount is invalid',
+      statusCode: 422,
+    );
+    expect(vm.recoveryTempId, 'tmp_attempt');
+    await vm.checkDuplicates();
+    expect(asked.last.$3, contains('tmp_attempt'));
+  });
+
+  test('Keep both on the form is kept for the saved expense', () async {
+    final vm = form();
+    answer = [
+      DuplicateMatch(expense: saved('a'), reason: DuplicateReason.sameDetails),
+    ];
+    await vm.checkDuplicates();
+    vm.keepBothDuplicates();
+    vm
+      ..setVendorId('v1')
+      ..setAmount('5');
+    await vm.save();
+    expect(keptRecorded.single.$1, startsWith('tmp_'));
+    expect(keptRecorded.single.$2, {'a'});
+  });
+
+  test('a second Attach tap while the first queues adds nothing', () async {
+    final vm = form(docs: [photo]);
+    final match = DuplicateMatch(
+      expense: saved('a'),
+      reason: DuplicateReason.sameDetails,
+    );
+    final first = vm.attachToDuplicate(match);
+    final second = vm.attachToDuplicate(match);
+    expect(await first, isTrue);
+    expect(await second, isFalse);
+    final rows = await db.outboxDao.nextReady(companyId: 'co', now: 1 << 60);
+    expect(rows, hasLength(1));
+  });
+
+  test('a value typed before a receipt read still counts as typed', () async {
+    final scanner = _Scanner();
+    final vm = form(docs: [photo], scanner: scanner);
+    vm.setPublicNotes('Team lunch');
+    final reading = vm.readReceipt(photo);
+    await pumpEventQueue();
+    scanner.finish(
+      ReceiptRead(
+        scan: ReceiptScan(
+          total: ReceiptField(Decimal.parse('14.23'), ReceiptConfidence.sure),
+        ),
+      ),
+    );
+    await reading;
+    expect(vm.draft.amount, Decimal.parse('14.23'));
+    expect(vm.attachDiscardsTypedValues, isTrue);
+  });
+
+  test('a form holding only what a read filled drops nothing', () async {
+    final scanner = _Scanner();
+    final vm = form(docs: [photo], scanner: scanner);
+    final reading = vm.readReceipt(photo);
+    await pumpEventQueue();
+    scanner.finish(
+      ReceiptRead(
+        scan: ReceiptScan(
+          total: ReceiptField(Decimal.parse('14.23'), ReceiptConfidence.sure),
+        ),
+      ),
+    );
+    await reading;
+    expect(vm.attachDiscardsTypedValues, isFalse);
+  });
 
   test('Attach asks first only when it would drop typed values', () {
     final vm = form(docs: [photo]);
@@ -319,4 +433,21 @@ class _FakeServices implements Services {
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(invocation.memberName.toString());
+}
+
+class _Scanner implements ReceiptScanner {
+  Completer<ReceiptRead?>? _pending;
+  void finish(ReceiptRead? read) => _pending!.complete(read);
+
+  @override
+  Duration get timeout => const Duration(seconds: 15);
+
+  @override
+  Future<bool> isSupported() async => true;
+
+  @override
+  Future<ReceiptRead?> scan(UploadSource source, String companyId) {
+    _pending = Completer<ReceiptRead?>();
+    return _pending!.future;
+  }
 }

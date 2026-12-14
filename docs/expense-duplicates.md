@@ -35,7 +35,9 @@ the screen's `duplicateLookup`) runs 300 ms after a receipt read lands, a file i
 removed, or vendor, amount, date or currency change — but not while the amount or the date has
 focus (`ReceiptFieldFocus`), so it never flickers with each key; leaving the field runs it. It
 covers every way a receipt arrives (share, Scan Receipt, drop, paste, the phone tiles), because
-they all land on this form.
+they all land on this form, and a form opened on files schedules the check itself: where no read
+fills anything (no engine, or nothing found) nothing else would. Files over 256 KB are hashed off
+the UI isolate (`compute`), as `photoBytesToSend` does.
 
 - **Attach to it** is offered only when the form holds files and the match isn't the same file.
   It is the filled button only when the match has no file of its own: two coffees with a receipt
@@ -43,13 +45,18 @@ they all land on this form.
   records their fingerprints against it, and hands the files over (`handOverDocuments`, so the
   queued rows keep them), then goes to the next receipt (Make an expense for each) or the
   match's record. When the form holds values the user typed beyond what the read filled
-  (`attachDiscardsTypedValues`), it asks first. An upload can't be cleanly taken back once it
+  (`attachDiscardsTypedValues`: any field off the untouched form that no read filled as it now
+  stands, so a client or notes typed before the read count), it asks first. A second tap while
+  the uploads queue does nothing. An upload can't be cleanly taken back once it
   lands, so there is no Undo; the question stands in for it.
 - **Open EXP-xxxx**, and a tap on the card, go to the match's record (`goEntityFullDetail`);
   the form's unsaved changes are kept like any other leave.
 - **Several matches** (up to three): "Attach to one…" asks which, the one with no receipt
   preselected.
-- **A save** records the files' fingerprints against the new expense's id.
+- **A save** records the fingerprints of the files still on the form (a removed file's goes
+  with it) against the new expense's id, and any Keep both made on the form as pairs with it.
+- **Its own attempt never matches.** After a create the server refused, the form's
+  `recoveryTempId` record is still on the device; the check passes it as dismissed.
 - **On a phone** the prompt hides while the keyboard is up, like the strip, and the amount
   carries "May be a duplicate of EXP-xxxx · See" (See closes the keyboard).
 
@@ -57,9 +64,12 @@ Tests: `expense_duplicate_check_test.dart`.
 
 ## Keep both is remembered on this device
 
-On a new expense it lasts as long as the form. For a saved expense (one the mailbox brought in)
-it is a pair in `DevicePrefKeys.expenseDuplicatesKept` (`recordKeptBoth`), so another device
-may ask again; a synced "reviewed" flag needs the server (release 3).
+A pair in `DevicePrefKeys.expenseDuplicatesKept` (`recordKeptBoth`), so another device may ask
+again; a synced "reviewed" flag needs the server (release 3). On New Expense it hides the prompt
+while the form is open, and Save records each pair with the new expense, or its list row and
+record would ask straight away. That id is often a `tmp_` one: `olderDuplicates(keptBothJson:)`
+reads the pairs itself and resolves their `tmp_` ids through `id_remap`
+(`keptBothIndexRemapped`), so the pair still holds once the create lands.
 
 ## A saved expense is flagged only as the newer of a pair, worked out once per list of rows
 

@@ -468,6 +468,25 @@ void main() {
       expect(after, isEmpty);
     });
 
+    test('a pair kept on New Expense before its create landed still holds '
+        'once the tmp id is a real one', () async {
+      await saved('old', createdAt: 1700000000);
+      await saved('new', createdAt: 1700500000, date: '2026-12-14');
+      await db.idRemapDao.remember(
+        entityType: 'expense',
+        tempId: 'tmp_abc',
+        realId: 'new',
+        now: 1,
+      );
+      final found = await repo.olderDuplicates(
+        companyId: co,
+        expenses: await all(['old', 'new']),
+        companyCurrencyId: '1',
+        keptBothJson: recordKeptBoth('', co, 'tmp_abc', 'old'),
+      );
+      expect(found, isEmpty);
+    });
+
     test('Move receipt queues the upload to the other expense, then this '
         "one's delete", () async {
       await saved('old', createdAt: 1700000000);
