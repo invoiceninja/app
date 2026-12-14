@@ -514,6 +514,7 @@ class _OutboxTile extends StatelessWidget {
       'link_to_expense',
       'convert_matched',
       'unlink_transaction',
+      'update_reminders',
     };
     if (known.contains(kind)) return context.tr(kind);
     return kind;
