@@ -105,7 +105,8 @@ ui() {
   adb exec-out cat /sdcard/wear-ui.xml >"$work/ui.xml"
 }
 # Waits for $1 on screen, bringing the app back to the front on the way (a
-# system screen can cover it) and going past Wear's first run with Done.
+# system screen can cover it), back out of a screen the app pushed, and past
+# Wear's first run with Done.
 wait_for() {
   local i
   for i in $(seq 1 15); do
@@ -115,6 +116,9 @@ wait_for() {
         tap "Done" "$cx" "$edge_y"
       elif ! grep -qF "package=\"$pkg\"" "$work/ui.xml"; then
         launch
+      elif ((i % 4 == 0)); then
+        # A screen the app pushed: back to its root.
+        adb shell input keyevent KEYCODE_BACK
       fi
     fi
     sleep 2
@@ -146,7 +150,9 @@ scroll_to() {
       continue
     fi
     delta=$((top - $2))
-    ((delta > -10 && delta < 10)) && return 0
+    # Close enough: a shorter swipe could stay inside the touch slop and
+    # land as a tap on whatever is under it.
+    ((delta > -40 && delta < 40)) && return 0
     # The touch slop (8 dp) is the swipe's, not the list's.
     if ((delta > 0)); then
       delta=$((delta + 16))
