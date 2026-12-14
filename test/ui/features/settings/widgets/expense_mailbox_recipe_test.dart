@@ -66,28 +66,61 @@ void main() {
     expect(mailboxRecipeAddress(saved: '', typed: ''), isNull);
   });
 
-  test('forwarded mail is dropped only when nothing lets the user in', () {
-    expect(
-      mailboxDropsForwardedMail(
-        allowCompanyUsers: false,
-        allowUnknown: false,
-        allowList: ' ',
-      ),
-      isTrue,
+  group('mailboxForwardVerdict mirrors the server sender check', () {
+    MailboxForwardVerdict verdict({
+      bool company = false,
+      bool unknown = false,
+      String allow = '',
+      String banned = '',
+      String email = 'me@acme.co',
+    }) => mailboxForwardVerdict(
+      allowCompanyUsers: company,
+      allowUnknown: unknown,
+      allowList: allow,
+      bannedList: banned,
+      userEmail: email,
     );
-    for (final (c, u, l) in [
-      (true, false, ''),
-      (false, true, ''),
-      (false, false, 'me@x.co'),
-    ]) {
+
+    test('nothing lets the user in', () {
+      expect(verdict(allow: ' '), MailboxForwardVerdict.notLetIn);
+    });
+
+    test('a senders switch lets the user in', () {
+      expect(verdict(company: true), MailboxForwardVerdict.accepted);
+      expect(verdict(unknown: true), MailboxForwardVerdict.accepted);
+    });
+
+    test('an allow list without the user still drops their mail', () {
+      expect(verdict(allow: 'supplier.com'), MailboxForwardVerdict.notLetIn);
       expect(
-        mailboxDropsForwardedMail(
-          allowCompanyUsers: c,
-          allowUnknown: u,
-          allowList: l,
-        ),
-        isFalse,
+        verdict(allow: 'supplier.com,me@acme.co'),
+        MailboxForwardVerdict.accepted,
       );
-    }
+      expect(verdict(allow: 'acme.co'), MailboxForwardVerdict.accepted);
+      // The server splits on the comma and matches entries as typed.
+      expect(
+        verdict(allow: 'supplier.com, acme.co'),
+        MailboxForwardVerdict.notLetIn,
+      );
+    });
+
+    test('the banned list is checked before the switches', () {
+      expect(
+        verdict(company: true, unknown: true, banned: 'acme.co'),
+        MailboxForwardVerdict.banned,
+      );
+      expect(
+        verdict(allow: 'me@acme.co', banned: 'acme.co'),
+        MailboxForwardVerdict.accepted,
+      );
+    });
+
+    test('without the user address an allow list is trusted', () {
+      expect(
+        verdict(allow: 'x.com', email: ''),
+        MailboxForwardVerdict.accepted,
+      );
+      expect(verdict(email: ''), MailboxForwardVerdict.notLetIn);
+    });
   });
 }

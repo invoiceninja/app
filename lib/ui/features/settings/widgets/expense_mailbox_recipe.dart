@@ -21,14 +21,38 @@ String? mailboxRecipeAddress({required String saved, required String typed}) {
   return s.isNotEmpty && s == typed.trim() ? s : null;
 }
 
-/// Whether the mailbox would drop mail the user forwards: it comes from their
-/// own address, which only Allow Company Senders, Allow All Senders or the
-/// allow list lets in.
-bool mailboxDropsForwardedMail({
+/// What the mailbox does with mail the user forwards: it comes from their own
+/// [userEmail], so it is checked as the server's `validateExpenseSender` checks
+/// it — the allow list (an address or a domain, the comma-split entries exactly
+/// as typed), then the banned list, then Allow All Senders, then Allow Company
+/// Senders. With no [userEmail] the lists can't be checked, so an allow list
+/// that holds anything is taken to let the user in.
+enum MailboxForwardVerdict { accepted, notLetIn, banned }
+
+MailboxForwardVerdict mailboxForwardVerdict({
   required bool allowCompanyUsers,
   required bool allowUnknown,
   required String allowList,
-}) => !allowCompanyUsers && !allowUnknown && allowList.trim().isEmpty;
+  required String bannedList,
+  required String userEmail,
+}) {
+  final from = userEmail.trim().toLowerCase();
+  if (from.isEmpty) {
+    return allowCompanyUsers || allowUnknown || allowList.trim().isNotEmpty
+        ? MailboxForwardVerdict.accepted
+        : MailboxForwardVerdict.notLetIn;
+  }
+  final domain = from.split('@').last;
+  bool holds(String list) => list
+      .split(',')
+      .map((e) => e.toLowerCase())
+      .any((e) => e == from || e == domain);
+  if (holds(allowList)) return MailboxForwardVerdict.accepted;
+  if (holds(bannedList)) return MailboxForwardVerdict.banned;
+  return allowUnknown || allowCompanyUsers
+      ? MailboxForwardVerdict.accepted
+      : MailboxForwardVerdict.notLetIn;
+}
 
 /// "Forward receipts to it automatically": how to set a mail rule that sends
 /// receipts to the expense mailbox [address] (docs/expense-mailbox.md).
@@ -165,7 +189,12 @@ class _ExpenseMailboxRecipeState extends State<ExpenseMailboxRecipe> {
               style: body.copyWith(fontFamily: 'JetBrains Mono'),
             ),
           ),
-          numbered(4, context.tr('mailbox_forward_outlook_4')),
+          numbered(
+            4,
+            context.tr('mailbox_forward_outlook_4', {
+              'label': context.tr('inbound_mailbox_allow_company_users'),
+            }),
+          ),
           _HelpLink(
             label: context.tr('mailbox_forward_outlook_help'),
             url: kOutlookForwardingHelpUrl,

@@ -170,7 +170,14 @@ class _ExpenseSettingsBody extends StatelessWidget {
                   autocorrect: false,
                   onChanged: (v) =>
                       vm.updateCompany((c) => c.copyWith(expenseMailbox: v)),
-                  suffix: savedMailbox.isEmpty
+                  // Only while the field still shows the saved address: a
+                  // Copy beside a half-typed one would copy something else.
+                  suffix:
+                      mailboxRecipeAddress(
+                            saved: savedMailbox,
+                            typed: draft.expenseMailbox,
+                          ) ==
+                          null
                       ? null
                       : IconButton(
                           tooltip: context.tr('copy'),
@@ -195,15 +202,24 @@ class _ExpenseSettingsBody extends StatelessWidget {
                     (c) => c.copyWith(inboundMailboxAllowCompanyUsers: v),
                   ),
                 ),
-                // Mail a user forwards comes from their own address; with
-                // company senders refused and nobody on the allow list, the
-                // server drops it.
-                if (mailboxDropsForwardedMail(
+                // Mail a user forwards comes from their own address; the
+                // server drops it unless a senders setting lets it in.
+                switch (mailboxForwardVerdict(
                   allowCompanyUsers: draft.inboundMailboxAllowCompanyUsers,
                   allowUnknown: draft.inboundMailboxAllowUnknown,
                   allowList: draft.inboundMailboxWhitelist,
-                ))
-                  const _CompanySendersWarning(),
+                  bannedList: draft.inboundMailboxBlacklist,
+                  userEmail: services.auth.session.value?.userEmail ?? '',
+                )) {
+                  MailboxForwardVerdict.accepted => const SizedBox.shrink(),
+                  MailboxForwardVerdict.notLetIn =>
+                    const _CompanySendersWarning(
+                      messageKey: 'mailbox_company_senders_off',
+                    ),
+                  MailboxForwardVerdict.banned => const _CompanySendersWarning(
+                    messageKey: 'mailbox_sender_banned',
+                  ),
+                },
                 SettingsSwitchTile(
                   label: context.tr('inbound_mailbox_allow_vendors'),
                   help: context.tr('inbound_mailbox_allow_vendors_help'),
@@ -351,7 +367,9 @@ class _DefaultPaymentTypePicker extends StatelessWidget {
 /// Under Allow Company Senders when nothing would let a forwarded receipt in:
 /// mail a user forwards comes from their own address.
 class _CompanySendersWarning extends StatelessWidget {
-  const _CompanySendersWarning();
+  const _CompanySendersWarning({required this.messageKey});
+
+  final String messageKey;
 
   @override
   Widget build(BuildContext context) {
@@ -370,7 +388,11 @@ class _CompanySendersWarning extends StatelessWidget {
         const SizedBox(width: InSpacing.xs),
         Expanded(
           child: Text(
-            context.tr('mailbox_company_senders_off'),
+            context.tr(messageKey, {
+              'label': context.tr('inbound_mailbox_allow_company_users'),
+              'allow': context.tr('inbound_mailbox_whitelist'),
+              'banned': context.tr('inbound_mailbox_blacklist'),
+            }),
             style: TextStyle(color: tokens.warning, fontSize: 13),
           ),
         ),

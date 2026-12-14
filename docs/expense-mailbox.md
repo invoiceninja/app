@@ -31,8 +31,15 @@ outside addresses by policy; that is the admin's call and not something the app 
 
 ## Forwarded mail comes from the user, so the senders settings decide whether it arrives
 
-A forward's sender is the user's own address. The server accepts it only through Allow Company
-Senders (a company user's address), Allow All Senders, or the allow list. With none of them on,
-`mailboxDropsForwardedMail` shows a warning under Allow Company Senders.
+A forward's sender is the user's own address. The server's `validateExpenseSender` takes it if the
+allow list holds the address or its domain, drops it if the banned list does, and otherwise lets it
+in only through Allow All Senders or Allow Company Senders (a company user's address). The lists are
+split on commas and matched as typed, so `a.com, b.com` never matches `b.com`.
+`mailboxForwardVerdict` runs the same steps on the signed-in user's address and shows a warning
+under Allow Company Senders when the mail would be dropped, naming the banned list when that is why.
+An allow list that holds other senders only is no help, so it still warns.
+
+The Copy button inside the address field shows under the same rule as the recipe: only while the
+field still holds the saved address, since a Copy beside a half-typed address would copy the other.
 
 Pinned by `test/ui/features/settings/widgets/expense_mailbox_recipe_test.dart`.
