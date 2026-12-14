@@ -37,7 +37,7 @@ Expenses have the same limit (`expense_id`), so expense grouping (Release 2) has
 **The choice is a device preference (`DevicePrefKeys.invoiceTaskLines`), written wherever it is made and read wherever tasks become lines.**
 
 - **The Add items sheet:** a strip above the footer while tasks are picked, "Task lines [One per task ▾] 1 task → 2 lines". It is a menu with a pointer and a sheet of radios on a phone.
-- **The Add to invoice dialog:** radios, when tasks are being added. The dialog writes the choice on Add, and the caller reads it back.
+- **The Add to invoice dialog:** radios, when tasks are being added. The dialog writes the choice on Add, and the caller reads it back. Each choice's line count leaves out the tasks already on the chosen invoice (`tasksNotOnInvoice`), since adding leaves them out.
 - **Device Settings → Forms → Items → Task lines:** shown only when the company uses tasks.
 - **Invoice task (new invoice) and the project actions:** these use the remembered choice without asking. A project's tasks are grouped within that project.
 

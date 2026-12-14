@@ -51,6 +51,21 @@ Future<Invoice?> showAddToInvoiceDialog(
   );
 }
 
+/// [tasks] less those already on [invoice]: adding leaves those out, so the
+/// line counts the choice shows leave them out too.
+@visibleForTesting
+List<Task> tasksNotOnInvoice(List<Task> tasks, Invoice? invoice) {
+  if (invoice == null) return tasks;
+  final on = {
+    for (final l in invoice.lineItems)
+      if ((l.taskId ?? '').isNotEmpty) l.taskId!,
+  };
+  return [
+    for (final t in tasks)
+      if (!on.contains(t.id)) t,
+  ];
+}
+
 class _AddToInvoiceDialog extends StatefulWidget {
   const _AddToInvoiceDialog({
     required this.services,
@@ -244,7 +259,8 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
                   ),
                   TaskLinesRadioGroup(
                     grouping: _taskLines,
-                    lineCountFor: (g) => taskLineCount(tasks, g),
+                    lineCountFor: (g) =>
+                        taskLineCount(tasksNotOnInvoice(tasks, _selected), g),
                     onChanged: (g) => setState(() => _taskLines = g),
                   ),
                 ],

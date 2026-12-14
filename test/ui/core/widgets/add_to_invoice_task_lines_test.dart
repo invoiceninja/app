@@ -6,9 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/billing/line_item.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/ui/core/widgets/add_to_invoice_dialog.dart';
+import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
 
 import '../../features/shell/_shell_test_helpers.dart';
 
@@ -108,5 +110,16 @@ void main() {
     expect(find.text('Task lines'), findsNothing);
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  test('the line counts leave out tasks already on the chosen invoice, as '
+      'adding does', () {
+    final on = _task();
+    final off = _task().copyWith(id: 't2');
+    final invoice = emptyInvoice().copyWith(
+      lineItems: [emptyLineItem().copyWith(taskId: 't1')],
+    );
+    expect(tasksNotOnInvoice([on, off], invoice).map((t) => t.id), ['t2']);
+    expect(tasksNotOnInvoice([on, off], null), hasLength(2));
   });
 }

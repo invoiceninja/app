@@ -58,6 +58,10 @@ The receivers, the plugin and the code all ship, so lifting it is the one consta
 - **Every button opens the app**, which applies it. On Android that opening goes through `MainActivity`, which strips every intent extra before Flutter sees the intent (a share-target safeguard); a reminder's tap keeps exactly the plugin's payload, button id, notification id and cancel flag, from fixed lists (`ReminderIntentExtras`, pinned by `share_target_wiring_test`). Without that every button arrived empty and opened the timer panel.
 - **The settings and the host share one owner per preference** (`Services.trackingRemindersPref` and its siblings): the store doesn't notify on a write, so a second reader built on the store alone never heard a switch turned on, and nothing was scheduled until the next launch. A background isolate would have no store to write Later or Not today to.
 
+## On iOS one router is the notification center's delegate
+
+`NotificationRouter` (`ios/Runner/AppDelegate.swift`) hands flutter_local_notifications' own notifications to the Flutter app delegate, which forwards them to the plugin, and answers every other one itself (TimerActivity's timer reminder): not shown in the foreground, a tap only opens the app. The plugin returns without calling the completion handler for a notification it didn't post, and `FlutterAppDelegate` doesn't declare these methods to Swift, so `AppDelegate` can't override them. A plugin notification is one carrying all five of the plugin's keys (`NotificationId`, `presentAlert`, `presentSound`, `presentBadge`, `payload`).
+
 ## Permission is asked when a reminder is turned on, never at launch
 
 **Turning a reminder on starts the notifications (`startTrackingNotifications`), and if they aren't allowed yet, a dialog first says what will show; Continue raises the system's prompt.** Refused, the card shows "Notifications are off for Invoice Ninja" with Allow notifications. Nothing touches notifications for a user who never turns a reminder on. That is also what keeps App Review's "ask when needed, with a reason" rule.

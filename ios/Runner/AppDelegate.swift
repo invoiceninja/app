@@ -17,8 +17,10 @@ import VisionKit
   ) -> Bool {
     if #available(iOS 17.0, *) { TimerActivityHost.install() }
     // The time-tracking reminders (flutter_local_notifications): the plugin
-    // answers through the app delegate, which forwards to it.
-    UNUserNotificationCenter.current().delegate = self as? UNUserNotificationCenterDelegate
+    // answers through the app delegate, which forwards to it. The router
+    // answers every other notification itself (`NotificationRouter`).
+    NotificationRouter.shared.flutter = self as? UNUserNotificationCenterDelegate
+    UNUserNotificationCenter.current().delegate = NotificationRouter.shared
     // The Apple Watch relay (docs/watch-apps.md): activated at every launch,
     // including the background one WatchConnectivity makes to deliver a
     // command, before any message can arrive.
@@ -47,6 +49,56 @@ import VisionKit
     // macOS; docs/mileage-distance.md).
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MileageDistance") {
       MileageDistance.register(messenger: registrar.messenger())
+    }
+  }
+}
+
+/// The notification center's one delegate. flutter_local_notifications'
+/// own notifications go to the Flutter app delegate, which forwards them to
+/// the plugin; every other one (TimerActivity's timer reminder) is answered
+/// here, since the plugin returns without calling the completion handler for
+/// a notification it didn't post. A foreign one is not shown in the
+/// foreground and its tap only opens the app, as before the plugin came.
+/// `FlutterAppDelegate` doesn't declare these methods to Swift, so they can't
+/// be overridden in `AppDelegate`.
+final class NotificationRouter: NSObject, UNUserNotificationCenterDelegate {
+  static let shared = NotificationRouter()
+
+  weak var flutter: UNUserNotificationCenterDelegate?
+
+  /// The keys flutter_local_notifications puts on every notification it posts
+  /// (its `isAFlutterLocalNotification`).
+  static func isPlugin(_ userInfo: [AnyHashable: Any]) -> Bool {
+    ["NotificationId", "presentAlert", "presentSound", "presentBadge", "payload"]
+      .allSatisfy { userInfo[$0] != nil }
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    willPresent notification: UNNotification,
+    withCompletionHandler completionHandler:
+      @escaping (UNNotificationPresentationOptions) -> Void
+  ) {
+    if Self.isPlugin(notification.request.content.userInfo),
+      let forward = flutter?.userNotificationCenter(_:willPresent:withCompletionHandler:)
+    {
+      forward(center, notification, completionHandler)
+    } else {
+      completionHandler([])
+    }
+  }
+
+  func userNotificationCenter(
+    _ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse,
+    withCompletionHandler completionHandler: @escaping () -> Void
+  ) {
+    if Self.isPlugin(response.notification.request.content.userInfo),
+      let forward = flutter?.userNotificationCenter(_:didReceive:withCompletionHandler:)
+    {
+      forward(center, response, completionHandler)
+    } else {
+      completionHandler()
     }
   }
 }
