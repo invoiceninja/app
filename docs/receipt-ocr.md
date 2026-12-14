@@ -98,8 +98,13 @@ What follows:
   (`useReceiptOfferedTax`). Use switches the form to By amount after turning on inclusive taxes
   (while the amount is still the one read), so a tax the user set By rate keeps what it comes to
   on the inclusive total. Undo takes back the slot Use filled and the read's own untouched slots;
-  a slot the user typed into is theirs, and with a tax of their own on the form the mode stays.
-  A tax with no free slot (every enabled tier taken) is still named in the strip.
+  a slot the user typed into is theirs. A tax of the user's own that Use turned into an amount,
+  still as Use left it, gets its rate back, and the mode and the inclusive switch go back with it
+  (`beforeUse` / `afterUse` on the read): the amount it was worked out on is going too, so the
+  frozen amount would sit over a total that is gone. One the user changed since keeps the mode
+  Use left. The strip writes an offered rate in the company's number format (`5,5%`); the
+  label Use writes into the tax name stays as read (`PST 5.5%`), since it is data. A tax with no
+  free slot (every enabled tier taken) is still named in the strip.
 - **A receipt's only tax off its rate, with no subtotal,** fills and is flagged
   (`taxRateDiffers`): a rate printed for some lines only is common, and the amount is usually
   right. Leaving it blank regressed the untaxed-groceries receipt.

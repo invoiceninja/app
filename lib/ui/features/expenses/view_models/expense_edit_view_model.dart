@@ -224,44 +224,101 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     var fromReads = createBaseline;
     // The form as the reads alone would have left it: each read's filled
     // fields, as the form holds them now when they still hold its value.
+    // A field that moves with a filled one (the category with the vendor,
+    // the payment date with the date, the other tax slots with a tax) is
+    // the read's only where the read changed it and the form still holds
+    // that, so an edit to it before or after the read still counts as typed.
     for (final r in _reads) {
+      final a = r.after;
+      final b = r.before;
+      T kept<T>(T now, T read, T pre, T was) =>
+          now == read && read != pre ? now : was;
       for (final f in r.filled.keys) {
-        if (_value(draft, f) != _value(r.after, f)) continue;
+        if (_value(draft, f) != _value(a, f)) continue;
+        final w = fromReads;
         fromReads = switch (f) {
-          ReceiptFillField.amount => fromReads.copyWith(
+          ReceiptFillField.amount => w.copyWith(
             amount: draft.amount,
-            foreignAmount: draft.foreignAmount,
+            foreignAmount: kept(
+              draft.foreignAmount,
+              a.foreignAmount,
+              b.foreignAmount,
+              w.foreignAmount,
+            ),
           ),
-          ReceiptFillField.date => fromReads.copyWith(
+          ReceiptFillField.date => w.copyWith(
             date: draft.date,
-            paymentDate: draft.paymentDate,
+            paymentDate: kept(
+              draft.paymentDate,
+              a.paymentDate,
+              b.paymentDate,
+              w.paymentDate,
+            ),
           ),
-          ReceiptFillField.vendor => fromReads.copyWith(
+          ReceiptFillField.vendor => w.copyWith(
             vendorId: draft.vendorId,
-            categoryId: draft.categoryId,
+            categoryId: kept(
+              draft.categoryId,
+              a.categoryId,
+              b.categoryId,
+              w.categoryId,
+            ),
           ),
-          ReceiptFillField.currency => fromReads.copyWith(
+          ReceiptFillField.currency => w.copyWith(
             currencyId: draft.currencyId,
-            exchangeRate: draft.exchangeRate,
+            exchangeRate: kept(
+              draft.exchangeRate,
+              a.exchangeRate,
+              b.exchangeRate,
+              w.exchangeRate,
+            ),
           ),
           ReceiptFillField.tax1 ||
           ReceiptFillField.tax2 ||
-          ReceiptFillField.tax3 => fromReads.copyWith(
-            taxName1: draft.taxName1,
-            taxRate1: draft.taxRate1,
-            taxAmount1: draft.taxAmount1,
-            taxName2: draft.taxName2,
-            taxRate2: draft.taxRate2,
-            taxAmount2: draft.taxAmount2,
-            taxName3: draft.taxName3,
-            taxRate3: draft.taxRate3,
-            taxAmount3: draft.taxAmount3,
-            calculateTaxByAmount: draft.calculateTaxByAmount,
-            usesInclusiveTaxes: draft.usesInclusiveTaxes,
+          ReceiptFillField.tax3 => w.copyWith(
+            taxName1: kept(draft.taxName1, a.taxName1, b.taxName1, w.taxName1),
+            taxRate1: kept(draft.taxRate1, a.taxRate1, b.taxRate1, w.taxRate1),
+            taxAmount1: kept(
+              draft.taxAmount1,
+              a.taxAmount1,
+              b.taxAmount1,
+              w.taxAmount1,
+            ),
+            taxName2: kept(draft.taxName2, a.taxName2, b.taxName2, w.taxName2),
+            taxRate2: kept(draft.taxRate2, a.taxRate2, b.taxRate2, w.taxRate2),
+            taxAmount2: kept(
+              draft.taxAmount2,
+              a.taxAmount2,
+              b.taxAmount2,
+              w.taxAmount2,
+            ),
+            taxName3: kept(draft.taxName3, a.taxName3, b.taxName3, w.taxName3),
+            taxRate3: kept(draft.taxRate3, a.taxRate3, b.taxRate3, w.taxRate3),
+            taxAmount3: kept(
+              draft.taxAmount3,
+              a.taxAmount3,
+              b.taxAmount3,
+              w.taxAmount3,
+            ),
+            calculateTaxByAmount: kept(
+              draft.calculateTaxByAmount,
+              a.calculateTaxByAmount,
+              b.calculateTaxByAmount,
+              w.calculateTaxByAmount,
+            ),
+            usesInclusiveTaxes: kept(
+              draft.usesInclusiveTaxes,
+              a.usesInclusiveTaxes,
+              b.usesInclusiveTaxes,
+              w.usesInclusiveTaxes,
+            ),
           ),
-          ReceiptFillField.notes => fromReads.copyWith(
-            privateNotes: draft.privateNotes,
-          ),
+          // A read appends its note to whatever the notes held, so the
+          // notes are the read's only when they held nothing typed then.
+          ReceiptFillField.notes =>
+            b.privateNotes == w.privateNotes
+                ? w.copyWith(privateNotes: draft.privateNotes)
+                : w,
         };
       }
     }
@@ -295,6 +352,8 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       }
     } finally {
       _attaching = false;
+      // Shows the Attach button again when an upload throws.
+      if (!isDisposed) notifyListeners();
     }
     final fps = [
       for (final f in files)
@@ -372,6 +431,15 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       found = const [];
     }
     if (generation != _duplicateGeneration || isDisposed) return;
+    // A Save tapped while the lookup ran may have written this form's create
+    // (and its files' fingerprints) since: that is no duplicate either.
+    final ownCreate = recoveryTempId;
+    if (ownCreate != null) {
+      found = [
+        for (final m in found)
+          if (m.expense.id != ownCreate) m,
+      ];
+    }
     final changed =
         found.length != _duplicates.length ||
         [
@@ -705,6 +773,13 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       };
     }
     r.after = after;
+    // The form either side of the first Use: the one that may turn the
+    // user's own By rate taxes into amounts and switch inclusive on, which
+    // Undo puts back with the read.
+    if (r.beforeUse == null) {
+      r.beforeUse = was;
+      r.afterUse = d;
+    }
     updateDraft(d);
   }
 
@@ -1107,6 +1182,56 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         d = d.copyWith(foreignAmount: d.amount * d.exchangeRate);
       }
     }
+    // A Use froze the user's own By rate taxes into amounts worked out on
+    // the total as read, and may have switched inclusive on. With the read
+    // going, each such tax the user hasn't changed since goes back to its
+    // rate, and once all have, the mode and the switch go back to what the
+    // read left — so no amount is left over a total that is gone.
+    var modeAfter = after;
+    final preUse = r.beforeUse;
+    final postUse = r.afterUse;
+    if (preUse != null && postUse != null) {
+      var allBack = true;
+      for (final f in const [
+        ReceiptFillField.tax1,
+        ReceiptFillField.tax2,
+        ReceiptFillField.tax3,
+      ]) {
+        if (r.filled.containsKey(f)) continue;
+        if (_value(preUse, f) == _value(postUse, f)) continue;
+        if (_value(d, f) != _value(postUse, f)) {
+          allBack = false;
+          continue;
+        }
+        d = switch (f) {
+          ReceiptFillField.tax1 => d.copyWith(
+            taxName1: preUse.taxName1,
+            taxRate1: preUse.taxRate1,
+            taxAmount1: preUse.taxAmount1,
+          ),
+          ReceiptFillField.tax2 => d.copyWith(
+            taxName2: preUse.taxName2,
+            taxRate2: preUse.taxRate2,
+            taxAmount2: preUse.taxAmount2,
+          ),
+          _ => d.copyWith(
+            taxName3: preUse.taxName3,
+            taxRate3: preUse.taxRate3,
+            taxAmount3: preUse.taxAmount3,
+          ),
+        };
+      }
+      if (allBack) {
+        if (d.calculateTaxByAmount == postUse.calculateTaxByAmount) {
+          d = d.copyWith(calculateTaxByAmount: preUse.calculateTaxByAmount);
+        }
+        if (_userTouchedInclusive == r.inclusiveTouchedBefore &&
+            d.usesInclusiveTaxes == postUse.usesInclusiveTaxes) {
+          d = d.copyWith(usesInclusiveTaxes: preUse.usesInclusiveTaxes);
+        }
+        modeAfter = preUse;
+      }
+    }
     final taxSlots = [
       ReceiptFillField.tax1,
       ReceiptFillField.tax2,
@@ -1149,11 +1274,11 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
                 !r.filled.containsKey(f) && _value(d, f) != _value(before, f),
           );
       if (untouched.length == taxSlots.length && !ownTax) {
-        if (d.calculateTaxByAmount == after.calculateTaxByAmount) {
+        if (d.calculateTaxByAmount == modeAfter.calculateTaxByAmount) {
           d = d.copyWith(calculateTaxByAmount: before.calculateTaxByAmount);
         }
         if (_userTouchedInclusive == r.inclusiveTouchedBefore &&
-            d.usesInclusiveTaxes == after.usesInclusiveTaxes) {
+            d.usesInclusiveTaxes == modeAfter.usesInclusiveTaxes) {
           d = d.copyWith(usesInclusiveTaxes: before.usesInclusiveTaxes);
         }
       }
@@ -1728,6 +1853,11 @@ class _AppliedReceiptRead {
 
   /// Taxes the read found and didn't fill, still not used.
   List<OfferedReceiptTax> offered;
+
+  /// The form just before and just after the first Use of an offered tax,
+  /// for Undo to put back the user's own taxes that Use turned into amounts.
+  Expense? beforeUse;
+  Expense? afterUse;
   final ReceiptArithmetic? arithmetic;
 
   /// The company's expense tax tiers when the read landed.

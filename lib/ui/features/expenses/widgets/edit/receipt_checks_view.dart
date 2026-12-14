@@ -26,6 +26,20 @@ String _rate(BuildContext context, ExpenseEditViewModel vm, Decimal rate) {
   return formatter?.percent(rate.toDouble()) ?? '$rate%';
 }
 
+/// An offered tax as shown: "MwSt 5,5 %" in the company's number format.
+/// [OfferedReceiptTax.label] is what a Use writes into the tax name, data
+/// and not display.
+String _offerLabel(
+  BuildContext context,
+  ExpenseEditViewModel vm,
+  OfferedReceiptTax o,
+) {
+  final rate = o.tax.rate;
+  return rate == null
+      ? o.tax.name
+      : '${o.tax.name} ${_rate(context, vm, rate)}';
+}
+
 /// The sentence saying why [field] is marked to check, or null.
 String? receiptCheckReasonText(
   BuildContext context,
@@ -116,7 +130,7 @@ class ReceiptOfferedTaxes extends StatelessWidget {
   Widget _row(BuildContext context, InTheme tokens, OfferedReceiptTax o) {
     final amount = _money(context, vm, o.tax.amount!);
     final label = context.tr('receipt_on_receipt_tax', {
-      'tax': o.label,
+      'tax': _offerLabel(context, vm, o),
       'amount': amount,
     });
     final expected = o.expected;
@@ -152,10 +166,11 @@ class ReceiptOfferedTaxes extends StatelessWidget {
               const SizedBox(width: 4),
               Semantics(
                 label: context.tr('receipt_use_tax', {
-                  'tax': '${o.label} $amount',
+                  'tax': '${_offerLabel(context, vm, o)} $amount',
                 }),
                 excludeSemantics: true,
                 button: true,
+                enabled: !vm.isSaving,
                 onTap: vm.isSaving ? null : () => vm.useReceiptOfferedTax(o),
                 child: TextButton(
                   style: TextButton.styleFrom(
@@ -213,7 +228,9 @@ class ReceiptOfferedTaxes extends StatelessWidget {
         ReceiptCheckReason.totalsDiffer)
       context.tr('receipt_check_the_amount'),
     for (final o in offers)
-      context.tr('receipt_tax_not_filled', {'tax': o.label}),
+      context.tr('receipt_tax_not_filled', {
+        'tax': _offerLabel(context, vm, o),
+      }),
   ];
   if (parts.isEmpty) return null;
   return (
@@ -255,6 +272,7 @@ class ReceiptOfferedDate extends StatelessWidget {
               label: context.tr('receipt_use_date', {'date': shown}),
               excludeSemantics: true,
               button: true,
+              enabled: !vm.isSaving,
               onTap: vm.isSaving ? null : vm.useOfferedReceiptDate,
               child: TextButton(
                 style: TextButton.styleFrom(

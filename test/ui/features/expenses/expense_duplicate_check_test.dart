@@ -58,6 +58,8 @@ void main() {
   late List<(List<String>, String)> recorded;
   late List<String> handedBack;
   late List<(String, Set<String>)> keptRecorded;
+  Completer<void>? lookupGate;
+  tearDown(() => lookupGate = null);
 
   final photo2 = BytesUploadSource(
     Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 9, 9, 9]),
@@ -82,6 +84,7 @@ void main() {
           ReceiptFillContext(receiptNote: (n) => 'Receipt #$n'),
       duplicateLookup: (candidate, files, dismissed) async {
         asked.add((candidate, files, dismissed));
+        await lookupGate?.future;
         return [
           for (final m in answer)
             if (!dismissed.contains(m.expense.id)) m,
@@ -223,6 +226,32 @@ void main() {
     expect(asked.last.$3, contains('tmp_attempt'));
   });
 
+  test('a lookup still running when the form saves never matches the form\'s '
+      'own create', () async {
+    final vm = form();
+    answer = [
+      DuplicateMatch(
+        expense: saved('tmp_attempt'),
+        reason: DuplicateReason.sameFile,
+      ),
+    ];
+    lookupGate = Completer<void>();
+    final check = vm.checkDuplicates();
+    await pumpEventQueue();
+    // The save writes its create while the lookup runs, and the server
+    // refuses it, so the form stays open on its own attempt.
+    vm.applyFailedSync(
+      rowId: 1,
+      errors: const {},
+      entityId: 'tmp_attempt',
+      message: 'The amount is invalid',
+      statusCode: 422,
+    );
+    lookupGate!.complete();
+    await check;
+    expect(vm.possibleDuplicates, isEmpty);
+  });
+
   test('Keep both on the form is kept for the saved expense', () async {
     final vm = form();
     answer = [
@@ -267,6 +296,68 @@ void main() {
     );
     await reading;
     expect(vm.draft.amount, Decimal.parse('14.23'));
+    expect(vm.attachDiscardsTypedValues, isTrue);
+  });
+
+  test('private notes typed before a read that adds its receipt number '
+      'still count as typed', () async {
+    final scanner = _Scanner();
+    final vm = form(docs: [photo], scanner: scanner);
+    vm.setPrivateNotes('Lunch with Acme');
+    final reading = vm.readReceipt(photo);
+    await pumpEventQueue();
+    scanner.finish(
+      ReceiptRead(
+        scan: ReceiptScan(
+          total: ReceiptField(Decimal.parse('14.23'), ReceiptConfidence.sure),
+          receiptNumber: '1001',
+        ),
+      ),
+    );
+    await reading;
+    expect(vm.draft.privateNotes, 'Lunch with Acme\nReceipt #1001');
+    expect(vm.attachDiscardsTypedValues, isTrue);
+  });
+
+  test(
+    'a read that adds its receipt number to empty notes drops nothing',
+    () async {
+      final scanner = _Scanner();
+      final vm = form(docs: [photo], scanner: scanner);
+      final reading = vm.readReceipt(photo);
+      await pumpEventQueue();
+      scanner.finish(
+        ReceiptRead(
+          scan: ReceiptScan(
+            total: ReceiptField(Decimal.parse('14.23'), ReceiptConfidence.sure),
+            receiptNumber: '1001',
+          ),
+        ),
+      );
+      await reading;
+      expect(vm.draft.privateNotes, 'Receipt #1001');
+      expect(vm.attachDiscardsTypedValues, isFalse);
+    },
+  );
+
+  test('a payment date changed after a read filled the date counts as '
+      'typed', () async {
+    final scanner = _Scanner();
+    final vm = form(docs: [photo], scanner: scanner);
+    final reading = vm.readReceipt(photo);
+    await pumpEventQueue();
+    scanner.finish(
+      ReceiptRead(
+        scan: ReceiptScan(
+          total: ReceiptField(Decimal.parse('14.23'), ReceiptConfidence.sure),
+          date: ReceiptField(const Date(2026, 12, 1), ReceiptConfidence.sure),
+        ),
+      ),
+    );
+    await reading;
+    expect(vm.draft.date, const Date(2026, 12, 1));
+    expect(vm.attachDiscardsTypedValues, isFalse);
+    vm.setPaymentDate(const Date(2026, 12, 5));
     expect(vm.attachDiscardsTypedValues, isTrue);
   });
 

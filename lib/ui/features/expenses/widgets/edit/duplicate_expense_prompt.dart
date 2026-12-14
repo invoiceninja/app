@@ -405,6 +405,7 @@ class _PickMatchDialogState extends State<_PickMatchDialog> {
   late DuplicateMatch? _picked = widget.matches
       .where((m) => m.expense.documents.isEmpty)
       .firstOrNull;
+  late final bool _enterReaches = _picked != null;
 
   @override
   Widget build(BuildContext context) {
@@ -445,11 +446,12 @@ class _PickMatchDialogState extends State<_PickMatchDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: Text(context.tr('cancel')),
         ),
-        // Starts disabled until a match is picked, so Enter can't reach it.
+        // Enter reaches it only when it opens enabled (a match preselected)
+        // and so takes the autofocus; one enabled later has no focus.
         PrimaryDialogAction(
           label: context.tr('duplicate_attach_short'),
           enabled: _picked != null,
-          showEnterHint: false,
+          showEnterHint: _enterReaches,
           onPressed: () => Navigator.of(context).pop(_picked),
         ),
       ],

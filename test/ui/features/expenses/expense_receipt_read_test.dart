@@ -420,7 +420,7 @@ void main() {
     });
 
     test('keeps a tax the user set by rate, worked out on the inclusive '
-        'total', () async {
+        'total; Undo gives it its rate back', () async {
       // Both taxes fail (and their bases don't add up): neither fills.
       final form = await readInto(
         3,
@@ -451,11 +451,49 @@ void main() {
       // 19% inside 23.47 is 3.75, not 19% on top of it (4.46).
       expect(form.draft.taxAmount1, Decimal.parse('3.75'));
 
+      // Undo takes the amount back, so an amount worked out on it would be
+      // left over a total that is gone: the tax is the user's rate again,
+      // on top, as before the Use.
       form.undoReceiptRead();
+      expect(form.draft.amount, Decimal.zero);
       expect(form.draft.taxName1, 'VAT');
-      expect(form.draft.calculateTaxByAmount, isTrue);
-      expect(form.draft.taxAmount1, Decimal.parse('3.75'));
+      expect(form.draft.taxRate1, Decimal.parse('19'));
+      expect(form.draft.taxAmount1, Decimal.zero);
+      expect(form.draft.calculateTaxByAmount, isFalse);
+      expect(form.draft.usesInclusiveTaxes, isFalse);
       expect(form.draft.taxAmount2, Decimal.zero);
+    });
+
+    test('a tax of the user\'s own changed after Use keeps the mode Use '
+        'left', () async {
+      final form = await readInto(
+        3,
+        ReceiptRead(
+          scan: ReceiptScan(
+            total: ReceiptField(Decimal.parse('23.47'), ReceiptConfidence.sure),
+            taxes: [
+              ReceiptTax(
+                name: 'MwSt',
+                rate: Decimal.parse('19'),
+                amount: Decimal.parse('1.96'),
+              ),
+              ReceiptTax(
+                name: 'MwSt',
+                rate: Decimal.parse('7'),
+                amount: Decimal.parse('1.32'),
+              ),
+            ],
+          ),
+        ),
+      );
+      form.setTaxName1('VAT');
+      form.setTaxRate1('19');
+      form.useReceiptOfferedTax(form.receiptOfferedTaxes.last);
+      form.setTaxAmount1('4');
+
+      form.undoReceiptRead();
+      expect(form.draft.taxAmount1, Decimal.parse('4'));
+      expect(form.draft.calculateTaxByAmount, isTrue);
     });
 
     test('a tax with no free slot is still named in the strip', () async {

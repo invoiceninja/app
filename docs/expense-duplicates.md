@@ -46,7 +46,11 @@ the UI isolate (`compute`), as `photoBytesToSend` does.
   queued rows keep them), then goes to the next receipt (Make an expense for each) or the
   match's record. When the form holds values the user typed beyond what the read filled
   (`attachDiscardsTypedValues`: any field off the untouched form that no read filled as it now
-  stands, so a client or notes typed before the read count), it asks first. A second tap while
+  stands, so a client or notes typed before the read count), it asks first. A field that moves
+  with a filled one (the category with the vendor, the payment date with the date, the other tax
+  slots with a tax) counts as the read's only where the read changed it and it still holds
+  that, and private notes the read added its receipt number to count as the read's only when
+  they held nothing typed then. A second tap while
   the uploads queue does nothing. An upload can't be cleanly taken back once it
   lands, so there is no Undo; the question stands in for it.
 - **Open EXP-xxxx**, and a tap on the card, go to the match's record (`goEntityFullDetail`);

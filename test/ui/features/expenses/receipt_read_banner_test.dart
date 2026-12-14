@@ -12,6 +12,8 @@ import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/document.dart';
+import 'package:admin/data/models/value/company_format_settings.dart';
+import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/services/expenses_api.dart';
@@ -178,6 +180,80 @@ void main() {
       expect(vm.draft.taxName2, '');
       expect(find.textContaining('On receipt: PST 7%'), findsOneWidget);
       expect(find.textContaining('so it was not filled'), findsOneWidget);
+    });
+
+    testWidgets('an offered rate is written in the company\'s number format', (
+      tester,
+    ) async {
+      _bannerFormatter = Formatter(
+        settings: const CompanyFormatSettings(
+          currencyId: '1',
+          countryId: '',
+          dateFormatId: '',
+          useCommaAsDecimalPlace: true,
+          showCurrencyCode: false,
+          enableMilitaryTime: false,
+          locale: '',
+        ),
+        currencies: {
+          '1': Currency(
+            id: '1',
+            name: 'Euro',
+            code: 'EUR',
+            symbol: '€',
+            precision: 2,
+            thousandSeparator: '.',
+            decimalSeparator: ',',
+            swapCurrencySymbol: true,
+            exchangeRate: Decimal.one,
+          ),
+        },
+        countries: const {},
+        dateFormats: const {},
+      );
+      addTearDown(() => _bannerFormatter = null);
+      final scanner = _FakeScanner();
+      final vm = form(scanner, tiers: 2);
+      await pump(
+        tester,
+        ListenableBuilder(
+          listenable: vm,
+          builder: (context, _) => Column(
+            children: [
+              ReceiptReadBanner(vm: vm),
+              ?ReceiptFieldMarker.of(vm, ReceiptFillField.tax2),
+            ],
+          ),
+        ),
+      );
+      unawaited(vm.readReceipt(photo));
+      await tester.pump();
+      // GST 5% of 12.00 is 0.60; 5.5% of it is 0.66, not the 1.40 printed.
+      scanner.finish(
+        ReceiptRead(
+          scan: ReceiptScan(
+            total: ReceiptField(Decimal.parse('13.44'), ReceiptConfidence.sure),
+            subtotal: Decimal.parse('12.00'),
+            taxes: [
+              ReceiptTax(
+                name: 'GST',
+                rate: Decimal.parse('5'),
+                amount: Decimal.parse('0.60'),
+              ),
+              ReceiptTax(
+                name: 'PST',
+                rate: Decimal.parse('5.5'),
+                amount: Decimal.parse('1.40'),
+              ),
+            ],
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
+      expect(find.textContaining('PST 5,5% not filled'), findsOneWidget);
+      expect(find.textContaining('On receipt: PST 5,5%'), findsOneWidget);
+      expect(find.textContaining('5.5'), findsNothing);
     });
 
     testWidgets('Use fills the free slot, marked From receipt, and Undo takes '
@@ -454,9 +530,13 @@ class _FakeExpensesApi implements ExpensesApi {
   Object? noSuchMethod(Invocation i) => throw UnimplementedError();
 }
 
+/// The company formatter the strip reads; null (unset) falls back to plain
+/// text.
+Formatter? _bannerFormatter;
+
 class _FakeServices implements Services {
   @override
-  Formatter? formatterIfReady(String companyId) => null;
+  Formatter? formatterIfReady(String companyId) => _bannerFormatter;
 
   @override
   dynamic noSuchMethod(Invocation invocation) =>
