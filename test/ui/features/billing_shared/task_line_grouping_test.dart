@@ -139,6 +139,37 @@ void main() {
       expect(lines.map((l) => l.taskId), ['b', 'a', 'a']);
     });
 
+    test('the days add up to the task, whatever each day rounds to', () {
+      // 20 min a day for three days: 0.333 each, 1.000 in all.
+      final task = _task(
+        't',
+        entries: [
+          '[${_noon(2)},${_noon(2) + 1200},"",true]',
+          '[${_noon(3)},${_noon(3) + 1200},"",true]',
+          '[${_noon(4)},${_noon(4) + 1200},"",true]',
+        ],
+      );
+      final lines = tasksToLineItems(
+        [task],
+        company: _company(),
+        now: _now,
+        grouping: TaskLineGrouping.perDay,
+      );
+      expect(lines.map((l) => l.quantity.toString()), [
+        '0.333',
+        '0.333',
+        '0.334',
+      ]);
+      expect(
+        lines.fold(Decimal.zero, (sum, l) => sum + l.quantity),
+        tasksToLineItems(
+          [task],
+          company: _company(),
+          now: _now,
+        ).single.quantity,
+      );
+    });
+
     test('a day with only non-billable time gets no line', () {
       final task = _task(
         't',

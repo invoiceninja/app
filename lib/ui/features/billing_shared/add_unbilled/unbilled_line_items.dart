@@ -400,7 +400,7 @@ List<LineItem> _groupedTaskLines(
     );
   }
 
-  return <LineItem>[
+  final lines = <LineItem>[
     for (final run in runs)
       for (var i = 0; i < run.items.length; i++)
         dated(
@@ -423,6 +423,31 @@ List<LineItem> _groupedTaskLines(
           run.items[i].day,
         ),
   ];
+  if (grouping == TaskLineGrouping.perDay) _keepTaskTotals(lines, tasks, now);
+  return lines;
+}
+
+/// A task split into days bills exactly what it bills as one line: each day
+/// is rounded to three decimals on its own, so the task's last day takes the
+/// difference.
+void _keepTaskTotals(List<LineItem> lines, List<Task> tasks, DateTime now) {
+  final lastIndex = <String, int>{};
+  final counted = <String, Decimal>{};
+  for (var i = 0; i < lines.length; i++) {
+    final id = lines[i].taskId ?? '';
+    if (id.isEmpty) continue;
+    final previous = lastIndex[id];
+    counted[id] = previous == null
+        ? Decimal.zero
+        : counted[id]! + lines[previous].quantity;
+    lastIndex[id] = i;
+  }
+  for (final task in tasks) {
+    final i = lastIndex[task.id];
+    if (i == null || counted[task.id] == Decimal.zero) continue;
+    final rest = taskBillableHours(task, now: now) - counted[task.id]!;
+    if (rest > Decimal.zero) lines[i] = lines[i].copyWith(quantity: rest);
+  }
 }
 
 /// A task, or the part of it worked on one [day].
