@@ -34,6 +34,9 @@ class WatchDrainJob : JobService() {
   }
 
   private fun ask() {
+    // The system stopped the job: nothing borrows the engine again (the
+    // rescheduled run drains what is left).
+    if (params == null) return
     val channel =
         try {
           if (!borrowed) {
@@ -46,6 +49,11 @@ class WatchDrainJob : JobService() {
           null
         } ?: return finish(null)
     channel.drain { reply ->
+      if (params == null) {
+        // Stopped while this drain ran: what it applied is still answered.
+        if (reply != null) send(reply)
+        return@drain
+      }
       if (reply == null && System.currentTimeMillis() - startedAt < BOOT_BUDGET_MS) {
         // Dart is still booting: the call waits in the buffer, or is answered null.
         main.postDelayed({ ask() }, NOT_READY_RETRY_MS)
@@ -60,16 +68,21 @@ class WatchDrainJob : JobService() {
 
   private fun finish(reply: Map<*, *>?) {
     val app = applicationContext
-    val out = WatchRelay.drainReply(reply)
-    HomeWidgets.worker.execute {
-      WatchRelay.sendReply(app, out, null)
-      TimerNotifications.update(app)
-    }
+    send(reply)
     giveBack()
     params?.let { jobFinished(it, false) }
     params = null
     // One came in between the last drain and the end: a new run for it.
     if (WatchRelay.drainGate.finished()) WatchRelay.scheduleDrain(app, afterRun = true)
+  }
+
+  private fun send(reply: Map<*, *>?) {
+    val app = applicationContext
+    val out = WatchRelay.drainReply(reply)
+    HomeWidgets.worker.execute {
+      WatchRelay.sendReply(app, out, null)
+      TimerNotifications.update(app)
+    }
   }
 
   private fun giveBack() {

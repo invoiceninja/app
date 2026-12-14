@@ -5,6 +5,8 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.util.Log
+import com.google.android.gms.common.ConnectionResult
+import com.google.android.gms.common.GoogleApiAvailability
 import com.google.android.gms.wearable.CapabilityClient
 import com.google.android.gms.wearable.CapabilityInfo
 import com.google.android.gms.wearable.DataEventBuffer
@@ -189,6 +191,13 @@ class WearRelayReceiver : BroadcastReceiver() {
     fun refreshCapability(context: Context) {
       val app = context.applicationContext
       try {
+        // Runs at every engine start, so never on a device whose Play
+        // services is missing, disabled or out of date: asking there can
+        // post the system's "update Google Play services" notification.
+        if (GoogleApiAvailability.getInstance().isGooglePlayServicesAvailable(app) !=
+            ConnectionResult.SUCCESS) {
+          return
+        }
         Wearable.getCapabilityClient(app)
             .getCapability(WearPaths.WATCH_CAPABILITY, CapabilityClient.FILTER_ALL)
             .addOnSuccessListener { info ->
