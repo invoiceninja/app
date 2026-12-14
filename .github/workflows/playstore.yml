@@ -60,7 +60,7 @@ jobs:
     needs: test
     # A skipped `needs` skips this job too unless it states its own condition;
     # `skipped` is deploy-all.yml's skip_tests, never a failed suite.
-    if: ${{ !cancelled() && !inputs.wear_only && (needs.test.result == 'success' || needs.test.result == 'skipped') }}
+    if: ${{ !cancelled() && (needs.test.result == 'success' || needs.test.result == 'skipped') && !inputs.wear_only }}
     name: Build and Publish App Bundle
     runs-on: ubuntu-latest
     # Stripe Terminal added ~12 MB of dex for R8 (docs/in-person-payments.md).
