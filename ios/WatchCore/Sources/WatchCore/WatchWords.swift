@@ -3,8 +3,9 @@ import Foundation
 /// The words the watch shows. The phone's own words come in the projection's
 /// `strings`, in the app's language (`kWatchStringKeys`); the watch's own —
 /// what it says before any projection, and its controls — are its catalog
-/// here, looked up in the bundle's `Watch` table so a translation can be
-/// added without code, English otherwise.
+/// here, looked up in the bundle's `Watch` table
+/// (ios/InvoiceNinjaWatch/<lang>.lproj/Watch.strings, every key in every
+/// language: WatchStringsTests), English otherwise.
 struct WatchWords {
   var strings: [String: String] = [:]
   var bundle: Bundle = .main
@@ -67,7 +68,8 @@ struct WatchWords {
     "watch_not_recorded_unreadable": "your phone couldn't read it",
   ]
 
-  /// The watch app's own words (English).
+  /// The watch app's own words (English). A new key goes into every
+  /// language's Watch.strings too (docs/watch-apps.md, Words).
   static let ownEnglish: [String: String] = [
     "app_name": "Invoice Ninja",
     "looking_title": "Looking for your iPhone…",

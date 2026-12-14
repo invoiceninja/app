@@ -1,7 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The watch's own words (docs/watch-apps.md): what it shows before any
      projection, and what only the watch says. Everything that names the
-     timer comes from the phone's `strings`, in the app's language. -->
+     timer comes from the phone's `strings`, in the app's language. A new
+     translatable string goes into every values-*/strings.xml too, with the
+     same placeholders (WearStringsTest). -->
 <resources>
     <string name="app_name" translatable="false">Invoice Ninja</string>
     <string name="tile_label">Timer</string>
@@ -42,6 +44,8 @@
     </plurals>
 
     <string name="switch_hint">⇄ Switch: turn the crown</string>
+    <!-- The tile has no crown: the switch is made in the app. -->
+    <string name="switch_hint_tile">⇄ Switch in the app</string>
     <string name="wrong_task_hint">Wrong task? Turn the crown</string>
     <string name="cancel">Cancel</string>
     <string name="wrong_task">Wrong task?</string>

@@ -90,7 +90,7 @@ class TimerTile(private val context: Context) {
               clock(timer.runningSince, now, BLUE),
               line(timer.title.ifEmpty { state.words["timer_running"] }, Typography.TITLE_MEDIUM, 0xFFFFFFFF.toInt(), 2),
               line(timer.subtitle(state.multiCompany), Typography.BODY_SMALL, MUTED, 1),
-              line(context.getString(R.string.switch_hint).replace(": turn the crown", " in the app"), Typography.LABEL_SMALL, MUTED, 1),
+              line(context.getString(R.string.switch_hint_tile), Typography.LABEL_SMALL, MUTED, 1),
           )
         },
         bottomSlot = {
