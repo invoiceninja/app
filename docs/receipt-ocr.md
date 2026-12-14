@@ -93,7 +93,9 @@ What follows:
   own rate still fills: with a tip, the tax is right and only the total differs. A tax nothing
   vouches for is not filled.
 - **A tax off its own rate** beside other taxes is not filled. It is offered under the taxes
-  ("On receipt: PST 7% 1.40 · Use", with what the rate comes to), and Use puts it in the first
+  ("On receipt: PST 7% 1.40 · Use", with what the rate comes to; in a right-to-left layout the
+  amount, like the date in "On receipt: :date", is held in a left-to-right isolate added at render
+  time, `_isolated`, so its sign and symbol stay put), and Use puts it in the first
   free slot By amount, marked From receipt, undone with the rest of the read
   (`useReceiptOfferedTax`). Use switches the form to By amount after turning on inclusive taxes
   (while the amount is still the one read), so a tax the user set By rate keeps what it comes to

@@ -141,20 +141,26 @@ void main() {
       ),
     );
 
-    Future<ExpenseEditViewModel> readIt(WidgetTester tester) async {
+    Future<ExpenseEditViewModel> readIt(
+      WidgetTester tester, {
+      TextDirection direction = TextDirection.ltr,
+    }) async {
       final scanner = _FakeScanner();
       final vm = form(scanner, tiers: 2);
       await pump(
         tester,
-        ListenableBuilder(
-          listenable: vm,
-          builder: (_, _) => Column(
-            children: [
-              ReceiptReadBanner(vm: vm),
-              ?ReceiptFieldMarker.of(vm, ReceiptFillField.amount),
-              ?ReceiptFieldMarker.of(vm, ReceiptFillField.tax1),
-              ?ReceiptFieldMarker.of(vm, ReceiptFillField.tax2),
-            ],
+        Directionality(
+          textDirection: direction,
+          child: ListenableBuilder(
+            listenable: vm,
+            builder: (_, _) => Column(
+              children: [
+                ReceiptReadBanner(vm: vm),
+                ?ReceiptFieldMarker.of(vm, ReceiptFillField.amount),
+                ?ReceiptFieldMarker.of(vm, ReceiptFillField.tax1),
+                ?ReceiptFieldMarker.of(vm, ReceiptFillField.tax2),
+              ],
+            ),
           ),
         ),
       );
@@ -180,6 +186,23 @@ void main() {
       expect(vm.draft.taxName2, '');
       expect(find.textContaining('On receipt: PST 7%'), findsOneWidget);
       expect(find.textContaining('so it was not filled'), findsOneWidget);
+    });
+
+    testWidgets('right to left, the offered amount reads left to right; '
+        'left to right, the line carries no marks', (tester) async {
+      await readIt(tester, direction: TextDirection.rtl);
+      final rtl = tester
+          .widget<Text>(find.textContaining('On receipt: PST 7%'))
+          .data!;
+      // The amount sits in a left-to-right isolate (U+2066 … U+2069).
+      // (The test's formatter writes the amount as 1.4.)
+      expect(rtl, contains('\u20661.4\u2069'));
+
+      await readIt(tester);
+      final ltr = tester
+          .widget<Text>(find.textContaining('On receipt: PST 7%'))
+          .data!;
+      expect(ltr.contains('\u2066'), isFalse);
     });
 
     testWidgets('an offered rate is written in the company\'s number format', (

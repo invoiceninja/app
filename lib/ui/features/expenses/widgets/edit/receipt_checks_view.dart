@@ -9,6 +9,7 @@ import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
+import 'package:admin/utils/bidi.dart';
 
 /// The receipt read's cross-checks on the form (`docs/receipt-ocr.md`): the reason under a field marked to check, the taxes
 /// it found but did not fill (each with Use), and the strip's one line.
@@ -129,9 +130,12 @@ class ReceiptOfferedTaxes extends StatelessWidget {
 
   Widget _row(BuildContext context, InTheme tokens, OfferedReceiptTax o) {
     final amount = _money(context, vm, o.tax.amount!);
+    // Display only: an amount inside an RTL sentence keeps its sign and
+    // symbol in place (docs/right-to-left-layout.md); the screen reader's
+    // label below stays plain.
     final label = context.tr('receipt_on_receipt_tax', {
       'tax': _offerLabel(context, vm, o),
-      'amount': amount,
+      'amount': _isolated(context, amount),
     });
     final expected = o.expected;
     final rate = o.tax.rate;
@@ -242,6 +246,12 @@ class ReceiptOfferedTaxes extends StatelessWidget {
   );
 }
 
+/// [value] (a date or an amount) held left to right inside a sentence when
+/// the layout is right to left, else as it is: `tr()` output stays plain, so
+/// the isolate is added at render time, and only for a visible line.
+String _isolated(BuildContext context, String value) =>
+    Directionality.of(context) == TextDirection.rtl ? ltrIsolate(value) : value;
+
 /// A saved expense's receipt printed another date: "On receipt: 10 Dec
 /// 2026 · Use", never filled over the date the expense holds.
 class ReceiptOfferedDate extends StatelessWidget {
@@ -255,7 +265,9 @@ class ReceiptOfferedDate extends StatelessWidget {
     final tokens = context.inTheme;
     final formatter = context.read<Services>().formatterIfReady(vm.companyId);
     final shown = formatter?.date(date.toIso()) ?? date.toIso();
-    final label = context.tr('receipt_on_receipt_date', {'date': shown});
+    final label = context.tr('receipt_on_receipt_date', {
+      'date': _isolated(context, shown),
+    });
     final touch = Env.isTouchPrimary;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
