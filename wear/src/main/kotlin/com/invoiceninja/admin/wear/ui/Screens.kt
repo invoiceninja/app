@@ -470,7 +470,7 @@ fun SeveralScreen(frame: Frame, state: WristState.Ready, on: WristCallbacks) {
       Button(
           onClick = { on.stopAll(state.running.filter { it.canStop }) },
           modifier = Modifier.fillMaxWidth(),
-          colors = ButtonDefaults.buttonColors(containerColor = WristColors.stopAllContainer, contentColor = WristColors.stop),
+          colors = ButtonDefaults.buttonColors(containerColor = WristColors.stopAllContainer, contentColor = WristColors.stopAllInk),
           label = { Text(label) },
       )
     }

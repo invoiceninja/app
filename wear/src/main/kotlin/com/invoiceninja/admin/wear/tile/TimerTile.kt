@@ -60,8 +60,8 @@ class TimerTile(private val context: Context) {
     private const val BLUE = 0xFF7AB4E8.toInt()
     private const val AMBER = 0xFFF0A63A.toInt()
     private const val MUTED = 0xFFB8BCC4.toInt()
-    private const val STOP = 0xFFF2B8B5.toInt()
-    private const val ON_STOP = 0xFF601410.toInt()
+    private const val STOP = 0xFFE34948.toInt()
+    private const val ON_STOP = 0xFFFFFFFF.toInt()
   }
 
   fun layout(device: DeviceParameters, state: WristState, now: Long): LayoutElement =

@@ -14,17 +14,20 @@ import androidx.wear.compose.material3.MaterialTheme
 /**
  * D19's colour roles on Wear: brand blue only for running clocks and
  * running cues, amber only for Still on it?, green only for the stamped
- * back; Stop is M3's dark `error` (#F2B8B5, dark ink); hand-off and
- * navigation buttons are neutral.
+ * back; Stop is the brand's stop red with white ink, the same as the phone's
+ * timer bar and the Apple Watch (Hillel, 2026-12-14: M3's pink dark `error`
+ * read as soft, not as Stop); hand-off and navigation buttons are neutral.
  */
 object WristColors {
   /** `runningOnInverse`, fixed: never the user's accent. */
   val running = Color(0xFF7AB4E8)
   val amber = Color(0xFFF0A63A)
   val green = Color(0xFF1F8A4E)
-  val stop = Color(0xFFF2B8B5)
-  val onStop = Color(0xFF601410)
+  val stop = Color(0xFFE34948)
+  val onStop = Color(0xFFFFFFFF)
   val stopAllContainer = Color(0xFF3B1E1E)
+  /** Stop all's ink on its dark container: the stop red, lightened to read there. */
+  val stopAllInk = Color(0xFFFF9C97)
   val muted = Color(0xFFB8BCC4)
   val frozen = Color(0xFFD7D9DE)
 }
