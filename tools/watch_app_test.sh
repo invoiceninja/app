@@ -75,13 +75,36 @@ if [ -z "$udid" ]; then
 fi
 echo "watchOS Simulator: $udid ($runtime)"
 
-xcodebuild test \
-  -project ios/Runner.xcodeproj \
-  -scheme InvoiceNinjaWatch \
-  -destination "id=$udid" \
-  -derivedDataPath "$dd" \
-  COMPILER_INDEX_STORE_ENABLE=NO \
-  CODE_SIGNING_ALLOWED=NO
+# Booted and settled first: xcodebuild boots a shut-down device itself and
+# then asks it to launch the test host at once, which watchOS can refuse
+# while it is still starting ("Busy: Application has termination
+# assertions"; CI, 2026-12-14). That refusal, and only that, gets one more
+# try on a freshly rebooted device. Only this device is ever shut down.
+boot_ready() {
+  xcrun simctl boot "$udid" 2>/dev/null || true
+  xcrun simctl bootstatus "$udid" -b >/dev/null
+}
+test_log="$(mktemp)"
+run_tests() {
+  xcodebuild test \
+    -project ios/Runner.xcodeproj \
+    -scheme InvoiceNinjaWatch \
+    -destination "id=$udid" \
+    -derivedDataPath "$dd" \
+    COMPILER_INDEX_STORE_ENABLE=NO \
+    CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$test_log"
+}
+boot_ready
+if ! run_tests; then
+  if grep -q 'termination assertions' "$test_log"; then
+    echo "::warning::The watch Simulator refused to launch the test host (termination assertions); rebooting it and trying once more."
+    xcrun simctl shutdown "$udid" 2>/dev/null || true
+    boot_ready
+    run_tests
+  else
+    exit 1
+  fi
+fi
 
 # The whole app, launched as a user would: RootView's NavigationStack, sheet
 # and TimelineView run in a real window, which the render tests' ImageRenderer
