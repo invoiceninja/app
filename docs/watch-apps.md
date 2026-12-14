@@ -287,5 +287,5 @@ Needs a device (the design's spikes): WatchConnectivity delivery and order on re
 - **New result field `priorStop`** (phone-internal): the stop a resumed entry had, for a Cancel to put back.
 - **`stopAt` / `switchAt` past `at`** are taken as `at` instead of making the command unreadable (a relay clamps a tap from a watch clock ahead of the phone's).
 - **`cancelStart` is narrower**: only for a start this watch made, within 35 s of its tap; anything else is refused.
-- **`undoStop` is narrower**: refused when applied more than 15 min after `stoppedAt`, as well as when tapped then.
+- **`undoStop` is narrower**: a watch's is refused when applied more than 15 min after `stoppedAt`, as well as when tapped then. A Lock Screen or widget Undo keeps the tap-time rule only, since iOS applies it when the app next runs.
 - **The iPhone's 8-hour reminder** is left to the watch only once the watch has sent a look or a command in the last 7 days, and never with Still on it? set to Never. A watch should send `look` whenever it opens.

@@ -723,10 +723,14 @@ class HomeWidgetCommands {
       case WidgetCommandKind.undoStop:
         // Only from the stopped card, which lives as long as the window: one
         // tapped later would bill the time since the stop as worked.
-        // Nor applied later than that: one waiting days for its company
-        // would reopen a session days back.
+        // A watch's is also refused when applied later than that, since one
+        // waiting days for its company would reopen a session days back and
+        // the watch shows the refusal. Never a Lock Screen or widget Undo:
+        // iOS applies those only when the app next runs, and the Live
+        // Activity already showed the timer running again.
         if (command.at.difference(command.stoppedAt!) > kTimerUndoWindow ||
-            _now().difference(command.stoppedAt!) > kTimerUndoWindow) {
+            (command.fromWatch &&
+                _now().difference(command.stoppedAt!) > kTimerUndoWindow)) {
           _reason = WatchRefusal.expired;
           return WidgetCommandOutcome.discarded;
         }

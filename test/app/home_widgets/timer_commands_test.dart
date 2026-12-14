@@ -173,10 +173,8 @@ WidgetCommand _undo({DateTime? at, DateTime? stoppedAt}) => WidgetCommand(
   companyId: 'co1',
   taskId: 't1',
   runningSince: _start,
-  // Inside the Undo window of the rig's clock: one applied later than 15
-  // minutes after its stop is refused.
-  stoppedAt: stoppedAt ?? _now.subtract(const Duration(minutes: 3)),
-  at: at ?? _now.subtract(const Duration(minutes: 1)),
+  stoppedAt: stoppedAt ?? _tap,
+  at: at ?? _tap.add(const Duration(minutes: 2)),
 );
 
 WidgetCommand _keepGoing() => WidgetCommand(
@@ -355,10 +353,20 @@ void main() {
       expect(rig.outcomes.single.$2, WidgetCommandOutcome.applied);
     });
 
+    test('tapped in time but applied when the app next runs, long after, '
+        'still reopens (iOS applies a Lock Screen Undo only then; only a '
+        "watch's is capped when applied)", () async {
+      final rig = _Rig();
+      expect(_now.difference(_tap), greaterThan(const Duration(minutes: 15)));
+      rig.bridge.files['f'] = _json(_undo());
+      await rig.commands.run();
+      expect(rig.reopens, hasLength(1));
+    });
+
     test('later than the stopped card lives is discarded', () async {
       final rig = _Rig();
       rig.bridge.files['f'] = _json(
-        _undo(stoppedAt: _tap, at: _tap.add(const Duration(minutes: 16))),
+        _undo(at: _tap.add(const Duration(minutes: 16))),
       );
       await rig.commands.run();
       expect(rig.reopens, isEmpty);
