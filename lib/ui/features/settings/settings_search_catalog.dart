@@ -1026,6 +1026,12 @@ const kSettingsSearchCatalog = <String, List<SettingsSearchTab>>{
       titleKey: 'data',
       keyGates: _kDeviceSettingsKeyGates,
     ),
+    SettingsSearchTab(
+      'time_tracking',
+      kDeviceSettingsTimeTrackingSearchKeys,
+      titleKey: 'time_tracking',
+      keyGates: _kDeviceSettingsKeyGates,
+    ),
   ],
   'keyboard_shortcuts': [SettingsSearchTab('', kKeyboardShortcutsSearchKeys)],
   // Every tab but General is company-scope only (`invoice_design_shell.dart`).

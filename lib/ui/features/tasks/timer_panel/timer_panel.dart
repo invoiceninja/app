@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -8,6 +9,8 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/l10n/localization.dart';
@@ -1205,8 +1208,11 @@ class _FilledStop extends StatelessWidget {
   }
 }
 
-/// "Task 2h 31m of 3h est." with its bar, or "Task 4h 05m": the task's worked
-/// time with this session, by the minute.
+/// The task's line and, under it, its project's: "Task 29m left of 3h" with a
+/// bar, or "Task 4h 05m" with no estimate; "Project 7h · $640 left of 50h ·
+/// $5,000". Each figure includes this session, by the minute, and its bar and
+/// words turn amber from the lowest alert threshold and red once over
+/// (docs/budget-alerts.md).
 class _EstimateLine extends StatelessWidget {
   const _EstimateLine({required this.timer, required this.now});
 
@@ -1215,62 +1221,142 @@ class _EstimateLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.inTheme;
+    final services = context.read<Services>();
+    final thresholds = BudgetAlertPrefs.decode(
+      services.devicePrefs.read(DevicePrefKeys.budgetAlerts),
+    ).thresholds;
     final session = now.difference(timer.since);
     final worked =
         timer.workedBefore + (session.isNegative ? Duration.zero : session);
-    final muted = TextStyle(
-      fontSize: 12,
-      height: 16 / 12,
-      color: tokens.onInverseMuted,
-    );
-    final value = _mono(12, tokens.onInverse);
     final estimate = timer.estimate;
-    final text = estimate == null
-        ? Text.rich(
-            TextSpan(
-              style: muted,
-              children: [
-                TextSpan(text: '${context.tr('task')} '),
-                TextSpan(text: timerHoursMinutes(worked), style: value),
-              ],
-            ),
+    String tr(String key, Map<String, String> p) => context.tr(key, p);
+    // To the nearest minute: what is left a few seconds into a session is
+    // still "8h", not "7h 59m".
+    String hours(double seconds) =>
+        timerHoursMinutes(Duration(minutes: (seconds / 60).round()));
+
+    final taskLine = estimate == null
+        ? _BudgetLine(
+            label: context.tr('task'),
+            value: timerHoursMinutes(worked),
           )
-        : Text.rich(
-            TextSpan(
-              style: muted,
-              children: _placeholderSpans(
-                context.tr('timer_task_of_estimate', {
-                  'worked': '\u0001',
-                  'estimate': '\u0002',
-                }),
-                {
-                  '\u0001': timerHoursMinutes(worked),
-                  '\u0002': timerHoursMinutes(estimate),
-                },
-                value,
-              ),
+        : () {
+            final figure = taskEstimateFigure(
+              worked: worked,
+              estimatedSeconds: estimate.inSeconds,
+            );
+            return _BudgetLine(
+              label: context.tr('task'),
+              value: budgetFigureText(figure, tr: tr, format: hours),
+              fraction: figure.fraction,
+              level: figure.levelFor(thresholds),
+            );
+          }();
+
+    final inputs = timer.projectBudget?.withTask(timer.task);
+    if (inputs == null) return taskLine;
+    final h = inputs.hoursAt(now);
+    final a = inputs.amountAt(now);
+    final formatter = services.formatterIfReady(timer.companyId);
+    String money(double v) {
+      final text = formatter?.money(Decimal.parse(v.toStringAsFixed(2)));
+      return text == null || text.isEmpty ? v.toStringAsFixed(2) : text;
+    }
+
+    final tighter = tighterFigure(h, a)!;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        taskLine,
+        const SizedBox(height: 6),
+        _BudgetLine(
+          key: const Key('timer_project_budget'),
+          label: context.tr('project'),
+          value: projectBudgetText(
+            hours: h,
+            amount: a,
+            tr: tr,
+            time: hours,
+            money: money,
+          ),
+          fraction: tighter.fraction,
+          level: tighter.levelFor(thresholds),
+        ),
+      ],
+    );
+  }
+}
+
+/// "Label value" in the card's muted ink with the value in mono, and a bar
+/// when there is a budget: the brand blue, amber from the first threshold,
+/// red over.
+class _BudgetLine extends StatelessWidget {
+  const _BudgetLine({
+    super.key,
+    required this.label,
+    required this.value,
+    this.fraction,
+    this.level = BudgetLevel.ok,
+  });
+
+  final String label;
+  final String value;
+  final double? fraction;
+  final BudgetLevel level;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final color = switch (level) {
+      BudgetLevel.ok => tokens.runningOnInverse,
+      BudgetLevel.warning => tokens.warningOnInverse,
+      BudgetLevel.over => tokens.overdueOnInverse,
+    };
+    final text = Text.rich(
+      TextSpan(
+        style: TextStyle(
+          fontSize: 12,
+          height: 16 / 12,
+          color: tokens.onInverseMuted,
+        ),
+        children: [
+          TextSpan(text: '$label '),
+          TextSpan(
+            text: value,
+            style: _mono(
+              12,
+              level == BudgetLevel.ok ? tokens.onInverse : color,
             ),
-          );
-    if (estimate == null) return text;
-    final fraction = (worked.inSeconds / estimate.inSeconds).clamp(0.0, 1.0);
-    final bar = ClipRRect(
-      borderRadius: BorderRadius.circular(2),
-      child: LinearProgressIndicator(
-        value: fraction,
-        minHeight: 4,
-        color: tokens.runningOnInverse,
-        backgroundColor: tokens.runningTrackOnInverse,
+          ),
+        ],
+      ),
+    );
+    final f = fraction;
+    if (f == null) return text;
+    Widget bar({double? width}) => SizedBox(
+      width: width,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(2),
+        child: LinearProgressIndicator(
+          value: f.clamp(0.0, 1.0),
+          minHeight: 4,
+          color: color,
+          backgroundColor: tokens.runningTrackOnInverse,
+        ),
       ),
     );
     // Beside the words, ending under Stop; on its own line at a large text
-    // scale.
+    // scale, or when the words need the width.
     if (!_largeText(context)) {
       return Row(
         children: [
-          text,
+          Flexible(child: text),
           const SizedBox(width: 12),
-          Expanded(child: bar),
+          ConstrainedBox(
+            constraints: const BoxConstraints(minWidth: 48),
+            child: SizedBox(width: 64, child: bar()),
+          ),
         ],
       );
     }
@@ -1278,52 +1364,9 @@ class _EstimateLine extends StatelessWidget {
       spacing: 12,
       runSpacing: 8,
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [
-        text,
-        ConstrainedBox(
-          constraints: const BoxConstraints(minWidth: 96, maxWidth: 160),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(2),
-            child: LinearProgressIndicator(
-              value: fraction,
-              minHeight: 4,
-              color: tokens.runningOnInverse,
-              backgroundColor: tokens.runningTrackOnInverse,
-            ),
-          ),
-        ),
-      ],
+      children: [text, bar(width: 128)],
     );
   }
-}
-
-/// [text] split at each marker in [values], the values drawn in [style].
-List<InlineSpan> _placeholderSpans(
-  String text,
-  Map<String, String> values,
-  TextStyle style,
-) {
-  final spans = <InlineSpan>[];
-  var rest = text;
-  while (rest.isNotEmpty) {
-    var at = -1;
-    String? marker;
-    for (final m in values.keys) {
-      final i = rest.indexOf(m);
-      if (i >= 0 && (at < 0 || i < at)) {
-        at = i;
-        marker = m;
-      }
-    }
-    if (marker == null) {
-      spans.add(TextSpan(text: rest));
-      break;
-    }
-    if (at > 0) spans.add(TextSpan(text: rest.substring(0, at)));
-    spans.add(TextSpan(text: values[marker], style: style));
-    rest = rest.substring(at + marker.length);
-  }
-  return spans;
 }
 
 /// A timer stopped here: a soft block with Undo Stop for the rest of the 15

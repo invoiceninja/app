@@ -9,6 +9,7 @@ import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/weekly_copy.dart';
 import 'package:admin/ui/features/tasks/view_models/task_filters_mixin.dart';
@@ -32,6 +33,7 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
     DateTime Function() now = DateTime.now,
     Duration flushDelay = const Duration(milliseconds: 1800),
     this.prefs,
+    this.budgetLoader,
   }) : _firstDayOfWeek = firstDayOfWeek,
        _now = now,
        _flushDelay = flushDelay,
@@ -44,6 +46,57 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
   /// Where rows added without time, and the templates, are kept. Null keeps
   /// them in memory only (tests that don't care).
   final DevicePrefsStore? prefs;
+
+  /// Loads a project's budget inputs (`loadProjectBudget`); null draws no
+  /// budget markers.
+  final Future<ProjectBudgetInputs?> Function(String projectId)? budgetLoader;
+
+  final Map<String, ProjectBudgetInputs?> _budgets = {};
+  final Set<String> _budgetsLoading = {};
+
+  /// [projectId]'s budget over the project's tasks as this sheet holds them
+  /// (edits included), loading the project once. Null without a budget, or
+  /// until it has loaded.
+  ProjectBudgetInputs? projectBudget(String projectId) {
+    if (projectId.isEmpty) return null;
+    if (!_budgets.containsKey(projectId)) {
+      final loader = budgetLoader;
+      if (loader != null && _budgetsLoading.add(projectId)) {
+        loader(projectId).then((inputs) {
+          _budgetsLoading.remove(projectId);
+          if (_disposed) return;
+          _budgets[projectId] = inputs;
+          notifyListeners();
+        });
+      }
+      return null;
+    }
+    final inputs = _budgets[projectId];
+    if (inputs == null) return null;
+    return inputs.withTasks([
+      for (final t in _tasksById.values)
+        if (t.projectId == projectId)
+          _optimisticLog[t.id] == null
+              ? t
+              : t.copyWith(timeLog: _optimisticLog[t.id]!),
+    ]);
+  }
+
+  /// The task as the sheet shows it: its saved log, or the edit waiting to
+  /// be saved.
+  Task? taskWithEdits(String taskId) {
+    final task = _tasksById[taskId];
+    final log = _optimisticLog[taskId];
+    return task == null || log == null ? task : task.copyWith(timeLog: log);
+  }
+
+  /// When the sheet is drawn.
+  DateTime get now => _now();
+
+  /// The alert thresholds the budget markers colour by.
+  List<int> get budgetThresholds => BudgetAlertPrefs.decode(
+    prefs?.read(DevicePrefKeys.budgetAlerts),
+  ).thresholds;
 
   WeeklyAddedRows _added = WeeklyAddedRows();
   List<WeeklyTemplate> _templates = const [];

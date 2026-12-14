@@ -148,9 +148,10 @@ void main() {
       // The budget was raised to 12 h: 87 %.
       expect(ledger.take(task, _hours(10.5, 12), thresholds), isNull);
       expect(ledger.take(task, _hours(12.5, 12), thresholds), 100);
-      // And below every threshold, the slate is clean.
+      // And below every threshold, seen with a clean slate.
       expect(ledger.take(task, _hours(1, 12), thresholds), isNull);
-      expect(ledger.knows(task), isFalse);
+      expect(ledger.knows(task), isTrue);
+      expect(ledger.take(task, _hours(10, 12), thresholds), 80);
     });
 
     test('seed records an old overrun without announcing it', () {

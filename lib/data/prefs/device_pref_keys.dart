@@ -739,6 +739,22 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Device Settings → Time Tracking → Budget alerts (`BudgetAlertPrefs`):
+  /// on, and at which percentages; on at 80 % and 100 % when unset.
+  static const budgetAlerts = PrefKey<String>(
+    'budget_alerts_json',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
+  /// The budget thresholds already announced (`BudgetAlertLedger`), so each
+  /// is announced once. It names the account's tasks and projects.
+  static const budgetAlertsAnnounced = PrefKey<String>(
+    'budget_alerts_announced_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -816,6 +832,8 @@ abstract final class DevicePrefKeys {
     expenseDuplicatesKept,
     weeklyAddedRows,
     weeklyTemplates,
+    budgetAlerts,
+    budgetAlertsAnnounced,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

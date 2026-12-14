@@ -65,7 +65,7 @@ void main() {
     expect(find.text('Running'), findsOneWidget);
     expect(find.text('Website redesign'), findsWidgets);
     expect(find.text('Acme Corporation'), findsWidgets);
-    expect(find.textContaining('of 3h est.'), findsOneWidget);
+    expect(find.textContaining('left of 3h'), findsOneWidget);
     // One timer: no Stop all.
     expect(find.text('Stop all'), findsNothing);
 

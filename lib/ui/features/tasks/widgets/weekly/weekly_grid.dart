@@ -1,3 +1,4 @@
+import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -7,6 +8,8 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/budget_standing.dart';
+import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/l10n/localization.dart';
@@ -317,6 +320,7 @@ class WeeklyGrid extends StatelessWidget {
                     fgColor: tokens.accent,
                   ),
                 ],
+                WeeklyBudgetMarker(task: task, formatter: formatter),
               ],
             ),
             if (context.read<TaskWeeklyViewModel>().isDeviceOnlyRow(task.id))
@@ -630,6 +634,92 @@ class _WeeklyDurationCellState extends State<WeeklyDurationCell> {
         ),
         onChanged: _onChanged,
         textInputAction: TextInputAction.done,
+      ),
+    );
+  }
+}
+
+/// What is left of the row's tightest budget (its estimate, its project's
+/// hours or money) beside the task's name: "6h left", "$300 left", "1h 10m
+/// over". A dot says where it stands (amber from the lowest alert threshold,
+/// red over); hovering gives every budget (docs/budget-alerts.md). Nothing
+/// without a budget.
+class WeeklyBudgetMarker extends StatelessWidget {
+  const WeeklyBudgetMarker({super.key, required this.task, this.formatter});
+
+  final Task task;
+  final Formatter? formatter;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<TaskWeeklyViewModel>();
+    final tokens = context.inTheme;
+    final now = vm.now;
+    final current = vm.taskWithEdits(task.id) ?? task;
+    final estimate = taskEstimateFigure(
+      worked: current.workedTime(now),
+      estimatedSeconds: current.estimatedSeconds,
+    );
+    final project = vm.projectBudget(task.projectId);
+    final hours = project?.hoursAt(now);
+    final amount = project?.amountAt(now);
+    final tightest = tighterFigure(tighterFigure(estimate, hours), amount);
+    if (tightest == null) return const SizedBox.shrink();
+
+    String time(double seconds) =>
+        timerHoursMinutes(Duration(minutes: (seconds.abs() / 60).round()));
+    String money(double v) {
+      final text = formatter?.money(Decimal.parse(v.abs().toStringAsFixed(2)));
+      return text == null || text.isEmpty ? v.abs().toStringAsFixed(2) : text;
+    }
+
+    String tr(String key, Map<String, String> p) => context.tr(key, p);
+    final format = identical(tightest, amount) ? money : time;
+    final thresholds = vm.budgetThresholds;
+    final level = tightest.levelFor(thresholds);
+    final label = context.tr(tightest.isOver ? 'budget_over' : 'budget_left', {
+      'amount': format(tightest.remaining),
+    });
+    final tip = [
+      if (estimate.exists)
+        '${context.tr('task')}: ${budgetFigureText(estimate, tr: tr, format: time)}',
+      if (project != null && (hours!.exists || amount!.exists))
+        '${context.tr('project')}: ${projectBudgetText(hours: hours, amount: amount!, tr: tr, time: time, money: money)}',
+    ].join('\n');
+    final dot = switch (level) {
+      BudgetLevel.ok => null,
+      BudgetLevel.warning => tokens.warning,
+      BudgetLevel.over => tokens.overdue,
+    };
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 6),
+      child: Tooltip(
+        message: tip,
+        child: Row(
+          key: ValueKey('weekly_budget_${task.id}'),
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (dot != null) ...[
+              Container(
+                width: 6,
+                height: 6,
+                decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+              ),
+              const SizedBox(width: 4),
+            ],
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: level == BudgetLevel.ok
+                    ? FontWeight.w400
+                    : FontWeight.w600,
+                color: level == BudgetLevel.over ? tokens.overdue : tokens.ink3,
+                fontFeatures: _tabular,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

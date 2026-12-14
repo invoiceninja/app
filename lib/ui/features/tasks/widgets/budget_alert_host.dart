@@ -1,0 +1,259 @@
+import 'dart:async';
+
+import 'package:decimal/decimal.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:admin/app/budgets/project_budget_loader.dart';
+import 'package:admin/app/router.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/tasks/budget_alerts.dart';
+import 'package:admin/domain/tasks/budget_standing.dart';
+import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
+import 'package:admin/domain/tasks/timer_panel_rules.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/toast_controller.dart';
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
+
+/// Announces a budget threshold the moment it is crossed: a task's estimate,
+/// or its project's hours or money budget, at the percentages Device Settings
+/// → Time Tracking → Budget alerts chose (docs/budget-alerts.md).
+///
+/// Two things cross one: a running timer (the user's own, the timer panel's
+/// list, checked each minute) and a save (any task of the open company
+/// changing, the weekly sheet's and the form's included). Each threshold is
+/// announced once ([BudgetAlertLedger]), and a budget first seen is recorded,
+/// not announced. Mounted once, around the shell.
+class BudgetAlertHost extends StatefulWidget {
+  const BudgetAlertHost({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  State<BudgetAlertHost> createState() => _BudgetAlertHostState();
+}
+
+class _BudgetAlertHostState extends State<BudgetAlertHost> {
+  late final Services _services;
+  late final TimerPanelController _panel;
+  Timer? _ticker;
+  StreamSubscription<List<Task>>? _saves;
+  String? _companyId;
+  Map<String, DateTime> _seenUpdates = const {};
+  bool _checking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _services = context.read<Services>();
+    _panel = _services.timerPanel;
+    _panel.addListener(_onTimers);
+    _services.auth.session.addListener(_onSession);
+    _onSession();
+    _onTimers();
+  }
+
+  @override
+  void dispose() {
+    _panel.removeListener(_onTimers);
+    _services.auth.session.removeListener(_onSession);
+    _ticker?.cancel();
+    _saves?.cancel();
+    super.dispose();
+  }
+
+  List<int> get _thresholds => BudgetAlertPrefs.decode(
+    _services.devicePrefs.read(DevicePrefKeys.budgetAlerts),
+  ).active;
+
+  void _onSession() {
+    final companyId = _services.auth.session.value?.currentCompanyId;
+    if (companyId == _companyId) return;
+    _companyId = companyId;
+    _saves?.cancel();
+    _seenUpdates = const {};
+    if (companyId == null) return;
+    _saves = _services.tasks
+        .watchRecentlyWorked(companyId: companyId, limit: 40)
+        .listen((tasks) => _onSaves(companyId, tasks));
+  }
+
+  void _onTimers() {
+    final running = _panel.running.isNotEmpty;
+    if (running != (_ticker != null)) {
+      _ticker?.cancel();
+      _ticker = running
+          ? Timer.periodic(const Duration(minutes: 1), (_) => _checkTimers())
+          : null;
+    }
+    _checkTimers();
+  }
+
+  /// The tasks whose `updated_at` moved since the last emission: saved here,
+  /// or synced from elsewhere.
+  Future<void> _onSaves(String companyId, List<Task> tasks) async {
+    // The first emission is every task: checking it records where each
+    // budget stands (a budget first seen is never announced), so the next
+    // save that crosses a threshold is news.
+    final first = _seenUpdates.isEmpty;
+    final changed = [
+      for (final t in tasks)
+        if (first || _seenUpdates[t.id] != t.updatedAt) t,
+    ];
+    _seenUpdates = {for (final t in tasks) t.id: t.updatedAt};
+    if (changed.isEmpty) return;
+    final running = {for (final p in _panel.running) p.taskId};
+    final checks = <BudgetCheck>[];
+    final now = DateTime.now();
+    final projects = <String>{};
+    for (final t in changed) {
+      // A running one is the timers' to check, each minute.
+      if (running.contains(t.id)) continue;
+      checks.add(_estimateCheck(companyId, t, t.workedTime(now)));
+      if (t.projectId.isNotEmpty) projects.add(t.projectId);
+    }
+    for (final projectId in projects) {
+      final inputs = await loadProjectBudget(
+        _services,
+        companyId: companyId,
+        projectId: projectId,
+      );
+      if (inputs != null) checks.addAll(_projectChecks(companyId, inputs, now));
+    }
+    _announce(checks);
+  }
+
+  Future<void> _checkTimers() async {
+    if (_checking) return;
+    _checking = true;
+    try {
+      final now = DateTime.now();
+      final checks = <BudgetCheck>[];
+      for (final t in _panel.running) {
+        final session = now.difference(t.since);
+        final worked =
+            t.workedBefore + (session.isNegative ? Duration.zero : session);
+        checks.add(_estimateCheck(t.companyId, t.task, worked));
+        final inputs = t.projectBudget?.withTask(t.task);
+        if (inputs != null) {
+          checks.addAll(_projectChecks(t.companyId, inputs, now));
+        }
+      }
+      _announce(checks);
+    } finally {
+      _checking = false;
+    }
+  }
+
+  BudgetCheck _estimateCheck(String companyId, Task task, Duration worked) =>
+      BudgetCheck(
+        subject: BudgetSubject.taskEstimate(task.id),
+        kind: BudgetKind.taskEstimate,
+        figure: taskEstimateFigure(
+          worked: worked,
+          estimatedSeconds: task.estimatedSeconds,
+        ),
+        name: widgetTaskTitle(task),
+        companyId: companyId,
+        entityId: task.id,
+      );
+
+  List<BudgetCheck> _projectChecks(
+    String companyId,
+    ProjectBudgetInputs inputs,
+    DateTime now,
+  ) {
+    final p = inputs.project;
+    return [
+      BudgetCheck(
+        subject: BudgetSubject.projectHours(p.id),
+        kind: BudgetKind.projectHours,
+        figure: inputs.hoursAt(now),
+        name: p.name,
+        companyId: companyId,
+        entityId: p.id,
+      ),
+      BudgetCheck(
+        subject: BudgetSubject.projectAmount(p.id),
+        kind: BudgetKind.projectAmount,
+        figure: inputs.amountAt(now),
+        name: p.name,
+        companyId: companyId,
+        entityId: p.id,
+      ),
+    ];
+  }
+
+  void _announce(List<BudgetCheck> checks) {
+    if (checks.isEmpty || !mounted) return;
+    final thresholds = _thresholds;
+    if (thresholds.isEmpty) return;
+    final ledger = BudgetAlertLedger.decode(
+      _services.devicePrefs.read(DevicePrefKeys.budgetAlertsAnnounced),
+    );
+    final alerts = collectBudgetAlerts(
+      checks: checks,
+      ledger: ledger,
+      thresholds: thresholds,
+    );
+    unawaited(
+      _services.devicePrefs.write(
+        DevicePrefKeys.budgetAlertsAnnounced,
+        ledger.encode(),
+      ),
+    );
+    for (final alert in alerts) {
+      _show(alert);
+    }
+  }
+
+  void _show(BudgetAlert alert) {
+    final check = alert.check;
+    final isProject = check.kind != BudgetKind.taskEstimate;
+    final title = context.tr(
+      switch ((isProject, alert.isOver)) {
+        (false, false) => 'budget_alert_task',
+        (false, true) => 'budget_alert_task_over',
+        (true, false) => 'budget_alert_project',
+        (true, true) => 'budget_alert_project_over',
+      },
+      {'name': check.name, 'percent': '${alert.threshold}'},
+    );
+    String time(double seconds) =>
+        timerHoursMinutes(Duration(minutes: (seconds.abs() / 60).round()));
+    final formatter = _services.formatterIfReady(check.companyId);
+    String money(double v) {
+      final text = formatter?.money(Decimal.parse(v.abs().toStringAsFixed(2)));
+      return text == null || text.isEmpty ? v.abs().toStringAsFixed(2) : text;
+    }
+
+    final detail = budgetFigureText(
+      check.figure,
+      tr: (key, p) => context.tr(key, p),
+      format: check.kind == BudgetKind.projectAmount ? money : time,
+    );
+    final active =
+        check.companyId == _services.auth.session.value?.currentCompanyId;
+    final action = active
+        ? NotifyAction(context.tr('open'), () {
+            if (!mounted) return;
+            goEntityRecord(
+              context,
+              isProject ? EntityType.project : EntityType.task,
+              check.entityId,
+            );
+          })
+        : null;
+    if (alert.isOver) {
+      _services.toasts.error(title, detail: detail, action: action);
+    } else {
+      _services.toasts.warning(title, detail: detail, action: action);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}

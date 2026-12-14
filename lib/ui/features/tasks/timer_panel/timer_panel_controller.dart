@@ -9,6 +9,7 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/repositories/client_repository.dart';
 import 'package:admin/data/repositories/project_repository.dart';
 import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart'
     show
@@ -45,6 +46,7 @@ class PanelTimer {
     this.project = '',
     this.inForm = false,
     this.stillOnItAt,
+    this.projectBudget,
   });
 
   final String companyId;
@@ -70,6 +72,10 @@ class PanelTimer {
 
   /// When "Still on it?" is asked; null for Never.
   final DateTime? stillOnItAt;
+
+  /// What the task's project's budgets are measured against, when it has
+  /// one; read at the panel's tick, so the running session counts.
+  final ProjectBudgetInputs? projectBudget;
 
   String get title => widgetTaskTitle(task);
   String get taskId => task.id;
@@ -139,6 +145,7 @@ class TimerPanelController extends ChangeNotifier {
     required this.taskInForm,
     required Stream<void> taskChanges,
     DateTime Function()? now,
+    this.budgetLoader,
   }) : _now = now ?? DateTime.now {
     _changes = taskChanges.listen((_) => refresh());
     for (final l in _listenables) {
@@ -150,6 +157,14 @@ class TimerPanelController extends ChangeNotifier {
 
   final TaskRepository tasks;
   final ClientRepository clients;
+
+  /// Loads a project's budget inputs (`loadProjectBudget`); null leaves the
+  /// cards without a project budget line.
+  final Future<ProjectBudgetInputs?> Function(
+    String companyId,
+    String projectId,
+  )?
+  budgetLoader;
   final ProjectRepository? projects;
   final ValueListenable<AuthSession?> session;
   final DevicePref<String> startedHere;
@@ -385,6 +400,14 @@ class TimerPanelController extends ChangeNotifier {
       final named = [...mine, ...startable, ?dueTask];
       final clientNames = await _clientNames(id, named);
       final projectNames = await _projectNames(id, mine);
+      final budgets = <String, ProjectBudgetInputs?>{};
+      final loader = budgetLoader;
+      if (loader != null) {
+        for (final t in mine) {
+          if (t.projectId.isEmpty || budgets.containsKey(t.projectId)) continue;
+          budgets[t.projectId] = await loader(id, t.projectId);
+        }
+      }
       final name = company.displayName.isNotEmpty
           ? company.displayName
           : company.name;
@@ -403,6 +426,7 @@ class TimerPanelController extends ChangeNotifier {
             client: clientNames[t.clientId] ?? '',
             project: projectNames[t.projectId] ?? '',
             inForm: active && t.id == inForm,
+            projectBudget: budgets[t.projectId],
             stillOnItAt: after == null
                 ? null
                 : (asked != null && asked.isAfter(since) ? asked : since).add(

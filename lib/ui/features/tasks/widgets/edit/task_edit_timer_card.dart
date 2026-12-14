@@ -1,12 +1,19 @@
 import 'dart:async';
 
+import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/budgets/project_budget_loader.dart';
+import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/task_time_summary.dart';
+import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/show_seconds.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
@@ -61,11 +68,34 @@ class _TaskEditTimerCardState extends State<TaskEditTimerCard> {
   /// clock; not at all otherwise.
   Timer? _ticker;
 
+  /// The draft's project's budget inputs, loaded for [_budgetProjectId] and
+  /// again when the Project field changes. Null without a budget.
+  ProjectBudgetInputs? _budget;
+  String? _budgetProjectId;
+
   @override
   void initState() {
     super.initState();
     widget.vm.addListener(_onVmChanged);
     _syncTicker();
+    _syncBudget();
+  }
+
+  void _syncBudget() {
+    final projectId = widget.vm.draft.projectId;
+    if (projectId == _budgetProjectId) return;
+    _budgetProjectId = projectId;
+    _budget = null;
+    final services = context.read<Services?>();
+    if (services == null || projectId.isEmpty) return;
+    loadProjectBudget(
+      services,
+      companyId: widget.vm.companyId,
+      projectId: projectId,
+    ).then((inputs) {
+      if (!mounted || _budgetProjectId != projectId) return;
+      setState(() => _budget = inputs);
+    });
   }
 
   @override
@@ -87,6 +117,7 @@ class _TaskEditTimerCardState extends State<TaskEditTimerCard> {
 
   void _onVmChanged() {
     _syncTicker();
+    _syncBudget();
     if (mounted) setState(() {});
   }
 
@@ -106,11 +137,19 @@ class _TaskEditTimerCardState extends State<TaskEditTimerCard> {
     final tokens = context.inTheme;
     final vm = widget.vm;
     final running = vm.hasRunningEntry ? vm.draft.timeLog.last : null;
-    final summary = TaskTimeSummary.of(vm.draft, vm.now());
+    final now = vm.now();
+    final summary = TaskTimeSummary.of(vm.draft, now);
+    final thresholds = BudgetAlertPrefs.decode(
+      context.read<Services?>()?.devicePrefs.read(DevicePrefKeys.budgetAlerts),
+    ).thresholds;
     final strip = _SummaryStrip(
       summary: summary,
       allowBillable: widget.allowBillable,
       running: running != null,
+      thresholds: thresholds,
+      projectBudget: _budget?.withTask(vm.draft),
+      now: now,
+      companyId: vm.companyId,
     );
     // The shared edit-form card, padded all round.
     return DashboardCardShell(
@@ -237,11 +276,19 @@ class _SummaryStrip extends StatelessWidget {
     required this.summary,
     required this.allowBillable,
     required this.running,
+    required this.thresholds,
+    required this.now,
+    required this.companyId,
+    this.projectBudget,
   });
 
+  final String companyId;
   final TaskTimeSummary summary;
   final bool allowBillable;
   final bool running;
+  final List<int> thresholds;
+  final DateTime now;
+  final ProjectBudgetInputs? projectBudget;
 
   @override
   Widget build(BuildContext context) {
@@ -271,7 +318,15 @@ class _SummaryStrip extends StatelessWidget {
           ),
         if (summary.booked > Duration.zero)
           _Figure(label: context.tr('booked'), value: short(summary.booked)),
-        if (summary.hasEstimate) _EstimateFigure(summary: summary),
+        if (summary.hasEstimate)
+          _EstimateFigure(summary: summary, thresholds: thresholds),
+        if (projectBudget case final inputs?)
+          _ProjectBudgetFigure(
+            inputs: inputs,
+            now: now,
+            thresholds: thresholds,
+            companyId: companyId,
+          ),
       ],
     );
   }
@@ -315,9 +370,13 @@ class _Figure extends StatelessWidget {
 /// once there is work to measure — what is left of it. An overrun is not
 /// tidied away: the bar fills in the overdue ink and Remaining goes negative.
 class _EstimateFigure extends StatelessWidget {
-  const _EstimateFigure({required this.summary});
+  const _EstimateFigure({required this.summary, required this.thresholds});
 
   final TaskTimeSummary summary;
+
+  /// The alert thresholds: the bar turns amber from the lowest
+  /// (docs/budget-alerts.md).
+  final List<int> thresholds;
 
   /// Wide enough for the bar to read as a bar beside a short `1:30`.
   static const double _minWidth = 140;
@@ -365,7 +424,14 @@ class _EstimateFigure extends StatelessWidget {
                         Expanded(
                           flex: filled,
                           child: ColoredBox(
-                            color: over ? tokens.overdue : tokens.accent,
+                            color: switch (taskEstimateFigure(
+                              worked: summary.worked,
+                              estimatedSeconds: summary.estimate.inSeconds,
+                            ).levelFor(thresholds)) {
+                              BudgetLevel.ok => tokens.accent,
+                              BudgetLevel.warning => tokens.warning,
+                              BudgetLevel.over => tokens.overdue,
+                            },
                           ),
                         ),
                       if (filled < _barSteps)
@@ -395,6 +461,95 @@ class _EstimateFigure extends StatelessWidget {
               ],
             ],
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The task's project's budget: what is left of the tighter of its hours and
+/// money budgets as the value, a bar coloured by where it stands, and the
+/// project's figures under it ("7h · $640 left of 50h · $5,000").
+class _ProjectBudgetFigure extends StatelessWidget {
+  const _ProjectBudgetFigure({
+    required this.inputs,
+    required this.now,
+    required this.thresholds,
+    required this.companyId,
+  });
+
+  final ProjectBudgetInputs inputs;
+  final String companyId;
+  final DateTime now;
+  final List<int> thresholds;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final hours = inputs.hoursAt(now);
+    final amount = inputs.amountAt(now);
+    final tighter = tighterFigure(hours, amount);
+    if (tighter == null) return const SizedBox.shrink();
+    final formatter = context.read<Services?>()?.formatterIfReady(companyId);
+    String time(double seconds) =>
+        timerHoursMinutes(Duration(minutes: (seconds.abs() / 60).round()));
+    String money(double v) {
+      final text = formatter?.money(Decimal.parse(v.abs().toStringAsFixed(2)));
+      return text == null || text.isEmpty ? v.abs().toStringAsFixed(2) : text;
+    }
+
+    String tr(String key, Map<String, String> p) => context.tr(key, p);
+    final format = identical(tighter, hours) ? time : money;
+    final level = tighter.levelFor(thresholds);
+    final color = switch (level) {
+      BudgetLevel.ok => tokens.accent,
+      BudgetLevel.warning => tokens.warning,
+      BudgetLevel.over => tokens.overdue,
+    };
+    final muted = _labelStyle(context);
+    return MergeSemantics(
+      child: ConstrainedBox(
+        key: const Key('task_edit_project_budget'),
+        constraints: const BoxConstraints(minWidth: 140, maxWidth: 280),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(context.tr('project_budget'), style: muted),
+            const SizedBox(height: 2),
+            LtrText(
+              tighter.isOver
+                  ? context.tr('budget_over', {
+                      'amount': format(tighter.remaining),
+                    })
+                  : context.tr('budget_left', {
+                      'amount': format(tighter.remaining),
+                    }),
+              style: _valueStyle(
+                context,
+                color: level == BudgetLevel.ok ? null : color,
+              ),
+            ),
+            const SizedBox(height: InSpacing.xs),
+            ExcludeSemantics(
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(InRadii.r1),
+                child: LinearProgressIndicator(
+                  value: tighter.fraction.clamp(0.0, 1.0),
+                  minHeight: 4,
+                  color: color,
+                  backgroundColor: tokens.border,
+                ),
+              ),
+            ),
+            const SizedBox(height: InSpacing.xs),
+            Text(
+              '${inputs.project.name} · ${projectBudgetText(hours: hours, amount: amount, tr: tr, time: time, money: money)}',
+              style: muted,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
         ),
       ),
     );

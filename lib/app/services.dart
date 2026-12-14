@@ -89,6 +89,7 @@ import 'package:admin/data/models/domain/task.dart' show TaskDerived;
 import 'package:admin/app/screenshot_window_controller.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/search_focus_registry.dart';
+import 'package:admin/app/budgets/project_budget_loader.dart';
 import 'package:admin/app/services_entity_wiring.dart';
 import 'package:admin/app/shared_file_intake.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
@@ -1163,6 +1164,8 @@ class Services implements SidebarBadgeContext {
     taskChanges: db
         .tableUpdates(TableUpdateQuery.onAllTables([db.tasks]))
         .map((_) {}),
+    budgetLoader: (companyId, projectId) =>
+        loadProjectBudget(this, companyId: companyId, projectId: projectId),
   );
 
   /// The active company's task open in its edit form, set by `main.dart` from

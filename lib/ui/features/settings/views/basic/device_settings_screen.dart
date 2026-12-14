@@ -50,6 +50,7 @@ import 'package:admin/ui/features/settings/widgets/desktop_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/mobile_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/phone_actions_section.dart';
 import 'package:admin/ui/features/settings/widgets/running_timer_section.dart';
+import 'package:admin/ui/features/settings/widgets/time_tracking_section.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart';
@@ -160,10 +161,22 @@ const kDeviceSettingsDataSearchKeys = <String>[
   ...kDownloadsFolderSearchKeys,
 ];
 
+/// Time Tracking tab: budget alerts.
+const kDeviceSettingsTimeTrackingSearchKeys = <String>[
+  'time_tracking',
+  ...kBudgetAlertsSearchKeys,
+];
+
 /// The tab slugs below the bare URL, in display order — the `:tab(…)`
 /// alternation `settings_routes.dart` registers. The first tab (Appearance)
 /// is the bare `/settings/device_settings`.
-const kDeviceSettingsTabSlugs = <String>['security', 'phone', 'forms', 'data'];
+const kDeviceSettingsTabSlugs = <String>[
+  'security',
+  'phone',
+  'forms',
+  'data',
+  'time_tracking',
+];
 
 /// Whether [company] sends by PEPPOL — the one case the Hide Peppol Sent
 /// Status row renders, and so the one case settings search offers it.
@@ -184,6 +197,7 @@ const _kTabs = <_TabDef>[
   _TabDef(slug: 'phone', labelKey: 'phone'),
   _TabDef(slug: 'forms', labelKey: 'forms'),
   _TabDef(slug: 'data', labelKey: 'data'),
+  _TabDef(slug: 'time_tracking', labelKey: 'time_tracking'),
 ];
 
 /// Settings → Device Settings: the device-local, no-save controls. Unlike most
@@ -312,6 +326,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen>
           _PhoneTab(),
           _FormsTab(),
           _DataTab(),
+          _TimeTrackingTab(),
         ],
       ),
     );
@@ -535,6 +550,18 @@ class _AfterSavingSection extends StatelessWidget {
           ),
       ]),
     );
+  }
+}
+
+/// How this device helps keep time: budget alerts (and, on the desktop, idle
+/// time; reminders where the device can notify). Its first card renders on
+/// every platform, so the tab is never empty.
+class _TimeTrackingTab extends StatelessWidget {
+  const _TimeTrackingTab();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SettingsFormShell(sections: [BudgetAlertsSection()]);
   }
 }
 

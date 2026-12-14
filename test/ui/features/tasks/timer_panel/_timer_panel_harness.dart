@@ -101,6 +101,7 @@ Future<void> seedTask(
   String company = 'co1',
   String assigned = kMe,
   String client = '',
+  String project = '',
   int estimate = 0,
   String dueDate = '',
   int updated = 1,
@@ -113,9 +114,11 @@ Future<void> seedTask(
     // The search reads the column, as a repository save writes it.
     description: Value(name),
     clientId: Value(client),
+    projectId: Value(project),
     payload: jsonEncode({
       'id': id,
       'description': name,
+      'project_id': project,
       'user_id': assigned,
       'assigned_user_id': assigned,
       'client_id': client,
@@ -124,6 +127,30 @@ Future<void> seedTask(
       'time_log': jsonEncode([
         [_secs(start), stop == null ? 0 : _secs(stop), '', true],
       ]),
+    }),
+  ),
+);
+
+/// A project with an hours budget and, optionally, a money one.
+Future<void> seedProject(
+  ShellFixture f,
+  String id,
+  String name, {
+  double budgetedHours = 0,
+  String budgetedAmount = '0',
+  String taskRate = '0',
+}) => f.db.projectDao.upsert(
+  ProjectsCompanion.insert(
+    id: id,
+    companyId: 'co1',
+    updatedAt: 1,
+    name: Value(name),
+    payload: jsonEncode({
+      'id': id,
+      'name': name,
+      'budgeted_hours': budgetedHours,
+      'budgeted_amount': budgetedAmount,
+      'task_rate': taskRate,
     }),
   ),
 );

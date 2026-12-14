@@ -18,6 +18,13 @@ import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
 
+import 'package:admin/data/models/domain/client.dart';
+import 'package:admin/data/models/domain/company.dart';
+import 'package:admin/data/models/domain/group_setting.dart';
+import 'package:admin/data/models/domain/project.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/domain/tasks/task_rate.dart';
+
 /// How close a budget is to being spent.
 enum BudgetLevel {
   /// Below the first alert threshold.
@@ -221,7 +228,9 @@ class BudgetAlertLedger {
     final reached = figure.reachedThreshold(thresholds);
     final before = _alerted[subject.key];
     if (reached == null) {
-      _alerted.remove(subject.key);
+      // Seen, below every threshold: 0, so climbing again is news.
+      _alerted[subject.key] = 0;
+      _trim();
       return null;
     }
     if (before != null && reached <= before) {
@@ -232,10 +241,14 @@ class BudgetAlertLedger {
     }
     _alerted.remove(subject.key);
     _alerted[subject.key] = reached;
+    _trim();
+    return reached;
+  }
+
+  void _trim() {
     while (_alerted.length > maxEntries) {
       _alerted.remove(_alerted.keys.first);
     }
-    return reached;
   }
 
   /// Records what [figure] has reached without announcing it: for a budget
@@ -243,9 +256,134 @@ class BudgetAlertLedger {
   /// the app on an old overrun is not an alert.
   void seed(BudgetSubject subject, BudgetFigure figure, List<int> thresholds) {
     if (_alerted.containsKey(subject.key)) return;
-    final reached = figure.reachedThreshold(thresholds);
-    if (reached != null) _alerted[subject.key] = reached;
+    _alerted[subject.key] = figure.reachedThreshold(thresholds) ?? 0;
+    _trim();
   }
 
   bool knows(BudgetSubject subject) => _alerted.containsKey(subject.key);
+}
+
+/// What a project's budgets are measured against: the project, its tasks this
+/// device holds, and what their rates resolve through. Loaded once and read
+/// at any instant ([hoursAt], [amountAt]), so a running timer moves the
+/// figures without a reload.
+class ProjectBudgetInputs {
+  const ProjectBudgetInputs({
+    required this.project,
+    required this.tasks,
+    this.client,
+    this.group,
+    this.company,
+  });
+
+  final Project project;
+  final List<Task> tasks;
+  final Client? client;
+  final GroupSetting? group;
+  final Company? company;
+
+  bool get hasBudget =>
+      project.budgetedHours > 0 || project.budgetedAmount > Decimal.zero;
+
+  /// The project's hours budget at [now]; see [projectHoursFigure].
+  BudgetFigure hoursAt(DateTime now) => projectHoursFigure(
+    budgetedHours: project.budgetedHours,
+    serverHours: project.currentHours,
+    deviceWorked: tasks.fold(
+      Duration.zero,
+      (sum, t) => sum + t.workedTime(now),
+    ),
+  );
+
+  /// The project's money budget at [now]: each task's billable time at its
+  /// rate (task, project, client, group, company).
+  BudgetFigure amountAt(DateTime now) {
+    var billed = Decimal.zero;
+    for (final t in tasks) {
+      final seconds = t.billableDuration(now).inSeconds;
+      if (seconds <= 0) continue;
+      final rate = resolveTaskRate(
+        task: t,
+        project: project,
+        client: client,
+        group: group,
+        company: company,
+      );
+      billed += rate * Decimal.parse((seconds / 3600).toStringAsFixed(4));
+    }
+    return projectAmountFigure(
+      budgetedAmount: project.budgetedAmount,
+      billed: billed,
+    );
+  }
+
+  /// The same inputs over [tasks] instead (a screen that already holds the
+  /// project's tasks, live).
+  ProjectBudgetInputs withTasks(List<Task> tasks) => ProjectBudgetInputs(
+    project: project,
+    tasks: tasks,
+    client: client,
+    group: group,
+    company: company,
+  );
+
+  /// The same inputs with [task] as it is now, for a draft (the task form)
+  /// or a timer that has moved on since the load.
+  ProjectBudgetInputs withTask(Task task) => ProjectBudgetInputs(
+    project: project,
+    tasks: [
+      for (final t in tasks)
+        if (t.id != task.id) t,
+      if (task.projectId == project.id) task,
+    ],
+    client: client,
+    group: group,
+    company: company,
+  );
+}
+
+/// The tighter of two figures: the one with less of its budget left, as a
+/// share. Null when neither has a budget.
+BudgetFigure? tighterFigure(BudgetFigure? a, BudgetFigure? b) {
+  final x = (a?.exists ?? false) ? a : null;
+  final y = (b?.exists ?? false) ? b : null;
+  if (x == null) return y;
+  if (y == null) return x;
+  return x.fraction >= y.fraction ? x : y;
+}
+
+/// One budget's words, leading with what is left: "29m left of 3h",
+/// "1h 10m over 3h"; money through [money]. [time] formats seconds.
+String budgetFigureText(
+  BudgetFigure figure, {
+  required String Function(String key, Map<String, String> params) tr,
+  required String Function(double value) format,
+}) {
+  final over = figure.isOver;
+  return tr(over ? 'budget_over_of' : 'budget_left_of', {
+    'amount': format(over ? -figure.remaining : figure.remaining),
+    'budget': format(figure.budget),
+  });
+}
+
+/// A project's two budgets on one line, leading with what is left:
+/// "7h · $640 left of 50h · $5,000". Either part alone when only one budget
+/// exists; an overrun part reads "over" on its own.
+String projectBudgetText({
+  required BudgetFigure hours,
+  required BudgetFigure amount,
+  required String Function(String key, Map<String, String> params) tr,
+  required String Function(double seconds) time,
+  required String Function(double amount) money,
+}) {
+  if (hours.exists && amount.exists && !hours.isOver && !amount.isOver) {
+    return tr('budget_left_of', {
+      'amount': '${time(hours.remaining)} · ${money(amount.remaining)}',
+      'budget': '${time(hours.budget)} · ${money(amount.budget)}',
+    });
+  }
+  return [
+    if (hours.exists) budgetFigureText(hours, tr: tr, format: time),
+    if (amount.exists) budgetFigureText(amount, tr: tr, format: money),
+  ].join(' · ');
 }

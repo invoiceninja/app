@@ -159,4 +159,25 @@ void main() {
     await tester.pumpAndSettle();
     expect(repo.saved.single.timeLog, hasLength(2));
   });
+
+  testWidgets('a row says what is left of its estimate, and when it is over', (
+    tester,
+  ) async {
+    await pump(tester, [
+      _t(
+        'a',
+        'Design',
+        log: [_e(8, 9, 1)],
+      ).copyWith(estimatedSeconds: 3600 * 3),
+      _t(
+        'b',
+        'Support',
+        log: [_e(8, 9, 3)],
+      ).copyWith(estimatedSeconds: 3600 * 2),
+      _t('c', 'Admin', log: [_e(8, 9, 1)]),
+    ]);
+    expect(find.text('2h left'), findsOneWidget);
+    expect(find.text('1h over'), findsOneWidget);
+    expect(find.byKey(const ValueKey('weekly_budget_c')), findsNothing);
+  });
 }

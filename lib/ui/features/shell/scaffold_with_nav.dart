@@ -51,6 +51,7 @@ import 'package:admin/ui/features/shell/widgets/window_caption_strip.dart';
 import 'package:admin/ui/features/shell/widgets/show_company_picker.dart';
 import 'package:admin/ui/features/shell/widgets/system_back_gate.dart';
 import 'package:admin/ui/features/shell/widgets/sync_event_listener.dart';
+import 'package:admin/ui/features/tasks/widgets/budget_alert_host.dart';
 import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
@@ -634,7 +635,10 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
         node: _shellFocus,
         revision: widget.navigationShell.currentIndex,
         focusIsStale: _focusInHiddenBranch,
-        child: AssistantReturnScope(child: _buildShell(context)),
+        // Budget alerts as their thresholds are crossed, on every branch.
+        child: AssistantReturnScope(
+          child: BudgetAlertHost(child: _buildShell(context)),
+        ),
       ),
     );
   }

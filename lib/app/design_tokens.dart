@@ -214,6 +214,13 @@ class InTheme extends ThemeExtension<InTheme> {
       ? InTheme.lightSand.warning
       : InTheme.darkCarbon.warning;
 
+  /// Over budget on [inverseSurface] (the timer panel's cards): the other
+  /// brightness's [overdue], for the reason [warningOnInverse] swaps its amber
+  /// — a theme's own red is tuned for the opposite lightness to `ink`.
+  Color get overdueOnInverse => brightness == Brightness.dark
+      ? InTheme.lightSand.overdue
+      : InTheme.darkCarbon.overdue;
+
   /// A running timer's clock, dot and estimate bar on [inverseSurface]: the
   /// fixed brand blue the Lock Screen, the Island and the widgets use, never
   /// the user's [accent] — the light tint on the light presets' near-black

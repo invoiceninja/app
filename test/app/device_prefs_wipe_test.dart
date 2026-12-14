@@ -419,6 +419,22 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.devicePrefs.read(DevicePrefKeys.weeklyTemplates) == null,
   ),
+  // How this device wants budget alerts: nobody's data.
+  DevicePrefKeys.budgetAlerts: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.budgetAlerts,
+      '{"enabled":false,"thresholds":[100]}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.budgetAlerts) == null,
+  ),
+  // It names the account's tasks and projects.
+  DevicePrefKeys.budgetAlertsAnnounced: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.budgetAlertsAnnounced,
+      '{"task:t1:estimate":80}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.budgetAlertsAnnounced) == null,
+  ),
   // Offered once per device, whoever signs in.
   DevicePrefKeys.timerNotificationOffered: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.timerNotificationOffered, true),

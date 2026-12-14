@@ -3,6 +3,7 @@ import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/budgets/project_budget_loader.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/entity_type.dart';
@@ -120,6 +121,11 @@ class _TaskWeeklyScreenState extends State<TaskWeeklyScreen> {
   TaskWeeklyViewModel _buildVm() => TaskWeeklyViewModel(
     repo: _services.tasks,
     prefs: _services.devicePrefs,
+    budgetLoader: (projectId) => loadProjectBudget(
+      _services,
+      companyId: _companyId,
+      projectId: projectId,
+    ),
     companyId: _companyId,
     firstDayOfWeek: _formatter?.settings.firstDayOfWeek ?? 0,
     focus: widget.focusDate,
