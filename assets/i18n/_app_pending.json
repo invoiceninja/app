@@ -3921,7 +3921,6 @@
   "from_rule": "From rule",
   "from_rule_named": "From rule · :name",
   "from_deleted_rule": "From rule · a deleted rule",
-  "from_history_vendor": "From history · last used for this vendor",
   "receipt_getting": "Getting the receipt…",
   "receipt_unread": "This expense has a receipt that hasn't been read",
   "receipt_needs_connection": "Reading a saved receipt needs a connection",

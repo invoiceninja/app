@@ -102,23 +102,23 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// which the form draws in preference to these.
   Map<ExpenseSourcedField, SourcedValue> get valueSources {
     final now = _currentValueSources();
-    // A field the user is in keeps the label it had when they went in, as a
-    // receipt marker does: dropping it on the first key would shift the form
-    // under the finger. It goes when they leave the field changed.
-    final held = <ExpenseSourcedField, SourcedValue>{
-      ...now,
-      for (final e in _heldSources.entries)
-        if (_focused.contains(_receiptFieldOf(e.key))) e.key: e.value,
+    // A field the user is in shows the label it had when they went in, and
+    // only that, as a receipt marker does: dropping it on the first key, or
+    // gaining one mid-typing, would shift the form under the finger. The
+    // field shows what it holds once they leave it.
+    return {
+      for (final f in ExpenseSourcedField.values)
+        if ((_focused.contains(_receiptFieldOf(f)) &&
+                    _heldSources.containsKey(f)
+                ? _heldSources[f]
+                : now[f])
+            case final v?)
+          f: v,
     };
-    _heldSources = {
-      for (final e in held.entries)
-        if (now.containsKey(e.key) || _focused.contains(_receiptFieldOf(e.key)))
-          e.key: e.value,
-    };
-    return held;
   }
 
-  Map<ExpenseSourcedField, SourcedValue> _heldSources = const {};
+  /// The label each focused field had when focus went in (null: none).
+  final Map<ExpenseSourcedField, SourcedValue?> _heldSources = {};
 
   static ReceiptFillField? _receiptFieldOf(ExpenseSourcedField f) =>
       switch (f) {
@@ -659,10 +659,25 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     final changed = focused
         ? (after > 0 && _focused.add(field))
         : (after == 0 && _focused.remove(field));
+    final sourced = ExpenseSourcedField.values.where(
+      (f) => _receiptFieldOf(f) == field,
+    );
+    // Leaving a field whose held label is not what it holds now redraws it.
+    var heldOne = false;
+    if (changed) {
+      final now = _currentValueSources();
+      for (final f in sourced) {
+        heldOne |= !focused && _heldSources[f] != now[f];
+        if (focused) {
+          _heldSources[f] = now[f];
+        } else {
+          _heldSources.remove(f);
+        }
+      }
+    }
     if (changed &&
         !focused &&
-        (_reads.any((r) => r.filled.containsKey(field)) ||
-            _heldSources.isNotEmpty)) {
+        (_reads.any((r) => r.filled.containsKey(field)) || heldOne)) {
       notifyListeners();
     }
     if (changed &&

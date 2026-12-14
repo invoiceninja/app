@@ -16,23 +16,26 @@ slot (`amountHelper`, the pickers' and the date's `helper`), so the form keeps i
 in the `InputDecoration`, so a screen reader hears it with the field
 (`find.bySemanticsLabel(RegExp('Amount[\s\S]*From bank'))` in the widget test).
 
-Like the receipt marker, a label is held while the user is in its field (`valueSources` keeps
-the one the field had when focus arrived, through `ReceiptFieldFocus`), so typing never shifts the
-form under the finger; it goes once they leave the field changed.
+Like the receipt marker, a field the user is in shows the label it had when focus arrived, and
+only that one (`valueSources`, snapshotted in `noteReceiptFieldFocus` through `ReceiptFieldFocus`):
+typing never takes one away or brings one in mid-edit, so the form never shifts under the finger.
+Once they leave, the field shows what it now holds. Fields without a focus scope (the category)
+always show their current label.
 
 | Source | Fields | Reads |
 |---|---|---|
 | From receipt | amount, date, currency, vendor (and the taxes) | the read on this form (`ReceiptFieldMarker`) |
 | From bank | amount, date, currency | the linked bank transaction (`Expense.transactionId`) |
 | From rule · *name* | vendor, category | the rule the transaction names (`BankTransaction.transactionRuleId`) |
-| From history · last used for this vendor | category | the vendor's last expense (`isCategoryFromVendor`) |
+| Last used for this vendor (From history) | category | the vendor's last expense (`isCategoryFromVendor`) |
 
 ## The receipt marker wins, then bank and rule, then history
 
 `ExpenseValueSourceLabel.of` draws the receipt marker whenever there is one: a read is the newest
-thing to have set the value. In practice they don't meet (a read runs only on New Expense, a bank
-line is behind a saved one), but the order is fixed. A rule wins over history for the category
-(`valueSources`).
+thing to have set the value. They do meet: Read receipt on a saved expense can read a bank-made
+one. A receipt's offer alone (the date it printed, with Use, which never fills the date) is no
+marker, so the field keeps its From bank and the offer sits under it: that is what the user weighs
+it against. A rule wins over history for the category (`valueSources`).
 
 ## From bank compares what the field shows: the amount, never the gross
 
@@ -76,9 +79,20 @@ stream; New Expense and a clone (which clears the link) get none.
 
 On New Expense, picking a vendor fills a blank category from its last expense
 (invoiceninja/invoiceninja#2140, `_followVendorCategory`). That category reads "From history ·
-last used for this vendor" (`from_history_vendor`) while it is still the one filled in; picking
-another category takes it away for good. Same behaviour as the old
-`LastUsedMarker('last_used_for_this_vendor')`, which Payments still uses for its client.
+reads "Last used for this vendor" (`last_used_for_this_vendor`, the 5.1.45 wording, translated in
+every locale) with the history icon while it is still the one filled in; picking another category
+takes it away for good. Same behaviour as the old `LastUsedMarker('last_used_for_this_vendor')`,
+which Payments still uses for its client.
+
+## What the labels cannot know
+
+- **A rule deleted or edited elsewhere.** Rules arrive in the login/refresh bundle, which sends
+  only live rules and is applied upsert-only, so a rule deleted on the web stays on the device
+  and its label keeps the name; one edited since the conversion is compared as it is now.
+- **A line linked rather than converted.** Matching a bank line to an existing expense
+  (`MatchBankTransactions::linkExpense`) sets `transaction_id` without copying anything, and the
+  device can't tell the two apart: a linked expense's amount, date or currency reads From bank
+  when it happens to equal the line's.
 
 Tests: `test/domain/expenses/expense_value_sources_test.dart` (the rules, the stream),
 `test/ui/features/expenses/expense_value_sources_form_test.dart` (the labels on the form, an edit

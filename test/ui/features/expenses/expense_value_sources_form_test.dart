@@ -3,6 +3,7 @@
 // once the field no longer holds that value.
 
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' show Value;
@@ -11,12 +12,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/domain/document.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
+import 'package:admin/domain/expenses/receipt_parser.dart';
+import 'package:admin/domain/expenses/receipt_scanner.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_amount_tax_section.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_identity_section.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_value_source_label.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/receipt_checks_view.dart';
 
 import '../billing_shared/edit/_billing_edit_harness.dart';
 import '../shell/_shell_test_helpers.dart';
@@ -83,6 +89,7 @@ void main() {
     Expense? existing,
     Future<String?> Function(String vendorId)? categoryForVendor,
     Future<void> Function(AppDatabase db)? seed,
+    ReceiptScanner? scanner,
   }) async {
     setWindow(tester, 1200, height: 1400);
     final fixture = await buildFixture(
@@ -116,6 +123,12 @@ void main() {
         co,
         existing?.transactionId,
       ),
+      receiptScanner: scanner,
+      downloadDocument: scanner == null
+          ? null
+          : (_) async => Uint8List.fromList([0xFF, 0xD8, 0xFF, 0xE0, 0, 0]),
+      receiptFillContext: () async =>
+          ReceiptFillContext(receiptNote: (n) => 'Receipt #$n'),
     );
     addTearDown(vm.dispose);
     await tester.pumpWidget(
@@ -162,6 +175,53 @@ void main() {
     vm.setAmount('38.50');
     await settle(tester);
     expect(find.text('From bank'), findsNWidgets(3));
+    await unmount(tester, fixture);
+  });
+
+  testWidgets('a field shows only the label it had when focus went in: '
+      'none gained mid-typing, and the right one once it is left', (
+    tester,
+  ) async {
+    final (fixture, vm) = await mount(
+      tester,
+      existing: fromBank().copyWith(amount: Decimal.parse('5')),
+      seed: seedLine,
+    );
+    expect(find.text('From bank'), findsNWidgets(2));
+    vm.noteReceiptFieldFocus(ReceiptFillField.amount, true);
+    vm.setAmount('38.50');
+    await settle(tester);
+    expect(find.text('From bank'), findsNWidgets(2), reason: 'not mid-typing');
+    vm.setAmount('385');
+    await settle(tester);
+    expect(find.text('From bank'), findsNWidgets(2));
+    vm.setAmount('38.50');
+    vm.noteReceiptFieldFocus(ReceiptFillField.amount, false);
+    await settle(tester);
+    expect(find.text('From bank'), findsNWidgets(3), reason: 'left as bank');
+    await unmount(tester, fixture);
+  });
+
+  testWidgets('a receipt read on a bank-made expense keeps the date From '
+      'bank, with the receipt\'s own date offered under it', (tester) async {
+    const doc = Document(id: 'd1', name: 'r.jpg', type: 'jpeg');
+    final (fixture, vm) = await mount(
+      tester,
+      existing: fromBank().copyWith(documents: const [doc]),
+      seed: seedLine,
+      scanner: _Scanner(
+        ReceiptRead(
+          scan: ReceiptScan(
+            date: const ReceiptField(Date(2026, 12, 9), ReceiptConfidence.sure),
+          ),
+        ),
+      ),
+    );
+    await tester.runAsync(() => vm.readSavedReceipt(doc));
+    await settle(tester);
+    expect(vm.offeredReceiptDate, const Date(2026, 12, 9));
+    expect(find.text('From bank'), findsNWidgets(3));
+    expect(find.byType(ReceiptOfferedDate), findsOneWidget);
     await unmount(tester, fixture);
   });
 
@@ -248,14 +308,26 @@ void main() {
     vm.setVendorId('v1');
     await settle(tester);
     expect(vm.draft.categoryId, 'c9');
-    expect(
-      find.text('From history · last used for this vendor'),
-      findsOneWidget,
-    );
+    expect(find.text('Last used for this vendor'), findsOneWidget);
 
     vm.setCategoryId('c8');
     await settle(tester);
-    expect(find.textContaining('From history'), findsNothing);
+    expect(find.text('Last used for this vendor'), findsNothing);
     await unmount(tester, fixture);
   });
+}
+
+class _Scanner implements ReceiptScanner {
+  _Scanner(this.read);
+  final ReceiptRead read;
+
+  @override
+  Duration get timeout => const Duration(seconds: 15);
+
+  @override
+  Future<bool> isSupported() async => true;
+
+  @override
+  Future<ReceiptRead?> scan(UploadSource source, String companyId) async =>
+      read;
 }
