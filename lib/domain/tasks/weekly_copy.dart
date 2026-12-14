@@ -24,6 +24,10 @@ enum WeekCopySkip {
   /// Archived or deleted since.
   inactive,
 
+  /// Its timer is running: the sheet takes no time on a running task (the
+  /// server wants the running entry last), so neither does a copy.
+  running,
+
   /// Its new time would collide with a booking this week, which the server
   /// would refuse (`Request::checkTimeLog`).
   conflict,
@@ -134,6 +138,8 @@ WeekCopyPlan planCopyLastWeek({
         ? WeekCopySkip.invoiced
         : task.isDeleted || task.archivedAt != null
         ? WeekCopySkip.inactive
+        : withHours && task.isRunning
+        ? WeekCopySkip.running
         : null;
     if (skip != null || !withHours) {
       rows.add(
@@ -263,6 +269,9 @@ class WeeklyAddedRows {
       _byWeek.remove(keys.removeAt(0));
     }
   }
+
+  /// Every task id any week names.
+  Set<String> get allTaskIds => {for (final l in _byWeek.values) ...l};
 
   void remove(Date weekStart, String taskId) {
     final key = weekStart.toIso();

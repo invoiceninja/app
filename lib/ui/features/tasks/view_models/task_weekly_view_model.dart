@@ -5,9 +5,12 @@ import 'package:flutter/foundation.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
+import 'package:admin/domain/tasks/weekly_copy.dart';
 import 'package:admin/ui/features/tasks/view_models/task_filters_mixin.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_merge.dart';
 import 'package:admin/utils/date_ranges.dart';
@@ -28,12 +31,40 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
     Date? focus,
     DateTime Function() now = DateTime.now,
     Duration flushDelay = const Duration(milliseconds: 1800),
+    this.prefs,
   }) : _firstDayOfWeek = firstDayOfWeek,
        _now = now,
        _flushDelay = flushDelay,
        _focus = focus ?? Date.today() {
     _sub = repo.watchAllActive(companyId: companyId).listen(_onTasks);
+    prefs?.addListener(_onPrefs);
+    _onPrefs();
   }
+
+  /// Where rows added without time, and the templates, are kept. Null keeps
+  /// them in memory only (tests that don't care).
+  final DevicePrefsStore? prefs;
+
+  WeeklyAddedRows _added = WeeklyAddedRows();
+  List<WeeklyTemplate> _templates = const [];
+
+  void _onPrefs() {
+    final store = prefs;
+    if (store == null) return;
+    _added = WeeklyAddedRows.decode(store.read(DevicePrefKeys.weeklyAddedRows));
+    _templates = decodeWeeklyTemplates(
+      store.read(DevicePrefKeys.weeklyTemplates),
+    );
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<void> _writeAdded() async =>
+      prefs?.write(DevicePrefKeys.weeklyAddedRows, _added.encode());
+
+  Future<void> _writeTemplates() async => prefs?.write(
+    DevicePrefKeys.weeklyTemplates,
+    encodeWeeklyTemplates(_templates),
+  );
 
   final TaskRepository repo;
   final String companyId;
@@ -148,15 +179,15 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
       filtersActive && rows.isEmpty && _rowsFrom(_tasksById.values).isNotEmpty;
 
   List<Task> _rowsFrom(Iterable<Task> tasks) {
-    final keys = {for (final d in weekDays) d.toIso()};
     final list = <Task>[];
+    final added = <Task>[];
+    final addedIds = _added.rowsFor(weekStart);
     for (final t in tasks) {
-      final hasReal = _logsFor(t.id).any((e) {
-        final d = timeEntryLocalDate(e);
-        return d != null && keys.contains(d.toIso());
-      });
-      final hasPending = (_pending[t.id] ?? const {}).keys.any(keys.contains);
-      if (hasReal || hasPending) list.add(t);
+      if (_hasTimeThisWeek(t.id)) {
+        list.add(t);
+      } else if (addedIds.contains(t.id) && !t.isInvoiced) {
+        added.add(t);
+      }
     }
     list.sort((a, b) {
       final sa = a.earliestStart;
@@ -171,7 +202,133 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
       }
       return a.id.compareTo(b.id);
     });
-    return list;
+    // Rows added without time follow, in the order they were added.
+    added.sort(
+      (a, b) => addedIds.indexOf(a.id).compareTo(addedIds.indexOf(b.id)),
+    );
+    return [...list, ...added];
+  }
+
+  bool _hasTimeThisWeek(String taskId) {
+    final keys = {for (final d in weekDays) d.toIso()};
+    final hasReal = _logsFor(taskId).any((e) {
+      final d = timeEntryLocalDate(e);
+      return d != null && keys.contains(d.toIso());
+    });
+    return hasReal || (_pending[taskId] ?? const {}).keys.any(keys.contains);
+  }
+
+  // ─── rows added by hand, copying last week, templates ───
+
+  /// A row kept only on this device: added to the week, with no time yet.
+  bool isDeviceOnlyRow(String taskId) =>
+      !_hasTimeThisWeek(taskId) && _added.rowsFor(weekStart).contains(taskId);
+
+  /// Adds [task] to the visible week as a row without time.
+  Future<void> addRow(Task task) => addRows([task.id]);
+
+  Future<void> addRows(Iterable<String> taskIds) async {
+    _added.add(weekStart, taskIds);
+    if (!_disposed) notifyListeners();
+    await _writeAdded();
+  }
+
+  Future<void> removeAddedRow(String taskId) async {
+    _added.remove(weekStart, taskId);
+    if (!_disposed) notifyListeners();
+    await _writeAdded();
+  }
+
+  /// What copying last week into the visible one would do. Every task this
+  /// device holds is considered, not only the filtered ones: a copy that
+  /// silently left out what a filter hides would read as a lost week.
+  WeekCopyPlan planCopy({required bool withHours}) => planCopyLastWeek(
+    tasks: _tasksById.values,
+    weekStart: weekStart,
+    now: _now(),
+    withHours: withHours,
+  );
+
+  /// Carries out [plan]: its tasks join the week, and each new log is saved
+  /// (one save per task, through the outbox). A task that changed since the
+  /// plan was made is left alone. Returns how many saves failed.
+  Future<int> applyCopy(WeekCopyPlan plan) async {
+    final rowsWithoutHours = [
+      for (final t in plan.copiedTasks)
+        if (!plan.newLogs.containsKey(t.id)) t.id,
+    ];
+    if (rowsWithoutHours.isNotEmpty) await addRows(rowsWithoutHours);
+    var failed = 0;
+    for (final MapEntry(key: id, value: log) in plan.newLogs.entries) {
+      final task = _tasksById[id];
+      final planned = plan.rows.firstWhere((r) => r.task.id == id).task;
+      if (task == null || task.updatedAt != planned.updatedAt) {
+        failed++;
+        continue;
+      }
+      _optimisticLog[id] = log;
+      _flushing.add(id);
+      if (!_disposed) notifyListeners();
+      try {
+        await repo.save(
+          companyId: companyId,
+          task: task.copyWith(timeLog: log),
+        );
+      } catch (_) {
+        _optimisticLog.remove(id);
+        failed++;
+      } finally {
+        _flushing.remove(id);
+      }
+    }
+    if (!_disposed) notifyListeners();
+    return failed;
+  }
+
+  List<WeeklyTemplate> get templates => _templates;
+
+  /// Saves [taskIds] as a template called [name].
+  Future<void> saveTemplate(String name, List<String> taskIds) async {
+    _templates = [
+      ..._templates,
+      WeeklyTemplate(
+        id: '${_now().microsecondsSinceEpoch}',
+        name: name.trim(),
+        taskIds: taskIds,
+      ),
+    ];
+    if (!_disposed) notifyListeners();
+    await _writeTemplates();
+  }
+
+  Future<void> renameTemplate(String id, String name) async {
+    _templates = [
+      for (final t in _templates)
+        t.id == id ? t.copyWith(name: name.trim()) : t,
+    ];
+    if (!_disposed) notifyListeners();
+    await _writeTemplates();
+  }
+
+  Future<void> deleteTemplate(String id) async {
+    _templates = [
+      for (final t in _templates)
+        if (t.id != id) t,
+    ];
+    if (!_disposed) notifyListeners();
+    await _writeTemplates();
+  }
+
+  /// Adds [template]'s tasks to the visible week as rows, leaving out those
+  /// already on it. Returns how many were added.
+  Future<int> applyTemplate(WeeklyTemplate template) async {
+    final onSheet = {for (final t in rows) t.id};
+    final ids = [
+      for (final t in templateRows(template, _tasksById))
+        if (!onSheet.contains(t.id)) t.id,
+    ];
+    if (ids.isNotEmpty) await addRows(ids);
+    return ids.length;
   }
 
   int weekTotalFor(String taskId) =>
@@ -370,10 +527,52 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
     _pending.removeWhere((id, _) => !_tasksById.containsKey(id));
     _optimisticLog.removeWhere((id, _) => !_tasksById.containsKey(id));
     if (!_disposed) notifyListeners();
+    _healTempIds();
+  }
+
+  /// A row added for a task created offline names its `tmp_` id, which the
+  /// create's landing replaces: follow it, in the added rows and the
+  /// templates, or the row would vanish at the first sync.
+  Future<void> _healTempIds() async {
+    final stale = <String>{
+      for (final id in _added.allTaskIds)
+        if (id.startsWith('tmp_') && !_tasksById.containsKey(id)) id,
+      for (final t in _templates)
+        for (final id in t.taskIds)
+          if (id.startsWith('tmp_') && !_tasksById.containsKey(id)) id,
+    };
+    if (stale.isEmpty) return;
+    var addedChanged = false;
+    var templatesChanged = false;
+    for (final tmp in stale) {
+      final real = await repo.resolveId(tmp);
+      if (_disposed || real == tmp) continue;
+      if (_added.allTaskIds.contains(tmp)) {
+        _added.remap(tmp, real);
+        addedChanged = true;
+      }
+      if (_templates.any((t) => t.taskIds.contains(tmp))) {
+        _templates = [
+          for (final t in _templates)
+            t.copyWith(
+              taskIds: [
+                for (final id in t.taskIds)
+                  if (id != tmp) id else if (!t.taskIds.contains(real)) real,
+              ],
+            ),
+        ];
+        templatesChanged = true;
+      }
+    }
+    if (_disposed) return;
+    if (addedChanged) await _writeAdded();
+    if (templatesChanged) await _writeTemplates();
+    if (addedChanged || templatesChanged) notifyListeners();
   }
 
   @override
   void dispose() {
+    prefs?.removeListener(_onPrefs);
     _disposed = true;
     for (final timer in _flushTimers.values) {
       timer.cancel();

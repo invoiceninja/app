@@ -197,3 +197,27 @@ Pinned by `task_repository_test.dart` (the three streams) and `running_timer_doc
 - The capsule is only for a task this user can time (`TaskActions.canTimeTask`), and not in multi-select: there the time shows alone, as plain text. The row's own tap still opens the task, and the `⋮` stays a separate control after the capsule (`docs/row-actions-and-values.md` § A narrow list row has exactly one destination).
 - The wide table, the kanban card and the detail screen keep the icon-only toggle: their time lives in a labelled column or figure of its own.
 - Tests: `test/ui/features/tasks/task_list_tile_phone_row_test.dart` § the time and Start are one control.
+
+## The weekly sheet copies, adds rows and keeps templates
+
+**Copy last week, Add row and templates fill the weekly sheet without typing. A copy never writes over a day that already has time, and a row with no time (added, copied without hours, or from a template) is kept on this device until a cell gets time.** The rules are `lib/domain/tasks/weekly_copy.dart`. The menus and dialogs are `widgets/weekly/weekly_sheet_actions.dart`. Tasks Release 1, after the "Never lose time" mockups (`~/.claude/plans/tasks-expenses/tasks-r1-design/`).
+
+- **Copy last week ▾** offers *Rows only* (the tasks, at once) and *Rows and hours*.
+  - Rows and hours confirms first. The dialog lists each task with what will be copied, and the skipped ones struck through with why.
+  - Each worked entry of last week is copied a week on: the same weekday, the same wall-clock time (kept across a DST change), description and billable flag. It used to stack everything at 09:00, which overlapped tasks for no reason.
+  - A booking last week is a plan, so it isn't copied.
+  - A day with time this week is left alone.
+  - Skipped tasks: an invoiced one, an archived or deleted one, and one whose timer runs (the sheet refuses time on a running task: the server wants the running entry last). Also skipped is any task whose new log the server would refuse (`timeLogProblem`: a booking in the way).
+  - Every task the device holds is considered, not only the filtered ones, since a filter silently shrinking a copy would read as lost time.
+  - One save per task, through the outbox, from the plan's own log. A task that changed since the dialog opened is left out and the toast says so.
+- **Add row** under the rows is a find-or-create task field: the tasks this user may edit that aren't on the sheet or invoiced, plus "Create" (`TaskRepository.create`, so it queues offline).
+- **A row without time** is `DevicePrefKeys.weeklyAddedRows`, per week (the newest 12 weeks), account scope, kept for the same user's return. It shows after the worked rows, in the order added, marked **This device** with a tooltip. An invoiced task's row is not shown.
+  - A row for a task created offline follows its `tmp_` id to the real one when the create lands (`TaskRepository.resolveId`), in the rows and the templates alike. Without that the row would vanish at the first sync.
+- **Templates** (`DevicePrefKeys.weeklyTemplates`) are tasks only, never hours.
+  - *Save rows as template…* takes a name and a tick per row.
+  - Applying one adds its tasks as rows, leaving out those already on the sheet and any that is invoiced, archived or deleted. It never replaces the sheet.
+  - *Manage templates…* renames and deletes.
+  - The menu says "Templates on this device".
+- **Where:** the wide header has both menus before Today; a narrow one puts the same items in a ⋮ after the `+`, with 16 px side padding there instead of 24, to leave the date range room. An empty week leads with "Nothing logged this week", last week's total, the copy menu, Templates (only once one exists) and Add row.
+
+Tests: `test/domain/tasks/weekly_copy_test.dart` (the rules), `test/ui/features/tasks/task_weekly_speed_test.dart` (the view model), `weekly_sheet_speed_widget_test.dart` (the drawn sheet and the confirm).

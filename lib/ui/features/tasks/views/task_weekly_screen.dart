@@ -24,6 +24,7 @@ import 'package:admin/ui/features/tasks/widgets/task_filters_sheet.dart';
 import 'package:admin/ui/features/tasks/widgets/tasks_view_toggle.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_grid.dart';
+import 'package:admin/ui/features/tasks/widgets/weekly/weekly_sheet_actions.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Weekly timesheet view: a task × 7-day grid of editable duration cells.
@@ -118,6 +119,7 @@ class _TaskWeeklyScreenState extends State<TaskWeeklyScreen> {
 
   TaskWeeklyViewModel _buildVm() => TaskWeeklyViewModel(
     repo: _services.tasks,
+    prefs: _services.devicePrefs,
     companyId: _companyId,
     firstDayOfWeek: _formatter?.settings.firstDayOfWeek ?? 0,
     focus: widget.focusDate,
@@ -321,6 +323,10 @@ class _TaskWeeklyScreenState extends State<TaskWeeklyScreen> {
   }
 }
 
+/// The pane width from which the weekly header has room for its labelled
+/// Copy last week and Templates menus.
+const kWeeklyHeaderMenusWidth = 920.0;
+
 class _WeeklyHeader extends StatelessWidget {
   const _WeeklyHeader({
     required this.wide,
@@ -365,78 +371,100 @@ class _WeeklyHeader extends StatelessWidget {
         today.compareTo(vm.weekStart) >= 0 && today.compareTo(vm.weekEnd) <= 0;
     final logDay = inWeek ? today : vm.weekStart;
 
-    return Container(
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        border: Border(bottom: BorderSide(color: tokens.border)),
-      ),
-      padding: const EdgeInsets.symmetric(
-        horizontal: 24,
-        vertical: InSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          IconButton(
-            tooltip: context.tr('previous'),
-            icon: const Icon(Icons.chevron_left),
-            onPressed: vm.prevWeek,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        // The two labelled menus need room beside Today and Log time; below
+        // it they go into the ⋮ a narrow pane uses.
+        final roomy = wide && constraints.maxWidth >= kWeeklyHeaderMenusWidth;
+        return Container(
+          decoration: BoxDecoration(
+            color: tokens.surface,
+            border: Border(bottom: BorderSide(color: tokens.border)),
           ),
-          IconButton(
-            tooltip: context.tr('next'),
-            icon: const Icon(Icons.chevron_right),
-            onPressed: vm.nextWeek,
+          // 16 a side on a narrow pane, where the ⋮ joins the row.
+          padding: EdgeInsets.symmetric(
+            horizontal: wide ? 24 : 16,
+            vertical: InSpacing.sm,
           ),
-          const SizedBox(width: 8),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  rangeLabel,
-                  style: Theme.of(context).textTheme.titleMedium,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+          child: Row(
+            children: [
+              IconButton(
+                tooltip: context.tr('previous'),
+                icon: const Icon(Icons.chevron_left),
+                onPressed: vm.prevWeek,
+              ),
+              IconButton(
+                tooltip: context.tr('next'),
+                icon: const Icon(Icons.chevron_right),
+                onPressed: vm.nextWeek,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      rangeLabel,
+                      style: Theme.of(context).textTheme.titleMedium,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    if (hoursLabel.isNotEmpty)
+                      Text(
+                        '$hoursLabel ${context.tr('hours')}',
+                        style: TextStyle(fontSize: 12, color: tokens.ink3),
+                      ),
+                  ],
                 ),
-                if (hoursLabel.isNotEmpty)
-                  Text(
-                    '$hoursLabel ${context.tr('hours')}',
-                    style: TextStyle(fontSize: 12, color: tokens.ink3),
+              ),
+              if (roomy) ...[
+                WeeklyHeaderMenus(
+                  formatter: formatter,
+                  hoursMinutes: hoursMinutes,
+                ),
+                const SizedBox(width: 8),
+              ],
+              if (wide)
+                TextButton(
+                  onPressed: vm.goToToday,
+                  child: Text(context.tr('today')),
+                )
+              else
+                IconButton(
+                  tooltip: context.tr('today'),
+                  icon: const Icon(Icons.today_outlined),
+                  onPressed: vm.goToToday,
+                ),
+              if (mayCreate) ...[
+                const SizedBox(width: 8),
+                if (wide)
+                  FilledButton.icon(
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(64, 40),
+                    ),
+                    onPressed: () =>
+                        TaskDailyActions.logTime(context, vm.companyId, logDay),
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(context.tr('log_time')),
+                  )
+                else
+                  IconButton.filledTonal(
+                    tooltip: context.tr('log_time'),
+                    onPressed: () =>
+                        TaskDailyActions.logTime(context, vm.companyId, logDay),
+                    icon: const Icon(Icons.add),
                   ),
               ],
-            ),
+              if (!roomy)
+                WeeklyOverflowMenu(
+                  formatter: formatter,
+                  hoursMinutes: hoursMinutes,
+                ),
+            ],
           ),
-          if (wide)
-            TextButton(
-              onPressed: vm.goToToday,
-              child: Text(context.tr('today')),
-            )
-          else
-            IconButton(
-              tooltip: context.tr('today'),
-              icon: const Icon(Icons.today_outlined),
-              onPressed: vm.goToToday,
-            ),
-          if (mayCreate) ...[
-            const SizedBox(width: 8),
-            if (wide)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size(64, 40)),
-                onPressed: () =>
-                    TaskDailyActions.logTime(context, vm.companyId, logDay),
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(context.tr('log_time')),
-              )
-            else
-              IconButton.filledTonal(
-                tooltip: context.tr('log_time'),
-                onPressed: () =>
-                    TaskDailyActions.logTime(context, vm.companyId, logDay),
-                icon: const Icon(Icons.add),
-              ),
-          ],
-        ],
-      ),
+        );
+      },
     );
   }
 }

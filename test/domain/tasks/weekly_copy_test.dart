@@ -163,7 +163,7 @@ void main() {
       expect(plan.rows.single.copied, Duration.zero);
     });
 
-    test('a running entry ending the log refuses a copy after it', () {
+    test('a running task takes no copied hours, as the sheet takes none', () {
       final running = '[${_at(9, 8)},0,"",true]';
       final plan = planCopyLastWeek(
         tasks: [
@@ -173,7 +173,7 @@ void main() {
         now: DateTime(2026, 3, 9, 12),
         withHours: true,
       );
-      expect(plan.rows.single.skip, WeekCopySkip.conflict);
+      expect(plan.rows.single.skip, WeekCopySkip.running);
       expect(plan.newLogs, isEmpty);
     });
 

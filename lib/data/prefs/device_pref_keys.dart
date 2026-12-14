@@ -723,6 +723,22 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Rows added to a week of the weekly timesheet without time, per week
+  /// (`WeeklyAddedRows`). They name the account's tasks.
+  static const weeklyAddedRows = PrefKey<String>(
+    'weekly_added_rows_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
+  /// The weekly timesheet's saved templates (`WeeklyTemplate`): which tasks,
+  /// never hours. They name the account's tasks.
+  static const weeklyTemplates = PrefKey<String>(
+    'weekly_templates_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -798,6 +814,8 @@ abstract final class DevicePrefKeys {
     invoiceTaskLines,
     receiptFingerprints,
     expenseDuplicatesKept,
+    weeklyAddedRows,
+    weeklyTemplates,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -826,6 +844,8 @@ abstract final class DevicePrefKeys {
     menuBarTimerUsedOn.name,
     timerLockScreenNames.name,
     timerQueuedStops.name,
+    weeklyAddedRows.name,
+    weeklyTemplates.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the

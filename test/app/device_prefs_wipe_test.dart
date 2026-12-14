@@ -404,6 +404,21 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.invoiceTaskLines, 'per_day'),
     (s) => s.devicePrefs.read(DevicePrefKeys.invoiceTaskLines) == null,
   ),
+  // Both name the account's tasks.
+  DevicePrefKeys.weeklyAddedRows: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.weeklyAddedRows,
+      '{"2026-03-09":["t1"]}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.weeklyAddedRows) == null,
+  ),
+  DevicePrefKeys.weeklyTemplates: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.weeklyTemplates,
+      '[{"id":"1","name":"n","tasks":["t1"]}]',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.weeklyTemplates) == null,
+  ),
   // Offered once per device, whoever signs in.
   DevicePrefKeys.timerNotificationOffered: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.timerNotificationOffered, true),

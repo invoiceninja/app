@@ -478,6 +478,7 @@ The lifecycle filter (`is:` / `state:` — active / archived / deleted) is a **`
 Five layouts (list / daily / weekly / calendar / kanban). **`?view=` on the URL is the override, `DevicePrefKeys.tasksView` the fallback** — `tasksViewModeFromQuery` + `resolveTasksViewMode` in `lib/domain/tasks/tasks_view_mode.dart`, a leaf that imports nothing. → `docs/tasks-views.md`
 
 - **View-mode plumbing** (`'full'` parses to null, the suppressed fallback, no `?view=` from the toggle, `_RememberedTasksView`, `stripTransientQuery`, kanban without a FAB, seconds) → `docs/tasks-views.md`
+- **A weekly-sheet copy never writes over a day with time, and a row with no time (added, copied without hours, from a template) is a device preference (`weeklyAddedRows`) that follows a created task's `tmp_` id.** → `docs/tasks-views.md`
 - **A booked block and a finished session are the same four wire slots, so "start the timer" is a decision, not an append.** → `docs/task-scheduling.md`
 - **The timer bar and pill open the timer panel, never a task; they and the panel show only your own timers plus any started on this device, and a running clock is the fixed brand blue (`runningOnInverse`), never the accent.** → `docs/mobile-timer-panel.md`
 

@@ -75,6 +75,7 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
     this.onCreateRequested,
     this.createLabelKey,
     this.clearable = true,
+    this.autofocus = false,
   });
 
   /// Resolved (already-translated) field label.
@@ -192,6 +193,10 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
   /// half-typed query, and there it erases the query alone: the committed
   /// value stays, and a blur still snaps the field back to it.
   final bool clearable;
+
+  /// Takes focus once it is first laid out, opening its options: for a field
+  /// that appears because the user asked for it (the weekly sheet's Add row).
+  final bool autofocus;
 
   @override
   State<SearchableDropdownField<T>> createState() =>
@@ -321,6 +326,11 @@ class _SearchableDropdownFieldState<T extends Object>
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChange);
     _optionsScrollController = ScrollController();
+    if (widget.autofocus) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _focusNode.requestFocus();
+      });
+    }
   }
 
   @override

@@ -18,6 +18,7 @@ import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/ui/features/tasks/view_models/task_weekly_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_cell_note_popover.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_merge.dart';
+import 'package:admin/ui/features/tasks/widgets/weekly/weekly_sheet_actions.dart';
 import 'package:admin/utils/formatting.dart';
 
 const double _kTaskCol = 240;
@@ -78,9 +79,43 @@ class WeeklyGrid extends StatelessWidget {
           ),
         );
       }
+      final lastWeek = vm.planCopy(withHours: false);
+      final lastWeekTotal = lastWeek.rows.fold(
+        Duration.zero,
+        (s, r) => s + r.lastWeek,
+      );
       return EmptyState(
         icon: Icons.calendar_view_week_outlined,
-        title: context.tr('no_records_found'),
+        title: context.tr('nothing_logged_this_week'),
+        subtitle: lastWeek.isEmpty
+            ? null
+            : context.tr('last_week_summary', {
+                'hours': weeklyHoursText(
+                  lastWeekTotal.inSeconds,
+                  formatter,
+                  hoursMinutes: hoursMinutes,
+                ),
+                'tasks': context.tr(
+                  lastWeek.rows.length == 1
+                      ? 'task_lines_one_task'
+                      : 'task_lines_n_tasks',
+                  {'count': '${lastWeek.rows.length}'},
+                ),
+              }),
+        action: Wrap(
+          alignment: WrapAlignment.center,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            WeeklyHeaderMenus(
+              formatter: formatter,
+              hoursMinutes: hoursMinutes,
+              showTemplates: vm.templates.isNotEmpty,
+            ),
+            const WeeklyAddRow(width: _kTaskCol, inline: true),
+          ],
+        ),
       );
     }
 
@@ -106,6 +141,7 @@ class WeeklyGrid extends StatelessWidget {
                   children: [
                     for (final task in rows)
                       _taskRow(context, vm, tokens, task, days),
+                    const WeeklyAddRow(width: _kTaskCol),
                   ],
                 ),
               ),
@@ -283,7 +319,30 @@ class WeeklyGrid extends StatelessWidget {
                 ],
               ],
             ),
-            if (task.projectId.isNotEmpty)
+            if (context.read<TaskWeeklyViewModel>().isDeviceOnlyRow(task.id))
+              Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: Tooltip(
+                  message: context.tr('weekly_device_row_help'),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.phonelink_outlined,
+                        size: 13,
+                        color: tokens.ink3,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        context.tr('weekly_device_row'),
+                        key: ValueKey('weekly_device_row_${task.id}'),
+                        style: secondaryStyle,
+                      ),
+                    ],
+                  ),
+                ),
+              )
+            else if (task.projectId.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.only(top: 2),
                 child: ProjectNameLabel(

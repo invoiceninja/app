@@ -52,7 +52,11 @@ class EntityPickerField<T extends Object> extends StatefulWidget {
     this.footerBuilder,
     this.onCreateRequested,
     this.createLabelKey,
+    this.autofocus = false,
   });
+
+  /// See [SearchableDropdownField.autofocus].
+  final bool autofocus;
 
   /// Resolved (already-translated) field label.
   final String label;
@@ -282,6 +286,7 @@ class _EntityPickerFieldState<T extends Object>
           idleResults: widget.idleResults ?? 20,
           optionLeadingBuilder: widget.optionLeadingBuilder,
           footerBuilder: widget.footerBuilder,
+          autofocus: widget.autofocus,
           onCreateRequested: waiting || widget.onCreateRequested == null
               ? null
               : _create,
