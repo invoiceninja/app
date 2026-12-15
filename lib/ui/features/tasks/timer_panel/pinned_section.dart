@@ -10,6 +10,7 @@ import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
+import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 
 /// Pinned timers in the timer panel (docs/pinned-timers.md): a task and a
@@ -252,142 +253,147 @@ class _EditPinsState extends State<_EditPins> {
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final mine = _mine;
-    return Padding(
-      padding: EdgeInsets.all(InSpacing.lg(context)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Semantics(
-            header: true,
-            headingLevel: 1,
-            child: Text(
-              context.tr('timer_edit_pins'),
-              style: Theme.of(context).textTheme.titleMedium,
+    return FormSaveScope(
+      onSubmit: _save,
+      child: Padding(
+        padding: EdgeInsets.all(InSpacing.lg(context)),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              headingLevel: 1,
+              child: Text(
+                context.tr('timer_edit_pins'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
             ),
-          ),
-          SizedBox(height: InSpacing.md(context)),
-          if (mine.isEmpty)
-            Text(
-              context.tr('timer_pins_empty'),
-              style: TextStyle(color: tokens.ink3),
-            )
-          else
-            Flexible(
-              // Its own scroll view, not inside another: a drag to the edge
-              // scrolls it without ReorderEdgeAutoScroll.
-              child: ReorderableListView.builder(
-                scrollController: _scroll,
-                shrinkWrap: true,
-                buildDefaultDragHandles: false,
-                itemCount: mine.length,
-                onReorderItem: (from, to) =>
-                    setState(() => _pins.reorder(widget.companyId, from, to)),
-                itemBuilder: (context, i) {
-                  final p = mine[i];
-                  final task = widget.tasks[p.taskId];
-                  return Padding(
-                    key: ValueKey(p.id),
-                    padding: const EdgeInsets.only(bottom: 12),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ReorderableDragStartListener(
-                          index: i,
-                          child: Padding(
-                            padding: const EdgeInsets.only(top: 12),
-                            child: Icon(
-                              Icons.drag_indicator,
-                              color: tokens.ink4,
-                              semanticLabel: context.tr('reorder'),
+            SizedBox(height: InSpacing.md(context)),
+            if (mine.isEmpty)
+              Text(
+                context.tr('timer_pins_empty'),
+                style: TextStyle(color: tokens.ink3),
+              )
+            else
+              Flexible(
+                // Its own scroll view, not inside another: a drag to the edge
+                // scrolls it without ReorderEdgeAutoScroll.
+                child: ReorderableListView.builder(
+                  scrollController: _scroll,
+                  shrinkWrap: true,
+                  buildDefaultDragHandles: false,
+                  itemCount: mine.length,
+                  onReorderItem: (from, to) =>
+                      setState(() => _pins.reorder(widget.companyId, from, to)),
+                  itemBuilder: (context, i) {
+                    final p = mine[i];
+                    final task = widget.tasks[p.taskId];
+                    return Padding(
+                      key: ValueKey(p.id),
+                      padding: const EdgeInsets.only(bottom: 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          ReorderableDragStartListener(
+                            index: i,
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 12),
+                              child: Icon(
+                                Icons.drag_indicator,
+                                color: tokens.ink4,
+                                semanticLabel: context.tr('reorder'),
+                              ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              LabeledField(
-                                label: context.tr('timer_pin_label'),
-                                child: TextField(
-                                  controller: _controller(
-                                    _labels,
-                                    p.id,
-                                    p.label,
-                                  ),
-                                  textCapitalization:
-                                      TextCapitalization.sentences,
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    hintText: task == null
-                                        ? context.tr('task')
-                                        : taskPrimaryLabel(task),
-                                    labelText: context.tr('timer_pin_label'),
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(height: 6),
-                              LabeledField(
-                                label: context.tr('description'),
-                                child: TextField(
-                                  controller: _controller(
-                                    _descriptions,
-                                    p.id,
-                                    p.description,
-                                  ),
-                                  textCapitalization:
-                                      TextCapitalization.sentences,
-                                  decoration: InputDecoration(
-                                    isDense: true,
-                                    labelText: context.tr('description'),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                LabeledField(
+                                  label: context.tr('timer_pin_label'),
+                                  child: TextField(
+                                    controller: _controller(
+                                      _labels,
+                                      p.id,
+                                      p.label,
+                                    ),
+                                    textCapitalization:
+                                        TextCapitalization.sentences,
+                                    textInputAction: TextInputAction.done,
+                                    onSubmitted: (_) => _save(),
+                                    decoration: InputDecoration(
+                                      isDense: true,
+                                      hintText: task == null
+                                          ? context.tr('timer_pin_unavailable')
+                                          : taskPrimaryLabel(task),
+                                      labelText: context.tr('timer_pin_label'),
+                                    ),
                                   ),
                                 ),
-                              ),
-                              SwitchListTile(
-                                contentPadding: EdgeInsets.zero,
-                                dense: true,
-                                value: p.billable,
-                                title: Text(context.tr('billable')),
-                                onChanged: (v) => setState(
-                                  () => _pins.update(p.copyWith(billable: v)),
+                                const SizedBox(height: 6),
+                                LabeledField(
+                                  label: context.tr('description'),
+                                  child: TextField(
+                                    controller: _controller(
+                                      _descriptions,
+                                      p.id,
+                                      p.description,
+                                    ),
+                                    textCapitalization:
+                                        TextCapitalization.sentences,
+                                    decoration: InputDecoration(
+                                      isDense: true,
+                                      labelText: context.tr('description'),
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ],
+                                SwitchListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  dense: true,
+                                  value: p.billable,
+                                  title: Text(context.tr('billable')),
+                                  onChanged: (v) => setState(
+                                    () => _pins.update(p.copyWith(billable: v)),
+                                  ),
+                                ),
+                              ],
+                            ),
                           ),
-                        ),
-                        IconButton(
-                          tooltip: context.tr('remove'),
-                          icon: const Icon(Icons.close),
-                          onPressed: () => setState(() => _pins.remove(p.id)),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
-            ),
-          SizedBox(height: InSpacing.md(context)),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              OutlinedButton(
-                style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(64, 40),
+                          IconButton(
+                            tooltip: context.tr('remove'),
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(() => _pins.remove(p.id)),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
                 ),
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(context.tr('cancel')),
               ),
-              SizedBox(width: InSpacing.md(context)),
-              PrimaryDialogAction(
-                label: context.tr('save'),
-                onPressed: _save,
-                autofocus: false,
-                showEnterHint: false,
-              ),
-            ],
-          ),
-        ],
+            SizedBox(height: InSpacing.md(context)),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                OutlinedButton(
+                  style: OutlinedButton.styleFrom(
+                    minimumSize: const Size(64, 40),
+                  ),
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(context.tr('cancel')),
+                ),
+                SizedBox(width: InSpacing.md(context)),
+                PrimaryDialogAction(
+                  label: context.tr('save'),
+                  onPressed: _save,
+                  autofocus: false,
+                  showEnterHint: false,
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
     );
   }

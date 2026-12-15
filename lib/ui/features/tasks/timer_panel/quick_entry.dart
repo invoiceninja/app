@@ -156,7 +156,12 @@ class QuickEntryPlan {
     required this.billable,
     required this.placed,
     required this.entry,
+    this.usedLaterStart = false,
   });
+
+  /// The later start an overlap offered was taken: the save places it there
+  /// too.
+  final bool usedLaterStart;
 
   final QuickEntryTime time;
   final QuickEntryMatch match;
@@ -193,6 +198,45 @@ class QuickEntryChoices {
   final String? taskId;
   final String? clientId;
   final bool? billable;
+}
+
+/// Where [time] lands on [log] at [now]: `placeQuickEntry`, or with
+/// [useLaterStart] the later start an overlap offered. The preview and the
+/// save both place through this, so Enter saves what the preview showed.
+({List<TimeEntry>? log, TimeLogProblem? problem, DateTime? laterStart})
+placeQuickPlan({
+  required QuickEntryTime time,
+  required List<TimeEntry> log,
+  required DateTime now,
+  required String description,
+  required bool useLaterStart,
+}) {
+  final placed = placeQuickEntry(
+    time: time,
+    log: log,
+    now: now,
+    description: description,
+  );
+  if (placed.log != null || !useLaterStart || placed.laterStart == null) {
+    return placed;
+  }
+  final later = placed.laterStart!;
+  final length = Duration(
+    minutes: time.range!.endMinute - time.range!.startMinute,
+  );
+  final next = [
+    ...log,
+    TimeEntry(
+      start: later,
+      stop: later.add(length),
+      description: description,
+      billable: time.billable,
+    ),
+  ];
+  final problem = timeLogProblem(next);
+  return problem == null
+      ? (log: next, problem: null, laterStart: null)
+      : (log: null, problem: problem, laterStart: null);
 }
 
 /// Reads [text] into a plan, or null when it logs no time (then it is a
@@ -241,29 +285,13 @@ QuickEntryPlan? planQuickEntry(
     day: time.day,
     billable: billable,
   );
-  var placed = placeQuickEntry(
+  final placed = placeQuickPlan(
     time: timed,
     log: task == null ? const [] : task.timeLog,
     now: now,
     description: task == null ? '' : leftover,
+    useLaterStart: useLaterStart,
   );
-  if (placed.log == null && useLaterStart && placed.laterStart != null) {
-    final later = placed.laterStart!;
-    final length = Duration(
-      minutes: time.range!.endMinute - time.range!.startMinute,
-    );
-    final entry = TimeEntry(
-      start: later,
-      stop: later.add(length),
-      description: task == null ? '' : leftover,
-      billable: billable,
-    );
-    final log = [...?task?.timeLog, entry];
-    placed = (log: log, problem: timeLogProblem(log), laterStart: null);
-    if (placed.problem != null) {
-      placed = (log: null, problem: placed.problem, laterStart: null);
-    }
-  }
   TimeEntry? entry;
   final log = placed.log;
   if (log != null) {
@@ -283,6 +311,7 @@ QuickEntryPlan? planQuickEntry(
     billable: billable,
     placed: placed,
     entry: entry,
+    usedLaterStart: useLaterStart,
   );
 }
 
@@ -308,10 +337,12 @@ Future<bool> logQuickEntry(
       return false;
     }
     // Placed again now: the preview may have been up a while.
-    final placed = placeQuickEntry(
+    final placed = placeQuickPlan(
       time: plan.time,
       log: const [],
       now: DateTime.now(),
+      description: '',
+      useLaterStart: plan.usedLaterStart,
     );
     entry = placed.log?.single ?? entry;
     final minutes = entry.stop!.difference(entry.start!).inMinutes;
@@ -350,15 +381,20 @@ Future<bool> logQuickEntry(
     ids: [task0.id],
   )).firstOrNull;
   if (fresh == null || fresh.isDeleted || fresh.isInvoiced) {
-    services.toasts.error(tr('timeline_invoiced'));
+    services.toasts.error(
+      tr(
+        fresh?.isInvoiced ?? false ? 'timeline_invoiced' : 'timeline_not_saved',
+      ),
+    );
     return false;
   }
   final task = fresh;
-  final replaced = placeQuickEntry(
+  final replaced = placeQuickPlan(
     time: plan.time,
     log: task.timeLog,
     now: DateTime.now(),
     description: plan.description,
+    useLaterStart: plan.usedLaterStart,
   );
   if (replaced.log == null) {
     services.toasts.error(
@@ -395,23 +431,24 @@ Future<bool> logQuickEntry(
     );
     return false;
   }
+  // The log as stored now (UTC, whole seconds): Undo puts it back only while
+  // the task still holds exactly that, so a timer started since is kept.
+  final stored =
+      (await services.tasks.getByIds(
+        companyId: companyId,
+        ids: [task.id],
+      )).firstOrNull?.timeLog ??
+      log;
   services.toasts.success(
     tr('quick_entry_logged', {
       'duration': laneDurationLabel(minutes),
       'task': taskPrimaryLabel(task),
     }),
     action: NotifyAction(tr('undo'), () async {
-      // Against the log as stored after the save (UTC, whole seconds), not
-      // the one handed to it.
-      final stored = (await services.tasks.getByIds(
-        companyId: companyId,
-        ids: [task.id],
-      )).firstOrNull;
-      if (stored == null) return;
       final undone = await services.tasks.replaceTimeLog(
         companyId: companyId,
         taskId: task.id,
-        expected: stored.timeLog,
+        expected: stored,
         next: before,
       );
       services.toasts.info(

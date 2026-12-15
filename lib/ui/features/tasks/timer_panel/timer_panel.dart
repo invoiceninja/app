@@ -187,22 +187,52 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   );
   Map<String, Task> _pinTasks = const {};
 
+  int _pinLoad = 0;
+
+  /// The pins' tasks as stored, the ones a pin may start: the user's own,
+  /// synced, not invoiced or deleted (the start rows' rule). Pins of tasks
+  /// that are gone for good — invoiced or deleted — are dropped, so they
+  /// neither hide nor count toward the eight.
   Future<void> _loadPinTasks() async {
     final companyId = _c.activeCompanyId;
     if (companyId == null) return;
-    final ids = [
-      for (final p in _pinStore.read().forCompany(companyId)) p.taskId,
-    ];
+    final seq = ++_pinLoad;
+    final pins = _pinStore.read();
+    final ids = [for (final p in pins.forCompany(companyId)) p.taskId];
     final found = ids.isEmpty
         ? const <Task>[]
         : await _services.tasks.getByIds(companyId: companyId, ids: ids);
-    if (!mounted) return;
+    if (!mounted || seq != _pinLoad) return;
+    final byId = {for (final t in found) t.id: t};
+    if (pins.keepTasks(companyId, (id) {
+      final t = byId[id];
+      return t == null || (!t.isDeleted && !t.isInvoiced);
+    })) {
+      await _pinStore.write(pins);
+      return;
+    }
+    final userId = _services.auth.session.value?.userId ?? '';
     setState(
       () => _pinTasks = {
         for (final t in found)
-          if (!t.isDeleted && !t.isInvoiced) t.id: t,
+          if (!t.isDeleted &&
+              !t.isInvoiced &&
+              !t.id.startsWith('tmp_') &&
+              isOwnTimer(t, userId))
+            t.id: t,
       },
     );
+  }
+
+  /// The running set changed: a pin's task may have started or stopped.
+  Set<String> _runningIds = const {};
+  void _onTimers() {
+    final ids = {for (final t in _c.running) t.taskId};
+    if (ids.length == _runningIds.length && ids.containsAll(_runningIds)) {
+      return;
+    }
+    _runningIds = ids;
+    unawaited(_loadPinTasks());
   }
 
   void _onPrefs() => unawaited(_loadPinTasks());
@@ -211,6 +241,12 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   Future<void> _pin(Task task, String description, bool billable) async {
     final companyId = _c.activeCompanyId;
     if (companyId == null) return;
+    // A task still waiting for its create gets its real id when it syncs:
+    // pinned now, the pin would name an id that no longer exists.
+    if (task.id.startsWith('tmp_')) {
+      Notify.info(context, context.tr('sync_first_generic'));
+      return;
+    }
     final outcome = await _pinStore.pin(
       companyId,
       task,
@@ -223,7 +259,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
 
   /// Pins [task] with its last entry's description and Billable.
   Future<void> _pinLast(Task task) {
-    final last = task.timeLog.isEmpty ? null : task.timeLog.last;
+    final last = sortTimeLog(task.timeLog).lastOrNull;
     return _pin(task, last?.description ?? '', last?.billable ?? true);
   }
 
@@ -277,6 +313,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     _minute = Timer.periodic(const Duration(seconds: 30), (_) => _changed());
     _query.tokensFor = _tokensFor;
     _services.devicePrefs.addListener(_onPrefs);
+    _c.addListener(_onTimers);
     unawaited(_loadPinTasks());
   }
 
@@ -379,6 +416,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   void dispose() {
     _minute?.cancel();
     _services.devicePrefs.removeListener(_onPrefs);
+    _c.removeListener(_onTimers);
     _c.removeListener(_changed);
     _query.dispose();
     _queryFocus.dispose();
@@ -658,7 +696,9 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
         ? const <PinnedTimer>[]
         : [
             for (final p in _pinStore.read().forCompany(activeId))
-              if (_pinTasks.containsKey(p.taskId)) p,
+              // The running task's pin: its card is above, and a start of it
+              // would do nothing.
+              if (_pinTasks[p.taskId] case final t? when !t.isRunning) p,
           ];
     if (pins.isNotEmpty) {
       out.add(_Section(label: context.tr('timer_pinned_section')));
@@ -813,7 +853,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     // Its task and the running entry's description.
     onPin: t.activeCompany
         ? () {
-            final running = t.task.timeLog.isEmpty ? null : t.task.timeLog.last;
+            final running = sortTimeLog(t.task.timeLog).lastOrNull;
             unawaited(
               _pin(
                 t.task,

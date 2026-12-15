@@ -638,15 +638,12 @@ class _CommandPaletteState extends State<_CommandPalette> {
     if (!plan.canLog) {
       Notify.warning(
         context,
-        plan.placed.problem == null
+        plan.needsName
+            ? context.tr('quick_entry_name_task')
+            : plan.placed.problem == null
             ? context.tr('please_enter_a_valid_duration')
             : timeLogProblemMessage(context, plan.placed.problem!),
       );
-      return;
-    }
-    if (plan.createsTask &&
-        !(services.auth.session.value?.currentCompany?.can('create_task') ??
-            false)) {
       return;
     }
     final ok = await logQuickEntry(context, services, companyId, plan);

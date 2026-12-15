@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/quick_entry.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/ui/features/tasks/timer_panel/quick_entry.dart';
@@ -123,5 +124,35 @@ void main() {
     expect(plan.task?.id, 'b');
     expect(plan.clientId, 'globex');
     expect(plan.billable, isFalse);
+  });
+
+  test('the save places the entry as the preview did, the later start taken '
+      'included', () {
+    final busy = [
+      TimeEntry(
+        start: DateTime(2026, 3, 17, 9),
+        stop: DateTime(2026, 3, 17, 11),
+      ),
+    ];
+    final time = parseQuickEntry(
+      '10-11 homepage',
+      today: const Date(2026, 3, 17),
+    );
+    final plain = placeQuickPlan(
+      time: time,
+      log: busy,
+      now: now,
+      description: '',
+      useLaterStart: false,
+    );
+    expect(plain.log, isNull);
+    final later = placeQuickPlan(
+      time: time,
+      log: busy,
+      now: now,
+      description: '',
+      useLaterStart: true,
+    );
+    expect(later.log!.last.start, DateTime(2026, 3, 17, 11));
   });
 }
