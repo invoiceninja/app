@@ -160,6 +160,7 @@ struct StartRowButton: View {
       } label: {
         RowLabel(row: row, locked: locked, symbol: symbol, cue: WatchPalette.running)
       }
+      .rowButtonShape()
       .accessibilityLabel(Text(verbatim: w.own("start_task", ["task": name])))
     case .booked:
       NavigationLink {
@@ -167,12 +168,14 @@ struct StartRowButton: View {
       } label: {
         RowLabel(row: row, locked: locked, symbol: symbol, cue: WatchPalette.running)
       }
+      .rowButtonShape()
     case .phone:
       NavigationLink {
         MessageView(title: name, message: w.own("needs_phone_body"), pose: .doze)
       } label: {
         RowLabel(row: row, locked: locked, symbol: "iphone", cue: .secondary, note: w.own("needs_phone"))
       }
+      .rowButtonShape()
     }
   }
 
@@ -234,7 +237,6 @@ struct RowLabel: View {
       Image(systemName: symbol).foregroundStyle(cue).accessibilityHidden(true)
     }
     .multilineTextAlignment(.leading)
-    .padding(.vertical, 4)
     .frame(maxWidth: .infinity, alignment: .leading)
     .contentShape(Rectangle())
   }
@@ -279,6 +281,7 @@ struct BookedQuestionView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
           }
+          .rowButtonShape()
           .accessibilityLabel(
             Text(verbatim: a.answer == "booking" ? w.own("start_task_from_booking", ["task": name]) : w.own("start_task", ["task": name])))
         }

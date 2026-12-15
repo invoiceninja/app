@@ -238,6 +238,16 @@ struct WristName: ViewModifier {
 
 extension View {
   func wristName() -> some View { modifier(WristName()) }
+
+  /// A row of two lines or more (a start row, a booked answer, Stopped
+  /// earlier?): a rounded rectangle like watchOS's own list rows and the
+  /// cards (radius 12), never the bordered style's default capsule, which
+  /// makes a tall pill with the text against its curved ends. This platter
+  /// brings its own insets (about 17 pt above and below, 14 pt at the sides),
+  /// so a label adds none. A single-line button keeps the capsule: the
+  /// full-width actions (`WristButton`, Stop, Undo, Change end time) and the
+  /// chips, which would lose text size to the wider insets.
+  func rowButtonShape() -> some View { buttonBorderShape(.roundedRectangle(radius: 12)) }
 }
 
 extension WatchStore {

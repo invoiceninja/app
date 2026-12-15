@@ -33,6 +33,7 @@ struct RunningView: View {
               Text(verbatim: w.own("pick_time")).font(.footnote).foregroundStyle(.secondary)
             }
           }
+          .rowButtonShape()
           .accessibilityHint(Text(verbatim: w.own("pick_time")))
           if !model.switchRows.isEmpty {
             SwitchRows(from: t, rows: model.switchRows)
