@@ -118,7 +118,18 @@ reports="$HOME/Library/Logs/DiagnosticReports"
 marker="$(mktemp)"
 xcrun simctl boot "$udid" 2>/dev/null || true
 xcrun simctl bootstatus "$udid" -b >/dev/null
-xcrun simctl install "$udid" "$app"
+# The test run's own copy is uninstalled by the Simulator after xcodebuild
+# returns (appconduitd), and an install racing that uninstall fails with
+# IXErrorDomain 24 "Uninstall requested" (CI, 2026-12-15, after every test
+# passed). Up to three tries, a few seconds apart; any other failure, or a
+# third, still fails the step.
+installed=no
+for attempt in 1 2 3; do
+  if xcrun simctl install "$udid" "$app"; then installed=yes; break; fi
+  echo "::warning::Installing the watch app for the launch check failed (try $attempt); waiting for the Simulator's uninstall to finish."
+  sleep 5
+done
+[ "$installed" = yes ] || { echo "::error::The watch app could not be installed for the launch check." >&2; exit 1; }
 pid="$(xcrun simctl launch "$udid" com.invoiceninja.admin.watchkitapp | awk '{print $NF}')"
 sleep 20
 crashes="$(find "$reports" -name 'InvoiceNinjaWatch*' -newer "$marker" 2>/dev/null || true)"
