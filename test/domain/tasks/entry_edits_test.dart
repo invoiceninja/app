@@ -23,8 +23,11 @@ TimeEntry _e(
   );
 }
 
-String _t(DateTime d) =>
-    '${d.day} ${d.hour}:${d.minute.toString().padLeft(2, '0')}';
+String _t(DateTime t) {
+  final d = t.toLocal();
+  return '${d.day} ${d.hour}:${d.minute.toString().padLeft(2, '0')}';
+}
+
 List<String> _times(List<TimeEntry> log) => [
   for (final e in log) '${_t(e.start!)}-${e.stop == null ? '…' : _t(e.stop!)}',
 ];
@@ -78,6 +81,8 @@ void main() {
   test('moved to another day at the same wall-clock times, sorted', () {
     final m = moveEntriesToDay(log, {2}, const Date(2026, 3, 16));
     expect(_times(m.log).first, '16 14:00-16 15:30');
+    expect(m.log.first.start!.isUtc, isTrue, reason: 'held as entries are');
+    expect(m.log.first.stop!.isUtc, isTrue);
   });
 
   test('merge: the earliest start and the summed time, gaps dropped, each '

@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/features/tasks/view_models/task_daily_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/task_daily_actions.dart';
 import 'package:admin/utils/formatting.dart';
@@ -15,7 +16,14 @@ class TaskDailyHeader extends StatelessWidget {
     required this.wide,
     required this.mayCreate,
     this.formatter,
+    this.timeline,
+    this.onTimeline,
   });
+
+  /// Whether the day shows as the timeline, for the List | Timeline switch;
+  /// null hides the switch.
+  final bool? timeline;
+  final ValueChanged<bool>? onTimeline;
 
   /// From the host screen's `LayoutBuilder` — the **content pane**, not the
   /// window. Read locally it answered a pane question with a window number, so
@@ -84,6 +92,37 @@ class TaskDailyHeader extends StatelessWidget {
               ],
             ),
           ),
+          if (timeline != null && onTimeline != null) ...[
+            if (wide)
+              InSegmented<bool>(
+                segmentWidth: 116,
+                segments: [
+                  InSegment(
+                    value: false,
+                    label: context.tr('list'),
+                    icon: Icons.view_list_outlined,
+                  ),
+                  InSegment(
+                    value: true,
+                    label: context.tr('timeline'),
+                    icon: Icons.view_timeline_outlined,
+                  ),
+                ],
+                selected: timeline!,
+                onChanged: onTimeline,
+              )
+            else
+              IconButton(
+                tooltip: context.tr(timeline! ? 'list' : 'timeline'),
+                icon: Icon(
+                  timeline!
+                      ? Icons.view_list_outlined
+                      : Icons.view_timeline_outlined,
+                ),
+                onPressed: () => onTimeline!(!timeline!),
+              ),
+            const SizedBox(width: 8),
+          ],
           if (wide)
             TextButton(
               onPressed: vm.goToToday,

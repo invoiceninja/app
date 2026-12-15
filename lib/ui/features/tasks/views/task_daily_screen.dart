@@ -1,9 +1,13 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/tasks/time_view_layouts.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/quick_create.dart';
 import 'package:admin/l10n/localization.dart';
@@ -22,6 +26,8 @@ import 'package:admin/ui/features/tasks/widgets/daily/task_daily_header.dart';
 import 'package:admin/ui/features/tasks/widgets/task_filter_bar.dart';
 import 'package:admin/ui/features/tasks/widgets/task_filters_sheet.dart';
 import 'package:admin/ui/features/tasks/widgets/tasks_view_toggle.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/daily_timeline.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_edits.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Daily timeline view: a single day's time entries across all tasks, with
@@ -41,6 +47,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   late final Services _services;
   late String _companyId;
   late TaskDailyViewModel _vm;
+  late TimelineEdits _edits;
   Formatter? _formatter;
 
   /// [_mayCreateTask] as of the last session this State built against, so a
@@ -60,6 +67,15 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     );
   }
 
+  /// Whether the user may change some task's time: drawing a block on the
+  /// timeline logs onto one, or makes one with [_mayCreateTask].
+  bool get _mayEditTask {
+    final me = _services.auth.session.value?.currentCompany;
+    return me?.isAdmin == true ||
+        me?.isOwner == true ||
+        (me?.can('edit_task') ?? false);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -71,6 +87,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       companyId: _companyId,
       focusDay: widget.focusDate,
     );
+    _edits = _timelineEdits();
     _services.auth.session.addListener(_onSessionChanged);
     _builtMayCreateTask = _mayCreateTask;
     _resolveFormatter();
@@ -80,8 +97,28 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     final forCompany = _companyId;
     final f = await _services.formatterFor(forCompany);
     if (!mounted || forCompany != _companyId) return;
-    setState(() => _formatter = f);
+    setState(() {
+      _formatter = f;
+      _edits = _timelineEdits();
+    });
   }
+
+  TimelineEdits _timelineEdits() => TimelineEdits(
+    services: _services,
+    companyId: _companyId,
+    military: _formatter?.settings.enableMilitaryTime ?? false,
+  );
+
+  TimeViewLayouts get _layouts => TimeViewLayouts.parse(
+    _services.devicePrefs.read(DevicePrefKeys.timeViewLayouts),
+  );
+
+  void _setTimeline(bool timeline) => unawaited(
+    _services.devicePrefs.write(
+      DevicePrefKeys.timeViewLayouts,
+      _layouts.withDaily(timeline).encode(),
+    ),
+  );
 
   void _onSessionChanged() {
     final s = _services.auth.session.value;
@@ -101,6 +138,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _formatter = _services.formatterIfReady(_companyId);
     setState(() {
       _vm = TaskDailyViewModel(repo: _services.tasks, companyId: _companyId);
+      _edits = _timelineEdits();
       _builtMayCreateTask = _mayCreateTask;
     });
     old.dispose();
@@ -122,6 +160,13 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _services.devicePrefs,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         // One gate, all of this screen's consumers of it — the AppBar's
@@ -135,6 +180,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
           paneWidth: constraints.maxWidth,
           isPhone: Breakpoints.isPhone(context),
         );
+        final timeline = _layouts.showsTimeline(constraints.maxWidth);
         return Scaffold(
           appBar: buildTasksViewAppBar(
             context,
@@ -171,14 +217,26 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                   formatter: _formatter,
                   wide: wide,
                   mayCreate: _mayCreateTask,
+                  timeline: timeline,
+                  onTimeline: _setTimeline,
                 ),
                 Expanded(
-                  child: _DailyList(
-                    formatter: _formatter,
-                    companyId: _companyId,
-                    mayCreate: _mayCreateTask,
-                    wide: wide,
-                  ),
+                  child: timeline
+                      ? DailyTimeline(
+                          companyId: _companyId,
+                          wide: wide,
+                          edits: _edits,
+                          mayLog: _mayCreateTask || _mayEditTask,
+                          military:
+                              _formatter?.settings.enableMilitaryTime ?? false,
+                          phone: Breakpoints.isPhone(context),
+                        )
+                      : _DailyList(
+                          formatter: _formatter,
+                          companyId: _companyId,
+                          mayCreate: _mayCreateTask,
+                          wide: wide,
+                        ),
                 ),
               ],
             ),

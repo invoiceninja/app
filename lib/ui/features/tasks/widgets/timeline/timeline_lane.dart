@@ -1,0 +1,1778 @@
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/gestures.dart';
+import 'package:flutter/semantics.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/domain/tasks/task_schedule.dart';
+import 'package:admin/domain/tasks/timeline_lane.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/client_name_label.dart';
+import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
+import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
+import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
+import 'package:admin/utils/formatting.dart';
+
+/// What a lane change was, for its toast.
+enum LaneChange { move, resize, remove }
+
+/// Saves a lane change. The lane has already checked it ([LaneEdit.problem]
+/// is null) and that it changes something.
+typedef LaneCommit =
+    Future<void> Function(LaneBlock block, LaneEdit edit, LaneChange change);
+
+/// Opens the New entry form for a range the user drew; the lane keeps the
+/// ghost up until it completes. [anchor] is the ghost in global coordinates.
+typedef LaneCreate =
+    Future<void> Function(
+      Date day,
+      int startMinute,
+      int stopMinute,
+      Rect anchor,
+    );
+
+/// The lane's minutes as text: "1h 30m", "45m", "2h".
+String laneDurationLabel(int minutes) {
+  final h = minutes ~/ 60, m = minutes % 60;
+  if (h == 0) return '${m}m';
+  if (m == 0) return '${h}h';
+  return '${h}h ${m}m';
+}
+
+/// A day, or a week of days, on a 24-hour axis: the logged time as blocks to
+/// drag, resize and draw new ones on (docs/timeline-lane.md). The rules are
+/// `timeline_lane.dart` in `lib/domain`; this draws them and turns pointers,
+/// keys and screen-reader actions into [LaneEdit]s for [onCommit].
+class TimelineLane extends StatefulWidget {
+  const TimelineLane({
+    super.key,
+    required this.days,
+    required this.tasks,
+    required this.canEdit,
+    required this.onCommit,
+    required this.onOpen,
+    this.onCreate,
+    this.onUndo,
+    this.military = false,
+    this.maxColumns = 3,
+    this.hourHeight = 48,
+    this.dayHeader,
+    this.now = DateTime.now,
+  });
+
+  /// One day (the Day view) or seven (the Calendar's Week).
+  final List<Date> days;
+  final List<Task> tasks;
+
+  /// Whether the user may change this task's time; a block they may not is
+  /// drawn but never dragged.
+  final bool Function(Task task) canEdit;
+  final LaneCommit onCommit;
+
+  /// Opens the task's editor (a click, Enter, Edit).
+  final void Function(Task task) onOpen;
+
+  /// Null where the user may not log time: no drawing new blocks.
+  final LaneCreate? onCreate;
+
+  /// ⌘Z / Ctrl+Z inside the lane.
+  final VoidCallback? onUndo;
+
+  final bool military;
+
+  /// Side by side before "+N": 3 on a day, 2 in a week.
+  final int maxColumns;
+  final double hourHeight;
+
+  /// The column heading above each day, when there are several.
+  final Widget Function(Date day)? dayHeader;
+
+  final DateTime Function() now;
+
+  @override
+  State<TimelineLane> createState() => TimelineLaneState();
+}
+
+enum _Mode { move, resizeStart, resizeEnd, create }
+
+class _Drag {
+  _Drag({
+    required this.mode,
+    required this.day,
+    required this.start,
+    required this.end,
+    this.block,
+    this.grab = 0,
+    this.anchor = 0,
+  });
+
+  final _Mode mode;
+  final LaneBlock? block;
+
+  /// Minutes from the block's start to the pointer, for a move.
+  final int grab;
+
+  /// Where a create began.
+  final int anchor;
+  Date day;
+  int start;
+  int end;
+  LaneEdit? edit;
+
+  TimeLogProblem? get problem => edit?.problem;
+}
+
+/// A range drawn on touch, waiting for its handles and Next.
+class _Pending {
+  _Pending(this.day, this.start, this.end);
+  Date day;
+  int start;
+  int end;
+}
+
+class TimelineLaneState extends State<TimelineLane> {
+  static const double _gutter = 56;
+
+  /// The shortest a block is drawn, in minutes, so a short one stays a target.
+  static const int _minDrawn = 30;
+
+  final ScrollController _scroll = ScrollController();
+  final GlobalKey _laneKey = GlobalKey();
+  final FocusNode _laneFocus = FocusNode(debugLabel: 'timeline lane');
+  Timer? _ticker;
+  _Drag? _drag;
+  _Pending? _pending;
+
+  /// The range whose New entry form is open; drawn as a ghost until it closes.
+  _Pending? _creating;
+
+  /// The block a touch selected, by [LaneBlock.key]: its handles and the
+  /// action bar show.
+  String? _selected;
+
+  bool get _touch => switch (Theme.of(context).platform) {
+    TargetPlatform.iOS || TargetPlatform.android => true,
+    _ => false,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _ticker = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToStart());
+  }
+
+  @override
+  void didUpdateWidget(TimelineLane oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.days.first != widget.days.first) {
+      _selected = null;
+      _pending = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToStart());
+    }
+  }
+
+  @override
+  void dispose() {
+    _ticker?.cancel();
+    _scroll.dispose();
+    _laneFocus.dispose();
+    super.dispose();
+  }
+
+  /// Opens on the first entry, or on 8:00, half an hour above it.
+  void _scrollToStart() {
+    if (!mounted || !_scroll.hasClients) return;
+    var first = 8 * 60;
+    for (final day in widget.days) {
+      for (final b in laneBlocks(widget.tasks, day, now: widget.now())) {
+        if (b.startMinute < first) first = b.startMinute;
+      }
+    }
+    final y = (first - 30).clamp(0, kLaneMinutes) / 60 * widget.hourHeight;
+    _scroll.jumpTo(y.clamp(0, _scroll.position.maxScrollExtent));
+  }
+
+  double _y(int minute) => minute / 60 * widget.hourHeight;
+  int _minuteAt(double y) => (y / widget.hourHeight * 60).round();
+
+  int get _step =>
+      HardwareKeyboard.instance.isAltPressed ? 1 : kLaneSnapMinutes;
+
+  /// The pointer in the lane's own coordinates (below the gutter's left).
+  Offset? _local(Offset global) {
+    final box = _laneKey.currentContext?.findRenderObject() as RenderBox?;
+    return box?.globalToLocal(global);
+  }
+
+  double get _laneWidth {
+    final box = _laneKey.currentContext?.findRenderObject() as RenderBox?;
+    return box?.size.width ?? 0;
+  }
+
+  int _dayIndexAt(double x) {
+    final w = (_laneWidth - _gutter) / widget.days.length;
+    if (w <= 0) return 0;
+    return ((x - _gutter) / w).floor().clamp(0, widget.days.length - 1);
+  }
+
+  int _entryMinutes(LaneBlock b) {
+    final e = b.entry;
+    final stop = e.stop ?? widget.now();
+    return math.max(0, stop.difference(e.start!).inMinutes);
+  }
+
+  bool _editable(LaneBlock b) => !b.locked && widget.canEdit(b.task);
+
+  // ---- drags -------------------------------------------------------------
+
+  void _startBlockDrag(LaneBlock b, _Mode mode, Offset global, Date day) {
+    if (!_editable(b)) return;
+    if (mode == _Mode.move &&
+        (b.isRunning || b.continuesBefore || b.continuesAfter)) {
+      return;
+    }
+    if (mode == _Mode.resizeStart && b.continuesBefore) return;
+    if (mode == _Mode.resizeEnd && (b.continuesAfter || b.isRunning)) return;
+    final p = _local(global);
+    if (p == null) return;
+    setState(() {
+      _drag = _Drag(
+        mode: mode,
+        block: b,
+        day: day,
+        start: b.startMinute,
+        end: b.endMinute,
+        grab: _minuteAt(p.dy) - b.startMinute,
+      );
+    });
+  }
+
+  void _updateDrag(Offset global) {
+    final d = _drag;
+    final p = _local(global);
+    if (d == null || p == null) return;
+    final minute = _minuteAt(p.dy);
+    final now = widget.now();
+    setState(() {
+      switch (d.mode) {
+        case _Mode.move:
+          final b = d.block!;
+          final len = _entryMinutes(b);
+          final day = widget.days[_dayIndexAt(p.dx)];
+          final start = snapMinute(
+            minute - d.grab,
+            step: _step,
+          ).clamp(0, math.max(0, kLaneMinutes - len)).toInt();
+          d
+            ..day = day
+            ..start = start
+            ..end = start + len
+            ..edit = moveLaneEntry(
+              b.task,
+              b.index,
+              day: day,
+              startMinute: start,
+              now: now,
+            );
+        case _Mode.resizeStart:
+          final b = d.block!;
+          final start = snapMinute(minute, step: _step).clamp(0, d.end - 1);
+          d
+            ..start = start
+            ..edit = resizeLaneEntry(
+              b.task,
+              b.index,
+              day: d.day,
+              startMinute: start,
+              now: now,
+            );
+        case _Mode.resizeEnd:
+          final b = d.block!;
+          final end = snapMinute(
+            minute,
+            step: _step,
+          ).clamp(d.start + 1, kLaneMinutes);
+          d
+            ..end = end
+            ..edit = resizeLaneEntry(
+              b.task,
+              b.index,
+              day: d.day,
+              stopMinute: end,
+              now: now,
+            );
+        case _Mode.create:
+          final at = snapMinute(minute, step: _step).clamp(0, kLaneMinutes);
+          var start = math.min(d.anchor, at), end = math.max(d.anchor, at);
+          if (end == start) end = math.min(kLaneMinutes, start + _step);
+          d
+            ..start = start
+            ..end = end;
+      }
+    });
+  }
+
+  Future<void> _endDrag() async {
+    final d = _drag;
+    if (d == null) return;
+    setState(() => _drag = null);
+    if (d.mode == _Mode.create) {
+      await _create(d.day, d.start, d.end);
+      return;
+    }
+    final edit = d.edit;
+    final b = d.block!;
+    // A refused drop springs back: the ghost already said why.
+    if (edit == null || edit.problem != null) return;
+    if (!laneEditChanges(b.task, edit)) return;
+    await widget.onCommit(
+      b,
+      edit,
+      d.mode == _Mode.move ? LaneChange.move : LaneChange.resize,
+    );
+  }
+
+  void _cancelDrag() {
+    if (_drag != null) setState(() => _drag = null);
+  }
+
+  void _startCreate(Offset global) {
+    if (widget.onCreate == null) return;
+    final p = _local(global);
+    if (p == null) return;
+    final at = snapMinute(_minuteAt(p.dy), step: _step).clamp(0, kLaneMinutes);
+    setState(() {
+      _selected = null;
+      _drag = _Drag(
+        mode: _Mode.create,
+        day: widget.days[_dayIndexAt(p.dx)],
+        start: at,
+        end: math.min(kLaneMinutes, at + _step),
+        anchor: at,
+      );
+    });
+  }
+
+  /// A click (or Next on touch) on empty space: an hour from the quarter
+  /// clicked.
+  Future<void> _clickCreate(Offset global) async {
+    if (widget.onCreate == null) return;
+    final p = _local(global);
+    if (p == null) return;
+    final start = (_minuteAt(p.dy) ~/ kLaneSnapMinutes * kLaneSnapMinutes)
+        .clamp(0, kLaneMinutes - kLaneSnapMinutes);
+    final day = widget.days[_dayIndexAt(p.dx)];
+    if (_touch) {
+      setState(() {
+        _selected = null;
+        _pending = _Pending(day, start, math.min(kLaneMinutes, start + 60));
+      });
+      return;
+    }
+    await _create(day, start, math.min(kLaneMinutes, start + 60));
+  }
+
+  Future<void> _create(Date day, int start, int end) async {
+    final onCreate = widget.onCreate;
+    if (onCreate == null || end <= start) return;
+    setState(() {
+      _pending = null;
+      _creating = _Pending(day, start, end);
+    });
+    final rect = _globalRect(widget.days.indexOf(day), start, end);
+    try {
+      await onCreate(day, start, end, rect);
+    } finally {
+      if (mounted) setState(() => _creating = null);
+    }
+  }
+
+  Rect _globalRect(int dayIndex, int start, int end) {
+    final box = _laneKey.currentContext?.findRenderObject() as RenderBox?;
+    if (box == null) return Rect.zero;
+    final w = (box.size.width - _gutter) / widget.days.length;
+    final topLeft = box.localToGlobal(
+      Offset(_gutter + dayIndex * w, _y(start)),
+    );
+    return topLeft & Size(w, _y(end) - _y(start));
+  }
+
+  // ---- keyboard and screen readers ---------------------------------------
+
+  /// Moves [b] by [move] minutes, or its end by [resize] (a running block's
+  /// start, since its end is now).
+  Future<void> _nudge(LaneBlock b, {int move = 0, int resize = 0}) async {
+    if (!_editable(b)) return;
+    final now = widget.now();
+    final day = _dayOf(b);
+    LaneEdit? edit;
+    LaneChange change;
+    if (move != 0) {
+      if (b.continuesBefore || b.continuesAfter) return;
+      change = LaneChange.move;
+      final start = b.startMinute + move;
+      if (b.isRunning) {
+        if (start < 0) return;
+        edit = resizeLaneEntry(
+          b.task,
+          b.index,
+          day: day,
+          startMinute: start,
+          now: now,
+        );
+      } else {
+        final len = _entryMinutes(b);
+        if (start < 0 || start + len > kLaneMinutes) return;
+        edit = moveLaneEntry(
+          b.task,
+          b.index,
+          day: day,
+          startMinute: start,
+          now: now,
+        );
+      }
+    } else {
+      if (b.isRunning || b.continuesAfter) return;
+      change = LaneChange.resize;
+      final end = b.endMinute + resize;
+      if (end > kLaneMinutes) return;
+      edit = resizeLaneEntry(
+        b.task,
+        b.index,
+        day: day,
+        stopMinute: end,
+        now: now,
+      );
+    }
+    if (edit == null) return;
+    if (edit.problem != null) {
+      _announceProblem(edit.problem!);
+      return;
+    }
+    if (!laneEditChanges(b.task, edit)) return;
+    await widget.onCommit(b, edit, change);
+  }
+
+  void _announceProblem(TimeLogProblem problem) {
+    final text = _problemText(context, problem);
+    SemanticsService.sendAnnouncement(
+      View.of(context),
+      text,
+      Directionality.of(context),
+    );
+  }
+
+  Future<void> _remove(LaneBlock b) async {
+    if (!_editable(b)) return;
+    final edit = removeLaneEntry(b.task, b.index);
+    if (edit == null) return;
+    setState(() => _selected = null);
+    await widget.onCommit(b, edit, LaneChange.remove);
+  }
+
+  Date _dayOf(LaneBlock b) {
+    final l = b.entry.start!.toLocal();
+    final start = Date(l.year, l.month, l.day);
+    return widget.days.contains(start) ? start : widget.days.first;
+  }
+
+  KeyEventResult _onBlockKey(LaneBlock b, KeyEvent event) {
+    if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final shift = HardwareKeyboard.instance.isShiftPressed;
+    final key = event.logicalKey;
+    final step = HardwareKeyboard.instance.isAltPressed ? 1 : kLaneSnapMinutes;
+    if (key == LogicalKeyboardKey.arrowUp) {
+      unawaited(shift ? _nudge(b, resize: -step) : _nudge(b, move: -step));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.arrowDown) {
+      unawaited(shift ? _nudge(b, resize: step) : _nudge(b, move: step));
+      return KeyEventResult.handled;
+    }
+    if (event is KeyRepeatEvent) return KeyEventResult.ignored;
+    if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      widget.onOpen(b.task);
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.delete ||
+        key == LogicalKeyboardKey.backspace) {
+      unawaited(_remove(b));
+      return KeyEventResult.handled;
+    }
+    return KeyEventResult.ignored;
+  }
+
+  KeyEventResult _onLaneKey(FocusNode _, KeyEvent event) {
+    if (event is! KeyDownEvent) return KeyEventResult.ignored;
+    final hw = HardwareKeyboard.instance;
+    final primary = switch (Theme.of(context).platform) {
+      TargetPlatform.macOS || TargetPlatform.iOS => hw.isMetaPressed,
+      _ => hw.isControlPressed,
+    };
+    if (primary &&
+        !hw.isShiftPressed &&
+        event.logicalKey == LogicalKeyboardKey.keyZ &&
+        widget.onUndo != null) {
+      widget.onUndo!();
+      return KeyEventResult.handled;
+    }
+    if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (_drag != null || _pending != null || _selected != null) {
+        setState(() {
+          _drag = null;
+          _pending = null;
+          _selected = null;
+        });
+        return KeyEventResult.handled;
+      }
+    }
+    return KeyEventResult.ignored;
+  }
+
+  // ---- build --------------------------------------------------------------
+
+  String _clock(int minute) {
+    final m = minute.clamp(0, kLaneMinutes);
+    return formatTimeOfDay((m ~/ 60) % 24, m % 60, military: widget.military);
+  }
+
+  String _range(int start, int end) => '${_clock(start)} – ${_clock(end)}';
+
+  String _problemText(BuildContext context, TimeLogProblem p) {
+    if (p.kind == TimeLogProblemKind.overlap && p.from != null) {
+      final from = p.from!.toLocal(), to = p.to?.toLocal();
+      final range = to == null
+          ? _clock(from.hour * 60 + from.minute)
+          : _range(from.hour * 60 + from.minute, to.hour * 60 + to.minute);
+      return context.tr('timeline_overlaps', {'range': range});
+    }
+    return timeLogProblemMessage(context, p);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final now = widget.now();
+    final today = Date.today();
+    final height = widget.hourHeight * 24;
+    return Focus(
+      focusNode: _laneFocus,
+      skipTraversal: true,
+      onKeyEvent: _onLaneKey,
+      child: Column(
+        children: [
+          if (widget.dayHeader != null)
+            // One height for every heading, whatever its all-day strip holds.
+            IntrinsicHeight(
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const SizedBox(width: _gutter),
+                  for (final d in widget.days)
+                    Expanded(child: widget.dayHeader!(d)),
+                ],
+              ),
+            ),
+          Expanded(
+            child: Stack(
+              children: [
+                SingleChildScrollView(
+                  controller: _scroll,
+                  child: SizedBox(
+                    key: _laneKey,
+                    height: height,
+                    child: LayoutBuilder(
+                      builder: (context, c) {
+                        final dayWidth =
+                            (c.maxWidth - _gutter) / widget.days.length;
+                        return Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            _grid(tokens),
+                            _background(),
+                            for (var i = 0; i < widget.days.length; i++)
+                              ..._dayBlocks(context, i, dayWidth, now),
+                            if (_drag != null) _ghost(context, dayWidth),
+                            if (_pending != null)
+                              _pendingGhost(context, _pending!, dayWidth),
+                            if (_creating != null)
+                              _rangeGhost(context, _creating!, dayWidth),
+                            for (var i = 0; i < widget.days.length; i++)
+                              if (widget.days[i] == today)
+                                _nowLine(tokens, i, dayWidth, now),
+                          ],
+                        );
+                      },
+                    ),
+                  ),
+                ),
+                if (_pending != null || _selectedBlock(now) != null)
+                  PositionedDirectional(
+                    start: 8,
+                    end: 8,
+                    bottom: 8,
+                    child: _touchBar(context, now),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _grid(InTheme tokens) => Positioned.fill(
+    child: IgnorePointer(
+      child: CustomPaint(
+        painter: _GridPainter(
+          hourHeight: widget.hourHeight,
+          gutter: _gutter,
+          days: widget.days.length,
+          line: tokens.border,
+          half: tokens.border.withValues(alpha: 0.45),
+        ),
+        child: Column(
+          children: [
+            for (var h = 0; h < 24; h++)
+              SizedBox(
+                height: widget.hourHeight,
+                child: Align(
+                  alignment: AlignmentDirectional.topStart,
+                  child: SizedBox(
+                    width: _gutter - 10,
+                    child: h == 0
+                        ? null
+                        : Transform.translate(
+                            offset: const Offset(0, -7),
+                            child: Text(
+                              formatHourLabel(h, military: widget.military),
+                              textAlign: TextAlign.end,
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: tokens.ink3,
+                              ),
+                            ),
+                          ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    ),
+  );
+
+  /// Empty space: drag to draw (mouse), click for an hour, long-press on
+  /// touch.
+  Widget _background() => Positioned.fill(
+    left: _gutter,
+    child: GestureDetector(
+      dragStartBehavior: DragStartBehavior.down,
+      behavior: HitTestBehavior.opaque,
+      onTapDown: (_) => _laneFocus.requestFocus(),
+      onTapUp: (d) {
+        if (_selected != null || _pending != null) {
+          setState(() {
+            _selected = null;
+            _pending = null;
+          });
+          return;
+        }
+        if (!_touch) unawaited(_clickCreate(d.globalPosition));
+      },
+      onLongPressStart: (d) {
+        if (_touch) _startCreate(d.globalPosition);
+      },
+      onLongPressMoveUpdate: (d) {
+        if (_touch) _updateDrag(d.globalPosition);
+      },
+      onLongPressEnd: (_) {
+        final d = _drag;
+        if (!_touch || d == null) return;
+        // On touch the drawn range waits for its handles and Next.
+        setState(() {
+          _drag = null;
+          final end = d.end - d.start < 30 ? d.start + 60 : d.end;
+          _pending = _Pending(d.day, d.start, math.min(kLaneMinutes, end));
+        });
+      },
+      onVerticalDragStart: _touch
+          ? null
+          : (d) => _startCreate(d.globalPosition),
+      onVerticalDragUpdate: _touch
+          ? null
+          : (d) => _updateDrag(d.globalPosition),
+      onVerticalDragEnd: _touch ? null : (_) => unawaited(_endDrag()),
+      onVerticalDragCancel: _touch ? null : _cancelDrag,
+    ),
+  );
+
+  LaneBlock? _selectedBlock(DateTime now) {
+    final key = _selected;
+    if (key == null) return null;
+    for (final day in widget.days) {
+      for (final b in laneBlocks(widget.tasks, day, now: now)) {
+        if (b.key == key) return b;
+      }
+    }
+    return null;
+  }
+
+  List<Widget> _dayBlocks(
+    BuildContext context,
+    int dayIndex,
+    double dayWidth,
+    DateTime now,
+  ) {
+    final day = widget.days[dayIndex];
+    final layout = layoutLane(
+      laneBlocks(widget.tasks, day, now: now),
+      maxColumns: widget.maxColumns,
+      minMinutes: _minDrawn,
+    );
+    const overflowWidth = 34.0;
+    final left = _gutter + dayIndex * dayWidth + 4;
+    final inner = dayWidth - 8;
+    final out = <Widget>[];
+    final overflowColumns = <int, bool>{};
+    for (final o in layout.overflow) {
+      overflowColumns[o.startMinute] = true;
+    }
+    for (final p in layout.placed) {
+      final b = p.block;
+      final squeezed = layout.overflow.any(
+        (o) =>
+            o.columns == p.columns &&
+            o.startMinute < b.endMinute &&
+            o.blocks.any((h) => h.startMinute < b.endMinute),
+      );
+      final usable = squeezed ? inner - overflowWidth - 4 : inner;
+      final w = usable / p.columns;
+      final top = _y(b.startMinute);
+      final h = math.max(_y(b.endMinute) - top, _y(_minDrawn) - 2);
+      final dragging = _drag?.block?.key == b.key;
+      out.add(
+        Positioned(
+          key: ValueKey('lane-${b.key}'),
+          left: left + p.column * w,
+          top: top + 1,
+          width: w - 4,
+          height: h - 2,
+          child: Opacity(
+            opacity: dragging ? 0.35 : 1,
+            child: _BlockView(
+              block: b,
+              lane: this,
+              day: day,
+              selected: _selected == b.key,
+              editable: _editable(b),
+              touch: _touch,
+              compact: w < 260,
+              width: w - 4,
+            ),
+          ),
+        ),
+      );
+    }
+    for (final o in layout.overflow) {
+      out.add(
+        Positioned(
+          left: left + inner - overflowWidth,
+          top: _y(o.startMinute) + 1,
+          width: overflowWidth,
+          height: _y(_minDrawn) + 6,
+          child: _OverflowChip(lane: this, blocks: o.blocks),
+        ),
+      );
+    }
+    return out;
+  }
+
+  Widget _ghost(BuildContext context, double dayWidth) {
+    final d = _drag!;
+    final i = widget.days.indexOf(d.day);
+    if (i < 0) return const SizedBox.shrink();
+    final problem = d.problem;
+    final label = problem != null
+        ? _problemText(context, problem)
+        : '${_range(d.start, d.end)} · ${laneDurationLabel(d.end - d.start)}';
+    return _GhostBox(
+      left: _gutter + i * dayWidth + 4,
+      top: _y(d.start),
+      width: dayWidth - 12,
+      height: math.max(_y(d.end) - _y(d.start), 22),
+      label: label,
+      refused: problem != null,
+    );
+  }
+
+  Widget _rangeGhost(BuildContext context, _Pending p, double dayWidth) {
+    final i = widget.days.indexOf(p.day);
+    if (i < 0) return const SizedBox.shrink();
+    return _GhostBox(
+      left: _gutter + i * dayWidth + 4,
+      top: _y(p.start),
+      width: dayWidth - 12,
+      height: math.max(_y(p.end) - _y(p.start), 22),
+      label:
+          '${_range(p.start, p.end)} · ${laneDurationLabel(p.end - p.start)}',
+      refused: false,
+    );
+  }
+
+  /// The touch range with two round handles to drag.
+  Widget _pendingGhost(BuildContext context, _Pending p, double dayWidth) {
+    final i = widget.days.indexOf(p.day);
+    if (i < 0) return const SizedBox.shrink();
+    final left = _gutter + i * dayWidth + 4;
+    final top = _y(p.start), bottom = _y(p.end);
+    return Positioned(
+      left: left,
+      top: top - 12,
+      width: dayWidth - 12,
+      height: bottom - top + 24,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(
+            top: 12,
+            bottom: 12,
+            child: _GhostFill(
+              label:
+                  '${_range(p.start, p.end)} · '
+                  '${laneDurationLabel(p.end - p.start)}',
+              refused: false,
+            ),
+          ),
+          PositionedDirectional(
+            start: 16,
+            top: 0,
+            child: _Handle(
+              label: context.tr('start'),
+              onDrag: (g) => _movePendingEdge(g, start: true),
+            ),
+          ),
+          PositionedDirectional(
+            end: 16,
+            bottom: 0,
+            child: _Handle(
+              label: context.tr('end'),
+              onDrag: (g) => _movePendingEdge(g, start: false),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _movePendingEdge(Offset global, {required bool start}) {
+    final p = _pending;
+    final at = _local(global);
+    if (p == null || at == null) return;
+    final m = snapMinute(_minuteAt(at.dy)).clamp(0, kLaneMinutes);
+    setState(() {
+      if (start) {
+        p.start = math.min(m, p.end - kLaneSnapMinutes);
+      } else {
+        p.end = math.max(m, p.start + kLaneSnapMinutes);
+      }
+    });
+  }
+
+  Widget _nowLine(InTheme tokens, int dayIndex, double dayWidth, DateTime now) {
+    final local = now.toLocal();
+    final minute = local.hour * 60 + local.minute;
+    final y = _y(minute);
+    return Positioned(
+      left: 0,
+      top: y - 9,
+      width: _gutter + (dayIndex + 1) * dayWidth,
+      height: 18,
+      child: IgnorePointer(
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Positioned(
+              left: _gutter + dayIndex * dayWidth,
+              right: 0,
+              top: 8,
+              height: 2,
+              child: ColoredBox(color: tokens.overdue),
+            ),
+            Positioned(
+              left: 2,
+              width: _gutter - 6,
+              top: 0,
+              height: 18,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: tokens.overdue,
+                  borderRadius: BorderRadius.circular(InRadii.r1),
+                ),
+                child: Center(
+                  child: Text(
+                    _clock(minute),
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.onOverdue,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _touchBar(BuildContext context, DateTime now) {
+    final tokens = context.inTheme;
+    final pending = _pending;
+    final selected = _selectedBlock(now);
+    final children = <Widget>[];
+    if (pending != null) {
+      children.addAll([
+        Expanded(
+          child: Text(
+            '${_range(pending.start, pending.end)} · '
+            '${laneDurationLabel(pending.end - pending.start)}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: tokens.ink, fontWeight: FontWeight.w600),
+          ),
+        ),
+        TextButton(
+          onPressed: () => setState(() => _pending = null),
+          child: Text(context.tr('cancel')),
+        ),
+        const SizedBox(width: InSpacing.sm),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+          onPressed: () =>
+              unawaited(_create(pending.day, pending.start, pending.end)),
+          child: Text(context.tr('next')),
+        ),
+      ]);
+    } else if (selected != null) {
+      children.addAll([
+        IconButton(
+          tooltip: context.tr('close'),
+          icon: const Icon(Icons.close),
+          onPressed: () => setState(() => _selected = null),
+        ),
+        Expanded(
+          child: Text(
+            taskPrimaryLabel(selected.task),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: tokens.ink, fontWeight: FontWeight.w600),
+          ),
+        ),
+        TextButton.icon(
+          onPressed: () => widget.onOpen(selected.task),
+          icon: const Icon(Icons.edit_outlined, size: 18),
+          label: Text(context.tr('edit')),
+        ),
+        if (_editable(selected))
+          TextButton.icon(
+            style: TextButton.styleFrom(foregroundColor: tokens.overdue),
+            onPressed: () => unawaited(_remove(selected)),
+            icon: const Icon(Icons.delete_outline, size: 18),
+            label: Text(context.tr('delete')),
+          ),
+      ]);
+    }
+    return Material(
+      color: tokens.surface,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(InRadii.r2),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(children: children),
+      ),
+    );
+  }
+}
+
+/// "9 AM", "13:00".
+String formatHourLabel(int hour, {required bool military}) {
+  if (military) return '${hour.toString().padLeft(2, '0')}:00';
+  final h12 = hour % 12 == 0 ? 12 : hour % 12;
+  return '$h12 ${hour >= 12 ? 'PM' : 'AM'}';
+}
+
+class _GridPainter extends CustomPainter {
+  _GridPainter({
+    required this.hourHeight,
+    required this.gutter,
+    required this.days,
+    required this.line,
+    required this.half,
+  });
+
+  final double hourHeight;
+  final double gutter;
+  final int days;
+  final Color line;
+  final Color half;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final full = Paint()..color = line;
+    final dim = Paint()..color = half;
+    for (var h = 0; h < 24; h++) {
+      final y = h * hourHeight;
+      canvas.drawLine(Offset(gutter, y), Offset(size.width, y), full);
+      final m = y + hourHeight / 2;
+      canvas.drawLine(Offset(gutter, m), Offset(size.width, m), dim);
+    }
+    final w = (size.width - gutter) / days;
+    for (var d = 0; d <= days; d++) {
+      final x = gutter + d * w;
+      canvas.drawLine(Offset(x, 0), Offset(x, size.height), full);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_GridPainter old) =>
+      old.hourHeight != hourHeight ||
+      old.days != days ||
+      old.line != line ||
+      old.half != half;
+}
+
+class _GhostBox extends StatelessWidget {
+  const _GhostBox({
+    required this.left,
+    required this.top,
+    required this.width,
+    required this.height,
+    required this.label,
+    required this.refused,
+  });
+
+  final double left, top, width, height;
+  final String label;
+  final bool refused;
+
+  @override
+  Widget build(BuildContext context) => Positioned(
+    left: left,
+    top: top,
+    width: width,
+    height: height,
+    child: IgnorePointer(
+      child: _GhostFill(label: label, refused: refused),
+    ),
+  );
+}
+
+class _GhostFill extends StatelessWidget {
+  const _GhostFill({required this.label, required this.refused});
+
+  final String label;
+  final bool refused;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final edge = refused ? tokens.overdue : tokens.accent;
+    return Semantics(
+      liveRegion: true,
+      label: label,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: (refused ? tokens.overdueSoft : tokens.accentSoft).withValues(
+            alpha: 0.85,
+          ),
+          border: Border.all(color: edge, width: 2),
+          borderRadius: BorderRadius.circular(InRadii.r1),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          child: Text(
+            label,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: refused ? tokens.overdue : tokens.accentInk,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _Handle extends StatelessWidget {
+  const _Handle({required this.label, required this.onDrag});
+
+  final String label;
+  final ValueChanged<Offset> onDrag;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Semantics(
+      label: label,
+      child: GestureDetector(
+        dragStartBehavior: DragStartBehavior.down,
+        behavior: HitTestBehavior.opaque,
+        onVerticalDragUpdate: (d) => onDrag(d.globalPosition),
+        child: SizedBox(
+          width: 44,
+          height: 24,
+          child: Center(
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                color: tokens.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: tokens.accent, width: 2),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _OverflowChip extends StatelessWidget {
+  const _OverflowChip({required this.lane, required this.blocks});
+
+  final TimelineLaneState lane;
+  final List<LaneBlock> blocks;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return PopupMenuButton<LaneBlock>(
+      tooltip: context.tr('timeline_more_entries', {
+        'count': '${blocks.length}',
+      }),
+      padding: EdgeInsets.zero,
+      onSelected: (b) => lane.widget.onOpen(b.task),
+      itemBuilder: (_) => [
+        for (final b in blocks)
+          PopupMenuItem(
+            value: b,
+            child: Text(
+              '${taskPrimaryLabel(b.task)} · '
+              '${lane._range(b.startMinute, b.endMinute)}',
+            ),
+          ),
+      ],
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tokens.surface,
+          border: Border.all(color: tokens.border),
+          borderRadius: BorderRadius.circular(InRadii.r1),
+        ),
+        child: Center(
+          child: Text(
+            '+${blocks.length}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+              color: tokens.ink2,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One block: its look, its handles, and the gestures that move it.
+class _BlockView extends StatefulWidget {
+  const _BlockView({
+    required this.block,
+    required this.lane,
+    required this.day,
+    required this.selected,
+    required this.editable,
+    required this.touch,
+    required this.compact,
+    required this.width,
+  });
+
+  final double width;
+  final LaneBlock block;
+  final TimelineLaneState lane;
+  final Date day;
+  final bool selected;
+  final bool editable;
+  final bool touch;
+
+  /// A narrow column (the week): time under the name, not beside it.
+  final bool compact;
+
+  @override
+  State<_BlockView> createState() => _BlockViewState();
+}
+
+class _BlockViewState extends State<_BlockView> {
+  final FocusNode _focus = FocusNode();
+  bool _hover = false;
+
+  @override
+  void dispose() {
+    _focus.dispose();
+    super.dispose();
+  }
+
+  LaneBlock get b => widget.block;
+  TimelineLaneState get lane => widget.lane;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final editable = widget.editable;
+    final canMove =
+        editable && !b.isRunning && !b.continuesBefore && !b.continuesAfter;
+    final canStretchStart = editable && !b.continuesBefore;
+    final canStretchEnd = editable && !b.isRunning && !b.continuesAfter;
+    final label =
+        '${taskPrimaryLabel(b.task)}, '
+        '${lane._range(b.startMinute, b.endMinute)}'
+        '${b.locked ? ', ${context.tr('timeline_invoiced')}' : ''}';
+
+    final face = _BlockFace(
+      block: b,
+      lane: lane,
+      compact: widget.compact,
+      width: widget.width,
+    );
+
+    Widget body = Focus(
+      focusNode: _focus,
+      onKeyEvent: (_, e) => lane._onBlockKey(b, e),
+      child: Builder(
+        builder: (context) {
+          final focused = Focus.of(context).hasFocus;
+          return DecoratedBox(
+            position: DecorationPosition.foreground,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(InRadii.r1),
+              border: focused || widget.selected
+                  ? Border.all(color: tokens.accent, width: 2)
+                  : null,
+            ),
+            child: face,
+          );
+        },
+      ),
+    );
+
+    // Mouse: drag the body to move, click to open.
+    body = GestureDetector(
+      dragStartBehavior: DragStartBehavior.down,
+      supportedDevices: const {
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.invertedStylus,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.unknown,
+      },
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        _focus.requestFocus();
+        lane.widget.onOpen(b.task);
+      },
+      onPanStart: canMove
+          ? (d) => lane._startBlockDrag(
+              b,
+              _Mode.move,
+              d.globalPosition,
+              widget.day,
+            )
+          : null,
+      onPanUpdate: canMove ? (d) => lane._updateDrag(d.globalPosition) : null,
+      onPanEnd: canMove ? (_) => unawaited(lane._endDrag()) : null,
+      onPanCancel: canMove ? lane._cancelDrag : null,
+      child: MouseRegion(
+        cursor: b.locked
+            ? SystemMouseCursors.forbidden
+            : canMove
+            ? SystemMouseCursors.grab
+            : SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hover = true),
+        onExit: (_) => setState(() => _hover = false),
+        child: body,
+      ),
+    );
+
+    // Touch: tap to select, long-press and drag to move.
+    body = GestureDetector(
+      dragStartBehavior: DragStartBehavior.down,
+      supportedDevices: const {PointerDeviceKind.touch},
+      behavior: HitTestBehavior.opaque,
+      onTap: () {
+        if (widget.selected) {
+          lane.widget.onOpen(b.task);
+        } else {
+          lane.setState(() {
+            lane._pending = null;
+            lane._selected = b.key;
+          });
+        }
+      },
+      onLongPressStart: canMove
+          ? (d) {
+              lane.setState(() => lane._selected = b.key);
+              lane._startBlockDrag(b, _Mode.move, d.globalPosition, widget.day);
+            }
+          : null,
+      onLongPressMoveUpdate: canMove
+          ? (d) => lane._updateDrag(d.globalPosition)
+          : null,
+      onLongPressEnd: canMove ? (_) => unawaited(lane._endDrag()) : null,
+      child: body,
+    );
+
+    if (b.locked) {
+      body = Tooltip(message: context.tr('timeline_invoiced'), child: body);
+    }
+
+    final edges = <Widget>[];
+    // The grips of the hovered block, and of the one being dragged: a grip
+    // that went away as the pointer left the block would end its drag.
+    final showMouseEdges =
+        !widget.touch && (_hover || lane._drag?.block?.key == b.key);
+    if (showMouseEdges && canStretchStart) {
+      edges.add(_edge(top: true, touch: false));
+    }
+    if (showMouseEdges && canStretchEnd) {
+      edges.add(_edge(top: false, touch: false));
+    }
+    if (widget.touch && widget.selected) {
+      if (canStretchStart) edges.add(_edge(top: true, touch: true));
+      if (canStretchEnd) edges.add(_edge(top: false, touch: true));
+    }
+
+    return Semantics(
+      button: true,
+      label: label,
+      onTap: () => lane.widget.onOpen(b.task),
+      customSemanticsActions: editable
+          ? {
+              if (canMove || b.isRunning)
+                CustomSemanticsAction(
+                  label: context.tr('timeline_move_later'),
+                ): () =>
+                    lane._nudge(b, move: kLaneSnapMinutes),
+              if (canMove || b.isRunning)
+                CustomSemanticsAction(
+                  label: context.tr('timeline_move_earlier'),
+                ): () =>
+                    lane._nudge(b, move: -kLaneSnapMinutes),
+              if (canStretchEnd)
+                CustomSemanticsAction(
+                  label: context.tr('timeline_make_longer'),
+                ): () =>
+                    lane._nudge(b, resize: kLaneSnapMinutes),
+              if (canStretchEnd)
+                CustomSemanticsAction(
+                  label: context.tr('timeline_make_shorter'),
+                ): () =>
+                    lane._nudge(b, resize: -kLaneSnapMinutes),
+              CustomSemanticsAction(label: context.tr('delete')): () =>
+                  lane._remove(b),
+            }
+          : null,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Positioned.fill(child: body),
+          ...edges,
+        ],
+      ),
+    );
+  }
+
+  /// A resize grip: 6 px on the edge with a mouse, a round handle on touch.
+  Widget _edge({required bool top, required bool touch}) {
+    final tokens = context.inTheme;
+    final mode = top ? _Mode.resizeStart : _Mode.resizeEnd;
+    final child = touch
+        ? Center(
+            child: Container(
+              width: 16,
+              height: 16,
+              decoration: BoxDecoration(
+                color: tokens.surface,
+                shape: BoxShape.circle,
+                border: Border.all(color: tokens.accent, width: 2),
+              ),
+            ),
+          )
+        : Center(
+            child: Container(
+              width: 24,
+              height: 3,
+              decoration: BoxDecoration(
+                color: tokens.ink3,
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          );
+    final grip = GestureDetector(
+      dragStartBehavior: DragStartBehavior.down,
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragStart: (d) =>
+          lane._startBlockDrag(b, mode, d.globalPosition, widget.day),
+      onVerticalDragUpdate: (d) => lane._updateDrag(d.globalPosition),
+      onVerticalDragEnd: (_) => unawaited(lane._endDrag()),
+      onVerticalDragCancel: lane._cancelDrag,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeUpDown,
+        child: SizedBox(
+          height: touch ? 24 : 8,
+          width: touch ? 44 : null,
+          child: child,
+        ),
+      ),
+    );
+    if (touch) {
+      return top
+          ? PositionedDirectional(start: 12, top: -12, child: grip)
+          : PositionedDirectional(end: 12, bottom: -12, child: grip);
+    }
+    return top
+        ? Positioned(left: 0, right: 0, top: -2, child: grip)
+        : Positioned(left: 0, right: 0, bottom: -2, child: grip);
+  }
+}
+
+/// What a block shows: the task, client · project, the times.
+class _BlockFace extends StatelessWidget {
+  const _BlockFace({
+    required this.block,
+    required this.lane,
+    required this.compact,
+    required this.width,
+  });
+
+  final LaneBlock block;
+  final TimelineLaneState lane;
+  final bool compact;
+
+  /// The block's width: the times beside the name take up to two thirds.
+  final double width;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final b = block;
+    final running = b.kind == LaneBlockKind.running;
+    final booked = b.kind == LaneBlockKind.booked;
+    final notBillable = b.kind == LaneBlockKind.notBillable;
+    final ink = running ? tokens.onRunningFill : tokens.ink;
+    final ink2 = running
+        ? tokens.onRunningFill.withValues(alpha: 0.85)
+        : tokens.ink3;
+    final fill = switch (b.kind) {
+      LaneBlockKind.running => tokens.runningFill,
+      LaneBlockKind.worked => tokens.accentSoft,
+      LaneBlockKind.notBillable => tokens.surfaceAlt,
+      LaneBlockKind.booked => tokens.surface,
+    };
+    final minutes = b.endMinute - b.startMinute;
+    final times = running
+        ? '${lane._clock(b.startMinute)} – ${context.tr('now')}'
+        : '${lane._range(b.startMinute, b.endMinute)} · '
+              '${laneDurationLabel(minutes)}';
+    final titleStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: ink,
+      height: 1.2,
+    );
+    final subStyle = TextStyle(fontSize: 12, color: ink2, height: 1.2);
+
+    Widget title = Text(
+      taskPrimaryLabel(b.task),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: titleStyle,
+    );
+    final lead = <Widget>[
+      if (running) ...[
+        Icon(Icons.radio_button_checked, size: 13, color: ink),
+        const SizedBox(width: 4),
+      ],
+      if (booked) ...[_BookedTag(color: tokens.ink3), const SizedBox(width: 6)],
+    ];
+    final trail = <Widget>[
+      if (notBillable) ...[
+        const SizedBox(width: 4),
+        Icon(Icons.money_off, size: 13, color: tokens.ink3),
+      ],
+      if (b.locked) ...[
+        const SizedBox(width: 4),
+        Icon(Icons.lock_outline, size: 13, color: ink2),
+      ],
+    ];
+    final clock = running
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (!compact)
+                Flexible(
+                  child: Text(
+                    '$times  ',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: subStyle,
+                  ),
+                ),
+              RunningDurationLabel(
+                start: b.entry.start!,
+                showDot: false,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: ink,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          )
+        : Text(
+            times,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: subStyle.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          );
+    final names = _ClientProject(task: b.task, style: subStyle);
+
+    final h = lane._y(minutes);
+    final Widget content;
+    if (minutes < 30) {
+      content = Row(
+        children: [
+          ...lead,
+          Flexible(child: title),
+          ...trail,
+        ],
+      );
+    } else if (compact) {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ...lead,
+              Flexible(child: title),
+              ...trail,
+            ],
+          ),
+          if (h >= 36) Row(children: [Flexible(child: clock)]),
+          if (h >= 54) names,
+        ],
+      );
+    } else if (h < 40) {
+      content = Row(
+        children: [
+          ...lead,
+          // Name and names share what the times leave, the times flush end.
+          Expanded(
+            child: Row(
+              children: [
+                Flexible(child: title),
+                const SizedBox(width: 8),
+                Flexible(child: names),
+              ],
+            ),
+          ),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: width * 2 / 3),
+            child: clock,
+          ),
+          ...trail,
+        ],
+      );
+    } else {
+      content = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              ...lead,
+              Expanded(child: title),
+              const SizedBox(width: 8),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: width * 2 / 3),
+                child: clock,
+              ),
+              ...trail,
+            ],
+          ),
+          const SizedBox(height: 2),
+          names,
+        ],
+      );
+    }
+
+    final bar = switch (b.kind) {
+      LaneBlockKind.worked => tokens.accent,
+      LaneBlockKind.notBillable => tokens.ink4,
+      _ => null,
+    };
+    return CustomPaint(
+      painter: booked
+          ? _HatchPainter(tokens.ink4.withValues(alpha: 0.35))
+          : null,
+      child: Container(
+        clipBehavior: Clip.hardEdge,
+        decoration: BoxDecoration(
+          color: booked ? null : fill,
+          borderRadius: BorderRadius.circular(InRadii.r1),
+          border: booked ? Border.all(color: tokens.ink4) : null,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (bar != null)
+              notBillable
+                  ? SizedBox(
+                      width: 3,
+                      child: CustomPaint(painter: _DashPainter(bar)),
+                    )
+                  : SizedBox(width: 3, child: ColoredBox(color: bar)),
+            Expanded(
+              child: Padding(
+                padding: EdgeInsetsDirectional.fromSTEB(
+                  bar == null ? 8 : 6,
+                  minutes < 30 ? 1 : 4,
+                  8,
+                  1,
+                ),
+                child: ClipRect(child: content),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ClientProject extends StatelessWidget {
+  const _ClientProject({required this.task, required this.style});
+
+  final Task task;
+  final TextStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasClient = task.clientId.isNotEmpty;
+    final hasProject = task.projectId.isNotEmpty;
+    if (!hasClient && !hasProject) return const SizedBox.shrink();
+    return Row(
+      children: [
+        if (hasClient)
+          Flexible(
+            child: ClientNameLabel(clientId: task.clientId, style: style),
+          ),
+        if (hasClient && hasProject) Text(' · ', style: style),
+        if (hasProject)
+          Flexible(
+            child: ProjectNameLabel(projectId: task.projectId, style: style),
+          ),
+      ],
+    );
+  }
+}
+
+class _BookedTag extends StatelessWidget {
+  const _BookedTag({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      border: Border.all(color: color),
+      borderRadius: BorderRadius.circular(InRadii.r1),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 4),
+      child: Text(
+        context.tr('booked').toUpperCase(),
+        style: TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w600,
+          letterSpacing: 0.4,
+          color: color,
+        ),
+      ),
+    ),
+  );
+}
+
+class _HatchPainter extends CustomPainter {
+  _HatchPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..strokeWidth = 1;
+    canvas.save();
+    canvas.clipRRect(
+      RRect.fromRectAndRadius(
+        Offset.zero & size,
+        const Radius.circular(InRadii.r1),
+      ),
+    );
+    for (var x = -size.height; x < size.width; x += 8) {
+      canvas.drawLine(Offset(x, size.height), Offset(x + size.height, 0), p);
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_HatchPainter old) => old.color != color;
+}
+
+class _DashPainter extends CustomPainter {
+  _DashPainter(this.color);
+
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()..color = color;
+    for (var y = 0.0; y < size.height; y += 6) {
+      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 3), p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashPainter old) => old.color != color;
+}

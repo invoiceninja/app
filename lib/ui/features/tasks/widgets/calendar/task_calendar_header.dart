@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/features/tasks/view_models/calendar_connection_view_model.dart';
 import 'package:admin/ui/features/tasks/view_models/task_calendar_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/calendar_connect_menu.dart';
@@ -29,10 +30,22 @@ import 'package:admin/utils/formatting.dart';
 /// not the window — so it agrees with the AppBar and the filter bar by
 /// construction. See `taskFiltersInline`.
 class TaskCalendarHeader extends StatelessWidget {
-  const TaskCalendarHeader({super.key, required this.wide, this.formatter});
+  const TaskCalendarHeader({
+    super.key,
+    required this.wide,
+    this.formatter,
+    this.onWeek,
+    this.onLogTime,
+  });
 
   final bool wide;
   final Formatter? formatter;
+
+  /// The Month | Week switch; null hides it (a pane too narrow for a week).
+  final ValueChanged<bool>? onWeek;
+
+  /// Log time on the day in view; null hides it.
+  final VoidCallback? onLogTime;
 
   /// Everything in the wide row except the month label: two 48 px chevrons,
   /// the 48 + 4 px events toggle, the 280 px account chip (its 200 px address
@@ -62,6 +75,10 @@ class TaskCalendarHeader extends StatelessWidget {
   /// gate a real layout.
   static const double _monthLabelWidth = 145;
 
+  /// The Month | Week switch, and the Log time button, on the wide row.
+  static const double _switchWidth = 2 * 96 + 6;
+  static const double _logTimeWidth = 120;
+
   @override
   Widget build(BuildContext context) {
     final vm = context.watch<TaskCalendarViewModel>();
@@ -87,9 +104,19 @@ class TaskCalendarHeader extends StatelessWidget {
     // three that have none (a connected account costs a fifth icon button, and
     // 320-360 px minus 48 px of gutters cannot carry five).
     final tag = locale == null || locale.isEmpty ? null : locale;
-    final label = (wide ? DateFormat.yMMMM(tag) : DateFormat.yMMM(tag)).format(
-      DateTime(vm.month.year, vm.month.month),
-    );
+    final week = vm.showsWeek;
+    final last = vm.weekStart.addDays(6);
+    final label = week
+        ? '${DateFormat.MMMd(tag).format(vm.weekStart.toDateTime())} – '
+              '${DateFormat.yMMMd(tag).format(last.toDateTime())}'
+        : (wide ? DateFormat.yMMMM(tag) : DateFormat.yMMM(tag)).format(
+            DateTime(vm.month.year, vm.month.month),
+          );
+    // The Month | Week switch and Log time take room the account chip would
+    // otherwise have: counted in its budget, so the label keeps its width.
+    final extra =
+        (onWeek == null ? 0 : _switchWidth + 8) +
+        (onLogTime == null ? 0 : _logTimeWidth + 8);
 
     return Container(
       decoration: BoxDecoration(
@@ -129,6 +156,7 @@ class TaskCalendarHeader extends StatelessWidget {
               wide &&
               constraints.maxWidth >=
                   _wideChromeWithChip +
+                      extra +
                       MediaQuery.textScalerOf(context).scale(_monthLabelWidth);
           return Row(
             children: [
@@ -180,6 +208,18 @@ class TaskCalendarHeader extends StatelessWidget {
               // trailing space, floating `Today` in from the right gutter.
               CalendarConnectMenu(compact: !inlineAccount),
               const SizedBox(width: 8),
+              if (onWeek != null) ...[
+                InSegmented<bool>(
+                  segmentWidth: 96,
+                  segments: [
+                    InSegment(value: false, label: context.tr('month')),
+                    InSegment(value: true, label: context.tr('week')),
+                  ],
+                  selected: week,
+                  onChanged: onWeek,
+                ),
+                const SizedBox(width: 8),
+              ],
               // Label to icon on narrow — the identical swap `task_daily_header
               // .dart` and `_WeeklyHeader` make for their own Today buttons.
               if (wide)
@@ -196,6 +236,17 @@ class TaskCalendarHeader extends StatelessWidget {
                   icon: const Icon(Icons.today_outlined),
                   onPressed: vm.goToToday,
                 ),
+              if (onLogTime != null) ...[
+                const SizedBox(width: 8),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(64, 40),
+                  ),
+                  onPressed: onLogTime,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(context.tr('log_time')),
+                ),
+              ],
             ],
           );
         },

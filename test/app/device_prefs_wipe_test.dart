@@ -426,6 +426,13 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.devicePrefs.read(DevicePrefKeys.pinnedTimers) == null,
   ),
+  DevicePrefKeys.timeViewLayouts: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.timeViewLayouts,
+      'daily:timeline;calendar:week',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.timeViewLayouts) == null,
+  ),
   // How this device wants budget alerts: nobody's data.
   DevicePrefKeys.budgetAlerts: _Probe(
     (s) => s.devicePrefs.write(

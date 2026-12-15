@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
 import 'package:admin/app/version.dart';
+import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/tasks/time_view_layouts.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/quick_create.dart';
 import 'package:admin/ui/core/widgets/content_panel.dart';
@@ -20,9 +25,13 @@ import 'package:admin/ui/features/tasks/views/task_list_screen.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/calendar_connect_menu.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/task_calendar_grid.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/task_calendar_header.dart';
+import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/task_filter_bar.dart';
 import 'package:admin/ui/features/tasks/widgets/task_filters_sheet.dart';
 import 'package:admin/ui/features/tasks/widgets/tasks_view_toggle.dart';
+import 'package:admin/ui/features/tasks/widgets/quick_log_time_sheet.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_edits.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/week_timeline.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Monthly calendar view for tasks. Mirrors the kanban-screen shape: owns its
@@ -49,6 +58,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
   late final Services _services;
   late String _companyId;
   late TaskCalendarViewModel _vm;
+  late TimelineEdits _edits;
   late final CalendarConnectionViewModel _calVm;
   Formatter? _formatter;
 
@@ -98,6 +108,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
       ),
     );
     _calVm = CalendarConnectionViewModel(repo: _services.calendarConnection);
+    _edits = _timelineEdits();
     _vm.addListener(_onTaskVmChanged);
     _calVm.addListener(_onCalVmChanged);
     _services.auth.session.addListener(_onSessionChanged);
@@ -182,8 +193,49 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
     // Bail if the company switched while we were resolving — otherwise the old
     // company's first-day-of-week lands on the new company's VM.
     if (!mounted || forCompany != _companyId) return;
-    setState(() => _formatter = f);
+    setState(() {
+      _formatter = f;
+      _edits = _timelineEdits();
+    });
     _applyCalendarWeekStart();
+  }
+
+  TimelineEdits _timelineEdits() => TimelineEdits(
+    services: _services,
+    companyId: _companyId,
+    military: _formatter?.settings.enableMilitaryTime ?? false,
+  );
+
+  TimeViewLayouts get _layouts => TimeViewLayouts.parse(
+    _services.devicePrefs.read(DevicePrefKeys.timeViewLayouts),
+  );
+
+  void _setWeek(bool week) => unawaited(
+    _services.devicePrefs.write(
+      DevicePrefKeys.timeViewLayouts,
+      _layouts.withCalendar(week).encode(),
+    ),
+  );
+
+  /// Whether the user may change some task's time — drawing on the week logs
+  /// onto one, or makes one with [_mayCreateTask].
+  bool get _mayEditTask {
+    final me = _services.auth.session.value?.currentCompany;
+    return me?.isAdmin == true ||
+        me?.isOwner == true ||
+        (me?.can('edit_task') ?? false);
+  }
+
+  /// The day Log time opens on: today when it is in view, else the first day
+  /// shown.
+  Date get _logDay {
+    final today = Date.today();
+    if (_vm.showsWeek) {
+      return _vm.weekDays.contains(today) ? today : _vm.weekStart;
+    }
+    return today.year == _vm.month.year && today.month == _vm.month.month
+        ? today
+        : _vm.month;
   }
 
   void _onSessionChanged() {
@@ -213,6 +265,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
           isHosted: _services.auth.session.value?.isHosted ?? false,
         ),
       );
+      _edits = _timelineEdits();
       _builtMayCreateTask = _mayCreateTask;
     });
     old.removeListener(_onTaskVmChanged);
@@ -243,6 +296,13 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
 
   @override
   Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: _services.devicePrefs,
+      builder: (context, _) => _build(context),
+    );
+  }
+
+  Widget _build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         // One gate, all of this screen's consumers of it — the AppBar's
@@ -252,6 +312,14 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
         // disagree in the 600-832 px band; see `taskFiltersInline`. Same shape
         // as `EntityListScreenScaffold`, which reads `wide` here too.
         final wide = Breakpoints.isWide(constraints);
+        // Week needs room for seven columns: a pane narrower keeps the month.
+        final weekRoom = constraints.maxWidth >= kTimelineDefaultWidth;
+        final week = weekRoom && _layouts.showsWeek;
+        if (week != _vm.showsWeek) {
+          SchedulerBinding.instance.addPostFrameCallback((_) {
+            if (mounted) _vm.setShowsWeek(week);
+          });
+        }
         final inline = taskFiltersInline(
           paneWidth: constraints.maxWidth,
           isPhone: Breakpoints.isPhone(context),
@@ -293,7 +361,18 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                   inline: inline,
                   onEditFilters: _openFilters,
                 ),
-                TaskCalendarHeader(formatter: _formatter, wide: wide),
+                TaskCalendarHeader(
+                  formatter: _formatter,
+                  wide: wide,
+                  onWeek: weekRoom ? _setWeek : null,
+                  onLogTime: wide && (_mayCreateTask || _mayEditTask)
+                      ? () => showQuickLogTimeSheet(
+                          context,
+                          companyId: _companyId,
+                          day: _logDay,
+                        )
+                      : null,
+                ),
                 // Clear the `+` above (invoiceninja/app#167) with whatever
                 // height is going spare. Around the grid, because the month
                 // grid never scrolls — its six week rows are `Expanded`, so
@@ -314,32 +393,62 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                 // from height above the floor, then the clearance from what is
                 // left — a landscape phone, already under the floor, gets
                 // neither, exactly as it got no clearance before the panel.
-                Expanded(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) {
-                      final spare =
-                          constraints.maxHeight -
-                          2 -
-                          kTaskCalendarMinGridHeight;
-                      final top = spare
-                          .clamp(0.0, ContentPanel.topOf(context, wide: wide))
-                          .toDouble();
-                      return ContentPanel(
-                        wide: wide,
-                        top: top,
-                        bottom: taskCalendarFabClearance(
-                          availableHeight: constraints.maxHeight - 2 - top,
-                          // The panel's own gap and the safe inset when there
-                          // is no `+` (no `create_task`).
-                          desired: _mayCreateTask
-                              ? fabScrollClearance(context)
-                              : ContentPanel.bottomOf(context, wide: wide),
-                        ),
-                        child: TaskCalendarGrid(formatter: _formatter),
-                      );
-                    },
+                if (_vm.showsWeek)
+                  Expanded(
+                    child: ContentPanel(
+                      wide: wide,
+                      child: WeekTimeline(
+                        companyId: _companyId,
+                        edits: _edits,
+                        mayLog: _mayCreateTask || _mayEditTask,
+                        formatter: _formatter,
+                      ),
+                    ),
+                  )
+                else
+                  Expanded(
+                    child: LayoutBuilder(
+                      builder: (context, constraints) {
+                        final spare =
+                            constraints.maxHeight -
+                            2 -
+                            kTaskCalendarMinGridHeight;
+                        final top = spare
+                            .clamp(0.0, ContentPanel.topOf(context, wide: wide))
+                            .toDouble();
+                        return ContentPanel(
+                          wide: wide,
+                          top: top,
+                          bottom: taskCalendarFabClearance(
+                            availableHeight: constraints.maxHeight - 2 - top,
+                            // The panel's own gap and the safe inset when there
+                            // is no `+` (no `create_task`).
+                            desired: _mayCreateTask
+                                ? fabScrollClearance(context)
+                                : ContentPanel.bottomOf(context, wide: wide),
+                          ),
+                          child: TaskCalendarGrid(
+                            formatter: _formatter,
+                            canMove: (t) =>
+                                !t.isDeleted &&
+                                !t.isInvoiced &&
+                                TaskActions.canEditTask(
+                                  _services.auth.session.value,
+                                  t,
+                                ),
+                            onMoveDay: (task, from, to) => _edits.moveDay(
+                              context,
+                              task,
+                              from: from,
+                              to: to,
+                              dayLabel:
+                                  _formatter?.date(to.toIso()) ?? to.toIso(),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
                   ),
-                ),
               ],
             ),
           ),

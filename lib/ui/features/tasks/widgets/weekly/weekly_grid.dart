@@ -19,6 +19,7 @@ import 'package:admin/ui/core/widgets/status_pill.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/ui/features/tasks/view_models/task_weekly_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_cell_note_popover.dart';
+import 'package:admin/ui/features/tasks/widgets/weekly/weekly_day_drag.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_merge.dart';
 import 'package:admin/ui/features/tasks/widgets/budget_format.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_sheet_actions.dart';
@@ -244,22 +245,34 @@ class WeeklyGrid extends StatelessWidget {
                 width: _kDayCol,
                 child: Padding(
                   padding: const EdgeInsets.all(4),
-                  child: WeeklyDurationCell(
-                    key: ValueKey('${task.id}|${d.toIso()}'),
-                    displayText: weeklyHoursText(
+                  child: WeeklyDayDrag(
+                    vm: vm,
+                    taskId: task.id,
+                    day: d,
+                    label: weeklyHoursText(
                       vm.secondsFor(task.id, d),
                       formatter,
                       hoursMinutes: hoursMinutes,
                     ),
-                    hoursMinutes: hoursMinutes,
-                    readOnly: readOnly,
-                    hasNote:
-                        vm.cellDescription(task.id, d).isNotEmpty ||
-                        !vm.cellBillable(task.id, d),
-                    formatter: formatter,
-                    onDuration: (raw) => vm.editCell(task.id, d, duration: raw),
-                    onNoteTap: () =>
-                        showWeeklyCellNote(context, vm, task.id, d),
+                    builder: (grip) => WeeklyDurationCell(
+                      key: ValueKey('${task.id}|${d.toIso()}'),
+                      grip: grip,
+                      displayText: weeklyHoursText(
+                        vm.secondsFor(task.id, d),
+                        formatter,
+                        hoursMinutes: hoursMinutes,
+                      ),
+                      hoursMinutes: hoursMinutes,
+                      readOnly: readOnly,
+                      hasNote:
+                          vm.cellDescription(task.id, d).isNotEmpty ||
+                          !vm.cellBillable(task.id, d),
+                      formatter: formatter,
+                      onDuration: (raw) =>
+                          vm.editCell(task.id, d, duration: raw),
+                      onNoteTap: () =>
+                          showWeeklyCellNote(context, vm, task.id, d),
+                    ),
                   ),
                 ),
               ),
@@ -553,7 +566,11 @@ class WeeklyDurationCell extends StatefulWidget {
     required this.onNoteTap,
     this.formatter,
     this.hoursMinutes = false,
+    this.grip,
   });
+
+  /// The grip that drags this day's time to another day (`WeeklyDayDrag`).
+  final Widget? grip;
 
   final String displayText;
 
@@ -650,6 +667,11 @@ class _WeeklyDurationCellState extends State<WeeklyDurationCell> {
                 ),
           suffixIconConstraints: const BoxConstraints(
             minWidth: 24,
+            minHeight: 24,
+          ),
+          prefixIcon: widget.grip,
+          prefixIconConstraints: const BoxConstraints(
+            minWidth: 16,
             minHeight: 24,
           ),
         ),

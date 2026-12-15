@@ -1,0 +1,92 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:admin/app/services.dart';
+import 'package:admin/app/shortcut_hint_controller.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/ui/core/utils/platform_modifier.dart';
+import 'package:admin/ui/core/widgets/content_panel.dart';
+import 'package:admin/ui/core/widgets/shortcut_hint_scope.dart';
+import 'package:admin/ui/features/tasks/view_models/task_daily_view_model.dart';
+import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/new_entry_form.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_edits.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
+
+/// The widest the Day view's lane is drawn: the room to its right is where
+/// the New entry form opens, and where automatic timesheets' Activity lane
+/// will go (docs/timeline-lane.md).
+const double kDailyLaneMaxWidth = 760;
+
+/// The Day view as a timeline: the focused day's lane in the white panel.
+class DailyTimeline extends StatelessWidget {
+  const DailyTimeline({
+    super.key,
+    required this.companyId,
+    required this.wide,
+    required this.edits,
+    required this.military,
+    required this.phone,
+    required this.mayLog,
+  });
+
+  /// Whether drawing on the lane opens New entry: the user may create a task
+  /// or change one's time.
+  final bool mayLog;
+
+  final String companyId;
+  final bool wide;
+  final TimelineEdits edits;
+  final bool military;
+
+  /// 56 px an hour on a phone, 48 elsewhere.
+  final bool phone;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<TaskDailyViewModel>();
+    final services = context.read<Services>();
+    bool canEdit(Task t) =>
+        !t.isDeleted && TaskActions.canEditTask(services.auth.session.value, t);
+    return ShortcutHintScope(
+      hints: [
+        ShortcutHint(keys: [platformModifierLabel(), 'Z'], labelKey: 'undo'),
+      ],
+      child: ContentPanel(
+        wide: wide,
+        child: Align(
+          alignment: AlignmentDirectional.topStart,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: kDailyLaneMaxWidth),
+            child: TimelineLane(
+              days: [vm.day],
+              tasks: vm.laneTasks,
+              canEdit: canEdit,
+              military: military,
+              hourHeight: phone ? 56 : 48,
+              onCommit: (block, edit, change) =>
+                  edits.commit(context, block, edit, change),
+              onOpen: (task) => context.go('/tasks/${task.id}/edit'),
+              onUndo: () => unawaited(edits.undoLast(context)),
+              onCreate: !mayLog
+                  ? null
+                  : (day, start, stop, anchor) => showNewEntryForm(
+                      context,
+                      companyId: companyId,
+                      day: day,
+                      startMinute: start,
+                      stopMinute: stop,
+                      anchor: anchor,
+                      edits: edits,
+                      military: military,
+                    ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

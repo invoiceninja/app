@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:drift/drift.dart' show Value, BooleanExpressionOperators;
+import 'package:flutter/foundation.dart' show listEquals;
 
 import 'package:admin/data/db/dao/base_entity_dao.dart';
 import 'package:admin/data/db/app_database.dart';
@@ -13,6 +14,7 @@ import 'package:admin/data/models/api/document_api_model.dart';
 import 'package:admin/data/models/api/task_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/embedded_documents_owner.dart';
@@ -62,6 +64,23 @@ enum TimerReopenResult {
   /// The stopped session is no longer the task's last entry, or isn't there:
   /// changed elsewhere since.
   changedElsewhere,
+}
+
+/// What [TaskRepository.replaceTimeLog] did.
+enum TimeLogReplaceResult {
+  saved,
+
+  /// No such task here, or it is deleted.
+  missing,
+
+  /// Invoiced: its time can't change.
+  refused,
+
+  /// Its log is no longer the one the change was worked out from.
+  changedElsewhere,
+
+  /// The server would refuse the new log (`timeLogProblem`).
+  invalid,
 }
 
 /// What [TaskRepository.cancelStartedTimer] did.
@@ -988,6 +1007,40 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       companyId: companyId,
       task: task.copyWith(timeLog: timeLog, statusId: statusId),
     );
+  }
+
+  /// Save [next] as the task's log, only if its log is still [expected] — the
+  /// one a timeline drag, or its Undo, was worked out from
+  /// (docs/timeline-lane.md). Re-reads the row and changes only the log, and
+  /// the due date when [dueDate] is given ([setDueDate]), so a sync landing
+  /// mid-drag is never written over: the lane redraws from it instead.
+  Future<TimeLogReplaceResult> replaceTimeLog({
+    required String companyId,
+    required String taskId,
+    required List<TimeEntry> expected,
+    required List<TimeEntry> next,
+    bool setDueDate = false,
+    Date? dueDate,
+  }) async {
+    final row = await db.taskDao
+        .watchById(companyId: companyId, id: await resolveId(taskId))
+        .first;
+    if (row == null) return TimeLogReplaceResult.missing;
+    final task = _fromRow(row);
+    if (task.isDeleted) return TimeLogReplaceResult.missing;
+    if (task.isInvoiced) return TimeLogReplaceResult.refused;
+    if (!listEquals(sortTimeLog(task.timeLog), sortTimeLog(expected))) {
+      return TimeLogReplaceResult.changedElsewhere;
+    }
+    if (timeLogProblem(next) != null) return TimeLogReplaceResult.invalid;
+    await save(
+      companyId: companyId,
+      task: task.copyWith(
+        timeLog: next,
+        dueDate: setDueDate ? dueDate : task.dueDate,
+      ),
+    );
+    return TimeLogReplaceResult.saved;
   }
 
   /// Live count of running timers for the company (backs the global pill's

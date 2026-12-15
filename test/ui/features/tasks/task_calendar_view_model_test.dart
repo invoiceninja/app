@@ -119,4 +119,42 @@ void main() {
     vm.setClientFilter('nope');
     expect(vm.tasksByDayFiltered()[Date(2026, 6, 10)], isNull);
   });
+
+  test('Week opens on today\'s week when today is in the month, steps a '
+      'week at a time, and its headings count worked time only', () async {
+    final now = DateTime(2026, 6, 17, 12); // a Wednesday
+    final vm = TaskCalendarViewModel(
+      repo: _FakeRepo([
+        _t('a', log: [_e(DateTime(2026, 6, 16, 9), DateTime(2026, 6, 16, 11))]),
+        // A booking later this week counts for nothing.
+        _t('b', log: [_e(DateTime(2026, 6, 19, 9), DateTime(2026, 6, 19, 12))]),
+      ]),
+      companyId: 'co',
+      firstDayOfWeek: 1,
+      now: () => now,
+    );
+    await Future<void>.delayed(Duration.zero);
+    vm.setShowsWeek(true);
+    expect(vm.showsWeek, isTrue);
+    expect(vm.weekStart, Date(2026, 6, 15));
+    expect(vm.weekDays.last, Date(2026, 6, 21));
+    final load = vm.weekLoad();
+    expect(load[Date(2026, 6, 16)], const Duration(hours: 2));
+    expect(load[Date(2026, 6, 19)], isNull);
+    vm.nextMonth();
+    expect(vm.weekStart, Date(2026, 6, 22));
+    vm.nextMonth();
+    expect(vm.weekStart, Date(2026, 6, 29));
+    expect(vm.month, Date(2026, 6, 1));
+    vm.nextMonth();
+    expect(vm.month, Date(2026, 7, 1), reason: 'the week\'s first day');
+    vm.goToToday();
+    expect(vm.weekStart, Date(2026, 6, 15));
+    // Back to Month keeps the place.
+    vm.nextMonth();
+    vm.nextMonth();
+    vm.nextMonth();
+    vm.setShowsWeek(false);
+    expect(vm.month, Date(2026, 7, 1));
+  });
 }

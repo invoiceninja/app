@@ -93,6 +93,78 @@ void main() {
     );
   });
 
+  test('replaceTimeLog saves only over the log it was worked out from, and '
+      'never on an invoiced task or a log the server would refuse', () async {
+    final repo = makeRepo();
+    final at9 = DateTime.utc(2026, 3, 17, 9);
+    final first = TimeEntry(
+      start: at9,
+      stop: at9.add(const Duration(hours: 1)),
+    );
+    final moved = first.copyWith(
+      start: at9.add(const Duration(hours: 2)),
+      stop: at9.add(const Duration(hours: 3)),
+    );
+    await repo.save(
+      companyId: 'co',
+      task: task(timeLog: [first]).copyWith(id: 'a', description: 'Keep'),
+    );
+    final stale = await repo.replaceTimeLog(
+      companyId: 'co',
+      taskId: 'a',
+      expected: [moved],
+      next: [first],
+    );
+    expect(stale, TimeLogReplaceResult.changedElsewhere);
+    expect(
+      await repo.replaceTimeLog(
+        companyId: 'co',
+        taskId: 'a',
+        expected: [first],
+        next: [first, first],
+      ),
+      TimeLogReplaceResult.invalid,
+    );
+    expect(
+      await repo.replaceTimeLog(
+        companyId: 'co',
+        taskId: 'a',
+        expected: [first],
+        next: [moved],
+        setDueDate: true,
+        dueDate: const Date(2026, 3, 18),
+      ),
+      TimeLogReplaceResult.saved,
+    );
+    final saved = (await repo.getByIds(companyId: 'co', ids: ['a'])).single;
+    expect(saved.timeLog, [moved]);
+    expect(saved.dueDate, const Date(2026, 3, 18));
+    expect(saved.description, 'Keep');
+
+    await repo.save(
+      companyId: 'co',
+      task: task(timeLog: [first], invoiceId: 'inv').copyWith(id: 'b'),
+    );
+    expect(
+      await repo.replaceTimeLog(
+        companyId: 'co',
+        taskId: 'b',
+        expected: [first],
+        next: [moved],
+      ),
+      TimeLogReplaceResult.refused,
+    );
+    expect(
+      await repo.replaceTimeLog(
+        companyId: 'co',
+        taskId: 'nope',
+        expected: const [],
+        next: [moved],
+      ),
+      TimeLogReplaceResult.missing,
+    );
+  });
+
   test('addComment enqueues one add_comment row against the task, with '
       'trimmed notes', () async {
     final repo = makeRepo();

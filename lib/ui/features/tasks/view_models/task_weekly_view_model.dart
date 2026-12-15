@@ -11,10 +11,14 @@ import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
+import 'package:admin/domain/tasks/timeline_lane.dart';
 import 'package:admin/domain/tasks/weekly_copy.dart';
 import 'package:admin/ui/features/tasks/view_models/task_filters_mixin.dart';
 import 'package:admin/ui/features/tasks/widgets/weekly/weekly_merge.dart';
 import 'package:admin/utils/date_ranges.dart';
+
+/// What [TaskWeeklyViewModel.moveDay] did.
+enum WeeklyDayMove { moved, dayHasTime, busy, refused }
 
 /// Drives the weekly timesheet. Cell edits are buffered per task and flushed on
 /// a debounce into a SINGLE `repo.save` (one outbox row), collapsing rapid
@@ -589,6 +593,57 @@ class TaskWeeklyViewModel extends ChangeNotifier with TaskFiltersMixin {
       }
     }
     if (forTask.isEmpty) _pending.remove(taskId);
+  }
+
+  /// Moves — with [copy], copies — [taskId]'s entries that start on [from]
+  /// to [to] at the same times: a filled cell dragged onto an empty day
+  /// (docs/timeline-lane.md). A day that already has time on the task is
+  /// refused, as is a task with a cell still being typed or saved.
+  Future<WeeklyDayMove> moveDay(
+    String taskId,
+    Date from,
+    Date to, {
+    bool copy = false,
+  }) async {
+    final task = _tasksById[taskId];
+    if (task == null || isReadOnly(taskId) || from == to) {
+      return WeeklyDayMove.refused;
+    }
+    if (secondsFor(taskId, to) > 0) return WeeklyDayMove.dayHasTime;
+    if (_flushing.contains(taskId) ||
+        (_pending[taskId] ?? const {}).isNotEmpty) {
+      return WeeklyDayMove.busy;
+    }
+    final edit = moveDayEntries(
+      task.copyWith(timeLog: _logsFor(taskId)),
+      from: from,
+      to: to,
+      copy: copy,
+      now: _now(),
+    );
+    if (edit == null) return WeeklyDayMove.refused;
+    if (edit.problem != null) {
+      _emitProblem(edit.problem!);
+      if (!_disposed) notifyListeners();
+      return WeeklyDayMove.refused;
+    }
+    _optimisticLog[taskId] = edit.log;
+    _flushing.add(taskId);
+    if (!_disposed) notifyListeners();
+    try {
+      await repo.save(
+        companyId: companyId,
+        task: task.copyWith(timeLog: edit.log, dueDate: edit.dueDate),
+      );
+    } catch (_) {
+      _optimisticLog.remove(taskId);
+      _emitError('an_error_occurred');
+      return WeeklyDayMove.refused;
+    } finally {
+      _flushing.remove(taskId);
+      if (!_disposed) notifyListeners();
+    }
+    return WeeklyDayMove.moved;
   }
 
   void _emitError(String key) {

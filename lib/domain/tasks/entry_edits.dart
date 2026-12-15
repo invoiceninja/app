@@ -80,11 +80,13 @@ EntryEdit moveEntriesToDay(List<TimeEntry> log, Set<int> chosen, Date day) =>
           local.hour,
           local.minute,
           local.second,
-        );
+        ).toUtc();
         final stop = e.stop;
+        // Held in UTC, as every entry is: a local instant equals no entry
+        // read from the wire, so a move would compare as a change to itself.
         return e.copyWith(
           start: moved,
-          stop: stop?.add(moved.difference(local)),
+          stop: stop == null ? null : moved.add(stop.difference(start)),
         );
       }),
     );

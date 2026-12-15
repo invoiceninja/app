@@ -492,6 +492,7 @@ Five layouts (list / daily / weekly / calendar / kanban). **`?view=` on the URL 
 - **A budget alert fires only on a crossing a check saw — a budget first seen is recorded quietly — and each threshold once (`BudgetAlertLedger`); what is left shows from the lowest threshold in amber, and a booking never counts as used.** → `docs/budget-alerts.md`
 - **A weekly-sheet copy never writes over a day with time, and a row with no time (added, copied without hours, from a template) is a device preference (`weeklyAddedRows`) that follows a created task's `tmp_` id.** → `docs/tasks-views.md`
 - **A booked block and a finished session are the same four wire slots, so "start the timer" is a decision, not an append.** → `docs/task-scheduling.md`
+- **The timeline lane draws a day in wall-clock minutes, saves every change as one task save over the log it was worked out from (`replaceTimeLog`), and springs back from a drop the server would refuse.** → `docs/timeline-lane.md`
 - **The timer bar and pill open the timer panel, never a task; they and the panel show only your own timers plus any started on this device, and a running clock is the fixed brand blue (`runningOnInverse`), never the accent.** → `docs/mobile-timer-panel.md`
 
 ## Dashboard panels

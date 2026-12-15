@@ -1,0 +1,222 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/app/shortcut_hint_controller.dart';
+import 'package:admin/data/models/api/calendar_connection_api_model.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/ui/core/utils/platform_modifier.dart';
+import 'package:admin/ui/core/widgets/shortcut_hint_scope.dart';
+import 'package:admin/ui/features/tasks/view_models/calendar_connection_view_model.dart';
+import 'package:admin/ui/features/tasks/view_models/task_calendar_view_model.dart';
+import 'package:admin/ui/features/tasks/widgets/calendar/calendar_event_chip.dart';
+import 'package:admin/ui/features/tasks/widgets/calendar/convert_event_to_task_sheet.dart';
+import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/new_entry_form.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_edits.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
+import 'package:admin/utils/formatting.dart';
+
+/// The Calendar's Week: seven days on the timeline lane, two blocks side by
+/// side before "+N", each day headed by its date, its time worked, and an
+/// all-day strip of what is due and the connected calendar's events
+/// (docs/timeline-lane.md).
+class WeekTimeline extends StatelessWidget {
+  const WeekTimeline({
+    super.key,
+    required this.companyId,
+    required this.edits,
+    required this.mayLog,
+    this.formatter,
+  });
+
+  final String companyId;
+  final TimelineEdits edits;
+  final bool mayLog;
+  final Formatter? formatter;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = context.watch<TaskCalendarViewModel>();
+    final calVm = context.watch<CalendarConnectionViewModel>();
+    final services = context.read<Services>();
+    final military = formatter?.settings.enableMilitaryTime ?? false;
+    final load = vm.weekLoad();
+    final tasks = vm.laneTasks;
+    final events = calVm.isConnected && !calVm.hideEvents
+        ? calVm.eventsByDay
+        : const <String, List<CalendarEvent>>{};
+    bool canEdit(Task t) =>
+        !t.isDeleted && TaskActions.canEditTask(services.auth.session.value, t);
+    return ShortcutHintScope(
+      hints: [
+        ShortcutHint(keys: [platformModifierLabel(), 'Z'], labelKey: 'undo'),
+      ],
+      child: TimelineLane(
+        days: vm.weekDays,
+        tasks: tasks,
+        canEdit: canEdit,
+        military: military,
+        maxColumns: 2,
+        dayHeader: (day) => _DayHeading(
+          day: day,
+          worked: load[day] ?? Duration.zero,
+          due: [
+            for (final t in tasks)
+              if (t.dueDate == day) t,
+          ],
+          events: events[day.toIso()] ?? const [],
+          formatter: formatter,
+          onConvert: (event) => showConvertEventSheet(
+            context: context,
+            event: event,
+            companyId: companyId,
+            calendarVm: calVm,
+            formatter: formatter,
+          ),
+        ),
+        onCommit: (block, edit, change) =>
+            edits.commit(context, block, edit, change),
+        onOpen: (task) => context.go('/tasks/${task.id}/edit'),
+        onUndo: () => unawaited(edits.undoLast(context)),
+        onCreate: !mayLog
+            ? null
+            : (day, start, stop, anchor) => showNewEntryForm(
+                context,
+                companyId: companyId,
+                day: day,
+                startMinute: start,
+                stopMinute: stop,
+                anchor: anchor,
+                edits: edits,
+                military: military,
+              ),
+      ),
+    );
+  }
+}
+
+class _DayHeading extends StatelessWidget {
+  const _DayHeading({
+    required this.day,
+    required this.worked,
+    required this.due,
+    required this.events,
+    required this.onConvert,
+    this.formatter,
+  });
+
+  final Date day;
+  final Duration worked;
+  final List<Task> due;
+  final List<CalendarEvent> events;
+  final void Function(CalendarEvent event) onConvert;
+  final Formatter? formatter;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final locale = formatter?.settings.locale;
+    final tag = locale == null || locale.isEmpty ? null : locale;
+    final today = day == Date.today();
+    final weekday = DateFormat.E(tag).format(day.toDateTime());
+    final minutes = worked.inMinutes;
+    return Container(
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 6, 6),
+      decoration: BoxDecoration(
+        border: BorderDirectional(
+          start: BorderSide(color: tokens.border),
+          bottom: BorderSide(color: tokens.border),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Flexible(
+                child: Text(
+                  weekday,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: today ? tokens.accentInk : tokens.ink,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 5),
+                decoration: today
+                    ? BoxDecoration(
+                        color: tokens.accent,
+                        borderRadius: BorderRadius.circular(InRadii.r1),
+                      )
+                    : null,
+                child: Text(
+                  '${day.day}',
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: today ? tokens.onAccent : tokens.ink,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Text(
+            minutes == 0 ? '' : laneDurationLabel(minutes),
+            style: TextStyle(fontSize: 12, color: tokens.ink3),
+          ),
+          for (final t in due.take(2))
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: Tooltip(
+                message: taskPrimaryLabel(t),
+                child: Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 6,
+                    vertical: 2,
+                  ),
+                  decoration: BoxDecoration(
+                    color: tokens.accentSoft,
+                    borderRadius: BorderRadius.circular(InRadii.r1),
+                  ),
+                  child: Text(
+                    taskPrimaryLabel(t),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.accentInk,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          for (final e in events.take(2))
+            Padding(
+              padding: const EdgeInsets.only(top: 3),
+              child: CalendarEventChip(
+                event: e,
+                formatter: formatter,
+                onTap: () => onConvert(e),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}

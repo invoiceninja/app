@@ -100,6 +100,45 @@ void main() {
     await ctrl.close();
   });
 
+  test('a filled day dragged onto an empty one moves its time there at the '
+      'same times; Alt copies; a day with time is refused', () async {
+    final ctrl = StreamController<List<Task>>();
+    final repo = _FakeRepo(ctrl);
+    final vm = _build(repo);
+    ctrl.add([
+      _t(
+        'a',
+        log: [
+          _e(DateTime(2026, 6, 8, 9).toUtc(), DateTime(2026, 6, 8, 11).toUtc()),
+          _e(
+            DateTime(2026, 6, 10, 9).toUtc(),
+            DateTime(2026, 6, 10, 10).toUtc(),
+          ),
+        ],
+      ),
+    ]);
+    await Future<void>.delayed(Duration.zero);
+    final days = vm.weekDays;
+    expect(await vm.moveDay('a', days[0], days[2]), WeeklyDayMove.dayHasTime);
+    expect(repo.savedTasks, isEmpty);
+    expect(await vm.moveDay('a', days[0], days[1]), WeeklyDayMove.moved);
+    final moved = repo.savedTasks.single.timeLog;
+    expect(_secondsOn(moved, days[0]), 0);
+    expect(_secondsOn(moved, days[1]), const Duration(hours: 2).inSeconds);
+    expect(moved.first.start, DateTime(2026, 6, 9, 9).toUtc());
+    // The grid shows the move before Drift echoes it.
+    expect(vm.secondsFor('a', days[1]), const Duration(hours: 2).inSeconds);
+
+    expect(
+      await vm.moveDay('a', days[1], days[3], copy: true),
+      WeeklyDayMove.moved,
+    );
+    final copied = repo.savedTasks.last.timeLog;
+    expect(_secondsOn(copied, days[1]), const Duration(hours: 2).inSeconds);
+    expect(_secondsOn(copied, days[3]), const Duration(hours: 2).inSeconds);
+    await ctrl.close();
+  });
+
   test('multiple edits to one task in the window → exactly ONE save', () async {
     final ctrl = StreamController<List<Task>>();
     final repo = _FakeRepo(ctrl);

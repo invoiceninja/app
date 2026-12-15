@@ -1,0 +1,266 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/domain/tasks/timeline_lane.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
+import 'package:admin/ui/core/widgets/toast_controller.dart' show NotifyAction;
+import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
+import 'package:admin/utils/formatting.dart';
+
+/// The last lane change, to put back.
+class _Undo {
+  const _Undo({
+    required this.taskId,
+    required this.before,
+    required this.beforeDue,
+    required this.after,
+    required this.afterDue,
+  });
+
+  final String taskId;
+  final List<TimeEntry> before;
+  final Date? beforeDue;
+  final List<TimeEntry> after;
+  final Date? afterDue;
+}
+
+/// Saves what the timeline lane changes — each a task save through the
+/// outbox, so it works offline — confirms it with a toast that can undo it,
+/// and keeps the last one for ⌘Z / Ctrl+Z (docs/timeline-lane.md).
+///
+/// Every save and every undo goes through `TaskRepository.replaceTimeLog`,
+/// which writes only over the log the change was worked out from: a sync
+/// that lands mid-drag, or after the change, is never written over.
+class TimelineEdits {
+  TimelineEdits({
+    required this.services,
+    required this.companyId,
+    this.military = false,
+  });
+
+  final Services services;
+  final String companyId;
+  final bool military;
+  _Undo? _last;
+
+  bool get canUndo => _last != null;
+
+  String _range(TimeEntry e) {
+    String clock(DateTime? t) {
+      final l = t?.toLocal();
+      return l == null
+          ? ''
+          : formatTimeOfDay(l.hour, l.minute, military: military);
+    }
+
+    return e.stop == null
+        ? clock(e.start)
+        : '${clock(e.start)} – ${clock(e.stop)}';
+  }
+
+  /// The entry [after] has that [before] doesn't (a move, a resize, a new
+  /// one), or the other way round for a removal.
+  static TimeEntry? _changed(List<TimeEntry> before, List<TimeEntry> after) {
+    for (final e in after) {
+      if (!before.contains(e)) return e;
+    }
+    for (final e in before) {
+      if (!after.contains(e)) return e;
+    }
+    return null;
+  }
+
+  /// Saves a lane change made to [block], after asking first for a removal
+  /// when Confirm actions is on.
+  Future<void> commit(
+    BuildContext context,
+    LaneBlock block,
+    LaneEdit edit,
+    LaneChange change,
+  ) async {
+    final task = block.task;
+    final name = taskPrimaryLabel(task);
+    if (change == LaneChange.remove && services.confirmActions.value) {
+      final ok = await showConfirmActionDialog(
+        context,
+        title: context.tr('timeline_delete_entry'),
+        subject: '$name\n${_range(block.entry)}',
+        destructive: true,
+        confirmLabel: context.tr('delete'),
+      );
+      if (!ok || !context.mounted) return;
+    }
+    final before = laneLog(task);
+    await _save(
+      context,
+      taskId: task.id,
+      before: before,
+      beforeDue: task.dueDate,
+      after: edit.log,
+      afterDue: edit.dueDate,
+      message: (changed) => switch (change) {
+        LaneChange.move => context.tr('timeline_moved', {
+          'task': name,
+          'range': changed == null ? '' : _range(changed),
+        }),
+        LaneChange.resize => context.tr('timeline_resized', {
+          'task': name,
+          'range': changed == null ? '' : _range(changed),
+        }),
+        LaneChange.remove => context.tr('timeline_removed', {'task': name}),
+      },
+    );
+  }
+
+  /// Moves [task]'s entries that start on [from] to [to] at the same times
+  /// (a month chip dropped on another day), a booking's due date with them.
+  /// [dayLabel] names [to] in the toast.
+  Future<void> moveDay(
+    BuildContext context,
+    Task task, {
+    required Date from,
+    required Date to,
+    required String dayLabel,
+  }) async {
+    final edit = moveDayEntries(task, from: from, to: to, now: DateTime.now());
+    if (edit == null) return;
+    if (edit.problem != null) {
+      services.toasts.error(timeLogProblemMessage(context, edit.problem!));
+      return;
+    }
+    final name = taskPrimaryLabel(task);
+    await _save(
+      context,
+      taskId: task.id,
+      before: laneLog(task),
+      beforeDue: task.dueDate,
+      after: edit.log,
+      afterDue: edit.dueDate,
+      message: (_) =>
+          context.tr('timeline_moved_day', {'task': name, 'day': dayLabel}),
+    );
+  }
+
+  /// Saves a new entry's log on an existing task (the New entry form).
+  /// Returns whether it was saved.
+  Future<bool> logOn(
+    BuildContext context, {
+    required String taskId,
+    required String taskName,
+    required List<TimeEntry> before,
+    required Date? due,
+    required LaneEdit edit,
+    required int minutes,
+  }) => _save(
+    context,
+    taskId: taskId,
+    before: before,
+    beforeDue: due,
+    after: edit.log,
+    afterDue: edit.dueDate,
+    message: (_) => context.tr('timeline_logged', {
+      'duration': laneDurationLabel(minutes),
+      'task': taskName,
+    }),
+  );
+
+  Future<bool> _save(
+    BuildContext context, {
+    required String taskId,
+    required List<TimeEntry> before,
+    required Date? beforeDue,
+    required List<TimeEntry> after,
+    required Date? afterDue,
+    required String Function(TimeEntry? changed) message,
+  }) async {
+    final l10n = Localization.of(context);
+    String tr(String key) => l10n?.lookup(key) ?? key;
+    final TimeLogReplaceResult result;
+    try {
+      result = await services.tasks.replaceTimeLog(
+        companyId: companyId,
+        taskId: taskId,
+        expected: before,
+        next: after,
+        setDueDate: afterDue != beforeDue,
+        dueDate: afterDue,
+      );
+    } catch (_) {
+      services.toasts.error(tr('timeline_not_saved'));
+      return false;
+    }
+    if (result != TimeLogReplaceResult.saved) {
+      _report(result, tr);
+      return false;
+    }
+    final undo = _Undo(
+      taskId: taskId,
+      before: before,
+      beforeDue: beforeDue,
+      after: after,
+      afterDue: afterDue,
+    );
+    _last = undo;
+    final text = message(_changed(before, after));
+    services.toasts.success(
+      text,
+      action: NotifyAction(tr('undo'), () {
+        if (identical(_last, undo)) _undo(undo, tr);
+      }),
+    );
+    return true;
+  }
+
+  void _report(TimeLogReplaceResult result, String Function(String) tr) {
+    switch (result) {
+      case TimeLogReplaceResult.changedElsewhere:
+        services.toasts.info(tr('timeline_changed_elsewhere'));
+      case TimeLogReplaceResult.refused:
+        services.toasts.info(tr('timeline_invoiced'));
+      case TimeLogReplaceResult.missing:
+      case TimeLogReplaceResult.invalid:
+        services.toasts.error(tr('timeline_not_saved'));
+      case TimeLogReplaceResult.saved:
+        break;
+    }
+  }
+
+  /// Puts the last change back (⌘Z / Ctrl+Z), only while the task's time is
+  /// still what it made it.
+  Future<void> undoLast(BuildContext context) async {
+    final u = _last;
+    if (u == null) return;
+    final l10n = Localization.of(context);
+    await _undo(u, (key) => l10n?.lookup(key) ?? key);
+  }
+
+  Future<void> _undo(_Undo u, String Function(String) tr) async {
+    _last = null;
+    final TimeLogReplaceResult result;
+    try {
+      result = await services.tasks.replaceTimeLog(
+        companyId: companyId,
+        taskId: u.taskId,
+        expected: u.after,
+        next: u.before,
+        setDueDate: u.beforeDue != u.afterDue,
+        dueDate: u.beforeDue,
+      );
+    } catch (_) {
+      services.toasts.error(tr('timeline_not_saved'));
+      return;
+    }
+    if (result == TimeLogReplaceResult.saved) {
+      services.toasts.info(tr('timeline_undone'));
+    } else {
+      _report(result, tr);
+    }
+  }
+}

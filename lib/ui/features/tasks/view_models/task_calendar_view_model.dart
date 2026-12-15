@@ -11,6 +11,8 @@ import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/task_day_load.dart';
+import 'package:admin/domain/tasks/task_schedule.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/ui/features/tasks/view_models/task_filters_mixin.dart';
 import 'package:admin/utils/date_ranges.dart';
 
@@ -307,9 +309,105 @@ class TaskCalendarViewModel extends ChangeNotifier with TaskFiltersMixin {
     if (!_disposed) notifyListeners();
   }
 
-  void prevMonth() => _setMonth(_addMonths(_month, -1));
-  void nextMonth() => _setMonth(_addMonths(_month, 1));
-  void goToToday() => _setMonth(_firstOfMonthAt(_now()));
+  void prevMonth() => _week
+      ? _setWeekStart(weekStart.addDays(-7))
+      : _setMonth(_addMonths(_month, -1));
+  void nextMonth() => _week
+      ? _setWeekStart(weekStart.addDays(7))
+      : _setMonth(_addMonths(_month, 1));
+  void goToToday() => _week
+      ? _setWeekStart(startOfWeek(_today(), _firstDayOfWeek))
+      : _setMonth(_firstOfMonthAt(_now()));
+
+  // ---- Week (the timeline lane, docs/timeline-lane.md) ----
+
+  bool _week = false;
+  Date? _weekStart;
+
+  /// Whether the calendar shows a week on the timeline lane, not the month.
+  bool get showsWeek => _week;
+
+  Date _today() {
+    final l = _now().toLocal();
+    return Date(l.year, l.month, l.day);
+  }
+
+  /// The first day of the week shown: the week of today when today is in the
+  /// month that was showing, else the month's first week.
+  Date get weekStart =>
+      _weekStart ??
+      startOfWeek(
+        _today().year == _month.year && _today().month == _month.month
+            ? _today()
+            : _month,
+        _firstDayOfWeek,
+      );
+
+  List<Date> get weekDays => [for (var i = 0; i < 7; i++) weekStart.addDays(i)];
+
+  /// Month or Week. Switching keeps the place: Week opens on the month's
+  /// week (today's if it is there), Month on the week's month.
+  void setShowsWeek(bool week) {
+    if (week == _week) return;
+    if (week) {
+      _weekStart = weekStart;
+    } else {
+      _month = Date(weekStart.year, weekStart.month, 1);
+      _weekStart = null;
+    }
+    _week = week;
+    if (!_disposed) notifyListeners();
+    unawaited(_ensureWeekLoaded());
+  }
+
+  void _setWeekStart(Date start) {
+    if (start == _weekStart) return;
+    _weekStart = start;
+    _month = Date(start.year, start.month, 1);
+    if (!_disposed) notifyListeners();
+    unawaited(_ensureWeekLoaded());
+  }
+
+  /// The month windows the week touches: one, or two across a month's end.
+  Future<void> _ensureWeekLoaded() async {
+    await ensureMonthLoaded();
+    final last = weekStart.addDays(6);
+    if (last.month != _month.month && _week && !_disposed) {
+      final (from, to) = _windowFor(Date(last.year, last.month, 1));
+      final key = '${from.toIso()}_${to.toIso()}';
+      if (!_loadedWindows.contains(key) && !_inFlightWindows.containsKey(key)) {
+        final run = _runWindow(key, from, to);
+        _inFlightWindows[key] = run;
+        await run;
+      }
+    }
+  }
+
+  /// Every task the filters let through, for the week's lane.
+  List<Task> get laneTasks =>
+      (filtersActive ? _tasks.where(matchesFilters) : _tasks).toList(
+        growable: false,
+      );
+
+  /// Time worked on each day of the week shown, by each entry's start day
+  /// (bookings left out, the running timer to now), for the column headings.
+  Map<Date, Duration> weekLoad() {
+    final src = filtersActive ? _tasks.where(matchesFilters) : _tasks;
+    final from = weekStart, to = weekStart.addDays(6);
+    final now = _now();
+    final out = <Date, Duration>{};
+    for (final task in src) {
+      for (final e in task.timeLog) {
+        final day = timeEntryLocalDate(e);
+        if (day == null || day.compareTo(from) < 0 || day.compareTo(to) > 0) {
+          continue;
+        }
+        if (isTimeEntryBooking(e, now: now, dueDate: task.dueDate)) continue;
+        out[day] = (out[day] ?? Duration.zero) + e.durationUpTo(now);
+      }
+    }
+    return out;
+  }
 
   void _setMonth(Date next) {
     if (next == _month) return;

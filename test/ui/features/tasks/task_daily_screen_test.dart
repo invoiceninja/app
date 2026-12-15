@@ -12,9 +12,11 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/features/tasks/views/task_daily_screen.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
 
 import '../shell/_shell_test_helpers.dart';
 
@@ -32,6 +34,7 @@ void main() {
     WidgetTester tester, {
     required FakeCompany company,
     required Size window,
+    String? layouts = 'daily:list',
   }) async {
     // `tester.view`, not `setSurfaceSize`: the latter leaves `MediaQuery` at
     // 800x600, and the header's wide / narrow branch is the thing measured.
@@ -42,12 +45,55 @@ void main() {
 
     final fixture = await buildFixture(companies: [company]);
     addTearDown(fixture.dispose);
+    // The list unless a test asks otherwise: these pin the list's empty day.
+    if (layouts != null) {
+      await fixture.services.devicePrefs.write(
+        DevicePrefKeys.timeViewLayouts,
+        layouts,
+      );
+    }
 
     await tester.pumpWidget(
       wrapWithShell(fixture.services, const TaskDailyScreen()),
     );
     await _pumpFrames(tester);
   }
+
+  testWidgets('unset, a wide Day view opens on the timeline and a narrow '
+      'one on the list', (tester) async {
+    await pumpDaily(
+      tester,
+      company: admin,
+      window: const Size(1400, 900),
+      layouts: null,
+    );
+    expect(find.byType(TimelineLane), findsOneWidget);
+    expect(find.byType(EmptyState), findsNothing);
+    await _disposeTree(tester);
+    await pumpDaily(
+      tester,
+      company: admin,
+      window: const Size(400, 800),
+      layouts: null,
+    );
+    expect(find.byType(TimelineLane), findsNothing);
+    expect(find.byType(EmptyState), findsOneWidget);
+    await _disposeTree(tester);
+  });
+
+  testWidgets('a view_task-only user can\'t draw on the timeline', (
+    tester,
+  ) async {
+    await pumpDaily(
+      tester,
+      company: viewOnly,
+      window: const Size(1400, 900),
+      layouts: 'daily:timeline',
+    );
+    final lane = tester.widget<TimelineLane>(find.byType(TimelineLane));
+    expect(lane.onCreate, isNull);
+    await _disposeTree(tester);
+  });
 
   for (final (label, window) in const [
     ('narrow', Size(400, 800)),

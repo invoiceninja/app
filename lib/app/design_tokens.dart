@@ -231,6 +231,15 @@ class InTheme extends ThemeExtension<InTheme> {
       ? const Color(0xFF2F7DC3)
       : const Color(0xFF7AB4E8);
 
+  /// A running timer's block on a surface (the timeline lane): the stock
+  /// brand blue, solid, in both brightnesses, never the user's [accent] — so
+  /// running time is told from worked time (a soft fill) even when the accent
+  /// is blue (docs/timeline-lane.md). [onRunningFill] goes on it.
+  Color get runningFill => const Color(0xFF2F7DC3);
+
+  /// Text and icons on [runningFill].
+  Color get onRunningFill => const Color(0xFFFFFFFF);
+
   /// The unfilled part of the estimate bar on [inverseSurface].
   Color get runningTrackOnInverse =>
       onInverse.withValues(alpha: brightness == Brightness.dark ? 0.14 : 0.18);

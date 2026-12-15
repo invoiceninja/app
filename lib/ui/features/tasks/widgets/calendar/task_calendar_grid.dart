@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/api/calendar_connection_api_model.dart';
+import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/ui/features/tasks/view_models/calendar_connection_view_model.dart';
 import 'package:admin/ui/features/tasks/view_models/task_calendar_view_model.dart';
@@ -41,9 +42,21 @@ double taskCalendarFabClearance({
 /// cells. Tasks are grouped by day once per build; each cell renders its own
 /// chips. The grid fills the available height so the layout never scrolls.
 class TaskCalendarGrid extends StatelessWidget {
-  const TaskCalendarGrid({super.key, this.formatter});
+  const TaskCalendarGrid({
+    super.key,
+    this.formatter,
+    this.onMoveDay,
+    this.canMove,
+  });
 
   final Formatter? formatter;
+
+  /// Moves a task's entries on one day to another — a chip dragged to
+  /// another cell (docs/timeline-lane.md); null leaves chips undraggable.
+  final DayMove? onMoveDay;
+
+  /// Whether the user may move this task's time.
+  final bool Function(Task task)? canMove;
 
   @override
   Widget build(BuildContext context) {
@@ -102,6 +115,8 @@ class TaskCalendarGrid extends StatelessWidget {
                                   day.month == month.month &&
                                   day.year == month.year,
                               isToday: day == today,
+                              onMoveDay: onMoveDay,
+                              canMove: canMove,
                             ),
                           ),
                       ],

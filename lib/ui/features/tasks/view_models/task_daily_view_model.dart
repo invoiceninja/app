@@ -71,6 +71,10 @@ class TaskDailyViewModel extends ChangeNotifier with TaskFiltersMixin {
   Iterable<Task> get _filtered =>
       filtersActive ? _tasks.where(matchesFilters) : _tasks;
 
+  /// Every task the filters let through, for the timeline lane, which finds
+  /// each entry that touches the day itself (one across midnight included).
+  List<Task> get laneTasks => _filtered.toList(growable: false);
+
   /// Time entries on the focused day, each paired with its task, sorted by
   /// start ascending.
   List<({Task task, TimeEntry entry})> get rows =>

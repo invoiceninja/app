@@ -807,6 +807,15 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The Day view's List | Timeline and the Calendar's Month | Week, as
+  /// `TimeViewLayouts` (`daily:timeline;calendar:week`). Unset means each
+  /// view's own default (docs/timeline-lane.md).
+  static const timeViewLayouts = PrefKey<String>(
+    'time_view_layouts',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -892,6 +901,7 @@ abstract final class DevicePrefKeys {
     timerWatchOffers,
     timerWatchResults,
     pinnedTimers,
+    timeViewLayouts,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -923,6 +933,7 @@ abstract final class DevicePrefKeys {
     weeklyAddedRows.name,
     weeklyTemplates.name,
     pinnedTimers.name,
+    timeViewLayouts.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the
