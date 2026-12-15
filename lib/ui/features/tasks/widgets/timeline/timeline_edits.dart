@@ -185,28 +185,62 @@ class TimelineEdits {
       return;
     }
     final l10n = Localization.of(context);
-    String tr(String key) => l10n?.lookup(key) ?? key;
-    var saved = 0;
-    TimeLogReplaceResult? failed;
-    for (final (g, edit) in edits) {
-      final result = await services.tasks.replaceTimeLog(
+    String tr(String key, [Map<String, String>? params]) =>
+        l10n?.lookup(key, params) ?? key;
+    // Every task as stored now, before anything is saved: one invoiced or
+    // changed by a sync meanwhile stops them all, rather than leaving some
+    // changed and some not.
+    for (final (g, _) in edits) {
+      final stored = (await services.tasks.getByIds(
         companyId: companyId,
-        taskId: g.task.id,
-        expected: g.log,
-        next: edit.log,
-      );
-      if (result == TimeLogReplaceResult.saved) {
-        saved++;
-      } else {
-        failed ??= result;
+        ids: [g.task.id],
+      )).firstOrNull;
+      final TimeLogReplaceResult? stop = stored == null || stored.isDeleted
+          ? TimeLogReplaceResult.missing
+          : stored.isInvoiced
+          ? TimeLogReplaceResult.refused
+          : !_sameLog(laneLog(stored), g.log)
+          ? TimeLogReplaceResult.changedElsewhere
+          : null;
+      if (stop != null) {
+        _report(stop, tr);
+        return;
       }
     }
-    _last = null;
-    if (failed != null) {
-      _report(failed, tr);
-    } else if (saved > 0) {
-      services.toasts.success(message);
+    var saved = 0;
+    for (final (g, edit) in edits) {
+      TimeLogReplaceResult result;
+      try {
+        result = await services.tasks.replaceTimeLog(
+          companyId: companyId,
+          taskId: g.task.id,
+          expected: g.log,
+          next: edit.log,
+        );
+      } catch (_) {
+        result = TimeLogReplaceResult.invalid;
+      }
+      if (result == TimeLogReplaceResult.saved) saved++;
     }
+    _last = null;
+    if (saved == edits.length) {
+      services.toasts.success(message);
+    } else {
+      services.toasts.error(
+        tr('entries_changed_partly', {
+          'done': '$saved',
+          'count': '${edits.length}',
+        }),
+      );
+    }
+  }
+
+  static bool _sameLog(List<TimeEntry> a, List<TimeEntry> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
   }
 
   /// Saves [next] as [group]'s task's log, with Undo.

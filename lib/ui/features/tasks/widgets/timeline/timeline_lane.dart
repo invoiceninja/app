@@ -178,8 +178,10 @@ class TimelineLaneState extends State<TimelineLane> {
   /// action bar show.
   String? _selected;
 
-  /// The split line across a block: its key, its day, and where it is.
-  ({String key, Date day, int minute})? _split;
+  /// The split line across a block: its task and entry (by value, so a sync
+  /// that moves the log's indices can't move it onto another entry), its day,
+  /// and where it is.
+  ({String taskId, TimeEntry entry, Date day, int minute})? _split;
 
   bool get _touch => switch (Theme.of(context).platform) {
     TargetPlatform.iOS || TargetPlatform.android => true,
@@ -224,18 +226,21 @@ class TimelineLaneState extends State<TimelineLane> {
     setState(() {
       _selected = null;
       _split = (
-        key: b.key,
+        taskId: b.task.id,
+        entry: b.entry,
         day: day,
         minute: mid.clamp(b.startMinute + 1, b.endMinute - 1),
       );
     });
+    // Esc cancels it.
+    _laneFocus.requestFocus();
   }
 
   LaneBlock? _splitBlock(DateTime now) {
     final split = _split;
     if (split == null) return null;
     for (final b in laneBlocks(widget.tasks, split.day, now: now)) {
-      if (b.key == split.key) return b;
+      if (b.task.id == split.taskId && b.entry == split.entry) return b;
     }
     return null;
   }
@@ -267,6 +272,7 @@ class TimelineLaneState extends State<TimelineLane> {
     if (oldWidget.days.first != widget.days.first) {
       _selected = null;
       _pending = null;
+      _split = null;
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToStart());
     }
   }
@@ -899,6 +905,8 @@ class TimelineLaneState extends State<TimelineLane> {
     final inner = dayWidth - 8;
     final out = <Widget>[];
     final overflowColumns = <int, bool>{};
+    // Each placed block's column width, for the split line over it.
+    final widths = <String, double>{};
     for (final o in layout.overflow) {
       overflowColumns[o.startMinute] = true;
     }
@@ -912,6 +920,7 @@ class TimelineLaneState extends State<TimelineLane> {
       );
       final usable = squeezed ? inner - overflowWidth - 4 : inner;
       final w = usable / p.columns;
+      widths[b.key] = w;
       final top = _y(b.startMinute);
       final h = math.max(_y(b.endMinute) - top, _y(_minDrawn) - 2);
       final dragging = _drag?.block?.key == b.key;
@@ -942,9 +951,9 @@ class TimelineLaneState extends State<TimelineLane> {
     final split = _split;
     if (split != null && split.day == day) {
       for (final p in layout.placed) {
-        if (p.block.key != split.key) continue;
         final b = p.block;
-        final w = inner / p.columns;
+        if (b.task.id != split.taskId || b.entry != split.entry) continue;
+        final w = widths[b.key] ?? inner / p.columns;
         out.add(
           PositionedDirectional(
             start: left + p.column * w,
@@ -962,7 +971,12 @@ class TimelineLaneState extends State<TimelineLane> {
                   step: _step,
                 ).clamp(b.startMinute + 1, b.endMinute - 1);
                 setState(
-                  () => _split = (key: split.key, day: split.day, minute: m),
+                  () => _split = (
+                    taskId: split.taskId,
+                    entry: split.entry,
+                    day: split.day,
+                    minute: m,
+                  ),
                 );
               },
             ),
@@ -1598,12 +1612,16 @@ class _BlockViewState extends State<_BlockView> {
         lane.widget.onOpen(b.task);
       },
       onPanStart: canMove
-          ? (d) => lane._startBlockDrag(
-              b,
-              _Mode.move,
-              d.globalPosition,
-              widget.day,
-            )
+          ? (d) {
+              // A Shift / Cmd / Ctrl click chooses: a wobble mustn't move it.
+              final hw = HardwareKeyboard.instance;
+              if (hw.isShiftPressed ||
+                  hw.isMetaPressed ||
+                  hw.isControlPressed) {
+                return;
+              }
+              lane._startBlockDrag(b, _Mode.move, d.globalPosition, widget.day);
+            }
           : null,
       onPanUpdate: canMove ? (d) => lane._updateDrag(d.globalPosition) : null,
       onPanEnd: canMove ? (_) => unawaited(lane._endDrag()) : null,

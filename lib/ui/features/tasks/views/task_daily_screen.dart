@@ -238,7 +238,14 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                         );
                       }
                     }
-                    if (_selection.isNotEmpty) {
+                    // An entry changed or gone since it was chosen drops out.
+                    if (_selection.isNotEmpty &&
+                        _selection.groups(_vm.laneTasks).isEmpty) {
+                      WidgetsBinding.instance.addPostFrameCallback(
+                        (_) => _selection.retainOnly(_vm.laneTasks),
+                      );
+                    }
+                    if (_selection.groups(_vm.laneTasks).isNotEmpty) {
                       return DaySelectionBar(
                         selection: _selection,
                         tasks: _vm.laneTasks,

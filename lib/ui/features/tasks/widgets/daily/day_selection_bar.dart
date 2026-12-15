@@ -70,8 +70,11 @@ class DaySelectionBar extends StatelessWidget {
 
     Future<void> run(EntryOp? op) async {
       if (op == null || !context.mounted) return;
-      await edits.applyToGroups(context, groups, op);
-      selection.clear();
+      try {
+        await edits.applyToGroups(context, groups, op);
+      } finally {
+        selection.clear();
+      }
     }
 
     Future<void> merge() async {
@@ -95,7 +98,9 @@ class DaySelectionBar extends StatelessWidget {
     Future<void> split() async {
       final g = one!;
       final entry = single!;
-      if (onSplit != null) {
+      // The timeline's line where it can be drawn: within one day, and
+      // long enough to have a middle. Otherwise the dialog.
+      if (onSplit != null && splitLineFits(entry)) {
         selection.clear();
         onSplit!(g.task, entry);
         return;
@@ -115,6 +120,8 @@ class DaySelectionBar extends StatelessWidget {
       );
       selection.clear();
     }
+
+    final movable = groups.any((g) => g.chosen.any((i) => !g.log[i].isRunning));
 
     Future<void> move() async {
       final services = context.read<Services>();
@@ -153,7 +160,12 @@ class DaySelectionBar extends StatelessWidget {
         ),
         null,
       ),
-      ('move_to_task', Icons.drive_file_move_outline, move, null),
+      (
+        'move_to_task',
+        Icons.drive_file_move_outline,
+        movable ? move : null,
+        movable ? null : 'entries_move_running',
+      ),
       (
         'entries_merge',
         Icons.call_merge,
@@ -305,4 +317,16 @@ class _MenuRow extends StatelessWidget {
       Text(label),
     ],
   );
+}
+
+/// Whether the timeline can draw a split line across [entry]: one finished
+/// entry within one local day, at least two minutes long.
+bool splitLineFits(TimeEntry entry) {
+  final start = entry.start?.toLocal(), stop = entry.stop?.toLocal();
+  if (start == null || stop == null) return false;
+  if (stop.difference(start).inMinutes < 2) return false;
+  final end = stop.subtract(const Duration(microseconds: 1));
+  return start.year == end.year &&
+      start.month == end.month &&
+      start.day == end.day;
 }

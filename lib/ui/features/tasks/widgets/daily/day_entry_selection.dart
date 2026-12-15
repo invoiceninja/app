@@ -33,6 +33,18 @@ class DayEntrySelection extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Drops what [tasks] no longer hold: an entry changed or gone since it was
+  /// chosen (stopped, dragged, synced) must not keep an empty bar up.
+  void retainOnly(Iterable<Task> tasks) {
+    final live = <ChosenEntry>{
+      for (final g in groups(tasks))
+        for (final i in g.chosen) (taskId: g.task.id, entry: g.log[i]),
+    };
+    final before = _chosen.length;
+    _chosen.retainAll(live);
+    if (_chosen.length != before) notifyListeners();
+  }
+
   void clear() {
     if (_chosen.isEmpty) return;
     _chosen.clear();

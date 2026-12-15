@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/domain/tasks/task_merge.dart';
 import 'package:admin/domain/tasks/task_merger.dart';
+import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
@@ -826,6 +827,12 @@ class TaskActions {
         initialEntries: entries,
       );
     }
+    // Not a task still waiting for its create: Move time reads it from the
+    // server.
+    if (sources.keys.any((t) => t.id.startsWith('tmp_'))) {
+      Notify.info(context, context.tr('sync_first_generic'));
+      return;
+    }
     final fromIds = {for (final t in sources.keys) t.id};
     final toId = await showDialog<String>(
       context: context,
@@ -847,7 +854,24 @@ class TaskActions {
       ),
     );
     if (toId == null || !context.mounted) return;
+    final target = await services.tasks
+        .watch(companyId: companyId, id: toId)
+        .first;
+    if (!context.mounted || target == null) return;
+    // Time going to another client is billed to them: say so first, as the
+    // Move time dialog does.
+    if (target.clientId.isNotEmpty &&
+        sources.keys.any((t) => t.clientId != target.clientId)) {
+      final ok = await showConfirmActionDialog(
+        context,
+        title: context.tr('move_time'),
+        message: context.tr('move_time_client_changes_some'),
+        confirmLabel: context.tr('move_time'),
+      );
+      if (!ok || !context.mounted) return;
+    }
     final merger = _merger(services, companyId);
+    var moved = 0;
     String? problem;
     var queued = false;
     for (final MapEntry(key: from, value: entries) in sources.entries) {
@@ -857,16 +881,29 @@ class TaskActions {
         toId: toId,
         entries: entries,
       );
-      if (result == null) continue;
+      if (result == null) {
+        moved++;
+        continue;
+      }
       if (kTaskMergeQueued.contains(result)) {
         queued = true;
+        moved++;
       } else {
         problem ??= result;
       }
     }
     if (!context.mounted) return;
     if (problem != null) {
-      Notify.error(context, context.tr(problem));
+      Notify.error(
+        context,
+        context.tr(problem),
+        detail: moved == 0
+            ? null
+            : context.tr('entries_moved_partly', {
+                'done': '$moved',
+                'count': '${sources.length}',
+              }),
+      );
     } else {
       Notify.success(
         context,
