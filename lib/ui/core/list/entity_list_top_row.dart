@@ -123,7 +123,11 @@ class EntityListTopRow<T> extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (newRoute != null && newLabelKey != null) ...[
-          HeaderRowSlot(child: _newButton(context, newRoute, newLabelKey)),
+          HeaderRowSlot(
+            // A stable key the user guide's screenshots ring (`GuideKeys`).
+            key: const ValueKey('guide.new_record'),
+            child: _newButton(context, newRoute, newLabelKey),
+          ),
           const SizedBox(width: 16),
         ],
         // The token field carries every filter dimension. It fills the row

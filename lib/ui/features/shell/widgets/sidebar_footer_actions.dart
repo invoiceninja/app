@@ -121,6 +121,8 @@ class SidebarFooterActions extends StatelessWidget {
         onTap: () => _openExternal(context, kSupportForumUrl),
       ),
       _FooterAction(
+        // A stable key the user guide's screenshots ring (`GuideKeys`).
+        key: const ValueKey('guide.sidebar.user_guide'),
         icon: Icons.help_outline,
         tooltipKey: 'user_guide',
         touch: touch,
@@ -329,6 +331,7 @@ Future<void> _openExternal(BuildContext context, String url) async {
 
 class _FooterAction extends StatelessWidget {
   const _FooterAction({
+    super.key,
     required this.icon,
     required this.tooltipKey,
     required this.onTap,

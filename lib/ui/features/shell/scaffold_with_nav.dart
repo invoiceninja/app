@@ -888,12 +888,17 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                       valueListenable: services.tasksView,
                                       // Leaves out the task whose edit
                                       // screen is open (invoiceninja/app#204).
-                                      child: RunningTimerPill(
-                                        hiddenTaskId: taskIdBeingEdited(
-                                          routerUriOf(context),
+                                      child: KeyedSubtree(
+                                        // A stable key the user guide's
+                                        // screenshots ring (`GuideKeys`).
+                                        key: const ValueKey('guide.timer_bar'),
+                                        child: RunningTimerPill(
+                                          hiddenTaskId: taskIdBeingEdited(
+                                            routerUriOf(context),
+                                          ),
+                                          // The one the shell places it by.
+                                          atStart: _timerPillAtStart,
                                         ),
-                                        // The one the shell places it by.
-                                        atStart: _timerPillAtStart,
                                       ),
                                       builder: (context, remembered, pill) {
                                         final alwaysHasFab =

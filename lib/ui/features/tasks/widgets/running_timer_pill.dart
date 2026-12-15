@@ -1100,7 +1100,12 @@ class RunningTimerDockLayout extends StatelessWidget {
             child: child,
           ),
         ),
-        if (docked) _DockBar(surface: s, toasts: toasts, onHold: onHold),
+        if (docked)
+          // A stable key the user guide's screenshots ring (`GuideKeys`).
+          KeyedSubtree(
+            key: const ValueKey('guide.timer_bar'),
+            child: _DockBar(surface: s, toasts: toasts, onHold: onHold),
+          ),
       ],
     );
   }

@@ -62,6 +62,8 @@ import 'package:admin/app/deep_link_router.dart';
 import 'package:admin/app/diagnostics_log.dart';
 import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/data/services/guide_shot_connectivity.dart';
+import 'package:admin/app/guide_shot_flags.dart';
 import 'package:admin/app/docs_links.dart';
 import 'package:admin/data/services/help/help_guide_client.dart';
 import 'package:admin/data/repositories/help_bundle_store.dart';
@@ -2760,7 +2762,16 @@ class Services implements SidebarBadgeContext {
     auth.onApplyStatic = statics.applyStatic;
     // Auto-drain on connectivity transitions to online — the offline edits
     // that piled up will all flush as soon as the radio comes back.
-    final connectivity = connectivityWatcher ?? ConnectivityWatcher.live();
+    final connectivity =
+        connectivityWatcher ??
+        // A demo build can be held offline for the user guide's screenshots
+        // (`GuideShotFlags`, constant-false in every other build).
+        (GuideShotFlags.enabled
+            ? GuideShotConnectivity(
+                ConnectivityWatcher.live(),
+                GuideShotFlags.stayOffline,
+              )
+            : ConnectivityWatcher.live());
     // Web only: that is the one place `ApiClient` reads the answer (its body
     // probe is blind there — see `offlineMeansUnsent`). Natively the probe
     // cost every drained row a platform call, up to 5 s each when the D-Bus

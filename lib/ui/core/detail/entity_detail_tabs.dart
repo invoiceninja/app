@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/app/guide_shot_flags.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/detail_tab_navigator.dart';
 import 'package:admin/ui/core/detail/help_tab_tracker.dart';
@@ -265,7 +266,34 @@ class _EntityDetailTabsState extends State<EntityDetailTabs>
     _activated.add(_controller.index);
     widget.selectTab?.addListener(_onSelectRequested);
     // A restored tab is the help topic's from the first frame.
-    WidgetsBinding.instance.addPostFrameCallback((_) => _reportHelpTab());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _openDemoTab();
+      _reportHelpTab();
+    });
+    // The user guide's screenshot tool asks for a tab (demo builds only;
+    // `GuideShotFlags.enabled` is constant-false everywhere else).
+    if (GuideShotFlags.enabled) {
+      GuideShotFlags.requestedTab.addListener(_onDemoTabRequested);
+    }
+  }
+
+  /// A demo build's `?tab=<id>` on the record's URL opens that tab, so the
+  /// guide can shoot it.
+  void _openDemoTab() {
+    if (!GuideShotFlags.enabled || !mounted) return;
+    if (GoRouter.maybeOf(context) == null) return;
+    final id = GuideShotFlags.tabFromQuery(routerUriForEvent(context));
+    if (id != null) _selectById(id);
+  }
+
+  void _onDemoTabRequested() {
+    final request = GuideShotFlags.requestedTab.value;
+    if (request != null && mounted) _selectById(request.id);
+  }
+
+  void _selectById(String id) {
+    final index = widget.tabs.indexWhere((t) => t.id == id);
+    if (index >= 0 && index != _controller.index) _controller.index = index;
   }
 
   /// The location this strip last reported its tab for.
@@ -353,6 +381,9 @@ class _EntityDetailTabsState extends State<EntityDetailTabs>
 
   @override
   void dispose() {
+    if (GuideShotFlags.enabled) {
+      GuideShotFlags.requestedTab.removeListener(_onDemoTabRequested);
+    }
     if (_helpLocation case final location?) {
       HelpTabTracker.instance.forget(location, owner: this);
     }

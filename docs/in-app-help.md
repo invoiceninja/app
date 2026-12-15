@@ -174,3 +174,29 @@ fetched and last checked. `HelpBundleStore` (`lib/data/repositories/help_bundle_
 
 It is classified `cache` in `kTableRetention`: the guide can always send it again.
 
+## The screenshot hooks exist in the demo build only
+
+`GuideShotFlags.enabled` (`lib/app/guide_shot_flags.dart`) is `Env.isDemoBuild ||
+(kDebugMode && _debugEnabled)`: constant-false in every store and release build, so everything it
+guards compiles out; a debug test run may switch it on to test the hooks themselves. What it guards:
+
+- `?tab=<EntityDetailTab.id>` on a record route opens that tab, and `GuideShotFlags.requestTab`
+  moves the strip on screen;
+- `GuideShotHooks.openDialog(context, '@name')` opens a dialog by the guide's name — the app-wide
+  ones built in (Welcome, command palette, help, What's new, Contact Us, About, comments inbox,
+  Keyboard Shortcuts, Health Check, timer panel, Add comment, Increase prices); a record-bound one
+  (Send email, Mileage, the time fixes, Run template, Bulk update, the merges, weekly templates)
+  is opened once its screen registers an opener with `GuideShotHooks.register`;
+- `GuideShotHooks.install` registers the VM-service extensions the iOS Simulator tool drives
+  (`ext.guideShots.go`, `selectTab`, `setScheme`, `settle`, `countText`, `openDialog`, `rectOf`,
+  `stayOffline`, `discardOutbox`) — called from `main.dart` inside `if (GuideShotFlags.enabled)`;
+- `GuideShotFlags.stayOffline` holds the app offline through `GuideShotConnectivity`, which only a
+  demo build's `Services` constructs;
+- `GuideShotHooks.discardOutbox` discards the active company's pending changes through the sync
+  engine, as a user's Discard does;
+- `GuideKeys` are the stable keys on the controls the guide rings (the **?**, the running-timer
+  bar, a list's New button, the sidebar's User Guide), and `rectOf(key)` finds one.
+
+`test/ui/features/help/guide_shot_hooks_test.dart` proves each one inert outside a demo build, and
+checks the guard in the source. The tool itself (`tools/guide_shots`, `guide_shots_main.dart`)
+stays out of this repo until Hillel approves it.

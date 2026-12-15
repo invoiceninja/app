@@ -21,6 +21,8 @@ import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/help_panel_controller.dart';
 import 'package:admin/app/docs_links.dart';
+import 'package:admin/ui/features/help/guide_shot_hooks.dart';
+import 'package:admin/app/guide_shot_flags.dart';
 import 'package:admin/ui/features/help/help_shortcut_host.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
 import 'package:admin/data/services/barcode_scanner.dart';
@@ -1069,6 +1071,16 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     _navPersister;
     _navHistory;
     _routeBreadcrumbs;
+    // The user guide's screenshot bridge — demo builds only
+    // (`GuideShotFlags.enabled` is constant-false in every other build, so
+    // this compiles out of them; docs/in-app-help.md).
+    if (GuideShotFlags.enabled) {
+      GuideShotHooks.install(
+        router: _router,
+        services: widget.services,
+        contextOf: () => _router.routerDelegate.navigatorKey.currentContext,
+      );
+    }
     // The guide's offline copy is re-checked at most daily from start-up,
     // once one is stored (the first comes with the help panel's first open).
     if (isNewGuideOn) {

@@ -647,6 +647,7 @@ When the user asks for "release notes" (or "releasenotes"), follow `docs/release
 - **A link into the guide names a topic, behind the switch, and carries only the look — app, palette, accent, host, `src=app`; today's pages stay the default until Hillel switches.** → `docs/in-app-help.md`
 - **The help panel shares the end-edge dock with the AI assistant, one panel at a time, and every entry point (the ?, F1, the palette, the sidebar, the Mac's Help menu) goes through `openHelp`.** → `docs/in-app-help.md`
 - **The offline copy is a cache table, downloaded on first open and checked at most daily.** → `docs/in-app-help.md`
+- **The screenshot hooks exist in the demo build only — each behind `GuideShotFlags.enabled`, constant-false in every store and release build.** → `docs/in-app-help.md`
 
 ## Reference points
 
