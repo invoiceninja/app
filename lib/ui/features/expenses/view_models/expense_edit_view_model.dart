@@ -6,9 +6,11 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, VoidCallback, compute, defaultTargetPlatform, kIsWeb;
 
+import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/transaction_rule.dart';
+import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
@@ -1577,6 +1579,32 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   void setClientId(String v) {
     updateDraft(draft.copyWith(clientId: v));
     unawaited(_followClientBillable());
+  }
+
+  /// The client picked for the expense, from its Client field or the Mileage
+  /// dialog's Trip to client: one path, so both seed the same. Mirroring
+  /// admin-portal, the invoice currency follows the client's currency when
+  /// the form hasn't picked one yet (the expense is invoiced to the client in
+  /// their currency), with the exchange rate from the expense's currency to
+  /// it, so the converted amount is right at once. The rate is left as it is
+  /// when it can't be resolved.
+  void selectClient(
+    Client? client, {
+    required Map<String, Currency> currencies,
+  }) {
+    setClientId(client?.id ?? '');
+    if (client == null ||
+        client.currencyId.isEmpty ||
+        draft.invoiceCurrencyId.isNotEmpty) {
+      return;
+    }
+    setInvoiceCurrencyId(client.currencyId);
+    final rate = crossCurrencyRate(
+      currencies,
+      fromExpenseCurrencyId: draft.currencyId,
+      toInvoiceCurrencyId: client.currencyId,
+    );
+    if (rate != null) setExchangeRate(rate.toString());
   }
 
   void setProjectId(String v) => updateDraft(draft.copyWith(projectId: v));

@@ -46,6 +46,7 @@ class MileageVehicle {
     required this.unit,
     this.presetId,
     this.rate,
+    this.currencyId,
     this.startAddress,
     Map<String, Object?> extra = const {},
   }) : _extra = extra;
@@ -57,6 +58,7 @@ class MileageVehicle {
     required MileageUnit unit,
     MileageRatePreset? preset,
     Decimal? rate,
+    String? currencyId,
     String? startAddress,
   }) => MileageVehicle(
     id: const Uuid().v4(),
@@ -64,6 +66,7 @@ class MileageVehicle {
     unit: preset?.unit ?? unit,
     presetId: preset?.id,
     rate: preset?.rate ?? rate,
+    currencyId: preset?.currencyId ?? currencyId,
     startAddress: cappedAddress(startAddress),
   );
 
@@ -124,6 +127,7 @@ class MileageVehicle {
       unit: unit,
       presetId: presetId,
       rate: rate,
+      currencyId: currencyIdFrom(raw['currency_id']),
       startAddress: cappedAddress(raw['start_address']),
       extra: {
         for (final MapEntry(:key, :value) in raw.entries)
@@ -139,7 +143,14 @@ class MileageVehicle {
     'preset_id',
     'rate',
     'start_address',
+    'currency_id',
   };
+
+  /// A stored currency id ('1', '9'), or null for none or junk.
+  static String? currencyIdFrom(Object? raw) {
+    final id = raw is num ? '${raw.toInt()}' : raw;
+    return id is String && RegExp(r'^[0-9]{1,6}$').hasMatch(id) ? id : null;
+  }
 
   final String id;
   final String name;
@@ -156,6 +167,10 @@ class MileageVehicle {
   /// or with one this build doesn't know.
   final Decimal? rate;
 
+  /// The currency of the vehicle's own [rate]: the company's when it was
+  /// typed (null in a store from before currencies, read as the company's).
+  final String? currencyId;
+
   /// Where this vehicle's trips start (a home address); null when they start
   /// where every vehicle's do ([MileageDefaults.startAddress]).
   final String? startAddress;
@@ -169,6 +184,11 @@ class MileageVehicle {
 
   MileageUnit get effectiveUnit => preset?.unit ?? unit;
 
+  /// The currency [effectiveRate] is in: a preset's own, else the one the
+  /// vehicle's rate was entered in, else [companyCurrencyId].
+  String rateCurrencyId(String companyCurrencyId) =>
+      preset?.currencyId ?? currencyId ?? companyCurrencyId;
+
   /// The vehicle charging [preset]'s rate, or its own (null) from now on.
   MileageVehicle withPreset(MileageRatePreset? preset) => MileageVehicle(
     id: id,
@@ -176,16 +196,23 @@ class MileageVehicle {
     unit: preset?.unit ?? unit,
     presetId: preset?.id,
     rate: preset?.rate ?? rate,
+    currencyId: preset?.currencyId ?? currencyId,
     startAddress: startAddress,
     extra: _extra,
   );
 
-  /// The vehicle charging its own [rate] per [unit], with no preset.
-  MileageVehicle withRate(Decimal rate, {MileageUnit? unit}) => MileageVehicle(
+  /// The vehicle charging its own [rate] per [unit] in [currencyId], with no
+  /// preset.
+  MileageVehicle withRate(
+    Decimal rate, {
+    MileageUnit? unit,
+    String? currencyId,
+  }) => MileageVehicle(
     id: id,
     name: name,
     unit: unit ?? this.unit,
     rate: rate,
+    currencyId: currencyId ?? this.currencyId,
     startAddress: startAddress,
     extra: _extra,
   );
@@ -196,6 +223,7 @@ class MileageVehicle {
     unit: unit,
     presetId: presetId,
     rate: rate,
+    currencyId: currencyId,
     startAddress: startAddress,
     extra: _extra,
   );
@@ -208,6 +236,7 @@ class MileageVehicle {
     unit: unit,
     presetId: presetId,
     rate: rate,
+    currencyId: currencyId,
     startAddress: cappedAddress(address),
     extra: _extra,
   );
@@ -219,6 +248,7 @@ class MileageVehicle {
     'unit': unit.id,
     'preset_id': ?presetId,
     'rate': ?rate?.toString(),
+    'currency_id': ?currencyId,
     'start_address': ?startAddress,
   };
 
@@ -230,11 +260,13 @@ class MileageVehicle {
       other.unit == unit &&
       other.presetId == presetId &&
       other.rate == rate &&
+      other.currencyId == currencyId &&
       other.startAddress == startAddress &&
       const DeepCollectionEquality().equals(other._extra, _extra);
 
   @override
-  int get hashCode => Object.hash(id, name, unit, presetId, rate, startAddress);
+  int get hashCode =>
+      Object.hash(id, name, unit, presetId, rate, currencyId, startAddress);
 
   @override
   String toString() => 'MileageVehicle($id, $name)';
@@ -249,6 +281,7 @@ class MileageDefaults {
   const MileageDefaults({
     this.rate,
     this.unit,
+    this.currencyId,
     this.vehicles = const [],
     this.defaultVehicleId,
     this.startAddress,
@@ -272,6 +305,7 @@ class MileageDefaults {
     return MileageDefaults(
       rate: rate != null && rate > Decimal.zero ? rate : null,
       unit: MileageUnit.byId(raw['unit']),
+      currencyId: MileageVehicle.currencyIdFrom(raw['currency_id']),
       vehicles: _vehiclesFrom(raw['vehicles']),
       defaultVehicleId: defaultId is String && defaultId.isNotEmpty
           ? defaultId
@@ -311,6 +345,10 @@ class MileageDefaults {
   final Decimal? rate;
   final MileageUnit? unit;
 
+  /// The currency [rate] was charged in; null in a store from before
+  /// currencies, read as the company's.
+  final String? currencyId;
+
   /// By name (case folded), then id.
   final List<MileageVehicle> vehicles;
 
@@ -340,12 +378,14 @@ class MileageDefaults {
     return MileageDefaults(
       rate: rate,
       unit: this.unit,
+      currencyId: currencyId,
       vehicles: [
         MileageVehicle(
           id: rememberedVehicleId,
           name: MileageVehicle.cappedName(name),
           unit: this.unit ?? unit,
           rate: rate,
+          currencyId: currencyId,
         ),
       ],
       defaultVehicleId: defaultVehicleId,
@@ -380,6 +420,7 @@ class MileageDefaults {
   Map<String, Object?> toPatch() => {
     '$settingsKey.rate': rate?.toString(),
     '$settingsKey.unit': unit?.id,
+    '$settingsKey.currency_id': currencyId,
   };
 
   /// Adds [vehicle], or replaces the one with its id, leaving the others.
@@ -397,6 +438,7 @@ class MileageDefaults {
     if (id == rememberedVehicleId || vehicles.every((v) => v.id == id)) ...{
       '$settingsKey.rate': null,
       '$settingsKey.unit': null,
+      '$settingsKey.currency_id': null,
     },
   };
 
@@ -478,4 +520,26 @@ String notesWithMileage(String notes, String note, {String? previous}) {
   }
   final kept = notes.trimRight();
   return kept.isEmpty ? note : '$kept\n$note';
+}
+
+/// Metres in one [MileageUnit].
+double _metresPer(MileageUnit unit) => switch (unit) {
+  MileageUnit.km => 1000,
+  MileageUnit.mile => 1609.344,
+};
+
+/// [rate] per [from] as a rate per [to], to four places: 0.725 a mile is
+/// 0.4505 a kilometre.
+Decimal mileageRateIn(Decimal rate, MileageUnit from, MileageUnit to) {
+  if (from == to) return rate;
+  final factor = Decimal.parse('${_metresPer(to) / _metresPer(from)}');
+  return (rate * factor).round(scale: 4);
+}
+
+/// [distance] in [from] as a distance in [to], to a tenth: 42 miles is
+/// 67.6 kilometres.
+Decimal mileageDistanceIn(Decimal distance, MileageUnit from, MileageUnit to) {
+  if (from == to) return distance;
+  final factor = Decimal.parse('${_metresPer(from) / _metresPer(to)}');
+  return (distance * factor).round(scale: 1);
 }

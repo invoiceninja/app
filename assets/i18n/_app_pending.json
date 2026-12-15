@@ -4032,5 +4032,7 @@
   "mileage_other_countries": "Other countries",
   "mileage_custom_rate": "Custom rate",
   "mileage_custom_rate_help": "The rate you type, for this vehicle",
-  "mileage_rates_disclaimer": "Rates are what each tax authority published; check them against your own situation. A rate you type always wins."
+  "mileage_rates_disclaimer": "Rates are what each tax authority published; check them against your own situation. A rate you type always wins.",
+  "rate_converted_from": "Converted from :rate",
+  "rate_no_exchange_rate": "No exchange rate for this rate's currency: type the rate in :currency."
 }

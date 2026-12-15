@@ -98,6 +98,41 @@ you apply" line says so first); a trip that charged the vehicle as stored writes
 it. The rate and unit last used (`flutter_mileage.rate` / `unit`) are still written on every
 Apply, for builds from before vehicles.
 
+## A rate carries its currency, and a trip charges it in the expense's, converted or not at all
+
+A preset's rate is in its own currency (`MileageRatePreset.currencyId`: the IRS's dollars,
+HMRC's pounds). A vehicle's own rate is in the currency it was entered in, stored as
+`currency_id` on the vehicle: the company's when typed in Expense Settings, the expense's
+when typed in the dialog, the preset's when "Distance in" converted a published rate. A
+vehicle stored before currencies has none and is read as the company's
+(`MileageVehicle.rateCurrencyId`); so is the rate last used (`flutter_mileage.currency_id`).
+
+The trip dialog charges in the expense's currency. A rate in another currency is converted
+with `crossCurrencyRate` over the statics' rates against the dollar, the same source the
+expense form uses to seed its invoice-currency exchange rate, to four places, and the field
+says "Converted from $0.725 / mi (IRS 2026)". With no exchange rate for either currency the
+field is left empty with a warning asking for the rate in the expense's currency: a dollar
+rate is never charged as euros. A rate typed there is the trip's own, in the expense's
+currency, and is saved with the vehicle in that currency.
+
+## A unit change converts the rate and the distances, never relabels them
+
+"Distance in" on a vehicle with a published rate converts the rate (0.725 a mile is 0.4505
+a kilometre, `mileageRateIn`), makes it the vehicle's own and says what it was converted
+from. In the trip dialog a unit change (a vehicle switch, a preset in the other unit)
+converts the distance: one from Apple Maps from its metres, a typed one or the odometer
+readings to a tenth (`mileageDistanceIn`).
+
+## The default vehicle is written out whenever it would otherwise move
+
+With none chosen the default is the first vehicle by name, so a vehicle that sorts ahead,
+or the remembered one being saved next to a new one, would take it silently.
+`MileageVehiclesController` simulates each save and writes `default_vehicle_id` whenever
+the default would move: the first vehicle saved, one that sorts ahead, and an untick of "Use
+this vehicle unless I pick another" on the default (which hands it to the next vehicle, so
+the untick sticks). While the remembered vehicle is still only shown, any save that adds a
+vehicle or makes one the default writes it too, so "My vehicle" is not replaced.
+
 ## The rate last used becomes the first vehicle, under a fixed id
 
 A store from before vehicles holds only `rate` and `unit`. `withRememberedVehicle` shows them
@@ -125,9 +160,17 @@ Typing in From keeps it from following a vehicle switch.
 
 Trip to client fills To with the expense's client's shipping address, else its billing
 address. With no client on the expense it opens a client picker (searching the server too,
-`ClientPickerField`); the picked client fills To and becomes the expense's client on Apply
-(`MileageResult.clientId`, set only while the expense still has none). A client with no
-address fills nothing but is still set.
+`ClientPickerField`), each time it is tapped, so the trip can go to another client; the
+picked client fills To and becomes the expense's client on Apply (`MileageResult.client`,
+set only while the expense still has none) through `ExpenseEditViewModel.selectClient`, the
+same path as the form's Client field, so the invoice currency and exchange rate are seeded
+the same way. A client with no address fills nothing but is still set.
+
+A distance by road is between the From and To it was asked for: a vehicle switch or edit
+that moves From clears it and its "By road" line. "Trips start from" in Expense Settings is
+not reseeded from the store while its field has the focus or a save is pending (the store
+holds it trimmed), the "Another address" choice is kept as screen state when the field is
+cleared, and a save still pending when the screen closes is written without notifying.
 
 ## Deviations from the approved mockups
 

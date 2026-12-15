@@ -9,6 +9,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
+import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/services/road_distance.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/domain/expenses/mileage_rates.dart';
@@ -30,8 +31,9 @@ import 'package:admin/utils/formatting.dart';
 
 /// What the dialog works out: the expense's amount, the line of its notes
 /// that says how, and the client a Trip to client picked for an expense that
-/// had none (null otherwise).
-typedef MileageResult = ({Decimal amount, String note, String? clientId});
+/// had none (null otherwise), for the form to set as its own client picker
+/// does (`ExpenseEditViewModel.selectClient`).
+typedef MileageResult = ({Decimal amount, String note, Client? client});
 
 /// Picks a client for Trip to client, or null when the user backed out.
 typedef MileageClientPicker = Future<Client?> Function(BuildContext context);
@@ -238,9 +240,22 @@ class _MileageDialogState extends State<MileageDialog> {
   /// The vehicle as it was when picked: a change to it (in Vehicles) is
   /// taken up, an unrelated save is not.
   MileageVehicle? _picked;
-  late MileageUnit _unit;
-  Decimal? _rate;
+  MileageUnit _unit = MileageUnit.km;
+
+  /// The published rate charged, or null for [_ownRate].
   MileageRatePreset? _preset;
+
+  /// The trip's own rate per [_unit], in [_ownCurrencyId]: the vehicle's, or
+  /// the one typed (in the expense's currency).
+  Decimal? _ownRate;
+  late String _ownCurrencyId = _companyCurrencyId;
+
+  /// Whether [_pick] has run: the first one has no unit to convert from.
+  bool _ready = false;
+
+  /// The distance field takes the focus when it is first shown and when Get
+  /// distance fails (to type it); never after a distance came back.
+  bool _focusDistance = true;
 
   bool _odometer = false;
   bool _roundTrip = false;
@@ -254,10 +269,9 @@ class _MileageDialogState extends State<MileageDialog> {
 
   /// Whose address To holds, while it holds it unchanged.
   String? _toClient;
-  Client? _client;
 
   /// The client a Trip to client picked; set on the expense on Apply.
-  String? _pickedClientId;
+  Client? _pickedClient;
 
   _Getting _getting = _Getting.idle;
   int _ask = 0;
@@ -267,7 +281,6 @@ class _MileageDialogState extends State<MileageDialog> {
   @override
   void initState() {
     super.initState();
-    _client = widget.client;
     _pick(_c.defaultVehicle);
     _c.addListener(_vehiclesChanged);
   }
@@ -281,22 +294,31 @@ class _MileageDialogState extends State<MileageDialog> {
 
   MileageVehicle? get _vehicle => _c.defaults.vehicleById(_vehicleId);
 
+  String get _companyCurrencyId => widget.formatter.settings.currencyId;
+
+  /// The currency the trip is charged in: the expense's.
+  String get _expenseCurrencyId =>
+      widget.currencyId.isEmpty ? _companyCurrencyId : widget.currencyId;
+
   /// Charges the trip as [vehicle] does, from where its trips start.
   void _pick(MileageVehicle? vehicle) {
+    final previousUnit = _ready ? _unit : null;
+    final previousFrom = _from;
     _vehicleId = vehicle?.id;
     _picked = vehicle;
     if (vehicle == null) {
       _unit =
           _c.defaults.unit ??
           MileageUnit.forCountry(widget.formatter.settings.countryId);
-      _rate = _c.defaults.rate;
       _preset = null;
+      _ownRate = _c.defaults.rate;
+      _ownCurrencyId = _c.defaults.currencyId ?? _companyCurrencyId;
     } else {
       _unit = vehicle.effectiveUnit;
-      _rate = vehicle.effectiveRate;
       _preset = vehicle.preset;
+      _ownRate = vehicle.preset == null ? vehicle.rate : null;
+      _ownCurrencyId = vehicle.rateCurrencyId(_companyCurrencyId);
     }
-    _unitChanged();
     if (_fromSource != _FromSource.typed) {
       final own = vehicle?.startAddress;
       final everyone = _c.defaults.startAddress;
@@ -313,6 +335,13 @@ class _MileageDialogState extends State<MileageDialog> {
             : _FromSource.company;
       }
     }
+    // A distance by road was between the old From and To.
+    if (_ready && _from != previousFrom && _road != null) {
+      _road = null;
+      _oneWay = null;
+    }
+    if (previousUnit != null) _convertDistances(previousUnit);
+    _ready = true;
   }
 
   void _vehiclesChanged() {
@@ -330,26 +359,80 @@ class _MileageDialogState extends State<MileageDialog> {
     });
   }
 
-  /// A distance from Apple Maps follows the unit: it came back in metres.
-  void _unitChanged() {
+  /// The trip's distances follow a change of unit from [from]: one from
+  /// Apple Maps from its metres, a typed one or the odometer readings
+  /// converted.
+  void _convertDistances(MileageUnit from) {
+    if (from == _unit) return;
     final road = _road;
-    if (road != null) _oneWay = road.distanceIn(_unit);
+    final oneWay = _oneWay;
+    if (road != null) {
+      _oneWay = road.distanceIn(_unit);
+    } else if (oneWay != null) {
+      _oneWay = mileageDistanceIn(oneWay, from, _unit);
+    }
+    final start = _start;
+    final end = _end;
+    if (start != null) _start = mileageDistanceIn(start, from, _unit);
+    if (end != null) _end = mileageDistanceIn(end, from, _unit);
   }
 
   void _usePreset(MileageRatePreset? preset) {
     setState(() {
       if (preset == null) {
+        // Custom: what the field shows, now the trip's own.
+        _ownRate = _charge.rate;
+        _ownCurrencyId = _expenseCurrencyId;
         _preset = null;
         return;
       }
+      final previousUnit = _unit;
       _preset = preset;
-      _rate = preset.rate;
-      if (_unit != preset.unit) {
-        _unit = preset.unit;
-        _unitChanged();
-      }
+      _unit = preset.unit;
+      _convertDistances(previousUnit);
     });
   }
+
+  /// What a [_unit] costs in the expense's currency: the rate (a published
+  /// one, or the trip's own) converted at the exchange rate the form uses
+  /// for its invoice currency ([crossCurrencyRate]), with what it was
+  /// converted from. Null with no rate, or none to convert it with
+  /// ([noExchangeRate]): never the plain number in another currency.
+  ({Decimal? rate, String? convertedFrom, bool noExchangeRate}) get _charge {
+    final preset = _preset;
+    final source = preset?.rate ?? _ownRate;
+    final currencyId = preset?.currencyId ?? _ownCurrencyId;
+    if (source == null) {
+      return (rate: null, convertedFrom: null, noExchangeRate: false);
+    }
+    if (currencyId == _expenseCurrencyId) {
+      return (rate: source, convertedFrom: null, noExchangeRate: false);
+    }
+    final factor = crossCurrencyRate(
+      widget.formatter.currencies,
+      fromExpenseCurrencyId: currencyId,
+      toInvoiceCurrencyId: _expenseCurrencyId,
+    );
+    if (factor == null || factor <= Decimal.zero) {
+      return (rate: null, convertedFrom: null, noExchangeRate: true);
+    }
+    final from = mileageRateText(
+      widget.formatter,
+      source,
+      _unit,
+      currencyId: currencyId,
+    );
+    return (
+      rate: (source * factor).round(scale: 4),
+      convertedFrom: preset == null
+          ? from
+          : '$from (${mileageRateAuthority(preset.countryId)} '
+                '${preset.taxYear})',
+      noExchangeRate: false,
+    );
+  }
+
+  Decimal? get _rate => _charge.rate;
 
   bool get _comma => widget.formatter.settings.useCommaAsDecimalPlace;
 
@@ -388,18 +471,25 @@ class _MileageDialogState extends State<MileageDialog> {
   String _number(Decimal value) => widget.formatter.decimal(value.toDouble());
 
   /// The vehicle as this trip charged it: unchanged unless its rate was.
-  MileageVehicle? _charged(Decimal rate) {
+  /// Its own rate keeps the currency it is in.
+  MileageVehicle? _charged() {
     final vehicle = _vehicle;
     if (vehicle == null) return null;
     final preset = _preset;
-    if (preset?.id == vehicle.preset?.id &&
-        rate == vehicle.effectiveRate &&
-        _unit == vehicle.effectiveUnit) {
+    if (preset != null) {
+      return preset.id == vehicle.preset?.id
+          ? vehicle
+          : vehicle.withPreset(preset);
+    }
+    final own = _ownRate;
+    if (own == null) return vehicle;
+    if (vehicle.preset == null &&
+        own == vehicle.rate &&
+        _unit == vehicle.effectiveUnit &&
+        _ownCurrencyId == vehicle.rateCurrencyId(_companyCurrencyId)) {
       return vehicle;
     }
-    return preset != null
-        ? vehicle.withPreset(preset)
-        : vehicle.withRate(rate, unit: _unit);
+    return vehicle.withRate(own, unit: _unit, currencyId: _ownCurrencyId);
   }
 
   void _submit() {
@@ -411,8 +501,12 @@ class _MileageDialogState extends State<MileageDialog> {
     }
     unawaited(
       _c.saveTrip(
-        used: MileageDefaults(rate: rate, unit: _unit),
-        vehicle: _charged(rate),
+        used: MileageDefaults(
+          rate: rate,
+          unit: _unit,
+          currencyId: _expenseCurrencyId,
+        ),
+        vehicle: _charged(),
       ),
     );
     Navigator.of(context).pop<MileageResult>((
@@ -427,7 +521,7 @@ class _MileageDialogState extends State<MileageDialog> {
             ? context.tr('round_trip').toLowerCase()
             : null,
       ),
-      clientId: _pickedClientId,
+      client: _pickedClient,
     ));
   }
 
@@ -439,6 +533,7 @@ class _MileageDialogState extends State<MileageDialog> {
     setState(() {
       _getting = _Getting.asking;
       _failure = null;
+      _focusDistance = false;
     });
     try {
       final answer = await road.distance(
@@ -459,6 +554,8 @@ class _MileageDialogState extends State<MileageDialog> {
         _failure = e.failure == RoadDistanceFailure.cancelled
             ? null
             : e.failure;
+        // There to type in, unless the user stopped it.
+        _focusDistance = _failure != null;
       });
     }
   }
@@ -470,14 +567,15 @@ class _MileageDialogState extends State<MileageDialog> {
   }
 
   Future<void> _tripToClient() async {
-    var client = _client;
+    // The expense's own client, or one picked here: picked again each time,
+    // so the trip can go to another client.
+    var client = widget.client;
     if (client == null) {
       final pick = widget.pickClient;
       if (pick == null) return;
       client = await pick(context);
       if (client == null || !mounted) return;
-      _client = client;
-      _pickedClientId = client.id;
+      _pickedClient = client;
     }
     final address = mileageClientAddress(widget.formatter, client);
     setState(() {
@@ -629,9 +727,9 @@ class _MileageDialogState extends State<MileageDialog> {
             ],
             selected: {_unit},
             onSelectionChanged: (s) => setState(() {
+              final previousUnit = _unit;
               _unit = s.single;
-              _preset = null;
-              _unitChanged();
+              _convertDistances(previousUnit);
             }),
           ),
         _FieldFoot(
@@ -810,10 +908,7 @@ class _MileageDialogState extends State<MileageDialog> {
           action: FieldActionButton(
             icon: Icons.person_outline,
             label: context.tr('trip_to_client'),
-            onPressed:
-                widget.client == null &&
-                    _client == null &&
-                    widget.pickClient == null
+            onPressed: widget.client == null && widget.pickClient == null
                 ? null
                 : _tripToClient,
           ),
@@ -866,7 +961,7 @@ class _MileageDialogState extends State<MileageDialog> {
         key: const ValueKey('distance'),
         label: label,
         initial: _oneWay,
-        autofocus: true,
+        autofocus: _focusDistance,
         suffix: _unit.id,
         onChanged: (v) {
           _oneWay = v;
@@ -914,7 +1009,8 @@ class _MileageDialogState extends State<MileageDialog> {
   }
 
   Widget _rateFields(BuildContext context, {required MileageVehicle? vehicle}) {
-    final rate = _rate;
+    final charge = _charge;
+    final rate = charge.rate;
     final preset = _preset;
     final bands = preset == null
         ? const <MileageRatePreset>[]
@@ -925,10 +1021,16 @@ class _MileageDialogState extends State<MileageDialog> {
         _unit == MileageUnit.km ? 'rate_per_kilometer' : 'rate_per_mile',
       ),
       initial: rate,
-      suffix: widget.formatter.currencySymbolFor(currencyId: widget.currencyId),
+      suffix: widget.formatter.currencySymbolFor(
+        currencyId: _expenseCurrencyId,
+      ),
       onChanged: (v) {
-        _rate = v;
-        if (_preset != null && v != _preset!.rate) _preset = null;
+        // Typed in the expense's currency: the trip's own rate from now on,
+        // unless it is what the field already showed.
+        if (v != null && v == _charge.rate) return;
+        _preset = null;
+        _ownRate = v;
+        _ownCurrencyId = _expenseCurrencyId;
       },
     );
     final picker = MileageRatePicker(
@@ -940,8 +1042,10 @@ class _MileageDialogState extends State<MileageDialog> {
     final unchanged =
         vehicle != null &&
         rate != null &&
-        _charged(rate) == vehicle &&
+        _charged() == vehicle &&
         !_c.isUnsaved(vehicle.id);
+    final convertedFrom = charge.convertedFrom;
+    final currency = widget.formatter.currencies[_expenseCurrencyId];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
@@ -973,6 +1077,22 @@ class _MileageDialogState extends State<MileageDialog> {
               selected: {preset!.id},
               onSelectionChanged: (s) =>
                   _usePreset(mileageRatePresetById(s.single)),
+            ),
+          ),
+        if (convertedFrom != null)
+          _FieldFoot(
+            source: (
+              Icons.currency_exchange,
+              context.tr('rate_converted_from', {'rate': convertedFrom}),
+            ),
+          ),
+        if (charge.noExchangeRate)
+          _FieldFoot(
+            warning: (
+              Icons.error_outline,
+              context.tr('rate_no_exchange_rate', {
+                'currency': currency?.code ?? currency?.name ?? '',
+              }),
             ),
           ),
         if (vehicle != null)

@@ -35,7 +35,7 @@ String mileageVehicleSummary(
           formatter,
           rate,
           unit,
-          currencyId: preset?.currencyId ?? formatter.settings.currencyId,
+          currencyId: vehicle.rateCurrencyId(formatter.settings.currencyId),
         );
   final how = preset == null
       ? context.tr('custom')
@@ -87,32 +87,47 @@ class MileageVehiclesSection extends StatefulWidget {
 enum _Start { company, other }
 
 class _MileageVehiclesSectionState extends State<MileageVehiclesSection> {
-  /// "Another address" picked, with nothing typed yet (nothing stored).
-  bool _otherPicked = false;
+  /// The choice the user made, kept as it is: clearing the address under
+  /// "Another address" leaves it chosen. Null follows the store.
+  _Start? _choice;
   Timer? _startWrite;
   String? _pendingStart;
+
+  /// What the field shows while it has the focus or a save is pending: the
+  /// store holds the address trimmed, and reseeding from it would eat a
+  /// trailing space mid-word and move the caret.
+  String? _typed;
+  bool _startFocused = false;
 
   MileageVehiclesController get _c => widget.controller;
 
   @override
   void dispose() {
-    _flushStart();
+    // Saved without telling anyone: the screen is closing, and a listener
+    // mid-teardown must not be called.
+    _flushStart(notify: false);
     super.dispose();
   }
 
   /// A typed start is written a moment after the last key, not on each.
   void _typedStart(String text) {
+    // Typing is choosing "Another address", even down to nothing.
+    _choice = _Start.other;
+    _typed = text;
     _pendingStart = text;
     _startWrite?.cancel();
     _startWrite = Timer(const Duration(milliseconds: 600), _flushStart);
   }
 
-  void _flushStart() {
+  void _flushStart({bool notify = true}) {
     _startWrite?.cancel();
     _startWrite = null;
     final pending = _pendingStart;
     _pendingStart = null;
-    if (pending != null) unawaited(_c.setStartAddress(pending));
+    if (pending != null) {
+      unawaited(_c.setStartAddress(pending, notify: notify));
+    }
+    if (notify && !_startFocused && mounted) setState(() => _typed = null);
   }
 
   Future<void> _edit(MileageVehicle? vehicle) => showMileageVehicleDialog(
@@ -134,9 +149,8 @@ class _MileageVehiclesSectionState extends State<MileageVehiclesSection> {
         final vehicles = _c.vehicles;
         final defaultId = _c.defaultVehicle?.id;
         final start = _c.defaults.startAddress;
-        final startChoice = start != null || _otherPicked
-            ? _Start.other
-            : _Start.company;
+        final startChoice =
+            _choice ?? (start != null ? _Start.other : _Start.company);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -182,7 +196,7 @@ class _MileageVehiclesSectionState extends State<MileageVehiclesSection> {
                 (value: _Start.other, label: context.tr('another_address')),
               ],
               onChanged: (choice) {
-                setState(() => _otherPicked = choice == _Start.other);
+                setState(() => _choice = choice);
                 if (choice == _Start.company) {
                   _pendingStart = null;
                   _startWrite?.cancel();
@@ -191,14 +205,24 @@ class _MileageVehiclesSectionState extends State<MileageVehiclesSection> {
               },
             ),
             if (startChoice == _Start.other)
-              EntityEditField(
-                key: const ValueKey('mileage-start-address'),
-                label: context.tr('start_address'),
-                initial: start ?? '',
-                textCapitalization: TextCapitalization.words,
-                keyboardType: TextInputType.streetAddress,
-                autofocus: start == null,
-                onChanged: _typedStart,
+              Focus(
+                canRequestFocus: false,
+                skipTraversal: true,
+                onFocusChange: (focused) {
+                  _startFocused = focused;
+                  if (!focused && _pendingStart == null) {
+                    setState(() => _typed = null);
+                  }
+                },
+                child: EntityEditField(
+                  key: const ValueKey('mileage-start-address'),
+                  label: context.tr('start_address'),
+                  initial: _typed ?? start ?? '',
+                  textCapitalization: TextCapitalization.words,
+                  keyboardType: TextInputType.streetAddress,
+                  autofocus: start == null,
+                  onChanged: _typedStart,
+                ),
               ),
             Padding(
               padding: const EdgeInsets.only(top: InSpacing.xs),
@@ -427,6 +451,39 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
       ? _countryPreset()
       : widget.vehicle!.preset;
   late Decimal? _rate = widget.vehicle?.rate;
+
+  /// The currency of [_rate]: the company's when it is typed, a preset's
+  /// when it came from one.
+  late String _rateCurrencyId =
+      widget.vehicle?.rateCurrencyId(_companyCurrencyId) ?? _companyCurrencyId;
+
+  /// "$0.725 / mi (IRS 2026)": what [_rate] was converted from when the unit
+  /// changed under it.
+  String? _convertedFrom;
+
+  String get _companyCurrencyId => widget.formatter.settings.currencyId;
+
+  /// "Distance in" changed: the rate is converted to the new unit (a
+  /// published rate becomes the vehicle's own, converted), and says so.
+  void _switchUnit(MileageUnit to) {
+    final preset = _preset;
+    final from = preset?.unit ?? _unit;
+    final source = preset?.rate ?? _rate;
+    if (from != to && source != null) {
+      final currencyId = preset?.currencyId ?? _rateCurrencyId;
+      final authority = preset == null
+          ? ''
+          : ' (${mileageRateAuthority(preset.countryId)} ${preset.taxYear})';
+      _convertedFrom =
+          '${mileageRateText(widget.formatter, source, from, currencyId: currencyId)}'
+          '$authority';
+      _rate = mileageRateIn(source, from, to);
+      _rateCurrencyId = currencyId;
+      _preset = null;
+    }
+    _unit = to;
+  }
+
   late bool _ownStart = widget.vehicle?.startAddress != null;
   late String _start = widget.vehicle?.startAddress ?? '';
   late bool _makeDefault = widget.vehicle == null
@@ -465,14 +522,22 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
         unit: _unit,
         preset: _preset,
         rate: _rate,
+        currencyId: _rateCurrencyId,
         startAddress: start,
       );
     } else {
       final charged = _preset != null
           ? (old.presetId == _preset!.id ? old : old.withPreset(_preset))
-          : (old.preset == null && old.rate == _rate && old.unit == _unit
+          : (old.preset == null &&
+                    old.rate == _rate &&
+                    old.unit == _unit &&
+                    old.rateCurrencyId(_companyCurrencyId) == _rateCurrencyId
                 ? old
-                : old.withRate(_rate!, unit: _unit));
+                : old.withRate(
+                    _rate!,
+                    unit: _unit,
+                    currencyId: _rateCurrencyId,
+                  ));
       vehicle = charged.renamed(_name).withStartAddress(start);
     }
     unawaited(
@@ -534,14 +599,8 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
                   ),
                 ],
                 selected: {preset?.unit ?? _unit},
-                onSelectionChanged: (s) => setState(() {
-                  _unit = s.single;
-                  // A published rate is per its own unit.
-                  if (_preset != null && _preset!.unit != _unit) {
-                    _rate ??= _preset!.rate;
-                    _preset = null;
-                  }
-                }),
+                onSelectionChanged: (s) =>
+                    setState(() => _switchUnit(s.single)),
               ),
             ),
             const SizedBox(height: InSpacing.sm),
@@ -550,8 +609,17 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
               label: context.tr('rate'),
               selected: preset,
               onChanged: (p) => setState(() {
+                _convertedFrom = null;
                 if (p == null) {
-                  _rate ??= _preset?.rate;
+                  // The published rate, now the vehicle's own to change.
+                  final was = _preset;
+                  if (was != null) {
+                    _rate = was.rate;
+                    _rateCurrencyId = was.currencyId;
+                    _unit = was.unit;
+                  } else {
+                    _rateCurrencyId = _companyCurrencyId;
+                  }
                   _preset = null;
                 } else {
                   _preset = p;
@@ -632,15 +700,24 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
                         _rate!,
                       ).replaceAll('.', _comma ? ',' : '.'),
                 suffixText: widget.formatter.currencySymbolFor(
-                  currencyId: widget.formatter.settings.currencyId,
+                  currencyId: _rateCurrencyId,
                 ),
                 keyboardType: const TextInputType.numberWithOptions(
                   decimal: true,
                 ),
-                onChanged: (text) => setState(
-                  () => _rate = text.trim().isEmpty
+                onChanged: (text) => setState(() {
+                  _convertedFrom = null;
+                  _rate = text.trim().isEmpty
                       ? null
-                      : parseDecimal(text, useCommaAsDecimalPlace: _comma),
+                      : parseDecimal(text, useCommaAsDecimalPlace: _comma);
+                }),
+              ),
+            if (preset == null && _convertedFrom != null)
+              Padding(
+                padding: const EdgeInsets.only(top: InSpacing.xs),
+                child: Text(
+                  context.tr('rate_converted_from', {'rate': _convertedFrom!}),
+                  style: TextStyle(fontSize: 12.5, color: tokens.ink3),
                 ),
               ),
             PlainRadioField<bool>(

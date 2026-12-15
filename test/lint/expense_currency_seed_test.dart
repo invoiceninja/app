@@ -34,8 +34,11 @@ void main() {
             .whereType<File>()
             .where((f) => f.path.endsWith('.dart'))) {
       final src = f.readAsStringSync();
-      // The setter call, not the VM's own declaration.
-      if (!src.contains('.setInvoiceCurrencyId(')) continue;
+      // A call of the setter, not its declaration: from a widget
+      // (`vm.setInvoiceCurrencyId(`) or from inside a view model
+      // (`ExpenseEditViewModel.selectClient`, shared by the Client field and
+      // the Mileage dialog's Trip to client).
+      if (!_seedsInvoiceCurrency.hasMatch(src)) continue;
       scanned++;
       if (!src.contains('crossCurrencyRate(') ||
           !src.contains('setExchangeRate(')) {
@@ -57,3 +60,5 @@ void main() {
     );
   });
 }
+
+final _seedsInvoiceCurrency = RegExp(r'(?<!void )\bsetInvoiceCurrencyId\(');

@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
+import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/domain/expenses/expense_value_sources.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
@@ -23,6 +25,7 @@ class ExpenseEditAmountTaxSection extends StatelessWidget {
   /// Mileage (invoiceninja/invoiceninja#2053): a distance and a rate become
   /// the amount.
   Future<void> _mileage(BuildContext context) async {
+    final services = context.read<Services>();
     final result = await showMileageDialog(
       context,
       companyId: vm.companyId,
@@ -31,10 +34,11 @@ class ExpenseEditAmountTaxSection extends StatelessWidget {
     );
     if (result == null || vm.isDisposed || vm.isSaving) return;
     vm.applyMileage(amount: result.amount, note: result.note);
-    // Trip to client on an expense with no client: the trip is theirs.
-    final clientId = result.clientId;
-    if (clientId != null && vm.draft.clientId.isEmpty) {
-      vm.setClientId(clientId);
+    // Trip to client on an expense with no client: the trip is theirs, set
+    // as the Client field sets it (invoice currency and exchange rate too).
+    final client = result.client;
+    if (client != null && vm.draft.clientId.isEmpty) {
+      vm.selectClient(client, currencies: services.statics.currencies);
     }
   }
 

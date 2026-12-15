@@ -137,6 +137,7 @@ void main() {
       '$_key.vehicles.${MileageDefaults.rememberedVehicleId}': null,
       '$_key.rate': null,
       '$_key.unit': null,
+      '$_key.currency_id': null,
     });
     expect(find.text('My vehicle'), findsNothing, reason: 'and stays gone');
   });
@@ -162,6 +163,7 @@ void main() {
       'unit': 'mi',
       'preset_id': 'us_irs_2026',
       'rate': '0.725',
+      'currency_id': '1',
     });
     expect(find.text('Bolt'), findsOneWidget);
   });
@@ -193,6 +195,7 @@ void main() {
         'name': 'Bike',
         'unit': 'mi',
         'rate': '0.2',
+        'currency_id': '1',
         'start_address': '12 Elm St',
       },
       '$_key.default_vehicle_id': id,
@@ -214,6 +217,7 @@ void main() {
         'name': 'Prius Prime',
         'unit': 'mi',
         'rate': '0.65',
+        'currency_id': '1',
       },
     });
   });
@@ -286,5 +290,72 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mileage-add-vehicle')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('"Distance in" converts a published rate and says so', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('mileage-vehicle-$_van')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Kilometers').last);
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<EditableText>(field('vehicle-rate')).controller.text,
+      '0.4505',
+    );
+    expect(find.text('Converted from 0.725 / mi (IRS 2026)'), findsOneWidget);
+    expect(find.text('Custom rate'), findsOneWidget);
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(patches.single['$_key.vehicles.$_van'], {
+      'name': 'Transit',
+      'unit': 'km',
+      'rate': '0.4505',
+      'currency_id': '1',
+    });
+  });
+
+  group('the typed start', () {
+    testWidgets('is not reseeded from the store while typing', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Another address'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('mileage-start-address'), '12 Elm St ');
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(patches.single, {'$_key.start_address': '12 Elm St'});
+      final text = tester
+          .widget<EditableText>(field('mileage-start-address'))
+          .controller
+          .text;
+      expect(text, '12 Elm St ', reason: 'the space the next word follows');
+    });
+
+    testWidgets('cleared, "Another address" stays chosen', (tester) async {
+      final settings = _stored();
+      (settings[_key] as Map)['start_address'] = '12 Elm St';
+      await pump(tester, settings: settings);
+      expect(field('mileage-start-address'), findsOneWidget);
+      await tester.enterText(field('mileage-start-address'), '');
+      await tester.pump(const Duration(milliseconds: 700));
+      expect(patches.single, {'$_key.start_address': null});
+      await tester.pumpAndSettle();
+      expect(field('mileage-start-address'), findsOneWidget);
+    });
+
+    testWidgets('a save pending as the screen closes tells no one', (
+      tester,
+    ) async {
+      await pump(tester);
+      await tester.tap(find.text('Another address'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('mileage-start-address'), '9 Oak Ave');
+      var notified = 0;
+      controller.addListener(() => notified++);
+      await tester.pumpWidget(const SizedBox());
+      expect(patches.single, {'$_key.start_address': '9 Oak Ave'});
+      expect(notified, 0);
+      expect(tester.takeException(), isNull);
+    });
   });
 }

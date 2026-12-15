@@ -84,7 +84,11 @@ void main() {
     });
     expect(kept.rate, _d('0.725'));
     expect(kept.unit, MileageUnit.mile);
-    expect(kept.toPatch(), {'$key.rate': '0.725', '$key.unit': 'mi'});
+    expect(kept.toPatch(), {
+      '$key.rate': '0.725',
+      '$key.unit': 'mi',
+      '$key.currency_id': null,
+    });
     for (final bad in <Map<String, dynamic>?>[
       null,
       const {},
@@ -410,7 +414,12 @@ void main() {
       expect(own.presetId, isNull);
       expect(own.effectiveRate, _d('0.5'));
       expect(own.effectiveUnit, MileageUnit.km);
-      expect(own.toJson(), {'name': 'Car', 'unit': 'km', 'rate': '0.5'});
+      expect(own.toJson(), {
+        'name': 'Car',
+        'unit': 'km',
+        'rate': '0.5',
+        'currency_id': '1',
+      }, reason: "still the IRS rate's dollars until another is given");
     });
   });
 
@@ -569,5 +578,93 @@ void main() {
         isEmpty,
       );
     });
+  });
+
+  group('the currency a rate is in', () {
+    test('a typed rate keeps its currency; one from before reads as the '
+        "company's", () {
+      final own = MileageVehicle.create(
+        name: 'Car',
+        unit: MileageUnit.km,
+        rate: _d('0.4'),
+        currencyId: '9',
+      );
+      expect(own.toJson()['currency_id'], '9');
+      expect(MileageVehicle.fromJson(own.toJson(), id: own.id), own);
+      expect(own.rateCurrencyId('1'), '9');
+      final old = MileageVehicle.fromJson({
+        'name': 'Old',
+        'unit': 'km',
+        'rate': '0.3',
+      }, id: 'old')!;
+      expect(old.currencyId, isNull);
+      expect(old.rateCurrencyId('2'), '2');
+      for (final junk in <Object?>['', 'x', '1.5', true, const <Object?>[]]) {
+        expect(
+          MileageVehicle.fromJson({
+            'name': 'J',
+            'unit': 'km',
+            'rate': '1',
+            'currency_id': junk,
+          }, id: 'j')!.currencyId,
+          isNull,
+          reason: '$junk',
+        );
+      }
+    });
+
+    test("a preset's own currency wins, and stays with its fallback rate", () {
+      final v = MileageVehicle.create(
+        name: 'Car',
+        unit: MileageUnit.km,
+        rate: _d('0.4'),
+        currencyId: '9',
+      ).withPreset(mileageRatePresetById('us_irs_2026'));
+      expect(v.rateCurrencyId('9'), '1');
+      expect(v.currencyId, '1', reason: 'the stored rate is the preset\'s');
+      expect(v.withRate(_d('0.5')).currencyId, '1');
+      expect(v.withRate(_d('0.5'), currencyId: '3').currencyId, '3');
+    });
+
+    test('the rate last used carries its currency', () {
+      final d = MileageDefaults(
+        rate: _d('0.3'),
+        unit: MileageUnit.km,
+        currencyId: '3',
+      );
+      expect(d.toPatch()['flutter_mileage.currency_id'], '3');
+      final read = MileageDefaults.fromSettings(
+        applySettingsPatch({}, d.toPatch()),
+      );
+      expect(read.currencyId, '3');
+      expect(
+        read
+            .withRememberedVehicle(name: 'Car', unit: MileageUnit.km)
+            .vehicles
+            .single
+            .rateCurrencyId('1'),
+        '3',
+      );
+    });
+  });
+
+  test('a rate and a distance in the other unit', () {
+    expect(
+      mileageRateIn(_d('0.725'), MileageUnit.mile, MileageUnit.km),
+      _d('0.4505'),
+    );
+    expect(
+      mileageRateIn(_d('0.4505'), MileageUnit.km, MileageUnit.mile),
+      _d('0.725'),
+    );
+    expect(mileageRateIn(_d('0.3'), MileageUnit.km, MileageUnit.km), _d('0.3'));
+    expect(
+      mileageDistanceIn(_d('42'), MileageUnit.mile, MileageUnit.km),
+      _d('67.6'),
+    );
+    expect(
+      mileageDistanceIn(_d('67.6'), MileageUnit.km, MileageUnit.mile),
+      _d('42'),
+    );
   });
 }

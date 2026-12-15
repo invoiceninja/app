@@ -9,11 +9,14 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/api/expense_api_model.dart';
+import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/transaction_rule.dart';
+import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
@@ -554,6 +557,49 @@ void main() {
     expect(vm.draft.amount, Decimal.fromInt(15));
     expect(vm.draft.foreignAmount, Decimal.fromInt(30));
     expect(vm.draft.publicNotes, 'Site visit\n30 km × 0.5');
+  });
+
+  group('selectClient (the Client field and Trip to client)', () {
+    Currency currency(String id, String rate) => Currency(
+      id: id,
+      name: id,
+      code: id,
+      symbol: '',
+      precision: 2,
+      thousandSeparator: ',',
+      decimalSeparator: '.',
+      swapCurrencySymbol: false,
+      exchangeRate: Decimal.parse(rate),
+    );
+    final currencies = {'1': currency('1', '1'), '9': currency('9', '1.35')};
+    Client client(String currencyId) => Client.fromApi(
+      ClientApi.fromJson({
+        'id': 'c1',
+        'name': 'Acme',
+        'currency_id': currencyId,
+      }),
+    );
+
+    test('seeds the invoice currency and exchange rate from the client', () {
+      final vm = createVm()
+        ..setCurrencyId('1')
+        ..setAmount('100');
+      vm.selectClient(client('9'), currencies: currencies);
+      expect(vm.draft.clientId, 'c1');
+      expect(vm.draft.invoiceCurrencyId, '9');
+      expect(vm.draft.exchangeRate, Decimal.parse('1.35'));
+      expect(vm.draft.foreignAmount, Decimal.parse('135'));
+    });
+
+    test('never over an invoice currency already picked; null clears', () {
+      final vm = createVm()
+        ..setCurrencyId('1')
+        ..setInvoiceCurrencyId('1');
+      vm.selectClient(client('9'), currencies: currencies);
+      expect(vm.draft.invoiceCurrencyId, '1');
+      vm.selectClient(null, currencies: currencies);
+      expect(vm.draft.clientId, '');
+    });
   });
 
   group('currency conversion', () {

@@ -10,6 +10,7 @@ import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
+import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/services/road_distance.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/ui/features/expenses/view_models/mileage_vehicles_controller.dart';
@@ -18,7 +19,30 @@ import 'package:admin/utils/formatting.dart';
 
 import '../../../../_localization_helper.dart';
 
-Formatter _formatter({String country = '276', bool comma = false}) => Formatter(
+Currency _currency(String id, String code, String rate) => Currency(
+  id: id,
+  name: code,
+  code: code,
+  symbol: '',
+  precision: 2,
+  thousandSeparator: ',',
+  decimalSeparator: '.',
+  swapCurrencySymbol: false,
+  exchangeRate: Decimal.parse(rate),
+);
+
+/// USD, CAD and EUR, by their rates against the dollar.
+final _currencies = {
+  '1': _currency('1', 'USD', '1'),
+  '9': _currency('9', 'CAD', '1.35'),
+  '3': _currency('3', 'EUR', '0.92'),
+};
+
+Formatter _formatter({
+  String country = '276',
+  bool comma = false,
+  Map<String, Currency> currencies = const {},
+}) => Formatter(
   settings: CompanyFormatSettings(
     currencyId: '1',
     countryId: country,
@@ -28,7 +52,7 @@ Formatter _formatter({String country = '276', bool comma = false}) => Formatter(
     enableMilitaryTime: false,
     locale: 'en',
   ),
-  currencies: const {},
+  currencies: currencies,
   countries: const {},
   dateFormats: const {},
 );
@@ -112,6 +136,7 @@ void main() {
     Client? client,
     MileageClientPicker? pickClient,
     TargetPlatform platform = TargetPlatform.android,
+    String currencyId = '1',
   }) async {
     tester0 = tester;
     answer = null;
@@ -141,7 +166,7 @@ void main() {
               context: context,
               builder: (_) => MileageDialog(
                 formatter: f,
-                currencyId: '1',
+                currencyId: currencyId,
                 controller: controller,
                 companyAddress: companyAddress,
                 client: client,
@@ -188,8 +213,12 @@ void main() {
     await apply(tester);
     expect(answer!.amount, _d('25.2'));
     expect(answer!.note, 'Office - Acme: 84 km × 0.3 (round trip)');
-    expect(answer!.clientId, isNull);
-    expect(patches.single, {'$_key.rate': '0.3', '$_key.unit': 'km'});
+    expect(answer!.client, isNull);
+    expect(patches.single, {
+      '$_key.rate': '0.3',
+      '$_key.unit': 'km',
+      '$_key.currency_id': '1',
+    });
   });
 
   testWidgets('the last rate is the first vehicle, saved once used', (
@@ -284,6 +313,7 @@ void main() {
       expect(patches.single.keys, [
         '$_key.rate',
         '$_key.unit',
+        '$_key.currency_id',
       ], reason: 'the Car charged as stored: not written again');
     });
 
@@ -315,6 +345,7 @@ void main() {
         'unit': 'mi',
         'preset_id': 'us_irs_2026',
         'rate': '0.725',
+        'currency_id': '1',
       });
     });
 
@@ -323,6 +354,7 @@ void main() {
         tester,
         formatter: _formatter(country: '840'),
         settings: _twoVehicles(),
+        currencyId: '9',
       );
       await tester.tap(find.byKey(const ValueKey('mileage-rate-picker')));
       await tester.pumpAndSettle();
@@ -354,6 +386,7 @@ void main() {
         'name': 'Van',
         'unit': 'mi',
         'rate': '0.8',
+        'currency_id': '1',
       });
     });
 
@@ -363,6 +396,7 @@ void main() {
       await pump(
         tester,
         formatter: _formatter(country: '826'),
+        currencyId: '2',
         settings: {
           _key: {
             'vehicles': {
@@ -541,7 +575,7 @@ void main() {
       await tester.enterText(field('distance'), '2');
       await tester.pump();
       await apply(tester);
-      expect(answer!.clientId, isNull, reason: 'the expense has its client');
+      expect(answer!.client, isNull, reason: 'the expense has its client');
     });
 
     testWidgets('with no client: picks one, fills To and sets the client', (
@@ -552,14 +586,20 @@ void main() {
         tester,
         pickClient: (_) async {
           asked++;
-          return _client(
-            id: 'c9',
-            name: 'Globex',
-            address: {
-              'address1': '742 Evergreen Terrace',
-              'city': 'Springfield',
-            },
-          );
+          return asked == 1
+              ? _client(
+                  id: 'c9',
+                  name: 'Globex',
+                  address: {
+                    'address1': '742 Evergreen Terrace',
+                    'city': 'Springfield',
+                  },
+                )
+              : _client(
+                  id: 'c10',
+                  name: 'Initech',
+                  address: {'address1': '4120 Freidrich Ln', 'city': 'Austin'},
+                );
         },
         settings: _remembered(),
       );
@@ -568,17 +608,16 @@ void main() {
       expect(asked, 1);
       expect(text('to'), contains('742 Evergreen Terrace'));
       expect(find.text("Globex's address"), findsOneWidget);
-      // Picked once: a second tap fills from that client, without asking.
-      await tester.enterText(field('to'), 'Elsewhere');
-      await tester.pump();
+      // Picked again: the trip goes to another client.
       await tester.tap(find.text('Trip to client'));
       await tester.pumpAndSettle();
-      expect(asked, 1);
-      expect(text('to'), contains('742 Evergreen Terrace'));
+      expect(asked, 2);
+      expect(text('to'), contains('4120 Freidrich Ln'));
+      expect(find.text("Initech's address"), findsOneWidget);
       await tester.enterText(field('distance'), '2');
       await tester.pump();
       await apply(tester);
-      expect(answer!.clientId, 'c9');
+      expect(answer!.client!.id, 'c10');
     });
 
     testWidgets('a client with no address fills nothing but is still set', (
@@ -597,7 +636,7 @@ void main() {
       await tester.enterText(field('distance'), '2');
       await tester.pump();
       await apply(tester);
-      expect(answer!.clientId, 'c5');
+      expect(answer!.client!.id, 'c5');
     });
 
     testWidgets('backing out of the picker changes nothing', (tester) async {
@@ -612,7 +651,7 @@ void main() {
       await tester.enterText(field('distance'), '2');
       await tester.pump();
       await apply(tester);
-      expect(answer!.clientId, isNull);
+      expect(answer!.client, isNull);
     });
   });
 
@@ -675,5 +714,209 @@ void main() {
       },
     );
     expect(tester.takeException(), isNull);
+  });
+  group('currency', () {
+    testWidgets(
+      'a USD preset on a CAD expense: converted, and says from what',
+      (tester) async {
+        await pump(
+          tester,
+          formatter: _formatter(country: '840', currencies: _currencies),
+          settings: _twoVehicles(),
+          currencyId: '9',
+        );
+        expect(text('rate'), '0.9788');
+        expect(find.textContaining('Converted from'), findsOneWidget);
+        expect(find.textContaining('(IRS 2026)'), findsOneWidget);
+        await tester.enterText(field('distance'), '100');
+        await tester.pump();
+        await apply(tester);
+        expect(answer!.amount, _d('97.88'));
+        expect(patches.single['$_key.rate'], '0.9788');
+        expect(patches.single['$_key.currency_id'], '9');
+        expect(
+          patches.single.keys.where((k) => k.contains('vehicles')),
+          isEmpty,
+          reason: 'the Van still charges the IRS rate',
+        );
+      },
+    );
+
+    testWidgets('a USD preset on a EUR expense', (tester) async {
+      await pump(
+        tester,
+        formatter: _formatter(country: '840', currencies: _currencies),
+        settings: _twoVehicles(),
+        currencyId: '3',
+      );
+      expect(text('rate'), '0.667');
+      await tester.enterText(field('distance'), '100');
+      await tester.pump();
+      await apply(tester);
+      expect(answer!.amount, _d('66.7'));
+    });
+
+    testWidgets('the same currency: the rate as published', (tester) async {
+      await pump(
+        tester,
+        formatter: _formatter(country: '840', currencies: _currencies),
+        settings: _twoVehicles(),
+      );
+      expect(text('rate'), '0.725');
+      expect(find.textContaining('Converted from'), findsNothing);
+    });
+
+    testWidgets('a CAD rate typed on a car, charged on a USD expense', (
+      tester,
+    ) async {
+      final settings = _twoVehicles(defaultId: _car);
+      ((settings[_key] as Map)['vehicles'] as Map)[_car]['currency_id'] = '9';
+      await pump(
+        tester,
+        formatter: _formatter(country: '840', currencies: _currencies),
+        settings: settings,
+      );
+      // 0.3 CAD at 1 / 1.35.
+      expect(text('rate'), '0.2222');
+    });
+
+    testWidgets('no exchange rate: no rate, and the user is asked to type it', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        formatter: _formatter(country: '840', currencies: _currencies),
+        settings: _twoVehicles(),
+        currencyId: '77',
+      );
+      expect(text('rate'), '');
+      expect(find.textContaining('No exchange rate'), findsOneWidget);
+      await tester.enterText(field('distance'), '100');
+      await tester.pump();
+      await apply(tester);
+      expect(answer, isNull, reason: 'never the plain number');
+      await tester.enterText(field('rate'), '0.5');
+      await tester.pump();
+      expect(find.textContaining('No exchange rate'), findsNothing);
+      await apply(tester);
+      expect(answer!.amount, _d('50'));
+      expect(patches.single['$_key.vehicles.$_van'], {
+        'name': 'Van',
+        'unit': 'mi',
+        'rate': '0.5',
+        'currency_id': '77',
+      });
+    });
+  });
+
+  group('the unit changes under a distance', () {
+    testWidgets('a typed distance is converted', (tester) async {
+      await pump(
+        tester,
+        formatter: _formatter(country: '840'),
+        settings: _twoVehicles(),
+      );
+      await tester.enterText(field('distance'), '42');
+      await tester.pump();
+      await tester.tap(field('mileage-vehicle'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Car').last);
+      await tester.pumpAndSettle();
+      expect(text('distance'), '67.6');
+    });
+
+    testWidgets('odometer readings are converted', (tester) async {
+      await pump(
+        tester,
+        formatter: _formatter(country: '840'),
+        settings: _twoVehicles(),
+      );
+      await tester.tap(find.text('Use odometer readings'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('odometer-start'), '100');
+      await tester.enterText(field('odometer-end'), '142');
+      await tester.pump();
+      await tester.tap(field('mileage-vehicle'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Car').last);
+      await tester.pumpAndSettle();
+      expect(text('odometer-start'), '160.9');
+      expect(text('odometer-end'), '228.5');
+    });
+  });
+
+  testWidgets('a road distance goes when a vehicle switch moves From', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      platform: TargetPlatform.iOS,
+      formatter: _formatter(country: '840'),
+      settings: _twoVehicles(vanStart: '1 Home Rd'),
+      companyAddress: '200 Pine St, San Francisco',
+    );
+    await tester.enterText(field('to'), '1 Infinite Loop');
+    await tester.pump();
+    await tester.tap(find.text('Get distance'));
+    await tester.pump();
+    pendingRoad!.complete({'metres': 68073.0, 'distance': '42.3'});
+    await tester.pumpAndSettle();
+    expect(find.text('By road, from Apple Maps'), findsOneWidget);
+    await tester.tap(field('mileage-vehicle'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Car').last);
+    await tester.pumpAndSettle();
+    expect(text('from'), '200 Pine St, San Francisco');
+    expect(text('distance'), '');
+    expect(find.text('By road, from Apple Maps'), findsNothing);
+  });
+
+  testWidgets('a distance from Apple Maps takes no focus back', (tester) async {
+    // From and To filled without typing, so the distance field (focused on
+    // opening) is the only place the focus has been.
+    await pump(
+      tester,
+      platform: TargetPlatform.iOS,
+      companyAddress: '200 Pine St',
+      client: _client(address: {'address1': '1 Infinite Loop'}),
+    );
+    await tester.tap(find.text('Trip to client'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Get distance'));
+    await tester.pump();
+    pendingRoad!.complete({'metres': 68073.0, 'distance': '42.3'});
+    await tester.pumpAndSettle();
+    expect(text('distance'), '42.3');
+    expect(
+      tester.widget<EditableText>(field('distance')).focusNode.hasFocus,
+      isFalse,
+    );
+  });
+
+  testWidgets('a vehicle added in Vehicles keeps "My vehicle" and the trip', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      settings: {
+        _key: {'rate': '0.3', 'unit': 'km'},
+      },
+    );
+    expect(text('mileage-vehicle'), 'My vehicle');
+    await tester.tap(find.text('Vehicles'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mileage-add-vehicle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('vehicle-name'), 'Truck');
+    await tester.enterText(field('vehicle-rate'), '0.5');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(find.text('My vehicle'), findsWidgets);
+    expect(find.text('Truck'), findsOneWidget);
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
+    expect(text('mileage-vehicle'), 'My vehicle');
+    expect(text('rate'), '0.3');
   });
 }

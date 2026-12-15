@@ -279,25 +279,8 @@ class _ClientPicker extends StatelessWidget {
       label: context.tr('client'),
       errorText: vm.fieldErrorFor('client_id'),
       onSelected: (c) {
-        vm.setClientId(c?.id ?? '');
-        // Mirror admin-portal: seed the invoice currency from the client's
-        // currency when the form hasn't picked one yet (the expense is
-        // invoiced to the client in their currency).
-        if (c != null &&
-            c.currencyId.isNotEmpty &&
-            vm.draft.invoiceCurrencyId.isEmpty) {
-          vm.setInvoiceCurrencyId(c.currencyId);
-          // Seed the exchange rate from the expense vs. client currency so the
-          // converted amount is right immediately — same as the
-          // currency-conversion section's picker. Left at the current rate
-          // when it can't be resolved (no expense currency yet / unknown).
-          final rate = crossCurrencyRate(
-            services.statics.currencies,
-            fromExpenseCurrencyId: vm.draft.currencyId,
-            toInvoiceCurrencyId: c.currencyId,
-          );
-          if (rate != null) vm.setExchangeRate(rate.toString());
-        }
+        // The Mileage dialog's Trip to client sets the client the same way.
+        vm.selectClient(c, currencies: services.statics.currencies);
         // Picking a client narrows the project picker (its stream is keyed on
         // the client id) but keeps the project until the user changes it —
         // narrowing the list is enough; surprise-clearing is annoying.
