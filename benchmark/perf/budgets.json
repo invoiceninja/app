@@ -53,6 +53,14 @@
       "budgetMs": 10,
       "since": "2026-11-30"
     },
+    "expenses.duplicate_check": {
+      "budgetMs": 20,
+      "since": "2026-12-15"
+    },
+    "expenses.duplicate_flags_page": {
+      "budgetMs": 13,
+      "since": "2026-12-15"
+    },
     "expenses.list_first_page": {
       "budgetMs": 5.9
     },

@@ -52,6 +52,7 @@ Six files, by layer. Every id is `<area>.<what>`; the title is what a person rea
 | | `invoices.save_edit` | An offline save: the row and its outbox entry, in one transaction |
 | | `invoices.badge_counts`, `clients.list_first_page` / `_search` / `_search_folded` | The sidebar counts; the client list over 2,000 rows — page 1, a search, and an unaccented search finding accented names (`garcia` → `García`, docs/local-search-matching.md) |
 | | `expenses.` / `payments.` / `products.` / `transactions.list_first_page` | Each list's first page of 5,000, on the sort the app opens it with (see § Every list's default sort, measured) |
+| | `expenses.duplicate_check` / `_flags_page` | New Expense's duplicate check before it saves (the vendor within three days, plus a scan of every expense's documents for the receipt's name), and the list's Possible duplicate flags for a page of 50, both over 5,000 expenses (§ The duplicate check, measured) |
 | | `sync.refresh_delta_apply` | Storing a `/refresh` delta of 200 changed invoices, upsert-only |
 | | `sync.outbox_drain` | Back online with 25 offline edits: the real sync engine sends them to a server that answers each, and applies the replies. Each batch is checked landed — no edit dead, no invoice left dirty — before the next |
 | | `sync.save_to_accepted` | One online invoice save from the local write to `awaitRow` answering — what the edit form waits on — against a server that answers the PUT at once and the client refresh behind it after 80 ms, which the save must not wait on (docs/sync.md § A save is done when the server accepts it; its follow-up reads run after). Each refresh is checked landed before the next sample |
@@ -651,4 +652,22 @@ answer's ~90 ms.
 
 The same fast path serves every Dart-side search match (`containsEveryWord`, the pickers).
 Pinned by `test/utils/search_fold_test.dart` (bidi controls still go, on both paths).
+
+## The duplicate check, measured
+
+**No index was added for the duplicate check: it costs ~7.5 ms over 5,000 expenses.** New Expense
+asks `ExpenseRepository.possibleDuplicates` before it saves (docs/expense-duplicates.md), and the
+read is an OR of the vendor's ±3 days (served by the vendor index) and an `instr` scan of every
+expense's documents for the attached receipt's name, which no index can serve. Release 1 set the
+line at 50 ms on the save path; the expense-heaviest staging account (medium@) holds 3,064
+expenses, so the fixture's 5,000 is above it. Measured on an M2 Pro, debug, two passes:
+
+| Benchmark | Median |
+|---|--:|
+| `expenses.duplicate_check` | 7.5 ms |
+| `expenses.duplicate_flags_page` | 5.0 ms |
+
+The fixture's payloads are smaller than a real expense with documents, and the scan is linear in
+their bytes, so a real store reads a few times slower; still well under the line. If it ever
+crosses its budget, the cheap fix is to scan only the `documents` column, not the payload fallback.
 

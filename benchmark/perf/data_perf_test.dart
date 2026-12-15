@@ -22,6 +22,7 @@ import 'package:admin/data/models/api/expense_api_model.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/payment_api_model.dart';
 import 'package:admin/data/models/api/product_api_model.dart';
+import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/db/dao/expense_dao.dart' show ExpenseFieldIds;
 import 'package:admin/data/db/dao/payment_dao.dart' show PaymentFieldIds;
@@ -42,6 +43,8 @@ import 'package:admin/data/services/invoices_api.dart';
 import 'package:admin/data/services/payments_api.dart';
 import 'package:admin/data/services/products_api.dart';
 import 'package:admin/domain/columns/ids/bank_transaction_column_ids.dart';
+import 'package:admin/domain/expenses/duplicate_expenses.dart'
+    show DuplicateFileProbe;
 import 'package:admin/domain/sidebar_badge_modes.dart';
 
 import '../../test/ui/features/shell/_shell_test_helpers.dart';
@@ -515,6 +518,58 @@ void main() {
           )
           .first;
       return _expectRows(rows, _pageSize);
+    }),
+  );
+
+  // The duplicate check New Expense runs before it saves
+  // (docs/expense-duplicates.md): the vendor's expenses within three days,
+  // and a scan of every stored expense's documents for the attached file's
+  // name, which no index can serve. Over 5,000 expenses, more than the
+  // expense-heaviest staging account holds (3,064).
+  final candidate = Expense.fromApi(
+    ExpenseApi.fromJson({...expenseJson(42), 'id': 'tmp_new'}),
+  );
+  benchmark(
+    'expenses.duplicate_check',
+    title:
+        'New Expense duplicate check — vendor, ±3 days and a receipt name, '
+        'of 5,000',
+    batch: 2,
+    run: () => _query(() async {
+      final matches = await expenses.possibleDuplicates(
+        companyId: _co,
+        candidate: candidate,
+        companyCurrencyId: '1',
+        files: const [
+          DuplicateFileProbe(name: 'receipt-0042.jpg', size: 48213),
+        ],
+      );
+      return _expectSome(matches);
+    }),
+  );
+
+  // The Expenses list's "Possible duplicate" flags for one page of 50: one
+  // store read for the whole page (`duplicateCandidatesForMany`).
+  benchmark(
+    'expenses.duplicate_flags_page',
+    title:
+        'Expenses list — Possible duplicate flags for a page of 50, '
+        'of 5,000',
+    batch: 2,
+    run: () => _query(() async {
+      final page = await expenses
+          .watchPage(
+            companyId: _co,
+            sortField: ExpenseFieldIds.date,
+            sortAscending: false,
+          )
+          .first;
+      await expenses.olderDuplicates(
+        companyId: _co,
+        expenses: page,
+        companyCurrencyId: '1',
+      );
+      return _expectRows(page, _pageSize);
     }),
   );
 
