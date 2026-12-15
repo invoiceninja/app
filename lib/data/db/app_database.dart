@@ -21,6 +21,7 @@ import 'package:admin/data/db/dao/company_gateway_dao.dart';
 import 'package:admin/data/db/dao/product_dao.dart';
 import 'package:admin/data/db/dao/dashboard_cache_dao.dart';
 import 'package:admin/data/db/dao/edit_drafts_dao.dart';
+import 'package:admin/data/db/dao/help_bundles_dao.dart';
 import 'package:admin/data/db/dao/expense_category_dao.dart';
 import 'package:admin/data/db/dao/expense_dao.dart';
 import 'package:admin/data/db/dao/credit_dao.dart';
@@ -58,6 +59,7 @@ import 'package:admin/data/db/dao/vendor_dao.dart';
 import 'package:admin/data/db/tables/bank_accounts_table.dart';
 import 'package:admin/data/db/tables/bank_transactions_table.dart';
 import 'package:admin/data/db/tables/clients_table.dart';
+import 'package:admin/data/db/tables/help_bundles_table.dart';
 import 'package:admin/data/db/tables/companies_table.dart';
 import 'package:admin/data/db/tables/company_gateways_table.dart';
 import 'package:admin/data/db/tables/dashboard_cache_table.dart';
@@ -153,6 +155,7 @@ final _log = Logger('AppDatabase');
     DeviceContactLinks,
     DevicePrefs,
     DocumentRecords,
+    HelpBundles,
   ],
   daos: [
     ClientDao,
@@ -163,6 +166,7 @@ final _log = Logger('AppDatabase');
     SyncStateDao,
     StaticsDao,
     EditDraftsDao,
+    HelpBundlesDao,
     NavStateDao,
     CompaniesDao,
     UserSettingsDao,
@@ -264,7 +268,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 25;
+  int get schemaVersion => 26;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -571,6 +575,16 @@ class AppDatabase extends _$AppDatabase {
             ]) {
               await customStatement('DROP INDEX IF EXISTS $old');
             }
+          }
+          if (from < 26) {
+            // The user guide's offline copy for the help panel
+            // (docs/in-app-help.md). Guarded like v14's: a re-run after
+            // commit-then-kill must be a no-op, not "table already exists".
+            final exists = await customSelect(
+              "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+              "AND name = 'help_bundles'",
+            ).get();
+            if (exists.isEmpty) await m.createTable(helpBundles);
           }
           // Create any declared table this database is missing, before the
           // index pass below touches it.

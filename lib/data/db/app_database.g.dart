@@ -47577,6 +47577,425 @@ class DocumentRecordsCompanion extends UpdateCompanion<DocumentRecordRow> {
   }
 }
 
+class $HelpBundlesTable extends HelpBundles
+    with TableInfo<$HelpBundlesTable, HelpBundleRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $HelpBundlesTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _appMeta = const VerificationMeta('app');
+  @override
+  late final GeneratedColumn<String> app = GeneratedColumn<String>(
+    'app',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _guideBaseMeta = const VerificationMeta(
+    'guideBase',
+  );
+  @override
+  late final GeneratedColumn<String> guideBase = GeneratedColumn<String>(
+    'guide_base',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _etagMeta = const VerificationMeta('etag');
+  @override
+  late final GeneratedColumn<String> etag = GeneratedColumn<String>(
+    'etag',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  @override
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _fetchedAtMeta = const VerificationMeta(
+    'fetchedAt',
+  );
+  @override
+  late final GeneratedColumn<int> fetchedAt = GeneratedColumn<int>(
+    'fetched_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _checkedAtMeta = const VerificationMeta(
+    'checkedAt',
+  );
+  @override
+  late final GeneratedColumn<int> checkedAt = GeneratedColumn<int>(
+    'checked_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    app,
+    guideBase,
+    etag,
+    body,
+    fetchedAt,
+    checkedAt,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'help_bundles';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<HelpBundleRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('app')) {
+      context.handle(
+        _appMeta,
+        app.isAcceptableOrUnknown(data['app']!, _appMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appMeta);
+    }
+    if (data.containsKey('guide_base')) {
+      context.handle(
+        _guideBaseMeta,
+        guideBase.isAcceptableOrUnknown(data['guide_base']!, _guideBaseMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_guideBaseMeta);
+    }
+    if (data.containsKey('etag')) {
+      context.handle(
+        _etagMeta,
+        etag.isAcceptableOrUnknown(data['etag']!, _etagMeta),
+      );
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('fetched_at')) {
+      context.handle(
+        _fetchedAtMeta,
+        fetchedAt.isAcceptableOrUnknown(data['fetched_at']!, _fetchedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_fetchedAtMeta);
+    }
+    if (data.containsKey('checked_at')) {
+      context.handle(
+        _checkedAtMeta,
+        checkedAt.isAcceptableOrUnknown(data['checked_at']!, _checkedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_checkedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {app};
+  @override
+  HelpBundleRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return HelpBundleRow(
+      app: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app'],
+      )!,
+      guideBase: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}guide_base'],
+      )!,
+      etag: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}etag'],
+      ),
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      fetchedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}fetched_at'],
+      )!,
+      checkedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}checked_at'],
+      )!,
+    );
+  }
+
+  @override
+  $HelpBundlesTable createAlias(String alias) {
+    return $HelpBundlesTable(attachedDatabase, alias);
+  }
+}
+
+class HelpBundleRow extends DataClass implements Insertable<HelpBundleRow> {
+  /// `desktop` or `mobile`.
+  final String app;
+
+  /// The guide it came from (`IN_GUIDE_URL`), so a bundle from another base
+  /// (the preview, a local copy) never answers for this one.
+  final String guideBase;
+  final String? etag;
+
+  /// The bundle JSON, verbatim.
+  final String body;
+
+  /// When the body was downloaded (ms since epoch, UTC).
+  final int fetchedAt;
+
+  /// When the guide was last asked whether it changed (ms since epoch) — the
+  /// "at most daily" clock.
+  final int checkedAt;
+  const HelpBundleRow({
+    required this.app,
+    required this.guideBase,
+    this.etag,
+    required this.body,
+    required this.fetchedAt,
+    required this.checkedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['app'] = Variable<String>(app);
+    map['guide_base'] = Variable<String>(guideBase);
+    if (!nullToAbsent || etag != null) {
+      map['etag'] = Variable<String>(etag);
+    }
+    map['body'] = Variable<String>(body);
+    map['fetched_at'] = Variable<int>(fetchedAt);
+    map['checked_at'] = Variable<int>(checkedAt);
+    return map;
+  }
+
+  HelpBundlesCompanion toCompanion(bool nullToAbsent) {
+    return HelpBundlesCompanion(
+      app: Value(app),
+      guideBase: Value(guideBase),
+      etag: etag == null && nullToAbsent ? const Value.absent() : Value(etag),
+      body: Value(body),
+      fetchedAt: Value(fetchedAt),
+      checkedAt: Value(checkedAt),
+    );
+  }
+
+  factory HelpBundleRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return HelpBundleRow(
+      app: serializer.fromJson<String>(json['app']),
+      guideBase: serializer.fromJson<String>(json['guideBase']),
+      etag: serializer.fromJson<String?>(json['etag']),
+      body: serializer.fromJson<String>(json['body']),
+      fetchedAt: serializer.fromJson<int>(json['fetchedAt']),
+      checkedAt: serializer.fromJson<int>(json['checkedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'app': serializer.toJson<String>(app),
+      'guideBase': serializer.toJson<String>(guideBase),
+      'etag': serializer.toJson<String?>(etag),
+      'body': serializer.toJson<String>(body),
+      'fetchedAt': serializer.toJson<int>(fetchedAt),
+      'checkedAt': serializer.toJson<int>(checkedAt),
+    };
+  }
+
+  HelpBundleRow copyWith({
+    String? app,
+    String? guideBase,
+    Value<String?> etag = const Value.absent(),
+    String? body,
+    int? fetchedAt,
+    int? checkedAt,
+  }) => HelpBundleRow(
+    app: app ?? this.app,
+    guideBase: guideBase ?? this.guideBase,
+    etag: etag.present ? etag.value : this.etag,
+    body: body ?? this.body,
+    fetchedAt: fetchedAt ?? this.fetchedAt,
+    checkedAt: checkedAt ?? this.checkedAt,
+  );
+  HelpBundleRow copyWithCompanion(HelpBundlesCompanion data) {
+    return HelpBundleRow(
+      app: data.app.present ? data.app.value : this.app,
+      guideBase: data.guideBase.present ? data.guideBase.value : this.guideBase,
+      etag: data.etag.present ? data.etag.value : this.etag,
+      body: data.body.present ? data.body.value : this.body,
+      fetchedAt: data.fetchedAt.present ? data.fetchedAt.value : this.fetchedAt,
+      checkedAt: data.checkedAt.present ? data.checkedAt.value : this.checkedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HelpBundleRow(')
+          ..write('app: $app, ')
+          ..write('guideBase: $guideBase, ')
+          ..write('etag: $etag, ')
+          ..write('body: $body, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('checkedAt: $checkedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(app, guideBase, etag, body, fetchedAt, checkedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is HelpBundleRow &&
+          other.app == this.app &&
+          other.guideBase == this.guideBase &&
+          other.etag == this.etag &&
+          other.body == this.body &&
+          other.fetchedAt == this.fetchedAt &&
+          other.checkedAt == this.checkedAt);
+}
+
+class HelpBundlesCompanion extends UpdateCompanion<HelpBundleRow> {
+  final Value<String> app;
+  final Value<String> guideBase;
+  final Value<String?> etag;
+  final Value<String> body;
+  final Value<int> fetchedAt;
+  final Value<int> checkedAt;
+  final Value<int> rowid;
+  const HelpBundlesCompanion({
+    this.app = const Value.absent(),
+    this.guideBase = const Value.absent(),
+    this.etag = const Value.absent(),
+    this.body = const Value.absent(),
+    this.fetchedAt = const Value.absent(),
+    this.checkedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  HelpBundlesCompanion.insert({
+    required String app,
+    required String guideBase,
+    this.etag = const Value.absent(),
+    required String body,
+    required int fetchedAt,
+    required int checkedAt,
+    this.rowid = const Value.absent(),
+  }) : app = Value(app),
+       guideBase = Value(guideBase),
+       body = Value(body),
+       fetchedAt = Value(fetchedAt),
+       checkedAt = Value(checkedAt);
+  static Insertable<HelpBundleRow> custom({
+    Expression<String>? app,
+    Expression<String>? guideBase,
+    Expression<String>? etag,
+    Expression<String>? body,
+    Expression<int>? fetchedAt,
+    Expression<int>? checkedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (app != null) 'app': app,
+      if (guideBase != null) 'guide_base': guideBase,
+      if (etag != null) 'etag': etag,
+      if (body != null) 'body': body,
+      if (fetchedAt != null) 'fetched_at': fetchedAt,
+      if (checkedAt != null) 'checked_at': checkedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  HelpBundlesCompanion copyWith({
+    Value<String>? app,
+    Value<String>? guideBase,
+    Value<String?>? etag,
+    Value<String>? body,
+    Value<int>? fetchedAt,
+    Value<int>? checkedAt,
+    Value<int>? rowid,
+  }) {
+    return HelpBundlesCompanion(
+      app: app ?? this.app,
+      guideBase: guideBase ?? this.guideBase,
+      etag: etag ?? this.etag,
+      body: body ?? this.body,
+      fetchedAt: fetchedAt ?? this.fetchedAt,
+      checkedAt: checkedAt ?? this.checkedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (app.present) {
+      map['app'] = Variable<String>(app.value);
+    }
+    if (guideBase.present) {
+      map['guide_base'] = Variable<String>(guideBase.value);
+    }
+    if (etag.present) {
+      map['etag'] = Variable<String>(etag.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (fetchedAt.present) {
+      map['fetched_at'] = Variable<int>(fetchedAt.value);
+    }
+    if (checkedAt.present) {
+      map['checked_at'] = Variable<int>(checkedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('HelpBundlesCompanion(')
+          ..write('app: $app, ')
+          ..write('guideBase: $guideBase, ')
+          ..write('etag: $etag, ')
+          ..write('body: $body, ')
+          ..write('fetchedAt: $fetchedAt, ')
+          ..write('checkedAt: $checkedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -47638,6 +48057,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $DocumentRecordsTable documentRecords = $DocumentRecordsTable(
     this,
   );
+  late final $HelpBundlesTable helpBundles = $HelpBundlesTable(this);
   late final ClientDao clientDao = ClientDao(this as AppDatabase);
   late final ProductDao productDao = ProductDao(this as AppDatabase);
   late final CompanyGatewayDao companyGatewayDao = CompanyGatewayDao(
@@ -47648,6 +48068,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final SyncStateDao syncStateDao = SyncStateDao(this as AppDatabase);
   late final StaticsDao staticsDao = StaticsDao(this as AppDatabase);
   late final EditDraftsDao editDraftsDao = EditDraftsDao(this as AppDatabase);
+  late final HelpBundlesDao helpBundlesDao = HelpBundlesDao(
+    this as AppDatabase,
+  );
   late final NavStateDao navStateDao = NavStateDao(this as AppDatabase);
   late final CompaniesDao companiesDao = CompaniesDao(this as AppDatabase);
   late final UserSettingsDao userSettingsDao = UserSettingsDao(
@@ -47762,6 +48185,7 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     deviceContactLinks,
     devicePrefs,
     documentRecords,
+    helpBundles,
   ];
 }
 
@@ -69594,6 +70018,234 @@ typedef $$DocumentRecordsTableProcessedTableManager =
       DocumentRecordRow,
       PrefetchHooks Function()
     >;
+typedef $$HelpBundlesTableCreateCompanionBuilder =
+    HelpBundlesCompanion Function({
+      required String app,
+      required String guideBase,
+      Value<String?> etag,
+      required String body,
+      required int fetchedAt,
+      required int checkedAt,
+      Value<int> rowid,
+    });
+typedef $$HelpBundlesTableUpdateCompanionBuilder =
+    HelpBundlesCompanion Function({
+      Value<String> app,
+      Value<String> guideBase,
+      Value<String?> etag,
+      Value<String> body,
+      Value<int> fetchedAt,
+      Value<int> checkedAt,
+      Value<int> rowid,
+    });
+
+class $$HelpBundlesTableFilterComposer
+    extends Composer<_$AppDatabase, $HelpBundlesTable> {
+  $$HelpBundlesTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get app => $composableBuilder(
+    column: $table.app,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get guideBase => $composableBuilder(
+    column: $table.guideBase,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$HelpBundlesTableOrderingComposer
+    extends Composer<_$AppDatabase, $HelpBundlesTable> {
+  $$HelpBundlesTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get app => $composableBuilder(
+    column: $table.app,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get guideBase => $composableBuilder(
+    column: $table.guideBase,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get etag => $composableBuilder(
+    column: $table.etag,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get fetchedAt => $composableBuilder(
+    column: $table.fetchedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get checkedAt => $composableBuilder(
+    column: $table.checkedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$HelpBundlesTableAnnotationComposer
+    extends Composer<_$AppDatabase, $HelpBundlesTable> {
+  $$HelpBundlesTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get app =>
+      $composableBuilder(column: $table.app, builder: (column) => column);
+
+  GeneratedColumn<String> get guideBase =>
+      $composableBuilder(column: $table.guideBase, builder: (column) => column);
+
+  GeneratedColumn<String> get etag =>
+      $composableBuilder(column: $table.etag, builder: (column) => column);
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<int> get fetchedAt =>
+      $composableBuilder(column: $table.fetchedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get checkedAt =>
+      $composableBuilder(column: $table.checkedAt, builder: (column) => column);
+}
+
+class $$HelpBundlesTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $HelpBundlesTable,
+          HelpBundleRow,
+          $$HelpBundlesTableFilterComposer,
+          $$HelpBundlesTableOrderingComposer,
+          $$HelpBundlesTableAnnotationComposer,
+          $$HelpBundlesTableCreateCompanionBuilder,
+          $$HelpBundlesTableUpdateCompanionBuilder,
+          (
+            HelpBundleRow,
+            BaseReferences<_$AppDatabase, $HelpBundlesTable, HelpBundleRow>,
+          ),
+          HelpBundleRow,
+          PrefetchHooks Function()
+        > {
+  $$HelpBundlesTableTableManager(_$AppDatabase db, $HelpBundlesTable table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$HelpBundlesTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$HelpBundlesTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$HelpBundlesTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> app = const Value.absent(),
+                Value<String> guideBase = const Value.absent(),
+                Value<String?> etag = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<int> fetchedAt = const Value.absent(),
+                Value<int> checkedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => HelpBundlesCompanion(
+                app: app,
+                guideBase: guideBase,
+                etag: etag,
+                body: body,
+                fetchedAt: fetchedAt,
+                checkedAt: checkedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String app,
+                required String guideBase,
+                Value<String?> etag = const Value.absent(),
+                required String body,
+                required int fetchedAt,
+                required int checkedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => HelpBundlesCompanion.insert(
+                app: app,
+                guideBase: guideBase,
+                etag: etag,
+                body: body,
+                fetchedAt: fetchedAt,
+                checkedAt: checkedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$HelpBundlesTable, HelpBundleRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $HelpBundlesTable,
+                    HelpBundleRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$HelpBundlesTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $HelpBundlesTable,
+      HelpBundleRow,
+      $$HelpBundlesTableFilterComposer,
+      $$HelpBundlesTableOrderingComposer,
+      $$HelpBundlesTableAnnotationComposer,
+      $$HelpBundlesTableCreateCompanionBuilder,
+      $$HelpBundlesTableUpdateCompanionBuilder,
+      (
+        HelpBundleRow,
+        BaseReferences<_$AppDatabase, $HelpBundlesTable, HelpBundleRow>,
+      ),
+      HelpBundleRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -69689,4 +70341,6 @@ class $AppDatabaseManager {
       $$DevicePrefsTableTableManager(_db, _db.devicePrefs);
   $$DocumentRecordsTableTableManager get documentRecords =>
       $$DocumentRecordsTableTableManager(_db, _db.documentRecords);
+  $$HelpBundlesTableTableManager get helpBundles =>
+      $$HelpBundlesTableTableManager(_db, _db.helpBundles);
 }

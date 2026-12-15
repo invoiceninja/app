@@ -68,6 +68,9 @@ const Map<String, TableRetention> kTableRetention = {
   'recurring_invoices': TableRetention.cache,
   'schedules': TableRetention.cache,
   'statics': TableRetention.cache,
+  // The user guide's offline copy (docs/in-app-help.md): public text the
+  // guide sends again on the next check.
+  'help_bundles': TableRetention.cache,
   'sync_state_rows': TableRetention.cache,
   'system_logs': TableRetention.cache,
   'tags': TableRetention.cache,

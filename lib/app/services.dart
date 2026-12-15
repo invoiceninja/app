@@ -64,6 +64,7 @@ import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/docs_links.dart';
 import 'package:admin/data/services/help/help_guide_client.dart';
+import 'package:admin/data/repositories/help_bundle_store.dart';
 import 'package:admin/data/repositories/help_repository.dart';
 import 'package:admin/app/help_panel_controller.dart';
 import 'package:admin/app/install_channel.dart';
@@ -3993,11 +3994,18 @@ class Services implements SidebarBadgeContext {
     );
     // The help panel reads the new user guide (docs/in-app-help.md), a
     // public site that is sent nothing about the user.
+    final helpClient = HelpGuideClient(
+      baseUrl: () => guideBaseUrl,
+      httpClient: createDefaultHttpClient(),
+    );
     final help = HelpPanelController(
       repository: HelpRepository(
-        HelpGuideClient(
+        helpClient,
+        // The guide's offline copy, kept in Drift (`help_bundles`).
+        offline: HelpBundleStore(
+          dao: db.helpBundlesDao,
+          client: helpClient,
           baseUrl: () => guideBaseUrl,
-          httpClient: createDefaultHttpClient(),
         ),
       ),
       app: () => (Env.isMobile ? GuideApp.mobile : GuideApp.desktop).name,

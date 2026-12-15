@@ -23,6 +23,7 @@ import '../../generated/schema_v15.dart' as v15;
 import '../../generated/schema_v16.dart' as v16;
 import '../../generated/schema_v17.dart' as v17;
 import '../../generated/schema_v21.dart' as v21;
+import '../../generated/schema_v25.dart' as v25;
 
 /// Drift schema guard tests — the CI enforcement behind the post-beta
 /// forward-migration policy (see `docs/migrations.md`).
@@ -89,6 +90,8 @@ void main() {
     // Byte-identical to v24: v25 only swaps the billing documents' Number-sort
     // indexes for natural-order ones, which the index tests pin.
     25: '27e3dad5490290619f6fc8eef55da4a7b8ea0ec61a5f1a702bad7d8bf19cee00',
+    // v26 adds `help_bundles` (the user guide's offline copy).
+    26: '22212d712d4216a8047466c5ccdcf7c656a5b30338ae7f964184962135032c68',
   };
 
   // The live schema version the Dart code declares. (Building one throwaway DB
@@ -738,6 +741,44 @@ void main() {
         liveOwners: const {},
       );
       expect(kept.single.id, id);
+      await rerun.close();
+    });
+
+    test('v25 → v26 adds help_bundles, keeping the outbox — and re-runs '
+        'cleanly', () async {
+      final schema = await verifier.schemaAt(25);
+      final old = v25.DatabaseAtV25(schema.newConnection());
+      await old.customStatement(
+        'INSERT INTO outbox (company_id, entity_type, entity_id, '
+        'mutation_kind, payload, idempotency_key, next_attempt_at, '
+        "created_at) VALUES ('co', 'invoice', 'i1', 'update', '{}', "
+        "'k25', 0, 0)",
+      );
+      await old.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, schemaVersion);
+      final queued = await db.outboxDao.nextReady(companyId: 'co', now: 1);
+      expect(queued.single.idempotencyKey, 'k25');
+      // The table takes the guide's offline copy at once.
+      await db.helpBundlesDao.write(
+        app: 'desktop',
+        guideBase: 'https://guide.example.test',
+        etag: '"e1"',
+        body: '{}',
+        at: 1,
+      );
+      expect((await db.helpBundlesDao.meta('desktop'))?.etag, '"e1"');
+      await db.close();
+
+      // A kill between the step's commit and drift's `user_version` write
+      // re-runs the whole upgrade: the step must be a no-op, the copy kept.
+      final again = AppDatabase(schema.newConnection());
+      await again.customStatement('PRAGMA user_version = 25');
+      await again.close();
+      final rerun = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(rerun, schemaVersion);
+      expect((await rerun.helpBundlesDao.read('desktop'))?.body, '{}');
       await rerun.close();
     });
 

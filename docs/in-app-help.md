@@ -156,3 +156,21 @@ The panel is **an online-first exception to "the UI reads Drift"**, like the tem
 guide is public, read-only and never edited here. A topic is asked each time it opens, with the last
 ETag (`If-None-Match`), and answered from the offline copy only when the guide can't be reached.
 
+## The offline copy is a cache table, downloaded on first open and checked at most daily
+
+`help_bundles` (schema v26 — see `docs/migrations.md`) holds one row per guide app: the guide's
+`/docs/api/v1/help/<app>/bundle.json` verbatim, its ETag, the base it came from, and when it was
+fetched and last checked. `HelpBundleStore` (`lib/data/repositories/help_bundle_store.dart`):
+
+- downloads it on the panel's **first open** (`HelpPanelController.open` → `refreshBundle`), never
+  before — nobody who never opens help pays for half a megabyte;
+- re-checks it by ETag **at most daily**, from the panel and from start-up (`main.dart`
+  → `checkBundleAtStartup`, which re-checks a stored copy and never downloads a first one); a 304
+  counts as a check, a failure does not;
+- answers a topic as the guide does: an exact alias, the topic, then each parent
+  (`a.b.c` → `a.b` → `a`); `*` claims and aliases are skipped, since the broader topic answers well
+  enough;
+- never answers from a copy another base wrote (the preview, a local guide).
+
+It is classified `cache` in `kTableRetention`: the guide can always send it again.
+
