@@ -4,7 +4,7 @@ Companion to CLAUDE.md § Tasks layout view. Desktop-wide shortcuts that work wh
 
 ## A global shortcut is registered only through the system's documented API, and on Linux it is a command the user binds
 
-**Mac.** Carbon `RegisterEventHotKey` on the application's event target. It needs no Accessibility permission, so the app asks nothing and nothing it does sits outside Apple's documented APIs (the review rule in `feedback_apple_review_safe`). A press arrives as `kEventHotKeyPressed` with our signature ('NJHK') and goes to Dart as `pressed` on `invoice_ninja/hotkeys`. The keys are ANSI key codes, positions on the keyboard, so a chord is the same keys on every layout.
+**Mac.** Carbon `RegisterEventHotKey` on the application's event target. It needs no Accessibility permission, so the app asks nothing and nothing it does sits outside Apple's documented APIs (the review rule in `feedback_apple_review_safe`). A press arrives as `kEventHotKeyPressed` with our signature ('NJHK') and goes to Dart as `pressed` on `invoice_ninja/hotkeys`. The keys are ANSI key codes, positions on the keyboard, so the card records a Mac chord by the key's position (`PhysicalKeyboardKey`), named as on a US keyboard: on an AZERTY, QWERTZ or Dvorak layout the logical key would name another key than the one that fires. Windows registers the layout's own virtual key, so it records the logical key.
 
 **Windows.** `RegisterHotKey` on the runner's window with `MOD_NOREPEAT`; `WM_HOTKEY` goes to Dart as `pressed`. The key and modifier mapping is `global_hotkey_keys.h`, plain C++ the native tests run (`native_tests/cpp`).
 
@@ -15,7 +15,7 @@ Companion to CLAUDE.md § Tasks layout view. Desktop-wide shortcuts that work wh
 
 ## What a press does
 
-- **Start or stop the timer** (default ⌃⌥⌘T on a Mac, Ctrl+Alt+Shift+T elsewhere): stops the user's newest running timer, or, with none running, starts their most recently worked task again, through the same start and stop every other surface uses. Only the user's own tasks (`isOwnTimer`), synced, not invoiced, theirs to edit. Nothing changes behind the app lock: the window comes forward to unlock. What it did shows at the top of the menu bar's (or the tray's) menu for five seconds ("Stopped Homepage redesign · 1:12", `MenuBarTimer.showNotice`); no notification.
+- **Start or stop the timer** (default ⌃⌥⌘T on a Mac, Ctrl+Alt+Shift+T elsewhere): stops the user's newest running timer, or, with none running, starts their most recently worked task again (worked: a booking ahead is a plan, and starting it would claim it), through the same start and stop every other surface uses. Only the user's own tasks (`isOwnTimer`), synced, not invoiced, theirs to edit. Nothing changes behind the app lock: the window comes forward to unlock. What it did shows at the top of the menu bar's (or the tray's) menu for five seconds ("Stopped Homepage redesign · 1:12", `MenuBarTimer.showNotice`); no notification.
 - **Log time or start a timer** (no default): brings the window forward and opens the timer panel with its quick entry field focused (`TimerPanelController.requestEntryFocus`).
 
 ## The card

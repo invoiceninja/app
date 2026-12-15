@@ -49,6 +49,7 @@ void main() {
   test('the menu bar timer files are compiled by the package', () {
     final linked = links('$apple/MenuBar');
     expect(linked.keys.toSet(), {
+      'NinjaGlobalHotkeys.swift',
       'NinjaMenuBarIcon.swift',
       'NinjaMenuBarMoves.swift',
       'NinjaMenuBarTimer.swift',

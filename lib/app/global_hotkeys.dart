@@ -133,21 +133,31 @@ class GlobalHotkeys {
       for (final a in HotkeyAction.values)
         a: c.of(a, p) == null
             ? HotkeyStatus.off
-            : answer == null || answer['supported'] == false
+            : p == HotkeyPlatform.linux || answer?['supported'] == false
             ? HotkeyStatus.unsupported
-            : answer[a.id] == true
+            // A runner that couldn't answer: not registered, whatever why.
+            : answer?[a.id] == true
             ? HotkeyStatus.active
             : HotkeyStatus.taken,
     };
   }
 
   /// Sets [action]'s chord (null clears it).
-  Future<void> set(HotkeyAction action, GlobalHotkey? hotkey) => prefs.write(
-    DevicePrefKeys.globalHotkeys,
-    choices.set(action, hotkey).encode(),
-  );
+  Future<void> set(HotkeyAction action, GlobalHotkey? hotkey) async {
+    await prefs.write(
+      DevicePrefKeys.globalHotkeys,
+      choices.set(action, hotkey).encode(),
+    );
+    // Registered again now, not only once the store says it changed.
+    await _sync();
+  }
 
   /// Puts [action] back on its default.
-  Future<void> reset(HotkeyAction action) =>
-      prefs.write(DevicePrefKeys.globalHotkeys, choices.reset(action).encode());
+  Future<void> reset(HotkeyAction action) async {
+    await prefs.write(
+      DevicePrefKeys.globalHotkeys,
+      choices.reset(action).encode(),
+    );
+    await _sync();
+  }
 }

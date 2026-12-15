@@ -335,13 +335,13 @@ static void tray_method_cb(FlMethodChannel* channel, FlMethodCall* method_call,
                                fl_value_get_type(args) == FL_VALUE_TYPE_BOOL &&
                                fl_value_get_bool(args);
   } else if (g_strcmp0(method, "showWindow") == 0) {
-    show_window(nullptr, self);
+    show_window(nullptr, nullptr, self);
   } else if (g_strcmp0(method, "showIfHidden") == 0) {
     // The icon has gone, and with it the way back. Not before the first frame,
     // which is what shows it then.
     if (self->window != nullptr && self->first_frame_timeout_id == 0 &&
         !gtk_widget_get_visible(GTK_WIDGET(self->window))) {
-      show_window(nullptr, self);
+      show_window(nullptr, nullptr, self);
     }
   } else if (g_strcmp0(method, "quit") == 0) {
     // As its close button does, so that Dart is asked, and saves what it has to.

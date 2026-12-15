@@ -174,6 +174,8 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
         final context =
             widget.router.routerDelegate.navigatorKey.currentContext;
         if (context == null || !context.mounted) return;
+        // An open panel stays as it is: the request would wait for the next.
+        if (_services.timerPanel.shown.value) return;
         _services.timerPanel.requestEntryFocus();
         await showTimerPanel(context);
     }
@@ -192,11 +194,19 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
             TaskActions.canEditTask(session, t))
           t,
     ];
+    // When the task was last worked: a booking ahead is a plan, not work,
+    // and a start would claim it rather than start (docs/task-scheduling.md).
+    final now = DateTime.now();
     DateTime last(Task t) {
-      final log = sortTimeLog(t.timeLog);
-      return log.isEmpty
-          ? DateTime(0)
-          : (log.last.stop ?? log.last.start ?? DateTime(0));
+      var at = DateTime(0);
+      for (final e in t.timeLog) {
+        final start = e.start;
+        if (start == null || start.isAfter(now)) continue;
+        if (isTimeEntryBooking(e, now: now, dueDate: t.dueDate)) continue;
+        final end = e.stop ?? start;
+        if (end.isAfter(at)) at = end;
+      }
+      return at;
     }
 
     final running = tasks.where((t) => t.isRunning).toList()
@@ -224,7 +234,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     }
     final candidates = [
       for (final t in tasks)
-        if (t.timeLog.isNotEmpty && !t.id.startsWith('tmp_')) t,
+        if (!t.id.startsWith('tmp_') && last(t).isAfter(DateTime(0))) t,
     ]..sort((a, b) => last(b).compareTo(last(a)));
     if (candidates.isEmpty) return;
     final task = candidates.first;

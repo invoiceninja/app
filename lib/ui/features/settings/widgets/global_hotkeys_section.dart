@@ -123,7 +123,13 @@ class _HotkeyRowState extends State<_HotkeyRow> {
       setState(() => _recording = false);
       return KeyEventResult.handled;
     }
-    final name = _keyName(key);
+    // A Mac registers a key by its place on the keyboard (Carbon's ANSI
+    // codes), so it is recorded by its place too: on an AZERTY or Dvorak
+    // layout the logical key would name another key than the one that fires.
+    // Windows registers the layout's own key, so it records the logical one.
+    final name = widget.platform == HotkeyPlatform.mac
+        ? _physicalName(event.physicalKey)
+        : _keyName(key);
     if (name == null) {
       // A modifier on its own, or a key no runner maps: keep listening.
       return KeyEventResult.handled;
@@ -136,7 +142,12 @@ class _HotkeyRowState extends State<_HotkeyRow> {
       shift: hw.isShiftPressed,
       meta: hw.isMetaPressed,
     );
-    final refusal = globalHotkeyRejection(hotkey, widget.platform);
+    // The other action's chord: the system would refuse the second one as
+    // another app's.
+    final other = HotkeyAction.values.firstWhere((a) => a != widget.action);
+    final refusal = widget.hotkeys.choices.of(other, widget.platform) == hotkey
+        ? 'hotkey_used_by_other'
+        : globalHotkeyRejection(hotkey, widget.platform);
     setState(() {
       _recording = false;
       _refusal = refusal;
@@ -145,6 +156,62 @@ class _HotkeyRowState extends State<_HotkeyRow> {
       unawaited(widget.hotkeys.set(widget.action, hotkey));
     }
     return KeyEventResult.handled;
+  }
+
+  /// The key at [key]'s place on a US keyboard, as one of `kHotkeyKeys`.
+  static String? _physicalName(PhysicalKeyboardKey key) {
+    if (key == PhysicalKeyboardKey.space) return 'Space';
+    final byKey = <PhysicalKeyboardKey, String>{
+      PhysicalKeyboardKey.keyA: 'A',
+      PhysicalKeyboardKey.keyB: 'B',
+      PhysicalKeyboardKey.keyC: 'C',
+      PhysicalKeyboardKey.keyD: 'D',
+      PhysicalKeyboardKey.keyE: 'E',
+      PhysicalKeyboardKey.keyF: 'F',
+      PhysicalKeyboardKey.keyG: 'G',
+      PhysicalKeyboardKey.keyH: 'H',
+      PhysicalKeyboardKey.keyI: 'I',
+      PhysicalKeyboardKey.keyJ: 'J',
+      PhysicalKeyboardKey.keyK: 'K',
+      PhysicalKeyboardKey.keyL: 'L',
+      PhysicalKeyboardKey.keyM: 'M',
+      PhysicalKeyboardKey.keyN: 'N',
+      PhysicalKeyboardKey.keyO: 'O',
+      PhysicalKeyboardKey.keyP: 'P',
+      PhysicalKeyboardKey.keyQ: 'Q',
+      PhysicalKeyboardKey.keyR: 'R',
+      PhysicalKeyboardKey.keyS: 'S',
+      PhysicalKeyboardKey.keyT: 'T',
+      PhysicalKeyboardKey.keyU: 'U',
+      PhysicalKeyboardKey.keyV: 'V',
+      PhysicalKeyboardKey.keyW: 'W',
+      PhysicalKeyboardKey.keyX: 'X',
+      PhysicalKeyboardKey.keyY: 'Y',
+      PhysicalKeyboardKey.keyZ: 'Z',
+      PhysicalKeyboardKey.digit0: '0',
+      PhysicalKeyboardKey.digit1: '1',
+      PhysicalKeyboardKey.digit2: '2',
+      PhysicalKeyboardKey.digit3: '3',
+      PhysicalKeyboardKey.digit4: '4',
+      PhysicalKeyboardKey.digit5: '5',
+      PhysicalKeyboardKey.digit6: '6',
+      PhysicalKeyboardKey.digit7: '7',
+      PhysicalKeyboardKey.digit8: '8',
+      PhysicalKeyboardKey.digit9: '9',
+      PhysicalKeyboardKey.f1: 'F1',
+      PhysicalKeyboardKey.f2: 'F2',
+      PhysicalKeyboardKey.f3: 'F3',
+      PhysicalKeyboardKey.f4: 'F4',
+      PhysicalKeyboardKey.f5: 'F5',
+      PhysicalKeyboardKey.f6: 'F6',
+      PhysicalKeyboardKey.f7: 'F7',
+      PhysicalKeyboardKey.f8: 'F8',
+      PhysicalKeyboardKey.f9: 'F9',
+      PhysicalKeyboardKey.f10: 'F10',
+      PhysicalKeyboardKey.f11: 'F11',
+      PhysicalKeyboardKey.f12: 'F12',
+    };
+    return byKey[key];
   }
 
   /// [key] as one of `kHotkeyKeys`, or null.
@@ -171,8 +238,7 @@ class _HotkeyRowState extends State<_HotkeyRow> {
     final status = hotkeys.status.value[widget.action];
     final chord = hotkeys.choices.of(widget.action, widget.platform);
 
-    if (status == HotkeyStatus.unsupported ||
-        widget.platform == HotkeyPlatform.linux) {
+    if (widget.platform == HotkeyPlatform.linux) {
       final command = linuxHotkeyCommand(
         widget.action,
         package: detectLinuxPackage(),

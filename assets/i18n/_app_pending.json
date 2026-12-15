@@ -4155,5 +4155,6 @@
   "hotkey_needs_modifier": "Add Ctrl, Alt or the Windows / Command key",
   "hotkey_needs_two_modifiers": "With a letter or digit, use two of Ctrl, Alt, Shift and the Windows / Command key",
   "hotkey_taken_by_system": "Your computer uses these keys. Try another.",
-  "hotkey_linux_help": "Your desktop doesn't let apps set shortcuts. Add one in your system's keyboard settings that runs:"
+  "hotkey_linux_help": "Your desktop doesn't let apps set shortcuts. Add one in your system's keyboard settings that runs:",
+  "hotkey_used_by_other": "The other shortcut uses these keys"
 }
