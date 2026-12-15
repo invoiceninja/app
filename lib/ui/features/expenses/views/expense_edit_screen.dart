@@ -99,8 +99,41 @@ class ExpenseEditScreen extends StatelessWidget {
             companyId,
             existing?.transactionId,
           ),
-          categoryForVendor: (vendorId) => services.expenses
-              .lastCategoryForVendor(companyId: companyId, vendorId: vendorId),
+          // New Expense's category and Should be invoiced from the vendor's
+          // and client's history (docs/expense-value-sources.md).
+          history: ExpenseHistoryLookup(
+            vendorExpenses: (vendorId) =>
+                services.expenses.expenseHistoryForVendor(
+                  companyId: companyId,
+                  vendorId: vendorId,
+                ),
+            clientExpenses: (clientId) =>
+                services.expenses.expenseHistoryForClient(
+                  companyId: companyId,
+                  clientId: clientId,
+                ),
+            rules: () =>
+                services.transactionRules.watchAll(companyId: companyId).first,
+            usableCategoryIds: () async => {
+              for (final c
+                  in await services.expenseCategories
+                      .watchActive(companyId: companyId)
+                      .first)
+                c.id,
+            },
+            vendorName: (vendorId) async =>
+                (await services.vendors
+                        .watch(companyId: companyId, id: vendorId)
+                        .first)
+                    ?.name ??
+                '',
+            clientName: (clientId) async =>
+                (await services.clients
+                        .watch(companyId: companyId, id: clientId)
+                        .first)
+                    ?.displayName ??
+                '',
+          ),
           // A likely duplicate is asked about, never blocked
           // (docs/expense-duplicates.md).
           // Read receipt on a saved expense fetches its file first.

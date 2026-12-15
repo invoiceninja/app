@@ -641,7 +641,7 @@ void main() {
     });
   });
 
-  group('the category of the last expense with a vendor', () {
+  group('a vendor\'s and a client\'s expense history', () {
     const co = 'co';
     late AppDatabase db;
     late ExpenseRepository repo;
@@ -650,19 +650,6 @@ void main() {
       repo = ExpenseRepository(db: db, api: _FakeExpensesApi());
     });
     tearDown(() => db.close());
-
-    Future<void> category(String id, {int? archivedAt}) => db
-        .into(db.expenseCategories)
-        .insert(
-          ExpenseCategoriesCompanion.insert(
-            id: id,
-            companyId: co,
-            updatedAt: 1,
-            createdAt: const Value(1),
-            payload: '{}',
-            archivedAt: Value(archivedAt),
-          ),
-        );
 
     Future<void> expense(
       String categoryId,
@@ -680,30 +667,25 @@ void main() {
       ),
     );
 
-    Future<String?> last(String vendorId) =>
-        repo.lastCategoryForVendor(companyId: co, vendorId: vendorId);
+    String daysAgo(int n) => Date.today().addDays(-n).toIso();
 
-    test('is the newest one, whatever order they were entered in', () async {
-      await category('fuel');
-      await category('food');
-      await expense('fuel', '2026-03-02');
-      await expense('food', '2026-03-01');
-      await expense('food', '2026-03-05', vendorId: 'v2');
-      expect(await last('v1'), 'fuel');
-      expect(await last('v2'), 'food');
+    Future<List<String>> history(String vendorId) async => [
+      for (final e in await repo.expenseHistoryForVendor(
+        companyId: co,
+        vendorId: vendorId,
+      ))
+        e.categoryId,
+    ];
+
+    test('a vendor\'s history is theirs, newest first, whatever order they '
+        'were entered in', () async {
+      await expense('fuel', daysAgo(10));
+      await expense('food', daysAgo(11));
+      await expense('rent', daysAgo(5), vendorId: 'v2');
+      await expense('old', daysAgo(400));
+      expect(await history('v1'), ['fuel', 'food']);
+      expect(await history('v2'), ['rent']);
     });
-
-    test(
-      'passes over an expense with no category, or an archived one',
-      () async {
-        await category('fuel');
-        await category('old', archivedAt: 5);
-        await expense('fuel', '2026-03-01');
-        await expense('old', '2026-03-02');
-        await expense('', '2026-03-03');
-        expect(await last('v1'), 'fuel');
-      },
-    );
 
     test('recent expenses for a vendor and a client: a year back from today, '
         'newest first, mapped to the domain model', () async {
@@ -746,14 +728,16 @@ void main() {
       expect(client.every((e) => e.shouldBeInvoiced), isTrue);
     });
 
-    test(
-      'is null with none, or with no vendor; a failed fetch is quiet',
-      () async {
-        expect(await last('v1'), isNull);
-        expect(await last(''), isNull);
-        expect(await last('tmp_x'), isNull);
-      },
-    );
+    test('is empty with none, or with no vendor or client; a failed fetch is '
+        'quiet', () async {
+      expect(await history('v1'), isEmpty);
+      expect(await history(''), isEmpty);
+      expect(await history('tmp_x'), isEmpty);
+      expect(
+        await repo.expenseHistoryForClient(companyId: co, clientId: 'c1'),
+        isEmpty,
+      );
+    });
   });
 }
 

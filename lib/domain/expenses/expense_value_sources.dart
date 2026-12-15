@@ -18,12 +18,69 @@ import 'package:admin/data/models/domain/transaction_rule.dart';
 enum ExpenseValueSource { receipt, bank, rule, history }
 
 /// A field a source label can sit under.
-enum ExpenseSourcedField { amount, date, currency, vendor, category }
+enum ExpenseSourcedField {
+  amount,
+  date,
+  currency,
+  vendor,
+  category,
+
+  /// The Should be invoiced switch.
+  shouldBeInvoiced,
+}
+
+/// What a From history label read: "7 of 9 Uber expenses", "last used for
+/// Uber", "12 of 14 Acme expenses billed" (`expense_defaults.dart`).
+enum HistoryEvidenceKind { mostUsed, lastUsed, billed, notBilled }
+
+/// The evidence behind a From history value.
+class HistoryEvidence {
+  const HistoryEvidence({
+    required this.kind,
+    this.name = '',
+    this.count = 0,
+    this.outOf = 0,
+  });
+
+  final HistoryEvidenceKind kind;
+
+  /// The vendor's or client's name; blank when the device doesn't know it.
+  final String name;
+
+  /// The "7" of "7 of 9".
+  final int count;
+
+  /// The "9".
+  final int outOf;
+
+  @override
+  bool operator ==(Object other) =>
+      other is HistoryEvidence &&
+      other.kind == kind &&
+      other.name == name &&
+      other.count == count &&
+      other.outOf == outOf;
+
+  @override
+  int get hashCode => Object.hash(kind, name, count, outOf);
+
+  @override
+  String toString() => 'HistoryEvidence($kind, $name, $count of $outOf)';
+}
 
 /// One field's source, as its label reads.
 class SourcedValue {
-  const SourcedValue(this.source, {this.ruleName, this.ruleDeleted = false});
+  const SourcedValue(
+    this.source, {
+    this.ruleName,
+    this.ruleDeleted = false,
+    this.history,
+  });
   final ExpenseValueSource source;
+
+  /// What a [ExpenseValueSource.history] value read; null for the plain
+  /// "From history".
+  final HistoryEvidence? history;
 
   /// The rule's name, for [ExpenseValueSource.rule]; null when the rule is
   /// deleted or has no name.
@@ -37,13 +94,15 @@ class SourcedValue {
       other is SourcedValue &&
       other.source == source &&
       other.ruleName == ruleName &&
-      other.ruleDeleted == ruleDeleted;
+      other.ruleDeleted == ruleDeleted &&
+      other.history == history;
 
   @override
-  int get hashCode => Object.hash(source, ruleName, ruleDeleted);
+  int get hashCode => Object.hash(source, ruleName, ruleDeleted, history);
 
   @override
-  String toString() => 'SourcedValue($source, $ruleName, $ruleDeleted)';
+  String toString() =>
+      'SourcedValue($source, $ruleName, $ruleDeleted, $history)';
 }
 
 /// The bank line behind an expense, and the rule that matched it.

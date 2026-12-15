@@ -13,6 +13,7 @@ import 'package:admin/data/models/api/expense_api_model.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/domain/transaction_rule.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
@@ -20,6 +21,8 @@ import 'package:admin/data/services/connectivity_watcher.dart';
 import 'package:admin/data/services/expenses_api.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/entity_registry.dart';
+import 'package:admin/domain/expenses/expense_defaults.dart';
+import 'package:admin/domain/expenses/expense_value_sources.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 
@@ -112,54 +115,172 @@ void main() {
     return rows.length;
   }
 
-  group('the vendor fills in the category', () {
-    late Map<String, Completer<String?>> answers;
-    setUp(() => answers = {});
+  group('smarter defaults: the vendor\'s history fills in the category', () {
+    late Map<String, Completer<List<Expense>>> vendors;
+    late Map<String, Completer<List<Expense>>> clients;
+    var seq = 0;
+    setUp(() {
+      vendors = {};
+      clients = {};
+    });
 
-    ExpenseEditViewModel vendorVm({Expense? cloneFrom, Expense? existing}) =>
-        ExpenseEditViewModel(
-          repo: repo,
-          companyId: 'co',
-          cloneFrom: cloneFrom,
-          existing: existing,
-          categoryForVendor: (id) =>
-              (answers[id] ??= Completer<String?>()).future,
+    /// Newest first, as the repository reads them.
+    List<Expense> history(List<String> categories, {String vendorId = 'v1'}) =>
+        [
+          for (final c in categories)
+            emptyExpense().copyWith(
+              id: 'h${seq++}',
+              vendorId: vendorId,
+              categoryId: c,
+            ),
+        ];
+
+    ExpenseHistoryLookup lookup({List<TransactionRule> rules = const []}) =>
+        ExpenseHistoryLookup(
+          vendorExpenses: (id) =>
+              (vendors[id] ??= Completer<List<Expense>>()).future,
+          clientExpenses: (id) =>
+              (clients[id] ??= Completer<List<Expense>>()).future,
+          rules: () async => rules,
+          vendorName: (id) async => {'v1': 'Uber', 'v2': 'Lyft'}[id] ?? '',
+          clientName: (id) async => {'c1': 'Acme'}[id] ?? '',
         );
 
-    Future<void> answer(String vendorId, String? category) async {
-      (answers[vendorId] ??= Completer<String?>()).complete(category);
+    ExpenseEditViewModel vendorVm({
+      Expense? cloneFrom,
+      Expense? existing,
+      List<TransactionRule> rules = const [],
+    }) {
+      final vm = ExpenseEditViewModel(
+        repo: repo,
+        companyId: 'co',
+        cloneFrom: cloneFrom,
+        existing: existing,
+        history: lookup(rules: rules),
+      );
+      addTearDown(vm.dispose);
+      return vm;
+    }
+
+    Future<void> answer(String vendorId, List<Expense> expenses) async {
+      (vendors[vendorId] ??= Completer<List<Expense>>()).complete(expenses);
       await Future<void>.delayed(Duration.zero);
     }
 
-    test('of a new expense, and follows it to another vendor', () async {
+    test('the most used category over the past year, labelled with its '
+        'evidence', () async {
       final vm = vendorVm()..setVendorId('v1');
-      await answer('v1', 'fuel');
-      expect(vm.draft.categoryId, 'fuel');
-      expect(vm.isCategoryFromVendor, isTrue);
-
-      vm.setVendorId('v2');
-      await answer('v2', null);
-      expect(vm.draft.categoryId, isEmpty);
-      expect(vm.isCategoryFromVendor, isFalse);
+      await answer(
+        'v1',
+        history(['food', 'travel', 'travel', '', 'travel', 'travel']),
+      );
+      expect(vm.draft.categoryId, 'travel');
+      expect(vm.categoryPrediction?.kind, CategoryPredictionKind.mostUsed);
+      expect(
+        vm.valueSources[ExpenseSourcedField.category],
+        const SourcedValue(
+          ExpenseValueSource.history,
+          history: HistoryEvidence(
+            kind: HistoryEvidenceKind.mostUsed,
+            name: 'Uber',
+            count: 4,
+            outOf: 6,
+          ),
+        ),
+      );
     });
 
-    test('never over one the user picked', () async {
+    test('no clear favourite: the last one, as before', () async {
+      final vm = vendorVm()..setVendorId('v1');
+      await answer('v1', history(['food', 'travel', 'office']));
+      expect(vm.draft.categoryId, 'food');
+      expect(
+        vm.valueSources[ExpenseSourcedField.category],
+        const SourcedValue(
+          ExpenseValueSource.history,
+          history: HistoryEvidence(
+            kind: HistoryEvidenceKind.lastUsed,
+            name: 'Uber',
+          ),
+        ),
+      );
+    });
+
+    test(
+      'no history: a bank rule matching the vendor\'s name, From rule',
+      () async {
+        final rule = TransactionRule(
+          id: 'r1',
+          name: 'Ride share',
+          appliesTo: kTransactionRuleAppliesDebit,
+          matchesOnAll: false,
+          autoConvert: false,
+          vendorId: '',
+          categoryId: 'travel',
+          rules: const [
+            RuleCriterion(
+              searchKey: kRuleSearchKeyDescription,
+              operator: kRuleOperatorContains,
+              value: 'UBER',
+            ),
+          ],
+          isDeleted: false,
+          updatedAt: DateTime.utc(2026),
+          createdAt: DateTime.utc(2026),
+          archivedAt: null,
+        );
+        final vm = vendorVm(rules: [rule])..setVendorId('v1');
+        await answer('v1', const []);
+        expect(vm.draft.categoryId, 'travel');
+        expect(
+          vm.valueSources[ExpenseSourcedField.category],
+          const SourcedValue(ExpenseValueSource.rule, ruleName: 'Ride share'),
+        );
+      },
+    );
+
+    test('never over one the user picked; a pick takes the label away for '
+        'good', () async {
       final vm = vendorVm()
         ..setCategoryId('mine')
         ..setVendorId('v1');
-      await answer('v1', 'fuel');
+      await answer('v1', history(['travel', 'travel']));
       expect(vm.draft.categoryId, 'mine');
+      expect(vm.valueSources[ExpenseSourcedField.category], isNull);
 
       // The one filled in, picked by hand, is the user's too.
       final other = vendorVm()..setVendorId('v1');
       await Future<void>.delayed(Duration.zero);
-      expect(other.draft.categoryId, 'fuel');
+      expect(other.draft.categoryId, 'travel');
       other
-        ..setCategoryId('fuel')
+        ..setCategoryId('travel')
         ..setVendorId('v2');
-      await answer('v2', 'food');
-      expect(other.draft.categoryId, 'fuel');
+      await answer('v2', history(['food', 'food'], vendorId: 'v2'));
+      expect(other.draft.categoryId, 'travel');
       expect(other.isCategoryFromVendor, isFalse);
+      expect(other.valueSources[ExpenseSourcedField.category], isNull);
+    });
+
+    test('another vendor re-predicts while the category is still the '
+        'predicted one, and clears it with no history', () async {
+      final vm = vendorVm()..setVendorId('v1');
+      await answer('v1', history(['travel', 'travel']));
+      expect(vm.draft.categoryId, 'travel');
+
+      vm.setVendorId('v2');
+      // While v2 is asked, v1's evidence is no label for v2.
+      expect(vm.valueSources[ExpenseSourcedField.category], isNull);
+      await answer('v2', history(['food', 'food', 'food'], vendorId: 'v2'));
+      expect(vm.draft.categoryId, 'food');
+      expect(
+        vm.valueSources[ExpenseSourcedField.category]?.history?.name,
+        'Lyft',
+      );
+
+      vm.setVendorId('v3');
+      await answer('v3', const []);
+      expect(vm.draft.categoryId, isEmpty);
+      expect(vm.valueSources[ExpenseSourcedField.category], isNull);
     });
 
     test(
@@ -168,27 +289,170 @@ void main() {
         final vm = vendorVm()
           ..setVendorId('v1')
           ..setVendorId('v2');
-        await answer('v2', 'food');
-        await answer('v1', 'fuel');
+        await answer('v2', history(['food'], vendorId: 'v2'));
+        await answer('v1', history(['travel', 'travel']));
         expect(vm.draft.categoryId, 'food');
+        expect(
+          vm.valueSources[ExpenseSourcedField.category]?.history?.name,
+          'Lyft',
+        );
 
         final cleared = vendorVm()
           ..setVendorId('v3')
           ..setCategoryId('');
-        await answer('v3', 'rent');
+        await answer('v3', history(['rent'], vendorId: 'v3'));
         expect(cleared.draft.categoryId, isEmpty);
       },
     );
 
-    test('a saved expense and a clone keep theirs', () async {
+    test('a saved expense never reads the history; a clone keeps its '
+        'category', () async {
       final saved = Expense.fromApi(const ExpenseApi(id: 'e1', updatedAt: 1));
-      final edit = vendorVm(existing: saved)..setVendorId('v1');
+      final edit = vendorVm(existing: saved)
+        ..setVendorId('v1')
+        ..setClientId('c1');
+      expect(vendors, isEmpty, reason: 'nothing read for a saved expense');
+      expect(clients, isEmpty);
       final clone = vendorVm(
         cloneFrom: saved.copyWith(id: '', categoryId: 'rent'),
       )..setVendorId('v1');
-      await answer('v1', 'fuel');
+      await answer('v1', history(['travel', 'travel']));
       expect(edit.draft.categoryId, isEmpty);
       expect(clone.draft.categoryId, 'rent');
+    });
+
+    group('Should be invoiced from the client\'s history', () {
+      List<Expense> billed(int yes, int no, {String clientId = 'c1'}) => [
+        for (var i = 0; i < yes + no; i++)
+          emptyExpense().copyWith(
+            id: 'b${seq++}',
+            clientId: clientId,
+            shouldBeInvoiced: i < yes,
+          ),
+      ];
+
+      Future<void> clientAnswers(String id, List<Expense> expenses) async {
+        (clients[id] ??= Completer<List<Expense>>()).complete(expenses);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      test('3 in 4 agreeing turn it on, labelled with the evidence', () async {
+        final vm = vendorVm()..setClientId('c1');
+        await clientAnswers('c1', billed(3, 1));
+        expect(vm.draft.shouldBeInvoiced, isTrue);
+        expect(
+          vm.valueSources[ExpenseSourcedField.shouldBeInvoiced],
+          const SourcedValue(
+            ExpenseValueSource.history,
+            history: HistoryEvidence(
+              kind: HistoryEvidenceKind.billed,
+              name: 'Acme',
+              count: 3,
+              outOf: 4,
+            ),
+          ),
+        );
+      });
+
+      test('a client whose expenses are mostly not billed turns it off, over '
+          'the company default', () async {
+        final vm = vendorVm()
+          ..seedCompanyDefaults(Company(markExpensesInvoiceable: true));
+        expect(vm.draft.shouldBeInvoiced, isTrue);
+        vm.setClientId('c1');
+        await clientAnswers('c1', billed(1, 9));
+        expect(vm.draft.shouldBeInvoiced, isFalse);
+        expect(
+          vm.valueSources[ExpenseSourcedField.shouldBeInvoiced]?.history?.kind,
+          HistoryEvidenceKind.notBilled,
+        );
+
+        // A client with no clear history puts the company default back.
+        vm.setClientId('c2');
+        await clientAnswers('c2', billed(2, 0, clientId: 'c2'));
+        expect(vm.draft.shouldBeInvoiced, isTrue);
+        expect(vm.valueSources[ExpenseSourcedField.shouldBeInvoiced], isNull);
+      });
+
+      test('below the threshold nothing moves: under 3 expenses, or under 3 '
+          'in 4 agreeing', () async {
+        final few = vendorVm()..setClientId('c1');
+        await clientAnswers('c1', billed(2, 0));
+        expect(few.draft.shouldBeInvoiced, isFalse);
+        expect(few.billablePrediction, isNull);
+
+        clients.clear();
+        final split = vendorVm()..setClientId('c1');
+        await clientAnswers('c1', billed(5, 3));
+        expect(split.draft.shouldBeInvoiced, isFalse);
+        expect(
+          split.valueSources[ExpenseSourcedField.shouldBeInvoiced],
+          isNull,
+        );
+      });
+
+      test('the user\'s own choice wins, then and after', () async {
+        final vm = vendorVm()
+          ..setShouldBeInvoiced(false)
+          ..setClientId('c1');
+        await clientAnswers('c1', billed(4, 0));
+        expect(vm.draft.shouldBeInvoiced, isFalse);
+
+        clients.clear();
+        final later = vendorVm()..setClientId('c1');
+        await clientAnswers('c1', billed(4, 0));
+        expect(later.draft.shouldBeInvoiced, isTrue);
+        later.setShouldBeInvoiced(false);
+        later.setClientId('c2');
+        await clientAnswers('c2', billed(4, 0, clientId: 'c2'));
+        expect(later.draft.shouldBeInvoiced, isFalse);
+        expect(
+          later.valueSources[ExpenseSourcedField.shouldBeInvoiced],
+          isNull,
+        );
+      });
+
+      test(
+        'a late answer about a client the user moved on from is dropped',
+        () async {
+          final vm = vendorVm()
+            ..setClientId('c1')
+            ..setClientId('c2');
+          await clientAnswers('c2', billed(0, 4, clientId: 'c2'));
+          await clientAnswers('c1', billed(4, 0));
+          expect(vm.draft.shouldBeInvoiced, isFalse);
+          expect(
+            vm
+                .valueSources[ExpenseSourcedField.shouldBeInvoiced]
+                ?.history
+                ?.kind,
+            HistoryEvidenceKind.notBilled,
+          );
+        },
+      );
+
+      test('a saved expense and a clone keep theirs', () async {
+        final saved = Expense.fromApi(
+          const ExpenseApi(id: 'e1', updatedAt: 1, shouldBeInvoiced: false),
+        );
+        final edit = vendorVm(existing: saved)..setClientId('c1');
+        final clone = vendorVm(cloneFrom: saved.copyWith(id: ''))
+          ..setClientId('c1');
+        await clientAnswers('c1', billed(4, 0));
+        expect(edit.draft.shouldBeInvoiced, isFalse);
+        expect(clone.draft.shouldBeInvoiced, isFalse);
+      });
+
+      test('a form opened on a client ("New expense" from it) predicts once '
+          'the company defaults are in', () async {
+        final vm = vendorVm(
+          cloneFrom: emptyExpense().copyWith(clientId: 'c1', vendorId: 'v1'),
+        )..seedCompanyDefaults(Company(markExpensesInvoiceable: false));
+        await clientAnswers('c1', billed(4, 0));
+        await answer('v1', history(['travel', 'travel']));
+        expect(vm.draft.shouldBeInvoiced, isTrue);
+        expect(vm.draft.categoryId, 'travel');
+      });
     });
   });
 

@@ -3,7 +3,8 @@
 Companion to CLAUDE.md § Forms. The labels under the expense form's fields that say where a value
 came from: From receipt, From bank, From rule, From history. The rules are in
 `lib/domain/expenses/expense_value_sources.dart` (`bankSourcesFor`, `watchExpenseBankOrigin`);
-the view model's `valueSources` adds history; the label is `ExpenseValueSourceLabel`
+the view model's `valueSources` adds the predictions (`lib/domain/expenses/expense_defaults.dart`:
+`predictExpenseCategory`, `predictBillable`); the label is `ExpenseValueSourceLabel`
 (`lib/ui/features/expenses/widgets/edit/expense_value_source_label.dart`), which defers to the
 receipt marker (`docs/receipt-ocr.md`).
 
@@ -27,7 +28,9 @@ always show their current label.
 | From receipt | amount, date, currency, vendor (and the taxes) | the read on this form (`ReceiptFieldMarker`) |
 | From bank | amount, date, currency | the linked bank transaction (`Expense.transactionId`) |
 | From rule · *name* | vendor, category | the rule the transaction names (`BankTransaction.transactionRuleId`) |
-| Last used for this vendor (From history) | category | the vendor's last expense (`isCategoryFromVendor`) |
+| From history · 7 of 9 Uber expenses / last used for Uber | category (new expense) | the vendor's history (`categoryPrediction`) |
+| From rule · *name* | category (new expense) | a bank rule matching the vendor, with no history |
+| From history · 12 of 14 Acme expenses billed / not billed | Should be invoiced (new expense) | the client's history (`billablePrediction`) |
 
 ## The receipt marker wins, then bank and rule, then history
 
@@ -75,14 +78,69 @@ each emission, so the labels appear once the rows are read and track a later syn
 the device means no bank or rule labels. Only an existing expense with a `transactionId` gets a
 stream; New Expense and a clone (which clears the link) get none.
 
-## From history is the category the vendor's last expense used
+## A new expense's category is the vendor's habit, else their last, else a rule
 
-On New Expense, picking a vendor fills a blank category from its last expense
-(invoiceninja/invoiceninja#2140, `_followVendorCategory`). That category reads "From history ·
-reads "Last used for this vendor" (`last_used_for_this_vendor`, the 5.1.45 wording, translated in
-every locale) with the history icon while it is still the one filled in; picking another category
-takes it away for good. Same behaviour as the old `LastUsedMarker('last_used_for_this_vendor')`,
-which Payments still uses for its client.
+On New Expense, picking a vendor fills a blank category (invoiceninja/invoiceninja#2140, in
+`ExpenseEditViewModel._followVendorCategory`) from `predictExpenseCategory`, over the vendor's
+expenses dated in the past 365 days, newest first, at most 50
+(`ExpenseRepository.expenseHistoryForVendor`):
+
+1. **Most used**: the category with at least 2 uses that is more than half of the vendor's
+   categorised expenses (or the only one they used). Label "From history · 7 of 9 Uber expenses"
+   (`from_history_used`; the 9 counts every recent expense, categorised or not).
+2. **Last**: no clear favourite, the newest expense's category, as before. "From history · last
+   used for Uber" (`from_history_last_used`).
+3. **Rule**: no usable history, a live debit bank rule whose own vendor is this one, else whose
+   name criteria match the vendor's name (`ruleMatchesVendorName`); rules that disagree predict
+   nothing. "From rule · Ride share" (`from_rule_named`, the bank-rule label). Rules are read only
+   when there is no history.
+4. Otherwise nothing, and a category this form predicted for the previous vendor is cleared.
+
+An archived or deleted category is passed over (`usableCategoryIds`). With the vendor's name
+unknown, the label is plain "From history".
+
+## Should be invoiced follows the client's history when 3 in 4 agree
+
+Picking a client on New Expense (`_followClientBillable`) reads the client's recent expenses
+the same way (`expenseHistoryForClient`); `predictBillable` sets the switch when at least 3 exist
+and at least 3 in 4 of them agree, on or off. "From history · 12 of 14 Acme Corporation expenses
+billed" / "… not billed" sits in the switch's subtitle, under the help line, so it is read with
+the switch. Below the threshold the switch stays where it was, unlabelled. A later client with no
+clear history puts back what the switch held before history set it, which is the company's
+`mark_expenses_invoiceable` default when that had been applied (`seedCompanyDefaults` skips the
+default once a prediction holds, and records it as the value to go back to).
+
+## A rule or the user's own edit always wins; a prediction never overwrites a touched field
+
+- **Category**: filled only while it is blank or still the one predicted here; `setCategoryId`
+  forgets the prediction for good, so a later vendor change leaves the user's pick alone. A bank
+  rule's own label (an expense made from a bank line) wins over history in `valueSources`.
+- **Should be invoiced**: `setShouldBeInvoiced` marks it the user's; no client change moves it
+  again. A clone never predicts it (its value is its source's): only a blank New Expense, or one
+  opened on a vendor or client once the company defaults are in (`seedCompanyDefaults` then
+  predicts from the staged vendor and client).
+- **An existing expense never reads the history**: the view model drops the lookup when
+  `existing` is set, and every prediction checks `isCreate` again when its answer lands.
+- Each prediction lands through `seedCreateDefault(..., rememberForReset: false)`: a default, not
+  an edit (picking the vendor or client is what dirtied the form), not re-applied by Discard,
+  which forgets the predictions and the user's switch.
+
+## A stale answer never lands: every pick bumps a request counter
+
+The history read is async (and may fetch). Each vendor change, category pick, client change and
+switch flip bumps `_vendorCategoryRequest` / `_billableRequest`; an answer lands only if its
+request is still the newest, the vendor or client is still the one it was asked about, and the
+field is still the form's to fill. A label also needs the draft's vendor / client to be the one
+its evidence is about, so the previous vendor's "7 of 9" is gone the moment another is picked.
+
+## The history is the device's, with one fetch for a vendor or client it knows nothing of
+
+`expenseHistoryForVendor` / `expenseHistoryForClient` read Drift (`recentForVendor` /
+`recentForClient`, on the company + vendor / client + date indexes). When the device holds none of
+their recent expenses, the repository fetches their newest page (`vendor_id` / `client_id`,
+`date|desc`) once per session and reads again; a failed fetch is quiet and asked again next
+time. On a large account the device may hold only part of a client's expenses, so the billable
+threshold is met less often than on the server: conservative, never wrong-footed.
 
 ## What the labels cannot know
 
@@ -96,4 +154,7 @@ which Payments still uses for its client.
 
 Tests: `test/domain/expenses/expense_value_sources_test.dart` (the rules, the stream),
 `test/ui/features/expenses/expense_value_sources_form_test.dart` (the labels on the form, an edit
-taking one away, the screen-reader label, deleted and missing rules, history).
+taking one away, the screen-reader label, deleted and missing rules, each history wording, a phone
+at a large text scale), `test/domain/expenses/expense_defaults_test.dart` (the predictor rules),
+`test/ui/features/expenses/expense_edit_view_model_test.dart` § smarter defaults (each source, the
+user's edit winning, re-prediction, stale answers, the billable threshold, existing expenses).

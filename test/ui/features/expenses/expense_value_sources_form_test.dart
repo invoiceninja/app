@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/document.dart';
+import 'package:admin/data/models/domain/transaction_rule.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
@@ -21,6 +22,7 @@ import 'package:admin/domain/expenses/receipt_scanner.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_amount_tax_section.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_identity_section.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_invoicing_section.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_value_source_label.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_checks_view.dart';
 
@@ -87,7 +89,7 @@ void main() {
   Future<(ShellFixture, ExpenseEditViewModel)> mount(
     WidgetTester tester, {
     Expense? existing,
-    Future<String?> Function(String vendorId)? categoryForVendor,
+    ExpenseHistoryLookup? history,
     Future<void> Function(AppDatabase db)? seed,
     ReceiptScanner? scanner,
   }) async {
@@ -117,7 +119,7 @@ void main() {
       repo: fixture.services.expenses,
       companyId: co,
       existing: existing,
-      categoryForVendor: categoryForVendor,
+      history: history,
       bankOrigin: watchExpenseBankOriginIn(
         fixture.services,
         co,
@@ -141,6 +143,7 @@ void main() {
               children: [
                 ExpenseEditAmountTaxSection(vm: vm),
                 ExpenseEditIdentitySection(vm: vm),
+                ExpenseEditInvoicingSection(vm: vm),
               ],
             ),
           ),
@@ -299,20 +302,143 @@ void main() {
     await unmount(tester, fixture);
   });
 
-  testWidgets('the vendor\'s last category reads From history, until the '
-      'user picks another', (tester) async {
+  List<Expense> uber(List<String> categories) => [
+    for (final (i, c) in categories.indexed)
+      emptyExpense().copyWith(id: 'u$i', vendorId: 'v1', categoryId: c),
+  ];
+
+  List<Expense> acme(int billed, int notBilled) => [
+    for (var i = 0; i < billed + notBilled; i++)
+      emptyExpense().copyWith(
+        id: 'a$i',
+        clientId: 'c1',
+        shouldBeInvoiced: i < billed,
+      ),
+  ];
+
+  ExpenseHistoryLookup lookup({
+    List<Expense> vendor = const [],
+    List<Expense> client = const [],
+    List<TransactionRule> rules = const [],
+  }) => ExpenseHistoryLookup(
+    vendorExpenses: (_) async => vendor,
+    clientExpenses: (_) async => client,
+    rules: () async => rules,
+    vendorName: (_) async => 'Uber',
+    clientName: (_) async => 'Acme Corporation',
+  );
+
+  testWidgets('the vendor\'s most used category reads "From history · 7 of '
+      '9 Uber expenses", until the user picks another', (tester) async {
     final (fixture, vm) = await mount(
       tester,
-      categoryForVendor: (_) async => 'c9',
+      history: lookup(
+        vendor: uber(['c9', 'c9', 'c1', 'c9', 'c9', '', 'c9', 'c9', 'c9']),
+      ),
     );
     vm.setVendorId('v1');
     await settle(tester);
     expect(vm.draft.categoryId, 'c9');
-    expect(find.text('Last used for this vendor'), findsOneWidget);
+    expect(find.text('From history · 7 of 9 Uber expenses'), findsOneWidget);
 
     vm.setCategoryId('c8');
     await settle(tester);
-    expect(find.text('Last used for this vendor'), findsNothing);
+    expect(find.textContaining('From history'), findsNothing);
+    await unmount(tester, fixture);
+  });
+
+  testWidgets('no clear favourite reads "last used for"', (tester) async {
+    final (fixture, vm) = await mount(
+      tester,
+      history: lookup(vendor: uber(['c1', 'c2', 'c3'])),
+    );
+    vm.setVendorId('v1');
+    await settle(tester);
+    expect(find.text('From history · last used for Uber'), findsOneWidget);
+    await unmount(tester, fixture);
+  });
+
+  testWidgets('a rule with no history reads "From rule"', (tester) async {
+    final rule = TransactionRule(
+      id: 'r1',
+      name: 'Ride share',
+      appliesTo: kTransactionRuleAppliesDebit,
+      matchesOnAll: false,
+      autoConvert: false,
+      vendorId: 'v1',
+      categoryId: 'c4',
+      rules: const [],
+      isDeleted: false,
+      updatedAt: DateTime.utc(2026),
+      createdAt: DateTime.utc(2026),
+      archivedAt: null,
+    );
+    final (fixture, vm) = await mount(tester, history: lookup(rules: [rule]));
+    vm.setVendorId('v1');
+    await settle(tester);
+    expect(vm.draft.categoryId, 'c4');
+    expect(find.text('From rule · Ride share'), findsOneWidget);
+    await unmount(tester, fixture);
+  });
+
+  testWidgets('Should be invoiced from the client\'s history reads with the '
+      'switch, and goes when the user flips it', (tester) async {
+    final (fixture, vm) = await mount(
+      tester,
+      history: lookup(client: acme(12, 2)),
+    );
+    vm.setClientId('c1');
+    await settle(tester);
+    expect(vm.draft.shouldBeInvoiced, isTrue);
+    const label = 'From history · 12 of 14 Acme Corporation expenses billed';
+    expect(find.text(label), findsOneWidget);
+    // In the switch's subtitle, so a screen reader hears it with the switch.
+    expect(
+      find.descendant(
+        of: find.byType(SwitchListTile).first,
+        matching: find.text(label),
+      ),
+      findsOneWidget,
+    );
+
+    vm.setShouldBeInvoiced(false);
+    await settle(tester);
+    expect(find.textContaining('From history'), findsNothing);
+    await unmount(tester, fixture);
+  });
+
+  testWidgets('not billed, on a phone at a large text scale: the labels wrap, '
+      'nothing overflows', (tester) async {
+    final (fixture, vm) = await mount(
+      tester,
+      history: lookup(vendor: uber(['c9', 'c9', 'c9']), client: acme(1, 9)),
+    );
+    setWindow(tester, 360, height: 2400);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    // The tax row's own overflow at this size predates the labels; only an
+    // overflow drawn by a label, or the Invoicing card holding one, fails.
+    final errors = <FlutterErrorDetails>[];
+    final previous = FlutterError.onError;
+    FlutterError.onError = errors.add;
+    vm
+      ..setVendorId('v1')
+      ..setClientId('c1');
+    await settle(tester);
+    FlutterError.onError = previous;
+    expect(
+      errors.where(
+        (e) =>
+            e.toString().contains('expense_value_source_label.dart') ||
+            e.toString().contains('expense_invoicing_card.dart'),
+      ),
+      isEmpty,
+    );
+    expect(
+      find.text('From history · 9 of 10 Acme Corporation expenses not billed'),
+      findsOneWidget,
+    );
+    expect(find.text('From history · 3 of 3 Uber expenses'), findsOneWidget);
     await unmount(tester, fixture);
   });
 }

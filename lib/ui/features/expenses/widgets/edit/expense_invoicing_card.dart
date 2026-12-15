@@ -34,6 +34,7 @@ class ExpenseInvoicingCard extends StatelessWidget {
     required this.invoiceDocuments,
     required this.onInvoiceDocumentsChanged,
     required this.conversion,
+    this.shouldBeInvoicedSource,
   });
 
   final Widget billTo;
@@ -44,6 +45,10 @@ class ExpenseInvoicingCard extends StatelessWidget {
 
   /// The currency conversion fields ([ExpenseCurrencyConversionFields]).
   final Widget conversion;
+
+  /// Where Should be invoiced's value came from ("From history · 12 of 14
+  /// Acme expenses billed"), under its help line; null for none.
+  final Widget? shouldBeInvoicedSource;
 
   @override
   Widget build(BuildContext context) {
@@ -58,8 +63,19 @@ class ExpenseInvoicingCard extends StatelessWidget {
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(context.tr('should_be_invoiced')),
-            // Transifex's own help line (React shows the same one).
-            subtitle: Text(context.tr('mark_invoiceable_help')),
+            // Transifex's own help line (React shows the same one), then
+            // where the value came from, read with the switch.
+            subtitle: shouldBeInvoicedSource == null
+                ? Text(context.tr('mark_invoiceable_help'))
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(context.tr('mark_invoiceable_help')),
+                      const SizedBox(height: InSpacing.xs),
+                      shouldBeInvoicedSource!,
+                    ],
+                  ),
             value: shouldBeInvoiced,
             onChanged: onShouldBeInvoicedChanged,
           ),

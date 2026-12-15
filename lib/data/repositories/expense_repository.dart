@@ -352,46 +352,69 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     return files;
   }
 
-  /// The category of the last expense recorded for [vendorId] (null for none).
-  /// Read from the device; when it has none, from the vendor's newest page on
-  /// the server, at most once per vendor per session.
-  Future<String?> lastCategoryForVendor({
+  /// The vendor's recent expenses ([recentExpensesForVendor]): what New
+  /// Expense predicts its category from (`docs/expense-value-sources.md`).
+  /// Read from the device; when it holds none, after fetching the vendor's
+  /// newest page from the server, at most once per vendor per session.
+  Future<List<Expense>> expenseHistoryForVendor({
     required String companyId,
     required String vendorId,
+  }) => _historyFor(
+    companyId: companyId,
+    filter: 'vendor_id',
+    id: vendorId,
+    read: () =>
+        recentExpensesForVendor(companyId: companyId, vendorId: vendorId),
+  );
+
+  /// [expenseHistoryForVendor] for a client: what New Expense predicts
+  /// Should be invoiced from.
+  Future<List<Expense>> expenseHistoryForClient({
+    required String companyId,
+    required String clientId,
+  }) => _historyFor(
+    companyId: companyId,
+    filter: 'client_id',
+    id: clientId,
+    read: () =>
+        recentExpensesForClient(companyId: companyId, clientId: clientId),
+  );
+
+  Future<List<Expense>> _historyFor({
+    required String companyId,
+    required String filter,
+    required String id,
+    required Future<List<Expense>> Function() read,
   }) async {
-    if (vendorId.isEmpty || vendorId.startsWith('tmp_')) return null;
-    Future<String?> cached() => db.expenseDao.latestCategoryForVendor(
-      companyId: companyId,
-      vendorId: vendorId,
-    );
-    final local = await cached();
-    if (local != null) return local;
-    final key = '$companyId|$vendorId';
-    if (!_vendorExpensesFetched.add(key)) return null;
+    if (id.isEmpty || id.startsWith('tmp_')) return const [];
+    final local = await read();
+    if (local.isNotEmpty) return local;
+    final key = '$companyId|$filter|$id';
+    if (!_historyFetched.add(key)) return local;
     try {
       await ensurePageLoaded(
         companyId: companyId,
         page: 1,
         extraFilters: {
-          'vendor_id': {vendorId},
+          filter: {id},
           'sort': {'date|desc'},
         },
       );
     } catch (_) {
       // Offline, say: asked again for the next expense.
-      _vendorExpensesFetched.remove(key);
-      return null;
+      _historyFetched.remove(key);
+      return local;
     }
-    return cached();
+    return read();
   }
 
-  /// `companyId|vendorId` pairs [lastCategoryForVendor] already fetched.
-  final Set<String> _vendorExpensesFetched = {};
+  /// `companyId|filter|id` triples [_historyFor] already fetched.
+  final Set<String> _historyFetched = {};
 
   /// The vendor's expenses in the history window ending [today] (default:
   /// today), newest first, at most [limit]; not deleted. What
   /// `predictExpenseCategory` reads (`lib/domain/expenses/expense_defaults.dart`).
-  /// Device only: [lastCategoryForVendor] is what fetches a vendor's page.
+  /// Device only: [expenseHistoryForVendor] is what fetches a vendor's page.
   Future<List<Expense>> recentExpensesForVendor({
     required String companyId,
     required String vendorId,

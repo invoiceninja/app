@@ -677,7 +677,7 @@ the honest default.
 | Expense — several receipts attached to a new expense become an expense each, entered one after another | ❌ | ❌ | ✅ | | invoiceninja#2505 |
 | Expense — New Expense asks when it may be a duplicate (the same receipt file, or the same vendor and amount within 3 days): Keep both, Open it, or Attach to it; never blocks Save | — | — | ✅ | | `docs/expense-duplicates.md` |
 | Expense — a saved expense that looks like an older one (mostly mailbox-made) is marked Possible duplicate on the list, and its record offers Open, Move receipt (to the older one, then delete this one; online) and Keep both | — | — | ✅ | | `docs/expense-duplicates.md` |
-| Expense — a new expense takes the category of the vendor's last one, until the user picks another | ❌ | ❌ | ✅ | | invoiceninja#2140 |
+| Expense — a new expense takes the vendor's most used category over the past year when it is more than half of their expenses (else their last one, else a bank rule matching the vendor's name), and Should be invoiced from the client's history when at least 3 of their expenses agree 3 in 4; never over the user's own pick | ❌ | ❌ | ✅ | | invoiceninja#2140; device history only (one fetch of the vendor's or client's newest page when the device holds none); `docs/expense-value-sources.md` |
 | Expense — bulk change category (works offline; a category is required, as on the server) | ✅ | ❌ | ✅ | | Beta feedback; one `bulk_categorize` outbox row per expense (docs/bulk-actions.md) |
 | Expense — link to vendor | ✅ | ✅ | ✅ | ✅ | |
 | Expense — link to project / client | ✅ | ✅ | ✅ | ✅ | |
@@ -692,7 +692,7 @@ the honest default.
 | Expense — read a receipt photo or PDF into New Expense on the device (amount, date, tax, vendor match, currency; Undo; iOS, Android store builds, macOS, Windows) | — | — | ✅ | | |
 | Expense — receipt read cross-checked: subtotal + tax = total and each tax against its rate; a failing total flagged with the sums, a failing tax offered with Use instead of filled, every "check" with its reason | — | — | ✅ | | `docs/receipt-ocr.md` |
 | Expense — read a receipt on a saved expense (mailbox-created or older): Read receipt on each readable file of Edit Expense, offered when the amount is blank; fills only blank fields, offers the receipt's date | — | — | ✅ | | `docs/receipt-ocr.md` |
-| Expense — each value says where it came from: From receipt, From bank (amount, date, currency of the linked transaction), From rule (vendor, category the matching bank rule set), From history (the vendor's last category) | — | — | ✅ | | `docs/expense-value-sources.md` |
+| Expense — each value says where it came from: From receipt, From bank (amount, date, currency of the linked transaction), From rule (vendor, category the matching bank rule set, or a new expense's category from a rule matching the vendor), From history with its evidence ("7 of 9 Uber expenses", "12 of 14 Acme expenses billed") | — | — | ✅ | | `docs/expense-value-sources.md` |
 | Expense — comments | ✅ | ✅ | ✅ | ✅ | |
 | Expense — activities | ✅ | ✅ | ✅ | ✅ | |
 | Expense — custom fields | ✅ | ✅ | ✅ | ✅ | |

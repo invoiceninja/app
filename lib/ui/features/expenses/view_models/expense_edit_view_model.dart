@@ -8,12 +8,14 @@ import 'package:flutter/foundation.dart'
 
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/domain/transaction_rule.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/upload_source.dart';
+import 'package:admin/domain/expenses/expense_defaults.dart';
 import 'package:admin/domain/expenses/expense_value_sources.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
@@ -47,7 +49,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     registerShareTarget,
     ReceiptScanner? receiptScanner,
     Future<ReceiptFillContext> Function()? receiptFillContext,
-    Future<String?> Function(String vendorId)? categoryForVendor,
+    ExpenseHistoryLookup? history,
     DuplicateLookup? duplicateLookup,
     Future<Uint8List> Function(String documentId)? downloadDocument,
     void Function(Iterable<String> fingerprints, String expenseId)?
@@ -58,7 +60,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
        _duplicateLookup = existing == null ? duplicateLookup : null,
        _recordFingerprints = recordFingerprints,
        _recordKeptBoth = recordKeptBoth,
-       _categoryForVendor = categoryForVendor,
+       _history = existing == null ? history : null,
        _receiptScanner = receiptScanner,
        _downloadDocument = downloadDocument,
        _receiptFillContext = receiptFillContext,
@@ -133,20 +135,77 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         ExpenseSourcedField.currency => ReceiptFillField.currency,
         ExpenseSourcedField.vendor => ReceiptFillField.vendor,
         ExpenseSourcedField.category => null,
+        ExpenseSourcedField.shouldBeInvoiced => null,
       };
 
   Map<ExpenseSourcedField, SourcedValue> _currentValueSources() {
     final bank = bankSourcesFor(draft, _bankOrigin);
-    if (!isCategoryFromVendor ||
-        bank.containsKey(ExpenseSourcedField.category)) {
-      return bank;
-    }
+    final category = bank.containsKey(ExpenseSourcedField.category)
+        ? null
+        : _predictedCategorySource;
+    final billable = _predictedBillableSource;
+    if (category == null && billable == null) return bank;
     return {
       ...bank,
-      ExpenseSourcedField.category: const SourcedValue(
+      ExpenseSourcedField.category: ?category,
+      ExpenseSourcedField.shouldBeInvoiced: ?billable,
+    };
+  }
+
+  /// The category's label while it holds the predicted one: From history
+  /// with its evidence, or From rule for a vendor with no history.
+  SourcedValue? get _predictedCategorySource {
+    final p = _categoryPrediction;
+    if (p == null ||
+        !isCategoryFromVendor ||
+        draft.vendorId != _categoryVendorId) {
+      return null;
+    }
+    return switch (p.kind) {
+      CategoryPredictionKind.mostUsed => SourcedValue(
         ExpenseValueSource.history,
+        history: HistoryEvidence(
+          kind: HistoryEvidenceKind.mostUsed,
+          name: _categoryVendorName,
+          count: p.uses,
+          outOf: p.outOf,
+        ),
+      ),
+      CategoryPredictionKind.last => SourcedValue(
+        ExpenseValueSource.history,
+        history: HistoryEvidence(
+          kind: HistoryEvidenceKind.lastUsed,
+          name: _categoryVendorName,
+        ),
+      ),
+      CategoryPredictionKind.rule => SourcedValue(
+        ExpenseValueSource.rule,
+        ruleName: p.ruleName.isEmpty ? null : p.ruleName,
       ),
     };
+  }
+
+  /// Should be invoiced's label while it holds the client's history.
+  SourcedValue? get _predictedBillableSource {
+    final p = _billablePrediction;
+    if (p == null ||
+        !isCreate ||
+        _userTouchedBillable ||
+        draft.clientId != _billableClientId ||
+        draft.shouldBeInvoiced != p.shouldBeInvoiced) {
+      return null;
+    }
+    return SourcedValue(
+      ExpenseValueSource.history,
+      history: HistoryEvidence(
+        kind: p.shouldBeInvoiced
+            ? HistoryEvidenceKind.billed
+            : HistoryEvidenceKind.notBilled,
+        name: _billableClientName,
+        count: p.agreeing,
+        outOf: p.outOf,
+      ),
+    );
   }
 
   final ExpenseRepository repo;
@@ -1371,6 +1430,15 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     _duplicates = const [];
     _keptBoth.clear();
     _fingerprints.clear();
+    // Discard forgets the predictions and the user's own Should be invoiced:
+    // the blank form predicts afresh from the vendor and client picked next.
+    _vendorCategoryRequest++;
+    _vendorCategoryId = '';
+    _categoryPrediction = null;
+    _billableRequest++;
+    _billablePrediction = null;
+    _billableClientId = '';
+    _userTouchedBillable = false;
     super.reset(emptyDraft: emptyDraft);
     // The only way a rebased blank draft carries a payment date is the
     // company's mark-paid default being re-applied, which follows the date.
@@ -1419,7 +1487,12 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         ),
       );
     }
-    if (draft.shouldBeInvoiced == base.shouldBeInvoiced) {
+    // The client's history, when it already landed, stands in place of the
+    // company's default; the default is what a later client with no clear
+    // history goes back to.
+    if (_billablePrediction != null) {
+      _billableBeforeHistory = company.markExpensesInvoiceable;
+    } else if (draft.shouldBeInvoiced == base.shouldBeInvoiced) {
       seedCreateDefault(
         (d) => d.copyWith(shouldBeInvoiced: company.markExpensesInvoiceable),
       );
@@ -1435,6 +1508,17 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       );
       final applied = seedCreateDefault((d) => _markedPaid(d, typeId));
       if (applied) _paymentDateFollowsDate = true;
+    }
+    _companyDefaultsSeeded = true;
+    // A form opened on a vendor or client ("New expense" from one) predicts
+    // from it now, over the company's defaults.
+    if (draft.vendorId.isNotEmpty &&
+        draft.categoryId.isEmpty &&
+        _vendorCategoryId.isEmpty) {
+      unawaited(_followVendorCategory());
+    }
+    if (draft.clientId.isNotEmpty && _billablePrediction == null) {
+      unawaited(_followClientBillable());
     }
   }
 
@@ -1490,37 +1574,58 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   }
 
   void setTagIds(List<String> ids) => updateDraft(draft.copyWith(tagIds: ids));
-  void setClientId(String v) => updateDraft(draft.copyWith(clientId: v));
+  void setClientId(String v) {
+    updateDraft(draft.copyWith(clientId: v));
+    unawaited(_followClientBillable());
+  }
+
   void setProjectId(String v) => updateDraft(draft.copyWith(projectId: v));
 
   /// The user's own category: from here on the vendor doesn't change it.
   void setCategoryId(String v) {
     _vendorCategoryRequest++;
     _vendorCategoryId = '';
+    _categoryPrediction = null;
     updateDraft(draft.copyWith(categoryId: v));
   }
 
-  // ── The vendor's category (invoiceninja/invoiceninja#2140) ──────────
+  // ── Smarter defaults (docs/expense-value-sources.md) ─────────────────
 
-  final Future<String?> Function(String vendorId)? _categoryForVendor;
+  /// What the predictions read; null on an existing expense, which never
+  /// predicts.
+  final ExpenseHistoryLookup? _history;
 
   /// The category [_followVendorCategory] filled in, '' for none.
   String _vendorCategoryId = '';
+
+  /// The prediction behind [_vendorCategoryId], the vendor it was made for
+  /// and that vendor's name (for the label).
+  CategoryPrediction? _categoryPrediction;
+  String _categoryVendorId = '';
+  String _categoryVendorName = '';
 
   /// Bumped by every vendor or category change, so an answer about a vendor
   /// the user has moved on from is dropped.
   int _vendorCategoryRequest = 0;
 
-  /// Whether the category shown was taken from the vendor's last expense.
+  /// The category prediction the form holds now, while the category is
+  /// still the predicted one.
+  CategoryPrediction? get categoryPrediction =>
+      isCategoryFromVendor ? _categoryPrediction : null;
+
+  /// Whether the category shown was predicted from the vendor (its history,
+  /// or a bank rule matching its name).
   bool get isCategoryFromVendor =>
       isCreate &&
       _vendorCategoryId.isNotEmpty &&
       draft.categoryId == _vendorCategoryId;
 
-  /// Fills a new expense's category from the last expense with its vendor.
-  /// Only a blank category, or one filled in here for the vendor before.
+  /// Fills a new expense's category from the vendor's history
+  /// (`predictExpenseCategory`: the most used, else the last, else a bank
+  /// rule matching the vendor's name). Only a blank category, or one
+  /// predicted here before: never the user's own.
   Future<void> _followVendorCategory() async {
-    final lookup = _categoryForVendor;
+    final lookup = _history;
     if (lookup == null || !isCreate) return;
     final request = ++_vendorCategoryRequest;
     final vendorId = draft.vendorId;
@@ -1530,23 +1635,156 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         draft.vendorId == vendorId &&
         (draft.categoryId.isEmpty || draft.categoryId == _vendorCategoryId);
     if (!mayFill()) return;
-    var found = '';
+    CategoryPrediction? found;
+    var name = '';
     if (vendorId.isNotEmpty) {
       try {
-        found = await lookup(vendorId) ?? '';
+        final usable = await lookup.usableCategoryIds?.call();
+        name = (await lookup.vendorName?.call(vendorId) ?? '').trim();
+        final history = await lookup.vendorExpenses(vendorId);
+        CategoryPrediction? predict(List<TransactionRule> rules) =>
+            predictExpenseCategory(
+              vendorExpenses: history,
+              isUsableCategory: usable?.contains,
+              vendorId: vendorId,
+              vendorName: name,
+              rules: rules,
+            );
+        // The rules are read only for a vendor with no usable history.
+        found = predict(const []);
+        final rules = lookup.rules;
+        if (found == null && rules != null) found = predict(await rules());
       } catch (_) {
         // A convenience: a lookup that fails fills nothing in.
+        found = null;
       }
     }
-    if (!mayFill() || draft.categoryId == found) return;
-    final before = _vendorCategoryId;
-    _vendorCategoryId = found;
+    if (!mayFill()) return;
+    final id = found?.categoryId ?? '';
+    final before = (
+      _vendorCategoryId,
+      _categoryPrediction,
+      _categoryVendorId,
+      _categoryVendorName,
+    );
+    _vendorCategoryId = id;
+    _categoryPrediction = found;
+    _categoryVendorId = vendorId;
+    _categoryVendorName = name;
+    if (draft.categoryId == id) {
+      // The same category, on new evidence: only the label changes.
+      notifyListeners();
+      return;
+    }
     // A default, not an edit: picking the vendor is what made the form dirty.
     final filled = seedCreateDefault(
-      (d) => d.copyWith(categoryId: found),
+      (d) => d.copyWith(categoryId: id),
       rememberForReset: false,
     );
-    if (!filled) _vendorCategoryId = before;
+    if (!filled) {
+      _vendorCategoryId = before.$1;
+      _categoryPrediction = before.$2;
+      _categoryVendorId = before.$3;
+      _categoryVendorName = before.$4;
+    }
+  }
+
+  /// The prediction Should be invoiced holds, the client it was made for and
+  /// that client's name (for the label).
+  BillablePrediction? _billablePrediction;
+  String _billableClientId = '';
+  String _billableClientName = '';
+
+  /// What the switch held before the client's history set it: where a later
+  /// client with no clear history puts it back.
+  bool _billableBeforeHistory = false;
+
+  /// The user flipped Should be invoiced: no prediction moves it again.
+  bool _userTouchedBillable = false;
+
+  /// [seedCompanyDefaults] ran: the switch is where the company's default
+  /// left it. A clone never gets there, so it keeps its source's value.
+  bool _companyDefaultsSeeded = false;
+
+  int _billableRequest = 0;
+
+  /// The billable prediction the switch holds now.
+  BillablePrediction? get billablePrediction =>
+      _predictedBillableSource == null ? null : _billablePrediction;
+
+  bool get _billableMayFollow =>
+      isCreate &&
+      !_userTouchedBillable &&
+      (!prefilled || _companyDefaultsSeeded);
+
+  /// Sets a new expense's Should be invoiced from the client's history
+  /// (`predictBillable`: at least 3 expenses, 3 in 4 agreeing), never over
+  /// the user's own choice. A client with no clear history puts back what
+  /// the switch held before history set it.
+  Future<void> _followClientBillable() async {
+    final lookup = _history;
+    if (lookup == null || !_billableMayFollow) return;
+    final request = ++_billableRequest;
+    final clientId = draft.clientId;
+    bool mayFill() =>
+        !isDisposed &&
+        request == _billableRequest &&
+        draft.clientId == clientId &&
+        _billableMayFollow;
+    BillablePrediction? found;
+    var name = '';
+    if (clientId.isNotEmpty) {
+      try {
+        found = predictBillable(await lookup.clientExpenses(clientId));
+        if (found != null) {
+          name = (await lookup.clientName?.call(clientId) ?? '').trim();
+        }
+      } catch (_) {
+        found = null;
+      }
+    }
+    if (!mayFill()) return;
+    if (found == null) {
+      if (_billablePrediction == null) return;
+      _billablePrediction = null;
+      _billableClientId = '';
+      final back = _billableBeforeHistory;
+      if (draft.shouldBeInvoiced == back ||
+          !seedCreateDefault(
+            (d) => d.copyWith(shouldBeInvoiced: back),
+            rememberForReset: false,
+          )) {
+        notifyListeners();
+      }
+      return;
+    }
+    final before = (
+      _billablePrediction,
+      _billableClientId,
+      _billableClientName,
+      _billableBeforeHistory,
+    );
+    if (_billablePrediction == null) {
+      _billableBeforeHistory = draft.shouldBeInvoiced;
+    }
+    _billablePrediction = found;
+    _billableClientId = clientId;
+    _billableClientName = name;
+    if (draft.shouldBeInvoiced == found.shouldBeInvoiced) {
+      notifyListeners();
+      return;
+    }
+    final value = found.shouldBeInvoiced;
+    final filled = seedCreateDefault(
+      (d) => d.copyWith(shouldBeInvoiced: value),
+      rememberForReset: false,
+    );
+    if (!filled) {
+      _billablePrediction = before.$1;
+      _billableClientId = before.$2;
+      _billableClientName = before.$3;
+      _billableBeforeHistory = before.$4;
+    }
   }
 
   void setCurrencyId(String v) => updateDraft(draft.copyWith(currencyId: v));
@@ -1726,8 +1964,14 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
 
   void setCalculateTaxByAmount(bool v) =>
       updateDraft(draft.copyWith(calculateTaxByAmount: v));
-  void setShouldBeInvoiced(bool v) =>
-      updateDraft(draft.copyWith(shouldBeInvoiced: v));
+
+  /// The user's own choice: from here on the client doesn't change it.
+  void setShouldBeInvoiced(bool v) {
+    _userTouchedBillable = true;
+    _billableRequest++;
+    updateDraft(draft.copyWith(shouldBeInvoiced: v));
+  }
+
   void setInvoiceDocuments(bool v) =>
       updateDraft(draft.copyWith(invoiceDocuments: v));
   void setPublicNotes(String v) => updateDraft(draft.copyWith(publicNotes: v));
@@ -1741,6 +1985,38 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       updateDraft(draft.copyWith(customValue3: v));
   void setCustomValue4(String v) =>
       updateDraft(draft.copyWith(customValue4: v));
+}
+
+/// What New Expense's smarter defaults read (`docs/expense-value-sources.md`):
+/// the vendor's and client's recent expenses, the bank rules, the categories
+/// that can still be picked and the names the labels say. All from the
+/// device, bar the one fetch of a vendor's or client's newest page the
+/// repository makes when it holds none of their expenses.
+class ExpenseHistoryLookup {
+  const ExpenseHistoryLookup({
+    required this.vendorExpenses,
+    required this.clientExpenses,
+    this.rules,
+    this.usableCategoryIds,
+    this.vendorName,
+    this.clientName,
+  });
+
+  /// The vendor's recent expenses, newest first
+  /// (`ExpenseRepository.expenseHistoryForVendor`).
+  final Future<List<Expense>> Function(String vendorId) vendorExpenses;
+
+  /// The client's (`ExpenseRepository.expenseHistoryForClient`).
+  final Future<List<Expense>> Function(String clientId) clientExpenses;
+
+  /// The company's bank rules, asked only for a vendor with no history.
+  final Future<List<TransactionRule>> Function()? rules;
+
+  /// The ids of the categories that can still be picked; null: any.
+  final Future<Set<String>> Function()? usableCategoryIds;
+
+  final Future<String> Function(String vendorId)? vendorName;
+  final Future<String> Function(String clientId)? clientName;
 }
 
 /// Empty draft for new expenses. Defaults match admin-portal's create

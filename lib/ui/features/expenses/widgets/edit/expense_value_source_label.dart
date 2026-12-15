@@ -8,8 +8,8 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
 
-/// "From bank", "From rule · *name*" or "Last used for this vendor" (the
-/// From history label) under an expense field, in the helper's place
+/// "From bank", "From rule · *name*" or "From history · 7 of 9 Uber
+/// expenses" under an expense field, in the helper's place
 /// (`docs/expense-value-sources.md`). The same look as the "From receipt"
 /// marker ([ReceiptFieldMarker]), and like it read with the field's own
 /// semantics, so a screen reader hears where the value came from.
@@ -29,6 +29,7 @@ class ExpenseValueSourceLabel extends StatelessWidget {
       ExpenseSourcedField.currency => ReceiptFillField.currency,
       ExpenseSourcedField.vendor => ReceiptFillField.vendor,
       ExpenseSourcedField.category => null,
+      ExpenseSourcedField.shouldBeInvoiced => null,
     };
     final receipt = receiptField == null
         ? null
@@ -45,6 +46,28 @@ class ExpenseValueSourceLabel extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [label, receipt],
     );
+  }
+
+  /// "From history · 7 of 9 Uber expenses" and its siblings; plain "From
+  /// history" when the name is unknown.
+  static String historyText(BuildContext context, HistoryEvidence? h) {
+    if (h == null || h.name.isEmpty) return context.tr('from_history');
+    final counts = {
+      'count': '${h.count}',
+      'total': '${h.outOf}',
+      'name': h.name,
+    };
+    return switch (h.kind) {
+      HistoryEvidenceKind.mostUsed => context.tr('from_history_used', counts),
+      HistoryEvidenceKind.lastUsed => context.tr('from_history_last_used', {
+        'name': h.name,
+      }),
+      HistoryEvidenceKind.billed => context.tr('from_history_billed', counts),
+      HistoryEvidenceKind.notBilled => context.tr(
+        'from_history_not_billed',
+        counts,
+      ),
+    };
   }
 
   @override
@@ -69,8 +92,7 @@ class ExpenseValueSourceLabel extends StatelessWidget {
       ),
       ExpenseValueSource.history => (
         Icons.history,
-        // The 5.1.45 wording, translated in every locale.
-        context.tr('last_used_for_this_vendor'),
+        historyText(context, value.history),
       ),
     };
     return Row(
