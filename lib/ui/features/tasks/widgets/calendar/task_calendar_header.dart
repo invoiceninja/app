@@ -75,6 +75,9 @@ class TaskCalendarHeader extends StatelessWidget {
   /// gate a real layout.
   static const double _monthLabelWidth = 145;
 
+  /// A week's range ("Dec 14 – Dec 20, 2026") is wider than a month's name.
+  static const double _weekLabelWidth = 200;
+
   /// The Month | Week switch, and the Log time button, on the wide row.
   static const double _switchWidth = 2 * 96 + 6;
   static const double _logTimeWidth = 120;
@@ -157,7 +160,9 @@ class TaskCalendarHeader extends StatelessWidget {
               constraints.maxWidth >=
                   _wideChromeWithChip +
                       extra +
-                      MediaQuery.textScalerOf(context).scale(_monthLabelWidth);
+                      MediaQuery.textScalerOf(
+                        context,
+                      ).scale(week ? _weekLabelWidth : _monthLabelWidth);
           return Row(
             children: [
               IconButton(

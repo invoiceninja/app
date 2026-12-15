@@ -306,6 +306,9 @@ class TaskCalendarViewModel extends ChangeNotifier with TaskFiltersMixin {
   void setFirstDayOfWeek(int value) {
     if (_firstDayOfWeek == value) return;
     _firstDayOfWeek = value;
+    // A week already shown follows the company's first weekday.
+    final shown = _weekStart;
+    if (shown != null) _weekStart = startOfWeek(shown, value);
     if (!_disposed) notifyListeners();
   }
 

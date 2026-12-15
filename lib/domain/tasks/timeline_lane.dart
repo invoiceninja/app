@@ -314,9 +314,14 @@ LaneEdit? addLaneEntry(
   bool billable = true,
 }) {
   if (stopMinute <= startMinute) return null;
+  final start = laneInstant(day, startMinute);
+  final stop = laneInstant(day, stopMinute);
+  // Wall-clock minutes that don't exist (a spring-forward hour) can land on
+  // the same instant.
+  if (!stop.isAfter(start)) return null;
   final entry = TimeEntry(
-    start: laneInstant(day, startMinute),
-    stop: laneInstant(day, stopMinute),
+    start: start,
+    stop: stop,
     description: description,
     billable: billable,
   );

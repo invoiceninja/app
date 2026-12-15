@@ -64,7 +64,12 @@ class TimelineLane extends StatefulWidget {
     this.hourHeight = 48,
     this.dayHeader,
     this.now = DateTime.now,
+    this.bottomClearance = 0,
   });
+
+  /// Room kept below the last hour, and under the touch bar, for a
+  /// floating button over the lane (`fabScrollClearance`).
+  final double bottomClearance;
 
   /// One day (the Day view) or seven (the Calendar's Week).
   final List<Date> days;
@@ -110,10 +115,13 @@ class _Drag {
     this.block,
     this.grab = 0,
     this.anchor = 0,
-  });
+  }) : origin = day;
 
   final _Mode mode;
   final LaneBlock? block;
+
+  /// The day the drag began on.
+  final Date origin;
 
   /// Minutes from the block's start to the pointer, for a move.
   final int grab;
@@ -207,11 +215,21 @@ class TimelineLaneState extends State<TimelineLane> {
   int get _step =>
       HardwareKeyboard.instance.isAltPressed ? 1 : kLaneSnapMinutes;
 
+  /// Whether the pointer's [minute] is within half a step of [edge].
+  bool _near(int minute, int edge) => (minute - edge).abs() * 2 < _step;
+
   /// The pointer in the lane's own coordinates (below the gutter's left).
+  /// The pointer in the lane's own coordinates, x measured from the start
+  /// edge (the hour column's side), so the same day maths serves a
+  /// right-to-left layout.
   Offset? _local(Offset global) {
     final box = _laneKey.currentContext?.findRenderObject() as RenderBox?;
-    return box?.globalToLocal(global);
+    if (box == null) return null;
+    final p = box.globalToLocal(global);
+    return _rtl ? Offset(box.size.width - p.dx, p.dy) : p;
   }
+
+  bool get _rtl => Directionality.of(context) == TextDirection.rtl;
 
   double get _laneWidth {
     final box = _laneKey.currentContext?.findRenderObject() as RenderBox?;
@@ -268,6 +286,16 @@ class TimelineLaneState extends State<TimelineLane> {
           final b = d.block!;
           final len = _entryMinutes(b);
           final day = widget.days[_dayIndexAt(p.dx)];
+          // Within half a step of where it was, on its own day, it stays put:
+          // a timer's 9:07 would otherwise snap to 9:00 on a 2 px wobble.
+          if (day == d.origin && _near(minute - d.grab, b.startMinute)) {
+            d
+              ..day = day
+              ..start = b.startMinute
+              ..end = b.endMinute
+              ..edit = null;
+            break;
+          }
           final start = snapMinute(
             minute - d.grab,
             step: _step,
@@ -285,6 +313,12 @@ class TimelineLaneState extends State<TimelineLane> {
             );
         case _Mode.resizeStart:
           final b = d.block!;
+          if (_near(minute, b.startMinute)) {
+            d
+              ..start = b.startMinute
+              ..edit = null;
+            break;
+          }
           final start = snapMinute(minute, step: _step).clamp(0, d.end - 1);
           d
             ..start = start
@@ -297,6 +331,12 @@ class TimelineLaneState extends State<TimelineLane> {
             );
         case _Mode.resizeEnd:
           final b = d.block!;
+          if (_near(minute, b.endMinute)) {
+            d
+              ..end = b.endMinute
+              ..edit = null;
+            break;
+          }
           final end = snapMinute(
             minute,
             step: _step,
@@ -400,9 +440,10 @@ class TimelineLaneState extends State<TimelineLane> {
     final box = _laneKey.currentContext?.findRenderObject() as RenderBox?;
     if (box == null) return Rect.zero;
     final w = (box.size.width - _gutter) / widget.days.length;
-    final topLeft = box.localToGlobal(
-      Offset(_gutter + dayIndex * w, _y(start)),
-    );
+    final fromStart = _gutter + dayIndex * w;
+    // rtl: physical — a global rectangle, for the form placed beside it.
+    final x = _rtl ? box.size.width - fromStart - w : fromStart;
+    final topLeft = box.localToGlobal(Offset(x, _y(start)));
     return topLeft & Size(w, _y(end) - _y(start));
   }
 
@@ -410,10 +451,16 @@ class TimelineLaneState extends State<TimelineLane> {
 
   /// Moves [b] by [move] minutes, or its end by [resize] (a running block's
   /// start, since its end is now).
-  Future<void> _nudge(LaneBlock b, {int move = 0, int resize = 0}) async {
+  /// [day] is the column the block is drawn in: a block across midnight is
+  /// measured on it.
+  Future<void> _nudge(
+    LaneBlock b,
+    Date day, {
+    int move = 0,
+    int resize = 0,
+  }) async {
     if (!_editable(b)) return;
     final now = widget.now();
-    final day = _dayOf(b);
     LaneEdit? edit;
     LaneChange change;
     if (move != 0) {
@@ -479,13 +526,7 @@ class TimelineLaneState extends State<TimelineLane> {
     await widget.onCommit(b, edit, LaneChange.remove);
   }
 
-  Date _dayOf(LaneBlock b) {
-    final l = b.entry.start!.toLocal();
-    final start = Date(l.year, l.month, l.day);
-    return widget.days.contains(start) ? start : widget.days.first;
-  }
-
-  KeyEventResult _onBlockKey(LaneBlock b, KeyEvent event) {
+  KeyEventResult _onBlockKey(LaneBlock b, Date day, KeyEvent event) {
     if (event is! KeyDownEvent && event is! KeyRepeatEvent) {
       return KeyEventResult.ignored;
     }
@@ -493,11 +534,15 @@ class TimelineLaneState extends State<TimelineLane> {
     final key = event.logicalKey;
     final step = HardwareKeyboard.instance.isAltPressed ? 1 : kLaneSnapMinutes;
     if (key == LogicalKeyboardKey.arrowUp) {
-      unawaited(shift ? _nudge(b, resize: -step) : _nudge(b, move: -step));
+      unawaited(
+        shift ? _nudge(b, day, resize: -step) : _nudge(b, day, move: -step),
+      );
       return KeyEventResult.handled;
     }
     if (key == LogicalKeyboardKey.arrowDown) {
-      unawaited(shift ? _nudge(b, resize: step) : _nudge(b, move: step));
+      unawaited(
+        shift ? _nudge(b, day, resize: step) : _nudge(b, day, move: step),
+      );
       return KeyEventResult.handled;
     }
     if (event is KeyRepeatEvent) return KeyEventResult.ignored;
@@ -590,6 +635,7 @@ class TimelineLaneState extends State<TimelineLane> {
               children: [
                 SingleChildScrollView(
                   controller: _scroll,
+                  padding: EdgeInsets.only(bottom: widget.bottomClearance),
                   child: SizedBox(
                     key: _laneKey,
                     height: height,
@@ -622,7 +668,7 @@ class TimelineLaneState extends State<TimelineLane> {
                   PositionedDirectional(
                     start: 8,
                     end: 8,
-                    bottom: 8,
+                    bottom: 8 + widget.bottomClearance,
                     child: _touchBar(context, now),
                   ),
               ],
@@ -637,6 +683,7 @@ class TimelineLaneState extends State<TimelineLane> {
     child: IgnorePointer(
       child: CustomPaint(
         painter: _GridPainter(
+          rtl: _rtl,
           hourHeight: widget.hourHeight,
           gutter: _gutter,
           days: widget.days.length,
@@ -676,10 +723,14 @@ class TimelineLaneState extends State<TimelineLane> {
 
   /// Empty space: drag to draw (mouse), click for an hour, long-press on
   /// touch.
-  Widget _background() => Positioned.fill(
-    left: _gutter,
+  Widget _background() => PositionedDirectional(
+    start: _gutter,
+    end: 0,
+    top: 0,
+    bottom: 0,
     child: GestureDetector(
       dragStartBehavior: DragStartBehavior.down,
+      supportedDevices: _dragDevices,
       behavior: HitTestBehavior.opaque,
       onTapDown: (_) => _laneFocus.requestFocus(),
       onTapUp: (d) {
@@ -764,9 +815,9 @@ class TimelineLaneState extends State<TimelineLane> {
       final h = math.max(_y(b.endMinute) - top, _y(_minDrawn) - 2);
       final dragging = _drag?.block?.key == b.key;
       out.add(
-        Positioned(
+        PositionedDirectional(
           key: ValueKey('lane-${b.key}'),
-          left: left + p.column * w,
+          start: left + p.column * w,
           top: top + 1,
           width: w - 4,
           height: h - 2,
@@ -788,8 +839,8 @@ class TimelineLaneState extends State<TimelineLane> {
     }
     for (final o in layout.overflow) {
       out.add(
-        Positioned(
-          left: left + inner - overflowWidth,
+        PositionedDirectional(
+          start: left + inner - overflowWidth,
           top: _y(o.startMinute) + 1,
           width: overflowWidth,
           height: _y(_minDrawn) + 6,
@@ -838,8 +889,8 @@ class TimelineLaneState extends State<TimelineLane> {
     if (i < 0) return const SizedBox.shrink();
     final left = _gutter + i * dayWidth + 4;
     final top = _y(p.start), bottom = _y(p.end);
-    return Positioned(
-      left: left,
+    return PositionedDirectional(
+      start: left,
       top: top - 12,
       width: dayWidth - 12,
       height: bottom - top + 24,
@@ -895,8 +946,8 @@ class TimelineLaneState extends State<TimelineLane> {
     final local = now.toLocal();
     final minute = local.hour * 60 + local.minute;
     final y = _y(minute);
-    return Positioned(
-      left: 0,
+    return PositionedDirectional(
+      start: 0,
       top: y - 9,
       width: _gutter + (dayIndex + 1) * dayWidth,
       height: 18,
@@ -904,15 +955,15 @@ class TimelineLaneState extends State<TimelineLane> {
         child: Stack(
           clipBehavior: Clip.none,
           children: [
-            Positioned(
-              left: _gutter + dayIndex * dayWidth,
-              right: 0,
+            PositionedDirectional(
+              start: _gutter + dayIndex * dayWidth,
+              end: 0,
               top: 8,
               height: 2,
               child: ColoredBox(color: tokens.overdue),
             ),
-            Positioned(
-              left: 2,
+            PositionedDirectional(
+              start: 2,
               width: _gutter - 6,
               top: 0,
               height: 18,
@@ -1010,6 +1061,17 @@ class TimelineLaneState extends State<TimelineLane> {
   }
 }
 
+/// Every pointer the lane takes a drag from. Not the trackpad: a two-finger
+/// scroll arrives as a trackpad pan, which a drag recognizer here would win
+/// from the scroll view, drawing or moving time instead of scrolling.
+const Set<PointerDeviceKind> _dragDevices = {
+  PointerDeviceKind.mouse,
+  PointerDeviceKind.stylus,
+  PointerDeviceKind.invertedStylus,
+  PointerDeviceKind.touch,
+  PointerDeviceKind.unknown,
+};
+
 /// "9 AM", "13:00".
 String formatHourLabel(int hour, {required bool military}) {
   if (military) return '${hour.toString().padLeft(2, '0')}:00';
@@ -1019,6 +1081,7 @@ String formatHourLabel(int hour, {required bool military}) {
 
 class _GridPainter extends CustomPainter {
   _GridPainter({
+    required this.rtl,
     required this.hourHeight,
     required this.gutter,
     required this.days,
@@ -1026,6 +1089,8 @@ class _GridPainter extends CustomPainter {
     required this.half,
   });
 
+  /// The hour column is on the right, and the days run leftwards.
+  final bool rtl;
   final double hourHeight;
   final double gutter;
   final int days;
@@ -1034,23 +1099,26 @@ class _GridPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    // rtl: physical — a canvas, mirrored by hand.
+    double x(double fromStart) => rtl ? size.width - fromStart : fromStart;
     final full = Paint()..color = line;
     final dim = Paint()..color = half;
     for (var h = 0; h < 24; h++) {
       final y = h * hourHeight;
-      canvas.drawLine(Offset(gutter, y), Offset(size.width, y), full);
+      canvas.drawLine(Offset(x(gutter), y), Offset(x(size.width), y), full);
       final m = y + hourHeight / 2;
-      canvas.drawLine(Offset(gutter, m), Offset(size.width, m), dim);
+      canvas.drawLine(Offset(x(gutter), m), Offset(x(size.width), m), dim);
     }
     final w = (size.width - gutter) / days;
     for (var d = 0; d <= days; d++) {
-      final x = gutter + d * w;
-      canvas.drawLine(Offset(x, 0), Offset(x, size.height), full);
+      final at = x(gutter + d * w);
+      canvas.drawLine(Offset(at, 0), Offset(at, size.height), full);
     }
   }
 
   @override
   bool shouldRepaint(_GridPainter old) =>
+      old.rtl != rtl ||
       old.hourHeight != hourHeight ||
       old.days != days ||
       old.line != line ||
@@ -1072,8 +1140,8 @@ class _GhostBox extends StatelessWidget {
   final bool refused;
 
   @override
-  Widget build(BuildContext context) => Positioned(
-    left: left,
+  Widget build(BuildContext context) => PositionedDirectional(
+    start: left,
     top: top,
     width: width,
     height: height,
@@ -1135,6 +1203,7 @@ class _Handle extends StatelessWidget {
       label: label,
       child: GestureDetector(
         dragStartBehavior: DragStartBehavior.down,
+        supportedDevices: _dragDevices,
         behavior: HitTestBehavior.opaque,
         onVerticalDragUpdate: (d) => onDrag(d.globalPosition),
         child: SizedBox(
@@ -1266,7 +1335,7 @@ class _BlockViewState extends State<_BlockView> {
 
     Widget body = Focus(
       focusNode: _focus,
-      onKeyEvent: (_, e) => lane._onBlockKey(b, e),
+      onKeyEvent: (_, e) => lane._onBlockKey(b, widget.day, e),
       child: Builder(
         builder: (context) {
           final focused = Focus.of(context).hasFocus;
@@ -1291,7 +1360,6 @@ class _BlockViewState extends State<_BlockView> {
         PointerDeviceKind.mouse,
         PointerDeviceKind.stylus,
         PointerDeviceKind.invertedStylus,
-        PointerDeviceKind.trackpad,
         PointerDeviceKind.unknown,
       },
       behavior: HitTestBehavior.opaque,
@@ -1378,24 +1446,32 @@ class _BlockViewState extends State<_BlockView> {
           ? {
               if (canMove || b.isRunning)
                 CustomSemanticsAction(
-                  label: context.tr('timeline_move_later'),
+                  label: context.tr(
+                    b.isRunning
+                        ? 'timeline_start_later'
+                        : 'timeline_move_later',
+                  ),
                 ): () =>
-                    lane._nudge(b, move: kLaneSnapMinutes),
+                    lane._nudge(b, widget.day, move: kLaneSnapMinutes),
               if (canMove || b.isRunning)
                 CustomSemanticsAction(
-                  label: context.tr('timeline_move_earlier'),
+                  label: context.tr(
+                    b.isRunning
+                        ? 'timeline_start_earlier'
+                        : 'timeline_move_earlier',
+                  ),
                 ): () =>
-                    lane._nudge(b, move: -kLaneSnapMinutes),
+                    lane._nudge(b, widget.day, move: -kLaneSnapMinutes),
               if (canStretchEnd)
                 CustomSemanticsAction(
                   label: context.tr('timeline_make_longer'),
                 ): () =>
-                    lane._nudge(b, resize: kLaneSnapMinutes),
+                    lane._nudge(b, widget.day, resize: kLaneSnapMinutes),
               if (canStretchEnd)
                 CustomSemanticsAction(
                   label: context.tr('timeline_make_shorter'),
                 ): () =>
-                    lane._nudge(b, resize: -kLaneSnapMinutes),
+                    lane._nudge(b, widget.day, resize: -kLaneSnapMinutes),
               CustomSemanticsAction(label: context.tr('delete')): () =>
                   lane._remove(b),
             }
@@ -1438,6 +1514,7 @@ class _BlockViewState extends State<_BlockView> {
           );
     final grip = GestureDetector(
       dragStartBehavior: DragStartBehavior.down,
+      supportedDevices: _dragDevices,
       behavior: HitTestBehavior.opaque,
       onVerticalDragStart: (d) =>
           lane._startBlockDrag(b, mode, d.globalPosition, widget.day),

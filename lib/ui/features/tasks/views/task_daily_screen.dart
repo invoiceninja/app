@@ -227,6 +227,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                           wide: wide,
                           edits: _edits,
                           mayLog: _mayCreateTask || _mayEditTask,
+                          mayCreate: _mayCreateTask,
                           military:
                               _formatter?.settings.enableMilitaryTime ?? false,
                           phone: Breakpoints.isPhone(context),

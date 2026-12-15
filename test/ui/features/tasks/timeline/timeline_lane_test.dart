@@ -45,7 +45,11 @@ void main() {
   late List<Commit> commits;
   late List<(Date, int, int)> creates;
 
-  Future<void> pumpLane(WidgetTester tester, List<Task> tasks) async {
+  Future<void> pumpLane(
+    WidgetTester tester,
+    List<Task> tasks, {
+    TextDirection direction = TextDirection.ltr,
+  }) async {
     commits = [];
     creates = [];
     tester.view.physicalSize = const Size(900, 1400);
@@ -59,18 +63,21 @@ void main() {
           extensions: [InTheme.lightSand],
         ),
         home: Scaffold(
-          body: SizedBox(
-            width: 760,
-            child: TimelineLane(
-              days: const [day],
-              tasks: tasks,
-              canEdit: (_) => true,
-              now: () => at(14, 40),
-              onCommit: (block, edit, change) async =>
-                  commits.add((block: block, edit: edit, change: change)),
-              onOpen: (_) {},
-              onCreate: (d, start, stop, _) async =>
-                  creates.add((d, start, stop)),
+          body: Directionality(
+            textDirection: direction,
+            child: SizedBox(
+              width: 760,
+              child: TimelineLane(
+                days: const [day],
+                tasks: tasks,
+                canEdit: (_) => true,
+                now: () => at(14, 40),
+                onCommit: (block, edit, change) async =>
+                    commits.add((block: block, edit: edit, change: change)),
+                onOpen: (_) {},
+                onCreate: (d, start, stop, _) async =>
+                    creates.add((d, start, stop)),
+              ),
             ),
           ),
         ),
@@ -210,5 +217,37 @@ void main() {
     final one = tester.getRect(find.text('One'));
     final two = tester.getRect(find.text('Two'));
     expect(two.left, greaterThan(one.left + 200));
+  });
+
+  testWidgets('right to left: the hours sit at the start (right) edge and a '
+      'drag still moves the block', (tester) async {
+    await pumpLane(tester, [
+      task('Design', [TimeEntry(start: at(9), stop: at(10))]),
+    ], direction: TextDirection.rtl);
+    final hour = tester.getRect(find.text('9 AM'));
+    final block = tester.getRect(find.text('Design'));
+    expect(block.right, lessThan(hour.left));
+    await tester.dragFrom(
+      point(tester, block.center.dx, 9 * 60 + 30),
+      const Offset(0, 48),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(commits.single.edit.log.single.start, at(10));
+  });
+
+  testWidgets('a wobble on a timer\'s entry, off the quarter hour, saves '
+      'nothing', (tester) async {
+    final start = at(9, 7).add(const Duration(seconds: 23));
+    await pumpLane(tester, [
+      task('Timer', [TimeEntry(start: start, stop: at(9, 52))]),
+    ]);
+    await tester.dragFrom(
+      point(tester, 300, 9 * 60 + 30),
+      const Offset(0, 3),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(commits, isEmpty);
   });
 }

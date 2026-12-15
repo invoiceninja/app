@@ -105,6 +105,7 @@ Future<void> showNewEntryForm(
           .toDouble();
       return Stack(
         children: [
+          // rtl: physical — placed in global coordinates beside the block.
           Positioned(
             left: left,
             top: top,

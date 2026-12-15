@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
 import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/core/widgets/shortcut_hint_scope.dart';
@@ -31,7 +32,11 @@ class DailyTimeline extends StatelessWidget {
     required this.military,
     required this.phone,
     required this.mayLog,
+    required this.mayCreate,
   });
+
+  /// Whether the screen shows its `+` (create_task).
+  final bool mayCreate;
 
   /// Whether drawing on the lane opens New entry: the user may create a task
   /// or change one's time.
@@ -67,6 +72,9 @@ class DailyTimeline extends StatelessWidget {
               canEdit: canEdit,
               military: military,
               hourHeight: phone ? 56 : 48,
+              // Clear of the screen's `+`, which is drawn whenever a task can
+              // be made — the same rule as the list's clearance.
+              bottomClearance: mayCreate ? fabScrollClearance(context) : 0,
               onCommit: (block, edit, change) =>
                   edits.commit(context, block, edit, change),
               onOpen: (task) => context.go('/tasks/${task.id}/edit'),

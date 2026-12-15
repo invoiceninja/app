@@ -12,6 +12,8 @@ import 'package:admin/data/models/api/calendar_connection_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/shortcut_hint_scope.dart';
 import 'package:admin/ui/features/tasks/view_models/calendar_connection_view_model.dart';
@@ -34,8 +36,12 @@ class WeekTimeline extends StatelessWidget {
     required this.companyId,
     required this.edits,
     required this.mayLog,
+    required this.mayCreate,
     this.formatter,
   });
+
+  /// Whether the screen shows its `+` (create_task).
+  final bool mayCreate;
 
   final String companyId;
   final TimelineEdits edits;
@@ -65,6 +71,7 @@ class WeekTimeline extends StatelessWidget {
         canEdit: canEdit,
         military: military,
         maxColumns: 2,
+        bottomClearance: mayCreate ? fabScrollClearance(context) : 0,
         dayHeader: (day) => _DayHeading(
           day: day,
           worked: load[day] ?? Duration.zero,
@@ -120,6 +127,9 @@ class _DayHeading extends StatelessWidget {
   final void Function(CalendarEvent event) onConvert;
   final Formatter? formatter;
 
+  static const _maxDue = 2;
+  static const _maxEvents = 2;
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
@@ -128,6 +138,9 @@ class _DayHeading extends StatelessWidget {
     final today = day == Date.today();
     final weekday = DateFormat.E(tag).format(day.toDateTime());
     final minutes = worked.inMinutes;
+    final hidden =
+        (due.length - _maxDue).clamp(0, due.length) +
+        (events.length - _maxEvents).clamp(0, events.length);
     return Container(
       padding: const EdgeInsetsDirectional.fromSTEB(8, 8, 6, 6),
       decoration: BoxDecoration(
@@ -178,7 +191,7 @@ class _DayHeading extends StatelessWidget {
             minutes == 0 ? '' : laneDurationLabel(minutes),
             style: TextStyle(fontSize: 12, color: tokens.ink3),
           ),
-          for (final t in due.take(2))
+          for (final t in due.take(_maxDue))
             Padding(
               padding: const EdgeInsets.only(top: 3),
               child: Tooltip(
@@ -206,13 +219,21 @@ class _DayHeading extends StatelessWidget {
                 ),
               ),
             ),
-          for (final e in events.take(2))
+          for (final e in events.take(_maxEvents))
             Padding(
               padding: const EdgeInsets.only(top: 3),
               child: CalendarEventChip(
                 event: e,
                 formatter: formatter,
                 onTap: () => onConvert(e),
+              ),
+            ),
+          if (hidden > 0)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 4, top: 2),
+              child: Text(
+                context.tr('plus_n_more', {'count': '$hidden'}),
+                style: TextStyle(fontSize: 11, color: tokens.ink3),
               ),
             ),
         ],

@@ -401,6 +401,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                         companyId: _companyId,
                         edits: _edits,
                         mayLog: _mayCreateTask || _mayEditTask,
+                        mayCreate: _mayCreateTask,
                         formatter: _formatter,
                       ),
                     ),

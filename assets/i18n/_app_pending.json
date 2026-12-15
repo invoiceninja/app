@@ -4059,5 +4059,7 @@
   "timeline_moved_day": "Moved :task's entries to :day",
   "weekly_day_has_time": "That day has time already",
   "weekly_day_move_busy": "Wait for the sheet to save, then try again",
-  "weekly_drag_day": "Drag to another day, or hold Alt / Option to copy"
+  "weekly_drag_day": "Drag to another day, or hold Alt / Option to copy",
+  "timeline_start_later": "Start 15 minutes later",
+  "timeline_start_earlier": "Start 15 minutes earlier"
 }
