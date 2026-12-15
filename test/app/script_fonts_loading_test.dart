@@ -23,6 +23,20 @@ import 'package:admin/l10n/localization.dart';
 /// `flutter test` a glyph no loaded font has is Inter Tight's placeholder box,
 /// a fixed width per character. Each `flutter test` file runs in its own
 /// engine, so nothing another file loaded is registered here.
+/// Lets a `fontsChange` notice from a font load that already finished land
+/// while the test still runs, and draws the frame it asks for. The engine
+/// posts it after the load, in real time, so it can otherwise arrive after
+/// the test's last pump and leave a relayout callback behind ("An animation
+/// is still running even after the widget tree was disposed", CI
+/// 2026-12-15). Real time only: a load started in the fake clock is never
+/// awaited here.
+Future<void> _drainFontNotices(WidgetTester tester) async {
+  await tester.runAsync(
+    () => Future<void>.delayed(const Duration(milliseconds: 100)),
+  );
+  await tester.pump();
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
@@ -103,6 +117,7 @@ void main() {
     await tester.pump();
     expect(isBoxes(thai), isFalse);
     ScriptFonts.detach();
+    await _drainFontNotices(tester);
   });
 
   // The families are registered by the test above, so these watch the trigger.
@@ -124,6 +139,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
     expect(ScriptFonts.lastDeferredTrigger, 'settled');
     ScriptFonts.detach();
+    await _drainFontNotices(tester);
   });
 
   testWidgets('a launch that settles before the first frame waits for it', (
@@ -138,6 +154,7 @@ void main() {
     await tester.pump(kScriptFontsSettleGrace);
     expect(ScriptFonts.lastDeferredTrigger, 'settled');
     ScriptFonts.detach();
+    await _drainFontNotices(tester);
   });
 
   testWidgets('a launch that never settles loads at the ceiling', (
@@ -150,6 +167,7 @@ void main() {
     await tester.pump(kDeferredScriptFontsDelay);
     expect(ScriptFonts.lastDeferredTrigger, 'ceiling');
     ScriptFonts.detach();
+    await _drainFontNotices(tester);
   });
 
   testWidgets('detach cancels a deferral that has not run', (tester) async {
@@ -159,5 +177,6 @@ void main() {
     await tester.pump();
     ScriptFonts.detach();
     // A Timer still pending here fails the test.
+    await _drainFontNotices(tester);
   });
 }
