@@ -114,4 +114,65 @@ void main() {
           'https://invoiceninja.github.io/docs/user-guide/advanced-settings#user_management',
     });
   });
+
+  group('the new guide', () {
+    tearDown(() => debugSetGuideBaseUrl(null));
+
+    test('is off by default: no base, no topic links', () {
+      expect(kGuideBaseUrl, isEmpty);
+      expect(isNewGuideOn, isFalse);
+      expect(
+        guideUrl(
+          'tasks',
+          const GuideLook(app: GuideApp.desktop, palette: 'sand'),
+        ),
+        isNull,
+      );
+      expect(guideHomeUrl(), isNull);
+    });
+
+    test('a topic link carries the topic, the look and src=app, and '
+        'nothing else', () {
+      debugSetGuideBaseUrl('http://user-portal-docs-wt.test/');
+      final url = Uri.parse(
+        guideUrl(
+          'settings.task_settings.task_round_to_nearest',
+          const GuideLook(
+            app: GuideApp.mobile,
+            palette: 'espresso',
+            accent: '2f7dc3',
+            hosted: false,
+          ),
+        )!,
+      );
+      expect(url.origin, 'http://user-portal-docs-wt.test');
+      expect(url.path, '/docs/go/settings.task_settings.task_round_to_nearest');
+      expect(url.queryParameters, {
+        'app': 'mobile',
+        'palette': 'espresso',
+        'accent': '2F7DC3',
+        'host': 'self',
+        'src': 'app',
+      });
+      expect(guideHomeUrl(), 'http://user-portal-docs-wt.test/docs/');
+    });
+
+    test('a default or malformed accent is left out', () {
+      debugSetGuideBaseUrl('https://example.test');
+      expect(const GuideLook(app: GuideApp.desktop, palette: 'sand').query, {
+        'app': 'desktop',
+        'palette': 'sand',
+        'host': 'hosted',
+        'src': 'app',
+      });
+      expect(
+        const GuideLook(
+          app: GuideApp.desktop,
+          palette: 'sand',
+          accent: '#123',
+        ).query.containsKey('accent'),
+        isFalse,
+      );
+    });
+  });
 }

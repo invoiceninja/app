@@ -56,6 +56,7 @@ Plus two non-negotiables carried from admin-portal:
 | Localization / Transifex, a string showing `&#39;` or a raw `:placeholder` | § Localization · `docs/translated-string-rendering.md` |
 | Email-template `$variables` as chips | `docs/template-variables.md` |
 | A markdown / notes / terms field, edited or read-only | § Rich text editing · `docs/rich-text-editing.md` |
+| The help panel, a `?` or F1, a link into the user guide, a help topic id | § In-app help · `docs/in-app-help.md` · `lib/domain/help/help_topics.dart` |
 | Cross-checking admin-portal / React / the server, probing the demo API | § Reference points · `docs/probing-the-demo-api.md` |
 | A self-hosted server's TLS certificate the device refuses | `docs/trusting-a-self-hosted-certificate.md` |
 | Setup: entitlements, dev login, Google Sign-In IDs, app icons | `docs/setup.md` |
@@ -638,6 +639,11 @@ When the user asks for "release notes" (or "releasenotes"), follow `docs/release
 - **The release notes the app shows are bundled in `kReleaseNotes`, a bullet naming another platform or store is hidden on the App Store builds, and the dialog never links out.** → `docs/whats-new-dialog.md`
 - **The bump script refuses a version with no kReleaseNotes entry, so the notes are written before the bump.** → `docs/whats-new-dialog.md`
 - **Release notes never use an em dash (—) in any copy: GitHub, the root file, `kReleaseNotes`, the F-Droid changelog. A hyphen is fine.** → `docs/release-notes.md`
+
+## In-app help
+
+- **A help topic is derived from the route, and an id is never removed — a rename needs the guide's alias first; `help_topic_routes_test` exports the list and pins it.** → `docs/in-app-help.md`
+- **A dialog's topic is an explicit name the guide has claimed (`HelpDialogs`); never invent one.** → `docs/in-app-help.md`
 
 ## Reference points
 
