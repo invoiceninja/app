@@ -133,7 +133,9 @@ skipped the jump.
   queued in a batch waits for the batch's earlier rows): the delete goes only once every upload
   has landed, waits while one retries or may already have gone through (`unconfirmed`), and dies
   unsent — the expense coming back — if one dies or is discarded. The receipt never ends up only
-  on a deleted expense.
+  on a deleted expense. A delete that died holds the expense's later changes (an edit
+  made after it came back waits in the Outbox) until it is retried or discarded, as every dead
+  batch row does: a retried delete then goes first, and a discarded one lets the edit go.
 - **The other expense is checked again** as Move starts and again inside the transaction: gone
   from the device or deleted (another device, a sync, this one), Move queues nothing, says so
   (`DuplicateGoneException`) and the banner checks again.
