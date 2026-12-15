@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -26,7 +27,20 @@ class TaskDailyEntryRow extends StatelessWidget {
     required this.entry,
     required this.companyId,
     this.formatter,
+    this.selected = false,
+    this.anyChosen = false,
+    this.onChoose,
   });
+
+  /// Chosen for the Day view's selection bar (docs/entry-bulk-edit.md).
+  final bool selected;
+
+  /// Whether any entry is chosen: a tap then chooses, rather than opens.
+  final bool anyChosen;
+
+  /// Chooses this entry, or takes it back; null where it can't be chosen
+  /// (invoiced, or not the user's to edit).
+  final VoidCallback? onChoose;
 
   final Task task;
   final TimeEntry entry;
@@ -70,97 +84,114 @@ class TaskDailyEntryRow extends StatelessWidget {
     final canToggle = TaskActions.canTimeTask(context, task);
 
     return InkWell(
-      onTap: () => context.go('/tasks/${task.id}/edit'),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
-        child: Row(
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    taskPrimaryLabel(task),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w600,
-                      color: tokens.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Row(
-                    children: [
-                      if (task.projectId.isNotEmpty)
-                        Flexible(
-                          child: ProjectNameLabel(
-                            projectId: task.projectId,
-                            style: secondaryStyle,
-                          ),
-                        )
-                      else if (task.clientId.isNotEmpty)
-                        Flexible(
-                          child: ClientNameLabel(
-                            clientId: task.clientId,
-                            style: secondaryStyle,
-                          ),
-                        ),
-                      if (task.projectId.isNotEmpty || task.clientId.isNotEmpty)
-                        Text('  ·  ', style: secondaryStyle),
-                      // Flexible: with Show Seconds on a 12-hour range is
-                      // ~40% wider, enough to overflow beside a project name.
-                      Flexible(
-                        child: Text(
-                          timeRange,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: secondaryStyle,
-                        ),
+      onTap: () {
+        final hw = HardwareKeyboard.instance;
+        final choose = onChoose;
+        if (choose != null &&
+            (anyChosen ||
+                hw.isShiftPressed ||
+                hw.isMetaPressed ||
+                hw.isControlPressed)) {
+          choose();
+          return;
+        }
+        context.go('/tasks/${task.id}/edit');
+      },
+      onLongPress: onChoose,
+      child: Container(
+        color: selected ? tokens.accentSoft : null,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 10),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      taskPrimaryLabel(task),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                        color: tokens.ink,
                       ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            running
-                ? RunningDurationLabel(
-                    start: entry.start!,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: tokens.accent,
-                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  )
-                : Text(
-                    formatDuration(
-                      entry.durationUpTo(DateTime.now()),
-                      showSeconds: false,
+                    const SizedBox(height: 2),
+                    Row(
+                      children: [
+                        if (task.projectId.isNotEmpty)
+                          Flexible(
+                            child: ProjectNameLabel(
+                              projectId: task.projectId,
+                              style: secondaryStyle,
+                            ),
+                          )
+                        else if (task.clientId.isNotEmpty)
+                          Flexible(
+                            child: ClientNameLabel(
+                              clientId: task.clientId,
+                              style: secondaryStyle,
+                            ),
+                          ),
+                        if (task.projectId.isNotEmpty ||
+                            task.clientId.isNotEmpty)
+                          Text('  ·  ', style: secondaryStyle),
+                        // Flexible: with Show Seconds on a 12-hour range is
+                        // ~40% wider, enough to overflow beside a project name.
+                        Flexible(
+                          child: Text(
+                            timeRange,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: secondaryStyle,
+                          ),
+                        ),
+                      ],
                     ),
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: tokens.ink2,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-            if (canToggle)
-              IconButton(
-                tooltip: context.tr(taskRunning ? 'stop' : 'start'),
-                icon: Icon(
-                  taskRunning
-                      ? Icons.stop_circle_outlined
-                      : Icons.play_circle_outlined,
-                ),
-                onPressed: () => TaskDailyActions.toggleTimer(
-                  context,
-                  services,
-                  companyId,
-                  task,
+                  ],
                 ),
               ),
-          ],
+              const SizedBox(width: 12),
+              running
+                  ? RunningDurationLabel(
+                      start: entry.start!,
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: tokens.accent,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    )
+                  : Text(
+                      formatDuration(
+                        entry.durationUpTo(DateTime.now()),
+                        showSeconds: false,
+                      ),
+                      style: TextStyle(
+                        fontSize: 13,
+                        color: tokens.ink2,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+              if (canToggle)
+                IconButton(
+                  tooltip: context.tr(taskRunning ? 'stop' : 'start'),
+                  icon: Icon(
+                    taskRunning
+                        ? Icons.stop_circle_outlined
+                        : Icons.play_circle_outlined,
+                  ),
+                  onPressed: () => TaskDailyActions.toggleTimer(
+                    context,
+                    services,
+                    companyId,
+                    task,
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );

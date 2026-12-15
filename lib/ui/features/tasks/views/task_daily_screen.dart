@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/domain/tasks/time_view_layouts.dart';
@@ -20,6 +21,8 @@ import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/features/tasks/view_models/task_daily_view_model.dart';
 import 'package:admin/ui/features/tasks/views/task_list_screen.dart';
+import 'package:admin/ui/features/tasks/widgets/daily/day_entry_selection.dart';
+import 'package:admin/ui/features/tasks/widgets/daily/day_selection_bar.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/task_daily_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/task_daily_entry_row.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/task_daily_header.dart';
@@ -48,6 +51,13 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   late String _companyId;
   late TaskDailyViewModel _vm;
   late TimelineEdits _edits;
+
+  /// The entries chosen for the selection bar (docs/entry-bulk-edit.md § The
+  /// Day view chooses across tasks); cleared on another day or company.
+  final DayEntrySelection _selection = DayEntrySelection();
+  final ValueNotifier<({String taskId, TimeEntry entry})?> _splitRequest =
+      ValueNotifier(null);
+  Date? _selectionDay;
   Formatter? _formatter;
 
   /// [_mayCreateTask] as of the last session this State built against, so a
@@ -138,6 +148,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _formatter = _services.formatterIfReady(_companyId);
     setState(() {
       _vm = TaskDailyViewModel(repo: _services.tasks, companyId: _companyId);
+      _selection.clear();
       _edits = _timelineEdits();
       _builtMayCreateTask = _mayCreateTask;
     });
@@ -148,6 +159,8 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   @override
   void dispose() {
     _services.auth.session.removeListener(_onSessionChanged);
+    _selection.dispose();
+    _splitRequest.dispose();
     _vm.dispose();
     super.dispose();
   }
@@ -213,12 +226,41 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                   inline: inline,
                   onEditFilters: _openFilters,
                 ),
-                TaskDailyHeader(
-                  formatter: _formatter,
-                  wide: wide,
-                  mayCreate: _mayCreateTask,
-                  timeline: timeline,
-                  onTimeline: _setTimeline,
+                ListenableBuilder(
+                  listenable: Listenable.merge([_selection, _vm]),
+                  builder: (context, _) {
+                    // Another day ends the choice.
+                    if (_selectionDay != _vm.day) {
+                      _selectionDay = _vm.day;
+                      if (_selection.isNotEmpty) {
+                        WidgetsBinding.instance.addPostFrameCallback(
+                          (_) => _selection.clear(),
+                        );
+                      }
+                    }
+                    if (_selection.isNotEmpty) {
+                      return DaySelectionBar(
+                        selection: _selection,
+                        tasks: _vm.laneTasks,
+                        companyId: _companyId,
+                        edits: _edits,
+                        formatter: _formatter,
+                        onSplit: timeline
+                            ? (task, entry) => _splitRequest.value = (
+                                taskId: task.id,
+                                entry: entry,
+                              )
+                            : null,
+                      );
+                    }
+                    return TaskDailyHeader(
+                      formatter: _formatter,
+                      wide: wide,
+                      mayCreate: _mayCreateTask,
+                      timeline: timeline,
+                      onTimeline: _setTimeline,
+                    );
+                  },
                 ),
                 Expanded(
                   child: timeline
@@ -231,12 +273,15 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                           military:
                               _formatter?.settings.enableMilitaryTime ?? false,
                           phone: Breakpoints.isPhone(context),
+                          selection: _selection,
+                          splitRequest: _splitRequest,
                         )
                       : _DailyList(
                           formatter: _formatter,
                           companyId: _companyId,
                           mayCreate: _mayCreateTask,
                           wide: wide,
+                          selection: _selection,
                         ),
                 ),
               ],
@@ -253,8 +298,11 @@ class _DailyList extends StatelessWidget {
     required this.companyId,
     required this.mayCreate,
     required this.wide,
+    required this.selection,
     this.formatter,
   });
+
+  final DayEntrySelection selection;
 
   final String companyId;
   final Formatter? formatter;
@@ -338,11 +386,19 @@ class _DailyList extends StatelessWidget {
         separatorBuilder: (_, _) => Divider(height: 1, color: tokens.border),
         itemBuilder: (context, i) {
           final row = rows[i];
-          return TaskDailyEntryRow(
-            task: row.task,
-            entry: row.entry,
-            companyId: companyId,
-            formatter: formatter,
+          return ListenableBuilder(
+            listenable: selection,
+            builder: (context, _) => TaskDailyEntryRow(
+              task: row.task,
+              entry: row.entry,
+              companyId: companyId,
+              formatter: formatter,
+              selected: selection.contains(row.task.id, row.entry),
+              anyChosen: selection.isNotEmpty,
+              onChoose: canChooseEntry(context, row.task)
+                  ? () => selection.toggle(row.task.id, row.entry)
+                  : null,
+            ),
           );
         },
       ),

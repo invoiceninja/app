@@ -44,6 +44,9 @@ typedef Commit = ({LaneBlock block, LaneEdit edit, LaneChange change});
 void main() {
   late List<Commit> commits;
   late List<(Date, int, int)> creates;
+  late List<String> opened;
+  late List<String> chosen;
+  late ValueNotifier<({String taskId, TimeEntry entry})?> splitRequest;
 
   Future<void> pumpLane(
     WidgetTester tester,
@@ -52,6 +55,10 @@ void main() {
   }) async {
     commits = [];
     creates = [];
+    opened = [];
+    chosen = [];
+    splitRequest = ValueNotifier(null);
+    addTearDown(splitRequest.dispose);
     tester.view.physicalSize = const Size(900, 1400);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -74,7 +81,10 @@ void main() {
                 now: () => at(14, 40),
                 onCommit: (block, edit, change) async =>
                     commits.add((block: block, edit: edit, change: change)),
-                onOpen: (_) {},
+                onOpen: (t) => opened.add(t.id),
+                onChoose: (b) => chosen.add(b.task.id),
+                isChosen: (b) => chosen.contains(b.task.id),
+                splitRequest: splitRequest,
                 onCreate: (d, start, stop, _) async =>
                     creates.add((d, start, stop)),
               ),
@@ -249,5 +259,53 @@ void main() {
     );
     await tester.pump();
     expect(commits, isEmpty);
+  });
+
+  testWidgets('a Shift click chooses a block for the selection bar; a plain '
+      'click opens its task', (tester) async {
+    await pumpLane(tester, [
+      task('Design', [TimeEntry(start: at(9), stop: at(10))]),
+    ]);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.tapAt(
+      point(tester, 300, 9 * 60 + 30),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+    await tester.pump();
+    expect(chosen, ['Design']);
+    expect(opened, isEmpty);
+    await tester.tapAt(
+      point(tester, 300, 9 * 60 + 30),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(opened, ['Design']);
+  });
+
+  testWidgets('Split shows a line across the block at its middle; dragged and '
+      'confirmed, it splits the entry there', (tester) async {
+    final entry = TimeEntry(start: at(9), stop: at(11));
+    await pumpLane(tester, [
+      task('Design', [entry]),
+    ]);
+    splitRequest.value = (taskId: 'Design', entry: entry);
+    await tester.pump();
+    expect(splitRequest.value, isNull, reason: 'the lane took it');
+    expect(find.text('entries_split'), findsOneWidget);
+    // From the middle (10:00) to 10:30.
+    await tester.dragFrom(
+      point(tester, 300, 10 * 60),
+      const Offset(0, 24),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    await tester.tap(find.text('entries_split'));
+    await tester.pump();
+    expect(commits.single.change, LaneChange.split);
+    expect(commits.single.edit.log.map((e) => (e.start, e.stop)), [
+      (at(9), at(10, 30)),
+      (at(10, 30), at(11)),
+    ]);
   });
 }

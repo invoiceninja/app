@@ -7,6 +7,11 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/domain/tasks/task_merge.dart';
 import 'package:admin/domain/tasks/task_merger.dart';
+import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/widgets/entity_picker_field.dart';
+import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/tasks/widgets/quick_log_time_sheet.dart'
+    show quickLogTaskLabel;
 import 'package:admin/domain/tasks/task_time_move.dart';
 import 'package:admin/ui/features/tasks/widgets/merge_tasks_dialog.dart';
 import 'package:admin/ui/features/tasks/widgets/move_time_dialog.dart';
@@ -799,6 +804,77 @@ class TaskActions {
         services.auth.session.value?.currentCompanyId == companyId,
   );
 
+  /// Moves [sources]' chosen entries — from one task or several — to one
+  /// task the user picks (the Day view's selection bar,
+  /// docs/entry-bulk-edit.md). One source is the Move time dialog with them
+  /// ticked; several ask only for the task, then move each source's entries
+  /// as Move time does (offline: one batch per source, gaining side first).
+  static Future<void> moveEntries(
+    BuildContext context,
+    Services services,
+    String companyId,
+    Map<Task, List<TimeEntry>> sources,
+  ) async {
+    if (sources.isEmpty) return;
+    if (sources.length == 1) {
+      final MapEntry(key: task, value: entries) = sources.entries.single;
+      return moveTime(
+        context,
+        services,
+        companyId,
+        task,
+        initialEntries: entries,
+      );
+    }
+    final fromIds = {for (final t in sources.keys) t.id};
+    final toId = await showDialog<String>(
+      context: context,
+      anchorPoint: foldAnchorPoint(context),
+      builder: (ctx) => _MoveTargetDialog(
+        tasks: () => services.tasks
+            .watchAllActive(companyId: companyId)
+            .map(
+              (all) => [
+                for (final t in all)
+                  if (!fromIds.contains(t.id) &&
+                      canMoveTimeOf(t) &&
+                      !t.id.startsWith('tmp_') &&
+                      canEditTask(services.auth.session.value, t))
+                    t,
+              ],
+            ),
+        watchTask: (id) => services.tasks.watch(companyId: companyId, id: id),
+      ),
+    );
+    if (toId == null || !context.mounted) return;
+    final merger = _merger(services, companyId);
+    String? problem;
+    var queued = false;
+    for (final MapEntry(key: from, value: entries) in sources.entries) {
+      final result = await merger.moveTime(
+        companyId: companyId,
+        fromId: from.id,
+        toId: toId,
+        entries: entries,
+      );
+      if (result == null) continue;
+      if (kTaskMergeQueued.contains(result)) {
+        queued = true;
+      } else {
+        problem ??= result;
+      }
+    }
+    if (!context.mounted) return;
+    if (problem != null) {
+      Notify.error(context, context.tr(problem));
+    } else {
+      Notify.success(
+        context,
+        context.tr(queued ? 'moved_time_queued' : 'moved_time'),
+      );
+    }
+  }
+
   /// Asks which of [task]'s time to move and to which task, and moves it
   /// (invoiceninja/invoiceninja#9205).
   static Future<void> moveTime(
@@ -1514,4 +1590,53 @@ class _TaskInvoiceContext {
 extension on String {
   /// Null for an empty string, so a toast gets no blank detail line.
   String? get ifNotEmpty => isEmpty ? null : this;
+}
+
+/// Asks for the task the Day view's chosen entries go to.
+class _MoveTargetDialog extends StatefulWidget {
+  const _MoveTargetDialog({required this.tasks, required this.watchTask});
+
+  final Stream<List<Task>> Function() tasks;
+  final Stream<Task?> Function(String id) watchTask;
+
+  @override
+  State<_MoveTargetDialog> createState() => _MoveTargetDialogState();
+}
+
+class _MoveTargetDialogState extends State<_MoveTargetDialog> {
+  String _toId = '';
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(context.tr('entries_move_choose_task')),
+    content: SizedBox(
+      width: 420,
+      child: EntityPickerField<Task>(
+        label: context.tr('move_to'),
+        hintText: context.tr('task'),
+        selectedId: _toId,
+        itemsStream: widget.tasks,
+        watchById: widget.watchTask,
+        displayString: quickLogTaskLabel,
+        idOf: (t) => t.id,
+        emptyHintKey: 'no_records_found',
+        onChanged: (t) => setState(() => _toId = t?.id ?? ''),
+      ),
+    ),
+    actions: [
+      OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(context.tr('cancel')),
+      ),
+      PrimaryDialogAction(
+        label: context.tr('move_time'),
+        autofocus: false,
+        showEnterHint: false,
+        onPressed: _toId.isEmpty
+            ? null
+            : () => Navigator.of(context).pop(_toId),
+      ),
+    ],
+  );
 }

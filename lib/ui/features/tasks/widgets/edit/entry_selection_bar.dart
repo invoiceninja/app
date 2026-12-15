@@ -56,7 +56,10 @@ class EntrySelectionBar extends StatelessWidget {
         'description',
         Icons.notes,
         () async => apply(
-          await showEntryDescriptionDialog(context, log: log, chosen: chosen),
+          (await showEntryDescriptionDialog(
+            context,
+            groups: [(log: log, chosen: chosen)],
+          ))?.call(log, chosen).log,
         ),
         null,
       ),
@@ -64,12 +67,11 @@ class EntrySelectionBar extends StatelessWidget {
         'entries_shift_times',
         Icons.schedule,
         () async => apply(
-          await showShiftTimesDialog(
+          (await showShiftTimesDialog(
             context,
-            log: log,
-            chosen: chosen,
+            groups: [(log: log, chosen: chosen)],
             formatter: formatter,
-          ),
+          ))?.call(log, chosen).log,
         ),
         null,
       ),

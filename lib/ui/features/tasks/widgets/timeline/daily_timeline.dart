@@ -7,6 +7,8 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
 import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/ui/features/tasks/widgets/daily/day_entry_selection.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/content_panel.dart';
@@ -33,7 +35,14 @@ class DailyTimeline extends StatelessWidget {
     required this.phone,
     required this.mayLog,
     required this.mayCreate,
+    this.selection,
+    this.splitRequest,
   });
+
+  /// The Day view's chosen entries: a Shift / ⌘ / Ctrl click on a block
+  /// chooses one.
+  final DayEntrySelection? selection;
+  final ValueNotifier<({String taskId, TimeEntry entry})?>? splitRequest;
 
   /// Whether the screen shows its `+` (create_task).
   final bool mayCreate;
@@ -66,31 +75,42 @@ class DailyTimeline extends StatelessWidget {
           alignment: AlignmentDirectional.topStart,
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: kDailyLaneMaxWidth),
-            child: TimelineLane(
-              days: [vm.day],
-              tasks: vm.laneTasks,
-              canEdit: canEdit,
-              military: military,
-              hourHeight: phone ? 56 : 48,
-              // Clear of the screen's `+`, which is drawn whenever a task can
-              // be made — the same rule as the list's clearance.
-              bottomClearance: mayCreate ? fabScrollClearance(context) : 0,
-              onCommit: (block, edit, change) =>
-                  edits.commit(context, block, edit, change),
-              onOpen: (task) => context.go('/tasks/${task.id}/edit'),
-              onUndo: () => unawaited(edits.undoLast(context)),
-              onCreate: !mayLog
-                  ? null
-                  : (day, start, stop, anchor) => showNewEntryForm(
-                      context,
-                      companyId: companyId,
-                      day: day,
-                      startMinute: start,
-                      stopMinute: stop,
-                      anchor: anchor,
-                      edits: edits,
-                      military: military,
-                    ),
+            // Redrawn as entries are chosen, to mark them.
+            child: ListenableBuilder(
+              listenable: selection ?? vm,
+              builder: (context, _) => TimelineLane(
+                days: [vm.day],
+                tasks: vm.laneTasks,
+                canEdit: canEdit,
+                military: military,
+                hourHeight: phone ? 56 : 48,
+                // Clear of the screen's `+`, which is drawn whenever a task can
+                // be made — the same rule as the list's clearance.
+                bottomClearance: mayCreate ? fabScrollClearance(context) : 0,
+                onCommit: (block, edit, change) =>
+                    edits.commit(context, block, edit, change),
+                onOpen: (task) => context.go('/tasks/${task.id}/edit'),
+                onUndo: () => unawaited(edits.undoLast(context)),
+                isChosen: selection == null
+                    ? null
+                    : (b) => selection!.contains(b.task.id, b.entry),
+                onChoose: selection == null
+                    ? null
+                    : (b) => selection!.toggle(b.task.id, b.entry),
+                splitRequest: splitRequest,
+                onCreate: !mayLog
+                    ? null
+                    : (day, start, stop, anchor) => showNewEntryForm(
+                        context,
+                        companyId: companyId,
+                        day: day,
+                        startMinute: start,
+                        stopMinute: stop,
+                        anchor: anchor,
+                        edits: edits,
+                        military: military,
+                      ),
+              ),
             ),
           ),
         ),

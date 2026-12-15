@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/domain/tasks/entry_edits.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart';
@@ -20,7 +22,7 @@ import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// What a lane change was, for its toast.
-enum LaneChange { move, resize, remove }
+enum LaneChange { move, resize, remove, split }
 
 /// Saves a lane change. The lane has already checked it ([LaneEdit.problem]
 /// is null) and that it changes something.
@@ -59,6 +61,9 @@ class TimelineLane extends StatefulWidget {
     required this.onOpen,
     this.onCreate,
     this.onUndo,
+    this.isChosen,
+    this.onChoose,
+    this.splitRequest,
     this.military = false,
     this.maxColumns = 3,
     this.hourHeight = 48,
@@ -88,6 +93,15 @@ class TimelineLane extends StatefulWidget {
 
   /// ⌘Z / Ctrl+Z inside the lane.
   final VoidCallback? onUndo;
+
+  /// Whether a block's entry is chosen on the Day view's selection bar, and
+  /// how a Shift / ⌘ / Ctrl click chooses one (docs/entry-bulk-edit.md).
+  final bool Function(LaneBlock block)? isChosen;
+  final void Function(LaneBlock block)? onChoose;
+
+  /// Set by the selection bar's Split: the entry to show the split line on.
+  /// The lane takes it, and clears it.
+  final ValueNotifier<({String taskId, TimeEntry entry})?>? splitRequest;
 
   final bool military;
 
@@ -164,6 +178,9 @@ class TimelineLaneState extends State<TimelineLane> {
   /// action bar show.
   String? _selected;
 
+  /// The split line across a block: its key, its day, and where it is.
+  ({String key, Date day, int minute})? _split;
+
   bool get _touch => switch (Theme.of(context).platform) {
     TargetPlatform.iOS || TargetPlatform.android => true,
     _ => false,
@@ -176,11 +193,77 @@ class TimelineLaneState extends State<TimelineLane> {
       if (mounted) setState(() {});
     });
     WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToStart());
+    widget.splitRequest?.addListener(_onSplitRequest);
+  }
+
+  void _onSplitRequest() {
+    final request = widget.splitRequest?.value;
+    if (request == null) return;
+    widget.splitRequest!.value = null;
+    final now = widget.now();
+    for (final day in widget.days) {
+      for (final b in laneBlocks(widget.tasks, day, now: now)) {
+        if (b.task.id == request.taskId && b.entry == request.entry) {
+          _startSplit(b, day);
+          return;
+        }
+      }
+    }
+  }
+
+  /// Shows the split line across [b], at its middle to the quarter hour.
+  void _startSplit(LaneBlock b, Date day) {
+    if (!_editable(b) ||
+        b.isRunning ||
+        b.continuesBefore ||
+        b.continuesAfter ||
+        b.endMinute - b.startMinute < 2) {
+      return;
+    }
+    final mid = snapMinute((b.startMinute + b.endMinute) ~/ 2);
+    setState(() {
+      _selected = null;
+      _split = (
+        key: b.key,
+        day: day,
+        minute: mid.clamp(b.startMinute + 1, b.endMinute - 1),
+      );
+    });
+  }
+
+  LaneBlock? _splitBlock(DateTime now) {
+    final split = _split;
+    if (split == null) return null;
+    for (final b in laneBlocks(widget.tasks, split.day, now: now)) {
+      if (b.key == split.key) return b;
+    }
+    return null;
+  }
+
+  Future<void> _commitSplit(LaneBlock b) async {
+    final split = _split;
+    if (split == null) return;
+    setState(() => _split = null);
+    final edit = splitEntry(
+      laneLog(b.task),
+      b.index,
+      laneInstant(split.day, split.minute),
+    );
+    if (edit == null || edit.problem != null) return;
+    await widget.onCommit(b, (
+      log: edit.log,
+      problem: null,
+      dueDate: b.task.dueDate,
+    ), LaneChange.split);
   }
 
   @override
   void didUpdateWidget(TimelineLane oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.splitRequest != widget.splitRequest) {
+      oldWidget.splitRequest?.removeListener(_onSplitRequest);
+      widget.splitRequest?.addListener(_onSplitRequest);
+    }
     if (oldWidget.days.first != widget.days.first) {
       _selected = null;
       _pending = null;
@@ -190,6 +273,7 @@ class TimelineLaneState extends State<TimelineLane> {
 
   @override
   void dispose() {
+    widget.splitRequest?.removeListener(_onSplitRequest);
     _ticker?.cancel();
     _scroll.dispose();
     _laneFocus.dispose();
@@ -574,11 +658,15 @@ class TimelineLaneState extends State<TimelineLane> {
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
-      if (_drag != null || _pending != null || _selected != null) {
+      if (_drag != null ||
+          _pending != null ||
+          _selected != null ||
+          _split != null) {
         setState(() {
           _drag = null;
           _pending = null;
           _selected = null;
+          _split = null;
         });
         return KeyEventResult.handled;
       }
@@ -664,7 +752,9 @@ class TimelineLaneState extends State<TimelineLane> {
                     ),
                   ),
                 ),
-                if (_pending != null || _selectedBlock(now) != null)
+                if (_pending != null ||
+                    _selectedBlock(now) != null ||
+                    _splitBlock(now) != null)
                   PositionedDirectional(
                     start: 8,
                     end: 8,
@@ -770,6 +860,17 @@ class TimelineLaneState extends State<TimelineLane> {
     ),
   );
 
+  /// The day [b] is drawn on, for a block the touch bar acts on.
+  Date _selectedDay(LaneBlock b) {
+    final now = widget.now();
+    for (final day in widget.days) {
+      if (laneBlocks(widget.tasks, day, now: now).any((x) => x.key == b.key)) {
+        return day;
+      }
+    }
+    return widget.days.first;
+  }
+
   LaneBlock? _selectedBlock(DateTime now) {
     final key = _selected;
     if (key == null) return null;
@@ -827,7 +928,8 @@ class TimelineLaneState extends State<TimelineLane> {
               block: b,
               lane: this,
               day: day,
-              selected: _selected == b.key,
+              selected:
+                  _selected == b.key || (widget.isChosen?.call(b) ?? false),
               editable: _editable(b),
               touch: _touch,
               compact: w < 260,
@@ -836,6 +938,37 @@ class TimelineLaneState extends State<TimelineLane> {
           ),
         ),
       );
+    }
+    final split = _split;
+    if (split != null && split.day == day) {
+      for (final p in layout.placed) {
+        if (p.block.key != split.key) continue;
+        final b = p.block;
+        final w = inner / p.columns;
+        out.add(
+          PositionedDirectional(
+            start: left + p.column * w,
+            top: _y(b.startMinute),
+            width: w - 4,
+            height: _y(b.endMinute) - _y(b.startMinute),
+            child: _SplitLine(
+              offset: _y(split.minute) - _y(b.startMinute),
+              label: _clock(split.minute),
+              onDrag: (global) {
+                final at = _local(global);
+                if (at == null) return;
+                final m = snapMinute(
+                  _minuteAt(at.dy),
+                  step: _step,
+                ).clamp(b.startMinute + 1, b.endMinute - 1);
+                setState(
+                  () => _split = (key: split.key, day: split.day, minute: m),
+                );
+              },
+            ),
+          ),
+        );
+      }
     }
     for (final o in layout.overflow) {
       out.add(
@@ -996,8 +1129,32 @@ class TimelineLaneState extends State<TimelineLane> {
     final tokens = context.inTheme;
     final pending = _pending;
     final selected = _selectedBlock(now);
+    final splitting = _splitBlock(now);
     final children = <Widget>[];
-    if (pending != null) {
+    if (splitting != null) {
+      children.addAll([
+        Expanded(
+          child: Text(
+            context.tr('entries_split_at_time', {
+              'time': _clock(_split!.minute),
+            }),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: tokens.ink, fontWeight: FontWeight.w600),
+          ),
+        ),
+        TextButton(
+          onPressed: () => setState(() => _split = null),
+          child: Text(context.tr('cancel')),
+        ),
+        const SizedBox(width: InSpacing.sm),
+        FilledButton(
+          style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+          onPressed: () => unawaited(_commitSplit(splitting)),
+          child: Text(context.tr('entries_split')),
+        ),
+      ]);
+    } else if (pending != null) {
       children.addAll([
         Expanded(
           child: Text(
@@ -1040,6 +1197,15 @@ class TimelineLaneState extends State<TimelineLane> {
           icon: const Icon(Icons.edit_outlined, size: 18),
           label: Text(context.tr('edit')),
         ),
+        if (_editable(selected) &&
+            !selected.isRunning &&
+            !selected.continuesBefore &&
+            !selected.continuesAfter)
+          TextButton.icon(
+            onPressed: () => _startSplit(selected, _selectedDay(selected)),
+            icon: const Icon(Icons.content_cut, size: 18),
+            label: Text(context.tr('entries_split')),
+          ),
         if (_editable(selected))
           TextButton.icon(
             style: TextButton.styleFrom(foregroundColor: tokens.overdue),
@@ -1077,6 +1243,62 @@ String formatHourLabel(int hour, {required bool military}) {
   if (military) return '${hour.toString().padLeft(2, '0')}:00';
   final h12 = hour % 12 == 0 ? 12 : hour % 12;
   return '$h12 ${hour >= 12 ? 'PM' : 'AM'}';
+}
+
+/// The split line across a block being split: drag it, then Split.
+class _SplitLine extends StatelessWidget {
+  const _SplitLine({
+    required this.offset,
+    required this.label,
+    required this.onDrag,
+  });
+
+  /// From the block's top.
+  final double offset;
+  final String label;
+  final ValueChanged<Offset> onDrag;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return GestureDetector(
+      dragStartBehavior: DragStartBehavior.down,
+      supportedDevices: _dragDevices,
+      behavior: HitTestBehavior.opaque,
+      onVerticalDragUpdate: (d) => onDrag(d.globalPosition),
+      onTapDown: (d) => onDrag(d.globalPosition),
+      child: MouseRegion(
+        cursor: SystemMouseCursors.resizeRow,
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            PositionedDirectional(
+              start: 0,
+              end: 0,
+              top: offset - 1,
+              height: 2,
+              child: ColoredBox(color: tokens.overdue),
+            ),
+            PositionedDirectional(
+              end: 4,
+              top: offset - 10,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                decoration: BoxDecoration(
+                  color: tokens.overdue,
+                  borderRadius: BorderRadius.circular(InRadii.r1),
+                ),
+                child: Text(
+                  label,
+                  style: TextStyle(fontSize: 11, color: tokens.onOverdue),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 class _GridPainter extends CustomPainter {
@@ -1365,6 +1587,14 @@ class _BlockViewState extends State<_BlockView> {
       behavior: HitTestBehavior.opaque,
       onTap: () {
         _focus.requestFocus();
+        final hw = HardwareKeyboard.instance;
+        final choose = lane.widget.onChoose;
+        if (choose != null &&
+            widget.editable &&
+            (hw.isShiftPressed || hw.isMetaPressed || hw.isControlPressed)) {
+          choose(b);
+          return;
+        }
         lane.widget.onOpen(b.task);
       },
       onPanStart: canMove

@@ -10,6 +10,9 @@ import 'package:admin/domain/tasks/timeline_lane.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart' show NotifyAction;
+import 'package:admin/ui/features/tasks/widgets/daily/day_entry_selection.dart';
+import 'package:admin/ui/features/tasks/widgets/edit/entry_bulk_dialogs.dart'
+    show EntryOp;
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
 import 'package:admin/utils/formatting.dart';
@@ -115,6 +118,13 @@ class TimelineEdits {
           'range': changed == null ? '' : _range(changed),
         }),
         LaneChange.remove => context.tr('timeline_removed', {'task': name}),
+        LaneChange.split => context.tr('timeline_split', {
+          'task': name,
+          // The first half's end: where the entry was split.
+          'time': changed?.stop == null
+              ? ''
+              : _range(changed!.copyWith(start: changed.stop, stop: null)),
+        }),
       },
     );
   }
@@ -147,6 +157,73 @@ class TimelineEdits {
           context.tr('timeline_moved_day', {'task': name, 'day': dayLabel}),
     );
   }
+
+  /// Runs [op] on each task's chosen entries (the Day view's selection bar,
+  /// docs/entry-bulk-edit.md), checking every task first: one the server
+  /// would refuse saves nothing. Each task is one save over the log it was
+  /// worked out from; one task's change can be undone.
+  Future<void> applyToGroups(
+    BuildContext context,
+    List<ChosenGroup> groups,
+    EntryOp op,
+  ) async {
+    final edits = [for (final g in groups) (g, op(g.log, g.chosen))];
+    for (final (_, edit) in edits) {
+      if (edit.problem != null) {
+        services.toasts.error(timeLogProblemMessage(context, edit.problem!));
+        return;
+      }
+    }
+    final count = groups.fold<int>(0, (n, g) => n + g.chosen.length);
+    final message = context.tr(
+      count == 1 ? 'entries_changed_one' : 'entries_changed',
+      {'count': '$count'},
+    );
+    if (edits.length == 1) {
+      final (g, edit) = edits.single;
+      await applyLog(context, g, edit.log, message: message);
+      return;
+    }
+    final l10n = Localization.of(context);
+    String tr(String key) => l10n?.lookup(key) ?? key;
+    var saved = 0;
+    TimeLogReplaceResult? failed;
+    for (final (g, edit) in edits) {
+      final result = await services.tasks.replaceTimeLog(
+        companyId: companyId,
+        taskId: g.task.id,
+        expected: g.log,
+        next: edit.log,
+      );
+      if (result == TimeLogReplaceResult.saved) {
+        saved++;
+      } else {
+        failed ??= result;
+      }
+    }
+    _last = null;
+    if (failed != null) {
+      _report(failed, tr);
+    } else if (saved > 0) {
+      services.toasts.success(message);
+    }
+  }
+
+  /// Saves [next] as [group]'s task's log, with Undo.
+  Future<bool> applyLog(
+    BuildContext context,
+    ChosenGroup group,
+    List<TimeEntry> next, {
+    required String message,
+  }) => _save(
+    context,
+    taskId: group.task.id,
+    before: group.log,
+    beforeDue: group.task.dueDate,
+    after: next,
+    afterDue: group.task.dueDate,
+    message: (_) => message,
+  );
 
   /// Saves a new entry's log on an existing task (the New entry form).
   /// Returns whether it was saved.

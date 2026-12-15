@@ -148,19 +148,28 @@ class _PreviewRow extends StatelessWidget {
   }
 }
 
+/// One task's chosen entries: its log and the indices into it.
+typedef EntryGroup = ({List<TimeEntry> log, Set<int> chosen});
+
+/// What a dialog decided, to run on each task's chosen entries.
+typedef EntryOp = EntryEdit Function(List<TimeEntry> log, Set<int> chosen);
+
 // ---- Description -----------------------------------------------------------
 
-Future<List<TimeEntry>?> showEntryDescriptionDialog(
+/// The new description for every chosen entry of every group.
+Future<EntryOp?> showEntryDescriptionDialog(
   BuildContext context, {
-  required List<TimeEntry> log,
-  required Set<int> chosen,
-}) => _show(context, (_) => _DescriptionDialog(log: log, chosen: chosen));
+  required List<EntryGroup> groups,
+}) => showDialog<EntryOp>(
+  context: context,
+  anchorPoint: foldAnchorPoint(context),
+  builder: (_) => _DescriptionDialog(groups: groups),
+);
 
 class _DescriptionDialog extends StatefulWidget {
-  const _DescriptionDialog({required this.log, required this.chosen});
+  const _DescriptionDialog({required this.groups});
 
-  final List<TimeEntry> log;
-  final Set<int> chosen;
+  final List<EntryGroup> groups;
 
   @override
   State<_DescriptionDialog> createState() => _DescriptionDialogState();
@@ -183,27 +192,26 @@ class _DescriptionDialogState extends State<_DescriptionDialog> {
   }
 
   List<TimeEntry> get _result => [
-    for (final i in widget.chosen.toList()..sort())
-      setEntriesDescription(
-        [widget.log[i]],
-        {0},
-        text: _text.text.trim(),
-        mode: _mode,
-      ).log.single,
+    for (final g in widget.groups)
+      for (final i in g.chosen.toList()..sort())
+        setEntriesDescription(
+          [g.log[i]],
+          {0},
+          text: _text.text.trim(),
+          mode: _mode,
+        ).log.single,
   ];
 
   @override
   Widget build(BuildContext context) {
-    final edit = setEntriesDescription(
-      widget.log,
-      widget.chosen,
-      text: _text.text.trim(),
-      mode: _mode,
-    );
+    final text = _text.text.trim();
+    final mode = _mode;
+    EntryEdit op(List<TimeEntry> log, Set<int> chosen) =>
+        setEntriesDescription(log, chosen, text: text, mode: mode);
     return _EditDialog(
       title: context.tr('description'),
       primary: context.tr('save'),
-      onSave: () => Navigator.of(context).pop(edit.log),
+      onSave: () => Navigator.of(context).pop<EntryOp>(op),
       children: [
         RadioGroup<DescriptionEdit>(
           groupValue: _mode,
@@ -250,25 +258,22 @@ class _DescriptionDialogState extends State<_DescriptionDialog> {
 
 enum _ShiftMode { earlier, later, toDay }
 
-Future<List<TimeEntry>?> showShiftTimesDialog(
+/// Earlier, later, or to another day, for every chosen entry of every group;
+/// Save waits until no group's result would be refused.
+Future<EntryOp?> showShiftTimesDialog(
   BuildContext context, {
-  required List<TimeEntry> log,
-  required Set<int> chosen,
+  required List<EntryGroup> groups,
   required Formatter? formatter,
-}) => _show(
-  context,
-  (_) => _ShiftDialog(log: log, chosen: chosen, formatter: formatter),
+}) => showDialog<EntryOp>(
+  context: context,
+  anchorPoint: foldAnchorPoint(context),
+  builder: (_) => _ShiftDialog(groups: groups, formatter: formatter),
 );
 
 class _ShiftDialog extends StatefulWidget {
-  const _ShiftDialog({
-    required this.log,
-    required this.chosen,
-    required this.formatter,
-  });
+  const _ShiftDialog({required this.groups, required this.formatter});
 
-  final List<TimeEntry> log;
-  final Set<int> chosen;
+  final List<EntryGroup> groups;
   final Formatter? formatter;
 
   @override
@@ -282,20 +287,26 @@ class _ShiftDialogState extends State<_ShiftDialog> {
 
   bool get _military => widget.formatter?.settings.enableMilitaryTime ?? false;
 
-  EntryEdit? get _edit => switch (_mode) {
-    _ShiftMode.earlier => shiftEntries(
-      widget.log,
-      widget.chosen,
-      Duration(minutes: -_minutesBy),
-    ),
-    _ShiftMode.later => shiftEntries(
-      widget.log,
-      widget.chosen,
-      Duration(minutes: _minutesBy),
-    ),
-    _ShiftMode.toDay =>
-      _day == null ? null : moveEntriesToDay(widget.log, widget.chosen, _day!),
-  };
+  /// The shift as an operation, or null while it has no day yet.
+  EntryOp? get _op {
+    final mode = _mode, by = _minutesBy, day = _day;
+    return switch (mode) {
+      _ShiftMode.earlier => (log, chosen) => shiftEntries(
+        log,
+        chosen,
+        Duration(minutes: -by),
+      ),
+      _ShiftMode.later => (log, chosen) => shiftEntries(
+        log,
+        chosen,
+        Duration(minutes: by),
+      ),
+      _ShiftMode.toDay =>
+        day == null
+            ? null
+            : (log, chosen) => moveEntriesToDay(log, chosen, day),
+    };
+  }
 
   /// Why a running entry among the chosen can't go where this shift puts
   /// it: only its start moves, so to another day it would run for days, and
@@ -315,8 +326,11 @@ class _ShiftDialogState extends State<_ShiftDialog> {
   /// Each chosen entry as it becomes, in order.
   List<(TimeEntry, TimeEntry)> _pairs() {
     final out = <(TimeEntry, TimeEntry)>[];
-    for (final i in widget.chosen.toList()..sort()) {
-      final before = widget.log[i];
+    for (final (i, log) in [
+      for (final g in widget.groups)
+        for (final i in g.chosen.toList()..sort()) (i, g.log),
+    ]) {
+      final before = log[i];
       final after = switch (_mode) {
         _ShiftMode.earlier => shiftEntries(
           [before],
@@ -340,8 +354,13 @@ class _ShiftDialogState extends State<_ShiftDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final edit = _edit;
-    final problem = edit?.problem;
+    final op = _op;
+    // The first refusal any group's result would get.
+    final problem = op == null
+        ? null
+        : widget.groups
+              .map((g) => op(g.log, g.chosen).problem)
+              .firstWhere((p) => p != null, orElse: () => null);
     final runningRefusal = _runningRefusal();
     String day(TimeEntry e) {
       final l = e.start!.toLocal();
@@ -361,9 +380,9 @@ class _ShiftDialogState extends State<_ShiftDialog> {
               problem,
               formatter: widget.formatter,
             ),
-      onSave: edit == null || problem != null || runningRefusal != null
+      onSave: op == null || problem != null || runningRefusal != null
           ? null
-          : () => Navigator.of(context).pop(edit.log),
+          : () => Navigator.of(context).pop<EntryOp>(op),
       children: [
         RadioGroup<_ShiftMode>(
           groupValue: _mode,
