@@ -128,9 +128,11 @@ void main() {
 
     // drift answers the close before its isolates have closed SQLite
     // (`terminateAll` replies without awaiting `shutdown()`), so the last
-    // connection's checkpoint lands a moment after `close` returns.
+    // connection's checkpoint lands a moment after `close` returns. Up to
+    // 30 s: on a loaded CI runner 5 s was not always enough (2026-12-15),
+    // and a passing run leaves the loop at once.
     final wal = File('${file.path}-wal');
-    for (var i = 0; i < 100 && wal.existsSync(); i++) {
+    for (var i = 0; i < 600 && wal.existsSync(); i++) {
       await Future<void>.delayed(const Duration(milliseconds: 50));
     }
     expect(
