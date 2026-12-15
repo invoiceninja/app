@@ -37,12 +37,12 @@ Date expenseHistorySince(Date today) =>
     today.addDays(-kExpenseHistoryWindowDays);
 
 enum CategoryPredictionKind {
-  /// The category most of the vendor's recent expenses used (or the only
-  /// one they ever used).
+  /// The category more than half of the vendor's recent expenses used.
   mostUsed,
 
   /// No clear favourite: the category of the vendor's newest expense that
-  /// has one, as New Expense has always filled it (invoiceninja#2140).
+  /// has one, over all time, as New Expense has always filled it
+  /// (invoiceninja#2140).
   last,
 
   /// No history: a live bank rule that files this vendor sets it.
@@ -102,14 +102,19 @@ class CategoryPrediction {
 /// [isUsableCategory] passes over a category that can no longer be picked
 /// (archived or deleted); by default any non-blank one counts.
 ///
-/// - **Most used**: the category used most often wins when it has at least 2
-///   uses and more than half of the expenses that have a category, or when
-///   it is the only category the vendor's expenses used. A tie on count goes
-///   to the one used most recently (under the majority rule a tie can't
-///   pass, but the order is fixed for whoever loosens it).
-/// - **Last**: otherwise the newest expense's category, as before.
-/// - **Rule**: with no usable history (no vendor, or one whose expenses
-///   carry no category), a live debit rule that would file this vendor: one
+/// - **Most used**: the category used most often wins when it is more than
+///   half of all [vendorExpenses], uncategorised ones and those whose
+///   category can no longer be picked included, so the label's "N of M" is
+///   always a true majority. A tie on count goes to the one used most
+///   recently (under the majority rule a tie can't pass, but the order is
+///   fixed for whoever loosens it).
+/// - **Last**: otherwise the newest expense's category, as before: the
+///   newest in [vendorExpenses] that has a usable one, else
+///   [lastCategoryId], the vendor's newest over all time
+///   (`ExpenseRepository.lastCategoryForVendor`), so a vendor used once a
+///   year still fills.
+/// - **Rule**: with neither (no vendor, or one whose expenses carry no
+///   category), a live debit rule that would file this vendor: one
 ///   whose own vendor is [vendorId], else one whose name criteria match
 ///   [vendorName] (`ruleTextMatches`, the rule preview's matcher). Matching
 ///   rules that set different categories predict nothing.
@@ -119,6 +124,7 @@ CategoryPrediction? predictExpenseCategory({
   bool Function(String categoryId)? isUsableCategory,
   String vendorId = '',
   String vendorName = '',
+  String lastCategoryId = '',
   List<TransactionRule> rules = const [],
 }) {
   bool usable(String id) =>
@@ -131,11 +137,9 @@ CategoryPrediction? predictExpenseCategory({
   final counts = <String, int>{};
   // The index of each category's newest use: a smaller one is more recent.
   final newest = <String, int>{};
-  var categorised = 0;
   for (var i = 0; i < recent.length; i++) {
     final id = recent[i].categoryId;
     if (!usable(id)) continue;
-    categorised++;
     counts[id] = (counts[id] ?? 0) + 1;
     newest.putIfAbsent(id, () => i);
   }
@@ -148,7 +152,7 @@ CategoryPrediction? predictExpenseCategory({
       });
     final winner = ranked.first;
     final uses = counts[winner]!;
-    if (counts.length == 1 || (uses >= 2 && uses * 2 > categorised)) {
+    if (uses * 2 > recent.length) {
       return CategoryPrediction(
         categoryId: winner,
         kind: CategoryPredictionKind.mostUsed,
@@ -159,6 +163,15 @@ CategoryPrediction? predictExpenseCategory({
     final last = recent.firstWhere((e) => usable(e.categoryId));
     return CategoryPrediction(
       categoryId: last.categoryId,
+      kind: CategoryPredictionKind.last,
+      uses: 1,
+      outOf: recent.length,
+    );
+  }
+
+  if (usable(lastCategoryId)) {
+    return CategoryPrediction(
+      categoryId: lastCategoryId,
       kind: CategoryPredictionKind.last,
       uses: 1,
       outOf: recent.length,

@@ -408,13 +408,17 @@ class _TaxDisabledHint extends StatelessWidget {
     final tokens = context.inTheme;
     return Padding(
       padding: EdgeInsets.only(top: InSpacing.sm),
-      child: Row(
+      // The hint at the start and the button at the end while both fit; the
+      // button drops under the hint when they don't (a phone at a large text
+      // scale), where a Row with an unshrinkable button overflowed.
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: InSpacing.sm,
         children: [
-          Expanded(
-            child: Text(
-              context.tr('expense_tax_help'),
-              style: TextStyle(color: tokens.ink3, fontSize: 13),
-            ),
+          Text(
+            context.tr('expense_tax_help'),
+            style: TextStyle(color: tokens.ink3, fontSize: 13),
           ),
           // Names where it goes, in the accent, and a full 44 px target on
           // touch — "Settings" alone read as this card's own settings.

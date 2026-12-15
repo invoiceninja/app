@@ -127,29 +127,98 @@ void main() {
       expect(p.outOf, 3);
     });
 
-    test('the only category ever used wins on a single use', () {
+    test('the majority is of all their expenses, uncategorised ones '
+        'included: 3 of 9 is no habit, whatever the rest are', () {
       final p = predictExpenseCategory(
-        vendorExpenses: history(['', 'travel', '']),
+        vendorExpenses: history([
+          '',
+          'food',
+          'travel',
+          '',
+          'travel',
+          '',
+          'travel',
+          '',
+          '',
+        ]),
       );
       expect(
         p,
         const CategoryPrediction(
-          categoryId: 'travel',
-          kind: CategoryPredictionKind.mostUsed,
+          categoryId: 'food',
+          kind: CategoryPredictionKind.last,
           uses: 1,
-          outOf: 3,
+          outOf: 9,
         ),
       );
     });
 
-    test('an unusable (archived) category is passed over', () {
+    test('the only category used is a habit only past half of them', () {
+      expect(
+        predictExpenseCategory(vendorExpenses: history(['', 'travel', ''])),
+        const CategoryPrediction(
+          categoryId: 'travel',
+          kind: CategoryPredictionKind.last,
+          uses: 1,
+          outOf: 3,
+        ),
+      );
+      expect(
+        predictExpenseCategory(vendorExpenses: history(['travel'])),
+        const CategoryPrediction(
+          categoryId: 'travel',
+          kind: CategoryPredictionKind.mostUsed,
+          uses: 1,
+          outOf: 1,
+        ),
+      );
+    });
+
+    test('an unusable (archived) category is passed over, and still counts '
+        'against the majority', () {
       final p = predictExpenseCategory(
-        vendorExpenses: history(['old', 'old', 'old', 'travel']),
+        vendorExpenses: history(['old', 'travel', 'old', 'travel', 'travel']),
         isUsableCategory: (id) => id != 'old',
       );
       expect(p!.categoryId, 'travel');
       expect(p.kind, CategoryPredictionKind.mostUsed);
-      expect(p.outOf, 4);
+      expect(p.outOf, 5);
+
+      final minority = predictExpenseCategory(
+        vendorExpenses: history(['old', 'old', 'old', 'travel']),
+        isUsableCategory: (id) => id != 'old',
+      );
+      expect(minority!.categoryId, 'travel');
+      expect(minority.kind, CategoryPredictionKind.last);
+      expect(minority.outOf, 4);
+    });
+
+    test('nothing usable in the year: the vendor\'s last category over all '
+        'time, ahead of a rule', () {
+      final p = predictExpenseCategory(
+        vendorExpenses: history(['', '']),
+        lastCategoryId: 'fuel',
+        vendorId: 'v1',
+        rules: [rule(vendorId: 'v1')],
+      );
+      expect(
+        p,
+        const CategoryPrediction(
+          categoryId: 'fuel',
+          kind: CategoryPredictionKind.last,
+          uses: 1,
+          outOf: 2,
+        ),
+      );
+      // One that can no longer be picked is passed over, for the rule.
+      final archived = predictExpenseCategory(
+        vendorExpenses: const [],
+        lastCategoryId: 'old',
+        isUsableCategory: (id) => id != 'old',
+        vendorId: 'v1',
+        rules: [rule(vendorId: 'v1')],
+      );
+      expect(archived!.kind, CategoryPredictionKind.rule);
     });
 
     test('a deleted expense neither votes nor counts', () {

@@ -407,8 +407,8 @@ void main() {
     await unmount(tester, fixture);
   });
 
-  testWidgets('not billed, on a phone at a large text scale: the labels wrap, '
-      'nothing overflows', (tester) async {
+  testWidgets('not billed, on a phone at a large text scale: nothing on the '
+      'form overflows', (tester) async {
     final (fixture, vm) = await mount(
       tester,
       history: lookup(vendor: uber(['c9', 'c9', 'c9']), client: acme(1, 9)),
@@ -416,24 +416,13 @@ void main() {
     setWindow(tester, 360, height: 2400);
     tester.platformDispatcher.textScaleFactorTestValue = 2;
     addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-    // The tax row's own overflow at this size predates the labels; only an
-    // overflow drawn by a label, or the Invoicing card holding one, fails.
-    final errors = <FlutterErrorDetails>[];
-    final previous = FlutterError.onError;
-    FlutterError.onError = errors.add;
     vm
       ..setVendorId('v1')
       ..setClientId('c1');
     await settle(tester);
-    FlutterError.onError = previous;
-    expect(
-      errors.where(
-        (e) =>
-            e.toString().contains('expense_value_source_label.dart') ||
-            e.toString().contains('expense_invoicing_card.dart'),
-      ),
-      isEmpty,
-    );
+    // Nothing on the form overflows: the labels wrap, and so does the tax
+    // hint's Tax Settings button.
+    expect(tester.takeException(), isNull);
     expect(
       find.text('From history · 9 of 10 Acme Corporation expenses not billed'),
       findsOneWidget,

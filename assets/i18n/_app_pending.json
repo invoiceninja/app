@@ -3463,7 +3463,6 @@
   "import_e_invoices_help": "Add your suppliers' e-invoices as expenses. Use XML files, or PDFs with an e-invoice inside.",
   "e_invoice_import_started": "Importing your e-invoices. They'll be in Expenses in a few minutes.",
   "not_an_e_invoice": ":name isn't an e-invoice",
-  "last_used_for_this_vendor": "Last used for this vendor",
   "draft_dated": "This draft is dated :date",
   "use_todays_date": "Use today's date",
   "payment_fee": "Payment fee",

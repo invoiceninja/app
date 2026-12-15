@@ -416,6 +416,43 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
     }
   }
 
+  /// The category of the newest expense recorded for this vendor, over all
+  /// time, passing over those without one, or whose category is no longer
+  /// active: New Expense's last-resort category (`predictExpenseCategory`'s
+  /// `lastCategoryId`), for a vendor used less than once a year.
+  Future<String?> latestCategoryForVendor({
+    required String companyId,
+    required String vendorId,
+  }) async {
+    final categories = attachedDatabase.expenseCategories;
+    final q =
+        select(expenses).join([
+            innerJoin(
+              categories,
+              categories.id.equalsExp(expenses.categoryId) &
+                  categories.companyId.equalsExp(expenses.companyId),
+              useColumns: false,
+            ),
+          ])
+          ..where(
+            expenses.companyId.equals(companyId) &
+                expenses.vendorId.equals(vendorId) &
+                expenses.isDeleted.equals(false) &
+                categories.isDeleted.equals(false) &
+                categories.archivedAt.isNull(),
+          )
+          ..orderBy([
+            OrderingTerm(expression: expenses.date, mode: OrderingMode.desc),
+            OrderingTerm(expression: expenses.isDirty, mode: OrderingMode.desc),
+            OrderingTerm(
+              expression: expenses.createdAt,
+              mode: OrderingMode.desc,
+            ),
+          ])
+          ..limit(1);
+    return (await q.getSingleOrNull())?.readTable(expenses).categoryId;
+  }
+
   /// The vendor's expenses dated [since] or later, newest first, at most
   /// [limit]: what `predictExpenseCategory` reads. Archived ones count, as
   /// history; deleted ones and those with no date don't.
@@ -466,7 +503,7 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
             e.isDeleted.equals(false) &
             e.date.isBiggerOrEqualValue(since.toIso()),
       )
-      // A same-day local edit is the newer.
+      // As [latestCategoryForVendor]: a same-day local edit is the newer.
       ..orderBy([
         (e) => OrderingTerm(expression: e.date, mode: OrderingMode.desc),
         (e) => OrderingTerm(expression: e.isDirty, mode: OrderingMode.desc),

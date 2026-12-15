@@ -390,7 +390,26 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     final local = await read();
     if (local.isNotEmpty) return local;
     final key = '$companyId|$filter|$id';
-    if (!_historyFetched.add(key)) return local;
+    // A pick of the same vendor or client while its fetch is out waits for
+    // that fetch, rather than reading the still-empty device.
+    final fetch = _historyFetches[key] ??= _fetchHistoryPage(
+      key: key,
+      companyId: companyId,
+      filter: filter,
+      id: id,
+    );
+    if (!await fetch) return local;
+    return read();
+  }
+
+  /// Fetch the newest page of a vendor's or client's expenses; false when it
+  /// failed (offline, say), which forgets it so the next pick asks again.
+  Future<bool> _fetchHistoryPage({
+    required String key,
+    required String companyId,
+    required String filter,
+    required String id,
+  }) async {
     try {
       await ensurePageLoaded(
         companyId: companyId,
@@ -400,16 +419,31 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
           'sort': {'date|desc'},
         },
       );
+      return true;
     } catch (_) {
-      // Offline, say: asked again for the next expense.
-      _historyFetched.remove(key);
-      return local;
+      // The removed entry is this very fetch: nothing to wait for.
+      _historyFetches.remove(key)?.ignore();
+      return false;
     }
-    return read();
   }
 
-  /// `companyId|filter|id` triples [_historyFor] already fetched.
-  final Set<String> _historyFetched = {};
+  /// `companyId|filter|id` → its fetch, in flight or done: at most one per
+  /// vendor or client per session.
+  final Map<String, Future<bool>> _historyFetches = {};
+
+  /// The category of the vendor's newest expense that has one still in use,
+  /// over all time (null for none). Device only: what New Expense falls back
+  /// to when the past year holds no category for the vendor.
+  Future<String?> lastCategoryForVendor({
+    required String companyId,
+    required String vendorId,
+  }) async {
+    if (vendorId.isEmpty) return null;
+    return db.expenseDao.latestCategoryForVendor(
+      companyId: companyId,
+      vendorId: vendorId,
+    );
+  }
 
   /// The vendor's expenses in the history window ending [today] (default:
   /// today), newest first, at most [limit]; not deleted. What

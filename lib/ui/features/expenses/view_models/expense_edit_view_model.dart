@@ -1642,18 +1642,28 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         final usable = await lookup.usableCategoryIds?.call();
         name = (await lookup.vendorName?.call(vendorId) ?? '').trim();
         final history = await lookup.vendorExpenses(vendorId);
-        CategoryPrediction? predict(List<TransactionRule> rules) =>
-            predictExpenseCategory(
-              vendorExpenses: history,
-              isUsableCategory: usable?.contains,
-              vendorId: vendorId,
-              vendorName: name,
-              rules: rules,
-            );
-        // The rules are read only for a vendor with no usable history.
-        found = predict(const []);
-        final rules = lookup.rules;
-        if (found == null && rules != null) found = predict(await rules());
+        CategoryPrediction? predict({
+          String last = '',
+          List<TransactionRule> rules = const [],
+        }) => predictExpenseCategory(
+          vendorExpenses: history,
+          isUsableCategory: usable?.contains,
+          vendorId: vendorId,
+          vendorName: name,
+          lastCategoryId: last,
+          rules: rules,
+        );
+        // The vendor's last category over all time, then the rules, are
+        // read only when the past year holds no usable category.
+        found = predict();
+        if (found == null) {
+          final last = await lookup.lastVendorCategory?.call(vendorId) ?? '';
+          found = predict(last: last);
+          final rules = lookup.rules;
+          if (found == null && rules != null) {
+            found = predict(last: last, rules: await rules());
+          }
+        }
       } catch (_) {
         // A convenience: a lookup that fails fills nothing in.
         found = null;
@@ -1965,6 +1975,20 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   void setCalculateTaxByAmount(bool v) =>
       updateDraft(draft.copyWith(calculateTaxByAmount: v));
 
+  /// A restored unsaved draft holds what the user had: its category and
+  /// Should be invoiced are theirs, so nothing predicts over them and no
+  /// history label claims them.
+  @override
+  void onUnsavedDraftRestored() {
+    _vendorCategoryRequest++;
+    _vendorCategoryId = '';
+    _categoryPrediction = null;
+    _billableRequest++;
+    _billablePrediction = null;
+    _billableClientId = '';
+    _userTouchedBillable = true;
+  }
+
   /// The user's own choice: from here on the client doesn't change it.
   void setShouldBeInvoiced(bool v) {
     _userTouchedBillable = true;
@@ -1996,6 +2020,7 @@ class ExpenseHistoryLookup {
   const ExpenseHistoryLookup({
     required this.vendorExpenses,
     required this.clientExpenses,
+    this.lastVendorCategory,
     this.rules,
     this.usableCategoryIds,
     this.vendorName,
@@ -2008,6 +2033,12 @@ class ExpenseHistoryLookup {
 
   /// The client's (`ExpenseRepository.expenseHistoryForClient`).
   final Future<List<Expense>> Function(String clientId) clientExpenses;
+
+  /// The category of the vendor's newest expense that has one still in use,
+  /// over all time (`ExpenseRepository.lastCategoryForVendor`): asked only
+  /// when the past year holds none, so a vendor used once a year still
+  /// fills.
+  final Future<String?> Function(String vendorId)? lastVendorCategory;
 
   /// The company's bank rules, asked only for a vendor with no history.
   final Future<List<TransactionRule>> Function()? rules;

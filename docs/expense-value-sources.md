@@ -85,12 +85,16 @@ On New Expense, picking a vendor fills a blank category (invoiceninja/invoicenin
 expenses dated in the past 365 days, newest first, at most 50
 (`ExpenseRepository.expenseHistoryForVendor`):
 
-1. **Most used**: the category with at least 2 uses that is more than half of the vendor's
-   categorised expenses (or the only one they used). Label "From history · 7 of 9 Uber expenses"
-   (`from_history_used`; the 9 counts every recent expense, categorised or not).
-2. **Last**: no clear favourite, the newest expense's category, as before. "From history · last
-   used for Uber" (`from_history_last_used`).
-3. **Rule**: no usable history, a live debit bank rule whose own vendor is this one, else whose
+1. **Most used**: the category used by more than half of all the vendor's expenses in the window,
+   uncategorised ones and those whose category was archived included, so "N of M" is always a
+   true majority: 3 Travel, 1 Food and 5 blank of 9 is no habit. Label "From history · 7 of 9
+   Uber expenses" (`from_history_used`).
+2. **Last**: no clear favourite, the newest expense's category, as before: the newest in the
+   window with a usable one, else the vendor's newest over all time
+   (`ExpenseRepository.lastCategoryForVendor`, `ExpenseDao.latestCategoryForVendor`, read only
+   then), so a vendor used once a year still fills. "From history · last used for Uber"
+   (`from_history_last_used`).
+3. **Rule**: no usable category at all, a live debit bank rule whose own vendor is this one, else whose
    name criteria match the vendor's name (`ruleMatchesVendorName`); rules that disagree predict
    nothing. "From rule · Ride share" (`from_rule_named`, the bank-rule label). Rules are read only
    when there is no history.
@@ -119,6 +123,9 @@ default once a prediction holds, and records it as the value to go back to).
   again. A clone never predicts it (its value is its source's): only a blank New Expense, or one
   opened on a vendor or client once the company defaults are in (`seedCompanyDefaults` then
   predicts from the staged vendor and client).
+- **A restored unsaved draft is the user's** (`onUnsavedDraftRestored`): its category and Should
+  be invoiced lose any prediction and label, the switch counts as touched, and an answer still out
+  is dropped. (`seedCreateDefault` already refuses to land anything on a restored draft.)
 - **An existing expense never reads the history**: the view model drops the lookup when
   `existing` is set, and every prediction checks `isCreate` again when its answer lands.
 - Each prediction lands through `seedCreateDefault(..., rememberForReset: false)`: a default, not
@@ -139,7 +146,8 @@ its evidence is about, so the previous vendor's "7 of 9" is gone the moment anot
 `recentForClient`, on the company + vendor / client + date indexes). When the device holds none of
 their recent expenses, the repository fetches their newest page (`vendor_id` / `client_id`,
 `date|desc`) once per session and reads again; a failed fetch is quiet and asked again next
-time. On a large account the device may hold only part of a client's expenses, so the billable
+time. The fetch is shared while it is out (`_historyFetches`, a future per vendor or client), so
+picking A, then B, then A again waits for A's fetch instead of reading the still-empty device. On a large account the device may hold only part of a client's expenses, so the billable
 threshold is met less often than on the server: conservative, never wrong-footed.
 
 ## What the labels cannot know

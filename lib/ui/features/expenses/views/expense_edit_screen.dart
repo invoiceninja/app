@@ -112,6 +112,11 @@ class ExpenseEditScreen extends StatelessWidget {
                   companyId: companyId,
                   clientId: clientId,
                 ),
+            lastVendorCategory: (vendorId) =>
+                services.expenses.lastCategoryForVendor(
+                  companyId: companyId,
+                  vendorId: vendorId,
+                ),
             rules: () =>
                 services.transactionRules.watchAll(companyId: companyId).first,
             usableCategoryIds: () async => {

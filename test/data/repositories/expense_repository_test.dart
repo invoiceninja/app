@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:decimal/decimal.dart';
@@ -687,6 +688,63 @@ void main() {
       expect(await history('v2'), ['rent']);
     });
 
+    test('the vendor\'s last category is over all time, so a yearly vendor '
+        'still has one; one no longer in use is passed over', () async {
+      Future<void> category(String id, {int? archivedAt}) => db
+          .into(db.expenseCategories)
+          .insert(
+            ExpenseCategoriesCompanion.insert(
+              id: id,
+              companyId: co,
+              updatedAt: 1,
+              createdAt: const Value(1),
+              payload: '{}',
+              archivedAt: Value(archivedAt),
+            ),
+          );
+      await category('fuel');
+      await category('gone', archivedAt: 5);
+      await expense('fuel', daysAgo(400));
+      await expense('gone', daysAgo(390));
+      await expense('', daysAgo(380));
+      expect(await history('v1'), isEmpty);
+      expect(
+        await repo.lastCategoryForVendor(companyId: co, vendorId: 'v1'),
+        'fuel',
+      );
+      expect(
+        await repo.lastCategoryForVendor(companyId: co, vendorId: 'v2'),
+        isNull,
+      );
+    });
+
+    test('a vendor picked again while its fetch is out waits for that '
+        'fetch: A, then B, then A again, and A\'s history lands', () async {
+      final api = _HeldExpensesApi({
+        'v1': [
+          ExpenseApi(
+            id: 'e1',
+            vendorId: 'v1',
+            categoryId: 'fuel',
+            date: daysAgo(3),
+            updatedAt: 1,
+          ),
+        ],
+      });
+      final held = ExpenseRepository(db: db, api: api);
+      final first = held.expenseHistoryForVendor(companyId: co, vendorId: 'v1');
+      final other = held.expenseHistoryForVendor(companyId: co, vendorId: 'v2');
+      await pumpEventQueue();
+      final again = held.expenseHistoryForVendor(companyId: co, vendorId: 'v1');
+      await pumpEventQueue();
+      api.release();
+      expect([for (final e in await again) e.categoryId], ['fuel']);
+      expect([for (final e in await first) e.categoryId], ['fuel']);
+      expect(await other, isEmpty);
+      // One fetch per vendor, however often it is picked.
+      expect(api.calls.where((f) => f['vendor_id'] == 'v1'), hasLength(1));
+    });
+
     test('recent expenses for a vendor and a client: a year back from today, '
         'newest first, mapped to the domain model', () async {
       Future<void> put(String id, String date) => repo.create(
@@ -739,6 +797,37 @@ void main() {
       );
     });
   });
+}
+
+/// Answers a vendor's page once [release] is called: a fetch still out.
+class _HeldExpensesApi implements ExpensesApi {
+  _HeldExpensesApi(this.byVendor);
+  final Map<String, List<ExpenseApi>> byVendor;
+  final calls = <Map<String, String>>[];
+  final _gate = Completer<void>();
+  void release() => _gate.complete();
+
+  @override
+  Future<({ExpenseListApi data, int? cursorUpdatedAt, String? cursorId})> list({
+    required int page,
+    int perPage = 50,
+    String? search,
+    int? sinceUpdatedAt,
+    String? sinceId,
+    Map<String, String> filters = const {},
+  }) async {
+    calls.add(Map.of(filters));
+    await _gate.future;
+    final rows = byVendor[filters['vendor_id']] ?? const <ExpenseApi>[];
+    return (
+      data: ExpenseListApi(data: rows),
+      cursorUpdatedAt: rows.isNotEmpty ? rows.last.updatedAt : null,
+      cursorId: rows.isNotEmpty ? rows.last.id : null,
+    );
+  }
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
 class _FakeExpensesApi implements ExpensesApi {

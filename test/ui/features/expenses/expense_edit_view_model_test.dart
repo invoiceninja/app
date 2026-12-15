@@ -141,6 +141,7 @@ void main() {
               (vendors[id] ??= Completer<List<Expense>>()).future,
           clientExpenses: (id) =>
               (clients[id] ??= Completer<List<Expense>>()).future,
+          lastVendorCategory: (id) async => {'v9': 'gifts'}[id],
           rules: () async => rules,
           vendorName: (id) async => {'v1': 'Uber', 'v2': 'Lyft'}[id] ?? '',
           clientName: (id) async => {'c1': 'Acme'}[id] ?? '',
@@ -236,6 +237,50 @@ void main() {
           vm.valueSources[ExpenseSourcedField.category],
           const SourcedValue(ExpenseValueSource.rule, ruleName: 'Ride share'),
         );
+      },
+    );
+
+    test('a vendor used once a year: nothing in the past year, so its last '
+        'category over all time, From history', () async {
+      final vm = vendorVm()..setVendorId('v9');
+      await answer('v9', const []);
+      expect(vm.draft.categoryId, 'gifts');
+      expect(
+        vm.valueSources[ExpenseSourcedField.category]?.history?.kind,
+        HistoryEvidenceKind.lastUsed,
+      );
+    });
+
+    test(
+      'a restored unsaved draft is the user\'s: no history label on its '
+      'category or Should be invoiced, and nothing predicts over them',
+      () async {
+        final vm = vendorVm()
+          ..setVendorId('v1')
+          ..setClientId('c1');
+        await answer('v1', history(['travel', 'travel']));
+        (clients['c1'] ??= Completer<List<Expense>>()).complete([
+          for (var i = 0; i < 4; i++)
+            emptyExpense().copyWith(
+              id: 'r$i',
+              clientId: 'c1',
+              shouldBeInvoiced: true,
+            ),
+        ]);
+        await Future<void>.delayed(Duration.zero);
+        expect(vm.valueSources, hasLength(2));
+
+        vm.restoreUnsavedDraft(vm.draft);
+        expect(vm.valueSources, isEmpty);
+
+        // A later pick of the same client or vendor labels nothing either.
+        vm
+          ..setClientId('c1')
+          ..setVendorId('v1');
+        await Future<void>.delayed(Duration.zero);
+        expect(vm.valueSources, isEmpty);
+        expect(vm.draft.categoryId, 'travel');
+        expect(vm.draft.shouldBeInvoiced, isTrue);
       },
     );
 
