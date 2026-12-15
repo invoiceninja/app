@@ -82,7 +82,7 @@ Rules that turn into bugs or CI failures if forgotten. Read this block first.
 - **No `per_page=999999`.** Lists fetch one page at a time (50 rows default): the ViewModel calls `repo.ensurePageLoaded(N)` near the scroll edge, the repo writes the page to Drift, the UI reacts via the watch stream. A CI lint grep-fails the build if the literal appears in `lib/`.
 - **Money is `Decimal`, never `double`.** Enforced by a CI test (greps entity models).
 - **Date-only is the custom `Date` type; `DateTime` is for timestamps only.** Mixing them silently breaks invoice math.
-- **Drift is the only thing the UI reads from.** The network writes to Drift; the UI watches Drift. Never read API responses straight into UI state. (Online-only: DocuNinja → `docs/docuninja.md`; in-person card payments → `docs/in-person-payments.md`; template gallery → `docs/template-gallery.md`.)
+- **Drift is the only thing the UI reads from.** The network writes to Drift; the UI watches Drift. Never read API responses straight into UI state. (Online-only: DocuNinja → `docs/docuninja.md`; in-person card payments → `docs/in-person-payments.md`; template gallery → `docs/template-gallery.md`; the help panel, online-first → `docs/in-app-help.md`.)
 - **Schema changes need a forward Drift migration.** Bump `AppDatabase.schemaVersion`, add an `onUpgrade` step, re-dump and re-generate the schema, extend the matrix test — and **never re-squash or overwrite a shipped `drift_schemas/drift_schema_v*.json`**. → `docs/migrations.md`
 - **A device preference is a `DevicePrefKeys` entry, never a `nav_state` column or a schema change — its `PrefScope` decides whether a sign-out forgets it, and its controller follows `DevicePrefsStore`, so there is no reset hook to wire.** → `docs/device-preferences.md`
 - **Every `onUpgrade` step runs inside its one `transaction()` and must be safe to run twice — `_addColumnIfMissing`, never a bare `m.addColumn`.** → `docs/migrations.md`
@@ -645,6 +645,7 @@ When the user asks for "release notes" (or "releasenotes"), follow `docs/release
 - **A help topic is derived from the route, and an id is never removed — a rename needs the guide's alias first; `help_topic_routes_test` exports the list and pins it.** → `docs/in-app-help.md`
 - **A dialog's topic is an explicit name the guide has claimed (`HelpDialogs`); never invent one.** → `docs/in-app-help.md`
 - **A link into the guide names a topic, behind the switch, and carries only the look — app, palette, accent, host, `src=app`; today's pages stay the default until Hillel switches.** → `docs/in-app-help.md`
+- **The help panel shares the end-edge dock with the AI assistant, one panel at a time, and every entry point (the ?, F1, the palette, the sidebar, the Mac's Help menu) goes through `openHelp`.** → `docs/in-app-help.md`
 
 ## Reference points
 

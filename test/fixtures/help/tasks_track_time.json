@@ -1,0 +1,170 @@
+{
+  "version": 1,
+  "topic": "tasks",
+  "resolved": "tasks",
+  "exact": true,
+  "app": "desktop",
+  "page": {
+    "path": "tasks",
+    "title": "Tasks",
+    "description": "Track time with a timer or by hand, then bill it on an invoice.",
+    "kind": "hub",
+    "url": "https://guide.example.test/docs/tasks/?app=desktop#track-time",
+    "verified": null
+  },
+  "section": {
+    "id": "track-time",
+    "title": "Track time with a timer"
+  },
+  "blocks": [
+    {
+      "type": "heading",
+      "level": 2,
+      "id": "track-time",
+      "text": "Track time with a timer"
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "type": "text",
+          "text": "Start a timer on a task and stop it when you're done. The time is saved on the task, ready to bill. Several timers can run at once, one per piece of work."
+        }
+      ]
+    },
+    {
+      "type": "steps",
+      "items": [
+        [
+          {
+            "type": "text",
+            "text": "Open "
+          },
+          {
+            "type": "path",
+            "parts": [
+              "Tasks"
+            ]
+          },
+          {
+            "type": "text",
+            "text": " from the sidebar, or press "
+          },
+          {
+            "type": "kbd",
+            "text": "G"
+          },
+          {
+            "type": "text",
+            "text": " then "
+          },
+          {
+            "type": "kbd",
+            "text": "T"
+          },
+          {
+            "type": "text",
+            "text": "."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "Hover a task and click "
+          },
+          {
+            "type": "ui",
+            "key": "start",
+            "text": "Start"
+          },
+          {
+            "type": "text",
+            "text": ", or press "
+          },
+          {
+            "type": "kbd",
+            "text": "S"
+          },
+          {
+            "type": "text",
+            "text": " on the selected row."
+          }
+        ],
+        [
+          {
+            "type": "text",
+            "text": "The timer shows in the top bar and in your Mac's menu bar. Click "
+          },
+          {
+            "type": "ui",
+            "key": "stop",
+            "text": "Stop"
+          },
+          {
+            "type": "text",
+            "text": " in either."
+          }
+        ]
+      ]
+    },
+    {
+      "type": "shot",
+      "name": "tasks/list",
+      "caption": "The Tasks list with a timer running",
+      "alt": "The Tasks list with a timer running",
+      "url": "https://guide.example.test/docs/tasks/?app=desktop#track-time"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "id": "track-time-next",
+      "text": "What happens next"
+    },
+    {
+      "type": "paragraph",
+      "content": [
+        {
+          "type": "text",
+          "text": "The time is saved on the task. Nothing is sent to your client until you put the task on an invoice and send it."
+        }
+      ]
+    },
+    {
+      "type": "open",
+      "route": "tasks",
+      "url": "invoiceninja://app/tasks"
+    },
+    {
+      "type": "heading",
+      "level": 3,
+      "id": "track-time-issues",
+      "text": "If something's off"
+    },
+    {
+      "type": "list",
+      "ordered": false,
+      "items": [
+        [
+          {
+            "type": "text",
+            "text": "A timer kept running overnight? Edit the entry's end time on the task; with rounding on, it's rounded when you save."
+          }
+        ]
+      ]
+    }
+  ],
+  "related": [
+    {
+      "title": "Where a task's rate comes from",
+      "url": "https://guide.example.test/docs/tasks/task-rates/?app=desktop"
+    },
+    {
+      "title": "How tracked time is rounded",
+      "url": "https://guide.example.test/docs/tasks/time-rounding/?app=desktop"
+    },
+    {
+      "title": "Task settings",
+      "url": "https://guide.example.test/docs/settings/task-settings/?app=desktop"
+    }
+  ]
+}

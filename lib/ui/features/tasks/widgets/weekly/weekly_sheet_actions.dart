@@ -17,6 +17,8 @@ import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/view_models/task_weekly_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/quick_log_time_sheet.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// The weekly timesheet's speed-ups: Copy last week, templates and Add row
 /// (docs/tasks-views.md § The weekly sheet copies, adds rows and keeps
@@ -456,7 +458,10 @@ Future<void> showSaveWeeklyTemplateDialog(
 ) => showDialog<void>(
   context: context,
   anchorPoint: foldAnchorPoint(context),
-  builder: (_) => _SaveTemplateDialog(vm: vm, rows: vm.rows),
+  builder: helpScoped(
+    HelpDialogs.weeklyTemplates,
+    (_) => _SaveTemplateDialog(vm: vm, rows: vm.rows),
+  ),
 );
 
 class _SaveTemplateDialog extends StatefulWidget {
@@ -588,56 +593,59 @@ Future<void> showManageWeeklyTemplatesDialog(
 ) => showDialog<void>(
   context: context,
   anchorPoint: foldAnchorPoint(context),
-  builder: (dialog) => ListenableBuilder(
-    listenable: vm,
-    builder: (dialog, _) => AlertDialog(
-      title: Text(dialog.tr('weekly_templates_on_device')),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 440, maxHeight: 420),
-        child: vm.templates.isEmpty
-            ? Text(dialog.tr('no_records_found'))
-            : SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final t in vm.templates)
-                      ListTile(
-                        contentPadding: EdgeInsets.zero,
-                        title: Text(t.name),
-                        subtitle: Text(_tasksText(dialog, t.taskIds.length)),
-                        trailing: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            IconButton(
-                              tooltip: dialog.tr('rename'),
-                              icon: const Icon(Icons.edit_outlined),
-                              onPressed: () async {
-                                final name = await _askName(dialog, t.name);
-                                if (name != null && name.trim().isNotEmpty) {
-                                  await vm.renameTemplate(t.id, name);
-                                }
-                              },
-                            ),
-                            IconButton(
-                              tooltip: dialog.tr('delete'),
-                              icon: const Icon(Icons.delete_outline),
-                              onPressed: () => vm.deleteTemplate(t.id),
-                            ),
-                          ],
+  builder: helpScoped(
+    HelpDialogs.weeklyTemplates,
+    (dialog) => ListenableBuilder(
+      listenable: vm,
+      builder: (dialog, _) => AlertDialog(
+        title: Text(dialog.tr('weekly_templates_on_device')),
+        content: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 440, maxHeight: 420),
+          child: vm.templates.isEmpty
+              ? Text(dialog.tr('no_records_found'))
+              : SingleChildScrollView(
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (final t in vm.templates)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          title: Text(t.name),
+                          subtitle: Text(_tasksText(dialog, t.taskIds.length)),
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                tooltip: dialog.tr('rename'),
+                                icon: const Icon(Icons.edit_outlined),
+                                onPressed: () async {
+                                  final name = await _askName(dialog, t.name);
+                                  if (name != null && name.trim().isNotEmpty) {
+                                    await vm.renameTemplate(t.id, name);
+                                  }
+                                },
+                              ),
+                              IconButton(
+                                tooltip: dialog.tr('delete'),
+                                icon: const Icon(Icons.delete_outline),
+                                onPressed: () => vm.deleteTemplate(t.id),
+                              ),
+                            ],
+                          ),
                         ),
-                      ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-      ),
-      actions: [
-        OutlinedButton(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
-          onPressed: () => Navigator.of(dialog).pop(),
-          child: Text(dialog.tr('close')),
         ),
-      ],
+        actions: [
+          OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+            onPressed: () => Navigator.of(dialog).pop(),
+            child: Text(dialog.tr('close')),
+          ),
+        ],
+      ),
     ),
   ),
 );

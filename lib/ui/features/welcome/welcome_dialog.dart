@@ -27,6 +27,8 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/mobile_promo/mobile_app_promo_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Below this width the Welcome is a bottom sheet; at or above, a dialog.
 const double kWelcomeSheetBelow = 600;
@@ -118,7 +120,7 @@ Future<WelcomeResult?> showWelcomeDialog(
       constraints: BoxConstraints(
         maxHeight: MediaQuery.sizeOf(context).height * 0.92,
       ),
-      builder: (_) => card(true),
+      builder: helpScoped(HelpDialogs.welcome, (_) => card(true)),
     );
   }
   // fold: the first-run Welcome, shown once over the whole app at sign-in.
@@ -127,7 +129,8 @@ Future<WelcomeResult?> showWelcomeDialog(
     barrierDismissible: false,
     barrierColor: Colors.black54,
     transitionDuration: InMotion.of(context)(const Duration(milliseconds: 220)),
-    pageBuilder: (_, _, _) => card(false),
+    pageBuilder: (_, _, _) =>
+        HelpDialogScope(dialog: HelpDialogs.welcome, child: card(false)),
     transitionBuilder: (context, animation, _, child) {
       final a = CurvedAnimation(
         parent: animation,

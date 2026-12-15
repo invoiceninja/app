@@ -6,6 +6,8 @@ import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Prompt for the Increase Prices bulk action: asks for a percentage and
 /// returns it (canonical dot-decimal string) to the caller, which enqueues
@@ -22,8 +24,11 @@ Future<String?> showIncreasePricesDialog(
   return showDialog<String>(
     context: context,
     anchorPoint: foldAnchorPoint(context),
-    builder: (_) =>
-        _IncreasePricesDialog(useCommaAsDecimalPlace: useCommaAsDecimalPlace),
+    builder: helpScoped(
+      HelpDialogs.increasePrices,
+      (_) =>
+          _IncreasePricesDialog(useCommaAsDecimalPlace: useCommaAsDecimalPlace),
+    ),
   );
 }
 

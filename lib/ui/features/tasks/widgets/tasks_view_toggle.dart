@@ -16,6 +16,8 @@ import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/features/tasks/view_models/task_filters_mixin.dart';
 import 'package:admin/ui/features/tasks/views/task_list_screen.dart'
     show TasksViewMode;
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/app/docs_links.dart';
 
 /// Shared AppBar for the custom task views (kanban / calendar / daily /
 /// weekly), which don't use `EntityListScreenScaffold`. Renders the `tasks`
@@ -105,6 +107,11 @@ PreferredSizeWidget buildTasksViewAppBar(
                 TimersButton(size: actionButtonSize()),
                 const SizedBox(width: InSpacing.sm),
                 TasksViewToggle(active: active, wide: true),
+                // Help for the view (`tasks.weekly`).
+                if (isNewGuideOn) ...[
+                  const SizedBox(width: InSpacing.sm),
+                  const HelpButton(),
+                ],
               ],
             ),
           ),
@@ -153,6 +160,11 @@ PreferredSizeWidget buildTasksViewAppBar(
         padding: const EdgeInsetsDirectional.only(end: 8),
         child: TasksViewToggle(active: active, wide: false),
       ),
+      if (isNewGuideOn)
+        const Padding(
+          padding: EdgeInsetsDirectional.only(end: 8),
+          child: HelpButton(),
+        ),
     ],
   );
 }

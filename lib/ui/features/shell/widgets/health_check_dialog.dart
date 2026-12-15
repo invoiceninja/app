@@ -12,6 +12,8 @@ import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/features/help/guide_look.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 enum _HealthCheckLevel { info, warning }
 
@@ -23,7 +25,10 @@ Future<void> showHealthCheckDialog(BuildContext context) {
   return showDialog<void>(
     context: context,
     anchorPoint: foldAnchorPoint(context),
-    builder: (_) => const _HealthCheckDialog(),
+    builder: helpScoped(
+      HelpDialogs.healthCheck,
+      (_) => const _HealthCheckDialog(),
+    ),
   );
 }
 

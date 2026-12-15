@@ -59,8 +59,9 @@ import 'package:admin/app/native_window.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_results.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_scope_bar.dart';
-import 'package:admin/ui/features/help/guide_look.dart';
 import 'package:admin/ui/features/help/current_help_topic.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 export 'package:admin/ui/features/shell/widgets/search_palette_results.dart'
     show entityTypeForSearchGroup, recordIdForSearchHit;
@@ -315,7 +316,7 @@ Future<void> showCommandPalette(BuildContext context) {
         ? Colors.black54
         : Colors.black.withValues(alpha: 0.18),
     useSafeArea: false,
-    builder: (ctx) {
+    builder: helpScoped(HelpDialogs.commandPalette, (ctx) {
       if (paletteUsesPage(ctx)) {
         final mq = MediaQuery.of(ctx);
         final caption = _macCaptionInset();
@@ -369,7 +370,7 @@ Future<void> showCommandPalette(BuildContext context) {
           ),
         ),
       );
-    },
+    }),
   );
 }
 
@@ -1556,20 +1557,20 @@ class _CommandPaletteState extends State<_CommandPalette> {
       // Nothing navigates: a dialog over the current screen, or a browser.
       // The link opens first, inside the key press or tap, before any await.
       final host = Navigator.of(context, rootNavigator: true).context;
-      // The palette is a dialog route, outside any GoRoute's state.
-      final location =
-          GoRouter.maybeOf(
-            context,
-          )?.routerDelegate.currentConfiguration.uri.path ??
-          '';
       switch (r.id) {
         case _kHelpUserGuide:
+          // The help panel for the screen under the palette (today's page
+          // while the new guide is off), once the palette has closed.
+          final closing =
+              (ModalRoute.of(context) as TransitionRoute?)?.completed;
+          final topic = currentHelpTopic(host);
+          Navigator.of(context).pop();
           unawaited(
-            openExternalUrl(
-              host,
-              docsLinkFor(host, currentHelpTopic(host), userGuideUrl(location)),
-            ),
+            (closing ?? Future<void>.value()).then((_) {
+              if (host.mounted) return openHelp(host, topic: topic);
+            }),
           );
+          return;
         case _kHelpForum:
           unawaited(openExternalUrl(host, kSupportForumUrl));
       }

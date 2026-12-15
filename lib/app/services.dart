@@ -62,6 +62,10 @@ import 'package:admin/app/deep_link_router.dart';
 import 'package:admin/app/diagnostics_log.dart';
 import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/app/docs_links.dart';
+import 'package:admin/data/services/help/help_guide_client.dart';
+import 'package:admin/data/repositories/help_repository.dart';
+import 'package:admin/app/help_panel_controller.dart';
 import 'package:admin/app/install_channel.dart';
 import 'package:admin/app/line_item_hidden_columns_controller.dart';
 import 'package:admin/app/list_column_widths_controller.dart';
@@ -504,6 +508,7 @@ class Services implements SidebarBadgeContext {
     required this.whatsNew,
     required this.commentsInbox,
     required this.assistant,
+    required this.help,
     required this.assistantSelfHosted,
     required this.assistantWrites,
     required this.welcome,
@@ -1054,6 +1059,11 @@ class Services implements SidebarBadgeContext {
   /// conversation (docs/ai-assistant.md). Widgets read it through its own
   /// provider, as `AssistantController?`.
   final AssistantController assistant;
+
+  /// The help panel (docs/in-app-help.md): its topic, its search, its place
+  /// in the end-edge dock it shares with [assistant]. Read through its own
+  /// provider, as `HelpPanelController?`.
+  final HelpPanelController help;
 
   /// The first-run experience's schedule (docs/first-run-welcome.md), armed
   /// only by `main()`. Read through its root provider, like [signOutNotice].
@@ -3981,6 +3991,18 @@ class Services implements SidebarBadgeContext {
         ),
       ),
     );
+    // The help panel reads the new user guide (docs/in-app-help.md), a
+    // public site that is sent nothing about the user.
+    final help = HelpPanelController(
+      repository: HelpRepository(
+        HelpGuideClient(
+          baseUrl: () => guideBaseUrl,
+          httpClient: createDefaultHttpClient(),
+        ),
+      ),
+      app: () => (Env.isMobile ? GuideApp.mobile : GuideApp.desktop).name,
+      assistant: assistant,
+    );
 
     services = Services._(
       db: db,
@@ -4097,6 +4119,7 @@ class Services implements SidebarBadgeContext {
       whatsNew: whatsNew,
       commentsInbox: commentsInbox,
       assistant: assistant,
+      help: help,
       assistantSelfHosted: assistantSelfHosted,
       assistantWrites: assistantWrites,
       welcome: welcome,

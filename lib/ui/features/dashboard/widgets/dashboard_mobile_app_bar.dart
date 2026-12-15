@@ -9,6 +9,8 @@ import 'package:admin/ui/features/dashboard/widgets/freshness.dart';
 import 'package:admin/ui/features/dashboard/widgets/manage_dashboard_cards_sheet.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/app/docs_links.dart';
 
 /// Narrow-layout `AppBar` for the dashboard: hamburger + title + Search +
 /// Customize. Search opens the command palette — on a phone the drawer's
@@ -158,6 +160,11 @@ class DashboardMobileAppBar extends StatelessWidget
       ),
       actions: [
         const AssistantAppBarButton(),
+        if (isNewGuideOn)
+          const Padding(
+            padding: EdgeInsetsDirectional.symmetric(horizontal: 4),
+            child: HelpButton(),
+          ),
         IconButton(
           tooltip: context.tr('search'),
           icon: const Icon(Icons.search),

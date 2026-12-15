@@ -4,6 +4,8 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Open the Add Comment dialog. Returns the trimmed comment text on save,
 /// or null when the user cancels. The caller is responsible for the actual
@@ -26,7 +28,10 @@ Future<String?> showAddCommentDialog(BuildContext context) {
     // confirmation — the worst failure a note surface can have, and the most
     // likely one on a phone. Cancel, Esc and system back still close it.
     barrierDismissible: false,
-    builder: (_) => const _AddCommentDialog(),
+    builder: helpScoped(
+      HelpDialogs.addComment,
+      (_) => const _AddCommentDialog(),
+    ),
   );
 }
 

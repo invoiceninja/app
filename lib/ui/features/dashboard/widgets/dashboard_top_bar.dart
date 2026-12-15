@@ -18,6 +18,8 @@ import 'package:admin/ui/features/dashboard/widgets/freshness.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/dashboard/widgets/manage_dashboard_cards_sheet.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/app/docs_links.dart';
 
 /// Wide-layout top bar, fixed above the dashboard scroll: the company's name,
 /// with how fresh the data is and a small Refresh under it; the create
@@ -145,6 +147,11 @@ class DashboardTopBar extends StatelessWidget {
           const DashboardSearchButton(),
           SizedBox(width: InSpacing.xs),
           DashboardCustomizeButton(vm: vm),
+          // Help for the dashboard (shown only with the new guide on).
+          if (isNewGuideOn) ...[
+            SizedBox(width: InSpacing.sm),
+            const HelpButton(),
+          ],
         ],
       ),
     );

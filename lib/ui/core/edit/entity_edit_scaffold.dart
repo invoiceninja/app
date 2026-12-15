@@ -24,6 +24,7 @@ import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/shortcut_hint_scope.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
+import 'package:admin/ui/features/help/open_help.dart';
 
 /// Shared chrome for an entity edit / create screen.
 ///
@@ -724,6 +725,11 @@ class EntityEditScaffold<T> extends StatelessWidget {
                             if (paneActions != null) ...[
                               const SizedBox(width: 8),
                               paneActions,
+                            ] else ...[
+                              // The pane's chrome carries the `?` on a wide
+                              // window; a phone's editor has it here.
+                              const SizedBox(width: 4),
+                              const HelpButton(),
                             ],
                           ],
                         );

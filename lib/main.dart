@@ -19,6 +19,9 @@ import 'package:admin/app/purchase_notices.dart';
 import 'package:admin/app/corrupt_store_boot.dart';
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/help_panel_controller.dart';
+import 'package:admin/app/docs_links.dart';
+import 'package:admin/ui/features/help/help_shortcut_host.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
 import 'package:admin/data/services/barcode_scanner.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance.dart';
@@ -1066,6 +1069,15 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     _navPersister;
     _navHistory;
     _routeBreadcrumbs;
+    // The guide's offline copy is re-checked at most daily from start-up,
+    // once one is stored (the first comes with the help panel's first open).
+    if (isNewGuideOn) {
+      unawaited(
+        widget.services.help.repository.checkBundleAtStartup(
+          widget.services.help.app,
+        ),
+      );
+    }
     // The deep-link router needs the GoRouter (which only exists now) and a
     // context under the MultiProvider for the company-switch guards' dialogs.
     // The root navigator's context is null until the first frame, so the
@@ -1309,6 +1321,11 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
           value: widget.services.commentsInbox,
         ),
         ChangeNotifierProvider<AssistantReturn>.value(value: _assistantReturn),
+        // The help panel (docs/in-app-help.md), read as
+        // `HelpPanelController?` by every entry point.
+        ChangeNotifierProvider<HelpPanelController>.value(
+          value: widget.services.help,
+        ),
         ChangeNotifierProvider<AssistantController>.value(
           value: widget.services.assistant,
         ),
@@ -1573,7 +1590,18 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
                                     child: ListColumnWidthsScope(
                                       controller:
                                           widget.services.listColumnWidths,
-                                      child: child ?? const SizedBox.shrink(),
+                                      // F1 and the Mac's Help menu, above
+                                      // the router so a dialog hears F1 too
+                                      // (docs/in-app-help.md).
+                                      child: HelpShortcutHost(
+                                        shortcuts:
+                                            widget.services.keyboardShortcuts,
+                                        contextOf: () => _router
+                                            .routerDelegate
+                                            .navigatorKey
+                                            .currentContext,
+                                        child: child ?? const SizedBox.shrink(),
+                                      ),
                                     ),
                                   ),
                                 ),

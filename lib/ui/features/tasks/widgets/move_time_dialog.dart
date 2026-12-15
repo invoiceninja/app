@@ -12,6 +12,8 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/tasks/widgets/detail/task_detail_time_log.dart';
 import 'package:admin/ui/features/tasks/widgets/quick_log_time_sheet.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Asks which of [task]'s time entries to move, and to which of [tasks], then
 /// runs [move]. Completes with what [move] did, or null when the user
@@ -29,13 +31,16 @@ Future<({String? problemKey})?> showMoveTimeDialog(
   // A move under way is not abandoned by a stray tap.
   barrierDismissible: false,
   anchorPoint: foldAnchorPoint(context),
-  builder: (_) => _MoveTimeDialog(
-    task: task,
-    formatter: formatter,
-    tasks: tasks,
-    watchTask: watchTask,
-    move: move,
-    initialEntries: initialEntries,
+  builder: helpScoped(
+    HelpDialogs.moveTime,
+    (_) => _MoveTimeDialog(
+      task: task,
+      formatter: formatter,
+      tasks: tasks,
+      watchTask: watchTask,
+      move: move,
+      initialEntries: initialEntries,
+    ),
   ),
 );
 

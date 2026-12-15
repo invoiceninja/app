@@ -24,6 +24,8 @@ import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/features/settings/widgets/settings_search_result.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// How the dialog was closed. Every close means "seen"; all but the first also
 /// ask for something, done by [followWhatsNewResult] once the dialog is gone.
@@ -84,11 +86,14 @@ Future<WhatsNewResult?> showWhatsNewDialog(
     // A stray click beside the card isn't an answer; ✕, Esc and the footer
     // are — the same as the mobile-app promo.
     barrierDismissible: false,
-    builder: (_) => WhatsNewDialog(
-      releases: forServer,
-      since: since,
-      reachable: (target) =>
-          whatsNewTargetReachable(target, session, assistant: assistant),
+    builder: helpScoped(
+      HelpDialogs.whatsNew,
+      (_) => WhatsNewDialog(
+        releases: forServer,
+        since: since,
+        reachable: (target) =>
+            whatsNewTargetReachable(target, session, assistant: assistant),
+      ),
     ),
   );
 }

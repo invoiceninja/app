@@ -48,6 +48,10 @@ void main() {
   /// Detail surfaces where a cross-entity link is correct: nothing else on the
   /// surface is a tap target, so the link steals nothing.
   const allowed = {
+    // The help panel: the user guide's links, on a surface where nothing
+    // else is a tap target (docs/in-app-help.md).
+    'lib/ui/features/help/help_panel.dart',
+    'lib/ui/features/help/help_blocks.dart',
     'lib/ui/features/invoices/views/invoice_detail_screen.dart',
     'lib/ui/features/quotes/views/quote_detail_screen.dart',
     'lib/ui/features/credits/views/credit_detail_screen.dart',

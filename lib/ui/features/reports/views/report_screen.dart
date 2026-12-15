@@ -42,6 +42,8 @@ import 'package:admin/ui/features/reports/widgets/report_table_layout.dart';
 import 'package:admin/ui/features/reports/widgets/report_views.dart';
 import 'package:admin/ui/features/settings/widgets/plan_gate_banner.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/app/docs_links.dart';
 
 /// Pane width from which the controls sit in a row above the results and the
 /// figures stand four abreast. Below it the controls go behind the app bar's
@@ -316,6 +318,7 @@ class _ReportScreenState extends State<ReportScreen> {
               leading: BackButton(onPressed: () => context.go('/reports')),
               title: Text(title),
               actions: [
+                if (isNewGuideOn) const HelpButton(),
                 _RefreshButton(vm: vm, enabled: !gated),
                 if (ready && vm.definition.supportsPreview)
                   ReportViewsButton(vm: vm),
@@ -502,6 +505,11 @@ class _HeaderBand extends StatelessWidget {
             const SizedBox(width: InSpacing.sm),
           ],
           ReportExportButton(actions: actions),
+          // Help for this report (`reports.profitloss`).
+          if (isNewGuideOn) ...[
+            const SizedBox(width: InSpacing.sm),
+            const HelpButton(),
+          ],
           BackDismissibleMenuAnchor(
             menuChildren: [
               MenuItemButton(

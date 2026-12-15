@@ -27,6 +27,8 @@ import 'package:admin/ui/features/tasks/widgets/task_status_picker_field.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Result of the Bulk Update dialog: one server `column` and the `new_value`
 /// to set on every selected record.
@@ -112,16 +114,19 @@ Future<BulkUpdate?> showBulkUpdateDialog(
   return showDialog<BulkUpdate>(
     context: context,
     anchorPoint: foldAnchorPoint(context),
-    builder: (_) => _BulkUpdateDialog(
-      entity: entity,
-      companyId: companyId,
-      columns: columns,
-      company: company,
-      formatter: formatter,
-      taxRates: [
-        for (final r in taxRates)
-          if (!r.isDeleted && r.archivedAt == null) r,
-      ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())),
+    builder: helpScoped(
+      HelpDialogs.bulkUpdate,
+      (_) => _BulkUpdateDialog(
+        entity: entity,
+        companyId: companyId,
+        columns: columns,
+        company: company,
+        formatter: formatter,
+        taxRates: [
+          for (final r in taxRates)
+            if (!r.isDeleted && r.archivedAt == null) r,
+        ]..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase())),
+      ),
     ),
   );
 }

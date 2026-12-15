@@ -13,6 +13,8 @@ import 'package:admin/app/env.dart';
 import 'package:admin/app/nav_history_controller.dart';
 import 'package:admin/app/shell_mounted_notifier.dart';
 import 'package:admin/app/assistant_controller.dart';
+import 'package:admin/app/help_panel_controller.dart';
+import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/assistant/assistant_return.dart';
@@ -999,20 +1001,33 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                           ),
                         );
                         final assistant = context.read<AssistantController?>();
+                        final help = context.read<HelpPanelController?>();
                         return ListenableBuilder(
-                          listenable: assistant ?? _noAssistant,
+                          listenable: Listenable.merge([
+                            assistant ?? _noAssistant,
+                            ?help,
+                          ]),
                           builder: (context, _) {
                             final windowWidth = MediaQuery.sizeOf(
                               context,
                             ).width;
-                            final assistantMode = assistantPanelMode(
-                              assistant,
-                              windowWidth,
-                            );
+                            // The end edge holds one panel at a time: help
+                            // when it is open there (opening it closes the
+                            // assistant, and the other way round), else the
+                            // assistant. Both dock by the same breakpoint.
+                            final helpDocked = help?.isDocked ?? false;
+                            final assistantMode = helpDocked
+                                ? null
+                                : assistantPanelMode(assistant, windowWidth);
+                            final endMode = helpDocked
+                                ? (windowWidth >= Breakpoints.assistantDock
+                                      ? AssistantPanelMode.docked
+                                      : AssistantPanelMode.sheet)
+                                : assistantMode;
                             // Docked, the content narrows by the panel; as a
                             // sheet it keeps its width under the panel.
                             final dockWidth =
-                                assistantMode == AssistantPanelMode.docked
+                                endMode == AssistantPanelMode.docked
                                 ? Breakpoints.assistantPanelWidth
                                 : 0.0;
                             return Scaffold(
@@ -1120,6 +1135,23 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                         child: AssistantPanelHost(
                                           controller: assistant!,
                                           mode: assistantMode,
+                                        ),
+                                      ),
+                                    ),
+                                  // The help panel, in the same slot.
+                                  if (helpDocked && endMode != null)
+                                    PositionedDirectional(
+                                      end: 0,
+                                      top: 0,
+                                      bottom: 0,
+                                      width: Breakpoints.assistantPanelWidth,
+                                      child: ToastBottomInset.end(
+                                        controller: services.toasts,
+                                        child: HelpPanelHost(
+                                          controller: help!,
+                                          overContent:
+                                              endMode ==
+                                              AssistantPanelMode.sheet,
                                         ),
                                       ),
                                     ),

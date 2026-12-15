@@ -28,6 +28,8 @@ import 'package:admin/ui/features/expenses/view_models/mileage_vehicles_controll
 import 'package:admin/ui/features/expenses/widgets/mileage/mileage_rate_picker.dart';
 import 'package:admin/ui/features/expenses/widgets/mileage/mileage_vehicles_section.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// What the dialog works out: the expense's amount, the line of its notes
 /// that says how, and the client a Trip to client picked for an expense that
@@ -133,15 +135,18 @@ Future<MileageResult?> showMileageDialog(
     return await showDialog<MileageResult>(
       context: context,
       anchorPoint: foldAnchorPoint(context),
-      builder: (_) => MileageDialog(
-        formatter: formatter,
-        currencyId: currencyId,
-        controller: controller,
-        companyAddress: companyAddress,
-        client: client,
-        pickClient: (context) =>
-            showMileageClientPicker(context, companyId: companyId),
-        roadDistance: ChannelRoadDistance(),
+      builder: helpScoped(
+        HelpDialogs.mileage,
+        (_) => MileageDialog(
+          formatter: formatter,
+          currencyId: currencyId,
+          controller: controller,
+          companyAddress: companyAddress,
+          client: client,
+          pickClient: (context) =>
+              showMileageClientPicker(context, companyId: companyId),
+          roadDistance: ChannelRoadDistance(),
+        ),
       ),
     );
   } finally {

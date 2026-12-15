@@ -3667,5 +3667,15 @@
   "keyring_app_folder_failed": "تعذّر حفظ المفتاح في مجلد التطبيق.",
   "table_deleted": "تم حذف الجدول",
   "notes_table": "جدول",
-  "text_format": "تنسيق"
+  "text_format": "تنسيق",
+  "search_help": "البحث في المساعدة",
+  "no_article_for_this_screen": "لا يوجد مقال لهذه الشاشة بالتحديد بعد",
+  "help_unavailable": "تعذّر الوصول إلى دليل المستخدم. اتصل بالإنترنت وحاول مرة أخرى.",
+  "common_on_this_screen": "الأكثر شيوعًا في هذه الشاشة",
+  "was_this_helpful": "هل كان هذا مفيدًا؟",
+  "thanks_for_your_feedback": "شكرًا على ملاحظاتك",
+  "open_full_guide": "فتح الدليل الكامل",
+  "saved_for_offline": "محفوظ للاستخدام دون اتصال",
+  "read_on_the_web": "اقرأ على الويب",
+  "help_open_this_screen": "فتح هذه الشاشة"
 }

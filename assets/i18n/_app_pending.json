@@ -4129,5 +4129,15 @@
   "timer_pin_label": "Label",
   "quick_entry_cannot_create": "You can't create tasks, so pick one of yours to log on",
   "quick_entry_name_task": "Name the task: add some words after the time",
-  "timer_pin_unavailable": "A task not on this device"
+  "timer_pin_unavailable": "A task not on this device",
+  "search_help": "Search help",
+  "no_article_for_this_screen": "No article for this exact screen yet",
+  "help_unavailable": "Can't reach the user guide. Connect to the internet and try again.",
+  "common_on_this_screen": "Common on this screen",
+  "was_this_helpful": "Was this helpful?",
+  "thanks_for_your_feedback": "Thanks for your feedback",
+  "open_full_guide": "Open the full guide",
+  "saved_for_offline": "Saved for offline",
+  "read_on_the_web": "Read on the web",
+  "help_open_this_screen": "Open this screen"
 }

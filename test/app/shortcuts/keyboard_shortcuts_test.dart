@@ -131,6 +131,10 @@ void main() {
         LogicalKeyboardKey.keyJ.keyId,
         usesPrimary: true,
       ),
+      // Help (December 2026, docs/in-app-help.md).
+      ShortcutActionIds.openHelp: KeyBinding.logical(
+        LogicalKeyboardKey.f1.keyId,
+      ),
     };
 
     test('each general shortcut resolves to its historical default', () {
@@ -145,11 +149,11 @@ void main() {
       expect(c.resolvedBinding(ShortcutActionIds.openCompanyPicker), isNull);
     });
 
-    test('the global activator set is exactly 10 entries', () {
+    test('the global activator set is exactly 11 entries', () {
       final c = KeyboardShortcutsController();
       final map = c.activatorsFor(ShortcutScope.global, _allIntents());
-      // 4 primary chords (×2 = meta+control) + 2 character triggers = 10.
-      expect(map.length, 10);
+      // 4 primary chords (×2 = meta+control) + 2 character triggers + F1.
+      expect(map.length, 11);
     });
 
     test('create actions ship unbound → contribute no activators', () {
@@ -211,7 +215,7 @@ void main() {
       final map = c.activatorsFor(ShortcutScope.global, intents);
       final search = intents[ShortcutActionIds.focusSearch];
       expect(map.values.where((v) => identical(v, search)), isEmpty);
-      expect(map.length, 9); // 10 minus the cleared '/'
+      expect(map.length, 10); // 11 minus the cleared '/'
     });
 
     test('resetAll clears every override', () {

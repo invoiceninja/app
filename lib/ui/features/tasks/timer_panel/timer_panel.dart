@@ -31,6 +31,8 @@ import 'package:admin/ui/features/tasks/widgets/budget_format.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Opens the running-timer panel (docs/mobile-timer-panel.md): a modal bottom
 /// sheet on a phone, either way up; on a tablet or desktop a popover beside
@@ -61,9 +63,12 @@ Future<void> showTimerPanel(BuildContext context, {Rect? anchor}) async {
           borderRadius: BorderRadius.vertical(top: Radius.circular(InRadii.r3)),
         ),
         clipBehavior: Clip.antiAlias,
-        builder: (sheet) => _TimerPanelSheet(
-          controller: controller,
-          actions: TimerPanelActions(services, router, sheet),
+        builder: helpScoped(
+          HelpDialogs.timerPanel,
+          (sheet) => _TimerPanelSheet(
+            controller: controller,
+            actions: TimerPanelActions(services, router, sheet),
+          ),
         ),
       );
     } else {
@@ -73,10 +78,13 @@ Future<void> showTimerPanel(BuildContext context, {Rect? anchor}) async {
           barrierLabel: MaterialLocalizations.of(
             context,
           ).modalBarrierDismissLabel,
-          builder: (popover) => TimerPanelContent(
-            controller: controller,
-            actions: TimerPanelActions(services, router, popover),
-            grabber: false,
+          builder: helpScoped(
+            HelpDialogs.timerPanel,
+            (popover) => TimerPanelContent(
+              controller: controller,
+              actions: TimerPanelActions(services, router, popover),
+              grabber: false,
+            ),
           ),
         ),
       );

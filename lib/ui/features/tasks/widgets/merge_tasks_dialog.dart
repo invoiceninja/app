@@ -6,6 +6,8 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Asks which of [tasks] to keep, then runs [merge] on it. Completes with what
 /// [merge] did, or null when the user cancelled.
@@ -18,7 +20,10 @@ Future<({String? problemKey})?> showMergeTasksDialog(
   // A merge under way is not abandoned by a stray tap.
   barrierDismissible: false,
   anchorPoint: foldAnchorPoint(context),
-  builder: (_) => _MergeTasksDialog(tasks: tasks, merge: merge),
+  builder: helpScoped(
+    HelpDialogs.mergeTasks,
+    (_) => _MergeTasksDialog(tasks: tasks, merge: merge),
+  ),
 );
 
 class _MergeTasksDialog extends StatefulWidget {

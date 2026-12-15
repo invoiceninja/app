@@ -30,6 +30,7 @@ import 'package:admin/domain/quick_create.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/utils/session_permissions.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/ui/features/help/open_help.dart';
 
 // Re-exported so existing `master_detail_layout.dart` imports of these two
 // keep working; they live in their own leaf so the detail scaffold and tab
@@ -1480,6 +1481,12 @@ class _PaneActionsRow extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            // Help for the record or form in the pane (`invoices.view`,
+            // `invoices.edit`), its tab included.
+            const Padding(
+              padding: EdgeInsetsDirectional.symmetric(horizontal: 4),
+              child: HelpButton(),
+            ),
             ?steps,
             if (showFullScreenToggle)
               IconButton(

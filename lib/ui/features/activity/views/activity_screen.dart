@@ -35,6 +35,8 @@ import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/dashboard/widgets/freshness.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/app/docs_links.dart';
 
 /// Pane width at which the filters leave their sheet for a side rail.
 const double kActivityRailMinWidth = 1000;
@@ -244,6 +246,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
         leading: globalNav ? null : const DrawerHamburger(),
         automaticallyImplyLeading: !globalNav,
         actions: [
+          if (isNewGuideOn)
+            const Padding(
+              padding: EdgeInsetsDirectional.symmetric(horizontal: 4),
+              child: HelpButton(),
+            ),
           // A wide pane has the room to keep the search in the title row,
           // beside refresh, and to give the feed the row it took.
           if (searchInTitle)

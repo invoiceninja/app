@@ -111,3 +111,48 @@ server's address. `withGuideLook` adds the look only to a URL on the guide's own
 `HelpTabTracker` (keyed by the location, on a tab change or post-frame — never in `build`, so the
 strip takes no router dependency), and `currentHelpTopic` appends it when it is not the strip's
 landing tab.
+
+## The help panel shares the end-edge dock with the AI assistant, one panel at a time
+
+`HelpPanelController` (`lib/app/help_panel_controller.dart`, built in `Services`, provided as
+`HelpPanelController?`) holds whether the panel is open, its topic and history, its search and the
+Yes / No given. Opening help closes the assistant; the assistant opening closes help (the controller
+listens to it). `ScaffoldWithNav` draws whichever is open in the same 400 px end-edge slot, docked
+from `Breakpoints.assistantDock` and as a sheet over the content below it — never two side panels.
+
+Every entry point goes through `openHelp(context)` (`lib/ui/features/help/open_help.dart`):
+
+| Entry | Where |
+|---|---|
+| **?** on every screen (`HelpButton`, key `help_button`) | list headers, the master-detail pane's chrome (record, edit, new), a phone's record and editor header, the dashboard, reports, the Tasks views, Activity, the Outbox, every settings page (its Learn more) |
+| F1 (`ShortcutActionIds.openHelp`, rebindable) | `HelpShortcutHost`, mounted **above the router** in `main.dart`, so the key reaches it from inside a dialog too — the shell's `Shortcuts` never see a dialog's focus |
+| Help in the command palette | after the palette closes, for the screen under it |
+| The sidebar's User Guide | expanded and collapsed |
+| Invoice Ninja Help in the Mac's Help menu | added by `MainFlutterWindow.connectHelpMenu` (the menu shipped empty, so macOS said "Help isn't available"); ⌘? and the `invoice_ninja/help` channel |
+
+Wide and nothing modal: the dock. A phone: a bottom sheet (`useSafeArea: true`, 78 % high). A dialog
+open over the app: a sheet of its own over it (the dock would sit under the dialog's barrier). With
+the switch off, `openHelp` opens today's User Guide page for the route instead, and the **?** hides.
+
+A dialog names itself with `HelpDialogScope` (every named dialog's `builder:` goes through
+`helpScoped(HelpDialogs.x, …)`), so F1 inside it asks for `invoices.view.@send_email`, not the
+screen.
+
+What the panel renders is the guide's schema (`GET /docs/api/v1/help/schema.json`, version 1),
+parsed by `HelpAnswer.fromJson` without ever throwing on a new type:
+
+- a block type this build doesn't know is a **Read on the web** link to `page.url`; an inline type
+  it doesn't know is its `text`, else its `content`, else nothing;
+- a `shot` is its caption as a link, never an image;
+- a `ui` inline shows this app's own label for the key (translated, Custom Labels), the guide's
+  English when the key isn't ours;
+- an `open` block navigates in the app when its route matches one (`router.configuration.findMatch`);
+- `exact: false` puts "No article for this exact screen yet" above the broader answer; a 404 says
+  the same with no answer, and search is right there;
+- Yes / No posts `{"kind":"helpful","value":"yes|no","page":"<path>#<section>","app":…}` once per
+  section.
+
+The panel is **an online-first exception to "the UI reads Drift"**, like the template gallery: the
+guide is public, read-only and never edited here. A topic is asked each time it opens, with the last
+ETag (`If-None-Match`), and answered from the offline copy only when the guide can't be reached.
+

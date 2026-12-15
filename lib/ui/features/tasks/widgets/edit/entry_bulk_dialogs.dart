@@ -16,6 +16,8 @@ import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
     show laneDurationLabel;
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// The time log selection bar's dialogs (docs/entry-bulk-edit.md): each
 /// shows the result before Save and returns the task's new log, or null.
@@ -34,11 +36,12 @@ int _minutes(TimeEntry e) =>
 
 Future<List<TimeEntry>?> _show(
   BuildContext context,
-  Widget Function(BuildContext) builder,
-) => showDialog<List<TimeEntry>>(
+  Widget Function(BuildContext) builder, {
+  HelpDialog? help,
+}) => showDialog<List<TimeEntry>>(
   context: context,
   anchorPoint: foldAnchorPoint(context),
-  builder: builder,
+  builder: help == null ? builder : helpScoped(help, builder),
 );
 
 /// The dialog shell every one of them shares: title, body, an error line,
@@ -267,7 +270,10 @@ Future<EntryOp?> showShiftTimesDialog(
 }) => showDialog<EntryOp>(
   context: context,
   anchorPoint: foldAnchorPoint(context),
-  builder: (_) => _ShiftDialog(groups: groups, formatter: formatter),
+  builder: helpScoped(
+    HelpDialogs.shiftTimes,
+    (_) => _ShiftDialog(groups: groups, formatter: formatter),
+  ),
 );
 
 class _ShiftDialog extends StatefulWidget {
@@ -504,7 +510,7 @@ Future<List<TimeEntry>?> showMergeEntriesDialog(
           ),
       ],
     );
-  });
+  }, help: HelpDialogs.mergeEntries);
 }
 
 // ---- Split ------------------------------------------------------------------
@@ -517,6 +523,7 @@ Future<List<TimeEntry>?> showSplitEntryDialog(
 }) => _show(
   context,
   (_) => _SplitDialog(log: log, index: index, formatter: formatter),
+  help: HelpDialogs.splitEntry,
 );
 
 class _SplitDialog extends StatefulWidget {

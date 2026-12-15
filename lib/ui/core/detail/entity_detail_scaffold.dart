@@ -19,6 +19,7 @@ import 'package:admin/ui/core/widgets/app_selection_area.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
+import 'package:admin/ui/features/help/open_help.dart';
 
 /// Shared chrome for an entity detail screen.
 ///
@@ -464,7 +465,9 @@ class _EntityDetailScaffoldState<T> extends State<EntityDetailScaffold<T>> {
                   )
                 else
                   const Spacer(),
-                if (paneActions != null) paneActions,
+                // The pane's chrome carries the `?` on a wide window; a
+                // phone's record has it here.
+                paneActions ?? const HelpButton(),
               ],
             ),
           ),

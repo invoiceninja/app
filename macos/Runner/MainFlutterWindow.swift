@@ -71,6 +71,7 @@ class MainFlutterWindow: NSWindow {
   private var spellChecker: NinjaSpellChecker?
   private var receiptOcr: NinjaReceiptOcr?
   private var menuBarChannel: FlutterMethodChannel?
+  private var helpChannel: FlutterMethodChannel?
   private let menuBarTimer = NinjaMenuBarTimer()
   private var hideAfterFullScreen = false
   /// Closed while the menu bar timer showed; the icon may be gone since.
@@ -136,6 +137,7 @@ class MainFlutterWindow: NSWindow {
 
     connectMenuBarTimer(flutterViewController.engine.binaryMessenger)
     MainFlutterWindow.connectActivity(flutterViewController.engine.binaryMessenger)
+    connectHelpMenu(flutterViewController.engine.binaryMessenger)
 
     installSplash(
       initial: initial,
@@ -966,5 +968,35 @@ extension MainFlutterWindow {
         result(FlutterMethodNotImplemented)
       }
     }
+  }
+}
+
+// The Help menu (MainMenu.xib's `systemMenu="help"`) shipped empty, so macOS
+// answered "Help isn't available for Invoice Ninja". It gains one item that
+// hands the request to Dart (`HelpShortcutHost`): the help panel for the
+// screen the user is on, or today's User Guide page while the new guide is
+// off (docs/in-app-help.md). The menu keeps the system's search field.
+extension MainFlutterWindow {
+  fileprivate func connectHelpMenu(_ messenger: FlutterBinaryMessenger) {
+    helpChannel = FlutterMethodChannel(
+      name: "invoice_ninja/help", binaryMessenger: messenger)
+    guard let menu = NSApp.helpMenu
+      ?? NSApp.mainMenu?.items.first(where: { $0.title == "Help" })?.submenu
+    else { return }
+    if menu.items.contains(where: { $0.action == #selector(showInvoiceNinjaHelp(_:)) }) {
+      return
+    }
+    let item = NSMenuItem(
+      title: "Invoice Ninja Help",
+      action: #selector(showInvoiceNinjaHelp(_:)),
+      keyEquivalent: "?")
+    item.keyEquivalentModifierMask = [.command]
+    item.target = self
+    menu.addItem(item)
+  }
+
+  @objc func showInvoiceNinjaHelp(_ sender: Any?) {
+    makeKeyAndOrderFront(nil)
+    helpChannel?.invokeMethod("open", arguments: nil)
   }
 }

@@ -29,6 +29,8 @@ import 'package:admin/ui/core/widgets/status_pill.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/features/sync/view_models/outbox_view_model.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/app/docs_links.dart';
 
 /// Lists every outbox row for the current company so the user can inspect
 /// queued mutations, retry dead ones, or discard them.
@@ -69,6 +71,13 @@ class OutboxScreen extends StatelessWidget {
           appBar: AppBar(
             leading: globalNav ? null : const DrawerHamburger(),
             title: Text(context.tr('outbox')),
+            actions: [
+              if (isNewGuideOn)
+                const Padding(
+                  padding: EdgeInsetsDirectional.only(end: 12),
+                  child: HelpButton(),
+                ),
+            ],
           ),
           body: isActive
               ? _OutboxBody(companyId: shown)

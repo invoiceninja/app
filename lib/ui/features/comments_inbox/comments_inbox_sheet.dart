@@ -16,6 +16,8 @@ import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/features/dashboard/helpers/activity_formatter.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Opens the comments inbox: teammates' recent comments, newest first, each
 /// naming the record it was written on and opening it on a tap
@@ -65,13 +67,16 @@ Future<void> showCommentsInbox(
     return showDialog<void>(
       context: context,
       anchorPoint: foldAnchorPoint(context),
-      builder: (ctx) => Dialog(
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 480,
-            maxHeight: math.min(640, MediaQuery.sizeOf(ctx).height * 0.9),
+      builder: helpScoped(
+        HelpDialogs.commentsInbox,
+        (ctx) => Dialog(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: 480,
+              maxHeight: math.min(640, MediaQuery.sizeOf(ctx).height * 0.9),
+            ),
+            child: body(ctx),
           ),
-          child: body(ctx),
         ),
       ),
     );
@@ -81,11 +86,14 @@ Future<void> showCommentsInbox(
     isScrollControlled: true,
     useSafeArea: true,
     showDragHandle: true,
-    builder: (ctx) => ConstrainedBox(
-      constraints: BoxConstraints(
-        maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+    builder: helpScoped(
+      HelpDialogs.commentsInbox,
+      (ctx) => ConstrainedBox(
+        constraints: BoxConstraints(
+          maxHeight: MediaQuery.sizeOf(ctx).height * 0.85,
+        ),
+        child: body(ctx),
       ),
-      child: body(ctx),
     ),
   );
 }

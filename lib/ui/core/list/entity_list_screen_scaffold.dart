@@ -75,6 +75,8 @@ import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/app/docs_links.dart';
 
 // ─── Callbacks ───────────────────────────────────────────────────────────
 
@@ -1850,9 +1852,11 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
                     widget.searchFieldBuilder(context, _vm, searchWide),
                   ),
                 ),
-                extraActions:
-                    widget.extraAppBarActions?.call(context, _vm, wide) ??
-                    const <Widget>[],
+                extraActions: [
+                  ...?widget.extraAppBarActions?.call(context, _vm, wide),
+                  // Help for the list (`invoices`, `tasks.weekly`).
+                  if (isNewGuideOn) const HelpButton(),
+                ],
                 canCreate: widget.canCreate,
                 // Narrow only: the wide header has no title to sit under, so
                 // the wide line rides the status strip's row instead.

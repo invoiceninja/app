@@ -28,6 +28,8 @@ import 'package:admin/ui/features/welcome/welcome_dialog.dart';
 import 'package:admin/ui/features/whats_new/whats_new_dialog.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Pushes Flutter's bundled `LicensePage`. Modal sub-flow (not page
 /// navigation) — see the routing rule in `docs/architecture.md` § Navigation.
@@ -60,106 +62,110 @@ Future<void> showAppAboutDialog(BuildContext context) async {
   await showDialog<void>(
     context: context,
     anchorPoint: foldAnchorPoint(context),
-    builder: (ctx) => _AboutDialog(
-      serverVersion: services.serverVersion,
-      isSelfHosted: session?.isSelfHosted,
-      // A white-labeled install shows nothing of Invoice Ninja's own.
-      showLegalLinks: !(session?.isWhiteLabeledSelfHost ?? false),
-      isOwner: company?.isOwner ?? false,
-      isAdmin: company?.isAdmin ?? false,
-      onShowHealthCheck: _canShowHealthCheck(session)
-          ? () {
-              Navigator.of(ctx).pop();
-              if (outerContext.mounted) {
-                showHealthCheckDialog(outerContext);
+    builder: helpScoped(
+      HelpDialogs.about,
+      (ctx) => _AboutDialog(
+        serverVersion: services.serverVersion,
+        isSelfHosted: session?.isSelfHosted,
+        // A white-labeled install shows nothing of Invoice Ninja's own.
+        showLegalLinks: !(session?.isWhiteLabeledSelfHost ?? false),
+        isOwner: company?.isOwner ?? false,
+        isAdmin: company?.isAdmin ?? false,
+        onShowHealthCheck: _canShowHealthCheck(session)
+            ? () {
+                Navigator.of(ctx).pop();
+                if (outerContext.mounted) {
+                  showHealthCheckDialog(outerContext);
+                }
               }
-            }
-          : null,
-      // admin-portal's Update App / Force Update button: a newer release,
-      // or a re-download of the current one (never on Docker).
-      selfUpdateLabelKey: updateOffer == SelfUpdateOffer.update
-          ? 'update_app'
-          : 'force_update',
-      onShowSelfUpdate: updateOffer == SelfUpdateOffer.none
-          ? null
-          : () {
-              Navigator.of(ctx).pop();
-              if (outerContext.mounted) showSelfUpdateDialog(outerContext);
-            },
-      // Hidden on mobile (iOS/Android): there's no physical keyboard, so the
-      // shortcuts never fire and the button is dead UI. Web keeps it — a
-      // browser has a keyboard. Null → the action button isn't rendered.
-      onShowKeyboardShortcuts: Env.isMobile
-          ? null
-          : () {
-              Navigator.of(ctx).pop();
-              if (outerContext.mounted) {
-                showKeyboardShortcutsDialog(outerContext);
+            : null,
+        // admin-portal's Update App / Force Update button: a newer release,
+        // or a re-download of the current one (never on Docker).
+        selfUpdateLabelKey: updateOffer == SelfUpdateOffer.update
+            ? 'update_app'
+            : 'force_update',
+        onShowSelfUpdate: updateOffer == SelfUpdateOffer.none
+            ? null
+            : () {
+                Navigator.of(ctx).pop();
+                if (outerContext.mounted) showSelfUpdateDialog(outerContext);
+              },
+        // Hidden on mobile (iOS/Android): there's no physical keyboard, so the
+        // shortcuts never fire and the button is dead UI. Web keeps it — a
+        // browser has a keyboard. Null → the action button isn't rendered.
+        onShowKeyboardShortcuts: Env.isMobile
+            ? null
+            : () {
+                Navigator.of(ctx).pop();
+                if (outerContext.mounted) {
+                  showKeyboardShortcutsDialog(outerContext);
+                }
+              },
+        onShowDebugPanel: () {
+          Navigator.of(ctx).pop();
+          services.debugPanelRevealed.value = true;
+        },
+        // The promo's permanent way back — still offered after "Don't show
+        // again", which only ends the automatic opens. Null wherever the promo
+        // has nothing to offer: on a phone, or a demo / localhost session.
+        onShowMobileApp:
+            currentMobilePromoTargets().isNotEmpty &&
+                mobilePromoEligible(session)
+            ? () {
+                Navigator.of(ctx).pop();
+                if (outerContext.mounted) {
+                  showMobileAppPromoDialog(outerContext, isManual: true);
+                }
               }
-            },
-      onShowDebugPanel: () {
-        Navigator.of(ctx).pop();
-        services.debugPanelRevealed.value = true;
-      },
-      // The promo's permanent way back — still offered after "Don't show
-      // again", which only ends the automatic opens. Null wherever the promo
-      // has nothing to offer: on a phone, or a demo / localhost session.
-      onShowMobileApp:
-          currentMobilePromoTargets().isNotEmpty && mobilePromoEligible(session)
-          ? () {
-              Navigator.of(ctx).pop();
-              if (outerContext.mounted) {
-                showMobileAppPromoDialog(outerContext, isManual: true);
+            : null,
+        // The reverse on a phone: the desktop app (docs/desktop-app-promo.md).
+        onShowDesktopApp:
+            currentDesktopPromoTargets().isNotEmpty &&
+                desktopPromoEligible(session)
+            ? () {
+                Navigator.of(ctx).pop();
+                if (outerContext.mounted) {
+                  showDesktopAppPromoDialog(outerContext, isManual: true);
+                }
               }
-            }
-          : null,
-      // The reverse on a phone: the desktop app (docs/desktop-app-promo.md).
-      onShowDesktopApp:
-          currentDesktopPromoTargets().isNotEmpty &&
-              desktopPromoEligible(session)
-          ? () {
-              Navigator.of(ctx).pop();
-              if (outerContext.mounted) {
-                showDesktopAppPromoDialog(outerContext, isManual: true);
+            : null,
+        // A static link to the review page — never the OS sheet, which a
+        // button may not trigger (docs/review-prompt.md). Hidden in beta, on
+        // the demo, and on Apple until the listing's id is known.
+        onRateApp: (reviewPrompt?.offersManualRatingTo(session) ?? false)
+            ? () => rateAppManually(ctx, reviewPrompt!)
+            : null,
+        // The notes' permanent way back (docs/whats-new-dialog.md): the
+        // update's when one is waiting, else this build's release.
+        // The first-run Welcome's way back (docs/first-run-welcome.md) — only
+        // where a session can show it.
+        onShowWelcome: welcomeAvailable(context)
+            ? () {
+                Navigator.of(ctx).pop();
+                if (outerContext.mounted) openWelcomeOnRequest(outerContext);
               }
-            }
-          : null,
-      // A static link to the review page — never the OS sheet, which a
-      // button may not trigger (docs/review-prompt.md). Hidden in beta, on
-      // the demo, and on Apple until the listing's id is known.
-      onRateApp: (reviewPrompt?.offersManualRatingTo(session) ?? false)
-          ? () => rateAppManually(ctx, reviewPrompt!)
-          : null,
-      // The notes' permanent way back (docs/whats-new-dialog.md): the
-      // update's when one is waiting, else this build's release.
-      // The first-run Welcome's way back (docs/first-run-welcome.md) — only
-      // where a session can show it.
-      onShowWelcome: welcomeAvailable(context)
-          ? () {
-              Navigator.of(ctx).pop();
-              if (outerContext.mounted) openWelcomeOnRequest(outerContext);
-            }
-          : null,
-      // About is where a desktop user looks for a way to reach us
-      // (invoiceninja/app#191).
-      onContactUs: () {
-        // About's own exit, so it isn't in Contact Us's screenshot.
-        final closing = (ModalRoute.of(ctx) as TransitionRoute?)?.completed;
-        Navigator.of(ctx).pop();
-        if (outerContext.mounted) {
-          showContactUsDialog(outerContext, afterClosing: closing);
-        }
-      },
-      whatsNewVersion: whatsNew?.first.version,
-      // Unread notes get the accent banner; notes already seen are a row.
-      whatsNewPending:
-          context.read<WhatsNewController?>()?.pending.isNotEmpty ?? false,
-      onShowWhatsNew: whatsNew == null
-          ? null
-          : () {
-              Navigator.of(ctx).pop();
-              if (outerContext.mounted) openWhatsNewOnRequest(outerContext);
-            },
+            : null,
+        // About is where a desktop user looks for a way to reach us
+        // (invoiceninja/app#191).
+        onContactUs: () {
+          // About's own exit, so it isn't in Contact Us's screenshot.
+          final closing = (ModalRoute.of(ctx) as TransitionRoute?)?.completed;
+          Navigator.of(ctx).pop();
+          if (outerContext.mounted) {
+            showContactUsDialog(outerContext, afterClosing: closing);
+          }
+        },
+        whatsNewVersion: whatsNew?.first.version,
+        // Unread notes get the accent banner; notes already seen are a row.
+        whatsNewPending:
+            context.read<WhatsNewController?>()?.pending.isNotEmpty ?? false,
+        onShowWhatsNew: whatsNew == null
+            ? null
+            : () {
+                Navigator.of(ctx).pop();
+                if (outerContext.mounted) openWhatsNewOnRequest(outerContext);
+              },
+      ),
     ),
   );
 }

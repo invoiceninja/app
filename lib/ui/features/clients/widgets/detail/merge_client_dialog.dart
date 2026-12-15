@@ -6,6 +6,8 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Pick the **survivor** client to merge [source] into. Returns the chosen
 /// client (kept; [source] is absorbed + deleted server-side) or null on
@@ -21,7 +23,7 @@ Future<Client?> showMergeClientDialog(
   return showDialog<Client?>(
     context: context,
     anchorPoint: foldAnchorPoint(context),
-    builder: (ctx) {
+    builder: helpScoped(HelpDialogs.mergeClients, (ctx) {
       Client? selected;
       // Made once for the dialog: the StatefulBuilder rebuilds on every pick,
       // and a stream made there re-read the whole list each time.
@@ -92,6 +94,6 @@ Future<Client?> showMergeClientDialog(
           ],
         ),
       );
-    },
+    }),
   );
 }

@@ -16,6 +16,8 @@ import 'package:admin/ui/features/reports/helpers/report_access.dart';
 import 'package:admin/ui/features/reports/view_models/reports_view_model.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/utils/search_fold.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/app/docs_links.dart';
 
 /// Where a report lives.
 String reportRoutePath(String identifier) => '/reports/$identifier';
@@ -165,6 +167,13 @@ class _ReportsGalleryScreenState extends State<ReportsGalleryScreen> {
           : AppBar(
               title: Text(context.tr('reports')),
               leading: const DrawerHamburger(),
+              actions: [
+                if (isNewGuideOn)
+                  const Padding(
+                    padding: EdgeInsetsDirectional.only(end: 8),
+                    child: HelpButton(),
+                  ),
+              ],
             ),
       body: globalNav
           ? Column(
@@ -217,6 +226,10 @@ class _GalleryHeader extends StatelessWidget {
             constraints: const BoxConstraints(maxWidth: 320),
             child: searchField,
           ),
+          if (isNewGuideOn) ...[
+            SizedBox(width: InSpacing.md(context)),
+            const HelpButton(),
+          ],
         ],
       ),
     );

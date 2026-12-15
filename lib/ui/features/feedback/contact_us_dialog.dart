@@ -28,6 +28,8 @@ import 'package:admin/ui/features/feedback/markup_editor.dart';
 import 'package:admin/ui/features/feedback/markup_painter.dart';
 import 'package:admin/ui/features/feedback/screen_capture.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_footer_actions.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Whether Contact Us may carry images: the server takes `attachments[]`
 /// (`ServerFeatures.supportAttachments`; hosted is exempt as usual), and this
@@ -128,11 +130,14 @@ Future<void> showContactUsDialog(
       // Not dismissible, so Esc and a barrier tap do nothing; Cancel and
       // Android back go through the discard prompt.
       barrierDismissible: false,
-      builder: (ctx) => _ContactUsDialog(
-        session: session,
-        messenger: messenger,
-        intro: intro,
-        viewModel: viewModel,
+      builder: helpScoped(
+        HelpDialogs.contactUs,
+        (ctx) => _ContactUsDialog(
+          session: session,
+          messenger: messenger,
+          intro: intro,
+          viewModel: viewModel,
+        ),
       ),
     );
     _contactUsOpen = false;

@@ -10,9 +10,8 @@ import 'package:admin/ui/features/settings/widgets/settings_scope_banner.dart';
 import 'package:admin/ui/features/settings/widgets/settings_tab_strip.dart';
 import 'package:admin/ui/features/settings/widgets/settings_two_pane_scope.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
-import 'package:admin/ui/features/help/guide_look.dart';
-import 'package:admin/ui/features/help/current_help_topic.dart';
 import 'package:admin/app/docs_links.dart';
+import 'package:admin/ui/features/help/open_help.dart';
 
 /// Shared chrome for every settings screen: a [Scaffold] whose AppBar leading
 /// adapts to where the page sits (back arrow on a sub-page, hamburger +
@@ -154,12 +153,14 @@ class SettingsScreenScaffold extends StatelessWidget {
               key: const ValueKey('settings_learn_more'),
               tooltip: context.tr('learn_more'),
               icon: const Icon(Icons.help_outline),
+              // With the new guide on, the help panel for this page.
               onPressed: () => unawaited(
-                openExternalUrl(
-                  context,
-                  guideUrlFor(context, currentHelpTopic(context)) ??
-                      settingsDocsUrlForTitle(titleKey)!,
-                ),
+                isNewGuideOn
+                    ? openHelp(context)
+                    : openExternalUrl(
+                        context,
+                        settingsDocsUrlForTitle(titleKey)!,
+                      ),
               ),
             ),
         ],

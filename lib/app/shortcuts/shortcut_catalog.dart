@@ -60,6 +60,7 @@ class ShortcutActionIds {
   static const openKeyboardShortcuts = 'open_keyboard_shortcuts';
   static const focusSearch = 'focus_search';
   static const openAssistant = 'open_assistant';
+  static const openHelp = 'open_help';
 
   /// Stable snake-cased id for a create action (e.g. `create_recurring_invoice`,
   /// `create_transaction`). Snake-cased so it matches the app's wire/l10n
@@ -98,7 +99,7 @@ const List<EntityType> kCreateShortcutEntities = <EntityType>[
 /// `new_recurring_invoice`, `new_transaction`, …).
 String _createLabelKey(EntityType type) => 'new_${_snakeEntityName(type)}';
 
-/// The full catalog. Six of the 7 general shortcuts carry a default binding
+/// The full catalog. Seven of the 8 general shortcuts carry a default binding
 /// (Switch company ships unbound); the create actions ship unbound (`defaultBinding: null`).
 /// Open AI assistant is listed only where the assistant is offered.
 final List<ShortcutDef> kShortcutCatalog = <ShortcutDef>[
@@ -161,6 +162,16 @@ final List<ShortcutDef> kShortcutCatalog = <ShortcutDef>[
     group: ShortcutGroup.general,
     scope: ShortcutScope.global,
     defaultBinding: KeyBinding.character('?'),
+  ),
+  // F1 opens help for the screen, or the dialog, the user is on — the
+  // desktop convention. Bound above the router (`HelpShortcutHost`), not in
+  // the shell, so it answers inside a dialog too.
+  ShortcutDef(
+    id: ShortcutActionIds.openHelp,
+    labelKey: 'help',
+    group: ShortcutGroup.general,
+    scope: ShortcutScope.global,
+    defaultBinding: KeyBinding.logical(LogicalKeyboardKey.f1.keyId),
   ),
   const ShortcutDef(
     id: ShortcutActionIds.focusSearch,

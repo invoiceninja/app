@@ -7,6 +7,8 @@ import 'package:admin/ui/features/billing_shared/email/labeled_field.dart';
 import 'package:admin/ui/features/billing_shared/email/schedule_email_picker.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Server-side email template names. Match admin-portal's
 /// `kEmailTemplate*` constants + React's `EmailType` enum.
@@ -118,11 +120,14 @@ Future<BillingEmailResult?> showBillingDocEmailSheet(
     isScrollControlled: true,
     useSafeArea: true,
     backgroundColor: Colors.transparent,
-    builder: (_) => _EmailSheet(
-      entity: entity,
-      entityNumber: entityNumber,
-      formatter: formatter,
-      allowSchedule: allowSchedule,
+    builder: helpScoped(
+      HelpDialogs.sendEmail,
+      (_) => _EmailSheet(
+        entity: entity,
+        entityNumber: entityNumber,
+        formatter: formatter,
+        allowSchedule: allowSchedule,
+      ),
     ),
   );
 }

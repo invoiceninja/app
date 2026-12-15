@@ -1,0 +1,1244 @@
+{
+  "version": 1,
+  "app": "desktop",
+  "fingerprint": "test",
+  "topics": {
+    "activity": "basics#your-dashboard",
+    "dashboard": "basics#your-dashboard",
+    "dashboard.cards": "basics#your-dashboard",
+    "dashboard.needs_attention": "basics#your-dashboard",
+    "settings": "settings#",
+    "settings.device_settings.hide_empty_dashboard_panels": "basics#your-dashboard",
+    "tasks": "tasks#",
+    "tasks.@timer": "tasks#track-time",
+    "tasks.@timer_panel": "tasks#timers-everywhere"
+  },
+  "aliases": {
+    "activities": "activity"
+  },
+  "sections": {
+    "tasks#": {
+      "page": {
+        "path": "tasks",
+        "title": "Tasks",
+        "description": "Track time with a timer or by hand, then bill it on an invoice.",
+        "kind": "hub",
+        "url": "https://guide.example.test/docs/tasks/?app=desktop",
+        "verified": null
+      },
+      "section": null,
+      "blocks": [
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "A task is a piece of work for a client, with the time you spent on it. Its time goes on an invoice at the task's rate."
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/tasks/?app=desktop#track-time",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Track time with a timer"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/tasks/?app=desktop#timers-everywhere",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Timers everywhere"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/tasks/?app=desktop#log-time",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Log time after the fact"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/tasks/?app=desktop#bill-your-time",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Bill your time"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/tasks/?app=desktop#invoice-line",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "What the invoice line shows"
+                  }
+                ]
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/tasks/?app=desktop#statuses",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Statuses and the board"
+                  }
+                ]
+              }
+            ]
+          ]
+        }
+      ],
+      "related": [
+        {
+          "title": "Where a task's rate comes from",
+          "url": "https://guide.example.test/docs/tasks/task-rates/?app=desktop"
+        },
+        {
+          "title": "How tracked time is rounded",
+          "url": "https://guide.example.test/docs/tasks/time-rounding/?app=desktop"
+        },
+        {
+          "title": "Task settings",
+          "url": "https://guide.example.test/docs/settings/task-settings/?app=desktop"
+        }
+      ]
+    },
+    "tasks#track-time": {
+      "page": {
+        "path": "tasks",
+        "title": "Tasks",
+        "description": "Track time with a timer or by hand, then bill it on an invoice.",
+        "kind": "hub",
+        "url": "https://guide.example.test/docs/tasks/?app=desktop#track-time",
+        "verified": null
+      },
+      "section": {
+        "id": "track-time",
+        "title": "Track time with a timer"
+      },
+      "blocks": [
+        {
+          "type": "heading",
+          "level": 2,
+          "id": "track-time",
+          "text": "Track time with a timer"
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Start a timer on a task and stop it when you're done. The time is saved on the task, ready to bill. Several timers can run at once, one per piece of work."
+            }
+          ]
+        },
+        {
+          "type": "steps",
+          "items": [
+            [
+              {
+                "type": "text",
+                "text": "Open "
+              },
+              {
+                "type": "path",
+                "parts": [
+                  "Tasks"
+                ]
+              },
+              {
+                "type": "text",
+                "text": " from the sidebar, or press "
+              },
+              {
+                "type": "kbd",
+                "text": "G"
+              },
+              {
+                "type": "text",
+                "text": " then "
+              },
+              {
+                "type": "kbd",
+                "text": "T"
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "Hover a task and click "
+              },
+              {
+                "type": "ui",
+                "key": "start",
+                "text": "Start"
+              },
+              {
+                "type": "text",
+                "text": ", or press "
+              },
+              {
+                "type": "kbd",
+                "text": "S"
+              },
+              {
+                "type": "text",
+                "text": " on the selected row."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "The timer shows in the top bar and in your Mac's menu bar. Click "
+              },
+              {
+                "type": "ui",
+                "key": "stop",
+                "text": "Stop"
+              },
+              {
+                "type": "text",
+                "text": " in either."
+              }
+            ]
+          ]
+        },
+        {
+          "type": "shot",
+          "name": "tasks/list",
+          "caption": "The Tasks list with a timer running",
+          "alt": "The Tasks list with a timer running",
+          "url": "https://guide.example.test/docs/tasks/?app=desktop#track-time"
+        },
+        {
+          "type": "heading",
+          "level": 3,
+          "id": "track-time-next",
+          "text": "What happens next"
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "The time is saved on the task. Nothing is sent to your client until you put the task on an invoice and send it."
+            }
+          ]
+        },
+        {
+          "type": "open",
+          "route": "tasks",
+          "url": "invoiceninja://app/tasks"
+        },
+        {
+          "type": "heading",
+          "level": 3,
+          "id": "track-time-issues",
+          "text": "If something's off"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "text",
+                "text": "A timer kept running overnight? Edit the entry's end time on the task; with rounding on, it's rounded when you save."
+              }
+            ]
+          ]
+        }
+      ],
+      "related": [
+        {
+          "title": "Where a task's rate comes from",
+          "url": "https://guide.example.test/docs/tasks/task-rates/?app=desktop"
+        },
+        {
+          "title": "How tracked time is rounded",
+          "url": "https://guide.example.test/docs/tasks/time-rounding/?app=desktop"
+        },
+        {
+          "title": "Task settings",
+          "url": "https://guide.example.test/docs/settings/task-settings/?app=desktop"
+        }
+      ]
+    },
+    "tasks#timers-everywhere": {
+      "page": {
+        "path": "tasks",
+        "title": "Tasks",
+        "description": "Track time with a timer or by hand, then bill it on an invoice.",
+        "kind": "hub",
+        "url": "https://guide.example.test/docs/tasks/?app=desktop#timers-everywhere",
+        "verified": null
+      },
+      "section": {
+        "id": "timers-everywhere",
+        "title": "Timers everywhere"
+      },
+      "blocks": [
+        {
+          "type": "heading",
+          "level": 2,
+          "id": "timers-everywhere",
+          "text": "Timers everywhere"
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "In the Desktop and Mobile apps a running timer follows you outside the Tasks screen, so you can stop it or switch tasks without opening the app."
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "text",
+                "text": "A floating timer over your work. Minimize it or move it out of the way."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "On a Mac, the menu bar. On Windows, the taskbar. On Linux, the system tray."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "A widget on your Mac's desktop."
+              }
+            ]
+          ]
+        },
+        {
+          "type": "steps",
+          "items": [
+            [
+              {
+                "type": "text",
+                "text": "Click the timer in the menu bar, taskbar or tray, or the floating timer."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "Click "
+              },
+              {
+                "type": "ui",
+                "key": "stop",
+                "text": "Stop"
+              },
+              {
+                "type": "text",
+                "text": " or "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Switch"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          ]
+        }
+      ],
+      "related": [
+        {
+          "title": "Where a task's rate comes from",
+          "url": "https://guide.example.test/docs/tasks/task-rates/?app=desktop"
+        },
+        {
+          "title": "How tracked time is rounded",
+          "url": "https://guide.example.test/docs/tasks/time-rounding/?app=desktop"
+        },
+        {
+          "title": "Task settings",
+          "url": "https://guide.example.test/docs/settings/task-settings/?app=desktop"
+        }
+      ]
+    },
+    "basics#your-dashboard": {
+      "page": {
+        "path": "basics",
+        "title": "Find your way around",
+        "description": "Find your way around the app once you're set up: the dashboard and activity feed, search and filters, the look and feel, tags, working offline, and where to get help.",
+        "kind": "hub",
+        "url": "https://guide.example.test/docs/basics/?app=desktop#your-dashboard",
+        "verified": "5.1.45"
+      },
+      "section": {
+        "id": "your-dashboard",
+        "title": "Read your dashboard and activity feed"
+      },
+      "blocks": [
+        {
+          "type": "heading",
+          "level": 2,
+          "id": "your-dashboard",
+          "text": "Read your dashboard and activity feed"
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "The dashboard shows what you've invoiced and been paid, what's still owed, and what needs you today."
+            }
+          ]
+        },
+        {
+          "type": "web",
+          "url": "https://guide.example.test/docs/basics/?app=desktop#your-dashboard"
+        },
+        {
+          "type": "steps",
+          "items": [
+            [
+              {
+                "type": "text",
+                "text": "Open "
+              },
+              {
+                "type": "path",
+                "parts": [
+                  "Dashboard"
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "Under "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Needs your attention"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (past due, due in the next days, and quotes expiring), choose "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Send Reminder"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " or "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Enter Payment"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " on a row."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "Pick the "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Date Range"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": ", currency and "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Include Drafts"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " above the figures."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "Choose "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Customize"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " to pick cards and panels, or to "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Hide empty panels"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "Open "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Activity"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " in the menu for everything that changed in your company."
+              }
+            ]
+          ]
+        },
+        {
+          "type": "web",
+          "url": "https://guide.example.test/docs/basics/?app=desktop#your-dashboard"
+        },
+        {
+          "type": "heading",
+          "level": 3,
+          "id": "your-dashboard-next",
+          "text": "What happens next"
+        },
+        {
+          "type": "web",
+          "url": "https://guide.example.test/docs/basics/?app=desktop#your-dashboard"
+        },
+        {
+          "type": "web",
+          "url": "https://guide.example.test/docs/basics/?app=desktop#your-dashboard"
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "strong",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Outstanding"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " adds up what's still owed on sent and partly paid invoices. Drafts count only with "
+            },
+            {
+              "type": "strong",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Include Drafts"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " on. A teammate who isn't an admin sees only their own invoices."
+            }
+          ]
+        },
+        {
+          "type": "web",
+          "url": "https://guide.example.test/docs/basics/?app=desktop#your-dashboard"
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Your cards and panels follow you to your other Desktop and Mobile devices, but not to Web. The date range and "
+            },
+            {
+              "type": "strong",
+              "content": [
+                {
+                  "type": "text",
+                  "text": "Hide empty panels"
+                }
+              ]
+            },
+            {
+              "type": "text",
+              "text": " stay on this device; empty panels are hidden on phones from the start."
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "level": 3,
+          "id": "your-dashboard-comments",
+          "text": "Leave a comment for a teammate"
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "A comment is a note on a record for your team: \"Called, paying Friday.\""
+            }
+          ]
+        },
+        {
+          "type": "steps",
+          "items": [
+            [
+              {
+                "type": "text",
+                "text": "Open the record."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "Choose "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Add Comment"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " on its "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Comments"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " card, or from its actions."
+              }
+            ],
+            [
+              {
+                "type": "text",
+                "text": "Type it and "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Save"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ]
+          ]
+        },
+        {
+          "type": "web",
+          "url": "https://guide.example.test/docs/basics/?app=desktop#your-dashboard"
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Anyone who can see the record sees the comment in its activity. Your client never sees it, and it isn't emailed to anyone. A comment can't be edited or deleted."
+            }
+          ]
+        },
+        {
+          "type": "heading",
+          "level": 3,
+          "id": "your-dashboard-issues",
+          "text": "If something's off"
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Outstanding doesn't match a report:"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " the dashboard counts only invoices dated in its date range. See "
+              },
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/basics/dashboard-figures/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "what the dashboard counts"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "."
+              }
+            ],
+            [
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "A panel is gone:"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " you hid it, or its module is off. Add it back from the card options in Web, or "
+              },
+              {
+                "type": "strong",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Customize"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " in Desktop and Mobile."
+              }
+            ]
+          ]
+        }
+      ],
+      "related": []
+    },
+    "settings#": {
+      "page": {
+        "path": "settings",
+        "title": "All settings",
+        "description": "Every settings screen in Invoice Ninja, with what each field does, its default, and where it can be set.",
+        "kind": "hub",
+        "url": "https://guide.example.test/docs/settings/?app=desktop",
+        "verified": null
+      },
+      "section": null,
+      "blocks": [
+        {
+          "type": "web",
+          "url": "https://guide.example.test/docs/settings/?app=desktop"
+        },
+        {
+          "type": "paragraph",
+          "content": [
+            {
+              "type": "text",
+              "text": "Every screen under Settings in the apps. Each lists its fields with what they do, their default, and whether a client group or a client can have its own value."
+            }
+          ]
+        },
+        {
+          "type": "list",
+          "ordered": false,
+          "items": [
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/account-management/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Account management settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (22 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/bank-accounts/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Bank accounts settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (9 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/client-portal/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Client portal settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (30 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/company-details/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Company details settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (27 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/device-settings/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Device settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (94 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/e-invoice/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "E-invoicing settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (13 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/email-settings/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Email settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (33 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/expense-settings/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Expense settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (16 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/generated-numbers/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Generated numbers settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (32 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/group-settings/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Group settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (1 field)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/invoice-design/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Invoice design settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (39 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/localization/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Localization settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (10 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/online-payments/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Online payments settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (22 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/company-gateways/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Payment gateways settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (21 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/payment-links/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Payment links settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (20 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/product-settings/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Product settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (13 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/schedules/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Schedules settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (33 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/tags/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Tags settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (2 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/task-settings/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Task settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (18 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/tax-settings/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Tax settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (9 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/templates-and-reminders/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Templates & reminders settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (9 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/user-details/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "User details settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (28 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/users/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "User management settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (11 fields)"
+              }
+            ],
+            [
+              {
+                "type": "link",
+                "url": "https://guide.example.test/docs/settings/workflow-settings/?app=desktop",
+                "content": [
+                  {
+                    "type": "text",
+                    "text": "Workflow settings"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": " (10 fields)"
+              }
+            ]
+          ]
+        }
+      ],
+      "related": []
+    }
+  }
+}

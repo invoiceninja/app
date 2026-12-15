@@ -8,6 +8,8 @@ import 'package:admin/domain/quick_create.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/icon_label_tile.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// A create entry that is more than a blank form.
 enum QuickCreateAction {
@@ -136,9 +138,12 @@ Future<QuickCreateOption?> showQuickCreateSheet(
     useSafeArea: true,
     isScrollControlled: true,
     showDragHandle: true,
-    builder: (sheetContext) => QuickCreateSheet(
-      options: options,
-      onSelected: (option) => Navigator.of(sheetContext).pop(option),
+    builder: helpScoped(
+      HelpDialogs.quickCreate,
+      (sheetContext) => QuickCreateSheet(
+        options: options,
+        onSelected: (option) => Navigator.of(sheetContext).pop(option),
+      ),
     ),
   );
 }

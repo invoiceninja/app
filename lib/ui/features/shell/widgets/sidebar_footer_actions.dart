@@ -1,7 +1,8 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
-import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
@@ -12,9 +13,7 @@ import 'package:admin/ui/features/shell/widgets/about_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/company_avatar.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/show_theme_menu.dart';
-import 'package:admin/ui/core/utils/router_state.dart';
-import 'package:admin/ui/features/help/guide_look.dart';
-import 'package:admin/ui/features/help/current_help_topic.dart';
+import 'package:admin/ui/features/help/open_help.dart';
 
 export 'package:admin/app/docs_links.dart' show userGuideUrl;
 
@@ -125,7 +124,12 @@ class SidebarFooterActions extends StatelessWidget {
         icon: Icons.help_outline,
         tooltipKey: 'user_guide',
         touch: touch,
-        onTap: () => _openExternal(context, _userGuideLink(context)),
+        // The help panel for this screen (today's page while the new guide
+        // is off). The drawer closes first, as for Contact Us.
+        onTap: () {
+          onBeforeModal?.call();
+          unawaited(openHelp(context));
+        },
       ),
       _FooterAction(
         icon: Icons.info_outline,
@@ -241,7 +245,7 @@ class _CollapsedHelpMenuState extends State<_CollapsedHelpMenu> {
         item(
           Icons.help_outline,
           'user_guide',
-          () => _openExternal(context, _userGuideLink(context)),
+          () => unawaited(openHelp(context)),
         ),
         item(Icons.info_outline, 'about', () => showAppAboutDialog(context)),
         item(
@@ -316,14 +320,6 @@ class _CollapseToggleButton extends StatelessWidget {
     );
   }
 }
-
-/// The User Guide's link: the new guide at this screen's topic while it is
-/// on, else today's page for the route.
-String _userGuideLink(BuildContext context) => docsLinkFor(
-  context,
-  currentHelpTopic(context),
-  userGuideUrl(routerStateOf(context).matchedLocation),
-);
 
 Future<void> _openExternal(BuildContext context, String url) async {
   // Capture the messenger + localized string pre-await so the error toast

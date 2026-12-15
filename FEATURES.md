@@ -177,7 +177,7 @@ the honest default.
 | Client — private notes as a highlighted callout (lock, the chosen tone, amber by default) under the standing card, above the fold; the Notes card keeps the public notes | 🟡 | ✅ | ✅ | | React: a plain Private Notes card on the client page; docs/detail-screen-layout.md |
 | Client — documents / attachments | ✅ | ✅ | ✅ | ✅ | |
 | Client — activity / audit feed | ✅ | ✅ | ✅ | ✅ | |
-| Client — ledger tab (running balance, filter chips, tap-through) | ✅ | ✅ | ✅ | ✅ | |
+| Client — ledger tab (running balance, filter chips, tap-through) | ❌ | ✅ | ✅ | ✅ | React has no client ledger tab (only the vendor has a Ledger); checked 2026-12-15 |
 | Client — email history | ✅ | ✅ | ✅ | | |
 | Client — contact unsubscribed/bounce indicator | ✅ | ❌ | ✅ | | |
 | Client — email bounce reactivate | ✅ | ❌ | ✅ | | |
@@ -207,8 +207,8 @@ the honest default.
 | Client — bulk archive / restore / delete | ✅ | ✅ | ✅ | ✅ | |
 | Client — bulk update (mass-edit fields) | ✅ | ✅ | ✅ |  | |
 | Client — bulk assign group (a group is required — the single-client dialog keeps "(none)") | ✅ | ✅ | ✅ | | docs/bulk-actions.md |
-| Client — Check VAT (VIES lookup of the saved VAT number; EU clients; sets Valid VAT number) | ✅ | ❌ | ✅ | | Hosted, or self-hosted ≥ 5.13.45; React on its develop branch (ui#3415), unreleased |
-| Client — Check PEPPOL delivery (can an e-invoice reach this client; hosted, PEPPOL company) | ✅ | ❌ | ✅ | | React on its develop branch (ui#3415), unreleased |
+| Client — Check VAT (VIES lookup of the saved VAT number; EU clients; sets Valid VAT number) | ✅ | ❌ | ✅ | | Hosted, or self-hosted ≥ 5.13.45; React since release 23.11.2026.1 (`VatValidation.tsx`) |
+| Client — Check PEPPOL delivery (can an e-invoice reach this client; hosted, PEPPOL company) | ✅ | ❌ | ✅ | | React since release 23.11.2026.1 |
 | Client — import (CSV / JSON) | ✅ | 🟡 | ✅ | ✅ | |
 | Client — cross-entity "New invoice / recurring / quote / credit / payment / task / expense" | ✅ | ✅ | ✅ | ✅ | |
 | Client — view client invoices / quotes / payments / credits / recurring / projects / tasks / expenses | ✅ | ✅ | ✅ | ✅ | |
@@ -231,7 +231,7 @@ the honest default.
 | Line items — find on the edit screen (⌘F / Ctrl+F with no click first, from any field): switches to the Items tab on a phone, tints every matching line and outlines the current one, counts matching lines ("2 of 4"), steps between them (following a hit onto the Products / Tasks / Expenses tab it is on); desktop table and phone cards; invoice / quote / credit / recurring invoice / purchase order | ✅ | — | ✅ | | Beta feedback: Ctrl+F in the editor did nothing. Rows are tinted, not characters marked, because each line is a row of editable fields (docs/find-in-line-items.md) |
 | Line item — tap a line on the record screen (invoice / quote / credit / purchase order / recurring invoice Overview) to open the edit screen with that line's editor up; inert for a deleted record or one the user may not edit, and a locked invoice gets its dialog | — | ✅ | ✅ | | |
 | Billing-doc edit — Products / Tasks line-item tabs: an invoice, quote or recurring invoice always offers Tasks (React parity, app#231); new Tasks rows are hourly (`type_id` 2, the PDF task table) with Service / Rate / Hours columns, and Hours takes `1:30` / `90m` | ✅ | ✅ | ✅ | | |
-| Line item — optional quote lines (`is_optional`): an Optional toggle in the row menu (wide) or the line editor (phone), the line marked and left out of the quote's subtotal, taxes and total; kept only when cloning to a quote. Offered only once the server is seen to model the field (its saved lines carry `is_optional: false`), so it turns itself on when the server ships it | ❌ | ❌ | ✅ | | Server and React do not model it yet (2026-11) |
+| Line item — optional quote lines (`is_optional`): an Optional toggle in the row menu (wide) or the line editor (phone), the line marked and left out of the quote's subtotal, taxes and total; kept only when cloning to a quote. Offered only once the server is seen to model the field (its saved lines carry `is_optional: false`), so it turns itself on when the server ships it | ❌ | ❌ | ✅ | | Lines: server 5.14.1 models `is_optional` and leaves them out of totals; React does not offer it yet (2026-12). The product's Optional switch needs server 5.14.2 |
 | Line item — Past Prices: what this client was charged for the product before, from the row menu or beside the price; tap one to use it | ❌ | ❌ | ✅ | | invoiceninja#11016 |
 | Document totals — the profit and its share of the price, where product costs are used (edit screen only, never printed) | ❌ | ❌ | ✅ | | invoiceninja#2002 |
 | Product — Optional (`is_optional`): a switch on the product form (and a list column and detail row); picked onto a quote, the product is an optional line. Shown from server 5.14.2 (not exempt on hosted yet), and only when quotes are on | — | ❌ | ✅ | | Server field announced 2026-12-04, not pushed yet |
@@ -290,7 +290,7 @@ the honest default.
 | Invoice — list bounce status badge | 🟡 | ✅ | ✅ | | |
 | Invoice / credit — list PEPPOL sent / failed icon (`backup.guid`), hideable | ✅ | ❌ | ✅ | | React on its develop branch (ui#3410), unreleased. v2: beside the status pill in the table and the phone row; hidden from Device Settings → Appearance → Lists & dashboard (PEPPOL companies only). Not a link — a row already has one destination |
 | Invoice / quote / recurring — list footer totals, incl. Net Amount | ✅ | ❌ | ✅ | | v2 totals the *selected* rows (Amount, Net Amount, and Balance on invoices and credits) in a bar under the list, one line per currency — on credit and purchase-order lists too (a PO in its vendor's currency) — the lists load as you scroll, so there is no page to total. React totals the page and adds currencies together |
-| Invoice — guided step-by-step editor (Who → Items → Payment → Notes → Send) | ✅ | ❌ | ❌ | | React on its develop branch (ui#3288), unreleased; its default for users created since 2026-08-09 |
+| Invoice — guided step-by-step editor (Who → Items → Payment → Notes → Send) | ✅ | ❌ | ❌ | | React release 23.11.2026.1 (on main): its default for users created since 2026-08-09; others turn it on in User Details › Preferences › Show Advanced Invoice Editor |
 | Invoice — activities | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — payment schedule view | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — unapplied payments view | ✅ | ✅ | ✅ | ✅ | |
@@ -814,7 +814,7 @@ The company-wide list of every uploaded file, whatever record it is attached to 
 | Documents — rename from a record's own Documents tab and its edit form (dialog shows the file, words selected, works offline) — app#206 | ❌ | ✅ | ✅ | | `docs/document-thumbnails.md` |
 | Documents — thumbnails: a photo or a PDF's first page beside each file (record tab, edit form, Documents list), tap to open; Device Settings → Show Document Preview — app#206 | 🟡 | 🟡 | ✅ | | React: png / jpg, opt-in. v1 drew the server's `preview`, which the server no longer generates. Memory-only, capped (`docs/document-thumbnails.md`) |
 | Documents — on an existing record's edit form (invoice, quote, credit, recurring invoice, purchase order, client, vendor, product, project, task, payment, expense, recurring expense): the record's own documents, upload / view / rename / public-private / delete at once — app#205 | 🟡 | 🟡 | ✅ | | React and v1: the billing documents' edit screens only (`docs/attaching-documents.md`) |
-| Documents — make public / private | ❌ | ❌ | ✅ | | |
+| Documents — make public / private | ✅ | ❌ | ✅ | | React per file on a record's Documents tab (`DocumentsTable.tsx`); it has no Documents list |
 | Documents — delete (single and bulk, password-gated) | ❌ | ✅ | ✅ | | |
 | Documents — bulk download (server zips and emails a link) | ❌ | ✅ | ✅ | | |
 | Documents — "Linked to" for every file (server sends no parent; v2 fills it from cached records — BACKEND.md § Documents list) | — | 🟡 | 🟡 | | |
@@ -880,6 +880,8 @@ The company-wide list of every uploaded file, whatever record it is attached to 
 | Report — date range filters (preset + custom) | ✅ | ✅ | ✅ | ✅ | |
 | Report — export to PDF / CSV | ✅ | ✅ | ✅ | ✅ | v2 reads the file's type from the file (the server chooses it) and also writes the view on screen — filtered, sorted, arranged — as a CSV locally. |
 | Report — email-scheduled delivery | ✅ | 🟡 | ✅ | ✅ | |
+| Report — Attach PDF (the invoice, quote, credit and purchase order reports zip every document's PDF and email it with the CSV) | ✅ | ❌ | ✅ | | React `Reports.tsx`; v2 `report_payload.dart` |
+| Report — Attach XML (the invoice report zips every e-invoice XML and emails it with the CSV) | ✅ | ❌ | ❌ | | React `Reports.tsx`; server `InvoiceExport.php` `queueXmls` |
 | Report — grouping by dimension | ✅ | ✅ | ✅ | ✅ | |
 | Report — multi-entity filtering | ✅ | ✅ | ✅ | ✅ | |
 | Report — typed status filter (multi-select) | ✅ | ✅ | ✅ | — | |
@@ -1132,8 +1134,8 @@ Field-level breakdown of every option under each settings panel. Source of truth
 
 | Feature | React | Flutter v1 | Flutter v2 | AI review | Live E2E |
 |---|---|---|---|---|---|
-| Hide payment types the company never uses from the payment and expense Type pickers (`settings.hidden_payment_types`) | ❌ | ❌ | ✅ | | app#191; the selected value always shows |
-| Rename a payment type (`settings.translations`, which the server prints on PDFs, the portal and emails) | 🟡 | ❌ | ✅ | | React shows a company translation in its create dropdown but has no screen to set one; FPX and Stripe Bank Transfer can't be renamed |
+| Hide payment types the company never uses from the payment and expense Type pickers (`settings.hidden_payment_types`) | ✅ | ❌ | ✅ | | app#191; the selected value always shows. React: Payment Settings › Payment Types (`PaymentTypes.tsx`) |
+| Rename a payment type (`settings.translations`, which the server prints on PDFs, the portal and emails) | ✅ | ❌ | ✅ | | React: Payment Settings › Payment Types › Rename (`RenamePaymentTypeModal.tsx`, 2026-11-26); FPX and Stripe Bank Transfer can't be renamed |
 
 #### Online Payments — Emails tab
 
@@ -1475,65 +1477,65 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | Custom design — import / export design JSON | ✅ | ❌ | ✅ | ✅ | |
 | Custom design editor — inline 422 Twig/HTML error per section | ✅ | ❌ | ✅ | ✅ | |
 | Custom design editor — unsaved-changes guard + "used for" warning | 🟡 | 🟡 | ✅ | ✅ | |
-| **WYSIWYG invoice designer** — three-pane drag/drop builder | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — block types (logo, info blocks, products table, totals, text, divider, spacer, etc.). The Tasks table is withheld in v2 until the server can print one (`BACKEND.md`) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — free-position grid canvas (any x / y / height). v2 dropped it: the server prints rows and never reads `x` or `h` (`docs/invoice-designer.md`) | ✅ | ❌ | — | — | |
+| **WYSIWYG invoice designer** — three-pane drag/drop builder | ❌ | ❌ | ✅ | — | React: only on unmerged branches (`invoice-designer`, `designer-2.0`), not develop or main (checked 2026-12-15) |
+| WYSIWYG — block types (logo, info blocks, products table, totals, text, divider, spacer, etc.). The Tasks table is withheld in v2 until the server can print one (`BACKEND.md`) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — free-position grid canvas (any x / y / height). v2 dropped it: the server prints rows and never reads `x` or `h` (`docs/invoice-designer.md`) | ❌ | ❌ | — | — | |
 | WYSIWYG — row canvas: a scrolling true-size page (size, orientation, margins, font), rows drawn as the server prints them, empty space as gap cells | — | ❌ | ✅ | — | |
-| WYSIWYG — drag from the palette or the page to a new row or beside a block, with an insertion bar, edge auto-scroll, long-press drag on touch | 🟡 | ❌ | ✅ | — | |
-| WYSIWYG — corner + edge resize handles (height included). v2: width handles on every boundary in a row; a block's height is its content's, as in the PDF | ✅ | ❌ | — | — | |
+| WYSIWYG — drag from the palette or the page to a new row or beside a block, with an insertion bar, edge auto-scroll, long-press drag on touch | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — corner + edge resize handles (height included). v2: width handles on every boundary in a row; a block's height is its content's, as in the PDF | ❌ | ❌ | — | — | |
 | WYSIWYG — width handles on row boundaries, gap cells included (12-column snap, per-block minimums) | — | ❌ | ✅ | — | |
-| WYSIWYG — ghost preview + alignment guides during drag (free grid only; v2 shows an insertion bar instead) | ✅ | ❌ | — | — | |
-| WYSIWYG — undo/redo with Cmd-Z / Cmd-Shift-Z + Cmd-S; covers property and page-setting edits, one step per gesture; deleting a block offers Undo | ✅ | ❌ | ✅ | — | |
+| WYSIWYG — ghost preview + alignment guides during drag (free grid only; v2 shows an insertion bar instead) | ❌ | ❌ | — | — | |
+| WYSIWYG — undo/redo with Cmd-Z / Cmd-Shift-Z + Cmd-S; covers property and page-setting edits, one step per gesture; deleting a block offers Undo | ❌ | ❌ | ✅ | — | |
 | WYSIWYG — keyboard: arrows move the selection, Alt+arrows move the block, Shift+←/→ change width, Enter edits text, Delete / Esc / ⌘D — all standing down while a property field has focus | — | ❌ | ✅ | — | |
-| WYSIWYG — fix-overlaps toolbar action (rows cannot overlap, so v2 has nothing to fix) | ✅ | ❌ | — | — | |
-| WYSIWYG — server-PDF live preview button | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — type-specific property editors (text / info / table / total / image / logo) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — document settings panel (page layout / size / margins / fonts) | ✅ | ❌ | ✅ | — | |
+| WYSIWYG — fix-overlaps toolbar action (rows cannot overlap, so v2 has nothing to fix) | ❌ | ❌ | — | — | |
+| WYSIWYG — server-PDF live preview button | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — type-specific property editors (text / info / table / total / image / logo) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — document settings panel (page layout / size / margins / fonts) | ❌ | ❌ | ✅ | — | |
 | WYSIWYG — phone outline: rows as reorderable cards that keep their side-by-side blocks, same block menu as the canvas | — | ❌ | ✅ | — | |
 | WYSIWYG — tablet layout: canvas full width, palette as an Add block sheet, property panel as a drawer | — | ❌ | ✅ | — | |
-| WYSIWYG — Twig coexistence banner on legacy custom designs | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — Pro gate (Save disabled for free users) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — export design JSON (copy to clipboard or download .json file) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — Total block keepTogether page-break switch | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — import design JSON from the WYSIWYG toolbar (overwrite-confirm) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — free-user PDF preview watermark | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — Total block-level alignment (left/center/right table positioning) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — Total block-level fontSize default | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — document `embedDocuments` toggle | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — document `hideEmptyColumns` toggle | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — top bar packs design name + actions on one row (tablet+) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — table columns reorder + delete | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — total items reorder + show/hide | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — info-block fieldConfigs reorder + hideIfEmpty toggle | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — image / logo source + maxWidth + align + objectFit | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — table column add (catalog picker) + remove | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — image upload (base64 → properties.source) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — variable picker for info-block fieldConfigs | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — starter gallery with page thumbnails (Blank / Standard / Bold / Minimal / Quote-friendly), and Replace layout from the builder | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — real QR rendering via `qr_flutter` | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — Google Fonts loading for `documentSettings.primaryFont`/`secondaryFont` | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — `design.blocks` + `documentSettings` schema round-trip | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — per-row inline expansion (Info / Total / Table rows expand with chevron) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — `CellTypographyEditor` sub-cards (labelStyle / valueStyle on field configs + table columns) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — renderer cascade applies nested `labelStyle` / `valueStyle` on the canvas | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — `$..._label` token map translates row labels (`$subtotal_label` → "Subtotal") | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — QR code 5-preset picker (payment link / SEPA / Swiss / SPC / Verifactu) | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — block-level styling (lineHeight, padding, title sub-group, border editors) | ✅ | ❌ | ✅ | — | |
+| WYSIWYG — Twig coexistence banner on legacy custom designs | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — Pro gate (Save disabled for free users) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — export design JSON (copy to clipboard or download .json file) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — Total block keepTogether page-break switch | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — import design JSON from the WYSIWYG toolbar (overwrite-confirm) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — free-user PDF preview watermark | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — Total block-level alignment (left/center/right table positioning) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — Total block-level fontSize default | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — document `embedDocuments` toggle | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — document `hideEmptyColumns` toggle | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — top bar packs design name + actions on one row (tablet+) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — table columns reorder + delete | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — total items reorder + show/hide | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — info-block fieldConfigs reorder + hideIfEmpty toggle | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — image / logo source + maxWidth + align + objectFit | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — table column add (catalog picker) + remove | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — image upload (base64 → properties.source) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — variable picker for info-block fieldConfigs | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — starter gallery with page thumbnails (Blank / Standard / Bold / Minimal / Quote-friendly), and Replace layout from the builder | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — real QR rendering via `qr_flutter` | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — Google Fonts loading for `documentSettings.primaryFont`/`secondaryFont` | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — `design.blocks` + `documentSettings` schema round-trip | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — per-row inline expansion (Info / Total / Table rows expand with chevron) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — `CellTypographyEditor` sub-cards (labelStyle / valueStyle on field configs + table columns) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — renderer cascade applies nested `labelStyle` / `valueStyle` on the canvas | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — `$..._label` token map translates row labels (`$subtotal_label` → "Subtotal") | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — QR code 5-preset picker (payment link / SEPA / Swiss / SPC / Verifactu) | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — block-level styling (lineHeight, padding, title sub-group, border editors) | ❌ | ❌ | ✅ | — | |
 | WYSIWYG — desktop drag-and-drop image upload (`desktop_drop`) | — | ❌ | ✅ | — | |
-| WYSIWYG — text-content 300 ms debounce on the canvas | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — table border width clamped to `[0, 20]` + page margins/padding clamped to `[0, 500]` | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — a saved visual design reopens in the builder (`Visual` pill in the list); Save keeps the builder open | ✅ | ❌ | ✅ | — | |
-| WYSIWYG — a new visual design applies to invoices, quotes, credits and purchase orders, with an Applies-to control | 🟡 | ❌ | ✅ | — | |
+| WYSIWYG — text-content 300 ms debounce on the canvas | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — table border width clamped to `[0, 20]` + page margins/padding clamped to `[0, 500]` | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — a saved visual design reopens in the builder (`Visual` pill in the list); Save keeps the builder open | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — a new visual design applies to invoices, quotes, credits and purchase orders, with an Applies-to control | ❌ | ❌ | ✅ | — | |
 | WYSIWYG — block menu (⋮ / right-click): move up / down, join the row above / below, own row, position left / centre / right, wider / narrower, duplicate, delete | — | ❌ | ✅ | — | |
 | WYSIWYG — row grip: drag a whole row, duplicate / delete it, remove its gaps | — | ❌ | ✅ | — | |
-| WYSIWYG — property panel in two tabs (Block / Page), colour picker (in this design / company colours / custom), steppers with presets, margins as one inset with presets | 🟡 | ❌ | ✅ | — | |
-| WYSIWYG — searchable variable picker showing each field's value, with the company's own custom-field names | 🟡 | ❌ | ✅ | — | |
+| WYSIWYG — property panel in two tabs (Block / Page), colour picker (in this design / company colours / custom), steppers with presets, margins as one inset with presets | ❌ | ❌ | ✅ | — | |
+| WYSIWYG — searchable variable picker showing each field's value, with the company's own custom-field names | ❌ | ❌ | ✅ | — | |
 | WYSIWYG — the page is filled in with one of the company's recent invoices (picker under the canvas), and the server preview renders the same invoice | — | ❌ | ✅ | — | |
-| WYSIWYG — preview in place of the canvas (Design / Preview switch), document type remembered, Retry on failure | 🟡 | ❌ | ✅ | — | |
+| WYSIWYG — preview in place of the canvas (Design / Preview switch), document type remembered, Retry on failure | ❌ | ❌ | ✅ | — | |
 | WYSIWYG — layout suggestions (no line items, no totals, two totals, logo without a company logo), with one-press fixes | — | ❌ | ✅ | — | |
 | WYSIWYG — "Use this design for…" (sets the default design per document type, optionally existing documents) and a Used-for indicator | — | ❌ | ✅ | — | |
 | WYSIWYG — fields written by another client (`customCss`, `region`, `builderGridVersion`, unknown block types) survive a save | — | ❌ | ✅ | — | |
-| WYSIWYG — custom CSS field (Page → Advanced) | ✅ | ❌ | ✅ | — | |
+| WYSIWYG — custom CSS field (Page → Advanced) | ❌ | ❌ | ✅ | — | |
 | Custom designs — Show archived, with Restore | ✅ | ❌ | ✅ | — | |
 | Design pickers offer what the server uses: statement templates (stored as `client`), template-only delivery notes / receipts / refunds, a saved value the server ignores flagged "Not used" | ✅ | ❌ | ✅ | | docs/settings-screens.md |
 | Custom designs — Import design keeps a template a template (`is_template`) | ✅ | ✅ | ✅ | | |
@@ -1998,7 +2000,10 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | QR code generation | ✅ | ✅ | ✅ | ✅ | |
 | Accent color customization | ✅ | ✅ | ✅ | ✅ | |
 | Help / tooltip system | ✅ | ✅ | ✅ | ✅ | |
-| Onboarding tour (coach marks over the UI) | ✅ | 🟡 | ❌ | ✅ | removed — product decision; the first-run Welcome and the setup checklist below replace it without coach marks |
+| Help panel: the user guide's section for the screen showing (record tab and dialog included), "Common on this screen", search, Open the full guide, Was this helpful?; docked beside the content on desktop (sharing the dock with the AI assistant), a sheet on phones | ❌ | ❌ | 🟡 | | Built behind the new-guide switch (`IN_GUIDE_URL`), off until the guide launches; `docs/in-app-help.md` |
+| Help from every screen: a **?** in each header, F1, Help in the command palette, the sidebar's User Guide, and Invoice Ninja Help in the Mac's Help menu | ❌ | ❌ | 🟡 | | The ? shows with the switch on; until then F1, the palette, the sidebar and the Help menu open today's guide pages |
+| Help links name a topic in the new guide (`/docs/go/<topic>`, with the app, palette, accent and hosting, nothing about the user) | ❌ | ❌ | 🟡 | | Behind the switch; today's links stay the default |
+| Onboarding tour (coach marks over the UI) | ❌ | 🟡 | ❌ | ✅ | React has no general tour, only first-use coach marks on DocuNinja screens; v2 removed it (product decision): the first-run Welcome and the setup checklist below replace it without coach marks |
 | New-company setup wizard (two steps: business name / currency / invoice language, then logo; live invoice preview; admins only) | ✅ | ✅ | ✅ | | rebuilt Nov 2026, not yet AI-reviewed; docs/first-run-welcome.md |
 | First-run Welcome for an existing account (Get started, or What's changed for a previous-app user; sheet on phones; reopen from About / palette) | — | — | ✅ | | docs/first-run-welcome.md |
 | Dashboard setup checklist for a new company (clients, logo, payment terms and reminders, first sent invoice, online payments; ticks from local data) | — | — | ✅ | | The terms step opens Payment Settings › Defaults (Invoice Payment Terms revealed) and Templates & Reminders; done once default payment terms are set or an invoice reminder is on |

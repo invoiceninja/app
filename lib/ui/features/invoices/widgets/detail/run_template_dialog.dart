@@ -22,6 +22,8 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/utils/document_preview.dart';
 import 'package:admin/utils/file_names.dart';
+import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
 
 /// Run Template on [ids] — one record from its actions menu, or a list
 /// selection (the server merges them into one PDF).
@@ -311,10 +313,13 @@ Future<RunTemplateChoice?> showRunTemplateDialog(
   return showDialog<RunTemplateChoice>(
     context: context,
     anchorPoint: foldAnchorPoint(context),
-    builder: (_) => RunTemplateDialog(
-      designs: templatesFor(allDesigns, entity),
-      count: count,
-      pdfBlock: pdfBlock,
+    builder: helpScoped(
+      HelpDialogs.runTemplate,
+      (_) => RunTemplateDialog(
+        designs: templatesFor(allDesigns, entity),
+        count: count,
+        pdfBlock: pdfBlock,
+      ),
     ),
   );
 }
