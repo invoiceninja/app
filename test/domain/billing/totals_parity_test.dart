@@ -353,6 +353,99 @@ void main() {
       peppol: true,
       serverOnly: true,
     ),
+    // `InclusiveTax::backout` rounds each share of `amount × rate / (100 + Σr)`
+    // once, exactly: 1.00 × 15 / 120 is 0.125, a half, so 0.13 (+ 0.04).
+    // Cutting the shared net to 10 places first gave 0.1249999999 → 0.12.
+    kase(
+      label: 'inclusive line 1.00 at 15% + 5%, a share exactly on a half',
+      lines: [
+        line(
+          cost: '1.00',
+          taxName1: 'AA',
+          taxRate1: '15',
+          taxName2: 'BB',
+          taxRate2: '5',
+        ),
+      ],
+      usesInclusiveTaxes: true,
+    ),
+    kase(
+      label: 'inclusive invoice 1.00 at 15% + 5%, a share exactly on a half',
+      lines: [line(cost: '1.00')],
+      usesInclusiveTaxes: true,
+      taxName1: 'AA',
+      taxRate1: '15',
+      taxName2: 'BB',
+      taxRate2: '5',
+    ),
+    kase(
+      label: 'inclusive line JPY 100 at 15% + 5% (precision 0): 13, not 12',
+      precision: 0,
+      lines: [
+        line(
+          cost: '100',
+          taxName1: 'AA',
+          taxRate1: '15',
+          taxName2: 'BB',
+          taxRate2: '5',
+        ),
+      ],
+      usesInclusiveTaxes: true,
+    ),
+    // The server gives no tax only when `100 + Σr <= 0`; a negative rate on
+    // its own backs out a negative tax: 100 × -10 / 90 = -11.11.
+    kase(
+      label: 'inclusive line 100 at -10%',
+      lines: [line(cost: '100', taxName1: 'AA', taxRate1: '-10')],
+      usesInclusiveTaxes: true,
+    ),
+    kase(
+      label: 'inclusive invoice 100 at -10%',
+      lines: [line(cost: '100')],
+      usesInclusiveTaxes: true,
+      taxName1: 'AA',
+      taxRate1: '-10',
+    ),
+    kase(
+      label: 'inclusive line 100 at 10% + -10% (they cancel)',
+      lines: [
+        line(
+          cost: '100',
+          taxName1: 'AA',
+          taxRate1: '10',
+          taxName2: 'BB',
+          taxRate2: '-10',
+        ),
+      ],
+      usesInclusiveTaxes: true,
+    ),
+    kase(
+      label: 'inclusive line 100 at 30% + -20%, a negative combined part',
+      lines: [
+        line(
+          cost: '100',
+          taxName1: 'AA',
+          taxRate1: '30',
+          taxName2: 'BB',
+          taxRate2: '-20',
+        ),
+      ],
+      usesInclusiveTaxes: true,
+    ),
+    kase(
+      label: 'inclusive line 100 at -100% (no tax: 100 + Σr is 0)',
+      lines: [line(cost: '100', taxName1: 'AA', taxRate1: '-100')],
+      usesInclusiveTaxes: true,
+    ),
+    kase(
+      label: 'inclusive invoice 100 at -60% + -50% (no tax: 100 + Σr < 0)',
+      lines: [line(cost: '100')],
+      usesInclusiveTaxes: true,
+      taxName1: 'AA',
+      taxRate1: '-60',
+      taxName2: 'BB',
+      taxRate2: '-50',
+    ),
     // `enable_rappen_rounding`: the total and the taxes to the nearest 0.05.
     for (final inclusive in [false, true]) ...[
       for (final cost in ['10.02', '10.03', '10.07', '10.08', '-10.03'])
@@ -393,24 +486,9 @@ void main() {
   String? skipReason;
 
   setUpAll(() {
-    final specFile = File(
-      '${Directory.systemTemp.createTempSync('totals_oracle').path}/spec.json',
-    )..writeAsStringSync(jsonEncode([for (final c in cases) c.spec]));
-    addTearDown(() => specFile.parent.deleteSync(recursive: true));
-    final result = Process.runSync('php', [
-      'tool/totals_oracle.php',
-      specFile.path,
-    ]);
-    if (result.exitCode != 0) {
-      skipReason = 'oracle failed: ${result.stderr}';
-      return;
-    }
-    final decoded = jsonDecode(result.stdout as String);
-    if (decoded is Map && decoded['skipped'] != null) {
-      skipReason = 'oracle skipped: ${decoded['skipped']}';
-      return;
-    }
-    oracle = (decoded as List).cast<Map<String, dynamic>>();
+    final run = _runOracle([for (final c in cases) c.spec]);
+    oracle = run.results;
+    skipReason = run.skipReason;
   });
 
   test('the oracle actually ran', () {
@@ -485,5 +563,134 @@ void main() {
         expect((tax.amount, tax.label, tax.rate), (taxes, '', null));
       }
     });
+  }
+
+  // Every share that falls exactly on a half, and its neighbours, against the
+  // server: a two-rate inclusive pair at line and invoice level, precision 2
+  // and 0, and a negative rate on its own. One oracle run for all of them.
+  group('inclusive back-out sweep', () {
+    const pairs = [
+      ('15', '5'),
+      ('5', '15'),
+      ('10', '10'),
+      ('20', '5'),
+      ('12.5', '12.5'),
+      ('7.5', '2.5'),
+      ('25', '-5'),
+      ('30', '-20'),
+      ('-10', '0'),
+      ('-2.5', '0'),
+    ];
+    final sweep = <({String label, int precision, BillingTotalsInput input})>[];
+    final specs = <Map<String, dynamic>>[];
+    for (final (r1, r2) in pairs) {
+      for (final precision in [2, 0]) {
+        for (final level in ['line', 'invoice']) {
+          for (var cents = 1; cents <= 300; cents++) {
+            final cost =
+                (precision == 2
+                        ? Decimal.fromInt(cents).shift(-2)
+                        : Decimal.fromInt(cents))
+                    .toString();
+            final onLine = level == 'line';
+            final lineItem = item(
+              cost: cost,
+              taxName1: onLine ? 'AA' : '',
+              taxRate1: onLine ? r1 : '0',
+              taxName2: onLine && r2 != '0' ? 'BB' : '',
+              taxRate2: onLine ? r2 : '0',
+            );
+            sweep.add((
+              label: '$level $cost at $r1% + $r2% (precision $precision)',
+              precision: precision,
+              input: BillingTotalsInput(
+                lineItems: [lineItem],
+                discount: Decimal.zero,
+                isAmountDiscount: false,
+                usesInclusiveTaxes: true,
+                taxName1: onLine ? '' : 'AA',
+                taxRate1: onLine ? Decimal.zero : d(r1),
+                taxName2: onLine || r2 == '0' ? '' : 'BB',
+                taxRate2: onLine ? Decimal.zero : d(r2),
+              ),
+            ));
+            specs.add({
+              'precision': precision,
+              'line_items': [
+                {
+                  'cost': num.parse(cost),
+                  'quantity': 1,
+                  'tax_name1': onLine ? 'AA' : '',
+                  'tax_rate1': onLine ? num.parse(r1) : 0,
+                  'tax_name2': onLine && r2 != '0' ? 'BB' : '',
+                  'tax_rate2': onLine ? num.parse(r2) : 0,
+                },
+              ],
+              'invoice': {
+                'uses_inclusive_taxes': true,
+                'tax_name1': onLine ? '' : 'AA',
+                'tax_rate1': onLine ? 0 : num.parse(r1),
+                'tax_name2': onLine || r2 == '0' ? '' : 'BB',
+                'tax_rate2': onLine ? 0 : num.parse(r2),
+              },
+            });
+          }
+        }
+      }
+    }
+
+    test('every case matches the server\'s total_taxes', () {
+      final run = _runOracle(specs);
+      if (run.skipReason != null) {
+        markTestSkipped('no oracle: ${run.skipReason}');
+        return;
+      }
+      final mismatches = <String>[];
+      for (var i = 0; i < sweep.length; i++) {
+        final c = sweep[i];
+        final expected = Decimal.parse(
+          run.results![i]['total_taxes'] as String,
+        );
+        final actual = computeTotals(c.input, c.precision).taxAmount;
+        if (actual != expected) {
+          mismatches.add('${c.label}: app $actual, server $expected');
+        }
+      }
+      expect(mismatches, isEmpty, reason: '${mismatches.length} differ');
+      // The sweep is only worth something if it reaches the halves.
+      expect(sweep.length, greaterThan(10000));
+    });
+  });
+}
+
+/// Runs `tool/totals_oracle.php` over [specs]: the server's answers, or why
+/// it could not run.
+({List<Map<String, dynamic>>? results, String? skipReason}) _runOracle(
+  List<Map<String, dynamic>> specs,
+) {
+  final dir = Directory.systemTemp.createTempSync('totals_oracle');
+  try {
+    final specFile = File('${dir.path}/spec.json')
+      ..writeAsStringSync(jsonEncode(specs));
+    final result = Process.runSync('php', [
+      'tool/totals_oracle.php',
+      specFile.path,
+    ]);
+    if (result.exitCode != 0) {
+      return (results: null, skipReason: 'oracle failed: ${result.stderr}');
+    }
+    final decoded = jsonDecode(result.stdout as String);
+    if (decoded is Map && decoded['skipped'] != null) {
+      return (
+        results: null,
+        skipReason: 'oracle skipped: ${decoded['skipped']}',
+      );
+    }
+    return (
+      results: (decoded as List).cast<Map<String, dynamic>>(),
+      skipReason: null,
+    );
+  } finally {
+    dir.deleteSync(recursive: true);
   }
 }

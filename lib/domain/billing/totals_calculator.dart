@@ -438,34 +438,29 @@ Decimal _taxAmount(
   Decimal? totalRate,
 }) {
   if (inclusive) {
-    // `totalRate` (Σr) is the sum of all inclusive rates sharing this base;
-    // defaults to this tier's own rate for the single-rate case.
-    final sumRate = totalRate ?? rate;
-    // A combined inclusive rate ≤ 0 yields no tax — parity with the backend
-    // `InclusiveTax::backout` `combined_rate <= 0` guard.
-    if (sumRate <= Decimal.zero) return _round(Decimal.zero, precision);
-    if (sumRate == rate) {
-      // Single applicable rate: `amount - amount / (1 + rate/100)`.
-      //
-      // The net MUST be taken at working scale 10, not at `precision`.
-      // `_div` goes through `Rational.toDecimal(scaleOnInfinitePrecision:)`,
-      // which TRUNCATES (`decimal`'s default `toBigInt` is `Rational.truncate`),
-      // so dividing at currency precision truncated the net and turned the tax
-      // into a ceiling: 100.00 @ 10% gave 100 − 90.90 = 9.10 where the server's
-      // `InclusiveTax::backout` (`round(amount × rate / (100 + Σr))`) gives
-      // 9.09. Every non-divisible gross was a cent out, and it was persisted
-      // via `stampTotalsForSave`. Scale 10 matches the multi-rate branch below
-      // and `expense_tax_math.dart`, which had it right all along.
-      final divisor = Decimal.one + _div(rate, Decimal.fromInt(100), 10);
-      final taxAmount = amount - _safeDiv(amount, divisor, precision: 10);
-      return _round(taxAmount, precision);
-    }
-    // Two or more inclusive rates (issue #12072): additive shared base — this
-    // tier's share of the shared net `amount/(1 + Σr/100)`, kept at working
-    // scale 10 so the net isn't pre-rounded before the per-rate split.
-    final divisor = Decimal.one + _div(sumRate, Decimal.fromInt(100), 10);
-    final net = _safeDiv(amount, divisor, precision: 10);
-    return _round(_mulRate(net, rate), precision);
+    // `InclusiveTax::backout`: each tier is `round(amount × rate / (100 + Σr))`
+    // at [precision], where `totalRate` (Σr) is the sum of every inclusive rate
+    // sharing this base (this tier's own rate alone by default). One formula
+    // for one rate or three — with one rate it is `amount − amount/(1 + r/100)`.
+    //
+    // Computed exactly, as a Rational, and rounded once. Cutting a net to a
+    // working scale first (`Rational.toDecimal` TRUNCATES) moved a share that
+    // sits exactly on a half below it: 1.00 at 15% + 5% gave 0.1249999999 →
+    // 0.12 where the server gives 0.125 → 0.13. Truncating the quotient at
+    // `precision + 10` is exact for rounding: a value that is exactly on a half
+    // terminates and is kept whole, and one that does not can never truncate
+    // past the half toward zero.
+    final denominator = Decimal.fromInt(100) + (totalRate ?? rate);
+    // The server gives up only when `100 + Σr <= 0` (a combined rate of -100%
+    // or lower), so a negative rate on its own still backs out a negative tax:
+    // 100 at -10% is -11.11, not 0.
+    if (denominator <= Decimal.zero) return _round(Decimal.zero, precision);
+    return _round(
+      (amount * rate / denominator).toDecimal(
+        scaleOnInfinitePrecision: precision + 10,
+      ),
+      precision,
+    );
   }
   return _round(_mulRate(amount, rate), precision);
 }

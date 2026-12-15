@@ -2148,10 +2148,11 @@ Matches the backend helper `app/Helpers/Invoice/InclusiveTax.php` (`backout()`):
 - `net = round(gross − Σtax, p)` — the net absorbs the rounding residual → **833.34** (833.34 + 166.66 = 1000, reconciles). Symmetric equal-rate taxes.
 Applied per rate-group: expense; invoice line item; invoice level (name-gated to `strlen(tax_nameN) ≥ 2`).
 
-**Client status — DONE.** Both Flutter apps implement exactly this (verified
-against `InclusiveTax::backout()`), each with a `Σr == rate` single-rate guard
-keeping the common single-rate case byte-identical, and a `Σr ≤ 0 → 0` guard in
-every inclusive primitive mirroring `backout()`'s `combined_rate <= 0` clause:
+**Client status — DONE.** Both Flutter apps implement this model (verified
+against `InclusiveTax::backout()`); the new app, since 2026-12-15, computes
+each share exactly as `amount × rateᵢ / (100 + Σr)`, rounded once, and gives no
+tax only when `100 + Σr ≤ 0`, mirroring `backout()`'s `$denominator <= 0`
+clause (since `36bd871b14`, 2026-08-08; before it, `combined_rate <= 0`):
 - New app: `lib/domain/expense_tax_math.dart` (`expenseTierTaxAmount`) and
   `lib/domain/billing/totals_calculator.dart` (`_taxAmount` + threaded
   `itemRateSum` / `invoiceRateSum`); net via `gross − taxAmountSum`
