@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/version.dart';
@@ -80,7 +81,7 @@ class ProductEditDetailsSection extends StatelessWidget {
                 label: context.tr('product'),
                 initial: vm.draft.productKey,
                 onChanged: vm.setProductKey,
-                autofocus: vm.isCreate,
+                autofocus: createAutofocus(vm.isCreate),
                 errorText: vm.fieldErrorFor('product_key'),
                 autocorrect: false,
                 textCapitalization: TextCapitalization.sentences,

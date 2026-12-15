@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
@@ -35,7 +36,7 @@ class VendorEditDetailsSection extends StatelessWidget {
             label: context.tr('name'),
             initial: draft.name,
             onChanged: vm.setName,
-            autofocus: vm.isCreate,
+            autofocus: createAutofocus(vm.isCreate),
             errorText: vm.fieldErrorFor('name'),
             textCapitalization: TextCapitalization.words,
           ),

@@ -270,6 +270,11 @@ void main() {
       ('task', () => const TaskEditScreen()),
       ('recurring expense', () => const RecurringExpenseEditScreen()),
       ('tax rate', () => const TaxRatesEditScreen()),
+      // The four that autofocused before #250, on touch too.
+      ('client', () => const ClientEditScreen()),
+      ('product', () => const ProductEditScreen()),
+      ('project', () => const ProjectEditScreen()),
+      ('vendor', () => const VendorEditScreen()),
     ]) {
       _expectFocus(name, screen: build, field: null, variant: _touch);
     }

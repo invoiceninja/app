@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/l10n/localization.dart';
@@ -41,7 +42,7 @@ class ProjectEditDetailsSection extends StatelessWidget {
               label: context.tr('name'),
               initial: vm.draft.name,
               onChanged: vm.setName,
-              autofocus: vm.isCreate,
+              autofocus: createAutofocus(vm.isCreate),
               errorText: vm.fieldErrorFor('name'),
             ),
             if (!vm.isCreate)

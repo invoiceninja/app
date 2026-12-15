@@ -27,7 +27,7 @@ A keyboard user who clicks New Payment should be able to type the client's name 
 
 **Touch is left out.** On a phone or tablet the focus raises the soft keyboard over half of a form the user has not looked at, and on a picker over a field they may mean to tap through. The gate is `Env.isTouchPrimary` — the platform, not the viewport, like every touch decision (`docs/touch-targets.md`): a narrow desktop window still has a keyboard, and a phone browser is touch.
 
-**The four that came first still focus on touch.** Client Name, Vendor Name, Project Name and Product were `autofocus: vm.isCreate` before #250 and were left so; they raise the keyboard on a phone. Moving them onto `createAutofocus` would make every create screen behave alike — a product decision, not made silently.
+**The four that came first moved onto the gate too.** Client Name, Vendor Name, Project Name and Product were `autofocus: vm.isCreate` before #250 and so raised the keyboard on a phone; they now go through `createAutofocus` like every other create screen, so no create form raises the keyboard on touch.
 
 **A new expense focuses nothing.** Every early field of the expense form — Amount and its taxes, Currency, Date, Vendor — is one a receipt read fills, and a field with the caret holds the read off itself (`ExpenseEditViewModel.noteReceiptFieldFocus`: "a half-typed value isn't in the draft yet"). macOS and Windows read a receipt dropped on a new expense on their own (`docs/receipt-ocr.md`), so an autofocused Amount would leave the amount and its taxes unfilled, and would also hold the possible-duplicate check until the user left it. Focusing it needs that guard to tell a focus the user gave from one the form took.
 
