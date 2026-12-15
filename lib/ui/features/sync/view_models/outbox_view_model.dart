@@ -161,6 +161,8 @@ class OutboxViewModel extends ChangeNotifier {
       final now = DateTime.now().millisecondsSinceEpoch;
       final rearmed = await dao.retryDead(id: row.id, now: now);
       if (!rearmed) return false;
+      // The saves of its record held behind it go in the same pass, after it.
+      if (row.batchId != null) await sync.rearmHeldBehindFailedBatch(row);
       // A rejected create took its record's uploads down with it (the
       // receipts attached on its create form, invoiceninja/app#173).
       // Retried from here rather than from the form, nothing else would bring

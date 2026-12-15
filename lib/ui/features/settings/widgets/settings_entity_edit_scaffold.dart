@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:logging/logging.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/sync/outbox_error_text.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
 import 'package:admin/data/db/app_database.dart';
@@ -330,7 +331,7 @@ class _SettingsEntityEditScaffoldState<T, VM extends GenericEditViewModel<T>>
         // Undecodable blob — fall through on the message alone.
       }
     }
-    final message = row.lastError;
+    final message = outboxErrorText(context, row.lastError);
     if (errors.isEmpty && (message == null || message.isEmpty)) return;
     vm.applyFailedSync(
       rowId: row.id,

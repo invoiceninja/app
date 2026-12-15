@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/sync/outbox_error_text.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/repositories/edit_draft_repository.dart';
@@ -706,7 +707,7 @@ class _EntityEditScreenScaffoldState<T, VM extends GenericEditViewModel<T>>
         // Undecodable blob — fall through on the message alone.
       }
     }
-    final message = row.lastError;
+    final message = outboxErrorText(context, row.lastError);
     if (errors.isEmpty && (message == null || message.isEmpty)) return;
     // Pass the dead row's entityId so the VM can stash it as recoveryTempId
     // when it's a tmp_ id — the next Save then reuses that tmp id and

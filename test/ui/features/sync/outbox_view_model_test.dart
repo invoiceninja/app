@@ -37,6 +37,12 @@ class _FakeSync implements SyncRepository {
     return 0;
   }
 
+  final List<int> rearmedBehind = [];
+
+  @override
+  Future<void> rearmHeldBehindFailedBatch(OutboxRow row) async =>
+      rearmedBehind.add(row.id);
+
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
@@ -69,6 +75,7 @@ void main() {
     int createdAt = 0,
     String state = 'pending',
     String mutationKind = 'update',
+    String? batchId,
   }) => db.outboxDao.enqueue(
     OutboxCompanion.insert(
       companyId: 'co',
@@ -80,6 +87,7 @@ void main() {
       nextAttemptAt: 0,
       createdAt: createdAt,
       state: Value(state),
+      batchId: Value(batchId),
     ),
   );
 
@@ -179,6 +187,22 @@ void main() {
 
     expect(await vm.discard(id), isFalse);
     expect(vm.rows.map((r) => r.entityId), ['a']);
+  });
+
+  test('retrying a dead batch change releases the saves of its record held '
+      'behind it', () async {
+    final id = await enqueue(
+      entityId: 'a',
+      idempotencyKey: 'k1',
+      state: 'dead',
+      batchId: 'tasks_1',
+    );
+    final sync = _FakeSync(onDiscard: (_) async {});
+    final vm = build(sync);
+    addTearDown(vm.dispose);
+    await pumpEventQueue();
+    expect(await vm.retry(vm.rows.single), isTrue);
+    expect(sync.rearmedBehind, [id]);
   });
 
   test('retry re-arms a dead row and kicks a drain', () async {

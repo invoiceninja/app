@@ -492,6 +492,30 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
     return (await q.getSingleOrNull()) != null;
   }
 
+  /// The earliest `dead` batch row of one record queued before [beforeId]: the
+  /// change a later save of the record is held behind
+  /// ([hasEarlierActiveRowForEntity]).
+  Future<OutboxRow?> deadBatchRowAhead({
+    required String companyId,
+    required String entityType,
+    required String entityId,
+    required int beforeId,
+  }) =>
+      (select(outbox)
+            ..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.entityType.equals(entityType) &
+                  o.entityId.equals(entityId) &
+                  o.id.isSmallerThanValue(beforeId) &
+                  _writesNoRecordField(o).not() &
+                  o.state.equals('dead') &
+                  o.batchId.isNotNull(),
+            )
+            ..orderBy([(o) => OrderingTerm(expression: o.id)])
+            ..limit(1))
+          .getSingleOrNull();
+
   /// The rows of [batchId] queued before row [beforeId], oldest first, in any
   /// state: what a row of the batch that writes its record waits for (`docs/
   /// sync.md` § A change queued in a batch waits for the batch's earlier
@@ -1461,6 +1485,9 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
             o.entityType.equals(entityType) &
             o.entityId.equals(entityId) &
             o.state.equals('dead') &
+            // Not a batch change: that one holds later saves, and only the
+            // user's Retry or Discard ends it.
+            o.batchId.isNull() &
             o.mutationKind.isIn([
               MutationKind.create.wireName,
               MutationKind.update.wireName,
@@ -1758,6 +1785,7 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
                 ]) &
                 _isDocumentUpload(o).not() &
                 o.state.equals('dead') &
+                o.batchId.isNull() &
                 o.id.isSmallerThanValue(beforeId),
           ))
           .go();

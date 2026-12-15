@@ -4085,5 +4085,9 @@
   "clear_selection": "Clear selection",
   "entries_chosen_one": "1 entry · :duration",
   "entries_shift_running_day": "A running timer can't move to another day",
-  "entries_shift_running_future": "A running timer can't start after now"
+  "entries_shift_running_future": "A running timer can't start after now",
+  "outbox_waiting_for_batch": "Waiting for the changes queued with it to go through",
+  "outbox_batch_row_failed": "Not sent: a change queued with it didn't go through. Retry that change first, or discard this one to keep the record as it is.",
+  "outbox_batch_row_discarded": "Not sent: a change queued with it was discarded. Retry to send it anyway, or discard this one to keep the record as it is.",
+  "outbox_held_behind_failed_batch": "Waiting for a change above it that didn't go through. Retry or discard that one first."
 }

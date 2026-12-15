@@ -68,22 +68,42 @@ const String kWaitingForReferencedRecordError =
 
 /// The `last_error` of a row the drain parked because rows queued before it in
 /// its batch have not landed yet — a duplicate expense's delete waiting for
-/// the receipts Move re-uploads to the other expense (`docs/sync.md` § A
-/// change queued in a batch waits for the batch's earlier rows).
+/// the receipts Move re-uploads to the other expense, or a task losing time
+/// moved offline waiting for the task gaining it (`docs/sync.md` § A change
+/// queued in a batch waits for the batch's earlier rows). Worded for any
+/// batch; the Outbox shows it translated (`outboxErrorText`).
 const String kWaitingForBatchError =
-    'Waiting for the files queued with it to upload';
+    'Waiting for the changes queued with it to go through';
 
 /// The `last_error` of a row of a batch the drain refused to send because a
 /// row queued before it in the batch failed.
 const String kBatchRowFailedError =
-    'Not sent: a file queued with it did not upload. Retry that file first, '
-    'or discard this change to keep the record as it is.';
+    "Not sent: a change queued with it didn't go through. Retry that change "
+    'first, or discard this one to keep the record as it is.';
 
 /// The `last_error` of a row of a batch refused because the user discarded a
 /// row queued before it in the batch. Retry sends it anyway.
 const String kBatchRowDiscardedError =
-    'Not sent: a file queued with it was discarded. Retry to send it anyway, '
-    'or discard this change to keep the record as it is.';
+    'Not sent: a change queued with it was discarded. Retry to send it '
+    'anyway, or discard this one to keep the record as it is.';
+
+/// The `last_error` of a save the drain parked behind a `dead` batch row of
+/// its record (`OutboxDao.hasEarlierActiveRowForEntity`): it waits for the
+/// user to retry or discard that change, which re-arms it.
+const String kHeldBehindFailedBatchError =
+    "Waiting for a change above it that didn't go through. Retry or discard "
+    'that one first.';
+
+/// The wording 5.1.46 stored for [kWaitingForBatchError],
+/// [kBatchRowFailedError] and [kBatchRowDiscardedError], still on rows
+/// queued before the update.
+const List<String> kLegacyBatchErrors = [
+  'Waiting for the files queued with it to upload',
+  'Not sent: a file queued with it did not upload. Retry that file first, '
+      'or discard this change to keep the record as it is.',
+  'Not sent: a file queued with it was discarded. Retry to send it anyway, '
+      'or discard this change to keep the record as it is.',
+];
 
 /// The `last_error` of a `create` the drain refused to send because its record
 /// already exists on the server: the server ignores `Idempotency-Key`, so
@@ -465,10 +485,12 @@ class SyncRepository {
   Future<int> pendingWaitingOnAnotherCount(String companyId) =>
       db.outboxDao.countPendingParkedWith(
         companyId: companyId,
-        errors: const [
+        errors: [
           kHeldBehindUnconfirmedError,
           kWaitingForReferencedRecordError,
           kWaitingForBatchError,
+          kHeldBehindFailedBatchError,
+          kLegacyBatchErrors.first,
         ],
       );
 
@@ -586,6 +608,11 @@ class SyncRepository {
   Future<bool> supersedeDeadSave(int id) async {
     final row = await db.outboxDao.byId(id);
     if (row == null || row.state != 'dead') return false;
+    // A batch change that died is not a failed save a later one fixes: it
+    // holds the record's later saves until the user retries or discards it
+    // (docs/sync.md § A change queued in a batch waits for the batch's
+    // earlier rows).
+    if (row.batchId != null) return false;
     final kind = MutationKind.tryParse(row.mutationKind);
     if (kind != MutationKind.create && kind != MutationKind.update) {
       return false;
@@ -662,6 +689,18 @@ class SyncRepository {
     heldError: kHeldBehindUnconfirmedError,
     now: _now().millisecondsSinceEpoch,
   );
+
+  /// Make the saves the drain parked behind dead batch [row] due now, once it
+  /// is retried or discarded ([kHeldBehindFailedBatchError]).
+  Future<void> rearmHeldBehindFailedBatch(OutboxRow row) =>
+      db.outboxDao.rearmHeldBehind(
+        companyId: row.companyId,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        afterId: row.id,
+        heldError: kHeldBehindFailedBatchError,
+        now: _now().millisecondsSinceEpoch,
+      );
 
   /// Discard one outbox row. If it's a never-synced offline `create`
   /// (`tmp_` id, no `id_remap` entry yet) the orphaned local Drift record
@@ -755,6 +794,11 @@ class SyncRepository {
     if (!await _discardTakesRecord(row)) {
       await db.outboxDao.deleteRow(id);
       if (await _reconcileDiscardedDirty(row)) refetch(row);
+      if (row.state == 'dead' && row.batchId != null) {
+        await rearmHeldBehindFailedBatch(row);
+        // What it held goes now — for the active company only, as below.
+        if (_isActive(row.companyId)) kickDrain(row.companyId);
+      }
       if (row.state == 'unconfirmed') {
         await _rearmHeldBehind(row);
         // What it held goes now, as after a Resend — for the active company
@@ -1418,6 +1462,11 @@ class SyncRepository {
         if (row.state == 'pending' &&
             row.nextAttemptAt > nowMs &&
             !(waitForPassword && row.lastStatusCode == 412) &&
+            // Held behind a batch change that didn't go through: nothing was
+            // sent or refused, it waits on the user's Retry or Discard of
+            // that one, which the Outbox says. Kept waiting, into "saving in
+            // background", rather than reported as this save's failure.
+            row.lastError != kHeldBehindFailedBatchError &&
             !await _waitsOnLandingParent(row)) {
           // **`row` may be history by now.** It was read by one query and its
           // parent by others, and a discard of the parent — one transaction
@@ -1655,6 +1704,9 @@ class SyncRepository {
   /// another change: that change's own wait, or the user, decides.
   Future<bool> _retriesByItself(OutboxRow row) async {
     if (row.lastStatusCode == 412 || row.lastStatusCode == 401) return false;
+    // Held behind a batch change that died: the user's Retry or Discard of
+    // that one re-arms it.
+    if (row.lastError == kHeldBehindFailedBatchError) return false;
     if (_unresolvedTempRefTokens(row).isNotEmpty) return false;
     final ahead = await db.outboxDao.unconfirmedRowAhead(
       companyId: row.companyId,
@@ -1674,7 +1726,9 @@ class SyncRepository {
   /// the next pass sends the waiting one.
   Future<bool> _batchRetriesByItself(OutboxRow row) async {
     final batchId = row.batchId;
-    if (batchId == null || row.lastError != kWaitingForBatchError) {
+    if (batchId == null ||
+        (row.lastError != kWaitingForBatchError &&
+            row.lastError != kLegacyBatchErrors.first)) {
       return true;
     }
     final soon =
@@ -1853,6 +1907,23 @@ class SyncRepository {
                 _now().millisecondsSinceEpoch +
                 const Duration(minutes: 1).inMilliseconds,
             error: kHeldBehindUnconfirmedError,
+          );
+        } else if (await db.outboxDao.deadBatchRowAhead(
+              companyId: companyId,
+              entityType: row.entityType,
+              entityId: row.entityId,
+              beforeId: row.id,
+            ) !=
+            null) {
+          // Held behind a batch change that died: it waits for the user to
+          // retry or discard that one, and says so in the Outbox.
+          await db.outboxDao.scheduleRetry(
+            id: row.id,
+            attempts: row.attempts,
+            nextAttemptAt:
+                _now().millisecondsSinceEpoch +
+                const Duration(minutes: 1).inMilliseconds,
+            error: kHeldBehindFailedBatchError,
           );
         }
         continue;

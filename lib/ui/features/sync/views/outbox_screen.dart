@@ -19,6 +19,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/detail/entity_destination.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
+import 'package:admin/ui/core/sync/outbox_error_text.dart';
 import 'package:admin/ui/core/sync/unconfirmed_change_actions.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
@@ -440,7 +441,7 @@ class _OutboxTile extends StatelessWidget {
                 Text(
                   isDeadTokenNotSent(row.lastError)
                       ? context.tr('not_sent_session_ended')
-                      : row.lastError!,
+                      : outboxErrorText(context, row.lastError)!,
                   style: TextStyle(color: tokens.overdue, fontSize: 12),
                 ),
               ],
