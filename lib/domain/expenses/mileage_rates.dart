@@ -381,3 +381,46 @@ List<MileageRatePreset> mileageRatePresetsFor(String? countryId) => [
   ...kMileageRatePresets.where((p) => p.countryId == countryId),
   ...kMileageRatePresets.where((p) => p.countryId != countryId),
 ];
+
+/// Who publishes [countryId]'s rates, as the authority names itself (never
+/// translated): what a preset is listed under. Empty for a country with none.
+String mileageRateAuthority(String countryId) => switch (countryId) {
+  '840' => 'IRS',
+  '826' => 'HMRC',
+  '124' => 'CRA',
+  '250' => 'Barème kilométrique',
+  _ => '',
+};
+
+/// The bands of [preset]'s scale, by distance: the presets that differ from it
+/// only in [MileageRatePreset.band] (HMRC's first 10,000 miles and over, the
+/// CRA's first 5,000 km and over), [preset] among them. A trip is charged at
+/// the band the user picks for it: the app never adds up a year's distance to
+/// move to the next band itself. Empty for a rate with no bands.
+List<MileageRatePreset> mileagePresetBands(MileageRatePreset preset) {
+  if (preset.band == null) return const [];
+  return [
+    for (final p in kMileageRatePresets)
+      if (p.band != null &&
+          p.countryId == preset.countryId &&
+          p.taxYear == preset.taxYear &&
+          p.vehicle == preset.vehicle &&
+          p.region == preset.region &&
+          p.fiscalHorsepower == preset.fiscalHorsepower)
+        p,
+  ]..sort((a, b) => a.band!.over.compareTo(b.band!.over));
+}
+
+/// The fiscal horsepower rows of [preset]'s scale (France), smallest first,
+/// [preset] among them. Empty for a rate that doesn't depend on it.
+List<MileageRatePreset> mileagePresetHorsepowers(MileageRatePreset preset) {
+  if (preset.fiscalHorsepower == null) return const [];
+  return [
+    for (final p in kMileageRatePresets)
+      if (p.fiscalHorsepower != null &&
+          p.countryId == preset.countryId &&
+          p.taxYear == preset.taxYear &&
+          p.vehicle == preset.vehicle)
+        p,
+  ]..sort((a, b) => a.fiscalHorsepower!.compareTo(b.fiscalHorsepower!));
+}

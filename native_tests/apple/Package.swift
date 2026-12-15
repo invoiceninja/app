@@ -5,7 +5,7 @@
 // macos/Runner, compiled here as they are there, so a test runs the shipping
 // code without building the Flutter app or opening a window:
 //
-//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer
+//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer, mileage distance
 //   tools/native_tests_apple.sh ios     # the same widget tests and the Live Activity, on a Simulator
 import PackageDescription
 
@@ -17,6 +17,7 @@ let package = Package(
   products: [
     .library(name: "HomeWidgets", targets: ["HomeWidgets"]),
     .library(name: "MenuBar", targets: ["MenuBar"]),
+    .library(name: "MileageDistance", targets: ["MileageDistance"]),
   ],
   targets: [
     // ios/HomeWidgets, every file. NATIVE_TESTS drops HomeWidgetsBundle's
@@ -27,7 +28,11 @@ let package = Package(
       swiftSettings: [.define("NATIVE_TESTS")]),
     // The menu bar timer's own files from macos/Runner (AppKit, no Flutter).
     .target(name: "MenuBar", path: "Sources/MenuBar"),
+    // The Foundation-only half of Get distance (ios/Runner/MileageDistanceCore.swift,
+    // which both Runners compile); the half that calls Apple Maps can't run here.
+    .target(name: "MileageDistance", path: "Sources/MileageDistance"),
     .testTarget(name: "HomeWidgetsTests", dependencies: ["HomeWidgets"]),
     .testTarget(name: "MenuBarTests", dependencies: ["MenuBar"]),
+    .testTarget(name: "MileageDistanceTests", dependencies: ["MileageDistance"]),
   ]
 )

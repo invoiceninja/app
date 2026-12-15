@@ -1,0 +1,143 @@
+# Mileage: vehicles, rates and distance by road
+
+Companion to CLAUDE.md § Forms (its Mileage rule). How the
+Mileage dialog on the expense form charges a trip: the user's vehicles and the rates they
+charge, where trips start, Trip to client, and Get distance, which asks Apple Maps for the
+distance by road on Apple devices only. The domain is `lib/domain/expenses/mileage.dart` and
+`mileage_rates.dart`; the dialog is `lib/ui/features/expenses/widgets/edit/mileage_dialog.dart`;
+the vehicles list (Expense Settings' Mileage card, and the dialog's Vehicles) is
+`lib/ui/features/expenses/widgets/mileage/mileage_vehicles_section.dart` over
+`MileageVehiclesController`; the channel is `lib/data/services/road_distance.dart` and
+`ios/Runner/MileageDistance.swift` + `MileageDistanceCore.swift`. Tests:
+`test/domain/expenses/mileage_test.dart`, `mileage_rates_test.dart`,
+`test/ui/features/expenses/widgets/mileage_dialog_test.dart`,
+`mileage_vehicles_section_test.dart`, `test/data/services/road_distance_test.dart`, and
+`native_tests/apple/Tests/MileageDistanceTests`.
+
+## Distance by road asks Apple Maps only on Apple devices, only on a tap, with no location permission, entitlement or key
+
+Get distance is offered where `ChannelRoadDistance.isAvailable` (iOS, iPadOS, macOS; never the
+web), and sends nothing until the user taps it with both From and To filled. Android, Windows,
+Linux and the web have no button: the distance is typed, as before.
+
+The native half geocodes the two address strings with `CLGeocoder.geocodeAddressString`
+(one request at a time, From then To, as Apple's guidance on rate limits asks), turns each
+placemark into an `MKMapItem`, and asks `MKDirections` for one automobile route; the answer is
+`routes.first.distance` in metres. What goes to Apple is the two addresses and nothing else;
+nothing goes to our server.
+
+Why none of this needs a permission, an entitlement or a key (checked against Apple's
+documentation on 2026-12-15):
+
+- **No location permission, no `NSLocation*` usage string.** Neither call reads where the
+  device is: forward geocoding turns a string into a place, and the route is between two
+  map items made from those places (never `MKMapItem.forCurrentLocation()`). Location
+  authorization guards location *data* from `CLLocationManager`; `CLGeocoder`'s and
+  `MKDirections`' documentation names no authorization requirement. The iOS Info.plist's one
+  `NSLocationWhenInUseUsageDescription` is Stripe Terminal's (in-person payments) and is
+  untouched by this.
+- **No Maps capability or entitlement.** Apple's "Configuring Maps support" says the Maps
+  capability is "only applicable to custom routing apps on iOS" (apps that *provide*
+  directions to Maps), and "you don't need to add the Maps capability to a macOS app to be
+  able to use the MapKit framework". The old macOS `com.apple.developer.maps` entitlement is
+  deprecated since 10.11: "Using Maps no longer requires an entitlement". No
+  `MKDirectionsApplicationSupportedModes` either; that key registers a routing app.
+- **No network entitlement to add.** The sandboxed macOS app already has
+  `com.apple.security.network.client` (both `Release.entitlements` and
+  `DebugProfile.entitlements`); iOS needs none.
+- **No API key.** MapKit and Core Location are Apple's own frameworks; Swift autolinks them
+  from `import`, so no project linking change either.
+
+`CLGeocoder` is deprecated in iOS / macOS 26 ("Use MapKit": `MKGeocodingRequest`), but the
+deployment targets are iOS 15 and macOS 12, so it compiles without a warning and keeps
+working; moving to `MKGeocodingRequest` when the targets reach 26 is a drop-in for the
+`place` step.
+
+## What Dart sends, what it gets back, and what each failure tells the user
+
+One channel, `invoice_ninja/mileage_distance`:
+
+- `distance {from, to, unit}` answers `{metres, distance}`: the route in metres, and in the
+  trip's unit (`km` / `mi`) to a tenth as text ("42.3"), so no binary fraction reaches Dart's
+  `Decimal`. `MileageDistanceCore.request` refuses blank or over-300-character addresses and an
+  unknown unit (`invalid`).
+- `cancel` stops the request in flight; a new `distance` replaces the one before. The dialog
+  also ignores a late answer (`_ask` counter), so a Cancel always wins even if Apple answers.
+- Errors come back as a `PlatformException` code that `MileageDistanceCore.failure` chose:
+  `offline` (no connection: a URL error anywhere in the underlying-error chain, or
+  `CLError.network`, which is also how Core Location reports its rate limit), `not_found` (no
+  placemark, `geocodeFoundNoResult` / `PartialResult`, MapKit's `placemarkNotFound` /
+  `directionsNotFound`), `cancelled`, and `failed` for anything else (MapKit's throttling
+  among them). The dialog shows each as its own line under the field and leaves the distance
+  for typing; cancelled shows nothing.
+
+A distance from Apple Maps is kept in metres too, so switching to a vehicle that counts in
+the other unit converts it (`metresIn`, the same sum as the Swift side) instead of keeping a
+number in the wrong unit. Typing over it, or changing From or To, drops the "By road, from
+Apple Maps" line.
+
+The Swift that needs no framework (`MileageDistanceCore.swift`, Foundation only) is compiled
+by `native_tests/apple` through a symlink, as `docs/native-tests.md` describes, and
+`MileageDistanceCoreTests` pins the error constants against the real `CLError` / `MKError`
+values. The half that calls Apple (`MileageDistance.swift`) is shared by both Runners: the
+macOS project compiles it from `ios/Runner`, as it does `HomeWidgetsBridge.swift`.
+
+## A vehicle sets the trip's unit, rate and start; each vehicle is its own settings path
+
+The vehicles live in `company_user.settings.flutter_mileage.vehicles`, an object keyed by
+vehicle id, the user's own for the company (`docs/user-settings-storage.md`). Every change is
+one patch through `MileageVehiclesController`: a saved vehicle is
+`MileageDefaults.vehiclePatch` (only its own path), a removal `removeVehiclePatch`, the
+default `defaultVehiclePatch`, where trips start `startAddressPatch`. So editing one vehicle
+never drops another, even one just added on another device. The settings card saves as each
+change is made: these are not company fields, so the page's Save is not theirs.
+
+The trip charges the vehicle's preset (or its own rate) in the preset's unit. A rate picked
+or typed in the dialog is saved with the vehicle on Apply (the "Saved with Ford Transit when
+you apply" line says so first); a trip that charged the vehicle as stored writes nothing to
+it. The rate and unit last used (`flutter_mileage.rate` / `unit`) are still written on every
+Apply, for builds from before vehicles.
+
+## The rate last used becomes the first vehicle, under a fixed id
+
+A store from before vehicles holds only `rate` and `unit`. `withRememberedVehicle` shows them
+as one vehicle ("My vehicle") under the fixed id `remembered`, so every device that shows it
+shows the same one and saving it on one is the vehicle the others read. It is stored only
+when saved or used. Removing it (or the last vehicle) also clears `rate` and `unit`, or it
+would come straight back.
+
+## A tiered rate is picked by band for each trip; the app never adds up the year
+
+HMRC (55p for the first 10,000 business miles, then 25p) and the CRA (first 5,000 km, then
+less) charge by how far the year has gone. The app does not track a vehicle's yearly total
+to move bands itself: the user's distance can come from trips the app never saw, other
+devices and years. Instead the band is a choice on the trip (a segmented control under the
+rate when the preset has bands, `mileagePresetBands`), and the vehicle keeps the last band
+picked. France's barème is per fiscal horsepower (`mileagePresetHorsepowers`), a property of
+the vehicle, chosen in its editor; a trip is charged at the first band's coefficient, as
+`MileageRatePreset.rate` documents.
+
+## Where a trip starts, and Trip to client
+
+From starts as the vehicle's own start address, else the one in Expense Settings ("Trips
+start from"), else the company's address on one line; the line under the field names which.
+Typing in From keeps it from following a vehicle switch.
+
+Trip to client fills To with the expense's client's shipping address, else its billing
+address. With no client on the expense it opens a client picker (searching the server too,
+`ClientPickerField`); the picked client fills To and becomes the expense's client on Apply
+(`MileageResult.clientId`, set only while the expense still has none). A client with no
+address fills nothing but is still set.
+
+## Deviations from the approved mockups
+
+- Field actions (Vehicles, Trip to client, Get distance) sit at the end of the line under
+  their field, next to the source note, not on the label line: the app's labels are drawn by
+  `LabeledField`, whose `trailing` takes only an icon button, and under Compact density there
+  is no label line at all.
+- "Trips start from" is a radio pair (company address / another address) with a field for
+  the other, not a dropdown: two choices are a radio group (CLAUDE.md § Forms).
+- Trip to client on an expense with no client opens a small dialog holding the app's client
+  picker rather than a popover menu, so it searches the server and works the same on touch.
+- The rate presets of other countries are submenus of the picker (`SubmenuButton`), as the
+  mockup's chevrons suggest, without the one-line summary under each country.

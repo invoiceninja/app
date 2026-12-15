@@ -313,7 +313,17 @@ void main() {
         final read = MileageDefaults.fromSettings(settings);
         expect(read.vehicles, isEmpty);
         expect(read.defaultVehicleId, isNull);
-        expect(read.rate, _d('0.3'));
+        expect(
+          read.rate,
+          isNull,
+          reason: 'the last one gone, or it comes back as the remembered one',
+        );
+        expect(
+          read
+              .withRememberedVehicle(name: 'Car', unit: MileageUnit.km)
+              .vehicles,
+          isEmpty,
+        );
         // Removing another vehicle leaves the default.
         expect(before.removeVehiclePatch(carId).keys, ['$key.vehicles.$carId']);
       });
@@ -401,6 +411,163 @@ void main() {
       expect(own.effectiveRate, _d('0.5'));
       expect(own.effectiveUnit, MileageUnit.km);
       expect(own.toJson(), {'name': 'Car', 'unit': 'km', 'rate': '0.5'});
+    });
+  });
+
+  group('where trips start', () {
+    const key = MileageDefaults.settingsKey;
+    const carId = '1b9d6bcd-bbfd-4b2d-9b5d-ab8dfbbd4bed';
+
+    test("a vehicle's own start wins over everyone's, then the company", () {
+      final defaults = MileageDefaults.fromSettings({
+        key: {
+          'start_address': ' 12 Elm St, Springfield ',
+          'vehicles': {
+            carId: {
+              'name': 'Car',
+              'unit': 'km',
+              'rate': '0.3',
+              'start_address': '1 Home Rd',
+            },
+            'van': {'name': 'Van', 'unit': 'km', 'rate': '0.3'},
+          },
+        },
+      });
+      expect(defaults.startAddress, '12 Elm St, Springfield');
+      expect(defaults.startFor(defaults.vehicleById(carId)), '1 Home Rd');
+      expect(
+        defaults.startFor(defaults.vehicleById('van')),
+        '12 Elm St, Springfield',
+      );
+      expect(const MileageDefaults().startFor(null), isNull);
+    });
+
+    test('blank, junk and overlong starts', () {
+      for (final junk in <Object?>['', '   ', 7, true, const <Object?>[]]) {
+        expect(
+          MileageDefaults.fromSettings({
+            key: {'start_address': junk},
+          }).startAddress,
+          isNull,
+        );
+      }
+      final long = MileageVehicle.cappedAddress('🏠' * 400)!;
+      expect(long.runes, hasLength(MileageVehicle.maxAddressLength));
+    });
+
+    test('a start round-trips with its vehicle and survives edits', () {
+      final car = MileageVehicle.create(
+        name: 'Car',
+        unit: MileageUnit.km,
+        rate: _d('0.3'),
+        startAddress: '1 Home Rd',
+      );
+      final edited = car
+          .withPreset(mileageRatePresetById('ca_cra_2026_first'))
+          .withRate(_d('0.4'))
+          .renamed('Auto');
+      expect(edited.startAddress, '1 Home Rd');
+      expect(edited.toJson()['start_address'], '1 Home Rd');
+      final read = MileageDefaults.fromSettings(
+        applySettingsPatch({}, MileageDefaults.vehiclePatch(edited)),
+      );
+      expect(read.vehicleById(car.id), edited);
+      expect(edited.withStartAddress('  ').startAddress, isNull);
+      expect(
+        edited.withStartAddress(null).toJson(),
+        isNot(contains('start_address')),
+      );
+    });
+
+    test("everyone's start is its own path", () {
+      expect(MileageDefaults.startAddressPatch(' 12 Elm St '), {
+        '$key.start_address': '12 Elm St',
+      });
+      expect(MileageDefaults.startAddressPatch(''), {
+        '$key.start_address': null,
+      });
+    });
+  });
+
+  group('the remembered rate as the first vehicle', () {
+    const key = MileageDefaults.settingsKey;
+
+    test('a rate with no vehicles becomes one, with a fixed id', () {
+      final old = MileageDefaults.fromSettings({
+        key: {'rate': '0.3', 'unit': 'mi'},
+      });
+      final shown = old.withRememberedVehicle(
+        name: 'Car',
+        unit: MileageUnit.km,
+      );
+      final v = shown.vehicles.single;
+      expect(v.id, MileageDefaults.rememberedVehicleId);
+      expect(v.name, 'Car');
+      expect(v.unit, MileageUnit.mile, reason: 'the unit stored with the rate');
+      expect(v.effectiveRate, _d('0.3'));
+      expect(shown.defaultVehicle, v);
+      // Stored once saved, as any vehicle.
+      final read = MileageDefaults.fromSettings(
+        applySettingsPatch({
+          key: {'rate': '0.3', 'unit': 'mi'},
+        }, MileageDefaults.vehiclePatch(v)),
+      );
+      expect(read.vehicles.single, v);
+    });
+
+    test('a rate stored without a unit takes the one given', () {
+      final v =
+          MileageDefaults.fromSettings({
+                key: {'rate': '0.3'},
+              })
+              .withRememberedVehicle(name: 'Car', unit: MileageUnit.km)
+              .vehicles
+              .single;
+      expect(v.unit, MileageUnit.km);
+    });
+
+    test('nothing to remember, or vehicles already: unchanged', () {
+      const none = MileageDefaults();
+      expect(
+        none.withRememberedVehicle(name: 'Car', unit: MileageUnit.km),
+        same(none),
+      );
+      final withVehicles = MileageDefaults.fromSettings({
+        key: {
+          'rate': '0.3',
+          'vehicles': {
+            'van': {'name': 'Van', 'unit': 'km', 'rate': '0.4'},
+          },
+        },
+      });
+      expect(
+        withVehicles
+            .withRememberedVehicle(name: 'Car', unit: MileageUnit.km)
+            .vehicles
+            .single
+            .id,
+        'van',
+      );
+    });
+
+    test('removing it forgets the rate, so it stays gone', () {
+      final settings = {
+        key: {'rate': '0.3', 'unit': 'km'},
+      };
+      final shown = MileageDefaults.fromSettings(
+        settings,
+      ).withRememberedVehicle(name: 'Car', unit: MileageUnit.km);
+      final after = MileageDefaults.fromSettings(
+        applySettingsPatch(
+          settings,
+          shown.removeVehiclePatch(MileageDefaults.rememberedVehicleId),
+        ),
+      );
+      expect(after.rate, isNull);
+      expect(
+        after.withRememberedVehicle(name: 'Car', unit: MileageUnit.km).vehicles,
+        isEmpty,
+      );
     });
   });
 }

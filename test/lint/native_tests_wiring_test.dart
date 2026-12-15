@@ -61,6 +61,21 @@ void main() {
     }
   });
 
+  test(
+    'the Foundation-only half of Get distance is compiled by the package',
+    () {
+      final linked = links('$apple/MileageDistance');
+      expect(linked, {
+        'MileageDistanceCore.swift':
+            '../../../../ios/Runner/MileageDistanceCore.swift',
+      });
+      expect(
+        File('$apple/MileageDistance/MileageDistanceCore.swift').existsSync(),
+        isTrue,
+      );
+    },
+  );
+
   test('CI runs every native suite', () {
     final ci = File('.github/workflows/ci.yaml').readAsStringSync();
     String job(String name) {

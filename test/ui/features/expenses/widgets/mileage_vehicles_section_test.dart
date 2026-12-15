@@ -1,0 +1,290 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/theme.dart';
+import 'package:admin/data/models/value/company_format_settings.dart';
+import 'package:admin/domain/expenses/mileage.dart';
+import 'package:admin/ui/features/expenses/view_models/mileage_vehicles_controller.dart';
+import 'package:admin/ui/features/expenses/widgets/mileage/mileage_vehicles_section.dart';
+import 'package:admin/utils/formatting.dart';
+
+import '../../../../_localization_helper.dart';
+
+Formatter _formatter({String country = '840'}) => Formatter(
+  settings: CompanyFormatSettings(
+    currencyId: '1',
+    countryId: country,
+    dateFormatId: '1',
+    useCommaAsDecimalPlace: false,
+    showCurrencyCode: false,
+    enableMilitaryTime: false,
+    locale: 'en',
+  ),
+  currencies: const {},
+  countries: const {},
+  dateFormats: const {},
+);
+
+const _key = MileageDefaults.settingsKey;
+const _car = 'car-1';
+const _van = 'van-1';
+
+Map<String, dynamic> _stored() => {
+  _key: {
+    'rate': '0.6',
+    'unit': 'mi',
+    'default_vehicle_id': _van,
+    'vehicles': {
+      _car: {'name': 'Prius', 'unit': 'mi', 'rate': '0.6'},
+      _van: {
+        'name': 'Transit',
+        'unit': 'mi',
+        'preset_id': 'us_irs_2026',
+        'rate': '0.725',
+      },
+    },
+  },
+};
+
+void main() {
+  late List<Map<String, Object?>> patches;
+  late MileageVehiclesController controller;
+
+  Future<void> pump(
+    WidgetTester tester, {
+    Map<String, dynamic>? settings,
+    String country = '840',
+    Size size = const Size(1000, 1000),
+    double textScale = 1,
+  }) async {
+    patches = [];
+    controller = MileageVehiclesController(
+      settings: settings ?? _stored(),
+      rememberedName: 'My vehicle',
+      fallbackUnit: MileageUnit.forCountry(country),
+      write: (patch) async {
+        patches.add(patch);
+        return true;
+      },
+    );
+    addTearDown(controller.dispose);
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: MileageVehiclesSection(
+              controller: controller,
+              formatter: _formatter(country: country),
+              companyAddress: '200 Pine St, San Francisco',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+  }
+
+  Finder field(String key) => find.descendant(
+    of: find.byKey(ValueKey(key)),
+    matching: find.byType(EditableText),
+  );
+
+  Future<void> menu(WidgetTester tester, String id, String item) async {
+    await tester.tap(find.byKey(ValueKey('mileage-vehicle-menu-$id')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text(item).last);
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('lists the vehicles, the default marked, what each charges', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(find.text('Prius'), findsOneWidget);
+    expect(find.text('Transit'), findsOneWidget);
+    expect(find.text('Default'), findsOneWidget);
+    expect(
+      find.text('Miles · IRS 2026 · Standard rate, 0.725 / mi'),
+      findsOneWidget,
+    );
+    expect(find.text('Miles · Custom, 0.60 / mi'), findsOneWidget);
+    expect(
+      find.text('Company Address · 200 Pine St, San Francisco'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the remembered rate shows as the first vehicle', (tester) async {
+    await pump(
+      tester,
+      settings: {
+        _key: {'rate': '0.3', 'unit': 'km'},
+      },
+    );
+    expect(find.text('My vehicle'), findsOneWidget);
+    expect(find.text('Default'), findsOneWidget);
+    await menu(tester, MileageDefaults.rememberedVehicleId, 'Remove');
+    expect(patches.single, {
+      '$_key.vehicles.${MileageDefaults.rememberedVehicleId}': null,
+      '$_key.rate': null,
+      '$_key.unit': null,
+    });
+    expect(find.text('My vehicle'), findsNothing, reason: 'and stays gone');
+  });
+
+  testWidgets("adding one writes it alone, on the country's rate", (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('mileage-add-vehicle')));
+    await tester.pumpAndSettle();
+    expect(find.text('Add vehicle'), findsWidgets);
+    expect(find.text('IRS 2026 · Standard rate'), findsOneWidget);
+    await tester.enterText(field('vehicle-name'), 'Bolt');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final patch = patches.single;
+    expect(patch, hasLength(1), reason: 'no other vehicle, no default');
+    final MapEntry(:key, :value) = patch.entries.single;
+    expect(key, startsWith('$_key.vehicles.'));
+    expect(value, {
+      'name': 'Bolt',
+      'unit': 'mi',
+      'preset_id': 'us_irs_2026',
+      'rate': '0.725',
+    });
+    expect(find.text('Bolt'), findsOneWidget);
+  });
+
+  testWidgets('a custom rate, its own start, and the default', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('mileage-add-vehicle')));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('vehicle-name'), 'Bike');
+    await tester.tap(find.byKey(const ValueKey('mileage-rate-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mileage-preset-custom')));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('vehicle-rate'), '0.2');
+    await tester.tap(find.text('Another address').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(field('vehicle-start'), '12 Elm St');
+    await tester.tap(find.byKey(const ValueKey('vehicle-default')));
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    final patch = patches.single;
+    final id = patch.keys
+        .firstWhere((k) => k.startsWith('$_key.vehicles.'))
+        .split('.')
+        .last;
+    expect(patch, {
+      '$_key.vehicles.$id': {
+        'name': 'Bike',
+        'unit': 'mi',
+        'rate': '0.2',
+        'start_address': '12 Elm St',
+      },
+      '$_key.default_vehicle_id': id,
+    });
+  });
+
+  testWidgets('editing one writes only that one', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('mileage-vehicle-$_car')));
+    await tester.pumpAndSettle();
+    expect(find.text('Edit vehicle'), findsOneWidget);
+    await tester.enterText(field('vehicle-name'), 'Prius Prime');
+    await tester.enterText(field('vehicle-rate'), '0.65');
+    await tester.pump();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(patches.single, {
+      '$_key.vehicles.$_car': {
+        'name': 'Prius Prime',
+        'unit': 'mi',
+        'rate': '0.65',
+      },
+    });
+  });
+
+  testWidgets("France's scale asks for the fiscal horsepower", (tester) async {
+    await pump(
+      tester,
+      country: '250',
+      settings: {
+        _key: {
+          'vehicles': {
+            _car: {
+              'name': 'Peugeot 308',
+              'unit': 'km',
+              'preset_id': 'fr_bareme_2025_5cv',
+            },
+          },
+        },
+      },
+    );
+    await tester.tap(find.byKey(const ValueKey('mileage-vehicle-$_car')));
+    await tester.pumpAndSettle();
+    expect(find.text('Fiscal horsepower'), findsWidgets);
+    expect(find.text('5 CV'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('vehicle-horsepower')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('7 CV or more').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    expect(
+      (patches.single['$_key.vehicles.$_car'] as Map)['preset_id'],
+      'fr_bareme_2025_7cv',
+    );
+  });
+
+  testWidgets('make default and remove, from the row menu', (tester) async {
+    await pump(tester);
+    await menu(tester, _car, 'Make default');
+    expect(patches.last, {'$_key.default_vehicle_id': _car});
+    await menu(tester, _car, 'Remove');
+    expect(patches.last, {
+      '$_key.vehicles.$_car': null,
+      '$_key.default_vehicle_id': null,
+    });
+    expect(find.text('Prius'), findsNothing);
+    expect(find.text('Transit'), findsOneWidget);
+  });
+
+  testWidgets('where trips start: another address, then the company again', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.tap(find.text('Another address'));
+    await tester.pumpAndSettle();
+    await tester.enterText(field('mileage-start-address'), '12 Elm St');
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(patches, isEmpty, reason: 'written once typing pauses');
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(patches.single, {'$_key.start_address': '12 Elm St'});
+    await tester.tap(find.text('Company Address · 200 Pine St, San Francisco'));
+    await tester.pumpAndSettle();
+    expect(patches.last, {'$_key.start_address': null});
+    expect(find.byKey(const ValueKey('mileage-start-address')), findsNothing);
+  });
+
+  testWidgets('fits a phone at a large text scale', (tester) async {
+    await pump(tester, size: const Size(360, 800), textScale: 2);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const ValueKey('mileage-add-vehicle')));
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+  });
+}

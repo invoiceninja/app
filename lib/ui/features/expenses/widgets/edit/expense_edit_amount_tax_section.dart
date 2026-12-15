@@ -27,9 +27,15 @@ class ExpenseEditAmountTaxSection extends StatelessWidget {
       context,
       companyId: vm.companyId,
       currencyId: vm.draft.currencyId,
+      clientId: vm.draft.clientId,
     );
     if (result == null || vm.isDisposed || vm.isSaving) return;
     vm.applyMileage(amount: result.amount, note: result.note);
+    // Trip to client on an expense with no client: the trip is theirs.
+    final clientId = result.clientId;
+    if (clientId != null && vm.draft.clientId.isEmpty) {
+      vm.setClientId(clientId);
+    }
   }
 
   @override

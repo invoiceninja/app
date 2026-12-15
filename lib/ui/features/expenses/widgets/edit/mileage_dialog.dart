@@ -7,57 +7,191 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/client.dart';
+import 'package:admin/data/models/domain/company_settings.dart';
+import 'package:admin/data/services/road_distance.dart';
 import 'package:admin/domain/expenses/mileage.dart';
+import 'package:admin/domain/expenses/mileage_rates.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/edit/entity_edit_field.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/widgets/client_picker_field.dart';
 import 'package:admin/ui/core/widgets/field_action_button.dart';
+import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
+import 'package:admin/ui/features/expenses/view_models/mileage_vehicles_controller.dart';
+import 'package:admin/ui/features/expenses/widgets/mileage/mileage_rate_picker.dart';
+import 'package:admin/ui/features/expenses/widgets/mileage/mileage_vehicles_section.dart';
 import 'package:admin/utils/formatting.dart';
 
-/// What the dialog works out: the expense's amount, and the line of its notes
-/// that says how.
-typedef MileageResult = ({Decimal amount, String note});
+/// What the dialog works out: the expense's amount, the line of its notes
+/// that says how, and the client a Trip to client picked for an expense that
+/// had none (null otherwise).
+typedef MileageResult = ({Decimal amount, String note, String? clientId});
 
-/// Asks for a trip and returns what it costs, or null when cancelled. The rate
-/// and unit used are remembered for the next one ([MileageDefaults]).
+/// Picks a client for Trip to client, or null when the user backed out.
+typedef MileageClientPicker = Future<Client?> Function(BuildContext context);
+
+/// [address] on one line, or empty when it has nothing.
+String mileageAddressLine(Formatter formatter, Address address) =>
+    formatter.address(address, delimiter: ', ').trim();
+
+/// The company's address on one line: where trips start when nothing else
+/// says. Empty when it has none.
+String mileageCompanyAddress(Formatter formatter, CompanySettings? settings) {
+  if (settings == null) return '';
+  return mileageAddressLine(
+    formatter,
+    Address(
+      address1: settings.address1 ?? '',
+      address2: settings.address2 ?? '',
+      city: settings.city ?? '',
+      state: settings.state ?? '',
+      postalCode: settings.postalCode ?? '',
+      countryId: settings.countryId ?? '',
+    ),
+  );
+}
+
+/// Where a trip to [client] goes: its shipping address, else its billing
+/// address; empty when it has neither.
+String mileageClientAddress(Formatter formatter, Client client) {
+  final shipping = mileageAddressLine(
+    formatter,
+    Address(
+      address1: client.shippingAddress1,
+      address2: client.shippingAddress2,
+      city: client.shippingCity,
+      state: client.shippingState,
+      postalCode: client.shippingPostalCode,
+      countryId: client.shippingCountryId,
+    ),
+  );
+  if (client.shippingAddress1.trim().isNotEmpty ||
+      client.shippingCity.trim().isNotEmpty) {
+    return shipping;
+  }
+  if (client.address1.trim().isEmpty && client.city.trim().isEmpty) return '';
+  return mileageAddressLine(
+    formatter,
+    Address(
+      address1: client.address1,
+      address2: client.address2,
+      city: client.city,
+      state: client.state,
+      postalCode: client.postalCode,
+      countryId: client.countryId,
+    ),
+  );
+}
+
+/// Asks for a trip and returns what it costs, or null when cancelled. The
+/// vehicle charged, its rate and the rate last used are saved for the next
+/// one ([MileageVehiclesController]).
 Future<MileageResult?> showMileageDialog(
   BuildContext context, {
   required String companyId,
   required String currencyId,
+  String clientId = '',
 }) async {
   final services = context.read<Services>();
   final formatter = await services.formatterFor(companyId);
-  MileageDefaults defaults;
+  Map<String, dynamic>? settings;
   try {
-    defaults = MileageDefaults.fromSettings(
-      await services.userSettings.getSettings(companyId),
-    );
-  } catch (_) {
-    defaults = const MileageDefaults();
+    settings = await services.userSettings.getSettings(companyId);
+  } catch (_) {}
+  var companyAddress = '';
+  try {
+    final company = await services.company.get(companyId);
+    companyAddress = mileageCompanyAddress(formatter, company?.settings);
+  } catch (_) {}
+  Client? client;
+  if (clientId.isNotEmpty) {
+    try {
+      client = await services.clients
+          .watch(companyId: companyId, id: clientId)
+          .first
+          .timeout(const Duration(seconds: 2));
+    } catch (_) {}
   }
   if (!context.mounted) return null;
-  final answer = await showDialog<(MileageResult, MileageDefaults)>(
-    context: context,
-    anchorPoint: foldAnchorPoint(context),
-    builder: (_) => MileageDialog(
-      formatter: formatter,
-      currencyId: currencyId,
-      defaults: defaults,
-    ),
+  final controller = MileageVehiclesController(
+    settings: settings,
+    rememberedName: context.tr('my_vehicle'),
+    fallbackUnit: MileageUnit.forCountry(formatter.settings.countryId),
+    write: (patch) =>
+        services.userSettings.patchSettings(companyId: companyId, patch: patch),
+    updates: services.userSettings.watchSettings(companyId),
   );
-  if (answer == null) return null;
-  final (result, used) = answer;
-  // A convenience: a rate that can't be kept is typed again next time.
-  unawaited(
-    services.userSettings
-        .patchSettings(companyId: companyId, patch: used.toPatch())
-        .catchError((Object _) => false),
-  );
-  return result;
+  try {
+    return await showDialog<MileageResult>(
+      context: context,
+      anchorPoint: foldAnchorPoint(context),
+      builder: (_) => MileageDialog(
+        formatter: formatter,
+        currencyId: currencyId,
+        controller: controller,
+        companyAddress: companyAddress,
+        client: client,
+        pickClient: (context) =>
+            showMileageClientPicker(context, companyId: companyId),
+        roadDistance: ChannelRoadDistance(),
+      ),
+    );
+  } finally {
+    controller.dispose();
+  }
 }
+
+/// Trip to client on an expense with no client: pick one, searching the
+/// server too. Its address fills To and it becomes the expense's client.
+Future<Client?> showMileageClientPicker(
+  BuildContext context, {
+  required String companyId,
+}) => showDialog<Client>(
+  context: context,
+  anchorPoint: foldAnchorPoint(context),
+  builder: (context) => AlertDialog(
+    title: Text(context.tr('trip_to_client')),
+    content: SizedBox(
+      width: 400,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClientPickerField(
+            companyId: companyId,
+            selectedClientId: '',
+            autofocus: true,
+            onSelected: (client) {
+              if (client != null) Navigator.of(context).pop(client);
+            },
+          ),
+          const SizedBox(height: InSpacing.sm),
+          Text(
+            context.tr('trip_to_client_help'),
+            style: TextStyle(fontSize: 12.5, color: context.inTheme.ink3),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+        onPressed: () => Navigator.of(context).pop(),
+        child: Text(context.tr('cancel')),
+      ),
+    ],
+  ),
+);
+
+enum _FromSource { company, everyone, vehicle, typed }
+
+enum _Getting { idle, asking }
 
 /// Public so a test can pump it without `Services`.
 class MileageDialog extends StatefulWidget {
@@ -65,37 +199,167 @@ class MileageDialog extends StatefulWidget {
     super.key,
     required this.formatter,
     required this.currencyId,
-    this.defaults = const MileageDefaults(),
+    required this.controller,
+    this.companyAddress = '',
+    this.client,
+    this.pickClient,
+    this.roadDistance,
   });
 
   final Formatter formatter;
 
   /// The expense's currency — the one the rate is taken to be in.
   final String currencyId;
-  final MileageDefaults defaults;
+
+  /// The user's vehicles; a trip's rate is saved through it.
+  final MileageVehiclesController controller;
+
+  /// On one line: where trips start when nothing else says.
+  final String companyAddress;
+
+  /// The expense's client, whose address Trip to client fills To with.
+  final Client? client;
+
+  /// For Trip to client on an expense with no client.
+  final MileageClientPicker? pickClient;
+
+  /// Get distance, where the platform has it ([RoadDistance.isAvailable]).
+  final RoadDistance? roadDistance;
 
   @override
   State<MileageDialog> createState() => _MileageDialogState();
 }
 
 class _MileageDialogState extends State<MileageDialog> {
-  late MileageUnit _unit =
-      widget.defaults.unit ??
-      MileageUnit.forCountry(widget.formatter.settings.countryId);
-  late Decimal? _rate = widget.defaults.rate;
+  MileageVehiclesController get _c => widget.controller;
+
+  String? _vehicleId;
+
+  /// The vehicle as it was when picked: a change to it (in Vehicles) is
+  /// taken up, an unrelated save is not.
+  MileageVehicle? _picked;
+  late MileageUnit _unit;
+  Decimal? _rate;
+  MileageRatePreset? _preset;
+
   bool _odometer = false;
   bool _roundTrip = false;
   Decimal? _oneWay;
   Decimal? _start;
   Decimal? _end;
+
   String _from = '';
+  _FromSource? _fromSource;
   String _to = '';
+
+  /// Whose address To holds, while it holds it unchanged.
+  String? _toClient;
+  Client? _client;
+
+  /// The client a Trip to client picked; set on the expense on Apply.
+  String? _pickedClientId;
+
+  _Getting _getting = _Getting.idle;
+  int _ask = 0;
+  RoadDistanceAnswer? _road;
+  RoadDistanceFailure? _failure;
+
+  @override
+  void initState() {
+    super.initState();
+    _client = widget.client;
+    _pick(_c.defaultVehicle);
+    _c.addListener(_vehiclesChanged);
+  }
+
+  @override
+  void dispose() {
+    _c.removeListener(_vehiclesChanged);
+    if (_getting == _Getting.asking) unawaited(widget.roadDistance?.cancel());
+    super.dispose();
+  }
+
+  MileageVehicle? get _vehicle => _c.defaults.vehicleById(_vehicleId);
+
+  /// Charges the trip as [vehicle] does, from where its trips start.
+  void _pick(MileageVehicle? vehicle) {
+    _vehicleId = vehicle?.id;
+    _picked = vehicle;
+    if (vehicle == null) {
+      _unit =
+          _c.defaults.unit ??
+          MileageUnit.forCountry(widget.formatter.settings.countryId);
+      _rate = _c.defaults.rate;
+      _preset = null;
+    } else {
+      _unit = vehicle.effectiveUnit;
+      _rate = vehicle.effectiveRate;
+      _preset = vehicle.preset;
+    }
+    _unitChanged();
+    if (_fromSource != _FromSource.typed) {
+      final own = vehicle?.startAddress;
+      final everyone = _c.defaults.startAddress;
+      if (own != null) {
+        _from = own;
+        _fromSource = _FromSource.vehicle;
+      } else if (everyone != null) {
+        _from = everyone;
+        _fromSource = _FromSource.everyone;
+      } else {
+        _from = widget.companyAddress;
+        _fromSource = widget.companyAddress.isEmpty
+            ? null
+            : _FromSource.company;
+      }
+    }
+  }
+
+  void _vehiclesChanged() {
+    if (!mounted) return;
+    setState(() {
+      final now = _vehicle;
+      if (now == null) {
+        // Its vehicle removed (or the first one added): the default. A trip
+        // with no vehicle keeps what the user typed while there is none.
+        final next = _c.defaultVehicle;
+        if (next != null || _vehicleId != null) _pick(next);
+      } else if (now != _picked) {
+        _pick(now);
+      }
+    });
+  }
+
+  /// A distance from Apple Maps follows the unit: it came back in metres.
+  void _unitChanged() {
+    final road = _road;
+    if (road != null) _oneWay = road.distanceIn(_unit);
+  }
+
+  void _usePreset(MileageRatePreset? preset) {
+    setState(() {
+      if (preset == null) {
+        _preset = null;
+        return;
+      }
+      _preset = preset;
+      _rate = preset.rate;
+      if (_unit != preset.unit) {
+        _unit = preset.unit;
+        _unitChanged();
+      }
+    });
+  }
 
   bool get _comma => widget.formatter.settings.useCommaAsDecimalPlace;
 
   Decimal? _parse(String text) => text.trim().isEmpty
       ? null
       : parseDecimal(text, useCommaAsDecimalPlace: _comma);
+
+  String _inputText(Decimal? value) => value == null
+      ? ''
+      : decimalInputText(value).replaceAll('.', _comma ? ',' : '.');
 
   Decimal? get _distance => mileageDistance(
     odometer: _odometer,
@@ -111,6 +375,8 @@ class _MileageDialogState extends State<MileageDialog> {
     precision: widget.formatter.precisionFor(currencyId: widget.currencyId),
   );
 
+  bool get _canApply => _amount != null && _getting == _Getting.idle;
+
   /// [value] as money, or as a plain amount while the currencies are loading,
   /// when the formatter has none to write it in.
   String _money(Decimal value) {
@@ -121,28 +387,113 @@ class _MileageDialogState extends State<MileageDialog> {
 
   String _number(Decimal value) => widget.formatter.decimal(value.toDouble());
 
+  /// The vehicle as this trip charged it: unchanged unless its rate was.
+  MileageVehicle? _charged(Decimal rate) {
+    final vehicle = _vehicle;
+    if (vehicle == null) return null;
+    final preset = _preset;
+    if (preset?.id == vehicle.preset?.id &&
+        rate == vehicle.effectiveRate &&
+        _unit == vehicle.effectiveUnit) {
+      return vehicle;
+    }
+    return preset != null
+        ? vehicle.withPreset(preset)
+        : vehicle.withRate(rate, unit: _unit);
+  }
+
   void _submit() {
     final amount = _amount;
     final distance = _distance;
     final rate = _rate;
-    if (amount == null || distance == null || rate == null) return;
-    Navigator.of(context).pop((
-      (
-        amount: amount,
-        note: mileageNote(
-          from: _from,
-          to: _to,
-          distance: _number(distance),
-          unit: _unit,
-          rate: _number(rate),
-          roundTripLabel: _roundTrip && !_odometer
-              ? context.tr('round_trip').toLowerCase()
-              : null,
-        ),
+    if (!_canApply || amount == null || distance == null || rate == null) {
+      return;
+    }
+    unawaited(
+      _c.saveTrip(
+        used: MileageDefaults(rate: rate, unit: _unit),
+        vehicle: _charged(rate),
       ),
-      MileageDefaults(rate: rate, unit: _unit),
+    );
+    Navigator.of(context).pop<MileageResult>((
+      amount: amount,
+      note: mileageNote(
+        from: _from,
+        to: _to,
+        distance: _number(distance),
+        unit: _unit,
+        rate: _number(rate),
+        roundTripLabel: _roundTrip && !_odometer
+            ? context.tr('round_trip').toLowerCase()
+            : null,
+      ),
+      clientId: _pickedClientId,
     ));
   }
+
+  Future<void> _getDistance() async {
+    final road = widget.roadDistance;
+    if (road == null) return;
+    final ask = ++_ask;
+    final unit = _unit;
+    setState(() {
+      _getting = _Getting.asking;
+      _failure = null;
+    });
+    try {
+      final answer = await road.distance(
+        from: _from.trim(),
+        to: _to.trim(),
+        unit: unit,
+      );
+      if (!mounted || ask != _ask) return;
+      setState(() {
+        _getting = _Getting.idle;
+        _road = answer;
+        _oneWay = unit == _unit ? answer.distance : answer.distanceIn(_unit);
+      });
+    } on RoadDistanceException catch (e) {
+      if (!mounted || ask != _ask) return;
+      setState(() {
+        _getting = _Getting.idle;
+        _failure = e.failure == RoadDistanceFailure.cancelled
+            ? null
+            : e.failure;
+      });
+    }
+  }
+
+  void _cancelDistance() {
+    _ask++;
+    setState(() => _getting = _Getting.idle);
+    unawaited(widget.roadDistance?.cancel());
+  }
+
+  Future<void> _tripToClient() async {
+    var client = _client;
+    if (client == null) {
+      final pick = widget.pickClient;
+      if (pick == null) return;
+      client = await pick(context);
+      if (client == null || !mounted) return;
+      _client = client;
+      _pickedClientId = client.id;
+    }
+    final address = mileageClientAddress(widget.formatter, client);
+    setState(() {
+      if (address.isEmpty) return;
+      _to = address;
+      _toClient = clientPickerLabel(client!);
+      _road = null;
+    });
+  }
+
+  Future<void> _manageVehicles() => showMileageVehiclesDialog(
+    context,
+    controller: _c,
+    formatter: widget.formatter,
+    companyAddress: widget.companyAddress,
+  );
 
   Widget _numberField({
     required Key key,
@@ -151,190 +502,64 @@ class _MileageDialogState extends State<MileageDialog> {
     Decimal? initial,
     bool autofocus = false,
     String? suffix,
-    String? error,
   }) => EntityEditField(
     key: key,
     numeric: true,
     useCommaAsDecimalPlace: _comma,
     label: label,
-    initial: initial == null
-        ? ''
-        : decimalInputText(initial).replaceAll('.', _comma ? ',' : '.'),
+    initial: _inputText(initial),
     autofocus: autofocus,
     suffixText: suffix,
-    errorText: error,
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     onChanged: (text) => setState(() => onChanged(_parse(text))),
   );
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.inTheme;
-    final amount = _amount;
-    final distance = _distance;
-    final start = _start;
-    final end = _end;
-    final gap = SizedBox(width: InSpacing.md(context));
-    return AlertDialog(
-      title: Text(context.tr('mileage')),
-      content: SizedBox(
-        width: 420,
-        child: FormSaveScope(
-          onSubmit: _submit,
-          enabled: amount != null,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SegmentedButton<MileageUnit>(
-                  showSelectedIcon: false,
-                  segments: [
-                    ButtonSegment(
-                      value: MileageUnit.km,
-                      label: Text(context.tr('kilometers')),
-                    ),
-                    ButtonSegment(
-                      value: MileageUnit.mile,
-                      label: Text(context.tr('miles')),
-                    ),
-                  ],
-                  selected: {_unit},
-                  onSelectionChanged: (s) => setState(() => _unit = s.single),
+    final narrow = MediaQuery.sizeOf(context).width < Breakpoints.wide;
+    final form = FormSaveScope(
+      onSubmit: _submit,
+      enabled: _canApply,
+      child: ListenableBuilder(
+        listenable: _c,
+        builder: (context, _) => _form(context, narrow: narrow),
+      ),
+    );
+    if (narrow) {
+      return Dialog.fullscreen(
+        child: Scaffold(
+          appBar: AppBar(
+            leading: IconButton(
+              icon: const Icon(Icons.close),
+              tooltip: context.tr('cancel'),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+            title: Text(context.tr('mileage')),
+            actions: [
+              Padding(
+                padding: const EdgeInsetsDirectional.only(end: InSpacing.sm),
+                child: PrimaryDialogAction(
+                  label: context.tr('apply'),
+                  enabled: _canApply,
+                  autofocus: false,
+                  showEnterHint: false,
+                  onPressed: _submit,
                 ),
-                const SizedBox(height: InSpacing.sm),
-                if (_odometer)
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        child: _numberField(
-                          key: const ValueKey('odometer-start'),
-                          label: context.tr('odometer_start'),
-                          initial: start,
-                          autofocus: true,
-                          onChanged: (v) => _start = v,
-                        ),
-                      ),
-                      gap,
-                      Expanded(
-                        child: _numberField(
-                          key: const ValueKey('odometer-end'),
-                          label: context.tr('odometer_end'),
-                          initial: end,
-                          onChanged: (v) => _end = v,
-                        ),
-                      ),
-                    ],
-                  )
-                else
-                  _numberField(
-                    key: const ValueKey('distance'),
-                    label: context.tr('distance'),
-                    initial: _oneWay,
-                    autofocus: true,
-                    suffix: _unit.id,
-                    onChanged: (v) => _oneWay = v,
-                  ),
-                Wrap(
-                  spacing: InSpacing.sm,
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    if (!_odometer)
-                      MergeSemantics(
-                        child: InkWell(
-                          onTap: () => setState(() => _roundTrip = !_roundTrip),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Checkbox(
-                                visualDensity: Env.isTouchPrimary
-                                    ? null
-                                    : VisualDensity.compact,
-                                value: _roundTrip,
-                                onChanged: (v) =>
-                                    setState(() => _roundTrip = v ?? false),
-                              ),
-                              Text(context.tr('round_trip')),
-                              const SizedBox(width: InSpacing.sm),
-                            ],
-                          ),
-                        ),
-                      ),
-                    FieldActionButton(
-                      icon: _odometer ? Icons.straighten : Icons.speed,
-                      label: context.tr(
-                        _odometer ? 'enter_distance' : 'use_odometer',
-                      ),
-                      onPressed: () => setState(() => _odometer = !_odometer),
-                    ),
-                  ],
-                ),
-                _numberField(
-                  key: const ValueKey('rate'),
-                  label: context.tr(
-                    _unit == MileageUnit.km
-                        ? 'rate_per_kilometer'
-                        : 'rate_per_mile',
-                  ),
-                  initial: widget.defaults.rate,
-                  suffix: widget.formatter.currencySymbolFor(
-                    currencyId: widget.currencyId,
-                  ),
-                  onChanged: (v) => _rate = v,
-                ),
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Expanded(
-                      child: EntityEditField(
-                        label: context.tr('from'),
-                        initial: '',
-                        textCapitalization: TextCapitalization.words,
-                        onChanged: (v) => _from = v,
-                      ),
-                    ),
-                    gap,
-                    Expanded(
-                      child: EntityEditField(
-                        label: context.tr('to'),
-                        initial: '',
-                        textCapitalization: TextCapitalization.words,
-                        onChanged: (v) => _to = v,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: InSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: distance == null
-                          ? Text(
-                              context.tr('total'),
-                              style: TextStyle(color: tokens.ink2),
-                            )
-                          : LtrText(
-                              '${_number(distance)} ${_unit.id}',
-                              style: TextStyle(color: tokens.ink2),
-                            ),
-                    ),
-                    LtrText(
-                      _money(amount ?? Decimal.zero),
-                      style: moneyTextStyle(
-                        color: amount == null ? tokens.ink3 : tokens.ink,
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ],
+              ),
+            ],
+          ),
+          body: SafeArea(
+            child: SingleChildScrollView(
+              padding: EdgeInsets.all(InSpacing.lg(context)),
+              child: form,
             ),
           ),
         ),
-      ),
+      );
+    }
+    return AlertDialog(
+      title: Text(context.tr('mileage')),
+      content: SizedBox(width: 560, child: SingleChildScrollView(child: form)),
       actions: [
         Row(
           mainAxisAlignment: MainAxisAlignment.end,
@@ -345,10 +570,10 @@ class _MileageDialogState extends State<MileageDialog> {
               onPressed: () => Navigator.of(context).pop(),
               child: Text(context.tr('cancel')),
             ),
-            gap,
+            SizedBox(width: InSpacing.md(context)),
             PrimaryDialogAction(
               label: context.tr('apply'),
-              enabled: amount != null,
+              enabled: _canApply,
               // The distance field has the focus, and Enter there applies —
               // but the button starts disabled, when Enter can't.
               autofocus: false,
@@ -358,6 +583,463 @@ class _MileageDialogState extends State<MileageDialog> {
           ],
         ),
       ],
+    );
+  }
+
+  Widget _form(BuildContext context, {required bool narrow}) {
+    final tokens = context.inTheme;
+    final amount = _amount;
+    final distance = _distance;
+    final vehicles = _c.vehicles;
+    final vehicle = _vehicle;
+    final gap = SizedBox(width: InSpacing.md(context));
+    final from = _fromField(context);
+    final to = _toField(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (vehicles.isNotEmpty)
+          SearchableDropdownField<MileageVehicle>(
+            key: const ValueKey('mileage-vehicle'),
+            label: context.tr('vehicle'),
+            items: vehicles,
+            initialValue: vehicle,
+            displayString: (v) => v.name,
+            idOf: (v) => v.id,
+            clearable: false,
+            optionLeadingBuilder: (context, v) =>
+                Icon(mileageVehicleIcon(v), size: 18, color: tokens.ink3),
+            onChanged: (v) {
+              if (v != null && v.id != _vehicleId) setState(() => _pick(v));
+            },
+          )
+        else
+          SegmentedButton<MileageUnit>(
+            showSelectedIcon: false,
+            segments: [
+              ButtonSegment(
+                value: MileageUnit.km,
+                label: Text(context.tr('kilometers')),
+              ),
+              ButtonSegment(
+                value: MileageUnit.mile,
+                label: Text(context.tr('miles')),
+              ),
+            ],
+            selected: {_unit},
+            onSelectionChanged: (s) => setState(() {
+              _unit = s.single;
+              _preset = null;
+              _unitChanged();
+            }),
+          ),
+        _FieldFoot(
+          action: FieldActionButton(
+            icon: Icons.tune,
+            label: context.tr('vehicles'),
+            onPressed: _manageVehicles,
+          ),
+        ),
+        if (narrow) ...[
+          from,
+          to,
+        ] else
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(child: from),
+              gap,
+              Expanded(child: to),
+            ],
+          ),
+        if (_odometer)
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: _numberField(
+                  key: const ValueKey('odometer-start'),
+                  label: context.tr('odometer_start'),
+                  initial: _start,
+                  autofocus: true,
+                  onChanged: (v) => _start = v,
+                ),
+              ),
+              gap,
+              Expanded(
+                child: _numberField(
+                  key: const ValueKey('odometer-end'),
+                  label: context.tr('odometer_end'),
+                  initial: _end,
+                  onChanged: (v) => _end = v,
+                ),
+              ),
+            ],
+          )
+        else
+          _distanceField(context),
+        Wrap(
+          spacing: InSpacing.sm,
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            if (!_odometer)
+              MergeSemantics(
+                child: InkWell(
+                  onTap: () => setState(() => _roundTrip = !_roundTrip),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Checkbox(
+                        visualDensity: Env.isTouchPrimary
+                            ? null
+                            : VisualDensity.compact,
+                        value: _roundTrip,
+                        onChanged: (v) =>
+                            setState(() => _roundTrip = v ?? false),
+                      ),
+                      Text(context.tr('round_trip')),
+                      const SizedBox(width: InSpacing.sm),
+                    ],
+                  ),
+                ),
+              ),
+            FieldActionButton(
+              icon: _odometer ? Icons.straighten : Icons.speed,
+              label: context.tr(_odometer ? 'enter_distance' : 'use_odometer'),
+              onPressed: () => setState(() => _odometer = !_odometer),
+            ),
+          ],
+        ),
+        _rateFields(context, vehicle: vehicle),
+        const SizedBox(height: InSpacing.sm),
+        Divider(height: 1, color: tokens.border),
+        const SizedBox(height: 12),
+        Row(
+          children: [
+            Expanded(
+              child: distance == null
+                  ? Text(
+                      context.tr('total'),
+                      style: TextStyle(color: tokens.ink2),
+                    )
+                  : LtrText(
+                      '${_number(distance)} ${_unit.id}',
+                      style: TextStyle(color: tokens.ink2),
+                    ),
+            ),
+            LtrText(
+              _money(amount ?? Decimal.zero),
+              style: moneyTextStyle(
+                color: amount == null ? tokens.ink3 : tokens.ink,
+                fontSize: 20,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  Widget _fromField(BuildContext context) {
+    final source = switch (_fromSource) {
+      _FromSource.company => (
+        Icons.home_outlined,
+        context.tr('company_address'),
+      ),
+      _FromSource.everyone => (
+        Icons.home_outlined,
+        context.tr('your_start_address'),
+      ),
+      _FromSource.vehicle => (
+        Icons.directions_car_outlined,
+        context.tr('vehicle_start_address', {'name': _vehicle?.name ?? ''}),
+      ),
+      _FromSource.typed || null => null,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EntityEditField(
+          key: const ValueKey('from'),
+          label: context.tr('from'),
+          hintText: context.tr('start_address'),
+          initial: _from,
+          keyboardType: TextInputType.streetAddress,
+          textCapitalization: TextCapitalization.words,
+          onChanged: (v) => setState(() {
+            _from = v;
+            _fromSource = _FromSource.typed;
+            _road = null;
+          }),
+        ),
+        _FieldFoot(source: source),
+      ],
+    );
+  }
+
+  Widget _toField(BuildContext context) {
+    final client = _toClient;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        EntityEditField(
+          key: const ValueKey('to'),
+          label: context.tr('to'),
+          hintText: context.tr('destination_address'),
+          initial: _to,
+          keyboardType: TextInputType.streetAddress,
+          textCapitalization: TextCapitalization.words,
+          onChanged: (v) => setState(() {
+            _to = v;
+            _toClient = null;
+            _road = null;
+          }),
+        ),
+        _FieldFoot(
+          source: client == null
+              ? null
+              : (
+                  Icons.person_outline,
+                  context.tr('client_address_of', {'client': client}),
+                ),
+          action: FieldActionButton(
+            icon: Icons.person_outline,
+            label: context.tr('trip_to_client'),
+            onPressed:
+                widget.client == null &&
+                    _client == null &&
+                    widget.pickClient == null
+                ? null
+                : _tripToClient,
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _distanceField(BuildContext context) {
+    final tokens = context.inTheme;
+    final label = context.tr('distance_one_way');
+    final road = widget.roadDistance;
+    final canAsk = road != null && road.isAvailable;
+    final Widget field;
+    if (_getting == _Getting.asking) {
+      field = LabeledField(
+        label: label,
+        child: InputDecorator(
+          key: const ValueKey('distance-getting'),
+          decoration: InputDecoration(labelText: label),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 16,
+                height: 16,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  color: tokens.accent,
+                ),
+              ),
+              const SizedBox(width: InSpacing.sm),
+              Expanded(
+                child: Text(
+                  context.tr('getting_distance'),
+                  style: TextStyle(color: tokens.ink3),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              TextButton(
+                onPressed: _cancelDistance,
+                child: Text(context.tr('cancel')),
+              ),
+            ],
+          ),
+        ),
+      );
+    } else {
+      field = _numberField(
+        key: const ValueKey('distance'),
+        label: label,
+        initial: _oneWay,
+        autofocus: true,
+        suffix: _unit.id,
+        onChanged: (v) {
+          _oneWay = v;
+          _road = null;
+          _failure = null;
+        },
+      );
+    }
+    final failure = _failure;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        field,
+        _FieldFoot(
+          source: _road == null
+              ? null
+              : (Icons.directions_outlined, context.tr('distance_by_road')),
+          warning: failure == null
+              ? null
+              : (
+                  failure == RoadDistanceFailure.offline
+                      ? Icons.cloud_off_outlined
+                      : Icons.error_outline,
+                  context.tr(switch (failure) {
+                    RoadDistanceFailure.offline => 'distance_failed_offline',
+                    RoadDistanceFailure.notFound => 'distance_failed_not_found',
+                    _ => 'distance_failed',
+                  }),
+                ),
+          action: !canAsk || _getting == _Getting.asking
+              ? null
+              : FieldActionButton(
+                  icon: Icons.directions_outlined,
+                  label: context.tr(
+                    _road == null ? 'get_distance' : 'get_again',
+                  ),
+                  onPressed: _from.trim().isEmpty || _to.trim().isEmpty
+                      ? null
+                      : _getDistance,
+                ),
+        ),
+      ],
+    );
+  }
+
+  Widget _rateFields(BuildContext context, {required MileageVehicle? vehicle}) {
+    final rate = _rate;
+    final preset = _preset;
+    final bands = preset == null
+        ? const <MileageRatePreset>[]
+        : mileagePresetBands(preset);
+    final rateField = _numberField(
+      key: const ValueKey('rate'),
+      label: context.tr(
+        _unit == MileageUnit.km ? 'rate_per_kilometer' : 'rate_per_mile',
+      ),
+      initial: rate,
+      suffix: widget.formatter.currencySymbolFor(currencyId: widget.currencyId),
+      onChanged: (v) {
+        _rate = v;
+        if (_preset != null && v != _preset!.rate) _preset = null;
+      },
+    );
+    final picker = MileageRatePicker(
+      formatter: widget.formatter,
+      label: context.tr('published_rate'),
+      selected: preset,
+      onChanged: _usePreset,
+    );
+    final unchanged =
+        vehicle != null &&
+        rate != null &&
+        _charged(rate) == vehicle &&
+        !_c.isUnsaved(vehicle.id);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Side by side on a phone too: the picker's text ellipsizes.
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(flex: 5, child: rateField),
+            SizedBox(width: InSpacing.md(context)),
+            Expanded(flex: 7, child: picker),
+          ],
+        ),
+        if (bands.length > 1)
+          Padding(
+            padding: const EdgeInsets.only(top: InSpacing.sm),
+            child: SegmentedButton<String>(
+              key: const ValueKey('mileage-band'),
+              showSelectedIcon: false,
+              segments: [
+                for (final b in bands)
+                  ButtonSegment(
+                    value: b.id,
+                    label: Text(
+                      mileageBandLabel(context, widget.formatter, b, b.band!),
+                    ),
+                  ),
+              ],
+              selected: {preset!.id},
+              onSelectionChanged: (s) =>
+                  _usePreset(mileageRatePresetById(s.single)),
+            ),
+          ),
+        if (vehicle != null)
+          _FieldFoot(
+            source: (
+              mileageVehicleIcon(vehicle),
+              context.tr(unchanged ? 'vehicle_rate' : 'saved_with_vehicle', {
+                'name': vehicle.name,
+              }),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
+/// The line under a field: where its value came from (or why there is none)
+/// at the start, an action on it at the end.
+class _FieldFoot extends StatelessWidget {
+  const _FieldFoot({this.source, this.warning, this.action});
+
+  final (IconData, String)? source;
+  final (IconData, String)? warning;
+  final Widget? action;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final note = warning ?? source;
+    final color = warning != null ? tokens.warning : tokens.ink3;
+    if (note == null && action == null) {
+      return const SizedBox(height: InSpacing.xs);
+    }
+    return Padding(
+      padding: const EdgeInsets.only(bottom: InSpacing.xs),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            flex: 3,
+            child: note == null
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: InSpacing.xs),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(
+                          padding: const EdgeInsets.only(top: 1),
+                          child: Icon(note.$1, size: 14, color: color),
+                        ),
+                        const SizedBox(width: InSpacing.xs),
+                        Expanded(
+                          child: Text(
+                            note.$2,
+                            style: TextStyle(fontSize: 12.5, color: color),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+          ),
+          // Its label wraps rather than pushing the row past the field's
+          // width (a long translation, a large text size).
+          if (action case final action?) Flexible(flex: 2, child: action),
+        ],
+      ),
     );
   }
 }

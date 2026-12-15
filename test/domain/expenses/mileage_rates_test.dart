@@ -146,4 +146,49 @@ void main() {
     expect(mileageRatePresetsFor('276'), kMileageRatePresets);
     expect(mileageRatePresetsFor(null), kMileageRatePresets);
   });
+
+  test('each country with presets names its authority', () {
+    for (final p in kMileageRatePresets) {
+      expect(mileageRateAuthority(p.countryId), isNotEmpty, reason: p.id);
+    }
+    expect(mileageRateAuthority('276'), '');
+  });
+
+  test("a band's siblings: the same scale, by distance", () {
+    final first = mileageRatePresetById('gb_hmrc_2026_car_first')!;
+    expect(mileagePresetBands(first).map((p) => p.id), [
+      'gb_hmrc_2026_car_first',
+      'gb_hmrc_2026_car_over',
+    ]);
+    final over = mileageRatePresetById('gb_hmrc_2025_car_over')!;
+    expect(mileagePresetBands(over).map((p) => p.id), [
+      'gb_hmrc_2025_car_first',
+      'gb_hmrc_2025_car_over',
+    ]);
+    final territories = mileageRatePresetById('ca_cra_2026_territories_over')!;
+    expect(mileagePresetBands(territories).map((p) => p.id), [
+      'ca_cra_2026_territories_first',
+      'ca_cra_2026_territories_over',
+    ]);
+    expect(mileagePresetBands(mileageRatePresetById('us_irs_2026')!), isEmpty);
+    expect(
+      mileagePresetBands(mileageRatePresetById('gb_hmrc_2026_bicycle')!),
+      isEmpty,
+    );
+  });
+
+  test("France's rows by fiscal horsepower", () {
+    final five = mileageRatePresetById('fr_bareme_2025_5cv')!;
+    expect(mileagePresetHorsepowers(five).map((p) => p.fiscalHorsepower), [
+      3,
+      4,
+      5,
+      6,
+      7,
+    ]);
+    expect(
+      mileagePresetHorsepowers(mileageRatePresetById('us_irs_2026')!),
+      isEmpty,
+    );
+  });
 }

@@ -43,6 +43,11 @@ import VisionKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "BarcodeScanner") {
       BarcodeScanner.register(messenger: registrar.messenger())
     }
+    // Get distance in the Mileage dialog (MileageDistance.swift, shared with
+    // macOS; docs/mileage-distance.md).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MileageDistance") {
+      MileageDistance.register(messenger: registrar.messenger())
+    }
   }
 }
 

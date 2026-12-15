@@ -304,6 +304,10 @@ Single dates and times go through `InDateField` / `InTimeField` (`lib/ui/core/wi
 - **Receipt OCR fills only fields that are unedited and blank, never creates or guesses a vendor, and writes the receipt's number to private notes — never Number or transaction reference.** → `docs/receipt-ocr.md`
 - **A receipt value that fails its arithmetic is flagged, and a tax that fails is offered with Use, never filled.** → `docs/receipt-ocr.md`
 
+### Mileage
+
+- **Distance by road asks Apple Maps only on Apple devices, only on a tap, with no location permission, entitlement or key: `CLGeocoder` + `MKDirections` behind `invoice_ninja/mileage_distance`, and only the two addresses go to Apple.** → `docs/mileage-distance.md`
+
 ## Settings screens
 
 Most new settings panels look like **Company Details** or **Device Settings**, never User Details: `FormSection` cards inside `SettingsFormShell(sections: [...])`. Skeletons and conventions: `docs/settings-screens.md`.

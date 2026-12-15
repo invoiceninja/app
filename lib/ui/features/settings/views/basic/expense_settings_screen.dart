@@ -6,10 +6,15 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/payment_type.dart';
+import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
+import 'package:admin/ui/features/expenses/view_models/mileage_vehicles_controller.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/mileage_dialog.dart'
+    show mileageCompanyAddress;
+import 'package:admin/ui/features/expenses/widgets/mileage/mileage_vehicles_section.dart';
 import 'package:admin/ui/features/payments/widgets/payment_type_picker_field.dart';
 import 'package:admin/ui/features/settings/view_models/expense_settings_view_model.dart';
 import 'package:admin/ui/features/settings/widgets/expense_mailbox_recipe.dart';
@@ -21,6 +26,7 @@ import 'package:admin/ui/features/settings/widgets/settings_page_scaffold.dart';
 import 'package:admin/ui/features/settings/widgets/settings_switch_tile.dart';
 import 'package:admin/ui/features/settings/widgets/settings_text_field.dart';
 import 'package:admin/ui/features/settings/widgets/tax_worked_example.dart';
+import 'package:admin/utils/formatting.dart' show Formatter;
 
 /// Searchable label keys rendered by this screen. Aggregated into
 /// `kSettingsSearchCatalog['expense_settings']` so the in-app search surfaces
@@ -44,6 +50,7 @@ const kExpenseSettingsSearchKeys = <String>[
   'enter_taxes',
   'inclusive_taxes',
   'configure_categories',
+  'mileage',
 ];
 
 /// Settings → Expense Settings. Company-only page (like Product Settings): all
@@ -313,6 +320,23 @@ class _ExpenseSettingsBody extends StatelessWidget {
             ),
           ],
         ),
+        // The user's own vehicles (`flutter_mileage`), saved as they change:
+        // not company fields, so the page's Save is not theirs.
+        FormSection(
+          title: context.tr('mileage'),
+          children: [
+            _MileageVehiclesCard(
+              key: ValueKey('mileage-${vm.companyId}'),
+              companyId: vm.companyId,
+              companyAddress: formatter == null
+                  ? ''
+                  : mileageCompanyAddress(
+                      formatter,
+                      vm.initialCompany?.settings,
+                    ),
+            ),
+          ],
+        ),
         Align(
           alignment: AlignmentDirectional.centerStart,
           child: OutlinedButton.icon(
@@ -399,6 +423,82 @@ class _CompanySendersWarning extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Expense Settings' Mileage card: the user's vehicles for this company,
+/// read from and written to `company_user.settings` as they change.
+class _MileageVehiclesCard extends StatefulWidget {
+  const _MileageVehiclesCard({
+    super.key,
+    required this.companyId,
+    required this.companyAddress,
+  });
+
+  final String companyId;
+  final String companyAddress;
+
+  @override
+  State<_MileageVehiclesCard> createState() => _MileageVehiclesCardState();
+}
+
+class _MileageVehiclesCardState extends State<_MileageVehiclesCard> {
+  MileageVehiclesController? _controller;
+  Formatter? _formatter;
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_load());
+  }
+
+  Future<void> _load() async {
+    final services = context.read<Services>();
+    final companyId = widget.companyId;
+    final Formatter formatter;
+    try {
+      formatter = await services.formatterFor(companyId);
+    } catch (_) {
+      return;
+    }
+    Map<String, dynamic>? settings;
+    try {
+      settings = await services.userSettings.getSettings(companyId);
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _formatter = formatter;
+      _controller = MileageVehiclesController(
+        settings: settings,
+        rememberedName: context.tr('my_vehicle'),
+        fallbackUnit: MileageUnit.forCountry(formatter.settings.countryId),
+        write: (patch) => services.userSettings.patchSettings(
+          companyId: companyId,
+          patch: patch,
+        ),
+        updates: services.userSettings.watchSettings(companyId),
+      );
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = _controller;
+    final formatter = _formatter;
+    if (controller == null || formatter == null) {
+      return const SizedBox(height: 56);
+    }
+    return MileageVehiclesSection(
+      controller: controller,
+      formatter: formatter,
+      companyAddress: widget.companyAddress,
     );
   }
 }

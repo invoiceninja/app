@@ -46,6 +46,7 @@ class MileageVehicle {
     required this.unit,
     this.presetId,
     this.rate,
+    this.startAddress,
     Map<String, Object?> extra = const {},
   }) : _extra = extra;
 
@@ -56,15 +57,34 @@ class MileageVehicle {
     required MileageUnit unit,
     MileageRatePreset? preset,
     Decimal? rate,
+    String? startAddress,
   }) => MileageVehicle(
     id: const Uuid().v4(),
     name: cappedName(name),
     unit: preset?.unit ?? unit,
     presetId: preset?.id,
     rate: preset?.rate ?? rate,
+    startAddress: cappedAddress(startAddress),
   );
 
   static const int maxNameLength = 100;
+
+  /// A start address longer than this is cut: more than any postal address,
+  /// and a bound on what one vehicle adds to the user's settings.
+  static const int maxAddressLength = 300;
+
+  /// [address] trimmed and cut to [maxAddressLength], or null when blank:
+  /// null is "where trips start for every vehicle"
+  /// ([MileageDefaults.startAddress]).
+  static String? cappedAddress(Object? address) {
+    if (address is! String) return null;
+    final trimmed = address.trim();
+    if (trimmed.isEmpty) return null;
+    if (trimmed.length <= maxAddressLength) return trimmed;
+    return String.fromCharCodes(
+      trimmed.runes.take(maxAddressLength),
+    ).trimRight();
+  }
 
   /// What an id may be: it is a segment of a dotted settings path, so no dot.
   static final RegExp _idPattern = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
@@ -104,6 +124,7 @@ class MileageVehicle {
       unit: unit,
       presetId: presetId,
       rate: rate,
+      startAddress: cappedAddress(raw['start_address']),
       extra: {
         for (final MapEntry(:key, :value) in raw.entries)
           if (key is String && !_ownKeys.contains(key)) key: value,
@@ -117,6 +138,7 @@ class MileageVehicle {
     'unit',
     'preset_id',
     'rate',
+    'start_address',
   };
 
   final String id;
@@ -134,6 +156,10 @@ class MileageVehicle {
   /// or with one this build doesn't know.
   final Decimal? rate;
 
+  /// Where this vehicle's trips start (a home address); null when they start
+  /// where every vehicle's do ([MileageDefaults.startAddress]).
+  final String? startAddress;
+
   /// Keys a newer build stored on the vehicle, written back unchanged.
   final Map<String, Object?> _extra;
 
@@ -150,6 +176,7 @@ class MileageVehicle {
     unit: preset?.unit ?? unit,
     presetId: preset?.id,
     rate: preset?.rate ?? rate,
+    startAddress: startAddress,
     extra: _extra,
   );
 
@@ -159,6 +186,7 @@ class MileageVehicle {
     name: name,
     unit: unit ?? this.unit,
     rate: rate,
+    startAddress: startAddress,
     extra: _extra,
   );
 
@@ -168,6 +196,19 @@ class MileageVehicle {
     unit: unit,
     presetId: presetId,
     rate: rate,
+    startAddress: startAddress,
+    extra: _extra,
+  );
+
+  /// The vehicle starting its trips at [address]; null (or blank) for where
+  /// every vehicle's start.
+  MileageVehicle withStartAddress(String? address) => MileageVehicle(
+    id: id,
+    name: name,
+    unit: unit,
+    presetId: presetId,
+    rate: rate,
+    startAddress: cappedAddress(address),
     extra: _extra,
   );
 
@@ -178,6 +219,7 @@ class MileageVehicle {
     'unit': unit.id,
     'preset_id': ?presetId,
     'rate': ?rate?.toString(),
+    'start_address': ?startAddress,
   };
 
   @override
@@ -188,10 +230,11 @@ class MileageVehicle {
       other.unit == unit &&
       other.presetId == presetId &&
       other.rate == rate &&
+      other.startAddress == startAddress &&
       const DeepCollectionEquality().equals(other._extra, _extra);
 
   @override
-  int get hashCode => Object.hash(id, name, unit, presetId, rate);
+  int get hashCode => Object.hash(id, name, unit, presetId, rate, startAddress);
 
   @override
   String toString() => 'MileageVehicle($id, $name)';
@@ -208,9 +251,15 @@ class MileageDefaults {
     this.unit,
     this.vehicles = const [],
     this.defaultVehicleId,
+    this.startAddress,
   });
 
   static const String settingsKey = 'flutter_mileage';
+
+  /// The id of the vehicle made from the rate and unit last used
+  /// ([withRememberedVehicle]): fixed, so every device that makes it makes
+  /// the same one, and saving it on one is the vehicle the others show.
+  static const String rememberedVehicleId = 'remembered';
 
   /// More than anyone drives; a bound on what a corrupt store can cost.
   static const int maxVehicles = 50;
@@ -227,6 +276,7 @@ class MileageDefaults {
       defaultVehicleId: defaultId is String && defaultId.isNotEmpty
           ? defaultId
           : null,
+      startAddress: MileageVehicle.cappedAddress(raw['start_address']),
     );
   }
 
@@ -267,6 +317,42 @@ class MileageDefaults {
   /// As stored; it may name a vehicle since removed ([defaultVehicle]).
   final String? defaultVehicleId;
 
+  /// Where trips start (From) for a vehicle with no start of its own; null
+  /// for the company's address.
+  final String? startAddress;
+
+  /// Where a trip on [vehicle] starts: its own address, else [startAddress];
+  /// null for the company's address.
+  String? startFor(MileageVehicle? vehicle) =>
+      vehicle?.startAddress ?? startAddress;
+
+  /// These defaults with the rate and unit last used as a vehicle named
+  /// [name], when there are no vehicles yet: how a store from before vehicles
+  /// (or a trip charged with none) becomes the first one. It is stored only
+  /// once it is saved or used ([vehiclePatch]); [unit] stands in for a rate
+  /// stored without one.
+  MileageDefaults withRememberedVehicle({
+    required String name,
+    required MileageUnit unit,
+  }) {
+    final rate = this.rate;
+    if (vehicles.isNotEmpty || rate == null) return this;
+    return MileageDefaults(
+      rate: rate,
+      unit: this.unit,
+      vehicles: [
+        MileageVehicle(
+          id: rememberedVehicleId,
+          name: MileageVehicle.cappedName(name),
+          unit: this.unit ?? unit,
+          rate: rate,
+        ),
+      ],
+      defaultVehicleId: defaultVehicleId,
+      startAddress: startAddress,
+    );
+  }
+
   MileageVehicle? vehicleById(String? id) {
     if (id == null) return null;
     for (final vehicle in vehicles) {
@@ -302,9 +388,22 @@ class MileageDefaults {
   };
 
   /// Removes the vehicle [id], and the default when it named that vehicle.
+  /// Removing the last one (or the one made from the rate last used) forgets
+  /// that rate too, or it would come straight back as the remembered vehicle
+  /// ([withRememberedVehicle]).
   Map<String, Object?> removeVehiclePatch(String id) => {
     '$settingsKey.vehicles.$id': null,
     if (defaultVehicleId == id) '$settingsKey.default_vehicle_id': null,
+    if (id == rememberedVehicleId || vehicles.every((v) => v.id == id)) ...{
+      '$settingsKey.rate': null,
+      '$settingsKey.unit': null,
+    },
+  };
+
+  /// Makes [address] where trips start for a vehicle with none of its own;
+  /// null (or blank) for the company's address.
+  static Map<String, Object?> startAddressPatch(String? address) => {
+    '$settingsKey.start_address': MileageVehicle.cappedAddress(address),
   };
 
   /// Makes [id] the vehicle a new trip starts on; null clears it.

@@ -130,6 +130,10 @@ class MainFlutterWindow: NSWindow {
     // (ios/Runner/HomeWidgetsBridge.swift, shared with iOS).
     HomeWidgetsBridge.register(messenger: flutterViewController.engine.binaryMessenger)
 
+    // Get distance in the Mileage dialog
+    // (ios/Runner/MileageDistance.swift, shared with iOS).
+    MileageDistance.register(messenger: flutterViewController.engine.binaryMessenger)
+
     connectMenuBarTimer(flutterViewController.engine.binaryMessenger)
     MainFlutterWindow.connectActivity(flutterViewController.engine.binaryMessenger)
 

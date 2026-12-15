@@ -42,9 +42,11 @@ What they found when they were written, each fixed with its test failing first:
 
 ## The Apple package compiles the shipping files through symlinks, every one of them
 
-`native_tests/apple/Sources/HomeWidgets` is one symlink per `ios/HomeWidgets/*.swift`, and
-`Sources/MenuBar` links the five menu bar files from `macos/Runner` (AppKit only, no Flutter).
-The package builds them as two modules, as the extension and the Runner do, so a test reaches
+`native_tests/apple/Sources/HomeWidgets` is one symlink per `ios/HomeWidgets/*.swift`,
+`Sources/MenuBar` links the five menu bar files from `macos/Runner` (AppKit only, no Flutter),
+and `Sources/MileageDistance` links `ios/Runner/MileageDistanceCore.swift`, the Foundation-only
+half of Get distance (`docs/mileage-distance.md`; the half that calls Apple Maps needs Flutter
+and a network, so it is type-checked, not run). The package builds them as modules, as the extension and the Runner do, so a test reaches
 `internal` with `@testable import` and runs exactly what ships; nothing is copied. A new Swift
 file in the extension gets its link in the same commit (`ln -s ../../../../ios/HomeWidgets/X.swift`);
 the wiring lint fails until it has one.
@@ -76,6 +78,9 @@ line, stopped elsewhere and every `NinjaMove`, light and dark; every `NinjaBeat`
 `TimerFace`'s mode, names, badge and pose; the menu bar's menu built from Dart's state, locked
 and unlocked, with each choice sent back with what it names; every cast pick at every hour,
 the no-repeat rule, the specials, and every move's last pose and frames.
+And Get distance's arguments, metres in each unit, the answer Dart reads and what each Core
+Location / MapKit error means (`MileageDistanceCoreTests`, in the macOS run: Foundation only,
+the same code on both platforms), with its error constants pinned to Apple's.
 
 ## A widget view reads its family through drawnFamily, never widgetFamily alone
 

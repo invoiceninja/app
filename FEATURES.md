@@ -674,6 +674,10 @@ the honest default.
 | Expense — clone to recurring expense | ✅ | ✅ | ✅ | ✅ | |
 | Expense — categorize | ✅ | ✅ | ✅ | ✅ | |
 | Expense — mileage calculator (distance or odometer readings × rate fills the amount and a line of the notes; the rate and unit are remembered per company and sync) | ❌ | ❌ | ✅ | | invoiceninja#2053, #4809 |
+| Expense — mileage vehicles (each with its own unit, rate and start address; added, edited, removed and the default set in Expense Settings or the Mileage dialog; the rate last used becomes the first vehicle; synced per user per company) | — | — | ✅ | | `docs/mileage-distance.md` |
+| Expense — mileage rate presets (IRS, HMRC, CRA, France's barème by fiscal horsepower), the company's country first; a tiered rate's band picked per trip; a rate you type always wins | — | — | ✅ | | `docs/mileage-distance.md` |
+| Expense — mileage distance by road from Apple Maps on iOS, iPadOS and macOS (Get distance, on a tap; no location permission; typed elsewhere) | — | — | ✅ | | `docs/mileage-distance.md` |
+| Expense — mileage Trip to client (To from the client's shipping, else billing, address; with no client, pick one and it becomes the expense's client) | — | — | ✅ | | `docs/mileage-distance.md` |
 | Expense — several receipts attached to a new expense become an expense each, entered one after another | ❌ | ❌ | ✅ | | invoiceninja#2505 |
 | Expense — New Expense asks when it may be a duplicate (the same receipt file, or the same vendor and amount within 3 days): Keep both, Open it, or Attach to it; never blocks Save | — | — | ✅ | | `docs/expense-duplicates.md` |
 | Expense — a saved expense that looks like an older one (mostly mailbox-made) is marked Possible duplicate on the list, and its record offers Open, Move receipt (to the older one, then delete this one; online) and Keep both | — | — | ✅ | | `docs/expense-duplicates.md` |
