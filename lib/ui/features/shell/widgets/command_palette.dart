@@ -3,11 +3,15 @@ import 'dart:ui' show ImageFilter;
 
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/semantics.dart' show SemanticsBinding, SemanticsService;
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/menu_bar/menu_bar_state.dart';
+import 'package:admin/domain/tasks/quick_entry.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
@@ -477,7 +481,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
     final services = context.read<Services>();
     _recents = services.recentlyViewed.items;
     final companyId = services.auth.session.value?.currentCompanyId;
-    if (companyId != null && companyId.isNotEmpty) unawaited(_loadQuickNames());
+
     if (companyId != null && companyId.isNotEmpty) {
       _companySub = services.company
           .watchCompany(companyId)
@@ -489,18 +493,26 @@ class _CommandPaletteState extends State<_CommandPalette> {
   QuickEntryNames _quickNames = QuickEntryNames.empty;
   QuickEntryPlan? _quickPlan;
 
+  /// Read once the query first reads as time, not on every ⌘K.
+  bool _quickNamesRequested = false;
+
   Future<void> _loadQuickNames() async {
     final services = context.read<Services>();
     final session = services.auth.session.value;
     final companyId = session?.currentCompanyId;
     if (companyId == null) return;
+    final userId = session?.userId ?? '';
     try {
       final names = await QuickEntryNames.load(
         services,
         companyId,
+        // The tasks the timer panel would offer: the user's own, synced, not
+        // invoiced, theirs to edit.
         canLog: (t) =>
             !t.isInvoiced &&
             !t.isDeleted &&
+            !t.id.startsWith('tmp_') &&
+            isOwnTimer(t, userId) &&
             TaskActions.canEditTask(session, t),
       );
       if (!mounted) return;
@@ -518,10 +530,37 @@ class _CommandPaletteState extends State<_CommandPalette> {
     final services = context.read<Services>();
     final companyId = services.auth.session.value?.currentCompanyId;
     _quickPlan = null;
+    // Tasks switched off for the company: no logging from here.
+    if (!(services.auth.session.value?.currentCompany?.moduleEnabled(
+          EntityType.task,
+        ) ??
+        false)) {
+      return const [];
+    }
+    final dayFirst = quickEntryDayFirst(
+      companyId == null ? null : services.formatterIfReady(companyId),
+    );
+    if (!_quickNames.loaded) {
+      if (!_quickNamesRequested &&
+          parseQuickEntry(
+            _query,
+            today: Date.today(),
+            dayFirst: dayFirst,
+          ).logsTime) {
+        _quickNamesRequested = true;
+        unawaited(_loadQuickNames());
+      }
+      return const [];
+    }
     final formatter = companyId == null
         ? null
         : services.formatterIfReady(companyId);
-    final plan = planQuickEntry(_query, _quickNames, now: DateTime.now());
+    final plan = planQuickEntry(
+      _query,
+      _quickNames,
+      now: DateTime.now(),
+      dayFirst: dayFirst,
+    );
     if (plan == null) return const [];
     _quickPlan = plan;
     final minutes =
@@ -529,8 +568,9 @@ class _CommandPaletteState extends State<_CommandPalette> {
         (plan.time.range!.endMinute - plan.time.range!.startMinute);
     final day = plan.time.day;
     final dayText = day == null || day == Date.today()
-        ? context.tr('today').toLowerCase()
-        : formatter?.date(day.toIso()) ?? day.toIso();
+        ? context.tr('today')
+        : formatter?.date(day.toIso()) ??
+              DateFormat.MMMEd().format(day.toDateTime());
     final taskName = plan.task == null
         ? context.tr('quick_entry_new_task', {
             'name': plan.newTaskName.isEmpty ? '—' : plan.newTaskName,
@@ -572,7 +612,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
             ? null
             : timeLogProblemMessage(context, problem, formatter: formatter),
       ),
-      if (plan.task != null)
+      if (plan.task != null && !plan.task!.isRunning)
         row(
           'start',
           context.tr('quick_entry_palette_start', {'task': taskName}),

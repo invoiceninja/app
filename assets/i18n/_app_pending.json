@@ -4116,5 +4116,17 @@
   "move_time_client_changes_some": "Some of this time moves to another client, who will be billed for it.",
   "entries_move_running": "A running entry can't be moved",
   "quick_entry_palette_log": "Log :duration on :task, :day",
-  "quick_entry_palette_start": "Start a timer on :task"
+  "quick_entry_palette_start": "Start a timer on :task",
+  "timer_pinned": "Pinned",
+  "timer_pinned_first": "Pinned. Pinned timers start in one tap from here and the menu bar.",
+  "timer_pinned_already": "That timer is pinned already",
+  "timer_pinned_full": "You can pin :count timers. Remove one to pin another",
+  "timer_pinned_section": "Pinned",
+  "timer_pin_this": "Pin this timer",
+  "timer_pin": "Pin",
+  "timer_edit_pins": "Edit pinned timers",
+  "timer_pins_empty": "No pinned timers",
+  "timer_pin_label": "Label",
+  "quick_entry_cannot_create": "You can't create tasks, so pick one of yours to log on",
+  "quick_entry_name_task": "Name the task: add some words after the time"
 }

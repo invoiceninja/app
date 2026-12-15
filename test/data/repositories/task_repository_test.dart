@@ -219,6 +219,39 @@ void main() {
     );
   });
 
+  test('a pinned timer starts a new session with its own description and '
+      'Billable', () async {
+    final repo = makeRepo();
+    await repo.save(
+      companyId: 'co',
+      task: task(
+        timeLog: [
+          TimeEntry(
+            start: DateTime.utc(2026, 3, 16, 9),
+            stop: DateTime.utc(2026, 3, 16, 10),
+            description: 'last time',
+          ),
+        ],
+      ).copyWith(id: 'p'),
+    );
+    expect(
+      await repo.startTimer(
+        companyId: 'co',
+        taskId: 'p',
+        description: 'Standup',
+        billable: false,
+      ),
+      TaskStartResult.started,
+    );
+    final running = (await repo.getByIds(
+      companyId: 'co',
+      ids: ['p'],
+    )).single.timeLog.last;
+    expect(running.isRunning, isTrue);
+    expect(running.description, 'Standup');
+    expect(running.billable, isFalse);
+  });
+
   test('addComment enqueues one add_comment row against the task, with '
       'trimmed notes', () async {
     final repo = makeRepo();

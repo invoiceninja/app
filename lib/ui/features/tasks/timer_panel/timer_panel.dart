@@ -22,6 +22,9 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/domain/tasks/quick_entry.dart';
 import 'package:admin/ui/core/widgets/example_hint.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/menu_bar/menu_bar_state.dart';
+import 'package:admin/domain/tasks/pinned_timers.dart';
+import 'package:admin/ui/features/tasks/timer_panel/pinned_section.dart';
 import 'package:admin/ui/features/tasks/timer_panel/quick_entry.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
 import 'package:admin/ui/features/tasks/widgets/budget_format.dart';
@@ -177,6 +180,81 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   /// The field, its time words tinted (quick entry, docs/quick-entry.md).
   final QuickEntryTextController _query = QuickEntryTextController();
 
+  /// The device's pinned timers, and their tasks as stored
+  /// (docs/pinned-timers.md).
+  late final PinnedTimersStore _pinStore = PinnedTimersStore(
+    _services.devicePrefs,
+  );
+  Map<String, Task> _pinTasks = const {};
+
+  Future<void> _loadPinTasks() async {
+    final companyId = _c.activeCompanyId;
+    if (companyId == null) return;
+    final ids = [
+      for (final p in _pinStore.read().forCompany(companyId)) p.taskId,
+    ];
+    final found = ids.isEmpty
+        ? const <Task>[]
+        : await _services.tasks.getByIds(companyId: companyId, ids: ids);
+    if (!mounted) return;
+    setState(
+      () => _pinTasks = {
+        for (final t in found)
+          if (!t.isDeleted && !t.isInvoiced) t.id: t,
+      },
+    );
+  }
+
+  void _onPrefs() => unawaited(_loadPinTasks());
+
+  /// Pins [task] with [description], saying so (the first pin with its tip).
+  Future<void> _pin(Task task, String description, bool billable) async {
+    final companyId = _c.activeCompanyId;
+    if (companyId == null) return;
+    final outcome = await _pinStore.pin(
+      companyId,
+      task,
+      description: description,
+      billable: billable,
+    );
+    if (!mounted) return;
+    Notify.info(context, pinOutcomeText(context, outcome));
+  }
+
+  /// Pins [task] with its last entry's description and Billable.
+  Future<void> _pinLast(Task task) {
+    final last = task.timeLog.isEmpty ? null : task.timeLog.last;
+    return _pin(task, last?.description ?? '', last?.billable ?? true);
+  }
+
+  /// Starts [pin]: its task with its description and Billable; with
+  /// [switchFrom], that one stops once the start worked.
+  Future<void> _startPin(
+    PinnedTimer pin,
+    Task task, {
+    PanelTimer? switchFrom,
+  }) async {
+    final companyId = _c.activeCompanyId;
+    if (companyId == null || _starting) return;
+    _starting = true;
+    final bool ok;
+    try {
+      ok = await TaskActions.startFromPanel(
+        context,
+        _services,
+        companyId,
+        task,
+        description: pin.description,
+        billable: pin.billable,
+      );
+    } finally {
+      _starting = false;
+    }
+    if (!ok) return;
+    unawaited(InHaptics.light());
+    if (switchFrom != null) await _c.stop(switchFrom);
+  }
+
   /// The names quick entry matches against, loaded once per panel.
   QuickEntryNames _names = QuickEntryNames.empty;
   QuickEntryChoices _choices = const QuickEntryChoices();
@@ -197,20 +275,57 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     _query.addListener(_search);
     _queryFocus.addListener(_changed);
     _minute = Timer.periodic(const Duration(seconds: 30), (_) => _changed());
-    unawaited(_loadNames());
+    _query.tokensFor = _tokensFor;
+    _services.devicePrefs.addListener(_onPrefs);
+    unawaited(_loadPinTasks());
   }
+
+  /// Read once the text first reads as time, not on every open: most opens
+  /// start or stop a timer.
+  bool _namesRequested = false;
 
   Future<void> _loadNames() async {
     final companyId = _c.activeCompanyId;
     if (companyId == null) return;
     final session = _services.auth.session.value;
-    final names = await QuickEntryNames.load(
-      _services,
-      companyId,
-      canLog: (t) =>
-          !t.isInvoiced && !t.isDeleted && TaskActions.canEditTask(session, t),
-    );
-    if (mounted) setState(() => _names = names);
+    final userId = session?.userId ?? '';
+    try {
+      final names = await QuickEntryNames.load(
+        _services,
+        companyId,
+        // The tasks the panel would offer a timer on: the user's own, synced,
+        // not invoiced, theirs to edit.
+        canLog: (t) =>
+            !t.isInvoiced &&
+            !t.isDeleted &&
+            !t.id.startsWith('tmp_') &&
+            isOwnTimer(t, userId) &&
+            TaskActions.canEditTask(session, t),
+      );
+      if (mounted) setState(() => _names = names);
+    } catch (_) {
+      // Unread: the field stays a search.
+    }
+  }
+
+  /// The words to tint, from the text as it is drawn.
+  List<QuickEntryToken> _tokensFor(String text) {
+    final today = Date.today();
+    final dayFirst = quickEntryDayFirst(_formatter);
+    final time = parseQuickEntry(text, today: today, dayFirst: dayFirst);
+    if (!time.logsTime) return const [];
+    if (!_names.loaded) return time.tokens;
+    return matchQuickEntry(
+      time,
+      clients: _names.clients,
+      projects: _names.projects,
+      tasks: _names.tasks,
+    ).tokens;
+  }
+
+  Formatter? get _formatter {
+    final companyId = _c.activeCompanyId;
+    return companyId == null ? null : _services.formatterIfReady(companyId);
   }
 
   /// What Enter would log for the field's text, or null while it is a search.
@@ -222,37 +337,32 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
       _choices = const QuickEntryChoices();
       _useLaterStart = false;
     }
-    final companyId = _c.activeCompanyId;
-    final formatter = companyId == null
-        ? null
-        : _services.formatterIfReady(companyId);
-    final plan = planQuickEntry(
+    final dayFirst = quickEntryDayFirst(_formatter);
+    if (!_names.loaded) {
+      if (!_namesRequested &&
+          parseQuickEntry(
+            text,
+            today: Date.today(),
+            dayFirst: dayFirst,
+          ).logsTime) {
+        _namesRequested = true;
+        unawaited(_loadNames());
+      }
+      return null;
+    }
+    return planQuickEntry(
       text,
       _names,
-      now: DateTime.now(),
-      dayFirst: _dayFirst(formatter),
+      now: _c.now(),
+      dayFirst: dayFirst,
       choices: _choices,
       useLaterStart: _useLaterStart,
     );
-    _query.tokens = plan == null
-        ? parseQuickEntry(text, today: Date.today()).tokens
-        : plan.match.tokens;
-    return plan;
-  }
-
-  /// Whether the company's date format puts the day first: `5/6` is then
-  /// 5 June.
-  static bool _dayFirst(Formatter? formatter) {
-    final pattern =
-        formatter?.dateFormats[formatter.settings.dateFormatId]?.format ?? '';
-    final d = pattern.indexOf('d'), m = pattern.indexOf('M');
-    return d >= 0 && m >= 0 && d < m;
   }
 
   Future<void> _log(QuickEntryPlan plan) async {
     final companyId = _c.activeCompanyId;
     if (companyId == null || _logging || !plan.canLog) return;
-    if (plan.createsTask && !_canCreate) return;
     _logging = true;
     try {
       final ok = await logQuickEntry(context, _services, companyId, plan);
@@ -268,6 +378,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   @override
   void dispose() {
     _minute?.cancel();
+    _services.devicePrefs.removeListener(_onPrefs);
     _c.removeListener(_changed);
     _query.dispose();
     _queryFocus.dispose();
@@ -392,6 +503,16 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
             today: _c.todayAt(now),
             actions: _actions,
             canCreate: _canCreate,
+            onEditPins:
+                _c.activeCompanyId == null ||
+                    _pinStore.read().forCompany(_c.activeCompanyId!).isEmpty
+                ? null
+                : () => showEditPinnedTimers(
+                    context,
+                    store: _pinStore,
+                    companyId: _c.activeCompanyId!,
+                    tasks: _pinTasks,
+                  ),
           ),
           Flexible(
             child: SingleChildScrollView(
@@ -419,7 +540,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
                 ),
               ),
               onUseLater: () => setState(() => _useLaterStart = true),
-              onLog: () => unawaited(_log(plan)),
+              chosenTask: _choices.taskId != null,
             ),
           _footer(context),
         ],
@@ -532,6 +653,38 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
       }
     }
 
+    // Pinned timers, all of them, above what to start next.
+    final pins = activeId == null
+        ? const <PinnedTimer>[]
+        : [
+            for (final p in _pinStore.read().forCompany(activeId))
+              if (_pinTasks.containsKey(p.taskId)) p,
+          ];
+    if (pins.isNotEmpty) {
+      out.add(_Section(label: context.tr('timer_pinned_section')));
+      var firstPin = true;
+      for (final p in pins) {
+        final task = _pinTasks[p.taskId]!;
+        out.add(
+          PinRow(
+            pin: p,
+            task: task,
+            subtitle:
+                _c.recent
+                    .where((r) => r.task.id == task.id)
+                    .firstOrNull
+                    ?.client ??
+                '',
+            switching: switchFrom != null,
+            first: firstPin,
+            onStart: () => _startPin(p, task, switchFrom: switchFrom),
+            onOpen: () => _actions.openTask(activeId!, task.id),
+          ),
+        );
+        firstPin = false;
+      }
+    }
+
     // What to start next.
     final due = _c.due;
     // A task just stopped is offered its Undo Stop above, not a new start.
@@ -572,6 +725,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
           onStart: () => _start(due.task, switchFrom: switchFrom),
           onStartAlongside: switchFrom == null ? null : () => _start(due.task),
           onOpen: () => _actions.openTask(activeId ?? '', due.task.id),
+          onPin: () => unawaited(_pinLast(due.task)),
         ),
       );
       first = false;
@@ -586,6 +740,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
           onStart: () => _start(r.task, switchFrom: switchFrom),
           onStartAlongside: switchFrom == null ? null : () => _start(r.task),
           onOpen: () => _actions.openTask(activeId ?? '', r.task.id),
+          onPin: () => unawaited(_pinLast(r.task)),
         ),
       );
       first = false;
@@ -655,6 +810,19 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     onStop: () => _stop(t),
     onOpen: () => _actions.openTask(t.companyId, t.taskId),
     onKeepGoing: () => unawaited(_c.keepGoingOn(t)),
+    // Its task and the running entry's description.
+    onPin: t.activeCompany
+        ? () {
+            final running = t.task.timeLog.isEmpty ? null : t.task.timeLog.last;
+            unawaited(
+              _pin(
+                t.task,
+                running?.description ?? '',
+                running?.billable ?? true,
+              ),
+            );
+          }
+        : null,
   );
 
   Widget _footer(BuildContext context) {
@@ -728,7 +896,11 @@ class _Header extends StatelessWidget {
     required this.today,
     required this.actions,
     required this.canCreate,
+    this.onEditPins,
   });
+
+  /// Edit pinned timers, while there are any.
+  final VoidCallback? onEditPins;
 
   final Duration? today;
   final TimerPanelActions actions;
@@ -791,6 +963,12 @@ class _Header extends StatelessWidget {
                   Icons.task_outlined,
                   actions.allTasks,
                 ),
+                if (onEditPins != null)
+                  (
+                    context.tr('timer_edit_pins'),
+                    Icons.push_pin_outlined,
+                    onEditPins!,
+                  ),
                 if (canCreate)
                   (
                     context.tr('new_task'),
@@ -1018,7 +1196,11 @@ class _TimerCard extends StatelessWidget {
     required this.onStop,
     required this.onOpen,
     required this.onKeepGoing,
+    this.onPin,
   });
+
+  /// Pin this timer; null for another company's.
+  final VoidCallback? onPin;
 
   final PanelTimer timer;
   final DateTime now;
@@ -1059,6 +1241,8 @@ class _TimerCard extends StatelessWidget {
         ),
         if (t.activeCompany)
           (context.tr('timer_stopped_earlier'), Icons.history, onOpen),
+        if (onPin != null)
+          (context.tr('timer_pin_this'), Icons.push_pin_outlined, onPin!),
       ],
     );
     final stop = !stoppable
@@ -1614,7 +1798,11 @@ class _StartRow extends StatelessWidget {
     this.onStartAlongside,
     this.due = false,
     this.highlight,
+    this.onPin,
   });
+
+  /// Pin it (its task, with the last entry's description).
+  final VoidCallback? onPin;
 
   final PanelStartable item;
   final TimerStartVerb verb;
@@ -1766,6 +1954,8 @@ class _StartRow extends StatelessWidget {
                     onStartAlongside!,
                   ),
                 (context.tr('timer_open_task'), Icons.open_in_new, onOpen),
+                if (onPin != null)
+                  (context.tr('timer_pin'), Icons.push_pin_outlined, onPin!),
               ],
             ),
           ],

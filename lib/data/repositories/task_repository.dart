@@ -843,6 +843,8 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     DateTime? startAt,
     TaskClaimFrom claimFrom = TaskClaimFrom.now,
     DateTime? bookedStart,
+    String? description,
+    bool? billable,
   }) async {
     final row = await db.taskDao
         .watchById(companyId: companyId, id: taskId)
@@ -891,7 +893,22 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         plan.outcome == TaskStartOutcome.claimLate;
     if (needsConfirm && !confirmClaim) return TaskStartResult.needsConfirmation;
 
-    var next = task.copyWith(timeLog: plan.entries);
+    var entries = plan.entries;
+    // A pinned timer's own description and Billable, on a new session only:
+    // a claimed booking keeps the note it was booked with, and a resume the
+    // entry it continues (docs/pinned-timers.md).
+    if (plan.outcome == TaskStartOutcome.append &&
+        entries.isNotEmpty &&
+        (description != null || billable != null)) {
+      entries = [
+        ...entries.take(entries.length - 1),
+        entries.last.copyWith(
+          description: description ?? entries.last.description,
+          billable: billable ?? entries.last.billable,
+        ),
+      ];
+    }
+    var next = task.copyWith(timeLog: entries);
     if (startStatusId != null && startStatusId.isNotEmpty) {
       next = next.copyWith(statusId: startStatusId);
     } else if (plan.claimed != null &&

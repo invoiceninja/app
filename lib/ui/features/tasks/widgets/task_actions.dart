@@ -1225,8 +1225,10 @@ class TaskActions {
     BuildContext context,
     Services services,
     String companyId,
-    Task task,
-  ) async {
+    Task task, {
+    String? description,
+    bool? billable,
+  }) async {
     // Everything the feedback needs is resolved BEFORE the first await.
     //
     // Claiming makes the task running, which removes its row from the Upcoming
@@ -1344,6 +1346,8 @@ class TaskActions {
           startStatusId: startStatusId,
           roundUpSeconds: roundUpSeconds,
           claimFrom: claimFrom,
+          description: description,
+          billable: billable,
         );
 
     var result = await start();
@@ -1434,12 +1438,21 @@ class TaskActions {
     BuildContext context,
     Services services,
     String companyId,
-    Task task,
-  ) async {
+    Task task, {
+    String? description,
+    bool? billable,
+  }) async {
     if (task.isRunning || !canToggleTimer(task)) return false;
     if (!canEditTask(services.auth.session.value, task)) return false;
     if (!requireSynced(context, task.id)) return false;
-    final result = await _beginTimer(context, services, companyId, task);
+    final result = await _beginTimer(
+      context,
+      services,
+      companyId,
+      task,
+      description: description,
+      billable: billable,
+    );
     return result == TaskStartResult.started ||
         result == TaskStartResult.claimed ||
         result == TaskStartResult.resumed;

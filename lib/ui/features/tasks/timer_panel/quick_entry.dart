@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -34,7 +35,12 @@ class QuickEntryNames {
     required this.projects,
     required this.tasks,
     required this.taskById,
+    this.loaded = true,
   });
+
+  /// False until the names have been read: no plan is made before, or "2h
+  /// homepage" would offer a new task where the user has one.
+  final bool loaded;
 
   final List<QuickEntryName> clients;
   final List<QuickEntryName> projects;
@@ -46,10 +52,12 @@ class QuickEntryNames {
     projects: [],
     tasks: [],
     taskById: {},
+    loaded: false,
   );
 
-  /// The company's active clients, projects and tasks (the tasks the user may
-  /// log on: not invoiced), each with when it was last worked on.
+  /// The company's active clients, projects and tasks — the tasks [canLog]
+  /// lets through: the user's own (`isOwnTimer`), synced, not invoiced —
+  /// each with when it was last worked on.
   static Future<QuickEntryNames> load(
     Services services,
     String companyId, {
@@ -126,6 +134,15 @@ class QuickEntryNames {
   }
 }
 
+/// Whether the company's date format puts the day first: `5/6` is then
+/// 5 June.
+bool quickEntryDayFirst(Formatter? formatter) {
+  final pattern =
+      formatter?.dateFormats[formatter.settings.dateFormatId]?.format ?? '';
+  final d = pattern.indexOf('d'), m = pattern.indexOf('M');
+  return d >= 0 && m >= 0 && d < m;
+}
+
 /// What Enter would save for a quick entry, as the preview shows it.
 class QuickEntryPlan {
   const QuickEntryPlan({
@@ -162,7 +179,11 @@ class QuickEntryPlan {
   final TimeEntry? entry;
 
   bool get createsTask => task == null;
-  bool get canLog => placed.log != null && entry != null;
+
+  /// A new task needs a name: "2h" alone names nothing.
+  bool get needsName => task == null && newTaskName.trim().isEmpty;
+
+  bool get canLog => placed.log != null && entry != null && !needsName;
 }
 
 /// Choices the user made on the preview's chips, over what the words said.
@@ -184,6 +205,7 @@ QuickEntryPlan? planQuickEntry(
   QuickEntryChoices choices = const QuickEntryChoices(),
   bool useLaterStart = false,
 }) {
+  if (!names.loaded) return null;
   final today = Date(now.year, now.month, now.day);
   final time = parseQuickEntry(text, today: today, dayFirst: dayFirst);
   if (!time.logsTime) return null;
@@ -201,8 +223,16 @@ QuickEntryPlan? planQuickEntry(
       match.client?.name.id ??
       match.project?.name.clientId ??
       '';
-  final projectId = task?.projectId ?? match.project?.name.id ?? '';
   final billable = choices.billable ?? time.billable;
+  // A project belongs to one client: picked another, the project goes, or
+  // the server would put the task back under the project's client.
+  final matchedProject = match.project?.name;
+  final projectId = task != null
+      ? task.projectId
+      : matchedProject != null &&
+            (clientId.isEmpty || matchedProject.clientId == clientId)
+      ? matchedProject.id
+      : '';
   final leftover = match.leftover.trim();
   final timed = QuickEntryTime(
     tokens: time.tokens,
@@ -248,7 +278,7 @@ QuickEntryPlan? planQuickEntry(
     task: task,
     newTaskName: task == null ? leftover : '',
     clientId: clientId,
-    projectId: task == null ? projectId : task.projectId,
+    projectId: projectId,
     description: task == null ? '' : leftover,
     billable: billable,
     placed: placed,
@@ -264,44 +294,97 @@ Future<bool> logQuickEntry(
   String companyId,
   QuickEntryPlan plan,
 ) async {
-  final entry = plan.entry;
-  final log = plan.placed.log;
-  if (entry == null || log == null) return false;
+  var entry = plan.entry;
+  var log = plan.placed.log;
+  if (entry == null || log == null || plan.needsName) return false;
   final l10n = Localization.of(context);
   String tr(String key, [Map<String, String>? params]) =>
       l10n?.lookup(key, params) ?? key;
-  final minutes = entry.stop!.difference(entry.start!).inMinutes;
-  final task = plan.task;
-  if (task == null) {
-    final statuses = await services.taskStatuses
-        .watchAll(companyId: companyId)
-        .first;
-    final name = plan.newTaskName.trim();
-    await services.tasks.create(
-      companyId: companyId,
-      draft: emptyTask().copyWith(
-        description: htmlFromPlainText(name),
-        clientId: plan.clientId,
-        projectId: plan.clientId.isEmpty ? '' : plan.projectId,
-        statusId: statuses.isEmpty ? '' : statuses.first.id,
-        timeLog: [entry],
-      ),
+  final task0 = plan.task;
+  if (task0 == null) {
+    final session = services.auth.session.value;
+    if (!(session?.currentCompany?.can('create_task') ?? false)) {
+      services.toasts.info(tr('quick_entry_cannot_create'));
+      return false;
+    }
+    // Placed again now: the preview may have been up a while.
+    final placed = placeQuickEntry(
+      time: plan.time,
+      log: const [],
+      now: DateTime.now(),
     );
+    entry = placed.log?.single ?? entry;
+    final minutes = entry.stop!.difference(entry.start!).inMinutes;
+    final name = plan.newTaskName.trim();
+    try {
+      final statuses = await services.taskStatuses
+          .watchAll(companyId: companyId)
+          .first;
+      await services.tasks.create(
+        companyId: companyId,
+        draft: emptyTask().copyWith(
+          description: htmlFromPlainText(name),
+          clientId: plan.clientId,
+          projectId: plan.clientId.isEmpty ? '' : plan.projectId,
+          statusId: statuses.isEmpty ? '' : statuses.first.id,
+          timeLog: [entry],
+        ),
+      );
+    } catch (_) {
+      services.toasts.error(tr('timeline_not_saved'));
+      return false;
+    }
     services.toasts.success(
       tr('quick_entry_logged', {
         'duration': laneDurationLabel(minutes),
-        'task': name.isEmpty ? tr('new_task') : name,
+        'task': name,
       }),
     );
     return true;
   }
-  final before = task.timeLog;
-  final result = await services.tasks.replaceTimeLog(
+  // The task as stored now, and the entry placed again on it at this moment:
+  // a timer started or stopped since the preview was worked out, or minutes
+  // gone by, are taken into account rather than written over.
+  final fresh = (await services.tasks.getByIds(
     companyId: companyId,
-    taskId: task.id,
-    expected: before,
-    next: log,
+    ids: [task0.id],
+  )).firstOrNull;
+  if (fresh == null || fresh.isDeleted || fresh.isInvoiced) {
+    services.toasts.error(tr('timeline_invoiced'));
+    return false;
+  }
+  final task = fresh;
+  final replaced = placeQuickEntry(
+    time: plan.time,
+    log: task.timeLog,
+    now: DateTime.now(),
+    description: plan.description,
   );
+  if (replaced.log == null) {
+    services.toasts.error(
+      replaced.problem == null || !context.mounted
+          ? tr('timeline_not_saved')
+          : timeLogProblemMessage(context, replaced.problem!),
+    );
+    return false;
+  }
+  log = replaced.log!;
+  final placedEntry = log.where((e) => !task.timeLog.contains(e)).lastOrNull;
+  if (placedEntry != null) entry = placedEntry;
+  final minutes = entry.stop!.difference(entry.start!).inMinutes;
+  final before = task.timeLog;
+  final TimeLogReplaceResult result;
+  try {
+    result = await services.tasks.replaceTimeLog(
+      companyId: companyId,
+      taskId: task.id,
+      expected: before,
+      next: log,
+    );
+  } catch (_) {
+    services.toasts.error(tr('timeline_not_saved'));
+    return false;
+  }
   if (result != TimeLogReplaceResult.saved) {
     services.toasts.error(
       tr(
@@ -317,13 +400,25 @@ Future<bool> logQuickEntry(
       'duration': laneDurationLabel(minutes),
       'task': taskPrimaryLabel(task),
     }),
-    action: NotifyAction(tr('undo'), () {
-      unawaited(
-        services.tasks.replaceTimeLog(
-          companyId: companyId,
-          taskId: task.id,
-          expected: log,
-          next: before,
+    action: NotifyAction(tr('undo'), () async {
+      // Against the log as stored after the save (UTC, whole seconds), not
+      // the one handed to it.
+      final stored = (await services.tasks.getByIds(
+        companyId: companyId,
+        ids: [task.id],
+      )).firstOrNull;
+      if (stored == null) return;
+      final undone = await services.tasks.replaceTimeLog(
+        companyId: companyId,
+        taskId: task.id,
+        expected: stored.timeLog,
+        next: before,
+      );
+      services.toasts.info(
+        tr(
+          undone == TimeLogReplaceResult.saved
+              ? 'timeline_undone'
+              : 'timeline_changed_elsewhere',
         ),
       );
     }),
@@ -336,7 +431,11 @@ Future<bool> logQuickEntry(
 class QuickEntryTextController extends TextEditingController {
   QuickEntryTextController();
 
-  List<QuickEntryToken> tokens = const [];
+  /// What the current text reads as, worked out as it is drawn — so the tints
+  /// never trail the typing. Empty for text that logs no time (a search).
+  List<QuickEntryToken> Function(String text) tokensFor = _none;
+
+  static List<QuickEntryToken> _none(String _) => const [];
 
   @override
   TextSpan buildTextSpan({
@@ -344,7 +443,10 @@ class QuickEntryTextController extends TextEditingController {
     TextStyle? style,
     required bool withComposing,
   }) {
-    if (tokens.isEmpty || value.composing.isValid) {
+    final tokens = value.composing.isValid
+        ? const <QuickEntryToken>[]
+        : tokensFor(text);
+    if (tokens.isEmpty) {
       return super.buildTextSpan(
         context: context,
         style: style,
@@ -392,15 +494,17 @@ class QuickEntryCard extends StatelessWidget {
     required this.formatter,
     required this.onChoose,
     required this.onUseLater,
-    required this.onLog,
+    this.chosenTask = false,
   });
+
+  /// The Task chip's pick replaced what the words matched.
+  final bool chosenTask;
 
   final QuickEntryPlan plan;
   final QuickEntryNames names;
   final Formatter? formatter;
   final ValueChanged<QuickEntryChoices> onChoose;
   final VoidCallback onUseLater;
-  final VoidCallback onLog;
 
   @override
   Widget build(BuildContext context) {
@@ -420,7 +524,8 @@ class QuickEntryCard extends StatelessWidget {
     final day = plan.time.day ?? Date(now.year, now.month, now.day);
     final dayText = day == Date(now.year, now.month, now.day)
         ? context.tr('today')
-        : (formatter?.date(day.toIso()) ?? day.toIso());
+        : (formatter?.date(day.toIso()) ??
+              DateFormat.MMMEd().format(day.toDateTime()));
     final when = entry == null
         ? dayText
         : '$dayText ${clock(entry.start!)} – ${clock(entry.stop!)}';
@@ -530,7 +635,7 @@ class QuickEntryCard extends StatelessWidget {
                       })
                     : taskPrimaryLabel(plan.task!),
                 strong: true,
-                more: task != null && task.isAmbiguous
+                more: !chosenTask && task != null && task.isAmbiguous
                     ? context.tr('quick_entry_matches', {
                         'count': '${task.others + 1}',
                       })
@@ -579,6 +684,13 @@ class QuickEntryCard extends StatelessWidget {
               ),
             ],
           ),
+          if (plan.needsName) ...[
+            const SizedBox(height: 6),
+            Text(
+              context.tr('quick_entry_name_task'),
+              style: TextStyle(fontSize: 12, color: tokens.overdue),
+            ),
+          ],
           if (plan.createsTask && plan.clientId.isEmpty) ...[
             const SizedBox(height: 6),
             Text(
@@ -623,6 +735,7 @@ Future<void> showQuickEntryHelp(BuildContext context) => showDialog<void>(
   context: context,
   anchorPoint: foldAnchorPoint(context),
   builder: (ctx) => AlertDialog(
+    scrollable: true,
     title: Text(ctx.tr('quick_entry_help_title')),
     content: SizedBox(
       width: 420,
