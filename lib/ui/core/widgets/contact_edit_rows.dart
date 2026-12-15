@@ -107,6 +107,20 @@ class _ContactEditRowsState extends State<ContactEditRows> {
   @override
   void didUpdateWidget(covariant ContactEditRows oldWidget) {
     super.didUpdateWidget(oldWidget);
+    // A blank row is open because it is blank. Its first typed letter makes
+    // it not blank, and without this it fell back to the default open row
+    // (the primary, or the one chosen before Add contact), folding the row
+    // being typed in after one letter (Slack, 2026-12-15). The row being
+    // filled in becomes the open one.
+    final old = oldWidget.contacts;
+    for (var i = 0; i < widget.contacts.length && i < old.length; i++) {
+      final now = widget.contacts[i];
+      if (!old[i].isBlank || now.isBlank) continue;
+      if (contactRowKey(old[i].id, i) != contactRowKey(now.id, i)) continue;
+      _openKey = contactRowKey(now.id, i);
+      _chosen = true;
+      break;
+    }
     if (widget.reveal != null && !identical(widget.reveal, oldWidget.reveal)) {
       _revealAfterLayout();
     }

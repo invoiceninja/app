@@ -60,6 +60,59 @@ Future<ToastController> _pump(
 }
 
 void main() {
+  testWidgets('a new contact stays open once its first letter is typed '
+      '(it used to fold back to the primary)', (tester) async {
+    Widget rows(List<ContactRowData> contacts) => MaterialApp(
+      theme: buildInTheme(InTheme.light),
+      localizationsDelegates: kTestLocalizationsDelegates,
+      supportedLocales: kTestSupportedLocales,
+      home: ChangeNotifierProvider<ToastController>(
+        create: (_) => ToastController(),
+        child: Scaffold(
+          body: SizedBox(
+            width: 360,
+            child: ContactEditRows(
+              contacts: contacts,
+              fieldsBuilder: (_, i) => [Text('fields $i')],
+              onMakePrimary: (_) {},
+              onDelete: (_) => null,
+            ),
+          ),
+        ),
+      ),
+    );
+    const blank = ContactRowData(
+      id: '',
+      firstName: '',
+      lastName: '',
+      email: '',
+      phone: '',
+      isPrimary: false,
+      isBlank: true,
+    );
+    final alice = _row('a', 'Alice', primary: true);
+    await tester.pumpWidget(rows([alice, blank]));
+    await tester.pumpAndSettle();
+    expect(find.text('fields 1'), findsOneWidget, reason: 'the new row opens');
+
+    // The first letter typed into the new contact's first name.
+    await tester.pumpWidget(
+      rows([
+        alice,
+        const ContactRowData(
+          id: '',
+          firstName: 'J',
+          lastName: '',
+          email: '',
+          phone: '',
+          isPrimary: false,
+          isBlank: false,
+        ),
+      ]),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('fields 1'), findsOneWidget, reason: 'still open');
+  });
   testWidgets('the primary is labelled in words, with no star, and the '
       'collapsed row keeps its phone', (tester) async {
     await _pump(tester, [
