@@ -19,6 +19,10 @@ import 'package:admin/ui/core/utils/haptics.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/domain/tasks/quick_entry.dart';
+import 'package:admin/ui/core/widgets/example_hint.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/ui/features/tasks/timer_panel/quick_entry.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel_controller.dart';
 import 'package:admin/ui/features/tasks/widgets/budget_format.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
@@ -170,7 +174,15 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   TimerPanelActions get _actions => widget.actions;
   Services get _services => _actions.services;
 
-  final TextEditingController _query = TextEditingController();
+  /// The field, its time words tinted (quick entry, docs/quick-entry.md).
+  final QuickEntryTextController _query = QuickEntryTextController();
+
+  /// The names quick entry matches against, loaded once per panel.
+  QuickEntryNames _names = QuickEntryNames.empty;
+  QuickEntryChoices _choices = const QuickEntryChoices();
+  bool _useLaterStart = false;
+  String _plannedText = '';
+  bool _logging = false;
   final FocusNode _queryFocus = FocusNode();
   List<PanelStartable> _matches = const [];
   int _searchSeq = 0;
@@ -185,6 +197,72 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     _query.addListener(_search);
     _queryFocus.addListener(_changed);
     _minute = Timer.periodic(const Duration(seconds: 30), (_) => _changed());
+    unawaited(_loadNames());
+  }
+
+  Future<void> _loadNames() async {
+    final companyId = _c.activeCompanyId;
+    if (companyId == null) return;
+    final session = _services.auth.session.value;
+    final names = await QuickEntryNames.load(
+      _services,
+      companyId,
+      canLog: (t) =>
+          !t.isInvoiced && !t.isDeleted && TaskActions.canEditTask(session, t),
+    );
+    if (mounted) setState(() => _names = names);
+  }
+
+  /// What Enter would log for the field's text, or null while it is a search.
+  QuickEntryPlan? get _plan {
+    final text = _query.text;
+    if (text != _plannedText) {
+      // New words: the chips' choices were about the old ones.
+      _plannedText = text;
+      _choices = const QuickEntryChoices();
+      _useLaterStart = false;
+    }
+    final companyId = _c.activeCompanyId;
+    final formatter = companyId == null
+        ? null
+        : _services.formatterIfReady(companyId);
+    final plan = planQuickEntry(
+      text,
+      _names,
+      now: DateTime.now(),
+      dayFirst: _dayFirst(formatter),
+      choices: _choices,
+      useLaterStart: _useLaterStart,
+    );
+    _query.tokens = plan == null
+        ? parseQuickEntry(text, today: Date.today()).tokens
+        : plan.match.tokens;
+    return plan;
+  }
+
+  /// Whether the company's date format puts the day first: `5/6` is then
+  /// 5 June.
+  static bool _dayFirst(Formatter? formatter) {
+    final pattern =
+        formatter?.dateFormats[formatter.settings.dateFormatId]?.format ?? '';
+    final d = pattern.indexOf('d'), m = pattern.indexOf('M');
+    return d >= 0 && m >= 0 && d < m;
+  }
+
+  Future<void> _log(QuickEntryPlan plan) async {
+    final companyId = _c.activeCompanyId;
+    if (companyId == null || _logging || !plan.canLog) return;
+    if (plan.createsTask && !_canCreate) return;
+    _logging = true;
+    try {
+      final ok = await logQuickEntry(context, _services, companyId, plan);
+      if (!ok || !mounted) return;
+      unawaited(InHaptics.light());
+      _query.clear();
+      unawaited(_loadNames());
+    } finally {
+      _logging = false;
+    }
   }
 
   @override
@@ -326,6 +404,23 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
               ),
             ),
           ),
+          if (_plan case final plan?)
+            QuickEntryCard(
+              plan: plan,
+              names: _names,
+              formatter: _c.activeCompanyId == null
+                  ? null
+                  : _services.formatterIfReady(_c.activeCompanyId!),
+              onChoose: (c) => setState(
+                () => _choices = QuickEntryChoices(
+                  taskId: c.taskId ?? _choices.taskId,
+                  clientId: c.clientId ?? _choices.clientId,
+                  billable: c.billable ?? _choices.billable,
+                ),
+              ),
+              onUseLater: () => setState(() => _useLaterStart = true),
+              onLog: () => unawaited(_log(plan)),
+            ),
           _footer(context),
         ],
       ),
@@ -580,6 +675,11 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
           textCapitalization: TextCapitalization.sentences,
           textInputAction: TextInputAction.go,
           onSubmitted: (value) {
+            // Time words: Enter logs what the preview shows.
+            if (_plan case final plan?) {
+              unawaited(_log(plan));
+              return;
+            }
             final switchFrom = _switchFromOf(_c.running);
             if (_matches.isNotEmpty) {
               unawaited(_start(_matches.first.task, switchFrom: switchFrom));
@@ -592,7 +692,15 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
             isDense: true,
             filled: true,
             fillColor: focused ? tokens.surface : tokens.surfaceAlt,
-            hintText: context.tr('what_are_you_working_on'),
+            // Focused and empty, an example of what it reads.
+            hintText: focused
+                ? exampleHint(context, context.tr('quick_entry_hint_example'))
+                : context.tr('what_are_you_working_on'),
+            suffixIcon: IconButton(
+              tooltip: context.tr('quick_entry_help'),
+              icon: Icon(Icons.help_outline, size: 18, color: tokens.ink3),
+              onPressed: () => showQuickEntryHelp(context),
+            ),
             hintStyle: TextStyle(fontSize: 15, color: tokens.ink3),
             prefixIcon: Icon(
               focused ? Icons.search : Icons.add,

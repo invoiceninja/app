@@ -8,6 +8,15 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
+    show laneDurationLabel;
+import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
+import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
+import 'package:admin/ui/features/tasks/timer_panel/quick_entry.dart';
+import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_links.dart';
@@ -184,6 +193,11 @@ const _kHelpTerms = [
   'manual',
   'forum',
 ];
+
+/// The group of the palette's quick entry rows: text that reads as time
+/// ("2h acme homepage") is offered as Log time, and a timer on the same task
+/// (docs/quick-entry.md). Headed "Log Time", above every other group.
+const String kQuickLogSearchGroup = 'quick_log';
 
 /// The group of the palette's company hits — "Switch Company" (opens the
 /// picker) and the user's other companies by name (switches straight to one).
@@ -463,11 +477,140 @@ class _CommandPaletteState extends State<_CommandPalette> {
     final services = context.read<Services>();
     _recents = services.recentlyViewed.items;
     final companyId = services.auth.session.value?.currentCompanyId;
+    if (companyId != null && companyId.isNotEmpty) unawaited(_loadQuickNames());
     if (companyId != null && companyId.isNotEmpty) {
       _companySub = services.company
           .watchCompany(companyId)
           .listen((c) => _company = c);
     }
+  }
+
+  /// The names quick entry matches against, and what the query would log.
+  QuickEntryNames _quickNames = QuickEntryNames.empty;
+  QuickEntryPlan? _quickPlan;
+
+  Future<void> _loadQuickNames() async {
+    final services = context.read<Services>();
+    final session = services.auth.session.value;
+    final companyId = session?.currentCompanyId;
+    if (companyId == null) return;
+    try {
+      final names = await QuickEntryNames.load(
+        services,
+        companyId,
+        canLog: (t) =>
+            !t.isInvoiced &&
+            !t.isDeleted &&
+            TaskActions.canEditTask(session, t),
+      );
+      if (!mounted) return;
+      setState(() {
+        _quickNames = names;
+        _rebuildView();
+      });
+    } catch (_) {
+      // No quick entry: the palette searches as before.
+    }
+  }
+
+  /// The Log time rows for [_query], when it reads as time.
+  List<PaletteItem> _quickLogItems() {
+    final services = context.read<Services>();
+    final companyId = services.auth.session.value?.currentCompanyId;
+    _quickPlan = null;
+    final formatter = companyId == null
+        ? null
+        : services.formatterIfReady(companyId);
+    final plan = planQuickEntry(_query, _quickNames, now: DateTime.now());
+    if (plan == null) return const [];
+    _quickPlan = plan;
+    final minutes =
+        plan.time.duration?.inMinutes ??
+        (plan.time.range!.endMinute - plan.time.range!.startMinute);
+    final day = plan.time.day;
+    final dayText = day == null || day == Date.today()
+        ? context.tr('today').toLowerCase()
+        : formatter?.date(day.toIso()) ?? day.toIso();
+    final taskName = plan.task == null
+        ? context.tr('quick_entry_new_task', {
+            'name': plan.newTaskName.isEmpty ? '—' : plan.newTaskName,
+          })
+        : taskPrimaryLabel(plan.task!);
+    final client = plan.clientId.isEmpty
+        ? null
+        : _quickNames.clients
+              .where((c) => c.id == plan.clientId)
+              .firstOrNull
+              ?.name;
+    final logTitle = context.tr('quick_entry_palette_log', {
+      'duration': laneDurationLabel(minutes),
+      'task': client == null ? taskName : '$taskName · $client',
+      'day': dayText,
+    });
+    PaletteRow row(String id, String title, {String? subtitle}) => PaletteRow(
+      PaletteHit(
+        source: SearchResult(
+          group: kQuickLogSearchGroup,
+          name: title,
+          id: id,
+          path: '',
+        ),
+        scope: 'log_time',
+        title: title,
+        subtitle: subtitle,
+        key: '$kQuickLogSearchGroup:$id',
+        tier: MatchTier.exact,
+      ),
+    );
+    final problem = plan.placed.problem;
+    return [
+      const PaletteHeader('log_time'),
+      row(
+        'log',
+        logTitle,
+        subtitle: problem == null
+            ? null
+            : timeLogProblemMessage(context, problem, formatter: formatter),
+      ),
+      if (plan.task != null)
+        row(
+          'start',
+          context.tr('quick_entry_palette_start', {'task': taskName}),
+        ),
+    ];
+  }
+
+  /// Logs the query's time, or starts its task's timer, from a Log time row.
+  Future<void> _openQuickLog(SearchResult r) async {
+    final plan = _quickPlan;
+    final services = context.read<Services>();
+    final companyId = services.auth.session.value?.currentCompanyId;
+    if (plan == null || companyId == null) return;
+    if (r.id == 'start') {
+      final task = plan.task;
+      if (task == null) return;
+      // Started from the screen under the palette, which outlives it.
+      final host = Navigator.of(context, rootNavigator: true).context;
+      Navigator.of(context).pop();
+      await TaskActions.startFromPanel(host, services, companyId, task);
+      return;
+    }
+    if (!plan.canLog) {
+      Notify.warning(
+        context,
+        plan.placed.problem == null
+            ? context.tr('please_enter_a_valid_duration')
+            : timeLogProblemMessage(context, plan.placed.problem!),
+      );
+      return;
+    }
+    if (plan.createsTask &&
+        !(services.auth.session.value?.currentCompany?.can('create_task') ??
+            false)) {
+      return;
+    }
+    final ok = await logQuickEntry(context, services, companyId, plan);
+    if (ok && mounted) Navigator.of(context).pop();
   }
 
   @override
@@ -729,6 +872,16 @@ class _CommandPaletteState extends State<_CommandPalette> {
             context.read<AssistantController?>()?.entry.offersShortcut ?? false,
         scope: _scope,
       );
+      // Text that reads as time leads with Log time (docs/quick-entry.md).
+      final quick = _quickLogItems();
+      if (quick.isNotEmpty) {
+        _view = PaletteResults(
+          items: [...quick, ..._view.items],
+          scopes: _view.scopes,
+          total: _view.total,
+          totalAtLeast: _view.totalAtLeast,
+        );
+      }
     }
     if (_view.scopes.length >= 2) _barShown = true;
     final selectable = _view.selectable;
@@ -1347,6 +1500,10 @@ class _CommandPaletteState extends State<_CommandPalette> {
 
   Future<void> _openHit(SearchResult r) async {
     final services = context.read<Services>();
+    if (r.group == kQuickLogSearchGroup) {
+      await _openQuickLog(r);
+      return;
+    }
     if (r.group == kRateAppSearchGroup) {
       // Nothing navigates, so no unsaved-changes prompt; and the launch runs
       // first, inside the key press or tap, before any await.
@@ -1824,7 +1981,9 @@ class _CommandPaletteState extends State<_CommandPalette> {
   IconData _iconFor(SearchResult r, EntityRegistry registry) {
     final type = entityTypeForSearchGroup(r.group);
     final settingsHit = _settingsHitOf[r];
-    return r.group == kDeepLinkSearchGroup
+    return r.group == kQuickLogSearchGroup
+        ? (r.id == 'start' ? Icons.play_arrow_outlined : Icons.more_time)
+        : r.group == kDeepLinkSearchGroup
         ? Icons.link
         : r.group == kReportsSearchGroup
         ? Icons.bar_chart_outlined

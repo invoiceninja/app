@@ -495,6 +495,7 @@ Five layouts (list / daily / weekly / calendar / kanban). **`?view=` on the URL 
 - **A booked block and a finished session are the same four wire slots, so "start the timer" is a decision, not an append.** → `docs/task-scheduling.md`
 - **The timeline lane draws a day in wall-clock minutes, saves every change as one task save over the log it was worked out from (`replaceTimeLog`), and springs back from a drop the server would refuse.** → `docs/timeline-lane.md`
 - **Moving time between tasks, and merging tasks, offline is one outbox batch: the task gaining the time first, the ones losing it waiting on it.** → `docs/entry-bulk-edit.md`
+- **Quick entry is deterministic, and Enter logs only what the preview shows: time words log, anything else is a search.** → `docs/quick-entry.md`
 - **The timer bar and pill open the timer panel, never a task; they and the panel show only your own timers plus any started on this device, and a running clock is the fixed brand blue (`runningOnInverse`), never the accent.** → `docs/mobile-timer-panel.md`
 
 ## Dashboard panels
