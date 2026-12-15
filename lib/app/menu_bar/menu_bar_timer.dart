@@ -387,8 +387,14 @@ class MenuBarTimer {
     try {
       do {
         _again = false;
-        final state = await _state();
-        if (state == null || _again || _disposed) continue;
+        final drawn = await _state();
+        if (drawn == null || _again || _disposed) continue;
+        // What a global shortcut just did, at the top of the menu for a few
+        // seconds (docs/global-hotkeys.md).
+        final notice = _notice;
+        final state = notice == null || drawn['visible'] == false
+            ? drawn
+            : {...drawn, 'notice': notice};
         final key = jsonEncode(state);
         if (key == _sent) continue;
         _sent = key;
@@ -607,7 +613,26 @@ class MenuBarTimer {
   /// The app's idle prompt answered a sleep: the menu stops offering it.
   Future<void> clearSleep() => bridge.clearSleep();
 
+  String? _notice;
+  Timer? _noticeTimer;
+
+  /// Shows [text] at the top of the menu for five seconds: what a global
+  /// shortcut did while the app was behind.
+  void showNotice(String text) {
+    _notice = text;
+    _noticeTimer?.cancel();
+    _noticeTimer = Timer(const Duration(seconds: 5), () {
+      _notice = null;
+      unawaited(_publish());
+    });
+    unawaited(_publish());
+  }
+
+  /// Brings the window forward.
+  Future<void> showWindow() => bridge.showWindow();
+
   void dispose() {
+    _noticeTimer?.cancel();
     _disposed = true;
     _closeStreams();
     if (!_attached) return;

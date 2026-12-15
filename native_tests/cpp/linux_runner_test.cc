@@ -62,3 +62,33 @@ TEST(a_partial_or_garbled_request_is_refused) {
   const std::string zeros(1024, '\0');
   CHECK(ninja_show_request_token(zeros.data(), 1024, "") != nullptr);
 }
+
+// A global shortcut's command rides after the token (docs/global-hotkeys.md),
+// and an older request without one still reads as a plain "show".
+TEST(a_running_copy_request_carries_a_command) {
+  const std::string with = ninja_show_request(":0", "tok", "toggle-timer");
+  CHECK(ninja_show_request_token(with.data(), with.size(), ":0") != nullptr);
+  CHECK(std::string(ninja_show_request_token(with.data(), with.size(), ":0")) ==
+        "tok");
+  CHECK(std::string(ninja_show_request_command(with.data(), with.size())) ==
+        "toggle-timer");
+  const std::string without = ninja_show_request(":0", "tok");
+  CHECK(ninja_show_request_command(without.data(), without.size()) == nullptr);
+  const std::string empty_token = ninja_show_request(":0", "", "log-time");
+  CHECK(std::string(ninja_show_request_command(empty_token.data(),
+                                               empty_token.size())) ==
+        "log-time");
+}
+
+TEST(a_launch_names_its_command) {
+  char app[] = "invoiceninja";
+  char toggle[] = "--toggle-timer";
+  char log[] = "--log-time";
+  char other[] = "--verbose";
+  char* a[] = {app, other, toggle};
+  CHECK(std::string(ninja_command_of(3, a)) == "toggle-timer");
+  char* b[] = {app, log};
+  CHECK(std::string(ninja_command_of(2, b)) == "log-time");
+  char* c[] = {app, other};
+  CHECK(ninja_command_of(2, c) == nullptr);
+}

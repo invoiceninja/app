@@ -6,7 +6,9 @@
 #include <flutter/method_channel.h>
 #include <flutter/standard_method_codec.h>
 
+#include <map>
 #include <memory>
+#include <string>
 
 #include "hang_watchdog.h"
 #include "receipt_ocr.h"
@@ -44,6 +46,11 @@ class FlutterWindow : public Win32Window {
   std::unique_ptr<flutter::MethodChannel<>> theme_channel_;
   // How long the keyboard and mouse have been idle (docs/idle-detection.md).
   std::unique_ptr<flutter::MethodChannel<>> activity_channel_;
+  // Desktop-wide shortcuts (docs/global-hotkeys.md): RegisterHotKey on this
+  // window, each id with the action Dart named for it.
+  std::unique_ptr<flutter::MethodChannel<>> hotkeys_channel_;
+  std::map<int, std::string> hotkey_actions_;
+  void UnregisterHotkeys();
 
   // Drives the app-painted title bar: window drag / minimize / maximize /
   // close / system menu from Dart, and the chrome pushes back the other way.

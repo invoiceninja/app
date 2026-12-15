@@ -816,6 +816,16 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The desktop-wide shortcuts (`GlobalHotkeyPrefs`: an action's chord,
+  /// "off", or nothing for the default), registered with the system by the
+  /// runner (docs/global-hotkeys.md). How this device responds, so kept on a
+  /// sign-out, like the in-app shortcuts.
+  static const globalHotkeys = PrefKey<String>(
+    'global_hotkeys',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -902,6 +912,7 @@ abstract final class DevicePrefKeys {
     timerWatchResults,
     pinnedTimers,
     timeViewLayouts,
+    globalHotkeys,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

@@ -61,7 +61,7 @@ static gchar* screen() {
                          x11 != nullptr ? x11 : "");
 }
 
-gboolean ninja_show_running_copy() {
+gboolean ninja_show_running_copy(const gchar* command) {
   g_autofree gchar* path = in_data_dir("show.sock");
   sockaddr_un address;
   if (!address_of(path, &address)) return FALSE;
@@ -78,7 +78,7 @@ gboolean ninja_show_running_copy() {
     if (token == nullptr) token = "";
     // The screen and the token, each with its end.
     g_autofree gchar* here = screen();
-    const std::string request = ninja_show_request(here, token);
+    const std::string request = ninja_show_request(here, token, command);
     char answer = 0;
     shown = send(fd, request.data(), request.size(), MSG_NOSIGNAL) ==
                 static_cast<ssize_t>(request.size()) &&
@@ -93,7 +93,7 @@ gboolean ninja_show_running_copy() {
 }
 
 struct Listener {
-  void (*show)(const gchar* token, gpointer data);
+  void (*show)(const gchar* token, const gchar* command, gpointer data);
   gpointer data;
 };
 
@@ -112,7 +112,12 @@ static gboolean accept_cb(gint fd, GIOCondition condition, gpointer data) {
     // GTK is handed this.
     const gboolean usable =
         token[0] != '\0' && g_utf8_validate(token, -1, nullptr);
-    listener->show(usable ? token : nullptr, listener->data);
+    const char* command = ninja_show_request_command(request, length);
+    const gboolean known =
+        command != nullptr && (g_strcmp0(command, "toggle-timer") == 0 ||
+                               g_strcmp0(command, "log-time") == 0);
+    listener->show(usable ? token : nullptr, known ? command : nullptr,
+                   listener->data);
     if (send(peer, &kAnswer, 1, MSG_NOSIGNAL) < 0) {
       g_debug("No answer to the other copy: %s", g_strerror(errno));
     }
@@ -121,7 +126,8 @@ static gboolean accept_cb(gint fd, GIOCondition condition, gpointer data) {
   return G_SOURCE_CONTINUE;
 }
 
-void ninja_listen_for_copies(void (*show)(const gchar* token, gpointer data),
+void ninja_listen_for_copies(void (*show)(const gchar* token,
+                                          const gchar* command, gpointer data),
                              gpointer data) {
   if (listen_fd >= 0 || socket_is_taken) return;
   g_autofree gchar* path = in_data_dir("show.sock");

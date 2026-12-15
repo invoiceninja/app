@@ -50,6 +50,9 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     var compare = false
     var canCompare = false
     var strings: [String: String] = [:]
+    /// What a global shortcut just did, shown at the top for a few seconds
+    /// (docs/global-hotkeys.md).
+    var notice = ""
 
     init() {}
 
@@ -72,6 +75,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       }
       visible = map["visible"] as? Bool ?? false
       locked = map["locked"] as? Bool ?? false
+      notice = map["notice"] as? String ?? ""
       animated = map["animated"] as? Bool ?? true
       rtl = map["rtl"] as? Bool ?? false
       military = map["military"] as? Bool ?? false
@@ -515,6 +519,12 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   }
 
   private func buildUnlocked(_ menu: NSMenu) {
+    if !state.notice.isEmpty {
+      let item = NSMenuItem(title: state.notice, action: nil, keyEquivalent: "")
+      item.isEnabled = false
+      menu.addItem(item)
+      menu.addItem(.separator())
+    }
     let timers = state.timers.sorted { $0.since > $1.since }
     let names = timers.map(\.title) + state.totals.flatMap { [$0.label, $0.earlierLabel ?? ""] }
     column = nameWidth(names)

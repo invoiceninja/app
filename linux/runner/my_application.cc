@@ -40,6 +40,10 @@ struct _MyApplication {
   FlMethodChannel* window_channel;
   FlMethodChannel* tray_channel;
   FlMethodChannel* secret_service_channel;
+  // Global shortcuts (docs/global-hotkeys.md): this desktop registers none, so
+  // `register` answers unsupported; a `--toggle-timer` / `--log-time` launch
+  // reaches Dart here as `pressed`.
+  FlMethodChannel* hotkeys_channel;
   // Closing the window hides it: a timer is running, and shows in the tray.
   gboolean tray_keeps_running;
   gboolean tray_is_quitting;
@@ -267,12 +271,38 @@ static void window_method_cb(FlMethodChannel* channel,
   }
 }
 
-static void show_window(const gchar* token, gpointer data) {
+static void show_window(const gchar* token, const gchar* command,
+                        gpointer data) {
   MyApplication* self = MY_APPLICATION(data);
   if (self->window == nullptr) return;
+  // A global shortcut's command: Start or stop happens behind; Log time
+  // comes forward with the panel.
+  if (command != nullptr && self->hotkeys_channel != nullptr) {
+    const gboolean toggle = g_strcmp0(command, "toggle-timer") == 0;
+    g_autoptr(FlValue) args = fl_value_new_map();
+    fl_value_set_string_take(
+        args, "action",
+        fl_value_new_string(toggle ? "toggle_timer" : "quick_entry"));
+    fl_method_channel_invoke_method(self->hotkeys_channel, "pressed", args,
+                                    nullptr, nullptr, nullptr);
+    if (toggle) return;
+  }
   // Lets it take the focus on Wayland, which otherwise only says it wants to.
   if (token != nullptr) gtk_window_set_startup_id(self->window, token);
   gtk_window_present(self->window);
+}
+
+static void hotkeys_method_cb(FlMethodChannel* channel,
+                              FlMethodCall* method_call, gpointer user_data) {
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(fl_method_call_get_name(method_call), "register") == 0) {
+    g_autoptr(FlValue) answer = fl_value_new_map();
+    fl_value_set_string_take(answer, "supported", fl_value_new_bool(FALSE));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(answer));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  fl_method_call_respond(method_call, response, nullptr);
 }
 
 // Connected ahead of Flutter's own handler, which asks Dart whether to quit.
@@ -565,6 +595,13 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(self->tray_channel, tray_method_cb,
                                             self, nullptr);
 
+  g_clear_object(&self->hotkeys_channel);
+  self->hotkeys_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "invoice_ninja/hotkeys", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(self->hotkeys_channel,
+                                            hotkeys_method_cb, self, nullptr);
+
   g_clear_object(&self->secret_service_channel);
   self->secret_service_channel = fl_method_channel_new(
       fl_engine_get_binary_messenger(fl_view_get_engine(view)),
@@ -644,11 +681,16 @@ static void my_application_dispose(GObject* object) {
     fl_method_channel_set_method_call_handler(self->secret_service_channel,
                                               nullptr, nullptr, nullptr);
   }
+  if (self->hotkeys_channel != nullptr) {
+    fl_method_channel_set_method_call_handler(self->hotkeys_channel, nullptr,
+                                              nullptr, nullptr);
+  }
   ninja_stop_listening_for_copies();
   gdk_event_handler_set(default_event_handler, nullptr, nullptr);
   g_clear_object(&self->window_channel);
   g_clear_object(&self->tray_channel);
   g_clear_object(&self->secret_service_channel);
+  g_clear_object(&self->hotkeys_channel);
   if (self->window != nullptr) {
     g_object_remove_weak_pointer(G_OBJECT(self->window),
                                  reinterpret_cast<gpointer*>(&self->window));

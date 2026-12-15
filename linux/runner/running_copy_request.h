@@ -9,12 +9,44 @@
 // (running_copy.cc): the screen it is on and its activation token, each with
 // its terminating NUL. Plain C++, so a unit test runs it (native_tests/cpp,
 // docs/native-tests.md).
-inline std::string ninja_show_request(const char* screen, const char* token) {
+inline std::string ninja_show_request(const char* screen, const char* token,
+                                      const char* command = nullptr) {
   std::string request(screen != nullptr ? screen : "");
   request += '\0';
   request += token != nullptr ? token : "";
   request += '\0';
+  // A global shortcut's command (`--toggle-timer`, `--log-time`,
+  // docs/global-hotkeys.md), a third field an older copy never reads.
+  if (command != nullptr && command[0] != '\0') {
+    request += command;
+    request += '\0';
+  }
   return request;
+}
+
+// The command in |request| after its token, or nullptr when it carries none.
+// |request| must already be whole (ninja_show_request_token).
+inline const char* ninja_show_request_command(const char* request,
+                                              long length) {
+  if (request == nullptr || length <= 1 || request[length - 1] != '\0') {
+    return nullptr;
+  }
+  const char* token = request + strlen(request) + 1;
+  if (token >= request + length) return nullptr;
+  const char* command = token + strlen(token) + 1;
+  if (command >= request + length || command[0] == '\0') return nullptr;
+  return command;
+}
+
+// The command a launch asks the running copy for, from its arguments:
+// "toggle-timer" for --toggle-timer, "log-time" for --log-time, else nullptr.
+inline const char* ninja_command_of(int argc, char** argv) {
+  for (int i = 1; i < argc; ++i) {
+    if (argv[i] == nullptr) continue;
+    if (strcmp(argv[i], "--toggle-timer") == 0) return "toggle-timer";
+    if (strcmp(argv[i], "--log-time") == 0) return "log-time";
+  }
+  return nullptr;
 }
 
 // The token in |request| (|length| bytes read) when it is a whole request

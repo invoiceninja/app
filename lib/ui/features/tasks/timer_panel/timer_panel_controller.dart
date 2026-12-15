@@ -133,6 +133,18 @@ class PanelStartable {
 /// and applied once that company is opened, because the outbox is bound to the
 /// active company's token (docs/sync.md).
 class TimerPanelController extends ChangeNotifier {
+  /// The next panel to open focuses its quick entry field: the global
+  /// shortcut's Log time (docs/global-hotkeys.md). Taken once.
+  bool _focusEntry = false;
+
+  void requestEntryFocus() => _focusEntry = true;
+
+  bool takeEntryFocus() {
+    final focus = _focusEntry;
+    _focusEntry = false;
+    return focus;
+  }
+
   TimerPanelController({
     required this.tasks,
     required this.clients,

@@ -51,6 +51,7 @@ import 'package:admin/ui/features/settings/widgets/desktop_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/mobile_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/phone_actions_section.dart';
 import 'package:admin/ui/features/settings/widgets/running_timer_section.dart';
+import 'package:admin/ui/features/settings/widgets/global_hotkeys_section.dart';
 import 'package:admin/ui/features/settings/widgets/time_tracking_section.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
@@ -168,6 +169,7 @@ const kDeviceSettingsTimeTrackingSearchKeys = <String>[
   ...kBudgetAlertsSearchKeys,
   if (kRemindersShipped) ...kTrackingRemindersSearchKeys,
   ...kIdleTimeSearchKeys,
+  ...kGlobalHotkeysSearchKeys,
 ];
 
 /// The tab slugs below the bare URL, in display order — the `:tab(…)`
@@ -567,6 +569,7 @@ class _TimeTrackingTab extends StatelessWidget {
     return const SettingsFormShell(
       sections: [
         IdleTimeSection(),
+        GlobalHotkeysSection(),
         BudgetAlertsSection(),
         TrackingRemindersSection(),
       ],

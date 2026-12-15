@@ -137,8 +137,17 @@ class TrayState {
 
   /// The menu, as `NinjaMenuBarTimer.swift` draws it. [sleptAt] is when the
   /// computer slept with a timer running, if it has.
-  List<TrayRow> menu({required DateTime now, DateTime? sleptAt}) =>
-      locked ? _locked(now, sleptAt) : _unlocked(now, sleptAt);
+  List<TrayRow> menu({required DateTime now, DateTime? sleptAt}) => [
+    // What a global shortcut just did, for a few seconds.
+    if (notice.isNotEmpty && !locked) ...[
+      TrayRow(notice),
+      const TrayRow.separator(),
+    ],
+    ...locked ? _locked(now, sleptAt) : _unlocked(now, sleptAt),
+  ];
+
+  /// What a global shortcut just did (docs/global-hotkeys.md).
+  String get notice => _map['notice'] as String? ?? '';
 
   List<TrayRow> _locked(DateTime now, DateTime? sleptAt) {
     final stoppable = timers.where(canStop).toList();

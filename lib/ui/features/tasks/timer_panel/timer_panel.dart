@@ -320,6 +320,12 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     _queryFocus.addListener(_changed);
     _minute = Timer.periodic(const Duration(seconds: 30), (_) => _changed());
     _query.tokensFor = _tokensFor;
+    // Opened by the global shortcut's Log time: straight into the field.
+    if (_c.takeEntryFocus()) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _queryFocus.requestFocus();
+      });
+    }
     _services.devicePrefs.addListener(_onPrefs);
     _c.addListener(_onTimers);
     unawaited(_loadPinTasks());

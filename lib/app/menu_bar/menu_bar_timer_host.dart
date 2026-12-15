@@ -5,6 +5,15 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/tasks/timer_panel_rules.dart';
+import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
+import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/domain/tasks/task_schedule.dart';
+import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/domain/menu_bar/menu_bar_state.dart';
+import 'package:admin/domain/hotkeys/global_hotkey.dart';
+import 'package:admin/app/global_hotkeys.dart';
 import 'package:admin/app/entity_links.dart';
 import 'package:admin/app/menu_bar/linux_tray_host.dart'
     if (dart.library.io) 'package:admin/app/menu_bar/linux_tray_host_io.dart';
@@ -47,6 +56,10 @@ String? get menuBarNameKey => kIsWeb
 /// slept, once the app's own "You were away" prompt has been answered. Null
 /// where no menu bar timer is mounted.
 Future<void> Function()? clearMenuBarSleep;
+
+/// The desktop's global shortcuts, while the host is up: the settings card
+/// reads and sets them here (docs/global-hotkeys.md).
+GlobalHotkeys? globalHotkeys;
 
 class MenuBarTimerHost extends StatefulWidget {
   const MenuBarTimerHost({
@@ -134,6 +147,100 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
   Localization? _localization;
   TextDirection? _direction;
 
+  late final GlobalHotkeys _hotkeys = GlobalHotkeys(
+    prefs: _services.devicePrefs,
+    onAction: _onHotkey,
+  );
+
+  String _tr(String key, [Map<String, String>? params]) =>
+      _localization?.lookupBundled(key, params) ?? key;
+
+  /// A global shortcut pressed, or its Linux command run, while the app may
+  /// be behind (docs/global-hotkeys.md).
+  Future<void> _onHotkey(HotkeyAction action) async {
+    final session = _services.auth.session.value;
+    final companyId = session?.currentCompanyId;
+    if (companyId == null || companyId.isEmpty) return;
+    if (_services.auth.appLocked.value) {
+      // Nothing changes behind the lock: the app comes forward to unlock.
+      await _timer.showWindow();
+      return;
+    }
+    switch (action) {
+      case HotkeyAction.toggleTimer:
+        await _toggleTimer(companyId, session!.userId);
+      case HotkeyAction.quickEntry:
+        await _timer.showWindow();
+        final context =
+            widget.router.routerDelegate.navigatorKey.currentContext;
+        if (context == null || !context.mounted) return;
+        _services.timerPanel.requestEntryFocus();
+        await showTimerPanel(context);
+    }
+  }
+
+  /// Stops the user's newest running timer, or starts their last task again,
+  /// saying which in the menu bar's menu.
+  Future<void> _toggleTimer(String companyId, String userId) async {
+    final session = _services.auth.session.value;
+    final tasks = [
+      for (final t
+          in await _services.tasks.watchAllActive(companyId: companyId).first)
+        if (isOwnTimer(t, userId) &&
+            !t.isInvoiced &&
+            !t.isDeleted &&
+            TaskActions.canEditTask(session, t))
+          t,
+    ];
+    DateTime last(Task t) {
+      final log = sortTimeLog(t.timeLog);
+      return log.isEmpty
+          ? DateTime(0)
+          : (log.last.stop ?? log.last.start ?? DateTime(0));
+    }
+
+    final running = tasks.where((t) => t.isRunning).toList()
+      ..sort(
+        (a, b) => sortTimeLog(
+          b.timeLog,
+        ).last.start!.compareTo(sortTimeLog(a.timeLog).last.start!),
+      );
+    if (running.isNotEmpty) {
+      final task = running.first;
+      final since = sortTimeLog(task.timeLog).last.start!;
+      final result = await _services.tasks.stopRunningTimer(
+        companyId: companyId,
+        taskId: task.id,
+      );
+      if (result == TimerStopResult.stopped) {
+        _timer.showNotice(
+          _tr('hotkey_stopped', {
+            'task': taskPrimaryLabel(task),
+            'duration': timerHoursMinutes(DateTime.now().difference(since)),
+          }),
+        );
+      }
+      return;
+    }
+    final candidates = [
+      for (final t in tasks)
+        if (t.timeLog.isNotEmpty && !t.id.startsWith('tmp_')) t,
+    ]..sort((a, b) => last(b).compareTo(last(a)));
+    if (candidates.isEmpty) return;
+    final task = candidates.first;
+    final started = await TaskActions.startInBackground(
+      _services,
+      companyId: companyId,
+      taskId: task.id,
+      tr: _tr,
+    );
+    if (started) {
+      _timer.showNotice(
+        _tr('hotkey_started', {'task': taskPrimaryLabel(task)}),
+      );
+    }
+  }
+
   TrayBridge _trayBridge() => TrayBridge(
     host: _onLinux ? linuxTrayHost() : ChannelTrayHost(),
     hintKey: _onLinux ? 'linuxTrayHint' : 'trayHint',
@@ -154,6 +261,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     widget.router.routerDelegate.addListener(_onRoute);
     _timer.attach();
     clearMenuBarSleep = _timer.clearSleep;
+    globalHotkeys = _hotkeys..start();
   }
 
   @override
@@ -224,6 +332,8 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
   void dispose() {
     widget.router.routerDelegate.removeListener(_onRoute);
     if (clearMenuBarSleep == _timer.clearSleep) clearMenuBarSleep = null;
+    if (identical(globalHotkeys, _hotkeys)) globalHotkeys = null;
+    _hotkeys.dispose();
     _timer.dispose();
     _usedOn.dispose();
     _totals.dispose();

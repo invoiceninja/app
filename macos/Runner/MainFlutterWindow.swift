@@ -73,6 +73,8 @@ class MainFlutterWindow: NSWindow {
   private var menuBarChannel: FlutterMethodChannel?
   private var helpChannel: FlutterMethodChannel?
   private let menuBarTimer = NinjaMenuBarTimer()
+  private let globalHotkeys = NinjaGlobalHotkeys()
+  private var hotkeysChannel: FlutterMethodChannel?
   private var hideAfterFullScreen = false
   /// Closed while the menu bar timer showed; the icon may be gone since.
   private(set) var hiddenByClose = false
@@ -136,6 +138,7 @@ class MainFlutterWindow: NSWindow {
     MileageDistance.register(messenger: flutterViewController.engine.binaryMessenger)
 
     connectMenuBarTimer(flutterViewController.engine.binaryMessenger)
+    connectGlobalHotkeys(flutterViewController.engine.binaryMessenger)
     MainFlutterWindow.connectActivity(flutterViewController.engine.binaryMessenger)
     connectHelpMenu(flutterViewController.engine.binaryMessenger)
 
@@ -624,6 +627,27 @@ extension MainFlutterWindow {
       case "clearSleep":
         self?.menuBarTimer.clearSleep()
         result(nil)
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  /// Desktop-wide shortcuts (docs/global-hotkeys.md): Dart registers the
+  /// chords, a press is handed back as `pressed`.
+  private func connectGlobalHotkeys(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "invoice_ninja/hotkeys", binaryMessenger: messenger)
+    hotkeysChannel = channel
+    globalHotkeys.onPress = { action in
+      channel.invokeMethod("pressed", arguments: ["action": action])
+    }
+    channel.setMethodCallHandler { [weak self] call, result in
+      switch call.method {
+      case "register":
+        let args = call.arguments as? [String: Any] ?? [:]
+        let hotkeys = (args["hotkeys"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
+        result(self?.globalHotkeys.register(hotkeys) ?? [:])
       default:
         result(FlutterMethodNotImplemented)
       }

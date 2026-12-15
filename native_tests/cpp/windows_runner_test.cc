@@ -3,6 +3,7 @@
 #include <string>
 
 #include "check.h"
+#include "global_hotkey_keys.h"
 #include "hang_detector.h"
 #include "tray_text.h"
 
@@ -141,4 +142,29 @@ TEST(tooltips_are_never_cut_inside_an_emoji) {
   CHECK_EQ(TrayFit(std::u16string(u"x"), 0), u"");
   CHECK_EQ(TrayFit(ninja, 2), u"");
   CHECK_EQ(TrayFit(std::u16string(200, u'b'), 128).size(), 127u);
+}
+
+// The global shortcuts' keys (global_hotkey_keys.h): every key Dart may send
+// has a virtual-key code, and the modifiers never repeat.
+TEST(every_global_hotkey_key_has_a_virtual_key) {
+  for (char c = 'A'; c <= 'Z'; ++c) {
+    CHECK_EQ(NinjaHotkeyVirtualKey(std::string(1, c)), static_cast<uint32_t>(c));
+  }
+  for (char c = '0'; c <= '9'; ++c) {
+    CHECK(NinjaHotkeyVirtualKey(std::string(1, c)) != 0);
+  }
+  CHECK_EQ(NinjaHotkeyVirtualKey("F1"), 0x70u);
+  CHECK_EQ(NinjaHotkeyVirtualKey("F12"), 0x7Bu);
+  CHECK_EQ(NinjaHotkeyVirtualKey("Space"), 0x20u);
+  CHECK_EQ(NinjaHotkeyVirtualKey("F13"), 0u);
+  CHECK_EQ(NinjaHotkeyVirtualKey("Esc"), 0u);
+  CHECK_EQ(NinjaHotkeyVirtualKey("a"), 0u);
+}
+
+TEST(global_hotkey_modifiers_never_repeat) {
+  CHECK_EQ(NinjaHotkeyModifiers(true, true, true, false),
+           kHotkeyModNoRepeat | kHotkeyModControl | kHotkeyModAlt |
+               kHotkeyModShift);
+  CHECK_EQ(NinjaHotkeyModifiers(false, false, false, true),
+           kHotkeyModNoRepeat | kHotkeyModWin);
 }

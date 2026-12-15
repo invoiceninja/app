@@ -1,5 +1,7 @@
 #include "flutter_window.h"
 
+#include "global_hotkey_keys.h"
+
 #include <optional>
 
 #include <flutter/method_channel.h>
@@ -114,6 +116,62 @@ bool FlutterWindow::OnCreate() {
     // 32 bits even after GetTickCount's 49.7-day rollover.
     const DWORD idle_ms = ::GetTickCount() - info.dwTime;
     result->Success(flutter::EncodableValue(idle_ms / 1000.0));
+  });
+
+  // Desktop-wide shortcuts (docs/global-hotkeys.md): Dart hands over the
+  // chords with `register`, a WM_HOTKEY goes back as `pressed`.
+  hotkeys_channel_ = std::make_unique<flutter::MethodChannel<>>(
+      flutter_controller_->engine()->messenger(), "invoice_ninja/hotkeys",
+      &flutter::StandardMethodCodec::GetInstance());
+  hotkeys_channel_->SetMethodCallHandler([this](const auto& call,
+                                                auto result) {
+    if (call.method_name() != "register") {
+      result->NotImplemented();
+      return;
+    }
+    UnregisterHotkeys();
+    flutter::EncodableMap answer;
+    answer[flutter::EncodableValue("supported")] = flutter::EncodableValue(true);
+    const auto* args = std::get_if<flutter::EncodableMap>(call.arguments());
+    const flutter::EncodableList* list = nullptr;
+    if (args != nullptr) {
+      auto found = args->find(flutter::EncodableValue("hotkeys"));
+      if (found != args->end()) {
+        list = std::get_if<flutter::EncodableList>(&found->second);
+      }
+    }
+    int id = 1;
+    if (list != nullptr) {
+      for (const auto& item : *list) {
+        const auto* map = std::get_if<flutter::EncodableMap>(&item);
+        if (map == nullptr) continue;
+        auto text = [map](const char* name) -> std::string {
+          auto it = map->find(flutter::EncodableValue(name));
+          if (it == map->end()) return std::string();
+          const auto* value = std::get_if<std::string>(&it->second);
+          return value != nullptr ? *value : std::string();
+        };
+        auto flag = [map](const char* name) {
+          auto it = map->find(flutter::EncodableValue(name));
+          if (it == map->end()) return false;
+          const auto* value = std::get_if<bool>(&it->second);
+          return value != nullptr && *value;
+        };
+        const std::string action = text("action");
+        if (action.empty()) continue;
+        const uint32_t vk = NinjaHotkeyVirtualKey(text("key"));
+        const bool ok =
+            vk != 0 &&
+            ::RegisterHotKey(GetHandle(), id,
+                             NinjaHotkeyModifiers(flag("ctrl"), flag("alt"),
+                                                  flag("shift"), flag("meta")),
+                             vk);
+        if (ok) hotkey_actions_[id] = action;
+        answer[flutter::EncodableValue(action)] = flutter::EncodableValue(ok);
+        ++id;
+      }
+    }
+    result->Success(flutter::EncodableValue(answer));
   });
 
   // Drives the app-painted title bar. The window has no OS caption once the
@@ -239,8 +297,17 @@ void FlutterWindow::OnWindowChromeChanged() {
       std::make_unique<flutter::EncodableValue>(WindowChromePayload()));
 }
 
+void FlutterWindow::UnregisterHotkeys() {
+  for (const auto& entry : hotkey_actions_) {
+    ::UnregisterHotKey(GetHandle(), entry.first);
+  }
+  hotkey_actions_.clear();
+}
+
 void FlutterWindow::OnDestroy() {
+  UnregisterHotkeys();
   // Tear the channels down before the engine/messenger they borrow from.
+  hotkeys_channel_ = nullptr;
   window_channel_ = nullptr;
   theme_channel_ = nullptr;
   activity_channel_ = nullptr;
@@ -327,6 +394,18 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
   // A registered message, so an `if`: a case label needs a constant.
   if (message == ReceiptOcr::DoneMessage()) {
     if (receipt_ocr_) receipt_ocr_->Drain();
+    return 0;
+  }
+
+  if (message == WM_HOTKEY) {
+    auto found = hotkey_actions_.find(static_cast<int>(wparam));
+    if (found != hotkey_actions_.end() && hotkeys_channel_ != nullptr) {
+      flutter::EncodableMap args;
+      args[flutter::EncodableValue("action")] =
+          flutter::EncodableValue(found->second);
+      hotkeys_channel_->InvokeMethod(
+          "pressed", std::make_unique<flutter::EncodableValue>(args));
+    }
     return 0;
   }
 

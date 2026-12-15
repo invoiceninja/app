@@ -4139,5 +4139,21 @@
   "open_full_guide": "Open the full guide",
   "saved_for_offline": "Saved for offline",
   "read_on_the_web": "Read on the web",
-  "help_open_this_screen": "Open this screen"
+  "help_open_this_screen": "Open this screen",
+  "hotkey_stopped": "Stopped :task · :duration",
+  "hotkey_started": "Started :task",
+  "global_shortcuts": "Global shortcuts",
+  "global_shortcuts_help": "Shortcuts that work while another app is in front.",
+  "hotkey_toggle_timer": "Start or stop the timer",
+  "hotkey_toggle_timer_help": "Stops the running timer, or starts the last one again",
+  "hotkey_quick_entry": "Log time or start a timer",
+  "hotkey_quick_entry_help": "Brings the app forward with the timer panel open",
+  "hotkey_record": "Record",
+  "hotkey_press_keys": "Press the keys… (Esc to cancel)",
+  "hotkey_off": "Not set",
+  "hotkey_taken": "Another app uses these keys. Try another.",
+  "hotkey_needs_modifier": "Add Ctrl, Alt or the Windows / Command key",
+  "hotkey_needs_two_modifiers": "With a letter or digit, use two of Ctrl, Alt, Shift and the Windows / Command key",
+  "hotkey_taken_by_system": "Your computer uses these keys. Try another.",
+  "hotkey_linux_help": "Your desktop doesn't let apps set shortcuts. Add one in your system's keyboard settings that runs:"
 }

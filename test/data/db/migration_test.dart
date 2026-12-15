@@ -349,6 +349,7 @@ void main() {
         'weekly_templates_json',
         'pinned_timers_json',
         'time_view_layouts',
+        'global_hotkeys',
         'budget_alerts_json',
         'budget_alerts_announced_json',
         'tracking_reminders_json',

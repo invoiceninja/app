@@ -426,6 +426,11 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.devicePrefs.read(DevicePrefKeys.pinnedTimers) == null,
   ),
+  DevicePrefKeys.globalHotkeys: _Probe(
+    (s) =>
+        s.devicePrefs.write(DevicePrefKeys.globalHotkeys, 'toggle_timer=off'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.globalHotkeys) == null,
+  ),
   DevicePrefKeys.timeViewLayouts: _Probe(
     (s) => s.devicePrefs.write(
       DevicePrefKeys.timeViewLayouts,
