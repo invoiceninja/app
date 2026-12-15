@@ -8,11 +8,13 @@ import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
+import 'package:admin/ui/features/tasks/widgets/edit/entry_selection_bar.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/task_edit_timer_card.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/time_entry_editor_sheet.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/time_entry_row.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/time_entry_table.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/time_log_empty_state.dart';
+import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -41,7 +43,7 @@ class TaskEditTimesSection extends StatelessWidget {
   /// the mobile `TimeEntryRow` list renders instead so the table never
   /// overflows its constraints (the generic 600px `Breakpoints.isWide`
   /// used to leave a 600–792px band — tablet / iPad portrait — that did).
-  static const double _kTableMinWidth = 800;
+  static const double _kTableMinWidth = 840;
 
   Future<void> _openEditor(
     BuildContext context,
@@ -264,6 +266,26 @@ class TaskEditTimesSection extends StatelessWidget {
                     ),
                   ),
                   Divider(height: 1, color: tokens.border),
+                  if (!locked && vm.hasChosenEntries)
+                    EntrySelectionBar(
+                      vm: vm,
+                      formatter: formatter,
+                      // Moving saves both tasks, so the form has to be saved
+                      // first.
+                      onMove: vm.isCreate || vm.isDirty
+                          ? null
+                          : (entries) {
+                              final services = context.read<Services>();
+                              TaskActions.moveTime(
+                                context,
+                                services,
+                                services.auth.session.value!.currentCompanyId,
+                                vm.draft,
+                                initialEntries: entries,
+                              );
+                              vm.clearChosen();
+                            },
+                    ),
                   // Pick between the desktop table and the mobile card list.
                   if (wide)
                     TimeEntryTable(
@@ -285,13 +307,27 @@ class TaskEditTimesSection extends StatelessWidget {
                             entry: entries[i],
                             enabled: !locked,
                             formatter: formatter,
-                            onTap: () => _openEditor(
-                              context,
-                              i,
-                              allowBillable: allowBillable,
-                              showEndDate: showEndDate,
-                              showItemDescription: showItemDescription,
+                            // Long-press chooses; while any is chosen a tap
+                            // adds or takes one away.
+                            selected: vm.chosenEntries.contains(
+                              vm.draft.timeLog.length - 1 - i,
                             ),
+                            onLongPress: locked
+                                ? null
+                                : () => vm.toggleChosen(
+                                    vm.draft.timeLog.length - 1 - i,
+                                  ),
+                            onTap: vm.hasChosenEntries
+                                ? () => vm.toggleChosen(
+                                    vm.draft.timeLog.length - 1 - i,
+                                  )
+                                : () => _openEditor(
+                                    context,
+                                    i,
+                                    allowBillable: allowBillable,
+                                    showEndDate: showEndDate,
+                                    showItemDescription: showItemDescription,
+                                  ),
                             onRemove: () =>
                                 vm.removeEntry(vm.draft.timeLog.length - 1 - i),
                           ),

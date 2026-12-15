@@ -1,0 +1,29 @@
+# Editing time entries together
+
+Companion to CLAUDE.md § Tasks layout view. How a task's time entries are chosen and changed together (Tasks Release 2, area 2), and why moving time between tasks, and merging tasks, are safe offline. The rules are `lib/domain/tasks/entry_edits.dart`; the form's selection lives on `TaskEditViewModel`; the bar is `lib/ui/features/tasks/widgets/edit/entry_selection_bar.dart` and its dialogs `entry_bulk_dialogs.dart`; the offline queueing is `TaskMerger` and `TaskRepository.queueMerge` / `saveInOrder`. The design is `~/.claude/plans/tasks-expenses/tasks-r2-design/` (area 2).
+
+## Moving time between tasks, and merging tasks, offline is one outbox batch: the task gaining the time first, the ones losing it waiting on it
+
+**Online** nothing changed: `TaskMerger` reads every task from the server, saves the one gaining the time, reads it back, and only then empties the others, so a task whose time this device hasn't all got is never emptied.
+
+**Offline** there is no server to read, so the merge or the move is worked out from this device's copies (changes waiting to be sent included, since the outbox sends them first) and queued as one batch (`docs/sync.md` § A change queued in a batch waits for the batch's earlier rows):
+
+- **Move time:** `saveInOrder([target, source])`: the target with the entries, then the source without them.
+- **Merge tasks:** `queueMerge`: the kept task with all the time, then each other task emptied, then each archived (archived locally at once, as `archive` does). Not deleted, which asks for a password; emptied, or a report would count the time twice.
+
+Each later row waits for the batch's earlier rows and dies if one fails or is discarded, so the time is never taken off a task unless the task gaining it was saved: never lost, never counted twice by this device's own saves. The same checks run as online (`taskMergeProblem`, `moveTimeEntries`: invoiced, running, another client, overlapping time), on the local copies. What offline can't know is time another device logged on the source meanwhile, which the source's save would then take away, as any edit of a task saved offline would. The toast says it was done on this device and syncs when back online (`kTaskMergeQueued`). Pinned by `test/domain/tasks/task_merge_test.dart` (the offline cases) and `task_repository_test.dart` (`saveInOrder`).
+
+## The time log chooses entries, and the selection bar edits the draft
+
+**Choosing.** The task form's time log table (840 px and wider) has a checkbox column and Select all in its header; the narrow rows choose with a long-press, and while any is chosen a tap adds or takes one away. The choice is indices into the draft's log (entries have no ids), so it ends whenever an entry is added or removed (`updateDraft` clears it when the log's length changes) and after every bulk edit, whose result is sorted. A locked (invoiced) log can't be chosen from.
+
+**The bar** replaces nothing; it sits above the log while entries are chosen: ✕, "3 entries · 4h 30m", Billable ▾ (Billable / Not billable), Description, Shift times, Merge, the ⋮ (Split, Move to task) and Delete last. Below 640 px the middle actions go into the ⋮ too; Billable and Delete stay. Every action but Move to task changes the form's draft, which the user saves with the form, so there is nothing to undo but the form's own Cancel.
+
+**The dialogs** each show the result before Save:
+
+- **Description:** Replace, or Add to the end (on a new line in the stored text, shown with "; " in one-line previews).
+- **Shift times:** Earlier or Later by an amount, or To another day at the same wall-clock times. Every chosen entry's times before and after are listed, and Save is disabled, with the reason, while the result would be refused (`timeLogProblem`). A running entry keeps running: only its start moves.
+- **Merge:** one entry from the earliest start, as long as their times added up, so gaps are dropped and the billed time stays the same; descriptions joined with "; ", each once; billable if any was, and the dialog says so when they differed. Only two or more stopped entries starting on one day (`mergeEntriesRefusal`): from the earliest start, a merge across days would move time to another day.
+- **Split:** "Split at", the middle of the entry to the quarter hour, the two halves shown; a time outside the entry is refused.
+
+**Move to task** saves two tasks, so it waits for the form to be saved (disabled on a new task or with unsaved changes) and opens the Move time dialog with the chosen entries ticked. It warns when the target belongs to another client, who will be billed for the time.

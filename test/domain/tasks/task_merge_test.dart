@@ -287,12 +287,47 @@ void main() {
       expect(await queued(), isEmpty);
     });
 
-    test('offline, or with the company switched, nothing is touched', () async {
-      online = false;
-      expect(await merge(), 'merge_tasks_offline');
-      online = true;
+    /// This device's copies of the server's tasks, as a sync leaves them.
+    Future<void> seedLocal() async {
+      for (final t in server.values) {
+        await repo.applyUpdateResponse(
+          companyId: 'co',
+          serverResponse: TaskApi.fromJson({...t.toApiJson(), 'id': t.id}),
+        );
+      }
+    }
+
+    test('with the company switched, nothing is touched', () async {
       sameCompany = false;
       expect(await merge(), isNotNull);
+      online = false;
+      expect(await merge(), isNotNull);
+      expect(await queued(), isEmpty);
+    });
+
+    test('offline, the merge is queued as one batch: the kept task first, '
+        'then each other emptied, then archived; each waits on the one '
+        'before', () async {
+      await seedLocal();
+      online = false;
+      expect(await merge(), 'merged_tasks_queued');
+      final rows = await db.outboxDao.pendingRowsForCompany('co');
+      expect(
+        [for (final r in rows) '${r.mutationKind} ${r.entityId}'],
+        ['update a', 'update b', 'update c', 'archive b', 'archive c'],
+      );
+      expect(rows.map((r) => r.batchId).toSet(), hasLength(1));
+      expect(rows.first.batchId, isNotNull);
+      expect((await local('a'))!.timeLog, hasLength(2));
+      expect((await local('b'))!.timeLog, isEmpty);
+      expect((await local('b'))!.archivedAt, isNotNull);
+    });
+
+    test('offline, a merge the server would refuse is refused here', () async {
+      server['b'] = _task('b', log: '[[150,250,"",true]]');
+      await seedLocal();
+      online = false;
+      expect(await merge(), TaskMergeProblem.overlap.messageKey);
       expect(await queued(), isEmpty);
     });
 
@@ -344,10 +379,20 @@ void main() {
         expect(await queued(), ['update b']);
       });
 
-      test('offline, nothing is touched', () async {
+      test('offline, the task gaining the time is queued first and the one '
+          'losing it waits on it', () async {
+        await seedLocal();
         online = false;
-        expect(await move(), 'move_time_offline');
-        expect(await queued(), isEmpty);
+        expect(await move(), 'moved_time_queued');
+        final rows = await db.outboxDao.pendingRowsForCompany('co');
+        expect(
+          [for (final r in rows) '${r.mutationKind} ${r.entityId}'],
+          ['update b', 'update a'],
+        );
+        expect(rows.first.batchId, isNotNull);
+        expect(rows.last.batchId, rows.first.batchId);
+        expect((await local('b'))!.timeLog, hasLength(2));
+        expect((await local('a'))!.timeLog, isEmpty);
       });
     });
   });

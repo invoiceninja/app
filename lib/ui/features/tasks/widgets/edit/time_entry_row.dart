@@ -22,7 +22,13 @@ class TimeEntryRow extends StatelessWidget {
     required this.onRemove,
     this.enabled = true,
     this.formatter,
+    this.selected = false,
+    this.onLongPress,
   });
+
+  /// Chosen for the selection bar (docs/entry-bulk-edit.md).
+  final bool selected;
+  final VoidCallback? onLongPress;
 
   final TimeEntry entry;
 
@@ -104,13 +110,16 @@ class TimeEntryRow extends StatelessWidget {
 
     return InkWell(
       onTap: enabled ? onTap : null,
+      onLongPress: enabled ? onLongPress : null,
       child: Container(
         padding: EdgeInsets.symmetric(
           horizontal: InSpacing.md(context),
           vertical: InSpacing.sm,
         ),
         decoration: BoxDecoration(
-          color: entry.isRunning
+          color: selected
+              ? tokens.accentSoft
+              : entry.isRunning
               ? tokens.accentSoft.withValues(alpha: 0.3)
               : null,
           border: Border(bottom: BorderSide(color: tokens.border)),

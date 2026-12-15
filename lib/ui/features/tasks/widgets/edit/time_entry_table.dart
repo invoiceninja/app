@@ -55,6 +55,8 @@ class TimeEntryTable extends StatefulWidget {
   // TIME and DURATION columns absorb the trailing picker icon without
   // crowding the value; BILLABLE fits its uppercase letter-spaced
   // header label without wrapping.
+  /// The choose checkbox (docs/entry-bulk-edit.md).
+  static const double _wCheck = 36;
   static const double _wDate = 180;
   static const double _wTime = 132;
   static const double _wDuration = 140;
@@ -123,7 +125,11 @@ class _TimeEntryTableState extends State<TimeEntryTable> {
     final body = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _Headers(tokens: tokens, allowBillable: widget.allowBillable),
+        _Headers(
+          tokens: tokens,
+          allowBillable: widget.allowBillable,
+          vm: widget.locked ? null : widget.vm,
+        ),
         Divider(height: 1, color: tokens.border),
         for (var i = 0; i < entries.length; i++)
           _EntryBlock(
@@ -181,9 +187,12 @@ class _TimeEntryTableState extends State<TimeEntryTable> {
 }
 
 class _Headers extends StatelessWidget {
-  const _Headers({required this.tokens, this.allowBillable = true});
+  const _Headers({required this.tokens, this.allowBillable = true, this.vm});
   final InTheme tokens;
   final bool allowBillable;
+
+  /// For Select all; null on a locked log.
+  final TaskEditViewModel? vm;
 
   Widget _label(
     BuildContext context,
@@ -216,6 +225,21 @@ class _Headers extends StatelessWidget {
       ),
       child: Row(
         children: [
+          SizedBox(
+            width: TimeEntryTable._wCheck,
+            child: vm == null
+                ? null
+                : Checkbox(
+                    tristate: true,
+                    value: vm!.chosenEntries.isEmpty
+                        ? false
+                        : vm!.chosenEntries.length == vm!.draft.timeLog.length
+                        ? true
+                        : null,
+                    semanticLabel: context.tr('select_all'),
+                    onChanged: (_) => vm!.chooseAll(vm!.chosenEntries.isEmpty),
+                  ),
+          ),
           _label(context, 'date', width: TimeEntryTable._wDate),
           const SizedBox(width: TimeEntryTable._gap),
           _label(context, 'start_time', width: TimeEntryTable._wTime),
@@ -290,6 +314,16 @@ class _EntryBlock extends StatelessWidget {
           children: [
             Row(
               children: [
+                SizedBox(
+                  width: TimeEntryTable._wCheck,
+                  child: locked
+                      ? null
+                      : Checkbox(
+                          value: vm.chosenEntries.contains(actualIndex),
+                          semanticLabel: context.tr('select'),
+                          onChanged: (_) => vm.toggleChosen(actualIndex),
+                        ),
+                ),
                 SizedBox(
                   width: TimeEntryTable._wDate,
                   child: _DateCell(

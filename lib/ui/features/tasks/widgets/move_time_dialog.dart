@@ -23,6 +23,7 @@ Future<({String? problemKey})?> showMoveTimeDialog(
   required Stream<List<Task>> Function() tasks,
   required Stream<Task?> Function(String id) watchTask,
   required Future<String?> Function(String toId, List<TimeEntry> entries) move,
+  List<TimeEntry> initialEntries = const [],
 }) => showDialog<({String? problemKey})>(
   context: context,
   // A move under way is not abandoned by a stray tap.
@@ -34,6 +35,7 @@ Future<({String? problemKey})?> showMoveTimeDialog(
     tasks: tasks,
     watchTask: watchTask,
     move: move,
+    initialEntries: initialEntries,
   ),
 );
 
@@ -44,7 +46,11 @@ class _MoveTimeDialog extends StatefulWidget {
     required this.tasks,
     required this.watchTask,
     required this.move,
+    this.initialEntries = const [],
   });
+
+  /// Entries ticked when it opens: the time log's choice.
+  final List<TimeEntry> initialEntries;
 
   final Task task;
   final Formatter? formatter;
@@ -63,9 +69,30 @@ class _MoveTimeDialogState extends State<_MoveTimeDialog> {
   ).reversed.toList(growable: false);
 
   /// Indexes into [_entries]. A task's only entry needs no picking.
-  late final Set<int> _picked = {if (_entries.length == 1) 0};
+  late final Set<int> _picked = {
+    if (_entries.length == 1) 0,
+    for (var i = 0; i < _entries.length; i++)
+      if (widget.initialEntries.contains(_entries[i])) i,
+  };
+  Task? _to;
   String _toId = '';
   bool _busy = false;
+
+  /// The picked time goes to a task of another client, who will be billed
+  /// for it (docs/entry-bulk-edit.md § Move to task warns when the client
+  /// changes).
+  bool get _clientChanges {
+    final to = _to;
+    return to != null &&
+        _picked.isNotEmpty &&
+        to.clientId != widget.task.clientId &&
+        to.clientId.isNotEmpty;
+  }
+
+  Duration get _pickedDuration => _picked.fold(
+    Duration.zero,
+    (sum, i) => sum + _entries[i].durationUpTo(DateTime.now()),
+  );
 
   Future<void> _move() async {
     setState(() => _busy = true);
@@ -111,10 +138,35 @@ class _MoveTimeDialogState extends State<_MoveTimeDialog> {
                   idOf: (t) => t.id,
                   emptyHintKey: 'no_records_found',
                   onChanged: (t) {
-                    if (!_busy) setState(() => _toId = t?.id ?? '');
+                    if (_busy) return;
+                    setState(() {
+                      _toId = t?.id ?? '';
+                      _to = t;
+                    });
                   },
                 ),
               ),
+              if (_clientChanges)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    InSpacing.xl,
+                    0,
+                    InSpacing.xl,
+                    InSpacing.sm,
+                  ),
+                  child: Text(
+                    context.tr('move_time_client_changes', {
+                      'duration': formatDuration(
+                        _pickedDuration,
+                        showSeconds: false,
+                      ),
+                    }),
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: context.inTheme.warning,
+                    ),
+                  ),
+                ),
               Flexible(
                 child: SingleChildScrollView(
                   child: Column(

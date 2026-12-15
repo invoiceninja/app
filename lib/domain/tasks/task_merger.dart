@@ -8,8 +8,16 @@ import 'package:admin/domain/tasks/task_merge.dart';
 import 'package:admin/domain/tasks/task_time_move.dart';
 
 /// How a merge or a move ended: null for done, else the localization key of
-/// what to tell the user.
+/// what to tell the user — one of [kTaskMergeQueued] for done offline,
+/// waiting to sync.
 typedef TaskMergeResult = String?;
+
+/// The results that mean the merge or the move was queued offline: done on
+/// this device, sent in order when it is back online.
+const Set<String> kTaskMergeQueued = {
+  'merged_tasks_queued',
+  'moved_time_queued',
+};
 
 /// Merges tasks, or moves time between two, a step at a time, so that no time
 /// is ever lost: each step is taken only once the server has the one before
@@ -32,6 +40,13 @@ typedef TaskMergeResult = String?;
 ///
 /// Every save here is of the server's copy, and takes the place of a change to
 /// the task still waiting to be sent. So a task with one is left alone.
+///
+/// **Offline** there is no server to read, so the merge or the move is worked
+/// out from this device's copies, changes waiting to be sent included, and
+/// queued as one outbox batch (`TaskRepository.queueMerge` / `saveInOrder`):
+/// the task gaining the time first, the ones losing it after, each waiting on
+/// the one before and dying if it fails. Time is then never lost nor counted
+/// twice by this device's own saves (docs/entry-bulk-edit.md).
 class TaskMerger {
   const TaskMerger({
     required this.tasks,
@@ -62,7 +77,9 @@ class TaskMerger {
     required String keepId,
     required List<String> otherIds,
   }) async {
-    if (!await isOnline()) return 'merge_tasks_offline';
+    if (!await isOnline()) {
+      return _queueMerge(companyId, keepId: keepId, otherIds: otherIds);
+    }
     final Task keep;
     final others = <Task>[];
     try {
@@ -99,7 +116,14 @@ class TaskMerger {
     required String toId,
     required List<TimeEntry> entries,
   }) async {
-    if (!await isOnline()) return 'move_time_offline';
+    if (!await isOnline()) {
+      return _queueMove(
+        companyId,
+        fromId: fromId,
+        toId: toId,
+        entries: entries,
+      );
+    }
     final Task from;
     final Task to;
     try {
@@ -121,6 +145,55 @@ class TaskMerger {
       return 'move_time_partly';
     }
     return null;
+  }
+
+  Future<List<Task>?> _local(String companyId, List<String> ids) async {
+    final found = await tasks.getByIds(companyId: companyId, ids: ids);
+    final byId = {for (final t in found) t.id: t};
+    final out = <Task>[];
+    for (final id in ids) {
+      final t = byId[id];
+      if (t == null) return null;
+      out.add(t);
+    }
+    return out;
+  }
+
+  Future<TaskMergeResult> _queueMerge(
+    String companyId, {
+    required String keepId,
+    required List<String> otherIds,
+  }) async {
+    if (!isCurrentCompany()) return 'error';
+    final all = await _local(companyId, [keepId, ...otherIds]);
+    if (all == null) return 'merge_tasks_failed';
+    final problem = taskMergeProblem(all);
+    if (problem != null) return problem.messageKey;
+    final keep = all.first, others = all.sublist(1);
+    await tasks.queueMerge(
+      companyId: companyId,
+      keep: mergedTask(keep, others),
+      others: others,
+    );
+    return 'merged_tasks_queued';
+  }
+
+  Future<TaskMergeResult> _queueMove(
+    String companyId, {
+    required String fromId,
+    required String toId,
+    required List<TimeEntry> entries,
+  }) async {
+    if (!isCurrentCompany()) return 'error';
+    final both = await _local(companyId, [fromId, toId]);
+    if (both == null) return 'move_time_failed';
+    final moved = moveTimeEntries(from: both[0], to: both[1], entries: entries);
+    if (moved.problemKey != null) return moved.problemKey;
+    await tasks.saveInOrder(
+      companyId: companyId,
+      tasks: [moved.to!, moved.from!],
+    );
+    return 'moved_time_queued';
   }
 
   /// Whether an edit of any of [ids] has yet to reach the server, one it

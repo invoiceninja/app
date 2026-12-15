@@ -62,6 +62,8 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
 
   @override
   void updateDraft(Task next) {
+    // An entry added or removed shifts the indices the choice names.
+    if (next.timeLog.length != draft.timeLog.length) _chosen.clear();
     super.updateDraft(next);
     _prefetchRoundUp(next.clientId);
   }
@@ -297,6 +299,49 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
     final p = e.stop;
     if (s != null && p != null && p.isBefore(s)) return e.copyWith(stop: s);
     return e;
+  }
+
+  // ---- Chosen entries (the time log's selection bar,
+  // docs/entry-bulk-edit.md) ----
+
+  final Set<int> _chosen = {};
+
+  /// The chosen entries, as indices into the draft's log; any the log no
+  /// longer has are left out.
+  Set<int> get chosenEntries => {
+    for (final i in _chosen)
+      if (i < draft.timeLog.length) i,
+  };
+
+  bool get hasChosenEntries => chosenEntries.isNotEmpty;
+
+  void toggleChosen(int index) {
+    if (!_chosen.remove(index)) _chosen.add(index);
+    notifyListeners();
+  }
+
+  /// All of the log, or none.
+  void chooseAll(bool all) {
+    _chosen.clear();
+    if (all) {
+      for (var i = 0; i < draft.timeLog.length; i++) {
+        if (draft.timeLog[i].start != null) _chosen.add(i);
+      }
+    }
+    notifyListeners();
+  }
+
+  void clearChosen() {
+    if (_chosen.isEmpty) return;
+    _chosen.clear();
+    notifyListeners();
+  }
+
+  /// A bulk edit's result as the draft's log; the choice ends with it, since
+  /// the log's order (and so every index) may have changed.
+  void applyChosenEdit(List<TimeEntry> log) {
+    _chosen.clear();
+    updateDraft(draft.copyWith(timeLog: log));
   }
 
   void removeEntry(int index) {

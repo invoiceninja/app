@@ -805,14 +805,16 @@ class TaskActions {
     BuildContext context,
     Services services,
     String companyId,
-    Task task,
-  ) async {
+    Task task, {
+    List<TimeEntry> initialEntries = const [],
+  }) async {
     final formatter = await services.formatterFor(companyId);
     if (!context.mounted) return;
     final merger = _merger(services, companyId);
     final result = await showMoveTimeDialog(
       context,
       task: task,
+      initialEntries: initialEntries,
       formatter: formatter,
       tasks: () => services.tasks
           .watchAllActive(companyId: companyId)
@@ -832,7 +834,11 @@ class TaskActions {
     );
     if (result == null || !context.mounted) return;
     if (result.problemKey case final key?) {
-      Notify.error(context, context.tr(key));
+      if (kTaskMergeQueued.contains(key)) {
+        Notify.success(context, context.tr(key));
+      } else {
+        Notify.error(context, context.tr(key));
+      }
     } else {
       Notify.success(context, context.tr('moved_time'));
     }
@@ -875,6 +881,10 @@ class TaskActions {
       return SelectionActionOutcome.cancelled;
     }
     if (result.problemKey case final key?) {
+      if (kTaskMergeQueued.contains(key)) {
+        Notify.success(context, context.tr(key));
+        return null;
+      }
       Notify.error(context, context.tr(key));
       return SelectionActionOutcome.cancelled;
     }

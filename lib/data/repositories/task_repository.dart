@@ -575,6 +575,51 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     return results;
   }
 
+  /// Merges offline (docs/entry-bulk-edit.md): [keep] saved with all the
+  /// time, then each of [others] emptied and archived, as one outbox batch in
+  /// that order. Each later row waits for those before it and dies if one
+  /// fails, so the others are never emptied unless the kept task took the
+  /// time. Not deleted, which asks for a password; emptied, or a report
+  /// would count the time twice.
+  Future<void> queueMerge({
+    required String companyId,
+    required Task keep,
+    required List<Task> others,
+  }) async {
+    final ready = <(Task, String)>[];
+    for (var task in [
+      keep,
+      for (final o in others) o.copyWith(timeLog: const []),
+    ]) {
+      task = task.copyWith(
+        tagIds: await canonicalizeTagIds(task.tagIds),
+        timeLog: sortTimeLog(task.timeLog),
+      );
+      ready.add((task, await resolveTagNames(companyId, task.tagIds)));
+    }
+    final batchId = 'tasks_${uuid.v4()}';
+    await db.transaction(() async {
+      for (final (task, tagNames) in ready) {
+        await _write(companyId, task, tagNames, batchId: batchId);
+      }
+      for (final o in others) {
+        if (o.archivedAt != null) continue;
+        await db.taskDao.setArchived(
+          companyId: companyId,
+          id: o.id,
+          atEpochSeconds: DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        );
+        await enqueueMutation(
+          companyId: companyId,
+          entityId: o.id,
+          kind: MutationKind.archive,
+          payload: {'id': o.id},
+          batchId: batchId,
+        );
+      }
+    });
+  }
+
   /// The write of a [save], inside its transaction.
   Future<SaveResult<Task>> _write(
     String companyId,
