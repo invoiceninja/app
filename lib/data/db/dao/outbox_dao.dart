@@ -448,6 +448,13 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   /// waits *behind* an earlier save — the exemption is for what it holds, not
   /// for what holds it.
   ///
+  /// A `dead` row of a batch DOES block (docs/sync.md § A change queued in a
+  /// batch waits for the batch's earlier rows): it died because a change it
+  /// depended on failed (time moved offline whose gaining task was refused),
+  /// and the record's local copy still holds the result of the change that
+  /// never went. A later save would send it anyway. Retry or Discard in the
+  /// Outbox releases it.
+  ///
   /// [onlyCreates] counts earlier creates alone — for the create of a record
   /// that has never reached the server, whose every other earlier change
   /// waits for a create of it to land and so can never go first.
@@ -474,7 +481,12 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
                 : const Constant(true)) &
             (o.state.isIn(const ['in_flight', 'unconfirmed']) |
                 (o.state.equals('pending') &
-                    o.nextAttemptAt.isSmallerOrEqualValue(horizon))),
+                    o.nextAttemptAt.isSmallerOrEqualValue(horizon)) |
+                // A batch row that died holds the record's later changes
+                // until it is retried or discarded: time moved offline whose
+                // gaining side failed would otherwise be taken off this
+                // record by its next save (docs/entry-bulk-edit.md).
+                (o.state.equals('dead') & o.batchId.isNotNull())),
       )
       ..limit(1);
     return (await q.getSingleOrNull()) != null;

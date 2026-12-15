@@ -120,7 +120,8 @@ class EntrySelectionBar extends StatelessWidget {
         builder: (context, c) {
           // Wide: the actions as labelled buttons; narrow: into the ⋮,
           // Billable and Delete staying out.
-          final wide = c.maxWidth >= 640;
+          final wide =
+              c.maxWidth >= MediaQuery.textScalerOf(context).scale(640);
           return Row(
             children: [
               IconButton(
@@ -130,10 +131,15 @@ class EntrySelectionBar extends StatelessWidget {
               ),
               Expanded(
                 child: Text(
-                  context.tr('entries_chosen', {
-                    'count': '${chosen.length}',
-                    'duration': laneDurationLabel(minutes),
-                  }),
+                  context.tr(
+                    chosen.length == 1
+                        ? 'entries_chosen_one'
+                        : 'entries_chosen',
+                    {
+                      'count': '${chosen.length}',
+                      'duration': laneDurationLabel(minutes),
+                    },
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(

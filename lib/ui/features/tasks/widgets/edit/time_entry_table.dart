@@ -56,7 +56,7 @@ class TimeEntryTable extends StatefulWidget {
   // crowding the value; BILLABLE fits its uppercase letter-spaced
   // header label without wrapping.
   /// The choose checkbox (docs/entry-bulk-edit.md).
-  static const double _wCheck = 36;
+  static const double _wCheck = 48;
   static const double _wDate = 180;
   static const double _wTime = 132;
   static const double _wDuration = 140;

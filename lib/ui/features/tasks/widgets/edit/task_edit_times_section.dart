@@ -43,7 +43,7 @@ class TaskEditTimesSection extends StatelessWidget {
   /// the mobile `TimeEntryRow` list renders instead so the table never
   /// overflows its constraints (the generic 600px `Breakpoints.isWide`
   /// used to leave a 600–792px band — tablet / iPad portrait — that did).
-  static const double _kTableMinWidth = 840;
+  static const double _kTableMinWidth = 852;
 
   Future<void> _openEditor(
     BuildContext context,
@@ -274,16 +274,27 @@ class TaskEditTimesSection extends StatelessWidget {
                       // first.
                       onMove: vm.isCreate || vm.isDirty
                           ? null
-                          : (entries) {
+                          : (entries) async {
                               final services = context.read<Services>();
-                              TaskActions.moveTime(
+                              final companyId =
+                                  services.auth.session.value!.currentCompanyId;
+                              vm.clearChosen();
+                              await TaskActions.moveTime(
                                 context,
                                 services,
-                                services.auth.session.value!.currentCompanyId,
+                                companyId,
                                 vm.draft,
                                 initialEntries: entries,
                               );
-                              vm.clearChosen();
+                              // The move saved this task without the time:
+                              // the form takes the stored copy, or its next
+                              // save would put the time back.
+                              final stored = await services.tasks
+                                  .watch(companyId: companyId, id: vm.draft.id)
+                                  .first;
+                              if (stored != null && !vm.isDirty) {
+                                vm.adoptSavedRecord(stored);
+                              }
                             },
                     ),
                   // Pick between the desktop table and the mobile card list.

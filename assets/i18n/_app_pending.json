@@ -4082,5 +4082,8 @@
   "entries_split_inside": "Pick a time inside the entry",
   "move_time_client_changes": "This moves :duration to another client, who will be billed for it.",
   "move_to_task": "Move to task",
-  "clear_selection": "Clear selection"
+  "clear_selection": "Clear selection",
+  "entries_chosen_one": "1 entry · :duration",
+  "entries_shift_running_day": "A running timer can't move to another day",
+  "entries_shift_running_future": "A running timer can't start after now"
 }

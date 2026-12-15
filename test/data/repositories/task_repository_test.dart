@@ -165,6 +165,60 @@ void main() {
     );
   });
 
+  test('a later save of a task in a batch rewrites its queued change in '
+      'place: same row, same batch, the new body', () async {
+    final repo = makeRepo();
+    await repo.saveInOrder(
+      companyId: 'co',
+      tasks: [
+        task(statusId: 's1').copyWith(id: 'gains'),
+        task(statusId: 's1').copyWith(id: 'loses'),
+      ],
+    );
+    final before = await db.outboxDao.nextReady(companyId: 'co', now: 1 << 50);
+    // The losing task's timer stopped, or its form saved, before the batch went.
+    final saved = await repo.save(
+      companyId: 'co',
+      task: task(statusId: 's1').copyWith(id: 'loses', description: 'later'),
+    );
+    final after = await db.outboxDao.nextReady(companyId: 'co', now: 1 << 50);
+    expect(after.map((r) => r.id), before.map((r) => r.id));
+    expect(saved.outboxRowId, before.last.id);
+    expect(after.last.batchId, before.last.batchId);
+    expect(after.last.payload, contains('later'));
+  });
+
+  test('a batch row that died is kept by a later save of its task and holds '
+      'that save back', () async {
+    final repo = makeRepo();
+    await repo.saveInOrder(
+      companyId: 'co',
+      tasks: [
+        task(statusId: 's1').copyWith(id: 'gains'),
+        task(statusId: 's1').copyWith(id: 'loses'),
+      ],
+    );
+    final rows = await db.outboxDao.nextReady(companyId: 'co', now: 1 << 50);
+    // The gaining task was refused, so the losing task's change died with it.
+    await db.outboxDao.deleteRow(rows.first.id);
+    await db.outboxDao.markDead(id: rows.last.id, error: 'batch failed');
+    final next = await repo.save(
+      companyId: 'co',
+      task: task(statusId: 's1').copyWith(id: 'loses', description: 'later'),
+    );
+    expect(await db.outboxDao.byId(rows.last.id), isNotNull);
+    expect(
+      await db.outboxDao.hasEarlierActiveRowForEntity(
+        companyId: 'co',
+        entityType: 'task',
+        entityId: 'loses',
+        beforeId: next.outboxRowId,
+        now: 0,
+      ),
+      isTrue,
+    );
+  });
+
   test('addComment enqueues one add_comment row against the task, with '
       'trimmed notes', () async {
     final repo = makeRepo();

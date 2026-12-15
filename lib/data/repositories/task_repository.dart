@@ -658,6 +658,27 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         tagNames: tagNames,
       );
       await db.taskDao.upsert(companion);
+      if (batchId == null) {
+        // A change of this task still queued in a batch (time moved or
+        // merged offline) takes this save's body where it stands: same row,
+        // same place, same batch. Replacing it with a new row would leave
+        // the batch — the side losing the time would then go without waiting
+        // for the side gaining it, or the gaining side would go after it
+        // (docs/entry-bulk-edit.md).
+        final batched = (await db.outboxDao.pendingRowsForEntity(
+          companyId: companyId,
+          entityType: entityTypeName,
+          entityId: task.id,
+          mutationKind: MutationKind.update.wireName,
+        )).where((r) => r.batchId != null).lastOrNull;
+        if (batched != null &&
+            await db.outboxDao.updatePayload(
+              id: batched.id,
+              payload: jsonEncode(task.toApiJson(preserveTempId: true)),
+            )) {
+          return SaveResult(entity: task, outboxRowId: batched.id);
+        }
+      }
       await dedupPendingMutations(
         companyId: companyId,
         entityId: task.id,

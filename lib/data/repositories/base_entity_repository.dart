@@ -664,7 +664,11 @@ abstract class BaseEntityRepository<TDomain, TApi> {
           entityId: entityId,
           includeCreates: kind == MutationKind.create,
         ))
-          if (!_carriesRecordAction(row.payload)) row,
+          // A batch row that died (its batch's earlier row failed) is
+          // not a failed save this one fixes: it holds the record's later
+          // changes until the user retries or discards it (docs/sync.md
+          // § A change queued in a batch waits for the batch's earlier rows).
+          if (!_carriesRecordAction(row.payload) && row.batchId == null) row,
     ];
     await _outbox.deletePendingForEntity(
       companyId: companyId,

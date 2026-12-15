@@ -79,8 +79,7 @@ class _MoveTimeDialogState extends State<_MoveTimeDialog> {
   bool _busy = false;
 
   /// The picked time goes to a task of another client, who will be billed
-  /// for it (docs/entry-bulk-edit.md § Move to task warns when the client
-  /// changes).
+  /// for it (docs/entry-bulk-edit.md, Move to task).
   bool get _clientChanges {
     final to = _to;
     return to != null &&

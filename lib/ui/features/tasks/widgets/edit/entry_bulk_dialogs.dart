@@ -6,9 +6,11 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/entry_edits.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
@@ -48,7 +50,13 @@ class _EditDialog extends StatelessWidget {
     required this.primary,
     required this.onSave,
     this.error,
+    this.enterSaves = false,
   });
+
+  /// A dialog with nothing to type in (Merge): its primary takes focus, so
+  /// Enter saves. The others hold a multi-line field, a dropdown or a date or
+  /// time field, where Enter does something else, so they show no ↵.
+  final bool enterSaves;
 
   final String title;
   final List<Widget> children;
@@ -91,8 +99,8 @@ class _EditDialog extends StatelessWidget {
           PrimaryDialogAction(
             label: primary,
             onPressed: onSave,
-            autofocus: false,
-            showEnterHint: onSave != null,
+            autofocus: enterSaves,
+            showEnterHint: enterSaves && onSave != null,
           ),
         ],
       ),
@@ -116,7 +124,9 @@ class _PreviewRow extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          // Times and dates: a value, laid out left to right in every
+          // language, its arrow with it.
+          LtrText(
             text,
             style: TextStyle(
               fontSize: 13,
@@ -213,13 +223,16 @@ class _DescriptionDialogState extends State<_DescriptionDialog> {
             ],
           ),
         ),
-        TextField(
-          controller: _text,
-          autofocus: true,
-          minLines: 1,
-          maxLines: 4,
-          textCapitalization: TextCapitalization.sentences,
-          decoration: InputDecoration(labelText: context.tr('description')),
+        LabeledField(
+          label: context.tr('description'),
+          child: TextField(
+            controller: _text,
+            autofocus: true,
+            minLines: 1,
+            maxLines: 4,
+            textCapitalization: TextCapitalization.sentences,
+            decoration: InputDecoration(labelText: context.tr('description')),
+          ),
         ),
         const SizedBox(height: InSpacing.sm),
         for (final e in _result)
@@ -284,6 +297,21 @@ class _ShiftDialogState extends State<_ShiftDialog> {
       _day == null ? null : moveEntriesToDay(widget.log, widget.chosen, _day!),
   };
 
+  /// Why a running entry among the chosen can't go where this shift puts
+  /// it: only its start moves, so to another day it would run for days, and
+  /// later it could start after now.
+  String? _runningRefusal() {
+    final now = DateTime.now();
+    for (final (before, after) in _pairs()) {
+      if (!before.isRunning) continue;
+      if (_mode == _ShiftMode.toDay && _day != null) {
+        return 'entries_shift_running_day';
+      }
+      if (after.start!.isAfter(now)) return 'entries_shift_running_future';
+    }
+    return null;
+  }
+
   /// Each chosen entry as it becomes, in order.
   List<(TimeEntry, TimeEntry)> _pairs() {
     final out = <(TimeEntry, TimeEntry)>[];
@@ -314,6 +342,7 @@ class _ShiftDialogState extends State<_ShiftDialog> {
   Widget build(BuildContext context) {
     final edit = _edit;
     final problem = edit?.problem;
+    final runningRefusal = _runningRefusal();
     String day(TimeEntry e) {
       final l = e.start!.toLocal();
       return widget.formatter?.date(Date(l.year, l.month, l.day).toIso()) ??
@@ -323,14 +352,16 @@ class _ShiftDialogState extends State<_ShiftDialog> {
     return _EditDialog(
       title: context.tr('entries_shift_times'),
       primary: context.tr('save'),
-      error: problem == null
+      error: runningRefusal != null
+          ? context.tr(runningRefusal)
+          : problem == null
           ? null
           : timeLogProblemMessage(
               context,
               problem,
               formatter: widget.formatter,
             ),
-      onSave: edit == null || problem != null
+      onSave: edit == null || problem != null || runningRefusal != null
           ? null
           : () => Navigator.of(context).pop(edit.log),
       children: [
@@ -389,8 +420,8 @@ class _ShiftDialogState extends State<_ShiftDialog> {
 // ---- Merge ------------------------------------------------------------------
 
 /// Whether the chosen entries can be merged: two or more, none running, all
-/// starting on one day (docs/entry-bulk-edit.md § Merge works only within
-/// one day). Null when they can; else the key of why not.
+/// starting on one day (docs/entry-bulk-edit.md, Merge). Null when they
+/// can; else the key of why not.
 String? mergeEntriesRefusal(List<TimeEntry> log, Set<int> chosen) {
   if (chosen.length < 2) return 'entries_merge_two';
   final days = <Date>{};
@@ -416,6 +447,7 @@ Future<List<TimeEntry>?> showMergeEntriesDialog(
   return _show(context, (ctx) {
     final problem = edit?.problem;
     return _EditDialog(
+      enterSaves: true,
       title: ctx.tr('entries_merge'),
       primary: ctx.tr('entries_merge'),
       error: problem == null
@@ -525,15 +557,25 @@ class _SplitDialogState extends State<_SplitDialog> {
           onChanged: (t) {
             if (t == null) return;
             final start = _entry.start!.toLocal();
-            setState(
-              () => _at = DateTime(
+            var at = DateTime(
+              start.year,
+              start.month,
+              start.day,
+              t.hour,
+              t.minute,
+            ).toUtc();
+            // An entry across midnight: a time before its start is on the
+            // next day.
+            if (at.isBefore(_entry.start!)) {
+              at = DateTime(
                 start.year,
                 start.month,
-                start.day,
+                start.day + 1,
                 t.hour,
                 t.minute,
-              ).toUtc(),
-            );
+              ).toUtc();
+            }
+            setState(() => _at = at);
           },
         ),
         const SizedBox(height: InSpacing.sm),

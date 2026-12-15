@@ -316,6 +316,12 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
   bool get hasChosenEntries => chosenEntries.isNotEmpty;
 
   void toggleChosen(int index) {
+    // An entry with no start (a wire 0) can't be edited as time.
+    if (index < 0 ||
+        index >= draft.timeLog.length ||
+        draft.timeLog[index].start == null) {
+      return;
+    }
     if (!_chosen.remove(index)) _chosen.add(index);
     notifyListeners();
   }
