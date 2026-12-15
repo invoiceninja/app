@@ -36,9 +36,18 @@ jobs:
   #
   # `runs-on` is deliberately pinned to Linux even for the macOS/Windows release
   # callers: ubuntu-latest is the only platform this suite is proven green on.
+  #
+  # Two shards in parallel (`--total-shards 2`): one job ran 39 to 56 minutes
+  # in December 2026 and the next one hit its 60-minute timeout, cancelled
+  # with no test failed. A caller's `needs.test.result` is still one answer:
+  # failure if either shard fails.
   test:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [0, 1]
     steps:
       - uses: actions/checkout@v5
 
@@ -61,13 +70,14 @@ jobs:
       - name: Generate code
         run: dart run build_runner build --delete-conflicting-outputs
 
-      - name: Test
-        run: flutter test
+      - name: Test (shard ${{ matrix.shard }} of 2)
+        run: flutter test --total-shards 2 --shard-index ${{ matrix.shard }}
 
       # The report engine's local-day tests return early at UTC — where this
       # runner sits, there is no conversion to get wrong — so the step above
       # can't fail them. Run them east of UTC and west of it, where they bite.
       - name: Test (off UTC)
+        if: matrix.shard == 0
         run: |
           for tz in Australia/Sydney America/New_York; do
             TZ=$tz flutter test test/domain/reports/report_engine_test.dart \
