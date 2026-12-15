@@ -55,12 +55,8 @@ final Set<String> _inFlight = <String>{};
 /// redundant `PUT /companies` rows, so an occasional no-op write is
 /// cheap and correct.
 ///
-/// NOTE: [CompanyRepository.updateCompany] does NOT invalidate the
-/// cached [Formatter]. That's fine for terms/footer (the formatter
-/// doesn't read them). If this helper is ever reused for a
-/// formatter-affecting field (currency, locale,
-/// useCommaAsDecimalPlace, dateFormatId), call
-/// `services.invalidateFormatter(companyId)` after the write.
+/// [CompanyRepository.updateCompany] rebuilds the cached [Formatter]
+/// itself (`onSettingsWritten` → `Services.invalidateFormatter`).
 Future<void> saveBillingDocDefault(
   BuildContext context, {
   required String companyId,

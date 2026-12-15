@@ -2053,17 +2053,23 @@ class Services implements SidebarBadgeContext {
     final future = _buildFormatter(companyId);
     _formatterCache[companyId] = future;
     // Mirror the resolved [Formatter] into a sync map so callers in
-    // initState / cell-commit paths can read it without awaiting.
-    // Cleared alongside the Future cache by [invalidateFormatter].
+    // initState / cell-commit paths can read it without awaiting. Only while
+    // [future] is still the cached one: a build that [invalidateFormatter] or
+    // [invalidateAllFormatters] has since replaced or dropped must not land
+    // its older read over the newer one (or over a sign-out).
     // `then<void>` with block bodies: the old `onError: (_) =>
     // _formatterCache.remove(companyId)` returned the failed future itself,
     // which re-raised the error on a future nobody listens to.
     future.then<void>(
       (f) {
-        _formatterReady[companyId] = f;
+        if (identical(_formatterCache[companyId], future)) {
+          _formatterReady[companyId] = f;
+        }
       },
       onError: (Object _) {
-        _formatterCache.remove(companyId);
+        if (identical(_formatterCache[companyId], future)) {
+          _formatterCache.remove(companyId);
+        }
       },
     );
     return future;
@@ -2072,7 +2078,9 @@ class Services implements SidebarBadgeContext {
   final Map<String, Formatter> _formatterReady = {};
 
   /// Sync accessor for an already-resolved [Formatter]. Returns null if
-  /// [formatterFor] hasn't been called yet (or is still in flight).
+  /// [formatterFor] hasn't been called yet (or its first build is still in
+  /// flight). While an [invalidateFormatter] rebuild is in flight it is the
+  /// previous one.
   /// Used by inline-edit widgets that need locale-aware parsing on
   /// the very first keystroke (e.g. comma-decimal users typing into
   /// the line-item table) without paying for an async fetch each
@@ -2116,13 +2124,21 @@ class Services implements SidebarBadgeContext {
     );
   }
 
-  /// Drop the cached [Formatter] for [companyId]. Call after writing the
-  /// company's settings or after a statics refresh so the next
-  /// [formatterFor] rebuilds against fresh state. Cheap when no entry is
-  /// cached.
+  /// Rebuild the cached [Formatter] for [companyId] against fresh state. Call
+  /// after writing the company's settings or after a statics refresh. A no-op
+  /// for a company no formatter has been built for.
+  ///
+  /// Rebuilds rather than only dropping, and [formatterIfReady] keeps the
+  /// previous formatter until the new one lands (invoiceninja/app#251). Edit
+  /// screens read [formatterIfReady] on every build, so emptying it left every
+  /// date field in the app with no formatter — shown and parsed as ISO
+  /// `yyyy-MM-dd` — until something else happened to call [formatterFor],
+  /// which for a user staying on screens already open was never.
   void invalidateFormatter(String companyId) {
-    _formatterCache.remove(companyId);
-    _formatterReady.remove(companyId);
+    final built =
+        _formatterCache.remove(companyId) != null ||
+        _formatterReady.containsKey(companyId);
+    if (built) unawaited(formatterFor(companyId));
   }
 
   /// Drop every cached [Formatter]. Called on logout (via [Services.build]'s

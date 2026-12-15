@@ -132,7 +132,7 @@ void main() {
   );
 
   test(
-    'updateCompany drops the memoized Formatter (wiring end-to-end)',
+    'updateCompany rebuilds the memoized Formatter (wiring end-to-end)',
     () async {
       // Without the onSettingsWritten -> invalidateFormatter wiring, a
       // settings change (Date Format / currency / decimal separator) stays
@@ -159,19 +159,28 @@ void main() {
         ]);
 
         // Warm the per-company Formatter cache.
-        await services.formatterFor(companyId);
-        expect(services.formatterIfReady(companyId), isNotNull);
+        final warm = await services.formatterFor(companyId);
+        expect(services.formatterIfReady(companyId), same(warm));
 
         final current = await services.company.get(companyId);
         await services.company.updateCompany(
           draft: current!.copyWith(
-            settings: current.settings.copyWith(name: 'Acme Renamed'),
+            settings: current.settings.copyWith(
+              name: 'Acme Renamed',
+              dateFormatId: '14',
+            ),
           ),
         );
 
-        // The wired callback fired: stale Formatter dropped, next read
-        // rebuilds against the new settings.
-        expect(services.formatterIfReady(companyId), isNull);
+        // The wired callback fired: the memoized Formatter is rebuilt
+        // against the new settings, and until the rebuild lands the sync
+        // mirror keeps the previous one rather than going empty — an empty
+        // one put every date field in the app on ISO (invoiceninja/app#251).
+        expect(services.formatterIfReady(companyId), same(warm));
+        final rebuilt = await services.formatterFor(companyId);
+        expect(rebuilt, isNot(same(warm)));
+        expect(rebuilt.settings.dateFormatId, '14');
+        expect(services.formatterIfReady(companyId), same(rebuilt));
       } finally {
         await services.auth.dispose();
         await db.close();

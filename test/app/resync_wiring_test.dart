@@ -319,20 +319,23 @@ void _syncTailTests() {
 
     test('rebuilds the memoized Formatter', () async {
       await buildWith();
-      await fixture.services.formatterFor('c1');
-      expect(fixture.services.formatterIfReady('c1'), isNotNull);
+      final warm = await fixture.services.formatterFor('c1');
+      expect(fixture.services.formatterIfReady('c1'), same(warm));
 
       await fixture.services.syncNow(companyId: 'c1');
 
       expect(
-        fixture.services.formatterIfReady('c1'),
-        isNull,
+        await fixture.services.formatterFor('c1'),
+        isNot(same(warm)),
         reason:
             'the pass rewrote the companies row this Formatter is derived '
             'from, and nothing else invalidates it: onSettingsWritten fires '
             'only on a local save, and the company-activation hooks are gated '
             'on an actual company change',
       );
+      // Never empty on the way: the edit screens read it on every build, and
+      // an empty one put every date field on ISO (invoiceninja/app#251).
+      expect(fixture.services.formatterIfReady('c1'), isNotNull);
     });
 
     test('a cancelled pass leaves the caches alone', () async {

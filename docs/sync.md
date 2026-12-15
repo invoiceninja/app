@@ -462,6 +462,12 @@ a Sync pass listens to `lastCompletion`.)
    warm-up hooks are gated on an actual company *change*, so a pass for the current company
    re-runs none of them. Without these two lines a date format or currency changed on another
    device downloads but never renders until logout or a company switch.
+   `invalidateFormatter` *rebuilds* the formatter, and `formatterIfReady` keeps answering with
+   the previous one until the rebuild lands. It used to empty that mirror and leave it empty, and
+   the edit screens read it on every build, so after a Sync or any company-settings save every
+   date field in the app fell back to ISO `yyyy-MM-dd` until something else happened to call
+   `formatterFor` ([invoiceninja/app#251](https://github.com/invoiceninja/app/issues/251);
+   `test/app/formatter_rewarm_test.dart`).
 
 **Why the tail runs last.** The rows the user is chasing are written by server-side queued jobs
 the push kicks off — an email send logs its activity when the job runs, not when the HTTP request

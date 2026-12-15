@@ -47,9 +47,9 @@ mixin FormatterHostMixin<T extends StatefulWidget> on State<T> {
     // scaffold warms it in its own `initState` (`wantsFormatter`), so a detail
     // screen opened from a list almost always resolves right here — no async
     // gap, so no frame where money renders as `—` and no FormatterScope
-    // mount/unmount. `_formatterReady` is cleared in lockstep with the future
-    // cache by `invalidateFormatter`, so this can never be staler than the
-    // async path.
+    // mount/unmount. While an `invalidateFormatter` rebuild is in flight this
+    // is the previous formatter, which the rebuild replaces moments later
+    // (an empty answer instead put every date field on ISO, app#251).
     //
     // `setState`, not a plain assign: `clearFormatter()` early-returns without
     // marking dirty when nothing was loaded yet, so a caller doing
