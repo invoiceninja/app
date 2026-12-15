@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/ui/core/widgets/escape_observer.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/picker_dismissal.dart';
@@ -76,6 +77,7 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
     this.createLabelKey,
     this.clearable = true,
     this.autofocus = false,
+    this.quietAutofocus = false,
     this.onFocused,
   });
 
@@ -199,6 +201,17 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
   /// that appears because the user asked for it (the weekly sheet's Add row).
   final bool autofocus;
 
+  /// A create form's first field (`createAutofocus`, invoiceninja/app#250):
+  /// takes focus once the live field is first shown — after its items load,
+  /// not over the "Loading" placeholder — and only while the focus is at rest
+  /// above it ([focusIsAtRestAbove]), so it never takes it from a dialog, the
+  /// command palette, the assistant or a field the user already moved to.
+  /// Unlike [autofocus] it leaves the options **closed** until the user types
+  /// or taps the field: the list opening over a form nobody has touched would
+  /// answer a gesture nobody made. `ClientPickerField.autofocus` does the
+  /// same. Ignored when [autofocus] is set.
+  final bool quietAutofocus;
+
   /// Called each time the field gains focus: the moment a host whose [items]
   /// is a window of its catalogue can start filling the rest in
   /// (`EntityPickerField.loadPage`, invoiceninja/app forum: a vendor list cut
@@ -307,6 +320,21 @@ class _SearchableDropdownFieldState<T extends Object>
   /// True while the options overlay is mounted; cleared on blur and on commit.
   bool _optionsVisible = false;
 
+  /// [SearchableDropdownField.quietAutofocus] not yet acted on. Read from
+  /// the widget once, as the field mounts.
+  late bool _pendingQuietFocus;
+
+  /// The field took focus on its own ([SearchableDropdownField.quietAutofocus]):
+  /// the options stay empty — so `RawAutocomplete` opens nothing — until the
+  /// user types or taps the field. Cleared on blur.
+  bool _quietFocus = false;
+
+  /// The options last computed are the empty list [_quietFocus] answered
+  /// with. `RawAutocomplete` recomputes only on a text change, so the next
+  /// focus the user gives the field (a Tab back in) would show that empty
+  /// list; [_onFocusChange] recomputes instead.
+  bool _quietSuppressed = false;
+
   /// True while [SearchableDropdownField.onCreateRequested] is in flight —
   /// the re-entrancy guard a double Enter / click would otherwise get past.
   bool _creating = false;
@@ -333,6 +361,7 @@ class _SearchableDropdownFieldState<T extends Object>
     _focusNode = FocusNode();
     _focusNode.addListener(_onFocusChange);
     _optionsScrollController = ScrollController();
+    _pendingQuietFocus = widget.quietAutofocus && !widget.autofocus;
     if (widget.autofocus) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) _focusNode.requestFocus();
@@ -382,12 +411,34 @@ class _SearchableDropdownFieldState<T extends Object>
     }
   }
 
+  /// Acts on [SearchableDropdownField.quietAutofocus] once, after the first
+  /// frame that shows the live field.
+  void _takePendingQuietFocus() {
+    if (!_pendingQuietFocus) return;
+    _pendingQuietFocus = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !focusIsAtRestAbove(_focusNode)) return;
+      _quietFocus = true;
+      _focusNode.requestFocus();
+      // The request lands in `FocusManager`'s microtask, queued ahead of
+      // this one; one that could not land must not quiet a later Tab.
+      scheduleMicrotask(() {
+        if (mounted && !_focusNode.hasFocus) _quietFocus = false;
+      });
+    });
+  }
+
   void _onFocusChange() {
     // Cleared on focus *gain* as well as loss, and deliberately ABOVE the early
     // return below: `_reopenOptions`' toggle reads this flag, so a stale `true`
     // carried into a fresh focus would make the first tap close a popover that
     // isn't there. Don't tidy it under the `hasFocus` guard.
     _optionsVisible = false;
+    if (!_focusNode.hasFocus) _quietFocus = false;
+    if (_focusNode.hasFocus && !_quietFocus && _quietSuppressed) {
+      _quietSuppressed = false;
+      _reopenOptions();
+    }
     if (_focusNode.hasFocus) widget.onFocused?.call();
     // On blur, snap the visible text back to the committed item's name —
     // otherwise the user could leave half-typed garbage in the field that
@@ -585,6 +636,7 @@ class _SearchableDropdownFieldState<T extends Object>
   /// one supersedes the older, and the visible text never changes. Select-all
   /// so typing replaces the value rather than appending to it.
   void _reopenOptions() {
+    _quietFocus = false;
     // A keyboard-less picker IS the dropdown button — `showCursor: false` and
     // `enableInteractiveSelection: false`, so there is no caret to place — and a
     // button you cannot un-press is the odd thing on a phone, where the field is
@@ -847,6 +899,7 @@ class _SearchableDropdownFieldState<T extends Object>
       );
     }
 
+    _takePendingQuietFocus();
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: kFieldVerticalGap),
       child: RawAutocomplete<_Opt<T>>(
@@ -874,9 +927,17 @@ class _SearchableDropdownFieldState<T extends Object>
           // `_optionsFor` / `_idleOptions` stay in `T` — wrapping happens
           // here and nowhere else, so the hoist and its `parentAgrees`
           // guard are untouched.
+          final query = value.text.trim();
+          if (_quietFocus) {
+            if (query.isEmpty || _isPristine(query)) {
+              _quietSuppressed = true;
+              return <_Opt<T>>[];
+            }
+            _quietFocus = false;
+          }
+          _quietSuppressed = false;
           final (items, hasExact) = _optionsFor(value.text);
           final search = widget.searchItems;
-          final query = value.text.trim();
           if (search != null && query.isNotEmpty && !_isPristine(query)) {
             return search(query).then((found) {
               if (!mounted) return <_Opt<T>>[];

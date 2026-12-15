@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/bank_account.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -60,6 +61,7 @@ class BankAccountEditScreen extends StatelessWidget {
           title: context.tr('bank_account'),
           children: [
             SettingsTextField(
+              autofocus: createAutofocus(vm.isCreate),
               initialValue: vm.draft.name,
               labelKey: 'name',
               onChanged: vm.setName,

@@ -61,6 +61,7 @@ class SettingsTextField extends StatefulWidget {
     this.autofillHints,
     this.autocorrect = true,
     this.suffix,
+    this.autofocus = false,
   }) : assert(
          (labelKey == null) != (labelText == null),
          'Pass exactly one of labelKey or labelText',
@@ -109,6 +110,10 @@ class SettingsTextField extends StatefulWidget {
 
   /// A trailing button inside the box (the mailbox address's Copy).
   final Widget? suffix;
+
+  /// Takes the caret as it mounts: a create form's first field
+  /// (`createAutofocus`, invoiceninja/app#250).
+  final bool autofocus;
 
   @override
   State<SettingsTextField> createState() => _SettingsTextFieldState();
@@ -163,6 +168,7 @@ class _SettingsTextFieldState extends State<SettingsTextField> {
       label: label,
       child: TextField(
         controller: _controller,
+        autofocus: widget.autofocus,
         decoration: InputDecoration(
           labelText: label,
           helperText: widget.helperText,

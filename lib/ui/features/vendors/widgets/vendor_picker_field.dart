@@ -23,6 +23,7 @@ class VendorPickerField extends StatelessWidget {
     required this.onChanged,
     this.errorText,
     this.helper,
+    this.autofocus = false,
   });
 
   final String companyId;
@@ -33,6 +34,9 @@ class VendorPickerField extends StatelessWidget {
   /// Shown under the field where its helper text goes — a "From receipt"
   /// marker (`ReceiptFieldMarker`), say. Hidden while [errorText] shows.
   final Widget? helper;
+
+  /// A create form's first field: see [EntityPickerField.quietAutofocus].
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -77,6 +81,7 @@ class VendorPickerField extends StatelessWidget {
       onChanged: onChanged,
       errorText: errorText,
       helper: helper,
+      quietAutofocus: autofocus,
     );
   }
 }

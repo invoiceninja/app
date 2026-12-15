@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/payment_term.dart';
 import 'package:admin/l10n/localization.dart';
@@ -59,6 +60,7 @@ class PaymentTermsEditScreen extends StatelessWidget {
           title: context.tr('payment_term'),
           children: [
             SettingsTextField(
+              autofocus: createAutofocus(vm.isCreate),
               initialValue: vm.draft.name,
               labelKey: 'name',
               onChanged: vm.setName,

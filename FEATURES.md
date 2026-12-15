@@ -1910,6 +1910,7 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Settings search opens the tab holding the field, then scrolls to it and flashes it | 🟡 | 🟡 | ✅ | | |
 | Settings search finds sections by name and by keyword ("smtp", "2fa"), ranks prefix matches first, matches English labels in any locale | 🟡 | — | ✅ | | |
 | Settings search from the keyboard — `/` opens it, ↑/↓ select, Enter opens, Esc closes | — | — | ✅ | | |
+| New-record forms open with the caret in the first field to fill (desktop and web; a picker's list stays closed until typed into; opened on a client, the next field) — invoiceninja/app#250 | ❌ | 🟡 | ✅ | | `docs/create-form-focus.md`; v1 did payments, clients, expenses and products |
 | Settings — Learn more link to each section's user-guide page | ✅ | — | ✅ | | |
 | Dark mode / light mode toggle | ✅ | ✅ | ✅ | ✅ | |
 | Sidebar footer theme quick-switch (light/dark/system + settings shortcut) | — | — | ✅ | | |

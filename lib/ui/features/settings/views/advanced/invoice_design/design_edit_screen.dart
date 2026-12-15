@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:re_editor/re_editor.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
@@ -475,6 +476,7 @@ class _SettingsPane extends StatelessWidget {
           title: context.tr('settings'),
           children: [
             SettingsTextField(
+              autofocus: createAutofocus(vm.isCreate),
               initialValue: vm.draft.name,
               labelKey: 'name',
               onChanged: vm.setName,

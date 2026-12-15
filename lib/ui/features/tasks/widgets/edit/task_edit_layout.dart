@@ -10,6 +10,7 @@ import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/ui/core/edit/entity_custom_fields_section.dart';
 import 'package:admin/ui/core/widgets/assigned_user_picker_field.dart';
 import 'package:admin/ui/core/widgets/entity_tags_field.dart';
@@ -191,11 +192,13 @@ class _DescriptionField extends StatefulWidget {
     required this.value,
     required this.enabled,
     required this.onChanged,
+    this.autofocus = false,
   });
 
   final String value;
   final bool enabled;
   final ValueChanged<String> onChanged;
+  final bool autofocus;
 
   @override
   State<_DescriptionField> createState() => _DescriptionFieldState();
@@ -230,6 +233,7 @@ class _DescriptionFieldState extends State<_DescriptionField> {
       textCapitalization: TextCapitalization.sentences,
       controller: _controller,
       enabled: widget.enabled,
+      autofocus: widget.autofocus,
       maxLines: 3,
       minLines: 1,
       textInputAction: TextInputAction.newline,
@@ -284,6 +288,9 @@ class _IdentitySection extends StatelessWidget {
     // Enter alone so it inserts a newline.
     final scope = FormSaveScope.maybeOf(context);
     void submit(String _) => scope?.trySubmit();
+    // Read by each field once, as it mounts.
+    final focusOnOpen = createAutofocus(vm.isCreate) && !locked;
+    final openedBlank = vm.draft.clientId.isEmpty && vm.draft.projectId.isEmpty;
     // A titled card like every other edit form's, so the sidebar reads as the
     // task's details rather than a loose stack of fields.
     return DashboardCardShell(
@@ -296,7 +303,13 @@ class _IdentitySection extends StatelessWidget {
           // Description, the old app's and React's lead and the order a task
           // is created in (beta feedback). Client first also lets its
           // `default_task_description` land before the user types.
-          _ClientPicker(vm: vm, locked: locked),
+          // A new task puts the caret in the Client, or — opened on a
+          // client or project — in the Description (invoiceninja/app#250).
+          _ClientPicker(
+            vm: vm,
+            locked: locked,
+            autofocus: focusOnOpen && openedBlank,
+          ),
           SizedBox(height: InSpacing.md(context)),
           _ProjectPicker(vm: vm, locked: locked),
           SizedBox(height: InSpacing.md(context)),
@@ -304,6 +317,8 @@ class _IdentitySection extends StatelessWidget {
             value: vm.draft.description,
             enabled: !locked,
             onChanged: vm.setDescription,
+            autofocus:
+                focusOnOpen && !openedBlank && vm.draft.description.isEmpty,
           ),
           SizedBox(height: InSpacing.md(context)),
           _Lockable(
@@ -529,10 +544,15 @@ String? _rateSourceText(
 ///     row with a lock icon + helper text instead of a dropdown so the
 ///     user understands WHY they can't edit the client.
 class _ClientPicker extends StatelessWidget {
-  const _ClientPicker({required this.vm, required this.locked});
+  const _ClientPicker({
+    required this.vm,
+    required this.locked,
+    this.autofocus = false,
+  });
 
   final TaskEditViewModel vm;
   final bool locked;
+  final bool autofocus;
 
   @override
   Widget build(BuildContext context) {
@@ -566,6 +586,7 @@ class _ClientPicker extends StatelessWidget {
         selectedClientId: vm.draft.clientId,
         label: context.tr('client'),
         enabled: !locked,
+        autofocus: autofocus,
         onSelected: (c) => vm.setClientId(c?.id ?? ''),
       ),
     );

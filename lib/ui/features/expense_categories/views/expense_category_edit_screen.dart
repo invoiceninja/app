@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/expense_category.dart';
@@ -66,6 +67,7 @@ class ExpenseCategoryEditScreen extends StatelessWidget {
             title: ctx.tr('expense_category'),
             children: [
               SettingsTextField(
+                autofocus: createAutofocus(vm.isCreate),
                 initialValue: vm.draft.name,
                 labelKey: 'name',
                 onChanged: vm.setName,

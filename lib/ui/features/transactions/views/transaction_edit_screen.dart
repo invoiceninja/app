@@ -10,6 +10,7 @@ import 'package:admin/data/models/domain/bank_transaction.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
@@ -137,6 +138,11 @@ class _TransactionEditBody extends StatelessWidget {
                 left: LabeledField(
                   label: context.tr('amount'),
                   child: TextFormField(
+                    // The first field to fill: Deposit / Withdrawal above it
+                    // opens on a default (invoiceninja/app#250).
+                    autofocus:
+                        createAutofocus(vm.isCreate) &&
+                        vm.draft.amount == Decimal.zero,
                     initialValue: vm.draft.amount == Decimal.zero
                         ? ''
                         : (useComma

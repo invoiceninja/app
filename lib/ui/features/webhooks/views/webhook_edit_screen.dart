@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/webhook.dart';
@@ -54,6 +55,7 @@ class WebhookEditScreen extends StatelessWidget {
           title: context.tr('webhook'),
           children: [
             SettingsTextField(
+              autofocus: createAutofocus(vm.isCreate),
               initialValue: vm.draft.targetUrl,
               labelKey: 'target_url',
               onChanged: vm.setTargetUrl,

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/version.dart';
@@ -273,6 +274,7 @@ class _CommonFieldsSection extends StatelessWidget {
         // editable name field there would be silently overwritten — hide it.
         if (!_serverAutoNamesSchedule(vm.draft.template))
           SettingsTextField(
+            autofocus: createAutofocus(vm.isCreate),
             initialValue: vm.draft.name,
             labelKey: 'name',
             onChanged: vm.setName,

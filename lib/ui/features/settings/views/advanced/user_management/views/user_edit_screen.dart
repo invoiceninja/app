@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/data/models/domain/user.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -343,6 +344,7 @@ class _DetailsTab extends StatelessWidget {
           children: [
             _LabeledField(
               labelKey: 'first_name',
+              autofocus: createAutofocus(vm.isCreate),
               initial: vm.draft.firstName,
               onChanged: vm.setFirstName,
               required: true,
@@ -556,6 +558,7 @@ class _LabeledField extends StatefulWidget {
     this.keyboardType = TextInputType.text,
     this.textCapitalization = TextCapitalization.none,
     this.autocorrect = true,
+    this.autofocus = false,
   });
 
   final String labelKey;
@@ -569,6 +572,7 @@ class _LabeledField extends StatefulWidget {
   final TextInputType keyboardType;
   final TextCapitalization textCapitalization;
   final bool autocorrect;
+  final bool autofocus;
 
   @override
   State<_LabeledField> createState() => _LabeledFieldState();
@@ -597,6 +601,7 @@ class _LabeledFieldState extends State<_LabeledField> {
         label: context.tr(widget.labelKey) + (widget.required ? ' *' : ''),
         child: TextField(
           controller: _controller,
+          autofocus: widget.autofocus,
           decoration: InputDecoration(
             labelText:
                 context.tr(widget.labelKey) + (widget.required ? ' *' : ''),

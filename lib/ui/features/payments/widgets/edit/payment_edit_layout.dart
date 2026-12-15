@@ -19,6 +19,7 @@ import 'package:admin/ui/core/widgets/locked_entity_field_row.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/edit/entity_custom_fields_section.dart';
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/ui/core/widgets/centered_form_column.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/last_used_marker.dart';
@@ -508,6 +509,12 @@ class _ClientPickerState extends State<_ClientPicker> {
   /// disposed node.
   int _generation = 0;
 
+  /// A new payment that opened with no client puts the caret here
+  /// (invoiceninja/app#250); one opened on a client (New Payment from the
+  /// client's page) starts at the Amount instead — [_AmountField].
+  late final bool _focusOnOpen =
+      createAutofocus(vm.isCreate) && vm.draft.clientId.isEmpty;
+
   PaymentEditViewModel get vm => widget.vm;
 
   @override
@@ -526,7 +533,7 @@ class _ClientPickerState extends State<_ClientPicker> {
       label: context.tr('client'),
       errorText: vm.fieldErrorFor('client_id'),
       onSelected: (c) => _onClientChanged(context, c),
-      autofocus: _generation > 0,
+      autofocus: _generation > 0 || _focusOnOpen,
     );
   }
 
@@ -1039,6 +1046,14 @@ class _AmountFieldState extends State<_AmountField> {
   late final TextEditingController _controller;
   final FocusNode _focusNode = FocusNode();
 
+  /// The first field still to fill on a new payment that opened on a client
+  /// and no amount (invoiceninja/app#250): the Client picker takes the caret
+  /// only when it is blank. Read once, as the field mounts.
+  late final bool _autofocus =
+      createAutofocus(widget.vm.isCreate) &&
+      widget.vm.draft.clientId.isNotEmpty &&
+      widget.vm.draft.amount == Decimal.zero;
+
   @override
   void initState() {
     super.initState();
@@ -1089,6 +1104,7 @@ class _AmountFieldState extends State<_AmountField> {
       child: TextFormField(
         controller: _controller,
         focusNode: _focusNode,
+        autofocus: _autofocus,
         enabled: !locked,
         decoration: InputDecoration(labelText: context.tr('amount')),
         keyboardType: const TextInputType.numberWithOptions(decimal: true),

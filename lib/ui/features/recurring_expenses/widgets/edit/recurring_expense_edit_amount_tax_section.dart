@@ -1,6 +1,8 @@
+import 'package:decimal/decimal.dart';
 import 'package:flutter/widgets.dart';
 
 import 'package:admin/data/models/domain/recurring_expense.dart';
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_tax_section.dart';
 import 'package:admin/ui/features/recurring_expenses/view_models/recurring_expense_edit_view_model.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/edit/recurring_expense_edit_identity_section.dart';
@@ -20,6 +22,8 @@ class RecurringExpenseEditAmountTaxSection extends StatelessWidget {
       useCommaAsDecimalPlace: vm.useCommaAsDecimalPlace,
       amount: d.amount,
       amountBeside: RecurringExpenseCurrencyPicker(vm: vm),
+      // Its first field to fill: the schedule above it opens on defaults.
+      autofocusAmount: createAutofocus(vm.isCreate) && d.amount == Decimal.zero,
       amountError: vm.fieldErrorFor('amount'),
       taxNames: [d.taxName1, d.taxName2, d.taxName3],
       taxRates: [d.taxRate1, d.taxRate2, d.taxRate3],

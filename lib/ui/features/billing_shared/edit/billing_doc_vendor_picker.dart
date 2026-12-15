@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/data/models/domain/billing/billing_doc_fields.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/ui/core/widgets/locked_entity_field_row.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
 import 'package:admin/ui/features/vendors/widgets/vendor_picker_field.dart';
@@ -43,6 +44,9 @@ class BillingDocVendorPicker extends StatelessWidget {
       selectedId: vm.draft.vendorId,
       onChanged: (v) => vm.setVendorId(v?.id ?? ''),
       errorText: vm.fieldErrorFor('vendor_id'),
+      // A new order that opened with no vendor puts the caret here
+      // (invoiceninja/app#250); read once, as the picker mounts.
+      autofocus: createAutofocus(vm.isCreate) && vm.draft.vendorId.isEmpty,
     );
   }
 }

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/tax_rate.dart';
 import 'package:admin/l10n/localization.dart';
@@ -63,6 +64,7 @@ class TaxRatesEditScreen extends StatelessWidget {
           title: context.tr('tax_rate'),
           children: [
             SettingsTextField(
+              autofocus: createAutofocus(vm.isCreate),
               initialValue: vm.draft.name,
               labelKey: 'name',
               onChanged: vm.setName,

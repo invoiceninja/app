@@ -8,6 +8,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/ui/core/utils/session_permissions.dart';
 import 'package:admin/ui/core/widgets/escape_observer.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
@@ -84,6 +85,10 @@ class ClientPickerField extends StatefulWidget {
   /// leave it blank). For a host that remounts the field to back out of a
   /// pick (the payment form's declined "change client?"): the old field had
   /// focus, and a keyboard user would otherwise start again from the top.
+  /// And for a create form whose first field this is (`createAutofocus`,
+  /// invoiceninja/app#250). Either way the options stay closed until the
+  /// user types or taps, and the focus is never taken from anywhere but a
+  /// resting owner above the field.
   final bool autofocus;
 
   @override
@@ -159,6 +164,11 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   /// soon as the field gains focus, so this empties them rather than hiding
   /// the overlay.
   late bool _quietFocus = widget.autofocus;
+
+  /// The options last computed are the empty list [_quietFocus] answered
+  /// with; the next focus the user gives the field recomputes them
+  /// ([_onFocusChange]), since `RawAutocomplete` only does on a text change.
+  bool _quietSuppressed = false;
 
   /// The live highlight from the options overlay. Captured as the *notifier*
   /// rather than its value: `AutocompleteHighlightedOption` is an
@@ -255,12 +265,25 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   }
 
   /// Acts on [ClientPickerField.autofocus] once, after the frame that shows
-  /// the field's text.
+  /// the field's text — and only while the focus is at rest above the field
+  /// ([focusIsAtRestAbove]): by the time the client loads, the user may have
+  /// clicked into another field or opened a dialog, the command palette or
+  /// the assistant, and none of those is this field's to take.
   void _takePendingFocus() {
     if (!_pendingFocus) return;
     _pendingFocus = false;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.enabled) _focusNode.requestFocus();
+      if (!mounted || !widget.enabled) return;
+      if (!focusIsAtRestAbove(_focusNode)) {
+        _quietFocus = false;
+        return;
+      }
+      _focusNode.requestFocus();
+      // The request lands in `FocusManager`'s microtask, queued ahead of
+      // this one; one that could not land must not quiet a later Tab.
+      scheduleMicrotask(() {
+        if (mounted && !_focusNode.hasFocus) _quietFocus = false;
+      });
     });
   }
 
@@ -303,8 +326,15 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
     _optionsVisible = false;
     if (_focusNode.hasFocus) {
       _fillCatalog();
+      if (!_quietFocus && _quietSuppressed) {
+        _quietSuppressed = false;
+        _reopenOptions();
+      }
       return;
     }
+    // Quiet for the focus it took on its own, not for the next one the user
+    // gives it (a Tab back in opens the list as any Tab does).
+    _quietFocus = false;
     if (_suppressBlurSnap) return;
     // Snap back to the committed client so half-typed text can't linger in a
     // field whose value is an id.
@@ -418,9 +448,13 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
     // `SearchableDropdownField`). An untouched field means "show me the list".
     final query = _isPristine(rawQuery) ? '' : rawQuery;
     if (_quietFocus) {
-      if (query.isEmpty) return const <_ClientOption>[];
+      if (query.isEmpty) {
+        _quietSuppressed = true;
+        return const <_ClientOption>[];
+      }
       _quietFocus = false;
     }
+    _quietSuppressed = false;
     final seq = ++_searchSeq;
     try {
       var rows = await _localClients(query);

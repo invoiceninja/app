@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/ui/core/widgets/client_picker_field.dart';
 import 'package:admin/ui/core/widgets/locked_entity_field_row.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
@@ -115,6 +116,13 @@ class _EditableClientPickerState<T> extends State<_EditableClientPicker<T>> {
   /// just armed.
   String? _watchedClientId;
 
+  /// A new document that opened with no client puts the caret here
+  /// (invoiceninja/app#250). One that opened on a client (New Invoice from a
+  /// client's page, a clone) focuses nothing: what comes next is the line
+  /// items, and which of those to start on is the user's call.
+  late final bool _focusOnOpen =
+      createAutofocus(widget.vm.isCreate) && widget.vm.clientId.isEmpty;
+
   @override
   void dispose() {
     _cancelWatch();
@@ -167,6 +175,7 @@ class _EditableClientPickerState<T> extends State<_EditableClientPicker<T>> {
       selectedClientId: vm.clientId,
       label: context.tr('client'),
       errorText: vm.fieldErrorFor('client_id'),
+      autofocus: _focusOnOpen,
       onSelected: (c) {
         // Picking a *different* client abandons the pending re-seed; the
         // commit that immediately follows an inline create must not.

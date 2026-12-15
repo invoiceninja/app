@@ -247,6 +247,7 @@ Reusable fields (`OverridableTextField`, `ClientEditField`) read the scope thems
 - **Save stays in the editor only where After Saving says so; an action's save goes to the record.** → `docs/after-saving.md`
 - **Editors keep unsaved changes in the encrypted store; a restore only fills the form.** → `docs/unsaved-edit-drafts.md`
 - **A focused field never changes its place in the tree on state — vary a wrapper's value, never add or drop it: a remounted `EditableText` opens no input connection, so later keys are lost.** → `docs/form-fields.md`
+- **A new record's form puts the caret in its first field to fill, on a pointer device only (`createAutofocus`), never on edit; a picker that takes it leaves its list closed, and a late request waits for the focus to rest above it.** → `docs/create-form-focus.md`
 
 ### Empty for blank numeric fields
 

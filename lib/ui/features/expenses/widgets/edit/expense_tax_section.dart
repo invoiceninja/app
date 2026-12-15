@@ -56,6 +56,7 @@ class ExpenseTaxSection extends StatefulWidget {
     this.amountTrailing,
     this.headerAction,
     this.wrapAmountFields,
+    this.autofocusAmount = false,
     required this.amountError,
     required this.taxNames,
     required this.taxRates,
@@ -103,6 +104,10 @@ class ExpenseTaxSection extends StatefulWidget {
   /// keep scopes of their own, so typing a date never holds a read off the
   /// amount. Null on Recurring Expense, which reads no receipts.
   final Widget Function(Widget child)? wrapAmountFields;
+
+  /// The amount takes the caret as the form opens: a new recurring expense's
+  /// first field (`createAutofocus`, invoiceninja/app#250).
+  final bool autofocusAmount;
   final String? amountError;
 
   /// Current tier values, length 3 (index 0 → slot 1).
@@ -222,6 +227,7 @@ class _ExpenseTaxSectionState extends State<ExpenseTaxSection>
           label: context.tr('amount'),
           initial: decimalInputText(widget.amount),
           onChanged: widget.onAmountChanged,
+          autofocus: widget.autofocusAmount,
           keyboardType: const TextInputType.numberWithOptions(
             decimal: true,
             signed: true,
