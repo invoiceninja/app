@@ -43,3 +43,8 @@ GuideApp guideAppForDevice() =>
 /// guide is off.
 String? guideUrlFor(BuildContext context, String topic) =>
     guideUrl(topic, guideLookOf(context));
+
+/// The link a help button opens: [topic] in the new guide while it is on,
+/// else today's [legacy] page.
+String docsLinkFor(BuildContext context, String topic, String legacy) =>
+    guideUrlFor(context, topic) ?? legacy;

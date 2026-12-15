@@ -43,8 +43,8 @@ export 'package:admin/ui/core/list/search/number_filter_key.dart'
 // v5 filter PR (`invoiceninja/invoiceninja#11970`). Earlier "silently
 // ignored" notes were measured against the pre-v5 demo API (May 2026) and
 // no longer apply — the PR added column-backed support for most of them.
-// The docs page `https://invoiceninja.github.io/docs/api-reference/
-// get-clients` is aspirational — defer to what's described here.
+// The API reference (`https://api-docs.invoicing.co/`, List clients) is
+// aspirational — defer to what's described here.
 //
 // Honored (param narrows the result set; FilterKey is available):
 //   `filter`               → cross-field substring (case-insensitive)

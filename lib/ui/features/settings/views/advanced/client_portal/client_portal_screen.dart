@@ -20,6 +20,7 @@ import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_switch_field.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_text_field.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
+import 'package:admin/ui/features/help/guide_look.dart';
 
 /// Searchable label keys rendered by the Settings tab. Aggregated into the
 /// `'client_portal'` entry of `kSettingsSearchCatalog` so the in-app search
@@ -348,5 +349,13 @@ class _PortalConfigurationSectionState
 
 Future<void> _openDocs(BuildContext context) async {
   /* best-effort link — nothing to say if it doesn't open */
-  await launchExternalUri(Uri.parse(DocsLinks.hostedCustomDomain));
+  await launchExternalUri(
+    Uri.parse(
+      docsLinkFor(
+        context,
+        GuideTopics.portalDomain,
+        DocsLinks.hostedCustomDomain,
+      ),
+    ),
+  );
 }

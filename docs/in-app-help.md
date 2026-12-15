@@ -76,3 +76,38 @@ segment the guide claims, and says how it is prefixed:
 A new name has to be claimed by the guide before the app sends it. The same table is the demo
 build's "open a dialog by name" hook, so a screenshot and the help panel call a dialog the same
 thing.
+
+## A link into the guide names a topic, behind the switch, and carries only the look
+
+`lib/app/docs_links.dart` is the switch. `kGuideBaseUrl` (`--dart-define=IN_GUIDE_URL=…`) is empty
+by default, and while it is every link stays on today's github.io page — `DocsLinks`, the sidebar's
+`userGuideUrl`, the settings sections' `docsPath` — byte for byte (`test/app/docs_links_test.dart`).
+With a base set, each link becomes `<base>/docs/go/<topic>?app=…&palette=…[&accent=…]&host=…&src=app`
+(`guideUrl`, through `docsLinkFor(context, topic, legacy)`):
+
+| Where | Topic |
+|---|---|
+| Login → Documentation | `login` |
+| Sidebar User Guide, the command palette's | the screen's own topic (`currentHelpTopic`) |
+| A settings page's Learn more `?` | the page's own topic — every settings page has one with the switch on |
+| Client Portal → View Docs | `settings.client_portal.portal_domain` |
+| E-Invoice help / the VERI*FACTU card | `settings.e_invoice` / `settings.e_invoice.verifactu` |
+| The design editor's template help | `settings.invoice_design.custom_designs.edit` |
+| Templates & Reminders → View Docs | `settings.templates_and_reminders` |
+| Health Check rows | `about.@health_check.<title key>` — all 14 get a link with the switch on |
+
+**The API reference is not the guide and not behind the switch:** `https://api-docs.invoicing.co/`
+(the old github.io page 404s). The Flathub metainfo's `<url type="help">` stays on today's page
+until the switch, when it becomes `https://invoiceninja.com/docs/` (store metadata can't carry a
+topic).
+
+**What the guide may learn** is `GuideLook.query` and nothing else: `app` (`desktop` on Mac,
+Windows, Linux and the web build; `mobile` on phones and tablets), `palette` (the `LightVariant` /
+`DarkVariant` name — a custom scheme sends its base), `accent` (`RRGGBB`, left out when it is the
+default `2F7DC3`), `host` (`hosted` / `self`) and `src=app`. Never a user, a company or a self-hosted
+server's address. `withGuideLook` adds the look only to a URL on the guide's own base.
+
+**A record tab is reported, never read from the URL.** `EntityDetailTabs` notes its active tab in
+`HelpTabTracker` (keyed by the location, on a tab change or post-frame — never in `build`, so the
+strip takes no router dependency), and `currentHelpTopic` appends it when it is not the strip's
+landing tab.

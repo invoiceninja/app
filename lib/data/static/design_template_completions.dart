@@ -5,14 +5,16 @@
 /// Two distinct surfaces, distinguished by `Design.isTemplate`:
 ///
 /// 1. **Designs** (`isTemplate = false`) — flat `$tokens` like
-///    `$client.name`, `$invoice.balance`. Source:
-///    https://invoiceninja.github.io/docs/advanced-topics/custom-fields
+///    `$client.name`, `$invoice.balance`. Source: the old guide's
+///    `docs/advanced-topics/custom-fields` page, now in the new guide at
+///    https://invoiceninja.com/docs/go/settings.custom_fields
 ///
 /// 2. **Templates** (`isTemplate = true`) — Twig (`{{ … }}` / `{% … %}`)
 ///    operating on a full entity object graph, inside `<ninja></ninja>`
 ///    blocks. Plus a sandboxed grammar (tags / filters / functions /
-///    methods / properties). Source:
-///    https://invoiceninja.github.io/docs/advanced-topics/templates
+///    methods / properties). Source: the old guide's
+///    `docs/advanced-topics/templates` page, now in the new guide at
+///    https://invoiceninja.com/docs/go/settings.invoice_design.custom_designs.edit
 ///
 /// Both pages were re-fetched on 2026-05-24 and the catalogs are copied
 /// verbatim here. When the docs change, re-fetch and update by hand.

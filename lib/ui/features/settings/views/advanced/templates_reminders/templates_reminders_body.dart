@@ -25,6 +25,7 @@ import 'package:admin/ui/features/settings/widgets/overridable_text_field.dart';
 import 'package:admin/ui/features/settings/widgets/plan_gate_banner.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/features/help/guide_look.dart';
 
 /// Localization keys surfaced by the in-app settings search. Spread into
 /// `kSettingsSearchCatalog['templates_and_reminders']` in
@@ -459,8 +460,17 @@ class _ViewDocsButton extends StatelessWidget {
     return Align(
       alignment: AlignmentDirectional.centerStart,
       child: OutlinedButton.icon(
-        onPressed: () =>
-            unawaited(launchUrl(Uri.parse(DocsLinks.templatesAndReminders))),
+        onPressed: () => unawaited(
+          launchUrl(
+            Uri.parse(
+              docsLinkFor(
+                context,
+                GuideTopics.templatesAndReminders,
+                DocsLinks.templatesAndReminders,
+              ),
+            ),
+          ),
+        ),
         icon: const Icon(Icons.open_in_new, size: 16),
         label: Text(context.tr('view_docs')),
         style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),

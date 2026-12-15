@@ -10,6 +10,9 @@ import 'package:admin/ui/features/settings/widgets/settings_scope_banner.dart';
 import 'package:admin/ui/features/settings/widgets/settings_tab_strip.dart';
 import 'package:admin/ui/features/settings/widgets/settings_two_pane_scope.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
+import 'package:admin/ui/features/help/guide_look.dart';
+import 'package:admin/ui/features/help/current_help_topic.dart';
+import 'package:admin/app/docs_links.dart';
 
 /// Shared chrome for every settings screen: a [Scaffold] whose AppBar leading
 /// adapts to where the page sits (back arrow on a sub-page, hamburger +
@@ -142,12 +145,22 @@ class SettingsScreenScaffold extends StatelessWidget {
           // "Learn more" (invoiceninja/ui#3391): the section's page in the
           // user guide. Last, after the page's own actions, so Save leads the
           // cluster — `[Save][Discard][?]`.
-          if (settingsDocsUrlForTitle(titleKey) case final docsUrl?)
+          //
+          // With the new guide on, every settings page has one, for its own
+          // topic (`settings.<slug>[.<tab>]`), Keyboard Shortcuts, Payment
+          // Links and System Logs included.
+          if (isNewGuideOn || settingsDocsUrlForTitle(titleKey) != null)
             IconButton(
               key: const ValueKey('settings_learn_more'),
               tooltip: context.tr('learn_more'),
               icon: const Icon(Icons.help_outline),
-              onPressed: () => unawaited(openExternalUrl(context, docsUrl)),
+              onPressed: () => unawaited(
+                openExternalUrl(
+                  context,
+                  guideUrlFor(context, currentHelpTopic(context)) ??
+                      settingsDocsUrlForTitle(titleKey)!,
+                ),
+              ),
             ),
         ],
         bottom: bottom,

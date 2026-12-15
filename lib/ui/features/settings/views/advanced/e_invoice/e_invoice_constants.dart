@@ -15,9 +15,12 @@ library;
 
 // ignore_for_file: constant_identifier_names
 
+import 'package:flutter/widgets.dart';
+
 import 'package:admin/app/docs_links.dart';
 import 'package:admin/domain/upgrade/billing_host.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
+import 'package:admin/ui/features/help/guide_look.dart';
 
 /// Wire values for `company.settings.e_invoice_type`. Order matches
 /// admin-portal so the dropdown reads identically.
@@ -152,11 +155,16 @@ const String kPeppolBuy1000Url =
 
 /// Open the e-invoicing user-guide URL in the host browser. Best-effort;
 /// failures (no browser, sandbox restrictions) are swallowed. Used by the
-/// help link in [_HelpLinkRow] and the "Read the setup guide" link inside
-/// the VERIFACTU info card.
-Future<void> launchEInvoiceHelpUrl() async {
+/// help link in [_HelpLinkRow] and, with [GuideTopics.verifactu], the "Read
+/// the setup guide" link inside the VERIFACTU info card.
+Future<void> launchEInvoiceHelpUrl(
+  BuildContext context, {
+  String topic = GuideTopics.eInvoice,
+}) async {
   // Silent — failing to open a help link is non-blocking.
-  await launchExternalUri(Uri.parse(DocsLinks.eInvoicing));
+  await launchExternalUri(
+    Uri.parse(docsLinkFor(context, topic, DocsLinks.eInvoicing)),
+  );
 }
 
 /// Country ids (`company.settings.country_id`) supported by the PEPPOL

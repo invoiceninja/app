@@ -26,6 +26,7 @@ import 'package:admin/ui/features/settings/widgets/settings_entity_edit_scaffold
 import 'package:admin/ui/features/settings/widgets/settings_text_field.dart';
 import 'package:admin/utils/search_fold.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/help/guide_look.dart';
 
 /// Wide-window breakpoint: at or above this the editor and the live preview
 /// sit side-by-side; below it the editor is full-width and the preview is a
@@ -526,8 +527,17 @@ class _TemplateToggle extends StatelessWidget {
         secondary: IconButton(
           tooltip: context.tr('view_docs'),
           icon: const Icon(Icons.help_outline, size: 18),
-          onPressed: () =>
-              unawaited(launchUrl(Uri.parse(DocsLinks.designTemplates))),
+          onPressed: () => unawaited(
+            launchUrl(
+              Uri.parse(
+                docsLinkFor(
+                  context,
+                  GuideTopics.designTemplates,
+                  DocsLinks.designTemplates,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

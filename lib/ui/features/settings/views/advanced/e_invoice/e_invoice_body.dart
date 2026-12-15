@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
@@ -275,7 +276,7 @@ class _HelpLink extends StatelessWidget {
             label: context.tr('e_invoice_settings'),
             color: tokens.accent,
             style: theme.textTheme.bodyMedium,
-            onTap: launchEInvoiceHelpUrl,
+            onTap: () => launchEInvoiceHelpUrl(context),
           ),
         ),
       ],
@@ -311,7 +312,8 @@ class _VerifactuInfoCard extends StatelessWidget {
             label: context.tr('verifactu_learn_more'),
             color: tokens.accent,
             style: theme.textTheme.bodyMedium,
-            onTap: launchEInvoiceHelpUrl,
+            onTap: () =>
+                launchEInvoiceHelpUrl(context, topic: GuideTopics.verifactu),
           ),
         ),
       ],

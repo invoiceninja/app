@@ -2,11 +2,14 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/detail_tab_navigator.dart';
+import 'package:admin/ui/core/detail/help_tab_tracker.dart';
+import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/list/master_detail_nav_scope.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/tab_count_badge.dart';
@@ -261,6 +264,27 @@ class _EntityDetailTabsState extends State<EntityDetailTabs>
     // The listener is attached by `_newController`.
     _activated.add(_controller.index);
     widget.selectTab?.addListener(_onSelectRequested);
+    // A restored tab is the help topic's from the first frame.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _reportHelpTab());
+  }
+
+  /// The location this strip last reported its tab for.
+  String? _helpLocation;
+
+  /// Tell the help topic which tab shows (`HelpTabTracker`): read when the tab
+  /// changes, never in `build`, so the strip takes no dependency on the
+  /// router's state.
+  void _reportHelpTab() {
+    if (!mounted || widget.tabs.isEmpty) return;
+    if (GoRouter.maybeOf(context) == null) return;
+    final location = routerUriForEvent(context).path;
+    final index = _controller.index;
+    _helpLocation = location;
+    HelpTabTracker.instance.note(
+      location,
+      index == widget.initialIndex ? null : widget.tabs[index].id,
+      owner: this,
+    );
   }
 
   @override
@@ -323,11 +347,15 @@ class _EntityDetailTabsState extends State<EntityDetailTabs>
         // different strip left behind rather than restoring against it.
         ..lastTabId = widget.tabs[_controller.index].id;
     }
+    _reportHelpTab();
     if (_activated.add(_controller.index)) setState(() {});
   }
 
   @override
   void dispose() {
+    if (_helpLocation case final location?) {
+      HelpTabTracker.instance.forget(location, owner: this);
+    }
     _navigator?.unbind(_stepBy);
     widget.selectTab?.removeListener(_onSelectRequested);
     _controller.removeListener(_onTabChanged);

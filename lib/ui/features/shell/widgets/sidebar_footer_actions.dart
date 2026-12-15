@@ -13,6 +13,10 @@ import 'package:admin/ui/features/shell/widgets/company_avatar.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/show_theme_menu.dart';
 import 'package:admin/ui/core/utils/router_state.dart';
+import 'package:admin/ui/features/help/guide_look.dart';
+import 'package:admin/ui/features/help/current_help_topic.dart';
+
+export 'package:admin/app/docs_links.dart' show userGuideUrl;
 
 /// The support forum — also offered by the command palette's Help hits.
 const String kSupportForumUrl = 'https://forum.invoiceninja.com';
@@ -121,10 +125,7 @@ class SidebarFooterActions extends StatelessWidget {
         icon: Icons.help_outline,
         tooltipKey: 'user_guide',
         touch: touch,
-        onTap: () => _openExternal(
-          context,
-          userGuideUrl(routerStateOf(context).matchedLocation),
-        ),
+        onTap: () => _openExternal(context, _userGuideLink(context)),
       ),
       _FooterAction(
         icon: Icons.info_outline,
@@ -240,10 +241,7 @@ class _CollapsedHelpMenuState extends State<_CollapsedHelpMenu> {
         item(
           Icons.help_outline,
           'user_guide',
-          () => _openExternal(
-            context,
-            userGuideUrl(routerStateOf(context).matchedLocation),
-          ),
+          () => _openExternal(context, _userGuideLink(context)),
         ),
         item(Icons.info_outline, 'about', () => showAppAboutDialog(context)),
         item(
@@ -319,26 +317,13 @@ class _CollapseToggleButton extends StatelessWidget {
   }
 }
 
-/// Pure-function URL mapping: matched route → docs sub-path. Extracted so the
-/// table can be unit-tested without pumping a widget tree; the command
-/// palette's User Guide hit uses it too.
-String userGuideUrl(String location) {
-  if (location.startsWith('/clients')) return docsPageUrl('en/clients');
-  if (location.startsWith('/dashboard')) return docsPageUrl('en/user-guide');
-  if (location.startsWith('/settings/company_details')) {
-    return docsPageUrl('en/basic-settings');
-  }
-  if (location.startsWith('/settings')) {
-    return docsPageUrl('en/advanced-settings');
-  }
-  // The docs site has no page at the bare `en/` base — it 404s. Every route
-  // without a specific mapping (Invoices, Products, Tasks, Reports, …) reaches
-  // this line, so returning the base sent most of the app to a "page not
-  // found". `/user-guide` is the docs landing page and is what Dashboard
-  // already uses. Found while fixing issue #12: once the Android launch bug was
-  // fixed, this was the next thing standing between the button and a useful page.
-  return docsPageUrl('en/user-guide');
-}
+/// The User Guide's link: the new guide at this screen's topic while it is
+/// on, else today's page for the route.
+String _userGuideLink(BuildContext context) => docsLinkFor(
+  context,
+  currentHelpTopic(context),
+  userGuideUrl(routerStateOf(context).matchedLocation),
+);
 
 Future<void> _openExternal(BuildContext context, String url) async {
   // Capture the messenger + localized string pre-await so the error toast

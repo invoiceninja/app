@@ -31,6 +31,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/auth/view_models/login_view_model.dart';
 import 'package:admin/ui/features/auth/widgets/auth_fields.dart';
 import 'package:admin/ui/features/auth/widgets/disable_two_factor_dialogs.dart';
+import 'package:admin/ui/features/help/guide_look.dart';
 
 /// The two-step login, mirroring React's `Login.tsx` (invoiceninja forum
 /// #23570): the email first, then only the credentials that account needs.
@@ -814,7 +815,10 @@ class _HostedLinks extends StatelessWidget {
     );
     final docs = TextButton.icon(
       key: const ValueKey('login_documentation'),
-      onPressed: () => openExternalUrl(context, DocsLinks.home),
+      onPressed: () => openExternalUrl(
+        context,
+        docsLinkFor(context, GuideTopics.login, DocsLinks.home),
+      ),
       icon: const Icon(Icons.menu_book_outlined, size: 16),
       label: Text(context.tr('documentation')),
     );

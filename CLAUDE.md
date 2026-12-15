@@ -644,6 +644,7 @@ When the user asks for "release notes" (or "releasenotes"), follow `docs/release
 
 - **A help topic is derived from the route, and an id is never removed — a rename needs the guide's alias first; `help_topic_routes_test` exports the list and pins it.** → `docs/in-app-help.md`
 - **A dialog's topic is an explicit name the guide has claimed (`HelpDialogs`); never invent one.** → `docs/in-app-help.md`
+- **A link into the guide names a topic, behind the switch, and carries only the look — app, palette, accent, host, `src=app`; today's pages stay the default until Hillel switches.** → `docs/in-app-help.md`
 
 ## Reference points
 
@@ -651,7 +652,7 @@ Four read-only sources to mirror, never copy from:
 
 - **`/Users/hillel/Code/admin-portal`** — the previous Flutter (Redux) app; file pointers in `docs/probing-the-demo-api.md`.
 - **`/Users/hillel/Code/react`** — the React web client.
-- **API reference** — <https://invoiceninja.github.io/docs/api-reference/invoice-ninja-api-reference>.
+- **API reference** — <https://api-docs.invoicing.co/>.
 - **`/Users/hillel/Code/invoiceninja`** — the live Laravel API server source (official `invoiceninja/invoiceninja`, `v5-develop`, kept current) and the authoritative answer to any API-contract question: params, `include=` sets, transformers (`app/Transformers/`), validation (`app/Http/Requests/`), filters (`app/Filters/`). Read the PHP; never copy it. (`…/invoiceninja-fork` is a PR fork that can lag — never read it for the current contract.)
 
 Live-server probes go through `demo.invoiceninja.com`'s canned read credentials — see `docs/probing-the-demo-api.md` for the curl recipe and the 412 password-gate heads-up.

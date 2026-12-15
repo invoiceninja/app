@@ -37,6 +37,28 @@ const String kDocsSiteUrl = 'https://invoiceninja.github.io';
 String docsPageUrl(String path) =>
     path.isEmpty ? kDocsSiteUrl : '$kDocsSiteUrl/$path';
 
+/// Pure-function URL mapping: matched route → docs sub-path. Extracted so the
+/// table can be unit-tested without pumping a widget tree; the command
+/// palette's User Guide hit, the Mac's Help menu and F1 use it too while the
+/// new guide is off.
+String userGuideUrl(String location) {
+  if (location.startsWith('/clients')) return docsPageUrl('en/clients');
+  if (location.startsWith('/dashboard')) return docsPageUrl('en/user-guide');
+  if (location.startsWith('/settings/company_details')) {
+    return docsPageUrl('en/basic-settings');
+  }
+  if (location.startsWith('/settings')) {
+    return docsPageUrl('en/advanced-settings');
+  }
+  // The docs site has no page at the bare `en/` base — it 404s. Every route
+  // without a specific mapping (Invoices, Products, Tasks, Reports, …) reaches
+  // this line, so returning the base sent most of the app to a "page not
+  // found". `/user-guide` is the docs landing page and is what Dashboard
+  // already uses. Found while fixing issue #12: once the Android launch bug was
+  // fixed, this was the next thing standing between the button and a useful page.
+  return docsPageUrl('en/user-guide');
+}
+
 /// The fixed guide pages the app links to. A page picked by where the user is
 /// is built by its owner from [docsPageUrl]: the settings sections
 /// (`SettingsSectionDef.docsUrl`) and the sidebar's User Guide
@@ -77,12 +99,38 @@ abstract final class DocsLinks {
   static String get selfHostCurrencyConversion =>
       docsPageUrl('docs/self-host-installation/#currency-conversion');
 
-  /// The API reference, from Account Management → Integrations. Matches
-  /// admin-portal's `kApiDocsUrl`. It is generated apart from the user guide
-  /// and stays where it is when the guide moves, so it is a whole URL rather
-  /// than a [docsPageUrl] path.
-  static const String apiReference =
-      'https://invoiceninja.github.io/docs/api-reference/invoice-ninja-api-reference/';
+  /// The API reference, from Account Management → Integrations. It is not
+  /// part of the user guide and is not behind the switch: the old github.io
+  /// page 404s, and the guide's own redirect for that path points here.
+  static const String apiReference = 'https://api-docs.invoicing.co/';
+}
+
+/// The topic each fixed link above names in the new guide. A link picked by
+/// where the user is (the sidebar's User Guide, the command palette's, a
+/// settings page's Learn more) names that screen's own topic instead.
+abstract final class GuideTopics {
+  /// The login screen's Documentation.
+  static const String login = 'login';
+
+  /// Client Portal → View Docs, on a hosted custom domain.
+  static const String portalDomain = 'settings.client_portal.portal_domain';
+
+  /// E-Invoice settings' help link.
+  static const String eInvoice = 'settings.e_invoice';
+
+  /// The VERI*FACTU card's setup guide (the guide's e-invoicing/spain).
+  static const String verifactu = 'settings.e_invoice.verifactu';
+
+  /// The custom design editor's template help.
+  static const String designTemplates =
+      'settings.invoice_design.custom_designs.edit';
+
+  /// Templates & Reminders → View Docs.
+  static const String templatesAndReminders =
+      'settings.templates_and_reminders';
+
+  /// A Health Check row, by its title key (`about.@health_check.<key>`).
+  static String healthCheck(String titleKey) => 'about.@health_check.$titleKey';
 }
 
 // ── The new guide ──────────────────────────────────────────────────────────
@@ -154,6 +202,18 @@ String? guideUrl(String topic, GuideLook look) {
   return Uri.parse(
     '$base/docs/go/${Uri.encodeComponent(topic)}',
   ).replace(queryParameters: look.query).toString();
+}
+
+/// [url] with the reader's [look] added, when it is a page of the new guide
+/// (a related link, a search hit, "Open the full guide"); any other URL is
+/// left as it is, so nothing about the reader goes anywhere else.
+String withGuideLook(String url, GuideLook look) {
+  final base = guideBaseUrl;
+  if (base == null || !url.startsWith('$base/')) return url;
+  final uri = Uri.parse(url);
+  return uri
+      .replace(queryParameters: {...uri.queryParameters, ...look.query})
+      .toString();
 }
 
 /// The guide's home page (`<base>/docs/`), for store metadata and the like,

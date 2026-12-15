@@ -1,8 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/docs_links.dart';
+import 'package:admin/domain/help/help_dialogs.dart';
+import 'package:admin/domain/help/help_topics.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
-import 'package:admin/ui/features/shell/widgets/sidebar_footer_actions.dart';
 
 /// Every user-guide link the app makes, byte for byte. They all come from
 /// `lib/app/docs_links.dart` now; this pins that gathering them moved none.
@@ -37,8 +38,8 @@ void main() {
           'https://invoiceninja.github.io/docs/self-host-troubleshooting/#pdf-conversion-issues',
       DocsLinks.selfHostCurrencyConversion:
           'https://invoiceninja.github.io/docs/self-host-installation/#currency-conversion',
-      DocsLinks.apiReference:
-          'https://invoiceninja.github.io/docs/api-reference/invoice-ninja-api-reference/',
+      // Not the guide, and not behind the switch: the github.io page 404s.
+      DocsLinks.apiReference: 'https://api-docs.invoicing.co/',
     };
     pages.forEach((actual, expected) => expect(actual, expected));
     expect(pages, hasLength(10));
@@ -155,6 +156,25 @@ void main() {
         'src': 'app',
       });
       expect(guideHomeUrl(), 'http://user-portal-docs-wt.test/docs/');
+    });
+
+    test('every fixed link names a topic the guide accepts', () {
+      for (final topic in [
+        GuideTopics.login,
+        GuideTopics.portalDomain,
+        GuideTopics.eInvoice,
+        GuideTopics.verifactu,
+        GuideTopics.designTemplates,
+        GuideTopics.templatesAndReminders,
+        for (final key in HelpDialog.details['health_check']!)
+          GuideTopics.healthCheck(key),
+      ]) {
+        expect(isValidHelpTopic(topic), isTrue, reason: topic);
+      }
+      expect(
+        GuideTopics.healthCheck('queue_not_enabled'),
+        HelpDialogs.healthCheck.topicOver('', detail: 'queue_not_enabled'),
+      );
     });
 
     test('a default or malformed accent is left out', () {

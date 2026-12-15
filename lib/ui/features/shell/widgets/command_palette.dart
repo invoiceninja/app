@@ -59,6 +59,8 @@ import 'package:admin/app/native_window.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_results.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_scope_bar.dart';
+import 'package:admin/ui/features/help/guide_look.dart';
+import 'package:admin/ui/features/help/current_help_topic.dart';
 
 export 'package:admin/ui/features/shell/widgets/search_palette_results.dart'
     show entityTypeForSearchGroup, recordIdForSearchHit;
@@ -1562,7 +1564,12 @@ class _CommandPaletteState extends State<_CommandPalette> {
           '';
       switch (r.id) {
         case _kHelpUserGuide:
-          unawaited(openExternalUrl(host, userGuideUrl(location)));
+          unawaited(
+            openExternalUrl(
+              host,
+              docsLinkFor(host, currentHelpTopic(host), userGuideUrl(location)),
+            ),
+          );
         case _kHelpForum:
           unawaited(openExternalUrl(host, kSupportForumUrl));
       }

@@ -11,6 +11,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/features/help/guide_look.dart';
 
 enum _HealthCheckLevel { info, warning }
 
@@ -137,7 +138,7 @@ class _HealthCheckBody extends StatelessWidget {
 
     final tiles = <Widget>[
       _HealthListTile(
-        title: context.tr('system_health'),
+        titleKey: 'system_health',
         isValid: response.systemHealth,
         subtitle:
             '${context.tr('email_driver')}: ${response.emailDriver}\n'
@@ -151,20 +152,20 @@ class _HealthCheckBody extends StatelessWidget {
         ),
       ),
       _HealthListTile(
-        title: context.tr('database_check'),
+        titleKey: 'database_check',
         isValid: response.dbCheck && !response.pendingMigration,
         subtitle: response.pendingMigration
             ? context.tr('pending_migrations_help')
             : null,
       ),
       _HealthListTile(
-        title: context.tr('php_info'),
+        titleKey: 'php_info',
         isValid: phpOkay,
         subtitle: _phpInfoSubtitle(context, webPhp, cliPhp, memoryLimit),
       ),
       if (response.queue == 'database')
         _HealthListTile(
-          title: context.tr('queue'),
+          titleKey: 'queue',
           isValid: response.queueData.failed == 0,
           level:
               response.queueData.failed == 0 && response.queueData.pending > 0
@@ -188,36 +189,33 @@ class _HealthCheckBody extends StatelessWidget {
         ),
       if (response.filePermissions != 'Ok' && !disableAutoUpdate && !isDocker)
         _HealthListTile(
-          title: context.tr('invalid_file_permissions'),
+          titleKey: 'invalid_file_permissions',
           isValid: false,
           subtitle: response.filePermissions,
           url: DocsLinks.selfHostFilePermissions,
         ),
       if (!isDocker && !response.envWritable)
         _HealthListTile(
-          title: context.tr('env_not_writable'),
+          titleKey: 'env_not_writable',
           isValid: false,
           url: DocsLinks.selfHostFilePermissions,
         ),
       if (!response.execEnabled)
-        _HealthListTile(
-          title: context.tr('php_exec_not_enabled'),
-          isValid: false,
-        ),
+        _HealthListTile(titleKey: 'php_exec_not_enabled', isValid: false),
       if (response.pendingJobs > 0)
         _HealthListTile(
-          title: context.tr('pending_jobs'),
+          titleKey: 'pending_jobs',
           subtitle: '${response.pendingJobs}',
           level: _HealthCheckLevel.warning,
         ),
       if (!isDocker && !response.openBasedir)
         _HealthListTile(
-          title: context.tr('open_basedir_not_enabled'),
+          titleKey: 'open_basedir_not_enabled',
           level: _HealthCheckLevel.warning,
         ),
       if (!isDocker && !response.cacheEnabled)
         _HealthListTile(
-          title: context.tr('config_not_cached'),
+          titleKey: 'config_not_cached',
           subtitle: context.tr('config_not_cached_help'),
           level: _HealthCheckLevel.warning,
         ),
@@ -226,33 +224,33 @@ class _HealthCheckBody extends StatelessWidget {
           memoryLimitMb > 100 &&
           memoryLimitMb < 2048)
         _HealthListTile(
-          title: context.tr('php_memory_limit_too_low'),
+          titleKey: 'php_memory_limit_too_low',
           subtitle: context.tr('php_memory_limit_help'),
           level: _HealthCheckLevel.warning,
         ),
       if (response.queue == 'sync')
         _HealthListTile(
-          title: context.tr('queue_not_enabled'),
+          titleKey: 'queue_not_enabled',
           subtitle: context.tr('queue_not_enabled_help'),
           level: _HealthCheckLevel.info,
           url: DocsLinks.selfHostFinalSetupSteps,
         ),
       if (!response.pdfEngine.toLowerCase().startsWith('snappdf'))
         _HealthListTile(
-          title: context.tr('snappdf_not_enabled'),
+          titleKey: 'snappdf_not_enabled',
           subtitle: context.tr('snappdf_not_enabled_help'),
           level: _HealthCheckLevel.info,
           url: DocsLinks.selfHostPdfConversion,
         ),
       if (response.trailingSlash)
         _HealthListTile(
-          title: context.tr('app_url_trailing_slash'),
+          titleKey: 'app_url_trailing_slash',
           subtitle: context.tr('app_url_trailing_slash_help'),
           level: _HealthCheckLevel.warning,
         ),
       if (response.exchangeRateApiNotConfigured)
         _HealthListTile(
-          title: context.tr('exchange_rate_not_configured'),
+          titleKey: 'exchange_rate_not_configured',
           subtitle: context.tr('exchange_rate_not_configured_help'),
           level: _HealthCheckLevel.info,
           url: DocsLinks.selfHostCurrencyConversion,
@@ -285,7 +283,7 @@ class _HealthCheckBody extends StatelessWidget {
 
 class _HealthListTile extends StatelessWidget {
   const _HealthListTile({
-    required this.title,
+    required this.titleKey,
     this.isValid = true,
     this.level,
     this.subtitle,
@@ -294,7 +292,9 @@ class _HealthListTile extends StatelessWidget {
     this.buttonCallback,
   });
 
-  final String title;
+  /// The row's title key, which is also its help topic
+  /// (`about.@health_check.<key>`). `system_health` is the dialog itself.
+  final String titleKey;
   final bool isValid;
   final _HealthCheckLevel? level;
   final String? subtitle;
@@ -324,8 +324,13 @@ class _HealthListTile extends StatelessWidget {
                   : context.tr('info'))
             : (isValid ? context.tr('passed') : context.tr('failed')));
 
+    // The new guide has a topic for every row but the first, which is the
+    // dialog itself; today's guide has a page for five of them ([url]).
+    final link = titleKey == 'system_health'
+        ? null
+        : guideUrlFor(context, GuideTopics.healthCheck(titleKey)) ?? url;
     return ListTile(
-      title: Text(title),
+      title: Text(context.tr(titleKey)),
       subtitle: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -344,7 +349,7 @@ class _HealthListTile extends StatelessWidget {
         ],
       ),
       trailing: Icon(icon, color: color),
-      onTap: url != null ? () => unawaited(launchUrl(Uri.parse(url!))) : null,
+      onTap: link != null ? () => unawaited(launchUrl(Uri.parse(link))) : null,
     );
   }
 }
