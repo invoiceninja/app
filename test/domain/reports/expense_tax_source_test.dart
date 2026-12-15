@@ -381,6 +381,42 @@ void main() {
       expect(_num(p, 1, 'expense.amount'), d('10.617'));
     });
 
+    test('yen: two inclusive rates, a tax on a half rounds up as the '
+        "server's does", () {
+      final p = _build([
+        _expense(
+          'a',
+          inclusive: true,
+          taxName1: 'A',
+          taxRate1: '15',
+          taxName2: 'B',
+          taxRate2: '5',
+          currencyId: '11',
+        ),
+      ]);
+      // ¥100 × 15 / 120 = 12.5 → 13; × 5 / 120 = 4.17 → 4.
+      expect(_num(p, 0, 'expense_tax.amount'), d('13'));
+      expect(_num(p, 1, 'expense_tax.amount'), d('4'));
+      expect(_num(p, 0, 'expense.net_amount'), d('83'));
+    });
+
+    test('yen by amount: the stored amounts are summed, then rounded, as '
+        'the server does', () {
+      final p = _build([
+        _expense(
+          'a',
+          byAmount: true,
+          taxName1: 'A',
+          taxAmount1: '0.5',
+          taxName2: 'B',
+          taxAmount2: '0.5',
+          currencyId: '11',
+        ),
+      ]);
+      // round(0.5 + 0.5, 0) = 1, not round(0.5) + round(0.5) = 2.
+      expect(_num(p, 0, 'expense.amount'), d('101'));
+    });
+
     test('a dollar expense is as before: two places', () {
       final p = _build([
         _expense('a', amount: '19.99', taxName1: 'VAT', taxRate1: '7.25'),

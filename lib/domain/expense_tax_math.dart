@@ -1,22 +1,28 @@
 import 'package:decimal/decimal.dart';
 
 final Decimal _oneHundredth = Decimal.parse('0.01');
+final Decimal _oneHundred = Decimal.fromInt(100);
 
 /// Tax amount for one expense tax tier, computed from its rate.
 ///
-/// Mirrors admin-portal `expense_model.dart` `calculateTaxAmountN` and React
-/// `useCalculateExpenseAmount`:
+/// Mirrors the server's `InclusiveTax::backout` (which its Expense model and
+/// `ExpenseExport` share), admin-portal `expense_model.dart`
+/// `calculateTaxAmountN` and React `useCalculateExpenseAmount`:
 ///   * exclusive: `amount * rate / 100`
-///   * inclusive: extract the tier from a shared net base.
+///   * inclusive: `amount * rate / (100 + Σr)`, where `Σr` ([totalRate]) is
+///     the sum of ALL inclusive rates on this same gross amount (issue
+///     invoiceninja/invoiceninja#12072): each tier's share of one shared net.
+///     With a single rate `Σr == rate`, the classic `amount - amount/(1 +
+///     rate/100)`. [totalRate] defaults to [rate] when omitted.
 ///
-/// For inclusive tax the net base is `amount / (1 + Σr/100)` where `Σr`
-/// ([totalRate]) is the sum of ALL inclusive rates on this same gross amount
-/// (issue invoiceninja/invoiceninja#12072). Each tier's tax is then
-/// `rate/100 × net`. With a single applicable rate `Σr == rate`, so this
-/// reduces to the legacy `amount - amount/(1 + rate/100)` byte-for-byte — only
-/// the two-or-more-inclusive-rates case changes (it used to extract each rate
-/// independently from the full gross, which reconciled to no coherent model).
-/// [totalRate] defaults to [rate] (the single-rate case) when omitted.
+/// The inclusive share is computed exactly and rounded once, half away from
+/// zero as PHP's `round` does: cutting a repeating net to a fixed scale first
+/// rounded a tax that lands exactly on a half (1.00 at 15% + 5%: 0.125)
+/// down. A value on a half has a finite expansion, so `toDecimal` is exact
+/// for it; a repeating one is never on a half, and ten digits past
+/// [precision] round it as the whole expansion would. An inclusive rate
+/// whose `100 + Σr` is zero or less yields no tax, the server's guard; a
+/// negative `Σr` above -100% still backs out.
 ///
 /// Rounded to [precision] decimals, 2 by default — admin-portal's convention,
 /// which the expense screens keep; the `Formatter` applies the final
@@ -37,23 +43,11 @@ Decimal expenseTierTaxAmount({
 }) {
   if (rate == Decimal.zero) return Decimal.zero;
   if (usesInclusiveTaxes) {
-    // `Σr` — the sum of all inclusive rates sharing this gross. Defaults to
-    // this tier's own rate (single-rate) when the caller doesn't pass it.
-    final sumRate = totalRate ?? rate;
-    // A combined inclusive rate ≤ 0 yields no tax — parity with the backend
-    // `InclusiveTax::backout` `combined_rate <= 0` guard.
-    if (sumRate <= Decimal.zero) return Decimal.zero;
-    final divisor = Decimal.one + sumRate * _oneHundredth;
-    if (divisor == Decimal.zero) return Decimal.zero;
-    final net = (amount / divisor).toDecimal(scaleOnInfinitePrecision: 10);
-    if (sumRate == rate) {
-      // Single applicable rate: run the exact legacy expression so the common
-      // case is byte-identical (see doc comment).
-      return (amount - net).round(scale: precision);
-    }
-    // Two or more inclusive rates: additive shared-base — this tier's share of
-    // the shared net (`rate/100 × net`), not an independent extraction.
-    return (rate * _oneHundredth * net).round(scale: precision);
+    final denominator = _oneHundred + (totalRate ?? rate);
+    if (denominator <= Decimal.zero) return Decimal.zero;
+    return (amount * rate / denominator)
+        .toDecimal(scaleOnInfinitePrecision: precision + 10)
+        .round(scale: precision);
   }
   return (amount * rate * _oneHundredth).round(scale: precision);
 }

@@ -197,12 +197,22 @@ void main() {
       // The amount sits in a left-to-right isolate (U+2066 … U+2069).
       // (The test's formatter writes the amount as 1.4.)
       expect(rtl, contains('\u20661.4\u2069'));
+      // So does every value in the reason lines: the offered tax's rate,
+      // net and expected amount, and the amount's sums.
+      String line(String text) =>
+          tester.widget<Text>(find.textContaining(text)).data!;
+      final offerWhy = line('so it was not filled');
+      final sumsWhy = line('A tip, or a misread digit?');
+      expect('\u2066'.allMatches(offerWhy).length, 3, reason: offerWhy);
+      expect('\u2066'.allMatches(sumsWhy).length, 4, reason: sumsWhy);
 
       await readIt(tester);
       final ltr = tester
           .widget<Text>(find.textContaining('On receipt: PST 7%'))
           .data!;
       expect(ltr.contains('\u2066'), isFalse);
+      expect(line('so it was not filled').contains('\u2066'), isFalse);
+      expect(line('A tip, or a misread digit?').contains('\u2066'), isFalse);
     });
 
     testWidgets('an offered rate is written in the company\'s number format', (

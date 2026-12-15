@@ -213,7 +213,12 @@ List<ExpenseTaxLine> expenseTaxLines(Expense expense, {int precision = 2}) =>
       tierAmount(expense.taxRate3, expense.taxAmount3),
     ),
   ];
-  final tax = tiers.fold(Decimal.zero, (sum, t) => sum + t.$3);
+  // By amount, the server rounds the stored amounts' sum, not each one.
+  final tax = expense.calculateTaxByAmount
+      ? (expense.taxAmount1 + expense.taxAmount2 + expense.taxAmount3).round(
+          scale: precision,
+        )
+      : tiers.fold(Decimal.zero, (sum, t) => sum + t.$3);
   final amount = expense.amount.round(scale: precision);
   final net = expense.usesInclusiveTaxes ? amount - tax : amount;
   final gross = expense.usesInclusiveTaxes ? amount : amount + tax;

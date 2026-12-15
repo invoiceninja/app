@@ -51,7 +51,8 @@ String? receiptCheckReasonText(
   if (check == null) return null;
   final scan = check.read.scan;
   final sums = check.sums;
-  String m(Decimal v) => _money(context, vm, v);
+  // Display only: each value is held left to right in an RTL sentence.
+  String m(Decimal v) => _isolated(context, _money(context, vm, v));
   switch (check.reason) {
     case ReceiptCheckReason.totalsDiffer:
       final subtotal = sums?.subtotal;
@@ -73,7 +74,8 @@ String? receiptCheckReasonText(
       final other = date?.alternative;
       if (date == null || other == null) return null;
       final formatter = context.read<Services>().formatterIfReady(vm.companyId);
-      String d(String iso) => formatter?.dateWithMonthName(iso) ?? iso;
+      String d(String iso) =>
+          _isolated(context, formatter?.dateWithMonthName(iso) ?? iso);
       return context.tr('receipt_why_ambiguous_date', {
         'date': d(date.value.toIso()),
         'other': d(other.toIso()),
@@ -87,7 +89,7 @@ String? receiptCheckReasonText(
         return null;
       }
       return context.tr('receipt_why_tax_rate', {
-        'rate': _rate(context, vm, tax!.rate!),
+        'rate': _isolated(context, _rate(context, vm, tax!.rate!)),
         'net': net == null ? '' : m(net),
         'expected': m(expected),
         'amount': m(tax.amount!),
@@ -142,9 +144,9 @@ class ReceiptOfferedTaxes extends StatelessWidget {
     final net = o.net;
     final why = expected != null && rate != null && net != null
         ? context.tr('receipt_offer_rate', {
-            'rate': _rate(context, vm, rate),
-            'net': _money(context, vm, net),
-            'expected': _money(context, vm, expected),
+            'rate': _isolated(context, _rate(context, vm, rate)),
+            'net': _isolated(context, _money(context, vm, net)),
+            'expected': _isolated(context, _money(context, vm, expected)),
           })
         : context.tr('receipt_offer_sums');
     final touch = Env.isTouchPrimary;
@@ -221,9 +223,9 @@ class ReceiptOfferedTaxes extends StatelessWidget {
     return (
       ok: true,
       text: context.tr('receipt_totals_match', {
-        'subtotal': _money(context, vm, subtotal),
-        'tax': _money(context, vm, tax),
-        'total': _money(context, vm, total),
+        'subtotal': _isolated(context, _money(context, vm, subtotal)),
+        'tax': _isolated(context, _money(context, vm, tax)),
+        'total': _isolated(context, _money(context, vm, total)),
       }),
     );
   }

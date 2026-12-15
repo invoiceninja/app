@@ -143,26 +143,49 @@ void main() {
       );
     });
 
-    test('inclusive combined rate <= 0 → 0 (parity with backout guard)', () {
-      // Backend InclusiveTax::backout returns 0 when combined_rate <= 0.
+    test('inclusive: no tax only when 100 + combined rate <= 0, the '
+        "server's InclusiveTax::backout guard", () {
+      Decimal tax(String total) => expenseTierTaxAmount(
+        amount: _d('1000'),
+        rate: _d('10'),
+        totalRate: _d(total),
+        usesInclusiveTaxes: true,
+      );
+      expect(tax('-100'), Decimal.zero);
+      expect(tax('-150'), Decimal.zero);
+      // Above -100% it still backs out: 1000 × 10 / 95.
+      expect(tax('-5'), _d('105.26'));
+      // A combined zero (10% and -10%): 1000 × 10 / 100.
+      expect(tax('0'), _d('100'));
+    });
+
+    test('a single negative inclusive rate backs out, as the server does', () {
       expect(
         expenseTierTaxAmount(
-          amount: _d('1000'),
-          rate: _d('10'),
-          totalRate: Decimal.zero,
+          amount: _d('100'),
+          rate: _d('-10'),
           usesInclusiveTaxes: true,
         ),
-        Decimal.zero,
+        _d('-11.11'),
       );
-      expect(
-        expenseTierTaxAmount(
-          amount: _d('1000'),
-          rate: _d('10'),
-          totalRate: _d('-5'),
-          usesInclusiveTaxes: true,
-        ),
-        Decimal.zero,
-      );
+    });
+
+    test('two inclusive rates: a tax exactly on a half rounds away from '
+        "zero, as the server's round(amount × rate / (100 + R)) does", () {
+      Decimal tax(String amount, String rate, {int precision = 2}) =>
+          expenseTierTaxAmount(
+            amount: _d(amount),
+            rate: _d(rate),
+            totalRate: _d('20'),
+            usesInclusiveTaxes: true,
+            precision: precision,
+          );
+      // 1.00 × 15 / 120 = 0.125 exactly, though the shared net repeats.
+      expect(tax('1.00', '15'), _d('0.13'));
+      expect(tax('1.00', '5'), _d('0.04'));
+      expect(tax('-1.00', '15'), _d('-0.13'));
+      // ¥100 × 15 / 120 = 12.5.
+      expect(tax('100', '15', precision: 0), _d('13'));
     });
   });
 
