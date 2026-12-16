@@ -48,6 +48,9 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     var timers: [RunningTimer] = []
     var recents: [Row] = []
     var pins: [Row] = []
+    /// Start or stop the timer's global shortcut ("ctrl+alt+meta+T"), shown
+    /// on Resume; blank when none is registered.
+    var resumeShortcut = ""
     var due: Row?
     var totals: [Total] = []
     var totalChoices: [(id: String, title: String, on: Bool)] = []
@@ -89,6 +92,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       strings = (map["strings"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
       due = row(map["due"])
       recents = (map["recents"] as? [Any] ?? []).compactMap(row)
+      resumeShortcut = map["resumeShortcut"] as? String ?? ""
       pins = (map["pins"] as? [Any] ?? []).compactMap { raw -> Row? in
         guard var r = row(raw), let m = raw as? [String: Any] else { return nil }
         r.pin = m["pin"] as? String ?? ""
@@ -570,7 +574,13 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       }
       if !recents.isEmpty {
         let first = recents.removeFirst()
-        menu.addItem(startRow(first, title: text("resume").replacingOccurrences(of: "{task}", with: first.title)))
+        let resume = startRow(first, title: text("resume").replacingOccurrences(of: "{task}", with: first.title))
+        // The menu teaches the shortcut: drawn as the item's key equivalent.
+        if let (key, mask) = Self.keyEquivalent(state.resumeShortcut) {
+          resume.keyEquivalent = key
+          resume.keyEquivalentModifierMask = mask
+        }
+        menu.addItem(resume)
       }
       if state.canCreate { menu.addItem(newTaskRow()) }
     }
@@ -679,6 +689,29 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       for timer in self.state.timers { self.chosenStops[timer.id] = Date() }
       self.choose("stopAll", "")
     }
+  }
+
+  /// A stored chord as a menu item's key equivalent, or nil.
+  static func keyEquivalent(_ chord: String) -> (String, NSEvent.ModifierFlags)? {
+    var parts = chord.split(separator: "+").map(String.init)
+    guard let key = parts.popLast(), !key.isEmpty else { return nil }
+    var mask: NSEvent.ModifierFlags = []
+    for part in parts {
+      switch part {
+      case "ctrl": mask.insert(.control)
+      case "alt": mask.insert(.option)
+      case "shift": mask.insert(.shift)
+      case "meta": mask.insert(.command)
+      default: return nil
+      }
+    }
+    if mask.isEmpty { return nil }
+    if key == "Space" { return (" ", mask) }
+    if key.count > 1, key.hasPrefix("F"), let n = Int(key.dropFirst()), (1...12).contains(n) {
+      return (String(UnicodeScalar(NSF1FunctionKey + n - 1)!), mask)
+    }
+    guard key.count == 1 else { return nil }
+    return (key.lowercased(), mask)
   }
 
   private func startRow(_ task: Row, title: String, from: RunningTimer? = nil) -> NSMenuItem {

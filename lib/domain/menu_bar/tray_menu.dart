@@ -1,5 +1,6 @@
 import 'package:intl/intl.dart';
 
+import 'package:admin/domain/hotkeys/global_hotkey.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// What choosing a row of the tray menu does.
@@ -200,7 +201,8 @@ class TrayState {
           ),
         if (recents.isNotEmpty)
           TrayRow(
-            text('resume').replaceAll('{task}', _title(recents.first)),
+            text('resume').replaceAll('{task}', _title(recents.first)) +
+                _shortcutSuffix(),
             action: _send('start', recents.removeAt(0)),
           ),
         if (canCreate) _newTask(null),
@@ -363,6 +365,14 @@ class TrayState {
     'id': row['id'] ?? '',
     'companyId': companyId,
   });
+
+  /// Resume's shortcut after a tab, which a Windows menu draws as its
+  /// accelerator column ("Ctrl+Alt+Shift+T"); Linux registers none.
+  String _shortcutSuffix() {
+    final hotkey = GlobalHotkey.decode(_map['resumeShortcut'] as String?);
+    if (hotkey == null) return '';
+    return '\t${[if (hotkey.ctrl) 'Ctrl', if (hotkey.alt) 'Alt', if (hotkey.shift) 'Shift', if (hotkey.meta) 'Win', hotkey.key].join('+')}';
+  }
 
   Map<String, Object?> _stopping(Map<String, Object?>? from) =>
       from == null ? const {} : {'stopId': from['id'], 'since': from['since']};

@@ -58,6 +58,7 @@ class MenuBarTimer {
     required this.refresh,
     this.pins,
     this.readPins,
+    this.resumeShortcut,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -65,6 +66,9 @@ class MenuBarTimer {
   /// (docs/pinned-timers.md).
   final Listenable? pins;
   final PinnedTimers Function()? readPins;
+
+  /// The Start or stop the timer shortcut while it is registered, else blank.
+  final ValueListenable<String>? resumeShortcut;
 
   final MenuBarBridge bridge;
   final TaskRepository tasks;
@@ -186,6 +190,7 @@ class MenuBarTimer {
     usedOn,
     totals,
     if (pins != null) pins!,
+    if (resumeShortcut != null) resumeShortcut!,
   ];
 
   /// The company's pins whose tasks a click may start: the user's own,
@@ -504,6 +509,7 @@ class MenuBarTimer {
       running: running,
       recent: recent,
       pins: pinned,
+      resumeShortcut: resumeShortcut?.value ?? '',
       due: running.isEmpty ? _due : null,
       clientNames: clientNames,
       projectNames: projectNames,

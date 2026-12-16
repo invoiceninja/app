@@ -21,3 +21,7 @@ Companion to CLAUDE.md § Tasks layout view. Desktop-wide shortcuts that work wh
 ## The card
 
 Device Settings → Time Tracking → Global shortcuts, on the desktop only. Each action: its chord as key caps (or "Not set"), Record (then "Press the keys…", Esc cancels; a modifier alone waits for its key), Clear, and Reset when changed. A chord is checked by `globalHotkeyRejection` before it is saved (a real modifier; two with a letter or digit; none of the system's own chords; these rules are not the in-app shortcuts', which refuse every Alt chord and would refuse the defaults), and the runner's answer is the last word: one another app holds reads "Another app uses these keys. Try another." The choice is `DevicePrefKeys.globalHotkeys` (device scope: kept on a sign-out, like the in-app shortcuts).
+
+## The menu teaches the shortcut
+
+While Start or stop the timer is registered, the menu bar's Resume item shows its chord: on the Mac as the item's key equivalent (`NinjaMenuBarTimer.keyEquivalent`), on Windows after a tab, which the tray menu draws as its accelerator column (`TrayState._shortcutSuffix`). The state carries it as `resumeShortcut` (`GlobalHotkey.encode`), blank while locked or unregistered; Linux registers none, so shows none. Tests: `MenuBarTimerTests.testResumeShowsTheShortcut`, `tray_bridge_test`.

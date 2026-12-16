@@ -175,6 +175,22 @@ final class MenuBarTimerTests: XCTestCase {
     XCTAssertNil(sent.last?.arguments["pin"])
   }
 
+  func testResumeShowsTheShortcut() {
+    let m = menu([
+      "recents": [["id": "r1", "title": "Logo"]], "resumeShortcut": "ctrl+alt+meta+T",
+    ])
+    let resume = item(m, "Resume Logo")
+    XCTAssertEqual(resume?.keyEquivalent, "t")
+    XCTAssertEqual(resume?.keyEquivalentModifierMask, [.control, .option, .command])
+    XCTAssertNil(NinjaMenuBarTimer.keyEquivalent("T"), "no modifier, no equivalent")
+    XCTAssertEqual(NinjaMenuBarTimer.keyEquivalent("ctrl+shift+Space")?.0, " ")
+    XCTAssertEqual(
+      NinjaMenuBarTimer.keyEquivalent("ctrl+alt+F5")?.0,
+      String(UnicodeScalar(NSF5FunctionKey)!))
+    let plain = menu(["recents": [["id": "r1", "title": "Logo"]]])
+    XCTAssertEqual(item(plain, "Resume Logo")?.keyEquivalent, "")
+  }
+
   func testNoCreatePermissionNoNewTask() {
     let m = menu(["canCreate": false, "timers": [running("t1", "A", ago: 1)]])
     XCTAssertFalse(titles(m).contains("New Task…"))

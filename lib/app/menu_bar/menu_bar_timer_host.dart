@@ -129,6 +129,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
           billable: billable,
         ),
     pins: _services.devicePrefs,
+    resumeShortcut: _resumeShortcut,
     readPins: () => PinnedTimers.decode(
       _services.devicePrefs.read(DevicePrefKeys.pinnedTimers),
     ),
@@ -154,6 +155,20 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
 
   Localization? _localization;
   TextDirection? _direction;
+
+  /// What the menu shows on Resume: the toggle's chord while registered.
+  final ValueNotifier<String> _resumeShortcut = ValueNotifier('');
+
+  void _showResumeShortcut() {
+    final platform = _hotkeys.platform;
+    final active =
+        platform != null &&
+        _hotkeys.status.value[HotkeyAction.toggleTimer] == HotkeyStatus.active;
+    _resumeShortcut.value = active
+        ? _hotkeys.choices.of(HotkeyAction.toggleTimer, platform)?.encode() ??
+              ''
+        : '';
+  }
 
   late final GlobalHotkeys _hotkeys = GlobalHotkeys(
     prefs: _services.devicePrefs,
@@ -280,6 +295,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     _timer.attach();
     clearMenuBarSleep = _timer.clearSleep;
     globalHotkeys = _hotkeys..start();
+    _hotkeys.status.addListener(_showResumeShortcut);
   }
 
   @override
@@ -351,7 +367,9 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     widget.router.routerDelegate.removeListener(_onRoute);
     if (clearMenuBarSleep == _timer.clearSleep) clearMenuBarSleep = null;
     if (identical(globalHotkeys, _hotkeys)) globalHotkeys = null;
+    _hotkeys.status.removeListener(_showResumeShortcut);
     _hotkeys.dispose();
+    _resumeShortcut.dispose();
     _timer.dispose();
     _usedOn.dispose();
     _totals.dispose();

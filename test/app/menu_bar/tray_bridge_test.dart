@@ -336,6 +336,21 @@ void main() {
     });
   });
 
+  test('Resume shows the global shortcut as its accelerator', () async {
+    listen();
+    await bridge.update({
+      ..._state(
+        recents: [
+          {'id': 'b', 'title': 'Task b'},
+        ],
+      ),
+      'resumeShortcut': 'ctrl+alt+shift+T',
+    });
+    expect((await titles()).where((t) => '$t'.startsWith('resume')), [
+      'resume Task b\tCtrl+Alt+Shift+T',
+    ]);
+  });
+
   test('several timers: each its own, and all at once', () async {
     listen();
     await bridge.update(

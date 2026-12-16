@@ -74,6 +74,7 @@ Map<String, Object?> buildMenuBarState({
   required List<Task> running,
   required List<Task> recent,
   List<({PinnedTimer pin, Task task})> pins = const [],
+  String resumeShortcut = '',
   required Task? due,
   required Map<String, String> clientNames,
   required Map<String, String> projectNames,
@@ -142,6 +143,10 @@ Map<String, Object?> buildMenuBarState({
                 : rowTitle(p.task),
           },
     ],
+    // Start or stop the timer's global shortcut (GlobalHotkey.encode), shown
+    // on Resume so the menu teaches it (docs/global-hotkeys.md); blank when
+    // none is registered.
+    'resumeShortcut': locked ? '' : resumeShortcut,
     'due': locked || due == null ? null : {'id': due.id, 'title': title(due)},
     'totals': locked ? const <Object?>[] : totals,
     'totalChoices': [
