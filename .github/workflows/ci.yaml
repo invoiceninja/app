@@ -608,7 +608,9 @@ jobs:
     needs: [invariants, analyze, unit-tests]
     # 100: the watch app's Simulator tests (and, on an image without the
     # watchOS runtime, its download) came on top of the 80 the build took.
-    timeout-minutes: 100
+    # 150: the job runs the native and Apple Watch tests and two iOS builds; on
+    # 2026-12-16 the first build took 50 minutes (25 the day before) and 100 ran out.
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
 
