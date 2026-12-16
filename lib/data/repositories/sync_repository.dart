@@ -792,13 +792,26 @@ class SyncRepository {
       return false;
     }
     if (!await _discardTakesRecord(row)) {
+      // A save held behind a dead batch row was made on top of the batch's
+      // change (time moved or merged offline): sent now, it would carry the
+      // change being abandoned, losing the time or billing it twice. It goes
+      // with the row, and the record is read back (docs/entry-bulk-edit.md).
+      final held = row.state == 'dead' && row.batchId != null
+          ? await db.outboxDao.heldBehind(
+              companyId: row.companyId,
+              entityType: row.entityType,
+              entityId: row.entityId,
+              afterId: row.id,
+              heldError: kHeldBehindFailedBatchError,
+            )
+          : const <OutboxRow>[];
+      for (final h in held) {
+        _noteDiscarded(h.id);
+        await db.outboxDao.deleteRow(h.id);
+      }
+      if (held.isNotEmpty) alsoDiscarded(held);
       await db.outboxDao.deleteRow(id);
       if (await _reconcileDiscardedDirty(row)) refetch(row);
-      if (row.state == 'dead' && row.batchId != null) {
-        await rearmHeldBehindFailedBatch(row);
-        // What it held goes now — for the active company only, as below.
-        if (_isActive(row.companyId)) kickDrain(row.companyId);
-      }
       if (row.state == 'unconfirmed') {
         await _rearmHeldBehind(row);
         // What it held goes now, as after a Resend — for the active company

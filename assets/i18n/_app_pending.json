@@ -4089,7 +4089,7 @@
   "outbox_waiting_for_batch": "Waiting for the changes queued with it to go through",
   "outbox_batch_row_failed": "Not sent: a change queued with it didn't go through. Retry that change first, or discard this one to keep the record as it is.",
   "outbox_batch_row_discarded": "Not sent: a change queued with it was discarded. Retry to send it anyway, or discard this one to keep the record as it is.",
-  "outbox_held_behind_failed_batch": "Waiting for a change above it that didn't go through. Retry or discard that one first.",
+  "outbox_held_behind_failed_batch": "Waiting for a change above it that didn't go through. Retry that one, or discard it, which discards this change too.",
   "entries_changed": "Changed :count entries",
   "entries_changed_one": "Changed 1 entry",
   "timeline_split": "Split :task at :time",
@@ -4161,5 +4161,6 @@
   "task_lines_added_per_day": "Added as one line per day",
   "task_lines_added_by_project": "Added grouped by project",
   "task_lines_added_by_person": "Added grouped by person",
-  "task_lines_edited_kept": "These lines were edited, so they stay as they are"
+  "task_lines_edited_kept": "These lines were edited, so they stay as they are",
+  "time_move_still_queued": "An earlier move of this time is still waiting to sync. Try again once it has."
 }

@@ -143,15 +143,20 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
   }
 
   void _recheck() {
-    if (_permitted == true) return;
     context.read<Services>().localNotifications.permitted().then((ok) {
       if (mounted) setState(() => _permitted = ok);
     });
   }
 
-  /// Refused, the system asks no more: its settings are where it is undone.
+  /// The system's prompt while it still asks ("Not now" in the explainer
+  /// never asked it: iOS and macOS show no switch until it has); refused
+  /// for good, its settings, where it is undone.
   Future<void> _openSettings() async {
     final services = context.read<Services>();
+    if (await services.localNotifications.requestPermission()) {
+      if (mounted) setState(() => _permitted = true);
+      return;
+    }
     if (defaultTargetPlatform == TargetPlatform.android) {
       // The notification page; else the app's own, one tap from it.
       if (!await services.timerNotifications.openSettings()) {

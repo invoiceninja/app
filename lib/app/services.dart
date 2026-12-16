@@ -1337,6 +1337,15 @@ class Services implements SidebarBadgeContext {
     DevicePrefKeys.idleMinutes,
     fallback: '',
   );
+
+  /// The pinned timers (docs/pinned-timers.md): one owner, so the timer
+  /// panel, Edit pinned timers and the menu bar all hear a change —
+  /// `DevicePrefsStore.write` notifies no one.
+  late final DevicePref<String> pinnedTimersPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.pinnedTimers,
+    fallback: '',
+  );
   late final DevicePref<String> invoiceTaskLinesPref = DevicePref<String>(
     devicePrefs,
     DevicePrefKeys.invoiceTaskLines,

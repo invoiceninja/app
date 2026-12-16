@@ -24,6 +24,7 @@ import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/report_engine.dart';
 import 'package:admin/domain/reports/task_items_source.dart';
+import 'package:admin/domain/tasks/timeline_lane.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_results.dart';
 import 'package:admin/utils/legacy_html_markdown.dart';
 import 'package:admin/utils/notes_html.dart';
@@ -43,6 +44,30 @@ void main() {
     // discount), so a sample takes one of each.
     batch: totals.length,
     run: () => computeTotals(totals[next++ % totals.length], 2).total,
+  );
+
+  // The Week timeline's first draw (docs/timeline-lane.md): every active
+  // task of a busy company, the seven days' blocks and their columns. A drag
+  // redraws from the lane's memo, not from here.
+  final laneTasks = taskItemsTasks();
+  final weekEnd = Date(taskItemsNow.year, taskItemsNow.month, taskItemsNow.day);
+  final week = [for (var i = 6; i >= 0; i--) weekEnd.addDays(-i)];
+  benchmark(
+    'tasks.week_lane_blocks',
+    title:
+        'Week timeline — 600 tasks, 9,000 entries, a week of blocks laid out',
+    run: () {
+      final near = tasksNearDays(laneTasks, week, now: taskItemsNow);
+      var blocks = 0;
+      for (final day in week) {
+        blocks += layoutLane(
+          laneBlocks(near, day, now: taskItemsNow),
+          maxColumns: 2,
+          minMinutes: 15,
+        ).placed.length;
+      }
+      return blocks;
+    },
   );
 
   final preview = reportPreview();

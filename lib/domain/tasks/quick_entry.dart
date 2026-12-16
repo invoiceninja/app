@@ -310,17 +310,17 @@ QuickEntryMatch matchQuickEntry(
   required List<QuickEntryName> projects,
   required List<QuickEntryName> tasks,
 }) {
-  final tokens = [...time.tokens];
-  final words = [
-    for (var i = 0; i < tokens.length; i++)
-      if (tokens[i].part == QuickEntryPart.words) i,
-  ];
-
   QuickEntryPick? pick(
+    List<QuickEntryToken> tokens,
     List<QuickEntryName> names,
     QuickEntryPart part,
     bool Function(QuickEntryName) allowed,
+    void Function(int score) scored,
   ) {
+    final words = [
+      for (var i = 0; i < tokens.length; i++)
+        if (tokens[i].part == QuickEntryPart.words) i,
+    ];
     final candidates = names.where(allowed).toList();
     if (candidates.isEmpty) return null;
     ({int score, List<int> at, List<QuickEntryName> names})? best;
@@ -366,24 +366,97 @@ QuickEntryMatch matchQuickEntry(
     for (final k in best.at) {
       tokens[k] = tokens[k].as(part);
     }
+    scored(best.score);
     return QuickEntryPick(ranked.first, others: ranked.length - 1);
   }
 
-  final client = pick(clients, QuickEntryPart.client, (_) => true);
-  final clientId = client?.name.id;
-  final project = pick(
-    projects,
-    QuickEntryPart.project,
-    (p) => clientId == null || p.clientId == clientId,
-  );
-  final projectId = project?.name.id;
-  final task = pick(
-    tasks,
-    QuickEntryPart.task,
-    (t) =>
-        (clientId == null || t.clientId == clientId) &&
-        (projectId == null || t.projectId == projectId),
-  );
+  // Two readings, the better kept: the client first (then its project,
+  // then its task), or the task first (then its own client and project in
+  // the words left). A prefix of a client's name ("design" for Design
+  // Studio) must not beat a task named in full ("design review"), and
+  // "acme homepage" must find Acme Corp's Homepage redesign even when Acme
+  // Labs was worked on later. Ties go to the client first.
+  ({
+    List<QuickEntryToken> tokens,
+    QuickEntryPick? client,
+    QuickEntryPick? project,
+    QuickEntryPick? task,
+    int score,
+  })
+  reading({required bool taskFirst}) {
+    final tokens = [...time.tokens];
+    var score = 0;
+    void add(int s) => score += s;
+    if (taskFirst) {
+      final task = pick(tokens, tasks, QuickEntryPart.task, (_) => true, add);
+      final t = task?.isAmbiguous == false ? task!.name : null;
+      final client = t == null || t.clientId.isEmpty
+          ? null
+          : pick(
+              tokens,
+              clients,
+              QuickEntryPart.client,
+              (c) => c.id == t.clientId,
+              add,
+            );
+      final project = t == null || t.projectId.isEmpty
+          ? null
+          : pick(
+              tokens,
+              projects,
+              QuickEntryPart.project,
+              (p) => p.id == t.projectId,
+              add,
+            );
+      return (
+        tokens: tokens,
+        client: client,
+        project: project,
+        task: task,
+        score: score,
+      );
+    }
+    final client = pick(
+      tokens,
+      clients,
+      QuickEntryPart.client,
+      (_) => true,
+      add,
+    );
+    final clientId = client?.name.id;
+    final project = pick(
+      tokens,
+      projects,
+      QuickEntryPart.project,
+      (p) => clientId == null || p.clientId == clientId,
+      add,
+    );
+    final projectId = project?.name.id;
+    final task = pick(
+      tokens,
+      tasks,
+      QuickEntryPart.task,
+      (t) =>
+          (clientId == null || t.clientId == clientId) &&
+          (projectId == null || t.projectId == projectId),
+      add,
+    );
+    return (
+      tokens: tokens,
+      client: client,
+      project: project,
+      task: task,
+      score: score,
+    );
+  }
+
+  final first = reading(taskFirst: false);
+  final second = reading(taskFirst: true);
+  final read = second.score > first.score ? second : first;
+  final tokens = read.tokens;
+  final client = read.client;
+  final project = read.project;
+  final task = read.task;
 
   // A task named alone brings its project and client.
   var filledClient = client;

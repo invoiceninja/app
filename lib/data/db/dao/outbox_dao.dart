@@ -584,6 +584,26 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
             ),
           );
 
+  /// The rows [rearmHeldBehind] would release: `pending` rows of the record
+  /// after [afterId] that the drain parked with [heldError].
+  Future<List<OutboxRow>> heldBehind({
+    required String companyId,
+    required String entityType,
+    required String entityId,
+    required int afterId,
+    required String heldError,
+  }) =>
+      (select(outbox)..where(
+            (o) =>
+                o.companyId.equals(companyId) &
+                o.entityType.equals(entityType) &
+                o.entityId.equals(entityId) &
+                o.id.isBiggerThanValue(afterId) &
+                o.state.equals('pending') &
+                o.lastError.equals(heldError),
+          ))
+          .get();
+
   /// The newest `unconfirmed` row for the same record that is older than row
   /// [beforeId] — the one holding that row back
   /// ([hasEarlierActiveRowForEntity]). Null when nothing is.

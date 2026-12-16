@@ -1,3 +1,4 @@
+import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -35,15 +36,12 @@ bool keepsIdleIcon(String usedOn, {required Date today}) {
 
 /// Newest work first, by the time log. The feed is ordered by `updated_at`,
 /// so a task somebody only renamed would otherwise head the list.
-List<Task> recentlyTimed(Iterable<Task> tasks) {
-  DateTime last(Task t) {
-    var latest = DateTime.fromMillisecondsSinceEpoch(0);
-    for (final e in t.timeLog) {
-      final at = e.stop ?? e.start;
-      if (at != null && at.isAfter(latest)) latest = at;
-    }
-    return latest;
-  }
+/// A booking ahead is a plan, not work: it doesn't count, and Resume (or the
+/// Start or stop the timer shortcut) on it would claim it rather than start
+/// (docs/task-scheduling.md).
+List<Task> recentlyTimed(Iterable<Task> tasks, {DateTime? now}) {
+  final at = now ?? DateTime.now();
+  DateTime last(Task t) => lastWorked(t, now: at);
 
   // Stable, so tasks with no time keep the feed's order.
   final indexed = [
@@ -195,4 +193,19 @@ Map<String, Object?> buildMenuBarState({
       'stopped': tr('stopped_task'),
     },
   };
+}
+
+/// When [task] was last worked by [now]: the latest end (or start, while
+/// running) of an entry already begun that is not a booking; the epoch when
+/// none.
+DateTime lastWorked(Task task, {required DateTime now}) {
+  var latest = DateTime.fromMillisecondsSinceEpoch(0);
+  for (final e in task.timeLog) {
+    final start = e.start;
+    if (start == null || start.isAfter(now)) continue;
+    if (isTimeEntryBooking(e, now: now, dueDate: task.dueDate)) continue;
+    final end = e.stop ?? start;
+    if (end.isAfter(latest)) latest = end;
+  }
+  return latest;
 }

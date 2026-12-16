@@ -60,6 +60,14 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
     }, onError: (Object _) {}).ignore();
   }
 
+  /// The stored copy is sorted, so the indices the choice names may now be
+  /// other entries: a save that stays in the form clears it.
+  @override
+  void adoptSavedRecord(Task stored) {
+    _chosen.clear();
+    super.adoptSavedRecord(stored);
+  }
+
   @override
   void updateDraft(Task next) {
     // An entry added or removed shifts the indices the choice names.
@@ -122,6 +130,7 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
 
   @override
   void reset({required Task emptyDraft}) {
+    _chosen.clear();
     super.reset(emptyDraft: emptyDraft);
     // What the re-applied company default left in the blank draft.
     _seededDescription = draft.description;

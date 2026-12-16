@@ -139,6 +139,53 @@ void main() {
       ]);
     });
 
+    test('a task named in full beats a client whose name only starts with '
+        'a word', () {
+      final m = matchQuickEntry(
+        _parse('2h design review'),
+        clients: const [QuickEntryName(id: 'studio', name: 'Design Studio')],
+        projects: const [],
+        tasks: const [QuickEntryName(id: 'dr', name: 'Design review')],
+      );
+      expect(m.task?.name.id, 'dr');
+      expect(m.client, isNull);
+      expect(m.createsTask, isFalse);
+    });
+
+    test("another client's task named in full is found, with its client", () {
+      final m = matchQuickEntry(
+        _parse('1h support tickets'),
+        clients: const [
+          QuickEntryName(id: 'tech', name: 'Tech Support Inc'),
+          QuickEntryName(id: 'acme', name: 'Acme Corp'),
+        ],
+        projects: const [],
+        tasks: const [
+          QuickEntryName(id: 'st', name: 'Support tickets', clientId: 'acme'),
+        ],
+      );
+      expect(m.task?.name.id, 'st');
+      expect(m.client?.name.id, 'acme');
+    });
+
+    test('"acme homepage" finds Acme Corp\'s task even when Acme Labs was '
+        'worked on later', () {
+      final m = _match(
+        '2h acme homepage',
+        clients: [
+          const QuickEntryName(id: 'acme', name: 'Acme Corp'),
+          QuickEntryName(
+            id: 'labs',
+            name: 'Acme Labs',
+            lastUsed: DateTime(2026, 3, 17),
+          ),
+        ],
+      );
+      expect(m.task?.name.id, 'home');
+      expect(m.client?.name.id, 'acme');
+      expect(m.leftover, '');
+    });
+
     test('a tie goes to the most recently used', () {
       final m = _match(
         '2h acme',

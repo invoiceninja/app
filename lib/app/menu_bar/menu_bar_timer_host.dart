@@ -128,11 +128,9 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
           description: description,
           billable: billable,
         ),
-    pins: _services.devicePrefs,
+    pins: _services.pinnedTimersPref,
     resumeShortcut: _resumeShortcut,
-    readPins: () => PinnedTimers.decode(
-      _services.devicePrefs.read(DevicePrefKeys.pinnedTimers),
-    ),
+    readPins: () => PinnedTimers.decode(_services.pinnedTimersPref.value),
     openTask: _openTask,
     autoStarts: (companyId) async =>
         (await _services.company.get(companyId))?.autoStartTasks ?? false,
@@ -220,17 +218,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     // When the task was last worked: a booking ahead is a plan, not work,
     // and a start would claim it rather than start (docs/task-scheduling.md).
     final now = DateTime.now();
-    DateTime last(Task t) {
-      var at = DateTime(0);
-      for (final e in t.timeLog) {
-        final start = e.start;
-        if (start == null || start.isAfter(now)) continue;
-        if (isTimeEntryBooking(e, now: now, dueDate: t.dueDate)) continue;
-        final end = e.stop ?? start;
-        if (end.isAfter(at)) at = end;
-      }
-      return at;
-    }
+    DateTime last(Task t) => lastWorked(t, now: now);
 
     final running = tasks.where((t) => t.isRunning).toList()
       ..sort(
@@ -257,10 +245,16 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     }
     final candidates = [
       for (final t in tasks)
-        if (!t.id.startsWith('tmp_') && last(t).isAfter(DateTime(0))) t,
+        if (!t.id.startsWith('tmp_') &&
+            last(t).isAfter(DateTime.fromMillisecondsSinceEpoch(0)))
+          t,
     ]..sort((a, b) => last(b).compareTo(last(a)));
     if (candidates.isEmpty) return;
-    final task = candidates.first;
+    // The one the menu's Resume names, whose row shows this chord.
+    final resumeId = _timer.resumeTaskId;
+    final task =
+        candidates.where((t) => t.id == resumeId).firstOrNull ??
+        candidates.first;
     final started = await TaskActions.startInBackground(
       _services,
       companyId: companyId,

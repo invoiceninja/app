@@ -346,9 +346,11 @@ void main() {
       ),
       'resumeShortcut': 'ctrl+alt+shift+T',
     });
-    expect((await titles()).where((t) => '$t'.startsWith('resume')), [
-      'resume Task b\tCtrl+Alt+Shift+T',
-    ]);
+    final resume = (await menu()).firstWhere(
+      (r) => '${r['title']}'.startsWith('resume'),
+    );
+    expect(resume['title'], 'resume Task b');
+    expect(resume['time'], 'Ctrl+Alt+Shift+T');
   });
 
   test('several timers: each its own, and all at once', () async {

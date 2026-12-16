@@ -99,6 +99,30 @@ DateTime laneInstant(Date day, int minute) =>
 int snapMinute(int minute, {int step = kLaneSnapMinutes}) =>
     step <= 1 ? minute : ((minute / step).round() * step);
 
+/// The tasks of [tasks] with time within two days of [days] (an entry
+/// crossing midnight, a zone's offset): all [laneBlocks] needs for those
+/// days. The Week's list is every active task of the company, so the lane
+/// looks only at these (benchmark `tasks.week_lane_blocks`).
+List<Task> tasksNearDays(
+  Iterable<Task> tasks,
+  List<Date> days, {
+  required DateTime now,
+}) {
+  if (days.isEmpty) return const [];
+  final from = days.first.toDateTime().subtract(const Duration(days: 2));
+  final to = days.last.toDateTime().add(const Duration(days: 2));
+  return [
+    for (final t in tasks)
+      if (t.timeLog.any((e) {
+        final start = e.start;
+        if (start == null) return false;
+        final stop = e.stop ?? now;
+        return !stop.isBefore(from) && !start.isAfter(to);
+      }))
+        t,
+  ];
+}
+
 /// Every block on [day]'s lane across [tasks], earliest first. An entry that
 /// crosses midnight is on both days, clipped; the running one ends at [now].
 List<LaneBlock> laneBlocks(

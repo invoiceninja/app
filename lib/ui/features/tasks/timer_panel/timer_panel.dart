@@ -191,7 +191,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   /// The device's pinned timers, and their tasks as stored
   /// (docs/pinned-timers.md).
   late final PinnedTimersStore _pinStore = PinnedTimersStore(
-    _services.devicePrefs,
+    _services.pinnedTimersPref,
   );
   Map<String, Task> _pinTasks = const {};
 
@@ -216,17 +216,21 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
       final t = byId[id];
       return t == null || (!t.isDeleted && !t.isInvoiced);
     })) {
+      // Heard back through the pref; drawn now too, so this open never
+      // shows an empty section meanwhile.
       await _pinStore.write(pins);
-      return;
+      if (!mounted || seq != _pinLoad) return;
     }
-    final userId = _services.auth.session.value?.userId ?? '';
+    final session = _services.auth.session.value;
+    final userId = session?.userId ?? '';
     setState(
       () => _pinTasks = {
         for (final t in found)
           if (!t.isDeleted &&
               !t.isInvoiced &&
               !t.id.startsWith('tmp_') &&
-              isOwnTimer(t, userId))
+              isOwnTimer(t, userId) &&
+              TaskActions.canEditTask(session, t))
             t.id: t,
       },
     );
@@ -326,7 +330,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
         if (mounted) _queryFocus.requestFocus();
       });
     }
-    _services.devicePrefs.addListener(_onPrefs);
+    _services.pinnedTimersPref.addListener(_onPrefs);
     _c.addListener(_onTimers);
     unawaited(_loadPinTasks());
   }
@@ -429,7 +433,7 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   @override
   void dispose() {
     _minute?.cancel();
-    _services.devicePrefs.removeListener(_onPrefs);
+    _services.pinnedTimersPref.removeListener(_onPrefs);
     _c.removeListener(_onTimers);
     _c.removeListener(_changed);
     _query.dispose();

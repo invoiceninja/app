@@ -4522,44 +4522,46 @@ void main() {
       );
     });
 
-    test('a later save of a record whose batch change died waits behind it, '
-        'says so, and goes once that change is discarded', () async {
-      // Time moved offline: the task gaining it is refused, so the task
-      // losing it keeps a dead batch change, and a save of it made since
-      // must not send the move by another route.
-      final disp = _ProgrammableDispatcher()
-        ..queueThrow(const ValidationException('invoiced', {}))
-        ..queueSuccess();
-      final engine = makeEngine(disp);
-      await queue(entityId: 'gains', kind: MutationKind.update, key: 'k1');
-      final batched = await queue(
-        entityId: 'loses',
-        kind: MutationKind.update,
-        key: 'k2',
-      );
-      final later = await queue(
-        entityId: 'loses',
-        kind: MutationKind.update,
-        key: 'k3',
-        batchId: null,
-      );
+    test(
+      'a later save of a record whose batch change died waits behind it, '
+      'says so, and is discarded with that change, which it carries',
+      () async {
+        // Time moved offline: the task gaining it is refused, so the task
+        // losing it keeps a dead batch change, and a save of it made since
+        // must not send the move by another route.
+        final disp = _ProgrammableDispatcher()
+          ..queueThrow(const ValidationException('invoiced', {}))
+          ..queueSuccess();
+        final engine = makeEngine(disp);
+        await queue(entityId: 'gains', kind: MutationKind.update, key: 'k1');
+        final batched = await queue(
+          entityId: 'loses',
+          kind: MutationKind.update,
+          key: 'k2',
+        );
+        final later = await queue(
+          entityId: 'loses',
+          kind: MutationKind.update,
+          key: 'k3',
+          batchId: null,
+        );
 
-      await engine.drainOnce(companyId: 'co');
+        await engine.drainOnce(companyId: 'co');
 
-      expect(disp.dispatches, 1, reason: 'only the gaining side went');
-      expect((await db.outboxDao.byId(batched))!.state, 'dead');
-      final held = (await db.outboxDao.byId(later))!;
-      expect(held.state, 'pending');
-      expect(held.lastError, kHeldBehindFailedBatchError);
-      expect(await engine.pendingWaitingOnAnotherCount('co'), 1);
+        expect(disp.dispatches, 1, reason: 'only the gaining side went');
+        expect((await db.outboxDao.byId(batched))!.state, 'dead');
+        final held = (await db.outboxDao.byId(later))!;
+        expect(held.state, 'pending');
+        expect(held.lastError, kHeldBehindFailedBatchError);
+        expect(await engine.pendingWaitingOnAnotherCount('co'), 1);
 
-      await engine.discardOutboxRow(batched);
-      final released = (await db.outboxDao.byId(later))!;
-      expect(released.lastError, isNull);
-      await engine.drainOnce(companyId: 'co');
-      expect(disp.dispatches, 2);
-      expect(await db.outboxDao.byId(later), isNull);
-    });
+        // Made on top of the moved time: sent, it would move it after all.
+        await engine.discardOutboxRow(batched);
+        expect(await db.outboxDao.byId(later), isNull);
+        await engine.drainOnce(companyId: 'co');
+        expect(disp.dispatches, 1, reason: 'the abandoned move never goes');
+      },
+    );
 
     test('a save held behind a dead batch change is not its form\'s failure, '
         'and a later save does not supersede that change', () async {

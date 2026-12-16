@@ -46,6 +46,7 @@ void main() {
   late List<(Date, int, int)> creates;
   late List<String> opened;
   late List<String> chosen;
+  late int undos;
   late ValueNotifier<({String taskId, TimeEntry entry})?> splitRequest;
 
   Future<void> pumpLane(
@@ -57,6 +58,7 @@ void main() {
     creates = [];
     opened = [];
     chosen = [];
+    undos = 0;
     splitRequest = ValueNotifier(null);
     addTearDown(splitRequest.dispose);
     tester.view.physicalSize = const Size(900, 1400);
@@ -85,6 +87,7 @@ void main() {
                 onChoose: (b) => chosen.add(b.task.id),
                 isChosen: (b) => chosen.contains(b.task.id),
                 splitRequest: splitRequest,
+                onUndo: () => undos++,
                 onCreate: (d, start, stop, _) async =>
                     creates.add((d, start, stop)),
               ),
@@ -122,6 +125,24 @@ void main() {
     expect(commits.single.change, LaneChange.move);
     expect(commits.single.edit.log.single.start, at(10));
     expect(commits.single.edit.log.single.stop, at(11));
+  });
+
+  testWidgets('after a drag, Cmd+Z undoes it: the drag gives the lane the '
+      'keys', (tester) async {
+    await pumpLane(tester, [
+      task('Design', [TimeEntry(start: at(9), stop: at(10))]),
+    ]);
+    await tester.dragFrom(
+      point(tester, 300, 9 * 60 + 30),
+      const Offset(0, 48),
+      kind: PointerDeviceKind.mouse,
+    );
+    await tester.pump();
+    expect(commits, hasLength(1));
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+    expect(undos, 1);
   });
 
   testWidgets('a drop onto the task\'s own time springs back, after the '

@@ -201,8 +201,10 @@ class TrayState {
           ),
         if (recents.isNotEmpty)
           TrayRow(
-            text('resume').replaceAll('{task}', _title(recents.first)) +
-                _shortcutSuffix(),
+            text('resume').replaceAll('{task}', _title(recents.first)),
+            // The accelerator column: the runners turn a tab in a title into
+            // a space, so the chord rides in the time slot.
+            time: _shortcutLabel(),
             action: _send('start', recents.removeAt(0)),
           ),
         if (canCreate) _newTask(null),
@@ -366,12 +368,18 @@ class TrayState {
     'companyId': companyId,
   });
 
-  /// Resume's shortcut after a tab, which a Windows menu draws as its
-  /// accelerator column ("Ctrl+Alt+Shift+T"); Linux registers none.
-  String _shortcutSuffix() {
+  /// Resume's shortcut ("Ctrl+Alt+Shift+T"), drawn in the row's time
+  /// column, the Windows menu's accelerator column; Linux registers none.
+  String _shortcutLabel() {
     final hotkey = GlobalHotkey.decode(_map['resumeShortcut'] as String?);
     if (hotkey == null) return '';
-    return '\t${[if (hotkey.ctrl) 'Ctrl', if (hotkey.alt) 'Alt', if (hotkey.shift) 'Shift', if (hotkey.meta) 'Win', hotkey.key].join('+')}';
+    return [
+      if (hotkey.ctrl) 'Ctrl',
+      if (hotkey.alt) 'Alt',
+      if (hotkey.shift) 'Shift',
+      if (hotkey.meta) 'Win',
+      hotkey.key,
+    ].join('+');
   }
 
   Map<String, Object?> _stopping(Map<String, Object?>? from) =>

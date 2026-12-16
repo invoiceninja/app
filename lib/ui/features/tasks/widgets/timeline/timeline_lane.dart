@@ -167,6 +167,28 @@ class TimelineLaneState extends State<TimelineLane> {
   final ScrollController _scroll = ScrollController();
   final GlobalKey _laneKey = GlobalKey();
   final FocusNode _laneFocus = FocusNode(debugLabel: 'timeline lane');
+
+  /// [laneBlocks] per day, worked out once per task list and minute: a drag
+  /// redraws every frame, and the Week's list is every active task of the
+  /// company. Only the tasks with time near the days shown are looked at.
+  List<Task>? _memoFor;
+  List<Task> _nearTasks = const [];
+  final Map<Date, (int, List<LaneBlock>)> _memo = {};
+
+  List<LaneBlock> _blocksOf(Date day, DateTime now) {
+    if (!identical(_memoFor, widget.tasks)) {
+      _memoFor = widget.tasks;
+      _memo.clear();
+      _nearTasks = tasksNearDays(widget.tasks, widget.days, now: now);
+    }
+    final minute = now.millisecondsSinceEpoch ~/ 60000;
+    final hit = _memo[day];
+    if (hit != null && hit.$1 == minute) return hit.$2;
+    final blocks = laneBlocks(_nearTasks, day, now: now);
+    _memo[day] = (minute, blocks);
+    return blocks;
+  }
+
   Timer? _ticker;
   _Drag? _drag;
   _Pending? _pending;
@@ -204,7 +226,7 @@ class TimelineLaneState extends State<TimelineLane> {
     widget.splitRequest!.value = null;
     final now = widget.now();
     for (final day in widget.days) {
-      for (final b in laneBlocks(widget.tasks, day, now: now)) {
+      for (final b in _blocksOf(day, now)) {
         if (b.task.id == request.taskId && b.entry == request.entry) {
           _startSplit(b, day);
           return;
@@ -239,7 +261,7 @@ class TimelineLaneState extends State<TimelineLane> {
   LaneBlock? _splitBlock(DateTime now) {
     final split = _split;
     if (split == null) return null;
-    for (final b in laneBlocks(widget.tasks, split.day, now: now)) {
+    for (final b in _blocksOf(split.day, now)) {
       if (b.task.id == split.taskId && b.entry == split.entry) return b;
     }
     return null;
@@ -269,6 +291,10 @@ class TimelineLaneState extends State<TimelineLane> {
       oldWidget.splitRequest?.removeListener(_onSplitRequest);
       widget.splitRequest?.addListener(_onSplitRequest);
     }
+    if (oldWidget.days.first != widget.days.first ||
+        oldWidget.days.length != widget.days.length) {
+      _memoFor = null;
+    }
     if (oldWidget.days.first != widget.days.first) {
       _selected = null;
       _pending = null;
@@ -291,7 +317,7 @@ class TimelineLaneState extends State<TimelineLane> {
     if (!mounted || !_scroll.hasClients) return;
     var first = 8 * 60;
     for (final day in widget.days) {
-      for (final b in laneBlocks(widget.tasks, day, now: widget.now())) {
+      for (final b in _blocksOf(day, widget.now())) {
         if (b.startMinute < first) first = b.startMinute;
       }
     }
@@ -343,6 +369,8 @@ class TimelineLaneState extends State<TimelineLane> {
   // ---- drags -------------------------------------------------------------
 
   void _startBlockDrag(LaneBlock b, _Mode mode, Offset global, Date day) {
+    // ⌘Z / Ctrl+Z, the shortcut the hint names, undoes it from here.
+    _laneFocus.requestFocus();
     if (!_editable(b)) return;
     if (mode == _Mode.move &&
         (b.isRunning || b.continuesBefore || b.continuesAfter)) {
@@ -476,6 +504,8 @@ class TimelineLaneState extends State<TimelineLane> {
   }
 
   void _startCreate(Offset global) {
+    // ⌘Z / Ctrl+Z, the shortcut the hint names, undoes it from here.
+    _laneFocus.requestFocus();
     if (widget.onCreate == null) return;
     final p = _local(global);
     if (p == null) return;
@@ -870,7 +900,7 @@ class TimelineLaneState extends State<TimelineLane> {
   Date _selectedDay(LaneBlock b) {
     final now = widget.now();
     for (final day in widget.days) {
-      if (laneBlocks(widget.tasks, day, now: now).any((x) => x.key == b.key)) {
+      if (_blocksOf(day, now).any((x) => x.key == b.key)) {
         return day;
       }
     }
@@ -881,7 +911,7 @@ class TimelineLaneState extends State<TimelineLane> {
     final key = _selected;
     if (key == null) return null;
     for (final day in widget.days) {
-      for (final b in laneBlocks(widget.tasks, day, now: now)) {
+      for (final b in _blocksOf(day, now)) {
         if (b.key == key) return b;
       }
     }
@@ -896,7 +926,7 @@ class TimelineLaneState extends State<TimelineLane> {
   ) {
     final day = widget.days[dayIndex];
     final layout = layoutLane(
-      laneBlocks(widget.tasks, day, now: now),
+      _blocksOf(day, now),
       maxColumns: widget.maxColumns,
       minMinutes: _minDrawn,
     );

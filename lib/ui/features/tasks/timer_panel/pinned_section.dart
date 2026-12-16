@@ -1,10 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/task.dart';
-import 'package:admin/data/prefs/device_pref_keys.dart';
-import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/l10n/localization.dart';
@@ -19,15 +18,15 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 
 /// Reads and writes the device's pins.
 class PinnedTimersStore {
-  PinnedTimersStore(this.prefs);
+  PinnedTimersStore(this.pref);
 
-  final DevicePrefsStore prefs;
+  /// `Services.pinnedTimersPref`: written through it, so all who show pins
+  /// hear the change.
+  final DevicePref<String> pref;
 
-  PinnedTimers read() =>
-      PinnedTimers.decode(prefs.read(DevicePrefKeys.pinnedTimers));
+  PinnedTimers read() => PinnedTimers.decode(pref.value);
 
-  Future<void> write(PinnedTimers pins) =>
-      prefs.write(DevicePrefKeys.pinnedTimers, pins.encode());
+  Future<void> write(PinnedTimers pins) => pref.set(pins.encode());
 
   /// Pins [task] with [description] and [billable]. What happened, for the
   /// toast: the company's first pin gets the one-time tip.

@@ -1,6 +1,8 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/ui/features/tasks/timer_panel/pinned_section.dart';
@@ -30,9 +32,28 @@ Task _t(String id) => Task(
 );
 
 void main() {
+  test('a pin is heard by whoever listens to the pref: the panel, the menu '
+      'bar', () async {
+    final pref = DevicePref<String>(
+      DevicePrefsStore(null),
+      DevicePrefKeys.pinnedTimers,
+      fallback: '',
+    );
+    var heard = 0;
+    pref.addListener(() => heard++);
+    await PinnedTimersStore(pref).pin('co', _t('a'));
+    expect(heard, 1);
+  });
+
   test('the first pin of a company brings the tip; the same pin again, or a '
       'ninth, is refused and saved nowhere', () async {
-    final store = PinnedTimersStore(DevicePrefsStore(null));
+    final store = PinnedTimersStore(
+      DevicePref<String>(
+        DevicePrefsStore(null),
+        DevicePrefKeys.pinnedTimers,
+        fallback: '',
+      ),
+    );
     expect(
       await store.pin('co', _t('a'), description: 'Standup'),
       PinOutcome.firstPinned,

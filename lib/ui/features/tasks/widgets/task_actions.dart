@@ -882,13 +882,15 @@ class TaskActions {
     var moved = 0;
     String? problem;
     var queued = false;
-    for (final MapEntry(key: from, value: entries) in sources.entries) {
-      final result = await merger.moveTime(
-        companyId: companyId,
-        fromId: from.id,
-        toId: toId,
-        entries: entries,
-      );
+    final results = await merger.moveTimeFromMany(
+      companyId: companyId,
+      toId: toId,
+      sources: {
+        for (final MapEntry(key: from, value: entries) in sources.entries)
+          from.id: entries,
+      },
+    );
+    for (final result in results.values) {
       if (result == null) {
         moved++;
         continue;

@@ -193,6 +193,14 @@ class MenuBarTimer {
     if (resumeShortcut != null) resumeShortcut!,
   ];
 
+  /// The task Resume names (the most recently worked of the user's own,
+  /// not the one open in its form): the Start or stop the timer shortcut
+  /// starts the same one, so the chord drawn beside it tells the truth.
+  String? get resumeTaskId => _recent
+      .where((t) => t.id != _editingTaskId && !t.isRunning)
+      .firstOrNull
+      ?.id;
+
   /// The company's pins whose tasks a click may start: the user's own,
   /// synced, not invoiced, deleted or running.
   Future<List<({PinnedTimer pin, Task task})>> _pinned(String companyId) async {

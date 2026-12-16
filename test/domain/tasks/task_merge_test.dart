@@ -394,6 +394,52 @@ void main() {
         expect((await local('b'))!.timeLog, hasLength(2));
         expect((await local('a'))!.timeLog, isEmpty);
       });
+
+      test('offline, a second move of a task still in an earlier one is '
+          'refused: it would take the task out of that batch', () async {
+        await seedLocal();
+        online = false;
+        expect(await move(), 'moved_time_queued');
+        final before = await queued();
+        expect(
+          await merger().moveTime(
+            companyId: 'co',
+            fromId: 'c',
+            toId: 'b',
+            entries: const [],
+          ),
+          'time_move_still_queued',
+        );
+        expect(
+          await merger().merge(companyId: 'co', keepId: 'b', otherIds: ['c']),
+          'time_move_still_queued',
+        );
+        expect(await queued(), before);
+      });
+
+      test(
+        'offline, time from several tasks is one batch, the target first',
+        () async {
+          server['c'] = _task('c', log: '[[500,600,"",true]]');
+          await seedLocal();
+          online = false;
+          final results = await merger().moveTimeFromMany(
+            companyId: 'co',
+            toId: 'b',
+            sources: {'a': server['a']!.timeLog, 'c': server['c']!.timeLog},
+          );
+          expect(results, {'a': 'moved_time_queued', 'c': 'moved_time_queued'});
+          final rows = await db.outboxDao.pendingRowsForCompany('co');
+          expect(
+            [for (final r in rows) '${r.mutationKind} ${r.entityId}'],
+            ['update b', 'update a', 'update c'],
+          );
+          expect({for (final r in rows) r.batchId}, hasLength(1));
+          expect((await local('b'))!.timeLog, hasLength(3));
+          expect((await local('a'))!.timeLog, isEmpty);
+          expect((await local('c'))!.timeLog, isEmpty);
+        },
+      );
     });
   });
 }

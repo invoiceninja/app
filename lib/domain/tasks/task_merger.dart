@@ -159,12 +159,80 @@ class TaskMerger {
     return out;
   }
 
+  /// Whether any of [ids] is still in an earlier offline move or merge (a
+  /// batch row in any state): a second one would take the task's row out of
+  /// that batch, so the side losing time could go without the side gaining
+  /// it (docs/entry-bulk-edit.md).
+  Future<bool> _inBatch(String companyId, List<String> ids) async {
+    for (final id in ids) {
+      final rows = await tasks.db.outboxDao.rowsForEntity(
+        companyId: companyId,
+        entityType: tasks.entityTypeName,
+        entityId: id,
+      );
+      if (rows.any((r) => r.batchId != null)) return true;
+    }
+    return false;
+  }
+
+  /// Moves each source's entries to [toId]: online one source at a time, as
+  /// [moveTime]; offline as one batch, the target first, so no source is
+  /// emptied unless the target took its time. A result per source id.
+  Future<Map<String, TaskMergeResult>> moveTimeFromMany({
+    required String companyId,
+    required String toId,
+    required Map<String, List<TimeEntry>> sources,
+  }) async {
+    if (await isOnline()) {
+      return {
+        for (final MapEntry(key: fromId, value: entries) in sources.entries)
+          fromId: await moveTime(
+            companyId: companyId,
+            fromId: fromId,
+            toId: toId,
+            entries: entries,
+          ),
+      };
+    }
+    final result = await _queueMoveMany(companyId, toId, sources);
+    return {for (final id in sources.keys) id: result};
+  }
+
+  Future<TaskMergeResult> _queueMoveMany(
+    String companyId,
+    String toId,
+    Map<String, List<TimeEntry>> sources,
+  ) async {
+    if (!isCurrentCompany()) return 'error';
+    final ids = [toId, ...sources.keys];
+    if (await _inBatch(companyId, ids)) return 'time_move_still_queued';
+    final all = await _local(companyId, ids);
+    if (all == null) return 'move_time_failed';
+    var to = all.first;
+    final froms = <Task>[];
+    for (final from in all.skip(1)) {
+      final moved = moveTimeEntries(
+        from: from,
+        to: to,
+        entries: sources[from.id]!,
+      );
+      if (moved.problemKey != null) return moved.problemKey;
+      to = moved.to!;
+      froms.add(moved.from!);
+    }
+    await tasks.saveInOrder(companyId: companyId, tasks: [to, ...froms]);
+    return 'moved_time_queued';
+  }
+
   Future<TaskMergeResult> _queueMerge(
     String companyId, {
     required String keepId,
     required List<String> otherIds,
   }) async {
     if (!isCurrentCompany()) return 'error';
+    if (await _inBatch(companyId, [keepId, ...otherIds])) {
+      return 'time_move_still_queued';
+    }
     final all = await _local(companyId, [keepId, ...otherIds]);
     if (all == null) return 'merge_tasks_failed';
     final problem = taskMergeProblem(all);
@@ -185,6 +253,9 @@ class TaskMerger {
     required List<TimeEntry> entries,
   }) async {
     if (!isCurrentCompany()) return 'error';
+    if (await _inBatch(companyId, [fromId, toId])) {
+      return 'time_move_still_queued';
+    }
     final both = await _local(companyId, [fromId, toId]);
     if (both == null) return 'move_time_failed';
     final moved = moveTimeEntries(from: both[0], to: both[1], entries: entries);
