@@ -226,12 +226,19 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
           b.timeLog,
         ).last.start!.compareTo(sortTimeLog(a.timeLog).last.start!),
       );
+    // A task open in its edit form holds a draft of its time log: only the
+    // form may stop or start it, or its Save would undo this
+    // (invoiceninja/app#204). The menu says "Open to stop"; here the window
+    // comes forward on it.
+    final editing = _timer.editingTaskId;
     if (running.isNotEmpty) {
       final task = running.first;
+      if (task.id == editing) return _timer.showWindow();
       final since = sortTimeLog(task.timeLog).last.start!;
       final result = await _services.tasks.stopRunningTimer(
         companyId: companyId,
         taskId: task.id,
+        only: (t) => t.id != _timer.editingTaskId,
       );
       if (result == TimerStopResult.stopped) {
         _timer.showNotice(
@@ -246,6 +253,7 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     final candidates = [
       for (final t in tasks)
         if (!t.id.startsWith('tmp_') &&
+            t.id != editing &&
             last(t).isAfter(DateTime.fromMillisecondsSinceEpoch(0)))
           t,
     ]..sort((a, b) => last(b).compareTo(last(a)));
@@ -333,6 +341,8 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     String companyId,
     String taskId, {
     Future<void> Function()? andStart,
+    String? description,
+    bool? billable,
   }) {
     unawaited(
       _services.deepLinks.open(
@@ -349,6 +359,8 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
                   context,
                   companyId: companyId,
                   taskId: taskId,
+                  description: description,
+                  billable: billable,
                 );
                 await andStart();
               },

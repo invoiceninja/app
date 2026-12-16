@@ -25,14 +25,18 @@ void main() {
       'the system keeps', () {
     String? why(GlobalHotkey h, [HotkeyPlatform p = HotkeyPlatform.mac]) =>
         globalHotkeyRejection(h, p);
-    expect(why(const GlobalHotkey(key: 'L')), 'hotkey_needs_modifier');
+    expect(why(const GlobalHotkey(key: 'L')), 'hotkey_needs_modifier_mac');
     expect(
-      why(const GlobalHotkey(key: 'L', shift: true)),
+      why(const GlobalHotkey(key: 'L', shift: true), HotkeyPlatform.windows),
       'hotkey_needs_modifier',
     );
     expect(
-      why(const GlobalHotkey(key: 'T', meta: true)),
+      why(const GlobalHotkey(key: 'T', ctrl: true), HotkeyPlatform.windows),
       'hotkey_needs_two_modifiers',
+    );
+    expect(
+      why(const GlobalHotkey(key: 'T', meta: true)),
+      'hotkey_needs_two_modifiers_mac',
       reason: '⌘T opens a tab in every browser',
     );
     expect(why(const GlobalHotkey(key: 'F8', ctrl: true)), isNull);

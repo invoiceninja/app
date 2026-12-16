@@ -702,6 +702,31 @@ class SyncRepository {
         now: _now().millisecondsSinceEpoch,
       );
 
+  /// The saves of [row]'s record held behind dead batch [row], deleted: each
+  /// was made on top of the batch's change, so sent once [row] is gone it
+  /// would carry that change after all, losing the time or billing it twice
+  /// (docs/entry-bulk-edit.md). Only saves: a comment, an upload, an archive
+  /// held there writes no field of the record and is released instead.
+  Future<List<OutboxRow>> _dropHeldSaves(OutboxRow row) async {
+    final held = [
+      for (final h in await db.outboxDao.heldBehind(
+        companyId: row.companyId,
+        entityType: row.entityType,
+        entityId: row.entityId,
+        afterId: row.id,
+        heldError: kHeldBehindFailedBatchError,
+      ))
+        if (MutationKind.tryParse(h.mutationKind)
+            case MutationKind.update || MutationKind.create)
+          h,
+    ];
+    for (final h in held) {
+      _noteDiscarded(h.id);
+      await db.outboxDao.deleteRow(h.id);
+    }
+    return held;
+  }
+
   /// Discard one outbox row. If it's a never-synced offline `create`
   /// (`tmp_` id, no `id_remap` entry yet) the orphaned local Drift record
   /// is also hard-deleted — with no outbox row it could never reach the
@@ -796,22 +821,17 @@ class SyncRepository {
       // change (time moved or merged offline): sent now, it would carry the
       // change being abandoned, losing the time or billing it twice. It goes
       // with the row, and the record is read back (docs/entry-bulk-edit.md).
-      final held = row.state == 'dead' && row.batchId != null
-          ? await db.outboxDao.heldBehind(
-              companyId: row.companyId,
-              entityType: row.entityType,
-              entityId: row.entityId,
-              afterId: row.id,
-              heldError: kHeldBehindFailedBatchError,
-            )
-          : const <OutboxRow>[];
-      for (final h in held) {
-        _noteDiscarded(h.id);
-        await db.outboxDao.deleteRow(h.id);
-      }
+      final batchDied = row.state == 'dead' && row.batchId != null;
+      final held = batchDied ? await _dropHeldSaves(row) : const <OutboxRow>[];
       if (held.isNotEmpty) alsoDiscarded(held);
       await db.outboxDao.deleteRow(id);
       if (await _reconcileDiscardedDirty(row)) refetch(row);
+      if (batchDied) {
+        // What writes no field of the record (a comment, an upload, an
+        // archive) was held too, and goes now.
+        await rearmHeldBehindFailedBatch(row);
+        if (_isActive(row.companyId)) kickDrain(row.companyId);
+      }
       if (row.state == 'unconfirmed') {
         await _rearmHeldBehind(row);
         // What it held goes now, as after a Resend — for the active company
@@ -1194,8 +1214,14 @@ class SyncRepository {
       companyId: companyId,
     );
     final released = <OutboxRow>[];
+    final dropped = <OutboxRow>[];
     for (final row in doomed) {
       await _failBatchFollowers(row, released.add);
+      // As a Discard does: the saves held behind it carry its change.
+      if (row.batchId != null) {
+        if ((await _dropHeldSaves(row)).isNotEmpty) dropped.add(row);
+        await rearmHeldBehindFailedBatch(row);
+      }
     }
     for (final r in released) {
       unawaited(_refetchDiscarded(r));
@@ -1214,6 +1240,10 @@ class SyncRepository {
           st,
         );
       }
+    }
+    // Their saves gone, the records are read back, time and all.
+    for (final row in dropped) {
+      unawaited(_refetchDiscarded(row));
     }
     return removed;
   }

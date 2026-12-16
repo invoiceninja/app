@@ -24,6 +24,7 @@ import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/report_engine.dart';
 import 'package:admin/domain/reports/task_items_source.dart';
+import 'package:admin/domain/tasks/quick_entry.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_results.dart';
 import 'package:admin/utils/legacy_html_markdown.dart';
@@ -68,6 +69,39 @@ void main() {
       }
       return blocks;
     },
+  );
+
+  // Quick entry reads the field on every keystroke (docs/quick-entry.md):
+  // a long line against a large account's names.
+  final qeClients = [
+    for (var i = 0; i < 2000; i++)
+      QuickEntryName(id: 'c$i', name: 'Client number $i Holdings'),
+  ];
+  final qeProjects = [
+    for (var i = 0; i < 300; i++)
+      QuickEntryName(id: 'p$i', name: 'Project $i', clientId: 'c$i'),
+  ];
+  final qeTasks = [
+    for (var i = 0; i < 200; i++)
+      QuickEntryName(id: 't$i', name: 'Task $i redesign', clientId: 'c$i'),
+  ];
+  final qeTime = parseQuickEntry(
+    '2h acme homepage redesign review with the whole design team about the '
+    'launch plan for next quarter',
+    today: const Date(2026, 12, 16),
+    dayFirst: false,
+  );
+  benchmark(
+    'tasks.quick_entry_match',
+    title:
+        'Quick entry — 20 words against 2,000 clients, 300 projects, '
+        '200 tasks',
+    run: () => matchQuickEntry(
+      qeTime,
+      clients: qeClients,
+      projects: qeProjects,
+      tasks: qeTasks,
+    ).leftover,
   );
 
   final preview = reportPreview();

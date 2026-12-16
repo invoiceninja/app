@@ -219,8 +219,11 @@ void main() {
       },
       pins: pinsChanged,
       readPins: () => pins,
-      openTask: (company, id, {andStart}) {
-        calls.add('open $id${andStart == null ? '' : ' and start'}');
+      openTask: (company, id, {andStart, description, billable}) {
+        calls.add(
+          'open $id${andStart == null ? '' : ' and start'}'
+          '${description == null ? '' : ' "$description" billable=$billable'}',
+        );
         opened = andStart;
       },
       create: (company, name) async {
@@ -358,6 +361,13 @@ void main() {
 
     await bridge.choose!('start', {...about('b'), 'pin': 'p1'});
     expect(calls, ['start b "Daily standup" billable=false']);
+
+    // A start that needs the user (a booking to claim) opens the task and
+    // starts it there, with the pin still.
+    startSucceeds = false;
+    await bridge.choose!('start', {...about('b'), 'pin': 'p1'});
+    expect(calls.last, 'open b and start "Daily standup" billable=false');
+    startSucceeds = true;
     await bridge.choose!('start', about('b'));
     expect(calls.last, 'start b', reason: 'a recent row is no pin');
 

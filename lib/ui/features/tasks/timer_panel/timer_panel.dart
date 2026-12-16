@@ -925,7 +925,10 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
             suffixIcon: IconButton(
               tooltip: context.tr('quick_entry_help'),
               icon: Icon(Icons.help_outline, size: 18, color: tokens.ink3),
-              onPressed: () => showQuickEntryHelp(context),
+              onPressed: () => showQuickEntryHelp(
+                context,
+                dayFirst: quickEntryDayFirst(_formatter),
+              ),
             ),
             hintStyle: TextStyle(fontSize: 15, color: tokens.ink3),
             prefixIcon: Icon(

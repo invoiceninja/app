@@ -767,8 +767,22 @@ const List<(String, String)> kQuickEntryExamples = [
   ('90m new idea for initech', 'quick_entry_example_new'),
 ];
 
+/// The examples as the company writes dates: day first, "5/14" is no date.
+List<(String, String)> quickEntryExamples({required bool dayFirst}) => [
+  for (final (example, key) in kQuickEntryExamples)
+    (
+      dayFirst && key == 'quick_entry_example_date'
+          ? example.replaceAll('5/14', '14/5')
+          : example,
+      key,
+    ),
+];
+
 /// The help the ? beside the field opens.
-Future<void> showQuickEntryHelp(BuildContext context) => showDialog<void>(
+Future<void> showQuickEntryHelp(
+  BuildContext context, {
+  bool dayFirst = false,
+}) => showDialog<void>(
   context: context,
   anchorPoint: foldAnchorPoint(context),
   builder: (ctx) => AlertDialog(
@@ -780,7 +794,7 @@ Future<void> showQuickEntryHelp(BuildContext context) => showDialog<void>(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          for (final (example, key) in kQuickEntryExamples)
+          for (final (example, key) in quickEntryExamples(dayFirst: dayFirst))
             Padding(
               padding: const EdgeInsets.symmetric(vertical: 4),
               child: Column(

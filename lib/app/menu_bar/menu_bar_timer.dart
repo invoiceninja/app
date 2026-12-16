@@ -108,11 +108,14 @@ class MenuBarTimer {
   start;
 
   /// Opens a task's record. With [andStart] it is started there too, questions
-  /// and all, and [andStart] runs once that has been answered either way.
+  /// and all, and [andStart] runs once that has been answered either way; a
+  /// pin's [description] and [billable] go on that start.
   final void Function(
     String companyId,
     String taskId, {
     Future<void> Function()? andStart,
+    String? description,
+    bool? billable,
   })
   openTask;
 
@@ -196,6 +199,10 @@ class MenuBarTimer {
   /// The task Resume names (the most recently worked of the user's own,
   /// not the one open in its form): the Start or stop the timer shortcut
   /// starts the same one, so the chord drawn beside it tells the truth.
+  /// The task open in its edit form, whose timer only the form may change
+  /// (invoiceninja/app#204).
+  String? get editingTaskId => _editingTaskId;
+
   String? get resumeTaskId => _recent
       .where((t) => t.id != _editingTaskId && !t.isRunning)
       .firstOrNull
@@ -616,6 +623,8 @@ class MenuBarTimer {
     openTask(
       companyId,
       id,
+      description: pin?.description,
+      billable: pin?.billable,
       andStart: () async {
         final task = await tasks.watch(companyId: companyId, id: id).first;
         if (task?.isRunning ?? false) await _stopOld(companyId, args);

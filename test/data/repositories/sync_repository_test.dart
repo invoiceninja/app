@@ -4563,6 +4563,77 @@ void main() {
       },
     );
 
+    test('discarding a dead batch change takes the saves held behind it, '
+        'never a comment or an archive held there', () async {
+      final disp = _ProgrammableDispatcher()
+        ..queueThrow(const ValidationException('invoiced', {}));
+      final engine = makeEngine(disp);
+      await queue(entityId: 'gains', kind: MutationKind.update, key: 'k1');
+      final batched = await queue(
+        entityId: 'loses',
+        kind: MutationKind.update,
+        key: 'k2',
+      );
+      await engine.drainOnce(companyId: 'co');
+      expect((await db.outboxDao.byId(batched))!.state, 'dead');
+      final save = await queue(
+        entityId: 'loses',
+        kind: MutationKind.update,
+        key: 'k3',
+        batchId: null,
+      );
+      final archive = await queue(
+        entityId: 'loses',
+        kind: MutationKind.archive,
+        key: 'k4',
+        batchId: null,
+      );
+      await engine.drainOnce(companyId: 'co');
+      expect(
+        (await db.outboxDao.byId(archive))!.lastError,
+        kHeldBehindFailedBatchError,
+      );
+
+      await engine.discardOutboxRow(batched);
+      expect(await db.outboxDao.byId(save), isNull);
+      final kept = (await db.outboxDao.byId(archive))!;
+      expect(kept.state, 'pending');
+      expect(kept.lastError, isNull, reason: 'released, not discarded');
+    });
+
+    test('pruning a dead batch change as old takes the saves held behind it '
+        'too', () async {
+      final disp = _ProgrammableDispatcher()
+        ..queueThrow(const ValidationException('invoiced', {}));
+      final engine = makeEngine(disp);
+      await queue(entityId: 'gains', kind: MutationKind.update, key: 'k1');
+      final batched = await queue(
+        entityId: 'loses',
+        kind: MutationKind.update,
+        key: 'k2',
+      );
+      await engine.drainOnce(companyId: 'co');
+      final save = await queue(
+        entityId: 'loses',
+        kind: MutationKind.update,
+        key: 'k3',
+        batchId: null,
+      );
+      await engine.drainOnce(companyId: 'co');
+      expect(
+        (await db.outboxDao.byId(save))!.lastError,
+        kHeldBehindFailedBatchError,
+      );
+
+      await engine.pruneDeadRows(companyId: 'co', ttl: Duration.zero);
+      expect(await db.outboxDao.byId(batched), isNull);
+      expect(
+        await db.outboxDao.byId(save),
+        isNull,
+        reason: 'sent, it would move the time after all',
+      );
+    });
+
     test('a save held behind a dead batch change is not its form\'s failure, '
         'and a later save does not supersede that change', () async {
       final disp = _ProgrammableDispatcher()

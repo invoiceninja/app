@@ -201,6 +201,8 @@ class TaskActions {
     BuildContext context, {
     required String companyId,
     required String taskId,
+    String? description,
+    bool? billable,
   }) async {
     final services = context.read<Services>();
     if (services.auth.session.value?.currentCompanyId != companyId) return;
@@ -217,7 +219,15 @@ class TaskActions {
         .first;
     if (task == null || task.isRunning || !context.mounted) return;
     if (!canTimeTask(context, task)) return;
-    await _beginTimer(context, services, companyId, task);
+    // A pin's description and Billable (docs/pinned-timers.md).
+    await _beginTimer(
+      context,
+      services,
+      companyId,
+      task,
+      description: description,
+      billable: billable,
+    );
   }
 
   /// The menu bar's start (docs/menu-bar-timer.md): a plain start with nothing
@@ -817,7 +827,7 @@ class TaskActions {
   /// task the user picks (the Day view's selection bar,
   /// docs/entry-bulk-edit.md). One source is the Move time dialog with them
   /// ticked; several ask only for the task, then move each source's entries
-  /// as Move time does (offline: one batch per source, gaining side first).
+  /// as Move time does (offline: one batch for them all, the target first).
   static Future<void> moveEntries(
     BuildContext context,
     Services services,

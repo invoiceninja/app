@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/quick_log.dart';
@@ -310,6 +311,11 @@ QuickEntryMatch matchQuickEntry(
   required List<QuickEntryName> projects,
   required List<QuickEntryName> tasks,
 }) {
+  // Each name folded once: the field reads on every keystroke, over up to
+  // thousands of clients.
+  final folded = Map<QuickEntryName, String>.identity();
+  String foldedName(QuickEntryName n) => folded[n] ??= _fold(n.name);
+
   QuickEntryPick? pick(
     List<QuickEntryToken> tokens,
     List<QuickEntryName> names,
@@ -321,31 +327,41 @@ QuickEntryMatch matchQuickEntry(
       for (var i = 0; i < tokens.length; i++)
         if (tokens[i].part == QuickEntryPart.words) i,
     ];
-    final candidates = names.where(allowed).toList();
+    final candidates = [
+      for (final n in names)
+        if (allowed(n)) (name: n, folded: foldedName(n)),
+    ];
     if (candidates.isEmpty) return null;
+    // No run longer than the longest name can match one.
+    var longest = 1;
+    for (final c in candidates) {
+      final n = ' '.allMatches(c.folded).length + 1;
+      if (n > longest) longest = n;
+    }
+    final foldedWord = {for (final k in words) k: _fold(tokens[k].text)};
     ({int score, List<int> at, List<QuickEntryName> names})? best;
     // Consecutive free words, longest runs first.
-    for (var length = words.length; length >= 1; length--) {
+    for (var length = math.min(words.length, longest); length >= 1; length--) {
       for (var i = 0; i + length <= words.length; i++) {
         final at = words.sublist(i, i + length);
         if (!_consecutive(at) ||
             at.any((k) => tokens[k].part != QuickEntryPart.words)) {
           continue;
         }
-        final run = at.map((k) => _fold(tokens[k].text)).join(' ');
+        final run = at.map((k) => foldedWord[k]!).join(' ');
         if (_joiners.contains(run)) continue;
         var score = 0;
         final matched = <QuickEntryName>[];
-        for (final n in candidates) {
-          final s = _score(_fold(n.name), run) * 10 + length;
+        for (final c in candidates) {
+          final s = _score(c.folded, run) * 10 + length;
           if (s <= length) continue;
           if (s > score) {
             score = s;
             matched
               ..clear()
-              ..add(n);
+              ..add(c.name);
           } else if (s == score) {
-            matched.add(n);
+            matched.add(c.name);
           }
         }
         if (matched.isEmpty) continue;
@@ -408,12 +424,19 @@ QuickEntryMatch matchQuickEntry(
               (p) => p.id == t.projectId,
               add,
             );
+      // A client named in the words left is one the user typed: this
+      // reading drops it, so the client-first one stands ("2h acme design
+      // review" is Acme's, not Design Studio's Design review).
+      var named = false;
+      pick([...tokens], clients, QuickEntryPart.client, (_) => true, (_) {
+        named = true;
+      });
       return (
         tokens: tokens,
         client: client,
         project: project,
         task: task,
-        score: score,
+        score: named ? -1 : score,
       );
     }
     final client = pick(

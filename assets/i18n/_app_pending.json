@@ -4152,8 +4152,8 @@
   "hotkey_press_keys": "Press the keys… (Esc to cancel)",
   "hotkey_off": "Not set",
   "hotkey_taken": "Another app uses these keys. Try another.",
-  "hotkey_needs_modifier": "Add Ctrl, Alt or the Windows / Command key",
-  "hotkey_needs_two_modifiers": "With a letter or digit, use two of Ctrl, Alt, Shift and the Windows / Command key",
+  "hotkey_needs_modifier": "Add Ctrl, Alt or the Windows key",
+  "hotkey_needs_two_modifiers": "With a letter or digit, use two of Ctrl, Alt, Shift and the Windows key",
   "hotkey_taken_by_system": "Your computer uses these keys. Try another.",
   "hotkey_linux_help": "Your desktop doesn't let apps set shortcuts. Add one in your system's keyboard settings that runs:",
   "hotkey_used_by_other": "The other shortcut uses these keys",
@@ -4162,5 +4162,8 @@
   "task_lines_added_by_project": "Added grouped by project",
   "task_lines_added_by_person": "Added grouped by person",
   "task_lines_edited_kept": "These lines were edited, so they stay as they are",
-  "time_move_still_queued": "An earlier move of this time is still waiting to sync. Try again once it has."
+  "time_move_still_queued": "An earlier move of this time is still waiting to sync. Try again once it has.",
+  "time_move_failed_first": "An earlier move of this time didn't go through. Retry or discard it in the Outbox first.",
+  "hotkey_needs_modifier_mac": "Add Control, Option or Command",
+  "hotkey_needs_two_modifiers_mac": "With a letter or digit, use two of Control, Option, Shift and Command"
 }

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/ui/features/settings/widgets/global_hotkeys_section.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/settings/settings_search_catalog.dart';
@@ -480,6 +481,26 @@ void main() {
           ),
           isEmpty,
         );
+      });
+
+      test('Global shortcuts only where the card shows — a desktop', () {
+        const scope = SettingsSearchScope(
+          enabledModules: 0,
+          isAdminOrOwner: true,
+          isCascade: false,
+          isHosted: true,
+        );
+        // flutter test runs as Android: a phone, which has no such card.
+        expect(offered(kGlobalHotkeysSearchKeys, scope), isEmpty);
+        debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+        try {
+          expect(
+            offered(kGlobalHotkeysSearchKeys, scope),
+            kGlobalHotkeysSearchKeys.toSet(),
+          );
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
       });
 
       test('Desktop App only where the card shows — a phone', () {

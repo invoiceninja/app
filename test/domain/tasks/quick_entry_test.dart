@@ -4,6 +4,7 @@ import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/quick_entry.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
+import 'package:admin/ui/features/tasks/timer_panel/quick_entry.dart' as ui;
 
 /// Tuesday 17 March 2026.
 const _today = Date(2026, 3, 17);
@@ -122,6 +123,19 @@ void main() {
     });
   });
 
+  test('the help\'s date example parses as the company writes dates', () {
+    // quickEntryExamples lives with the help (lib/ui); its date line, day
+    // first, must still read as 14 May.
+    for (final dayFirst in [false, true]) {
+      final example = ui
+          .quickEntryExamples(dayFirst: dayFirst)
+          .firstWhere((e) => e.$2 == 'quick_entry_example_date')
+          .$1;
+      final t = _parse(example, dayFirst: dayFirst);
+      expect(t.day, const Date(2025, 5, 14), reason: example);
+    }
+  });
+
   group('the names', () {
     test('"2h acme homepage": the client, then its task, which brings its '
         'project', () {
@@ -184,6 +198,24 @@ void main() {
       expect(m.task?.name.id, 'home');
       expect(m.client?.name.id, 'acme');
       expect(m.leftover, '');
+    });
+
+    test('a client typed beside a task named in full keeps the client: '
+        '"2h acme design review" is a new task for Acme', () {
+      final m = matchQuickEntry(
+        _parse('2h acme design review'),
+        clients: const [
+          QuickEntryName(id: 'acme', name: 'Acme Corp'),
+          QuickEntryName(id: 'studio', name: 'Design Studio'),
+        ],
+        projects: const [],
+        tasks: const [
+          QuickEntryName(id: 'dr', name: 'Design review', clientId: 'studio'),
+        ],
+      );
+      expect(m.client?.name.id, 'acme');
+      expect(m.task, isNull);
+      expect(m.leftover, 'design review');
     });
 
     test('a tie goes to the most recently used', () {

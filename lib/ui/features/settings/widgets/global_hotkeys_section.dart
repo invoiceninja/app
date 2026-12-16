@@ -24,6 +24,10 @@ const kGlobalHotkeysSearchKeys = <String>[
   'hotkey_quick_entry',
 ];
 
+/// Whether the card can show here: a desktop app, never the web. Settings
+/// search asks the same (`_kDeviceSettingsKeyGates`).
+bool globalHotkeysSectionShown() => Env.isDesktop && !kIsWeb;
+
 /// The command a Linux user binds in their desktop's keyboard settings for
 /// [action] (docs/global-hotkeys.md): the one for the package they run.
 String linuxHotkeyCommand(
@@ -60,7 +64,7 @@ class GlobalHotkeysSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final hotkeys = globalHotkeys;
     final platform = currentHotkeyPlatform;
-    if (!Env.isDesktop || kIsWeb || hotkeys == null || platform == null) {
+    if (!globalHotkeysSectionShown() || hotkeys == null || platform == null) {
       return const SizedBox.shrink();
     }
     return ListenableBuilder(

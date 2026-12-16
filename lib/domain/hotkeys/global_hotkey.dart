@@ -116,8 +116,10 @@ class GlobalHotkey {
 /// know (another app holds it): the runner's answer is the last word.
 String? globalHotkeyRejection(GlobalHotkey hotkey, HotkeyPlatform platform) {
   // Shift alone types a capital: every app would lose the key.
+  // The Mac's words for its keys (Control, Option, Command).
+  final mac = platform == HotkeyPlatform.mac;
   if (!hotkey.ctrl && !hotkey.alt && !hotkey.meta) {
-    return 'hotkey_needs_modifier';
+    return mac ? 'hotkey_needs_modifier_mac' : 'hotkey_needs_modifier';
   }
   final taken = switch (platform) {
     HotkeyPlatform.mac => _macTaken,
@@ -134,7 +136,11 @@ String? globalHotkeyRejection(GlobalHotkey hotkey, HotkeyPlatform platform) {
     hotkey.meta,
   ].where((m) => m).length;
   final isFunctionKey = hotkey.key.startsWith('F') && hotkey.key.length > 1;
-  if (modifiers < 2 && !isFunctionKey) return 'hotkey_needs_two_modifiers';
+  if (modifiers < 2 && !isFunctionKey) {
+    return mac
+        ? 'hotkey_needs_two_modifiers_mac'
+        : 'hotkey_needs_two_modifiers';
+  }
   return null;
 }
 

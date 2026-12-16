@@ -417,6 +417,20 @@ void main() {
         expect(await queued(), before);
       });
 
+      test('offline, after an earlier move failed, the refusal says to '
+          'retry or discard it', () async {
+        await seedLocal();
+        online = false;
+        expect(await move(), 'moved_time_queued');
+        for (final r in await db.outboxDao.pendingRowsForCompany('co')) {
+          await db.outboxDao.markDead(id: r.id, error: 'refused');
+        }
+        expect(
+          await merger().merge(companyId: 'co', keepId: 'b', otherIds: ['c']),
+          'time_move_failed_first',
+        );
+      });
+
       test(
         'offline, time from several tasks is one batch, the target first',
         () async {

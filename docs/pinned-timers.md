@@ -18,3 +18,5 @@ Companion to CLAUDE.md § Tasks layout view. A pin is a task plus a description 
 
 **One owner.** Pins are written and heard through `Services.pinnedTimersPref` (a `DevicePref`): `DevicePrefsStore.write` notifies no one, so the panel, Edit pinned timers and the menu bar all listen to that pref. The panel also offers only pins whose task the user may still edit (`TaskActions.canEditTask`), as the menu bar does.
 
+**A start that needs the user keeps the pin.** When the quiet start can't (a booking today to claim), the task opens and is started there through `TaskActions.startFromWidget`, which takes the pin's description and Billable too.
+

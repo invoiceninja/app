@@ -163,16 +163,23 @@ class TaskMerger {
   /// batch row in any state): a second one would take the task's row out of
   /// that batch, so the side losing time could go without the side gaining
   /// it (docs/entry-bulk-edit.md).
-  Future<bool> _inBatch(String companyId, List<String> ids) async {
+  Future<TaskMergeResult> _inBatch(String companyId, List<String> ids) async {
+    var waiting = false;
     for (final id in ids) {
-      final rows = await tasks.db.outboxDao.rowsForEntity(
+      for (final r in await tasks.db.outboxDao.rowsForEntity(
         companyId: companyId,
         entityType: tasks.entityTypeName,
         entityId: id,
-      );
-      if (rows.any((r) => r.batchId != null)) return true;
+      )) {
+        if (r.batchId == null) continue;
+        // One that failed or may have failed goes nowhere by itself.
+        if (r.state == 'dead' || r.state == 'unconfirmed') {
+          return 'time_move_failed_first';
+        }
+        waiting = true;
+      }
     }
-    return false;
+    return waiting ? 'time_move_still_queued' : null;
   }
 
   /// Moves each source's entries to [toId]: online one source at a time, as
@@ -205,7 +212,8 @@ class TaskMerger {
   ) async {
     if (!isCurrentCompany()) return 'error';
     final ids = [toId, ...sources.keys];
-    if (await _inBatch(companyId, ids)) return 'time_move_still_queued';
+    final busy = await _inBatch(companyId, ids);
+    if (busy != null) return busy;
     final all = await _local(companyId, ids);
     if (all == null) return 'move_time_failed';
     var to = all.first;
@@ -230,9 +238,8 @@ class TaskMerger {
     required List<String> otherIds,
   }) async {
     if (!isCurrentCompany()) return 'error';
-    if (await _inBatch(companyId, [keepId, ...otherIds])) {
-      return 'time_move_still_queued';
-    }
+    final busy = await _inBatch(companyId, [keepId, ...otherIds]);
+    if (busy != null) return busy;
     final all = await _local(companyId, [keepId, ...otherIds]);
     if (all == null) return 'merge_tasks_failed';
     final problem = taskMergeProblem(all);
@@ -253,9 +260,8 @@ class TaskMerger {
     required List<TimeEntry> entries,
   }) async {
     if (!isCurrentCompany()) return 'error';
-    if (await _inBatch(companyId, [fromId, toId])) {
-      return 'time_move_still_queued';
-    }
+    final busy = await _inBatch(companyId, [fromId, toId]);
+    if (busy != null) return busy;
     final both = await _local(companyId, [fromId, toId]);
     if (both == null) return 'move_time_failed';
     final moved = moveTimeEntries(from: both[0], to: both[1], entries: entries);

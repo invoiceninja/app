@@ -35,3 +35,6 @@ Device Settings → Time Tracking → Global shortcuts, on the desktop only. Eac
 ## The menu teaches the shortcut
 
 While Start or stop the timer is registered, the menu bar's Resume item shows its chord: on the Mac as the item's key equivalent (`NinjaMenuBarTimer.keyEquivalent`), on Windows in the row's time slot, which the tray menu draws after a tab as its accelerator column (`TrayState._shortcutLabel`; a tab in a title would be drawn as a space). The shortcut starts the very task Resume names (`MenuBarTimer.resumeTaskId`), and Resume skips bookings ahead as the shortcut does (`lastWorked`), so the chord drawn beside it is true. The state carries it as `resumeShortcut` (`GlobalHotkey.encode`), blank while locked or unregistered; Linux registers none, so shows none. Tests: `MenuBarTimerTests.testResumeShowsTheShortcut`, `tray_bridge_test`.
+
+**The task open in its edit form is the form's.** Its timer is a draft until Save (invoiceninja/app#204), so Start or stop the timer neither stops nor starts it: with it the newest running timer, the window comes forward on it, as the menu's "Open to stop" does; and it is never the task started (`MenuBarTimer.editingTaskId`).
+

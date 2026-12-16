@@ -342,6 +342,8 @@ class _EditPinsState extends State<_EditPins> {
                                     ),
                                     textCapitalization:
                                         TextCapitalization.sentences,
+                                    textInputAction: TextInputAction.done,
+                                    onSubmitted: (_) => _save(),
                                     decoration: InputDecoration(
                                       isDense: true,
                                       labelText: context.tr('description'),
