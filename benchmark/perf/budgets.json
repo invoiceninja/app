@@ -241,6 +241,10 @@
     "sync.save_to_accepted": {
       "budgetMs": 25
     },
+    "tasks.week_lane_blocks": {
+      "budgetMs": 4.4,
+      "since": "2026-12-16"
+    },
     "transactions.list_first_page": {
       "budgetMs": 3.9
     }
