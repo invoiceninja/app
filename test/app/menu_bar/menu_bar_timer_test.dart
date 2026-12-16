@@ -6,6 +6,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/app/menu_bar/menu_bar_timer.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/task_api_model.dart';
@@ -167,6 +168,8 @@ void main() {
   late ValueNotifier<String> usedOn;
   late MenuBarTimer timer;
   late List<String> calls;
+  late PinnedTimers pins;
+  late ChangeNotifier pinsChanged;
   late bool startSucceeds;
   late bool autoStarts;
   Future<void> Function()? opened;
@@ -184,6 +187,8 @@ void main() {
     animated = ValueNotifier(true);
     usedOn = ValueNotifier('');
     calls = [];
+    pins = PinnedTimers();
+    pinsChanged = ChangeNotifier();
     startSucceeds = true;
     autoStarts = false;
     timer = MenuBarTimer(
@@ -204,10 +209,16 @@ void main() {
       setEnabled: (v) async => enabled.value = v,
       setUsedOn: (v) async => usedOn.value = v,
       military: (_) => false,
-      start: (company, id) async {
-        calls.add('start $id');
+      start: (company, id, {description, billable}) async {
+        calls.add(
+          description == null
+              ? 'start $id'
+              : 'start $id "$description" billable=$billable',
+        );
         return startSucceeds;
       },
+      pins: pinsChanged,
+      readPins: () => pins,
       openTask: (company, id, {andStart}) {
         calls.add('open $id${andStart == null ? '' : ' and start'}');
         opened = andStart;
@@ -317,6 +328,42 @@ void main() {
     // Drawn for another company.
     await bridge.choose!('stop', {...about('a'), 'companyId': 'co2'});
     expect((await read('a')).isRunning, isTrue);
+  });
+
+  test('pinned timers: listed with their label, and a click starts the task '
+      'with the pin', () async {
+    pins = PinnedTimers([
+      const PinnedTimer(
+        id: 'p1',
+        companyId: 'co',
+        taskId: 'b',
+        description: 'Daily standup',
+        billable: false,
+        label: 'Standup',
+      ),
+      // A colleague's task, and a running one, are not offered.
+      const PinnedTimer(id: 'p2', companyId: 'co', taskId: 'c'),
+      const PinnedTimer(id: 'p3', companyId: 'co', taskId: 'a'),
+      // Another company's.
+      const PinnedTimer(id: 'p4', companyId: 'co2', taskId: 'b'),
+    ]);
+    await begin([
+      _task('a', running: true),
+      _task('b'),
+      _task('c', userId: 'someone'),
+    ]);
+    expect(bridge.state['pins'], [
+      {'id': 'b', 'pin': 'p1', 'title': 'Standup'},
+    ]);
+
+    await bridge.choose!('start', {...about('b'), 'pin': 'p1'});
+    expect(calls, ['start b "Daily standup" billable=false']);
+    await bridge.choose!('start', about('b'));
+    expect(calls.last, 'start b', reason: 'a recent row is no pin');
+
+    locked.value = true;
+    await settle();
+    expect(bridge.state['pins'], isEmpty, reason: 'a locked menu names none');
   });
 
   test('switching stops the old timer only once the new one runs', () async {

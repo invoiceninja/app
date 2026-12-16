@@ -237,7 +237,11 @@ class TaskActions {
     DateTime? at,
     TaskClaimFrom? answer,
     DateTime? bookedStart,
+    String? description,
+    bool? billable,
   }) async {
+    // [description] and [billable] are a pinned timer's (docs/pinned-timers.md),
+    // on a new session only.
     // [answer] is a watch's answer to a booking (docs/watch-apps.md), offered
     // for the booking that began at [bookedStart]: it claims that booking as
     // of [at], or nothing.
@@ -287,6 +291,8 @@ class TaskActions {
       startAt: at,
       claimFrom: answer ?? TaskClaimFrom.now,
       bookedStart: answer == null ? null : bookedStart,
+      description: description,
+      billable: billable,
     );
     return result == TaskStartResult.started ||
         result == TaskStartResult.resumed ||

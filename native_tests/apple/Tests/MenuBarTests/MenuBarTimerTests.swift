@@ -12,7 +12,7 @@ final class MenuBarTimerTests: XCTestCase {
     "stop": "Stop", "stopAll": "Stop All", "view": "View Task", "openToStop": "Open to Stop",
     "unlock": "Unlock Invoice Ninja", "quit": "Quit", "quitKeepRunning": "Quit and Keep Timing",
     "resume": "Resume {task}", "recent": "Recent", "switchTo": "Switch To",
-    "startAnother": "Start Another", "newTask": "New Task", "dueNow": "Due now", "open": "Open",
+    "startAnother": "Start Another", "pinned": "Pinned", "newTask": "New Task", "dueNow": "Due now", "open": "Open",
     "settings": "Settings", "showTotals": "Show Totals", "compare": "Compare", "timer": "Timer",
     "keepAllTime": "Keep All Time", "stopWhenSlept": "Stop at {time}", "unknown": "Unknown",
   ]
@@ -154,6 +154,25 @@ final class MenuBarTimerTests: XCTestCase {
     choose(item(m, "Resume Logo"))
     XCTAssertEqual(sent.last?.method, "start")
     XCTAssertNil(sent.last?.arguments["stopId"])
+  }
+
+  func testPinnedTimersStartWithThePin() {
+    let m = menu([
+      "timers": [running("t1", "A", ago: 60)],
+      "pins": [["id": "p", "pin": "pin1", "title": "Standup"], ["id": "x", "title": "no pin"]],
+      "recents": [["id": "r1", "title": "Logo"]],
+    ])
+    let t = titles(m)
+    XCTAssertEqual(t.firstIndex(of: "Pinned").map { t[$0 + 1] }, "Standup")
+    XCTAssertFalse(t.contains("no pin"), "a row with no pin id is dropped")
+    XCTAssertLessThan(t.firstIndex(of: "Pinned")!, t.firstIndex(of: "Switch To")!)
+    choose(item(m, "Standup"))
+    XCTAssertEqual(sent.last?.method, "start")
+    XCTAssertEqual(sent.last?.arguments["id"] as? String, "p")
+    XCTAssertEqual(sent.last?.arguments["pin"] as? String, "pin1")
+    XCTAssertEqual(sent.last?.arguments["stopId"] as? String, "t1")
+    choose(item(m, "Logo"))
+    XCTAssertNil(sent.last?.arguments["pin"])
   }
 
   func testNoCreatePermissionNoNewTask() {

@@ -18,6 +18,9 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   struct Row {
     let id: String
     let title: String
+    /// A pinned timer's id: its click starts the task with the pin's
+    /// description and Billable (docs/pinned-timers.md).
+    var pin: String = ""
   }
 
   /// Time worked in a period. A nil figure isn't known, which is not zero.
@@ -44,6 +47,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     var locale = ""
     var timers: [RunningTimer] = []
     var recents: [Row] = []
+    var pins: [Row] = []
     var due: Row?
     var totals: [Total] = []
     var totalChoices: [(id: String, title: String, on: Bool)] = []
@@ -85,6 +89,11 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       strings = (map["strings"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
       due = row(map["due"])
       recents = (map["recents"] as? [Any] ?? []).compactMap(row)
+      pins = (map["pins"] as? [Any] ?? []).compactMap { raw -> Row? in
+        guard var r = row(raw), let m = raw as? [String: Any] else { return nil }
+        r.pin = m["pin"] as? String ?? ""
+        return r.pin.isEmpty ? nil : r
+      }
       compare = map["compare"] as? Bool ?? false
       canCompare = map["canCompare"] as? Bool ?? false
       totalChoices = maps(map["totalChoices"]).map {
@@ -565,6 +574,15 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
       }
       if state.canCreate { menu.addItem(newTaskRow()) }
     }
+    if !state.pins.isEmpty {
+      menu.addItem(.separator())
+      menu.addItem(header(text("pinned")))
+      for pin in state.pins {
+        let item = startRow(pin, title: pin.title, from: from)
+        item.indentationLevel = 1
+        menu.addItem(item)
+      }
+    }
     if !recents.isEmpty || (state.canCreate && !timers.isEmpty) {
       menu.addItem(.separator())
       menu.addItem(header(text(
@@ -666,6 +684,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   private func startRow(_ task: Row, title: String, from: RunningTimer? = nil) -> NSMenuItem {
     row(title) { [weak self] in
       var extra: [String: Any] = [:]
+      if !task.pin.isEmpty { extra["pin"] = task.pin }
       if let from = from {
         extra["stopId"] = from.id
         extra["since"] = Self.ms(from.since)

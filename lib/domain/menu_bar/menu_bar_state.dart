@@ -1,3 +1,4 @@
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart'
@@ -72,6 +73,7 @@ Map<String, Object?> buildMenuBarState({
   required String companyId,
   required List<Task> running,
   required List<Task> recent,
+  List<({PinnedTimer pin, Task task})> pins = const [],
   required Task? due,
   required Map<String, String> clientNames,
   required Map<String, String> projectNames,
@@ -127,6 +129,19 @@ Map<String, Object?> buildMenuBarState({
         for (final t in recent.take(kMenuBarRecentTasks))
           {'id': t.id, 'title': rowTitle(t)},
     ],
+    // Pinned timers (docs/pinned-timers.md): a click starts the task with the
+    // pin's description and Billable.
+    'pins': [
+      if (!locked)
+        for (final p in pins)
+          {
+            'id': p.task.id,
+            'pin': p.pin.id,
+            'title': p.pin.label.trim().isNotEmpty
+                ? _short(p.pin.label.trim())
+                : rowTitle(p.task),
+          },
+    ],
     'due': locked || due == null ? null : {'id': due.id, 'title': title(due)},
     'totals': locked ? const <Object?>[] : totals,
     'totalChoices': [
@@ -154,6 +169,7 @@ Map<String, Object?> buildMenuBarState({
       'startAnother': tr('start_another'),
       'resume': tr('resume_named_task', {'task': '{task}'}),
       'recent': tr('recent_tasks'),
+      'pinned': tr('timer_pinned_section'),
       'dueNow': tr('due_now'),
       'showTotals': tr('show_totals'),
       'compare': tr('compare'),

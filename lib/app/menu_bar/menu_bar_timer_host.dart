@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/data/repositories/task_repository.dart';
@@ -118,11 +119,18 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     military: (companyId) =>
         _services.formatterIfReady(companyId)?.settings.enableMilitaryTime ??
         false,
-    start: (companyId, taskId) => TaskActions.startInBackground(
-      _services,
-      companyId: companyId,
-      taskId: taskId,
-      tr: (key) => _localization?.lookupBundled(key) ?? key,
+    start: (companyId, taskId, {description, billable}) =>
+        TaskActions.startInBackground(
+          _services,
+          companyId: companyId,
+          taskId: taskId,
+          tr: (key) => _localization?.lookupBundled(key) ?? key,
+          description: description,
+          billable: billable,
+        ),
+    pins: _services.devicePrefs,
+    readPins: () => PinnedTimers.decode(
+      _services.devicePrefs.read(DevicePrefKeys.pinnedTimers),
     ),
     openTask: _openTask,
     autoStarts: (companyId) async =>

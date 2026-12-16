@@ -206,6 +206,18 @@ class TrayState {
         if (canCreate) _newTask(null),
       ],
     ];
+    final pins = _rows('pins');
+    final pinned = <TrayRow>[
+      for (final p in pins)
+        TrayRow(
+          _title(p),
+          action: _send(
+            'start',
+            p,
+            extra: {..._stopping(from), 'pin': p['pin'] ?? ''},
+          ),
+        ),
+    ];
     final more = <TrayRow>[
       if (canCreate && timers.isNotEmpty) _newTask(from),
       for (final t in recents)
@@ -213,6 +225,11 @@ class TrayState {
     ];
     return [
       ...top,
+      if (pinned.isNotEmpty) ...[
+        if (top.isNotEmpty) const TrayRow.separator(),
+        TrayRow(text('pinned')),
+        ...pinned,
+      ],
       if (more.isNotEmpty) ...[
         if (top.isNotEmpty) const TrayRow.separator(),
         TrayRow(

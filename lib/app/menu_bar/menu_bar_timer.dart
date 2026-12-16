@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
@@ -55,8 +56,15 @@ class MenuBarTimer {
     required this.newTask,
     required this.openSettings,
     required this.refresh,
+    this.pins,
+    this.readPins,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
+
+  /// Changes when the pinned timers do; [readPins] reads them
+  /// (docs/pinned-timers.md).
+  final Listenable? pins;
+  final PinnedTimers Function()? readPins;
 
   final MenuBarBridge bridge;
   final TaskRepository tasks;
@@ -87,7 +95,13 @@ class MenuBarTimer {
 
   /// Starts a task with nothing on screen. False when it needs the user — a
   /// booking to ask about, a task that can no longer be started.
-  final Future<bool> Function(String companyId, String taskId) start;
+  final Future<bool> Function(
+    String companyId,
+    String taskId, {
+    String? description,
+    bool? billable,
+  })
+  start;
 
   /// Opens a task's record. With [andStart] it is started there too, questions
   /// and all, and [andStart] runs once that has been answered either way.
@@ -171,7 +185,35 @@ class MenuBarTimer {
     animated,
     usedOn,
     totals,
+    if (pins != null) pins!,
   ];
+
+  /// The company's pins whose tasks a click may start: the user's own,
+  /// synced, not invoiced, deleted or running.
+  Future<List<({PinnedTimer pin, Task task})>> _pinned(String companyId) async {
+    final read = readPins;
+    if (read == null || locked.value) return const [];
+    final mine = read().forCompany(companyId);
+    if (mine.isEmpty) return const [];
+    final byId = {
+      for (final t in await tasks.getByIds(
+        companyId: companyId,
+        ids: [for (final p in mine) p.taskId],
+      ))
+        t.id: t,
+    };
+    return [
+      for (final p in mine)
+        if (byId[p.taskId] case final t?
+            when !t.isInvoiced &&
+                !t.isDeleted &&
+                !t.isRunning &&
+                !t.id.startsWith('tmp_') &&
+                _isMine(t) &&
+                _canEdit(t))
+          (pin: p, task: t),
+    ];
+  }
 
   void setLocalization(
     String Function(String key, [Map<String, String>? params]) tr, {
@@ -421,7 +463,12 @@ class MenuBarTimer {
       for (final t in _recent)
         if (t.id != _editingTaskId) t,
     ];
-    final named = [...running, ...recent.take(kMenuBarRecentTasks)];
+    final pinned = await _pinned(companyId);
+    final named = [
+      ...running,
+      ...recent.take(kMenuBarRecentTasks),
+      for (final p in pinned) p.task,
+    ];
     Set<String> ids(String Function(Task) of) => {
       for (final t in named)
         if (of(t).isNotEmpty) of(t),
@@ -456,6 +503,7 @@ class MenuBarTimer {
       companyId: companyId,
       running: running,
       recent: recent,
+      pins: pinned,
       due: running.isEmpty ? _due : null,
       clientNames: clientNames,
       projectNames: projectNames,
@@ -536,7 +584,20 @@ class MenuBarTimer {
   ) async {
     // Its open form would save over the time log this writes.
     if (id == _editingTaskId) return bridge.showWindow();
-    if (await start(companyId, id)) return _stopOld(companyId, args);
+    // A pin's click: its description and Billable go on the new session.
+    final pinId = args['pin'] as String? ?? '';
+    final pin = pinId.isEmpty
+        ? null
+        : readPins?.call().all.where((p) => p.id == pinId).firstOrNull;
+    final started = pin == null
+        ? await start(companyId, id)
+        : await start(
+            companyId,
+            id,
+            description: pin.description,
+            billable: pin.billable,
+          );
+    if (started) return _stopOld(companyId, args);
     await bridge.showWindow();
     openTask(
       companyId,

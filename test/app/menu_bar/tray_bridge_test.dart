@@ -32,6 +32,7 @@ Map<String, Object?> _timer(
 Map<String, Object?> _state({
   List<Map<String, Object?>> timers = const [],
   List<Map<String, Object?>> recents = const [],
+  List<Map<String, Object?>> pins = const [],
   List<Map<String, Object?>> totals = const [],
   bool locked = false,
 }) => {
@@ -44,6 +45,7 @@ Map<String, Object?> _state({
   'canCreate': !locked,
   'timers': timers,
   'recents': recents,
+  'pins': pins,
   'due': null,
   'totals': totals,
   'totalChoices': [
@@ -60,6 +62,7 @@ Map<String, Object?> _state({
       'view',
       'switchTo',
       'startAnother',
+      'pinned',
       'recent',
       'showTotals',
       'compare',
@@ -301,6 +304,36 @@ void main() {
       'since': since,
     });
     expect(chosen.last.$1, 'refresh');
+  });
+
+  test('a pinned timer starts its task with the pin', () async {
+    listen();
+    await bridge.update(
+      _state(
+        timers: [_timer('a')],
+        pins: [
+          {'id': 'p', 'pin': 'pin1', 'title': 'Standup'},
+        ],
+        recents: [
+          {'id': 'b', 'title': 'Task b'},
+        ],
+      ),
+    );
+    final t = await titles();
+    expect(t.sublist(t.indexOf('pinned'), t.indexOf('pinned') + 2), [
+      'pinned',
+      'Standup',
+    ]);
+    expect(t.indexOf('pinned'), lessThan(t.indexOf('switchTo')));
+    await choose('Standup');
+    expect(choices().last.$1, 'start');
+    expect(choices().last.$2, {
+      'id': 'p',
+      'companyId': 'co',
+      'stopId': 'a',
+      'since': _timer('a')['since'],
+      'pin': 'pin1',
+    });
   });
 
   test('several timers: each its own, and all at once', () async {
