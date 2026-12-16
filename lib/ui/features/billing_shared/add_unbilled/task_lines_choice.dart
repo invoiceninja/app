@@ -164,47 +164,57 @@ class TaskLinesStrip extends StatelessWidget {
   );
 
   Future<void> _showSheet(BuildContext context) async {
-    final picked = await showModalBottomSheet<TaskLineGrouping>(
-      context: context,
-      useSafeArea: true,
-      showDragHandle: true,
-      // Four two-line choices outgrow the default 9/16 cap on a landscape
-      // phone or at a large text scale: as tall as they need, and scrolling.
-      isScrollControlled: true,
-      builder: (sheet) => SingleChildScrollView(
-        padding: EdgeInsetsDirectional.only(bottom: InSpacing.lg(sheet)),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Padding(
-              padding: EdgeInsetsDirectional.symmetric(
-                horizontal: InSpacing.lg(sheet),
-              ),
-              child: Semantics(
-                header: true,
-                headingLevel: 1,
-                child: Text(
-                  sheet.tr('task_lines'),
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ),
-            TaskLinesRadioGroup(
-              grouping: grouping,
-              lineCountFor: lineCountFor,
-              onChanged: (g) => Navigator.of(sheet).pop(g),
-            ),
-          ],
-        ),
-      ),
+    final picked = await showTaskLinesSheet(
+      context,
+      grouping: grouping,
+      lineCountFor: lineCountFor,
     );
     if (picked != null) onChanged(picked);
   }
 }
+
+/// The Task lines choice as a sheet of radios: the phone's strip, and the
+/// toast after One-click Invoice task (docs/invoice-task-lines.md). The pick,
+/// or null when dismissed.
+Future<TaskLineGrouping?> showTaskLinesSheet(
+  BuildContext context, {
+  required TaskLineGrouping grouping,
+  required int Function(TaskLineGrouping grouping) lineCountFor,
+}) => showModalBottomSheet<TaskLineGrouping>(
+  context: context,
+  useSafeArea: true,
+  showDragHandle: true,
+  // Four two-line choices outgrow the default 9/16 cap on a landscape
+  // phone or at a large text scale: as tall as they need, and scrolling.
+  isScrollControlled: true,
+  builder: (sheet) => SingleChildScrollView(
+    padding: EdgeInsetsDirectional.only(bottom: InSpacing.lg(sheet)),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: EdgeInsetsDirectional.symmetric(
+            horizontal: InSpacing.lg(sheet),
+          ),
+          child: Semantics(
+            header: true,
+            headingLevel: 1,
+            child: Text(
+              sheet.tr('task_lines'),
+              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
+            ),
+          ),
+        ),
+        TaskLinesRadioGroup(
+          grouping: grouping,
+          lineCountFor: lineCountFor,
+          onChanged: (g) => Navigator.of(sheet).pop(g),
+        ),
+      ],
+    ),
+  ),
+);
 
 /// The four choices as radios, each with what it does and how many lines it
 /// makes: the Add to invoice dialog's form, and the phone's sheet.

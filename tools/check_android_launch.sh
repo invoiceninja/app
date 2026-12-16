@@ -18,6 +18,10 @@
 #   3c. The Wear OS relay: its receiver given a junk and a signed-out command
 #      in a cold process, and the store build's Data Layer listener started
 #      (docs/watch-apps.md).
+#   3d. A reminder's tap and each of its buttons, as the notifications plugin
+#      launches the activity for them, into a cold and a live process: the
+#      activity keeps the plugin's fields (ReminderIntentExtras) and drops the
+#      rest, and a forged payload keeps nothing (docs/tracking-reminders.md).
 #   4. A normal launch after that, then a launch while a drain is booting
 #      Dart (the activity adopts the drain's engine).
 #   4b. Each widget provider's update, the rollover and the widget's Stop
@@ -517,6 +521,69 @@ if has 'store_services.WearListener'; then
   ok "the Wear OS Data Layer listener started (its onCreate and the Wearable classes, after R8)"
 else
   note "skipped the Wear OS listener: this build has none (F-Droid, or before the watch apps)"
+fi
+
+# --- 3d. a reminder's buttons, cold and warm ---------------------------------
+#
+# flutter_local_notifications launches MainActivity for a tap with the action
+# SELECT_NOTIFICATION and for a button with SELECT_FOREGROUND_NOTIFICATION, its
+# fields as extras. MainActivity.sanitize strips every extra but those, and logs
+# what it kept (ids only). Cold: from a stopped process (onCreate, the plugin's
+# launch details). Warm: into the running activity (singleTop, onNewIntent, the
+# plugin's response). Exported, so no root. What Dart does with the response is
+# its unit tests' (reminder_host_test); here, that Android delivers it intact.
+if ! has ScheduledNotificationBootReceiver; then
+  note "skipped the reminders' buttons: this build has no reminders"
+else
+  reminder_tag='ReminderIntent: kept '
+  # $1 label, $2 action, $3 payload, $4 button ('' for a tap)
+  remind() {
+    local button=()
+    [ -n "$4" ] && button=(--es actionId "$4" --ez cancelNotification true)
+    sh_ am start -n "$activity" -a "$2" --ei notificationId 7101 \
+      --es payload "$3" ${button[@]+"${button[@]}"} --es notificationTag none \
+      --es forged x >/dev/null
+  }
+  for case_ in 'SELECT_NOTIFICATION start ' 'SELECT_NOTIFICATION log ' \
+    'SELECT_FOREGROUND_NOTIFICATION start start_timer' \
+    'SELECT_FOREGROUND_NOTIFICATION start later' \
+    'SELECT_FOREGROUND_NOTIFICATION start not_today' \
+    'SELECT_FOREGROUND_NOTIFICATION log log_time' \
+    'SELECT_FOREGROUND_NOTIFICATION log later'; do
+    read -r action payload button <<<"$case_"
+    want="${reminder_tag}payload=$payload actionId=${button:-}\$"
+    for temp in cold warm; do
+      label="reminder $payload ${button:-tap}, $temp"
+      if [ "$temp" = cold ]; then
+        stop_cold "$label"
+      else
+        [ -n "$(pid_now)" ] || { launch "$label" >/dev/null; sleep 6; }
+      fi
+      before="$(pid_now)"
+      mark="$(lines)"
+      remind "$label" "$action" "$payload" "${button:-}"
+      sleep 4
+      crashes "$label"
+      alive "$label" >/dev/null
+      logged_since "$mark" "$want" ||
+        fail "$label: the activity did not keep the plugin's fields (no '$want')"
+      if [ "$temp" = warm ] && [ -n "$before" ]; then
+        same_pid "$label" "$before"
+      fi
+    done
+  done
+  drew 'reminder buttons' 03d-reminder-buttons
+  ok "a reminder's tap and every button reached the activity cold and warm, fields kept"
+
+  mark="$(lines)"
+  sh_ am start -n "$activity" -a SELECT_FOREGROUND_NOTIFICATION \
+    --es payload forged --es actionId later >/dev/null
+  sleep 3
+  crashes 'forged reminder'
+  if logged_since "$mark" "$reminder_tag"; then
+    fail "forged reminder: an unknown payload's fields were kept"
+  fi
+  ok "a forged reminder intent kept nothing"
 fi
 
 # --- 4. relaunch: after a drain, and during one ------------------------------

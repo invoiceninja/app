@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
@@ -11,6 +12,8 @@ import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/tasks/tracking_reminders.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/widgets/document_capture.dart'
+    show openAppSettingsPage;
 import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
 import 'package:admin/ui/features/tasks/widgets/reminder_host.dart';
@@ -103,18 +106,65 @@ class TrackingRemindersSection extends StatefulWidget {
       _TrackingRemindersSectionState();
 }
 
+/// Where a refused notification permission is switched back on, for the
+/// platforms a URL reaches; Android goes through the timer notification's
+/// channel ([TimerNotificationBridge.openSettings]), the others ask nothing.
+@visibleForTesting
+Uri? notificationSettingsUrl(TargetPlatform platform) => switch (platform) {
+  TargetPlatform.iOS => Uri.parse('app-settings:'),
+  TargetPlatform.macOS => Uri.parse(
+    'x-apple.systempreferences:com.apple.preference.notifications',
+  ),
+  TargetPlatform.windows => Uri.parse('ms-settings:notifications'),
+  _ => null,
+};
+
 class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
   /// Null until known; false once notifications have been refused.
   bool? _permitted;
 
+  /// Back from the system settings: asks again whether they are allowed.
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _recheck);
     final services = context.read<Services>();
     if (ReminderPrefs.decode(services.trackingRemindersPref.value).anyOn) {
-      services.localNotifications.permitted().then((ok) {
-        if (mounted) setState(() => _permitted = ok);
-      });
+      _recheck();
+    }
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  void _recheck() {
+    if (_permitted == true) return;
+    context.read<Services>().localNotifications.permitted().then((ok) {
+      if (mounted) setState(() => _permitted = ok);
+    });
+  }
+
+  /// Refused, the system asks no more: its settings are where it is undone.
+  Future<void> _openSettings() async {
+    final services = context.read<Services>();
+    if (defaultTargetPlatform == TargetPlatform.android) {
+      // The notification page; else the app's own, one tap from it.
+      if (!await services.timerNotifications.openSettings()) {
+        await openAppSettingsPage();
+      }
+      return;
+    }
+    final url = notificationSettingsUrl(defaultTargetPlatform);
+    if (url == null) return;
+    try {
+      await launchUrl(url);
+    } catch (_) {
+      // Nowhere better to send them: the line says what is off.
     }
   }
 
@@ -190,18 +240,12 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
                 ),
                 title: context.tr('reminders_notifications_off'),
                 control: OutlinedButton(
-                  key: const Key('reminders_allow'),
+                  key: const Key('reminders_open_settings'),
                   style: OutlinedButton.styleFrom(
                     minimumSize: const Size(64, 40),
                   ),
-                  onPressed: () async {
-                    final ok = await context
-                        .read<Services>()
-                        .localNotifications
-                        .requestPermission();
-                    if (mounted) setState(() => _permitted = ok);
-                  },
-                  child: Text(context.tr('allow_notifications')),
+                  onPressed: _openSettings,
+                  child: Text(context.tr('open_settings')),
                 ),
               ),
             if (!LocalNotifications.schedulesWhileClosed)

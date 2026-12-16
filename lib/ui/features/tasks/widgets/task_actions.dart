@@ -5,6 +5,8 @@ import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/domain/tasks/task_merge.dart';
 import 'package:admin/domain/tasks/task_merger.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
@@ -1039,22 +1041,27 @@ class TaskActions {
         ? await loadPersonNames(services, companyId)
         : const <String, String>{};
     if (!context.mounted) return;
-    final lineItems = tasksToLineItems(
-      billable,
-      grouping: grouping,
-      personNames: personNames,
-      noProjectLabel: context.tr('no_project'),
-      unassignedLabel: context.tr('unassigned'),
-      unknownPersonLabel: context.tr('task_lines_unknown_person'),
-      projectsById: ctx.projectsById,
-      company: ctx.company,
-      formatter: ctx.formatter,
-      client: ctx.client,
-      group: ctx.group,
-      hourLabel: labels.hour,
-      hoursLabel: labels.hours,
-      projectFieldLabel: labels.project,
-    );
+    final noProject = context.tr('no_project');
+    final unassigned = context.tr('unassigned');
+    final unknownPerson = context.tr('task_lines_unknown_person');
+    List<LineItem> build(TaskLineGrouping g, Map<String, String> names) =>
+        tasksToLineItems(
+          billable,
+          grouping: g,
+          personNames: names,
+          noProjectLabel: noProject,
+          unassignedLabel: unassigned,
+          unknownPersonLabel: unknownPerson,
+          projectsById: ctx.projectsById,
+          company: ctx.company,
+          formatter: ctx.formatter,
+          client: ctx.client,
+          group: ctx.group,
+          hourLabel: labels.hour,
+          hoursLabel: labels.hours,
+          projectFieldLabel: labels.project,
+        );
+    final lineItems = build(grouping, personNames);
     if (lineItems.isEmpty) {
       Notify.info(context, context.tr('no_billable_tasks'));
       return;
@@ -1076,6 +1083,87 @@ class TaskActions {
         lineItems: lineItems,
       ),
     );
+    // The invoice says how its task lines were made, and Change makes them
+    // again another way, in the same unsaved invoice
+    // (docs/invoice-task-lines.md).
+    services.stageCreateEditorHook('/invoices', (editor, editorContext) {
+      if (editor is! InvoiceEditViewModel) return;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!editorContext.mounted || editor.isDisposed) return;
+        Notify.success(
+          editorContext,
+          editorContext.tr(taskLinesAddedKey(grouping)),
+          action: NotifyAction(
+            editorContext.tr('change'),
+            () => unawaited(
+              regroupInvoiceTaskLines(
+                editorContext,
+                editor: editor,
+                staged: lineItems,
+                current: grouping,
+                personNames: () => loadPersonNames(services, companyId),
+                build: build,
+                remember: (g) => TaskLinesPref.write(services, g),
+              ),
+            ),
+          ),
+        );
+      });
+    });
+  }
+
+  /// The toast after One-click Invoice task: how its lines were made.
+  @visibleForTesting
+  static String taskLinesAddedKey(TaskLineGrouping g) => switch (g) {
+    TaskLineGrouping.perTask => 'task_lines_added_per_task',
+    TaskLineGrouping.perDay => 'task_lines_added_per_day',
+    TaskLineGrouping.byProject => 'task_lines_added_by_project',
+    TaskLineGrouping.byPerson => 'task_lines_added_by_person',
+  };
+
+  /// The toast's Change: the Task lines sheet, then [staged] (the lines the
+  /// action added) made again the picked way, where they stand among the
+  /// invoice's lines. Lines edited since are left as they are: making them
+  /// again would bill the same time twice.
+  @visibleForTesting
+  static Future<void> regroupInvoiceTaskLines(
+    BuildContext context, {
+    required InvoiceEditViewModel editor,
+    required List<LineItem> staged,
+    required TaskLineGrouping current,
+    required Future<Map<String, String>> Function() personNames,
+    required List<LineItem> Function(TaskLineGrouping, Map<String, String>)
+    build,
+    required Future<void> Function(TaskLineGrouping) remember,
+  }) async {
+    final names = await personNames();
+    if (!context.mounted || editor.isDisposed) return;
+    final picked = await showTaskLinesSheet(
+      context,
+      grouping: current,
+      lineCountFor: (g) => build(g, names).length,
+    );
+    if (picked == null || picked == current) return;
+    if (!context.mounted || editor.isDisposed) return;
+    final lines = editor.lineItemsOf(editor.draft);
+    if (!staged.every(lines.contains)) {
+      Notify.info(context, context.tr('task_lines_edited_kept'));
+      return;
+    }
+    final before = lines.indexWhere(staged.contains);
+    final others = [
+      for (final l in lines)
+        if (!staged.contains(l)) l,
+    ];
+    final at = before < 0
+        ? others.length
+        : lines.take(before).where((l) => !staged.contains(l)).length;
+    editor.replaceLineItems([
+      ...others.take(at),
+      ...build(picked, names),
+      ...others.skip(at),
+    ]);
+    await remember(picked);
   }
 
   /// "Add to invoice": append [tasks] to one of the client's existing

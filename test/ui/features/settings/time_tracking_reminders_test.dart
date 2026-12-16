@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -68,6 +69,66 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Remind at'), findsOneWidget);
     expect(find.text('6 h'), findsOneWidget);
+  });
+
+  testWidgets('refused: Open settings goes to the notification '
+      'settings', (tester) async {
+    // The harness has no timer notification bridge, so the app's own page.
+    const channel = MethodChannel('invoice_ninja/app_settings');
+    final calls = <MethodCall>[];
+    final messenger = tester.binding.defaultBinaryMessenger;
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      calls.add(call);
+      return null;
+    });
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    final fixture = await buildFixture(
+      companies: [
+        FakeCompany(id: 'co1', name: 'Co', isAdmin: true, isOwner: true),
+      ],
+      online: true,
+      httpClient: MockClient((_) async => throw http.ClientException('x')),
+    );
+    addTearDown(fixture.dispose);
+    await fixture.services.devicePrefs.write(
+      DevicePrefKeys.trackingReminders,
+      const ReminderPrefs(startOn: true).encode(),
+    );
+    tester.view.physicalSize = const Size(1000, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const Scaffold(
+          body: SingleChildScrollView(
+            child: TrackingRemindersSection(ignoreGate: true),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Allow notifications'), findsNothing);
+    await tester.tap(find.byKey(const Key('reminders_open_settings')));
+    await tester.pumpAndSettle();
+    expect(calls.map((c) => c.method), ['openAppSettings']);
+  });
+
+  test('the settings a URL reaches', () {
+    expect(
+      notificationSettingsUrl(TargetPlatform.iOS),
+      Uri.parse('app-settings:'),
+    );
+    expect(
+      notificationSettingsUrl(TargetPlatform.windows),
+      Uri.parse('ms-settings:notifications'),
+    );
+    expect(
+      notificationSettingsUrl(TargetPlatform.macOS)?.scheme,
+      'x-apple.systempreferences',
+    );
+    expect(notificationSettingsUrl(TargetPlatform.linux), isNull);
+    expect(notificationSettingsUrl(TargetPlatform.android), isNull);
   });
 
   testWidgets(

@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:http/http.dart' as http;
@@ -1613,6 +1614,35 @@ class Services implements SidebarBadgeContext {
         : List.unmodifiable(laterReceipts);
     _seedGen[basePath] = (_seedGen[basePath] ?? 0) + 1;
     seedGenTick.value++;
+    // A hook belongs to the draft staged with it: a new stage drops it.
+    _stagedEditorHook = null;
+    _stagedEditorHookPath = null;
+  }
+
+  void Function(Object editor, BuildContext context)? _stagedEditorHook;
+  String? _stagedEditorHookPath;
+
+  /// Hands the create screen [stageCreateDraft]'s draft opens to [hook], once,
+  /// as it builds its view model: how the one who staged the draft reaches the
+  /// unsaved record afterwards (One-click Invoice task's Change,
+  /// docs/invoice-task-lines.md). Call right after the stage.
+  void stageCreateEditorHook(
+    String basePath,
+    void Function(Object editor, BuildContext context) hook,
+  ) {
+    _stagedEditorHook = hook;
+    _stagedEditorHookPath = basePath;
+  }
+
+  /// One-shot read of [stageCreateEditorHook]'s hook for [basePath].
+  void Function(Object editor, BuildContext context)? takeCreateEditorHook(
+    String basePath,
+  ) {
+    if (_stagedEditorHookPath != basePath) return null;
+    final hook = _stagedEditorHook;
+    _stagedEditorHook = null;
+    _stagedEditorHookPath = null;
+    return hook;
   }
 
   /// Monotonic stage counter for [basePath] — the `/new` route keys its

@@ -93,6 +93,7 @@ class InvoiceEditScreen extends StatelessWidget {
       sync: services.sync,
       connectivity: services.connectivity,
     );
+    if (seed != null) services.takeCreateEditorHook('/invoices')?.call(vm, ctx);
     // When the staged draft carries a projectId but no client (the embedded
     // Project → Invoices-tab "New", which only knows the project id),
     // resolve the project's client so its contacts seed — same as picking

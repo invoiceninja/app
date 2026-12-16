@@ -4,6 +4,7 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
 import android.provider.Settings
+import android.util.Log
 import androidx.activity.enableEdgeToEdge
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -256,6 +257,12 @@ class MainActivity : FlutterFragmentActivity() {
     // A reminder's tap or button keeps the few plain fields the notifications
     // plugin reads its response from (ReminderIntentExtras); nothing else.
     val reminder = ReminderIntentExtras.from(intent)
+    // Ids only, never text: what tools/check_android_launch.sh step 3d reads.
+    if (reminder.isNotEmpty()) {
+      Log.i(
+          "ReminderIntent",
+          "kept payload=${reminder["payload"]} actionId=${reminder["actionId"] ?: ""}")
+    }
     intent.replaceExtras(null as Bundle?)
     for ((key, value) in reminder) {
       when (value) {

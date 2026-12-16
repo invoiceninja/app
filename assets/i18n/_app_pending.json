@@ -4156,5 +4156,10 @@
   "hotkey_needs_two_modifiers": "With a letter or digit, use two of Ctrl, Alt, Shift and the Windows / Command key",
   "hotkey_taken_by_system": "Your computer uses these keys. Try another.",
   "hotkey_linux_help": "Your desktop doesn't let apps set shortcuts. Add one in your system's keyboard settings that runs:",
-  "hotkey_used_by_other": "The other shortcut uses these keys"
+  "hotkey_used_by_other": "The other shortcut uses these keys",
+  "task_lines_added_per_task": "Added as one line per task",
+  "task_lines_added_per_day": "Added as one line per day",
+  "task_lines_added_by_project": "Added grouped by project",
+  "task_lines_added_by_person": "Added grouped by person",
+  "task_lines_edited_kept": "These lines were edited, so they stay as they are"
 }

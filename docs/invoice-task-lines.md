@@ -42,3 +42,13 @@ Expenses have the same limit (`expense_id`), so expense grouping (Release 2) has
 - **Invoice task (new invoice) and the project actions:** these use the remembered choice without asking. A project's tasks are grouped within that project.
 
 Tests: `test/ui/features/billing_shared/task_line_grouping_test.dart`, `line_item_picker_task_lines_test.dart`.
+
+## One-click Invoice task says how its lines were made, and Change makes them again
+
+Invoice task (a task's actions, the list's bulk action) builds its lines with the remembered choice (`TaskLinesPref`) and opens an unsaved invoice; it asks nothing first (Confirm actions does not apply: nothing is saved). The new invoice's screen shows the toast "Added as one line per day" (`TaskActions.taskLinesAddedKey`) with **Change**, which opens the Task lines sheet (`showTaskLinesSheet`, the phone strip's) and makes the action's lines again the picked way, where they stood among the invoice's lines, and remembers the pick (`TaskActions.regroupInvoiceTaskLines`).
+
+- **How the toast reaches the unsaved invoice.** `Services.stageCreateEditorHook('/invoices', hook)`, staged right after the draft; the invoice create screen hands its view model and context to it once, as `buildVm` reads the staged draft (`takeCreateEditorHook`). A new stage drops an old hook.
+- **Lines edited since are left as they are** ("These lines were edited, so they stay as they are"): making them again would bill the same time twice. Lines the user added stay, in place.
+- **Not drawn:** the action's menu subtitle naming the choice: `EntityActionItem` has no subtitle, and the toast names it at the moment it matters.
+- Tests: `test/ui/features/tasks/invoice_task_lines_change_test.dart`.
+

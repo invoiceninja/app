@@ -19,9 +19,9 @@ Tasks Release 1. Mockups: `~/.claude/plans/tasks-expenses/tasks-r1-design/` (are
 
 The receivers, the plugin and the code all ship, so lifting it is the one constant. Before lifting:
 
-- an emulator step in `tools/check_android_launch.sh` that delivers each button the way the plugin does, cold and warm, and asserts the handler acted;
-- the MSIX toast activator for Windows;
-- Open settings in the refused-permission state.
+- an emulator step in `tools/check_android_launch.sh` that delivers each button the way the plugin does, cold and warm (step 3d, docs/android-launch-smoke.md: it proves the activity keeps the plugin's fields; Dart's handling is `reminder_host_test`'s; still to see once: a real notification's button on a device with a reminder on);
+- ~~the MSIX toast activator for Windows~~ (done, 5.1.47: `msix_config.toast_activator`, its CLSID the plugin's `guid`, held equal by `test/lint/msix_toast_activator_test.dart`; still to see once on a Store build);
+- ~~Open settings in the refused-permission state~~ (done, 5.1.47).
 
 ## Two reminders, both off by default
 
@@ -64,7 +64,7 @@ The receivers, the plugin and the code all ship, so lifting it is the one consta
 
 ## Permission is asked when a reminder is turned on, never at launch
 
-**Turning a reminder on starts the notifications (`startTrackingNotifications`), and if they aren't allowed yet, a dialog first says what will show; Continue raises the system's prompt.** Refused, the card shows "Notifications are off for Invoice Ninja" with Allow notifications. Nothing touches notifications for a user who never turns a reminder on. That is also what keeps App Review's "ask when needed, with a reason" rule.
+**Turning a reminder on starts the notifications (`startTrackingNotifications`), and if they aren't allowed yet, a dialog first says what will show; Continue raises the system's prompt.** Refused, the card shows "Notifications are off for Invoice Ninja" with **Open settings**: the system asks no more once refused, so the button goes where it is undone (Android: the app's notification page, else its app page; iOS `app-settings:`; macOS System Settings → Notifications; Windows `ms-settings:notifications`), and the card asks again when the app comes back to the front (`AppLifecycleListener.onResume`). Nothing touches notifications for a user who never turns a reminder on. That is also what keeps App Review's "ask when needed, with a reason" rule.
 
 ## Budget alerts in the background
 
