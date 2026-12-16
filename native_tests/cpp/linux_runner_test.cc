@@ -67,16 +67,16 @@ TEST(a_partial_or_garbled_request_is_refused) {
 // and an older request without one still reads as a plain "show".
 TEST(a_running_copy_request_carries_a_command) {
   const std::string with = ninja_show_request(":0", "tok", "toggle-timer");
-  CHECK(ninja_show_request_token(with.data(), with.size(), ":0") != nullptr);
-  CHECK(std::string(ninja_show_request_token(with.data(), with.size(), ":0")) ==
+  CHECK(ninja_show_request_token(with.data(), static_cast<long>(with.size()), ":0") != nullptr);
+  CHECK(std::string(ninja_show_request_token(with.data(), static_cast<long>(with.size()), ":0")) ==
         "tok");
-  CHECK(std::string(ninja_show_request_command(with.data(), with.size())) ==
+  CHECK(std::string(ninja_show_request_command(with.data(), static_cast<long>(with.size()))) ==
         "toggle-timer");
   const std::string without = ninja_show_request(":0", "tok");
-  CHECK(ninja_show_request_command(without.data(), without.size()) == nullptr);
+  CHECK(ninja_show_request_command(without.data(), static_cast<long>(without.size())) == nullptr);
   const std::string empty_token = ninja_show_request(":0", "", "log-time");
   CHECK(std::string(ninja_show_request_command(empty_token.data(),
-                                               empty_token.size())) ==
+                                               static_cast<long>(empty_token.size()))) ==
         "log-time");
 }
 
