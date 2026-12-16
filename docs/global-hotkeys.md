@@ -13,6 +13,16 @@ Companion to CLAUDE.md § Tasks layout view. Desktop-wide shortcuts that work wh
 - **Why not XGrabKey or the GlobalShortcuts portal (deferred).** Wayland is now the default session on GNOME and KDE, and XGrabKey does nothing there (it would only work under X11 or XWayland for keys sent to X clients). The XDG GlobalShortcuts portal needs a D-Bus session-handle flow (CreateSession, BindShortcuts, the Activated signal) whose availability and permissions differ between the Flatpak and Snap sandboxes and the desktops, and it can't be tested here. Both are for a later release.
 - **The sandboxes.** The socket is `$XDG_DATA_HOME/com.invoiceninja.admin/show.sock` (`g_get_user_data_dir`), which inside a Flatpak is the app's own `~/.var/app/com.invoiceninja.InvoiceNinja/data` and inside a Snap its revision's `$SNAP_USER_DATA`: both copies of one package see the same file, so a second `flatpak run` or `invoiceninja` reaches the first with no new permission and no manifest change. **Not tested inside a real Flatpak or Snap from here** (no Linux machine in this session); it was reasoned from where each sandbox puts `XDG_DATA_HOME` and is to be checked on a Linux box before 5.1.47's notes promise it. No Flathub packaging was changed.
 
+  **How to check it on a Linux machine** (each package, X11 and Wayland):
+  1. Start the app from its launcher and sign in.
+  2. In a terminal, run the card's command (`flatpak run com.invoiceninja.InvoiceNinja --toggle-timer`, or `invoiceninja --toggle-timer` for the Snap). It should return at once, without a second window; the timer of your last task starts, and the tray says "Started …" for five seconds.
+  3. Run it again: the timer stops ("Stopped … · 0:01").
+  4. Run `--log-time`: the window comes to the front with the timer panel's field focused.
+  5. Quit the app and run `--toggle-timer`: the app opens and nothing is started (expected).
+  6. Bind the command in the desktop's keyboard settings (GNOME: Settings → Keyboard → Custom Shortcuts) and press the keys: the same as step 2.
+
+  A failure at step 2 that opens a second window, or the store-lock screen, means the second launch did not find the first's socket: compare `ls "$XDG_DATA_HOME/com.invoiceninja.admin"` inside both (`flatpak enter`, or `snap run --shell invoiceninja`).
+
 ## What a press does
 
 - **Start or stop the timer** (default ⌃⌥⌘T on a Mac, Ctrl+Alt+Shift+T elsewhere): stops the user's newest running timer, or, with none running, starts their most recently worked task again (worked: a booking ahead is a plan, and starting it would claim it), through the same start and stop every other surface uses. Only the user's own tasks (`isOwnTimer`), synced, not invoiced, theirs to edit. Nothing changes behind the app lock: the window comes forward to unlock. What it did shows at the top of the menu bar's (or the tray's) menu for five seconds ("Stopped Homepage redesign · 1:12", `MenuBarTimer.showNotice`); no notification.
