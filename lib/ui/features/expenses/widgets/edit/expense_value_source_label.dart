@@ -7,6 +7,7 @@ import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
+import 'package:admin/utils/bidi.dart';
 
 /// "From bank", "From rule · *name*" or "From history · 7 of 9 Uber
 /// expenses" under an expense field, in the helper's place
@@ -49,18 +50,24 @@ class ExpenseValueSourceLabel extends StatelessWidget {
   }
 
   /// "From history · 7 of 9 Uber expenses" and its siblings; plain "From
-  /// history" when the name is unknown.
-  static String historyText(BuildContext context, HistoryEvidence? h) {
+  /// history" when the name is unknown. [name] dresses the vendor's or
+  /// client's name for where it is shown (the default: as it is).
+  static String historyText(
+    BuildContext context,
+    HistoryEvidence? h, {
+    String Function(String name)? name,
+  }) {
     if (h == null || h.name.isEmpty) return context.tr('from_history');
+    final shown = name?.call(h.name) ?? h.name;
     final counts = {
       'count': '${h.count}',
       'total': '${h.outOf}',
-      'name': h.name,
+      'name': shown,
     };
     return switch (h.kind) {
       HistoryEvidenceKind.mostUsed => context.tr('from_history_used', counts),
       HistoryEvidenceKind.lastUsed => context.tr('from_history_last_used', {
-        'name': h.name,
+        'name': shown,
       }),
       HistoryEvidenceKind.billed => context.tr('from_history_billed', counts),
       HistoryEvidenceKind.notBilled => context.tr(
@@ -70,38 +77,52 @@ class ExpenseValueSourceLabel extends StatelessWidget {
     };
   }
 
+  /// The label's words; [name] dresses a vendor, client or rule name.
+  String _text(BuildContext context, String Function(String name) name) =>
+      switch (value.source) {
+        ExpenseValueSource.receipt => context.tr('from_receipt'),
+        ExpenseValueSource.bank => context.tr('from_bank'),
+        ExpenseValueSource.rule =>
+          value.ruleDeleted
+              ? context.tr('from_deleted_rule')
+              : value.ruleName == null
+              ? context.tr('from_rule')
+              : context.tr('from_rule_named', {'name': name(value.ruleName!)}),
+        ExpenseValueSource.history => historyText(
+          context,
+          value.history,
+          name: name,
+        ),
+      };
+
   @override
   Widget build(BuildContext context) {
     final color = context.inTheme.ink3;
-    final (IconData icon, String text) = switch (value.source) {
-      ExpenseValueSource.receipt => (
-        Icons.document_scanner_outlined,
-        context.tr('from_receipt'),
-      ),
-      ExpenseValueSource.bank => (
-        Icons.account_balance_outlined,
-        context.tr('from_bank'),
-      ),
-      ExpenseValueSource.rule => (
-        Icons.rule,
-        value.ruleDeleted
-            ? context.tr('from_deleted_rule')
-            : value.ruleName == null
-            ? context.tr('from_rule')
-            : context.tr('from_rule_named', {'name': value.ruleName!}),
-      ),
-      ExpenseValueSource.history => (
-        Icons.history,
-        historyText(context, value.history),
-      ),
+    final icon = switch (value.source) {
+      ExpenseValueSource.receipt => Icons.document_scanner_outlined,
+      ExpenseValueSource.bank => Icons.account_balance_outlined,
+      ExpenseValueSource.rule => Icons.rule,
+      ExpenseValueSource.history => Icons.history,
     };
+    // A name is the user's own text, in any script: in a right-to-left
+    // sentence it is isolated so an English "Uber, Inc." keeps its order and
+    // leaves the Arabic or Hebrew around it in place
+    // (docs/right-to-left-layout.md). Display only: `tr()` output stays
+    // plain, and so does what the screen reader hears.
+    final plain = _text(context, (n) => n);
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final text = rtl ? _text(context, firstStrongIsolate) : plain;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 13, color: color),
         const SizedBox(width: 4),
         Flexible(
-          child: Text(text, style: TextStyle(color: color, fontSize: 12)),
+          child: Text(
+            text,
+            semanticsLabel: text == plain ? null : plain,
+            style: TextStyle(color: color, fontSize: 12),
+          ),
         ),
       ],
     );

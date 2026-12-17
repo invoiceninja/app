@@ -732,17 +732,123 @@ void main() {
         ],
       });
       final held = ExpenseRepository(db: db, api: api);
-      final first = held.expenseHistoryForVendor(companyId: co, vendorId: 'v1');
-      final other = held.expenseHistoryForVendor(companyId: co, vendorId: 'v2');
+      Future<List<Expense>?> fetched(String vendorId) => held
+          .fetchedExpenseHistoryForVendor(companyId: co, vendorId: vendorId);
+      final first = fetched('v1');
+      final other = fetched('v2');
       await pumpEventQueue();
-      final again = held.expenseHistoryForVendor(companyId: co, vendorId: 'v1');
+      final again = fetched('v1');
       await pumpEventQueue();
       api.release();
-      expect([for (final e in await again) e.categoryId], ['fuel']);
-      expect([for (final e in await first) e.categoryId], ['fuel']);
+      expect([for (final e in (await again)!) e.categoryId], ['fuel']);
+      expect([for (final e in (await first)!) e.categoryId], ['fuel']);
       expect(await other, isEmpty);
       // One fetch per vendor, however often it is picked.
       expect(api.calls.where((f) => f['vendor_id'] == 'v1'), hasLength(1));
+    });
+
+    test('the device answers at once, without asking the server, even when '
+        'it holds none of the vendor\'s expenses', () async {
+      final api = _HeldExpensesApi(const {});
+      final held = ExpenseRepository(db: db, api: api);
+      var answered = false;
+      unawaited(
+        held
+            .expenseHistoryForVendor(companyId: co, vendorId: 'v1')
+            .then((_) => answered = true),
+      );
+      await pumpEventQueue();
+      expect(answered, isTrue, reason: 'never waits on the network');
+      expect(api.calls, isEmpty);
+    });
+
+    test('a client\'s newest page is fetched once per session even when the '
+        'device holds some of their expenses, in the states the device '
+        'counts, and read again', () async {
+      ExpenseApi row(int i, {required bool billed}) => ExpenseApi(
+        id: 'e$i',
+        clientId: 'c1',
+        date: daysAgo(i),
+        shouldBeInvoiced: billed,
+        updatedAt: 1,
+      );
+      // The device holds the newest 3, all billed.
+      await repo.applyRefreshDelta(
+        companyId: co,
+        bundle: [for (var i = 1; i <= 3; i++) row(i, billed: true)],
+      );
+      final api = _HeldExpensesApi({
+        'c1': [for (var i = 1; i <= 40; i++) row(i, billed: i <= 3)],
+      })..release();
+      final held = ExpenseRepository(db: db, api: api);
+      expect(
+        await held.expenseHistoryForClient(companyId: co, clientId: 'c1'),
+        hasLength(3),
+      );
+      final fetched = await held.fetchedExpenseHistoryForClient(
+        companyId: co,
+        clientId: 'c1',
+      );
+      expect(fetched, hasLength(40));
+      expect(fetched!.where((e) => !e.shouldBeInvoiced), hasLength(37));
+      expect(api.calls, hasLength(1));
+      expect(api.calls.single['client_id'], 'c1');
+      // The device read counts archived expenses too; so does the fetch.
+      expect(api.calls.single['status'], 'active,archived');
+      await held.fetchedExpenseHistoryForClient(companyId: co, clientId: 'c1');
+      expect(api.calls, hasLength(1), reason: 'once per session');
+    });
+
+    test('a wipe forgets the fetches: signed out and back in, the same run '
+        'asks again', () async {
+      final api = _HeldExpensesApi(const {})..release();
+      final held = ExpenseRepository(db: db, api: api);
+      Future<void> fetch() =>
+          held.fetchedExpenseHistoryForVendor(companyId: co, vendorId: 'v1');
+      await fetch();
+      await fetch();
+      expect(api.calls, hasLength(1));
+      await db.wipe();
+      await fetch();
+      expect(api.calls, hasLength(2));
+    });
+
+    test('a vendor or client not yet on the server (tmp_) is read from the '
+        'device and never fetched', () async {
+      await repo.create(
+        companyId: co,
+        draft: Expense.fromApi(
+          ExpenseApi(
+            id: 'tmp_e1',
+            vendorId: 'tmp_v',
+            clientId: 'tmp_c',
+            categoryId: 'fuel',
+            date: daysAgo(2),
+          ),
+        ),
+      );
+      final api = _HeldExpensesApi(const {})..release();
+      final held = ExpenseRepository(db: db, api: api);
+      expect(
+        await held.expenseHistoryForClient(companyId: co, clientId: 'tmp_c'),
+        hasLength(1),
+      );
+      expect(await history('tmp_v'), ['fuel']);
+      expect(
+        await held.fetchedExpenseHistoryForClient(
+          companyId: co,
+          clientId: 'tmp_c',
+        ),
+        isNull,
+      );
+      expect(
+        await held.fetchedExpenseHistoryForVendor(
+          companyId: co,
+          vendorId: 'tmp_v',
+        ),
+        isNull,
+      );
+      expect(api.calls, isEmpty);
     });
 
     test('recent expenses for a vendor and a client: a year back from today, '
@@ -795,14 +901,23 @@ void main() {
         await repo.expenseHistoryForClient(companyId: co, clientId: 'c1'),
         isEmpty,
       );
+      // _FakeExpensesApi throws on list: offline, say.
+      expect(
+        await repo.fetchedExpenseHistoryForClient(
+          companyId: co,
+          clientId: 'c1',
+        ),
+        isNull,
+      );
     });
   });
 }
 
-/// Answers a vendor's page once [release] is called: a fetch still out.
+/// Answers a vendor's or client's page once [release] is called: a fetch
+/// still out.
 class _HeldExpensesApi implements ExpensesApi {
-  _HeldExpensesApi(this.byVendor);
-  final Map<String, List<ExpenseApi>> byVendor;
+  _HeldExpensesApi(this.byParent);
+  final Map<String, List<ExpenseApi>> byParent;
   final calls = <Map<String, String>>[];
   final _gate = Completer<void>();
   void release() => _gate.complete();
@@ -818,7 +933,9 @@ class _HeldExpensesApi implements ExpensesApi {
   }) async {
     calls.add(Map.of(filters));
     await _gate.future;
-    final rows = byVendor[filters['vendor_id']] ?? const <ExpenseApi>[];
+    final rows =
+        byParent[filters['vendor_id'] ?? filters['client_id']] ??
+        const <ExpenseApi>[];
     return (
       data: ExpenseListApi(data: rows),
       cursorUpdatedAt: rows.isNotEmpty ? rows.last.updatedAt : null,

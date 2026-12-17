@@ -354,58 +354,90 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
 
   /// The vendor's recent expenses ([recentExpensesForVendor]): what New
   /// Expense predicts its category from (`docs/expense-value-sources.md`).
-  /// Read from the device; when it holds none, after fetching the vendor's
-  /// newest page from the server, at most once per vendor per session.
+  /// Device only, so the form predicts at once;
+  /// [fetchedExpenseHistoryForVendor] is what asks the server.
   Future<List<Expense>> expenseHistoryForVendor({
     required String companyId,
     required String vendorId,
-  }) => _historyFor(
-    companyId: companyId,
-    filter: 'vendor_id',
-    id: vendorId,
-    read: () =>
-        recentExpensesForVendor(companyId: companyId, vendorId: vendorId),
-  );
+  }) => recentExpensesForVendor(companyId: companyId, vendorId: vendorId);
 
   /// [expenseHistoryForVendor] for a client: what New Expense predicts
   /// Should be invoiced from.
   Future<List<Expense>> expenseHistoryForClient({
     required String companyId,
     required String clientId,
-  }) => _historyFor(
+  }) => recentExpensesForClient(companyId: companyId, clientId: clientId);
+
+  /// The vendor's history read again after fetching their newest page from
+  /// the server, at most once per vendor per session, whatever the device
+  /// already holds: a large account's device may hold only a few of the
+  /// vendor's expenses. Null when nothing was fetched: a vendor not yet on
+  /// the server (`tmp_`), or a fetch that failed (offline, say), where the
+  /// device's answer stands.
+  Future<List<Expense>?> fetchedExpenseHistoryForVendor({
+    required String companyId,
+    required String vendorId,
+  }) => _fetchedHistoryFor(
+    companyId: companyId,
+    filter: 'vendor_id',
+    id: vendorId,
+    read: () =>
+        expenseHistoryForVendor(companyId: companyId, vendorId: vendorId),
+  );
+
+  /// [fetchedExpenseHistoryForVendor] for a client.
+  Future<List<Expense>?> fetchedExpenseHistoryForClient({
+    required String companyId,
+    required String clientId,
+  }) => _fetchedHistoryFor(
     companyId: companyId,
     filter: 'client_id',
     id: clientId,
     read: () =>
-        recentExpensesForClient(companyId: companyId, clientId: clientId),
+        expenseHistoryForClient(companyId: companyId, clientId: clientId),
   );
 
-  Future<List<Expense>> _historyFor({
+  Future<List<Expense>?> _fetchedHistoryFor({
     required String companyId,
     required String filter,
     required String id,
     required Future<List<Expense>> Function() read,
   }) async {
-    if (id.isEmpty || id.startsWith('tmp_')) return const [];
-    final local = await read();
-    if (local.isNotEmpty) return local;
+    if (id.isEmpty || id.startsWith('tmp_')) return null;
+    // A wipe (a sign-out, then a sign-in in the same run) took the rows the
+    // fetches vouch for: ask again.
+    if (_historyGeneration != db.dataGeneration) {
+      _historyGeneration = db.dataGeneration;
+      _historyFetches.clear();
+    }
     final key = '$companyId|$filter|$id';
     // A pick of the same vendor or client while its fetch is out waits for
-    // that fetch, rather than reading the still-empty device.
-    final fetch = _historyFetches[key] ??= _fetchHistoryPage(
-      key: key,
-      companyId: companyId,
-      filter: filter,
-      id: id,
-    );
-    if (!await fetch) return local;
+    // that fetch.
+    var fetch = _historyFetches[key];
+    if (fetch == null) {
+      final started = fetch = _fetchHistoryPage(
+        companyId: companyId,
+        filter: filter,
+        id: id,
+      );
+      _historyFetches[key] = started;
+      // A failed fetch is forgotten, so the next pick asks again; only this
+      // very one, never a later generation's.
+      unawaited(
+        started.then((ok) {
+          if (!ok && identical(_historyFetches[key], started)) {
+            _historyFetches.remove(key);
+          }
+        }),
+      );
+    }
+    if (!await fetch) return null;
     return read();
   }
 
-  /// Fetch the newest page of a vendor's or client's expenses; false when it
-  /// failed (offline, say), which forgets it so the next pick asks again.
+  /// Fetch the newest page of a vendor's or client's expenses, in the states
+  /// the device's history counts (active and archived); false when it failed.
   Future<bool> _fetchHistoryPage({
-    required String key,
     required String companyId,
     required String filter,
     required String id,
@@ -414,6 +446,7 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       await ensurePageLoaded(
         companyId: companyId,
         page: 1,
+        states: const {EntityState.active, EntityState.archived},
         extraFilters: {
           filter: {id},
           'sort': {'date|desc'},
@@ -421,15 +454,15 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       );
       return true;
     } catch (_) {
-      // The removed entry is this very fetch: nothing to wait for.
-      _historyFetches.remove(key)?.ignore();
       return false;
     }
   }
 
   /// `companyId|filter|id` → its fetch, in flight or done: at most one per
-  /// vendor or client per session.
+  /// vendor or client per session, for the data generation
+  /// [_historyGeneration] (`AppDatabase.dataGeneration`).
   final Map<String, Future<bool>> _historyFetches = {};
+  int? _historyGeneration;
 
   /// The category of the vendor's newest expense that has one still in use,
   /// over all time (null for none). Device only: what New Expense falls back
@@ -448,7 +481,7 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
   /// The vendor's expenses in the history window ending [today] (default:
   /// today), newest first, at most [limit]; not deleted. What
   /// `predictExpenseCategory` reads (`lib/domain/expenses/expense_defaults.dart`).
-  /// Device only: [expenseHistoryForVendor] is what fetches a vendor's page.
+  /// Device only: [fetchedExpenseHistoryForVendor] is what fetches a vendor's page.
   Future<List<Expense>> recentExpensesForVendor({
     required String companyId,
     required String vendorId,

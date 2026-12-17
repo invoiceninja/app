@@ -112,6 +112,16 @@ class ExpenseEditScreen extends StatelessWidget {
                   companyId: companyId,
                   clientId: clientId,
                 ),
+            fetchedVendorExpenses: (vendorId) =>
+                services.expenses.fetchedExpenseHistoryForVendor(
+                  companyId: companyId,
+                  vendorId: vendorId,
+                ),
+            fetchedClientExpenses: (clientId) =>
+                services.expenses.fetchedExpenseHistoryForClient(
+                  companyId: companyId,
+                  clientId: clientId,
+                ),
             lastVendorCategory: (vendorId) =>
                 services.expenses.lastCategoryForVendor(
                   companyId: companyId,

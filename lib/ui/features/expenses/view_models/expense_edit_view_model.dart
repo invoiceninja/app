@@ -1651,7 +1651,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// Fills a new expense's category from the vendor's history
   /// (`predictExpenseCategory`: the most used, else the last, else a bank
   /// rule matching the vendor's name). Only a blank category, or one
-  /// predicted here before: never the user's own.
+  /// predicted here before: never the user's own. Predicts from the device
+  /// at once, then again once the vendor's newest page is fetched, changing
+  /// the field only while it still holds the device's answer.
   Future<void> _followVendorCategory() async {
     final lookup = _history;
     if (lookup == null || !isCreate) return;
@@ -1663,41 +1665,83 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         draft.vendorId == vendorId &&
         (draft.categoryId.isEmpty || draft.categoryId == _vendorCategoryId);
     if (!mayFill()) return;
-    CategoryPrediction? found;
-    var name = '';
-    if (vendorId.isNotEmpty) {
-      try {
-        final usable = await lookup.usableCategoryIds?.call();
-        name = (await lookup.vendorName?.call(vendorId) ?? '').trim();
-        final history = await lookup.vendorExpenses(vendorId);
-        CategoryPrediction? predict({
-          String last = '',
-          List<TransactionRule> rules = const [],
-        }) => predictExpenseCategory(
-          vendorExpenses: history,
-          isUsableCategory: usable?.contains,
-          vendorId: vendorId,
-          vendorName: name,
-          lastCategoryId: last,
-          rules: rules,
-        );
-        // The vendor's last category over all time, then the rules, are
-        // read only when the past year holds no usable category.
-        found = predict();
-        if (found == null) {
-          final last = await lookup.lastVendorCategory?.call(vendorId) ?? '';
-          found = predict(last: last);
-          final rules = lookup.rules;
-          if (found == null && rules != null) {
-            found = predict(last: last, rules: await rules());
-          }
-        }
-      } catch (_) {
-        // A convenience: a lookup that fails fills nothing in.
-        found = null;
-      }
+    if (vendorId.isEmpty) {
+      _applyVendorCategory(vendorId, null, '');
+      return;
     }
+    final first = await _predictVendorCategory(
+      lookup,
+      vendorId,
+      lookup.vendorExpenses,
+    );
     if (!mayFill()) return;
+    _applyVendorCategory(vendorId, first.found, first.name);
+    final fetched = lookup.fetchedVendorExpenses;
+    if (fetched == null) return;
+    final held = draft.categoryId;
+    bool stillHeld() => mayFill() && draft.categoryId == held;
+    List<Expense>? fresh;
+    try {
+      fresh = await fetched(vendorId);
+    } catch (_) {
+      fresh = null;
+    }
+    if (fresh == null || !stillHeld()) return;
+    final history = fresh;
+    final second = await _predictVendorCategory(
+      lookup,
+      vendorId,
+      (_) async => history,
+    );
+    if (!stillHeld()) return;
+    _applyVendorCategory(vendorId, second.found, second.name);
+  }
+
+  /// [_followVendorCategory]'s prediction from [history]; null when a lookup
+  /// fails (a convenience: it fills nothing in).
+  Future<({CategoryPrediction? found, String name})> _predictVendorCategory(
+    ExpenseHistoryLookup lookup,
+    String vendorId,
+    Future<List<Expense>> Function(String vendorId) history,
+  ) async {
+    var name = '';
+    try {
+      final usable = await lookup.usableCategoryIds?.call();
+      name = (await lookup.vendorName?.call(vendorId) ?? '').trim();
+      final expenses = await history(vendorId);
+      CategoryPrediction? predict({
+        String last = '',
+        List<TransactionRule> rules = const [],
+      }) => predictExpenseCategory(
+        vendorExpenses: expenses,
+        isUsableCategory: usable?.contains,
+        vendorId: vendorId,
+        vendorName: name,
+        lastCategoryId: last,
+        rules: rules,
+      );
+      // The vendor's last category over all time, then the rules, are
+      // read only when the past year holds no usable category.
+      var found = predict();
+      if (found == null) {
+        final last = await lookup.lastVendorCategory?.call(vendorId) ?? '';
+        found = predict(last: last);
+        final rules = lookup.rules;
+        if (found == null && rules != null) {
+          found = predict(last: last, rules: await rules());
+        }
+      }
+      return (found: found, name: name);
+    } catch (_) {
+      return (found: null, name: name);
+    }
+  }
+
+  void _applyVendorCategory(
+    String vendorId,
+    CategoryPrediction? found,
+    String name,
+  ) {
     final id = found?.categoryId ?? '';
     final before = (
       _vendorCategoryId,
@@ -1758,7 +1802,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   /// Sets a new expense's Should be invoiced from the client's history
   /// (`predictBillable`: at least 3 expenses, 3 in 4 agreeing), never over
   /// the user's own choice. A client with no clear history puts back what
-  /// the switch held before history set it.
+  /// the switch held before history set it. Predicts from the device at
+  /// once, then again once the client's newest page is fetched, moving the
+  /// switch only while it still holds the device's answer.
   Future<void> _followClientBillable() async {
     final lookup = _history;
     if (lookup == null || !_billableMayFollow) return;
@@ -1769,19 +1815,58 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
         request == _billableRequest &&
         draft.clientId == clientId &&
         _billableMayFollow;
-    BillablePrediction? found;
-    var name = '';
-    if (clientId.isNotEmpty) {
-      try {
-        found = predictBillable(await lookup.clientExpenses(clientId));
-        if (found != null) {
-          name = (await lookup.clientName?.call(clientId) ?? '').trim();
-        }
-      } catch (_) {
-        found = null;
-      }
+    if (clientId.isEmpty) {
+      if (mayFill()) _applyClientBillable(clientId, null, '');
+      return;
     }
+    final first = await _predictClientBillable(
+      lookup,
+      clientId,
+      lookup.clientExpenses,
+    );
     if (!mayFill()) return;
+    _applyClientBillable(clientId, first.found, first.name);
+    final fetched = lookup.fetchedClientExpenses;
+    if (fetched == null) return;
+    final held = draft.shouldBeInvoiced;
+    bool stillHeld() => mayFill() && draft.shouldBeInvoiced == held;
+    List<Expense>? fresh;
+    try {
+      fresh = await fetched(clientId);
+    } catch (_) {
+      fresh = null;
+    }
+    if (fresh == null || !stillHeld()) return;
+    final history = fresh;
+    final second = await _predictClientBillable(
+      lookup,
+      clientId,
+      (_) async => history,
+    );
+    if (!stillHeld()) return;
+    _applyClientBillable(clientId, second.found, second.name);
+  }
+
+  Future<({BillablePrediction? found, String name})> _predictClientBillable(
+    ExpenseHistoryLookup lookup,
+    String clientId,
+    Future<List<Expense>> Function(String clientId) history,
+  ) async {
+    try {
+      final found = predictBillable(await history(clientId));
+      if (found == null) return (found: null, name: '');
+      final name = (await lookup.clientName?.call(clientId) ?? '').trim();
+      return (found: found, name: name);
+    } catch (_) {
+      return (found: null, name: '');
+    }
+  }
+
+  void _applyClientBillable(
+    String clientId,
+    BillablePrediction? found,
+    String name,
+  ) {
     if (found == null) {
       if (_billablePrediction == null) return;
       _billablePrediction = null;
@@ -2042,12 +2127,14 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
 /// What New Expense's smarter defaults read (`docs/expense-value-sources.md`):
 /// the vendor's and client's recent expenses, the bank rules, the categories
 /// that can still be picked and the names the labels say. All from the
-/// device, bar the one fetch of a vendor's or client's newest page the
-/// repository makes when it holds none of their expenses.
+/// device, bar the one fetch per session of a vendor's or client's newest
+/// page, whose answer replaces the device's while the field still holds it.
 class ExpenseHistoryLookup {
   const ExpenseHistoryLookup({
     required this.vendorExpenses,
     required this.clientExpenses,
+    this.fetchedVendorExpenses,
+    this.fetchedClientExpenses,
     this.lastVendorCategory,
     this.rules,
     this.usableCategoryIds,
@@ -2061,6 +2148,14 @@ class ExpenseHistoryLookup {
 
   /// The client's (`ExpenseRepository.expenseHistoryForClient`).
   final Future<List<Expense>> Function(String clientId) clientExpenses;
+
+  /// The vendor's recent expenses read again after the server's newest page
+  /// of them landed (`ExpenseRepository.fetchedExpenseHistoryForVendor`);
+  /// null when nothing was fetched, which leaves the device's answer.
+  final Future<List<Expense>?> Function(String vendorId)? fetchedVendorExpenses;
+
+  /// The client's (`ExpenseRepository.fetchedExpenseHistoryForClient`).
+  final Future<List<Expense>?> Function(String clientId)? fetchedClientExpenses;
 
   /// The category of the vendor's newest expense that has one still in use,
   /// over all time (`ExpenseRepository.lastCategoryForVendor`): asked only

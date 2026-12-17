@@ -121,10 +121,15 @@ void main() {
   group('smarter defaults: the vendor\'s history fills in the category', () {
     late Map<String, Completer<List<Expense>>> vendors;
     late Map<String, Completer<List<Expense>>> clients;
+    // The server's newest page, read again (null: nothing fetched).
+    late Map<String, Completer<List<Expense>?>> fetchedVendors;
+    late Map<String, Completer<List<Expense>?>> fetchedClients;
     var seq = 0;
     setUp(() {
       vendors = {};
       clients = {};
+      fetchedVendors = {};
+      fetchedClients = {};
     });
 
     /// Newest first, as the repository reads them.
@@ -144,6 +149,10 @@ void main() {
               (vendors[id] ??= Completer<List<Expense>>()).future,
           clientExpenses: (id) =>
               (clients[id] ??= Completer<List<Expense>>()).future,
+          fetchedVendorExpenses: (id) =>
+              (fetchedVendors[id] ??= Completer<List<Expense>?>()).future,
+          fetchedClientExpenses: (id) =>
+              (fetchedClients[id] ??= Completer<List<Expense>?>()).future,
           lastVendorCategory: (id) async => {'v9': 'gifts'}[id],
           rules: () async => rules,
           vendorName: (id) async => {'v1': 'Uber', 'v2': 'Lyft'}[id] ?? '',
@@ -369,6 +378,52 @@ void main() {
       expect(clone.draft.categoryId, 'rent');
     });
 
+    Future<void> fetchedVendor(String id, List<Expense>? expenses) async {
+      (fetchedVendors[id] ??= Completer<List<Expense>?>()).complete(expenses);
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    test('the device\'s answer shows at once; the server\'s page then '
+        'replaces it while the category is still the predicted one', () async {
+      final vm = vendorVm()..setVendorId('v1');
+      await answer('v1', history(['travel', 'travel']));
+      // Before the fetch lands.
+      expect(fetchedVendors['v1']?.isCompleted, isFalse);
+      expect(vm.draft.categoryId, 'travel');
+      expect(vm.valueSources[ExpenseSourcedField.category]?.history?.count, 2);
+      await fetchedVendor('v1', [
+        ...history(['travel', 'travel']),
+        ...history(['food', 'food', 'food', 'food', 'food']),
+      ]);
+      expect(vm.draft.categoryId, 'food');
+      expect(
+        vm.valueSources[ExpenseSourcedField.category]?.history,
+        const HistoryEvidence(
+          kind: HistoryEvidenceKind.mostUsed,
+          name: 'Uber',
+          count: 5,
+          outOf: 7,
+        ),
+      );
+    });
+
+    test('a category picked before the server\'s page lands is kept; a '
+        'failed fetch leaves the device\'s answer', () async {
+      final picked = vendorVm()..setVendorId('v1');
+      await answer('v1', history(['travel', 'travel']));
+      picked.setCategoryId('rent');
+      await fetchedVendor('v1', history(['food', 'food', 'food']));
+      expect(picked.draft.categoryId, 'rent');
+
+      vendors.clear();
+      fetchedVendors.clear();
+      final offline = vendorVm()..setVendorId('v1');
+      await answer('v1', history(['travel', 'travel']));
+      await fetchedVendor('v1', null);
+      expect(offline.draft.categoryId, 'travel');
+      expect(offline.categoryPrediction?.kind, CategoryPredictionKind.mostUsed);
+    });
+
     group('Should be invoiced from the client\'s history', () {
       List<Expense> billed(int yes, int no, {String clientId = 'c1'}) => [
         for (var i = 0; i < yes + no; i++)
@@ -383,6 +438,66 @@ void main() {
         (clients[id] ??= Completer<List<Expense>>()).complete(expenses);
         await Future<void>.delayed(Duration.zero);
       }
+
+      Future<void> fetchedClient(String id, List<Expense>? expenses) async {
+        (fetchedClients[id] ??= Completer<List<Expense>?>()).complete(expenses);
+        await Future<void>.delayed(Duration.zero);
+      }
+
+      test('the device\'s newest 3 say billed, the server\'s 40 say not: '
+          'the switch and its label follow the server', () async {
+        final vm = vendorVm()..setClientId('c1');
+        final device = billed(3, 0);
+        await clientAnswers('c1', device);
+        // The device's answer, before the fetch lands.
+        expect(fetchedClients['c1']?.isCompleted, isFalse);
+        expect(vm.draft.shouldBeInvoiced, isTrue);
+        expect(
+          vm.valueSources[ExpenseSourcedField.shouldBeInvoiced]?.history,
+          const HistoryEvidence(
+            kind: HistoryEvidenceKind.billed,
+            name: 'Acme',
+            count: 3,
+            outOf: 3,
+          ),
+        );
+        await fetchedClient('c1', [...device, ...billed(0, 37)]);
+        expect(vm.draft.shouldBeInvoiced, isFalse);
+        expect(
+          vm.valueSources[ExpenseSourcedField.shouldBeInvoiced]?.history,
+          const HistoryEvidence(
+            kind: HistoryEvidenceKind.notBilled,
+            name: 'Acme',
+            count: 37,
+            outOf: 40,
+          ),
+        );
+      });
+
+      test('a server page with no clear majority clears the device\'s '
+          'prediction', () async {
+        final vm = vendorVm()..setClientId('c1');
+        final device = billed(3, 0);
+        await clientAnswers('c1', device);
+        expect(vm.draft.shouldBeInvoiced, isTrue);
+        await fetchedClient('c1', [...device, ...billed(2, 5)]);
+        expect(vm.draft.shouldBeInvoiced, isFalse);
+        expect(vm.billablePrediction, isNull);
+        expect(vm.valueSources[ExpenseSourcedField.shouldBeInvoiced], isNull);
+      });
+
+      test('a switch the user flipped before the server\'s page lands stays '
+          'theirs', () async {
+        final vm = vendorVm()..setClientId('c1');
+        final device = billed(3, 0);
+        await clientAnswers('c1', device);
+        expect(vm.draft.shouldBeInvoiced, isTrue);
+        vm
+          ..setShouldBeInvoiced(false)
+          ..setShouldBeInvoiced(true);
+        await fetchedClient('c1', [...device, ...billed(0, 37)]);
+        expect(vm.draft.shouldBeInvoiced, isTrue);
+      });
 
       test('3 in 4 agreeing turn it on, labelled with the evidence', () async {
         final vm = vendorVm()..setClientId('c1');

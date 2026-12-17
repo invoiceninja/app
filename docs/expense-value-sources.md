@@ -103,6 +103,11 @@ expenses dated in the past 365 days, newest first, at most 50
 An archived or deleted category is passed over (`usableCategoryIds`). With the vendor's name
 unknown, the label is plain "From history".
 
+In a right-to-left language the vendor's, client's or rule's name in a label is wrapped in a
+first-strong isolate (`firstStrongIsolate`), added by `ExpenseValueSourceLabel` only when it draws
+the line, so an English "Uber, Inc." keeps its order inside the Arabic or Hebrew sentence; `tr()`
+output and the screen reader's label stay plain.
+
 ## Should be invoiced follows the client's history when 3 in 4 agree
 
 Picking a client on New Expense (`_followClientBillable`) reads the client's recent expenses
@@ -137,18 +142,29 @@ default once a prediction holds, and records it as the value to go back to).
 The history read is async (and may fetch). Each vendor change, category pick, client change and
 switch flip bumps `_vendorCategoryRequest` / `_billableRequest`; an answer lands only if its
 request is still the newest, the vendor or client is still the one it was asked about, and the
-field is still the form's to fill. A label also needs the draft's vendor / client to be the one
+field is still the form's to fill; the fetched second answer also needs the field to hold what
+the first left there. A label also needs the draft's vendor / client to be the one
 its evidence is about, so the previous vendor's "7 of 9" is gone the moment another is picked.
 
-## The history is the device's, with one fetch for a vendor or client it knows nothing of
+## The device answers at once, then one fetch per vendor or client corrects it
 
 `expenseHistoryForVendor` / `expenseHistoryForClient` read Drift (`recentForVendor` /
-`recentForClient`, on the company + vendor / client + date indexes). When the device holds none of
-their recent expenses, the repository fetches their newest page (`vendor_id` / `client_id`,
-`date|desc`) once per session and reads again; a failed fetch is quiet and asked again next
-time. The fetch is shared while it is out (`_historyFetches`, a future per vendor or client), so
-picking A, then B, then A again waits for A's fetch instead of reading the still-empty device. On a large account the device may hold only part of a client's expenses, so the billable
-threshold is met less often than on the server: conservative, never wrong-footed.
+`recentForClient`, on the company + vendor / client + date indexes, active and archived), and the
+form predicts from that at once, the all-time last category and the rules included: it never
+waits on the network. On a large account the device may hold only the newest few of a client's
+40 expenses, and three billed ones there read "3 of 3 … billed" when the server's majority is not
+billed, so a device answer can be confidently wrong. So `fetchedExpenseHistoryForVendor` /
+`fetchedExpenseHistoryForClient` then fetch their newest page (`vendor_id` / `client_id`,
+`date|desc`, `status=active,archived`: the states the device read counts) once per session,
+whatever the device holds, and read again; the view model predicts again from that and moves the
+field and its label only while the field still holds the device's answer (the request counter,
+the same vendor or client, `isCreate`, the user's switch untouched, the value unchanged). A
+`tmp_` vendor or client is read from the device but never fetched. A failed fetch (offline) is
+quiet, leaves the device's answer standing and is asked again on the next pick. The fetch is
+shared while it is out (`_historyFetches`, a future per vendor or client), so picking A, then B,
+then A again waits for A's fetch; the memo is keyed by `AppDatabase.dataGeneration`, so after a
+wipe (a sign-out, then a sign-in in the same run) it fetches again. The page holds at most 50
+expenses, so on a vendor with more the answer is the newest 50's, as the device's own read is.
 
 ## What the labels cannot know
 
