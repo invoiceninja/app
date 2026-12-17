@@ -332,7 +332,6 @@ class _ConnectedState extends State<_Connected> {
   // Sync settings draft.
   final Map<String, String> _dir = {};
   String? _incomeAccountId;
-  bool _automaticTaxes = false;
   final _taxable = TextEditingController();
   final _exempt = TextEditingController();
   bool _settingsDirty = false;
@@ -377,7 +376,6 @@ class _ConnectedState extends State<_Connected> {
     }
     final acct = s['qb_income_account_id'];
     _incomeAccountId = (acct is String && acct.isNotEmpty) ? acct : null;
-    _automaticTaxes = s['automatic_taxes'] == true;
     // Only reassign when the server value actually differs — a blind
     // `controller.text =` on every Drift tick resets the cursor/selection
     // to offset 0 mid-edit (before the user's first keystroke flips
@@ -481,7 +479,10 @@ class _ConnectedState extends State<_Connected> {
     } else {
       settings['qb_income_account_id'] = _incomeAccountId;
     }
-    settings['automatic_taxes'] = _automaticTaxes;
+    // `automatic_taxes` is not the user's to set: the server copies it from
+    // QuickBooks' own Automated Sales Tax preference on every connect and
+    // import (`QuickbooksService::companySync`), and React shows it
+    // read-only. The deep copy above sends the server's value back as is.
     settings['default_taxable_code'] = _taxable.text.trim();
     settings['default_exempt_code'] = _exempt.text.trim();
     merged['settings'] = settings;
@@ -767,17 +768,18 @@ class _ConnectedState extends State<_Connected> {
                 },
               ),
             SizedBox(height: InSpacing.md(context)),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              dense: true,
-              value: _automaticTaxes,
-              onChanged: _saving
-                  ? null
-                  : (v) => setState(() {
-                      _automaticTaxes = v;
-                      _settingsDirty = true;
-                    }),
-              title: Text(context.tr('automatic_taxes')),
+            // Read-only, as in React: mirrored from QuickBooks' Automated
+            // Sales Tax. Turned on here while QuickBooks computes no tax,
+            // every pushed invoice came back with its taxes cleared.
+            _InfoRow(
+              label: context.tr('automatic_taxes'),
+              value: context.tr(
+                _settings['automatic_taxes'] == true ? 'yes' : 'no',
+              ),
+            ),
+            Text(
+              context.tr('automatic_taxes_help'),
+              style: TextStyle(color: tokens.ink3, fontSize: 12),
             ),
             const SizedBox(height: 8),
             LabeledField(
