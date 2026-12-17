@@ -42,8 +42,9 @@ self-hosted provider.
   `nordigen_enabled` (on `v5-develop` since v5.8.10, January 2024) and `enablebanking_enabled`.
 - **`nordigen_enabled` is nullable on purpose.** A server older than v5.8.10 omits it, and reading
   that as false would take Connect away from servers where GoCardless works today. Null means
-  "unknown, offer it as before". `enablebanking_enabled` absent is false: no server without the PR
-  can serve Enable Banking.
+  "unknown, offer it as before". `enablebanking_enabled` is nullable too, but absent is never
+  offered: no server without the PR can serve Enable Banking. Null says the server has never heard
+  of it, which the explanation below uses.
 
 Both flags ride the account envelope into `AuthSession` like `has_iap_plan`: the freezed field, the
 `features_json` blob it persists in, and `_accountFromRow`, which reads them with a type check, never
@@ -62,7 +63,10 @@ ever synced. React's Bank Accounts screen checks `enterprisePlan()`. The banner 
   picks by), and an open-in-new mark because the choice leaves for the browser. With GoCardless and
   Enable Banking both offered, a last line suggests trying the other for a bank the first doesn't list.
 - **None** (self-hosted with neither key) opens an explanation — "No bank account provider is
-  configured", with the server's own two help lines — instead of a connect page that can only fail.
+  configured", with the server's own help lines — instead of a connect page that can only fail. The
+  Enable Banking line shows only where the server sends `enablebanking_enabled` at all: 5.14.1 and
+  `v5-develop` don't, and no key added to them can make it work, so a self-hoster was sent looking
+  for one (`showBankProviderNotConfiguredDialog`).
   A self-hosted user is usually the admin who can add the credentials. The per-row Connect chip
   hides in that state (its rule: hidden, not disabled); the ⋮ item stays, since it is where the
   explanation lives.

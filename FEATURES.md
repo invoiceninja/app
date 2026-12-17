@@ -1003,7 +1003,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | Last Name | ✅ | ✅ | ✅ | ✅ | |
 | Email | ✅ | ✅ | ✅ | ✅ | |
 | Phone | ✅ | ✅ | ✅ | ✅ | |
-| Document Language | ✅ | ✅ | ✅ | ✅ | |
+| Language (the user's own: without an App Language override the app shows it ahead of the company's, as Web does; labelled Document language until 2026-12) | ✅ | ✅ | ✅ | ✅ | |
 | Signature (image / text) | ✅ | ✅ | ✅ | ✅ | |
 | Sign Out (action) | ✅ | ✅ | ✅ | ✅ | |
 
@@ -1657,7 +1657,7 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Feature | React | Flutter v1 | Flutter v2 | AI review | Live E2E |
 |---|---|---|---|---|---|
 | Send From Gmail | ✅ | ✅ | ✅ | ✅ | |
-| Microsoft / Outlook OAuth | ✅ | ✅ | ✅ | ✅ | |
+| Microsoft / Outlook OAuth | ✅ | ✅ | ✅ | ✅ | Hosted only, as in React (a self-hosted company already on it still sees it, to move off it) |
 | Postmark API key | ✅ | ✅ | ✅ | ✅ | |
 | Mailgun API key + domain | ✅ | ✅ | ✅ | ✅ | |
 | SMTP server configuration | ✅ | ✅ | ✅ | ✅ | |
@@ -1698,7 +1698,7 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Endless reminder | ✅ | ✅ | ✅ | ✅ | |
 | Quote reminder 1 | ✅ | ✅ | ✅ | ✅ | |
 | Send Reminders (master toggle) | ✅ | ✅ | ✅ | ✅ | |
-| Late Fees (auto-apply on reminder) | ✅ | ✅ | ✅ | ✅ | |
+| Late Fees (auto-apply on reminder) | ✅ | ✅ | ✅ | ✅ | Invoice reminders only: v2 leaves them off the First Quote Reminder, whose fee no server code reads (React shows it) |
 | Live HTML preview (mobile WebView) | ✅ | ✅ | ✅ | ✅ | |
 | Markdown-rendered preview fallback (desktop) | — | ✅ | ✅ | ✅ | |
 | Recurring invoice reminder customization | ✅ | ✅ | ✅ | ✅ | |
