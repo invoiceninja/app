@@ -38,8 +38,8 @@ const kTaskSettingsSearchKeys = <String>[
   'show_task_item_description',
   'show_task_billable',
   'configure_statuses',
+  'rounding',
   'round_tasks',
-  'direction',
   'task_round_to_nearest',
   'round_to_seconds',
   'show_tasks_table',
@@ -422,9 +422,12 @@ class _RoundingSectionState extends State<_RoundingSection> {
         // the granularity dropdown, which only renders when rounding is on), so
         // a client can opt into overriding rounding even when the inherited
         // value is "off". Renders unwrapped (no checkbox) at company scope.
+        // Labelled "Rounding", not `round_tasks`: that key reads "Task
+        // Rounding Direction", which is the next field's (React labels its
+        // up / down toggle with it).
         OverridableField.bind(
           apiKey: 'task_round_to_nearest',
-          label: context.tr('round_tasks'),
+          label: context.tr('rounding'),
           // Seed with the inherited seconds; coalesce null → 1 (the "disabled"
           // sentinel) so the override registers even when nothing was set
           // upstream — a null numeric seed parses back to null and wouldn't
@@ -432,15 +435,12 @@ class _RoundingSectionState extends State<_RoundingSection> {
           cascadedValueOnEnable: () =>
               (host.settings.taskRoundToNearest?.toInt() ?? 1).toString(),
           child: LabeledField(
-            label: context.tr('round_tasks'),
+            label: context.tr('rounding'),
             child: DropdownButtonFormField<bool>(
               key: ValueKey('round-enable-$enabled'),
               isExpanded: true,
               initialValue: enabled,
-              decoration: InputDecoration(
-                labelText: context.tr('round_tasks'),
-                helperText: context.tr('round_tasks_help'),
-              ),
+              decoration: InputDecoration(labelText: context.tr('rounding')),
               items: [
                 DropdownMenuItem(
                   value: true,
@@ -469,7 +469,8 @@ class _RoundingSectionState extends State<_RoundingSection> {
         ),
         if (enabled) ...[
           OverridableDropdownField<bool>(
-            label: context.tr('direction'),
+            label: context.tr('round_tasks'),
+            helperText: context.tr('round_tasks_help'),
             apiKey: 'task_round_up',
             value: host.settings.taskRoundUp ?? false,
             items: [

@@ -24,6 +24,7 @@ import 'package:admin/ui/features/settings/view_models/settings_draft_view_model
 import 'package:admin/ui/features/settings/view_models/task_settings_view_model.dart';
 import 'package:admin/ui/features/settings/views/basic/task_settings_screen.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
+import 'package:admin/ui/features/settings/widgets/overridable_dropdown_field.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_field.dart';
 import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart';
 
@@ -233,6 +234,73 @@ void main() {
       final bound = hostOf(tester);
       expect(bound, isA<ClientSettingsDraftViewModel>());
       expect(bound, isNot(isA<TaskSettingsViewModel>()));
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpAndSettle();
+    },
+  );
+
+  // "Task Rounding Direction" (`round_tasks`) labelled the Enabled / Disabled
+  // dropdown, while the real direction was a bare "Direction" below it. React
+  // labels its up / down toggle with it; the on / off field reads "Rounding".
+  testWidgets(
+    'Task Rounding Direction labels the direction, not the on / off',
+    (tester) async {
+      await db.companiesDao.upsertAll([
+        CompaniesCompanion.insert(
+          id: 'co-A',
+          name: 'Acme',
+          settings: '{"task_round_to_nearest": 900}',
+          permissions: '',
+          accountId: 'acct',
+          token: 'tok',
+          updatedAt: 1700000000,
+          enabledModules: const Value(32767),
+        ),
+      ]);
+      final level = SettingsLevelController()
+        ..setLevel(
+          SettingsLevel.client,
+          targetId: 'client-1',
+          targetName: 'Client One',
+        );
+      final services = _FakeServices(
+        auth: _FakeAuth(ValueNotifier(_sessionWith('co-A'))),
+        company: companyRepo,
+        clients: clientRepo,
+        db: db,
+        settingsLevel: level,
+        unsavedChangesGuard: UnsavedChangesGuard(),
+      );
+
+      await tester.pumpWidget(host(services));
+      await tester.pumpAndSettle();
+
+      final onOff = find.byKey(const ValueKey('round-enable-true'));
+      expect(onOff, findsOneWidget);
+      final onOffField = find
+          .ancestor(of: onOff, matching: find.byType(OverridableField))
+          .first;
+      expect(
+        find.descendant(of: onOffField, matching: find.text('Rounding')),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: onOffField,
+          matching: find.text('Task Rounding Direction'),
+        ),
+        findsNothing,
+      );
+      final direction = tester.widget<OverridableDropdownField<bool>>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is OverridableDropdownField<bool> &&
+              w.apiKey == 'task_round_up',
+        ),
+      );
+      expect(direction.label, 'Task Rounding Direction');
+      expect(direction.helperText, 'Round task times up or down.');
 
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pumpAndSettle();

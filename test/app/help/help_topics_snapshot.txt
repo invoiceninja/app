@@ -973,7 +973,6 @@ settings.task_settings.chrome_extension
 settings.task_settings.configure_statuses
 settings.task_settings.default_task_description
 settings.task_settings.default_task_rate
-settings.task_settings.direction
 settings.task_settings.invoice_task_datelog
 settings.task_settings.invoice_task_hours
 settings.task_settings.invoice_task_item_description
@@ -983,6 +982,7 @@ settings.task_settings.lock_invoiced_tasks
 settings.task_settings.project_location
 settings.task_settings.round_tasks
 settings.task_settings.round_to_seconds
+settings.task_settings.rounding
 settings.task_settings.show_task_billable
 settings.task_settings.show_task_end_date
 settings.task_settings.show_task_item_description
