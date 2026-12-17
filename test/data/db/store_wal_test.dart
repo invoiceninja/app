@@ -118,32 +118,31 @@ void main() {
     expect(File('${file.path}-wal').existsSync(), isTrue);
   });
 
-  test('a store written in WAL reopens with every row, and the last close '
-      'checkpoints it into the main file', () async {
+  test('a closed store reopens with every row, and its last connection to '
+      'close checkpoints it into the main file', () async {
     final db = await open();
     for (var i = 0; i < 50; i++) {
       await _queue(db, i);
     }
     await db.close();
 
-    // drift answers the close before its isolates have closed SQLite
-    // (`terminateAll` replies without awaiting `shutdown()`), so the last
-    // connection's checkpoint lands a moment after `close` returns. Up to
-    // 30 s: on a loaded CI runner 5 s was not always enough (2026-12-15),
-    // and a passing run leaves the loop at once.
-    final wal = File('${file.path}-wal');
-    for (var i = 0; i < 600 && wal.existsSync(); i++) {
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-    }
+    // The store's own close may leave the `-wal` behind: drift closes the
+    // readers together, and two connections closing at once can each see the
+    // other's lock and both skip the checkpoint. The rows are in it either
+    // way, which is why every move carries it. This connection is the only
+    // one, so its close does checkpoint.
+    final older = _openAsOlderBuild(file.path);
+    expect(older.select('SELECT COUNT(*) AS c FROM outbox').single['c'], 50);
+    expect(older.select('PRAGMA integrity_check').single.values.single, 'ok');
+    older.close();
     expect(
-      wal.existsSync(),
+      File('${file.path}-wal').existsSync(),
       isFalse,
       reason: 'the last connection to close checkpoints and removes the WAL',
     );
-    final older = _openAsOlderBuild(file.path);
-    addTearDown(older.close);
-    expect(older.select('SELECT COUNT(*) AS c FROM outbox').single['c'], 50);
-    expect(older.select('PRAGMA integrity_check').single.values.single, 'ok');
+    final main = _openAsOlderBuild(file.path);
+    addTearDown(main.close);
+    expect(main.select('SELECT COUNT(*) AS c FROM outbox').single['c'], 50);
   });
 
   test('a store an older build left in rollback mode converts on its first '

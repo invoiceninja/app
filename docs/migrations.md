@@ -623,18 +623,23 @@ exists and, at `NORMAL`, syncs nothing; a reader never waits for the writer. Mea
     about a reset); it lists and deletes kept copies, sidecars counted and deleted with them.
     Android auto-backup takes the whole files directory (`backup_rules.xml` excludes nothing of
     the store's), so all three files go together.
-- **A quarantine runs on a closed store,** so normally there is no `-wal` to move: the last
-  connection to close checkpoints and deletes it. One is left only when the store failed or the
-  process died with it open, which is the case the moves above are for.
+- **A quarantine runs on a closed store.**
+- **A closed store may still have its `-wal`.** SQLite removes it only for a last connection that
+  gets the exclusive lock, and drift closes the readers together: two connections closing at once
+  each see the other's lock and both skip the checkpoint (11 closes in 150 on an M2 Pro; on CI
+  it failed `store_wal_test` twice, which waited for the file to go). Nothing is lost: the rows
+  are in the `-wal`, the next open reads them and the next last connection removes it. But no
+  code may take a clean close to mean one file. That, a failed store and a process that died
+  with it open are what the moves above are for.
 - **The salvage reads one snapshot.** `readQuarantinedStoreFrom` opens the snapshot raw with the
   three cipher pragmas, leaves its journal mode alone, and reads every table inside one `BEGIN`, its
   `-wal` included (it was renamed with it). Pinned by `store_wal_test` › a quarantine of a crashed
   store.
 - **Checkpoints are SQLite's own.** The auto-checkpoint runs at 1,000 pages (about 4 MiB) after a
   commit, PASSIVE, so it never waits for a reader; at `NORMAL` it is where the WAL gets synced.
-  The last close checkpoints and removes the file. `journal_size_limit` cuts the file back once a
-  checkpoint has emptied it, so a big sync that grew it while readers pinned it does not leave it
-  that size.
+  The last close usually checkpoints and removes the file (see above). `journal_size_limit` cuts
+  the file back once a checkpoint has emptied it, so a big sync that grew it while readers pinned
+  it does not leave it that size.
 - **`synchronous = NORMAL` can lose the last commits to a power cut, never corrupt the store.**
   For a save that is the trade the speed is worth. Not for the outbox's in-flight claim: lost, the
   row reads `pending` after the reboot and is sent again although the server may already have
