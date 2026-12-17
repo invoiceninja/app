@@ -169,9 +169,15 @@ List<LedgerEntry> buildClientLedger({
   return _assemble(raws, openingAt: openingAt);
 }
 
-/// Vendor ledger: expenses + (non-draft) purchase orders both add to spend.
+/// Vendor ledger: expenses + purchase orders both add to spend.
 /// There's no authoritative vendor ledger server-side; this is purely a
 /// local chronological roll-up.
+///
+/// A purchase order counts only while it stands for spend nothing else
+/// counts: not a draft, not cancelled, and not converted — Convert to expense
+/// creates an expense for the order's amount and links it back through the
+/// order's `expense_id` (`PurchaseOrderExpense`), and that expense is already
+/// in [expenses].
 List<LedgerEntry> buildVendorLedger({
   required List<Expense> expenses,
   required List<PurchaseOrder> purchaseOrders,
@@ -182,7 +188,10 @@ List<LedgerEntry> buildVendorLedger({
       if (!e.isDeleted)
         _Raw(LedgerKind.expense, e.id, e.number, e.date, e.createdAt, e.amount),
     for (final po in purchaseOrders)
-      if (!po.isDeleted && !po.isDraft)
+      if (!po.isDeleted &&
+          !po.isDraft &&
+          !po.isCancelled &&
+          po.expenseId.isEmpty)
         _Raw(
           LedgerKind.purchaseOrder,
           po.id,

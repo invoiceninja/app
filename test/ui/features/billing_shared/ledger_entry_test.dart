@@ -53,6 +53,7 @@ PurchaseOrder _po(
   String date,
   String amount, {
   String status = '2',
+  String expenseId = '',
 }) => PurchaseOrder.fromApi(
   PurchaseOrderApi(
     id: id,
@@ -60,6 +61,7 @@ PurchaseOrder _po(
     date: date,
     amount: amount,
     statusId: status,
+    expenseId: expenseId,
   ),
 );
 
@@ -219,6 +221,41 @@ void main() {
         purchaseOrders: [
           _po('sent', '2026-01-01', '30'),
           _po('draft', '2026-01-02', '999', status: '1'),
+        ],
+      );
+      expect(entries.map((e) => e.id), ['sent']);
+      expect(entries.single.runningBalance, Decimal.parse('30'));
+    });
+
+    // Convert to expense makes an expense for the order's amount and links
+    // it through the order's `expense_id` (`PurchaseOrderExpense`); that
+    // expense is the spend, so the order would count it twice.
+    test('a converted purchase order is counted once, as its expense', () {
+      final entries = buildVendorLedger(
+        expenses: [
+          Expense.fromApi(
+            const ExpenseApi(
+              id: 'e1',
+              number: 'e1',
+              date: '2026-01-03',
+              amount: '30',
+            ),
+          ),
+        ],
+        purchaseOrders: [
+          _po('po1', '2026-01-01', '30', status: '4', expenseId: 'e1'),
+        ],
+      );
+      expect(entries.map((e) => e.id), ['e1']);
+      expect(entries.single.runningBalance, Decimal.parse('30'));
+    });
+
+    test('a cancelled purchase order is not spend', () {
+      final entries = buildVendorLedger(
+        expenses: const [],
+        purchaseOrders: [
+          _po('sent', '2026-01-01', '30'),
+          _po('cancelled', '2026-01-02', '500', status: '5'),
         ],
       );
       expect(entries.map((e) => e.id), ['sent']);
