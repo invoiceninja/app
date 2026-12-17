@@ -128,11 +128,15 @@ abstract class PaymentLinkWebhook with _$PaymentLinkWebhook {
     postPurchaseBody: '',
   );
 
+  /// A link saved with a blank method (as the app saved new ones) reads as
+  /// POST, so its next save sends a method the server's webhook can call.
   factory PaymentLinkWebhook.fromApi(WebhookConfigurationApi a) =>
       PaymentLinkWebhook(
         returnUrl: a.returnUrl,
         postPurchaseUrl: a.postPurchaseUrl,
-        postPurchaseRestMethod: a.postPurchaseRestMethod,
+        postPurchaseRestMethod: a.postPurchaseRestMethod.trim().isEmpty
+            ? 'post'
+            : a.postPurchaseRestMethod,
         postPurchaseHeaders: Map.unmodifiable(a.postPurchaseHeaders),
         postPurchaseBody: a.postPurchaseBody,
       );

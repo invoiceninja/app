@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/api/subscription_api_model.dart';
+import 'package:admin/data/models/domain/payment_link.dart';
 import 'package:admin/data/repositories/payment_link_repository.dart';
 import 'package:admin/data/services/subscriptions_api.dart';
 import 'package:admin/ui/features/payment_links/view_models/payment_link_edit_view_model.dart';
@@ -54,5 +56,23 @@ void main() {
     );
     expect(dropdown.value, 'post');
     expect([for (final i in dropdown.items!) i.value], ['post', 'put']);
+  });
+
+  test('a link saved with a blank method reads as POST, so its next save '
+      'sends one; a set method is kept', () {
+    expect(
+      PaymentLinkWebhook.fromApi(
+        const WebhookConfigurationApi(
+          postPurchaseUrl: 'https://example.com/hook',
+        ),
+      ).postPurchaseRestMethod,
+      'post',
+    );
+    expect(
+      PaymentLinkWebhook.fromApi(
+        const WebhookConfigurationApi(postPurchaseRestMethod: 'put'),
+      ).postPurchaseRestMethod,
+      'put',
+    );
   });
 }
