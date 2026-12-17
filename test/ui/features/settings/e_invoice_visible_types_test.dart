@@ -169,6 +169,26 @@ void main() {
       }
     });
 
+    test('a company that saved an OrderX type still sees it, last', () {
+      // Saved before the list dropped them: a blank picker would hide what
+      // the company has, and the note under it says what invoices get.
+      for (final orderX in kEQuoteTypes) {
+        final result = visible(countryId: germany, selectedType: orderX);
+        expect(result.last, orderX);
+        expect(result.where((t) => t == orderX), hasLength(1));
+        expect(eInvoiceTypeIsQuoteOnly(orderX), isTrue);
+      }
+      expect(eInvoiceTypeIsQuoteOnly(kEInvoiceTypeEN16931), isFalse);
+      expect(eInvoiceTypeIsQuoteOnly(null), isFalse);
+      // An offered type is not repeated.
+      expect(
+        visible(
+          selectedType: kEInvoiceTypeEN16931,
+        ).where((t) => t == kEInvoiceTypeEN16931),
+        hasLength(1),
+      );
+    });
+
     test('preserves the canonical order of kEInvoiceTypes', () {
       final result = visible(
         countryId: germany,

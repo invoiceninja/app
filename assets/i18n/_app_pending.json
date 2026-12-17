@@ -1894,6 +1894,7 @@
   "use_invoice_file_name_for_all": "Use Invoice File Name for All",
   "client_portal_subtitle": "What your clients can see and do in the client portal.",
   "e_invoice_subtitle": "Whether your invoices are also sent as e-invoices, and in which format.",
+  "e_invoice_type_quote_only": "OrderX is a format for quotes and purchase orders. Invoices are created as EN16931 until you choose an invoice type.",
   "analytics_subtitle": "Track visits to your client portal with Google Analytics or Matomo.",
   "removed_contact_name": "Removed :name",
   "primary_contact_not_cc": "The primary contact can't be CC only",

@@ -141,7 +141,10 @@ class EInvoiceBody extends StatelessWidget {
               idOf: (t) => t,
               // Always has a value: the server falls back to EN16931.
               requiredAtCompanyScope: true,
-              helperText: isPeppol || enableEInvoice
+              // A saved OrderX type is a quote format: say what invoices get.
+              helperText: eInvoiceTypeIsQuoteOnly(settings.eInvoiceType)
+                  ? context.tr('e_invoice_type_quote_only')
+                  : isPeppol || enableEInvoice
                   ? null
                   : context.tr('applies_when_on', {
                       'setting': context.tr('enable_e_invoice'),

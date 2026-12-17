@@ -94,7 +94,8 @@ const List<String> kEInvoiceTypes = <String>[
 ///
 /// Both keep an already-selected value visible (the `…Selected` carve-outs) so
 /// a user whose plan lapsed or whose country isn't listed can still switch
-/// *away* from a standard they previously saved. Every other standard is
+/// *away* from a standard they previously saved; so does a saved value the
+/// list no longer offers (an OrderX quote type). Every other standard is
 /// always offered. Pure + top-level so it's unit-testable without widget
 /// scaffolding (mirrors `buildPeppolSetupPayload`).
 List<String> visibleEInvoiceTypes({
@@ -112,18 +113,31 @@ List<String> visibleEInvoiceTypes({
   final isSpain = countryId == kEInvoiceCountryIdSpain;
   final verifactuVisible = verifactuFlagEnabled && isHosted && isSpain;
 
-  return kEInvoiceTypes
-      .where((t) {
-        if (t == kEInvoiceTypePEPPOL) {
-          return (hasEnterpriseAccess && isPeppolCountry) || isPeppolSelected;
-        }
-        if (t == kEInvoiceTypeVERIFACTU) {
-          return verifactuVisible || isVerifactuSelected;
-        }
-        return true;
-      })
-      .toList(growable: false);
+  return [
+    ...kEInvoiceTypes.where((t) {
+      if (t == kEInvoiceTypePEPPOL) {
+        return (hasEnterpriseAccess && isPeppolCountry) || isPeppolSelected;
+      }
+      if (t == kEInvoiceTypeVERIFACTU) {
+        return verifactuVisible || isVerifactuSelected;
+      }
+      return true;
+    }),
+    // A saved value no longer offered (an OrderX quote type, which the list
+    // carried until it was found to make EN16931 files) stays visible, so the
+    // picker shows what the company has instead of a blank, and it can switch
+    // away.
+    if (selectedType != null &&
+        selectedType.isNotEmpty &&
+        !kEInvoiceTypes.contains(selectedType))
+      selectedType,
+  ];
 }
+
+/// Whether [eInvoiceType] is an OrderX quote / purchase order standard saved
+/// as the invoice type: the server makes an EN16931 file for an invoice then.
+bool eInvoiceTypeIsQuoteOnly(String? eInvoiceType) =>
+    kEQuoteTypes.contains(eInvoiceType);
 
 /// Whether a company in [countryId] may use PEPPOL: a PEPPOL-network country,
 /// except France ([kFranceCountryId]) on a self-hosted install — a
