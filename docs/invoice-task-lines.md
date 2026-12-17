@@ -70,6 +70,8 @@ Invoice task (a task's actions, the list's bulk action) builds its lines with th
 - **Device Settings → Forms → Items → Expense lines:** beside Task lines, shown only when the company uses expenses.
 - **Invoice expense (one tap, single or bulk) and the project actions (Invoice project, bulk or not, and Add to invoice):** use the remembered choice without asking. A project's expenses are grouped within that project.
 - **Not the AI assistant**, whose project invoice still bills expenses one per line with no markup.
+- **A project's grouped expenses never sit over its tasks.** `projectInvoiceLineItems` lists expenses, then tasks; under a grouping the last expense run's heading would claim task lines that carry no heading of their own, so then the tasks go first. One line per expense keeps the old order (`expense_line_grouping_test`).
+- **The Add To Invoice dialog counts only what will be added:** its count, total and headings leave out an expense the picked invoice already holds (`expensesNotOnInvoice`, as `tasksNotOnInvoice` does for tasks), and the action leaves it out too. A single expense already on the invoice adds nothing and says so.
 
 Tests: `test/ui/features/billing_shared/expense_line_grouping_test.dart`, `line_item_picker_expense_lines_test.dart`, `test/ui/core/widgets/add_to_invoice_expense_lines_test.dart`, `test/ui/features/expenses/widgets/expense_invoice_markup_test.dart`.
 
@@ -86,6 +88,10 @@ Tests: `test/ui/features/billing_shared/expense_line_grouping_test.dart`, `line_
 ## Remove reaches the new invoice's open form through its draft
 
 **The toast's Remove is tied to the draft object (`ExpenseMarkupRemoval.attachTo`, an `Expando`), and `InvoiceEditScreen` ties its view model to it when it takes that draft, a staged create or an "Add to invoice" hand-off (`bindEditor`); Remove then edits the open form, and only lines still at their marked-up price go back.** The draft travels through `Services.stageCreateDraft` / `goEntityEditWithDraft`, so the action that made it never sees the editor; re-staging an unmarked draft would recreate the editor and lose whatever the user had typed since. Remove is a form edit like any other (nothing is saved until Save) and works once. A price the user has changed since is theirs. It is marked `undo`, so ⌘Z / Ctrl+Z reaches it while the toast shows.
+
+**The markup toast is the bill's only toast.** A phone draws only the newest toast, so what the bill would otherwise have toasted on its own (the "another currency" warning, "Added 2 of 3", a project's "Added N items") rides in the markup toast's body. Expenses billed in more than one currency can't be added up, so the toast then names the markup only, never a before → after. In a right-to-left language the amounts and the percent are isolated left to right (`ltrIsolate`, display only) and the → turns to ←, as it does in the strip's "4 expenses → 4 lines", the phone strip's "+10%" and the dialog's total.
+
+**Add to invoice hands its draft over through `goEntityEditWithDraft`, never a route `extra`, which the edit route ignores (a44b1a8f1)** — the single-expense action did, and its invoice opened with nothing added.
 
 **A Remove that can't take the markup off says so, never nothing** (`ExpenseMarkupRemovalResult`): once the editor is gone (saved, closed, or reloaded by a stay-in-editor Save) a toast says the invoice is no longer open and its lines are to be edited there; when every marked-up price was changed since, it says there was nothing left to take off. ⌘Z runs the same action, so it says the same.
 

@@ -11,6 +11,7 @@ import 'package:admin/ui/core/utils/field_text_direction.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// The words of each [ExpenseLineGrouping]: its name and what it does.
@@ -49,10 +50,19 @@ String expenseHeadingsText(BuildContext context, int headings) => headings == 0
         {'count': '$headings'},
       );
 
-/// "4 expenses → 4 lines".
-String expenseLinesSummary(BuildContext context, int expenses) => context.tr(
-  'expense_lines_summary',
-  {
+/// [text] with each → turned to ← when [rtl]: an arrow from one value to the
+/// next reads the other way in a right-to-left line.
+String pointArrows(String text, {required bool rtl}) =>
+    rtl ? text.replaceAll('→', '←') : text;
+
+/// [value] isolated left to right in a right-to-left [context], for display
+/// only: a sign, a % or a currency symbol keeps its side.
+String ltrValue(BuildContext context, String value) =>
+    Directionality.of(context) == TextDirection.rtl ? ltrIsolate(value) : value;
+
+/// "4 expenses → 4 lines" (← in a right-to-left language).
+String expenseLinesSummary(BuildContext context, int expenses) => pointArrows(
+  context.tr('expense_lines_summary', {
     'expenses': context.tr(
       expenses == 1 ? 'expense_lines_one_expense' : 'expense_lines_n_expenses',
       {'count': '$expenses'},
@@ -61,7 +71,8 @@ String expenseLinesSummary(BuildContext context, int expenses) => context.tr(
       expenses == 1 ? 'task_lines_one_line' : 'task_lines_n_lines',
       {'count': '$expenses'},
     ),
-  },
+  }),
+  rtl: Directionality.of(context) == TextDirection.rtl,
 );
 
 /// [markup] as a percent ("10%"), the company's way; plain without a
@@ -257,7 +268,7 @@ class ExpenseLinesStrip extends StatelessWidget {
               // The sheet never leaves an invalid markup behind.
               markup != null && markup > Decimal.zero
                   ? '${grouping.shortLabel(context)} · '
-                        '+${expenseMarkupPercentText(markup, formatter)}'
+                        '${ltrValue(context, '+${expenseMarkupPercentText(markup, formatter)}')}'
                   : grouping.shortLabel(context),
               () => _showSheet(context),
               expand: true,

@@ -8,13 +8,20 @@ import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/expense_api_model.dart';
+import 'package:admin/data/models/api/invoice_api_model.dart';
+import 'package:admin/data/models/api/line_item_api_model.dart';
+import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/ui/core/widgets/add_to_invoice_dialog.dart';
 
+import '../../../_localization_helper.dart'
+    show kTestLocalizationsDelegates, kTestSupportedLocales;
 import '../../features/shell/_shell_test_helpers.dart';
 
 /// The Add To Invoice dialog, opened for expenses (the Expenses list's bulk
@@ -37,10 +44,21 @@ void main() {
       Future<AddExpensesToInvoiceChoice?> Function() result,
     })
   >
-  open(WidgetTester tester, {String? defaultMarkup}) async {
+  open(
+    WidgetTester tester, {
+    String? defaultMarkup,
+    String? onInvoice,
+    bool rtl = false,
+  }) async {
     final fixture = await buildFixture(
       companies: [
-        FakeCompany(id: 'co1', name: 'Co', isAdmin: true, isOwner: true),
+        FakeCompany(
+          id: 'co1',
+          name: 'Co',
+          isAdmin: true,
+          isOwner: true,
+          settings: const {'currency_id': '1'},
+        ),
       ],
       online: true,
       httpClient: MockClient((_) async {
@@ -48,6 +66,21 @@ void main() {
       }),
     );
     addTearDown(fixture.dispose);
+    await fixture.services.statics.applyStatic(<String, dynamic>{
+      'currencies': [
+        {
+          'id': '1',
+          'name': 'US Dollar',
+          'code': 'USD',
+          'symbol': r'$',
+          'precision': 2,
+          'thousand_separator': ',',
+          'decimal_separator': '.',
+          'swap_currency_symbol': false,
+          'exchange_rate': 1,
+        },
+      ],
+    });
     await fixture.db.userSettingsDao.upsert(
       UserSettingsCompanion(
         companyId: const Value('co1'),
@@ -75,6 +108,10 @@ void main() {
           'number': 'INV-0143',
           'client_id': 'c1',
           'status_id': '1',
+          'line_items': [
+            if (onInvoice != null)
+              {'expense_id': onInvoice, 'cost': 5, 'quantity': 1},
+          ],
         }),
       ),
     );
@@ -82,9 +119,22 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     Future<AddExpensesToInvoiceChoice?>? result;
+    Widget app(Widget child) => rtl
+        // The dialog is a route: the direction has to be above the navigator.
+        ? Provider<Services>.value(
+            value: fixture.services,
+            child: MaterialApp(
+              theme: buildInTheme(InTheme.light),
+              localizationsDelegates: kTestLocalizationsDelegates,
+              supportedLocales: kTestSupportedLocales,
+              builder: (_, nav) =>
+                  Directionality(textDirection: TextDirection.rtl, child: nav!),
+              home: Scaffold(body: child),
+            ),
+          )
+        : wrapWithShell(fixture.services, child);
     await tester.pumpWidget(
-      wrapWithShell(
-        fixture.services,
+      app(
         Builder(
           builder: (context) => TextButton(
             onPressed: () async {
@@ -170,6 +220,54 @@ void main() {
         DevicePrefKeys.invoiceExpenseLines,
       ),
       'by_date',
+    );
+    await _dispose(tester);
+  });
+
+  test('expensesNotOnInvoice leaves out what the invoice already holds', () {
+    final e1 = _expense('e1', '2026-12-03');
+    final e2 = _expense('e2', '2026-12-04');
+    expect(expensesNotOnInvoice([e1, e2], null), [e1, e2]);
+    final invoice = Invoice.fromApi(
+      const InvoiceApi(
+        id: 'i1',
+        lineItems: [LineItemApi(expenseId: 'e1')],
+      ),
+    );
+    expect(expensesNotOnInvoice([e1, e2], invoice), [e2]);
+  });
+
+  testWidgets('the count, total and headings leave out an expense already on '
+      'the picked invoice', (tester) async {
+    await open(tester, defaultMarkup: '10', onInvoice: 'e1');
+    await tester.tap(find.byType(TextField).first);
+    await _settle(tester);
+    await tester.tap(find.textContaining('INV-0143').last);
+    await _settle(tester);
+    // e2 alone: one expense, one date heading under By date.
+    expect(find.textContaining('1 expense → 1 line'), findsOneWidget);
+    expect(find.textContaining('110.00'), findsOneWidget);
+    expect(find.text('1 heading'), findsNWidgets(3));
+    expect(find.text('2 headings'), findsNothing);
+    await _dispose(tester);
+  });
+
+  testWidgets('right to left: the total is isolated and the arrow turns', (
+    tester,
+  ) async {
+    await open(tester, defaultMarkup: '10', rtl: true);
+    await tester.tap(find.byType(TextField).first);
+    await _settle(tester);
+    await tester.tap(find.textContaining('INV-0143').last);
+    await _settle(tester);
+    final note = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .firstWhere((t) => t.contains('2 expenses'));
+    expect(note, contains('2 expenses ← 2 lines'));
+    expect(
+      RegExp('\u2066[^\u2069]*220[^\u2069]*\u2069').hasMatch(note),
+      isTrue,
     );
     await _dispose(tester);
   });

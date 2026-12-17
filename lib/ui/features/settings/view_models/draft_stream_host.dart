@@ -134,7 +134,14 @@ abstract class DraftStreamHost<T> extends SettingsDraftHost {
   Map<String, List<String>> get fieldErrors => _fieldErrors;
 
   @override
-  bool get isDirty => _initial != null && _draft != _initial;
+  bool get isDirty => _draftDirty;
+
+  /// Whether the entity's own draft has diverged from its baseline — what a
+  /// refresh emission keeps or replaces the draft on. Never [isDirty], which a
+  /// subclass may widen with a field of its own (Expense Settings' markup):
+  /// that would keep a stale entity draft over a newer row the user never
+  /// touched, and Save would send it back over the newer one.
+  bool get _draftDirty => _initial != null && _draft != _initial;
 
   @override
   Future<void> load() async {
@@ -174,7 +181,7 @@ abstract class DraftStreamHost<T> extends SettingsDraftHost {
     // Already showing data — refresh emission. Update the baseline but
     // preserve the user's in-progress edit if any. The dirty diff just
     // gets recomputed against the new baseline so saving still works.
-    final wasDirty = isDirty;
+    final wasDirty = _draftDirty;
     _initial = next;
     if (!wasDirty) _draft = next;
     notifyListeners();

@@ -1,12 +1,12 @@
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/expense_lines_pref.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/expense_invoice_line_item.dart';
@@ -431,28 +431,18 @@ class ExpenseActions {
           expenses: [expense],
         );
         if (choice == null || !context.mounted) return;
-        final target = choice.invoice;
-        // The target invoice's tax mode is fixed — seed the line cost to match
-        // it so the line total lands on the expense's gross either way.
-        final billing = await ExpenseBillingContext.load(
+        // Not through [addExpensesToInvoice]: that asks Should be invoiced
+        // too, which this action never has.
+        await _appendToInvoice(
+          context,
           services,
           companyId,
-          expense.clientId,
-        );
-        if (!context.mounted) return;
-        context.go(
-          '/invoices/${target.id}/edit',
-          extra: target.copyWith(
-            lineItems: [
-              ...target.lineItems,
-              ...billing.lines(
-                [expense],
-                inclusive: target.usesInclusiveTaxes,
-                markup: choice.markup,
-                labels: labels,
-              ),
-            ],
-          ),
+          choice.invoice,
+          [expense],
+          clientId: expense.clientId,
+          markup: choice.markup,
+          labels: labels,
+          selected: 1,
         );
     }
   }
@@ -481,25 +471,26 @@ class ExpenseActions {
 
   /// Silently dropping rows from a bulk selection reads as a bug.
   static void _reportSkipped(BuildContext context, int used, int selected) {
-    if (used >= selected) return;
-    Notify.info(
-      context,
-      context.tr('added_expense_items_partial', {
-        'count': '$used',
-        'total': '$selected',
-      }),
-    );
+    final message = _skippedMessage(context, used, selected);
+    if (message != null) Notify.info(context, message);
   }
+
+  static String? _skippedMessage(
+    BuildContext context,
+    int used,
+    int selected,
+  ) => used >= selected
+      ? null
+      : context.tr('added_expense_items_partial', {
+          'count': '$used',
+          'total': '$selected',
+        });
 
   /// An expense recorded in another currency with no conversion lands on the
   /// invoice at its own amount, in the wrong currency. Worth a warning when a
   /// selection mixes them.
   static void _warnMixedCurrencies(BuildContext context, List<Expense> items) {
-    String billedIn(Expense e) =>
-        e.invoiceCurrencyId.isNotEmpty && e.foreignAmount > Decimal.zero
-        ? e.invoiceCurrencyId
-        : e.currencyId;
-    if (items.map(billedIn).where((c) => c.isNotEmpty).toSet().length > 1) {
+    if (expensesInMixedCurrencies(items)) {
       Notify.warning(context, context.tr('expense_currency_mismatch'));
     }
   }
@@ -523,8 +514,6 @@ class ExpenseActions {
       return values.length == 1 ? values.single : '';
     }
 
-    _warnMixedCurrencies(context, billable);
-    _reportSkipped(context, billable.length, expenses.length);
     await _invoiceNew(
       context,
       services,
@@ -536,6 +525,7 @@ class ExpenseActions {
           .firstWhere((c) => c.isNotEmpty, orElse: () => ''),
       projectId: shared((e) => e.projectId),
       vendorId: shared((e) => e.vendorId),
+      selected: expenses.length,
     );
   }
 
@@ -553,9 +543,16 @@ class ExpenseActions {
     required String clientId,
     required String projectId,
     required String vendorId,
+    int? selected,
   }) async {
     final labels = ExpenseLineLabels.of(context);
     final notice = ExpenseMarkupNotice.of(context);
+    final mixed = expensesInMixedCurrencies(expenses);
+    // Read now: the navigation may unmount this context.
+    final notes = [
+      if (mixed) context.tr('expense_currency_mismatch'),
+      ?_skippedMessage(context, expenses.length, selected ?? expenses.length),
+    ];
     final markup = await readExpenseMarkupDefault(services, companyId);
     final billing = await ExpenseBillingContext.load(
       services,
@@ -588,14 +585,22 @@ class ExpenseActions {
       marked: lines,
       plain: plain,
     );
+    if (removal == null) {
+      // Nothing to say about a markup: the notices as they always were.
+      if (mixed) _warnMixedCurrencies(context, expenses);
+      _reportSkipped(context, expenses.length, selected ?? expenses.length);
+    }
     goEntityCreateFullWidth(context, '/invoices', extra: draft);
     if (removal != null) {
+      // One toast: a phone draws only the newest, which would hide the rest.
       notice.show(
         removal: removal,
         markup: markup!,
         billing: billing,
         marked: lines,
         plain: plain,
+        notes: notes,
+        mixedCurrencies: mixed,
       );
     }
   }
@@ -629,32 +634,66 @@ class ExpenseActions {
       expenses: billable,
     );
     if (choice == null || !context.mounted) return;
-    final target = choice.invoice;
+    await _appendToInvoice(
+      context,
+      services,
+      companyId,
+      choice.invoice,
+      billable,
+      clientId: clientId,
+      markup: choice.markup,
+      labels: labels,
+      selected: expenses.length,
+    );
+  }
+
+  /// Appends [expenses] to [target] at [markup], laid out as just chosen,
+  /// and opens it in its editor through the staged hand-off
+  /// (`goEntityEditWithDraft`; a route `extra` is ignored there). An expense
+  /// already on [target] is left out, and when that leaves nothing the user
+  /// is told and stays put.
+  static Future<void> _appendToInvoice(
+    BuildContext context,
+    Services services,
+    String companyId,
+    Invoice target,
+    List<Expense> expenses, {
+    required String clientId,
+    required Decimal markup,
+    required ExpenseLineLabels labels,
+    required int selected,
+  }) async {
     final existing = await InvoiceAppendContext.of(services, companyId, target);
     if (!context.mounted) return;
-    final fresh = billable
+    final fresh = expenses
         .where((e) => !existing.expenseIds.contains(e.id))
         .toList();
     if (fresh.isEmpty) {
-      Notify.info(context, context.tr('no_billable_expenses'));
+      Notify.info(
+        context,
+        context.tr(
+          expenses.length == 1
+              ? 'expense_already_on_invoice'
+              : 'no_billable_expenses',
+        ),
+      );
       return;
     }
-    // The way chosen in the dialog just now, at the markup typed there.
     final billing = await ExpenseBillingContext.load(
       services,
       companyId,
       clientId,
     );
     if (!context.mounted) return;
+    // The target invoice's tax mode is fixed — cost every line for it.
     final lines = billing.lines(
       fresh,
       inclusive: target.usesInclusiveTaxes,
-      markup: choice.markup,
+      markup: markup,
       labels: labels,
     );
-    // The target invoice's tax mode is fixed — cost every line for it. The
-    // notices are the navigation's `announce`: queued after `go` they are
-    // lost, and before the unsaved-edits question they may be untrue
+    // The notices are the navigation's `announce`: queued after `go` they
+    // are lost, and before the unsaved-edits question they may be untrue
     // (`TaskActions.addTasksToInvoice`).
     await goEntityEditWithDraft(
       context,
@@ -663,7 +702,7 @@ class ExpenseActions {
       target.copyWith(lineItems: [...target.lineItems, ...lines]),
       announce: () {
         _warnMixedCurrencies(context, fresh);
-        _reportSkipped(context, fresh.length, expenses.length);
+        _reportSkipped(context, fresh.length, selected);
       },
     );
   }

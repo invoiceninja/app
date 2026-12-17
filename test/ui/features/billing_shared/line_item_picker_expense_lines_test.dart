@@ -9,6 +9,8 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/billing/invoice_line_grouping.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_body.dart';
 import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_result.dart';
 
@@ -277,6 +279,36 @@ void main() {
       expect(lines.any((l) => l.notes.contains('v_blank')), isFalse);
       await _disposeTree(tester);
     }
+  });
+
+  testWidgets('right to left, the phone strip keeps "+10%" together and its '
+      'arrow turns', (tester) async {
+    final fixture = await buildFixture(
+      companies: [FakeCompany(id: 'co1', name: 'Co')],
+    );
+    addTearDown(fixture.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        Directionality(
+          textDirection: TextDirection.rtl,
+          child: ExpenseLinesStrip(
+            grouping: ExpenseLineGrouping.byDate,
+            expenseCount: 2,
+            headingCountFor: (_) => 2,
+            onGroupingChanged: (_) {},
+            markupText: '10',
+            onMarkupChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    expect(find.text('Grouped by date · \u2066+10%\u2069'), findsOneWidget);
+    await _disposeTree(tester);
   });
 
   testWidgets('on a phone one control opens a sheet with both choices', (

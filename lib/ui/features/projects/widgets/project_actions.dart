@@ -8,6 +8,7 @@ import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
@@ -609,6 +610,7 @@ class ProjectActions {
 
     final out = <LineItem>[];
     final plain = <LineItem>[];
+    final billed = <Expense>[];
     for (final project in projects) {
       final tasks = await services.tasks
           .watchForProject(companyId: companyId, projectId: project.id)
@@ -647,14 +649,18 @@ class ProjectActions {
         unnamedVendorLabel: expenseLabels.unnamedVendor,
         noDateLabel: expenseLabels.noDate,
       );
-      out.addAll(lines(markup));
+      final made = lines(markup);
+      out.addAll(made);
       plain.addAll(lines(null));
+      final ids = {for (final l in made) l.expenseId};
+      billed.addAll(expenses.where((e) => ids.contains(e.id)));
     }
     return _ProjectLines(
       lines: out,
       plain: plain,
       markup: markup,
       billing: billing,
+      mixedCurrencies: expensesInMixedCurrencies(billed),
     );
   }
 
@@ -680,6 +686,7 @@ class ProjectActions {
         billing: built.billing,
         marked: built.lines,
         plain: built.plain,
+        mixedCurrencies: built.mixedCurrencies,
       );
     }
   }
@@ -811,11 +818,11 @@ class ProjectActions {
       target.id,
       draft,
       announce: () {
-        Notify.success(
-          context,
-          context.tr('added_invoice_items', {'count': '${lineItems.length}'}),
-        );
-        // The default markup on the expense lines, with Remove.
+        final added = context.tr('added_invoice_items', {
+          'count': '${lineItems.length}',
+        });
+        // The default markup on the expense lines, with Remove: one toast
+        // carrying both, since a phone draws only the newest.
         if (removal != null) {
           notice.show(
             removal: removal,
@@ -823,7 +830,11 @@ class ProjectActions {
             billing: built.billing,
             marked: built.lines,
             plain: built.plain,
+            notes: [added],
+            mixedCurrencies: built.mixedCurrencies,
           );
+        } else {
+          Notify.success(context, added);
         }
       },
     );
@@ -869,8 +880,12 @@ class _ProjectLines {
     required this.plain,
     required this.markup,
     required this.billing,
+    this.mixedCurrencies = false,
   });
 
+  /// The billed expenses are in more than one currency: the toast then names
+  /// no amounts.
+  final bool mixedCurrencies;
   final List<LineItem> lines;
   final List<LineItem> plain;
   final Decimal? markup;

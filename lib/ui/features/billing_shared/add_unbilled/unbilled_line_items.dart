@@ -577,10 +577,13 @@ LineItem expenseToLineItem(
   ).copyWith(notes: notes);
 }
 
+/// How a run's heading opens its first line's notes, for tasks and expenses.
+const String _kLineHeadingMarkup = '<div class="project-header">';
+
 /// A run's heading as it opens its first line's notes — the markup a task
 /// line's heading uses (`taskToLineItem`), HTML-escaped.
 String _lineHeading(String heading) =>
-    '<div class="project-header">'
+    '$_kLineHeadingMarkup'
     '${const HtmlEscape(HtmlEscapeMode.element).convert(heading.trim())}'
     '</div>';
 
@@ -818,47 +821,54 @@ List<LineItem> projectInvoiceLineItems({
           t.billableDuration(now).inSeconds > 0)
         t,
   ];
-  return <LineItem>[
-    ...expensesToLineItems(
-      [
-        for (final e in expenses)
-          if (!e.id.startsWith('tmp_') &&
-              e.isPending &&
-              !excludedExpenseIds.contains(e.id))
-            e,
-      ],
-      invoiceInclusive: invoiceInclusive,
-      markupPercent: markupPercent,
-      precision: precision,
-      grouping: expenseGrouping,
-      categoryNames: categoryNames,
-      vendorNames: vendorNames,
-      formatter: formatter,
-      noCategoryLabel: noCategoryLabel,
-      noVendorLabel: noVendorLabel,
-      unnamedCategoryLabel: unnamedCategoryLabel,
-      unnamedVendorLabel: unnamedVendorLabel,
-      noDateLabel: noDateLabel,
-    ),
-    ...tasksToLineItems(
-      billableTasks,
-      fallbackProject: project,
-      company: company,
-      formatter: formatter,
-      client: client,
-      // Client's group tier of the rate cascade (was omitted, so
-      // group-configured clients billed at the company rate).
-      group: group,
-      now: now,
-      alreadyHeadedProjectIds: alreadyHeadedProjectIds,
-      hourLabel: hourLabel,
-      hoursLabel: hoursLabel,
-      projectFieldLabel: projectFieldLabel,
-      grouping: grouping,
-      personNames: personNames,
-      noProjectLabel: noProjectLabel,
-      unassignedLabel: unassignedLabel,
-      unknownPersonLabel: unknownPersonLabel,
-    ),
-  ];
+  final expenseLines = expensesToLineItems(
+    [
+      for (final e in expenses)
+        if (!e.id.startsWith('tmp_') &&
+            e.isPending &&
+            !excludedExpenseIds.contains(e.id))
+          e,
+    ],
+    invoiceInclusive: invoiceInclusive,
+    markupPercent: markupPercent,
+    precision: precision,
+    grouping: expenseGrouping,
+    categoryNames: categoryNames,
+    vendorNames: vendorNames,
+    formatter: formatter,
+    noCategoryLabel: noCategoryLabel,
+    noVendorLabel: noVendorLabel,
+    unnamedCategoryLabel: unnamedCategoryLabel,
+    unnamedVendorLabel: unnamedVendorLabel,
+    noDateLabel: noDateLabel,
+  );
+  final taskLines = tasksToLineItems(
+    billableTasks,
+    fallbackProject: project,
+    company: company,
+    formatter: formatter,
+    client: client,
+    // Client's group tier of the rate cascade (was omitted, so
+    // group-configured clients billed at the company rate).
+    group: group,
+    now: now,
+    alreadyHeadedProjectIds: alreadyHeadedProjectIds,
+    hourLabel: hourLabel,
+    hoursLabel: hoursLabel,
+    projectFieldLabel: projectFieldLabel,
+    grouping: grouping,
+    personNames: personNames,
+    noProjectLabel: noProjectLabel,
+    unassignedLabel: unassignedLabel,
+    unknownPersonLabel: unknownPersonLabel,
+  );
+  // Grouped expenses end on a heading's run. Task lines with no heading of
+  // their own would print under it, as that run's: put them first then. With
+  // one line per expense nothing is headed, and the order is as it was.
+  final tasksUnheaded =
+      taskLines.isNotEmpty &&
+      !taskLines.first.notes.trimLeft().startsWith(_kLineHeadingMarkup);
+  return expenseGrouping != ExpenseLineGrouping.perExpense && tasksUnheaded
+      ? [...taskLines, ...expenseLines]
+      : [...expenseLines, ...taskLines];
 }

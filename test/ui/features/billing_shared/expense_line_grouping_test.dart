@@ -3,6 +3,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/api/expense_api_model.dart';
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/datetime_format.dart';
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
@@ -417,6 +419,61 @@ void main() {
         '${_h}Beta</div>\nOne',
       ]);
       expect(items.map((l) => l.cost).toSet(), {Decimal.fromInt(15)});
+    });
+
+    final task = Task(
+      id: 't1',
+      number: '1',
+      description: 'Design',
+      rate: Decimal.fromInt(100),
+      invoiceId: '',
+      clientId: '',
+      projectId: '',
+      statusId: '',
+      statusOrder: 0,
+      assignedUserId: '',
+      timeLog: [
+        TimeEntry(
+          start: DateTime.utc(2026, 3, 2, 12),
+          stop: DateTime.utc(2026, 3, 2, 13),
+        ),
+      ],
+      customValue1: '',
+      customValue2: '',
+      customValue3: '',
+      customValue4: '',
+      updatedAt: DateTime.utc(2026),
+      createdAt: DateTime.utc(2026),
+      archivedAt: null,
+      isDeleted: false,
+    );
+    final expenses = [
+      _expense('e1', categoryId: 'c1', publicNotes: 'One'),
+      _expense('e2', categoryId: 'c2', publicNotes: 'Two'),
+    ];
+
+    test('grouped expenses go after unheaded task lines, never over them', () {
+      final items = projectInvoiceLineItems(
+        tasks: [task],
+        expenses: expenses,
+        invoiceInclusive: false,
+        expenseGrouping: ExpenseLineGrouping.byCategory,
+        categoryNames: const {'c1': 'Alpha', 'c2': 'Beta'},
+        now: DateTime.utc(2026, 4),
+      );
+      expect(items.map((l) => l.expenseId ?? l.taskId), ['t1', 'e1', 'e2']);
+      // Every line after the first heading is its run's.
+      expect(items.last.notes, isNot(contains('Design')));
+    });
+
+    test('one line per expense keeps its order: expenses, then tasks', () {
+      final items = projectInvoiceLineItems(
+        tasks: [task],
+        expenses: expenses,
+        invoiceInclusive: false,
+        now: DateTime.utc(2026, 4),
+      );
+      expect(items.map((l) => l.expenseId ?? l.taskId), ['e1', 'e2', 't1']);
     });
   });
 }

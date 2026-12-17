@@ -4205,5 +4205,7 @@
   "expense_markup_remove_gone": "The invoice is no longer open here, so its lines keep the markup. Edit them to take it off.",
   "expense_markup_remove_none": "Every marked-up price was changed since, so there was no markup left to take off.",
   "expense_markup_not_saved": "Your default markup could not be saved yet. Try again once the app has synced.",
-  "expense_lines_help": "How expenses added to an invoice become lines."
+  "expense_lines_help": "How expenses added to an invoice become lines.",
+  "expense_already_on_invoice": "This expense is already on that invoice, so nothing was added.",
+  "expense_markup_added_mixed": "Added with your :percent markup."
 }

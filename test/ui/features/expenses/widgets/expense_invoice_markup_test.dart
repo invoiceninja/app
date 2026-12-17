@@ -22,6 +22,7 @@ import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.d
 import 'package:admin/ui/features/invoices/views/invoice_edit_screen.dart';
 import 'package:admin/ui/features/projects/widgets/project_actions.dart';
 
+import '../../../../_localization_helper.dart';
 import '../../shell/_shell_test_helpers.dart';
 
 /// One-tap Invoice expense: no dialog, so it bills at the user's default
@@ -82,6 +83,10 @@ void main() {
     Map<String, Object?> companySettings = const {},
     Future<void> Function(ShellFixture fixture)? seed,
     bool realEditor = false,
+    Size size = const Size(1400, 1000),
+    bool rtl = false,
+    bool tapGo = true,
+    bool homeToasts = false,
   }) async {
     final fixture = await buildFixture(
       companies: [
@@ -120,11 +125,39 @@ void main() {
       routes: [
         GoRoute(
           path: '/',
-          builder: (context, _) => Scaffold(
-            body: TextButton(
-              onPressed: () => onTap(context, context.read<Services>()),
-              child: const Text('go'),
+          builder: (_, _) => Directionality(
+            textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
+            child: Builder(
+              builder: (context) => Stack(
+                children: [
+                  Scaffold(
+                    body: TextButton(
+                      onPressed: () => onTap(context, context.read<Services>()),
+                      child: const Text('go'),
+                    ),
+                  ),
+                  // Only where the test stays on this page: a second host would
+                  // draw every toast twice.
+                  if (homeToasts)
+                    Positioned.fill(
+                      child: ToastHost(
+                        controller: context.read<Services>().toasts,
+                      ),
+                    ),
+                ],
+              ),
             ),
+          ),
+        ),
+        GoRoute(
+          path: '/invoices/:id/edit',
+          builder: (context, state) => Stack(
+            children: [
+              InvoiceEditScreen(existingId: state.pathParameters['id']),
+              Positioned.fill(
+                child: ToastHost(controller: context.read<Services>().toasts),
+              ),
+            ],
           ),
         ),
         GoRoute(
@@ -145,14 +178,16 @@ void main() {
       ],
     );
     addTearDown(router.dispose);
-    tester.view.physicalSize = const Size(1400, 1000);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
       wrapWithShell(fixture.services, const SizedBox(), router: router),
     );
-    await tester.tap(find.text('go'));
-    await _settle(tester);
+    if (tapGo) {
+      await tester.tap(find.text('go'));
+      await _settle(tester);
+    }
     return fixture;
   }
 
@@ -369,6 +404,131 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('Add to invoice (one expense) lands its line, markup and '
+      'heading in the real editor', (tester) async {
+    await pump(
+      tester,
+      (context, services) => ExpenseActions.dispatch(
+        context,
+        services,
+        'co1',
+        _expense('e1', '412', '2026-12-03', clientId: 'c1'),
+        ExpenseAction.addToInvoice,
+      ),
+      defaultMarkup: '10',
+      rememberedLines: 'by_category',
+      seed: _seedInvoice,
+    );
+    // The dialog: pick the invoice; the markup starts at the default.
+    await tester.tap(find.byType(TextField).first);
+    await _settle(tester);
+    await tester.tap(find.textContaining('INV-0143').last);
+    await _settle(tester);
+    await tester.tap(find.text('Add To Invoice').last);
+    await _settle(tester);
+
+    expect(find.byType(InvoiceEditScreen), findsOneWidget);
+    expect(_shows('453.2'), isTrue, reason: 'the marked-up price');
+    expect(_shows('Uncategorized'), isTrue, reason: 'the heading');
+    expect(_shows('Expense e1'), isTrue);
+    await _dispose(tester);
+  });
+
+  testWidgets('Add to invoice with the expense already on it adds nothing and '
+      'says so', (tester) async {
+    await pump(
+      tester,
+      (context, services) => ExpenseActions.dispatch(
+        context,
+        services,
+        'co1',
+        _expense('e1', '412', '2026-12-03', clientId: 'c1'),
+        ExpenseAction.addToInvoice,
+      ),
+      seed: (f) => _seedInvoice(f, withExpense: 'e1'),
+      homeToasts: true,
+    );
+    await tester.tap(find.byType(TextField).first);
+    await _settle(tester);
+    await tester.tap(find.textContaining('INV-0143').last);
+    await _settle(tester);
+    await tester.tap(find.text('Add To Invoice').last);
+    await _settle(tester);
+    expect(find.byType(InvoiceEditScreen), findsNothing);
+    expect(
+      find.text(
+        'This expense is already on that invoice, so nothing was '
+        'added.',
+      ),
+      findsOneWidget,
+    );
+    await _dispose(tester);
+  });
+
+  testWidgets('on a phone the markup toast also says what the others would '
+      'have, and names no amounts across two currencies', (tester) async {
+    Expense inCurrency(String id, String currencyId) => Expense.fromApi(
+      ExpenseApi(
+        id: id,
+        amount: '10',
+        currencyId: currencyId,
+        shouldBeInvoiced: true,
+        publicNotes: id,
+      ),
+    );
+    await pump(
+      tester,
+      (context, _) => ExpenseActions.invoiceExpenses(context, [
+        inCurrency('e1', '1'),
+        inCurrency('e2', '3'),
+        // Already invoiced: skipped.
+        Expense.fromApi(
+          const ExpenseApi(id: 'e3', invoiceId: 'i9', shouldBeInvoiced: true),
+        ),
+      ]),
+      defaultMarkup: '10',
+      size: const Size(390, 844),
+    );
+    expect(find.text('Added with your 10% markup.'), findsOneWidget);
+    expect(find.textContaining('→'), findsNothing);
+    expect(find.textContaining('2 of 3'), findsOneWidget);
+    expect(
+      find.textContaining(
+        _strings('expense_currency_mismatch').split(' ').take(3).join(' '),
+      ),
+      findsOneWidget,
+    );
+    await _dispose(tester);
+  });
+
+  testWidgets('right to left: the amounts are isolated and the arrow turns', (
+    tester,
+  ) async {
+    await pump(
+      tester,
+      invoiceOne,
+      defaultMarkup: '10',
+      rtl: true,
+      companySettings: const {'currency_id': '1'},
+      seed: (f) => _seedCurrencies(f.services),
+    );
+    final message = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .firstWhere((t) => t.contains('Added with your'));
+    expect(message, contains('←'));
+    expect(message, isNot(contains('→')));
+    expect(
+      RegExp('\u2066[^\u2069]*412[^\u2069]*\u2069').hasMatch(message),
+      isTrue,
+    );
+    expect(
+      RegExp('\u2066[^\u2069]*453[^\u2069]*\u2069').hasMatch(message),
+      isTrue,
+    );
+    await _dispose(tester);
+  });
+
   testWidgets('with no default: no markup and nothing to say', (tester) async {
     final fixture = await pump(tester, invoiceOne);
     final draft = takeDraft(fixture);
@@ -412,3 +572,63 @@ Future<void> _dispose(WidgetTester tester) async {
   await tester.pumpWidget(const SizedBox.shrink());
   await tester.pump(const Duration(milliseconds: 1));
 }
+
+/// Invoice INV-0143 for client c1, holding [withExpense]'s line when given.
+Future<void> _seedInvoice(ShellFixture f, {String? withExpense}) async {
+  await f.db.clientDao.upsertAll([
+    ClientsCompanion.insert(
+      id: 'c1',
+      companyId: 'co1',
+      updatedAt: 1,
+      payload: jsonEncode({
+        'id': 'c1',
+        'name': 'Acme',
+        'settings': <String, Object?>{},
+      }),
+      name: 'Acme',
+      number: '',
+      email: '',
+      displayName: 'Acme',
+      balance: '0',
+    ),
+  ]);
+  await f.db.invoiceDao.upsert(
+    InvoicesCompanion.insert(
+      id: 'i1',
+      companyId: 'co1',
+      updatedAt: 1,
+      clientId: const Value('c1'),
+      number: const Value('INV-0143'),
+      statusId: const Value('1'),
+      payload: jsonEncode({
+        'id': 'i1',
+        'number': 'INV-0143',
+        'client_id': 'c1',
+        'status_id': '1',
+        'line_items': [
+          if (withExpense != null)
+            {
+              'expense_id': withExpense,
+              'notes': 'Already here',
+              'cost': 5,
+              'quantity': 1,
+            },
+        ],
+      }),
+    ),
+  );
+}
+
+/// Whether the screen shows [text] in a label or a field.
+bool _shows(String text) => find
+    .byWidgetPredicate(
+      (w) =>
+          (w is EditableText && w.controller.text.contains(text)) ||
+          (w is Text &&
+              (w.data ?? w.textSpan?.toPlainText() ?? '').contains(text)) ||
+          (w is RichText && w.text.toPlainText().contains(text)),
+    )
+    .evaluate()
+    .isNotEmpty;
+
+String _strings(String key) => pendingStrings()[key] ?? enStrings()[key]!;

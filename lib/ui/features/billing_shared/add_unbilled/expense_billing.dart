@@ -14,6 +14,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_markup_removal.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// The words the expense lines' headings need for a run with no category,
@@ -151,6 +152,17 @@ class ExpenseBillingContext {
   );
 }
 
+/// Whether [expenses] are billed in more than one currency: each in its
+/// conversion's currency when it has one, else its own. Their amounts can't
+/// be added up then.
+bool expensesInMixedCurrencies(Iterable<Expense> expenses) {
+  String billedIn(Expense e) =>
+      e.invoiceCurrencyId.isNotEmpty && e.foreignAmount > Decimal.zero
+      ? e.invoiceCurrencyId
+      : e.currencyId;
+  return expenses.map(billedIn).where((c) => c.isNotEmpty).toSet().length > 1;
+}
+
 /// The toast a one-tap bill shows when it applied the user's default markup:
 /// "Added with your 10% markup: $412.00 → $453.20", with Remove. Captured
 /// from a context before the navigation, which may unmount it.
@@ -161,6 +173,8 @@ class ExpenseMarkupNotice {
     this._gone,
     this._nothingLeft,
     this._message,
+    this._messageMixed,
+    this._rtl,
   );
 
   factory ExpenseMarkupNotice.of(BuildContext context) => ExpenseMarkupNotice._(
@@ -173,6 +187,8 @@ class ExpenseMarkupNotice {
       'before': before,
       'after': after,
     }),
+    (percent) => context.tr('expense_markup_added_mixed', {'percent': percent}),
+    Directionality.of(context) == TextDirection.rtl,
   );
 
   final ToastController? _toasts;
@@ -180,6 +196,11 @@ class ExpenseMarkupNotice {
   final String _gone;
   final String _nothingLeft;
   final String Function(String percent, String before, String after) _message;
+  final String Function(String percent) _messageMixed;
+
+  /// Right to left: the amounts are isolated and the arrow turned, so the
+  /// before still leads to the after.
+  final bool _rtl;
 
   /// A removal for [marked] (the lines at [markup]) over [plain] (the same
   /// lines without it), tied to [draft]; null when the markup changed no
@@ -197,21 +218,37 @@ class ExpenseMarkupNotice {
 
   /// Shows the toast. Remove (or ⌘Z / Ctrl+Z) that can't take the markup off
   /// says why instead of doing nothing.
+  ///
+  /// [notes] are what the bill would otherwise have toasted on its own (a
+  /// currency warning, a count of what was added); a phone draws only the
+  /// newest toast, so they ride in this one's body. With [mixedCurrencies]
+  /// the amounts are left out: two currencies don't add up to one.
   void show({
     required ExpenseMarkupRemoval removal,
     required Decimal markup,
     required ExpenseBillingContext billing,
     required List<LineItem> marked,
     required List<LineItem> plain,
+    List<String> notes = const [],
+    bool mixedCurrencies = false,
   }) {
     final toasts = _toasts;
     if (toasts == null) return;
+    String value(String s) => _rtl ? ltrIsolate(s) : s;
+    final percent = value(expenseMarkupPercentText(markup, billing.formatter));
+    final before = billing.money(plain);
+    final after = billing.money(marked);
+    // Two currencies don't add up to one amount, and with no currency to
+    // show them in there is none to show.
+    final message = mixedCurrencies || before.isEmpty || after.isEmpty
+        ? _messageMixed(percent)
+        : pointArrows(
+            _message(percent, value(before), value(after)),
+            rtl: _rtl,
+          );
     toasts.success(
-      _message(
-        expenseMarkupPercentText(markup, billing.formatter),
-        billing.money(plain),
-        billing.money(marked),
-      ),
+      message,
+      detail: notes.isEmpty ? null : notes.join(' '),
       action: NotifyAction(_removeLabel, () {
         switch (removal.remove()) {
           case ExpenseMarkupRemovalResult.removed:

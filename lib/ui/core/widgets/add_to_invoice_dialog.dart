@@ -116,6 +116,21 @@ List<Task> tasksNotOnInvoice(List<Task> tasks, Invoice? invoice) {
   ];
 }
 
+/// [expenses] less those already on [invoice]: adding leaves those out, so
+/// the count, total and headings the dialog shows leave them out too.
+@visibleForTesting
+List<Expense> expensesNotOnInvoice(List<Expense> expenses, Invoice? invoice) {
+  if (invoice == null) return expenses;
+  final on = {
+    for (final l in invoice.lineItems)
+      if ((l.expenseId ?? '').isNotEmpty) l.expenseId!,
+  };
+  return [
+    for (final e in expenses)
+      if (!on.contains(e.id)) e,
+  ];
+}
+
 class _AddToInvoiceDialog extends StatefulWidget {
   const _AddToInvoiceDialog({
     required this.services,
@@ -251,14 +266,17 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
         groupCurrencyId: _group?.currencyId,
       ),
     );
-    final total = lines.fold(Decimal.zero, (sum, li) => sum + li.gross);
+    final total = widget.formatter.money(
+      lines.fold<Decimal>(Decimal.zero, (sum, li) => sum + li.gross),
+      clientCurrencyId: _client?.currencyId,
+      groupCurrencyId: _group?.currencyId,
+    );
+    final summary = expenseLinesSummary(context, expenses.length);
+    // No currency to show it in (the statics not loaded yet): no total.
+    if (total.isEmpty) return '$summary.';
     return context.tr('expense_lines_summary_total', {
-      'summary': expenseLinesSummary(context, expenses.length),
-      'total': widget.formatter.money(
-        total,
-        clientCurrencyId: _client?.currencyId,
-        groupCurrencyId: _group?.currencyId,
-      ),
+      'summary': summary,
+      'total': ltrValue(context, total),
     });
   }
 
@@ -410,41 +428,45 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
                       onChanged: (g) => setState(() => _taskLines = g),
                     ),
                   ],
-                  if (widget.expenses case final expenses?
-                      when expenses.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Text(
-                      context.tr('expense_lines'),
-                      style: LabeledField.textStyle(context),
-                    ),
-                    ExpenseLinesRadioGroup(
-                      grouping: _expenseLines,
-                      headingCountFor: switch (_expenseNames) {
-                        final names? => (g) => expenseLineHeadingCount(
-                          expenses,
-                          g,
-                          categoryNames: names.categories,
-                          vendorNames: names.vendors,
-                        ),
-                        null => null,
-                      },
-                      onChanged: (g) => setState(() => _expenseLines = g),
-                    ),
-                    const SizedBox(height: 8),
-                    ExpenseMarkupBlock(
-                      text: _markupText,
-                      formatter: widget.formatter,
-                      defaultMarkup: widget.defaultMarkup,
-                      onChanged: (t) => setState(() => _markupText = t),
-                    ),
-                    const SizedBox(height: 8),
-                    ExpenseLinesNote(
-                      text: [
-                        if (_markup != null) _expenseSummary(context, expenses),
-                        context.tr('expense_lines_note'),
-                      ].join(' '),
-                    ),
-                  ],
+                  if (widget.expenses case final all? when all.isNotEmpty)
+                    // What the picked invoice doesn't already hold.
+                    for (final expenses in [
+                      expensesNotOnInvoice(all, _selected),
+                    ]) ...[
+                      const SizedBox(height: 16),
+                      Text(
+                        context.tr('expense_lines'),
+                        style: LabeledField.textStyle(context),
+                      ),
+                      ExpenseLinesRadioGroup(
+                        grouping: _expenseLines,
+                        headingCountFor: switch (_expenseNames) {
+                          final names? => (g) => expenseLineHeadingCount(
+                            expenses,
+                            g,
+                            categoryNames: names.categories,
+                            vendorNames: names.vendors,
+                          ),
+                          null => null,
+                        },
+                        onChanged: (g) => setState(() => _expenseLines = g),
+                      ),
+                      const SizedBox(height: 8),
+                      ExpenseMarkupBlock(
+                        text: _markupText,
+                        formatter: widget.formatter,
+                        defaultMarkup: widget.defaultMarkup,
+                        onChanged: (t) => setState(() => _markupText = t),
+                      ),
+                      const SizedBox(height: 8),
+                      ExpenseLinesNote(
+                        text: [
+                          if (_markup != null)
+                            _expenseSummary(context, expenses),
+                          context.tr('expense_lines_note'),
+                        ].join(' '),
+                      ),
+                    ],
                 ],
               );
             },
