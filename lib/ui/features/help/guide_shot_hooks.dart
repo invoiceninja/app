@@ -85,6 +85,11 @@ abstract final class GuideShotHooks {
   static final Map<String, Future<Object?> Function(Map<String, String> p)>
   _commands = {
     'commands': (_) async => commandNames,
+    'state': (_) async => state(),
+    'signIn': (p) =>
+        signIn(p['url'] ?? '', p['email'] ?? '', p['password'] ?? ''),
+    'findText': (p) async => findText(p['text'] ?? ''),
+    'scrollTo': (p) => scrollTo(key: p['key'], text: p['text']),
     'go': (p) async => _go(p['route'] ?? p['location'] ?? '/dashboard'),
     'setScheme': (p) => setScheme(p['scheme'] ?? p['palette'] ?? ''),
     'settle': (p) async {
@@ -147,6 +152,107 @@ abstract final class GuideShotHooks {
     if (router == null) return {'ok': false, 'why': 'no router yet'};
     router.go(location);
     return {'ok': true};
+  }
+
+  /// Where the app is: booted, signed in, the company, the route, the look.
+  static Map<String, Object?> state() {
+    if (!enabled) return const {};
+    final services = _services;
+    final session = services?.auth.session.value;
+    return {
+      'booted': services != null,
+      'signedIn': services?.auth.isAuthenticated ?? false,
+      'companyId': session?.currentCompanyId,
+      'location': _router?.routerDelegate.currentConfiguration.uri.toString(),
+      'themeMode': services?.theme.themeMode.name,
+      'light': services?.theme.lightVariant.name,
+      'dark': services?.theme.darkVariant.name,
+    };
+  }
+
+  /// Signs in with email and password to a self-hosted server, as the login
+  /// screen's Self-Hosted form does; the router then leaves `/login` by
+  /// itself. A shot is not a first sign-in: no Welcome (the first-run
+  /// schedule never hears of it, so nothing is told to the server) and the
+  /// "install the app" strip as if dismissed, both on this device only.
+  static Future<Map<String, Object?>> signIn(
+    String url,
+    String email,
+    String password,
+  ) async {
+    if (!enabled) return {'ok': false};
+    final services = _services;
+    if (services == null) return {'ok': false, 'why': 'app not booted'};
+    services.auth.onSigningIn = null;
+    await services.webAppBanner.dismiss();
+    try {
+      await services.auth.login(
+        baseUrl: url,
+        isHosted: false,
+        email: email,
+        password: password,
+      );
+      return {'ok': true, ...state()};
+    } on Object catch (e) {
+      return {'ok': false, 'why': '$e'};
+    }
+  }
+
+  /// Where the laid-out texts whose whole text is [text] (trimmed, case
+  /// ignored) sit inside the window, in logical (CSS) pixels: the boxes a
+  /// ring is drawn around. Only boxes inside the window count; the caller
+  /// decides what to do with none or several.
+  static List<Map<String, double>> findText(String text) {
+    if (!enabled) return const [];
+    final want = text.trim().toLowerCase();
+    return [
+      for (final e in GuideShotTree.elements())
+        if (e.widget case RichText(
+          text: final span,
+        ) when span.toPlainText().trim().toLowerCase() == want)
+          if (GuideShotTree.rectOf(e) case final r?
+              when GuideShotTree.onScreen(r))
+            GuideShotTree.rectJson(r),
+    ];
+  }
+
+  /// Scrolls the control keyed [key] (`GuideKeys`), or else the first text
+  /// reading [text] (case ignored), into view: a control under the first
+  /// screenful (a client's Tax Exempt switch). Answers `{ok, rect}`, the box
+  /// once it is in view.
+  static Future<Map<String, Object?>> scrollTo({
+    String? key,
+    String? text,
+  }) async {
+    if (!enabled) return {'ok': false};
+    Element? target;
+    if (key != null && key.isNotEmpty) {
+      target = GuideShotTree.keyed(
+        GuideKeys.all.contains(key) || key.startsWith('guide.')
+            ? key
+            : 'guide.$key',
+      );
+      target ??= GuideShotTree.keyed(key);
+    }
+    if (target == null && text != null && text.isNotEmpty) {
+      final want = text.trim().toLowerCase();
+      for (final e in GuideShotTree.elements()) {
+        final w = e.widget;
+        if (w is RichText &&
+            w.text.toPlainText().trim().toLowerCase() == want &&
+            GuideShotTree.rectOf(e) != null) {
+          target = e;
+          break;
+        }
+      }
+    }
+    if (target == null) {
+      return {'ok': false, 'why': 'nothing on screen is ${key ?? text}'};
+    }
+    await Scrollable.ensureVisible(target, alignment: 0.3);
+    await GuideShotDialogs.frames();
+    final r = target.mounted ? GuideShotTree.rectOf(target) : null;
+    return {'ok': r != null, if (r != null) 'rect': GuideShotTree.rectJson(r)};
   }
 
   /// Applies the palette [scheme] (`sand`, `mist`, `paper`, `espresso`,
@@ -522,18 +628,20 @@ abstract final class GuideShotHooks {
     return e == null ? null : GuideShotTree.rectOf(e);
   }
 
-  /// How many `Text` / `RichText` widgets on screen read exactly [text].
+  /// How many laid-out texts on screen contain [text] (each `Text` draws one
+  /// `RichText`, which is what is counted): a sign that a screen's data has
+  /// arrived. The web bridge's `countText` counts the same way.
   static int countText(String text) {
     if (!enabled) return 0;
     var count = 0;
-    void visit(Element e) {
+    for (final e in GuideShotTree.elements()) {
       final w = e.widget;
-      if (w is Text && (w.data ?? w.textSpan?.toPlainText()) == text) count++;
-      if (w is RichText && w.text.toPlainText() == text) count++;
-      e.visitChildren(visit);
+      if (w is RichText &&
+          w.text.toPlainText().contains(text) &&
+          GuideShotTree.rectOf(e) != null) {
+        count++;
+      }
     }
-
-    WidgetsBinding.instance.rootElement?.visitChildren(visit);
     return count;
   }
 

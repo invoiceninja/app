@@ -217,6 +217,15 @@ binds the router and `Services`, and off the web registers one VM-service extens
   keys: the record and bulk action menus, the company switcher, Search, Save, the offline strip,
   Needs your attention, a client's standing card, a list's search field and status tabs, and
   each list column's header (`GuideKeys.column(id)`, `guide.column.<ColumnDefinition.id>`).
+- **On the iOS Simulator** every command is a VM-service extension, `ext.guideShots.<command>`
+  with string parameters (a list or map as JSON), answering `{"result": …}`: a debug simulator
+  build with the define has them (`flutter run -d <sim> --dart-define=GUIDE_SHOTS=true`), since
+  `install` registers them off the web. An `invoiceninja://` link reaches only records, so `go`
+  is the way round the app. The mobile set adds `state`, `signIn {url, email, password}` (as the
+  Self-Hosted form signs in, with no Welcome and the install strip dismissed on this device),
+  `findText {text}` (the on-screen boxes of a text, as the web bridge finds them) and
+  `scrollTo {key | text}` (a control under the first screenful brought into view, answering
+  its box).
 - **`go`, `setScheme`, `settle`, `countText`, `rectOf`, `stayOffline`, `discardOutbox`**: a route;
   a palette, applied through `ThemeController.adoptSynced` with no stamp so the appearance sync
   uploads nothing; frames settled; text counted; a `GuideKeys` control's box in logical (CSS)

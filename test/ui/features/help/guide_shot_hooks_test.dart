@@ -264,6 +264,10 @@ void main() {
         'openSearch',
         'selectRows',
         'listOnScreen',
+        'state',
+        'signIn',
+        'findText',
+        'scrollTo',
       ]) {
         final at = src.indexOf(RegExp('static [^\n]*\\b$name\\('));
         expect(at, greaterThan(0), reason: name);
