@@ -26,6 +26,9 @@ import 'package:admin/app/app_locale_resolver.dart';
 import 'package:admin/app/appearance_sync_controller.dart';
 import 'package:admin/app/company_label_overrides.dart';
 import 'package:admin/app/downloads_folder_controller.dart';
+import 'package:admin/app/after_emailing_controller.dart';
+import 'package:admin/app/after_emailing_output.dart';
+import 'package:admin/app/after_emailing_runner.dart';
 import 'package:admin/app/script_fonts.dart';
 import 'package:admin/app/back_online_signal.dart';
 import 'package:admin/app/confirm_actions_controller.dart';
@@ -525,6 +528,7 @@ class Services implements SidebarBadgeContext {
     required this.privateNotesTone,
     required this.documentThumbnails,
     required this.downloadsFolder,
+    required this.afterEmailing,
     required this.pendingCall,
     required this.contactsSync,
     required this.sidebar,
@@ -1229,6 +1233,14 @@ class Services implements SidebarBadgeContext {
   /// The folder a desktop download is written to (docs/file-downloads.md).
   /// Read through its root provider, like [signOutNotice].
   final DownloadsFolderController downloadsFolder;
+
+  /// Device Settings → Forms → After Emailing an Invoice: print it and / or
+  /// save its PDF once the server has sent it (docs/after-emailing.md).
+  final AfterEmailingController afterEmailing;
+
+  /// Acts on [afterEmailing] as each invoice email lands; its failures are
+  /// the toasts `AfterEmailingHost` shows. Desktop only.
+  late final AfterEmailingRunner afterEmailingRunner;
 
   /// The one call awaiting a "log this?" offer, parked by `callPhoneNumber`
   /// and consumed by `CallLogPrompter` on the next resume
@@ -2332,6 +2344,7 @@ class Services implements SidebarBadgeContext {
     final privateNotesTone = PrivateNotesToneController(prefs: devicePrefs);
     final documentThumbnails = DocumentThumbnailsController(prefs: devicePrefs);
     final downloadsFolder = DownloadsFolderController(prefs: devicePrefs);
+    final afterEmailing = AfterEmailingController(prefs: devicePrefs);
     final mobileAppPromo = MobileAppPromoController(
       prefs: devicePrefs,
       promote: mobileAppPromote,
@@ -4211,6 +4224,7 @@ class Services implements SidebarBadgeContext {
       privateNotesTone: privateNotesTone,
       documentThumbnails: documentThumbnails,
       downloadsFolder: downloadsFolder,
+      afterEmailing: afterEmailing,
       pendingCall: pendingCall,
       contactsSync: contactsSync,
       sidebar: sidebar,
@@ -4239,6 +4253,20 @@ class Services implements SidebarBadgeContext {
           services.timerStartedHere.value,
           timerStartKey(companyId, taskId, since),
         ),
+      ),
+    );
+    // Print / save an invoice once the server has emailed it, on the desktop
+    // that sent it (docs/after-emailing.md). The PDF is the one Download PDF
+    // fetches, under the sending company's token.
+    services.afterEmailingRunner = AfterEmailingRunner(
+      landed: sync.landed,
+      prefs: () => afterEmailing.prefs,
+      supported: Env.isDesktop,
+      pdfSource: sentInvoicePdfSource(entities.invoices),
+      printer: const PrintingAfterEmailingPrinter(),
+      folder: const IoAfterEmailingFolder(),
+      onBookmarkRefreshed: (bookmark) => afterEmailing.update(
+        afterEmailing.prefs.copyWith(folderBookmark: bookmark),
       ),
     );
     services._releaseMemory = () {

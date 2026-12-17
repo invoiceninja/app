@@ -7,6 +7,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
 import 'package:admin/app/env.dart';
+import 'package:admin/utils/unique_file.dart';
 
 // A desktop download is written straight into the downloads folder, as the old
 // app did — never handed to `Printing.sharePdf`, which on Windows and Linux
@@ -137,28 +138,11 @@ Future<SavedDownload?> saveToDownloadsFolder({
     folder = found;
   }
 
-  final stem = p.basenameWithoutExtension(fileName);
-  final ext = p.extension(fileName);
-  for (var n = 0; n < 1000; n++) {
-    final name = n == 0 ? fileName : '$stem ($n)$ext';
-    final file = File(p.join(folder, name));
-    try {
-      await file.create(exclusive: true);
-    } on FileSystemException {
-      if (file.existsSync()) continue; // Taken — try the next number.
-      return null;
-    }
-    try {
-      await file.writeAsBytes(bytes, flush: true);
-    } on FileSystemException {
-      try {
-        await file.delete();
-      } catch (_) {
-        // Leaving an empty file behind is the lesser problem.
-      }
-      return null;
-    }
-    return SavedDownload(file: file, isDefaultFolder: !useChosen);
-  }
-  return null;
+  final file = await writeUniqueFile(
+    folder: folder,
+    fileName: fileName,
+    bytes: bytes,
+  );
+  if (file == null) return null;
+  return SavedDownload(file: file, isDefaultFolder: !useChosen);
 }

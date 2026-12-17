@@ -36,6 +36,7 @@ import 'package:admin/ui/core/widgets/spell_check.dart';
 import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/ui/features/settings/settings_actions.dart';
 import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart';
+import 'package:admin/ui/features/settings/widgets/after_emailing_section.dart';
 import 'package:admin/ui/features/settings/widgets/assigned_users_section.dart';
 import 'package:admin/ui/features/settings/widgets/biometric_toggle_tile.dart';
 import 'package:admin/ui/features/settings/widgets/confirm_actions_tile.dart';
@@ -146,6 +147,7 @@ const kDeviceSettingsFormsSearchKeys = <String>[
   'view_record',
   'print_after_saving',
   'print_after_saving_help',
+  ...kAfterEmailingSearchKeys,
   'items_section_help',
   'default_tab',
   'task_lines',
@@ -492,8 +494,8 @@ class _PhoneTab extends StatelessWidget {
   }
 }
 
-/// What an edit screen offers: what Save does next, the items table, and
-/// who an assignee field lists.
+/// What an edit screen offers: what Save does next, what emailing an invoice
+/// does next (desktop), the items table, and who an assignee field lists.
 class _FormsTab extends StatelessWidget {
   const _FormsTab();
 
@@ -502,6 +504,8 @@ class _FormsTab extends StatelessWidget {
     return const SettingsFormShell(
       sections: [
         _AfterSavingSection(),
+        // Desktop only: print / save an invoice once it has been emailed.
+        AfterEmailingSection(),
         _ItemsSection(),
         AssignedUsersSection(),
       ],

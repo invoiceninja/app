@@ -45,6 +45,11 @@
 	<true/>
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
+	<!-- Keeps a folder the user picked writable after a relaunch: the
+	     After Emailing an Invoice save (docs/after-emailing.md) holds an
+	     app-scoped security-scoped bookmark of it. -->
+	<key>com.apple.security.files.bookmarks.app-scope</key>
+	<true/>
 	<key>com.apple.security.files.downloads.read-write</key>
 	<true/>
 	<!-- Required by the `printing` package (View Statement → Print).

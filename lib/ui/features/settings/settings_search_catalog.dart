@@ -88,6 +88,7 @@ import 'package:admin/ui/features/settings/widgets/global_hotkeys_section.dart'
     show globalHotkeysSectionShown;
 import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
 import 'package:admin/ui/features/settings/widgets/contacts_sync_section.dart';
+import 'package:admin/ui/features/settings/widgets/after_emailing_section.dart';
 import 'package:admin/ui/features/settings/widgets/downloads_folder_section.dart';
 import 'package:admin/ui/features/settings/widgets/desktop_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/mobile_app_section.dart';
@@ -613,6 +614,11 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'bluetooth_card_reader': _cardReaderShown,
   // kDownloadsFolderSearchKeys
   'downloads_folder': _downloadsFolderShown,
+  // kAfterEmailingSearchKeys
+  'after_emailing_invoice': _afterEmailingShown,
+  'after_emailing_invoice_help': _afterEmailingShown,
+  'after_emailing_print': _afterEmailingShown,
+  'after_emailing_save': _afterEmailingShown,
   'hide_peppol_sent_status': _peppolStatusShown,
   'menu_bar': _menuBarShown,
   'menu_bar_timer': _menuBarShown,
@@ -683,6 +689,8 @@ bool _tapToPayIPhoneShown(SettingsSearchScope? scope) =>
 
 bool _downloadsFolderShown(SettingsSearchScope? _) =>
     downloadsFolderSectionShown();
+
+bool _afterEmailingShown(SettingsSearchScope? _) => afterEmailingSectionShown();
 
 bool _mobileAppShown(SettingsSearchScope? scope) =>
     scope?.showsMobileApp ?? true;

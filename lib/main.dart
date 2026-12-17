@@ -47,6 +47,8 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:timezone/data/latest_10y.dart' as tz;
 import 'package:admin/app/diagnostics_log.dart';
 import 'package:admin/app/downloads_folder_controller.dart';
+import 'package:admin/app/after_emailing_controller.dart';
+import 'package:admin/app/after_emailing_runner.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/idle_timeout_controller.dart';
 import 'package:admin/app/lock_after_inactivity_controller.dart';
@@ -1394,6 +1396,15 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
         // Settings card (docs/file-downloads.md).
         ChangeNotifierProvider<DownloadsFolderController>.value(
           value: widget.services.downloadsFolder,
+        ),
+        // What a desktop does once an invoice is emailed, read as
+        // `AfterEmailingController?` by its Device Settings card
+        // (docs/after-emailing.md).
+        ChangeNotifierProvider<AfterEmailingController>.value(
+          value: widget.services.afterEmailing,
+        ),
+        Provider<AfterEmailingRunner>.value(
+          value: widget.services.afterEmailingRunner,
         ),
         // New Expense reads receipts with it, as `ReceiptScanner?`: a screen
         // and its tests work without one (docs/receipt-ocr.md).

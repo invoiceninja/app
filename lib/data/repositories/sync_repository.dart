@@ -256,7 +256,8 @@ class SyncRepository {
       StreamController<LandedMutation>.broadcast();
 
   /// Every row the server confirmed, as it is deleted — the review prompt's
-  /// "the user just finished something" (docs/review-prompt.md). Never a row
+  /// "the user just finished something" (docs/review-prompt.md), and the
+  /// after-emailing print / save (docs/after-emailing.md). Never a row
   /// whose outcome is unknown, one recovered at launch, or one the user
   /// resolved by hand through Check / Resend.
   Stream<LandedMutation> get landed => _landed.stream;
@@ -270,6 +271,8 @@ class SyncRepository {
         payload: row.payload,
         createdAtMs: row.createdAt,
         committedSettle: committedSettle,
+        companyId: row.companyId,
+        entityId: row.entityId,
       ),
     );
   }

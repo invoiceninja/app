@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/domain/after_emailing.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/default_items_tab_controller.dart';
 import 'package:admin/app/hours_format_controller.dart';
@@ -301,6 +302,14 @@ final Map<PrefKey<Object>, _Probe> _probes = {
   DevicePrefKeys.printAfterSaving: _Probe(
     (s) => s.printAfterSaving.set(true),
     (s) => !s.printAfterSaving.value,
+  ),
+  // This computer's printer and folder for a sent invoice: kept across a
+  // sign-out, like Print After Saving.
+  DevicePrefKeys.afterEmailing: _Probe(
+    (s) => s.afterEmailing.update(
+      const AfterEmailingPrefs(print: true, save: true, folder: '/tmp/x'),
+    ),
+    (s) => !s.afterEmailing.prefs.any,
   ),
   // Whose choice the appearance was: a sign-out forgets it — the look itself
   // stays (the theme probes above) — so the next person to sign in adopts

@@ -219,6 +219,7 @@ final List<_TabUnderTest> _tabsUnderTest = [
     label: 'device_settings/forms',
     sourcePaths: [
       'lib/ui/features/settings/views/basic/device_settings_screen.dart',
+      'lib/ui/features/settings/widgets/after_emailing_section.dart',
       'lib/ui/features/settings/widgets/assigned_users_section.dart',
     ],
     keys: kDeviceSettingsFormsSearchKeys,

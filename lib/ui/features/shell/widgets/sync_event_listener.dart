@@ -23,6 +23,7 @@ import 'package:admin/ui/core/widgets/confirm_password_sheet.dart';
 import 'package:admin/ui/core/widgets/conflict_resolution_sheet.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/after_emailing/after_emailing_host.dart';
 import 'package:admin/ui/features/auth/widgets/name_required_dialog.dart';
 import 'package:admin/ui/features/mobile_promo/mobile_app_promo_host.dart';
 import 'package:admin/ui/features/review_prompt/review_prompt_host.dart';
@@ -710,7 +711,13 @@ class _SyncEventListenerState extends State<SyncEventListener> {
   Widget build(BuildContext context) => WelcomeHost(
     child: WhatsNewHost(
       child: PortalLinksNoticeHost(
-        child: MobileAppPromoHost(child: ReviewPromptHost(child: widget.child)),
+        child: MobileAppPromoHost(
+          child: ReviewPromptHost(
+            // Says when printing or saving an emailed invoice failed
+            // (docs/after-emailing.md).
+            child: AfterEmailingHost(child: widget.child),
+          ),
+        ),
       ),
     ),
   );

@@ -5,7 +5,7 @@
 // macos/Runner, compiled here as they are there, so a test runs the shipping
 // code without building the Flutter app or opening a window:
 //
-//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer, mileage distance
+//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer, mileage distance, folder access
 //   tools/native_tests_apple.sh ios     # the same widget tests and the Live Activity, on a Simulator
 import PackageDescription
 
@@ -18,6 +18,7 @@ let package = Package(
     .library(name: "HomeWidgets", targets: ["HomeWidgets"]),
     .library(name: "MenuBar", targets: ["MenuBar"]),
     .library(name: "MileageDistance", targets: ["MileageDistance"]),
+    .library(name: "FolderAccess", targets: ["FolderAccess"]),
   ],
   targets: [
     // ios/HomeWidgets, every file. NATIVE_TESTS drops HomeWidgetsBundle's
@@ -31,8 +32,12 @@ let package = Package(
     // The Foundation-only half of Get distance (ios/Runner/MileageDistanceCore.swift,
     // which both Runners compile); the half that calls Apple Maps can't run here.
     .target(name: "MileageDistance", path: "Sources/MileageDistance"),
+    // The folder bookmark behind After Emailing an Invoice's save
+    // (macos/Runner/NinjaFolderAccess.swift, Foundation only).
+    .target(name: "FolderAccess", path: "Sources/FolderAccess"),
     .testTarget(name: "HomeWidgetsTests", dependencies: ["HomeWidgets"]),
     .testTarget(name: "MenuBarTests", dependencies: ["MenuBar"]),
     .testTarget(name: "MileageDistanceTests", dependencies: ["MileageDistance"]),
+    .testTarget(name: "FolderAccessTests", dependencies: ["FolderAccess"]),
   ]
 )

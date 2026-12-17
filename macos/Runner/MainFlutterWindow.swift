@@ -75,6 +75,8 @@ class MainFlutterWindow: NSWindow {
   private let menuBarTimer = NinjaMenuBarTimer()
   private let globalHotkeys = NinjaGlobalHotkeys()
   private var hotkeysChannel: FlutterMethodChannel?
+  private let folderAccess = NinjaFolderAccess()
+  private var folderAccessChannel: FlutterMethodChannel?
   private var hideAfterFullScreen = false
   /// Closed while the menu bar timer showed; the icon may be gone since.
   private(set) var hiddenByClose = false
@@ -141,6 +143,7 @@ class MainFlutterWindow: NSWindow {
     connectGlobalHotkeys(flutterViewController.engine.binaryMessenger)
     MainFlutterWindow.connectActivity(flutterViewController.engine.binaryMessenger)
     connectHelpMenu(flutterViewController.engine.binaryMessenger)
+    connectFolderAccess(flutterViewController.engine.binaryMessenger)
 
     installSplash(
       initial: initial,
@@ -648,6 +651,47 @@ extension MainFlutterWindow {
         let args = call.arguments as? [String: Any] ?? [:]
         let hotkeys = (args["hotkeys"] as? [Any] ?? []).compactMap { $0 as? [String: Any] }
         result(self?.globalHotkeys.register(hotkeys) ?? [:])
+      default:
+        result(FlutterMethodNotImplemented)
+      }
+    }
+  }
+
+  /// A folder the user picked, kept writable across launches with a
+  /// security-scoped bookmark (docs/after-emailing.md).
+  private func connectFolderAccess(_ messenger: FlutterBinaryMessenger) {
+    let channel = FlutterMethodChannel(
+      name: "invoice_ninja/folder_access", binaryMessenger: messenger)
+    folderAccessChannel = channel
+    channel.setMethodCallHandler { [weak self] call, result in
+      guard let self = self else { result(nil); return }
+      let args = call.arguments as? [String: Any] ?? [:]
+      switch call.method {
+      case "bookmark":
+        guard let path = args["path"] as? String, !path.isEmpty else {
+          result(FlutterError(code: "bad_args", message: "path", details: nil))
+          return
+        }
+        do {
+          result(try self.folderAccess.bookmark(path: path))
+        } catch {
+          result(FlutterError(
+            code: "no_bookmark", message: error.localizedDescription, details: nil))
+        }
+      case "start":
+        guard
+          let bookmark = args["bookmark"] as? String,
+          let access = self.folderAccess.start(bookmark: bookmark)
+        else {
+          result(FlutterError(code: "unresolved", message: nil, details: nil))
+          return
+        }
+        var reply: [String: Any] = ["path": access.path]
+        if let refreshed = access.refreshed { reply["bookmark"] = refreshed }
+        result(reply)
+      case "stop":
+        if let path = args["path"] as? String { self.folderAccess.stop(path: path) }
+        result(nil)
       default:
         result(FlutterMethodNotImplemented)
       }

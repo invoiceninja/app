@@ -16,6 +16,8 @@ class LandedMutation {
     this.saveQueryKeys = const {},
     required this.rowCreatedAt,
     this.committedSettle = false,
+    this.companyId = '',
+    this.entityId = '',
   });
 
   /// Built from an outbox row's columns. [payload] is decoded only for a
@@ -27,6 +29,8 @@ class LandedMutation {
     required String payload,
     required int createdAtMs,
     bool committedSettle = false,
+    String companyId = '',
+    String entityId = '',
   }) {
     var keys = const <String>{};
     if (mutationKind == MutationKind.create.wireName ||
@@ -48,6 +52,8 @@ class LandedMutation {
         isUtc: true,
       ),
       committedSettle: committedSettle,
+      companyId: companyId,
+      entityId: entityId,
     );
   }
 
@@ -68,6 +74,15 @@ class LandedMutation {
   /// client-too-old reply, a company switch mid-response) — still a success,
   /// but not a moment to ask anything in.
   final bool committedSettle;
+
+  /// The company the row was queued under.
+  final String companyId;
+
+  /// The record the row was for — its real id by now: a `tmp_` id is
+  /// rewritten in every queued row once its create lands
+  /// (`OutboxDao.rewriteTempIdInPayloads`). What the after-emailing actions
+  /// fetch the sent document by (docs/after-emailing.md).
+  final String entityId;
 
   /// [mutationKind] as a [MutationKind]; null for a wire name this build
   /// doesn't know. Not `MutationKind.tryParse`, which answers only the core

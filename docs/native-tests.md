@@ -46,7 +46,9 @@ What they found when they were written, each fixed with its test failing first:
 `Sources/MenuBar` links the five menu bar files from `macos/Runner` (AppKit only, no Flutter),
 and `Sources/MileageDistance` links `ios/Runner/MileageDistanceCore.swift`, the Foundation-only
 half of Get distance (`docs/mileage-distance.md`; the half that calls Apple Maps needs Flutter
-and a network, so it is type-checked, not run). The package builds them as modules, as the extension and the Runner do, so a test reaches
+and a network, so it is type-checked, not run), and `Sources/FolderAccess` links
+`macos/Runner/NinjaFolderAccess.swift`, the folder bookmark behind After Emailing an Invoice's
+save (`docs/after-emailing.md`). The package builds them as modules, as the extension and the Runner do, so a test reaches
 `internal` with `@testable import` and runs exactly what ships; nothing is copied. A new Swift
 file in the extension gets its link in the same commit (`ln -s ../../../../ios/HomeWidgets/X.swift`);
 the wiring lint fails until it has one.
@@ -81,6 +83,9 @@ the no-repeat rule, the specials, and every move's last pose and frames.
 And Get distance's arguments, metres in each unit, the answer Dart reads and what each Core
 Location / MapKit error means (`MileageDistanceCoreTests`, in the macOS run: Foundation only,
 the same code on both platforms), with its error constants pinned to Apple's.
+And a picked folder's bookmark: it resolves to the folder and holds access until stopped,
+follows a rename, and refuses a folder that is gone or a bookmark that is not one
+(`NinjaFolderAccessTests`).
 
 ## A widget view reads its family through drawnFamily, never widgetFamily alone
 

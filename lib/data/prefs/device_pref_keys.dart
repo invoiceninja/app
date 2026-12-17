@@ -835,6 +835,17 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// What this desktop does once an invoice it sent by email has been sent:
+  /// print it (to a chosen printer, or through the print dialog) and / or
+  /// save its PDF to a chosen folder — `AfterEmailingPrefs` as JSON, owned by
+  /// `AfterEmailingController` (docs/after-emailing.md). The printer and the
+  /// folder are this computer's, so a sign-out keeps them.
+  static const afterEmailing = PrefKey<String>(
+    'after_emailing_json',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -923,6 +934,7 @@ abstract final class DevicePrefKeys {
     pinnedTimers,
     timeViewLayouts,
     globalHotkeys,
+    afterEmailing,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

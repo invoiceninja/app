@@ -8,6 +8,7 @@ import 'package:admin/ui/features/settings/settings_search_catalog.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/widgets/contacts_sync_section.dart';
+import 'package:admin/ui/features/settings/widgets/after_emailing_section.dart';
 import 'package:admin/ui/features/settings/widgets/downloads_folder_section.dart';
 import 'package:admin/ui/features/settings/widgets/desktop_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/mobile_app_section.dart';
@@ -461,6 +462,25 @@ void main() {
         }
         debugDefaultTargetPlatformOverride = TargetPlatform.android;
         expect(offered(kDownloadsFolderSearchKeys, _scope()), isEmpty);
+      });
+
+      test('After Emailing an Invoice only on desktop', () {
+        for (final platform in [
+          TargetPlatform.windows,
+          TargetPlatform.linux,
+          TargetPlatform.macOS,
+        ]) {
+          debugDefaultTargetPlatformOverride = platform;
+          expect(
+            offered(kAfterEmailingSearchKeys, _scope()),
+            kAfterEmailingSearchKeys.toSet(),
+            reason: '$platform',
+          );
+        }
+        for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+          debugDefaultTargetPlatformOverride = platform;
+          expect(offered(kAfterEmailingSearchKeys, _scope()), isEmpty);
+        }
       });
 
       test('Mobile App only where the card shows', () {
