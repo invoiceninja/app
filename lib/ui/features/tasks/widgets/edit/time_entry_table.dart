@@ -299,7 +299,7 @@ class _EntryBlock extends StatelessWidget {
       policy: ReadingOrderTraversalPolicy(),
       child: Container(
         decoration: BoxDecoration(
-          color: isRunning ? tokens.accentSoft.withValues(alpha: 0.3) : null,
+          color: isRunning ? tokens.rowWash : null,
           border: Border(bottom: BorderSide(color: tokens.border)),
         ),
         // Horizontal `InSpacing.lg(context)` keeps each row's first cell aligned
@@ -673,7 +673,10 @@ class _DurationCellState extends State<_DurationCell> {
       // the duration cell — show the live ticker instead.
       return Align(
         alignment: AlignmentDirectional.centerStart,
-        child: RunningDurationLabel(start: widget.entry.start!),
+        child: RunningDurationLabel(
+          start: widget.entry.start!,
+          dotColor: context.inTheme.runningOnSurface,
+        ),
       );
     }
     return ConstrainedBox(

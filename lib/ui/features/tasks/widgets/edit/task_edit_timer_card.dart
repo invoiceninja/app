@@ -189,11 +189,16 @@ class _TaskEditTimerCardState extends State<TaskEditTimerCard> {
 }
 
 /// The running entry's elapsed time, large, with the pulsing dot every
-/// running timer in the app wears.
+/// running timer in the app wears — in the fixed brand blue, never the
+/// user's accent, which can be the green or red of paid and overdue
+/// (CLAUDE.md § Tasks layout view, `docs/mobile-timer-panel.md`). The card
+/// draws it at 30, the pinned bar ([TaskEditPinnedTimerBar]) smaller.
 class _Clock extends StatelessWidget {
-  const _Clock({required this.entry});
+  const _Clock({required this.entry, this.fontSize = 30, this.dotSize = 10});
 
   final TimeEntry entry;
+  final double fontSize;
+  final double dotSize;
 
   @override
   Widget build(BuildContext context) {
@@ -209,13 +214,79 @@ class _Clock extends StatelessWidget {
         child: RunningDurationLabel(
           start: start,
           secondsPastDay: true,
-          dotSize: 10,
+          dotSize: dotSize,
+          dotColor: context.inTheme.runningOnSurface,
           style: TextStyle(
-            fontSize: 30,
+            fontSize: fontSize,
             height: 1.15,
             fontWeight: FontWeight.w600,
             color: context.inTheme.ink,
             fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The timer card's compact twin, pinned at the top of the form's scroll area
+/// while the card itself is scrolled out of view (invoiceninja/app#252, #253;
+/// `docs/tasks-views.md`): the running clock, or the Logged total while
+/// nothing runs, and the card's own Start / Resume / Stop — the same
+/// [_TimerButton], so the two can never act differently. Shown and placed by
+/// the form (`TaskEditLayout`); never on an invoiced task, whose card has no
+/// button either.
+class TaskEditPinnedTimerBar extends StatelessWidget {
+  const TaskEditPinnedTimerBar({super.key, required this.vm});
+
+  final TaskEditViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final running = vm.hasRunningEntry ? vm.draft.timeLog.last : null;
+    final seconds = watchShowSeconds(context);
+    return Semantics(
+      container: true,
+      explicitChildNodes: true,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tokens.surface,
+          border: Border.all(color: tokens.border),
+          borderRadius: BorderRadius.circular(InRadii.r3),
+          boxShadow: tokens.shadow2,
+        ),
+        child: Padding(
+          padding: EdgeInsetsDirectional.symmetric(
+            horizontal: InSpacing.lg(context),
+            vertical: InSpacing.sm,
+          ),
+          child: LayoutBuilder(
+            builder: (context, constraints) => Row(
+              children: [
+                Expanded(
+                  child: running != null
+                      ? _Clock(entry: running, fontSize: 20, dotSize: 8)
+                      : Align(
+                          alignment: AlignmentDirectional.centerStart,
+                          child: _Figure(
+                            label: context.tr('logged'),
+                            value: formatDuration(
+                              TaskTimeSummary.of(vm.draft, vm.now()).worked,
+                              compactDays: true,
+                              secondsPastDay: seconds,
+                            ),
+                          ),
+                        ),
+                ),
+                SizedBox(width: InSpacing.md(context)),
+                _TimerButton(
+                  vm: vm,
+                  compact:
+                      constraints.maxWidth < TaskEditTimerCard._compactWidth,
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -291,7 +362,6 @@ class _SummaryStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.inTheme;
     final seconds = watchShowSeconds(context);
     // What the task list and the record show for a total: seconds while it
     // can tick, the day form past 24 hours.
@@ -305,11 +375,9 @@ class _SummaryStrip extends StatelessWidget {
       spacing: InSpacing.xl,
       runSpacing: InSpacing.md(context),
       children: [
-        _Figure(
-          label: context.tr('logged'),
-          value: total(summary.worked),
-          valueColor: running ? tokens.accent : null,
-        ),
+        // Plain ink while it ticks: the clock's dot says "running", in the
+        // brand blue; the accent is for the buttons.
+        _Figure(label: context.tr('logged'), value: total(summary.worked)),
         if (allowBillable)
           _Figure(
             label: context.tr('billable'),
@@ -343,11 +411,10 @@ TextStyle _valueStyle(BuildContext context, {Color? color}) => TextStyle(
 
 /// A label over its value, read as one by a screen reader.
 class _Figure extends StatelessWidget {
-  const _Figure({required this.label, required this.value, this.valueColor});
+  const _Figure({required this.label, required this.value});
 
   final String label;
   final String value;
-  final Color? valueColor;
 
   @override
   Widget build(BuildContext context) {
@@ -358,7 +425,7 @@ class _Figure extends StatelessWidget {
         children: [
           Text(label, style: _labelStyle(context)),
           const SizedBox(height: 2),
-          LtrText(value, style: _valueStyle(context, color: valueColor)),
+          LtrText(value, style: _valueStyle(context)),
         ],
       ),
     );

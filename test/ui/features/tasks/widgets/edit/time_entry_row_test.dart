@@ -1,8 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/time_entry_row.dart';
+import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 
 import '../../../../../_responsive_helper.dart';
 
@@ -40,6 +42,29 @@ void main() {
     await pumpAt(tester, 360, row(running: true, billable: false));
     expectNoOverflow(tester);
     // Tear down the live-ticking duration's periodic timer.
+    await tester.pumpWidget(const SizedBox());
+  });
+
+  // A running row is told by its brand-blue dot on a neutral wash, never by
+  // the accent, which is the buttons' (and a selected row's).
+  testWidgets('a running row: neutral wash, brand-blue dot', (tester) async {
+    await pumpAt(tester, 800, row(running: true, billable: true));
+    final t = tester.element(find.byType(TimeEntryRow)).inTheme;
+    expect(
+      find.byWidgetPredicate(
+        (w) =>
+            w is Container &&
+            w.decoration is BoxDecoration &&
+            (w.decoration! as BoxDecoration).color == t.rowWash,
+      ),
+      findsOneWidget,
+    );
+    expect(
+      tester
+          .widget<RunningDurationLabel>(find.byType(RunningDurationLabel))
+          .dotColor,
+      t.runningOnSurface,
+    );
     await tester.pumpWidget(const SizedBox());
   });
 

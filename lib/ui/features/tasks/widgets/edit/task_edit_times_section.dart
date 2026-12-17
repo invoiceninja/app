@@ -18,11 +18,44 @@ import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/utils/formatting.dart';
 
-/// The time-log column of the Task edit form: the timer card
-/// (`TaskEditTimerCard` — the running clock, Start / Resume / Stop, and the
-/// Logged / Billable / Booked / Estimate strip), then the time log itself,
-/// whose header holds "+ Add time" and whose body lists the entries
-/// newest-first.
+/// The Task edit form's timer card (`TaskEditTimerCard` — the running clock,
+/// Start / Resume / Stop, and the Logged / Billable / Booked / Estimate strip),
+/// with the company's `allow_billable_task_items` read for it. Placed by
+/// `TaskEditLayout` on its own, apart from the time log: first on the narrow
+/// form (invoiceninja/app#253), and with [cardKey] on the card so the layout
+/// can tell when it has scrolled away and pin `TaskEditPinnedTimerBar`
+/// (invoiceninja/app#252).
+class TaskEditTimer extends StatelessWidget {
+  const TaskEditTimer({
+    super.key,
+    required this.vm,
+    required this.locked,
+    this.cardKey,
+  });
+
+  final TaskEditViewModel vm;
+  final bool locked;
+  final Key? cardKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final services = context.read<Services>();
+    return StreamBuilder<Company?>(
+      stream: services.company.watchCompany(vm.companyId),
+      builder: (context, companySnap) => TaskEditTimerCard(
+        key: cardKey,
+        vm: vm,
+        locked: locked,
+        allowBillable:
+            companySnap.data?.settings.allowBillableTaskItems ?? true,
+      ),
+    );
+  }
+}
+
+/// The time log of the Task edit form, whose header holds "+ Add time" and
+/// whose body lists the entries newest-first. The timer card above it is
+/// [TaskEditTimer], placed by the layout.
 class TaskEditTimesSection extends StatelessWidget {
   const TaskEditTimesSection({
     super.key,
@@ -178,7 +211,7 @@ class TaskEditTimesSection extends StatelessWidget {
         final entries = vm.draft.timeLog.reversed.toList(growable: false);
         // The shared edit-form card; the table and rows bring their own
         // padding.
-        final log = DashboardCardShell(
+        return DashboardCardShell(
           padding: EdgeInsets.zero,
           child: LayoutBuilder(
             builder: (context, constraints) {
@@ -348,19 +381,6 @@ class TaskEditTimesSection extends StatelessWidget {
               );
             },
           ),
-        );
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TaskEditTimerCard(
-              vm: vm,
-              locked: locked,
-              allowBillable: allowBillable,
-            ),
-            SizedBox(height: InSpacing.lg(context)),
-            log,
-          ],
         );
       },
     );

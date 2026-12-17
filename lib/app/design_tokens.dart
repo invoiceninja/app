@@ -240,6 +240,22 @@ class InTheme extends ThemeExtension<InTheme> {
   /// Text and icons on [runningFill].
   Color get onRunningFill => const Color(0xFFFFFFFF);
 
+  /// A running timer's dot on an ordinary surface — the task form's clock and
+  /// pinned bar, a running time-log row: the stock brand blue on the light
+  /// presets, and on the dark ones the light tint [runningOnInverse] already
+  /// wears on its near-black fill. Never the user's [accent]. The stock blue
+  /// is only about 3:1 on Espresso's [rowWash]; the tint is about 6:1.
+  Color get runningOnSurface => brightness == Brightness.dark
+      ? const Color(0xFF7AB4E8)
+      : const Color(0xFF2F7DC3);
+
+  /// A neutral row highlight: a wash of [ink] (~4 % light, ~8 % dark), the
+  /// lift the entity lists' hover uses, so it reads over `bg` and `surface`
+  /// alike. A running time-log row wears it; the colour that says "running"
+  /// is its [runningOnSurface] dot, not the row.
+  Color get rowWash =>
+      ink.withAlpha(brightness == Brightness.light ? 0x0A : 0x14);
+
   /// The unfilled part of the estimate bar on [inverseSurface].
   Color get runningTrackOnInverse =>
       onInverse.withValues(alpha: brightness == Brightness.dark ? 0.14 : 0.18);

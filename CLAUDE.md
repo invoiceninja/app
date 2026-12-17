@@ -498,6 +498,7 @@ Five layouts (list / daily / weekly / calendar / kanban). **`?view=` on the URL 
 - **Moving time between tasks, and merging tasks, offline is one outbox batch: the task gaining the time first, the ones losing it waiting on it.** → `docs/entry-bulk-edit.md`
 - **Quick entry is deterministic, and Enter logs only what the preview shows: time words log, anything else is a search.** → `docs/quick-entry.md`
 - **A global shortcut is registered only through the system's documented API (Carbon `RegisterEventHotKey`, `RegisterHotKey`), and on Linux it is a command the user binds.** → `docs/global-hotkeys.md`
+- **The task form's timer comes first on the narrow form and is pinned while its card is scrolled away — the bar renders the card's own button, never a second one.** → `docs/tasks-views.md`
 - **The timer bar and pill open the timer panel, never a task; they and the panel show only your own timers plus any started on this device, and a running clock is the fixed brand blue (`runningOnInverse`), never the accent.** → `docs/mobile-timer-panel.md`
 
 ## Dashboard panels

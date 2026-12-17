@@ -11,7 +11,8 @@ import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// Summary row for a single `TimeEntry`. Tapping anywhere opens the full
-/// `TimeEntryEditorSheet`. Running entries show the pulsing accent dot +
+/// `TimeEntryEditorSheet`. Running entries sit on the neutral [InTheme.rowWash]
+/// and show the pulsing brand-blue dot ([InTheme.runningOnSurface]) +
 /// live-ticking duration; stopped entries show a static duration.
 class TimeEntryRow extends StatelessWidget {
   const TimeEntryRow({
@@ -73,7 +74,11 @@ class TimeEntryRow extends StatelessWidget {
               '${booked ? ' · ${context.tr('booked')}' : ''}';
 
     Widget durationWidget() => entry.isRunning && entry.start != null
-        ? RunningDurationLabel(start: entry.start!, secondsPastDay: true)
+        ? RunningDurationLabel(
+            start: entry.start!,
+            secondsPastDay: true,
+            dotColor: tokens.runningOnSurface,
+          )
         : Text(
             formatDuration(
               start != null && stop != null
@@ -120,7 +125,7 @@ class TimeEntryRow extends StatelessWidget {
           color: selected
               ? tokens.accentSoft
               : entry.isRunning
-              ? tokens.accentSoft.withValues(alpha: 0.3)
+              ? tokens.rowWash
               : null,
           border: Border(bottom: BorderSide(color: tokens.border)),
         ),

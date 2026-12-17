@@ -1,4 +1,7 @@
+import 'dart:math' as math;
+
 import 'package:decimal/decimal.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -22,26 +25,33 @@ import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/projects/widgets/project_picker_field.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/detail/task_rate_context.dart';
+import 'package:admin/ui/features/tasks/widgets/edit/task_edit_timer_card.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/task_edit_times_section.dart';
 import 'package:admin/ui/features/tasks/widgets/task_status_picker_field.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/edit/create_form_documents.dart';
 import 'package:admin/ui/core/widgets/example_hint.dart';
 
-/// Form body for the Task edit / create screen. Composes the identity
-/// fields, the time-log section (`TaskEditTimesSection`), and the custom
-/// fields panel. Renders the invoiced-lockout banner at the top when
-/// `vm.draft.isInvoiced`.
+/// Form body for the Task edit / create screen. Composes the timer card
+/// (`TaskEditTimer`), the identity fields, the time log
+/// (`TaskEditTimesSection`) and the custom fields panel. Renders the
+/// invoiced-lockout banner at the top when `vm.draft.isInvoiced`.
 ///
 /// Layout:
 /// - **≥1100 px**: two columns. Left (`Expanded`) carries the lockout
-///   banner + the time-log section — the time log is the dominant content
-///   and earns the wider column. Right (`_sidebarWidth` 360 px) holds the
-///   identity fields. Mirror of the task detail layout split.
-/// - **<1100 px**: single 800 px-capped centered column, today's shape.
-///   Don't widen — the time-entry table's columns are fixed and would look
-///   hollow in a wider container.
-class TaskEditLayout extends StatelessWidget {
+///   banner, the timer card and the time log — the time log is the dominant
+///   content and earns the wider column. Right (`_sidebarWidth` 360 px) holds
+///   the identity fields. Mirror of the task detail layout split.
+/// - **<1100 px**: single 820 px-capped centered column, the timer card
+///   first, under the lockout banner and above the identity fields, so Start
+///   / Stop is on screen when the form opens (invoiceninja/app#253). Don't
+///   widen — the time-entry table's columns are fixed and would look hollow
+///   in a wider container.
+///
+/// In both, once the timer card has scrolled out of view a compact copy of
+/// it (`TaskEditPinnedTimerBar`) stays pinned at the top of the scroll area,
+/// over the card's own column (invoiceninja/app#252) — see [_TimerPinScroll].
+class TaskEditLayout extends StatefulWidget {
   const TaskEditLayout({super.key, required this.vm, this.formatter});
 
   final TaskEditViewModel vm;
@@ -56,6 +66,19 @@ class TaskEditLayout extends StatelessWidget {
   static const double _sidebarWidth = 360;
 
   @override
+  State<TaskEditLayout> createState() => _TaskEditLayoutState();
+}
+
+class _TaskEditLayoutState extends State<TaskEditLayout> {
+  /// On the timer card in whichever layout is showing, so the pin can find
+  /// it; a [GlobalKey], so a resize across the breakpoint moves the card (and
+  /// its ticker and budget load) rather than rebuilding it.
+  final GlobalKey _timerCardKey = GlobalKey(debugLabel: 'task_edit_timer');
+
+  TaskEditViewModel get vm => widget.vm;
+  Formatter? get formatter => widget.formatter;
+
+  @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: vm,
@@ -63,8 +86,14 @@ class TaskEditLayout extends StatelessWidget {
         final locked = vm.draft.isInvoiced;
         return LayoutBuilder(
           builder: (context, constraints) {
-            final twoCol = constraints.maxWidth >= _twoColumnBreakpoint;
-            return SingleChildScrollView(
+            final twoCol =
+                constraints.maxWidth >= TaskEditLayout._twoColumnBreakpoint;
+            return _TimerPinScroll(
+              vm: vm,
+              cardKey: _timerCardKey,
+              // An invoiced task's card has no button, so there is nothing
+              // to pin.
+              enabled: !locked,
               padding: EdgeInsets.all(InSpacing.lg(context)),
               child: twoCol ? _wide(context, locked) : _narrow(context, locked),
             );
@@ -73,6 +102,9 @@ class TaskEditLayout extends StatelessWidget {
       },
     );
   }
+
+  Widget _timer(bool locked) =>
+      TaskEditTimer(vm: vm, locked: locked, cardKey: _timerCardKey);
 
   Widget _wide(BuildContext context, bool locked) {
     return Row(
@@ -86,6 +118,8 @@ class TaskEditLayout extends StatelessWidget {
                 _LockoutBanner(),
                 SizedBox(height: InSpacing.lg(context)),
               ],
+              _timer(locked),
+              SizedBox(height: InSpacing.lg(context)),
               TaskEditTimesSection(
                 vm: vm,
                 locked: locked,
@@ -96,7 +130,7 @@ class TaskEditLayout extends StatelessWidget {
         ),
         SizedBox(width: InSpacing.md(context)),
         SizedBox(
-          width: _sidebarWidth,
+          width: TaskEditLayout._sidebarWidth,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -128,6 +162,12 @@ class TaskEditLayout extends StatelessWidget {
               _LockoutBanner(),
               SizedBox(height: InSpacing.lg(context)),
             ],
+            // The timer before the fields: starting or stopping it is what
+            // the form is opened for in a hurry, and below the description
+            // and custom fields it took a scroll to reach
+            // (invoiceninja/app#253).
+            _timer(locked),
+            SizedBox(height: InSpacing.lg(context)),
             _IdentitySection(vm: vm, locked: locked, formatter: formatter),
             SizedBox(height: InSpacing.lg(context)),
             _CustomFieldsSection(vm: vm, formatter: formatter, locked: locked),
@@ -141,6 +181,204 @@ class TaskEditLayout extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The form's scroll view, with the timer pinned at its top while the card
+/// is out of view (invoiceninja/app#252).
+///
+/// * **When:** the card's top edge has gone above the viewport's — so the bar
+///   appears as the card starts to leave, and goes the moment the whole card
+///   is back. Measured after each frame that scrolled or rebuilt the form,
+///   from the card's real position ([cardKey]), so it holds in both layouts
+///   and whatever sits above the card. Not on a viewport under
+///   [_minViewportHeight] (a landscape phone with the keyboard up), where the
+///   bar would take the room the field being typed in needs.
+/// * **Where:** over the card's own column — the left column of the wide
+///   layout, the centred one of the narrow — not across the Details sidebar.
+/// * **How:** the bar is the first sliver, [_PinnedOverlaySliver], which
+///   paints over the content without taking scroll space (so nothing moves
+///   when it appears) and reports itself as an obstruction, so a field that
+///   focus or the caret scrolls to is revealed below the bar, not under it.
+///   Inside the scroll view, so a wheel or drag over it still scrolls the
+///   form.
+class _TimerPinScroll extends StatefulWidget {
+  const _TimerPinScroll({
+    required this.vm,
+    required this.cardKey,
+    required this.enabled,
+    required this.padding,
+    required this.child,
+  });
+
+  final TaskEditViewModel vm;
+  final GlobalKey cardKey;
+  final bool enabled;
+  final EdgeInsets padding;
+  final Widget child;
+
+  /// Below this the bar is not pinned: at about 60 px it would take more than
+  /// a quarter of the scroll area.
+  static const double _minViewportHeight = 240;
+
+  @override
+  State<_TimerPinScroll> createState() => _TimerPinScrollState();
+}
+
+class _TimerPinScrollState extends State<_TimerPinScroll> {
+  bool _pinned = false;
+
+  /// The card's left and right insets from the viewport's edges. Physical:
+  /// they are measured, so a right-to-left layout is already in them.
+  double _left = 0;
+  double _right = 0;
+
+  bool _measureScheduled = false;
+
+  void _scheduleMeasure() {
+    if (_measureScheduled) return;
+    _measureScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _measureScheduled = false;
+      _measure();
+    });
+  }
+
+  void _measure() {
+    if (!mounted) return;
+    final viewport = context.findRenderObject();
+    final card = widget.cardKey.currentContext?.findRenderObject();
+    var pinned = false;
+    var left = _left;
+    var right = _right;
+    if (widget.enabled &&
+        viewport is RenderBox &&
+        viewport.hasSize &&
+        viewport.size.height >= _TimerPinScroll._minViewportHeight &&
+        card is RenderBox &&
+        card.attached &&
+        card.hasSize) {
+      final rect =
+          card.localToGlobal(Offset.zero, ancestor: viewport) & card.size;
+      pinned = rect.top < -0.5;
+      left = rect.left;
+      right = viewport.size.width - rect.right;
+    }
+    if (pinned == _pinned && left == _left && right == _right) return;
+    setState(() {
+      _pinned = pinned;
+      _left = left;
+      _right = right;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    // Every rebuild of the form can move or resize the card (a timer started,
+    // a banner, the breakpoint).
+    _scheduleMeasure();
+    final motion = InMotion.of(context);
+    return NotificationListener<ScrollMetricsNotification>(
+      onNotification: (_) {
+        _scheduleMeasure();
+        return false;
+      },
+      child: NotificationListener<ScrollUpdateNotification>(
+        onNotification: (n) {
+          if (n.depth == 0) _scheduleMeasure();
+          return false;
+        },
+        child: CustomScrollView(
+          slivers: [
+            _PinnedOverlaySliver(
+              child: AnimatedSwitcher(
+                duration: motion(InMotion.fast),
+                switchInCurve: InMotion.out,
+                switchOutCurve: InMotion.in_,
+                child: _pinned
+                    ? Padding(
+                        key: const ValueKey('pinned'),
+                        // Measured from the card's rect, which a right-to-left
+                        // layout has already mirrored, so:
+                        // rtl: physical — the card's own edges.
+                        padding: EdgeInsets.only(left: _left, right: _right),
+                        child: Stack(
+                          children: [
+                            // The page's own background behind the gap above
+                            // the bar and its rounded top, so the form does
+                            // not show through over the bar as it scrolls.
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: 0,
+                              height: InSpacing.sm + InRadii.r3,
+                              child: ColoredBox(color: context.inTheme.bg),
+                            ),
+                            Padding(
+                              padding: const EdgeInsets.only(top: InSpacing.sm),
+                              child: TaskEditPinnedTimerBar(
+                                key: const Key('task_edit_pinned_timer'),
+                                vm: widget.vm,
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox.shrink(key: ValueKey('unpinned')),
+              ),
+            ),
+            SliverPadding(
+              padding: widget.padding,
+              sliver: SliverToBoxAdapter(child: widget.child),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// A sliver that paints its child at the top of the viewport over whatever
+/// scrolls beneath, taking no scroll or layout space — a pinned header that
+/// never pushes the content down, so the timer bar appearing or going moves
+/// nothing. It reports the child's height as `maxScrollObstructionExtent`,
+/// which `RenderViewport.getOffsetToReveal` subtracts, so Tab, the caret and
+/// the keyboard reveal a field below the bar rather than under it.
+class _PinnedOverlaySliver extends SingleChildRenderObjectWidget {
+  const _PinnedOverlaySliver({required Widget super.child});
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderPinnedOverlaySliver();
+}
+
+class _RenderPinnedOverlaySliver extends RenderSliverSingleBoxAdapter {
+  @override
+  void performLayout() {
+    final box = child;
+    if (box == null) {
+      geometry = SliverGeometry.zero;
+      return;
+    }
+    box.layout(constraints.asBoxConstraints(), parentUsesSize: true);
+    final extent = switch (constraints.axis) {
+      Axis.vertical => box.size.height,
+      Axis.horizontal => box.size.width,
+    };
+    final paintExtent = math.min(extent, constraints.remainingPaintExtent);
+    geometry = SliverGeometry(
+      paintExtent: paintExtent,
+      layoutExtent: 0,
+      maxPaintExtent: extent,
+      maxScrollObstructionExtent: extent,
+      hasVisualOverflow: extent > paintExtent,
+    );
+    // Always at the viewport's leading edge, however far the content under
+    // it has scrolled.
+    (box.parentData! as SliverPhysicalParentData).paintOffset = Offset.zero;
+  }
+
+  @override
+  double childMainAxisPosition(RenderBox child) => 0;
 }
 
 /// Task custom fields (`task1..4`) — type-aware, gated by the company's

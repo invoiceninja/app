@@ -8,6 +8,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/tasks_api.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/task_edit_timer_card.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/time_entry_row.dart';
@@ -117,6 +118,21 @@ void main() {
       await pumpCard(tester, vm);
       expect(find.byType(RunningDurationLabel), findsOneWidget);
       expect(find.text('Stop'), findsOneWidget);
+      // "Running" is the brand blue of the dot, never the accent: the
+      // ticking Logged total stays plain ink (the accent is the buttons').
+      final t = tester.element(find.byType(TaskEditTimerCard)).inTheme;
+      expect(
+        tester
+            .widget<RunningDurationLabel>(find.byType(RunningDurationLabel))
+            .dotColor,
+        t.runningOnSurface,
+      );
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is LtrText && w.style?.color == t.accent,
+        ),
+        findsNothing,
+      );
       await tester.pumpWidget(const SizedBox());
     });
 
