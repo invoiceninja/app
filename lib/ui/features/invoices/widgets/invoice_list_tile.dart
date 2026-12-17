@@ -45,6 +45,7 @@ class InvoiceListTile extends StatefulWidget {
     this.urlSelected = false,
     this.selecting = false,
     this.hideBottomDivider = false,
+    this.eInvoiceType,
   });
 
   final Invoice invoice;
@@ -71,6 +72,9 @@ class InvoiceListTile extends StatefulWidget {
   /// directly above the selected one). Computed by the list scaffold and
   /// passed straight to [SelectableListRow.hideBottomDivider].
   final bool hideBottomDivider;
+
+  /// The company's `e_invoice_type`, handed to the row's actions.
+  final String? eInvoiceType;
 
   @override
   State<InvoiceListTile> createState() => _InvoiceListTileState();
@@ -114,6 +118,7 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
                     context,
                     w.invoice,
                     w.onAction!,
+                    eInvoiceType: w.eInvoiceType,
                   ),
                 ),
         ),
@@ -195,7 +200,12 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
         if (w.onAction != null && !w.selecting) ...[
           const SizedBox(width: 4),
           EntityActionsPopupButton<InvoiceAction>(
-            items: InvoiceActions.itemsFor(context, w.invoice, w.onAction!),
+            items: InvoiceActions.itemsFor(
+              context,
+              w.invoice,
+              w.onAction!,
+              eInvoiceType: w.eInvoiceType,
+            ),
           ),
         ],
       ],

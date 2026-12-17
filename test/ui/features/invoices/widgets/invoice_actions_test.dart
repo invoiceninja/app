@@ -501,6 +501,44 @@ void main() {
     });
   });
 
+  group('VERIFACTU allows Delete on a draft only', () {
+    // ActionsInvoice::invoiceDeletable refuses any other status with
+    // VERIFACTU on ("This invoice cannot be deleted"); React hides it too.
+    testWidgets('a sent VERIFACTU invoice offers no Delete', (tester) async {
+      final items = await resolveItems(
+        tester,
+        _invoice(status: InvoiceStatus.sent),
+        eInvoiceType: 'VERIFACTU',
+      );
+
+      expect(enabled(items, InvoiceAction.delete), isFalse);
+    });
+
+    testWidgets('a VERIFACTU draft offers Delete', (tester) async {
+      final items = await resolveItems(
+        tester,
+        _invoice(),
+        eInvoiceType: 'VERIFACTU',
+      );
+
+      expect(enabled(items, InvoiceAction.delete), isTrue);
+    });
+
+    testWidgets('without VERIFACTU a sent invoice offers Delete', (
+      tester,
+    ) async {
+      for (final type in const [null, 'EN16931', 'PEPPOL']) {
+        final items = await resolveItems(
+          tester,
+          _invoice(status: InvoiceStatus.sent),
+          eInvoiceType: type,
+        );
+
+        expect(enabled(items, InvoiceAction.delete), isTrue, reason: type);
+      }
+    });
+  });
+
   group('e-invoice actions require a configured channel', () {
     testWidgets('absent with no e-invoice type', (tester) async {
       final items = await resolveItems(

@@ -7,17 +7,24 @@ import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_co
 /// company stream the list already holds, so no row reads the company.
 mixin PeppolListCompany<T> on GenericListViewModel<T> {
   bool _companyUsesPeppol = false;
+  String? _companyEInvoiceType;
 
   /// The company's `e_invoice_type` is `PEPPOL` — the company layer, which is
   /// the tier React reads.
   bool get companyUsesPeppol => _companyUsesPeppol;
 
+  /// The company's `e_invoice_type`, for the row actions that depend on it
+  /// (VERIFACTU allows Delete on a draft invoice only).
+  String? get companyEInvoiceType => _companyEInvoiceType;
+
   @override
   void onCompanyChanged(Company? company) {
     super.onCompanyChanged(company);
-    final next = company?.settings.eInvoiceType == kEInvoiceTypePEPPOL;
-    if (next == _companyUsesPeppol) return;
+    final type = company?.settings.eInvoiceType;
+    final next = type == kEInvoiceTypePEPPOL;
+    if (next == _companyUsesPeppol && type == _companyEInvoiceType) return;
     _companyUsesPeppol = next;
+    _companyEInvoiceType = type;
     notifyListeners();
   }
 }

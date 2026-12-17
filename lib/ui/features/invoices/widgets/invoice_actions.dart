@@ -94,6 +94,15 @@ bool canSendEInvoice(
 bool canValidateEInvoice(Invoice invoice, String? eInvoiceType) =>
     eInvoiceTypeValidates(eInvoiceType) && !invoice.isDeleted;
 
+/// Whether the server will delete [invoice]: any invoice not yet deleted —
+/// but with VERIFACTU on, only a draft (`ActionsInvoice::invoiceDeletable`; a
+/// registered invoice is cancelled or rectified instead). React hides Delete
+/// the same way. Pure + unit-tested.
+bool canDeleteInvoiceFor(Invoice invoice, String? eInvoiceType) =>
+    !invoice.isDeleted &&
+    (eInvoiceType != kEInvoiceTypeVERIFACTU ||
+        invoice.statusId == InvoiceStatus.draft);
+
 enum InvoiceAction {
   edit,
   pdfGroup,
@@ -607,7 +616,7 @@ class InvoiceActions {
           context: context,
           subject: _confirmSubject(invoice),
           kind: InvoiceAction.delete,
-          canDelete: !invoice.isDeleted,
+          canDelete: canDeleteInvoiceFor(invoice, eInvoiceType),
           onTap: () => onTap(InvoiceAction.delete),
         ),
     ];
