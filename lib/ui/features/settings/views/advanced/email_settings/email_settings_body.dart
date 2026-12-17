@@ -114,6 +114,7 @@ class EmailSettingsBody extends StatelessWidget {
               value: method == 'microsoft' ? 'office365' : method,
               items: _providerOptions(
                 context,
+                method: method,
                 isHosted: isHosted,
                 isProOrEnterprise: isProOrEnterprise,
                 isCompanyScope: isCompanyScope,
@@ -303,6 +304,7 @@ class EmailSettingsBody extends StatelessWidget {
 
   static List<DropdownMenuItem<String>> _providerOptions(
     BuildContext context, {
+    required String method,
     required bool isHosted,
     required bool isProOrEnterprise,
     required bool isCompanyScope,
@@ -325,7 +327,13 @@ class EmailSettingsBody extends StatelessWidget {
       // `default`) renders a blank provider dropdown.
       items.add(_providerItem(value: 'default', label: context.tr('default')));
     }
-    items.add(_providerItem(value: 'office365', label: 'Microsoft'));
+    // Microsoft on hosted only, as React offers it: a self-hosted server has
+    // no app to connect a Microsoft account through (the Connect screen shows
+    // only its self-hosted notice), so choosing it left the company unable to
+    // send. A company already on it still sees it, to move off it.
+    if (isHosted || method == 'office365' || method == 'microsoft') {
+      items.add(_providerItem(value: 'office365', label: 'Microsoft'));
+    }
     items.add(_providerItem(value: 'client_postmark', label: 'Postmark'));
     items.add(_providerItem(value: 'client_mailgun', label: 'Mailgun'));
     items.add(_providerItem(value: 'client_ses', label: 'Amazon SES'));

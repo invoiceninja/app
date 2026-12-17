@@ -234,6 +234,41 @@ void main() {
       await tester.pump();
     });
 
+    // React offers Microsoft (OAuth) on hosted only: a self-hosted server has
+    // no app to connect a Microsoft account through, so choosing it left the
+    // company unable to send.
+    List<String?> providerValues(WidgetTester tester) => [
+      for (final item in providerDropdown(tester).items!) item.value,
+    ];
+
+    testWidgets('self-hosted does not offer Microsoft; hosted does', (
+      tester,
+    ) async {
+      await pumpBody(tester, session: _session(isHosted: false));
+      expect(providerValues(tester), isNot(contains('office365')));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+
+      await pumpBody(tester, session: _session(isHosted: true, plan: 'pro'));
+      expect(providerValues(tester), contains('office365'));
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
+    testWidgets('a self-hosted company already on Microsoft still sees it', (
+      tester,
+    ) async {
+      await pumpBody(
+        tester,
+        session: _session(isHosted: false),
+        method: 'office365',
+      );
+      expect(providerValues(tester), contains('office365'));
+      expect(find.text('Microsoft'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    });
+
     // The $body chip and the (gallery) share link share one row; the chip
     // lays out an Expanded label, which threw under an unbounded width.
     testWidgets('a custom email style lays out its chip row', (tester) async {
