@@ -19,7 +19,13 @@ enum PlanGateStyle { inset, stripe }
 
 /// Tier the surface is gated behind. Drives the displayed wording and the
 /// visibility predicate the banner uses to auto-hide itself.
-enum PlanGateLevel { pro, enterprise }
+///
+/// [enterprisePaid] is Enterprise with no trial: what the server asks of
+/// documents (`Account::FEATURE_DOCUMENTS`) and bank feeds
+/// (`isEnterprisePaidClient`), and what React's `enterprisePlan()` checks. A
+/// hosted trial is a Pro trial, so a trialing account sees this banner, with
+/// the Enterprise copy rather than its trial countdown.
+enum PlanGateLevel { pro, enterprise, enterprisePaid }
 
 /// Reusable upgrade-nudge banner for plan-gated settings surfaces.
 ///
@@ -64,9 +70,11 @@ class PlanGateBanner extends StatelessWidget {
   // Trial-aware so the banner auto-hides for trialing users (who get full
   // features for free) — gating them would be a regression vs both
   // reference apps.
-  bool _hasAccess(AuthSession s) => level == PlanGateLevel.enterprise
-      ? s.hasEnterpriseAccess
-      : s.hasProAccess;
+  bool _hasAccess(AuthSession s) => switch (level) {
+    PlanGateLevel.pro => s.hasProAccess,
+    PlanGateLevel.enterprise => s.hasEnterpriseAccess,
+    PlanGateLevel.enterprisePaid => s.isEnterprisePlan,
+  };
 
   Widget _body(BuildContext context, AuthSession session) {
     final copy = planGateCopyOf(context, level, session);
@@ -159,7 +167,7 @@ PlanGateCopy planGateCopy(
   }
   if (withheld) {
     return (
-      key: level == PlanGateLevel.enterprise
+      key: level != PlanGateLevel.pro
           ? 'requires_an_enterprise_plan'
           : 'feature_needs_pro_or_enterprise',
       params: null,
@@ -169,7 +177,9 @@ PlanGateCopy planGateCopy(
   if (!isOwner) {
     return (key: 'owner_upgrade_to_paid_plan', params: null, cta: false);
   }
-  if (s.isTrial) {
+  // A trial does not open an [PlanGateLevel.enterprisePaid] surface, so its
+  // countdown would not say why this one is locked.
+  if (s.isTrial && level != PlanGateLevel.enterprisePaid) {
     return (
       key: 'free_trial_ends_in_days',
       params: {'count': '${s.trialDaysRemaining}'},
@@ -180,7 +190,7 @@ PlanGateCopy planGateCopy(
   if (s.isHosted && s.plan.isNotEmpty && s.isPlanExpired) {
     return (key: 'plan_expired_renew', params: null, cta: true);
   }
-  if (level == PlanGateLevel.enterprise) {
+  if (level != PlanGateLevel.pro) {
     // Not `enterprise_plan_features` — it ends with ":link to see the full
     // list of features" and this banner has no link to substitute. This key
     // is placeholder-free, translated, and matches the sibling copy's length.

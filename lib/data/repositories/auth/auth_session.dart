@@ -383,7 +383,10 @@ class AuthSession {
 
   /// True when the user has Enterprise-tier feature access. Self-hosted
   /// always unlocks; on hosted, requires an enterprise-tier slug and a
-  /// non-expired plan. Use [hasEnterpriseAccess] for gating (trial-aware).
+  /// non-expired plan. Use [hasEnterpriseAccess] for gating (trial-aware),
+  /// except for what the server keeps from a trial: documents
+  /// ([canAttachDocuments]) and bank feeds — React's `enterprisePlan()` is
+  /// this check.
   bool get isEnterprisePlan =>
       isSelfHosted || (_kEnterpriseSlugs.contains(plan) && !isPlanExpired);
 
@@ -463,12 +466,17 @@ class AuthSession {
   /// Trial-aware Enterprise gate — the gating counterpart to [hasProAccess].
   bool get hasEnterpriseAccess => isEnterprisePlan || isTrial;
 
-  /// Whether documents can be attached: an Enterprise feature on hosted
-  /// (trial-aware — parity with admin-portal `document_grid.dart` and React
-  /// `Upload.tsx`), always on for self-hosted. The one copy of a rule the
-  /// Documents tab, New Expense's Documents card and the share sheet's intake
-  /// all apply.
-  bool get canAttachDocuments => !isHosted || hasEnterpriseAccess;
+  /// Whether documents can be attached: a paid Enterprise feature on hosted,
+  /// always on for self-hosted. The one copy of a rule the Documents tab, New
+  /// Expense's Documents card and the share sheet's intake all apply.
+  ///
+  /// **Not trial-aware.** The server's `Account::FEATURE_DOCUMENTS` wants an
+  /// Enterprise plan that is not a trial (and a hosted trial is a Pro trial):
+  /// `SavesDocuments` drops a create's files without a word and the upload
+  /// routes refuse, so offering them during a trial lost a receipt attached
+  /// on New Expense. React's `Upload.tsx` gates on `enterprisePlan()`, the
+  /// plan slug alone, as this does.
+  bool get canAttachDocuments => !isHosted || isEnterprisePlan;
 
   /// True when the account can still start a free trial: hosted, on the free
   /// (empty) slug, and never started one. Drives the "Start free trial" vs

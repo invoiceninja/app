@@ -108,6 +108,42 @@ void main() {
     });
   });
 
+  // Documents and bank feeds are Enterprise with no trial on the server, so a
+  // trialing account is gated there, and its trial countdown would not say
+  // why.
+  group('an Enterprise gate a trial does not open', () {
+    test('a trial is told the Enterprise plan is needed, with the '
+        'button', () {
+      final copy = _copy(
+        _session(trialDaysLeft: 5),
+        storeBilling: false,
+        level: PlanGateLevel.enterprisePaid,
+      );
+      expect(copy.key, 'requires_an_enterprise_plan');
+      expect(copy.cta, isTrue);
+    });
+
+    test('at a gate a trial opens it still sees its countdown', () {
+      final copy = _copy(
+        _session(trialDaysLeft: 5),
+        storeBilling: false,
+        level: PlanGateLevel.enterprise,
+      );
+      expect(copy.key, 'free_trial_ends_in_days');
+    });
+
+    test('a store build that sells nothing names the Enterprise plan', () {
+      final copy = _copy(
+        _session(),
+        storeBilling: true,
+        offered: false,
+        level: PlanGateLevel.enterprisePaid,
+      );
+      expect(copy.key, 'requires_an_enterprise_plan');
+      expect(copy.cta, isFalse);
+    });
+  });
+
   // Until the hosted config sells to the account, a store build says only
   // which plans have the feature: no button, no "upgrade", no trial, and no
   // "the owner can upgrade" (App Store 3.1.3(f), Play Payments policy).

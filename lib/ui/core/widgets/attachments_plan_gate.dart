@@ -5,7 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/services.dart';
 
 /// Whether this account may attach documents at all
-/// (`AuthSession.canAttachDocuments` — Enterprise on hosted, trial-aware;
+/// (`AuthSession.canAttachDocuments` — paid Enterprise on hosted, no trial;
 /// always on for self-hosted). The one UI read of that rule, for every
 /// Documents surface: a record screen's tab, a create form's card, the
 /// unsynced record's save-first notice.

@@ -68,7 +68,7 @@ class CreateFormDocumentsPanel extends StatelessWidget {
     if (!attachmentsAllowed(context)) {
       return const PlanGateBanner(
         style: PlanGateStyle.inset,
-        level: PlanGateLevel.enterprise,
+        level: PlanGateLevel.enterprisePaid,
       );
     }
     final tokens = context.inTheme;

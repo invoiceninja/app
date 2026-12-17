@@ -572,13 +572,33 @@ void main() {
   group('AuthSession.canAttachDocuments', () {
     // One rule for the Documents tab, New Expense's Documents card and the
     // share sheet's intake (invoiceninja/app#173).
-    test('hosted free cannot; a trial, enterprise or self-hosted can', () {
+    test('hosted free or Pro cannot; enterprise or self-hosted can', () {
       expect(_session().canAttachDocuments, isFalse);
       expect(_session(plan: 'pro').canAttachDocuments, isFalse);
-      expect(_session(trialDaysLeft: 5).canAttachDocuments, isTrue);
       expect(_session(plan: 'enterprise').canAttachDocuments, isTrue);
       expect(_session(isHosted: false).canAttachDocuments, isTrue);
     });
+
+    // The server's `Account::FEATURE_DOCUMENTS` takes no trial, and a hosted
+    // trial is a Pro trial (`NinjaPlanController::finalizeTrialAccount`):
+    // a create's files were dropped without a word (`SavesDocuments`) and an
+    // upload refused. React's `Upload.tsx` checks the plan slug alone.
+    test(
+      'a hosted trial cannot, though it has Enterprise access elsewhere',
+      () {
+        final started = DateTime.now()
+            .subtract(const Duration(days: 2))
+            .toIso8601String();
+        for (final s in [
+          _session(trialDaysLeft: 5),
+          _session(plan: 'pro', trialStarted: started, numTrialDays: 14),
+        ]) {
+          expect(s.isTrial, isTrue);
+          expect(s.hasEnterpriseAccess, isTrue);
+          expect(s.canAttachDocuments, isFalse);
+        }
+      },
+    );
   });
 
   group('AuthSession.isEligibleForTrial', () {

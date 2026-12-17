@@ -26,7 +26,7 @@ class DocumentsSaveFirstNotice extends StatelessWidget {
     final Widget child = !attachmentsAllowed(context)
         ? const PlanGateBanner(
             style: PlanGateStyle.inset,
-            level: PlanGateLevel.enterprise,
+            level: PlanGateLevel.enterprisePaid,
           )
         : Row(
             children: [

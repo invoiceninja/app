@@ -101,8 +101,8 @@ class _EntityDocumentsTabState extends State<EntityDocumentsTab> {
     final tokens = context.inTheme;
     if (_isTmp) return const DocumentsSaveFirstNotice();
     // Document attachments are an Enterprise feature on hosted (parity with
-    // admin-portal `document_grid.dart` & React `Upload.tsx`). Trialing users
-    // keep access (`hasEnterpriseAccess` is trial-aware). Existing documents
+    // admin-portal `document_grid.dart` & React `Upload.tsx`), and not during
+    // a trial, as the server has it (`canAttachDocuments`). Existing documents
     // stay viewable / downloadable (read-value policy) — only upload and the
     // per-row mutate actions are gated.
     final planGated = !attachmentsAllowed(context);
@@ -120,7 +120,7 @@ class _EntityDocumentsTabState extends State<EntityDocumentsTab> {
           if (planGated)
             const PlanGateBanner(
               style: PlanGateStyle.inset,
-              level: PlanGateLevel.enterprise,
+              level: PlanGateLevel.enterprisePaid,
             ),
           if (!readOnly) _buildUploadAffordance(context),
           if (sorted.isEmpty)
