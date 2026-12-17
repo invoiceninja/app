@@ -181,39 +181,39 @@ class DesignEditViewModel extends GenericEditViewModel<Design> {
       updateDraft(draft.copyWith(template: draft.template.copyWith(task: v)));
 
   /// Seed name / entities / template from an existing design (the
-  /// "duplicate / new from existing" / "Edit a copy" flow) while keeping the
-  /// current id so the save still targets this draft. Always lands as a
-  /// **custom, non-template** design even when the source is a built-in —
-  /// otherwise the saved row and the `/preview` payload would carry the
-  /// source's `is_custom:false` / `is_template:true` flags.
+  /// "duplicate / new from existing" / "Edit a copy" flow, and Start From)
+  /// while keeping the current id so the save still targets this draft.
+  /// Always lands as a **custom** design even when the source is a built-in,
+  /// and keeps the draft's own Template choice — never the source's
+  /// `is_template` — so the saved row and the `/preview` payload carry what
+  /// the user ticked (React's Start From changes only the HTML too).
   void loadFrom(Design source) {
-    // We always force isTemplate=false on a copy. Drop any template-only
-    // entity tokens (expense / client / payment / project / task) the
-    // source may have carried — otherwise they'd persist invisibly into
+    // A template keeps the entities the user picked for it. A design takes
+    // the source's, less any template-only token (expense / client /
+    // payment / project / task) — otherwise they'd persist invisibly into
     // the design-mode draft and ship to the server on Save.
-    final filteredEntities = source.entities
-        .where(supportedEntities.contains)
-        .toList();
+    final entities = draft.isTemplate
+        ? draft.entities
+        : source.entities.where(supportedEntities.contains).toList();
     updateDraft(
       draft.copyWith(
         name: draft.name.isEmpty ? source.name : draft.name,
-        entities: filteredEntities,
+        entities: entities,
         template: source.template,
         isCustom: true,
-        isTemplate: false,
       ),
     );
     _seedRevision++;
     _seedCaretToNinja = false;
   }
 
-  /// "Blank" start-from option: a minimal valid HTML scaffold.
+  /// "Blank" start-from option: a minimal valid HTML scaffold. Keeps the
+  /// draft's Template choice and entities.
   void loadBlankScaffold() {
     updateDraft(
       draft.copyWith(
         template: const DesignTemplate(body: kBlankDesignBody),
         isCustom: true,
-        isTemplate: false,
       ),
     );
     _seedRevision++;

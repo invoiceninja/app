@@ -81,6 +81,20 @@ void main() {
     expect(vm.draft.isTemplate, isFalse);
   });
 
+  test('Start From keeps Template ticked, and the entities picked for it', () {
+    final vm = DesignEditViewModel(repo: repo, companyId: companyId);
+    vm.setIsTemplate(true);
+    vm.toggleEntity('client', true);
+    vm.loadFrom(_design());
+    expect(vm.draft.isTemplate, isTrue);
+    expect(vm.draft.entities, ['client']);
+    expect(vm.draft.template.body, '<b>x</b>');
+    vm.loadBlankScaffold();
+    expect(vm.draft.isTemplate, isTrue);
+    expect(vm.draft.entities, ['client']);
+    expect(vm.draft.template.body, kBlankDesignBody);
+  });
+
   test('seedRevision bumps only on wholesale template replacement', () {
     final vm = DesignEditViewModel(repo: repo, companyId: companyId);
     expect(vm.seedRevision, 0);
