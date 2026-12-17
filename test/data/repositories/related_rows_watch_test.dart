@@ -172,4 +172,44 @@ void main() {
       unorderedEquals(['t_open', 't_archived']),
     );
   });
+
+  test('Invoice Project reads a project\'s archived expenses too, as the '
+      'server\'s project invoice does; deleted ones stay out', () async {
+    final s = await seeded();
+    for (final (id, archivedAt, isDeleted) in [
+      ('e_open', 0, false),
+      ('e_archived', 1710000000, false),
+      ('e_deleted', 1710000000, true),
+    ]) {
+      await s.expenses.applyUpdateResponse(
+        companyId: 'co1',
+        serverResponse: ExpenseApi(
+          id: id,
+          projectId: 'p1',
+          amount: '10.00',
+          currencyId: '1',
+          date: '2024-03-10',
+          archivedAt: archivedAt,
+          isDeleted: isDeleted,
+          updatedAt: 1710000000,
+        ),
+      );
+    }
+    Future<List<String>> ids({bool includeArchived = false}) async => [
+      for (final e
+          in await s.expenses
+              .watchForProject(
+                companyId: 'co1',
+                projectId: 'p1',
+                includeArchived: includeArchived,
+              )
+              .first)
+        e.id,
+    ];
+    expect(await ids(), ['e_open']);
+    expect(
+      await ids(includeArchived: true),
+      unorderedEquals(['e_open', 'e_archived']),
+    );
+  });
 }

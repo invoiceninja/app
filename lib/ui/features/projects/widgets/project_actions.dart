@@ -559,15 +559,6 @@ class ProjectActions {
     return usable;
   }
 
-  /// Every billable line across [projects] — pending expenses then billable
-  /// tasks per project, with the rate cascade resolved and a project header on
-  /// the first task of each project (so one invoice can carry several
-  /// projects' work and still say whose is whose).
-  ///
-  /// Pass [existing] when appending to an invoice: rows already on it are
-  /// skipped (re-running the action would otherwise bill the same task twice)
-  /// and projects it already shows don't get a second header.
-  ///
   /// The tasks and expenses Invoice Project bills [projectId] from, archived
   /// ones included: the server's project invoice (`ProjectRepository::invoice`,
   /// what React's Invoice Project runs) reads both `withTrashed`, so archived
@@ -596,6 +587,15 @@ class ProjectActions {
     return (tasks: tasks, expenses: expenses);
   }
 
+  /// Every billable line across [projects] — pending expenses then billable
+  /// tasks per project, with the rate cascade resolved and a project header on
+  /// the first task of each project (so one invoice can carry several
+  /// projects' work and still say whose is whose).
+  ///
+  /// Pass [existing] when appending to an invoice: rows already on it are
+  /// skipped (re-running the action would otherwise bill the same task twice)
+  /// and projects it already shows don't get a second header.
+  ///
   /// The single-client constraint enforced by [_billableSelection] means one
   /// client / group / company load covers every project here.
   static Future<_ProjectLines> _projectLineItems(
