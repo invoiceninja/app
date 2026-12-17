@@ -1,19 +1,23 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
-import 'package:admin/ui/core/widgets/in_time_field.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
-/// Modal that lets the user pick a future date + time at which to send an
-/// email. Returns the chosen `DateTime` (local time) or null if cancelled.
+/// Modal that lets the user pick the day on which to send an email. Returns
+/// that day at local midnight, or null if cancelled.
 ///
-/// Used by [BillingDocEmailSheet]'s "Schedule for later" path. The caller
-/// converts to UTC + ISO 8601 before enqueuing the outbox row, so the
-/// server stores in UTC.
+/// A day, not a time: the scheduler takes `next_run` as a date only
+/// (`StoreSchedulerRequest`: `date:Y-m-d`, `after_or_equal:today`), so
+/// `scheduleEmailRecord` sends the day and the email goes out when the
+/// server's scheduler next runs on it. A time picked here was dropped on the
+/// way, while the confirmation still showed it.
+///
+/// Used by [BillingDocEmailSheet]'s "Schedule for later" path and the email
+/// screen. The caller keeps the LOCAL date (no `.toUtc()`), which is the day
+/// the user picked.
 Future<DateTime?> showScheduleEmailPicker(
   BuildContext context, {
   required Formatter? formatter,
@@ -39,28 +43,21 @@ class _ScheduleEmailDialog extends StatefulWidget {
 
 class _ScheduleEmailDialogState extends State<_ScheduleEmailDialog> {
   late DateTime? _date;
-  late TimeOfDay? _time;
+
+  static DateTime _day(DateTime d) => DateTime(d.year, d.month, d.day);
 
   @override
   void initState() {
     super.initState();
-    final start =
-        widget.initial ?? DateTime.now().add(const Duration(hours: 1));
-    _date = DateTime(start.year, start.month, start.day);
-    _time = TimeOfDay(hour: start.hour, minute: start.minute);
+    _date = _day(
+      widget.initial ?? DateTime.now().add(const Duration(hours: 1)),
+    );
   }
 
-  DateTime? get _composed {
+  /// Today or later: the server refuses a day before today.
+  bool get _isValid {
     final d = _date;
-    final t = _time;
-    if (d == null || t == null) return null;
-    return DateTime(d.year, d.month, d.day, t.hour, t.minute);
-  }
-
-  bool get _isInFuture {
-    final composed = _composed;
-    if (composed == null) return false;
-    return composed.isAfter(DateTime.now());
+    return d != null && !_day(d).isBefore(_day(DateTime.now()));
   }
 
   @override
@@ -78,14 +75,7 @@ class _ScheduleEmailDialogState extends State<_ScheduleEmailDialog> {
               onChanged: (d) => setState(() => _date = d),
               formatter: widget.formatter,
               labelText: context.tr('date'),
-              firstDate: DateTime.now().subtract(const Duration(days: 1)),
-            ),
-            SizedBox(height: InSpacing.md(context)),
-            InTimeField(
-              value: _time,
-              onChanged: (t) => setState(() => _time = t),
-              formatter: widget.formatter,
-              labelText: context.tr('time'),
+              firstDate: _day(DateTime.now()),
             ),
           ],
         ),
@@ -103,8 +93,8 @@ class _ScheduleEmailDialogState extends State<_ScheduleEmailDialog> {
             const SizedBox(width: 8),
             PrimaryDialogAction(
               label: context.tr('schedule'),
-              onPressed: () => Navigator.of(context).pop(_composed),
-              enabled: _isInFuture,
+              onPressed: () => Navigator.of(context).pop(_day(_date!)),
+              enabled: _isValid,
             ),
           ],
         ),

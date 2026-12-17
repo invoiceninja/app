@@ -692,11 +692,8 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
       Notify.success(
         context,
         context.tr('email_scheduled'),
-        detail: widget.formatter?.date(
-          sendAt,
-          showTime: true,
-          showSeconds: false,
-        ),
+        // The day only: the scheduler takes no time (showScheduleEmailPicker).
+        detail: widget.formatter?.date(sendAt),
         messenger: messenger,
       );
       _doPop();
