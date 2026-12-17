@@ -446,10 +446,14 @@ class _FeePreview extends StatelessWidget {
   /// mirrors admin-portal's `calculateSampleFee` (the correct branches; the
   /// fee-tax line is omitted, matching the prior preview, since it doesn't
   /// affect the headline fee/total the merchant tunes here).
+  ///
+  /// Adjust Fee Percent with no percent is no fee at all: the server's
+  /// `CompanyGateway::calcGatewayFee` only grosses up a percent, and skips the
+  /// flat Fee Amount on that branch, so the client is charged nothing.
   double _sampleFee(double baseAmount) {
     double fee;
     if (fees.feePercent == 0) {
-      fee = fees.feeAmount;
+      fee = fees.adjustFeePercent ? 0 : fees.feeAmount;
     } else if (fees.adjustFeePercent && fees.feePercent < 100) {
       // Gross-up: charge enough that the merchant nets `baseAmount` after the
       // percentage fee is taken out.

@@ -73,14 +73,18 @@ void main() {
     await db.close();
   });
 
-  Future<void> pump(WidgetTester tester, String typeId) async {
+  Future<void> pump(
+    WidgetTester tester,
+    String typeId, {
+    FeesAndLimits fees = const FeesAndLimits(isEnabled: true),
+  }) async {
     final vm = CompanyGatewayEditViewModel(
       repo: _FakeGatewayRepo(),
       companyId: 'co-1',
       existing: CompanyGateway(
         id: 'g1',
         gatewayKey: 'k_test',
-        feesAndLimits: {typeId: const FeesAndLimits(isEnabled: true)},
+        feesAndLimits: {typeId: fees},
       ),
     );
     await tester.pumpWidget(
@@ -103,6 +107,37 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Limits'), findsOneWidget);
     expect(find.text('Fees'), findsOneWidget);
+  });
+
+  group('the fee preview matches what the server charges', () {
+    testWidgets('a Fee Amount alone is the fee', (tester) async {
+      await pump(
+        tester,
+        '1',
+        fees: const FeesAndLimits(isEnabled: true, feeAmount: 2),
+      );
+      expect(
+        find.text(r'On a $100 payment: total $102.00, fee $2.00'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('Adjust Fee Percent with no percent charges nothing '
+        '(calcGatewayFee only grosses up a percent)', (tester) async {
+      await pump(
+        tester,
+        '1',
+        fees: const FeesAndLimits(
+          isEnabled: true,
+          feeAmount: 2,
+          adjustFeePercent: true,
+        ),
+      );
+      expect(
+        find.text(r'On a $100 payment: total $100.00, fee $0.00'),
+        findsOneWidget,
+      );
+    });
   });
 
   testWidgets('Card present has limits but no fees: the server charges '
