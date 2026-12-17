@@ -735,6 +735,10 @@ abstract class AccountEnvelopeApi with _$AccountEnvelopeApi {
     // Self-hosted: the server opens Invoice Ninja Web (React) at its root
     // instead of this app (`BaseController::flutterRoute`). Set from
     // Account Management (docs/web-deploy.md).
+    // Hosted: false until the account's phone is verified
+    // (`POST /api/v1/verify/confirm`), and the server refuses every email
+    // until then (`SendEmailRequest`). Null on a payload without it.
+    @JsonKey(name: 'account_sms_verified') bool? accountSmsVerified,
     @JsonKey(name: 'set_react_as_default_ap')
     @Default(false)
     bool setReactAsDefaultAp,

@@ -42,6 +42,7 @@ import 'package:admin/ui/features/shell/widgets/mobile_app_promo_footer.dart';
 import 'package:admin/ui/features/shell/widgets/plan_expired_footer.dart';
 import 'package:admin/ui/features/shell/widgets/trial_footer.dart';
 import 'package:admin/ui/features/shell/widgets/update_available_footer.dart';
+import 'package:admin/ui/features/shell/widgets/verify_phone_footer.dart';
 import 'package:admin/ui/features/shell/widgets/white_label_footer.dart';
 import 'package:admin/ui/features/shell/widgets/window_caption_strip.dart';
 
@@ -758,6 +759,12 @@ class _InSidebarState extends State<InSidebar> {
                   // — hosted vs self-hosted — so at most one ever renders.)
                   TrialFooter(compact: collapsed),
                   PlanExpiredFooter(compact: collapsed),
+                  // Email is refused until a new hosted account's phone is
+                  // verified, and this is the one way to do it.
+                  VerifyPhoneFooter(
+                    compact: collapsed,
+                    onBeforeOpen: widget.onBeforeModal,
+                  ),
                   // A newer server release (self-hosted admins). About -> Update
                   // App is its second home, so it is height-gated like the
                   // white-label card.

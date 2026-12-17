@@ -91,6 +91,7 @@ class AuthSession {
     this.isDocker = false,
     this.disableAutoUpdate = false,
     this.reactIsDefaultWebApp = false,
+    this.accountSmsVerified,
   });
 
   final String baseUrl;
@@ -277,6 +278,17 @@ class AuthSession {
   /// (`BaseController::flutterRoute`). Set from Account Management → Overview
   /// (`AuthRepository.setReactAsDefaultWebApp`, docs/web-deploy.md).
   final bool reactIsDefaultWebApp;
+
+  /// `account.account_sms_verified`. A new hosted account starts false, and
+  /// the server refuses every email until the account's phone is verified
+  /// (`SendEmailRequest`, `TwilioController::confirm`). Null when the
+  /// envelope didn't say, which is read as verified: nothing is asked of an
+  /// account on a guess.
+  final bool? accountSmsVerified;
+
+  /// Hosted, and the account's phone not verified: email is refused until it
+  /// is (`VerifyPhoneFooter`, React's `VerifyPhone` banner).
+  bool get needsPhoneVerification => isHosted && accountSmsVerified == false;
 
   /// Whether a send-email `cc_email` reaches anyone: the server drops it
   /// unless the install is self-hosted or the hosted account is premium
@@ -591,6 +603,7 @@ class AuthSession {
         isDocker: a.isDocker,
         disableAutoUpdate: a.disableAutoUpdate,
         reactIsDefaultWebApp: a.setReactAsDefaultAp,
+        accountSmsVerified: a.accountSmsVerified,
       );
 
   /// Every account-level field takes a parameter so a company switch can swap
@@ -624,6 +637,7 @@ class AuthSession {
     bool? isDocker,
     bool? disableAutoUpdate,
     bool? reactIsDefaultWebApp,
+    bool? accountSmsVerified,
     bool? googleTwoFactorEnabled,
     bool? verifiedPhoneNumber,
     String? userPhone,
@@ -676,6 +690,7 @@ class AuthSession {
     isDocker: isDocker ?? this.isDocker,
     disableAutoUpdate: disableAutoUpdate ?? this.disableAutoUpdate,
     reactIsDefaultWebApp: reactIsDefaultWebApp ?? this.reactIsDefaultWebApp,
+    accountSmsVerified: accountSmsVerified ?? this.accountSmsVerified,
   );
 }
 

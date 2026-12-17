@@ -12,6 +12,7 @@ import 'package:admin/domain/upgrade/white_label.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/mobile_promo/mobile_app_promo_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/plan_expired_footer.dart';
+import 'package:admin/ui/features/shell/widgets/verify_phone_footer.dart';
 import 'package:admin/ui/features/shell/widgets/update_available_footer.dart';
 
 /// "Get the mobile app" — the sidebar's way back to the mobile-app promo
@@ -51,6 +52,7 @@ class MobileAppPromoFooter extends StatelessWidget {
       s != null &&
       ((s.isHosted && s.isTrial) ||
           PlanExpiredFooter.shows(s) ||
+          VerifyPhoneFooter.shows(s) ||
           (affordable &&
               (shouldNagForWhiteLabel(s) || UpdateAvailableFooter.shows(s))));
 

@@ -174,6 +174,7 @@ LoginResponseApi _envelope({
   int docuninjaNumUsers = 0,
   bool? nordigenEnabled,
   bool? enableBankingEnabled,
+  bool? accountSmsVerified,
   String currentVersion = '',
   String latestVersion = '',
   bool isDocker = false,
@@ -211,6 +212,7 @@ LoginResponseApi _envelope({
             docuninjaNumUsers: docuninjaNumUsers,
             nordigenEnabled: nordigenEnabled,
             enableBankingEnabled: enableBankingEnabled,
+            accountSmsVerified: accountSmsVerified,
             currentVersion: currentVersion,
             latestVersion: latestVersion,
             isDocker: isDocker,
@@ -965,6 +967,52 @@ void main() {
       );
       await restoreRepo.restore();
       expect(restoreRepo.session.value!.docuninjaNumUsers, 2);
+    });
+
+    // A new hosted account can send no email until its phone is verified
+    // (`account_sms_verified`); the sidebar asks for it from the session.
+    test('an unverified hosted account needs its phone verified, across a '
+        'restore', () async {
+      authService.queueLogin(_envelope(accountSmsVerified: false));
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: true,
+        email: 'a@b',
+        password: 'pw',
+      );
+      expect(repo.session.value!.needsPhoneVerification, isTrue);
+
+      final restoreRepo = AuthRepository(
+        db: db,
+        authService: _FakeAuthService(),
+        tokenStorage: storage,
+        passwordCache: passwordCache,
+      );
+      await restoreRepo.restore();
+      expect(restoreRepo.session.value!.needsPhoneVerification, isTrue);
+    });
+
+    test('a verified account, or one the envelope says nothing of, is not '
+        'asked', () async {
+      authService.queueLogin(_envelope(accountSmsVerified: true));
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: true,
+        email: 'a@b',
+        password: 'pw',
+      );
+      expect(repo.session.value!.needsPhoneVerification, isFalse);
+      expect(
+        const AuthSession(
+          baseUrl: 'https://x',
+          isHosted: true,
+          accountId: 'a',
+          companies: [],
+          currentCompanyId: '',
+          plan: '',
+        ).needsPhoneVerification,
+        isFalse,
+      );
     });
 
     test('threads the bank-feed provider flags to AuthSession and they '

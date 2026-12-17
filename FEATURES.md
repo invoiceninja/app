@@ -84,6 +84,7 @@ the honest default.
 | Generic OIDC sign-in (self-hosted identity provider) | ✅ | ❌ | ❌ | | Blocked: the server returns the code to React's own `/oauth-callback` only (BACKEND.md § OIDC); plan in `docs/oidc-sign-in.md` |
 | Disable 2FA from login (SMS reset for a lost authenticator) | ✅ | ✅ | ✅ | | |
 | Two-factor SMS verification | ✅ | ✅ | ✅ | ✅ | |
+| Account phone verification (hosted: a new account's email is refused until its phone is verified; a sidebar notice opens the number-then-code dialog, `POST /verify` + `/verify/confirm`) | ✅ | ✅ | ✅ | | React's `VerifyPhone` banner, v1's drawer warning; missing from v2 until 2026-12 |
 | Password reset / recovery email | ✅ | ✅ | ✅ | ✅ | |
 | Biometric lock (Touch ID / Face ID / fingerprint) | — | ✅ | ✅ | ✅ | |
 | Demo-account access | ✅ | ✅ | ✅ | ✅ | ✅ |

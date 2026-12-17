@@ -1444,6 +1444,51 @@ class AuthRepository {
     }
   }
 
+  /// Hosted: text a code to [phone] (`+` and digits) to verify the account's
+  /// phone — `POST /api/v1/verify` (`TwilioController::generate`). A new
+  /// account can send no email until this is done. Sent now or not at all,
+  /// never queued: the user waits for the text (docs/architecture.md § Every
+  /// write goes through the outbox). Throws on refusal, with the server's
+  /// own message (a number not supported, one already used by another
+  /// account, an email address not yet confirmed).
+  Future<void> sendAccountVerificationCode(String phone) async {
+    await _requireApi.mutate(
+      method: 'POST',
+      path: '/api/v1/verify',
+      idempotencyKey: const Uuid().v4(),
+      body: {'phone': phone},
+    );
+  }
+
+  /// Confirm the texted [code] — `POST /api/v1/verify/confirm`, which sets
+  /// the account's `account_sms_verified` — and record it at once on the
+  /// account, the stored envelope and the session, so the sidebar's notice
+  /// goes and email works without waiting for a `/refresh`. Throws when the
+  /// server says the code is wrong ("SMS not verified", a 400).
+  Future<void> confirmAccountVerificationCode(String code) async {
+    final accountId = _session.value?.accountId ?? '';
+    await _requireApi.mutate(
+      method: 'POST',
+      path: '/api/v1/verify/confirm',
+      idempotencyKey: const Uuid().v4(),
+      body: {'code': code},
+    );
+    final a = _accountsById[accountId];
+    if (a != null) {
+      final patched = a.copyWith(accountSmsVerified: true);
+      _accountsById = {..._accountsById, accountId: patched};
+      await _db.companiesDao.setAccountFeaturesJson(
+        accountId,
+        jsonEncode(patched.toJson()),
+      );
+    }
+    // Re-read: a company switch may have landed during the request.
+    final now = _session.value;
+    if (now != null && now.accountId == accountId) {
+      _session.value = now.copyWith(accountSmsVerified: true);
+    }
+  }
+
   /// Pull `/api/v1/refresh` and re-persist the session. Used by [addCompany]
   /// (to pick up the newly-created company + token), [restore] (to heal stale
   /// per-(user,company) flags), and the foreground refresh scheduler.
@@ -3028,6 +3073,9 @@ class AuthRepository {
       isDocker: decoded['is_docker'] == true,
       disableAutoUpdate: decoded['disable_auto_update'] == true,
       setReactAsDefaultAp: decoded['set_react_as_default_ap'] == true,
+      accountSmsVerified: decoded['account_sms_verified'] is bool
+          ? decoded['account_sms_verified'] as bool
+          : null,
     );
   }
 
