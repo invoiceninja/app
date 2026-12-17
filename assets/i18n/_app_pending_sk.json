@@ -887,7 +887,7 @@
   "phone_landscape": "Telefón na šírku",
   "phone_number": "Telefónne číslo",
   "phone_numbers": "Telefónne čísla",
-  "phone_numbers_help": "Ťuknutím alebo kliknutím na telefónne číslo otvoríte vytáčanie. Riadky kontaktov majú aj tlačidlo Správa a na telefóne má každý riadok zákazníka a dodávateľa tlačidlo hovoru.",
+  "phone_numbers_help": "Ťuknutím alebo kliknutím na telefónne číslo otvoríte vytáčanie. Riadky kontaktov majú aj tlačidlo Poslať SMS a na telefóne má každý riadok zákazníka a dodávateľa tlačidlo hovoru.",
   "phone_portrait": "Telefón na výšku",
   "php_exec_not_enabled": "PHP Exec nie je zapnutý",
   "php_info": "Informácie o PHP",

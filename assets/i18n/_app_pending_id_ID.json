@@ -888,7 +888,7 @@
   "phone_landscape": "Ponsel lanskap",
   "phone_number": "Nomor telepon",
   "phone_numbers": "Nomor telepon",
-  "phone_numbers_help": "Ketuk atau klik nomor telepon untuk membuka aplikasi telepon. Baris kontak juga mendapat tombol Pesan, dan di ponsel setiap baris klien dan vendor mendapat tombol panggil.",
+  "phone_numbers_help": "Ketuk atau klik nomor telepon untuk membuka aplikasi telepon. Baris kontak juga mendapat tombol Send SMS, dan di ponsel setiap baris klien dan vendor mendapat tombol panggil.",
   "phone_portrait": "Ponsel potret",
   "php_exec_not_enabled": "PHP Exec Tidak Diaktifkan",
   "php_info": "Info PHP",

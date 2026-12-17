@@ -887,7 +887,7 @@
   "phone_landscape": "手機橫向",
   "phone_number": "電話號碼",
   "phone_numbers": "電話號碼",
-  "phone_numbers_help": "點選電話號碼即可開啟撥號程式。聯絡人列也會有「傳訊息」按鈕，在手機上每個客戶與供應商列都會有撥號按鈕。",
+  "phone_numbers_help": "點選電話號碼即可開啟撥號程式。聯絡人列也會有「發簡訊」按鈕，在手機上每個客戶與供應商列都會有撥號按鈕。",
   "phone_portrait": "手機直向",
   "php_exec_not_enabled": "未啟用 PHP Exec",
   "php_info": "PHP 資訊",

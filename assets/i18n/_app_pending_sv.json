@@ -916,7 +916,7 @@
   "phone_landscape": "Telefon liggande",
   "phone_number": "Telefonnummer",
   "phone_numbers": "Telefonnummer",
-  "phone_numbers_help": "Tryck eller klicka på ett telefonnummer för att öppna telefonappen. Kontaktrader får även en Meddelande-knapp, och på en telefon får varje kund- och leverantörsrad en samtalsknapp.",
+  "phone_numbers_help": "Tryck eller klicka på ett telefonnummer för att öppna telefonappen. Kontaktrader får även en Skicka SMS-knapp, och på en telefon får varje kund- och leverantörsrad en samtalsknapp.",
   "phone_portrait": "Telefon stående",
   "php_exec_not_enabled": "PHP Exec är inte aktiverat",
   "php_info": "PHP-info",

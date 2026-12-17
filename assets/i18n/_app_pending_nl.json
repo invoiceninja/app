@@ -918,7 +918,7 @@
   "phone_landscape": "Telefoon liggend",
   "phone_number": "Telefoonnummer",
   "phone_numbers": "Telefoonnummers",
-  "phone_numbers_help": "Tik of klik op een telefoonnummer om uw kiezer te openen. Contactrijen krijgen ook een knop Bericht, en op een telefoon krijgt elke klant- en leveranciersrij een belknop.",
+  "phone_numbers_help": "Tik of klik op een telefoonnummer om uw kiezer te openen. Contactrijen krijgen ook een knop Verzend SMS, en op een telefoon krijgt elke klant- en leveranciersrij een belknop.",
   "phone_portrait": "Telefoon staand",
   "php_exec_not_enabled": "PHP Exec niet ingeschakeld",
   "php_info": "PHP-info",

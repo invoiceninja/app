@@ -918,7 +918,7 @@
   "phone_landscape": "Telefon yatay",
   "phone_number": "Telefon numarası",
   "phone_numbers": "Telefon numaraları",
-  "phone_numbers_help": "Çeviricinizi açmak için bir telefon numarasına dokunun veya tıklayın. Kişi satırlarında ayrıca bir Mesaj düğmesi bulunur ve telefonda her müşteri ve tedarikçi satırında bir arama düğmesi olur.",
+  "phone_numbers_help": "Çeviricinizi açmak için bir telefon numarasına dokunun veya tıklayın. Kişi satırlarında ayrıca bir Send SMS düğmesi bulunur ve telefonda her müşteri ve tedarikçi satırında bir arama düğmesi olur.",
   "phone_portrait": "Telefon dikey",
   "php_exec_not_enabled": "PHP Exec Etkin Değil",
   "php_info": "PHP Bilgisi",

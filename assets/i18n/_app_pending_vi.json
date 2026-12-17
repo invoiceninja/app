@@ -874,7 +874,7 @@
   "phone_landscape": "Điện thoại ngang",
   "phone_number": "Số điện thoại",
   "phone_numbers": "Số điện thoại",
-  "phone_numbers_help": "Chạm hoặc nhấp vào số điện thoại để mở trình quay số. Hàng liên hệ cũng có nút Nhắn tin, và trên điện thoại mỗi hàng khách hàng và nhà cung cấp có nút gọi.",
+  "phone_numbers_help": "Chạm hoặc nhấp vào số điện thoại để mở trình quay số. Hàng liên hệ cũng có nút Gửi tin nhắn SMS, và trên điện thoại mỗi hàng khách hàng và nhà cung cấp có nút gọi.",
   "phone_portrait": "Điện thoại dọc",
   "php_exec_not_enabled": "PHP Exec chưa được bật",
   "php_info": "Thông tin PHP",

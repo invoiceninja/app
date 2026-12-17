@@ -918,7 +918,7 @@
   "phone_landscape": "手机横屏",
   "phone_number": "电话号码",
   "phone_numbers": "电话号码",
-  "phone_numbers_help": "点击电话号码即可打开拨号器。联系人行还会显示“短信”按钮，在手机上，每个客户和供应商行都会显示呼叫按钮。",
+  "phone_numbers_help": "点击电话号码即可打开拨号器。联系人行还会显示“Send SMS”按钮，在手机上，每个客户和供应商行都会显示呼叫按钮。",
   "phone_portrait": "手机竖屏",
   "php_exec_not_enabled": "PHP Exec 未启用",
   "php_info": "PHP 信息",

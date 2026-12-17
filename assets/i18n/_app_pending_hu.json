@@ -895,7 +895,7 @@
   "phone_landscape": "Telefon, fekvő",
   "phone_number": "Telefonszám",
   "phone_numbers": "Telefonszámok",
-  "phone_numbers_help": "Koppintson vagy kattintson egy telefonszámra a tárcsázó megnyitásához. A kapcsolattartó sorok Üzenet gombot is kapnak, telefonon pedig minden ügyfél- és beszállítósor hívás gombot kap.",
+  "phone_numbers_help": "Koppintson vagy kattintson egy telefonszámra a tárcsázó megnyitásához. A kapcsolattartó sorok SMS küldése gombot is kapnak, telefonon pedig minden ügyfél- és beszállítósor hívás gombot kap.",
   "phone_portrait": "Telefon, álló",
   "php_exec_not_enabled": "A PHP Exec nincs engedélyezve",
   "php_info": "PHP-információ",

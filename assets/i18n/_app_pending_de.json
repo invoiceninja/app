@@ -920,7 +920,7 @@
   "phone_landscape": "Telefon quer",
   "phone_number": "Telefonnummer",
   "phone_numbers": "Telefonnummern",
-  "phone_numbers_help": "Tippen oder klicken Sie auf eine Telefonnummer, um die Telefon-App zu öffnen. Kontaktzeilen erhalten zusätzlich eine Nachrichten-Schaltfläche, und auf einem Telefon erhält jede Kunden- und Lieferantenzeile eine Anruf-Schaltfläche.",
+  "phone_numbers_help": "Tippen oder klicken Sie auf eine Telefonnummer, um die Telefon-App zu öffnen. Kontaktzeilen erhalten zusätzlich eine Schaltfläche „SMS senden“, und auf einem Telefon erhält jede Kunden- und Lieferantenzeile eine Anruf-Schaltfläche.",
   "phone_portrait": "Telefon hoch",
   "php_exec_not_enabled": "PHP Exec nicht aktiviert",
   "php_info": "PHP-Info",

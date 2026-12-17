@@ -886,7 +886,7 @@
   "phone_landscape": "Telefon (položeno)",
   "phone_number": "Broj telefona",
   "phone_numbers": "Brojevi telefona",
-  "phone_numbers_help": "Dodirnite ili kliknite broj telefona da otvorite aplikaciju za pozive. Redovi kontakata dobijaju i dugme Poruka, a na telefonu svaki red klijenta i dobavljača dobija dugme za poziv.",
+  "phone_numbers_help": "Dodirnite ili kliknite broj telefona da otvorite aplikaciju za pozive. Redovi kontakata dobijaju i dugme Pošalji SMS poruku, a na telefonu svaki red klijenta i dobavljača dobija dugme za poziv.",
   "phone_portrait": "Telefon (uspravno)",
   "php_exec_not_enabled": "PHP Exec nije omogućen",
   "php_info": "PHP informacije",

@@ -887,7 +887,7 @@
   "phone_landscape": "Téléphone paysage",
   "phone_number": "Numéro de téléphone",
   "phone_numbers": "Numéros de téléphone",
-  "phone_numbers_help": "Touchez ou cliquez sur un numéro de téléphone pour ouvrir le composeur. Les lignes de contact disposent aussi d'un bouton Message, et sur un téléphone chaque ligne de client et de fournisseur dispose d'un bouton d'appel.",
+  "phone_numbers_help": "Touchez ou cliquez sur un numéro de téléphone pour ouvrir le composeur. Les lignes de contact disposent aussi d'un bouton Envoyer un SMS, et sur un téléphone chaque ligne de client et de fournisseur dispose d'un bouton d'appel.",
   "phone_portrait": "Téléphone portrait",
   "php_exec_not_enabled": "PHP Exec non activé",
   "php_info": "Informations PHP",

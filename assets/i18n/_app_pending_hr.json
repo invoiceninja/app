@@ -887,7 +887,7 @@
   "phone_landscape": "Telefon vodoravno",
   "phone_number": "Telefonski broj",
   "phone_numbers": "Telefonski brojevi",
-  "phone_numbers_help": "Dodirnite ili kliknite telefonski broj kako biste otvorili biranje brojeva. Retci kontakata dobivaju i gumb Poruka, a na telefonu svaki redak klijenta i dobavljača dobiva gumb za poziv.",
+  "phone_numbers_help": "Dodirnite ili kliknite telefonski broj kako biste otvorili biranje brojeva. Retci kontakata dobivaju i gumb Pošalji SMS, a na telefonu svaki redak klijenta i dobavljača dobiva gumb za poziv.",
   "phone_portrait": "Telefon okomito",
   "php_exec_not_enabled": "PHP Exec nije omogućen",
   "php_info": "PHP informacije",

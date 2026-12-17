@@ -887,7 +887,7 @@
   "phone_landscape": "Puhelin, vaaka",
   "phone_number": "Puhelinnumero",
   "phone_numbers": "Puhelinnumerot",
-  "phone_numbers_help": "Avaa puhelinsovellus napauttamalla tai napsauttamalla puhelinnumeroa. Yhteyshenkilöriveillä on myös Viesti-painike, ja puhelimessa jokaisella asiakas- ja kauppiasrivillä on soittopainike.",
+  "phone_numbers_help": "Avaa puhelinsovellus napauttamalla tai napsauttamalla puhelinnumeroa. Yhteyshenkilöriveillä on myös Lähetä tekstiviesti -painike, ja puhelimessa jokaisella asiakas- ja kauppiasrivillä on soittopainike.",
   "phone_portrait": "Puhelin, pysty",
   "php_exec_not_enabled": "PHP Exec ei ole käytössä",
   "php_info": "PHP-tiedot",

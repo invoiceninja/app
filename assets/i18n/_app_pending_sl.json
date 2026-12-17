@@ -918,7 +918,7 @@
   "phone_landscape": "Telefon ležeče",
   "phone_number": "Telefonska številka",
   "phone_numbers": "Telefonske številke",
-  "phone_numbers_help": "Tapnite ali kliknite telefonsko številko, da odprete klicalnik. Vrstice kontaktov dobijo tudi gumb Sporočilo, na telefonu pa vsaka vrstica stranke in dobavitelja dobi gumb za klic.",
+  "phone_numbers_help": "Tapnite ali kliknite telefonsko številko, da odprete klicalnik. Vrstice kontaktov dobijo tudi gumb Pošlji SMS, na telefonu pa vsaka vrstica stranke in dobavitelja dobi gumb za klic.",
   "phone_portrait": "Telefon pokončno",
   "php_exec_not_enabled": "PHP Exec ni omogočen",
   "php_info": "PHP Info",

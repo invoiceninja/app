@@ -875,7 +875,7 @@
   "phone_landscape": "Téléphone à l'horizontale",
   "phone_number": "Numéro de téléphone",
   "phone_numbers": "Numéros de téléphone",
-  "phone_numbers_help": "Touchez ou cliquez sur un numéro de téléphone pour ouvrir votre composeur. Les rangées de contacts ont aussi un bouton Message et, sur un téléphone, chaque rangée de client et de fournisseur a un bouton d'appel.",
+  "phone_numbers_help": "Touchez ou cliquez sur un numéro de téléphone pour ouvrir votre composeur. Les rangées de contacts ont aussi un bouton Envoyer un SMS et, sur un téléphone, chaque rangée de client et de fournisseur a un bouton d'appel.",
   "phone_portrait": "Téléphone à la verticale",
   "php_exec_not_enabled": "PHP Exec non activé",
   "php_info": "Infos PHP",

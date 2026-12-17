@@ -3,7 +3,7 @@
 Companion to CLAUDE.md § Tap to call, which carries one line per rule. This doc carries the feature shape and the evidence.
 
 Settings → Device Settings → **Phone numbers**. Tapping a phone number opens the platform dialer;
-contact rows also get a Message button, a billing document's header offers a call button beside the
+contact rows also get a Send SMS button, a billing document's header offers a call button beside the
 client's name, and on a phone a Clients / Vendors row with a number stored carries one too. Device-local, with two
 optional guards. From
 [invoiceninja/app#109](https://github.com/invoiceninja/app/issues/109), where field workers
@@ -236,7 +236,7 @@ Six fields in one JSON blob, the device preference `DevicePrefKeys.phoneActions`
 
 | Field | Default | Why |
 |---|---|---|
-| `tapToCall` | off | see below. Gates the call link, the Call / Message buttons, the billing-doc header glyph **and** the list-row button, checked both where they're drawn and again at fire time. Deliberately **not** the local-time suffix, which is contact context rather than part of the calling flow — so "off" is not quite the pre-#109 rendering. |
+| `tapToCall` | off | see below. Gates the call link, the Call / Send SMS buttons, the billing-doc header glyph **and** the list-row button, checked both where they're drawn and again at fire time. Deliberately **not** the local-time suffix, which is contact context rather than part of the calling flow — so "off" is not quite the pre-#109 rendering. |
 | `confirmBeforeCall` | off | the OS already confirms |
 | `warnOutsideBusinessHours` | on | the only guard the OS can't give you |
 | `startMinutes` / `endMinutes` | 08:00 / 20:00 | generous — it exists to catch a 2 a.m. mis-tap, not to police a working day |
@@ -260,7 +260,7 @@ crowded a phone row. Someone who wants it switches it on once.
   off. On a desktop with no `tel:` handler a Call tap reports "Couldn't open the link" — the cost
   of a verb that is always there.
 - **Every other phone surface stays behind the preference**: the call link on a number, the
-  contact rows' Call / Message buttons, the billing-doc header glyph, the narrow list rows' button
+  contact rows' Call / Send SMS buttons, the billing-doc header glyph, the narrow list rows' button
   and the dashboard rows' button.
 - **No migration.** Nothing stored means the default, so an install that never touched the Phone
   numbers card gets Off on its next launch. The blob is written whole on any change to the card,

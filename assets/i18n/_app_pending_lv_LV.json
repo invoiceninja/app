@@ -918,7 +918,7 @@
   "phone_landscape": "Tālrunis ainavas režīmā",
   "phone_number": "Tālruņa numurs",
   "phone_numbers": "Tālruņu numuri",
-  "phone_numbers_help": "Pieskarieties vai noklikšķiniet uz tālruņa numura, lai atvērtu numura sastādītāju. Kontaktu rindām ir arī poga Ziņa, un tālrunī katrai klienta un piegādātāja rindai ir zvana poga.",
+  "phone_numbers_help": "Pieskarieties vai noklikšķiniet uz tālruņa numura, lai atvērtu numura sastādītāju. Kontaktu rindām ir arī poga Send SMS, un tālrunī katrai klienta un piegādātāja rindai ir zvana poga.",
   "phone_portrait": "Tālrunis portreta režīmā",
   "php_exec_not_enabled": "PHP Exec nav ieslēgts",
   "php_info": "PHP informācija",

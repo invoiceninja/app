@@ -887,7 +887,7 @@
   "phone_landscape": "Telefon poziomo",
   "phone_number": "Numer telefonu",
   "phone_numbers": "Numery telefonów",
-  "phone_numbers_help": "Dotknij lub kliknij numer telefonu, aby otworzyć wybieranie. Wiersze kontaktów mają też przycisk Wiadomość, a na telefonie każdy wiersz klienta i dostawcy ma przycisk połączenia.",
+  "phone_numbers_help": "Dotknij lub kliknij numer telefonu, aby otworzyć wybieranie. Wiersze kontaktów mają też przycisk Wyślij SMS, a na telefonie każdy wiersz klienta i dostawcy ma przycisk połączenia.",
   "phone_portrait": "Telefon pionowo",
   "php_exec_not_enabled": "PHP Exec nie jest włączone",
   "php_info": "Informacje o PHP",

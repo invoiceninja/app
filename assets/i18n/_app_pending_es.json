@@ -918,7 +918,7 @@
   "phone_landscape": "Teléfono horizontal",
   "phone_number": "Número de teléfono",
   "phone_numbers": "Números de teléfono",
-  "phone_numbers_help": "Toque o haga clic en un número de teléfono para abrir el marcador. Las filas de contacto también tienen un botón Mensaje y, en un teléfono, cada fila de cliente y proveedor tiene un botón de llamada.",
+  "phone_numbers_help": "Toque o haga clic en un número de teléfono para abrir el marcador. Las filas de contacto también tienen un botón Enviar SMS y, en un teléfono, cada fila de cliente y proveedor tiene un botón de llamada.",
   "phone_portrait": "Teléfono vertical",
   "php_exec_not_enabled": "PHP Exec no habilitado",
   "php_info": "Información de PHP",

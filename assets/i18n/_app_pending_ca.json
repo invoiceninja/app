@@ -887,7 +887,7 @@
   "phone_landscape": "Telèfon horitzontal",
   "phone_number": "Número de telèfon",
   "phone_numbers": "Números de telèfon",
-  "phone_numbers_help": "Toqueu o feu clic en un número de telèfon per obrir el marcador. Les files de contacte també tenen un botó Missatge i, en un telèfon, cada fila de client i proveïdor té un botó de trucada.",
+  "phone_numbers_help": "Toqueu o feu clic en un número de telèfon per obrir el marcador. Les files de contacte també tenen un botó Send SMS i, en un telèfon, cada fila de client i proveïdor té un botó de trucada.",
   "phone_portrait": "Telèfon vertical",
   "php_exec_not_enabled": "PHP Exec no està activat",
   "php_info": "Informació de PHP",

@@ -918,7 +918,7 @@
   "phone_landscape": "Telefono orizzontale",
   "phone_number": "Numero di telefono",
   "phone_numbers": "Numeri di telefono",
-  "phone_numbers_help": "Tocca o fai clic su un numero di telefono per aprire il tastierino. Le righe dei contatti hanno anche un pulsante Messaggio e, su telefono, ogni riga di clienti e fornitori ha un pulsante di chiamata.",
+  "phone_numbers_help": "Tocca o fai clic su un numero di telefono per aprire il tastierino. Le righe dei contatti hanno anche un pulsante Invia SMS e, su telefono, ogni riga di clienti e fornitori ha un pulsante di chiamata.",
   "phone_portrait": "Telefono verticale",
   "php_exec_not_enabled": "PHP Exec non attivato",
   "php_info": "Info PHP",

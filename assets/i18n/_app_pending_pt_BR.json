@@ -918,7 +918,7 @@
   "phone_landscape": "Telefone na horizontal",
   "phone_number": "Número de telefone",
   "phone_numbers": "Números de telefone",
-  "phone_numbers_help": "Toque ou clique em um número de telefone para abrir o discador. As linhas de contato também ganham um botão Mensagem e, no telefone, cada linha de cliente e fornecedor ganha um botão de ligação.",
+  "phone_numbers_help": "Toque ou clique em um número de telefone para abrir o discador. As linhas de contato também ganham um botão Enviar SMS e, no telefone, cada linha de cliente e fornecedor ganha um botão de ligação.",
   "phone_portrait": "Telefone na vertical",
   "php_exec_not_enabled": "PHP Exec Não Habilitado",
   "php_info": "Informações do PHP",

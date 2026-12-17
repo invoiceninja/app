@@ -887,7 +887,7 @@
   "phone_landscape": "Telefon rõhtpaigutuses",
   "phone_number": "Telefoninumber",
   "phone_numbers": "Telefoninumbrid",
-  "phone_numbers_help": "Telefonirakenduse avamiseks puudutage või klõpsake telefoninumbrit. Kontaktiridadel on ka sõnuminupp ning telefonis on igal kliendi ja tarnija real helistamisnupp.",
+  "phone_numbers_help": "Telefonirakenduse avamiseks puudutage või klõpsake telefoninumbrit. Kontaktiridadel on ka nupp Saada SMS ning telefonis on igal kliendi ja tarnija real helistamisnupp.",
   "phone_portrait": "Telefon püstpaigutuses",
   "php_exec_not_enabled": "PHP Exec pole lubatud",
   "php_info": "PHP teave",

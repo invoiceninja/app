@@ -887,7 +887,7 @@
   "phone_landscape": "Telemóvel horizontal",
   "phone_number": "Número de telefone",
   "phone_numbers": "Números de telefone",
-  "phone_numbers_help": "Toque ou clique num número de telefone para abrir o marcador. As linhas de contacto também têm um botão Mensagem e, num telemóvel, cada linha de cliente e fornecedor tem um botão de chamada.",
+  "phone_numbers_help": "Toque ou clique num número de telefone para abrir o marcador. As linhas de contacto também têm um botão Enviar SMS e, num telemóvel, cada linha de cliente e fornecedor tem um botão de chamada.",
   "phone_portrait": "Telemóvel vertical",
   "php_exec_not_enabled": "PHP Exec Não Ativado",
   "php_info": "Informação do PHP",

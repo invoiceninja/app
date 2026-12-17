@@ -916,7 +916,7 @@
   "phone_landscape": "Telefon orizontal",
   "phone_number": "Număr de telefon",
   "phone_numbers": "Numere de telefon",
-  "phone_numbers_help": "Atingeți sau faceți clic pe un număr de telefon pentru a deschide aplicația de apelare. Rândurile de contact primesc și un buton Mesaj, iar pe telefon fiecare rând de client și furnizor primește un buton de apel.",
+  "phone_numbers_help": "Atingeți sau faceți clic pe un număr de telefon pentru a deschide aplicația de apelare. Rândurile de contact primesc și un buton Trimiteți SMS, iar pe telefon fiecare rând de client și furnizor primește un buton de apel.",
   "phone_portrait": "Telefon vertical",
   "php_exec_not_enabled": "PHP Exec nu este activat",
   "php_info": "Informații PHP",

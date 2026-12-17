@@ -888,7 +888,7 @@
   "phone_landscape": "Telefon liggende",
   "phone_number": "Telefonnummer",
   "phone_numbers": "Telefonnumre",
-  "phone_numbers_help": "Tryk eller klik på et telefonnummer for at åbne opkaldsappen. Kontaktrækker får også en Besked-knap, og på en telefon får hver kunde- og sælgerrække en opkaldsknap.",
+  "phone_numbers_help": "Tryk eller klik på et telefonnummer for at åbne opkaldsappen. Kontaktrækker får også en Send SMS-knap, og på en telefon får hver kunde- og sælgerrække en opkaldsknap.",
   "phone_portrait": "Telefon stående",
   "php_exec_not_enabled": "PHP Exec ikke aktiveret",
   "php_info": "PHP-info",

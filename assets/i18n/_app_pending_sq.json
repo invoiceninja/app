@@ -918,7 +918,7 @@
   "phone_landscape": "Telefon horizontal",
   "phone_number": "Numri i telefonit",
   "phone_numbers": "Numrat e telefonit",
-  "phone_numbers_help": "Prekni ose klikoni një numër telefoni për të hapur telefonuesin. Rreshtat e kontakteve marrin edhe një buton Mesazh, dhe në telefon çdo rresht klienti dhe kompanie merr një buton telefonate.",
+  "phone_numbers_help": "Prekni ose klikoni një numër telefoni për të hapur telefonuesin. Rreshtat e kontakteve marrin edhe një buton Send SMS, dhe në telefon çdo rresht klienti dhe kompanie merr një buton telefonate.",
   "phone_portrait": "Telefon vertikal",
   "php_exec_not_enabled": "PHP Exec nuk është aktivizuar",
   "php_info": "Informacioni PHP",

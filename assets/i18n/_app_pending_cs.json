@@ -918,7 +918,7 @@
   "phone_landscape": "Telefon na šířku",
   "phone_number": "Telefonní číslo",
   "phone_numbers": "Telefonní čísla",
-  "phone_numbers_help": "Klepnutím nebo kliknutím na telefonní číslo otevřete vytáčení. Řádky kontaktů mají také tlačítko Zpráva a na telefonu má každý řádek klienta a dodavatele tlačítko pro volání.",
+  "phone_numbers_help": "Klepnutím nebo kliknutím na telefonní číslo otevřete vytáčení. Řádky kontaktů mají také tlačítko Odeslat SMS a na telefonu má každý řádek klienta a dodavatele tlačítko pro volání.",
   "phone_portrait": "Telefon na výšku",
   "php_exec_not_enabled": "PHP Exec není zapnuto",
   "php_info": "PHP Info",
