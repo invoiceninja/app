@@ -69,6 +69,43 @@ Map<String, dynamic> buildPeppolSetupPayload({
   };
 }
 
+/// Whether the setup form holds everything `StoreEntityRequest` requires, so
+/// Setup stays disabled until it does. Pure + top-level so the gate is
+/// unit-testable without the card's scaffolding.
+///
+/// The EU setup goes through the outbox: a request the server refuses there
+/// has already shown "Saved", and the registration fails out of sight. So
+/// every field the server requires is required here too — party name,
+/// address line 1, city, State / Province (`county`, required for every
+/// country), postal code and country; then the UEN and C5 signer pair for
+/// Singapore, else the VAT number (business) or ID number (individual).
+/// Address line 2 is optional.
+bool peppolSetupFieldsComplete({
+  required bool isSingapore,
+  required bool isBusiness,
+  required String partyName,
+  required String countryId,
+  required String line1,
+  required String city,
+  required String county,
+  required String zip,
+  required String vatNumber,
+  required String idNumber,
+  required String signerName,
+  required String signerEmail,
+}) {
+  bool blank(String v) => v.trim().isEmpty;
+  if (blank(partyName) || blank(countryId)) return false;
+  if (blank(line1) || blank(city) || blank(county) || blank(zip)) {
+    return false;
+  }
+  if (isSingapore) {
+    // UEN + both C5 signer fields are mandatory for CorpPass.
+    return !blank(idNumber) && !blank(signerName) && !blank(signerEmail);
+  }
+  return isBusiness ? !blank(vatNumber) : !blank(idNumber);
+}
+
 /// Settings → E-Invoice — PEPPOL Onboarding card. Rendered when the user
 /// has selected `eInvoiceType = PEPPOL` and the tenant has not been
 /// bound to a legal entity yet (`legalEntityId == 0`).
@@ -124,27 +161,24 @@ class _PeppolOnboardingCardState extends State<PeppolOnboardingCard> {
   /// business/government classification, and a gov-auth redirect on submit.
   bool get _isSingapore => _countryId == kSingaporeCountryId;
 
-  /// Required-field gate for the Setup button. Mirrors admin-portal's
-  /// pre-submit check so the user sees the disabled-button affordance
-  /// instead of a server 422. `_actsAsSender` / `_actsAsReceiver` carry
-  /// defaults and don't need validation; `_line2` is optional.
-  bool get _canSubmit {
-    if (_partyName.text.trim().isEmpty) return false;
-    if (_countryId == null || _countryId!.isEmpty) return false;
-    if (_line1.text.trim().isEmpty) return false;
-    if (_city.text.trim().isEmpty) return false;
-    if (_zip.text.trim().isEmpty) return false;
-    if (_isSingapore) {
-      // UEN + both C5 signer fields are mandatory for CorpPass.
-      if (_idNumber.text.trim().isEmpty) return false;
-      if (_signerName.text.trim().isEmpty) return false;
-      if (_signerEmail.text.trim().isEmpty) return false;
-      return true;
-    }
-    if (_isBusiness && _vatNumber.text.trim().isEmpty) return false;
-    if (!_isBusiness && _idNumber.text.trim().isEmpty) return false;
-    return true;
-  }
+  /// Required-field gate for the Setup button ([peppolSetupFieldsComplete]),
+  /// so the user sees the disabled-button affordance instead of a refusal
+  /// after "Saved". `_actsAsSender` / `_actsAsReceiver` carry defaults and
+  /// don't need validation; `_line2` is optional.
+  bool get _canSubmit => peppolSetupFieldsComplete(
+    isSingapore: _isSingapore,
+    isBusiness: _isBusiness,
+    partyName: _partyName.text,
+    countryId: _countryId ?? '',
+    line1: _line1.text,
+    city: _city.text,
+    county: _county.text,
+    zip: _zip.text,
+    vatNumber: _vatNumber.text,
+    idNumber: _idNumber.text,
+    signerName: _signerName.text,
+    signerEmail: _signerEmail.text,
+  );
 
   @override
   void initState() {
@@ -158,6 +192,7 @@ class _PeppolOnboardingCardState extends State<PeppolOnboardingCard> {
       _idNumber,
       _line1,
       _city,
+      _county,
       _zip,
       _signerName,
       _signerEmail,
@@ -178,6 +213,7 @@ class _PeppolOnboardingCardState extends State<PeppolOnboardingCard> {
       _idNumber,
       _line1,
       _city,
+      _county,
       _zip,
       _signerName,
       _signerEmail,

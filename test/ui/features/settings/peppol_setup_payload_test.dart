@@ -77,4 +77,74 @@ void main() {
       expect(p['id_number'], 'ID1');
     });
   });
+
+  group(
+    'peppolSetupFieldsComplete — Setup waits for what the server requires',
+    () {
+      bool complete({
+        bool isSingapore = false,
+        bool isBusiness = true,
+        String county = 'Bavaria',
+        String vatNumber = 'DE123',
+        String idNumber = '',
+        String signerName = '',
+        String signerEmail = '',
+      }) => peppolSetupFieldsComplete(
+        isSingapore: isSingapore,
+        isBusiness: isBusiness,
+        partyName: 'Acme',
+        countryId: isSingapore ? '702' : '276',
+        line1: 'L1',
+        city: 'Town',
+        county: county,
+        zip: '80331',
+        vatNumber: vatNumber,
+        idNumber: idNumber,
+        signerName: signerName,
+        signerEmail: signerEmail,
+      );
+
+      test('a filled EU business form is complete', () {
+        expect(complete(), isTrue);
+      });
+
+      test(
+        'State / Province is required, as StoreEntityRequest requires it',
+        () {
+          // The EU setup is queued, so a refusal here came after "Saved".
+          expect(complete(county: ''), isFalse);
+          expect(complete(county: '   '), isFalse);
+          expect(
+            complete(
+              isSingapore: true,
+              county: '',
+              idNumber: 'UEN1',
+              signerName: 'Ann',
+              signerEmail: 'a@b.sg',
+            ),
+            isFalse,
+          );
+        },
+      );
+
+      test('the VAT / ID / UEN branch still decides the rest', () {
+        expect(complete(vatNumber: ''), isFalse);
+        expect(complete(isBusiness: false, vatNumber: ''), isFalse);
+        expect(complete(isBusiness: false, idNumber: 'ID1'), isTrue);
+        expect(
+          complete(
+            isSingapore: true,
+            idNumber: 'UEN1',
+            signerName: 'Ann',
+            signerEmail: 'a@b.sg',
+          ),
+          isTrue,
+        );
+        expect(
+          complete(isSingapore: true, idNumber: 'UEN1', signerName: 'Ann'),
+          isFalse,
+        );
+      });
+    },
+  );
 }
