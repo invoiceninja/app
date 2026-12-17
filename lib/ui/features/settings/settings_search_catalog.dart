@@ -630,7 +630,13 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   // kSidebarCountersSearchKeys: the tip names the input this device has.
   'menu_counters_help_pointer': _menuCountersPointerHelpShown,
   'menu_counters_help_touch': _menuCountersTouchHelpShown,
+  // The Expense lines row: only with the expenses module on.
+  'expense_lines': _expenseLinesShown,
 };
+
+bool _expenseLinesShown(SettingsSearchScope? scope) =>
+    scope == null ||
+    isModuleEnabled(scope.enabledModules, EnabledModule.expenses);
 
 bool _menuCountersPointerHelpShown(SettingsSearchScope? _) =>
     menuCountersHelpKey() == 'menu_counters_help_pointer';
@@ -1429,7 +1435,8 @@ const kSettingsSearchKeywords = <String, String>{
   'product_settings': 'items inventory stock',
   'task_settings': 'time tracking timer kanban statuses',
   'tags': 'labels keywords categorise categorize',
-  'expense_settings': 'vendor bills costs categories',
+  'expense_settings':
+      'vendor bills costs categories mileage vehicles car trips odometer',
   'workflow_settings': 'automation auto bill email send archive lock',
   'account_management': 'subscription plan billing upgrade',
   'account_management/overview': 'usage summary',

@@ -685,6 +685,7 @@ settings.expense_categories.new
 settings.expense_categories.view
 settings.expense_settings
 settings.expense_settings.add_documents_to_invoice
+settings.expense_settings.add_vehicle
 settings.expense_settings.configure_categories
 settings.expense_settings.convert_currency
 settings.expense_settings.default_expense_payment_type
@@ -703,6 +704,7 @@ settings.expense_settings.mark_paid
 settings.expense_settings.mileage
 settings.expense_settings.notify_vendor_when_paid
 settings.expense_settings.should_be_invoiced
+settings.expense_settings.trips_start_from
 settings.generated_numbers
 settings.generated_numbers.clients
 settings.generated_numbers.clients.client_number

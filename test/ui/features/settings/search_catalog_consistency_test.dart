@@ -400,6 +400,8 @@ final List<_TabUnderTest> _tabsUnderTest = [
     label: 'expense_settings',
     sourcePaths: [
       'lib/ui/features/settings/views/basic/expense_settings_screen.dart',
+      // The Mileage card's vehicles and where trips start.
+      'lib/ui/features/expenses/widgets/mileage/mileage_vehicles_section.dart',
     ],
     keys: kExpenseSettingsSearchKeys,
   ),

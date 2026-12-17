@@ -53,7 +53,10 @@ void main() {
     expect(shown(tester), contains('\u2068Ride share\u2069'));
 
     await pump(tester, history, TextDirection.ltr);
-    expect(shown(tester), 'From history · 12 of 14 Acme, Inc. expenses billed');
+    expect(
+      shown(tester),
+      'From history · 12 of 14 Acme, Inc. expenses to be invoiced',
+    );
     await pump(tester, rule, TextDirection.ltr);
     expect(shown(tester), 'From rule · Ride share');
   });
@@ -64,7 +67,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     await pump(tester, history, TextDirection.rtl);
     final label = tester.getSemantics(find.byType(Text)).label;
-    expect(label, 'From history · 12 of 14 Acme, Inc. expenses billed');
+    expect(label, 'From history · 12 of 14 Acme, Inc. expenses to be invoiced');
     semantics.dispose();
   });
 }

@@ -699,6 +699,39 @@ void main() {
       expect(offersSpellCheck(), isFalse);
     });
 
+    test('Expense lines is offered only with the expenses module on', () {
+      // Device Settings draws its row only then.
+      final l10n = bundledLocalization();
+      bool offers(int modules) => searchSettings(
+        'expense lines',
+        l10n,
+        scope: _scope(enabledModules: modules),
+      ).any((h) => h.fieldKey == 'expense_lines');
+      expect(offers(_allModules), isTrue);
+      expect(offers(_allModules & ~EnabledModule.expenses.bitmask), isFalse);
+    });
+
+    test('"vehicle" finds the Mileage card in Expense Settings', () {
+      final l10n = bundledLocalization();
+      final hits = searchSettings('vehicle', l10n, scope: _scope());
+      expect(
+        hits.any(
+          (h) =>
+              h.route.endsWith('/expense_settings') &&
+              h.fieldKey == 'add_vehicle',
+        ),
+        isTrue,
+      );
+      expect(
+        searchSettings(
+          'trips start',
+          l10n,
+          scope: _scope(),
+        ).any((h) => h.fieldKey == 'trips_start_from'),
+        isTrue,
+      );
+    });
+
     test('a self-hosted session never sees the Referral Program tab', () {
       // `AccountManagementShell` hides it there (issue #27).
       final l10n = bundledLocalization();

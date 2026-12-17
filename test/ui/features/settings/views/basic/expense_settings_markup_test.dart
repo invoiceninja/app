@@ -107,7 +107,7 @@ void main() {
     await save(tester);
 
     expect(
-      find.textContaining('Your default markup could not be saved'),
+      find.textContaining("Your default markup couldn't be saved"),
       findsOneWidget,
     );
     expect(find.text('Successfully saved settings'), findsNothing);

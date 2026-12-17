@@ -390,7 +390,8 @@ void main() {
     vm.setClientId('c1');
     await settle(tester);
     expect(vm.draft.shouldBeInvoiced, isTrue);
-    const label = 'From history · 12 of 14 Acme Corporation expenses billed';
+    const label =
+        'From history · 12 of 14 Acme Corporation expenses to be invoiced';
     expect(find.text(label), findsOneWidget);
     // In the switch's subtitle, so a screen reader hears it with the switch.
     expect(
@@ -424,7 +425,9 @@ void main() {
     // hint's Tax Settings button.
     expect(tester.takeException(), isNull);
     expect(
-      find.text('From history · 9 of 10 Acme Corporation expenses not billed'),
+      find.text(
+        'From history · 9 of 10 Acme Corporation expenses not to be invoiced',
+      ),
       findsOneWidget,
     );
     expect(find.text('From history · 3 of 3 Uber expenses'), findsOneWidget);

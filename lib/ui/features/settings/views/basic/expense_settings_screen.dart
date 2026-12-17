@@ -53,6 +53,9 @@ const kExpenseSettingsSearchKeys = <String>[
   'inclusive_taxes',
   'configure_categories',
   'mileage',
+  // Rendered by the Mileage card's MileageVehiclesSection.
+  'add_vehicle',
+  'trips_start_from',
 ];
 
 /// Settings → Expense Settings. Company-only page (like Product Settings): all

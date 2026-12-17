@@ -27,7 +27,7 @@ class ExpenseSettingsViewModel extends SettingsDraftViewModel {
     this.userSettings,
     this.useCommaAsDecimalPlace = false,
     String Function(Decimal markup)? formatMarkup,
-    this.markupNotSavedMessage = 'Your default markup could not be saved.',
+    this.markupNotSavedMessage = "Your default markup couldn't be saved.",
   }) : _format = formatMarkup;
 
   /// What [submitError] says when the markup can't be kept: no settings row

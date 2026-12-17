@@ -47,7 +47,7 @@ class ExpenseInvoicingCard extends StatelessWidget {
   final Widget conversion;
 
   /// Where Should be invoiced's value came from ("From history · 12 of 14
-  /// Acme expenses billed"), under its help line; null for none.
+  /// Acme expenses to be invoiced"), under its help line; null for none.
   final Widget? shouldBeInvoicedSource;
 
   @override
