@@ -9,6 +9,8 @@ import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/core/list/standard_crud_bulk_actions.dart';
 import 'package:admin/ui/features/billing_shared/email/billing_doc_email_sheet.dart';
 import 'package:admin/ui/features/billing_shared/peppol_list_company.dart';
+import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart'
+    show canDeleteInvoiceFor;
 
 /// List ViewModel for the Invoices screen. Mirrors `ExpenseListViewModel` —
 /// pagination / search / sort / multiselect / columns all live on the
@@ -157,6 +159,10 @@ class InvoiceListViewModel extends GenericListViewModel<Invoice>
       archive: (id) => repo.archive(companyId: companyId, id: id),
       restore: (id) => repo.restore(companyId: companyId, id: id),
       delete: (id) => repo.delete(companyId: companyId, id: id),
+      // With VERIFACTU on the server deletes drafts only ("This invoice
+      // cannot be deleted"), as the row menu knows: any other is left out
+      // rather than queued to fail (React's `showDeleteBulkAction`).
+      canDelete: (i) => canDeleteInvoiceFor(i, companyEInvoiceType),
     ),
     BulkAction<Invoice>(
       // Outward-facing and hard to reverse over a whole selection — the

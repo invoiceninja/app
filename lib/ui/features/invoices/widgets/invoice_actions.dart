@@ -232,12 +232,19 @@ class InvoiceActions {
   static String _confirmSubject(Invoice invoice) =>
       invoice.number.isEmpty ? '' : '#${invoice.number}';
 
+  /// [eInvoiceType] is the company's `e_invoice_type`. It gates Delete
+  /// (VERIFACTU: drafts only) wherever it is passed, and Send / Validate
+  /// e-invoice only with [eInvoiceActions] — the record screen, the one
+  /// surface that watches for an already-queued send ([sendEInvoicePending]).
+  /// A list row passes `eInvoiceActions: false`: a VERIFACTU send there could
+  /// queue a second submission of an invoice to the tax agency.
   static List<EntityActionItem<InvoiceAction>> itemsFor(
     BuildContext context,
     Invoice invoice,
     void Function(InvoiceAction) onTap, {
     bool rectifyEligible = false,
     String? eInvoiceType,
+    bool eInvoiceActions = true,
     bool peppolSender = false,
     bool sendEInvoicePending = false,
     TerminalAvailability cardPayment = TerminalAvailability.hidden,
@@ -247,12 +254,11 @@ class InvoiceActions {
     // Validate is a read-only compliance pre-flight available at any status
     // (most useful on a draft, before sending). React parity:
     // Verifactu.tsx surfaces send + validate.
-    final canEInvoice = canSendEInvoice(
-      invoice,
-      eInvoiceType,
-      peppolSender: peppolSender,
-    );
-    final canValidate = canValidateEInvoice(invoice, eInvoiceType);
+    final canEInvoice =
+        eInvoiceActions &&
+        canSendEInvoice(invoice, eInvoiceType, peppolSender: peppolSender);
+    final canValidate =
+        eInvoiceActions && canValidateEInvoice(invoice, eInvoiceType);
     // Suppress the Send action while a `sendEInvoice` row is already
     // queued/in-flight for this invoice — prevents double-enqueue →
     // duplicate compliance transmissions (React uses a send cooldown).

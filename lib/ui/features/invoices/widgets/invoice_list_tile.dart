@@ -73,7 +73,9 @@ class InvoiceListTile extends StatefulWidget {
   /// passed straight to [SelectableListRow.hideBottomDivider].
   final bool hideBottomDivider;
 
-  /// The company's `e_invoice_type`, handed to the row's actions.
+  /// The company's `e_invoice_type`, handed to the row's actions for the
+  /// Delete gate only: Send / Validate e-invoice stay on the record screen,
+  /// which knows whether a send is already queued.
   final String? eInvoiceType;
 
   @override
@@ -119,6 +121,7 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
                     w.invoice,
                     w.onAction!,
                     eInvoiceType: w.eInvoiceType,
+                    eInvoiceActions: false,
                   ),
                 ),
         ),
@@ -205,6 +208,7 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
               w.invoice,
               w.onAction!,
               eInvoiceType: w.eInvoiceType,
+              eInvoiceActions: false,
             ),
           ),
         ],

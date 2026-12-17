@@ -8,7 +8,9 @@ import 'package:admin/domain/billing/status_projection.dart';
 import 'package:admin/domain/terminal/terminal_eligibility.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/edit/edit_action_filter.dart';
+import 'package:admin/ui/core/list/entity_actions_popup_button.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
+import 'package:admin/ui/features/invoices/widgets/invoice_list_tile.dart';
 
 import '../../shell/_shell_test_helpers.dart';
 
@@ -522,6 +524,43 @@ void main() {
       );
 
       expect(enabled(items, InvoiceAction.delete), isTrue);
+    });
+
+    testWidgets('a list row gates Delete but offers no e-invoice send', (
+      tester,
+    ) async {
+      // The row knows the company's type for Delete only. A VERIFACTU send
+      // from a row skipped the record screen's queued-send check and could
+      // submit the invoice to the tax agency twice.
+      final fixture = await buildFixture(
+        companies: [const FakeCompany(id: 'co1', name: 'Co')],
+      );
+      addTearDown(fixture.dispose);
+      for (final wide in const [true, false]) {
+        await tester.pumpWidget(
+          wrapWithShell(
+            fixture.services,
+            InvoiceListTile(
+              invoice: _invoice(status: InvoiceStatus.sent),
+              eInvoiceType: 'VERIFACTU',
+              columns: const [],
+              wide: wide,
+              onTap: () {},
+              onAction: (_) {},
+            ),
+          ),
+        );
+        await tester.pump();
+
+        final items = tester
+            .widget<EntityActionsPopupButton<InvoiceAction>>(
+              find.byType(EntityActionsPopupButton<InvoiceAction>),
+            )
+            .items;
+        expect(enabled(items, InvoiceAction.delete), isFalse, reason: '$wide');
+        expect(present(items, InvoiceAction.sendEInvoice), isFalse);
+        expect(present(items, InvoiceAction.validateEInvoice), isFalse);
+      }
     });
 
     testWidgets('without VERIFACTU a sent invoice offers Delete', (

@@ -8,6 +8,7 @@
 // `edit_<entity>` by `EntityListScreenScaffold`, which only holds for an
 // entity in `kPermissionEntities` — asserted here for each one.
 
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
@@ -21,6 +22,8 @@ import 'package:admin/data/models/api/expense_api_model.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/product_api_model.dart';
 import 'package:admin/data/models/api/quote_api_model.dart';
+import 'package:admin/data/models/domain/company.dart';
+import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/models/domain/credit.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/quote.dart';
@@ -270,6 +273,51 @@ void main() {
           {'id': 'i1'},
         ],
       ]);
+    });
+
+    test('invoices: Delete — with VERIFACTU on, drafts only, as the server '
+        'deletes no other', () async {
+      final vm = InvoiceListViewModel(
+        repo: InvoiceRepository(
+          db: db,
+          api: _NoInvoicesApi(),
+          settings: _UnusedSettings(),
+        ),
+        companyId: 'co',
+        navStateDao: db.navStateDao,
+        userSettings: userSettings,
+      );
+      addTearDown(vm.dispose);
+      final companies = StreamController<Company?>.broadcast();
+      addTearDown(companies.close);
+      vm.bindCompany(companies.stream);
+      final delete = vm.bulkActionById('delete')!;
+      Invoice inv(String status) =>
+          Invoice.fromApi(InvoiceApi(id: 'i1', statusId: status));
+
+      // Any other type: every invoice not yet deleted.
+      companies.add(
+        const Company(
+          id: 'co',
+          settings: CompanySettings(eInvoiceType: 'EN16931'),
+        ),
+      );
+      await pumpEventQueue();
+      expect(delete.eligible(inv('2')), isTrue, reason: 'sent, EN16931');
+
+      // ActionsInvoice::invoiceDeletable: VERIFACTU deletes a draft only.
+      companies.add(
+        const Company(
+          id: 'co',
+          settings: CompanySettings(eInvoiceType: 'VERIFACTU'),
+        ),
+      );
+      await pumpEventQueue();
+      final verifactuDelete = vm.bulkActionById('delete')!;
+      expect(verifactuDelete.eligible(inv('1')), isTrue, reason: 'draft');
+      for (final status in const ['2', '3', '4', '5']) {
+        expect(verifactuDelete.eligible(inv(status)), isFalse, reason: status);
+      }
     });
 
     test('quotes: Convert to Project — once, from a saved quote', () async {
