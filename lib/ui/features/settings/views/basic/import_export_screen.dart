@@ -12,6 +12,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/import_api.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/file_drop_zone.dart';
 import 'package:admin/ui/core/widgets/form_field_pair.dart';
@@ -173,6 +174,11 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
   UploadSource? _migrationSource;
   String? _migrationFileName;
   bool _migrationImportSettings = true;
+  // Off until the user turns it on: the server deletes the company's existing
+  // records before it imports the backup's (`CompanyImport::purgeCompanyData`),
+  // so a wipe is never the default. React's `UploadCompanyImport` starts it
+  // off too.
+  bool _migrationImportData = false;
   bool _migrationBusy = false;
 
   // CSV-export date filter (mirrors React Export.tsx). Null key = no filter.
@@ -377,11 +383,26 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
     if (_migrationBusy) return;
     final source = _migrationSource;
     if (source == null) return;
+    final importData = _migrationImportData;
+    if (!_migrationImportSettings && !importData) return;
+    // Always asked, whatever the Confirm actions preference: this one deletes
+    // the company's data and can't be undone.
+    if (importData) {
+      final ok = await showConfirmActionDialog(
+        context,
+        title: context.tr('import_data'),
+        message: context.tr('migration_import_data_warning'),
+        destructive: true,
+        confirmLabel: context.tr('import'),
+      );
+      if (!ok || !mounted) return;
+    }
     setState(() => _migrationBusy = true);
     try {
       await _api.runMigration(
         source: source,
         importSettings: _migrationImportSettings,
+        importData: importData,
       );
       if (!mounted) return;
       Notify.success(context, context.tr('import_started'));
@@ -426,11 +447,25 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
               : (v) => setState(() => _migrationImportSettings = v),
           title: Text(context.tr('import_settings')),
         ),
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          dense: true,
+          value: _migrationImportData,
+          onChanged: _migrationBusy
+              ? null
+              : (v) => setState(() => _migrationImportData = v),
+          title: Text(context.tr('import_data')),
+          subtitle: Text(context.tr('migration_import_data_warning')),
+        ),
         Align(
           alignment: AlignmentDirectional.centerEnd,
           child: FilledButton(
             style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
-            onPressed: (_migrationSource == null || _migrationBusy)
+            // As React's: nothing to import with both switches off.
+            onPressed:
+                (_migrationSource == null ||
+                    _migrationBusy ||
+                    (!_migrationImportSettings && !_migrationImportData))
                 ? null
                 : _runMigration,
             child: _migrationBusy

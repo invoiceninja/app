@@ -754,6 +754,7 @@
   "merge_vendor": "Merge vendor",
   "merge_vendor_warning": "Merge :from into the vendor you select below. This permanently deletes :from and moves its expenses, purchase orders and history to the surviving vendor.",
   "microsoft_user": "Microsoft User",
+  "migration_import_data_warning": "Deletes this company's existing clients, invoices, payments, products, expenses, vendors and other records, then imports the backup's. This can't be undone.",
   "migration_import_help": "Upload an Invoice Ninja migration file (.json or .zip) exported from another instance or the migration tool. The import runs in the background and you'll be emailed when it completes.",
   "min_server_version": "Min server version",
   "minimal": "Minimal",

@@ -31,7 +31,7 @@ String? _multipartField(Uint8List body, String name) {
 
 Future<File> _tempArchive() async {
   final tmp = await Directory.systemTemp.createTemp('migration_test_');
-  final f = File('${tmp.path}/migration.json');
+  final f = File('${tmp.path}/migration.zip');
   await f.writeAsBytes(utf8.encode('{"data":{}}'));
   return f;
 }
@@ -56,6 +56,7 @@ void main() {
         await ImportApi(client).runMigration(
           source: fileUploadSource(file.path),
           importSettings: true,
+          importData: true,
         );
 
         expect(requests, hasLength(1), reason: 'tiny file → single chunk');
@@ -90,9 +91,47 @@ void main() {
       await ImportApi(client).runMigration(
         source: fileUploadSource(file.path),
         importSettings: false,
+        importData: true,
       );
 
       expect(_multipartField(captured.bodyBytes, 'import_settings'), 'false');
+      expect(
+        captured.url.queryParameters.containsKey('import_settings'),
+        isFalse,
+      );
     });
+
+    // The server deletes the company's records before it imports the
+    // backup's whenever `import_data` is true (`CompanyImport::
+    // purgeCompanyData`), so it goes only when the user asked for it.
+    test(
+      'importData=false sends import_data=false, in neither place true',
+      () async {
+        final file = await _tempArchive();
+        late http.Request captured;
+        final client = ApiClient(
+          credentials: _creds(),
+          passwordCache: PasswordCache(),
+          onUnauthorized: () async {},
+          httpClient: MockClient((req) async {
+            captured = req;
+            return http.Response('{}', 200);
+          }),
+        );
+
+        await ImportApi(client).runMigration(
+          source: fileUploadSource(file.path),
+          importSettings: true,
+          importData: false,
+        );
+
+        expect(_multipartField(captured.bodyBytes, 'import_data'), 'false');
+        expect(
+          captured.url.queryParameters.containsKey('import_data'),
+          isFalse,
+        );
+        expect(captured.url.queryParameters['import_settings'], 'true');
+      },
+    );
   });
 }

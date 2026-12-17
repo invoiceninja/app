@@ -107,22 +107,30 @@ class ImportApi {
   /// completion — same async contract as the CSV [runImport].
   ///
   /// Reuses the existing chunked uploader (already transport-tested): the
-  /// archive is streamed in 2 MB chunks under one idempotency key, with the
-  /// truthy `import_data` toggle echoed into the query string (mirrors
-  /// `api_client_chunked_upload_test`). [importSettings] controls whether
-  /// company settings are imported alongside the data.
+  /// archive is streamed in 2 MB chunks under one idempotency key, with each
+  /// truthy toggle echoed into the query string, as React's
+  /// `UploadCompanyImport` sends them (mirrors
+  /// `api_client_chunked_upload_test`). [importSettings] imports the
+  /// company's settings; [importData] imports its records, and the server
+  /// **deletes the company's existing records first**
+  /// (`CompanyImport::purgeCompanyData`), so it is the user's explicit
+  /// choice, never a default.
   Future<void> runMigration({
     required UploadSource source,
     required bool importSettings,
+    required bool importData,
   }) async {
     await client.uploadMultipartChunked(
       path: '/api/v1/import_json',
       source: source,
       commonFields: {
         'import_settings': '$importSettings',
-        'import_data': 'true',
+        'import_data': '$importData',
       },
-      commonQueryTrue: const {'import_data': 'true'},
+      commonQueryTrue: {
+        'import_settings': '$importSettings',
+        'import_data': '$importData',
+      },
       idempotencyKey: _uuid.v4(),
     );
   }
