@@ -185,6 +185,17 @@ class VendorRepository extends BaseEntityRepository<Vendor, VendorApi>
     required String companyId,
   }) => db.vendorDao.watchAllNames(companyId: companyId).map(_namesOrIds);
 
+  /// Every cached vendor's own name by id, archived and deleted included,
+  /// and blank where the vendor has none — never its id: what an expense
+  /// line's heading names its vendor by, where an id would print on the
+  /// invoice.
+  Future<Map<String, String>> headingNames({required String companyId}) async =>
+      {
+        for (final r
+            in await db.vendorDao.watchAllNames(companyId: companyId).first)
+          r.id: r.name.trim(),
+      };
+
   static List<({String id, String name})> _namesOrIds(
     List<({String id, String name})> rows,
   ) => [

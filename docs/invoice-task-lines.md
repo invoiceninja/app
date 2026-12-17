@@ -1,6 +1,6 @@
 # Invoice task lines
 
-Companion to CLAUDE.md § Strict rules. How tasks added to an invoice become lines (one per task, one per day, grouped by project, grouped by person), why no choice merges two tasks into one line, and where the choice is made and remembered. Code: `lib/domain/billing/invoice_line_grouping.dart` (the choices and the clustering), `lib/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart` (`tasksToLineItems`, `taskLineCount`), `task_lines_choice.dart` (the strip and the radios), `lib/app/task_lines_pref.dart` (the remembered choice).
+Companion to CLAUDE.md § Strict rules. How tasks added to an invoice become lines (one per task, one per day, grouped by project, grouped by person), why no choice merges two tasks into one line, and where the choice is made and remembered; then the same for expenses (one per expense, or grouped by category, vendor or date) and the markup they are billed at. Code: `lib/domain/billing/invoice_line_grouping.dart` (the choices and the clustering), `lib/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart` (`tasksToLineItems`, `taskLineCount`, `expensesToLineItems`, `expenseLineHeadingCount`), `task_lines_choice.dart` / `expense_lines_choice.dart` (the strips, the radios, the markup field), `lib/app/task_lines_pref.dart` / `lib/app/expense_lines_pref.dart` (the remembered choices, the default markup), `lib/domain/expense_invoice_line_item.dart` (the markup math), `expense_markup_removal.dart` (the toast's Remove).
 
 ## An invoice line never stands for two tasks
 
@@ -51,4 +51,43 @@ Invoice task (a task's actions, the list's bulk action) builds its lines with th
 - **Lines edited since are left as they are** ("These lines were edited, so they stay as they are"): making them again would bill the same time twice. Lines the user added stay, in place.
 - **Not drawn:** the action's menu subtitle naming the choice: `EntityActionItem` has no subtitle, and the toast names it at the moment it matters.
 - Tests: `test/ui/features/tasks/invoice_task_lines_change_test.dart`.
+
+## Expense lines are one per expense, under a heading at most
+
+**Expenses become lines one per expense, each with its own `expense_id`; a grouping (by category, vendor or date) only orders the lines into runs and heads the first line of each, and never merges two expenses.** The server links an expense the same way it links a task (§ An invoice line never stands for two tasks), so a line standing for three expenses would leave two of them unbilled and billable again.
+
+- **One per expense:** what the app always did. The one-tap actions keep building it with `expenseInvoiceLineItem`, so an expense with no public notes still makes a line with empty notes; the Add items sheet's line is `expenseToLineItem`, whose notes fall back to the expense's `#number`, as it always did.
+- **Every run is headed, so every line sits under its own run's heading.** An unheaded run reads as part of the run above it: an archived category once printed its lines under the previous category's name.
+- **Grouped by category / vendor:** runs by name (case folded, then id); then one run of every category or vendor that can't be named, under "Unnamed category" / "Unnamed vendor"; then the run with none, under "Uncategorized" / "No vendor". The names come from archived-inclusive reads (`ExpenseCategoryRepository.namesOf`, `VendorRepository.headingNames`), never the pickers' active-only ones, and a blank name stays blank: the vendor pickers' maps put an id in place of a blank name, which would print on the invoice.
+- **Grouped by date:** a run per expense date, in date order, headed by the date in the company's format; the undated last, under "No date".
+- Inside a run, by expense date, then the order picked. The heading is the task lines' `<div class="project-header">`, HTML-escaped.
+- Each choice shows how many headings it prints ("No headings", "3 headings"), since the line count never changes.
+
+**Where it is made and remembered.** A device preference, `DevicePrefKeys.invoiceExpenseLines` (`ExpenseLinesPref`), as the task lines are:
+
+- **The Add items sheet:** a strip above the footer while expenses are picked, "Expense lines [Grouped by category ▾] Markup [10 %] 4 expenses → 4 lines". On a phone the strip is one control, "Grouped by category · +10%", opening a sheet with both choices as radios and the markup field, and a Done that closes it; each choice applies as it is made, and a markup left invalid when the sheet closes goes back to the last valid one.
+- **The Add To Invoice dialog** (an expense's action, and the Expenses list's bulk action): the same four radios and the markup, with the lines and their total at that markup. Written on Add.
+- **Device Settings → Forms → Items → Expense lines:** beside Task lines, shown only when the company uses expenses.
+- **Invoice expense (one tap, single or bulk) and the project actions (Invoice project, bulk or not, and Add to invoice):** use the remembered choice without asking. A project's expenses are grouped within that project.
+- **Not the AI assistant**, whose project invoice still bills expenses one per line with no markup.
+
+Tests: `test/ui/features/billing_shared/expense_line_grouping_test.dart`, `line_item_picker_expense_lines_test.dart`, `test/ui/core/widgets/add_to_invoice_expense_lines_test.dart`, `test/ui/features/expenses/widgets/expense_invoice_markup_test.dart`.
+
+## An expense's markup is built into its price, from the user's own default
+
+**A markup is built into the line's price — `cost = base × fx × (1 + markup / 100)`, rounded to the invoice currency's precision — never a separate line or a note; its default is the user's own synced setting for the company (`flutter_expense_billing.markup`, empty for none), and every way of billing an expense starts from it.** The client sees $453.20, not "$412.00 + 10%". The tax rates stay as they were, so tax is charged on the marked-up price; a by-amount tax keeps its rate (`expenseInvoiceLineItem`). React and Flutter v1 have no markup and no grouping, so there was nothing to match.
+
+- **Set in Expense Settings → Billing expenses → Default markup.** It is saved with the page's Save, but through `patchSettings`, not the company PUT (a page whose only change is the markup sends no company save), and Discard and its Undo cover it (`ExpenseSettingsViewModel`). An empty field removes the key. It is this user's, on every device, for this company; other users set their own. A company-wide default would need the server.
+- **Changeable each time you bill**, in the Add items strip (or its phone sheet) and the Add To Invoice dialog, seeded from the default. A change there is for that bill only and never changes the default.
+- **Typed as a percent** in the company's decimal format (`parseExpenseMarkupPercent`): blank is none, a trailing `%` is allowed, 0 to 1000 with at most four decimal places. Anything else is shown as invalid where it was typed (under the field in the dialog and Expense Settings, beside it in the strip) and holds back Add and Save; it is never read as "no markup".
+- **Rounded to the invoice's currency** through the same cascade the Add items sheet uses: the client's currency, else its group's, else the company's. A yen company billing a client whose group bills in dollars rounds $100.50 at 10% to $110.55, not ¥111; the dialog's total and the toast's amounts are in that currency too (`ExpenseBillingContext`).
+- **The actions that don't ask** (one-tap Invoice expense, single or bulk, and the project actions) apply the default and say so: "Added with your 10% markup: $412.00 → $453.20", with **Remove** (`ExpenseMarkupNotice`). With no default, or no expense line, they are what they always were, with no toast. The AI assistant does not apply it.
+
+## Remove reaches the new invoice's open form through its draft
+
+**The toast's Remove is tied to the draft object (`ExpenseMarkupRemoval.attachTo`, an `Expando`), and `InvoiceEditScreen` ties its view model to it when it takes that draft, a staged create or an "Add to invoice" hand-off (`bindEditor`); Remove then edits the open form, and only lines still at their marked-up price go back.** The draft travels through `Services.stageCreateDraft` / `goEntityEditWithDraft`, so the action that made it never sees the editor; re-staging an unmarked draft would recreate the editor and lose whatever the user had typed since. Remove is a form edit like any other (nothing is saved until Save) and works once. A price the user has changed since is theirs. It is marked `undo`, so ⌘Z / Ctrl+Z reaches it while the toast shows.
+
+**A Remove that can't take the markup off says so, never nothing** (`ExpenseMarkupRemovalResult`): once the editor is gone (saved, closed, or reloaded by a stay-in-editor Save) a toast says the invoice is no longer open and its lines are to be edited there; when every marked-up price was changed since, it says there was nothing left to take off. ⌘Z runs the same action, so it says the same.
+
+**No Undo after Add items.** The approved mockup showed an Undo toast after adding lines from the Add items sheet; the app has no such Undo for added task lines, so there is none for expenses either. Removing the added lines in the editor is the way back.
 

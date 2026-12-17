@@ -19,6 +19,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/app/text_scale_controller.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/services/device_contacts_service.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart';
@@ -254,6 +255,34 @@ void main() {
       }, variant: _desktop);
     }
   });
+
+  // Beside Task lines: how expenses added to an invoice become lines
+  // (docs/invoice-task-lines.md).
+  testWidgets('Expense lines sits beside Task lines and remembers a choice', (
+    tester,
+  ) async {
+    final fixture = await _fixture();
+    await _pump(tester, fixture, width: 1000, tab: 'forms');
+    expect(
+      _visible(find.byKey(const ValueKey('task_lines_setting'))),
+      findsOneWidget,
+    );
+    final setting = _visible(
+      find.byKey(const ValueKey('expense_lines_setting')),
+    );
+    expect(setting, findsOneWidget);
+    expect(_visible(find.text('Expense lines')), findsOneWidget);
+
+    await tester.tap(setting);
+    await _frames(tester);
+    await tester.tap(find.text('Grouped by vendor').last);
+    await _frames(tester);
+    expect(
+      fixture.services.devicePrefs.read(DevicePrefKeys.invoiceExpenseLines),
+      'by_vendor',
+    );
+    await _dispose(tester);
+  }, variant: _desktop);
 
   testWidgets('leaving from any tab stays left', (tester) async {
     final fixture = await _fixture();

@@ -592,14 +592,19 @@ String _lineHeading(String heading) =>
 /// each run. [ExpenseLineGrouping.perExpense] is exactly [expenseToLineItem]
 /// over [expenses], in their order.
 ///
+/// **Every run is headed**, so every line sits under the heading of its own
+/// run; an unheaded run would read as part of the run above it.
+///
 /// * [ExpenseLineGrouping.byCategory] / [ExpenseLineGrouping.byVendor]: runs
-///   by name (case-insensitive, then id, so two of one name stay apart), the
-///   run with none ([noCategoryLabel] / [noVendorLabel]) last. A run whose
-///   category or vendor [categoryNames] / [vendorNames] can't name gets no
-///   heading: it is not "none", and a wrong name is worse than none.
+///   by name (case-insensitive, then id, so two of one name stay apart), then
+///   one run of every category or vendor [categoryNames] / [vendorNames] can't
+///   name (a blank name, one the device doesn't have) under
+///   [unnamedCategoryLabel] / [unnamedVendorLabel], then the run with none
+///   ([noCategoryLabel] / [noVendorLabel]). Never an id: the names are the
+///   caller's, blank where the record has none.
 /// * [ExpenseLineGrouping.byDate]: a run per expense date, in date order,
 ///   headed by the date ([Formatter.date], ISO without a [formatter]); the
-///   undated last, unheaded.
+///   undated last, under [noDateLabel].
 ///
 /// Inside a run, by expense date (undated last), then input order.
 List<LineItem> expensesToLineItems(
@@ -617,6 +622,9 @@ List<LineItem> expensesToLineItems(
   Formatter? formatter,
   String noCategoryLabel = 'No category',
   String noVendorLabel = 'No vendor',
+  String unnamedCategoryLabel = 'Unnamed category',
+  String unnamedVendorLabel = 'Unnamed vendor',
+  String noDateLabel = 'No date',
 }) {
   LineItem line(Expense e, String? heading) => expenseToLineItem(
     e,
@@ -637,6 +645,9 @@ List<LineItem> expensesToLineItems(
       formatter: formatter,
       noCategoryLabel: noCategoryLabel,
       noVendorLabel: noVendorLabel,
+      unnamedCategoryLabel: unnamedCategoryLabel,
+      unnamedVendorLabel: unnamedVendorLabel,
+      noDateLabel: noDateLabel,
     ))
       for (var i = 0; i < run.items.length; i++)
         line(run.items[i], i == 0 ? run.heading : null),
@@ -644,8 +655,8 @@ List<LineItem> expensesToLineItems(
 }
 
 /// How many headings [expensesToLineItems] prints for [expenses] under
-/// [grouping] — the line count never changes (one per expense), so this is
-/// what a grouping choice can show beside itself.
+/// [grouping] (one per run) — the line count never changes (one per
+/// expense), so this is what a grouping choice can show beside itself.
 int expenseLineHeadingCount(
   List<Expense> expenses,
   ExpenseLineGrouping grouping, {
@@ -661,7 +672,10 @@ int expenseLineHeadingCount(
     formatter: null,
     noCategoryLabel: 'none',
     noVendorLabel: 'none',
-  ).where((r) => r.heading != null && r.heading!.trim().isNotEmpty).length;
+    unnamedCategoryLabel: 'unnamed',
+    unnamedVendorLabel: 'unnamed',
+    noDateLabel: 'none',
+  ).length;
 }
 
 /// The runs of every [ExpenseLineGrouping] but one line per expense.
@@ -673,6 +687,9 @@ List<LineRun<Expense>> _expenseRuns(
   required Formatter? formatter,
   required String noCategoryLabel,
   required String noVendorLabel,
+  required String unnamedCategoryLabel,
+  required String unnamedVendorLabel,
+  required String noDateLabel,
 }) {
   // Inside a run: by date, the undated last, then the order given (the sort
   // is stable on the index).
@@ -687,56 +704,62 @@ List<LineRun<Expense>> _expenseRuns(
     });
   final sorted = [for (final (_, e) in indexed) e];
 
-  String idOf(Expense e) => switch (grouping) {
-    ExpenseLineGrouping.byCategory => e.categoryId,
-    ExpenseLineGrouping.byVendor => e.vendorId,
-    ExpenseLineGrouping.byDate => e.date?.toIso() ?? '',
-    ExpenseLineGrouping.perExpense => '',
-  };
   String nameOf(String id) => switch (grouping) {
     ExpenseLineGrouping.byCategory => (categoryNames[id] ?? '').trim(),
     ExpenseLineGrouping.byVendor => (vendorNames[id] ?? '').trim(),
     _ => '',
   };
+  // A category or vendor the names can't name joins the one unnamed run.
+  String named(String id) =>
+      id.isEmpty || nameOf(id).isNotEmpty ? id : _kUnnamedRun;
+  String keyOf(Expense e) => switch (grouping) {
+    ExpenseLineGrouping.byCategory => named(e.categoryId),
+    ExpenseLineGrouping.byVendor => named(e.vendorId),
+    ExpenseLineGrouping.byDate => e.date?.toIso() ?? '',
+    ExpenseLineGrouping.perExpense => '',
+  };
 
   return clusterIntoRuns<Expense>(
     sorted,
-    keyOf: idOf,
-    headingOf: (id) {
+    keyOf: keyOf,
+    headingOf: (key) {
+      final byCategory = grouping == ExpenseLineGrouping.byCategory;
       switch (grouping) {
         case ExpenseLineGrouping.byCategory:
         case ExpenseLineGrouping.byVendor:
-          if (id.isEmpty) {
-            return grouping == ExpenseLineGrouping.byCategory
-                ? noCategoryLabel
-                : noVendorLabel;
+          if (key.isEmpty) return byCategory ? noCategoryLabel : noVendorLabel;
+          if (key == _kUnnamedRun) {
+            return byCategory ? unnamedCategoryLabel : unnamedVendorLabel;
           }
-          final name = nameOf(id);
-          return name.isNotEmpty ? name : null;
+          return nameOf(key);
         case ExpenseLineGrouping.byDate:
-          if (id.isEmpty) return null;
-          return formatter?.date(id) ?? id;
+          if (key.isEmpty) return noDateLabel;
+          return formatter?.date(key) ?? key;
         case ExpenseLineGrouping.perExpense:
           return null;
       }
     },
-    runOrder: (id) {
+    runOrder: (key) {
       switch (grouping) {
         case ExpenseLineGrouping.byCategory:
         case ExpenseLineGrouping.byVendor:
-          // Named by name, then anything unnamed, then none.
-          if (id.isEmpty) return '2';
-          final name = nameOf(id);
-          return name.isNotEmpty ? '0${name.toLowerCase()} $id' : '1$id';
+          // Named by name, then the unnamed, then none.
+          if (key.isEmpty) return '2';
+          if (key == _kUnnamedRun) return '1';
+          return '0${nameOf(key).toLowerCase()} $key';
         case ExpenseLineGrouping.byDate:
           // ISO dates sort as dates; the undated after them.
-          return id.isEmpty ? '~' : id;
+          return key.isEmpty ? '~' : key;
         case ExpenseLineGrouping.perExpense:
           return '';
       }
     },
   );
 }
+
+/// The run key of every category or vendor the names can't name: not an id
+/// (no id holds a NUL), so it never meets a real one.
+const String _kUnnamedRun = '\u0000unnamed';
 
 /// Line items for the "Invoice Project" action: pending (uninvoiced, billable)
 /// project expenses first, then stopped + uninvoiced tasks that have logged
@@ -782,6 +805,9 @@ List<LineItem> projectInvoiceLineItems({
   Map<String, String> vendorNames = const {},
   String noCategoryLabel = 'No category',
   String noVendorLabel = 'No vendor',
+  String unnamedCategoryLabel = 'Unnamed category',
+  String unnamedVendorLabel = 'Unnamed vendor',
+  String noDateLabel = 'No date',
 }) {
   final billableTasks = [
     for (final t in tasks)
@@ -810,6 +836,9 @@ List<LineItem> projectInvoiceLineItems({
       formatter: formatter,
       noCategoryLabel: noCategoryLabel,
       noVendorLabel: noVendorLabel,
+      unnamedCategoryLabel: unnamedCategoryLabel,
+      unnamedVendorLabel: unnamedVendorLabel,
+      noDateLabel: noDateLabel,
     ),
     ...tasksToLineItems(
       billableTasks,

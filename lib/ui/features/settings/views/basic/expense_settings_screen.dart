@@ -11,6 +11,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/expenses/view_models/mileage_vehicles_controller.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/mileage_dialog.dart'
     show mileageCompanyAddress;
@@ -26,13 +27,14 @@ import 'package:admin/ui/features/settings/widgets/settings_page_scaffold.dart';
 import 'package:admin/ui/features/settings/widgets/settings_switch_tile.dart';
 import 'package:admin/ui/features/settings/widgets/settings_text_field.dart';
 import 'package:admin/ui/features/settings/widgets/tax_worked_example.dart';
-import 'package:admin/utils/formatting.dart' show Formatter;
+import 'package:admin/utils/formatting.dart';
 
 /// Searchable label keys rendered by this screen. Aggregated into
 /// `kSettingsSearchCatalog['expense_settings']` so the in-app search surfaces
 /// these fields. `search_catalog_consistency_test` verifies every key here
 /// appears as a `context.tr('…')` reference in this file.
 const kExpenseSettingsSearchKeys = <String>[
+  'default_markup',
   'should_be_invoiced',
   'mark_paid',
   'default_expense_payment_type',
@@ -70,9 +72,15 @@ class ExpenseSettingsScreen extends StatelessWidget {
     return SettingsCompanyScopedHost<ExpenseSettingsViewModel>(
       companyOnlyTitleKey: 'expense_settings',
       create: (companyId) {
+        final formatter = services.formatterIfReady(companyId);
         final vm = ExpenseSettingsViewModel(
           repo: services.company,
           companyId: companyId,
+          userSettings: services.userSettings,
+          useCommaAsDecimalPlace:
+              formatter?.settings.useCommaAsDecimalPlace ?? false,
+          formatMarkup: (m) => expenseMarkupInputText(m, formatter),
+          markupNotSavedMessage: context.tr('expense_markup_not_saved'),
         );
         unawaited(vm.load());
         return vm;
@@ -80,6 +88,9 @@ class ExpenseSettingsScreen extends StatelessWidget {
       builder: (context, vm) => SettingsPageScaffold<ExpenseSettingsViewModel>(
         titleKey: 'expense_settings',
         viewModel: vm,
+        // An invalid default markup says why under its field.
+        canSaveOverride: (host) =>
+            host is! ExpenseSettingsViewModel || host.markupValid,
         body: const _ExpenseSettingsBody(),
       ),
     );
@@ -107,6 +118,7 @@ class _ExpenseSettingsBody extends StatelessWidget {
     return SettingsFormShell(
       subtitle: context.tr('expense_settings_subtitle'),
       sections: [
+        _BillingExpensesSection(vm: vm, formatter: formatter),
         // Untitled: "Settings" under the Expense Settings title said nothing.
         FormSection(
           title: null,
@@ -346,6 +358,38 @@ class _ExpenseSettingsBody extends StatelessWidget {
             label: Text(context.tr('configure_categories')),
           ),
         ),
+      ],
+    );
+  }
+}
+
+/// "Billing expenses": the user's own default markup, which every way of
+/// putting an expense on an invoice starts from. Not the company's: a synced
+/// setting of this user's for this company (`ExpenseMarkupDefault`), saved
+/// with the page.
+class _BillingExpensesSection extends StatelessWidget {
+  const _BillingExpensesSection({required this.vm, required this.formatter});
+
+  final ExpenseSettingsViewModel vm;
+  final Formatter? formatter;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final hint = TextStyle(color: tokens.ink3, fontSize: 13);
+    return FormSection(
+      title: context.tr('billing_expenses'),
+      children: [
+        ExpenseMarkupField(
+          key: const ValueKey('default_markup'),
+          label: context.tr('default_markup'),
+          text: vm.markupText,
+          onChanged: vm.setMarkupText,
+          formatter: formatter,
+          width: 200,
+        ),
+        Text(context.tr('default_markup_help'), style: hint),
+        ExpenseLinesNote(text: context.tr('default_markup_scope')),
       ],
     );
   }

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/expense_lines_pref.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/expense.dart';
@@ -22,6 +23,7 @@ import 'package:admin/ui/core/detail/standard_entity_actions.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/widgets/add_to_invoice_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_billing.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/invoice_append_context.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
 import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.dart';
@@ -389,19 +391,16 @@ class ExpenseActions {
         // A new invoice adopts the expense's inclusive-tax mode (React parity),
         // so the carried line tax is interpreted the same way it was on the
         // expense.
-        final draft = emptyInvoice().copyWith(
+        await _invoiceNew(
+          context,
+          services,
+          companyId,
+          [expense],
+          inclusive: expense.usesInclusiveTaxes,
           clientId: expense.clientId,
           projectId: expense.projectId,
           vendorId: expense.vendorId,
-          usesInclusiveTaxes: expense.usesInclusiveTaxes,
-          lineItems: [
-            expenseInvoiceLineItem(
-              expense,
-              invoiceInclusive: expense.usesInclusiveTaxes,
-            ),
-          ],
         );
-        goEntityCreateFullWidth(context, '/invoices', extra: draft);
       case ExpenseAction.runTemplate:
         if (!requireSynced(context, expense.id)) return;
         await runTemplate(
@@ -420,25 +419,40 @@ class ExpenseActions {
           Notify.error(context, context.tr('please_select_a_client'));
           return;
         }
+        final labels = ExpenseLineLabels.of(context);
         final formatter = await services.formatterFor(companyId);
         if (!context.mounted) return;
-        final target = await showAddToInvoiceDialog(
+        final choice = await showAddExpensesToInvoiceDialog(
           context,
           services: services,
           companyId: companyId,
           clientId: expense.clientId,
           formatter: formatter,
+          expenses: [expense],
         );
-        if (target == null || !context.mounted) return;
+        if (choice == null || !context.mounted) return;
+        final target = choice.invoice;
         // The target invoice's tax mode is fixed — seed the line cost to match
         // it so the line total lands on the expense's gross either way.
-        final addItem = expenseInvoiceLineItem(
-          expense,
-          invoiceInclusive: target.usesInclusiveTaxes,
+        final billing = await ExpenseBillingContext.load(
+          services,
+          companyId,
+          expense.clientId,
         );
+        if (!context.mounted) return;
         context.go(
           '/invoices/${target.id}/edit',
-          extra: target.copyWith(lineItems: [...target.lineItems, addItem]),
+          extra: target.copyWith(
+            lineItems: [
+              ...target.lineItems,
+              ...billing.lines(
+                [expense],
+                inclusive: target.usesInclusiveTaxes,
+                markup: choice.markup,
+                labels: labels,
+              ),
+            ],
+          ),
         );
     }
   }
@@ -501,6 +515,8 @@ class ExpenseActions {
   ) async {
     final billable = _billableSelection(context, expenses);
     if (billable == null) return;
+    final services = context.read<Services>();
+    final companyId = services.auth.session.value?.currentCompanyId ?? '';
     final inclusive = billable.first.usesInclusiveTaxes;
     String shared(String Function(Expense) of) {
       final values = billable.map(of).toSet();
@@ -509,22 +525,79 @@ class ExpenseActions {
 
     _warnMixedCurrencies(context, billable);
     _reportSkipped(context, billable.length, expenses.length);
-    goEntityCreateFullWidth(
+    await _invoiceNew(
       context,
-      '/invoices',
-      extra: emptyInvoice().copyWith(
-        clientId: billable
-            .map((e) => e.clientId)
-            .firstWhere((c) => c.isNotEmpty, orElse: () => ''),
-        projectId: shared((e) => e.projectId),
-        vendorId: shared((e) => e.vendorId),
-        usesInclusiveTaxes: inclusive,
-        lineItems: [
-          for (final e in billable)
-            expenseInvoiceLineItem(e, invoiceInclusive: inclusive),
-        ],
-      ),
+      services,
+      companyId,
+      billable,
+      inclusive: inclusive,
+      clientId: billable
+          .map((e) => e.clientId)
+          .firstWhere((c) => c.isNotEmpty, orElse: () => ''),
+      projectId: shared((e) => e.projectId),
+      vendorId: shared((e) => e.vendorId),
     );
+  }
+
+  /// A new invoice for [expenses], without asking: the expense lines as
+  /// last chosen on this device, at the user's default markup. With a
+  /// markup the toast says so and offers Remove, which takes it back off the
+  /// lines still at their marked-up price (`ExpenseMarkupRemoval`). Without
+  /// one nothing is said, as before.
+  static Future<void> _invoiceNew(
+    BuildContext context,
+    Services services,
+    String companyId,
+    List<Expense> expenses, {
+    required bool inclusive,
+    required String clientId,
+    required String projectId,
+    required String vendorId,
+  }) async {
+    final labels = ExpenseLineLabels.of(context);
+    final notice = ExpenseMarkupNotice.of(context);
+    final markup = await readExpenseMarkupDefault(services, companyId);
+    final billing = await ExpenseBillingContext.load(
+      services,
+      companyId,
+      clientId,
+    );
+    if (!context.mounted) return;
+    final lines = billing.lines(
+      expenses,
+      inclusive: inclusive,
+      markup: markup,
+      labels: labels,
+    );
+    final draft = emptyInvoice().copyWith(
+      clientId: clientId,
+      projectId: projectId,
+      vendorId: vendorId,
+      usesInclusiveTaxes: inclusive,
+      lineItems: lines,
+    );
+    final plain = billing.lines(
+      expenses,
+      inclusive: inclusive,
+      markup: null,
+      labels: labels,
+    );
+    final removal = ExpenseMarkupNotice.attach(
+      draft: draft,
+      markup: markup,
+      marked: lines,
+      plain: plain,
+    );
+    goEntityCreateFullWidth(context, '/invoices', extra: draft);
+    if (removal != null) {
+      notice.show(
+        removal: removal,
+        markup: markup!,
+        billing: billing,
+        marked: lines,
+        plain: plain,
+      );
+    }
   }
 
   /// "Add to invoice" over a selection: appends the expenses to one of the
@@ -544,16 +617,19 @@ class ExpenseActions {
       Notify.error(context, context.tr('please_select_a_client'));
       return;
     }
+    final labels = ExpenseLineLabels.of(context);
     final formatter = await services.formatterFor(companyId);
     if (!context.mounted) return;
-    final target = await showAddToInvoiceDialog(
+    final choice = await showAddExpensesToInvoiceDialog(
       context,
       services: services,
       companyId: companyId,
       clientId: clientId,
       formatter: formatter,
+      expenses: billable,
     );
-    if (target == null || !context.mounted) return;
+    if (choice == null || !context.mounted) return;
+    final target = choice.invoice;
     final existing = await InvoiceAppendContext.of(services, companyId, target);
     if (!context.mounted) return;
     final fresh = billable
@@ -563,6 +639,19 @@ class ExpenseActions {
       Notify.info(context, context.tr('no_billable_expenses'));
       return;
     }
+    // The way chosen in the dialog just now, at the markup typed there.
+    final billing = await ExpenseBillingContext.load(
+      services,
+      companyId,
+      clientId,
+    );
+    if (!context.mounted) return;
+    final lines = billing.lines(
+      fresh,
+      inclusive: target.usesInclusiveTaxes,
+      markup: choice.markup,
+      labels: labels,
+    );
     // The target invoice's tax mode is fixed — cost every line for it. The
     // notices are the navigation's `announce`: queued after `go` they are
     // lost, and before the unsaved-edits question they may be untrue
@@ -571,16 +660,7 @@ class ExpenseActions {
       context,
       '/invoices',
       target.id,
-      target.copyWith(
-        lineItems: [
-          ...target.lineItems,
-          for (final e in fresh)
-            expenseInvoiceLineItem(
-              e,
-              invoiceInclusive: target.usesInclusiveTaxes,
-            ),
-        ],
-      ),
+      target.copyWith(lineItems: [...target.lineItems, ...lines]),
       announce: () {
         _warnMixedCurrencies(context, fresh);
         _reportSkipped(context, fresh.length, expenses.length);

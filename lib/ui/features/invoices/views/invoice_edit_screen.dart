@@ -15,6 +15,7 @@ import 'package:admin/ui/core/edit/after_save_create_action.dart';
 import 'package:admin/ui/core/edit/edit_action_filter.dart';
 import 'package:admin/ui/core/edit/carry_edit_entities.dart';
 import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_markup_removal.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_date_order.dart';
 import 'package:admin/ui/features/billing_shared/edit/open_line_item_request.dart';
@@ -94,6 +95,8 @@ class InvoiceEditScreen extends StatelessWidget {
       connectivity: services.connectivity,
     );
     if (seed != null) services.takeCreateEditorHook('/invoices')?.call(vm, ctx);
+    // A one-tap bill's markup toast can take its markup back off.
+    if (clone != null) ExpenseMarkupRemoval.bindEditor(clone, vm);
     // When the staged draft carries a projectId but no client (the embedded
     // Project → Invoices-tab "New", which only knows the project id),
     // resolve the project's client so its contacts seed — same as picking

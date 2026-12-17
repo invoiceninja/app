@@ -24,6 +24,7 @@ Hillel's ruling, November 2026: this app must not be able to cause the React tea
 - `flutter_saved_views` — `{<view id>: {entity_type, name, icon, payload, created_at, updated_at}}`, or `{deleted: true, updated_at}` for a deleted one: every saved list and report view, and Send Email's saved messages (below).
 - `flutter_assistant` — `{dismissed: {<suggestion id>: true}}`: what the user told the AI assistant is not for them (`docs/ai-assistant.md` § The account review). Safe to lose: it is suggested once more.
 - `flutter_appearance` — `{theme_mode, light_variant, dark_variant, custom: {light, dark}, updated_at}`: the theme, both palettes and the custom colours (below).
+- `flutter_expense_billing` — `{markup}`: the user's default expense markup for the company, a percent as a string (`"10"`, `"12.5"`); no key is none. Set in Expense Settings, saved with the page; read by every way the user bills an expense in the app, though not by the AI assistant (`ExpenseMarkupDefault`, `docs/invoice-task-lines.md`). There is no device copy to re-seed it from: if the old app drops it, expenses bill without a markup until it is set again, and the one-tap Invoice expense's toast (which names the markup) is missing, which is the tell.
 
 A new synced preference takes a new `flutter_<name>` key. `patchSettings` asserts the prefix: the object is shared with the old app, and the prefix is what keeps a key of ours from meeting a field of theirs (`dashboard_fields` is the old app's, in another format).
 
@@ -111,3 +112,10 @@ They were device-local until invoiceninja/app#199: a user changed their colours,
 **A queued push of the appearance alone is no unsynced work.** Its row carries `"device_derived":true`, so the company-switch and sign-out prompts and the wipe guards leave it out; merged with any other setting it counts again (`docs/sync.md` § A settings row that only re-sends the appearance is no unsynced work).
 
 Tests: `test/domain/appearance_sync_test.dart`, `test/app/appearance_sync_controller_test.dart`, `test/app/theme_controller_test.dart`.
+
+## The default expense markup is a flutter_expense_billing key, saved with Expense Settings
+
+**The default expense markup is `flutter_expense_billing.markup` in the user's own settings for the company, written through `patchSettings` only when Expense Settings is saved with it changed, and removed (a null at its path) when the field is emptied; with no settings row on the device yet (a login stores it) the save fails and says so, since `patchSettings` would write nothing.** It is per user and per company because a markup is a pricing choice in the company's currency, and per user because a company-wide default would need a server field (`company.settings` is the company's, and the server does not know this key). `ExpenseMarkupDefault.fromSettings` reads it forgivingly: a missing, blank, zero, negative, over-1000 or non-numeric value is no markup, never an error, so a hand edit or another client's write can't stop billing. The page holds Save back while the typed value is invalid.
+
+Tests: `test/domain/expenses/expense_markup_default_test.dart`, `test/ui/features/settings/views/basic/expense_settings_markup_test.dart`.
+

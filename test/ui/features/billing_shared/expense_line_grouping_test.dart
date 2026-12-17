@@ -156,13 +156,14 @@ void main() {
       ]);
     });
 
-    test('a category the names can not resolve is its own run, unheaded, '
+    test('the categories the names can not resolve share one headed run, '
         'after the named and before none', () {
       final lines = expensesToLineItems(
         [
           _expense('a', publicNotes: 'A'),
           _expense('b', publicNotes: 'B', categoryId: 'c_gone'),
           _expense('c', publicNotes: 'C', categoryId: 'c_travel'),
+          _expense('d', publicNotes: 'D', categoryId: 'c_other_gone'),
         ],
         invoiceInclusive: false,
         grouping: ExpenseLineGrouping.byCategory,
@@ -170,9 +171,76 @@ void main() {
       );
       expect(lines.map((l) => l.notes), [
         '${_h}Travel</div>\nC',
-        'B',
+        '${_h}Unnamed category</div>\nB',
+        'D',
         '${_h}No category</div>\nA',
       ]);
+    });
+
+    test(
+      'a vendor with a blank name is headed as unnamed, never by its id',
+      () {
+        final lines = expensesToLineItems(
+          [
+            _expense('a', publicNotes: 'A', vendorId: 'v_blank'),
+            _expense('b', publicNotes: 'B', vendorId: 'v_acme'),
+          ],
+          invoiceInclusive: false,
+          grouping: ExpenseLineGrouping.byVendor,
+          vendorNames: const {'v_blank': '  ', 'v_acme': 'Acme'},
+        );
+        expect(lines.map((l) => l.notes), [
+          '${_h}Acme</div>\nB',
+          '${_h}Unnamed vendor</div>\nA',
+        ]);
+        expect(lines.any((l) => l.notes.contains('v_blank')), isFalse);
+      },
+    );
+
+    test('under every grouping each line sits under the heading of its own '
+        'run', () {
+      final expenses = [
+        ...mixed,
+        _expense('g1', categoryId: 'c_gone', vendorId: 'v_gone'),
+        _expense('g2', categoryId: 'c_gone2', vendorId: 'v_blank'),
+      ];
+      final vendorsWithBlank = {...vendors, 'v_blank': ''};
+      String runOf(ExpenseLineGrouping g, String id) {
+        final e = expenses.firstWhere((x) => x.id == id);
+        String named(String key, Map<String, String> names) => key.isEmpty
+            ? 'none'
+            : (names[key] ?? '').trim().isEmpty
+            ? 'unnamed'
+            : key;
+        return switch (g) {
+          ExpenseLineGrouping.byCategory => named(e.categoryId, categories),
+          ExpenseLineGrouping.byVendor => named(e.vendorId, vendorsWithBlank),
+          ExpenseLineGrouping.byDate => e.date?.toIso() ?? 'none',
+          ExpenseLineGrouping.perExpense => '',
+        };
+      }
+
+      for (final g in ExpenseLineGrouping.values) {
+        if (g == ExpenseLineGrouping.perExpense) continue;
+        final lines = expensesToLineItems(
+          expenses,
+          invoiceInclusive: false,
+          grouping: g,
+          categoryNames: categories,
+          vendorNames: vendorsWithBlank,
+        );
+        expect(lines.first.notes, startsWith(_h), reason: g.id);
+        final seen = <String>{};
+        String? current;
+        for (final line in lines) {
+          final run = runOf(g, line.expenseId!);
+          if (line.notes.startsWith(_h)) {
+            expect(seen.add(run), isTrue, reason: '${g.id}: one run per key');
+            current = run;
+          }
+          expect(run, current, reason: '${g.id}: ${line.expenseId}');
+        }
+      }
     });
 
     test('two categories sharing a name stay apart', () {
@@ -195,7 +263,7 @@ void main() {
     });
 
     test('by date: date order, headed through the formatter; the undated '
-        'last and unheaded', () {
+        'last, under No date', () {
       final lines = expensesToLineItems(
         mixed,
         invoiceInclusive: false,
@@ -208,7 +276,7 @@ void main() {
         '${_h}01/03/2026</div>\n#0042',
         '${_h}02/03/2026</div>\nTaxi',
         'Stamps',
-        'Hotel',
+        '${_h}No date</div>\nHotel',
       ]);
     });
 
@@ -271,7 +339,7 @@ void main() {
       _expense('d'),
     ];
 
-    test('counts the headed runs only', () {
+    test('counts every run, each headed', () {
       int count(ExpenseLineGrouping g) => expenseLineHeadingCount(
         expenses,
         g,
@@ -279,12 +347,12 @@ void main() {
         vendorNames: const {'v1': 'Acme'},
       );
       expect(count(ExpenseLineGrouping.perExpense), 0);
-      // Fuel, No category; c_gone unheaded.
-      expect(count(ExpenseLineGrouping.byCategory), 2);
+      // Fuel, Unnamed category (c_gone), No category.
+      expect(count(ExpenseLineGrouping.byCategory), 3);
       // Acme, No vendor.
       expect(count(ExpenseLineGrouping.byVendor), 2);
-      // Two dates; the undated is unheaded.
-      expect(count(ExpenseLineGrouping.byDate), 2);
+      // Two dates and No date.
+      expect(count(ExpenseLineGrouping.byDate), 3);
     });
 
     test('agrees with the headings the lines carry', () {

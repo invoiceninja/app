@@ -1,11 +1,14 @@
+import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 import 'package:uuid/uuid.dart';
 
+import 'package:admin/app/expense_lines_pref.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/data/models/domain/task.dart';
@@ -22,6 +25,7 @@ import 'package:admin/ui/core/detail/standard_entity_actions.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/widgets/add_to_invoice_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_billing.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/invoice_append_context.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
 import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
@@ -474,6 +478,8 @@ class ProjectActions {
         // Mirrors admin-portal's "Invoice Project": pending project expenses
         // first, then stopped + uninvoiced tasks with logged time.
         final labels = TaskNoteLabels.of(context);
+        final expenseLabels = ExpenseLineLabels.of(context);
+        final notice = ExpenseMarkupNotice.of(context);
         // The client's inclusive-tax mode, resolved before the lines: an
         // expense line is billed net on an exclusive invoice (tax added on top
         // by the calculator) and gross on an inclusive one — either way the
@@ -484,26 +490,29 @@ class ProjectActions {
           companyId: companyId,
           clientId: project.clientId,
         );
-        final lineItems = await _projectLineItems(
+        final built = await _projectLineItems(
           services,
           companyId,
           [project],
           invoiceInclusive: inclusive,
           labels: labels,
+          expenseLabels: expenseLabels,
+          markup: await readExpenseMarkupDefault(services, companyId),
         );
         if (!context.mounted) return;
-        if (lineItems.isEmpty) {
+        if (built.lines.isEmpty) {
           Notify.info(context, context.tr('no_billable_tasks'));
           return;
         }
-        goEntityCreateFullWidth(
+        _goNewInvoice(
           context,
-          '/invoices',
-          extra: emptyInvoice().copyWith(
+          notice,
+          built,
+          emptyInvoice().copyWith(
             clientId: project.clientId,
             projectId: project.id,
             usesInclusiveTaxes: inclusive,
-            lineItems: lineItems,
+            lineItems: built.lines,
           ),
         );
       case ProjectAction.addToInvoice:
@@ -560,19 +569,28 @@ class ProjectActions {
   ///
   /// The single-client constraint enforced by [_billableSelection] means one
   /// client / group / company load covers every project here.
-  static Future<List<LineItem>> _projectLineItems(
+  static Future<_ProjectLines> _projectLineItems(
     Services services,
     String companyId,
     List<Project> projects, {
     required bool invoiceInclusive,
     required TaskNoteLabels labels,
+    required ExpenseLineLabels expenseLabels,
+    Decimal? markup,
     InvoiceAppendContext existing = InvoiceAppendContext.empty,
   }) async {
     final company = await services.company.get(companyId);
-    final formatter = await services.formatterFor(companyId);
     final clientId = projects
         .map((p) => p.clientId)
         .firstWhere((c) => c.isNotEmpty, orElse: () => '');
+    // The formatter, the client's currency (client, group, company) and the
+    // remembered expense lines, as Invoice expense has them.
+    final billing = await ExpenseBillingContext.load(
+      services,
+      companyId,
+      clientId,
+    );
+    final formatter = billing.formatter;
     final client = clientId.isEmpty
         ? null
         : await services.clients
@@ -590,6 +608,7 @@ class ProjectActions {
         : const <String, String>{};
 
     final out = <LineItem>[];
+    final plain = <LineItem>[];
     for (final project in projects) {
       final tasks = await services.tasks
           .watchForProject(companyId: companyId, projectId: project.id)
@@ -597,31 +616,72 @@ class ProjectActions {
       final expenses = await services.expenses
           .watchForProject(companyId: companyId, projectId: project.id)
           .first;
-      out.addAll(
-        projectInvoiceLineItems(
-          tasks: tasks,
-          expenses: expenses,
-          invoiceInclusive: invoiceInclusive,
-          project: project,
-          client: client,
-          group: group,
-          company: company,
-          formatter: formatter,
-          excludedTaskIds: existing.taskIds,
-          excludedExpenseIds: existing.expenseIds,
-          alreadyHeadedProjectIds: existing.projectIds,
-          hourLabel: labels.hour,
-          hoursLabel: labels.hours,
-          projectFieldLabel: labels.project,
-          grouping: grouping,
-          personNames: personNames,
-          noProjectLabel: labels.noProject,
-          unassignedLabel: labels.unassigned,
-          unknownPersonLabel: labels.unknownPerson,
-        ),
+      List<LineItem> lines(Decimal? markupPercent) => projectInvoiceLineItems(
+        tasks: tasks,
+        expenses: expenses,
+        invoiceInclusive: invoiceInclusive,
+        project: project,
+        client: client,
+        group: group,
+        company: company,
+        formatter: formatter,
+        excludedTaskIds: existing.taskIds,
+        excludedExpenseIds: existing.expenseIds,
+        alreadyHeadedProjectIds: existing.projectIds,
+        hourLabel: labels.hour,
+        hoursLabel: labels.hours,
+        projectFieldLabel: labels.project,
+        grouping: grouping,
+        personNames: personNames,
+        noProjectLabel: labels.noProject,
+        unassignedLabel: labels.unassigned,
+        unknownPersonLabel: labels.unknownPerson,
+        markupPercent: markupPercent,
+        precision: billing.precision,
+        expenseGrouping: billing.grouping,
+        categoryNames: billing.categoryNames,
+        vendorNames: billing.vendorNames,
+        noCategoryLabel: expenseLabels.noCategory,
+        noVendorLabel: expenseLabels.noVendor,
+        unnamedCategoryLabel: expenseLabels.unnamedCategory,
+        unnamedVendorLabel: expenseLabels.unnamedVendor,
+        noDateLabel: expenseLabels.noDate,
+      );
+      out.addAll(lines(markup));
+      plain.addAll(lines(null));
+    }
+    return _ProjectLines(
+      lines: out,
+      plain: plain,
+      markup: markup,
+      billing: billing,
+    );
+  }
+
+  /// A new invoice of [built]'s lines, saying so when the user's default
+  /// markup went on its expense lines, with Remove (as Invoice expense).
+  static void _goNewInvoice(
+    BuildContext context,
+    ExpenseMarkupNotice notice,
+    _ProjectLines built,
+    Invoice draft,
+  ) {
+    final removal = ExpenseMarkupNotice.attach(
+      draft: draft,
+      markup: built.markup,
+      marked: built.lines,
+      plain: built.plain,
+    );
+    goEntityCreateFullWidth(context, '/invoices', extra: draft);
+    if (removal != null) {
+      notice.show(
+        removal: removal,
+        markup: built.markup!,
+        billing: built.billing,
+        marked: built.lines,
+        plain: built.plain,
       );
     }
-    return out;
   }
 
   /// Bulk "Invoice Project(s)": aggregate every selected project's billable
@@ -639,28 +699,33 @@ class ProjectActions {
         .map((p) => p.clientId)
         .firstWhere((c) => c.isNotEmpty, orElse: () => '');
     final labels = TaskNoteLabels.of(context);
+    final expenseLabels = ExpenseLineLabels.of(context);
+    final notice = ExpenseMarkupNotice.of(context);
     // Resolved before the lines — see [ProjectAction.invoiceProject].
     final inclusive = await resolveCreateInclusiveTaxes(
       services.settings,
       companyId: companyId,
       clientId: clientId,
     );
-    final lineItems = await _projectLineItems(
+    final built = await _projectLineItems(
       services,
       companyId,
       usable,
       invoiceInclusive: inclusive,
       labels: labels,
+      expenseLabels: expenseLabels,
+      markup: await readExpenseMarkupDefault(services, companyId),
     );
     if (!context.mounted) return;
-    if (lineItems.isEmpty) {
+    if (built.lines.isEmpty) {
       Notify.info(context, context.tr('no_billable_tasks'));
       return;
     }
-    goEntityCreateFullWidth(
+    _goNewInvoice(
       context,
-      '/invoices',
-      extra: emptyInvoice().copyWith(
+      notice,
+      built,
+      emptyInvoice().copyWith(
         clientId: clientId,
         usesInclusiveTaxes: inclusive,
         // Carry the project link only when invoicing a single project — an
@@ -668,7 +733,7 @@ class ProjectActions {
         // several would mislabel the others' lines. Matches the server
         // (`ProjectRepository::invoice` leaves it null for multi-project).
         projectId: usable.length == 1 ? usable.first.id : '',
-        lineItems: lineItems,
+        lineItems: built.lines,
       ),
     );
   }
@@ -694,6 +759,8 @@ class ProjectActions {
       return;
     }
     final labels = TaskNoteLabels.of(context);
+    final expenseLabels = ExpenseLineLabels.of(context);
+    final notice = ExpenseMarkupNotice.of(context);
     final formatter = await services.formatterFor(companyId);
     if (!context.mounted) return;
     final target = await showAddToInvoiceDialog(
@@ -705,7 +772,7 @@ class ProjectActions {
     );
     if (target == null || !context.mounted) return;
     final existing = await InvoiceAppendContext.of(services, companyId, target);
-    final lineItems = await _projectLineItems(
+    final built = await _projectLineItems(
       services,
       companyId,
       usable,
@@ -713,9 +780,12 @@ class ProjectActions {
       // invoice extracts tax from the line, an exclusive one adds it on top.
       invoiceInclusive: target.usesInclusiveTaxes,
       labels: labels,
+      expenseLabels: expenseLabels,
+      markup: await readExpenseMarkupDefault(services, companyId),
       existing: existing,
     );
     if (!context.mounted) return;
+    final lineItems = built.lines;
     if (lineItems.isEmpty) {
       Notify.info(context, context.tr('no_billable_tasks'));
       return;
@@ -726,15 +796,36 @@ class ProjectActions {
     // lines land on a *draft*, so without this the user arrives at an edit
     // screen with no sign anything happened and no hint that a Save is still
     // required.
+    final draft = target.copyWith(
+      lineItems: [...target.lineItems, ...lineItems],
+    );
+    final removal = ExpenseMarkupNotice.attach(
+      draft: draft,
+      markup: built.markup,
+      marked: built.lines,
+      plain: built.plain,
+    );
     await goEntityEditWithDraft(
       context,
       '/invoices',
       target.id,
-      target.copyWith(lineItems: [...target.lineItems, ...lineItems]),
-      announce: () => Notify.success(
-        context,
-        context.tr('added_invoice_items', {'count': '${lineItems.length}'}),
-      ),
+      draft,
+      announce: () {
+        Notify.success(
+          context,
+          context.tr('added_invoice_items', {'count': '${lineItems.length}'}),
+        );
+        // The default markup on the expense lines, with Remove.
+        if (removal != null) {
+          notice.show(
+            removal: removal,
+            markup: built.markup!,
+            billing: built.billing,
+            marked: built.lines,
+            plain: built.plain,
+          );
+        }
+      },
     );
   }
 
@@ -768,4 +859,20 @@ class ProjectActions {
       Notify.error(context, context.tr('an_error_occurred'), error: e);
     }
   }
+}
+
+/// What [ProjectActions._projectLineItems] makes: the lines, the same lines
+/// without the expenses' markup, the markup, and what the toast needs.
+class _ProjectLines {
+  const _ProjectLines({
+    required this.lines,
+    required this.plain,
+    required this.markup,
+    required this.billing,
+  });
+
+  final List<LineItem> lines;
+  final List<LineItem> plain;
+  final Decimal? markup;
+  final ExpenseBillingContext billing;
 }

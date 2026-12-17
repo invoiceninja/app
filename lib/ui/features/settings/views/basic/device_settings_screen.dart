@@ -14,10 +14,12 @@ import 'package:admin/app/resync_controller.dart';
 import 'package:admin/app/menu_bar/menu_bar_timer_host.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/app/expense_lines_pref.dart';
 import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/app/show_seconds_controller.dart';
 import 'package:admin/app/always_show_scrollbars_controller.dart';
@@ -147,6 +149,7 @@ const kDeviceSettingsFormsSearchKeys = <String>[
   'items_section_help',
   'default_tab',
   'task_lines',
+  'expense_lines',
   'spell_check',
   ...kAssignedUsersSearchKeys,
 ];
@@ -609,6 +612,10 @@ class _ItemsSection extends StatelessWidget {
       services.auth.session.value?.currentCompany?.enabledModules ?? 0,
       EnabledModule.tasks,
     );
+    final expensesOn = isModuleEnabled(
+      services.auth.session.value?.currentCompany?.enabledModules ?? 0,
+      EnabledModule.expenses,
+    );
     return FormSection(
       title: context.tr('items'),
       description: context.tr('items_section_help'),
@@ -683,6 +690,55 @@ class _ItemsSection extends StatelessWidget {
                       ],
                       onChanged: (g) {
                         if (g != null) TaskLinesPref.write(services, g);
+                      },
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        // How expenses added to an invoice become lines, beside the task lines:
+        // the choice the Add items sheet and the Add To Invoice dialog remember.
+        if (expensesOn)
+          ValueListenableBuilder<String>(
+            valueListenable: services.invoiceExpenseLinesPref,
+            builder: (context, _, _) {
+              final tokens = context.inTheme;
+              return SettingRow(
+                icon: const Icon(Icons.receipt_long_outlined),
+                title: context.tr('expense_lines'),
+                subtitle: context.tr('expense_lines_help'),
+                control: DropdownButtonHideUnderline(
+                  child: Container(
+                    key: const ValueKey('expense_lines_setting'),
+                    constraints: BoxConstraints(
+                      minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 36,
+                    ),
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 12,
+                      end: 8,
+                    ),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: tokens.border),
+                      borderRadius: BorderRadius.circular(InRadii.r1),
+                    ),
+                    alignment: AlignmentDirectional.centerStart,
+                    child: DropdownButton<ExpenseLineGrouping>(
+                      value: ExpenseLinesPref.read(services),
+                      isDense: true,
+                      borderRadius: BorderRadius.circular(InRadii.r2),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: tokens.ink),
+                      items: [
+                        for (final g in ExpenseLineGrouping.values)
+                          DropdownMenuItem(
+                            value: g,
+                            child: Text(g.shortLabel(context)),
+                          ),
+                      ],
+                      onChanged: (g) {
+                        if (g != null) ExpenseLinesPref.write(services, g);
                       },
                     ),
                   ),

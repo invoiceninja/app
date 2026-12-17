@@ -703,6 +703,15 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// How expenses added to an invoice become lines
+  /// (`ExpenseLineGrouping.id`); one line per expense when unset. Remembered
+  /// from the last choice, as [invoiceTaskLines] is.
+  static const invoiceExpenseLines = PrefKey<String>(
+    'invoice_expense_lines',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
   /// Fingerprints of receipts this device attached to expenses, as JSON
   /// `{companyId: [[sha256, expenseId], ...]}`, newest last
   /// (`recordReceiptFingerprints`). The server's document hash is a random
@@ -899,6 +908,7 @@ abstract final class DevicePrefKeys {
     timerQueuedStops,
     timerNotificationOffered,
     invoiceTaskLines,
+    invoiceExpenseLines,
     receiptFingerprints,
     expenseDuplicatesKept,
     weeklyAddedRows,

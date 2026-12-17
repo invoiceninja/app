@@ -1351,6 +1351,11 @@ class Services implements SidebarBadgeContext {
     DevicePrefKeys.invoiceTaskLines,
     fallback: '',
   );
+  late final DevicePref<String> invoiceExpenseLinesPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.invoiceExpenseLines,
+    fallback: '',
+  );
 
   /// Where an incoming deep link goes — shared by the OS bridge
   /// (`AppDeepLinks`) and the command palette's paste-a-link path. `late`

@@ -1,7 +1,13 @@
+import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/app/expense_lines_pref.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/task_lines_pref.dart';
+import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/data/models/domain/client.dart';
+import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
@@ -13,6 +19,8 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/widgets/form_save_scope.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
 
@@ -37,8 +45,8 @@ Future<Invoice?> showAddToInvoiceDialog(
   /// become lines, and remembers the choice (`TaskLinesPref`) for the caller
   /// to read once it returns.
   List<Task>? tasks,
-}) {
-  return showDialog<Invoice?>(
+}) async {
+  final choice = await showDialog<_AddToInvoiceChoice>(
     context: context,
     anchorPoint: foldAnchorPoint(context),
     builder: (ctx) => _AddToInvoiceDialog(
@@ -49,6 +57,48 @@ Future<Invoice?> showAddToInvoiceDialog(
       tasks: tasks,
     ),
   );
+  return choice?.invoice;
+}
+
+/// What the Add To Invoice dialog answers when expenses are being added: the
+/// invoice, and the markup to bill them at. How they become lines is
+/// remembered on the device (`ExpenseLinesPref`), written on Add.
+typedef AddExpensesToInvoiceChoice = ({Invoice invoice, Decimal markup});
+
+/// [showAddToInvoiceDialog] for [expenses]: the dialog also asks how they
+/// become lines and at what markup, seeded from the user's default
+/// (Expense Settings) and changeable for this bill only.
+Future<AddExpensesToInvoiceChoice?> showAddExpensesToInvoiceDialog(
+  BuildContext context, {
+  required Services services,
+  required String companyId,
+  required String clientId,
+  required Formatter formatter,
+  required List<Expense> expenses,
+}) async {
+  final defaultMarkup = await readExpenseMarkupDefault(services, companyId);
+  if (!context.mounted) return null;
+  final choice = await showDialog<_AddToInvoiceChoice>(
+    context: context,
+    anchorPoint: foldAnchorPoint(context),
+    builder: (ctx) => _AddToInvoiceDialog(
+      services: services,
+      companyId: companyId,
+      clientId: clientId,
+      formatter: formatter,
+      tasks: null,
+      expenses: expenses,
+      defaultMarkup: defaultMarkup,
+    ),
+  );
+  if (choice == null) return null;
+  return (invoice: choice.invoice, markup: choice.markup);
+}
+
+class _AddToInvoiceChoice {
+  const _AddToInvoiceChoice(this.invoice, this.markup);
+  final Invoice invoice;
+  final Decimal markup;
 }
 
 /// [tasks] less those already on [invoice]: adding leaves those out, so the
@@ -73,6 +123,8 @@ class _AddToInvoiceDialog extends StatefulWidget {
     required this.clientId,
     required this.formatter,
     required this.tasks,
+    this.expenses,
+    this.defaultMarkup,
   });
 
   final Services services;
@@ -80,6 +132,13 @@ class _AddToInvoiceDialog extends StatefulWidget {
   final String clientId;
   final Formatter formatter;
   final List<Task>? tasks;
+
+  /// The expenses being added, when they are: the dialog then asks how they
+  /// become lines and at what markup.
+  final List<Expense>? expenses;
+
+  /// The user's default markup, which the markup starts from.
+  final Decimal? defaultMarkup;
 
   @override
   State<_AddToInvoiceDialog> createState() => _AddToInvoiceDialogState();
@@ -89,6 +148,41 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
   Invoice? _selected;
 
   late TaskLineGrouping _taskLines = TaskLinesPref.read(widget.services);
+
+  late ExpenseLineGrouping _expenseLines = ExpenseLinesPref.read(
+    widget.services,
+  );
+  late String _markupText = expenseMarkupInputText(
+    widget.defaultMarkup,
+    widget.formatter,
+  );
+
+  /// For the headings each grouping prints; null until loaded.
+  ({Map<String, String> categories, Map<String, String> vendors})?
+  _expenseNames;
+
+  /// The client and its group, for the currency the summary's total is in
+  /// (client, then group, then company, as the Add items sheet has it).
+  Client? _client;
+  GroupSetting? _group;
+
+  bool get _hasExpenses => widget.expenses?.isNotEmpty ?? false;
+
+  Decimal? get _markup => expenseMarkupFromText(_markupText, widget.formatter);
+
+  bool get _canAdd => _selected != null && (!_hasExpenses || _markup != null);
+
+  void _add() {
+    final selected = _selected;
+    if (selected == null || !_canAdd) return;
+    if (widget.tasks?.isNotEmpty ?? false) {
+      TaskLinesPref.write(widget.services, _taskLines);
+    }
+    if (_hasExpenses) ExpenseLinesPref.write(widget.services, _expenseLines);
+    Navigator.of(context).pop(
+      _AddToInvoiceChoice(selected, _hasExpenses ? _markup! : Decimal.zero),
+    );
+  }
 
   /// Hoisted, never rebuilt in `build`. `StreamBuilder` compares streams by
   /// identity, so a fresh `watchForClient(...)` per build resubscribes to the
@@ -119,6 +213,53 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
     super.initState();
     _loadLockSettings();
     _prefetchInvoices();
+    if (_hasExpenses) _loadExpenseContext();
+  }
+
+  Future<void> _loadExpenseContext() async {
+    final names = await loadExpenseLineNames(widget.services, widget.companyId);
+    Client? client;
+    GroupSetting? group;
+    try {
+      client = await widget.services.clients
+          .watchByRealId(companyId: widget.companyId, id: widget.clientId)
+          .first;
+      final groupId = client?.groupSettingsId ?? '';
+      if (groupId.isNotEmpty) {
+        group = await widget.services.groupSettings
+            .watchByRealId(companyId: widget.companyId, id: groupId)
+            .first;
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _expenseNames = names;
+      _client = client;
+      _group = group;
+    });
+  }
+
+  /// "4 expenses → 4 lines, $952.27.": the lines the expenses become on the
+  /// picked invoice, at the markup typed.
+  String _expenseSummary(BuildContext context, List<Expense> expenses) {
+    final lines = expensesToLineItems(
+      expenses,
+      invoiceInclusive: _selected?.usesInclusiveTaxes ?? false,
+      markupPercent: _markup ?? Decimal.zero,
+      precision: widget.formatter.precisionFor(
+        clientCurrencyId: _client?.currencyId,
+        groupCurrencyId: _group?.currencyId,
+      ),
+    );
+    final total = lines.fold(Decimal.zero, (sum, li) => sum + li.gross);
+    return context.tr('expense_lines_summary_total', {
+      'summary': expenseLinesSummary(context, expenses.length),
+      'total': widget.formatter.money(
+        total,
+        clientCurrencyId: _client?.currencyId,
+        groupCurrencyId: _group?.currencyId,
+      ),
+    });
   }
 
   Future<void> _loadLockSettings() async {
@@ -226,47 +367,88 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
     final label = context.tr('action_add_to_invoice');
     return AlertDialog(
       title: Text(label),
-      // The task lines' four choices can outgrow a landscape phone.
-      scrollable: widget.tasks?.isNotEmpty ?? false,
+      // The task or expense lines' four choices can outgrow a landscape
+      // phone.
+      scrollable: (widget.tasks?.isNotEmpty ?? false) || _hasExpenses,
       content: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
-        child: StreamBuilder<List<Invoice>>(
-          stream: _invoices,
-          builder: (context, snapshot) {
-            final invoices = _selectable(snapshot.data ?? const <Invoice>[]);
-            return Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SearchableDropdownField<Invoice>(
-                  label: context.tr('invoice'),
-                  items: invoices,
-                  initialValue: _selected,
-                  emptyHintKey: 'no_records_found',
-                  displayString: (i) => _label(context, i),
-                  idOf: (i) => i.id,
-                  onChanged: (i) => setState(() => _selected = i),
-                ),
-                if (_fetching) ...[
-                  const SizedBox(height: 12),
-                  const LinearProgressIndicator(minHeight: 2),
-                ],
-                if (widget.tasks case final tasks? when tasks.isNotEmpty) ...[
-                  const SizedBox(height: 16),
-                  Text(
-                    context.tr('task_lines'),
-                    style: LabeledField.textStyle(context),
+        // Enter in the markup adds, as the primary does.
+        child: FormSaveScope(
+          onSubmit: _add,
+          enabled: _canAdd,
+          child: StreamBuilder<List<Invoice>>(
+            stream: _invoices,
+            builder: (context, snapshot) {
+              final invoices = _selectable(snapshot.data ?? const <Invoice>[]);
+              return Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  SearchableDropdownField<Invoice>(
+                    label: context.tr('invoice'),
+                    items: invoices,
+                    initialValue: _selected,
+                    emptyHintKey: 'no_records_found',
+                    displayString: (i) => _label(context, i),
+                    idOf: (i) => i.id,
+                    onChanged: (i) => setState(() => _selected = i),
                   ),
-                  TaskLinesRadioGroup(
-                    grouping: _taskLines,
-                    lineCountFor: (g) =>
-                        taskLineCount(tasksNotOnInvoice(tasks, _selected), g),
-                    onChanged: (g) => setState(() => _taskLines = g),
-                  ),
+                  if (_fetching) ...[
+                    const SizedBox(height: 12),
+                    const LinearProgressIndicator(minHeight: 2),
+                  ],
+                  if (widget.tasks case final tasks? when tasks.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      context.tr('task_lines'),
+                      style: LabeledField.textStyle(context),
+                    ),
+                    TaskLinesRadioGroup(
+                      grouping: _taskLines,
+                      lineCountFor: (g) =>
+                          taskLineCount(tasksNotOnInvoice(tasks, _selected), g),
+                      onChanged: (g) => setState(() => _taskLines = g),
+                    ),
+                  ],
+                  if (widget.expenses case final expenses?
+                      when expenses.isNotEmpty) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      context.tr('expense_lines'),
+                      style: LabeledField.textStyle(context),
+                    ),
+                    ExpenseLinesRadioGroup(
+                      grouping: _expenseLines,
+                      headingCountFor: switch (_expenseNames) {
+                        final names? => (g) => expenseLineHeadingCount(
+                          expenses,
+                          g,
+                          categoryNames: names.categories,
+                          vendorNames: names.vendors,
+                        ),
+                        null => null,
+                      },
+                      onChanged: (g) => setState(() => _expenseLines = g),
+                    ),
+                    const SizedBox(height: 8),
+                    ExpenseMarkupBlock(
+                      text: _markupText,
+                      formatter: widget.formatter,
+                      defaultMarkup: widget.defaultMarkup,
+                      onChanged: (t) => setState(() => _markupText = t),
+                    ),
+                    const SizedBox(height: 8),
+                    ExpenseLinesNote(
+                      text: [
+                        if (_markup != null) _expenseSummary(context, expenses),
+                        context.tr('expense_lines_note'),
+                      ].join(' '),
+                    ),
+                  ],
                 ],
-              ],
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
       actions: [
@@ -277,17 +459,12 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
         ),
         PrimaryDialogAction(
           label: label,
-          enabled: _selected != null,
+          enabled: _canAdd,
           // Dropdown picker: Enter selects an option (SearchableDropdownField
           // never fires the primary), so no Enter hint.
           autofocus: false,
           showEnterHint: false,
-          onPressed: () {
-            if (widget.tasks?.isNotEmpty ?? false) {
-              TaskLinesPref.write(widget.services, _taskLines);
-            }
-            Navigator.of(context).pop(_selected);
-          },
+          onPressed: _add,
         ),
       ],
     );

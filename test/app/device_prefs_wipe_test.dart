@@ -404,6 +404,11 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.invoiceTaskLines, 'per_day'),
     (s) => s.devicePrefs.read(DevicePrefKeys.invoiceTaskLines) == null,
   ),
+  // And its expense lines.
+  DevicePrefKeys.invoiceExpenseLines: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.invoiceExpenseLines, 'by_date'),
+    (s) => s.devicePrefs.read(DevicePrefKeys.invoiceExpenseLines) == null,
+  ),
   // Both name the account's tasks.
   DevicePrefKeys.weeklyAddedRows: _Probe(
     (s) => s.devicePrefs.write(

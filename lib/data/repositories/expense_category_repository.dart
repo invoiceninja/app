@@ -74,6 +74,11 @@ class ExpenseCategoryRepository
         .map((rows) => rows.map(_fromRow).toList(growable: false));
   }
 
+  /// Every category's name by id, archived included (the deleted left out):
+  /// what an expense line's heading names its category by.
+  Future<Map<String, String>> namesOf({required String companyId}) =>
+      db.expenseCategoryDao.namesOf(companyId: companyId);
+
   @override
   Stream<ExpenseCategory?> watchByRealId({
     required String companyId,

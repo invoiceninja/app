@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/expense_lines_pref.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/db/dao/product_dao.dart';
@@ -29,6 +30,8 @@ import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/overflow_tooltip_text.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_billing.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/product_stock_label.dart';
@@ -196,6 +199,12 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
   Map<String, String> _vendorNames = const {};
   Map<String, String> _categoryNames = const {};
 
+  /// The names the expense lines' headings print: archived included, a blank
+  /// name left blank, never an id ([loadExpenseLineNames]). The maps above
+  /// are the rows' own, which fall back to an id.
+  ({Map<String, String> categories, Map<String, String> vendors})
+  _headingNames = (categories: const {}, vendors: const {});
+
   // Loaded for the task→invoice rate cascade — a picked task at rate 0
   // inherits the project / client / company `default_task_rate` instead of $0.
   Company? _company;
@@ -208,6 +217,17 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
 
   /// User id → name, for "grouped by person"; loaded when first chosen.
   Map<String, String> _personNames = const {};
+
+  /// How the picked expenses become lines; remembered on the device.
+  ExpenseLineGrouping _expenseLines = ExpenseLineGrouping.perExpense;
+
+  /// The markup the picked expenses are billed at, as typed: seeded from the
+  /// user's default (Expense Settings) and changeable for this bill only.
+  String _markupText = '';
+
+  /// Set once the markup is typed, so a default that loads late doesn't
+  /// overwrite it.
+  bool _markupTouched = false;
 
   @override
   void initState() {
@@ -243,6 +263,13 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
         ProductFieldIds.productKey;
     _taskLines = TaskLinesPref.read(services);
     if (_taskLines == TaskLineGrouping.byPerson) _loadPersonNames();
+    _expenseLines = ExpenseLinesPref.read(services);
+    if (_tabs.contains(_TabKind.expenses)) {
+      _loadMarkupDefault(services);
+      loadExpenseLineNames(services, widget.companyId).then((names) {
+        if (mounted) setState(() => _headingNames = names);
+      });
+    }
     _subscribeProducts(initial: true);
     context.read<BarcodeScanner?>()?.isSupported().then((ok) {
       if (ok && mounted) setState(() => _canScan = true);
@@ -354,6 +381,36 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
       _loadPersonNames();
     }
   }
+
+  Future<void> _loadMarkupDefault(Services services) async {
+    final markup = await readExpenseMarkupDefault(services, widget.companyId);
+    if (!mounted || _markupTouched || markup == null) return;
+    setState(
+      () => _markupText = expenseMarkupInputText(markup, widget.formatter),
+    );
+  }
+
+  void _setExpenseLines(ExpenseLineGrouping grouping) {
+    if (!mounted) return;
+    setState(() => _expenseLines = grouping);
+    ExpenseLinesPref.write(context.read<Services>(), grouping);
+  }
+
+  void _setMarkupText(String text) {
+    if (!mounted) return;
+    setState(() {
+      _markupText = text;
+      _markupTouched = true;
+    });
+  }
+
+  /// The typed markup; null while it is no valid one, which holds Add back.
+  Decimal? get _markup => expenseMarkupFromText(_markupText, widget.formatter);
+
+  List<Expense> get _pickedExpenses => [
+    for (final e in _expenses)
+      if (_selExpenses.contains(e.id)) e,
+  ];
 
   List<Task> get _pickedTasks => [
     for (final t in _tasks)
@@ -566,6 +623,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
   /// lines without it. Usually nothing is missing and this pops at once.
   Future<void> _onAdd() async {
     if (_adding) return;
+    if (_selExpenses.isNotEmpty && _markup == null) return;
     _adding = true;
     try {
       final missing = {
@@ -789,13 +847,32 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
         projectFieldLabel: context.tr('project'),
       ),
     );
-    for (final e in _expenses) {
-      if (_selExpenses.contains(e.id)) {
-        out.add(
-          expenseToLineItem(e, invoiceInclusive: widget.invoiceInclusive),
-        );
-      }
-    }
+    final labels = ExpenseLineLabels.of(context);
+    // One line per expense whatever the grouping: a grouping only heads its
+    // runs (`expensesToLineItems`). An invalid markup is previewed as none;
+    // Add waits for a valid one.
+    out.addAll(
+      expensesToLineItems(
+        _pickedExpenses,
+        invoiceInclusive: widget.invoiceInclusive,
+        markupPercent: _markup ?? Decimal.zero,
+        precision:
+            widget.formatter?.precisionFor(
+              clientCurrencyId: _client?.currencyId,
+              groupCurrencyId: _group?.currencyId,
+            ) ??
+            2,
+        grouping: _expenseLines,
+        categoryNames: _headingNames.categories,
+        vendorNames: _headingNames.vendors,
+        formatter: widget.formatter,
+        noCategoryLabel: labels.noCategory,
+        noVendorLabel: labels.noVendor,
+        unnamedCategoryLabel: labels.unnamedCategory,
+        unnamedVendorLabel: labels.unnamedVendor,
+        noDateLabel: labels.noDate,
+      ),
+    );
     return out;
   }
 
@@ -949,7 +1026,14 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
     // sits inside the active tab body and contributes another ~40. The
     // remaining slot is the list's available room — cap the ListView there
     // so it scrolls when content overflows and shrink-wraps when it doesn't.
-    const chromeHeight = 300.0;
+    // The lines strips, while their records are picked, take their rows
+    // from the list too (the expense strip holds a 40 px field, and grows
+    // with the text scale).
+    final textScale = MediaQuery.textScalerOf(context).scale(1);
+    final chromeHeight =
+        300.0 +
+        (_selTasks.isNotEmpty ? 48.0 * textScale : 0) +
+        (_selExpenses.isNotEmpty ? 56.0 * textScale : 0);
     final maxListHeight = (maxHeight - chromeHeight).clamp(
       120.0,
       double.infinity,
@@ -1047,6 +1131,21 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
               lineCountFor: (g) => taskLineCount(_pickedTasks, g),
               onChanged: _setTaskLines,
             ),
+          if (_selExpenses.isNotEmpty)
+            ExpenseLinesStrip(
+              grouping: _expenseLines,
+              expenseCount: _pickedExpenses.length,
+              headingCountFor: (g) => expenseLineHeadingCount(
+                _pickedExpenses,
+                g,
+                categoryNames: _headingNames.categories,
+                vendorNames: _headingNames.vendors,
+              ),
+              onGroupingChanged: _setExpenseLines,
+              markupText: _markupText,
+              onMarkupChanged: _setMarkupText,
+              formatter: widget.formatter,
+            ),
           _Footer(
             tokens: tokens,
             count: count,
@@ -1055,7 +1154,9 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
             clientCurrencyId: _client?.currencyId,
             groupCurrencyId: _group?.currencyId,
             onCancel: () => Navigator.of(context).pop(),
-            onAdd: count == 0 ? null : _onAdd,
+            onAdd: count == 0 || (_selExpenses.isNotEmpty && _markup == null)
+                ? null
+                : _onAdd,
           ),
         ],
       ),
@@ -1467,13 +1568,34 @@ class _TabToolbar extends StatelessWidget {
                 child: leading,
               ),
             ),
-          TextButton(
-            onPressed: canSelectAll ? onSelectAll : null,
-            child: Text(context.tr('select_all')),
-          ),
-          TextButton(
-            onPressed: canClear ? onClearAll : null,
-            child: Text(context.tr('clear_all')),
+          // Each gives way at a large text size rather than overflowing a
+          // phone: two words each, cut short, still say what they do.
+          Flexible(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Flexible(
+                  child: TextButton(
+                    onPressed: canSelectAll ? onSelectAll : null,
+                    child: Text(
+                      context.tr('select_all'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+                Flexible(
+                  child: TextButton(
+                    onPressed: canClear ? onClearAll : null,
+                    child: Text(
+                      context.tr('clear_all'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ],
       ),
