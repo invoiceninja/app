@@ -94,6 +94,29 @@ void main() {
       }
     });
 
+    test('the server-built reports name the server\'s own date_key', () {
+      // `app/Services/Report/*.php`: none of these is sent a `date_key`, so
+      // each filters on the column its class declares. User Sales said
+      // "Created At" over a range the server applied to the invoice date,
+      // and ended a custom range at 23:59:59 for a DATE column.
+      const serverKeys = {
+        'aged_receivable_detailed_report': 'date', // ARDetailReport
+        'client_balance_report': 'created_at', // ClientBalanceReport
+        'client_sales_report': 'date', // ClientSalesReport
+        'tax_summary_report': 'date', // TaxSummaryReport
+        'user_sales_report': 'date', // UserSalesReport
+      };
+      for (final MapEntry(key: id, value: key) in serverKeys.entries) {
+        final def = reportDefinitionFor(id);
+        expect(def.dateRangeKey, key, reason: id);
+        expect(def.defaultFilterValues['date_key'], isNull, reason: id);
+      }
+      expect(
+        reportDefinitionFor('user_sales_report').rangeEndsAtTimestamp(null),
+        isFalse,
+      );
+    });
+
     test('the created_at reports without the column can ask for it', () {
       // `client_report_keys`, `contact`, `vendor_report_keys` and
       // `product_report_keys` all omit `created_at`; every other preview

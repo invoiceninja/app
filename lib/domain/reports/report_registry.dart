@@ -1077,7 +1077,9 @@ const kReportDefinitions = <ReportDefinition>[
     identifier: 'user_sales_report',
     category: ReportCategory.sales,
     defaultRange: ReportDatePreset.thisYear,
-    dateRangeKey: 'created_at',
+    // `UserSalesReport::$date_key` is the invoice `date`, and no `date_key`
+    // is sent to change it.
+    dateRangeKey: 'date',
     endpoint: '/api/v1/reports/user_sales_report',
     labelKey: 'user_sales_report',
     icon: EntityType.user,
