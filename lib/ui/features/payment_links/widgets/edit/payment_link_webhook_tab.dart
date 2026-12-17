@@ -35,15 +35,14 @@ class PaymentLinkWebhookTab extends StatelessWidget {
             ),
             LabeledField(
               label: context.tr('rest_method'),
+              // No blank choice: the server can't send a webhook without a
+              // method (`PaymentLinkWebhook.empty`). A link saved blank
+              // elsewhere shows no selection until one is picked.
               child: DropdownButtonFormField<String>(
-                initialValue: const ['', 'post', 'put'].contains(method)
+                initialValue: const ['post', 'put'].contains(method)
                     ? method
-                    : '',
+                    : null,
                 items: [
-                  DropdownMenuItem(
-                    value: '',
-                    child: Text(context.tr('select')),
-                  ),
                   DropdownMenuItem(
                     value: 'post',
                     child: Text(context.tr('post')),
@@ -56,7 +55,9 @@ class PaymentLinkWebhookTab extends StatelessWidget {
                 decoration: InputDecoration(
                   labelText: context.tr('rest_method'),
                 ),
-                onChanged: (v) => vm.setWebhookRestMethod(v ?? ''),
+                onChanged: (v) {
+                  if (v != null) vm.setWebhookRestMethod(v);
+                },
               ),
             ),
           ],

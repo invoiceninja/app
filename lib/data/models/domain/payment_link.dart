@@ -116,10 +116,14 @@ abstract class PaymentLinkWebhook with _$PaymentLinkWebhook {
     required String postPurchaseBody,
   }) = _PaymentLinkWebhook;
 
+  /// A new link's webhook: POST, as the server's `SubscriptionFactory` sets
+  /// it. A blank method can't be sent: once a URL is set, the server calls
+  /// Guzzle with it (`SubscriptionHooker::sendLoad`), which refuses an empty
+  /// method, so the purchase webhook failed on every sale.
   factory PaymentLinkWebhook.empty() => const PaymentLinkWebhook(
     returnUrl: '',
     postPurchaseUrl: '',
-    postPurchaseRestMethod: '',
+    postPurchaseRestMethod: 'post',
     postPurchaseHeaders: <String, String>{},
     postPurchaseBody: '',
   );
