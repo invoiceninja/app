@@ -128,6 +128,10 @@ void main() {
       expect(_status(country: '826', classification: 'government'), isNull);
     });
 
+    test('a Finnish business client is on the network', () {
+      expect(_status(country: '246'), PeppolSendingStatus.failed);
+    });
+
     test('the network countries are kPeppolCountries, exactly', () {
       expect(
         kPeppolClientClassifications.keys.toSet(),

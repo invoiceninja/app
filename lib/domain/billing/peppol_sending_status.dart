@@ -18,6 +18,7 @@ const Map<String, Set<String>> kPeppolClientClassifications = {
   '40': {'business', 'government'}, // Austria
   '56': {'business', 'government'}, // Belgium
   '208': {'business', 'government'}, // Denmark
+  '246': {'business', 'government'}, // Finland
   '250': {'business', 'government'}, // France
   '276': {'business', 'government'}, // Germany
   '352': {'business', 'government'}, // Iceland

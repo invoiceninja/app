@@ -46,6 +46,14 @@ void main() {
       );
     });
 
+    test('shown for Finland with Enterprise access (React ba20e15a added '
+        'FI to PEPPOL_COUNTRIES; the server registers FI)', () {
+      expect(
+        visible(countryId: '246', hasEnterpriseAccess: true, isHosted: true),
+        contains(kEInvoiceTypePEPPOL),
+      );
+    });
+
     // invoiceninja/ui#3305: a self-hosted French company can't register on
     // the PEPPOL network.
     test('hidden for France on self-hosted', () {
