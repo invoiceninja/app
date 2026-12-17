@@ -18,4 +18,9 @@ void main() {
     ].where((t) => t.endsWith('.tags')).toSet();
     expect(tokens, {r'$product.tags', r'$task.tags'});
   });
+
+  test(r'no $invoices: only payment emails and templates define it '
+      '(PaymentHtmlEngine), never an invoice design', () {
+    expect(paneVariables(), isNot(contains(r'$invoices')));
+  });
 }

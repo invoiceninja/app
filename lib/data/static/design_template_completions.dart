@@ -870,6 +870,10 @@ class DesignVariableGroup {
 /// Side pane in **design** mode. Curated subset of `$tokens` — ported
 /// from React (`src/pages/settings/invoice-design/customize/common/variables.ts`).
 /// The in-editor autocomplete still exposes the full [kDesignTokens] list.
+///
+/// React's list also offers `$invoices`, which only payment emails and payment
+/// templates define (`PaymentHtmlEngine`); an invoice design has no such
+/// variable, and `$invoice`'s value printed in its place. Left out here.
 const List<DesignVariableGroup> kDesignVariableGroups = [
   DesignVariableGroup(
     titleKey: 'invoice',
@@ -884,7 +888,6 @@ const List<DesignVariableGroup> kDesignVariableGroups = [
       r'$exchange_rate',
       r'$footer',
       r'$invoice',
-      r'$invoices',
       r'$number',
       r'$payment_button',
       r'$payment_url',
