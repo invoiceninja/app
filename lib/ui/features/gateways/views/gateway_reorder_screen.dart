@@ -107,18 +107,13 @@ class _GatewayReorderScreenState extends State<GatewayReorderScreen> {
   ///   1. User's in-flight `_pendingOrder` from the latest drop, if any.
   ///   2. The resolved scope-or-inherited CSV from `_resolution`.
   ///   3. Whatever Drift returned (already sorted by the list VM's default).
+  ///
+  /// Only the gateways the CSV names ([gatewaysInScopeOrder]): it is the
+  /// scope's whitelist, and a drop saves exactly what is shown here.
   List<CompanyGateway> get _orderedGateways {
     if (_gateways.isEmpty) return const [];
     final csvSource = _pendingOrder?.join(',') ?? _resolution.csv;
-    if (csvSource.isEmpty) return _gateways;
-    final byId = {for (final g in _gateways) g.id: g};
-    final ordered = csvSource.split(',').where((s) => s.isNotEmpty).toList();
-    final out = <CompanyGateway>[
-      for (final id in ordered)
-        if (byId.containsKey(id)) byId.remove(id)!,
-      ...byId.values, // rows the CSV doesn't mention land at the bottom.
-    ];
-    return out;
+    return gatewaysInScopeOrder(_gateways, csvSource);
   }
 
   void _onReorder(int oldIndex, int newIndex) {

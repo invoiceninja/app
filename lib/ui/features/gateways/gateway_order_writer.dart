@@ -50,6 +50,28 @@ List<CompanyGateway> orderGatewaysByCsv(
   return result;
 }
 
+/// The gateways a client or group scope offers, in its order. A non-empty
+/// `company_gateway_ids` [csv] is a whitelist, not just an order: the server
+/// offers a client exactly the gateways it names (`PaymentMethod::getGateways`,
+/// `whereIn`), and `'0'` names none. So a gateway the CSV leaves out stays
+/// out, rather than landing at the bottom as [orderGatewaysByCsv] puts it for
+/// the company's own list; the reorder screen saves what it shows, and an
+/// appended gateway would come back on for a client it was taken away from.
+/// An empty [csv] (nothing set anywhere) offers every gateway, as it is.
+List<CompanyGateway> gatewaysInScopeOrder(
+  List<CompanyGateway> gateways,
+  String csv,
+) {
+  if (csv.trim().isEmpty) return gateways;
+  final byId = {for (final g in gateways) g.id: g};
+  final out = <CompanyGateway>[];
+  for (final part in csv.split(',')) {
+    final g = byId.remove(part.trim());
+    if (g != null) out.add(g);
+  }
+  return out;
+}
+
 /// Persist [csv] (the new comma-separated `companyGatewayIds`) to whichever
 /// scope is currently active.
 ///

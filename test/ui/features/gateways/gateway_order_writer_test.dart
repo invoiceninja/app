@@ -19,6 +19,25 @@ void main() {
     });
   });
 
+  group('gatewaysInScopeOrder', () {
+    CompanyGateway gw(String id) => CompanyGateway(id: id, gatewayKey: 'k');
+    List<String> ids(List<CompanyGateway> l) => [for (final g in l) g.id];
+    final items = [gw('a'), gw('b'), gw('c')];
+
+    test('an empty CSV offers every gateway, as it is', () {
+      expect(ids(gatewaysInScopeOrder(items, '')), ['a', 'b', 'c']);
+    });
+
+    test('a CSV is a whitelist: only what it names, in its order', () {
+      expect(ids(gatewaysInScopeOrder(items, 'c, a')), ['c', 'a']);
+    });
+
+    test("'0' names none, and an unknown id is skipped", () {
+      expect(gatewaysInScopeOrder(items, '0'), isEmpty);
+      expect(ids(gatewaysInScopeOrder(items, 'x,b,b')), ['b']);
+    });
+  });
+
   group('orderGatewaysByCsv', () {
     CompanyGateway gw(String id) => CompanyGateway(id: id);
     List<String> ids(List<CompanyGateway> gws) => gws.map((g) => g.id).toList();
