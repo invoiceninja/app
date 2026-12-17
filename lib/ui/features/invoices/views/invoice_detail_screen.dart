@@ -68,6 +68,8 @@ import 'package:admin/ui/features/invoices/widgets/rectify_invoice.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/private_notes_callout.dart';
+import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart'
+    show companyIsPeppolSender;
 
 /// The invoice record screen, on the record layout
 /// (`docs/detail-screen-layout.md`): identity, quick actions, standing,
@@ -656,7 +658,7 @@ class _InvoiceActionsRowState extends State<_InvoiceActionsRow> {
   Widget _row(
     BuildContext context,
     bool rectifyEligible,
-    String? eInvoiceType,
+    Company? company,
     bool sendEInvoicePending,
   ) => EntityDetailActionsRow<InvoiceAction>(
     items: InvoiceActions.itemsFor(
@@ -670,7 +672,8 @@ class _InvoiceActionsRowState extends State<_InvoiceActionsRow> {
         a,
       ),
       rectifyEligible: rectifyEligible,
-      eInvoiceType: eInvoiceType,
+      eInvoiceType: company?.settings.eInvoiceType,
+      peppolSender: companyIsPeppolSender(company),
       sendEInvoicePending: sendEInvoicePending,
       cardPayment: widget.services.terminal.availabilityFor(
         widget.companyId,
@@ -698,9 +701,10 @@ class _InvoiceActionsRowState extends State<_InvoiceActionsRow> {
           cacheKey: widget.companyId,
           create: () => widget.services.company.watchCompany(widget.companyId),
           builder: (context, companySnap) {
-            final eInvoiceType = companySnap.data?.settings.eInvoiceType;
+            final company = companySnap.data;
+            final eInvoiceType = company?.settings.eInvoiceType;
             if (!rectifyPreGate(inv)) {
-              return _row(context, false, eInvoiceType, sendPending);
+              return _row(context, false, company, sendPending);
             }
             return WatchBuilder<Client?>(
               cacheKey: (widget.companyId, inv.clientId),
@@ -718,7 +722,7 @@ class _InvoiceActionsRowState extends State<_InvoiceActionsRow> {
                   clientCountryId: clientSnap.data?.countryId,
                   eInvoiceType: eInvoiceType,
                 );
-                return _row(context, eligible, eInvoiceType, sendPending);
+                return _row(context, eligible, company, sendPending);
               },
             );
           },

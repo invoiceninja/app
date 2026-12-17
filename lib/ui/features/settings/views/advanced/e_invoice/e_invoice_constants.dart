@@ -18,6 +18,7 @@ library;
 import 'package:flutter/widgets.dart';
 
 import 'package:admin/app/docs_links.dart';
+import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/domain/upgrade/billing_host.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
 import 'package:admin/ui/features/help/guide_look.dart';
@@ -44,6 +45,22 @@ const String kEInvoiceTypeVERIFACTU = 'VERIFACTU';
 const String kEInvoiceTypeOrderX_Basic = 'OrderX_Basic';
 const String kEInvoiceTypeOrderX_Comfort = 'OrderX_Comfort';
 const String kEInvoiceTypeOrderX_Extended = 'OrderX_Extended';
+
+/// Whether the server validates a document for this `e_invoice_type`:
+/// `EInvoiceController::validateEntity` checks PEPPOL and VERIFACTU only and
+/// answers "passes" for every other type, so Validate is offered only for
+/// these two (React's E-Invoice and VERIFACTU tabs).
+bool eInvoiceTypeValidates(String? eInvoiceType) =>
+    eInvoiceType == kEInvoiceTypePEPPOL ||
+    eInvoiceType == kEInvoiceTypeVERIFACTU;
+
+/// Whether this PEPPOL company can transmit a document: it has registered a
+/// legal entity (the server's `RetrySendRequest` refuses a send without one)
+/// and acts as a sender (React shows its Send button only then).
+bool companyIsPeppolSender(Company? company) =>
+    company != null &&
+    company.legalEntityId != 0 &&
+    (company.taxData?.actsAsSender ?? false);
 
 const List<String> kEInvoiceTypes = <String>[
   kEInvoiceTypeEN16931,

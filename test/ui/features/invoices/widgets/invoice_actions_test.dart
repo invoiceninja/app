@@ -55,6 +55,7 @@ void main() {
     String permissions = '',
     bool rectifyEligible = false,
     String? eInvoiceType,
+    bool peppolSender = false,
     bool sendEInvoicePending = false,
     TerminalAvailability cardPayment = TerminalAvailability.hidden,
   }) async {
@@ -83,6 +84,7 @@ void main() {
               (_) {},
               rectifyEligible: rectifyEligible,
               eInvoiceType: eInvoiceType,
+              peppolSender: peppolSender,
               sendEInvoicePending: sendEInvoicePending,
               cardPayment: cardPayment,
             );
@@ -520,6 +522,7 @@ void main() {
         tester,
         _invoice(status: InvoiceStatus.sent),
         eInvoiceType: 'PEPPOL',
+        peppolSender: true,
       );
 
       expect(present(items, InvoiceAction.sendEInvoice), isTrue);
@@ -533,6 +536,7 @@ void main() {
         tester,
         _invoice(status: InvoiceStatus.sent),
         eInvoiceType: 'PEPPOL',
+        peppolSender: true,
         sendEInvoicePending: true,
       );
 
@@ -548,6 +552,35 @@ void main() {
             'validate is a read-only pre-flight — it is not gated on a '
             'pending send, so it must survive the suppression',
       );
+    });
+
+    testWidgets('absent for EN16931, the type every company starts with', (
+      tester,
+    ) async {
+      // The server validates only PEPPOL and VERIFACTU (anything else
+      // "passes") and has nowhere to send any other type.
+      final items = await resolveItems(
+        tester,
+        _invoice(status: InvoiceStatus.sent),
+        eInvoiceType: 'EN16931',
+        peppolSender: true,
+      );
+
+      expect(present(items, InvoiceAction.sendEInvoice), isFalse);
+      expect(present(items, InvoiceAction.validateEInvoice), isFalse);
+    });
+
+    testWidgets('PEPPOL offers send only once registered as a sender', (
+      tester,
+    ) async {
+      final items = await resolveItems(
+        tester,
+        _invoice(status: InvoiceStatus.sent),
+        eInvoiceType: 'PEPPOL',
+      );
+
+      expect(present(items, InvoiceAction.sendEInvoice), isFalse);
+      expect(present(items, InvoiceAction.validateEInvoice), isTrue);
     });
 
     testWidgets('send is status-gated to sent; validate is not', (

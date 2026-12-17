@@ -43,6 +43,7 @@ void main() {
     Credit credit, {
     bool isAdmin = true,
     String permissions = '',
+    String? eInvoiceType,
   }) async {
     final fixture = await buildFixture(
       companies: [
@@ -63,7 +64,12 @@ void main() {
         fixture.services,
         Builder(
           builder: (context) {
-            items = CreditActions.itemsFor(context, credit, (_) {});
+            items = CreditActions.itemsFor(
+              context,
+              credit,
+              (_) {},
+              eInvoiceType: eInvoiceType,
+            );
             return const SizedBox.shrink();
           },
         ),
@@ -79,6 +85,31 @@ void main() {
 
   bool present(List<EntityActionItem<CreditAction>> items, CreditAction kind) =>
       flattenActionItems(items).any((i) => i.kind == kind);
+
+  group('validate e-invoice — only a type the server validates', () {
+    for (final entry in {
+      'PEPPOL': true,
+      'VERIFACTU': true,
+      // The server's default `e_invoice_type`; validateEntity answers
+      // "passes" for it without checking anything.
+      'EN16931': false,
+      'XInvoice_3_0': false,
+      '': false,
+    }.entries) {
+      testWidgets(
+        '${entry.key.isEmpty ? 'none' : entry.key} → ${entry.value}',
+        (tester) async {
+          final items = await resolveItems(
+            tester,
+            _credit(),
+            eInvoiceType: entry.key,
+          );
+
+          expect(present(items, CreditAction.validateEInvoice), entry.value);
+        },
+      );
+    }
+  });
 
   group('mark paid — negative credits only, and only while open', () {
     testWidgets('hidden on an ordinary positive credit', (tester) async {

@@ -56,7 +56,7 @@ import 'package:admin/ui/features/invoices/widgets/invoice_locked_dialog.dart';
 import 'package:admin/ui/features/invoices/widgets/rectify_invoice.dart';
 import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart';
 import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart'
-    show kEInvoiceTypePEPPOL;
+    show eInvoiceTypeValidates, kEInvoiceTypePEPPOL, kEInvoiceTypeVERIFACTU;
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
 import 'package:admin/utils/file_names.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
@@ -68,24 +68,31 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// markSent / markPaid / autoBill / cancel (all enqueue outbox rows).
 /// M3 adds clone-to-quote/credit/recurring/po + runTemplate.
 
-/// Whether the per-invoice e-invoice send / validate actions apply: the
-/// company has an e-invoice channel configured (`eInvoiceType` non-empty —
-/// PEPPOL or VERIFACTU) and the invoice is exactly **Sent** (not draft,
-/// and not partial/paid which were already transmitted, nor cancelled /
-/// reversed / deleted). Mirrors React gating + avoids re-transmitting an
-/// already-billed invoice. Pure + unit-tested.
-bool canSendEInvoice(Invoice invoice, String? eInvoiceType) =>
-    (eInvoiceType ?? '').isNotEmpty &&
+/// Whether the per-invoice e-invoice send applies: the company transmits
+/// e-invoices — VERIFACTU, or PEPPOL once registered as a sender
+/// ([peppolSender], `companyIsPeppolSender`) — and the invoice is exactly
+/// **Sent** (not draft, and not partial/paid which were already transmitted,
+/// nor cancelled / reversed / deleted). Any other `e_invoice_type` (the
+/// server's default is EN16931) has nothing to send to, and the server
+/// refuses the send without a legal entity. Pure + unit-tested.
+bool canSendEInvoice(
+  Invoice invoice,
+  String? eInvoiceType, {
+  bool peppolSender = false,
+}) =>
+    (eInvoiceType == kEInvoiceTypeVERIFACTU ||
+        (eInvoiceType == kEInvoiceTypePEPPOL && peppolSender)) &&
     invoice.statusId == InvoiceStatus.sent &&
     !invoice.isDeleted;
 
 /// Whether the read-only **Validate** e-invoice pre-flight applies. Unlike
 /// [canSendEInvoice] this is *not* Sent-only: validation is most useful on a
 /// **draft** (check the document is compliant before sending) and is a safe
-/// read-only call at any status. Only requires an e-invoice channel
-/// configured and a non-deleted invoice. Pure + unit-tested.
+/// read-only call at any status. Requires a type the server validates
+/// (PEPPOL or VERIFACTU — any other always "passes") and a non-deleted
+/// invoice. Pure + unit-tested.
 bool canValidateEInvoice(Invoice invoice, String? eInvoiceType) =>
-    (eInvoiceType ?? '').isNotEmpty && !invoice.isDeleted;
+    eInvoiceTypeValidates(eInvoiceType) && !invoice.isDeleted;
 
 enum InvoiceAction {
   edit,
@@ -222,6 +229,7 @@ class InvoiceActions {
     void Function(InvoiceAction) onTap, {
     bool rectifyEligible = false,
     String? eInvoiceType,
+    bool peppolSender = false,
     bool sendEInvoicePending = false,
     TerminalAvailability cardPayment = TerminalAvailability.hidden,
   }) {
@@ -230,7 +238,11 @@ class InvoiceActions {
     // Validate is a read-only compliance pre-flight available at any status
     // (most useful on a draft, before sending). React parity:
     // Verifactu.tsx surfaces send + validate.
-    final canEInvoice = canSendEInvoice(invoice, eInvoiceType);
+    final canEInvoice = canSendEInvoice(
+      invoice,
+      eInvoiceType,
+      peppolSender: peppolSender,
+    );
     final canValidate = canValidateEInvoice(invoice, eInvoiceType);
     // Suppress the Send action while a `sendEInvoice` row is already
     // queued/in-flight for this invoice — prevents double-enqueue →

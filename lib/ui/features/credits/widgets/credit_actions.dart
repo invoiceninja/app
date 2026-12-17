@@ -37,6 +37,8 @@ import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.da
 import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
 import 'package:admin/utils/file_names.dart';
+import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart'
+    show eInvoiceTypeValidates;
 
 /// Credit action set. Mirrors `QuoteAction` but drops the conversion
 /// actions (`approve` / `convertToInvoice` / `convertToProject`) — credits
@@ -286,9 +288,9 @@ class CreditActions {
         ),
       // Read-only compliance pre-flight, as on invoices (React #3317): the
       // server validates a credit with the same PEPPOL / Verifactu checker,
-      // reporting its issues under `credit`. Only where the detail screen
-      // resolves the company's e-invoice type.
-      if ((eInvoiceType ?? '').isNotEmpty && !credit.isDeleted)
+      // reporting its issues under `credit`. Only for a type it validates
+      // (PEPPOL or VERIFACTU; any other always "passes").
+      if (eInvoiceTypeValidates(eInvoiceType) && !credit.isDeleted)
         EntityActionItem(
           kind: CreditAction.validateEInvoice,
           icon: Icons.fact_check_outlined,
