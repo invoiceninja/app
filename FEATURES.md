@@ -1180,7 +1180,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | Fill Products | ✅ | ✅ | ✅ | ✅ | |
 | Update Products | ✅ | ✅ | ✅ | ✅ | |
 | Convert Products | ✅ | ✅ | ✅ | ✅ | |
-| Convert To (currency, when Convert Products on) | ✅ | ✅ | ✅ | ✅ | |
+| Convert To (currency, when Convert Products on) | ❌ | ✅ | — | | Removed from v2 (2026-12): the server never reads `convert_rate_to_client` and React has no such choice; v2 always converts a filled product company → client, as React does |
 
 ### Task Settings
 

@@ -927,7 +927,6 @@ settings.payment_terms.edit
 settings.payment_terms.new
 settings.product_settings
 settings.product_settings.convert_products
-settings.product_settings.convert_to
 settings.product_settings.default_quantity
 settings.product_settings.fill_products
 settings.product_settings.notification_threshold

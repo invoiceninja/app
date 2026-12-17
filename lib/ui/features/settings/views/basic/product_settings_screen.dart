@@ -12,7 +12,6 @@ import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/markup_text.dart';
 import 'package:admin/ui/features/settings/view_models/product_settings_view_model.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
-import 'package:admin/ui/features/settings/widgets/plain_radio_field.dart';
 import 'package:admin/ui/features/settings/widgets/settings_company_scoped_host.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/settings/widgets/settings_page_scaffold.dart';
@@ -34,7 +33,6 @@ const kProductSettingsSearchKeys = <String>[
   'fill_products',
   'update_products',
   'convert_products',
-  'convert_to',
 ];
 
 /// Fields drawn only under a parent toggle → that parent's label. A search
@@ -43,18 +41,17 @@ const kProductSettingsSearchKeys = <String>[
 const kProductSettingsRevealAs = <String, String>{
   'stock_notifications': 'track_inventory',
   'notification_threshold': 'track_inventory',
-  'convert_to': 'convert_products',
   'default_quantity': 'show_product_quantity',
 };
 
-/// Settings → Product Settings. Company-only page that writes 12 top-level
+/// Settings → Product Settings. Company-only page that writes 11 top-level
 /// `company.*` fields, grouped into Inventory / Display / Behavior cards to
-/// mirror the legacy admin-portal page. Two UX refinements: the Notification
-/// Threshold and Convert To selector are conditionally revealed under their
-/// parent toggles, and visually nested via a leading indent so the
-/// parent/child relationship reads at a glance.
+/// mirror the legacy admin-portal page. The Notification Threshold and
+/// Default Quantity are conditionally revealed under their parent toggles,
+/// and visually nested via a leading indent so the parent/child relationship
+/// reads at a glance.
 ///
-/// All 12 fields are top-level on the Company API (not `company.settings.*`);
+/// All 11 fields are top-level on the Company API (not `company.settings.*`);
 /// edits flow through `vm.updateCompany((c) => c.copyWith(...))`.
 class ProductSettingsScreen extends StatelessWidget {
   const ProductSettingsScreen({super.key});
@@ -210,6 +207,10 @@ class _ProductSettingsBody extends StatelessWidget {
               onChanged: (v) =>
                   vm.updateCompany((c) => c.copyWith(updateProducts: v)),
             ),
+            // No Convert To (`convert_rate_to_client`) under it, as React has
+            // none: a filled product is always converted from the company's
+            // currency to the client's (`LineItemEditor`), and the server
+            // reads nothing from that field, so the choice changed nothing.
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: Text(context.tr('convert_products')),
@@ -218,20 +219,6 @@ class _ProductSettingsBody extends StatelessWidget {
               onChanged: (v) =>
                   vm.updateCompany((c) => c.copyWith(convertProducts: v)),
             ),
-            if (draft.convertProducts)
-              _NestedChild(
-                child: PlainRadioField<bool>(
-                  label: context.tr('convert_to'),
-                  value: vm.draft?.convertRateToClient ?? false,
-                  options: [
-                    (value: true, label: context.tr('client_currency')),
-                    (value: false, label: context.tr('company_currency')),
-                  ],
-                  onChanged: (v) => vm.updateCompany(
-                    (c) => c.copyWith(convertRateToClient: v),
-                  ),
-                ),
-              ),
           ],
         ),
       ],

@@ -295,31 +295,16 @@ void main() {
     await tester.pumpWidget(const SizedBox.shrink());
   });
 
-  testWidgets('toggling Convert Products reveals a radio group (not a '
-      'dropdown) and selecting an option updates the group', (tester) async {
-    await pumpScreen(tester, const Company(id: 'co-A'));
+  // Convert To (`convert_rate_to_client`) changed nothing: a filled product
+  // is always converted company → client, the server never reads the field,
+  // and React has no such choice.
+  testWidgets('Convert Products offers no Convert To choice', (tester) async {
+    await pumpScreen(tester, const Company(id: 'co-A', convertProducts: true));
+
+    expect(find.text('Convert Products'), findsOneWidget);
+    expect(find.text('Convert To'), findsNothing);
+    expect(find.text('Client Currency'), findsNothing);
     expect(find.byType(RadioListTile<bool>), findsNothing);
-
-    await tester.tap(find.widgetWithText(SwitchListTile, 'Convert Products'));
-    await tester.pumpAndSettle();
-
-    // Two radio options, both visible; no dropdown.
-    expect(find.byType(RadioListTile<bool>), findsNWidgets(2));
-    expect(find.text('Client Currency'), findsOneWidget);
-    expect(find.text('Company Currency'), findsOneWidget);
-    expect(find.byType(DropdownButtonFormField<bool>), findsNothing);
-
-    // Default convert_rate_to_client is false → Company Currency selected.
-    RadioGroup<bool> group() =>
-        tester.widget<RadioGroup<bool>>(find.byType(RadioGroup<bool>));
-    expect(group().groupValue, isFalse);
-
-    // Selecting Client Currency flows through the VM and updates the group.
-    await tester.tap(
-      find.widgetWithText(RadioListTile<bool>, 'Client Currency'),
-    );
-    await tester.pumpAndSettle();
-    expect(group().groupValue, isTrue);
 
     await tester.pumpWidget(const SizedBox.shrink());
   });
@@ -327,7 +312,7 @@ void main() {
   testWidgets('mobile width (~390px): no overflow with every field visible', (
     tester,
   ) async {
-    // Both conditional children visible so the full field set is laid out.
+    // The conditional child visible so the full field set is laid out.
     await pumpScreen(
       tester,
       const Company(
@@ -344,7 +329,6 @@ void main() {
       find.widgetWithText(TextField, 'Notification Threshold'),
       findsOneWidget,
     );
-    expect(find.byType(RadioListTile<bool>), findsNWidgets(2));
 
     // No RenderFlex overflow (or any other layout exception) at narrow width.
     expect(tester.takeException(), isNull);
