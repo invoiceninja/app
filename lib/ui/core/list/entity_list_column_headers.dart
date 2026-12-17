@@ -11,6 +11,7 @@ import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/core/list/list_column_widths.dart';
 import 'package:admin/ui/core/list/list_density_scope.dart';
 import 'package:admin/ui/core/widgets/selection_checkbox.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// Uppercase eyebrow column labels above the table rows at wide widths.
 /// Iterates the VM's current `columns` so header widths and labels stay in
@@ -61,7 +62,14 @@ class EntityListColumnHeaders<T> extends StatelessWidget {
           // Each cell carries the gap after it, which is where its resize
           // handle sits — the same total width as cell + gap in the rows.
           for (final col in vm.columns)
-            _HeaderCell<T>(column: col, labelStyle: labelStyle, vm: vm),
+            _HeaderCell<T>(
+              // A stable key the user guide's screenshots ring
+              // (`GuideKeys.column`).
+              key: ValueKey(GuideKeys.column(col.id)),
+              column: col,
+              labelStyle: labelStyle,
+              vm: vm,
+            ),
           // Pill column: reserved, unlabeled.
           const SizedBox(width: kColWPillSlot),
         ],
@@ -72,6 +80,7 @@ class EntityListColumnHeaders<T> extends StatelessWidget {
 
 class _HeaderCell<T> extends StatelessWidget {
   const _HeaderCell({
+    super.key,
     required this.column,
     required this.labelStyle,
     required this.vm,

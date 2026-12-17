@@ -32,7 +32,34 @@ abstract final class GuideKeys {
   /// The search field of the command palette (Search).
   static const searchField = 'guide.search_field';
 
-  /// Every key above.
+  /// The Save button of a record's editor (`EntityEditScaffold`).
+  static const save = 'entity_edit_save';
+
+  /// The Save button of a settings page (`SettingsPageScaffold`).
+  static const settingsSave = 'settings_save';
+
+  /// The offline strip across the top of the shell.
+  static const offlineStrip = 'guide.offline_strip';
+
+  /// The dashboard's Needs your attention panel.
+  static const needsAttention = 'guide.dashboard.needs_attention';
+
+  /// A client record's standing card: balance, the past-due line, the usual
+  /// payment time.
+  static const clientStanding = 'guide.client.standing';
+
+  /// A list's search and filter field.
+  static const listSearch = 'guide.list_search';
+
+  /// A list's status tabs (All, Draft, Sent, … ; Low stock, Out of stock).
+  static const statusTabs = 'guide.status_tabs';
+
+  /// The header of a list's column [id] (`ColumnDefinition.id`, as in
+  /// `lib/domain/columns/`): `guide.column.balance`.
+  static String column(String id) => '$columnPrefix$id';
+  static const columnPrefix = 'guide.column.';
+
+  /// Every key above but [column]'s.
   static const all = [
     helpButton,
     timerBar,
@@ -42,5 +69,12 @@ abstract final class GuideKeys {
     bulkActions,
     companyMenu,
     searchField,
+    save,
+    settingsSave,
+    offlineStrip,
+    needsAttention,
+    clientStanding,
+    listSearch,
+    statusTabs,
   ];
 }

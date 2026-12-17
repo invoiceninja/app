@@ -211,6 +211,12 @@ binds the router and `Services`, and off the web registers one VM-service extens
   any other keyed control tapped once; Search (the command palette) with text typed into its
   field, so its `onChanged` lists results and nothing is chosen; a list's rows ticked through its
   view model's own `toggleSelected`, replacing the selection.
+- **`rectOf {key}`** answers a keyed control's box in logical pixels, which are CSS pixels on the
+  web and points on a phone, at any device pixel ratio: `{x, y, width, height}`. The guide rings
+  what it cannot find by its text — menus, figures, columns, repeated labels — through these
+  keys: the record and bulk action menus, the company switcher, Search, Save, the offline strip,
+  Needs your attention, a client's standing card, a list's search field and status tabs, and
+  each list column's header (`GuideKeys.column(id)`, `guide.column.<ColumnDefinition.id>`).
 - **`go`, `setScheme`, `settle`, `countText`, `rectOf`, `stayOffline`, `discardOutbox`**: a route;
   a palette, applied through `ThemeController.adoptSynced` with no stamp so the appearance sync
   uploads nothing; frames settled; text counted; a `GuideKeys` control's box in logical (CSS)

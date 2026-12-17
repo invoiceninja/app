@@ -863,7 +863,9 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                 WindowCaptionStrip(
                                   controller: services.screenshotWindow,
                                 ),
-                              const OfflineBanner(),
+                              const OfflineBanner(
+                                key: ValueKey(GuideKeys.offlineStrip),
+                              ),
                               const CertificateBanner(),
                               const CloudflareBanner(),
                               const SessionExpiryBanner(),
@@ -1182,7 +1184,9 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                           WindowCaptionStrip(
                             controller: services.screenshotWindow,
                           ),
-                          const OfflineBanner(),
+                          const OfflineBanner(
+                            key: ValueKey(GuideKeys.offlineStrip),
+                          ),
                           const CertificateBanner(),
                           const CloudflareBanner(),
                           const SessionExpiryBanner(),

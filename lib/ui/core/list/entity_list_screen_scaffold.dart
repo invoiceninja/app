@@ -78,6 +78,7 @@ import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/app/docs_links.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 // ─── Callbacks ───────────────────────────────────────────────────────────
 
@@ -2104,6 +2105,8 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         return Opacity(
           opacity: selecting ? 0.4 : 1,
           child: EntityListStatusTabs(
+            // A stable key the user guide's screenshots ring (`GuideKeys`).
+            key: const ValueKey(GuideKeys.statusTabs),
             // A wide list's totals line, in the room after the tabs — dropped,
             // never squeezed, when the tabs need the row. 24 at the end, as
             // the first tab is at the start.

@@ -11,6 +11,7 @@ import 'package:admin/ui/features/dashboard/widgets/needs_attention_band.dart';
 import 'package:admin/ui/features/dashboard/widgets/section_listenable.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/on_stage_stream_builder.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// The needs-attention band's place in a dashboard body (the head of the phone
 /// body, under the chart on the wide one) — the band
@@ -80,6 +81,7 @@ class DashboardAttentionSlot extends StatelessWidget {
                 vm: vm,
                 kind: DashboardKind.pastDue,
                 child: NeedsAttentionBand(
+                  key: const ValueKey(GuideKeys.needsAttention),
                   // Hidden by preference but held open by the alert: show the
                   // alert over the quiet line, not rows the user switched off.
                   attention: show

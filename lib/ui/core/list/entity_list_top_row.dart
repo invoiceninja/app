@@ -135,7 +135,13 @@ class EntityListTopRow<T> extends StatelessWidget {
         // between the New button and the Columns button; `Expanded` still
         // keeps the Columns button glued to the row's trailing edge
         // (24 px from the screen, flush with the table panel below).
-        Expanded(child: searchField),
+        Expanded(
+          child: KeyedSubtree(
+            // A stable key the user guide's screenshots ring (`GuideKeys`).
+            key: const ValueKey(GuideKeys.listSearch),
+            child: searchField,
+          ),
+        ),
         const SizedBox(width: 12),
         if (selectMode != _SelectMode.hidden) ...[
           HeaderRowSlot(child: _selectButton(context, tokens, selectMode)),
