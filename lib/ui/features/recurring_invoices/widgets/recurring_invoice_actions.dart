@@ -162,6 +162,13 @@ class RecurringInvoiceActions {
     // invoice (invoiceninja/invoiceninja#13368), only the invoices it generates.
     final canSendNow = canEdit && ri.isDraft;
     final canStart = canEdit && (ri.isDraft || ri.isPaused);
+    // Restarting a paused series whose next send date has passed sends a
+    // catch-up invoice on every hourly run until the date is in the future
+    // (`RecurringService::start` leaves the date alone). React warns beside
+    // the Paused status; here the warning is the Start prompt itself.
+    final nextSend = ri.nextSendDate;
+    final restartsInThePast =
+        ri.isPaused && nextSend != null && nextSend.compareTo(Date.today()) < 0;
     final canStop = canEdit && ri.isActive;
 
     return [
@@ -212,7 +219,9 @@ class RecurringInvoiceActions {
         kind: RecurringInvoiceAction.start,
         confirm: true,
         confirmSubject: _confirmSubject(ri),
-        confirmMessageKey: 'confirm_recurring_email_invoice_not_sent',
+        confirmMessageKey: restartsInThePast
+            ? 'paused_recurring_invoice_helper'
+            : 'confirm_recurring_email_invoice_not_sent',
         icon: Icons.play_arrow_outlined,
         label: context.tr('start'),
         enabled: canStart,
