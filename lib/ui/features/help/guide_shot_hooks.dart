@@ -8,14 +8,17 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/router.dart';
 import 'package:admin/app/guide_shot_flags.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/domain/appearance_sync.dart';
 import 'package:admin/domain/help/help_dialogs.dart';
 import 'package:admin/domain/release_notes.dart';
 import 'package:admin/domain/welcome.dart';
 import 'package:admin/ui/core/guide_keys.dart';
+import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/features/clients/widgets/detail/add_comment_dialog.dart';
 import 'package:admin/ui/features/comments_inbox/comments_inbox_sheet.dart';
@@ -29,6 +32,7 @@ import 'package:admin/ui/features/shell/widgets/command_palette.dart';
 import 'package:admin/ui/features/shell/widgets/health_check_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/keyboard_shortcuts_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/show_company_picker.dart';
+import 'package:admin/ui/features/shell/widgets/switch_company_guarded.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/ui/features/welcome/welcome_dialog.dart';
 import 'package:admin/ui/features/whats_new/whats_new_dialog.dart';
@@ -110,10 +114,20 @@ abstract final class GuideShotHooks {
       final r = rectOf(p['key'] ?? '');
       return r == null ? null : GuideShotTree.rectJson(r);
     },
-    'stayOffline': (p) async {
-      GuideShotFlags.stayOffline.value = p['on'] == 'true';
-      return GuideShotFlags.stayOffline.value;
-    },
+    'stayOffline': (p) async => setOffline(p['on'] == 'true'),
+    'setOffline': (p) async => setOffline((p['on'] ?? 'true') == 'true'),
+    'fillForm': (p) => fillForm(
+      route: p['route'],
+      fields: p['fields'] == null
+          ? const {}
+          : {
+              for (final e
+                  in (jsonDecode(p['fields']!) as Map<String, Object?>).entries)
+                e.key: '${e.value}',
+            },
+    ),
+    'switchCompany': (p) => switchCompany(p['id'] ?? p['name'] ?? ''),
+    'confirmPassword': (p) => confirmPassword(p['password'] ?? ''),
     'discardOutbox': (p) async {
       final services = _services;
       return services == null ? 0 : discardOutbox(services);
@@ -603,6 +617,174 @@ abstract final class GuideShotHooks {
       k = k.substring(0, k.length - 1);
     }
     return k;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Forms, the company, offline, the password prompt
+  // ---------------------------------------------------------------------------
+
+  /// Fills an editor without saving it: opens [route] when given (a `/new` or
+  /// `/edit` screen), waits for its fields, and types each of [fields]' values
+  /// into the text field it names — by the field's label (`Amount`), its
+  /// placeholder, or a key on or above it — as the keyboard would, so the
+  /// form's own `onChanged` runs and its Save lights up. Nothing is submitted
+  /// and Save is never pressed; the draft lives on this device only, as any
+  /// unsaved edit does. Answers `{ok, filled, missing}`.
+  static Future<Map<String, Object?>> fillForm({
+    String? route,
+    Map<String, String> fields = const {},
+  }) async {
+    if (!enabled) return {'ok': false};
+    if (route != null && route.isNotEmpty) _go(route);
+    // Up to about 10 s for the editor and its data to arrive.
+    var named = <String, Element>{};
+    for (var i = 0; i < 100; i++) {
+      await GuideShotDialogs.frames();
+      named = _textFields();
+      if (fields.keys.every((f) => named.containsKey(_fold(f)))) break;
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    final filled = <String>[];
+    final missing = <String>[];
+    for (final entry in fields.entries) {
+      final field = named[_fold(entry.key)];
+      if (field != null && GuideShotDialogs.type(field, entry.value)) {
+        filled.add(entry.key);
+      } else {
+        missing.add(entry.key);
+      }
+    }
+    await GuideShotDialogs.frames();
+    return {'ok': missing.isEmpty, 'filled': filled, 'missing': missing};
+  }
+
+  static String _fold(String s) => s.replaceAll('*', '').trim().toLowerCase();
+
+  /// The laid-out text fields on screen, by every name each goes by: its
+  /// label, its placeholder, and the keys on or just above it.
+  static Map<String, Element> _textFields() {
+    final out = <String, Element>{};
+    for (final e in GuideShotTree.elements()) {
+      if (e.widget is! EditableText || GuideShotTree.rectOf(e) == null) {
+        continue;
+      }
+      var depth = 0;
+      var decorated = false;
+      var labelled = false;
+      e.visitAncestorElements((a) {
+        final w = a.widget;
+        final key = w.key;
+        if (key is ValueKey<String>) out.putIfAbsent(_fold(key.value), () => e);
+        if (!decorated && w is InputDecorator) {
+          decorated = true;
+          for (final name in [w.decoration.labelText, w.decoration.hintText]) {
+            if (name != null && name.isNotEmpty) {
+              out.putIfAbsent(_fold(name), () => e);
+            }
+          }
+        }
+        if (!labelled && w is LabeledField) {
+          labelled = true;
+          final label = w.label;
+          if (label != null && label.isNotEmpty) {
+            out.putIfAbsent(_fold(label), () => e);
+          }
+        }
+        return ++depth < 24;
+      });
+    }
+    return out;
+  }
+
+  /// Switches to the company [idOrName] (its id, or its name as the switcher
+  /// shows it) the way the switcher does — the unsaved-changes and outbox
+  /// guards included — and opens the same screen there. Answers `{ok,
+  /// companyId}`.
+  static Future<Map<String, Object?>> switchCompany(String idOrName) async {
+    if (!enabled) return {'ok': false};
+    final services = _services;
+    final router = _router;
+    final context = _contextOf();
+    if (services == null || router == null || context == null) {
+      return {'ok': false, 'why': 'app not booted'};
+    }
+    final session = services.auth.session.value;
+    final want = idOrName.trim().toLowerCase();
+    final company = session?.companies
+        .where(
+          (c) =>
+              c.id == idOrName ||
+              c.name.toLowerCase() == want ||
+              c.displayName.toLowerCase() == want,
+        )
+        .firstOrNull;
+    if (company == null) return {'ok': false, 'why': 'no company $idOrName'};
+    if (company.id == session?.currentCompanyId) {
+      return {'ok': true, 'companyId': company.id};
+    }
+    final location = router.routerDelegate.currentConfiguration.uri.toString();
+    final outcome = await switchCompanyGuarded(
+      context,
+      company.id,
+      companyName: company.displayName,
+    );
+    if (outcome != SwitchCompanyResult.ok) {
+      return {'ok': false, 'why': '$outcome'};
+    }
+    router.go(
+      companySafeLocation(location, services.entityRegistry.uiRoutePaths),
+    );
+    await GuideShotDialogs.frames();
+    return {'ok': true, 'companyId': company.id};
+  }
+
+  static bool _drainsHeld = false;
+
+  /// Holds the app offline ([offline] true) or lets it back online. Offline,
+  /// it reports no connection (the offline strip shows, a change waits in the
+  /// Outbox as unsent) and the sync engine starts no pass, so nothing queued
+  /// reaches the server; back online, both are lifted and what is still
+  /// queued drains as after any reconnect — [discardOutbox] it first to keep
+  /// it off the server. Answers whether it is now offline.
+  static bool setOffline(bool offline) {
+    if (!enabled) return false;
+    final sync = _services?.sync;
+    if (offline && !_drainsHeld && sync != null) {
+      sync.holdDrains();
+      _drainsHeld = true;
+    } else if (!offline && _drainsHeld) {
+      sync?.releaseDrains();
+      _drainsHeld = false;
+    }
+    GuideShotFlags.stayOffline.value = offline;
+    return offline;
+  }
+
+  /// Answers the password prompt on screen (a user's page asks for it again)
+  /// with [password], as typing it and pressing Enter does: the app keeps it
+  /// for its usual few minutes and the page goes on loading. Only a prompt
+  /// already showing is answered — nothing is stored for a later one.
+  static Future<Map<String, Object?>> confirmPassword(String password) async {
+    if (!enabled) return {'ok': false};
+    final field = GuideShotTree.keyed(GuideKeys.confirmPassword);
+    if (field == null) return {'ok': false, 'why': 'no password prompt'};
+    if (!GuideShotDialogs.type(field, password)) {
+      return {'ok': false, 'why': 'the prompt has no field'};
+    }
+    await GuideShotDialogs.frames();
+    for (final e in GuideShotTree.below(field)) {
+      if (e is StatefulElement && e.state is EditableTextState) {
+        (e.state as EditableTextState).performAction(TextInputAction.done);
+        break;
+      }
+    }
+    // Answered, the prompt closes (after its exit transition).
+    var open = true;
+    for (var i = 0; i < 30 && open; i++) {
+      await GuideShotDialogs.frames();
+      open = GuideShotTree.keyed(GuideKeys.confirmPassword) != null;
+    }
+    return {'ok': !open};
   }
 
   // ---------------------------------------------------------------------------

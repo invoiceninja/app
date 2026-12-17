@@ -14,6 +14,7 @@ import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/notify.dart' show formatNotifyError;
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// Modal that captures the user's password for destructive server endpoints
 /// (`delete`, `purge`, …). Writes to [PasswordCache] on Confirm; the sync
@@ -313,6 +314,9 @@ class _PasswordField extends StatelessWidget {
     return LabeledField(
       label: context.tr('password'),
       child: TextField(
+        // A stable key the user guide's screenshot tool answers the prompt
+        // through (`GuideKeys`).
+        key: const ValueKey(GuideKeys.confirmPassword),
         controller: controller,
         obscureText: obscure,
         keyboardType: TextInputType.visiblePassword,

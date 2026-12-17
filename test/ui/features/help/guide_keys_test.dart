@@ -42,6 +42,7 @@ void main() {
       GuideKeys.clientStanding: 'clientStanding',
       GuideKeys.listSearch: 'listSearch',
       GuideKeys.statusTabs: 'statusTabs',
+      GuideKeys.confirmPassword: 'confirmPassword',
     };
     for (final key in GuideKeys.all) {
       final name = names[key];

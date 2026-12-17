@@ -268,6 +268,10 @@ void main() {
         'signIn',
         'findText',
         'scrollTo',
+        'fillForm',
+        'switchCompany',
+        'setOffline',
+        'confirmPassword',
       ]) {
         final at = src.indexOf(RegExp('static [^\n]*\\b$name\\('));
         expect(at, greaterThan(0), reason: name);

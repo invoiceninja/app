@@ -226,6 +226,17 @@ binds the router and `Services`, and off the web registers one VM-service extens
   `findText {text}` (the on-screen boxes of a text, as the web bridge finds them) and
   `scrollTo {key | text}` (a control under the first screenful brought into view, answering
   its box).
+- **`fillForm {route?, fields}`** types each value into the text field its label, placeholder or
+  key names, through the field's own editing path, so the form reacts as to typing; it never
+  presses Save or submits, and the draft stays on this device, as any unsaved edit does.
+- **`switchCompany {id | name}`** goes through `switchCompanyGuarded`, as the switcher does, and
+  reopens the screen in the other company.
+- **`setOffline {on}`** holds the app offline (`GuideShotConnectivity`) **and** holds the sync
+  engine's drains (`SyncRepository.holdDrains`), so a change made meanwhile waits in the Outbox
+  and never leaves the device; `discardOutbox` drops it before going back online.
+- **`confirmPassword {password}`** answers only a password prompt already on screen, by typing
+  into its keyed field and pressing Enter; the app keeps it for its usual five minutes and
+  nothing is stored for a later prompt.
 - **`go`, `setScheme`, `settle`, `countText`, `rectOf`, `stayOffline`, `discardOutbox`**: a route;
   a palette, applied through `ThemeController.adoptSynced` with no stamp so the appearance sync
   uploads nothing; frames settled; text counted; a `GuideKeys` control's box in logical (CSS)

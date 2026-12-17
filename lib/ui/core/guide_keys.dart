@@ -59,6 +59,9 @@ abstract final class GuideKeys {
   static String column(String id) => '$columnPrefix$id';
   static const columnPrefix = 'guide.column.';
 
+  /// The password field of the "confirm your password" prompt.
+  static const confirmPassword = 'guide.confirm_password';
+
   /// Every key above but [column]'s.
   static const all = [
     helpButton,
@@ -76,5 +79,6 @@ abstract final class GuideKeys {
     clientStanding,
     listSearch,
     statusTabs,
+    confirmPassword,
   ];
 }
