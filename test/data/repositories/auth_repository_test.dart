@@ -173,7 +173,7 @@ LoginResponseApi _envelope({
   bool reportErrors = false,
   int docuninjaNumUsers = 0,
   bool? nordigenEnabled,
-  bool enableBankingEnabled = false,
+  bool? enableBankingEnabled,
   String currentVersion = '',
   String latestVersion = '',
   bool isDocker = false,
@@ -994,30 +994,35 @@ void main() {
       expect(restoreRepo.session.value!.enableBankingEnabled, isTrue);
     });
 
-    test('a server that sends no provider flags leaves nordigen_enabled '
-        'unknown, not false, across a restore', () async {
-      // A server older than v5.8.10 omits `nordigen_enabled`; reading that as
-      // false would take Connect away where it works.
-      authService.queueLogin(_envelope());
-      await repo.login(
-        baseUrl: 'https://test',
-        isHosted: false,
-        email: 'a@b',
-        password: 'pw',
-      );
-      expect(repo.session.value!.nordigenEnabled, isNull);
-      expect(repo.session.value!.enableBankingEnabled, isFalse);
+    test(
+      'a server that sends no provider flags leaves nordigen_enabled '
+      'and enablebanking_enabled unknown, not false, across a restore',
+      () async {
+        // A server older than v5.8.10 omits `nordigen_enabled`; reading that as
+        // false would take Connect away where it works. One without Enable
+        // Banking omits `enablebanking_enabled`, and its key is then nothing to
+        // ask a self-hoster for.
+        authService.queueLogin(_envelope());
+        await repo.login(
+          baseUrl: 'https://test',
+          isHosted: false,
+          email: 'a@b',
+          password: 'pw',
+        );
+        expect(repo.session.value!.nordigenEnabled, isNull);
+        expect(repo.session.value!.enableBankingEnabled, isNull);
 
-      final restoreRepo = AuthRepository(
-        db: db,
-        authService: _FakeAuthService(),
-        tokenStorage: storage,
-        passwordCache: passwordCache,
-      );
-      await restoreRepo.restore();
-      expect(restoreRepo.session.value!.nordigenEnabled, isNull);
-      expect(restoreRepo.session.value!.enableBankingEnabled, isFalse);
-    });
+        final restoreRepo = AuthRepository(
+          db: db,
+          authService: _FakeAuthService(),
+          tokenStorage: storage,
+          passwordCache: passwordCache,
+        );
+        await restoreRepo.restore();
+        expect(restoreRepo.session.value!.nordigenEnabled, isNull);
+        expect(restoreRepo.session.value!.enableBankingEnabled, isNull);
+      },
+    );
 
     test('persists company.enable_modules from the login envelope', () async {
       authService.queueLogin(

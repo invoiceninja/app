@@ -12,7 +12,7 @@ void main() {
   group('hosted', () {
     test('Yodlee and GoCardless, whatever the flags say (React parity)', () {
       for (final n in [null, true, false]) {
-        for (final e in [true, false]) {
+        for (final e in [true, false, null]) {
           expect(
             availableBankFeedProviders(
               isHosted: true,
@@ -28,7 +28,7 @@ void main() {
   });
 
   group('self-hosted', () {
-    List<BankFeedProvider> selfHosted(bool? n, bool e) =>
+    List<BankFeedProvider> selfHosted(bool? n, bool? e) =>
         availableBankFeedProviders(
           isHosted: false,
           nordigenEnabled: n,

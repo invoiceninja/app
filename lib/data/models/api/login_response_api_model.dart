@@ -727,9 +727,11 @@ abstract class AccountEnvelopeApi with _$AccountEnvelopeApi {
     // false would take Connect away where it works today
     // (docs/bank-feed-providers.md).
     @JsonKey(name: 'nordigen_enabled') bool? nordigenEnabled,
-    @JsonKey(name: 'enablebanking_enabled')
-    @Default(false)
-    bool enableBankingEnabled,
+    // Nullable for the same reason: only a server with Enable Banking
+    // (invoiceninja/invoiceninja#11988) sends the key, so null says the
+    // server has never heard of it — its credentials are nothing to ask a
+    // self-hoster for.
+    @JsonKey(name: 'enablebanking_enabled') bool? enableBankingEnabled,
     // Self-hosted: the server opens Invoice Ninja Web (React) at its root
     // instead of this app (`BaseController::flutterRoute`). Set from
     // Account Management (docs/web-deploy.md).

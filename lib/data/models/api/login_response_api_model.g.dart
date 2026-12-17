@@ -481,7 +481,7 @@ _AccountEnvelopeApi _$AccountEnvelopeApiFromJson(Map<String, dynamic> json) =>
       disableAutoUpdate: json['disable_auto_update'] as bool? ?? false,
       docuninjaNumUsers: (json['docuninja_num_users'] as num?)?.toInt() ?? 0,
       nordigenEnabled: json['nordigen_enabled'] as bool?,
-      enableBankingEnabled: json['enablebanking_enabled'] as bool? ?? false,
+      enableBankingEnabled: json['enablebanking_enabled'] as bool?,
       setReactAsDefaultAp: json['set_react_as_default_ap'] as bool? ?? false,
     );
 

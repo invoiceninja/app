@@ -88,7 +88,7 @@ class _Flow {
   Future<void> pump({
     required bool isHosted,
     bool? nordigenEnabled,
-    bool enableBankingEnabled = false,
+    bool? enableBankingEnabled,
     PendingBrowserTab? tab,
     BankFeedProvider? provider,
   }) async {
@@ -239,7 +239,12 @@ void main() {
     tester,
   ) async {
     final flow = _Flow(tester);
-    await flow.pump(isHosted: false, nordigenEnabled: false, tab: _FakeTab());
+    await flow.pump(
+      isHosted: false,
+      nordigenEnabled: false,
+      enableBankingEnabled: false,
+      tab: _FakeTab(),
+    );
     await tester.tap(find.text('Connect'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 300));
@@ -315,6 +320,24 @@ void main() {
       isNot(contains('Bank accounts connected successfully')),
     );
     expect(BankConnectReturnWatch.current, isNotNull);
+  });
+
+  // `enablebanking_enabled` absent: the server has no Enable Banking
+  // (5.14.1 and v5-develop have none), so no key can make it work and the
+  // dialog asks only for GoCardless's.
+  testWidgets('a server without Enable Banking is not asked for its key', (
+    tester,
+  ) async {
+    final flow = _Flow(tester);
+    await flow.pump(isHosted: false, nordigenEnabled: false, tab: _FakeTab());
+    await tester.tap(find.text('Connect'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+
+    expect(find.text('No bank account provider is configured'), findsOneWidget);
+    expect(find.textContaining('GoCardless/Nordigen API key'), findsOneWidget);
+    expect(find.textContaining('EnableBanking'), findsNothing);
+    expect(flow.tokenBodies, isEmpty);
   });
 
   testWidgets('a reconnect through a provider the server no longer has '

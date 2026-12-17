@@ -12,20 +12,21 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 ///   GoCardless unless `nordigen_enabled` is false — null is a server too old
 ///   to say (pre-v5.8.10), which offers it as before rather than taking
 ///   Connect away — and Enable Banking only when `enablebanking_enabled` is
-///   true, which no server without invoiceninja/invoiceninja#11988 sends.
+///   true, which no server without invoiceninja/invoiceninja#11988 sends
+///   (null: the server has no Enable Banking).
 ///
 /// Plan gating is not decided here but by [canConnectBankFeeds].
 List<BankFeedProvider> availableBankFeedProviders({
   required bool isHosted,
   required bool? nordigenEnabled,
-  required bool enableBankingEnabled,
+  required bool? enableBankingEnabled,
 }) {
   if (isHosted) {
     return const [BankFeedProvider.yodlee, BankFeedProvider.nordigen];
   }
   return [
     if (nordigenEnabled != false) BankFeedProvider.nordigen,
-    if (enableBankingEnabled) BankFeedProvider.enableBanking,
+    if (enableBankingEnabled == true) BankFeedProvider.enableBanking,
   ];
 }
 

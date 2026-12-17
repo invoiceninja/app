@@ -3019,7 +3019,9 @@ class AuthRepository {
       nordigenEnabled: decoded['nordigen_enabled'] is bool
           ? decoded['nordigen_enabled'] as bool
           : null,
-      enableBankingEnabled: decoded['enablebanking_enabled'] == true,
+      enableBankingEnabled: decoded['enablebanking_enabled'] is bool
+          ? decoded['enablebanking_enabled'] as bool
+          : null,
       key: asStr(decoded['key']),
       currentVersion: asStr(decoded['current_version']),
       latestVersion: asStr(decoded['latest_version']),

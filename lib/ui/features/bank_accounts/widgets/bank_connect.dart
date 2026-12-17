@@ -261,24 +261,32 @@ Future<BankFeedProvider?> _pickProvider(
 
 /// "No bank account provider is configured", with what the server needs.
 /// Self-hosted only (hosted always has providers), and a self-hosted user is
-/// usually the admin who can add the credentials.
-Future<void> showBankProviderNotConfiguredDialog(BuildContext context) =>
-    showDialog<void>(
-      context: context,
-      anchorPoint: foldAnchorPoint(context),
-      builder: (d) => AlertDialog(
-        title: Text(d.tr('bank_provider_not_configured')),
-        content: Text(
-          '${d.tr('nordigen_help')}\n\n${d.tr('enablebanking_help')}',
-        ),
-        actions: [
-          PrimaryDialogAction(
-            label: d.tr('ok'),
-            onPressed: () => Navigator.of(d).pop(),
-          ),
-        ],
+/// usually the admin who can add the credentials. The Enable Banking key is
+/// asked for only where the server knows Enable Banking
+/// (`enablebanking_enabled` sent at all): on any other server no key can make
+/// it work, and a self-hoster went looking for one.
+Future<void> showBankProviderNotConfiguredDialog(BuildContext context) {
+  final serverHasEnableBanking =
+      context.read<Services>().auth.session.value?.enableBankingEnabled != null;
+  return showDialog<void>(
+    context: context,
+    anchorPoint: foldAnchorPoint(context),
+    builder: (d) => AlertDialog(
+      title: Text(d.tr('bank_provider_not_configured')),
+      content: Text(
+        serverHasEnableBanking
+            ? '${d.tr('nordigen_help')}\n\n${d.tr('enablebanking_help')}'
+            : d.tr('nordigen_help'),
       ),
-    );
+      actions: [
+        PrimaryDialogAction(
+          label: d.tr('ok'),
+          onPressed: () => Navigator.of(d).pop(),
+        ),
+      ],
+    ),
+  );
+}
 
 /// The provider choice: one option per provider in table order, each its
 /// name with the regions it covers beneath — what a user actually chooses

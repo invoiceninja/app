@@ -83,7 +83,7 @@ class AuthSession {
     this.isPremium = false,
     this.docuninjaNumUsers = 0,
     this.nordigenEnabled,
-    this.enableBankingEnabled = false,
+    this.enableBankingEnabled,
     this.accountKey = '',
     this.userAccountKey = '',
     this.serverCurrentVersion = '',
@@ -235,8 +235,11 @@ class AuthSession {
   final bool? nordigenEnabled;
 
   /// `account.enablebanking_enabled`: the server has Enable Banking
-  /// credentials (invoiceninja/invoiceninja#11988).
-  final bool enableBankingEnabled;
+  /// credentials (invoiceninja/invoiceninja#11988). Null when the server has
+  /// no Enable Banking at all (it doesn't send the key), so a self-hoster is
+  /// not told to add credentials no server version of theirs can use. Set
+  /// only from the account envelope, like [nordigenEnabled].
+  final bool? enableBankingEnabled;
 
   /// `account.key`. Names the per-user realtime channel
   /// (`private-user-{accountKey}-{userId}`). Blank until the account envelope
