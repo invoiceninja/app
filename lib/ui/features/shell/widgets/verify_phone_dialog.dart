@@ -4,6 +4,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/ui/core/utils/field_text_direction.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -151,6 +152,10 @@ class _VerifyPhoneDialogState extends State<_VerifyPhoneDialog> {
               autofocus: true,
               enabled: !_busy,
               keyboardType: TextInputType.number,
+              // A value: its digits read left to right in every language
+              // (docs/right-to-left-layout.md).
+              textDirection: TextDirection.ltr,
+              textAlign: ltrValueAlign(context, ltr: true),
               autofillHints: const [AutofillHints.oneTimeCode],
               autocorrect: false,
               enableSuggestions: false,
@@ -171,6 +176,10 @@ class _VerifyPhoneDialogState extends State<_VerifyPhoneDialog> {
               autofocus: true,
               enabled: !_busy,
               keyboardType: TextInputType.phone,
+              // `+` and digits, left to right in every language — in an RTL
+              // field the `+` drew at the far end.
+              textDirection: TextDirection.ltr,
+              textAlign: ltrValueAlign(context, ltr: true),
               // The user's own number, for their own account.
               autofillHints: const [AutofillHints.telephoneNumber],
               autocorrect: false,

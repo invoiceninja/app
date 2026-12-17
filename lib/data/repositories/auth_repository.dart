@@ -1458,13 +1458,22 @@ class AuthRepository {
       idempotencyKey: const Uuid().v4(),
       body: {'phone': phone},
     );
+    _accountVerificationPhone = phone;
   }
+
+  /// The number the last [sendAccountVerificationCode] texted — what the
+  /// server makes the user's own once the code is confirmed.
+  String? _accountVerificationPhone;
 
   /// Confirm the texted [code] — `POST /api/v1/verify/confirm`, which sets
   /// the account's `account_sms_verified` — and record it at once on the
   /// account, the stored envelope and the session, so the sidebar's notice
-  /// goes and email works without waiting for a `/refresh`. Throws when the
-  /// server says the code is wrong ("SMS not verified", a 400).
+  /// goes and email works without waiting for a `/refresh`. The server also
+  /// makes the number the user's own, verified (`TwilioController::confirm`
+  /// sets `user.phone` and `verified_phone_number`), so the session says so
+  /// too: Two-Factor would otherwise ask for the same number to be verified
+  /// again. Throws when the server says the code is wrong ("SMS not
+  /// verified", a 400).
   Future<void> confirmAccountVerificationCode(String code) async {
     final accountId = _session.value?.accountId ?? '';
     await _requireApi.mutate(
@@ -1485,7 +1494,12 @@ class AuthRepository {
     // Re-read: a company switch may have landed during the request.
     final now = _session.value;
     if (now != null && now.accountId == accountId) {
-      _session.value = now.copyWith(accountSmsVerified: true);
+      final phone = _accountVerificationPhone;
+      _session.value = now.copyWith(
+        accountSmsVerified: true,
+        verifiedPhoneNumber: phone != null ? true : null,
+        userPhone: phone,
+      );
     }
   }
 

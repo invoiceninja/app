@@ -21,11 +21,14 @@ void main() {
     WidgetTester tester, {
     required Future<void> Function(String) sendCode,
     required Future<void> Function(String) confirm,
+    TextDirection direction = TextDirection.ltr,
   }) async {
     bool? result;
     await tester.pumpWidget(
       MaterialApp(
         theme: buildInTheme(InTheme.light),
+        builder: (context, child) =>
+            Directionality(textDirection: direction, child: child!),
         localizationsDelegates: kTestLocalizationsDelegates,
         supportedLocales: kTestSupportedLocales,
         home: Builder(
@@ -115,5 +118,30 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('This phone number is not supported'), findsOneWidget);
     expect(find.byKey(const ValueKey('verify-phone-code')), findsNothing);
+  });
+
+  // The number and the code are values: `+` and digits read left to right in
+  // an Arabic, Persian or Hebrew layout too (docs/right-to-left-layout.md).
+  testWidgets('both fields read left to right in a right-to-left layout', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      sendCode: (_) async {},
+      confirm: (_) async {},
+      direction: TextDirection.rtl,
+    );
+    TextField field(String key) =>
+        tester.widget<TextField>(find.byKey(ValueKey(key)));
+    expect(field('verify-phone-number').textDirection, TextDirection.ltr);
+
+    await tester.enterText(
+      find.byKey(const ValueKey('verify-phone-number')),
+      '+15552343334',
+    );
+    await tester.pump();
+    await tester.tap(find.text('Send Code'));
+    await tester.pumpAndSettle();
+    expect(field('verify-phone-code').textDirection, TextDirection.ltr);
   });
 }

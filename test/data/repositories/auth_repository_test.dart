@@ -1015,6 +1015,82 @@ void main() {
       );
     });
 
+    // `POST /verify/confirm` verifies the account and makes the texted number
+    // the user's own (`TwilioController::confirm`): the notice goes at once,
+    // stays gone across a restore, and Two-Factor doesn't ask again.
+    test('confirming the texted code marks the account and the user verified, '
+        'across a restore', () async {
+      authService.queueLogin(
+        _envelope(accountId: 'acct_1', accountSmsVerified: false),
+      );
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: true,
+        email: 'a@b',
+        password: 'pw',
+      );
+      final bodies = <String, Object?>{};
+      repo.apiClient = ApiClient(
+        credentials: repo.credentials,
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+        httpClient: MockClient((req) async {
+          if (req.method == 'POST' &&
+              (req.url.path == '/api/v1/verify' ||
+                  req.url.path == '/api/v1/verify/confirm')) {
+            bodies[req.url.path] = jsonDecode(req.body);
+            return http.Response('{"message":"ok"}', 200);
+          }
+          return http.Response('not found', 404);
+        }),
+      );
+
+      await repo.sendAccountVerificationCode('+15552343334');
+      expect(repo.session.value!.needsPhoneVerification, isTrue);
+      await repo.confirmAccountVerificationCode('123456');
+
+      expect(bodies['/api/v1/verify'], {'phone': '+15552343334'});
+      expect(bodies['/api/v1/verify/confirm'], {'code': '123456'});
+      final s = repo.session.value!;
+      expect(s.needsPhoneVerification, isFalse);
+      expect(s.verifiedPhoneNumber, isTrue);
+      expect(s.userPhone, '+15552343334');
+
+      final restoreRepo = AuthRepository(
+        db: db,
+        authService: _FakeAuthService(),
+        tokenStorage: storage,
+        passwordCache: passwordCache,
+      );
+      await restoreRepo.restore();
+      expect(restoreRepo.session.value!.needsPhoneVerification, isFalse);
+    });
+
+    test('a wrong code leaves the account unverified', () async {
+      authService.queueLogin(
+        _envelope(accountId: 'acct_1', accountSmsVerified: false),
+      );
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: true,
+        email: 'a@b',
+        password: 'pw',
+      );
+      repo.apiClient = ApiClient(
+        credentials: repo.credentials,
+        passwordCache: PasswordCache(),
+        onUnauthorized: () async {},
+        httpClient: MockClient(
+          (_) async => http.Response('{"message":"SMS not verified"}', 400),
+        ),
+      );
+      await expectLater(
+        repo.confirmAccountVerificationCode('000000'),
+        throwsA(isA<ServerException>()),
+      );
+      expect(repo.session.value!.needsPhoneVerification, isTrue);
+    });
+
     test('threads the bank-feed provider flags to AuthSession and they '
         'survive restore via the features_json blob', () async {
       // Which providers Connect offers (docs/bank-feed-providers.md) — known

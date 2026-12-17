@@ -32,7 +32,8 @@ class VerifyPhoneFooter extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (compact) return const SizedBox.shrink();
-    final auth = context.read<Services>().auth;
+    final services = context.read<Services>();
+    final auth = services.auth;
     return ValueListenableBuilder<AuthSession?>(
       valueListenable: auth.session,
       builder: (context, value, _) {
@@ -72,7 +73,14 @@ class VerifyPhoneFooter extends StatelessWidget {
                           context,
                           sendCode: auth.sendAccountVerificationCode,
                           confirm: auth.confirmAccountVerificationCode,
-                        ),
+                        ).then((verified) {
+                          // The server made the number the user's own too
+                          // (`TwilioController::confirm`); fetch their row so
+                          // User Details shows it, as React refreshes here.
+                          if (verified) {
+                            unawaited(services.refreshScheduler.requestSoon());
+                          }
+                        }),
                       );
                     },
                     child: Text(
