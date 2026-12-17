@@ -628,7 +628,7 @@
   "merge_client_warning": "Yhdistä :from alla valitsemaasi asiakkaaseen. Tämä poistaa asiakkaan :from pysyvästi ja siirtää sen laskut, maksut, luotot ja historian jäljelle jäävälle asiakkaalle.",
   "merge_vendor_warning": "Yhdistä :from alla valitsemaasi kauppiaaseen. Tämä poistaa kauppiaan :from pysyvästi ja siirtää sen kulut, ostotilaukset ja historian jäljelle jäävälle kauppiaalle.",
   "microsoft_user": "Microsoft-käyttäjä",
-  "migration_import_help": "Lataa Invoice Ninjan siirtotiedosto (.json tai .zip), joka on viety toisesta instanssista tai siirtotyökalulla. Tuonti suoritetaan taustalla, ja saat sähköpostin, kun se on valmis.",
+  "migration_import_help": "Lataa Invoice Ninjan siirtotiedosto (.zip), joka on viety toisesta instanssista tai siirtotyökalulla. Tuonti suoritetaan taustalla, ja saat sähköpostin, kun se on valmis.",
   "min_server_version": "Palvelimen vähimmäisversio",
   "minimal": "Minimalistinen",
   "minimize": "Pienennä",

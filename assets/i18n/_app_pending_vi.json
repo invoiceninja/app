@@ -619,7 +619,7 @@
   "merge_client_warning": "Gộp :from vào khách hàng bạn chọn bên dưới. Thao tác này xóa vĩnh viễn :from và chuyển hóa đơn, thanh toán, tín dụng và lịch sử của nó sang khách hàng còn lại.",
   "merge_vendor_warning": "Gộp :from vào nhà cung cấp bạn chọn bên dưới. Thao tác này xóa vĩnh viễn :from và chuyển chi phí, đơn đặt hàng và lịch sử của nó sang nhà cung cấp còn lại.",
   "microsoft_user": "Người dùng Microsoft",
-  "migration_import_help": "Tải lên tệp di chuyển Invoice Ninja (.json hoặc .zip) được xuất từ phiên bản khác hoặc từ công cụ di chuyển. Quá trình nhập chạy nền và bạn sẽ nhận email khi hoàn tất.",
+  "migration_import_help": "Tải lên tệp di chuyển Invoice Ninja (.zip) được xuất từ phiên bản khác hoặc từ công cụ di chuyển. Quá trình nhập chạy nền và bạn sẽ nhận email khi hoàn tất.",
   "min_server_version": "Phiên bản máy chủ tối thiểu",
   "minimal": "Tối giản",
   "minimize": "Thu nhỏ",

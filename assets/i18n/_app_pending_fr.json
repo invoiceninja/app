@@ -657,7 +657,7 @@
   "merge_vendor": "Fusionner le fournisseur",
   "merge_vendor_warning": "Fusionner :from dans le fournisseur sélectionné ci-dessous. Cela supprime définitivement :from et transfère ses dépenses, bons de commande et historique au fournisseur conservé.",
   "microsoft_user": "Utilisateur Microsoft",
-  "migration_import_help": "Téléversez un fichier de migration Invoice Ninja (.json ou .zip) exporté depuis une autre instance ou depuis l'outil de migration. L'import s'exécute en arrière-plan et vous recevrez un e-mail une fois terminé.",
+  "migration_import_help": "Téléversez un fichier de migration Invoice Ninja (.zip) exporté depuis une autre instance ou depuis l'outil de migration. L'import s'exécute en arrière-plan et vous recevrez un e-mail une fois terminé.",
   "min_server_version": "Version minimale du serveur",
   "minimal": "Minimal",
   "minimize": "Réduire",

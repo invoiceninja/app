@@ -657,7 +657,7 @@
   "merge_vendor": "Bashko kompaninë",
   "merge_vendor_warning": "Bashkojeni :from me kompaninë që zgjidhni më poshtë. Kjo fshin përgjithmonë :from dhe zhvendos shpenzimet, porositë e blerjes dhe historikun e saj te kompania që mbetet.",
   "microsoft_user": "Përdorues Microsoft",
-  "migration_import_help": "Ngarkoni një skedar migrimi të Invoice Ninja (.json ose .zip) të eksportuar nga një instancë tjetër ose nga mjeti i migrimit. Importi kryhet në sfond dhe do të njoftoheni me email kur të përfundojë.",
+  "migration_import_help": "Ngarkoni një skedar migrimi të Invoice Ninja (.zip) të eksportuar nga një instancë tjetër ose nga mjeti i migrimit. Importi kryhet në sfond dhe do të njoftoheni me email kur të përfundojë.",
   "min_server_version": "Versioni minimal i serverit",
   "minimal": "Minimal",
   "minimize": "Minimizo",

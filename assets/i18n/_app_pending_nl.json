@@ -657,7 +657,7 @@
   "merge_vendor": "Leverancier samenvoegen",
   "merge_vendor_warning": "Voeg :from samen met de leverancier die u hieronder selecteert. Hiermee wordt :from definitief verwijderd en worden de uitgaven, inkooporders en geschiedenis naar de overblijvende leverancier verplaatst.",
   "microsoft_user": "Microsoft-gebruiker",
-  "migration_import_help": "Upload een Invoice Ninja-migratiebestand (.json of .zip) dat is geëxporteerd vanuit een andere installatie of de migratietool. De import wordt op de achtergrond uitgevoerd en u ontvangt een e-mail wanneer deze klaar is.",
+  "migration_import_help": "Upload een Invoice Ninja-migratiebestand (.zip) dat is geëxporteerd vanuit een andere installatie of de migratietool. De import wordt op de achtergrond uitgevoerd en u ontvangt een e-mail wanneer deze klaar is.",
   "min_server_version": "Min. serverversie",
   "minimal": "Minimaal",
   "minimize": "Minimaliseren",

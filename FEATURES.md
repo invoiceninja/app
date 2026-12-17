@@ -1387,7 +1387,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 |---|---|---|---|---|---|
 | Import — CSV (per-entity column mapping) | ✅ | 🟡 | ✅ | ✅ | |
 | Import — third-party (FreshBooks / Invoice2Go / Invoicely / Wave / Zoho / QuickBooks) | ✅ | ✅ | ✅ | ✅ | |
-| Import — company migration (.zip / .json) | ✅ | ✅ | ✅ | ✅ | |
+| Import — company migration (.zip) | ✅ | ✅ | ✅ | ✅ | |
 | Export — CSV (per-entity, date-range filter) | ✅ | ✅ | ✅ | ✅ | |
 | Export — `All time` date range, the default once a date column is chosen | ✅ | — | ✅ | | |
 | Export — CSV options (attach documents, include deleted) | ❌ | ✅ | ✅ | ✅ | |

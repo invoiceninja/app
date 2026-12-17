@@ -635,7 +635,7 @@
   "merge_client_warning": ":from összevonása az alább kiválasztott ügyféllel. Ez véglegesen törli a(z) :from ügyfelet, és számláit, fizetéseit, jóváírásait és előzményeit a megmaradó ügyfélhez helyezi át.",
   "merge_vendor_warning": ":from összevonása az alább kiválasztott beszállítóval. Ez véglegesen törli a(z) :from beszállítót, és kiadásait, beszerzési rendeléseit és előzményeit a megmaradó beszállítóhoz helyezi át.",
   "microsoft_user": "Microsoft-felhasználó",
-  "migration_import_help": "Töltsön fel egy másik példányból vagy a migrációs eszközből exportált Invoice Ninja migrációs fájlt (.json vagy .zip). Az importálás a háttérben fut, és e-mailt kap, amikor befejeződött.",
+  "migration_import_help": "Töltsön fel egy másik példányból vagy a migrációs eszközből exportált Invoice Ninja migrációs fájlt (.zip). Az importálás a háttérben fut, és e-mailt kap, amikor befejeződött.",
   "min_server_version": "Min. szerververzió",
   "minimal": "Minimalista",
   "minimize": "Kis méret",

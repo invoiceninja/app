@@ -657,7 +657,7 @@
   "merge_vendor": "合并供应商",
   "merge_vendor_warning": "将 :from 合并到您在下方选择的供应商。这将永久删除 :from，并将其费用、采购订单和历史记录转移到保留的供应商。",
   "microsoft_user": "Microsoft 用户",
-  "migration_import_help": "上传从其他实例或迁移工具导出的 Invoice Ninja 迁移文件（.json 或 .zip）。导入将在后台运行，完成后会通过邮件通知您。",
+  "migration_import_help": "上传从其他实例或迁移工具导出的 Invoice Ninja 迁移文件（.zip）。导入将在后台运行，完成后会通过邮件通知您。",
   "min_server_version": "最低服务器版本",
   "minimal": "简约",
   "minimize": "最小化",

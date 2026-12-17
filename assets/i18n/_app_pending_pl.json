@@ -628,7 +628,7 @@
   "merge_client_warning": "Scal :from z klientem wybranym poniżej. Spowoduje to trwałe usunięcie :from i przeniesienie jego faktur, płatności, kredytów i historii do pozostającego klienta.",
   "merge_vendor_warning": "Scal :from z dostawcą wybranym poniżej. Spowoduje to trwałe usunięcie :from i przeniesienie jego wydatków, zamówień i historii do pozostającego dostawcy.",
   "microsoft_user": "Użytkownik Microsoft",
-  "migration_import_help": "Prześlij plik migracji Invoice Ninja (.json lub .zip) wyeksportowany z innej instancji lub narzędzia migracji. Import działa w tle, a po jego zakończeniu otrzymasz e-mail.",
+  "migration_import_help": "Prześlij plik migracji Invoice Ninja (.zip) wyeksportowany z innej instancji lub narzędzia migracji. Import działa w tle, a po jego zakończeniu otrzymasz e-mail.",
   "min_server_version": "Min. wersja serwera",
   "minimal": "Minimalny",
   "minimize": "Minimalizuj",

@@ -629,7 +629,7 @@
   "merge_client_warning": "Gabungkan :from ke klien yang Anda pilih di bawah. Ini menghapus :from secara permanen dan memindahkan faktur, pembayaran, kredit, dan riwayatnya ke klien yang tersisa.",
   "merge_vendor_warning": "Gabungkan :from ke vendor yang Anda pilih di bawah. Ini menghapus :from secara permanen dan memindahkan pengeluaran, pesanan pembelian, dan riwayatnya ke vendor yang tersisa.",
   "microsoft_user": "Pengguna Microsoft",
-  "migration_import_help": "Unggah file migrasi Invoice Ninja (.json atau .zip) yang diekspor dari instans lain atau alat migrasi. Impor berjalan di latar belakang dan Anda akan menerima email saat selesai.",
+  "migration_import_help": "Unggah file migrasi Invoice Ninja (.zip) yang diekspor dari instans lain atau alat migrasi. Impor berjalan di latar belakang dan Anda akan menerima email saat selesai.",
   "min_server_version": "Versi server minimum",
   "minimal": "Minimal",
   "minimize": "Minimalkan",

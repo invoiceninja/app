@@ -628,7 +628,7 @@
   "merge_client_warning": "將 :from 合併至下方選擇的客戶。這會永久刪除 :from，並將其發票、付款、信用與歷程記錄移至保留的客戶。",
   "merge_vendor_warning": "將 :from 合併至下方選擇的供應商。這會永久刪除 :from，並將其支出、採購訂單與歷程記錄移至保留的供應商。",
   "microsoft_user": "Microsoft 使用者",
-  "migration_import_help": "上傳從其他執行個體或遷移工具匯出的 Invoice Ninja 遷移檔案（.json 或 .zip）。匯入會在背景執行，完成後會以電子郵件通知您。",
+  "migration_import_help": "上傳從其他執行個體或遷移工具匯出的 Invoice Ninja 遷移檔案（.zip）。匯入會在背景執行，完成後會以電子郵件通知您。",
   "min_server_version": "最低伺服器版本",
   "minimal": "極簡",
   "minimize": "最小化",

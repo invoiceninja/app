@@ -659,7 +659,7 @@
   "merge_vendor": "Lieferanten zusammenführen",
   "merge_vendor_warning": ":from mit dem unten ausgewählten Lieferanten zusammenführen. Dadurch wird :from endgültig gelöscht und seine Ausgaben, Bestellungen und sein Verlauf werden auf den verbleibenden Lieferanten übertragen.",
   "microsoft_user": "Microsoft-Benutzer",
-  "migration_import_help": "Laden Sie eine Invoice Ninja-Migrationsdatei (.json oder .zip) hoch, die aus einer anderen Instanz oder dem Migrationstool exportiert wurde. Der Import läuft im Hintergrund und Sie erhalten eine E-Mail, sobald er abgeschlossen ist.",
+  "migration_import_help": "Laden Sie eine Invoice Ninja-Migrationsdatei (.zip) hoch, die aus einer anderen Instanz oder dem Migrationstool exportiert wurde. Der Import läuft im Hintergrund und Sie erhalten eine E-Mail, sobald er abgeschlossen ist.",
   "min_server_version": "Min. Serverversion",
   "minimal": "Minimal",
   "minimize": "Minimieren",

@@ -629,7 +629,7 @@
   "merge_client_warning": "Flet :from ind i den kunde, du vælger nedenfor. Dette sletter :from permanent og flytter dens fakturaer, betalinger, kreditter og historik til den bevarede kunde.",
   "merge_vendor_warning": "Flet :from ind i den sælger, du vælger nedenfor. Dette sletter :from permanent og flytter dens udgifter, købsordrer og historik til den bevarede sælger.",
   "microsoft_user": "Microsoft-bruger",
-  "migration_import_help": "Upload en Invoice Ninja-migreringsfil (.json eller .zip), der er eksporteret fra en anden instans eller migreringsværktøjet. Importen kører i baggrunden, og du får en e-mail, når den er færdig.",
+  "migration_import_help": "Upload en Invoice Ninja-migreringsfil (.zip), der er eksporteret fra en anden instans eller migreringsværktøjet. Importen kører i baggrunden, og du får en e-mail, når den er færdig.",
   "min_server_version": "Min. serverversion",
   "minimal": "Minimal",
   "minimize": "Minimer",

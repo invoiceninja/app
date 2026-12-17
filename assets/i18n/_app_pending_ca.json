@@ -628,7 +628,7 @@
   "merge_client_warning": "Fusiona :from amb el client que seleccioneu a continuació. Això elimina definitivament :from i en mou les factures, els pagaments, els crèdits i l'historial al client que es manté.",
   "merge_vendor_warning": "Fusiona :from amb el proveïdor que seleccioneu a continuació. Això elimina definitivament :from i en mou les despeses, les comandes de compra i l'historial al proveïdor que es manté.",
   "microsoft_user": "Usuari de Microsoft",
-  "migration_import_help": "Pengeu un fitxer de migració d'Invoice Ninja (.json o .zip) exportat d'una altra instància o de l'eina de migració. La importació s'executa en segon pla i rebreu un correu quan acabi.",
+  "migration_import_help": "Pengeu un fitxer de migració d'Invoice Ninja (.zip) exportat d'una altra instància o de l'eina de migració. La importació s'executa en segon pla i rebreu un correu quan acabi.",
   "min_server_version": "Versió mínima del servidor",
   "minimal": "Minimalista",
   "minimize": "Minimitza",

@@ -657,7 +657,7 @@
   "merge_vendor": "Sloučit dodavatele",
   "merge_vendor_warning": "Sloučit :from s dodavatelem, kterého vyberete níže. Dodavatel :from bude trvale smazán a jeho náklady, nákupní objednávky a historie se přesunou na zachovaného dodavatele.",
   "microsoft_user": "Uživatel Microsoft",
-  "migration_import_help": "Nahrajte migrační soubor Invoice Ninja (.json nebo .zip) exportovaný z jiné instance nebo z migračního nástroje. Import probíhá na pozadí a po dokončení vám přijde e-mail.",
+  "migration_import_help": "Nahrajte migrační soubor Invoice Ninja (.zip) exportovaný z jiné instance nebo z migračního nástroje. Import probíhá na pozadí a po dokončení vám přijde e-mail.",
   "min_server_version": "Min. verze serveru",
   "minimal": "Minimalistický",
   "minimize": "Minimalizovat",

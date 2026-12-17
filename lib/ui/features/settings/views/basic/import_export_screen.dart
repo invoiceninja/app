@@ -356,10 +356,12 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
   Future<void> _onMigrationFiles(List<UploadSource> sources) async {
     if (sources.isEmpty) return;
     final source = sources.first;
-    final name = source.fileName.toLowerCase();
-    if (!name.endsWith('.zip') && !name.endsWith('.json')) {
+    // A company backup is a `.zip`; the server refuses any other name
+    // (`ImportJsonRequest`: "Import filename must end with .zip"). React says
+    // the same thing here.
+    if (!source.fileName.toLowerCase().endsWith('.zip')) {
       if (!mounted) return;
-      Notify.warning(context, context.tr('dropzone_invalid_file_type'));
+      Notify.warning(context, context.tr('company_backup_file_help'));
       return;
     }
     int length = 0;
@@ -427,7 +429,7 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
         ),
         SizedBox(height: InSpacing.md(context)),
         FileDropZone(
-          allowedExtensions: const ['zip', 'json'],
+          allowedExtensions: const ['zip'],
           enabled: !_migrationBusy,
           onFiles: _onMigrationFiles,
         ),

@@ -657,7 +657,7 @@
   "merge_vendor": "仕入先を統合",
   "merge_vendor_warning": ":from を下で選択する仕入先に統合します。:from は完全に削除され、その経費、発注書、履歴は残る仕入先に移動されます。",
   "microsoft_user": "Microsoft ユーザー",
-  "migration_import_help": "別のインスタンスまたは移行ツールからエクスポートした Invoice Ninja の移行ファイル（.json または .zip）をアップロードします。インポートはバックグラウンドで実行され、完了時にメールでお知らせします。",
+  "migration_import_help": "別のインスタンスまたは移行ツールからエクスポートした Invoice Ninja の移行ファイル（.zip）をアップロードします。インポートはバックグラウンドで実行され、完了時にメールでお知らせします。",
   "min_server_version": "最低サーバーバージョン",
   "minimal": "ミニマル",
   "minimize": "最小化",

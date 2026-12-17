@@ -628,7 +628,7 @@
   "merge_client_warning": "Fundir :from no cliente que selecionar abaixo. Isto apaga permanentemente :from e move as suas faturas, pagamentos, notas de crédito e histórico para o cliente que permanece.",
   "merge_vendor_warning": "Fundir :from no fornecedor que selecionar abaixo. Isto apaga permanentemente :from e move as suas despesas, ordens de compra e histórico para o fornecedor que permanece.",
   "microsoft_user": "Utilizador Microsoft",
-  "migration_import_help": "Carregue um ficheiro de migração do Invoice Ninja (.json ou .zip) exportado de outra instância ou da ferramenta de migração. A importação decorre em segundo plano e receberá um e-mail quando terminar.",
+  "migration_import_help": "Carregue um ficheiro de migração do Invoice Ninja (.zip) exportado de outra instância ou da ferramenta de migração. A importação decorre em segundo plano e receberá um e-mail quando terminar.",
   "min_server_version": "Versão mínima do servidor",
   "minimal": "Minimalista",
   "minimize": "Minimizar",

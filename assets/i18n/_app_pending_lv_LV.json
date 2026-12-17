@@ -657,7 +657,7 @@
   "merge_vendor": "Apvienot piegādātāju",
   "merge_vendor_warning": "Apvienot :from ar zemāk izvēlēto piegādātāju. Tas neatgriezeniski dzēš :from un pārvieto tā izdevumus, pirkuma pasūtījumus un vēsturi uz atlikušo piegādātāju.",
   "microsoft_user": "Microsoft lietotājs",
-  "migration_import_help": "Augšupielādējiet Invoice Ninja migrācijas failu (.json vai .zip), kas eksportēts no citas instances vai migrācijas rīka. Imports notiek fonā, un pēc tā pabeigšanas jums tiks nosūtīts e-pasts.",
+  "migration_import_help": "Augšupielādējiet Invoice Ninja migrācijas failu (.zip), kas eksportēts no citas instances vai migrācijas rīka. Imports notiek fonā, un pēc tā pabeigšanas jums tiks nosūtīts e-pasts.",
   "min_server_version": "Min. servera versija",
   "minimal": "Minimāls",
   "minimize": "Minimizēt",

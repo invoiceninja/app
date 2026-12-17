@@ -655,7 +655,7 @@
   "merge_vendor": "Îmbinați furnizorul",
   "merge_vendor_warning": "Îmbinați :from în furnizorul selectat mai jos. Această acțiune șterge definitiv :from și mută cheltuielile, ordinele de achiziție și istoricul său la furnizorul rămas.",
   "microsoft_user": "Utilizator Microsoft",
-  "migration_import_help": "Încărcați un fișier de migrare Invoice Ninja (.json sau .zip) exportat din altă instanță sau din instrumentul de migrare. Importul rulează în fundal și veți primi un e-mail când se finalizează.",
+  "migration_import_help": "Încărcați un fișier de migrare Invoice Ninja (.zip) exportat din altă instanță sau din instrumentul de migrare. Importul rulează în fundal și veți primi un e-mail când se finalizează.",
   "min_server_version": "Versiune minimă server",
   "minimal": "Minimal",
   "minimize": "Minimizați",

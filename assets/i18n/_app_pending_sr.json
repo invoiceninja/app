@@ -627,7 +627,7 @@
   "merge_client_warning": "Spojite :from sa klijentom koga izaberete ispod. Ovo trajno briše :from i premešta njegove račune, uplate, kredite i istoriju na preostalog klijenta.",
   "merge_vendor_warning": "Spojite :from sa dobavljačem koga izaberete ispod. Ovo trajno briše :from i premešta njegove troškove, narudžbenice i istoriju na preostalog dobavljača.",
   "microsoft_user": "Microsoft korisnik",
-  "migration_import_help": "Otpremite Invoice Ninja datoteku za migraciju (.json ili .zip) izvezenu iz druge instance ili alata za migraciju. Uvoz se izvršava u pozadini i dobićete e-poruku kada se završi.",
+  "migration_import_help": "Otpremite Invoice Ninja datoteku za migraciju (.zip) izvezenu iz druge instance ili alata za migraciju. Uvoz se izvršava u pozadini i dobićete e-poruku kada se završi.",
   "min_server_version": "Min. verzija servera",
   "minimal": "Minimalno",
   "minimize": "Minimizuj",

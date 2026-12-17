@@ -634,7 +634,7 @@
   "merge_client_warning": "Sujungti :from su žemiau pasirinktu klientu. :from bus ištrintas visam laikui, o jo sąskaitos faktūros, mokėjimai, kreditai ir istorija bus perkelti išliekančiam klientui.",
   "merge_vendor_warning": "Sujungti :from su žemiau pasirinktu tiekėju. :from bus ištrintas visam laikui, o jo išlaidos, pirkimo užsakymai ir istorija bus perkelti išliekančiam tiekėjui.",
   "microsoft_user": "Microsoft vartotojas",
-  "migration_import_help": "Įkelkite Invoice Ninja perkėlimo failą (.json arba .zip), eksportuotą iš kito egzemplioriaus ar perkėlimo įrankiu. Importas vyksta fone, o jam baigusis gausite el. laišką.",
+  "migration_import_help": "Įkelkite Invoice Ninja perkėlimo failą (.zip), eksportuotą iš kito egzemplioriaus ar perkėlimo įrankiu. Importas vyksta fone, o jam baigusis gausite el. laišką.",
   "min_server_version": "Min. serverio versija",
   "minimal": "Minimalus",
   "minimize": "Sumažinti",

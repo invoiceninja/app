@@ -657,7 +657,7 @@
   "merge_vendor": "Združi dobavitelja",
   "merge_vendor_warning": "Združi :from z dobaviteljem, ki ga izberete spodaj. S tem se :from trajno izbriše, njegovi stroški, naročilnice in zgodovina pa se prenesejo na preostalega dobavitelja.",
   "microsoft_user": "Uporabnik Microsoft",
-  "migration_import_help": "Naložite datoteko za selitev Invoice Ninja (.json ali .zip), izvoženo iz druge namestitve ali z orodjem za selitev. Uvoz poteka v ozadju; ko bo končan, boste o tem obveščeni po e-pošti.",
+  "migration_import_help": "Naložite datoteko za selitev Invoice Ninja (.zip), izvoženo iz druge namestitve ali z orodjem za selitev. Uvoz poteka v ozadju; ko bo končan, boste o tem obveščeni po e-pošti.",
   "min_server_version": "Najnižja različica strežnika",
   "minimal": "Minimalno",
   "minimize": "Pomanjšaj",

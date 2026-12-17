@@ -657,7 +657,7 @@
   "merge_vendor": "Combinar proveedor",
   "merge_vendor_warning": "Combine :from con el proveedor que seleccione abajo. Esto elimina :from de forma permanente y mueve sus gastos, órdenes de compra e historial al proveedor que se conserva.",
   "microsoft_user": "Usuario de Microsoft",
-  "migration_import_help": "Suba un archivo de migración de Invoice Ninja (.json o .zip) exportado desde otra instancia o desde la herramienta de migración. La importación se ejecuta en segundo plano y recibirá un correo cuando termine.",
+  "migration_import_help": "Suba un archivo de migración de Invoice Ninja (.zip) exportado desde otra instancia o desde la herramienta de migración. La importación se ejecuta en segundo plano y recibirá un correo cuando termine.",
   "min_server_version": "Versión mínima del servidor",
   "minimal": "Mínimo",
   "minimize": "Minimizar",

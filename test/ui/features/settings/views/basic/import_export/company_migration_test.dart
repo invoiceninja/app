@@ -228,4 +228,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(importEnabled(tester), isFalse);
   });
+
+  testWidgets('a .json is refused here, as the server would refuse it', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(
+      tester
+          .widget<FileDropZone>(migration(find.byType(FileDropZone)))
+          .allowedExtensions,
+      ['zip'],
+    );
+    await drop(tester, 'backup.json');
+    expect(find.text('backup.json'), findsNothing);
+    expect(importEnabled(tester), isFalse);
+    expect(
+      toasts.toasts.map((t) => t.message),
+      contains('Please upload the .zip file used to create this backup.'),
+    );
+    expect(find.textContaining('.json'), findsNothing);
+  });
 }

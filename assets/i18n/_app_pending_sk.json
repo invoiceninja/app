@@ -628,7 +628,7 @@
   "merge_client_warning": "Zlúčiť :from so zákazníkom, ktorého vyberiete nižšie. Tým sa :from natrvalo odstráni a jeho faktúry, platby, dobropisy a história sa presunú k zostávajúcemu zákazníkovi.",
   "merge_vendor_warning": "Zlúčiť :from s dodávateľom, ktorého vyberiete nižšie. Tým sa :from natrvalo odstráni a jeho výdaje, objednávky a história sa presunú k zostávajúcemu dodávateľovi.",
   "microsoft_user": "Používateľ Microsoft",
-  "migration_import_help": "Nahrajte migračný súbor Invoice Ninja (.json alebo .zip) exportovaný z inej inštancie alebo z migračného nástroja. Import prebieha na pozadí a po jeho dokončení dostanete e-mail.",
+  "migration_import_help": "Nahrajte migračný súbor Invoice Ninja (.zip) exportovaný z inej inštancie alebo z migračného nástroja. Import prebieha na pozadí a po jeho dokončení dostanete e-mail.",
   "min_server_version": "Min. verzia servera",
   "minimal": "Minimalistický",
   "minimize": "Minimalizovať",

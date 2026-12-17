@@ -619,7 +619,7 @@
   "merge_client_warning": "Fusionner :from dans le client sélectionné ci-dessous. Cette action supprime définitivement :from et transfère ses factures, paiements, crédits et son historique au client conservé.",
   "merge_vendor_warning": "Fusionner :from dans le fournisseur sélectionné ci-dessous. Cette action supprime définitivement :from et transfère ses dépenses, bons de commande et son historique au fournisseur conservé.",
   "microsoft_user": "Utilisateur Microsoft",
-  "migration_import_help": "Téléversez un fichier de migration Invoice Ninja (.json ou .zip) exporté depuis une autre instance ou l'outil de migration. L'importation s'exécute en arrière-plan et vous recevrez un courriel une fois terminée.",
+  "migration_import_help": "Téléversez un fichier de migration Invoice Ninja (.zip) exporté depuis une autre instance ou l'outil de migration. L'importation s'exécute en arrière-plan et vous recevrez un courriel une fois terminée.",
   "min_server_version": "Version minimale du serveur",
   "minimal": "Minimal",
   "minimize": "Réduire",

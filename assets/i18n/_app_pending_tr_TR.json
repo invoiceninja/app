@@ -657,7 +657,7 @@
   "merge_vendor": "Tedarikçiyi birleştir",
   "merge_vendor_warning": ":from kaydını aşağıda seçtiğiniz tedarikçiyle birleştirin. Bu işlem :from kaydını kalıcı olarak siler ve giderlerini, satın alma siparişlerini ve geçmişini kalan tedarikçiye taşır.",
   "microsoft_user": "Microsoft Kullanıcısı",
-  "migration_import_help": "Başka bir kurulumdan veya taşıma aracından dışa aktarılmış bir Invoice Ninja taşıma dosyası (.json veya .zip) yükleyin. İçe aktarma arka planda çalışır ve tamamlandığında size e-posta gönderilir.",
+  "migration_import_help": "Başka bir kurulumdan veya taşıma aracından dışa aktarılmış bir Invoice Ninja taşıma dosyası (.zip) yükleyin. İçe aktarma arka planda çalışır ve tamamlandığında size e-posta gönderilir.",
   "min_server_version": "Min. sunucu sürümü",
   "minimal": "Minimal",
   "minimize": "Simge durumuna küçült",

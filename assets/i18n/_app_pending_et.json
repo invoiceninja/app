@@ -628,7 +628,7 @@
   "merge_client_warning": "Ühendage :from allpool valitud kliendiga. See kustutab :from jäädavalt ja teisaldab selle arved, maksed, krediidid ja ajaloo allesjäävale kliendile.",
   "merge_vendor_warning": "Ühendage :from allpool valitud tarnijaga. See kustutab :from jäädavalt ja teisaldab selle kulud, ostutellimused ja ajaloo allesjäävale tarnijale.",
   "microsoft_user": "Microsofti kasutaja",
-  "migration_import_help": "Laadige üles Invoice Ninja migreerimisfail (.json või .zip), mis on eksporditud teisest paigaldusest või migreerimistööriistaga. Import toimub taustal ja teile saadetakse e-kiri, kui see on lõpetatud.",
+  "migration_import_help": "Laadige üles Invoice Ninja migreerimisfail (.zip), mis on eksporditud teisest paigaldusest või migreerimistööriistaga. Import toimub taustal ja teile saadetakse e-kiri, kui see on lõpetatud.",
   "min_server_version": "Min serveri versioon",
   "minimal": "Minimaalne",
   "minimize": "Minimeeri",

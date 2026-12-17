@@ -655,7 +655,7 @@
   "merge_vendor": "Slå samman leverantör",
   "merge_vendor_warning": "Slå samman :from med leverantören du väljer nedan. Detta tar bort :from permanent och flyttar dess utgifter, inköpsordrar och historik till den kvarvarande leverantören.",
   "microsoft_user": "Microsoft-användare",
-  "migration_import_help": "Ladda upp en migreringsfil från Invoice Ninja (.json eller .zip) som exporterats från en annan instans eller migreringsverktyget. Importen körs i bakgrunden och du får ett e-postmeddelande när den är klar.",
+  "migration_import_help": "Ladda upp en migreringsfil från Invoice Ninja (.zip) som exporterats från en annan instans eller migreringsverktyget. Importen körs i bakgrunden och du får ett e-postmeddelande när den är klar.",
   "min_server_version": "Lägsta serverversion",
   "minimal": "Minimal",
   "minimize": "Minimera",

@@ -628,7 +628,7 @@
   "merge_client_warning": "Smelt :from saam met die kliënt wat jy hieronder kies. Dit vee :from permanent uit en skuif sy fakture, betalings, krediete en geskiedenis na die oorblywende kliënt.",
   "merge_vendor_warning": "Smelt :from saam met die verskaffer wat jy hieronder kies. Dit vee :from permanent uit en skuif sy uitgawes, aankooporders en geskiedenis na die oorblywende verskaffer.",
   "microsoft_user": "Microsoft-gebruiker",
-  "migration_import_help": "Laai 'n Invoice Ninja-migrasielêer (.json of .zip) op wat uit 'n ander instansie of die migrasiehulpmiddel uitgevoer is. Die invoer loop in die agtergrond en jy sal 'n e-pos ontvang wanneer dit voltooi is.",
+  "migration_import_help": "Laai 'n Invoice Ninja-migrasielêer (.zip) op wat uit 'n ander instansie of die migrasiehulpmiddel uitgevoer is. Die invoer loop in die agtergrond en jy sal 'n e-pos ontvang wanneer dit voltooi is.",
   "min_server_version": "Min. bedienerweergawe",
   "minimal": "Minimaal",
   "minimize": "Minimeer",
