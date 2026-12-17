@@ -253,11 +253,11 @@ class _PageSettingsForm extends StatelessWidget {
           value: ds.pageNumbering,
           onChanged: (v) => set(ds.copyWith(pageNumbering: v)),
         ),
-        PropertySwitch(
-          labelKey: 'invoice_embed_documents',
-          value: ds.embedDocuments,
-          onChanged: (v) => set(ds.copyWith(embedDocuments: v)),
-        ),
+        // No Embed Documents switch: the server never reads it from a design
+        // (`DocumentSettingsResolver::FIELD_MAP` leaves it out, and
+        // `CreateRawPdf` takes `embed_documents` from the client or company),
+        // so it changed nothing. It lives in Invoice Design's General
+        // Settings; `embedDocuments` still round-trips on the design.
         PropertySwitch(
           labelKey: 'hide_empty_columns',
           value: ds.hideEmptyColumns,
