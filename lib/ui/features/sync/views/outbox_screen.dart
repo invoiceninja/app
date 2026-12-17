@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/outbox_dao.dart' show isDeadTokenNotSent;
@@ -14,7 +16,9 @@ import 'package:admin/data/repositories/sync_repository.dart'
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/payments_api.dart'
     show kPaymentProjectionKey;
+import 'package:admin/domain/account_verification.dart';
 import 'package:admin/domain/entity_registry.dart';
+import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/detail/entity_destination.dart';
@@ -27,6 +31,7 @@ import 'package:admin/ui/core/widgets/error_view.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/status_pill.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
+import 'package:admin/ui/features/shell/widgets/account_verification_actions.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/features/sync/view_models/outbox_view_model.dart';
 import 'package:admin/ui/features/help/open_help.dart';
@@ -348,10 +353,27 @@ class _OutboxTile extends StatelessWidget {
     final theme = Theme.of(context);
     final handlers = services.entityRegistry.byWireName(row.entityType);
     final icon = handlers?.icon ?? Icons.help_outline;
+    final rawFieldErrors = _decodeFieldErrors(row.fieldErrorsJson);
+    // An email the server refused until the account is verified: say what it
+    // wants and offer the action, in place of the bare "The given data was
+    // invalid." and its echo below. Presentation only — the row stays dead
+    // until the user retries or discards it (docs/sync.md).
+    final verification = row.state == 'dead'
+        ? accountVerificationRefusal(
+            message: row.lastError ?? '',
+            fieldErrors: rawFieldErrors,
+            kind: MutationKind.tryParse(row.mutationKind),
+            statusCode: row.lastStatusCode,
+            session: services.auth.session.value,
+            translate: context.tr,
+          )
+        : null;
     final fieldErrors = _presentable(
       context,
       row,
-      _decodeFieldErrors(row.fieldErrorsJson),
+      verification == null
+          ? rawFieldErrors
+          : _withoutVerificationRefusals(context, rawFieldErrors),
     );
 
     return Material(
@@ -445,7 +467,11 @@ class _OutboxTile extends StatelessWidget {
                   style: TextStyle(color: tokens.ink2, fontSize: 12),
                 ),
               ],
-              if (row.lastError != null && row.lastError!.isNotEmpty) ...[
+              if (verification != null) ...[
+                const SizedBox(height: InSpacing.sm),
+                _VerificationRefusal(step: verification),
+              ] else if (row.lastError != null &&
+                  row.lastError!.isNotEmpty) ...[
                 const SizedBox(height: InSpacing.sm),
                 Text(
                   isDeadTokenNotSent(row.lastError)
@@ -464,6 +490,24 @@ class _OutboxTile extends StatelessWidget {
       ),
     );
   }
+
+  /// [errors] less the lines that are the verification refusal itself.
+  static Map<String, List<String>> _withoutVerificationRefusals(
+    BuildContext context,
+    Map<String, List<String>> errors,
+  ) => {
+    for (final e in errors.entries)
+      if (e.value.where(
+            (line) =>
+                accountVerificationRefusal(
+                  message: line,
+                  translate: context.tr,
+                ) ==
+                null,
+          )
+          case final rest when rest.isNotEmpty)
+        e.key: rest.toList(),
+  };
 
   static Map<String, List<String>> _decodeFieldErrors(String? json) {
     if (json == null || json.isEmpty) return const {};
@@ -673,6 +717,58 @@ Map<String, List<String>> _presentable(
 ) => row.entityType == 'client'
     ? presentClientFieldErrors(context, errors)
     : errors;
+
+/// A send refused until the account is verified: what the server wants, and
+/// the action that does it — or, once the session says it is done, that the
+/// send can go again from the row's menu.
+class _VerificationRefusal extends StatelessWidget {
+  const _VerificationRefusal({required this.step});
+
+  final AccountVerificationStep step;
+
+  @override
+  Widget build(BuildContext context) {
+    final services = context.read<Services>();
+    final tokens = context.inTheme;
+    return ValueListenableBuilder<AuthSession?>(
+      valueListenable: services.auth.session,
+      builder: (context, session, _) {
+        final done = accountVerificationDone(step, session);
+        return Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
+          spacing: InSpacing.sm,
+          children: [
+            Text(
+              done
+                  ? context.tr('outbox_verified_retry')
+                  : accountVerificationMessage(context, step, refused: true),
+              style: TextStyle(
+                color: done ? tokens.ink2 : tokens.overdue,
+                fontSize: 12,
+              ),
+            ),
+            if (!done)
+              TextButton(
+                key: ValueKey('outbox-verify-${step.name}'),
+                style: TextButton.styleFrom(
+                  // A floor, never a fixed size; the explicit width keeps the
+                  // theme's infinite one out of the `Wrap`.
+                  minimumSize: Size(
+                    64,
+                    Env.isTouchPrimary ? InSizes.touchTarget : 36,
+                  ),
+                ),
+                onPressed: () => unawaited(
+                  startAccountVerification(context, services, step),
+                ),
+                child: Text(accountVerificationActionLabel(context, step)),
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
 
 class _FieldErrors extends StatelessWidget {
   const _FieldErrors({required this.errors});

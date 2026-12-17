@@ -181,6 +181,7 @@ class _BillingDocEmailRouteScreenState
     // Its words need the company's date format.
     draftDate: _formatter == null ? null : draftDate,
     onUseToday: onUseToday,
+    session: _services.auth.session,
   );
 
   /// [e]'s dates moved to today, when it is a draft dated before then that

@@ -84,7 +84,8 @@ the honest default.
 | Generic OIDC sign-in (self-hosted identity provider) | ✅ | ❌ | ❌ | | Blocked: the server returns the code to React's own `/oauth-callback` only (BACKEND.md § OIDC); plan in `docs/oidc-sign-in.md` |
 | Disable 2FA from login (SMS reset for a lost authenticator) | ✅ | ✅ | ✅ | | |
 | Two-factor SMS verification | ✅ | ✅ | ✅ | ✅ | |
-| Account phone verification (hosted: a new account's email is refused until its phone is verified; a sidebar notice opens the number-then-code dialog, `POST /verify` + `/verify/confirm`) | ✅ | ✅ | ✅ | | React's `VerifyPhone` banner, v1's drawer warning; missing from v2 until 2026-12 |
+| Account phone verification (hosted: a new account's email is refused until its phone is verified; a sidebar notice opens the number-then-code dialog, `POST /verify` + `/verify/confirm`) | ✅ | ✅ | ✅ | | React's `VerifyPhone` banner, v1's drawer warning; missing from v2 until 2026-12. Like React, asked only once the user's email is confirmed; v2 also shows it on Send Email and turns a refused send's toast and Outbox row into the Verify action |
+| Confirm your email notice (hosted: `email_verified_at` unset; Resend Email, `POST /user/{id}/reconfirm`) | ✅ | ✅ | ✅ | | React's `VerifyEmail` banner, v1's full-screen Confirm Email; v2 in the sidebar and on Send Email, and on a send refused for it |
 | Password reset / recovery email | ✅ | ✅ | ✅ | ✅ | |
 | Biometric lock (Touch ID / Face ID / fingerprint) | — | ✅ | ✅ | ✅ | |
 | Demo-account access | ✅ | ✅ | ✅ | ✅ | ✅ |

@@ -4215,5 +4215,6 @@
   "mileage_vehicle_summary": ":unit · :how",
   "mileage_vehicle_summary_rate": ":unit · :how, :rate",
   "mileage_preset_label": ":authority :year · :title",
-  "trip_client_unavailable": "This expense's client isn't on this device yet. Try again once the app has synced."
+  "trip_client_unavailable": "This expense's client isn't on this device yet. Try again once the app has synced.",
+  "outbox_verified_retry": "Verified. Retry to send it now."
 }

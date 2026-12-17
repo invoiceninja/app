@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/models/domain/billing/invitation.dart';
 import 'package:admin/data/models/value/parsing.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -35,6 +37,7 @@ import 'package:admin/ui/features/billing_shared/email/template_variable_values_
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_pdf_view.dart';
 import 'package:admin/ui/features/billing_shared/sends/billing_doc_sends_tab.dart';
 import 'package:admin/ui/features/settings/views/advanced/templates_reminders/preview_controller.dart';
+import 'package:admin/ui/features/shell/widgets/account_verification_actions.dart';
 import 'package:admin/ui/features/settings/views/advanced/templates_reminders/widgets/template_preview_panel.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -98,7 +101,12 @@ class BillingDocEmailScreen extends StatefulWidget {
     this.initialTemplate,
     this.draftDate,
     this.onUseToday,
+    this.session,
   });
+
+  /// The signed-in session, watched for an account that can't send email
+  /// yet ([AccountVerificationNote]); null shows no such note.
+  final ValueListenable<AuthSession?>? session;
 
   /// The date of a draft dated before today, with [onUseToday] to move it;
   /// null for any other document.
@@ -969,6 +977,14 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (widget.session case final session?)
+          Padding(
+            padding: EdgeInsets.only(bottom: InSpacing.md(context)),
+            child: AccountVerificationNote(
+              services: widget.services,
+              session: session,
+            ),
+          ),
         _toLine(context),
         if ((widget.draftDate, widget.onUseToday) case (
           final date?,

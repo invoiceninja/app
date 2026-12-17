@@ -759,8 +759,9 @@ class _InSidebarState extends State<InSidebar> {
                   // — hosted vs self-hosted — so at most one ever renders.)
                   TrialFooter(compact: collapsed),
                   PlanExpiredFooter(compact: collapsed),
-                  // Email is refused until a new hosted account's phone is
-                  // verified, and this is the one way to do it.
+                  // Email is refused until a new hosted user's email is
+                  // confirmed and then the account's phone verified; this
+                  // asks for each in turn.
                   VerifyPhoneFooter(
                     compact: collapsed,
                     onBeforeOpen: widget.onBeforeModal,

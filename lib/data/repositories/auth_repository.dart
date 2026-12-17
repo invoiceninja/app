@@ -1461,6 +1461,23 @@ class AuthRepository {
     _accountVerificationPhone = phone;
   }
 
+  /// Hosted: send the signed-in user's account confirmation email again —
+  /// `POST /api/v1/user/{id}/reconfirm` (`UserController::reconfirm`), what
+  /// React's `VerifyEmail` banner's Resend Email does. Until the link in it
+  /// is clicked the server refuses phone verification and every email. Sent
+  /// now or not at all, never queued: the notice tells the user the email
+  /// went out (docs/architecture.md § Every write goes through the outbox).
+  /// Throws on refusal.
+  Future<void> resendEmailConfirmation() async {
+    final userId = _session.value?.userId ?? '';
+    if (userId.isEmpty) throw StateError('No signed-in user');
+    await _requireApi.mutate(
+      method: 'POST',
+      path: '/api/v1/user/$userId/reconfirm',
+      idempotencyKey: const Uuid().v4(),
+    );
+  }
+
   /// The number the last [sendAccountVerificationCode] texted — what the
   /// server makes the user's own once the code is confirmed.
   String? _accountVerificationPhone;
@@ -1967,6 +1984,7 @@ class AuthRepository {
     var userPhone = '';
     var userOauthProviderId = '';
     var userHasPassword = true;
+    bool? userEmailVerified;
     try {
       final settingsRow = await _db.userSettingsDao.get(restoredCompanyId);
       if (settingsRow != null && settingsRow.userId.isNotEmpty) {
@@ -1989,6 +2007,10 @@ class AuthRepository {
               // keep the default (true) until the next /refresh says.
               final hp = payload['has_password'];
               if (hp is bool) userHasPassword = hp;
+              // Absent in rows written before it was stored: unknown, until
+              // the next /refresh says.
+              final verifiedAt = payload['email_verified_at'];
+              if (verifiedAt is num) userEmailVerified = verifiedAt > 0;
             }
           } catch (_) {}
         }
@@ -2012,6 +2034,7 @@ class AuthRepository {
       userPhone: userPhone,
       userOauthProviderId: userOauthProviderId,
       userHasPassword: userHasPassword,
+      userEmailVerified: userEmailVerified,
       companies: companies
           .map((c) {
             Map<String, dynamic> settings = const {};
@@ -2642,6 +2665,10 @@ class AuthRepository {
           // mailer" could never show.
           'oauth_user_token': uc.user.oauthUserToken,
           'has_password': uc.user.hasPassword,
+          // `0` when not confirmed, as `UserApi` reads it; what `restore()`
+          // gives the session's `userEmailVerified`.
+          if (uc.user.emailVerifiedAt >= 0)
+            'email_verified_at': uc.user.emailVerifiedAt,
           'company_user': <String, dynamic>{
             'settings': uc.settings,
             // What a non-admin's settings PUT has to carry
@@ -2977,6 +3004,9 @@ class AuthRepository {
           userHasPassword: firstUser.hasPassword,
           googleTwoFactorEnabled: firstUser.google2faSecret,
           verifiedPhoneNumber: firstUser.verifiedPhoneNumber,
+          userEmailVerified: firstUser.emailVerifiedAt < 0
+              ? null
+              : firstUser.emailVerifiedAt > 0,
           biometricEnabled: biometricEnabled,
           referralCode: firstUser.referralCode,
           referralMeta: firstUser.referralMeta,

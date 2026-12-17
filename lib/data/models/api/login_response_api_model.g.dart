@@ -83,6 +83,11 @@ _UserSummaryApi _$UserSummaryApiFromJson(Map<String, dynamic> json) =>
       hasPassword: json['has_password'] == null
           ? true
           : _boolFromJson(json['has_password']),
+      emailVerifiedAt: _readEmailVerifiedAt(json, 'email_verified_at') == null
+          ? -1
+          : _emailVerifiedAtFromJson(
+              _readEmailVerifiedAt(json, 'email_verified_at'),
+            ),
       oauthUserToken: json['oauth_user_token'] as String? ?? '',
       referralCode: json['referral_code'] as String? ?? '',
       referralMeta: json['referral_meta'] == null
@@ -107,6 +112,7 @@ Map<String, dynamic> _$UserSummaryApiToJson(_UserSummaryApi instance) =>
       'google_2fa_secret': instance.google2faSecret,
       'verified_phone_number': instance.verifiedPhoneNumber,
       'has_password': instance.hasPassword,
+      'email_verified_at': instance.emailVerifiedAt,
       'oauth_user_token': instance.oauthUserToken,
       'referral_code': instance.referralCode,
       'referral_meta': instance.referralMeta,

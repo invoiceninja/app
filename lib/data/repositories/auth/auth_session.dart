@@ -92,6 +92,7 @@ class AuthSession {
     this.disableAutoUpdate = false,
     this.reactIsDefaultWebApp = false,
     this.accountSmsVerified,
+    this.userEmailVerified,
   });
 
   final String baseUrl;
@@ -286,9 +287,27 @@ class AuthSession {
   /// account on a guess.
   final bool? accountSmsVerified;
 
-  /// Hosted, and the account's phone not verified: email is refused until it
-  /// is (`VerifyPhoneFooter`, React's `VerifyPhone` banner).
-  bool get needsPhoneVerification => isHosted && accountSmsVerified == false;
+  /// Whether the signed-in user has confirmed their email address
+  /// (`user.email_verified_at` set, from the login / `/refresh` payload and
+  /// the stored user row). A new hosted user hasn't until they click the link
+  /// in the account confirmation email, and until then the server refuses
+  /// phone verification ("Please verify your email address before verifying
+  /// your phone number") and every email (`SendEmailRequest`). Null when
+  /// nothing said, which is read as confirmed: nothing is asked on a guess.
+  final bool? userEmailVerified;
+
+  /// Hosted, and the user's email address not confirmed: React's
+  /// `VerifyEmail` banner ("Please confirm your email address", Resend
+  /// Email), which the sidebar's `VerifyPhoneFooter` shows in its place.
+  bool get needsEmailVerification => isHosted && userEmailVerified == false;
+
+  /// Hosted, the account's phone not verified, and the user's email already
+  /// confirmed: email is refused until the phone is verified
+  /// (`VerifyPhoneFooter`, React's `VerifyPhone` banner). Not before the
+  /// email is confirmed, as React waits too: the server refuses to text a
+  /// code until then ([needsEmailVerification] asks for that first).
+  bool get needsPhoneVerification =>
+      isHosted && accountSmsVerified == false && userEmailVerified != false;
 
   /// Whether a send-email `cc_email` reaches anyone: the server drops it
   /// unless the install is self-hosted or the hosted account is premium
@@ -638,6 +657,7 @@ class AuthSession {
     bool? disableAutoUpdate,
     bool? reactIsDefaultWebApp,
     bool? accountSmsVerified,
+    bool? userEmailVerified,
     bool? googleTwoFactorEnabled,
     bool? verifiedPhoneNumber,
     String? userPhone,
@@ -691,6 +711,7 @@ class AuthSession {
     disableAutoUpdate: disableAutoUpdate ?? this.disableAutoUpdate,
     reactIsDefaultWebApp: reactIsDefaultWebApp ?? this.reactIsDefaultWebApp,
     accountSmsVerified: accountSmsVerified ?? this.accountSmsVerified,
+    userEmailVerified: userEmailVerified ?? this.userEmailVerified,
   );
 }
 

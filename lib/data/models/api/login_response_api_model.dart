@@ -190,6 +190,18 @@ abstract class UserSummaryApi with _$UserSummaryApi {
     @JsonKey(name: 'has_password', fromJson: _boolFromJson)
     @Default(true)
     bool hasPassword,
+    // When the user confirmed their email address (a unix timestamp), `0`
+    // when the server sent null (not confirmed), `-1` when the payload had no
+    // such key (unknown). Hosted, the server refuses phone verification and
+    // every email until it is confirmed (`TwilioController::generate`,
+    // `SendEmailRequest`); React's `VerifyEmail` banner reads it.
+    @JsonKey(
+      name: 'email_verified_at',
+      readValue: _readEmailVerifiedAt,
+      fromJson: _emailVerifiedAtFromJson,
+    )
+    @Default(-1)
+    int emailVerifiedAt,
     // `'***'` when a Gmail / Microsoft mailer token is stored, `''` when not
     // — the server masks the value (`UserTransformer`), so it is a flag.
     @JsonKey(name: 'oauth_user_token') @Default('') String oauthUserToken,
@@ -204,6 +216,18 @@ abstract class UserSummaryApi with _$UserSummaryApi {
 
   factory UserSummaryApi.fromJson(Map<String, dynamic> json) =>
       _$UserSummaryApiFromJson(json);
+}
+
+/// Tells the server's null (not confirmed: `0`) from a missing key (`null`,
+/// so the field keeps its `-1`, unknown).
+Object? _readEmailVerifiedAt(Map<dynamic, dynamic> json, String key) =>
+    json.containsKey(key) ? (json[key] ?? 0) : null;
+
+int _emailVerifiedAtFromJson(Object? value) {
+  if (value is num) return value.toInt();
+  if (value is bool) return value ? 1 : 0;
+  if (value is String) return int.tryParse(value) ?? (value.isEmpty ? 0 : 1);
+  return 0;
 }
 
 bool _boolFromJson(Object? value) {

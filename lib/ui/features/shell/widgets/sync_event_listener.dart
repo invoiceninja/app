@@ -9,6 +9,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/app/welcome_controller.dart';
 import 'package:admin/data/repositories/token_repository.dart';
 import 'package:admin/data/services/realtime/realtime_service.dart';
+import 'package:admin/domain/account_verification.dart';
 import 'package:admin/domain/sync/entity_type.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/domain/sync/sync_event.dart';
@@ -25,6 +26,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/auth/widgets/name_required_dialog.dart';
 import 'package:admin/ui/features/mobile_promo/mobile_app_promo_host.dart';
 import 'package:admin/ui/features/review_prompt/review_prompt_host.dart';
+import 'package:admin/ui/features/shell/widgets/account_verification_actions.dart';
 import 'package:admin/ui/features/settings/views/advanced/client_portal/portal_links_notice_host.dart';
 import 'package:admin/ui/features/tokens/widgets/token_created_dialog.dart';
 import 'package:admin/ui/features/welcome/welcome_host.dart';
@@ -253,6 +255,21 @@ class _SyncEventListenerState extends State<SyncEventListener> {
     final failure = _FailedRow.of(event);
     if (failure != null) {
       if (failure.handledByCaller) return;
+      // An email the server refused because the account can't send yet: the
+      // notice says what to do and does it, wherever the user is — on a
+      // phone the sidebar's notice is in the closed drawer.
+      final verification = accountVerificationRefusal(
+        message: failure.message,
+        fieldErrors: failure.fieldErrors,
+        kind: failure.kind,
+        statusCode: failure.statusCode,
+        session: context.read<Services>().auth.session.value,
+        translate: context.tr,
+      );
+      if (verification != null) {
+        await _showVerificationRefusal(event, failure, verification);
+        return;
+      }
       // A new record's editor, on screen, shows its saves' failures in its
       // form — only those: a Mark Sent or email failed with the create is not
       // in the form.
@@ -408,6 +425,33 @@ class _SyncEventListenerState extends State<SyncEventListener> {
       detail: _detailOf(event, failure),
       action: NotifyAction(context.tr('view'), () => _view(event, failure)),
       untilDismissed: failure.isSave,
+    );
+  }
+
+  /// An email refused until the account is verified
+  /// ([accountVerificationRefusal]): what the server wants, with the action
+  /// that does it (Verify Phone Number, or Resend Email for the confirmation
+  /// email) in place of View. It stays until dismissed: it is a job for the
+  /// user, not news. The send itself stays in the Outbox for Retry once
+  /// verified (docs/sync.md).
+  Future<void> _showVerificationRefusal(
+    SyncEvent event,
+    _FailedRow failure,
+    AccountVerificationStep step,
+  ) async {
+    final title = await _titleOf(event, failure);
+    if (!mounted) return;
+    final services = context.read<Services>();
+    Notify.error(
+      context,
+      title,
+      detail: accountVerificationMessage(context, step, refused: true),
+      action: NotifyAction(accountVerificationActionLabel(context, step), () {
+        if (mounted) {
+          unawaited(startAccountVerification(context, services, step));
+        }
+      }),
+      untilDismissed: true,
     );
   }
 
@@ -679,6 +723,8 @@ class _FailedRow {
     required this.message,
     required this.handledByCaller,
     required this.payloadLabel,
+    this.fieldErrors = const {},
+    this.statusCode,
   });
 
   static _FailedRow? of(SyncEvent event) => switch (event) {
@@ -687,12 +733,15 @@ class _FailedRow {
       message: event.message,
       handledByCaller: event.handledByCaller,
       payloadLabel: event.recordLabel,
+      fieldErrors: event.fieldErrors,
+      statusCode: 422,
     ),
     DeadEvent() => _FailedRow(
       kind: event.mutationKind,
       message: event.message,
       handledByCaller: event.handledByCaller,
       payloadLabel: event.recordLabel,
+      statusCode: event.statusCode,
     ),
     _ => null,
   };
@@ -701,6 +750,10 @@ class _FailedRow {
   final String message;
   final bool handledByCaller;
   final String? payloadLabel;
+
+  /// A 422's per-field lines — where `SendEmailRequest` puts its refusals.
+  final Map<String, List<String>> fieldErrors;
+  final int? statusCode;
 
   /// A create or edit of the record: its notice opens the editor, and stays.
   bool get isSave => kind == MutationKind.create || kind == MutationKind.update;

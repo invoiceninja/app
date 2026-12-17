@@ -107,9 +107,9 @@ class AssignedUserPickerField extends StatelessWidget {
           // when the restored company's `user_settings` row is missing or its
           // lookup throws). An empty id exempts nobody — and because
           // `_persistAndActivate` writes your own row without
-          // `email_verified_at`, `has_password` or
-          // `last_confirmed_email_address`, *you* then satisfy every conjunct
-          // and vanish from your own field. The background refresh that
+          // `last_confirmed_email_address` (and, from an older version,
+          // without `email_verified_at`), *you* can then satisfy every
+          // conjunct and vanish from your own field. The background refresh that
           // repopulates `userId` cannot heal a mounted picker without this.
           ValueListenableBuilder<AuthSession?>(
             valueListenable: services.auth.session,

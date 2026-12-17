@@ -553,4 +553,113 @@ void main() {
     expect(toast.action?.label, 'View');
     fixture.services.toasts.clearAll();
   });
+
+  // A new hosted account's email is refused until its phone is verified
+  // (`SendEmailRequest`): the notice says so and opens the dialog that does
+  // it, in place of "The given data was invalid." and View. The send stays
+  // in the Outbox (docs/sync.md).
+  testWidgets('an email refused until the phone is verified offers Verify '
+      'Phone Number', (tester) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'co', name: 'Co')],
+      currentCompanyId: 'co',
+      online: true,
+      httpClient: MockClient(
+        (_) async => http.Response(
+          '{"message":"The given data was invalid.","errors":{"error":'
+          '["Please verify your account to send emails."]}}',
+          422,
+        ),
+      ),
+    );
+    addTearDown(fixture.dispose);
+    await fixture.services.invoices.applyUpdateResponse(
+      companyId: 'co',
+      serverResponse: const InvoiceApi(id: 'i1', number: '0042'),
+    );
+
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const SyncEventListener(child: SizedBox.shrink()),
+      ),
+    );
+    await tester.pump();
+
+    await fixture.services.invoices.email(
+      companyId: 'co',
+      id: 'i1',
+      template: 'invoice',
+    );
+    await fixture.services.sync.drainOnce(companyId: 'co');
+    await tester.pumpAndSettle();
+
+    expect(find.byType(AlertDialog), findsNothing);
+    final toast = fixture.services.toasts.toasts.single;
+    expect(toast.message, contains('Invoice 0042'));
+    expect(toast.detail, 'Please verify your phone number to send emails');
+    expect(toast.action?.label, 'Verify Phone Number');
+    expect(toast.untilDismissed, isTrue);
+
+    toast.action!.onPressed();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('verify-phone-number')), findsOneWidget);
+    final db = fixture.services.db;
+    expect(
+      (await db.select(db.outbox).get()).single.state,
+      'dead',
+      reason: 'the refused send stays in the Outbox for Retry or Discard',
+    );
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+    fixture.services.toasts.clearAll();
+  });
+
+  testWidgets('an email refused until the email is confirmed offers Resend '
+      'Email', (tester) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'co', name: 'Co')],
+      currentCompanyId: 'co',
+      online: true,
+      httpClient: MockClient(
+        (_) async => http.Response(
+          '{"message":"The given data was invalid.","errors":{"error":['
+          '"Please visit the link in the account confirmation email to '
+          'verify your email address.",'
+          '"Please verify your account to send emails."]}}',
+          422,
+        ),
+      ),
+    );
+    addTearDown(fixture.dispose);
+    await fixture.services.invoices.applyUpdateResponse(
+      companyId: 'co',
+      serverResponse: const InvoiceApi(id: 'i1', number: '0042'),
+    );
+
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const SyncEventListener(child: SizedBox.shrink()),
+      ),
+    );
+    await tester.pump();
+
+    await fixture.services.invoices.email(
+      companyId: 'co',
+      id: 'i1',
+      template: 'invoice',
+    );
+    await fixture.services.sync.drainOnce(companyId: 'co');
+    await tester.pumpAndSettle();
+
+    final toast = fixture.services.toasts.toasts.single;
+    expect(
+      toast.detail,
+      'Please visit the link in the account confirmation email to verify '
+      'your email address.',
+    );
+    expect(toast.action?.label, 'Resend Email');
+    fixture.services.toasts.clearAll();
+  });
 }

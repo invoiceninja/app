@@ -969,6 +969,115 @@ void main() {
       expect(restoreRepo.session.value!.docuninjaNumUsers, 2);
     });
 
+    // React waits for `email_verified_at` before its `VerifyPhone` banner,
+    // and the server refuses to text a code until then: the user is asked to
+    // confirm their email first, and only then for the phone.
+    test('a hosted user whose email is not confirmed is asked for that, not '
+        'the phone, across a restore', () async {
+      authService.queueLogin(
+        _envelope(
+          accountSmsVerified: false,
+          user: const UserSummaryApi(id: 'user_x', emailVerifiedAt: 0),
+        ),
+      );
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: true,
+        email: 'a@b',
+        password: 'pw',
+      );
+      final s = repo.session.value!;
+      expect(s.userEmailVerified, isFalse);
+      expect(s.needsEmailVerification, isTrue);
+      expect(s.needsPhoneVerification, isFalse);
+
+      final restoreRepo = AuthRepository(
+        db: db,
+        authService: _FakeAuthService(),
+        tokenStorage: storage,
+        passwordCache: passwordCache,
+      );
+      await restoreRepo.restore();
+      expect(restoreRepo.session.value!.needsEmailVerification, isTrue);
+      expect(restoreRepo.session.value!.needsPhoneVerification, isFalse);
+    });
+
+    test('once the email is confirmed the phone is asked for, across a '
+        'restore', () async {
+      authService.queueLogin(
+        _envelope(
+          accountSmsVerified: false,
+          user: const UserSummaryApi(id: 'user_x', emailVerifiedAt: 1765000000),
+        ),
+      );
+      await repo.login(
+        baseUrl: 'https://test',
+        isHosted: true,
+        email: 'a@b',
+        password: 'pw',
+      );
+      expect(repo.session.value!.needsEmailVerification, isFalse);
+      expect(repo.session.value!.needsPhoneVerification, isTrue);
+
+      final restoreRepo = AuthRepository(
+        db: db,
+        authService: _FakeAuthService(),
+        tokenStorage: storage,
+        passwordCache: passwordCache,
+      );
+      await restoreRepo.restore();
+      expect(restoreRepo.session.value!.userEmailVerified, isTrue);
+      expect(restoreRepo.session.value!.needsPhoneVerification, isTrue);
+    });
+
+    test("the payload's null is not confirmed; a missing key is unknown", () {
+      expect(
+        UserSummaryApi.fromJson(const {
+          'id': 'u',
+          'email_verified_at': null,
+        }).emailVerifiedAt,
+        0,
+      );
+      expect(
+        UserSummaryApi.fromJson(const {
+          'id': 'u',
+          'email_verified_at': 1765000000,
+        }).emailVerifiedAt,
+        1765000000,
+      );
+      expect(UserSummaryApi.fromJson(const {'id': 'u'}).emailVerifiedAt, -1);
+    });
+
+    // React's Resend Email: `POST /api/v1/user/{id}/reconfirm`.
+    test(
+      'resending the confirmation email posts the user\'s reconfirm',
+      () async {
+        authService.queueLogin(
+          _envelope(
+            user: const UserSummaryApi(id: 'user_x', emailVerifiedAt: 0),
+          ),
+        );
+        await repo.login(
+          baseUrl: 'https://test',
+          isHosted: true,
+          email: 'a@b',
+          password: 'pw',
+        );
+        final paths = <String>[];
+        repo.apiClient = ApiClient(
+          credentials: repo.credentials,
+          passwordCache: PasswordCache(),
+          onUnauthorized: () async {},
+          httpClient: MockClient((req) async {
+            paths.add('${req.method} ${req.url.path}');
+            return http.Response('{"message":"ok"}', 200);
+          }),
+        );
+        await repo.resendEmailConfirmation();
+        expect(paths, ['POST /api/v1/user/user_x/reconfirm']);
+      },
+    );
+
     // A new hosted account can send no email until its phone is verified
     // (`account_sms_verified`); the sidebar asks for it from the session.
     test('an unverified hosted account needs its phone verified, across a '

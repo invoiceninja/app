@@ -30,9 +30,9 @@ import 'package:admin/data/models/domain/user.dart';
 ///    passwords already exempt them, and this makes #46's guarantee structural
 ///    rather than incidental.
 ///  * **the signed-in user** — `AuthRepository._persistAndActivate` hand-builds
-///    your own row's payload without `email_verified_at`, `has_password` or
-///    `last_confirmed_email_address`, so after any delta `/refresh` you look
-///    un-onboarded to yourself. It is also what keeps the roster non-empty,
+///    your own row's payload without `last_confirmed_email_address` (and, from
+///    an older version, without `email_verified_at`), so after a delta
+///    `/refresh` you can look un-onboarded to yourself. It is also what keeps the roster non-empty,
 ///    which is why `AssignedUserPickerField` can still go without an
 ///    `emptyHintKey`.
 ///
