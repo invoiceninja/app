@@ -1470,7 +1470,7 @@ Field-level breakdown of every option under each advanced settings panel. Source
 | Task Columns selector | ✅ | ✅ | ✅ | ✅ | |
 | Total Fields selector | ✅ | ✅ | ✅ | ✅ | |
 | Reset field list to default — per tab, restores backend `getEntityVariableDefaults` | — | — | ✅ | | |
-| Tag variables on PDFs (`$client.tags`, `$invoice.tags`, … 9 tokens across the variable tabs, custom-design editor autocomplete + Variables pane, and the WYSIWYG picker; opt-in, not default-selected) | ❌ | ❌ | ✅ | | |
+| Tag variables on PDFs (the line items' `$product.tags` / `$task.tags` only, across the line-item column tabs and the custom-design editor autocomplete; opt-in, not default-selected. `$client.tags`, `$company.tags` and the document tags exist only in the server's preview mock, so a real PDF printed the shorter variable plus `.tags`: not offered) | ❌ | ❌ | ✅ | | |
 | Custom Designs (CRUD: header / body / footer / includes / product / task) | ✅ | ✅ | ✅ | ✅ | |
 | Custom design editor — live PDF preview of in-progress design | ✅ | ❌ | ✅ | ✅ | |
 | Custom design editor — syntax-highlighted code editor + line numbers | ✅ | ❌ | ✅ | ✅ | |
