@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'package:admin/data/models/domain/user.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/user_repository.dart';
@@ -152,18 +154,8 @@ class UserDetailsViewModel extends DraftStreamHost<User> {
 
   bool get hasPendingPassword => _pendingPassword != null;
 
-  /// Build the PUT body. Serializes the entire draft user back to the
-  /// `/api/v1/users/{id}` shape so fields we don't edit (oauth/2fa
-  /// flags, permissions, etc.) round-trip untouched. Empty `language_id`
-  /// is stripped — Laravel rejects `""` cast to the language foreign
-  /// key.
-  Map<String, dynamic> _buildBody(User draft) {
-    final body = Map<String, dynamic>.from(draft.toApi().toJson());
-    if (draft.languageId.isEmpty) body.remove('language_id');
-    final password = _pendingPassword;
-    if (password != null) body['password'] = password;
-    return body;
-  }
+  Map<String, dynamic> _buildBody(User draft) =>
+      userDetailsSaveBody(draft, password: _pendingPassword);
 
   /// Enqueue a disconnect action. The dispatcher routes by the payload's
   /// `_action` key — see [UserSyncDispatcher].
@@ -224,4 +216,21 @@ class UserDetailsViewModel extends DraftStreamHost<User> {
     }
     return null;
   }
+}
+
+/// The User Details PUT body. Serializes the entire draft user back to the
+/// `/api/v1/users/{id}` shape so fields we don't edit (oauth/2fa flags,
+/// permissions, etc.) round-trip untouched.
+///
+/// An empty `language_id` is sent, not dropped: it is how a cleared Language
+/// goes back to the company's (the server's `ConvertEmptyStringsToNull` makes
+/// it null, which `UpdateUserRequest`'s `nullable|exists` accepts; React
+/// sends `''` the same way). Dropping it left the old language on the server,
+/// so the app — which shows the user's language ahead of the company's
+/// (`AppLocaleResolver`) — snapped back to it on the next fetch.
+@visibleForTesting
+Map<String, dynamic> userDetailsSaveBody(User draft, {String? password}) {
+  final body = Map<String, dynamic>.from(draft.toApi().toJson());
+  if (password != null) body['password'] = password;
+  return body;
 }
