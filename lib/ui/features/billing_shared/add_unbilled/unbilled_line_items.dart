@@ -772,8 +772,9 @@ const String _kUnnamedRun = '\u0000unnamed';
 /// Line items for the "Invoice Project" action: pending (uninvoiced, billable)
 /// project expenses first, then stopped + uninvoiced tasks that have logged
 /// billable time — mirroring admin-portal's project→invoice conversion. Skips
-/// unsynced (`tmp_`) rows. Callers pass the project's active tasks/expenses
-/// (e.g. via `watchForProject`, which already excludes archived/deleted).
+/// unsynced (`tmp_`) rows. Callers pass the project's tasks/expenses, archived
+/// included and deleted left out (`ProjectActions.projectWork`), as the
+/// server's project invoice reads them.
 ///
 /// [excludedTaskIds] / [excludedExpenseIds] drop rows already present on the
 /// target document — required when appending to an *existing* invoice, where

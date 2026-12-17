@@ -525,15 +525,24 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
         .map((rows) => rows.map(_fromRow).toList(growable: false));
   }
 
+  /// [includeArchived] adds the archived expenses (never the deleted), as
+  /// the server's project invoice reads them (`ProjectRepository::invoice`).
   Stream<List<Expense>> watchForProject({
     required String companyId,
     required String projectId,
+    bool includeArchived = false,
   }) {
     if (projectId.isEmpty) {
       return Stream<List<Expense>>.value(const <Expense>[]);
     }
     return db.expenseDao
-        .watchForProject(companyId: companyId, projectId: projectId)
+        .watchForProject(
+          companyId: companyId,
+          projectId: projectId,
+          states: includeArchived
+              ? const {EntityState.active, EntityState.archived}
+              : const {EntityState.active},
+        )
         .map((rows) => rows.map(_fromRow).toList(growable: false));
   }
 

@@ -568,6 +568,34 @@ class ProjectActions {
   /// skipped (re-running the action would otherwise bill the same task twice)
   /// and projects it already shows don't get a second header.
   ///
+  /// The tasks and expenses Invoice Project bills [projectId] from, archived
+  /// ones included: the server's project invoice (`ProjectRepository::invoice`,
+  /// what React's Invoice Project runs) reads both `withTrashed`, so archived
+  /// work that was never invoiced is billed there. `projectInvoiceLineItems`
+  /// then keeps what is billable; deleted rows never arrive.
+  @visibleForTesting
+  static Future<({List<Task> tasks, List<Expense> expenses})> projectWork(
+    Services services,
+    String companyId,
+    String projectId,
+  ) async {
+    final tasks = await services.tasks
+        .watchForProject(
+          companyId: companyId,
+          projectId: projectId,
+          includeArchived: true,
+        )
+        .first;
+    final expenses = await services.expenses
+        .watchForProject(
+          companyId: companyId,
+          projectId: projectId,
+          includeArchived: true,
+        )
+        .first;
+    return (tasks: tasks, expenses: expenses);
+  }
+
   /// The single-client constraint enforced by [_billableSelection] means one
   /// client / group / company load covers every project here.
   static Future<_ProjectLines> _projectLineItems(
@@ -612,12 +640,11 @@ class ProjectActions {
     final plain = <LineItem>[];
     final billed = <Expense>[];
     for (final project in projects) {
-      final tasks = await services.tasks
-          .watchForProject(companyId: companyId, projectId: project.id)
-          .first;
-      final expenses = await services.expenses
-          .watchForProject(companyId: companyId, projectId: project.id)
-          .first;
+      final (:tasks, :expenses) = await projectWork(
+        services,
+        companyId,
+        project.id,
+      );
       List<LineItem> lines(Decimal? markupPercent) => projectInvoiceLineItems(
         tasks: tasks,
         expenses: expenses,
