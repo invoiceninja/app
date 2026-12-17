@@ -174,4 +174,14 @@ void main() {
       );
     });
   });
+
+  test(
+    "the Docker update is the dockerfiles README's: Compose v2, detached",
+    () {
+      // invoiceninja/dockerfiles README, "Updating the Image". `up` without -d
+      // ran the stack in the foreground, so closing the terminal stopped it.
+      expect(kDockerUpdateCommand, 'docker compose pull\ndocker compose up -d');
+      expect(kDockerUpdateCommand, isNot(contains('docker-compose')));
+    },
+  );
 }

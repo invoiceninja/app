@@ -64,10 +64,12 @@ String bareVersion(String version) {
   return v.startsWith('v') || v.startsWith('V') ? v.substring(1) : v;
 }
 
-/// The commands a Docker install updates with, shown in place of Update Now
-/// (admin-portal's `UpdateDialog`).
-const String kDockerUpdateCommand =
-    'docker-compose down\ndocker-compose pull\ndocker-compose up';
+/// The commands a Docker install updates with, shown in place of Update Now:
+/// the two in invoiceninja/dockerfiles' README ("Updating the Image"). Compose
+/// v2 (`docker compose`), and `up -d`, so the stack keeps running once the
+/// terminal is closed — admin-portal's `docker-compose up` ran it in the
+/// foreground, and Compose v1 is no longer installed with Docker.
+const String kDockerUpdateCommand = 'docker compose pull\ndocker compose up -d';
 
 /// Where Release Notes leads when an update is available.
 const String kServerReleaseNotesUrl =
