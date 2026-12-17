@@ -24,7 +24,10 @@ import 'package:admin/ui/core/utils/external_url.dart';
 import 'package:admin/ui/features/help/guide_look.dart';
 
 /// Wire values for `company.settings.e_invoice_type`. Order matches
-/// admin-portal so the dropdown reads identically.
+/// admin-portal so the dropdown reads identically. The OrderX standards are
+/// quote / purchase order types only ([kEQuoteTypes]), as in React's
+/// `INVOICE_TYPES`: `CreateEDocument` has no OrderX branch for an invoice and
+/// silently writes a ZUGFeRD EN16931 file for one.
 const String kEInvoiceTypeEN16931 = 'EN16931';
 const String kEInvoiceTypeXInvoice_3_0 = 'XInvoice_3_0';
 const String kEInvoiceTypeXInvoice_2_3 = 'XInvoice_2_3';
@@ -42,9 +45,6 @@ const String kEInvoiceTypeFACT1 = 'FACT1';
 const String kEInvoiceTypeFatturaPA = 'FatturaPA';
 const String kEInvoiceTypePEPPOL = 'PEPPOL';
 const String kEInvoiceTypeVERIFACTU = 'VERIFACTU';
-const String kEInvoiceTypeOrderX_Basic = 'OrderX_Basic';
-const String kEInvoiceTypeOrderX_Comfort = 'OrderX_Comfort';
-const String kEInvoiceTypeOrderX_Extended = 'OrderX_Extended';
 
 /// Whether the server validates a document for this `e_invoice_type`:
 /// `EInvoiceController::validateEntity` checks PEPPOL and VERIFACTU only and
@@ -80,9 +80,6 @@ const List<String> kEInvoiceTypes = <String>[
   kEInvoiceTypeFatturaPA,
   kEInvoiceTypePEPPOL,
   kEInvoiceTypeVERIFACTU,
-  kEInvoiceTypeOrderX_Basic,
-  kEInvoiceTypeOrderX_Comfort,
-  kEInvoiceTypeOrderX_Extended,
 ];
 
 /// Pure filter for the E-Invoice type dropdown. Mirrors React's

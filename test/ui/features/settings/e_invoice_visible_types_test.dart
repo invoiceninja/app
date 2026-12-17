@@ -148,10 +148,25 @@ void main() {
   });
 
   group('always-on standards', () {
-    test('EN16931 + OrderX are always offered regardless of plan/country', () {
+    test('EN16931 is always offered regardless of plan/country', () {
       final result = visible(countryId: null);
       expect(result, contains(kEInvoiceTypeEN16931));
-      expect(result, contains(kEInvoiceTypeOrderX_Basic));
+    });
+
+    test('the OrderX quote standards are not invoice types', () {
+      // CreateEDocument has no OrderX branch for an invoice: picked here, it
+      // silently produced a ZUGFeRD EN16931 file. React offers them only as
+      // the quote type.
+      final result = visible(
+        countryId: germany,
+        hasEnterpriseAccess: true,
+        isHosted: true,
+        verifactuFlagEnabled: true,
+      );
+      for (final orderX in kEQuoteTypes) {
+        expect(result, isNot(contains(orderX)), reason: orderX);
+        expect(kEInvoiceTypes, isNot(contains(orderX)), reason: orderX);
+      }
     });
 
     test('preserves the canonical order of kEInvoiceTypes', () {
