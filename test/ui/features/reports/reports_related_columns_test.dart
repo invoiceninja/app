@@ -137,8 +137,11 @@ void main() {
     await vm.runReport();
 
     final groups = vm.relatedColumnGroups;
-    expect([for (final g in groups) g.labelKey], ['client', 'contact']);
-    final client = [for (final o in groups.first.columns) o.id];
+    expect(
+      [for (final g in groups) g.labelKey],
+      ['invoice', 'client', 'contact'],
+    );
+    final client = [for (final o in groups[1].columns) o.id];
     expect(client, contains('client.city'));
     expect(client, contains('client.balance'));
     // Already in the result.

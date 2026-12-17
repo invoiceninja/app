@@ -52,9 +52,32 @@ class ReportTableGroupLine extends ReportTableLine {
 
 /// A row of the report.
 class ReportTableRowLine extends ReportTableLine {
-  const ReportTableRowLine({required this.row, required super.depth});
+  const ReportTableRowLine({
+    required this.row,
+    required super.depth,
+    this.repeatsRecord = false,
+  });
 
   final ReportRow row;
+
+  /// Whether a line above this one, among the same rows (the table's, or
+  /// one group's), is of the same record: a payment's second invoice, an
+  /// invoice's second line. The record's own figures on it are repeats —
+  /// counted once in every total — and the table draws them quietly.
+  final bool repeatsRecord;
+}
+
+/// A line per row of [rows], each marked when it repeats a record above it.
+Iterable<ReportTableRowLine> _rowLines(List<ReportRow> rows, int depth) sync* {
+  final seen = <String>{};
+  for (final row in rows) {
+    final id = row.recordId;
+    yield ReportTableRowLine(
+      row: row,
+      depth: depth,
+      repeatsRecord: id != null && id.isNotEmpty && !seen.add(id),
+    );
+  }
 }
 
 /// The id of the parent line that gathers a group's periods. Prefixed with
@@ -81,9 +104,7 @@ List<ReportTableLine> buildReportTableLines(
   bool splitByPeriod = false,
 }) {
   if (view.groups.isEmpty) {
-    return [
-      for (final row in view.rows) ReportTableRowLine(row: row, depth: 0),
-    ];
+    return _rowLines(view.rows, 0).toList();
   }
   final out = <ReportTableLine>[];
   if (!splitByPeriod) {
@@ -102,9 +123,7 @@ List<ReportTableLine> buildReportTableLines(
         ),
       );
       if (open) {
-        for (final row in group.rows) {
-          out.add(ReportTableRowLine(row: row, depth: 1));
-        }
+        out.addAll(_rowLines(group.rows, 1));
       }
     }
     return out;
@@ -150,9 +169,7 @@ List<ReportTableLine> buildReportTableLines(
           ),
         );
         if (open) {
-          for (final row in period.rows) {
-            out.add(ReportTableRowLine(row: row, depth: 2));
-          }
+          out.addAll(_rowLines(period.rows, 2));
         }
       }
     }
@@ -163,7 +180,9 @@ List<ReportTableLine> buildReportTableLines(
 
 /// The per-currency totals of several buckets added together. Safe for a
 /// column counted once per record too: a record's rows all share one date,
-/// so it falls in exactly one of a group's periods.
+/// so it falls in exactly one of a group's periods — and where they would
+/// not (the day each invoice of a payment was paid), the date is not
+/// offered as a period (`ReportsViewModel.periodCandidates`).
 Map<String, Map<String, Decimal>> _mergeTotals(List<GroupTotals> groups) {
   if (groups.length == 1) return groups.single.numericTotals;
   final out = <String, Map<String, Decimal>>{};

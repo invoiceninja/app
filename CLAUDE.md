@@ -530,7 +530,7 @@ Tapping a phone number opens the dialer (invoiceninja/app#109), behind a device-
 
 `/reports` is a gallery; `/reports/:report` runs itself on opening. A report is one `const ReportDefinition` (`report_registry.dart`); rows come from `<endpoint>?output=json` — or, for Task Items, from the device — and the rest — filter, sort, group, total, chart — is local `ReportEngine` work.
 
-- **Engine details** (date-range columns, missing periods, composite group keys, `ReportsHost` runs, row links and totals, file-only reports, comparisons, device-built reports, merged task rows, durations, related columns) → `docs/reports.md`
+- **Engine details** (date-range columns, missing periods, composite group keys, `ReportsHost` runs, row links and totals, file-only reports, comparisons, device-built reports, merged task rows, durations, related columns, a payment's invoices) → `docs/reports.md`
 - **Every report request states `send_email`; the server takes a missing one for true and emails the report.** → `docs/reports.md`
 
 ## Visual invoice designer

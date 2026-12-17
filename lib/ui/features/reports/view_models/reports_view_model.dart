@@ -115,6 +115,7 @@ class ReportsViewModel extends ChangeNotifier {
     this.companyCurrencyId,
     this.companyFormat,
     this.customFieldLabels,
+    this.supportsRowSplit,
     this.localSourceFor,
     this.tasksCrossRange,
     this.fetchRowIds = false,
@@ -249,6 +250,12 @@ class ReportsViewModel extends ChangeNotifier {
   /// slot is blank on every row. Null (tests) offers none.
   final Future<Map<String, String>> Function()? customFieldLabels;
   Map<String, String> _customFieldLabels = const {};
+
+  /// Whether the server splits this report's rows when asked for a linked
+  /// record's column ([ReportRowSplit.since]) — a payment into a row per
+  /// applied invoice. An older one answers from the payment's first invoice
+  /// alone, so the columns are not offered there. Null (tests) says it does.
+  final bool Function(String since)? supportsRowSplit;
 
   /// The source of a report built on the device
   /// ([ReportDefinition.isLocal]), by identifier — asked for when such a
@@ -1283,10 +1290,12 @@ class ReportsViewModel extends ChangeNotifier {
     final ac = s['addedColumns'];
     if (ac is List) {
       final offered = reportRelatedColumnIds(_reportIdentifier);
-      _addedColumnIds = List.unmodifiable([
-        for (final id in ac)
-          if (offered.contains('$id')) '$id',
-      ]);
+      _addedColumnIds = List.unmodifiable(
+        _withSplitTrigger([
+          for (final id in ac)
+            if (offered.contains('$id')) '$id',
+        ]),
+      );
     }
     final sc = s['serverColumns'];
     if (sc is List) {
@@ -1471,7 +1480,8 @@ class ReportsViewModel extends ChangeNotifier {
       _subgroup = null;
       _periodColumn = null;
     }
-    if (_periodColumn != null && !ids.contains(_periodColumn)) {
+    if (_periodColumn != null &&
+        (!ids.contains(_periodColumn) || _isOfLink(_periodColumn!, ids))) {
       _periodColumn = null;
       // The drill was into a composite bucket that no longer exists.
       _selectedGroup = null;
@@ -1921,7 +1931,10 @@ class ReportsViewModel extends ChangeNotifier {
   /// meant ("per month" of an invoice means its date, of a task its start).
   List<ReportColumn> get periodCandidates {
     final columns = _run.preview?.columns ?? const <ReportColumn>[];
-    final dates = columns.where((c) => isReportDateType(c.type)).toList();
+    final ids = {for (final c in columns) c.identifier};
+    final dates = columns
+        .where((c) => isReportDateType(c.type) && !_isOfLink(c.identifier, ids))
+        .toList();
     final key = switch (definition.dateRangeKey) {
       'calculated_start_date' || kTimeEntryDateKey => 'start_date',
       final k => k,
@@ -1930,6 +1943,16 @@ class ReportsViewModel extends ChangeNotifier {
     bool matches(ReportColumn c) =>
         c.identifier == key || c.identifier.endsWith('.$key');
     return [...dates.where(matches), ...dates.where((c) => !matches(c))];
+  }
+
+  /// Whether [id] is a date of one link of a split record — the day one
+  /// invoice was paid, where the payment has several ([ReportRowSplit]).
+  /// A grouping is not split by such a period: a group's line adds its
+  /// periods up, and a payment whose invoices fall in two of them would be
+  /// counted in both.
+  bool _isOfLink(String id, Set<String> resultIds) {
+    final split = reportRowSplit(_reportIdentifier);
+    return split != null && split.isSplit(resultIds) && split.isOfLink(id);
   }
 
   /// Split the grouping by [columnId]'s period; null or empty to stop. The
@@ -3092,8 +3115,9 @@ class ReportsViewModel extends ChangeNotifier {
     final present = {for (final c in preview.columns) c.identifier};
     return [
       for (final group in reportRelatedColumnGroups(_reportIdentifier))
-        if (_offers(group, present) case final offers when offers.isNotEmpty)
-          ReportRelatedOfferGroup(labelKey: group.labelKey, columns: offers),
+        if (!group.splitsRows || _serverSplitsRows)
+          if (_offers(group, present) case final offers when offers.isNotEmpty)
+            ReportRelatedOfferGroup(labelKey: group.labelKey, columns: offers),
     ];
   }
 
@@ -3118,18 +3142,56 @@ class ReportsViewModel extends ChangeNotifier {
     return offers;
   }
 
+  bool get _serverSplitsRows {
+    final split = reportRowSplit(_reportIdentifier);
+    if (split == null) return false;
+    return supportsRowSplit?.call(split.since) ?? true;
+  }
+
+  /// [added] with the key that splits the rows in front of the first column
+  /// that needs them split ([ReportRowSplit.withTrigger]). It is added as
+  /// the reader's own column, not slipped into the request, so that a reset
+  /// forgets it with the rest and the rows go back to one per record.
+  List<String> _withSplitTrigger(List<String> added) =>
+      reportRowSplit(_reportIdentifier)?.withTrigger(added) ?? added;
+
+  /// Whether the result on screen holds several rows per record — a payment
+  /// once for each invoice it was applied to — so its row count is not a
+  /// count of records.
+  bool get rowsAreSplit {
+    final preview = _run.preview;
+    return preview != null && reportRowsAreSplit(preview, _reportIdentifier);
+  }
+
   /// Add the related-record columns [ids] to the report and fetch them; each
   /// shows as soon as it arrives. An id the report cannot add is ignored.
+  ///
+  /// The first column of an applied invoice brings the invoice's number and
+  /// the amount applied with it: the rows become one per invoice, and without
+  /// those two nothing on screen would say why a payment is there twice.
   void addColumns(Iterable<String> ids) {
     final offered = reportRelatedColumnIds(_reportIdentifier);
-    final fresh = [
+    final asked = [
       for (final id in ids)
         if (offered.contains(id) && !_addedColumnIds.contains(id)) id,
     ];
-    if (fresh.isEmpty) return;
+    if (asked.isEmpty) return;
+    final all = _withSplitTrigger([..._addedColumnIds, ...asked]);
+    final fresh = [
+      for (final id in all)
+        if (!_addedColumnIds.contains(id)) id,
+    ];
+    final split = reportRowSplit(_reportIdentifier);
+    final splitsNow =
+        split != null && !rowsAreSplit && fresh.contains(split.triggerId);
     _userTouched = true;
-    _addedColumnIds = List.unmodifiable([..._addedColumnIds, ...fresh]);
-    _revealOnArrival = Set.unmodifiable({..._revealOnArrival, ...fresh});
+    _addedColumnIds = List.unmodifiable(all);
+    _revealOnArrival = Set.unmodifiable({
+      ..._revealOnArrival,
+      ...fresh,
+      // The server sends the link's own columns whenever the rows are split.
+      if (splitsNow) ...split.shownWithTrigger,
+    });
     notifyListeners();
     _scheduleAutoRun();
   }
@@ -3219,7 +3281,10 @@ class ReportsViewModel extends ChangeNotifier {
         ? _columnOrder.where(_visibleColumnIds.contains)
         : _visibleColumnIds;
     final extra = definition.optionalDateColumnId;
-    return base.where((k) => k != _kStockValueId && k != extra).toList();
+    final keys = base.where((k) => k != _kStockValueId && k != extra).toList();
+    // An invoice's column with its number hidden: the file still needs the
+    // number, or the server writes the payment's first invoice on one row.
+    return reportRowSplit(_reportIdentifier)?.withTrigger(keys) ?? keys;
   }
 
   /// `group_by` safe to send to the server, for the email and the schedule.
@@ -3270,9 +3335,10 @@ class ReportsViewModel extends ChangeNotifier {
     out = withoutColumns(out, definition.hiddenColumnIds);
     // Before the row grain: a client's balance is the client's, and the
     // line-item reports would otherwise count it once per document.
+    out = withRowSplitGrain(out, _reportIdentifier);
     out = withRelatedColumnsUntotalled(
       out,
-      reportRelatedColumnIds(_reportIdentifier),
+      reportRelatedRepeatedIds(_reportIdentifier),
     );
     out = withCustomFieldLabels(
       out,

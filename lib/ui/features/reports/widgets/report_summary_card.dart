@@ -248,9 +248,10 @@ class ReportSummaryCard extends StatelessWidget {
   /// What the rows are a count *of*: the report's own name ("Invoices",
   /// "Task Items"). A report whose rows repeated a record — the task report
   /// before it was merged to a row per task — counted rows and said so;
-  /// none does now.
+  /// Expense Tax does (a row per tax), and Payments while it is a row per
+  /// applied invoice.
   String _countLabel(BuildContext context) =>
-      vm.definition.oncePerRecordColumnIds.isEmpty
+      vm.definition.oncePerRecordColumnIds.isEmpty && !vm.rowsAreSplit
       ? context.tr(vm.definition.labelKey)
       : context.tr('count');
 }

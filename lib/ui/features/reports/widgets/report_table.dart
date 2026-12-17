@@ -1042,6 +1042,9 @@ class _DataRow extends StatelessWidget {
         formatter: formatter,
         rowCurrencyId: row.currencyId,
         indent: indent,
+        repeated:
+            line.repeatsRecord &&
+            column.effectiveAggregation == ReportAggregation.oncePerRecord,
       );
     }
 
@@ -1064,7 +1067,13 @@ class _DataCell extends StatelessWidget {
     required this.formatter,
     required this.rowCurrencyId,
     this.indent = 0,
+    this.repeated = false,
   });
+
+  /// Whether this figure is its record's, already shown on a line above —
+  /// a payment's amount on the row of its second invoice. Drawn quietly:
+  /// the totals count it once.
+  final bool repeated;
 
   final ReportCell cell;
   final ReportColumn column;
@@ -1099,11 +1108,11 @@ class _DataCell extends StatelessWidget {
       style = moneyTextStyle(
         fontSize: 13,
         // A zero is the least interesting figure in a column of amounts.
-        color: isZero ? tokens.ink3 : tokens.ink,
+        color: isZero || repeated ? tokens.ink3 : tokens.ink,
       );
     } else {
       style = _labelStyle(context).copyWith(
-        color: isZero ? tokens.ink3 : tokens.ink,
+        color: isZero || repeated ? tokens.ink3 : tokens.ink,
         fontFeatures: numeric ? const [FontFeature.tabularFigures()] : null,
       );
     }

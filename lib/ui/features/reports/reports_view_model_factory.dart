@@ -181,6 +181,11 @@ class ReportsViewModelFactory {
                 slot: company.customFieldLabel(slot),
             };
           },
+    supportsRowSplit: (since) => ServerFeatures.supports(
+      services.serverVersion.value,
+      since,
+      isHosted: services.auth.session.value?.isHosted ?? false,
+    ),
     localSourceFor: _localSourceFor,
     tasksCrossRange: tasksCrossRange,
   );
