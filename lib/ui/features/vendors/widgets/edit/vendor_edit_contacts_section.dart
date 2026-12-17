@@ -184,7 +184,9 @@ class _ContactList extends StatelessWidget {
           return LabeledSwitchGroup(
             items: [
               LabeledSwitchItem(
-                label: context.tr('add_to_invoices'),
+                // Whether this contact is emailed the vendor's purchase
+                // orders; React's vendor form says Send Email.
+                label: context.tr('send_email'),
                 value: c.sendEmail,
                 // CC-only and send_email are mutually exclusive; greyed out
                 // (onChanged: null) while CC-only is on.
