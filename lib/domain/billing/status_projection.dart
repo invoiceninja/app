@@ -71,11 +71,13 @@ Quote? quoteAfterMarkSent(Quote q) {
 }
 
 /// `QuoteController` `approve`: a draft or sent quote becomes approved (the
-/// option-line selection it may also apply is left to the echo).
+/// option-line selection it may also apply is left to the echo). A sent one
+/// past its date is STATUS_EXPIRED there, and refused.
 Quote? quoteAfterApprove(Quote q) {
   if (q.statusId != QuoteStatus.draft && q.statusId != QuoteStatus.sent) {
     return null;
   }
+  if (q.statusId == QuoteStatus.sent && q.isExpired) return null;
   if (q.isDeleted) return null;
   return q.copyWith(statusId: QuoteStatus.approved);
 }

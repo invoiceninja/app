@@ -174,7 +174,9 @@ class QuoteListViewModel extends GenericListViewModel<Quote> {
       labelKey: 'approve',
       // Draft or sent only — never approved/converted/rejected (matches
       // the detail screen + React). See quote_actions.dart canApprove.
-      eligible: (q) => (q.isDraft || q.isSent) && !isDeleted(q),
+      // An expired (lapsed Sent) quote is refused too.
+      eligible: (q) =>
+          (q.isDraft || (q.isSent && !q.isExpired)) && !isDeleted(q),
       apply: (id) => repo.approve(companyId: companyId, id: id),
     ),
     BulkAction<Quote>(

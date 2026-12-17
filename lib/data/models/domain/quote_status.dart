@@ -9,8 +9,14 @@
 ///
 /// Computed-only pseudo-statuses (`expired`, `viewed`) are derived on the
 /// client from the quote's `due_date` and invitation state — see the
-/// `QuoteCalculation.calculatedStatusId` extension on `Quote`. They never
-/// appear in the wire payload.
+/// `QuoteCalculation.calculatedStatusId` extension on `Quote`.
+///
+/// The server does send one of them: `Quote::getStatusIdAttribute` reports a
+/// Sent quote past its valid-until date as `'-1'` (STATUS_EXPIRED), and the
+/// transformer serializes that. It is still a Sent quote underneath — the
+/// column holds 2 — so [fromWire] reads it as [sent]; `isExpired` then marks
+/// it from the due date. Read as a draft, it was offered Mark Sent and
+/// Approve, both of which the server refuses.
 enum QuoteStatus {
   draft('1'),
   sent('2'),
@@ -24,7 +30,7 @@ enum QuoteStatus {
   final String wireId;
 
   static QuoteStatus fromWire(String? raw) => switch (raw) {
-    '2' => QuoteStatus.sent,
+    '2' || QuoteStatusComputed.expired => QuoteStatus.sent,
     '3' => QuoteStatus.approved,
     '4' => QuoteStatus.converted,
     '5' => QuoteStatus.rejected,

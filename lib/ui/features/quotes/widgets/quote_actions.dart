@@ -192,7 +192,11 @@ class QuoteActions {
     // approved / converted / rejected / cancelled. No explicit
     // `!isCancelled` needed: these are status equality checks, so a
     // cancelled quote is neither draft nor sent.
-    final canApprove = canEdit && (quote.isDraft || quote.isSent);
+    // A Sent quote past its date is STATUS_EXPIRED to the server, and
+    // `QuoteController` approves only a draft or sent one (`quote_unapprovable`,
+    // which a bulk request drops silently). A lapsed *draft* is still 1 there.
+    final canApprove =
+        canEdit && (quote.isDraft || (quote.isSent && !quote.isExpired));
     // Convert-to-INVOICE mirrors `QuoteService::isConvertable()` exactly:
     // it rejects a set `invoice_id`, STATUS_CANCELLED **and STATUS_EXPIRED**,
     // and `QuoteController::bulk` then skips the id *silently* — no error,

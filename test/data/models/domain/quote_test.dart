@@ -26,6 +26,17 @@ Quote q({
 );
 
 void main() {
+  group("the server's expired status (id -1)", () {
+    test('is a Sent quote past its date, not a draft', () {
+      expect(QuoteStatus.fromWire('-1'), QuoteStatus.sent);
+      final e = q(statusId: '-1', dueDate: '2020-01-01');
+      expect(e.isSent, isTrue);
+      expect(e.isDraft, isFalse);
+      expect(e.isExpired, isTrue);
+      expect(e.calculatedStatusId, QuoteStatusComputed.expired);
+    });
+  });
+
   group('rejected status (id 5)', () {
     test('fromWire / labelKey map 5 → rejected (not the draft fallback)', () {
       expect(QuoteStatus.fromWire('5'), QuoteStatus.rejected);

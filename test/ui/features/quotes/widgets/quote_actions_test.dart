@@ -119,6 +119,27 @@ void main() {
     }
   });
 
+  group("an expired quote as the server sends it (status_id '-1')", () {
+    // `Quote::getStatusIdAttribute`: a Sent quote past its date. The server
+    // refuses to approve it (`quote_unapprovable`) or mark it sent.
+    final expired = Quote.fromApi(
+      const QuoteApi(id: 'q1', statusId: '-1', dueDate: '2020-01-01'),
+    );
+
+    testWidgets('offers neither Approve nor Mark Sent', (tester) async {
+      final items = await resolveItems(tester, expired);
+
+      expect(enabled(items, QuoteAction.approve), isFalse);
+      expect(enabled(items, QuoteAction.markSent), isFalse);
+    });
+
+    testWidgets('a draft past its date can still be approved', (tester) async {
+      final items = await resolveItems(tester, _quote(dueDate: '2020-01-01'));
+
+      expect(enabled(items, QuoteAction.approve), isTrue);
+    });
+  });
+
   group('convert to invoice — until converted, drafts included', () {
     testWidgets('enabled on a draft', (tester) async {
       final items = await resolveItems(tester, _quote());
