@@ -16,8 +16,12 @@ import 'package:admin/utils/formatting.dart';
 /// Reminder-rule fields below the body editor. The shape differs per
 /// reminder kind:
 ///
-/// * `reminder1` / `reminder2` / `reminder3` / `quote_reminder1` — enable
-///   toggle + days + schedule + late-fee amount + late-fee percent.
+/// * `reminder1` / `reminder2` / `reminder3` — enable toggle + days +
+///   schedule + late-fee amount + late-fee percent.
+/// * `quote_reminder1` — the same without the late fee. Its
+///   `quote_late_fee_amount1` / `quote_late_fee_percent1` exist on
+///   `CompanySettings`, but no server code reads them (`QuoteReminderJob`
+///   adds no fee), so a fee typed there did nothing. React draws them anyway.
 /// * `reminder_endless` — enable toggle + frequency dropdown only. The
 ///   `late_fee_endless_amount` / `late_fee_endless_percent` fields exist
 ///   on `CompanySettings` but neither v1 nor React surfaces them here, so
@@ -77,13 +81,11 @@ class _ScheduledRuleSection extends StatelessWidget {
   String get _scheduleKey =>
       _isQuote ? 'quote_schedule_reminder1' : 'schedule_${template.key}';
   String get _amountKey {
-    if (_isQuote) return 'quote_late_fee_amount1';
     final n = template.key.substring(template.key.length - 1);
     return 'late_fee_amount$n';
   }
 
   String get _percentKey {
-    if (_isQuote) return 'quote_late_fee_percent1';
     final n = template.key.substring(template.key.length - 1);
     return 'late_fee_percent$n';
   }
@@ -154,27 +156,30 @@ class _ScheduledRuleSection extends StatelessWidget {
               ? (v) => host.updateSettings((s) => _writeSchedule(s, v))
               : null,
         ),
-        // Currency field needs a Formatter; fall back to a plain number field
-        // when none loaded so the reminder config stays reachable.
-        if (formatter != null)
-          OverridableCurrencyField(
-            label: context.tr('late_fee_amount'),
-            apiKey: _amountKey,
-            formatter: formatter,
-            currencyId: currencyId,
-            enabled: enabled,
-          )
-        else
+        // A quote reminder adds no fee (see the class doc).
+        if (!_isQuote) ...[
+          // Currency field needs a Formatter; fall back to a plain number
+          // field when none loaded so the reminder config stays reachable.
+          if (formatter != null)
+            OverridableCurrencyField(
+              label: context.tr('late_fee_amount'),
+              apiKey: _amountKey,
+              formatter: formatter,
+              currencyId: currencyId,
+              enabled: enabled,
+            )
+          else
+            OverridableNumberField(
+              label: context.tr('late_fee_amount'),
+              apiKey: _amountKey,
+              enabled: enabled,
+            ),
           OverridableNumberField(
-            label: context.tr('late_fee_amount'),
-            apiKey: _amountKey,
+            label: context.tr('late_fee_percent'),
+            apiKey: _percentKey,
             enabled: enabled,
           ),
-        OverridableNumberField(
-          label: context.tr('late_fee_percent'),
-          apiKey: _percentKey,
-          enabled: enabled,
-        ),
+        ],
       ],
     );
   }

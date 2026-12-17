@@ -12,6 +12,7 @@ import 'package:admin/ui/features/settings/view_models/settings_draft_view_model
 import 'package:admin/ui/features/settings/views/advanced/templates_reminders/template_options.dart';
 import 'package:admin/ui/features/settings/views/advanced/templates_reminders/widgets/reminder_rule_section.dart';
 import 'package:admin/ui/features/settings/widgets/overridable_currency_field.dart';
+import 'package:admin/ui/features/settings/widgets/overridable_number_field.dart';
 import 'package:admin/utils/formatting.dart';
 
 import '../../../../../../_localization_helper.dart';
@@ -76,6 +77,7 @@ void main() {
     WidgetTester tester, {
     required Formatter? formatter,
     required bool enabled,
+    TemplateOption? template,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -94,7 +96,7 @@ void main() {
             ],
             child: SingleChildScrollView(
               child: ReminderRuleSection(
-                template: _reminder1,
+                template: template ?? _reminder1,
                 formatter: formatter,
                 currencyId: '',
                 enabled: enabled,
@@ -131,6 +133,26 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  // `quote_late_fee_amount1` / `_percent1` are read by no server code
+  // (`QuoteReminderJob` adds no fee), so the quote reminder draws no late fee.
+  testWidgets('the quote reminder has no late-fee fields', (tester) async {
+    await pump(
+      tester,
+      formatter: _formatter,
+      enabled: true,
+      template: kTemplateOptions.firstWhere((o) => o.key == 'quote_reminder1'),
+    );
+
+    expect(find.text('Late Fee Amount'), findsNothing);
+    expect(find.text('Late Fee Percent'), findsNothing);
+    expect(find.byType(OverridableCurrencyField), findsNothing);
+    expect(find.byType(OverridableNumberField), findsNothing);
+    // The rule itself is still there: send switch + days + schedule.
+    expect(find.byType(SwitchListTile), findsOneWidget);
+    expect(find.byType(DropdownButtonFormField<String>), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('enabled:false → enable switch and schedule dropdown are gated', (
     tester,
