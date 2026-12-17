@@ -70,6 +70,23 @@ void main() {
     expect(find.text('No results found.'), findsOneWidget);
   });
 
+  testWidgets('no client, company or invoice tags: the server never defines '
+      'them on a PDF (HtmlEngine has only the line items\' tags)', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      categories: const {
+        VariableCategory.client,
+        VariableCategory.company,
+        VariableCategory.invoice,
+      },
+    )();
+    await tester.enterText(find.byType(TextField), '.tags');
+    await tester.pump();
+    expect(find.text('No results found.'), findsOneWidget);
+  });
+
   testWidgets('a custom field is listed under the name the company gave it', (
     tester,
   ) async {

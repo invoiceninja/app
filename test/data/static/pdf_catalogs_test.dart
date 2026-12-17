@@ -102,32 +102,25 @@ void main() {
       );
     });
 
-    test('every section that can carry tags offers the tag variable', () {
-      // Tags are renderable on PDFs; each section exposes the token for the
-      // entity it describes. `companyAddress` mirrors `companyDetails` and
-      // `productQuoteColumns` mirrors `productColumns` — those pairs have
-      // always offered the same variables and differ only in defaults.
+    test('only the line-item tables offer a tag variable', () {
+      // The server's HtmlEngine defines `$product.tags` and `$task.tags` (each
+      // line's tags) and no other: `$client.tags`, `$invoice.tags` and the
+      // rest exist only in its preview mock (`PdfMock`), so a real PDF
+      // printed the shorter variable's value followed by ".tags".
       const expected = <String, String>{
-        PdfVariableSection.clientDetails: r'$client.tags',
-        PdfVariableSection.companyDetails: r'$company.tags',
-        PdfVariableSection.companyAddress: r'$company.tags',
-        PdfVariableSection.invoiceDetails: r'$invoice.tags',
-        PdfVariableSection.quoteDetails: r'$quote.tags',
-        PdfVariableSection.creditDetails: r'$credit.tags',
-        PdfVariableSection.vendorDetails: r'$vendor.tags',
-        PdfVariableSection.purchaseOrderDetails: r'$purchase_order.tags',
         PdfVariableSection.productColumns: r'$product.tags',
         PdfVariableSection.productQuoteColumns: r'$product.tags',
         PdfVariableSection.taskColumns: r'$task.tags',
       };
 
-      expected.forEach((section, token) {
+      for (final entry in kPdfVariableSections.entries) {
+        final tags = entry.value.available.where((v) => v.endsWith('.tags'));
         expect(
-          kPdfVariableSections[section]!.available,
-          contains(token),
-          reason: 'section "$section" should offer $token',
+          tags,
+          expected.containsKey(entry.key) ? [expected[entry.key]] : isEmpty,
+          reason: 'section "${entry.key}"',
         );
-      });
+      }
     });
 
     test('no section default-selects a tag variable (tags stay opt-in)', () {
