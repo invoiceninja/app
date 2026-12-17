@@ -176,13 +176,17 @@ List<LedgerEntry> buildClientLedger({
 /// A purchase order counts only while it stands for spend nothing else
 /// counts: not a draft, not cancelled, and not converted — Convert to expense
 /// creates an expense for the order's amount and links it back through the
-/// order's `expense_id` (`PurchaseOrderExpense`), and that expense is already
-/// in [expenses].
+/// order's `expense_id` (`PurchaseOrderExpense`), and that expense is the
+/// spend. A converted order whose expense is not in [expenses] (this device
+/// has not loaded it: the lists are the local cache) still counts, standing
+/// in for it, rather than its spend dropping out; one whose expense is here
+/// but deleted counts as nothing, as the expense does.
 List<LedgerEntry> buildVendorLedger({
   required List<Expense> expenses,
   required List<PurchaseOrder> purchaseOrders,
   DateTime? openingAt,
 }) {
+  final expenseIds = {for (final e in expenses) e.id};
   final raws = <_Raw>[
     for (final e in expenses)
       if (!e.isDeleted)
@@ -191,7 +195,7 @@ List<LedgerEntry> buildVendorLedger({
       if (!po.isDeleted &&
           !po.isDraft &&
           !po.isCancelled &&
-          po.expenseId.isEmpty)
+          !(po.expenseId.isNotEmpty && expenseIds.contains(po.expenseId)))
         _Raw(
           LedgerKind.purchaseOrder,
           po.id,

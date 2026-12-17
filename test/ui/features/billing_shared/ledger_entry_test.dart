@@ -250,6 +250,41 @@ void main() {
       expect(entries.single.runningBalance, Decimal.parse('30'));
     });
 
+    // The lists are this device's cache: an expense not loaded yet must not
+    // take its order's spend out of the ledger with it.
+    test('a converted purchase order whose expense is not loaded still '
+        'counts, as the order', () {
+      final entries = buildVendorLedger(
+        expenses: const [],
+        purchaseOrders: [
+          _po('po1', '2026-01-01', '30', status: '4', expenseId: 'e1'),
+        ],
+      );
+      expect(entries.map((e) => e.id), ['po1']);
+      expect(entries.single.runningBalance, Decimal.parse('30'));
+    });
+
+    test('a converted purchase order whose expense was deleted is not '
+        'spend', () {
+      final entries = buildVendorLedger(
+        expenses: [
+          Expense.fromApi(
+            const ExpenseApi(
+              id: 'e1',
+              number: 'e1',
+              date: '2026-01-03',
+              amount: '30',
+              isDeleted: true,
+            ),
+          ),
+        ],
+        purchaseOrders: [
+          _po('po1', '2026-01-01', '30', status: '4', expenseId: 'e1'),
+        ],
+      );
+      expect(entries, isEmpty);
+    });
+
     test('a cancelled purchase order is not spend', () {
       final entries = buildVendorLedger(
         expenses: const [],
