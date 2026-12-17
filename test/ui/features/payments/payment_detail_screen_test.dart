@@ -275,7 +275,9 @@ void main() {
         find.text('This record is deleted. Restore it to make changes.'),
         findsOneWidget,
       );
-      expect(find.widgetWithText(TextButton, 'Restore'), findsOneWidget);
+      // No Restore: the server never brings a deleted payment back
+      // (`PaymentRepository::restore` returns early).
+      expect(find.widgetWithText(TextButton, 'Restore'), findsNothing);
       // The banner says it; the header pill would be the same word again.
       expect(find.text('Deleted'), findsNothing);
       // Nothing that writes to the record is offered.
