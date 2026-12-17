@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -5,6 +7,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/domain/expenses/mileage_rates.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
@@ -111,9 +114,11 @@ String mileagePresetLabel(
   Formatter formatter,
   MileageRatePreset preset,
 ) {
-  final authority = mileageRateAuthority(preset.countryId);
-  return '$authority ${preset.taxYear} · '
-      '${mileagePresetTitle(context, formatter, preset)}';
+  return context.tr('mileage_preset_label', {
+    'authority': mileageRateAuthority(preset.countryId),
+    'year': preset.taxYear,
+    'title': mileagePresetTitle(context, formatter, preset),
+  });
 }
 
 /// Picks what a vehicle (or a trip) charges: a rate a tax authority published
@@ -158,7 +163,13 @@ class MileageRatePicker extends StatelessWidget {
           SubmenuButton(
             key: ValueKey('mileage-country-$country'),
             menuChildren: [for (final p in presets) _presetItem(context, p)],
-            child: Text(mileagePresetGroupLabel(formatter, country)),
+            // Capped as the rows are: the widest item sets the menu's
+            // width, and a long country name at a large text size ran it
+            // past a phone's screen.
+            child: ConstrainedBox(
+              constraints: BoxConstraints(maxWidth: _menuTextWidth(context)),
+              child: Text(mileagePresetGroupLabel(formatter, country)),
+            ),
           ),
         const Divider(height: InSpacing.sm),
         MenuItemButton(
@@ -168,10 +179,13 @@ class MileageRatePicker extends StatelessWidget {
           child: _TwoLines(
             title: context.tr('mileage_custom_rate'),
             subtitle: context.tr('mileage_custom_rate_help'),
+            maxWidth: _menuTextWidth(context),
           ),
         ),
         ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 360),
+          constraints: BoxConstraints(
+            maxWidth: math.min(360, _menuTextWidth(context) + 64),
+          ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
               16,
@@ -211,28 +225,42 @@ class MileageRatePicker extends StatelessWidget {
     );
   }
 
-  Widget _presetItem(BuildContext context, MileageRatePreset p) =>
-      MenuItemButton(
-        key: ValueKey('mileage-preset-${p.id}'),
-        leadingIcon: _Check(on: p.id == selected?.id),
-        trailingIcon: Padding(
-          padding: const EdgeInsetsDirectional.only(start: 16),
-          child: LtrText(
-            mileageRateText(
-              formatter,
-              p.rate,
-              p.unit,
-              currencyId: p.currencyId,
+  /// Whether a preset's rate goes under its name, not beside it: in a
+  /// narrow window or at a large text size, where the name and the rate side
+  /// by side ran past the screen and cut the rate off.
+  static bool _stacked(BuildContext context) =>
+      MediaQuery.sizeOf(context).width < Breakpoints.wide ||
+      MediaQuery.textScalerOf(context).scale(1) > 1.5;
+
+  /// The widest a row's words may be: 260, or what the window leaves beside
+  /// the check and the menu's padding.
+  static double _menuTextWidth(BuildContext context) =>
+      math.max(120, math.min(260, MediaQuery.sizeOf(context).width - 112));
+
+  Widget _presetItem(BuildContext context, MileageRatePreset p) {
+    final rate = LtrText(
+      mileageRateText(formatter, p.rate, p.unit, currencyId: p.currencyId),
+      style: TextStyle(color: context.inTheme.ink2),
+    );
+    final stacked = _stacked(context);
+    return MenuItemButton(
+      key: ValueKey('mileage-preset-${p.id}'),
+      leadingIcon: _Check(on: p.id == selected?.id),
+      trailingIcon: stacked
+          ? null
+          : Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16),
+              child: rate,
             ),
-            style: TextStyle(color: context.inTheme.ink2),
-          ),
-        ),
-        onPressed: () => onChanged(p),
-        child: _TwoLines(
-          title: mileagePresetTitle(context, formatter, p),
-          subtitle: context.tr('mileage_tax_year', {'year': p.taxYear}),
-        ),
-      );
+      onPressed: () => onChanged(p),
+      child: _TwoLines(
+        title: mileagePresetTitle(context, formatter, p),
+        subtitle: context.tr('mileage_tax_year', {'year': p.taxYear}),
+        maxWidth: _menuTextWidth(context),
+        below: stacked ? rate : null,
+      ),
+    );
+  }
 }
 
 class _MenuHeading extends StatelessWidget {
@@ -243,13 +271,19 @@ class _MenuHeading extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.fromLTRB(16, InSpacing.sm, 16, InSpacing.xs),
-    child: Text(
-      text.toUpperCase(),
-      style: TextStyle(
-        fontSize: 11.5,
-        fontWeight: FontWeight.w700,
-        letterSpacing: 0.4,
-        color: context.inTheme.ink3,
+    // Capped as the rows are, so a long country name wraps on a phone.
+    child: ConstrainedBox(
+      constraints: BoxConstraints(
+        maxWidth: MileageRatePicker._menuTextWidth(context) + 32,
+      ),
+      child: Text(
+        text.toUpperCase(),
+        style: TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w700,
+          letterSpacing: 0.4,
+          color: context.inTheme.ink3,
+        ),
       ),
     ),
   );
@@ -270,14 +304,23 @@ class _Check extends StatelessWidget {
 }
 
 class _TwoLines extends StatelessWidget {
-  const _TwoLines({required this.title, required this.subtitle});
+  const _TwoLines({
+    required this.title,
+    required this.subtitle,
+    required this.maxWidth,
+    this.below,
+  });
 
   final String title;
   final String subtitle;
+  final double maxWidth;
+
+  /// Under the two lines: a preset's rate, where there is no room beside.
+  final Widget? below;
 
   @override
   Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(maxWidth: 260),
+    constraints: BoxConstraints(maxWidth: maxWidth),
     child: Padding(
       padding: const EdgeInsets.symmetric(vertical: InSpacing.xs),
       child: Column(
@@ -289,6 +332,7 @@ class _TwoLines extends StatelessWidget {
             subtitle,
             style: TextStyle(fontSize: 12.5, color: context.inTheme.ink3),
           ),
+          ?below,
         ],
       ),
     ),

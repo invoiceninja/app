@@ -129,6 +129,12 @@ from. In the trip dialog a unit change (a vehicle switch, a preset in the other 
 converts the distance: one from Apple Maps from its metres, a typed one or the odometer
 readings to a tenth (`mileageDistanceIn`).
 
+Each conversion starts from the value as it was entered (typed, or the vehicle's), in the unit
+it was entered in (`_Entered`), never from the last conversion: each way rounds, so 100 km at
+0.30 (30.00) went to 62.1 mi at 0.4828 (29.98) and back to 99.9 km at 0.3 (29.97). Switching
+back now gives exactly what was typed. Pinned by `mileage_dialog_test` › switching back gives
+exactly what was typed.
+
 ## The default vehicle is written out whenever it would otherwise move
 
 With none chosen the default is the first vehicle by name, so a vehicle that sorts ahead,
@@ -170,13 +176,35 @@ address. With no client on the expense it opens a client picker (searching the s
 picked client fills To and becomes the expense's client on Apply (`MileageResult.client`,
 set only while the expense still has none) through `ExpenseEditViewModel.selectClient`, the
 same path as the form's Client field, so the invoice currency and exchange rate are seeded
-the same way. A client with no address fills nothing but is still set.
+the same way. A client with no address fills nothing but is still set. Typing a different To
+afterwards drops the picked client: the trip no longer goes there.
+
+An expense that has a client never offers the picker, even when that client was not loaded
+within the dialog's 2 s at open (`showMileageDialog`): Trip to client loads it on the tap
+(`MileageDialog.loadClient`) and, if it still can't be had, says so under To ("isn't on this
+device yet") rather than let the trip go to another client.
 
 A distance by road is between the From and To it was asked for: a vehicle switch or edit
 that moves From clears it and its "By road" line. "Trips start from" in Expense Settings is
 not reseeded from the store while its field has the focus or a save is pending (the store
 holds it trimmed), the "Another address" choice is kept as screen state when the field is
 cleared, and a save still pending when the screen closes is written without notifying.
+
+## A resize across the breakpoint moves the form, never rebuilds it
+
+The trip dialog and the vehicle editor are full screen below `Breakpoints.wide` and an
+`AlertDialog` above it. Each holds its form under one `GlobalKey` (`_formKey`, `_bodyKey`), and
+From / To sit in one `Flex` whose direction flips (as `FormFieldPair` does), so a fold or a
+window resize keeps the field being typed in, its focus, keyboard and a half-typed "12."
+(docs/foldables.md). Pinned by `mileage_dialog_test` › a resize across the breakpoint keeps the
+field being typed in, and its twin in `mileage_vehicles_section_test`.
+
+## The published-rate menu fits a phone at any text size
+
+In a window under `Breakpoints.wide`, or above 1.5× text, a preset's rate goes under its name,
+not beside it, and each row's words are capped at what the window leaves (260 at most): side
+by side at 2× on a 390 px phone the rows ran past the screen and cut the rate off
+(`mileage_rate_picker_test`).
 
 ## Deviations from the approved mockups
 

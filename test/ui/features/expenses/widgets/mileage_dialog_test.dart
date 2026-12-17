@@ -134,6 +134,7 @@ void main() {
     Size size = const Size(900, 1000),
     String companyAddress = '',
     Client? client,
+    Future<Client?> Function()? loadClient,
     MileageClientPicker? pickClient,
     TargetPlatform platform = TargetPlatform.android,
     String currencyId = '1',
@@ -170,6 +171,7 @@ void main() {
                 controller: controller,
                 companyAddress: companyAddress,
                 client: client,
+                loadClient: loadClient,
                 pickClient: pickClient,
                 roadDistance: ChannelRoadDistance(
                   channel: channel,
@@ -657,6 +659,65 @@ void main() {
       expect(answer!.client!.id, 'c5');
     });
 
+    testWidgets('a To typed after the pick is not that client\'s trip', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        pickClient: (_) async => _client(
+          id: 'c9',
+          name: 'Globex',
+          address: {'address1': '742 Evergreen Terrace'},
+        ),
+        settings: _remembered(),
+      );
+      await tester.tap(find.text('Trip to client'));
+      await tester.pumpAndSettle();
+      expect(text('to'), contains('742 Evergreen Terrace'));
+      await tester.enterText(field('to'), '1 Elsewhere Rd');
+      await tester.enterText(field('distance'), '2');
+      await tester.pump();
+      await apply(tester);
+      expect(answer!.client, isNull);
+    });
+
+    testWidgets("the expense's client not loaded in time: loaded on the tap, "
+        'never another picked in its place', (tester) async {
+      var picked = 0;
+      Client? loaded;
+      await pump(
+        tester,
+        loadClient: () async => loaded,
+        pickClient: (_) async {
+          picked++;
+          return _client(id: 'c9', name: 'Globex');
+        },
+        settings: _remembered(),
+      );
+      await tester.tap(find.text('Trip to client'));
+      await tester.pumpAndSettle();
+      expect(picked, 0);
+      expect(
+        find.text(
+          "This expense's client isn't on this device yet. Try again once "
+          'the app has synced.',
+        ),
+        findsOneWidget,
+      );
+      expect(text('to'), '');
+
+      loaded = _client(address: {'address1': '1 Infinite Loop'});
+      await tester.tap(find.text('Trip to client'));
+      await tester.pumpAndSettle();
+      expect(picked, 0);
+      expect(text('to'), contains('1 Infinite Loop'));
+      expect(find.textContaining("isn't on this device"), findsNothing);
+      await tester.enterText(field('distance'), '2');
+      await tester.pump();
+      await apply(tester);
+      expect(answer!.client, isNull, reason: 'the expense has its client');
+    });
+
     testWidgets('backing out of the picker changes nothing', (tester) async {
       await pump(
         tester,
@@ -709,6 +770,38 @@ void main() {
       },
     );
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a resize across the breakpoint keeps the field being typed in', (
+    tester,
+  ) async {
+    await pump(tester, settings: _remembered());
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.showKeyboard(field('distance'));
+    await tester.enterText(field('distance'), '12.');
+    await tester.pump();
+    EditableText distance() => tester.widget<EditableText>(field('distance'));
+    final node = distance().focusNode;
+    expect(node.hasFocus, isTrue);
+
+    // Folded: the full screen.
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(distance().focusNode, same(node));
+    expect(distance().focusNode.hasFocus, isTrue);
+    expect(text('distance'), '12.');
+
+    // From and To swap a row for a column there too.
+    await tester.showKeyboard(field('from'));
+    await tester.enterText(field('from'), '1 Main St');
+    await tester.pump();
+    final from = tester.widget<EditableText>(field('from')).focusNode;
+    tester.view.physicalSize = const Size(900, 1000);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    expect(tester.widget<EditableText>(field('from')).focusNode, same(from));
+    expect(from.hasFocus, isTrue);
   });
 
   testWidgets('fits a desktop dialog at a large text scale', (tester) async {
@@ -841,6 +934,38 @@ void main() {
       await apply(tester);
       // 62.1 mi × 0.4828, not 62.1 × 0.30 = 18.63.
       expect(answer!.amount, _d('29.98'));
+    });
+
+    testWidgets('switching back gives exactly what was typed', (tester) async {
+      await pump(tester);
+      await tester.enterText(field('distance'), '100');
+      await tester.enterText(field('rate'), '0.30');
+      await tester.pump();
+      await tester.tap(find.text('Miles'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Kilometers'));
+      await tester.pumpAndSettle();
+      // Not 99.9 at 0.3 (29.97): each way rounds.
+      expect(text('distance'), '100');
+      expect(text('rate'), '0.3');
+      await apply(tester);
+      expect(answer!.amount, _d('30'));
+    });
+
+    testWidgets('odometer readings come back as typed', (tester) async {
+      await pump(tester);
+      await tester.tap(find.text('Use odometer readings'));
+      await tester.pumpAndSettle();
+      await tester.enterText(field('odometer-start'), '100');
+      await tester.enterText(field('odometer-end'), '142');
+      await tester.pump();
+      await tester.tap(find.text('Miles'));
+      await tester.pumpAndSettle();
+      expect(text('odometer-start'), '62.1');
+      await tester.tap(find.text('Kilometers'));
+      await tester.pumpAndSettle();
+      expect(text('odometer-start'), '100');
+      expect(text('odometer-end'), '142');
     });
 
     testWidgets('a typed distance is converted', (tester) async {

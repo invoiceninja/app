@@ -1868,15 +1868,25 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     String name,
   ) {
     if (found == null) {
-      if (_billablePrediction == null) return;
+      final prediction = _billablePrediction;
+      if (prediction == null) return;
+      final predictedFor = _billableClientId;
       _billablePrediction = null;
       _billableClientId = '';
       final back = _billableBeforeHistory;
-      if (draft.shouldBeInvoiced == back ||
-          !seedCreateDefault(
-            (d) => d.copyWith(shouldBeInvoiced: back),
-            rememberForReset: false,
-          )) {
+      if (draft.shouldBeInvoiced == back) {
+        notifyListeners();
+        return;
+      }
+      if (!seedCreateDefault(
+        (d) => d.copyWith(shouldBeInvoiced: back),
+        rememberForReset: false,
+      )) {
+        // Refused (a save under way): the switch still holds the
+        // prediction, so it is still the history's, and a later client
+        // with none puts back the default.
+        _billablePrediction = prediction;
+        _billableClientId = predictedFor;
         notifyListeners();
       }
       return;

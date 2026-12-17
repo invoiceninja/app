@@ -113,14 +113,20 @@ Future<MileageResult?> showMileageDialog(
     final company = await services.company.get(companyId);
     companyAddress = mileageCompanyAddress(formatter, company?.settings);
   } catch (_) {}
-  Client? client;
-  if (clientId.isNotEmpty) {
+  Future<Client?> loadClient(Duration timeout) async {
     try {
-      client = await services.clients
+      return await services.clients
           .watch(companyId: companyId, id: clientId)
           .first
-          .timeout(const Duration(seconds: 2));
-    } catch (_) {}
+          .timeout(timeout);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Client? client;
+  if (clientId.isNotEmpty) {
+    client = await loadClient(const Duration(seconds: 2));
   }
   if (!context.mounted) return null;
   final controller = MileageVehiclesController(
@@ -143,8 +149,15 @@ Future<MileageResult?> showMileageDialog(
           controller: controller,
           companyAddress: companyAddress,
           client: client,
-          pickClient: (context) =>
-              showMileageClientPicker(context, companyId: companyId),
+          // The expense's own client, not loaded in time: Trip to client
+          // tries again, and never offers another client in its place.
+          loadClient: clientId.isEmpty || client != null
+              ? null
+              : () => loadClient(const Duration(seconds: 10)),
+          pickClient: clientId.isNotEmpty
+              ? null
+              : (context) =>
+                    showMileageClientPicker(context, companyId: companyId),
           roadDistance: ChannelRoadDistance(),
         ),
       ),
@@ -209,6 +222,7 @@ class MileageDialog extends StatefulWidget {
     required this.controller,
     this.companyAddress = '',
     this.client,
+    this.loadClient,
     this.pickClient,
     this.roadDistance,
   });
@@ -227,6 +241,11 @@ class MileageDialog extends StatefulWidget {
   /// The expense's client, whose address Trip to client fills To with.
   final Client? client;
 
+  /// The expense has a client that wasn't loaded when the dialog opened:
+  /// Trip to client loads it (null when it still can't be had), and never
+  /// picks another.
+  final Future<Client?> Function()? loadClient;
+
   /// For Trip to client on an expense with no client.
   final MileageClientPicker? pickClient;
 
@@ -239,6 +258,12 @@ class MileageDialog extends StatefulWidget {
 
 class _MileageDialogState extends State<MileageDialog> {
   MileageVehiclesController get _c => widget.controller;
+
+  /// Holds the form across the full screen ⇄ dialog switch at
+  /// [Breakpoints.wide]: a fold or a resize moves the fields, never rebuilds
+  /// them, so the one being typed in keeps its focus, keyboard and text
+  /// (docs/foldables.md).
+  final _formKey = GlobalKey();
 
   String? _vehicleId;
 
@@ -268,6 +293,16 @@ class _MileageDialogState extends State<MileageDialog> {
   Decimal? _start;
   Decimal? _end;
 
+  /// Each value as it was entered (typed, or the vehicle's), in the unit it
+  /// was entered in. A change of unit converts from these, never from the
+  /// last conversion, so switching back gives exactly what was entered:
+  /// 100 km at 0.30 is 100 km at 0.30 again, not 99.9 at 0.3 (each way
+  /// rounds). Null when there is nothing to convert from.
+  _Entered? _oneWayEntered;
+  _Entered? _startEntered;
+  _Entered? _endEntered;
+  _Entered? _ownRateEntered;
+
   String _from = '';
   _FromSource? _fromSource;
   String _to = '';
@@ -275,8 +310,15 @@ class _MileageDialogState extends State<MileageDialog> {
   /// Whose address To holds, while it holds it unchanged.
   String? _toClient;
 
-  /// The client a Trip to client picked; set on the expense on Apply.
+  /// The client a Trip to client picked; set on the expense on Apply, unless
+  /// To was changed since.
   Client? _pickedClient;
+
+  /// [MileageDialog.loadClient]'s answer, once it had one.
+  Client? _loadedClient;
+
+  /// Trip to client found the expense's client not loaded.
+  bool _clientUnavailable = false;
 
   _Getting _getting = _Getting.idle;
   int _ask = 0;
@@ -316,12 +358,12 @@ class _MileageDialogState extends State<MileageDialog> {
           _c.defaults.unit ??
           MileageUnit.forCountry(widget.formatter.settings.countryId);
       _preset = null;
-      _ownRate = _c.defaults.rate;
+      _setOwnRate(_c.defaults.rate);
       _ownCurrencyId = _c.defaults.currencyId ?? _companyCurrencyId;
     } else {
       _unit = vehicle.effectiveUnit;
       _preset = vehicle.preset;
-      _ownRate = vehicle.preset == null ? vehicle.rate : null;
+      _setOwnRate(vehicle.preset == null ? vehicle.rate : null);
       _ownCurrencyId = vehicle.rateCurrencyId(_companyCurrencyId);
     }
     if (_fromSource != _FromSource.typed) {
@@ -364,22 +406,35 @@ class _MileageDialogState extends State<MileageDialog> {
     });
   }
 
+  /// [rate] as the trip's own, entered in [_unit].
+  void _setOwnRate(Decimal? rate) {
+    _ownRate = rate;
+    _ownRateEntered = _Entered.of(rate, _unit);
+  }
+
+  /// [value] (in [from]) in [_unit], converted from [entered] when there is
+  /// one: exactly what was entered when [_unit] is its unit again.
+  Decimal? _distanceIn(Decimal? value, MileageUnit from, _Entered? entered) {
+    if (value == null) return null;
+    if (entered != null) {
+      return mileageDistanceIn(entered.value, entered.unit, _unit);
+    }
+    return mileageDistanceIn(value, from, _unit);
+  }
+
   /// The trip's distances follow a change of unit from [from]: one from
   /// Apple Maps from its metres, a typed one or the odometer readings
-  /// converted.
+  /// converted from what was typed.
   void _convertDistances(MileageUnit from) {
     if (from == _unit) return;
     final road = _road;
-    final oneWay = _oneWay;
     if (road != null) {
       _oneWay = road.distanceIn(_unit);
-    } else if (oneWay != null) {
-      _oneWay = mileageDistanceIn(oneWay, from, _unit);
+    } else {
+      _oneWay = _distanceIn(_oneWay, from, _oneWayEntered);
     }
-    final start = _start;
-    final end = _end;
-    if (start != null) _start = mileageDistanceIn(start, from, _unit);
-    if (end != null) _end = mileageDistanceIn(end, from, _unit);
+    _start = _distanceIn(_start, from, _startEntered);
+    _end = _distanceIn(_end, from, _endEntered);
   }
 
   /// The trip's rate follows a change of unit from [from], so the amount
@@ -389,12 +444,17 @@ class _MileageDialogState extends State<MileageDialog> {
     final preset = _preset;
     if (preset != null) {
       _ownRate = mileageRateIn(preset.rate, preset.unit, _unit);
+      _ownRateEntered = _Entered.of(preset.rate, preset.unit);
       _ownCurrencyId = preset.currencyId;
       _preset = null;
       return;
     }
     final own = _ownRate;
-    if (own != null) _ownRate = mileageRateIn(own, from, _unit);
+    if (own == null) return;
+    final entered = _ownRateEntered;
+    _ownRate = entered == null
+        ? mileageRateIn(own, from, _unit)
+        : mileageRateIn(entered.value, entered.unit, _unit);
   }
 
   /// An address changed while Apple Maps was asked: its answer would be for
@@ -411,7 +471,7 @@ class _MileageDialogState extends State<MileageDialog> {
     setState(() {
       if (preset == null) {
         // Custom: what the field shows, now the trip's own.
-        _ownRate = _charge.rate;
+        _setOwnRate(_charge.rate);
         _ownCurrencyId = _expenseCurrencyId;
         _preset = null;
         return;
@@ -573,6 +633,7 @@ class _MileageDialogState extends State<MileageDialog> {
       setState(() {
         _getting = _Getting.idle;
         _road = answer;
+        _oneWayEntered = null;
         _oneWay = unit == _unit ? answer.distance : answer.distanceIn(_unit);
       });
     } on RoadDistanceException catch (e) {
@@ -597,7 +658,17 @@ class _MileageDialogState extends State<MileageDialog> {
   Future<void> _tripToClient() async {
     // The expense's own client, or one picked here: picked again each time,
     // so the trip can go to another client.
-    var client = widget.client;
+    var client = widget.client ?? _loadedClient;
+    final load = widget.loadClient;
+    if (client == null && load != null) {
+      client = await load();
+      if (!mounted) return;
+      if (client == null) {
+        setState(() => _clientUnavailable = true);
+        return;
+      }
+      _loadedClient = client;
+    }
     if (client == null) {
       final pick = widget.pickClient;
       if (pick == null) return;
@@ -607,6 +678,7 @@ class _MileageDialogState extends State<MileageDialog> {
     }
     final address = mileageClientAddress(widget.formatter, client);
     setState(() {
+      _clientUnavailable = false;
       if (address.isEmpty) return;
       _to = address;
       _toClient = clientPickerLabel(client!);
@@ -644,6 +716,7 @@ class _MileageDialogState extends State<MileageDialog> {
   Widget build(BuildContext context) {
     final narrow = MediaQuery.sizeOf(context).width < Breakpoints.wide;
     final form = FormSaveScope(
+      key: _formKey,
       onSubmit: _submit,
       enabled: _canApply,
       child: ListenableBuilder(
@@ -768,18 +841,21 @@ class _MileageDialogState extends State<MileageDialog> {
             onPressed: _manageVehicles,
           ),
         ),
-        if (narrow) ...[
-          from,
-          to,
-        ] else
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: from),
-              gap,
-              Expanded(child: to),
-            ],
-          ),
+        // One Flex whose direction flips, From and To in the same slots
+        // either way: a Column in one branch and a Row in the other rebuilt
+        // the field being typed in across the breakpoint.
+        Flex(
+          direction: narrow ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: narrow
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.start,
+          mainAxisSize: narrow ? MainAxisSize.min : MainAxisSize.max,
+          children: [
+            Flexible(flex: narrow ? 0 : 1, fit: FlexFit.tight, child: from),
+            SizedBox(width: narrow ? 0 : InSpacing.md(context)),
+            Flexible(flex: narrow ? 0 : 1, fit: FlexFit.tight, child: to),
+          ],
+        ),
         if (_odometer)
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -790,7 +866,10 @@ class _MileageDialogState extends State<MileageDialog> {
                   label: context.tr('odometer_start'),
                   initial: _start,
                   autofocus: true,
-                  onChanged: (v) => _start = v,
+                  onChanged: (v) {
+                    _start = v;
+                    _startEntered = _Entered.of(v, _unit);
+                  },
                 ),
               ),
               gap,
@@ -799,7 +878,10 @@ class _MileageDialogState extends State<MileageDialog> {
                   key: const ValueKey('odometer-end'),
                   label: context.tr('odometer_end'),
                   initial: _end,
-                  onChanged: (v) => _end = v,
+                  onChanged: (v) {
+                    _end = v;
+                    _endEntered = _Entered.of(v, _unit);
+                  },
                 ),
               ),
             ],
@@ -924,6 +1006,8 @@ class _MileageDialogState extends State<MileageDialog> {
           onChanged: (v) => setState(() {
             _to = v;
             _toClient = null;
+            // Somewhere else: not the picked client's trip any more.
+            _pickedClient = null;
             _addressChanged();
           }),
         ),
@@ -934,10 +1018,19 @@ class _MileageDialogState extends State<MileageDialog> {
                   Icons.person_outline,
                   context.tr('client_address_of', {'client': client}),
                 ),
+          warning: _clientUnavailable
+              ? (
+                  Icons.cloud_off_outlined,
+                  context.tr('trip_client_unavailable'),
+                )
+              : null,
           action: FieldActionButton(
             icon: Icons.person_outline,
             label: context.tr('trip_to_client'),
-            onPressed: widget.client == null && widget.pickClient == null
+            onPressed:
+                widget.client == null &&
+                    widget.loadClient == null &&
+                    widget.pickClient == null
                 ? null
                 : _tripToClient,
           ),
@@ -994,6 +1087,7 @@ class _MileageDialogState extends State<MileageDialog> {
         suffix: _unit.id,
         onChanged: (v) {
           _oneWay = v;
+          _oneWayEntered = _Entered.of(v, _unit);
           _road = null;
           _failure = null;
         },
@@ -1058,7 +1152,7 @@ class _MileageDialogState extends State<MileageDialog> {
         // unless it is what the field already showed.
         if (v != null && v == _charge.rate) return;
         _preset = null;
-        _ownRate = v;
+        _setOwnRate(v);
         _ownCurrencyId = _expenseCurrencyId;
       },
     );
@@ -1191,4 +1285,15 @@ class _FieldFoot extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A value as it was entered, and the unit it was entered in.
+class _Entered {
+  const _Entered(this.value, this.unit);
+
+  static _Entered? of(Decimal? value, MileageUnit unit) =>
+      value == null ? null : _Entered(value, unit);
+
+  final Decimal value;
+  final MileageUnit unit;
 }

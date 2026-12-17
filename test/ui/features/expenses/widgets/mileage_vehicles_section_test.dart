@@ -120,11 +120,37 @@ void main() {
       find.text('Miles · IRS 2026 · Standard rate, 0.725 / mi'),
       findsOneWidget,
     );
-    expect(find.text('Miles · Custom, 0.60 / mi'), findsOneWidget);
+    expect(find.text('Miles · Custom rate, 0.60 / mi'), findsOneWidget);
     expect(
       find.text('Company Address · 200 Pine St, San Francisco'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a vehicle with no rate leaves nothing dangling', (tester) async {
+    late String summary;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Builder(
+          builder: (context) {
+            summary = mileageVehicleSummary(
+              context,
+              _formatter(),
+              const MileageVehicle(
+                id: 'bike-1',
+                name: 'Bike',
+                unit: MileageUnit.km,
+              ),
+            );
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(summary, 'Kilometers · Custom rate');
   });
 
   testWidgets('the remembered rate shows as the first vehicle', (tester) async {
@@ -204,6 +230,27 @@ void main() {
       },
       '$_key.default_vehicle_id': id,
     });
+  });
+
+  testWidgets('the vehicle editor keeps the field being typed in across the '
+      'breakpoint', (tester) async {
+    await pump(tester);
+    await tester.tap(find.byKey(const ValueKey('mileage-vehicle-$_car')));
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    await tester.showKeyboard(field('vehicle-rate'));
+    await tester.enterText(field('vehicle-rate'), '12.');
+    await tester.pump();
+    EditableText rate() => tester.widget<EditableText>(field('vehicle-rate'));
+    final node = rate().focusNode;
+    expect(node.hasFocus, isTrue);
+
+    tester.view.physicalSize = const Size(390, 844);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(rate().focusNode, same(node));
+    expect(node.hasFocus, isTrue);
+    expect(rate().controller.text, '12.');
   });
 
   testWidgets('editing one writes only that one', (tester) async {

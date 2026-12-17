@@ -38,10 +38,19 @@ String mileageVehicleSummary(
           currencyId: vehicle.rateCurrencyId(formatter.settings.currencyId),
         );
   final how = preset == null
-      ? context.tr('custom')
+      ? context.tr('mileage_custom_rate')
       : mileagePresetLabel(context, formatter, preset);
-  return '${context.tr(unit == MileageUnit.km ? 'kilometers' : 'miles')}'
-      ' · $how, ${rateText.isEmpty ? '' : mileageLtr(context, rateText)}';
+  final params = {
+    'unit': context.tr(unit == MileageUnit.km ? 'kilometers' : 'miles'),
+    'how': how,
+  };
+  // No rate (a custom vehicle not yet given one): no rate, and nothing
+  // left dangling where it would go.
+  if (rateText.isEmpty) return context.tr('mileage_vehicle_summary', params);
+  return context.tr('mileage_vehicle_summary_rate', {
+    ...params,
+    'rate': mileageLtr(context, rateText),
+  });
 }
 
 IconData mileageVehicleIcon(MileageVehicle vehicle) =>
@@ -441,6 +450,9 @@ class MileageVehicleDialog extends StatefulWidget {
 }
 
 class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
+  /// Holds the form across the full screen ⇄ dialog switch.
+  final _bodyKey = GlobalKey();
+
   late String _name = widget.vehicle?.name ?? '';
   late MileageUnit _unit =
       widget.vehicle?.effectiveUnit ??
@@ -562,6 +574,11 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
       widget.vehicle == null ? 'add_vehicle' : 'edit_vehicle',
     );
     final body = FormSaveScope(
+      // The same fields in the full screen and the dialog: a fold or a
+      // resize across [Breakpoints.wide] moves them, never rebuilds them, so
+      // the field being typed in keeps its focus, keyboard and text
+      // (docs/foldables.md).
+      key: _bodyKey,
       onSubmit: _save,
       enabled: _valid,
       child: SingleChildScrollView(

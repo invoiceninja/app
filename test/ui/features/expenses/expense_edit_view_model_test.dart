@@ -537,6 +537,46 @@ void main() {
         expect(vm.valueSources[ExpenseSourcedField.shouldBeInvoiced], isNull);
       });
 
+      test(
+        'a client with no history while a save is out leaves the '
+        'prediction standing, so a later one still puts the default back',
+        () async {
+          final sync = _HeldSync(
+            db,
+            (_) => const SyncRowResult(
+              outcome: SyncRowOutcome.validationFailed,
+              statusCode: 422,
+              message: 'Rejected',
+            ),
+          );
+          final vm = ExpenseEditViewModel(
+            repo: repo,
+            companyId: 'co',
+            history: lookup(),
+            sync: sync,
+            connectivity: ConnectivityWatcher.fixed(online: true),
+          )..seedCompanyDefaults(Company(markExpensesInvoiceable: true));
+          addTearDown(vm.dispose);
+          vm.setClientId('c1');
+          await clientAnswers('c1', billed(1, 9));
+          expect(vm.draft.shouldBeInvoiced, isFalse);
+
+          // Mid-save the switch can't move: it still holds the prediction.
+          final saving = vm.save();
+          await sync.entered.future;
+          vm.setClientId('c2');
+          await clientAnswers('c2', billed(2, 0, clientId: 'c2'));
+          expect(vm.draft.shouldBeInvoiced, isFalse);
+          sync.release();
+          expect(await saving, isNull);
+
+          vm.setClientId('c3');
+          await clientAnswers('c3', const []);
+          expect(vm.draft.shouldBeInvoiced, isTrue);
+          expect(vm.valueSources[ExpenseSourcedField.shouldBeInvoiced], isNull);
+        },
+      );
+
       test('below the threshold nothing moves: under 3 expenses, or under 3 '
           'in 4 agreeing', () async {
         final few = vendorVm()..setClientId('c1');
