@@ -309,12 +309,21 @@ class InvoiceActions {
     // exclude it explicitly; matches v1 (`isSent && !isPaid`) and React
     // (`Sent || Partial`). The server `cancel` path has no paid guard, so a
     // missing `!isPaid` here would let a paid invoice be cancelled.
+    //
+    // Never on a deleted invoice, nor an archived one unless the company
+    // runs Verifactu: the server's `invoiceCancellable` (BulkInvoiceRequest)
+    // needs `deleted_at` null and `is_deleted` false, Verifactu only the
+    // latter, and answers "This invoice cannot be cancelled" otherwise.
+    // Where [eInvoiceType] isn't passed (a list row's menu), an archived
+    // invoice is left out.
     final canCancel =
         canEditInvoice &&
         invoice.isSent &&
         !invoice.isPaid &&
         !invoice.isCancelled &&
-        !invoice.isReversed;
+        !invoice.isReversed &&
+        !invoice.isDeleted &&
+        (invoice.archivedAt == null || eInvoiceType == kEInvoiceTypeVERIFACTU);
     // Enter Payment → record a (partial) payment against an unpaid invoice,
     // a draft included: v1 (`isPayable`) and React (`status_id < 4`) both
     // offer it, and the server takes a payment on a draft up to its amount

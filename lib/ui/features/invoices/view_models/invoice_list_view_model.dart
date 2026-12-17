@@ -1,4 +1,5 @@
 import 'package:admin/data/db/dao/invoice_dao.dart';
+import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/repositories/invoice_repository.dart';
 import 'package:admin/domain/columns/column_definition.dart';
@@ -11,6 +12,7 @@ import 'package:admin/ui/features/billing_shared/email/billing_doc_email_sheet.d
 import 'package:admin/ui/features/billing_shared/peppol_list_company.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart'
     show canDeleteInvoiceFor;
+import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart';
 
 /// List ViewModel for the Invoices screen. Mirrors `ExpenseListViewModel` —
 /// pagination / search / sort / multiselect / columns all live on the
@@ -40,6 +42,18 @@ class InvoiceListViewModel extends GenericListViewModel<Invoice>
   /// When non-null, scopes the watch + fetch to one project. Used by the
   /// embedded list inside `ProjectDetailScreen`'s Invoices tab.
   final String? projectId;
+
+  /// The company's `e_invoice_type` is `VERIFACTU`, the setting the server's
+  /// `invoiceCancellable` reads (`Company::verifactuEnabled`): there an
+  /// archived invoice can still be cancelled.
+  bool _companyUsesVerifactu = false;
+
+  @override
+  void onCompanyChanged(Company? company) {
+    super.onCompanyChanged(company);
+    _companyUsesVerifactu =
+        company?.settings.eInvoiceType == kEInvoiceTypeVERIFACTU;
+  }
 
   @override
   Set<String> get lockedFilterKeyIds => {
@@ -217,14 +231,16 @@ class InvoiceListViewModel extends GenericListViewModel<Invoice>
       id: 'cancel',
       labelKey: 'cancel_invoice',
       // Mirrors `invoice_actions.dart` canCancel (sent or partial, never
-      // paid — the server's cancel has no paid guard) and its tmpGate.
+      // paid — the server's cancel has no paid guard, never deleted, and not
+      // archived outside Verifactu) and its tmpGate.
       eligible: (i) =>
           i.isSent &&
           !i.isPaid &&
           !i.isCancelled &&
           !i.isReversed &&
           !i.id.startsWith('tmp_') &&
-          !i.isDeleted,
+          !i.isDeleted &&
+          (i.archivedAt == null || _companyUsesVerifactu),
       apply: (id) => repo.cancel(companyId: companyId, id: id),
     ),
     BulkAction<Invoice>(

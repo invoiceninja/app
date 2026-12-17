@@ -268,6 +268,35 @@ void main() {
     }
   });
 
+  group("cancel — the server's invoiceCancellable", () {
+    testWidgets('not on a deleted invoice', (tester) async {
+      final items = await resolveItems(
+        tester,
+        _invoice(status: InvoiceStatus.sent, isDeleted: true),
+      );
+      expect(enabled(items, InvoiceAction.cancel), isFalse);
+    });
+
+    testWidgets('not on an archived invoice', (tester) async {
+      final items = await resolveItems(
+        tester,
+        _invoice(status: InvoiceStatus.sent, archivedAt: 1700000000),
+      );
+      expect(enabled(items, InvoiceAction.cancel), isFalse);
+    });
+
+    testWidgets('on an archived invoice under Verifactu, which allows it', (
+      tester,
+    ) async {
+      final items = await resolveItems(
+        tester,
+        _invoice(status: InvoiceStatus.sent, archivedAt: 1700000000),
+        eInvoiceType: 'VERIFACTU',
+      );
+      expect(enabled(items, InvoiceAction.cancel), isTrue);
+    });
+  });
+
   group('auto-bill — payable and not a draft', () {
     for (final entry in {
       InvoiceStatus.draft: false,
