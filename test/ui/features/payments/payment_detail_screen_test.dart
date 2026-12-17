@@ -271,12 +271,16 @@ void main() {
     'a deleted payment is read-only, and says so once',
     _json(isDeleted: true),
     (tester, screen) async {
+      // No Restore, and no "Restore it" either: the server never brings a
+      // deleted payment back (`PaymentRepository::restore` returns early).
       expect(
-        find.text('This record is deleted. Restore it to make changes.'),
+        find.text("This record is deleted and can't be restored."),
         findsOneWidget,
       );
-      // No Restore: the server never brings a deleted payment back
-      // (`PaymentRepository::restore` returns early).
+      expect(
+        find.text('This record is deleted. Restore it to make changes.'),
+        findsNothing,
+      );
       expect(find.widgetWithText(TextButton, 'Restore'), findsNothing);
       // The banner says it; the header pill would be the same word again.
       expect(find.text('Deleted'), findsNothing);

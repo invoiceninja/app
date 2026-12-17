@@ -13,7 +13,8 @@ import 'package:admin/utils/formatting.dart';
 /// in a state the user needs to know before they do anything with it:
 ///
 ///  * **not synced yet** — the existing [SyncFirstBanner];
-///  * **deleted** — the record is read-only until restored;
+///  * **deleted** — the record is read-only until restored (or for good, where
+///    the server never restores one: [restorableWhenDeleted] false);
 ///  * **archived** — still editable, but out of the active lists.
 ///
 /// Returns null for an ordinary record, so the caller mounts nothing. Hand the
@@ -30,6 +31,7 @@ Widget? entityStateBanner({
   required DateTime? archivedAt,
   required Formatter? formatter,
   VoidCallback? onRestore,
+  bool restorableWhenDeleted = true,
 }) {
   final unsynced = isUnsynced(entityId);
   final archived = archivedAt != null;
@@ -42,7 +44,10 @@ Widget? entityStateBanner({
       // Deleted outranks archived, as it does in the header's pills: a
       // deleted record's archive date is not what the user needs to hear.
       if (isDeleted)
-        _StateStrip.deleted(onRestore: onRestore)
+        _StateStrip.deleted(
+          onRestore: restorableWhenDeleted ? onRestore : null,
+          restorable: restorableWhenDeleted,
+        )
       else if (archived)
         _StateStrip.archived(
           archivedAt: archivedAt,
@@ -59,6 +64,10 @@ Widget? entityStateBanner({
 /// confirmation gate, so it cannot offer a restore the menu would not: an
 /// entity's `itemsFor` leaves Restore out for a user who may not edit the
 /// record, and then the banner has no button.
+///
+/// [restorableWhenDeleted] false is for an entity the server never brings
+/// back once deleted (a payment: `PaymentRepository::restore` returns early):
+/// the banner then says it can't be restored, rather than "Restore it".
 Widget? recordStateBanner<A>(
   BuildContext context, {
   required List<EntityActionItem<A>> items,
@@ -67,6 +76,7 @@ Widget? recordStateBanner<A>(
   required bool isDeleted,
   required DateTime? archivedAt,
   required Formatter? formatter,
+  bool restorableWhenDeleted = true,
 }) {
   final restore = findActionItem<A>(items, restoreKind);
   return entityStateBanner(
@@ -75,11 +85,12 @@ Widget? recordStateBanner<A>(
     archivedAt: archivedAt,
     formatter: formatter,
     onRestore: restore == null ? null : guardedOnTap<A>(context, restore),
+    restorableWhenDeleted: restorableWhenDeleted,
   );
 }
 
 class _StateStrip extends StatelessWidget {
-  const _StateStrip.deleted({this.onRestore})
+  const _StateStrip.deleted({this.onRestore, this.restorable = true})
     : _deleted = true,
       archivedAt = null,
       formatter = null;
@@ -88,9 +99,14 @@ class _StateStrip extends StatelessWidget {
     required this.archivedAt,
     required this.formatter,
     this.onRestore,
-  }) : _deleted = false;
+  }) : _deleted = false,
+       restorable = true;
 
   final bool _deleted;
+
+  /// False for a deleted record the server never restores: the message then
+  /// says so instead of "Restore it to make changes".
+  final bool restorable;
   final DateTime? archivedAt;
   final Formatter? formatter;
 
@@ -143,7 +159,11 @@ class _StateStrip extends StatelessWidget {
   }
 
   String _message(BuildContext context) {
-    if (_deleted) return context.tr('record_deleted_read_only');
+    if (_deleted) {
+      return context.tr(
+        restorable ? 'record_deleted_read_only' : 'record_deleted_for_good',
+      );
+    }
     final at = archivedAt;
     final f = formatter;
     if (at == null || f == null) return context.tr('archived');

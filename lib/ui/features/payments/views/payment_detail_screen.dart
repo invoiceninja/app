@@ -117,7 +117,8 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen>
       ),
       compactTitleForItem: (context, p) =>
           _CompactTitle(payment: p, formatter: formatter),
-      // A deleted payment is read-only until restored.
+      // A deleted payment is read-only, for good: the server never restores
+      // one.
       isReadOnly: (p) => p.isDeleted,
       onRefresh: _record.refresh,
       bannerForItem: (context, p) => recordStateBanner<PaymentAction>(
@@ -128,6 +129,8 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen>
         isDeleted: p.isDeleted,
         archivedAt: p.archivedAt,
         formatter: formatter,
+        // `PaymentRepository::restore` returns early for a deleted payment.
+        restorableWhenDeleted: false,
       ),
       bodyBuilder: (context, p) => _body(context, p),
     );

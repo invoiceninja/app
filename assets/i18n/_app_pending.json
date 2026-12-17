@@ -1618,6 +1618,7 @@
   "qb_differs": "Differs",
   "send_anyway": "Send anyway",
   "no_email_invoices_not_emailed": "These invoices will be created but not emailed:",
+  "record_deleted_for_good": "This record is deleted and can't be restored.",
   "record_deleted_read_only": "This record is deleted. Restore it to make changes.",
   "contact_cc_only_label": "CC Only",
   "attention_due_soon": "Due Soon",
