@@ -26,6 +26,7 @@ import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/company_repository.dart';
 import 'package:admin/data/services/companies_api.dart';
+import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
 import 'package:admin/ui/features/settings/views/basic/account_management/quickbooks_screen.dart';
 
@@ -124,7 +125,7 @@ Company _connected({bool automaticTaxes = false}) => Company(
       ])
         e: {'direction': 'none'},
       'income_account_map': [
-        {'id': '79', 'name': 'Sales', 'fully_qualified_name': 'Sales'},
+        {'id': '79', 'name': 'Income', 'fully_qualified_name': 'Income'},
         {'id': '80', 'name': 'Services', 'fully_qualified_name': 'Services'},
       ],
       'tax_rate_map': <Object>[],
@@ -236,5 +237,66 @@ void main() {
     final settings = repo.saved.single.quickbooks!['settings'] as Map;
     expect(settings['automatic_taxes'], isTrue);
     expect((settings['client'] as Map)['direction'], 'push');
+  });
+
+  testWidgets('offers only the four sync directions the server keeps', (
+    tester,
+  ) async {
+    await pumpScreen(tester, _connected());
+
+    for (final kept in const ['Client', 'Invoice', 'Product', 'Payment']) {
+      expect(find.text(kept), findsOneWidget, reason: kept);
+    }
+    // `QuickbooksSettings::with` drops every other direction it is sent.
+    for (final dropped in const [
+      'Vendor',
+      'Quote',
+      'Sales',
+      'Purchase Order',
+      'Expense',
+      'Expense Category',
+    ]) {
+      expect(find.text(dropped), findsNothing, reason: dropped);
+    }
+  });
+
+  testWidgets('offers no tax code fields, which the server sets itself', (
+    tester,
+  ) async {
+    final repo = await pumpScreen(tester, _connected());
+
+    expect(find.text('Default taxable code'), findsNothing);
+    expect(find.text('Default exempt code'), findsNothing);
+
+    await tester.tap(find.text('Invoice').first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(RadioListTile<String>, 'Pull'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+    await tester.pumpAndSettle();
+
+    final settings = repo.saved.single.quickbooks!['settings'] as Map;
+    expect((settings['invoice'] as Map)['direction'], 'pull');
+    expect(settings['default_taxable_code'], 'TAX');
+    expect(settings['default_exempt_code'], 'NON');
+    expect(settings['qb_income_account_id'], '79');
+  });
+
+  testWidgets('the income account offers no blank the server cannot save', (
+    tester,
+  ) async {
+    await pumpScreen(tester, _connected());
+
+    final dynamic picker = tester.widget(
+      find.byWidgetPredicate((w) => w is SearchableDropdownField),
+    );
+    // `with` keeps the stored account when sent none, so a "Default" pick
+    // saved and changed nothing.
+    expect(picker.clearable, isFalse);
+    expect(
+      [for (final dynamic a in picker.items as List) a.name],
+      ['Income', 'Services'],
+    );
+    expect((picker.initialValue as dynamic).name, 'Income');
   });
 }

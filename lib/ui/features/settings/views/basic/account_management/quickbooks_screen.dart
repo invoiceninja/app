@@ -9,7 +9,6 @@ import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
-import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
@@ -34,8 +33,8 @@ const kAccountManagementQuickbooksSearchKeys = <String>[
 
 /// Settings → Account Management → Integrations → QuickBooks.
 ///
-/// Connect/disconnect + import + ten-entity sync directions + income-account
-/// mapping + read-only QB reference tables. The connected-state
+/// Connect/disconnect + import + the four sync directions the server keeps +
+/// income account + read-only QB reference tables. The connected-state
 /// `quickbooks.settings.*` payload can't be live-verified (the demo account
 /// has no QB integration), so the contract source of truth is React's
 /// `react/src/common/interfaces/quickbooks.ts`; every `settings.*` sub-key
@@ -286,36 +285,14 @@ class _Connected extends StatefulWidget {
   State<_Connected> createState() => _ConnectedState();
 }
 
-/// React surfaces ten editable sync directions, grouped here so the screen
-/// doesn't read as a flat wall of ten controls. Group keys are pending
-/// localization keys; the entity keys reuse existing entity strings
-/// (`sales` is the lone app-pending addition).
-const _kQbSyncGroups = <String, List<String>>{
-  'qb_group_contacts_catalog': ['client', 'vendor', 'product'],
-  'qb_group_sales_documents': ['invoice', 'quote', 'sales', 'payment'],
-  'qb_group_purchasing_expenses': [
-    'purchase_order',
-    'expense',
-    'expense_category',
-  ],
-};
-const _kQbSyncEntities = <String>[
-  'client',
-  'vendor',
-  'product',
-  'invoice',
-  'quote',
-  'sales',
-  'payment',
-  'purchase_order',
-  'expense',
-  'expense_category',
-];
+/// The sync directions the server keeps, in React's order
+/// (QuickBooksSyncTab.tsx). `QuickbooksSettings::with` patches only these
+/// four; a direction sent for any other record type (vendor, quote, sales,
+/// purchase order, expense, expense category) is dropped.
+const _kQbSyncEntities = <String>['client', 'invoice', 'product', 'payment'];
 const _kQbDirections = <String>['none', 'push', 'pull', 'bidirectional'];
 
-/// One entry from `quickbooks.settings.income_account_map`, plus the
-/// synthetic "QuickBooks default" sentinel (empty id) so the picker is
-/// clearable (mirrors React's `withBlank`).
+/// One entry from `quickbooks.settings.income_account_map`.
 class _QbAccount {
   const _QbAccount({required this.id, required this.name});
   final String id;
@@ -332,8 +309,6 @@ class _ConnectedState extends State<_Connected> {
   // Sync settings draft.
   final Map<String, String> _dir = {};
   String? _incomeAccountId;
-  final _taxable = TextEditingController();
-  final _exempt = TextEditingController();
   bool _settingsDirty = false;
   bool _saving = false;
 
@@ -376,16 +351,6 @@ class _ConnectedState extends State<_Connected> {
     }
     final acct = s['qb_income_account_id'];
     _incomeAccountId = (acct is String && acct.isNotEmpty) ? acct : null;
-    // Only reassign when the server value actually differs — a blind
-    // `controller.text =` on every Drift tick resets the cursor/selection
-    // to offset 0 mid-edit (before the user's first keystroke flips
-    // `_settingsDirty`).
-    _seedController(_taxable, (s['default_taxable_code'] as String?) ?? '');
-    _seedController(_exempt, (s['default_exempt_code'] as String?) ?? '');
-  }
-
-  static void _seedController(TextEditingController c, String value) {
-    if (c.text != value) c.text = value;
   }
 
   /// Parsed (defensive) read-only `income_account_map`. Empty until an
@@ -415,13 +380,6 @@ class _ConnectedState extends State<_Connected> {
             rate: (e['rate'] ?? '').toString(),
           ),
     ];
-  }
-
-  @override
-  void dispose() {
-    _taxable.dispose();
-    _exempt.dispose();
-    super.dispose();
   }
 
   Future<void> _import() async {
@@ -474,17 +432,16 @@ class _ConnectedState extends State<_Connected> {
       m['direction'] = _dir[e] ?? 'none';
       settings[e] = m;
     }
-    if (_incomeAccountId == null || _incomeAccountId!.isEmpty) {
-      settings.remove('qb_income_account_id');
-    } else {
+    // The server can't clear the income account (`with` falls back to the
+    // stored one for a null), so the picker offers no blank: an unset one is
+    // left out and the server keeps what it has.
+    if (_incomeAccountId != null && _incomeAccountId!.isNotEmpty) {
       settings['qb_income_account_id'] = _incomeAccountId;
     }
     // `automatic_taxes` is not the user's to set: the server copies it from
     // QuickBooks' own Automated Sales Tax preference on every connect and
     // import (`QuickbooksService::companySync`), and React shows it
     // read-only. The deep copy above sends the server's value back as is.
-    settings['default_taxable_code'] = _taxable.text.trim();
-    settings['default_exempt_code'] = _exempt.text.trim();
     merged['settings'] = settings;
 
     setState(() => _saving = true);
@@ -509,8 +466,7 @@ class _ConnectedState extends State<_Connected> {
   }
 
   /// One sync entity: a collapsed one-line summary (name + current
-  /// direction) that expands to a 4-choice radio. Keeps ten entities
-  /// scannable instead of a wall of forty radio targets.
+  /// direction) that expands to a 4-choice radio.
   Widget _syncEntityTile(BuildContext context, String e) {
     final tokens = context.inTheme;
     final dir = _dir[e] ?? 'none';
@@ -710,21 +666,7 @@ class _ConnectedState extends State<_Connected> {
                 style: TextStyle(color: tokens.ink3, fontSize: 12),
               ),
             ),
-            for (final group in _kQbSyncGroups.entries) ...[
-              Padding(
-                padding: EdgeInsets.only(top: InSpacing.sm, bottom: 4),
-                child: Text(
-                  context.tr(group.key).toUpperCase(),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w600,
-                    letterSpacing: 0.5,
-                    color: tokens.ink3,
-                  ),
-                ),
-              ),
-              for (final e in group.value) _syncEntityTile(context, e),
-            ],
+            for (final e in _kQbSyncEntities) _syncEntityTile(context, e),
             SizedBox(height: InSpacing.md(context)),
             if (_incomeAccounts.isEmpty)
               SearchableDropdownField<_QbAccount>(
@@ -739,13 +681,10 @@ class _ConnectedState extends State<_Connected> {
             else
               Builder(
                 builder: (context) {
-                  final items = <_QbAccount>[
-                    _QbAccount(id: '', name: context.tr('default')),
-                    ..._incomeAccounts,
-                  ];
-                  _QbAccount selected = items.first;
+                  final items = _incomeAccounts;
+                  _QbAccount? selected;
                   for (final a in items) {
-                    if (a.id == (_incomeAccountId ?? '')) {
+                    if (a.id == _incomeAccountId) {
                       selected = a;
                       break;
                     }
@@ -756,14 +695,18 @@ class _ConnectedState extends State<_Connected> {
                     initialValue: selected,
                     displayString: (a) => a.name,
                     idOf: (a) => a.id,
+                    // No blank: the server keeps the stored account when
+                    // sent none, so "Default" saved and changed nothing.
+                    clearable: false,
                     onChanged: _saving
                         ? (_) {}
-                        : (a) => setState(() {
-                            _incomeAccountId = (a == null || a.id.isEmpty)
-                                ? null
-                                : a.id;
-                            _settingsDirty = true;
-                          }),
+                        : (a) {
+                            if (a == null || a.id.isEmpty) return;
+                            setState(() {
+                              _incomeAccountId = a.id;
+                              _settingsDirty = true;
+                            });
+                          },
                   );
                 },
               ),
@@ -780,32 +723,6 @@ class _ConnectedState extends State<_Connected> {
             Text(
               context.tr('automatic_taxes_help'),
               style: TextStyle(color: tokens.ink3, fontSize: 12),
-            ),
-            const SizedBox(height: 8),
-            LabeledField(
-              label: context.tr('default_taxable_code'),
-              child: TextField(
-                controller: _taxable,
-                onChanged: (_) => setState(() => _settingsDirty = true),
-                decoration: InputDecoration(
-                  labelText: context.tr('default_taxable_code'),
-                  border: const InFieldOutlineBorder(),
-                  isDense: true,
-                ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            LabeledField(
-              label: context.tr('default_exempt_code'),
-              child: TextField(
-                controller: _exempt,
-                onChanged: (_) => setState(() => _settingsDirty = true),
-                decoration: InputDecoration(
-                  labelText: context.tr('default_exempt_code'),
-                  border: const InFieldOutlineBorder(),
-                  isDense: true,
-                ),
-              ),
             ),
             SizedBox(height: InSpacing.md(context)),
             Align(
