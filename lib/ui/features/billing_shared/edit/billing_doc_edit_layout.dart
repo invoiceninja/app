@@ -559,6 +559,7 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
                 vm.registerSourceClientIds(tasks: tasks, expenses: expenses)
           : (_, _) {},
       showStockQuantity: _type.showsProductStock,
+      linksExpenses: _type.linksExpenses,
       vendorId: client ? '' : vm.draft.vendorId,
       vendorDoc: !client,
       allowOptional: _offersOptionalLines,

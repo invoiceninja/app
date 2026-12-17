@@ -56,6 +56,7 @@ Future<void> openLineItemPicker(
   )
   registerSourceClientIds,
   bool showStockQuantity = false,
+  bool linksExpenses = false,
   String vendorId = '',
   bool vendorDoc = false,
   bool allowOptional = false,
@@ -106,6 +107,7 @@ Future<void> openLineItemPicker(
     headedProjectIds: headedProjectIds,
     formatter: services.formatterIfReady(companyId),
     showStockQuantity: showStockQuantity,
+    linksExpenses: linksExpenses,
     partyTaxExempt: partyTaxExempt,
     vendorDoc: vendorDoc,
     allowOptional: allowOptional,

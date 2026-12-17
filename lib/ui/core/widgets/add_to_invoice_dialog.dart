@@ -20,6 +20,7 @@ import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_billing.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
@@ -185,7 +186,15 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
 
   Decimal? get _markup => expenseMarkupFromText(_markupText, widget.formatter);
 
-  bool get _canAdd => _selected != null && (!_hasExpenses || _markup != null);
+  /// Every expense being added is already on the picked invoice: adding
+  /// would add nothing, so Add waits and a line says why.
+  bool get _nothingNew =>
+      _hasExpenses &&
+      _selected != null &&
+      expensesNotOnInvoice(widget.expenses!, _selected).isEmpty;
+
+  bool get _canAdd =>
+      _selected != null && (!_hasExpenses || (_markup != null && !_nothingNew));
 
   void _add() {
     final selected = _selected;
@@ -255,8 +264,14 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
   }
 
   /// "4 expenses → 4 lines, $952.27.": the lines the expenses become on the
-  /// picked invoice, at the markup typed.
+  /// picked invoice, at the markup typed. Expenses in more than one currency
+  /// have no one total to give ("4 expenses → 4 lines."), as the markup toast
+  /// has it.
   String _expenseSummary(BuildContext context, List<Expense> expenses) {
+    final summary = expenseLinesSummary(context, expenses.length);
+    if (expensesInMixedCurrencies(expenses)) {
+      return context.tr('expense_lines_summary_sentence', {'summary': summary});
+    }
     final lines = expensesToLineItems(
       expenses,
       invoiceInclusive: _selected?.usesInclusiveTaxes ?? false,
@@ -271,9 +286,10 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
       clientCurrencyId: _client?.currencyId,
       groupCurrencyId: _group?.currencyId,
     );
-    final summary = expenseLinesSummary(context, expenses.length);
     // No currency to show it in (the statics not loaded yet): no total.
-    if (total.isEmpty) return '$summary.';
+    if (total.isEmpty) {
+      return context.tr('expense_lines_summary_sentence', {'summary': summary});
+    }
     return context.tr('expense_lines_summary_total', {
       'summary': summary,
       'total': ltrValue(context, total),
@@ -432,41 +448,52 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
                     // What the picked invoice doesn't already hold.
                     for (final expenses in [
                       expensesNotOnInvoice(all, _selected),
-                    ]) ...[
-                      const SizedBox(height: 16),
-                      Text(
-                        context.tr('expense_lines'),
-                        style: LabeledField.textStyle(context),
-                      ),
-                      ExpenseLinesRadioGroup(
-                        grouping: _expenseLines,
-                        headingCountFor: switch (_expenseNames) {
-                          final names? => (g) => expenseLineHeadingCount(
-                            expenses,
-                            g,
-                            categoryNames: names.categories,
-                            vendorNames: names.vendors,
+                    ])
+                      if (expenses.isEmpty) ...[
+                        const SizedBox(height: 16),
+                        ExpenseLinesNote(
+                          key: const Key('expenses_on_this_invoice'),
+                          text: context.tr(
+                            all.length == 1
+                                ? 'expense_on_this_invoice'
+                                : 'expenses_on_this_invoice',
                           ),
-                          null => null,
-                        },
-                        onChanged: (g) => setState(() => _expenseLines = g),
-                      ),
-                      const SizedBox(height: 8),
-                      ExpenseMarkupBlock(
-                        text: _markupText,
-                        formatter: widget.formatter,
-                        defaultMarkup: widget.defaultMarkup,
-                        onChanged: (t) => setState(() => _markupText = t),
-                      ),
-                      const SizedBox(height: 8),
-                      ExpenseLinesNote(
-                        text: [
-                          if (_markup != null)
-                            _expenseSummary(context, expenses),
-                          context.tr('expense_lines_note'),
-                        ].join(' '),
-                      ),
-                    ],
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 16),
+                        Text(
+                          context.tr('expense_lines'),
+                          style: LabeledField.textStyle(context),
+                        ),
+                        ExpenseLinesRadioGroup(
+                          grouping: _expenseLines,
+                          headingCountFor: switch (_expenseNames) {
+                            final names? => (g) => expenseLineHeadingCount(
+                              expenses,
+                              g,
+                              categoryNames: names.categories,
+                              vendorNames: names.vendors,
+                            ),
+                            null => null,
+                          },
+                          onChanged: (g) => setState(() => _expenseLines = g),
+                        ),
+                        const SizedBox(height: 8),
+                        ExpenseMarkupBlock(
+                          text: _markupText,
+                          formatter: widget.formatter,
+                          defaultMarkup: widget.defaultMarkup,
+                          onChanged: (t) => setState(() => _markupText = t),
+                        ),
+                        const SizedBox(height: 8),
+                        ExpenseLinesNote(
+                          text: [
+                            if (_markup != null)
+                              _expenseSummary(context, expenses),
+                            context.tr('expense_lines_note'),
+                          ].join('\n'),
+                        ),
+                      ],
                 ],
               );
             },

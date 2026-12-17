@@ -311,6 +311,46 @@ void main() {
     await _disposeTree(tester);
   });
 
+  testWidgets('the phone sheet says each expense is marked invoiced only on '
+      'an invoice', (tester) async {
+    final fixture = await buildFixture(
+      companies: [FakeCompany(id: 'co1', name: 'Co')],
+    );
+    addTearDown(fixture.dispose);
+    tester.view.physicalSize = const Size(390, 844);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    // The server links an expense line's expense only on an invoice's save
+    // (BaseRepository::save → linkEntities), never a quote's or credit's.
+    for (final linksExpenses in [true, false]) {
+      await tester.pumpWidget(
+        wrapWithShell(
+          fixture.services,
+          Material(
+            child: ExpenseLinesStrip(
+              grouping: ExpenseLineGrouping.perExpense,
+              expenseCount: 2,
+              headingCountFor: (_) => 0,
+              onGroupingChanged: (_) {},
+              markupText: '',
+              onMarkupChanged: (_) {},
+              linksExpenses: linksExpenses,
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.byKey(const Key('expense_lines_button')));
+      await _settle(tester);
+      expect(
+        find.textContaining('marked invoiced'),
+        linksExpenses ? findsOneWidget : findsNothing,
+        reason: 'linksExpenses: $linksExpenses',
+      );
+      await _disposeTree(tester);
+    }
+  });
+
   testWidgets('on a phone one control opens a sheet with both choices', (
     tester,
   ) async {

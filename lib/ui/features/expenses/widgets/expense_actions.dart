@@ -674,7 +674,7 @@ class ExpenseActions {
         context.tr(
           expenses.length == 1
               ? 'expense_already_on_invoice'
-              : 'no_billable_expenses',
+              : 'expenses_already_on_invoice',
         ),
       );
       return;

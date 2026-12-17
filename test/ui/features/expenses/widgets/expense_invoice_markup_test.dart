@@ -434,8 +434,8 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('Add to invoice with the expense already on it adds nothing and '
-      'says so', (tester) async {
+  testWidgets('Add to invoice with the expense already on it holds Add back '
+      'and says so', (tester) async {
     await pump(
       tester,
       (context, services) => ExpenseActions.dispatch(
@@ -452,14 +452,16 @@ void main() {
     await _settle(tester);
     await tester.tap(find.textContaining('INV-0143').last);
     await _settle(tester);
+    expect(
+      find.text('This expense is already on this invoice.'),
+      findsOneWidget,
+    );
     await tester.tap(find.text('Add To Invoice').last);
     await _settle(tester);
     expect(find.byType(InvoiceEditScreen), findsNothing);
+    // Still open: Add added nothing.
     expect(
-      find.text(
-        'This expense is already on that invoice, so nothing was '
-        'added.',
-      ),
+      find.text('This expense is already on this invoice.'),
       findsOneWidget,
     );
     await _dispose(tester);

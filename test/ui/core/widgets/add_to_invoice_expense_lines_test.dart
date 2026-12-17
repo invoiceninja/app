@@ -27,15 +27,17 @@ import '../../features/shell/_shell_test_helpers.dart';
 /// The Add To Invoice dialog, opened for expenses (the Expenses list's bulk
 /// action): how they become lines, remembered on the device, and the markup,
 /// from the user's default and changeable for this bill.
-Expense _expense(String id, String date) => Expense.fromApi(
-  ExpenseApi(
-    id: id,
-    amount: '100',
-    date: date,
-    clientId: 'c1',
-    shouldBeInvoiced: true,
-  ),
-);
+Expense _expense(String id, String date, {String currencyId = ''}) =>
+    Expense.fromApi(
+      ExpenseApi(
+        id: id,
+        amount: '100',
+        date: date,
+        clientId: 'c1',
+        currencyId: currencyId,
+        shouldBeInvoiced: true,
+      ),
+    );
 
 void main() {
   Future<
@@ -47,8 +49,11 @@ void main() {
   open(
     WidgetTester tester, {
     String? defaultMarkup,
-    String? onInvoice,
+    List<String> onInvoice = const [],
+    List<Expense>? expenses,
     bool rtl = false,
+    Size size = const Size(1200, 1000),
+    double textScale = 1,
   }) async {
     final fixture = await buildFixture(
       companies: [
@@ -109,15 +114,17 @@ void main() {
           'client_id': 'c1',
           'status_id': '1',
           'line_items': [
-            if (onInvoice != null)
-              {'expense_id': onInvoice, 'cost': 5, 'quantity': 1},
+            for (final id in onInvoice)
+              {'expense_id': id, 'cost': 5, 'quantity': 1},
           ],
         }),
       ),
     );
-    tester.view.physicalSize = const Size(1200, 1000);
+    tester.view.physicalSize = size;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     Future<AddExpensesToInvoiceChoice?>? result;
     Widget app(Widget child) => rtl
         // The dialog is a route: the direction has to be above the navigator.
@@ -147,10 +154,12 @@ void main() {
                 companyId: 'co1',
                 clientId: 'c1',
                 formatter: formatter,
-                expenses: [
-                  _expense('e1', '2026-12-03'),
-                  _expense('e2', '2026-12-04'),
-                ],
+                expenses:
+                    expenses ??
+                    [
+                      _expense('e1', '2026-12-03'),
+                      _expense('e2', '2026-12-04'),
+                    ],
               );
             },
             child: const Text('open'),
@@ -239,7 +248,7 @@ void main() {
 
   testWidgets('the count, total and headings leave out an expense already on '
       'the picked invoice', (tester) async {
-    await open(tester, defaultMarkup: '10', onInvoice: 'e1');
+    await open(tester, defaultMarkup: '10', onInvoice: ['e1']);
     await tester.tap(find.byType(TextField).first);
     await _settle(tester);
     await tester.tap(find.textContaining('INV-0143').last);
@@ -249,6 +258,63 @@ void main() {
     expect(find.textContaining('110.00'), findsOneWidget);
     expect(find.text('1 heading'), findsNWidgets(3));
     expect(find.text('2 headings'), findsNothing);
+    await _dispose(tester);
+  });
+
+  for (final width in [390.0, 360.0]) {
+    testWidgets('a ${width.toInt()} px phone at twice the text size: the '
+        'choices and their headings show, nothing throws', (tester) async {
+      await open(tester, size: Size(width, 844), textScale: 2);
+      expect(tester.takeException(), isNull);
+      expect(find.text('One per expense'), findsOneWidget);
+      expect(
+        find.byKey(const Key('expense_lines_radio_by_vendor')),
+        findsOneWidget,
+      );
+      // The count under each choice's help, not beside it.
+      expect(find.text('No headings'), findsOneWidget);
+      await _dispose(tester);
+    });
+  }
+
+  testWidgets('every expense already on the picked invoice: Add waits and a '
+      'line says why', (tester) async {
+    await open(tester, defaultMarkup: '10', onInvoice: ['e1', 'e2']);
+    await tester.tap(find.byType(TextField).first);
+    await _settle(tester);
+    await tester.tap(find.textContaining('INV-0143').last);
+    await _settle(tester);
+    expect(
+      find.text('These expenses are already on this invoice.'),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('expense_markup_field')), findsNothing);
+    expect(primary(tester).enabled, isFalse);
+    await _dispose(tester);
+  });
+
+  testWidgets('expenses in two currencies: the count, with no one total', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      defaultMarkup: '10',
+      expenses: [
+        _expense('e1', '2026-12-03', currencyId: '1'),
+        _expense('e2', '2026-12-04', currencyId: '3'),
+      ],
+    );
+    await tester.tap(find.byType(TextField).first);
+    await _settle(tester);
+    await tester.tap(find.textContaining('INV-0143').last);
+    await _settle(tester);
+    final note = tester
+        .widgetList<Text>(find.byType(Text))
+        .map((t) => t.data ?? '')
+        .firstWhere((t) => t.contains('2 expenses'));
+    expect(note, startsWith('2 expenses → 2 lines.\n'));
+    expect(note, isNot(contains('220')));
+    expect(primary(tester).enabled, isTrue);
     await _dispose(tester);
   });
 

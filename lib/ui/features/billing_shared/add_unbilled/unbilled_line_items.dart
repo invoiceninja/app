@@ -22,6 +22,7 @@ import 'package:admin/domain/tasks/task_rate.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/search_fold.dart';
 
 /// Pure task/expense → [LineItem] conversion for the "Add unbilled items"
 /// sheet. Kept free of widgets so it's unit-testable; mirrors admin-portal's
@@ -749,7 +750,11 @@ List<LineRun<Expense>> _expenseRuns(
           // Named by name, then the unnamed, then none.
           if (key.isEmpty) return '2';
           if (key == _kUnnamedRun) return '1';
-          return '0${nameOf(key).toLowerCase()} $key';
+          // Folded, so an accented name sorts with its letters ("Été"
+          // with the e's); the id after a separator below every character,
+          // so a name that begins another ("Travel", "Travel Air") sorts
+          // first whatever the ids, and two runs of one name keep apart.
+          return '0${foldSearchText(nameOf(key))}\u0000$key';
         case ExpenseLineGrouping.byDate:
           // ISO dates sort as dates; the undated after them.
           return key.isEmpty ? '~' : key;

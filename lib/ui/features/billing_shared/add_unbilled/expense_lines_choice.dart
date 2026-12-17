@@ -208,6 +208,7 @@ class ExpenseLinesStrip extends StatelessWidget {
     required this.markupText,
     required this.onMarkupChanged,
     this.formatter,
+    this.linksExpenses = false,
   });
 
   final ExpenseLineGrouping grouping;
@@ -217,6 +218,11 @@ class ExpenseLinesStrip extends StatelessWidget {
   final String markupText;
   final ValueChanged<String> onMarkupChanged;
   final Formatter? formatter;
+
+  /// Saving the document marks each expense invoiced: an invoice only
+  /// (`BillingDocType.linksExpenses`). The phone sheet's note, which says
+  /// so, shows only then.
+  final bool linksExpenses;
 
   @override
   Widget build(BuildContext context) {
@@ -463,15 +469,18 @@ class ExpenseLinesStrip extends StatelessWidget {
                     ),
                     const SizedBox(height: InSpacing.sm),
                     Divider(height: 1, color: tokens.border),
-                    Padding(
-                      padding: EdgeInsetsDirectional.symmetric(
-                        horizontal: InSpacing.lg(sheet),
-                        vertical: InSpacing.sm,
-                      ),
-                      child: ExpenseLinesNote(
-                        text: sheet.tr('expense_lines_note'),
-                      ),
-                    ),
+                    if (linksExpenses)
+                      Padding(
+                        padding: EdgeInsetsDirectional.symmetric(
+                          horizontal: InSpacing.lg(sheet),
+                          vertical: InSpacing.sm,
+                        ),
+                        child: ExpenseLinesNote(
+                          text: sheet.tr('expense_lines_note'),
+                        ),
+                      )
+                    else
+                      const SizedBox(height: InSpacing.sm),
                     Align(
                       alignment: AlignmentDirectional.centerEnd,
                       child: Padding(
@@ -601,6 +610,15 @@ class ExpenseLinesRadioGroup extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
+    final style = TextStyle(color: tokens.ink3, fontSize: 12);
+    // In a narrow window, or at a large text size, the count goes under the
+    // help: as the tile's trailing it took the whole width of a phone's
+    // dialog at twice the text size, and the tile threw. Decided from the
+    // window, not a LayoutBuilder: the dialog asks its content for an
+    // intrinsic width, which a LayoutBuilder can't answer.
+    final under =
+        MediaQuery.sizeOf(context).width < Breakpoints.wide ||
+        MediaQuery.textScalerOf(context).scale(1) > 1.5;
     return RadioGroup<ExpenseLineGrouping>(
       groupValue: grouping,
       onChanged: (g) {
@@ -614,16 +632,24 @@ class ExpenseLinesRadioGroup extends StatelessWidget {
               key: Key('expense_lines_radio_${g.id}'),
               value: g,
               title: Text(g.label(context)),
-              subtitle: Text(
-                g.help(context),
-                style: TextStyle(color: tokens.ink3, fontSize: 12),
-              ),
-              secondary: headingCountFor == null
-                  ? null
-                  : Text(
-                      expenseHeadingsText(context, headingCountFor!(g)),
-                      style: TextStyle(color: tokens.ink3, fontSize: 12),
-                    ),
+              subtitle: switch (headingCountFor) {
+                final count? when under => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(g.help(context), style: style),
+                    Text(expenseHeadingsText(context, count(g)), style: style),
+                  ],
+                ),
+                _ => Text(g.help(context), style: style),
+              },
+              secondary: switch (headingCountFor) {
+                final count? when !under => Text(
+                  expenseHeadingsText(context, count(g)),
+                  style: style,
+                ),
+                _ => null,
+              },
             ),
         ],
       ),

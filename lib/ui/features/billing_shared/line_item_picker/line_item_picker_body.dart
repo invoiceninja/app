@@ -76,6 +76,7 @@ class LineItemPickerBody extends StatefulWidget {
     required this.formatter,
     this.headedProjectIds = const {},
     this.showStockQuantity = false,
+    this.linksExpenses = false,
     this.partyTaxExempt = false,
     this.vendorDoc = false,
     this.allowOptional = false,
@@ -103,6 +104,11 @@ class LineItemPickerBody extends StatefulWidget {
   /// `docTypeIsInvoice` — gates the bracketed in-stock count (`[N]`) on each
   /// product row. ANDed with the live company's `trackInventory` below.
   final bool showStockQuantity;
+
+  /// Saving the document marks each picked expense invoiced (an invoice,
+  /// `BillingDocType.linksExpenses`): the expense lines' note says so only
+  /// then.
+  final bool linksExpenses;
 
   /// The document's client or vendor is tax exempt: a picked product's blank
   /// tax slots stay blank ([lineItemFromProduct]).
@@ -1145,6 +1151,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
               markupText: _markupText,
               onMarkupChanged: _setMarkupText,
               formatter: widget.formatter,
+              linksExpenses: widget.linksExpenses,
             ),
           _Footer(
             tokens: tokens,

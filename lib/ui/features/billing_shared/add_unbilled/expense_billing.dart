@@ -248,7 +248,9 @@ class ExpenseMarkupNotice {
           );
     toasts.success(
       message,
-      detail: notes.isEmpty ? null : notes.join(' '),
+      // A line each (a detail keeps up to `kToastDetailMaxLines`): no glue
+      // between sentences that a language may not want.
+      detail: notes.isEmpty ? null : notes.join('\n'),
       action: NotifyAction(_removeLabel, () {
         switch (removal.remove()) {
           case ExpenseMarkupRemovalResult.removed:

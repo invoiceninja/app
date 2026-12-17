@@ -245,6 +245,30 @@ void main() {
       }
     });
 
+    test('a name that begins another sorts first whatever the ids, and an '
+        'accented name sorts with its letters', () {
+      final lines = expensesToLineItems(
+        [
+          _expense('a', categoryId: 'c_zoo', publicNotes: 'A'),
+          _expense('b', categoryId: 'c_air', publicNotes: 'B'),
+          _expense('c', categoryId: 'zz', publicNotes: 'C'),
+          _expense('d', categoryId: 'c_etude', publicNotes: 'D'),
+          _expense('e', categoryId: 'c_fuel', publicNotes: 'E'),
+        ],
+        invoiceInclusive: false,
+        grouping: ExpenseLineGrouping.byCategory,
+        categoryNames: const {
+          'c_zoo': 'Zoo',
+          'c_air': 'Travel Air',
+          // An id that sorts after " air": once, "Travel" went second.
+          'zz': 'Travel',
+          'c_etude': 'Étude',
+          'c_fuel': 'Fuel',
+        },
+      );
+      expect(lines.map((l) => l.expenseId), ['d', 'e', 'c', 'b', 'a']);
+    });
+
     test('two categories sharing a name stay apart', () {
       final lines = expensesToLineItems(
         [

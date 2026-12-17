@@ -63,6 +63,12 @@ enum BillingDocType {
   /// only on `/invoices`). Other billing docs leave the count hidden.
   bool get showsProductStock => this == BillingDocType.invoice;
 
+  /// Saving links each expense line's expense to the document (marks it
+  /// invoiced) only on an invoice: the server's `linkEntities` runs for an
+  /// `Invoice` model alone (`BaseRepository::save`), so a quote or credit
+  /// holding an expense line leaves the expense unbilled.
+  bool get linksExpenses => this == BillingDocType.invoice;
+
   /// A line can be marked optional — one the client may choose to include
   /// when approving — only on a quote (`LineItem.isOptional`), and only once
   /// the company's server models the field
