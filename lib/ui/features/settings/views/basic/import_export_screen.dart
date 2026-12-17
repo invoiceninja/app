@@ -36,6 +36,7 @@ const kImportExportSearchKeys = <String>[
   'company_migration',
   'column_mapping',
   'import_settings',
+  'import_data',
 ];
 
 enum _Step { pick, map, done }
@@ -173,11 +174,12 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
   // Company-migration (import_json) state — independent of the CSV flow.
   UploadSource? _migrationSource;
   String? _migrationFileName;
-  bool _migrationImportSettings = true;
-  // Off until the user turns it on: the server deletes the company's existing
-  // records before it imports the backup's (`CompanyImport::purgeCompanyData`),
-  // so a wipe is never the default. React's `UploadCompanyImport` starts it
-  // off too.
+  // Both off until the user turns one on, as React's `UploadCompanyImport`
+  // starts them, so Import does nothing the user did not choose: Import
+  // Settings overwrites the company's settings and logo, and Import Data
+  // deletes the company's existing records before it imports the backup's
+  // (`CompanyImport::purgeCompanyData`).
+  bool _migrationImportSettings = false;
   bool _migrationImportData = false;
   bool _migrationBusy = false;
 

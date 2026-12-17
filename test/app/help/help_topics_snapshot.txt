@@ -778,6 +778,7 @@ settings.import_export.column_mapping
 settings.import_export.company_migration
 settings.import_export.export
 settings.import_export.import
+settings.import_export.import_data
 settings.import_export.import_e_invoices
 settings.import_export.import_settings
 settings.import_export.import_type

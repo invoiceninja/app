@@ -144,15 +144,35 @@ void main() {
       )
       .enabled;
 
-  testWidgets('Import Data starts off, and an import then sends '
-      'import_data=false', (tester) async {
+  Future<void> toggle(WidgetTester tester, String label) async {
+    await tester.tap(migration(find.widgetWithText(SwitchListTile, label)));
+    await tester.pumpAndSettle();
+  }
+
+  bool switchOn(WidgetTester tester, String label) => tester
+      .widget<SwitchListTile>(
+        migration(find.widgetWithText(SwitchListTile, label)),
+      )
+      .value;
+
+  // React's `UploadCompanyImport` starts both off, so a dropped backup
+  // changes nothing until the user says what to take from it.
+  testWidgets('both switches start off, and a dropped backup imports '
+      'nothing until one is on', (tester) async {
     await pump(tester);
-    final importData = tester.widget<SwitchListTile>(
-      migration(find.widgetWithText(SwitchListTile, 'Import Data')),
-    );
-    expect(importData.value, isFalse);
+    expect(switchOn(tester, 'Import Settings'), isFalse);
+    expect(switchOn(tester, 'Import Data'), isFalse);
 
     await drop(tester, 'backup.zip');
+    expect(find.text('backup.zip'), findsOneWidget);
+    expect(importEnabled(tester), isFalse);
+  });
+
+  testWidgets('Import Settings alone imports without asking, and sends '
+      'import_data=false', (tester) async {
+    await pump(tester);
+    await drop(tester, 'backup.zip');
+    await toggle(tester, 'Import Settings');
     await tester.runAsync(() async {
       await tester.tap(migration(find.widgetWithText(FilledButton, 'Import')));
       await Future<void>.delayed(const Duration(milliseconds: 50));
@@ -161,7 +181,10 @@ void main() {
 
     expect(find.byType(AlertDialog), findsNothing);
     expect(requests, hasLength(1));
-    expect(_multipartField(requests.single.bodyBytes, 'import_data'), 'false');
+    final body = requests.single.bodyBytes;
+    expect(_multipartField(body, 'import_settings'), 'true');
+    expect(_multipartField(body, 'import_data'), 'false');
+    expect(requests.single.url.queryParameters['import_settings'], 'true');
     expect(requests.single.url.queryParameters['import_data'], isNull);
   });
 
@@ -221,12 +244,13 @@ void main() {
   ) async {
     await pump(tester);
     await drop(tester, 'backup.zip');
-    expect(importEnabled(tester), isTrue);
-    await tester.tap(
-      migration(find.widgetWithText(SwitchListTile, 'Import Settings')),
-    );
-    await tester.pumpAndSettle();
     expect(importEnabled(tester), isFalse);
+    await toggle(tester, 'Import Settings');
+    expect(importEnabled(tester), isTrue);
+    await toggle(tester, 'Import Settings');
+    expect(importEnabled(tester), isFalse);
+    await toggle(tester, 'Import Data');
+    expect(importEnabled(tester), isTrue);
   });
 
   testWidgets('a .json is refused here, as the server would refuse it', (
