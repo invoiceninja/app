@@ -4609,3 +4609,37 @@ Each bug: what happens to a user, the code reference, a fix idea. "(not run)" me
 - An expense's exchange rate is the latest one, not the bill date's: CurrencyApi::exchangeRate accepts a date but... (BACKEND.md 'Payments: receipts and rates' item 4: CurrencyApi::exchangeRate ignores the date (same fix covers expenses))
 - Task report rows repeat the task's whole duration on each time entry, so a sum of Duration is too high in Web. (BACKEND.md section R, row R15: every task entry row carries the whole task.duration)
 - A vendor's portal upload without the documents feature (any hosted plan below Enterprise) is dropped, but the vendor... (BACKEND.md 'Plan gates and settings found planning the user guide' item 9 (portal uploads dropped without the documents feature))
+
+## Found verifying the user guide's app bug list — **O (found 2026-12-17 checking bugs-app.md against v5-develop; read, not probed)**
+
+Each was confirmed in the server source while fixing the app side (the app no longer offers the broken action, or shows it read-only).
+
+### France e-reporting switch can't stay on
+- Server: `app/Http/Requests/Company/UpdateCompanyRequest.php:147-148` forces `france_reporting_enabled` to false on every company save (`FRREPORTING:: - force false`); its validation is commented out (`:109-125`). Also on v5-develop.
+- What happens: the switch, shown in both the web app (`FranceReporting.tsx`) and the new apps, turns itself back off after a save.
+- Ask: either honour the flag, or remove the switch from both clients until France e-reporting ships.
+
+### Entity tags variables are mocked for the preview but never defined on a real PDF
+- Server: app/Utils/HtmlEngine.php:713/:737 define only $product.tags and $task.tags; app/Utils/VendorHtmlEngine.php:384 only $product.tags; app/Services/Pdf/PdfMock.php:333-525 mocks $client.tags, $company.tags, $invoice.tags, $quote.tags, $credit.tags, $vendor.tags, $purchase_order.tags (added in 48a159ea19, with tests/Pdf/PdfmockTest.php).
+- What happens: a design that uses them previews correctly but the real PDF prints the shorter variable's value plus ".tags" (for example "Acme Corp.tags", since $client is defined at HtmlEngine.php:576). The app stopped offering them (commit 15f40ec66).
+- Ask: define these in HtmlEngine / VendorHtmlEngine (tag names joined, as MakesInvoiceValues::formatTagsForDisplay does for lines), or drop them from PdfMock.
+
+### A restore of a deleted payment answers 200 and changes nothing
+- Server: app/Repositories/PaymentRepository.php:404-411 (restore returns early when is_deleted); PaymentController bulk then returns the payment unchanged with 200.
+- What happens: a client that sends restore for a deleted payment is told it worked. The app no longer offers it (commit 19e9639b3 (+ 31c061481, the payment detail screen test)), but the API gives no signal.
+- Ask: answer 400/422 ("a deleted payment can't be restored") instead of a silent 200, as BulkInvoiceRequest does for invoices.
+
+### Bulk quote actions drop a refusal
+- Server: app/Http/Controllers/QuoteController.php:653-657 (bulk runs performAction per quote and ignores its response); :786-789 (approve answers 400 quote_unapprovable for any status other than draft or sent, which includes an expired quote, status -1).
+- What happens: a bulk approve of an expired quote answers 200 with the unchanged quote, so a client can't tell it was refused. The app no longer offers it (commit 3bba27b7d).
+- Ask: validate in BulkActionQuoteRequest (as BulkInvoiceRequest does for cancel / restore), or collect refusals and answer 422.
+
+### QuickBooks settings: `with()` cannot clear the income account and drops most sync directions
+- **Server:** `app/DataMapper/QuickbooksSettings.php:87-110` (`with`).
+- **What happens:** the income account is set with `$changes['qb_income_account_id'] ?? $stored`, so a null (React's blank choice, `QuickBooksDetails.tsx:108-111`) keeps the old account. An empty string is stored, and `QuickbooksService::getIncomeAccountId` (`:679`) then hands it to `QbProduct` as an empty `IncomeAccountRef`. The vendor, quote, sales, purchase order, expense and expense category directions, and the default taxable / exempt codes, are dropped without an error.
+- **Ask:** treat an explicit null as "use the first income account" (as `companySync` does). Either keep the other directions or refuse them with a 422.
+
+### France e-reporting is forced off on every company save
+- **Server:** `app/Http/Requests/Company/UpdateCompanyRequest.php:147-148` (`FRREPORTING:: - force false`), with the validation and normalisation commented out (`:109-125`, `:150-157`).
+- **What happens:** for a French PEPPOL company, Web and the app both show the E-Reporting switch. It saves as on and comes back off with no message.
+- **Ask:** when will this be turned back on, and until then should both apps hide the switch?
