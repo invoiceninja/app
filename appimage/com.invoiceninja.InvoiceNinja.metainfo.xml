@@ -89,6 +89,19 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.47" date="2026-12-17">
+      <description>
+        <ul>
+          <li>Log time on a timeline in the Day view</li>
+          <li>Log time in plain words, pinned timers</li>
+          <li>Edit time entries together</li>
+          <li>Mileage vehicles and expense markup</li>
+          <li>Print and save invoices after emailing (desktop)</li>
+          <li>Payments report shows the invoices paid</li>
+          <li>The timer stays in reach on the task form</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.46" date="2026-12-14">
       <description>
         <ul>
