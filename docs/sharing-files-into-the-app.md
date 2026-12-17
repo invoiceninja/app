@@ -248,7 +248,8 @@ exit that doesn't hand the files to a form deletes them.
 `mimes:png,ai,jpeg,tiff,pdf,gif,psd,txt,doc,xls,ppt,xlsx,docx,pptx,webp,xml,zip,csv,ods,odt,odp,txt`
 — no `heic`, `heif`, `bmp` or `svg`, and Laravel's `mimes` rule checks the content's guessed type.
 A HEIC from an iPhone or a Samsung camera would queue fine and die as a 422 on upload. (TIFF the
-server takes, but the app's own `kDocumentAllowedExtensions` doesn't.) So both native sides
+server takes, but the app's own `kDocumentAllowedExtensions` doesn't; every entry it does have is
+one the server takes, so a HEIC, SVG or RTF picked from Files is refused before it queues.) So both native sides
 re-encode any image that isn't JPEG / PNG / GIF / WebP as JPEG, keeping orientation:
 Android via `ImageDecoder` (API 28+, long edge 4096; `BitmapFactory` before that, which can't read
 HEIF; a bitmap `compress` can't encode, like 10-bit, is converted first, and a failed encode is

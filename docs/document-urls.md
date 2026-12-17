@@ -58,7 +58,8 @@ cannot drift apart again.
   `Breakpoints.wide` and a windowed dialog above it. A PDF must also pass `isRenderablePdf`, or
   `printing`'s rasterizer throws on it; one that fails is offered as a Download. An image is judged
   by the decoder (`Image.memory`'s `errorBuilder`). Image types are the ones every platform
-  decodes; `heic` and `svg` are uploadable but are saved, not previewed.
+  decodes; a `heic` or `svg` (which this app does not upload, but another app or a server's
+  `ADDITIONAL_UPLOAD_EXTENSIONS` may store) is saved, not previewed.
 - **Download** fetches and saves through `bytesSaver` (`lib/ui/core/utils/save_bytes.dart`), which
   captures the toast host and strings before the fetch so a save still lands if the row is gone by
   the time the bytes arrive. On web the browser's own download is the feedback.

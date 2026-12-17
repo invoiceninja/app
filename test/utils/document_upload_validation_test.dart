@@ -107,6 +107,50 @@ void main() {
       expect(result.sizeBytes, 0);
     });
 
+    // `Request::$file_validation` has no heic, svg or rtf: taken here, the
+    // upload died as a 422 (a HEIC is what many iPhone photos are).
+    for (final name in const ['IMG_0001.HEIC', 'logo.svg', 'letter.rtf']) {
+      test('$name, which the server refuses', () async {
+        final result = await validateDocumentUpload(_source(name));
+
+        expect(result.isOk, isFalse);
+        expect(result.issue, DocumentUploadIssue.wrongExtension);
+      });
+    }
+
+    test('nothing the server\'s upload rule refuses is allowed', () {
+      // The server's `mimes:` list (`app/Http/Requests/Request.php`); Laravel
+      // takes `jpg` for `jpeg`.
+      const server = {
+        'png',
+        'ai',
+        'jpeg',
+        'jpg',
+        'tiff',
+        'pdf',
+        'gif',
+        'psd',
+        'txt',
+        'doc',
+        'xls',
+        'ppt',
+        'xlsx',
+        'docx',
+        'pptx',
+        'webp',
+        'xml',
+        'zip',
+        'csv',
+        'ods',
+        'odt',
+        'odp',
+      };
+      expect(
+        kDocumentAllowedExtensions.where((e) => !server.contains(e)),
+        isEmpty,
+      );
+    });
+
     test('a file with no extension at all', () async {
       expect(
         (await validateDocumentUpload(_source('README'))).issue,

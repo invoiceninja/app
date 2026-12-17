@@ -16,8 +16,9 @@ enum DocumentPreviewKind {
 }
 
 /// Image types every platform's image codec decodes. `heic` and `svg` are
-/// uploadable (`kDocumentAllowedExtensions`) but are left out on purpose:
-/// `Image.memory` cannot draw an SVG anywhere, nor a HEIC on Android or web.
+/// left out on purpose (a server whose `ADDITIONAL_UPLOAD_EXTENSIONS` takes
+/// them, or another app, can store one): `Image.memory` cannot draw an SVG
+/// anywhere, nor a HEIC on Android or web.
 const _kPreviewableImageTypes = <String>{
   'png',
   'jpg',

@@ -21,7 +21,7 @@ void main() {
     });
 
     test('uploadable types nothing in the app can draw are saved instead', () {
-      // heic and svg are uploadable images, but `Image.memory` cannot draw an
+      // heic and svg are images, but `Image.memory` cannot draw an
       // svg anywhere nor a heic on Android or web.
       for (final t in ['heic', 'svg', 'docx', 'xlsx', 'csv', 'txt', '']) {
         expect(previewKindForType(t), DocumentPreviewKind.none, reason: t);

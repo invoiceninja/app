@@ -1,9 +1,16 @@
 import 'package:admin/data/services/upload_source.dart';
 
-/// Allowlist of file extensions the server accepts as document attachments
-/// (mirrors what admin-portal allows). Sent to the picker as a hard filter,
-/// and re-checked after pick/drop because some pickers ignore the filter on
-/// certain platforms.
+/// Allowlist of file extensions the app uploads as document attachments.
+/// Sent to the picker as a hard filter, and re-checked after pick/drop because
+/// some pickers ignore the filter on certain platforms.
+///
+/// Every entry is one the server takes: `Request::$file_validation`'s
+/// `mimes:` list (`png,ai,jpeg,tiff,pdf,gif,psd,txt,doc,xls,ppt,xlsx,docx,
+/// pptx,webp,xml,zip,csv,ods,odt,odp`; `jpeg` covers `jpg`). `heic`, `svg`
+/// and `rtf` used to be here too, so the app took the file and the upload
+/// then died as a 422 instead of this check's own message. A photo from the
+/// camera or library is re-encoded to JPEG before it gets here
+/// (docs/sharing-files-into-the-app.md).
 const kDocumentAllowedExtensions = <String>[
   'pdf',
   'doc',
@@ -14,7 +21,6 @@ const kDocumentAllowedExtensions = <String>[
   'pptx',
   'txt',
   'csv',
-  'rtf',
   'odt',
   'ods',
   'odp',
@@ -23,8 +29,6 @@ const kDocumentAllowedExtensions = <String>[
   'jpeg',
   'gif',
   'webp',
-  'heic',
-  'svg',
 ];
 
 /// Hard cap on uploaded file size. The server enforces this too, but
