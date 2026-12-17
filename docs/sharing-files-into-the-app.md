@@ -212,8 +212,9 @@ wipe — a different user signing in on this device — runs `onBeforeLogout` bu
 
 Then, in order: the dashboard's create gate (`quickCreateEntities` — route, module,
 `create_expense`), refused with `module_disabled_notice` when the Expenses module is off and
-`not_allowed` otherwise; the attachments gate (`AuthSession.canAttachDocuments` — Enterprise on
-hosted, trial-aware; the one copy the Documents tab, New Expense's card and the intake share):
+`not_allowed` otherwise; the attachments gate (`AuthSession.canAttachDocuments` — paid Enterprise
+on hosted, never a trial (docs/attaching-documents.md); the one copy the Documents tab, New
+Expense's card and the intake share):
 without it New Expense still opens, but with no files and no Documents card
 (`showsExpenseDocumentsCard` — no upsell on every new expense), and a `requires_an_enterprise_plan`
 toast says why the receipt didn't come along; validation through `validateDocumentSources` (after

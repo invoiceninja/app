@@ -12,7 +12,9 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 ///
 /// **Always gate on the trial-aware predicates** ([AuthSession.hasProAccess] /
 /// [AuthSession.hasEnterpriseAccess]) — trialing hosted users get full
-/// features for free, so gating on `isProPlan` alone regresses them.
+/// features for free, so gating on `isProPlan` alone regresses them. The
+/// exceptions are what the server keeps from a trial: attaching documents
+/// ([AuthSession.canAttachDocuments]) and bank feeds (`canConnectBankFeeds`).
 enum PlanTier { pro, enterprise }
 
 /// Non-settings gated surfaces (settings sections are keyed by slug instead —
@@ -21,7 +23,9 @@ enum GatedFeature {
   /// Reports module — Pro in both reference apps.
   reports,
 
-  /// Document / attachment upload on any entity — Enterprise in both.
+  /// Document / attachment upload on any entity — Enterprise in both. Not
+  /// trial-aware on the server: the Documents surfaces gate on
+  /// [AuthSession.canAttachDocuments], never on this tier.
   documents,
 
   /// E-invoice settings — Enterprise on hosted (React parity).

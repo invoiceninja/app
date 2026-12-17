@@ -1279,7 +1279,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 | Self-hosted license state (White labeled vs Free) | ✅ | 🟡 | ✅ | | |
 | Pro/Enterprise gating: single source of truth (`domain/plan_gate.dart`) | — | — | ✅ | ✅ | |
 | Reports gated at Pro on hosted (banner; nothing runs; Export / Email / Schedule disabled) | ✅ | ✅ | ✅ | ✅ | |
-| Document/attachment upload gated at Enterprise on hosted | ✅ | ✅ | ✅ | ✅ | |
+| Document/attachment upload gated at Enterprise on hosted (paid; a trial does not attach, as the server has it) | ✅ | ✅ | ✅ | ✅ | |
 | E-invoice settings gated at Enterprise on hosted | ✅ | — | ✅ | ✅ | |
 | E-invoicing settings at company level only; PEPPOL hidden for self-hosted companies in France | ✅ | — | ✅ | | |
 | State-aware upgrade copy (trial / trialing / expired-renew / upgrade) | ✅ | ✅ | ✅ | ✅ | |
