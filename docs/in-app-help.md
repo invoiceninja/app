@@ -205,10 +205,17 @@ binds the router and `Services`, and off the web registers one VM-service extens
   Then a screen's registered opener, then the app-wide ones built in.
 - **`dismiss`**: closes the menus, dialogs and sheets over the page with no answer, as Escape
   does — so none of them acts.
+- **`openMenu {key}`, `openSearch {text}`, `selectRows {entity, ids}`**: the menu of a keyed
+  control opened through its own `MenuController` (`record_actions`: the record's `⋮` or More;
+  `bulk_actions`; `company_menu`, the picker sheet on a phone, whose switcher is in the drawer),
+  any other keyed control tapped once; Search (the command palette) with text typed into its
+  field, so its `onChanged` lists results and nothing is chosen; a list's rows ticked through its
+  view model's own `toggleSelected`, replacing the selection.
 - **`go`, `setScheme`, `settle`, `countText`, `rectOf`, `stayOffline`, `discardOutbox`**: a route;
   a palette, applied through `ThemeController.adoptSynced` with no stamp so the appearance sync
   uploads nothing; frames settled; text counted; a `GuideKeys` control's box in logical (CSS)
-  pixels; the app held offline through `GuideShotConnectivity`, which only a capture build's
+  pixels (the keys are `GuideKeys`, `lib/ui/core/guide_keys.dart`, a leaf any widget can import;
+  never rename one); the app held offline through `GuideShotConnectivity`, which only a capture build's
   `Services` constructs; the outbox discarded through the sync engine, as a user's Discard does.
 
 `test/ui/features/help/guide_shot_hooks_test.dart` proves each one inert outside a capture build,

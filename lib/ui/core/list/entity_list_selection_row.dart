@@ -5,6 +5,7 @@ import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/list/entity_actions_popup_button.dart';
 import 'package:admin/ui/core/list/entity_list_top_row.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// The selection chrome of an entity list: Cancel, "N selected", Select all
 /// visible, and the bulk actions — spread inline on [wide] (collapsing into
@@ -54,12 +55,20 @@ class EntityListSelectionRow<T> extends StatelessWidget {
                 width: double.infinity,
                 child: Align(
                   alignment: AlignmentDirectional.centerEnd,
-                  child: EntityOverflowActionBar<String>(items: items),
+                  child: EntityOverflowActionBar<String>(
+                    // A stable key the user guide's screenshots open the
+                    // menu of (`GuideKeys`).
+                    key: const ValueKey(GuideKeys.bulkActions),
+                    items: items,
+                  ),
                 ),
               ),
             ),
           ] else
-            EntityActionsPopupButton<String>(items: items),
+            EntityActionsPopupButton<String>(
+              key: const ValueKey(GuideKeys.bulkActions),
+              items: items,
+            ),
         ],
       ),
     );

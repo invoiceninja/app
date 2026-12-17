@@ -13,6 +13,7 @@ import 'package:admin/ui/core/list/entity_list_top_row.dart';
 import 'package:admin/ui/core/list/entity_sort_filter_sheet.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// The header of every entity list: the normal chrome (title / "New X" /
 /// search / columns) and, while the user is in multi-select, the selection
@@ -333,7 +334,12 @@ class EntityListAppBar<T> extends StatelessWidget
       title: _countText(context),
       actions: [
         _selectAllButton(context),
-        EntityActionsPopupButton<String>(items: selectionItems),
+        EntityActionsPopupButton<String>(
+          // A stable key the user guide's screenshots open the menu of
+          // (`GuideKeys`).
+          key: const ValueKey(GuideKeys.bulkActions),
+          items: selectionItems,
+        ),
       ],
     );
   }

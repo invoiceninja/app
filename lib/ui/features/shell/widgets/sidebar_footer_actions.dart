@@ -14,6 +14,7 @@ import 'package:admin/ui/features/shell/widgets/company_avatar.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/show_theme_menu.dart';
 import 'package:admin/ui/features/help/open_help.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 export 'package:admin/app/docs_links.dart' show userGuideUrl;
 
@@ -122,7 +123,7 @@ class SidebarFooterActions extends StatelessWidget {
       ),
       _FooterAction(
         // A stable key the user guide's screenshots ring (`GuideKeys`).
-        key: const ValueKey('guide.sidebar.user_guide'),
+        key: const ValueKey(GuideKeys.sidebarUserGuide),
         icon: Icons.help_outline,
         tooltipKey: 'user_guide',
         touch: touch,

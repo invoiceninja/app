@@ -15,6 +15,8 @@ import 'package:admin/domain/appearance_sync.dart';
 import 'package:admin/domain/help/help_dialogs.dart';
 import 'package:admin/domain/release_notes.dart';
 import 'package:admin/domain/welcome.dart';
+import 'package:admin/ui/core/guide_keys.dart';
+import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/features/clients/widgets/detail/add_comment_dialog.dart';
 import 'package:admin/ui/features/comments_inbox/comments_inbox_sheet.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
@@ -95,6 +97,10 @@ abstract final class GuideShotHooks {
     'openDialog': (p) =>
         openDialogFor(p['name'] ?? '', entity: p['entity'], id: p['id']),
     'dismiss': (_) => dismiss(),
+    'openMenu': (p) => openMenu(p['key'] ?? ''),
+    'openSearch': (p) => openSearch(p['text'] ?? ''),
+    'selectRows': (p) => selectRows(p['entity'] ?? '', _list(p['ids'])),
+    'keys': (_) async => GuideKeys.all,
     'rectOf': (p) async {
       final r = rectOf(p['key'] ?? '');
       return r == null ? null : GuideShotTree.rectJson(r);
@@ -121,6 +127,19 @@ abstract final class GuideShotHooks {
     final handler = _commands[command];
     if (handler == null) throw ArgumentError.value(command, 'command');
     return handler(params);
+  }
+
+  /// A list parameter: a JSON array, or comma-separated.
+  static List<String> _list(String? value) {
+    if (value == null || value.trim().isEmpty) return const [];
+    final v = value.trim();
+    if (v.startsWith('[')) {
+      return [for (final e in jsonDecode(v) as List<Object?>) '$e'];
+    }
+    return [
+      for (final e in v.split(','))
+        if (e.trim().isNotEmpty) e.trim(),
+    ];
   }
 
   static Map<String, Object?> _go(String location) {
@@ -241,7 +260,7 @@ abstract final class GuideShotHooks {
   static final Map<String, Future<void> Function(BuildContext)> _builtIn = {
     'new_transaction_rule': (c) async =>
         _router?.go('/settings/bank_accounts/transaction_rules/new'),
-    'company_menu': (c) => showCompanyPicker(c),
+    'company_menu': (c) async => openMenu(GuideKeys.companyMenu),
     HelpDialogs.welcome.name: (c) =>
         showWelcomeDialog(c, kind: WelcomeKind.newAccount),
     HelpDialogs.commandPalette.name: showCommandPalette,
@@ -360,6 +379,127 @@ abstract final class GuideShotHooks {
   }
 
   // ---------------------------------------------------------------------------
+  // Menus, search, selection
+  // ---------------------------------------------------------------------------
+
+  /// Opens the menu of the control keyed [key] (`GuideKeys`; the `guide.`
+  /// prefix may be left off): a record's actions (`record_actions`, its `⋮` or
+  /// More), a list's bulk actions (`bulk_actions`), the company switcher
+  /// (`company_menu`). A control with a menu has it opened; any other keyed
+  /// control is tapped once, as a finger would. The company switcher, which a
+  /// phone keeps in its drawer, opens as the picker sheet there. Answers
+  /// `{ok, via}` and, when it could not, `{why}`.
+  static Future<Map<String, Object?>> openMenu(String key) async {
+    if (!enabled) return {'ok': false};
+    final full = GuideKeys.all.contains(key) ? key : 'guide.$key';
+    final element = GuideShotTree.keyed(full);
+    if (element == null) {
+      final context = _contextOf();
+      if (full == GuideKeys.companyMenu && context != null) {
+        unawaited(showCompanyPicker(context));
+        await GuideShotDialogs.frames();
+        return {'ok': true, 'via': 'picker'};
+      }
+      return {'ok': false, 'why': 'no $full on screen'};
+    }
+    // The last menu in the control: on a record's spread bar, More (a group
+    // spread as its own button comes before it).
+    MenuController? menu;
+    for (final e in GuideShotTree.below(element)) {
+      final w = e.widget;
+      if (w is MenuAnchor &&
+          w.controller != null &&
+          w.menuChildren.isNotEmpty &&
+          GuideShotTree.hittable(e)) {
+        menu = w.controller;
+      }
+    }
+    if (menu != null) {
+      menu.open();
+      await GuideShotDialogs.frames();
+      return {'ok': true, 'via': 'menu'};
+    }
+    await GuideShotDialogs.tap(element);
+    await GuideShotDialogs.frames();
+    return {'ok': true, 'via': 'tap'};
+  }
+
+  /// Opens Search (the command palette) with [text] typed into it, so its
+  /// results list. Typing is all it does: nothing is chosen.
+  static Future<Map<String, Object?>> openSearch(String text) async {
+    if (!enabled) return {'ok': false};
+    final context = _contextOf();
+    if (context == null) return {'ok': false, 'why': 'app not booted'};
+    var field = GuideShotTree.keyed(GuideKeys.searchField);
+    if (field == null) {
+      unawaited(showCommandPalette(context));
+      for (var i = 0; i < 50 && field == null; i++) {
+        await GuideShotDialogs.frames();
+        field = GuideShotTree.keyed(GuideKeys.searchField);
+      }
+    }
+    if (field == null) return {'ok': false, 'why': 'search did not open'};
+    final typed = GuideShotDialogs.type(field, text);
+    await GuideShotDialogs.frames();
+    return {'ok': typed};
+  }
+
+  /// Selects the rows [ids] of the [entity] list on screen (`invoices` or
+  /// `invoice`), as ticking their boxes does, replacing any selection.
+  /// Answers `{ok, selected}`, and `{missing}`: the ids not among the rows
+  /// loaded.
+  static Future<Map<String, Object?>> selectRows(
+    String entity,
+    List<String> ids,
+  ) async {
+    if (!enabled) return {'ok': false};
+    final vm = listOnScreen(entity);
+    if (vm == null) return {'ok': false, 'why': 'no $entity list on screen'};
+    vm.clearSelection();
+    for (final id in ids) {
+      if (!vm.isSelected(id)) vm.toggleSelected(id);
+    }
+    await GuideShotDialogs.frames();
+    final loaded = {for (final item in vm.items) vm.idOf(item)};
+    return {
+      'ok': true,
+      'selected': vm.countSelected,
+      'missing': [
+        for (final id in ids)
+          if (!loaded.contains(id)) id,
+      ],
+    };
+  }
+
+  /// The view model of the [entity] list on screen, or null.
+  static GenericListViewModel<Object?>? listOnScreen(String entity) {
+    if (!enabled) return null;
+    final want = _entityKey(entity);
+    GenericListViewModel<Object?>? found;
+    for (final e in GuideShotTree.elements()) {
+      final w = e.widget;
+      if (w is! ListenableBuilder) continue;
+      final vm = w.listenable;
+      if (vm is GenericListViewModel &&
+          _entityKey(vm.entityType.name) == want) {
+        found = vm;
+      }
+    }
+    return found;
+  }
+
+  /// `recurring_invoices`, `recurringInvoice` and `Recurring Invoices` alike.
+  static String _entityKey(String name) {
+    var k = name.replaceAll(RegExp(r'[\s_-]'), '').toLowerCase();
+    if (k.endsWith('ies')) {
+      k = '${k.substring(0, k.length - 3)}y';
+    } else if (k.endsWith('s') && k != 'status') {
+      k = k.substring(0, k.length - 1);
+    }
+    return k;
+  }
+
+  // ---------------------------------------------------------------------------
   // The outbox, controls, text, frames
   // ---------------------------------------------------------------------------
 
@@ -470,20 +610,4 @@ abstract final class GuideShotHooks {
       );
     }
   }
-}
-
-/// Stable keys on the controls the guide's screenshots ring (and "Show me"
-/// will point at). Never rename one: the guide refers to it by this string.
-abstract final class GuideKeys {
-  /// Every screen's **?** (`HelpButton`).
-  static const helpButton = 'help_button';
-
-  /// The running-timer bar (phone) and pill (desktop).
-  static const timerBar = 'guide.timer_bar';
-
-  /// A list's "New …" button.
-  static const newRecord = 'guide.new_record';
-
-  /// The sidebar's User Guide.
-  static const sidebarUserGuide = 'guide.sidebar.user_guide';
 }

@@ -260,6 +260,10 @@ void main() {
         'handleExtension',
         'openDialogFor',
         'dismiss',
+        'openMenu',
+        'openSearch',
+        'selectRows',
+        'listOnScreen',
       ]) {
         final at = src.indexOf(RegExp('static [^\n]*\\b$name\\('));
         expect(at, greaterThan(0), reason: name);

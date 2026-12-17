@@ -45,6 +45,7 @@ import 'package:admin/ui/features/shell/widgets/update_available_footer.dart';
 import 'package:admin/ui/features/shell/widgets/verify_phone_footer.dart';
 import 'package:admin/ui/features/shell/widgets/white_label_footer.dart';
 import 'package:admin/ui/features/shell/widgets/window_caption_strip.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// One destination in the sidebar's reorderable nav block.
 ///
@@ -743,6 +744,7 @@ class _InSidebarState extends State<InSidebar> {
                     // same reason: the sheet ignores one.
                     leading: hideHeader
                         ? SidebarCompanyFooterAction(
+                            key: const ValueKey(GuideKeys.companyMenu),
                             company: session.currentCompany,
                             touch: touch,
                             onTap: () {

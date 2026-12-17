@@ -62,6 +62,7 @@ import 'package:admin/ui/core/utils/router_state.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/toast_host.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// Persistent shell for the authenticated app.
 ///
@@ -891,7 +892,7 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                       child: KeyedSubtree(
                                         // A stable key the user guide's
                                         // screenshots ring (`GuideKeys`).
-                                        key: const ValueKey('guide.timer_bar'),
+                                        key: const ValueKey(GuideKeys.timerBar),
                                         child: RunningTimerPill(
                                           hiddenTaskId: taskIdBeingEdited(
                                             routerUriOf(context),

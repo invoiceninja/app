@@ -6,6 +6,7 @@ import 'package:admin/app/resync_controller.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/ui/features/shell/widgets/company_switcher_button.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_sync_button.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// Top of the sidebar: the company switcher paired with the one-tap Sync
 /// button (issue #14 — syncing used to be four taps deep in Settings).
@@ -54,6 +55,8 @@ class SidebarHeader extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final switcher = CompanySwitcherButton(
+      // A stable key the user guide's screenshots open (`GuideKeys`).
+      key: const ValueKey(GuideKeys.companyMenu),
       session: session,
       onBeforeOpen: onBeforeModal,
       compact: compact,

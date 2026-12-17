@@ -62,6 +62,7 @@ import 'package:admin/ui/features/shell/widgets/search_palette_scope_bar.dart';
 import 'package:admin/ui/features/help/current_help_topic.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/domain/help/help_dialogs.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 export 'package:admin/ui/features/shell/widgets/search_palette_results.dart'
     show entityTypeForSearchGroup, recordIdForSearchHit;
@@ -1751,6 +1752,8 @@ class _CommandPaletteState extends State<_CommandPalette> {
     final tokens = context.inTheme;
     if (page) {
       return TextField(
+        // A stable key the user guide's screenshots type into (`GuideKeys`).
+        key: const ValueKey(GuideKeys.searchField),
         controller: _controller,
         autofocus: true,
         // Search queries are names and numbers, not prose — iOS
@@ -1789,6 +1792,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
       );
     }
     return TextField(
+      key: const ValueKey(GuideKeys.searchField),
       controller: _controller,
       autofocus: true,
       textInputAction: TextInputAction.go,

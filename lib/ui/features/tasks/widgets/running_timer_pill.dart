@@ -24,6 +24,7 @@ import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/ui/core/widgets/toast_host.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// Persistent "running timer" surface that lets the user stop the active
 /// timer from anywhere — not just from the task edit screen.
@@ -1103,7 +1104,7 @@ class RunningTimerDockLayout extends StatelessWidget {
         if (docked)
           // A stable key the user guide's screenshots ring (`GuideKeys`).
           KeyedSubtree(
-            key: const ValueKey('guide.timer_bar'),
+            key: const ValueKey(GuideKeys.timerBar),
             child: _DockBar(surface: s, toasts: toasts, onHold: onHold),
           ),
       ],

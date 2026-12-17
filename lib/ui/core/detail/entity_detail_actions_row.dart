@@ -11,6 +11,7 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/detail/quick_action_kinds_scope.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// One row item in an [EntityDetailActionsRow].
 ///
@@ -569,48 +570,54 @@ class EntityDetailActionsRow<A> extends StatelessWidget {
     // its own width (`EntityDetailScaffold._withCompactTitle`): the width is
     // then unbounded, and [ActionBarLayoutScope] says which form to take.
     final scopeWide = ActionBarLayoutScope.maybeWideOf(context);
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final bounded = constraints.hasBoundedWidth;
-        // The spread bar measures what fits, so it needs a width to measure.
-        final wide = bounded && (scopeWide ?? Breakpoints.isWide(constraints));
-        final cluster = wide
-            // Pin Edit as `leading` (a plain enabled FilledButton — never
-            // collapses, like Save on the edit bar); the rest spread inline
-            // and overflow into "More".
-            ? ActionBarLayoutScope(
-                wide: true,
-                // Three beside the primary, the rest under More, as on the
-                // edit screens: a record's bar spread six or seven bordered
-                // buttons above the quick actions that already offer the
-                // common ones.
-                maxInline: kEditBarMaxInline,
-                child: EntityOverflowActionBar<A>(
-                  leading: primary == null
-                      ? null
-                      : _ActionButton<A>(item: primary),
-                  items: rest,
-                  // What the quick-action strip shows stays out of the
-                  // spread; it is still in More.
-                  menuOnly: QuickActionKindsScope.watch(context),
-                ),
-              )
-            // Compact: Edit + a single `⋮` holding every other action.
-            // The primary is the one part that can give: on a bar narrower
-            // than the cluster (a long label, large text) it shortens to an
-            // ellipsis rather than pushing `⋮` off the edge.
-            : _compact(context, primary, rest);
-        // Told to be compact by a host that places it: hug the content, so
-        // the host can give the rest of the bar to something else.
-        if (!bounded || scopeWide == false) return cluster;
-        return SizedBox(
-          width: double.infinity,
-          child: Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: cluster,
-          ),
-        );
-      },
+    // A stable key the user guide's screenshots open the menu of
+    // (`GuideKeys`).
+    return KeyedSubtree(
+      key: const ValueKey(GuideKeys.recordActions),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final bounded = constraints.hasBoundedWidth;
+          // The spread bar measures what fits, so it needs a width to measure.
+          final wide =
+              bounded && (scopeWide ?? Breakpoints.isWide(constraints));
+          final cluster = wide
+              // Pin Edit as `leading` (a plain enabled FilledButton — never
+              // collapses, like Save on the edit bar); the rest spread inline
+              // and overflow into "More".
+              ? ActionBarLayoutScope(
+                  wide: true,
+                  // Three beside the primary, the rest under More, as on the
+                  // edit screens: a record's bar spread six or seven bordered
+                  // buttons above the quick actions that already offer the
+                  // common ones.
+                  maxInline: kEditBarMaxInline,
+                  child: EntityOverflowActionBar<A>(
+                    leading: primary == null
+                        ? null
+                        : _ActionButton<A>(item: primary),
+                    items: rest,
+                    // What the quick-action strip shows stays out of the
+                    // spread; it is still in More.
+                    menuOnly: QuickActionKindsScope.watch(context),
+                  ),
+                )
+              // Compact: Edit + a single `⋮` holding every other action.
+              // The primary is the one part that can give: on a bar narrower
+              // than the cluster (a long label, large text) it shortens to an
+              // ellipsis rather than pushing `⋮` off the edge.
+              : _compact(context, primary, rest);
+          // Told to be compact by a host that places it: hug the content, so
+          // the host can give the rest of the bar to something else.
+          if (!bounded || scopeWide == false) return cluster;
+          return SizedBox(
+            width: double.infinity,
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: cluster,
+            ),
+          );
+        },
+      ),
     );
   }
 }

@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 /// Reading the widget tree for the user guide's screenshot hooks
@@ -85,6 +86,28 @@ abstract final class GuideShotTree {
     return view == null
         ? Size.infinite
         : view.physicalSize / view.devicePixelRatio;
+  }
+
+  /// Whether a tap at the middle of [element] reaches it: it is laid out,
+  /// painted and on top there. A control a bar measured but hid (an overflow
+  /// menu's spare "More") is laid out and still not hittable.
+  static bool hittable(Element element) {
+    final box = boxOf(element);
+    final rect = rectOf(element);
+    final view = WidgetsBinding.instance.platformDispatcher.implicitView;
+    if (box == null || rect == null || rect.isEmpty || view == null) {
+      return false;
+    }
+    final result = HitTestResult();
+    WidgetsBinding.instance.hitTestInView(result, rect.center, view.viewId);
+    for (final entry in result.path) {
+      final target = entry.target;
+      if (target is! RenderObject) continue;
+      for (RenderObject? o = target; o != null; o = o.parent) {
+        if (identical(o, box)) return true;
+      }
+    }
+    return false;
   }
 
   /// The JSON a rectangle is reported in.

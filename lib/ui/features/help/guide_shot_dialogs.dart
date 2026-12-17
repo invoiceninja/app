@@ -176,22 +176,26 @@ abstract final class GuideShotDialogs {
     final childLabels = {for (final c in group.children!) c.label};
     for (final e in GuideShotTree.below(surface)) {
       final anchor = e.widget;
-      if (anchor is! MenuAnchor || anchor.controller == null) continue;
+      if (anchor is! MenuAnchor ||
+          anchor.controller == null ||
+          !GuideShotTree.hittable(e)) {
+        continue;
+      }
       final labels = anchor.menuChildren.map(_menuLabel).toSet();
       if (labels.containsAll(childLabels)) {
         anchor.controller!.open();
-        await _frames();
+        await frames();
         return true;
       }
       if (labels.contains(group.label)) {
         anchor.controller!.open();
-        await _frames();
+        await frames();
         final sub = _onScreen(
           (w) => w is SubmenuButton && _menuLabel(w) == group.label,
         );
         if (sub == null) return false;
         await tap(sub);
-        await _frames();
+        await frames();
         return true;
       }
     }
@@ -218,6 +222,26 @@ abstract final class GuideShotDialogs {
   // ---------------------------------------------------------------------------
   // Taps
   // ---------------------------------------------------------------------------
+
+  /// Types [text] into the field [field] is or holds, replacing what is
+  /// there, as the keyboard would: the field's own `onChanged` runs. Never
+  /// submits it.
+  static bool type(Element field, String text) {
+    if (!GuideShotFlags.enabled) return false;
+    for (final e in GuideShotTree.below(field)) {
+      if (e is StatefulElement && e.state is EditableTextState) {
+        (e.state as EditableTextState).userUpdateTextEditingValue(
+          TextEditingValue(
+            text: text,
+            selection: TextSelection.collapsed(offset: text.length),
+          ),
+          SelectionChangedCause.keyboard,
+        );
+        return true;
+      }
+    }
+    return false;
+  }
 
   static int _pointer = 7000;
 
@@ -246,7 +270,7 @@ abstract final class GuideShotDialogs {
     return true;
   }
 
-  static Future<void> _frames() async {
+  static Future<void> frames() async {
     for (var i = 0; i < 3; i++) {
       SchedulerBinding.instance.scheduleFrame();
       await SchedulerBinding.instance.endOfFrame;

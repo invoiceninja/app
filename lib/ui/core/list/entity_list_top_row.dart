@@ -10,6 +10,7 @@ import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/core/list/saved_views_button.dart';
 import 'package:admin/ui/core/widgets/shortcut_tooltip.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 
 /// One [InSizes.headerRow]-tall slot for something that sits BESIDE the
 /// search field in a header row — a button, or the whole selection row.
@@ -125,7 +126,7 @@ class EntityListTopRow<T> extends StatelessWidget {
         if (newRoute != null && newLabelKey != null) ...[
           HeaderRowSlot(
             // A stable key the user guide's screenshots ring (`GuideKeys`).
-            key: const ValueKey('guide.new_record'),
+            key: const ValueKey(GuideKeys.newRecord),
             child: _newButton(context, newRoute, newLabelKey),
           ),
           const SizedBox(width: 16),
