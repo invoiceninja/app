@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -41,7 +42,12 @@ class UserDetailsPreferencesScreen extends StatelessWidget {
         FormSection(
           title: context.tr('preferences'),
           spacing: 0,
-          children: [_LocaleTile(controller: services.locale)],
+          children: [
+            _LocaleTile(
+              controller: services.locale,
+              inherited: services.appLocale.inherited,
+            ),
+          ],
         ),
         FormSection(
           title: context.tr('accent_color'),
@@ -87,26 +93,40 @@ class UserDetailsPreferencesScreen extends StatelessWidget {
 }
 
 class _LocaleTile extends StatelessWidget {
-  const _LocaleTile({required this.controller});
+  const _LocaleTile({required this.controller, required this.inherited});
   final LocaleController controller;
+
+  /// What the app shows without an override (`AppLocaleResolver.inherited`):
+  /// the user's Language, else the company's.
+  final ValueListenable<Locale?> inherited;
 
   @override
   Widget build(BuildContext context) {
-    // "Match system", then every shipped language by its own name — 48 rows,
-    // so it types to search (CLAUDE.md § Searchable pickers). Keyed on
-    // `localeKey`, with '' for "Match system": no key is empty.
-    final options = <({String key, String label})>[
-      (key: _kMatchSystem, label: context.tr('match_system')),
-      ...[
-        for (final l in kSupportedLocales)
-          (key: localeKey(l), label: _label(l)),
-      ]..sort((a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase())),
-    ];
     return ListenableBuilder(
-      listenable: controller,
+      listenable: Listenable.merge([controller, inherited]),
       builder: (context, _) {
+        // "Default (<language>)", then every shipped language by its own
+        // name — 48 rows, so it types to search (CLAUDE.md § Searchable
+        // pickers). Keyed on `localeKey`, with '' for the default: no key is
+        // empty. The default is the user's Language in Details, else the
+        // company's — never the device's, so it is not "Match system".
+        final fallback = inherited.value;
+        final options = <({String key, String label})>[
+          (
+            key: _kDefault,
+            label: fallback == null
+                ? context.tr('default')
+                : context.tr('default_with_value', {'value': _label(fallback)}),
+          ),
+          ...[
+            for (final l in kSupportedLocales)
+              (key: localeKey(l), label: _label(l)),
+          ]..sort(
+            (a, b) => a.label.toLowerCase().compareTo(b.label.toLowerCase()),
+          ),
+        ];
         final current = controller.value;
-        final currentKey = current == null ? _kMatchSystem : localeKey(current);
+        final currentKey = current == null ? _kDefault : localeKey(current);
         return Padding(
           padding: EdgeInsets.symmetric(vertical: InSpacing.md(context)),
           child: SearchableDropdownField<({String key, String label})>(
@@ -120,7 +140,7 @@ class _LocaleTile extends StatelessWidget {
             idOf: (o) => o.key,
             onChanged: (o) {
               if (o == null) return;
-              controller.set(o.key == _kMatchSystem ? null : _localeFor(o.key));
+              controller.set(o.key == _kDefault ? null : _localeFor(o.key));
             },
           ),
         );
@@ -128,9 +148,10 @@ class _LocaleTile extends StatelessWidget {
     );
   }
 
-  /// Sentinel for "follow the device language". No `localeKey` returns an
-  /// empty string, so this can't collide with a real locale.
-  static const String _kMatchSystem = '';
+  /// Sentinel for "no override": the user's or the company's language. No
+  /// `localeKey` returns an empty string, so this can't collide with a real
+  /// locale.
+  static const String _kDefault = '';
 
   /// `localeKey` in reverse. Falls back to the first supported locale rather
   /// than throwing: the only keys offered come from [kSupportedLocales]
