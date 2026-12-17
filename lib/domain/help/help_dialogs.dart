@@ -6,9 +6,9 @@
 /// user guide claims (`prompt-flutter.md` task 3); **a new name has to be
 /// claimed by the guide first**, so add one here only once it is.
 ///
-/// The same table is what the demo build's "open a dialog by name" hook reads
-/// (`lib/ui/features/help/guide_shot_hooks.dart`), so a screenshot and the
-/// help panel agree on what each dialog is called.
+/// The same table is what the capture build's "open a dialog by name" hook
+/// reads (`lib/ui/features/help/guide_shot_hooks.dart`), so a screenshot and
+/// the help panel agree on what each dialog is called.
 library;
 
 import 'package:admin/domain/help/help_topics.dart';

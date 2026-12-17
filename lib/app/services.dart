@@ -2838,8 +2838,9 @@ class Services implements SidebarBadgeContext {
     // that piled up will all flush as soon as the radio comes back.
     final connectivity =
         connectivityWatcher ??
-        // A demo build can be held offline for the user guide's screenshots
-        // (`GuideShotFlags`, constant-false in every other build).
+        // A capture build can be held offline for the user guide's
+        // screenshots (`GuideShotFlags`, constant-false in every other
+        // build).
         (GuideShotFlags.enabled
             ? GuideShotConnectivity(
                 ConnectivityWatcher.live(),

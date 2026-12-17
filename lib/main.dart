@@ -1074,7 +1074,7 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     _navPersister;
     _navHistory;
     _routeBreadcrumbs;
-    // The user guide's screenshot bridge — demo builds only
+    // The user guide's screenshot hooks — capture builds only
     // (`GuideShotFlags.enabled` is constant-false in every other build, so
     // this compiles out of them; docs/in-app-help.md).
     if (GuideShotFlags.enabled) {

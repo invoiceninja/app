@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:developer' as developer;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -9,12 +10,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/guide_shot_flags.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/appearance_sync.dart';
 import 'package:admin/domain/help/help_dialogs.dart';
 import 'package:admin/domain/release_notes.dart';
 import 'package:admin/domain/welcome.dart';
 import 'package:admin/ui/features/clients/widgets/detail/add_comment_dialog.dart';
 import 'package:admin/ui/features/comments_inbox/comments_inbox_sheet.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
+import 'package:admin/ui/features/help/guide_shot_tree.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/ui/features/recurring_invoices/widgets/increase_prices_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/about_dialog.dart';
@@ -25,30 +29,193 @@ import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/ui/features/welcome/welcome_dialog.dart';
 import 'package:admin/ui/features/whats_new/whats_new_dialog.dart';
 
-/// The user guide's screenshot hooks — **demo builds only**
-/// (`Env.isDemoBuild`, a compile-time constant: every other build, the store
-/// and release builds included, compiles them out, and
-/// `guide_shot_hooks_test` proves each one inert there). They let the guide's
-/// screenshot tool (`~/Code/admin-guide-wt/tools/guide_shots`, not in this
-/// repo) put the app where a shot needs it:
+/// The user guide's screenshot hooks — **capture builds only**
+/// (`--dart-define=GUIDE_SHOTS=true`, a compile-time constant: every other
+/// build, the store, release, demo and ordinary debug builds included,
+/// compiles them out, and `guide_shot_hooks_test` proves each one inert
+/// there). They let the guide's screenshot tool
+/// (`~/Code/admin-guide-wt/tools/guide_shots`, not in this repo) put the app
+/// where a shot needs it.
 ///
-/// * `?tab=<EntityDetailTab.id>` on a record route opens that tab
-///   (`EntityDetailTabs`);
-/// * a dialog opens by the name the guide gives it ([openDialog]; the names
-///   are `HelpDialogs`');
-/// * on the iOS Simulator, where a URL reaches only records, VM-service
-///   extensions drive the rest ([install]: `ext.guideShots.go`, `setScheme`,
-///   `settle`, `countText`, `openDialog`, `selectTab`, `rectOf`,
-///   `stayOffline`, `discardOutbox`);
-/// * `GuideShotFlags.stayOffline` holds the app offline
-///   (`GuideShotConnectivity`), and
-///   [discardOutbox] empties the outbox, for running-timer, draft and offline
-///   shots;
-/// * [rectOf] finds a control by its stable key (`GuideKeys`), for a ring
-///   around it now and "Show me" later.
+/// Every hook is a **command** that [run] runs with string parameters, reached
+/// two ways: the capture entrypoint's web bridge (`globalThis.__guideShots`,
+/// which forwards to [run]) and, on the iOS Simulator, one VM-service
+/// extension `ext.guideShots.<command>` per command ([install]). Each answers
+/// JSON.
+///
+/// No hook saves anything to the server, and none is reachable without the
+/// define (docs/in-app-help.md).
 abstract final class GuideShotHooks {
-  /// Whether the hooks act: a demo build (`GuideShotFlags.enabled`).
+  /// Whether the hooks act: a capture build (`GuideShotFlags.enabled`).
   static bool get enabled => GuideShotFlags.enabled;
+
+  // ---------------------------------------------------------------------------
+  // What the commands act on
+  // ---------------------------------------------------------------------------
+
+  static GoRouter? _router;
+  static Services? _services;
+  static BuildContext? Function() _contextOf = _noContext;
+
+  static BuildContext? _noContext() => null;
+
+  /// Hands the hooks the app's router, services and a context under the root
+  /// navigator. [install] does it at start-up; a test does it directly.
+  static void bind({
+    required GoRouter router,
+    required Services services,
+    required BuildContext? Function() contextOf,
+  }) {
+    if (!enabled) return;
+    _router = router;
+    _services = services;
+    _contextOf = contextOf;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Commands
+  // ---------------------------------------------------------------------------
+
+  /// Every command, by name: what [run] accepts and the VM-service extensions
+  /// [install] registers (`ext.guideShots.<name>`).
+  static final Map<String, Future<Object?> Function(Map<String, String> p)>
+  _commands = {
+    'commands': (_) async => commandNames,
+    'go': (p) async => _go(p['route'] ?? p['location'] ?? '/dashboard'),
+    'setScheme': (p) => setScheme(p['scheme'] ?? p['palette'] ?? ''),
+    'settle': (p) async {
+      final ms = int.tryParse(p['timeoutMs'] ?? '') ?? 5000;
+      await settle(timeout: Duration(milliseconds: ms));
+      return true;
+    },
+    'countText': (p) async => countText(p['text'] ?? ''),
+    'selectTab': (p) => selectTab(p['tab'] ?? p['id'] ?? ''),
+    'openDialog': (p) async {
+      final context = _contextOf();
+      if (context == null) return false;
+      return openDialog(context, p['name'] ?? '');
+    },
+    'rectOf': (p) async {
+      final r = rectOf(p['key'] ?? '');
+      return r == null ? null : GuideShotTree.rectJson(r);
+    },
+    'stayOffline': (p) async {
+      GuideShotFlags.stayOffline.value = p['on'] == 'true';
+      return GuideShotFlags.stayOffline.value;
+    },
+    'discardOutbox': (p) async {
+      final services = _services;
+      return services == null ? 0 : discardOutbox(services);
+    },
+  };
+
+  /// The commands [run] knows, sorted.
+  static List<String> get commandNames =>
+      enabled ? (_commands.keys.toList()..sort()) : const [];
+
+  /// Runs [command] with [params] and answers what it found or did, as a
+  /// JSON-encodable value. Throws [ArgumentError] for an unknown command and
+  /// [StateError] outside a capture build.
+  static Future<Object?> run(String command, Map<String, String> params) async {
+    if (!enabled) throw StateError('guide shots are off in this build');
+    final handler = _commands[command];
+    if (handler == null) throw ArgumentError.value(command, 'command');
+    return handler(params);
+  }
+
+  static Map<String, Object?> _go(String location) {
+    final router = _router;
+    if (router == null) return {'ok': false, 'why': 'no router yet'};
+    router.go(location);
+    return {'ok': true};
+  }
+
+  /// Applies the palette [scheme] (`sand`, `mist`, `paper`, `espresso`,
+  /// `midnight`, `carbon`) on this device only: through
+  /// `ThemeController.adoptSynced` with no stamp, so nothing is newer than the
+  /// account and the appearance sync has nothing to upload.
+  static Future<Map<String, Object?>> setScheme(String scheme) async {
+    if (!enabled) return {'ok': false};
+    final services = _services;
+    if (services == null) return {'ok': false, 'why': 'app not booted'};
+    final light = LightVariant.values.where((v) => v.name == scheme);
+    final dark = DarkVariant.values.where((v) => v.name == scheme);
+    if (light.isEmpty && dark.isEmpty) {
+      return {'ok': false, 'why': 'unknown scheme $scheme'};
+    }
+    final theme = services.theme;
+    // The device has met the account's settings: without this a first pass
+    // that finds no copy anywhere would upload this look as the account's.
+    await services.devicePrefs.write(DevicePrefKeys.appearanceSeeded, true);
+    await theme.adoptSynced(
+      AppearanceRecord(
+        themeMode: light.isNotEmpty ? 'light' : 'dark',
+        lightVariant: light.isNotEmpty ? scheme : theme.lightVariant.name,
+        darkVariant: dark.isNotEmpty ? scheme : theme.darkVariant.name,
+      ),
+    );
+    await _frame();
+    return {'ok': true};
+  }
+
+  // ---------------------------------------------------------------------------
+  // Record tabs
+  // ---------------------------------------------------------------------------
+
+  /// Shows the record tab [tab] (a `DetailTabIds` id) on the record on screen;
+  /// failing that, the tab of any other strip on screen (an editor's, a
+  /// gateway's) whose label reads [tab] (case ignored, `_` read as a space).
+  /// Answers `{ok, tabs}`: the ids (or labels) it could choose from.
+  static Future<Map<String, Object?>> selectTab(String tab) async {
+    if (!enabled) return {'ok': false};
+    final offered = <String>[];
+    for (final strip in GuideShotFlags.tabStrips.reversed.toList()) {
+      final ids = strip.tabIds.whereType<String>().toList();
+      offered.addAll(ids);
+      if (strip.selectTabById(tab)) {
+        await _frame();
+        return {'ok': true, 'via': 'record', 'tabs': ids};
+      }
+    }
+    final want = _label(tab);
+    for (final e in GuideShotTree.elements().toList().reversed) {
+      final bar = e.widget;
+      if (bar is! TabBar || GuideShotTree.rectOf(e) == null) continue;
+      final labels = _tabLabels(e, bar);
+      offered.addAll(labels);
+      final index = labels.indexWhere((l) => _label(l) == want);
+      if (index < 0) continue;
+      final controller = bar.controller ?? DefaultTabController.maybeOf(e);
+      if (controller == null) continue;
+      controller.animateTo(index);
+      await _frame();
+      return {'ok': true, 'via': 'tab_bar', 'tabs': labels};
+    }
+    return {'ok': false, 'tabs': offered};
+  }
+
+  static String _label(String s) => s.replaceAll('_', ' ').trim().toLowerCase();
+
+  /// The text of each of [bar]'s tabs, in order.
+  static List<String> _tabLabels(Element barElement, TabBar bar) {
+    final labels = List<String>.filled(bar.tabs.length, '');
+    for (final e in GuideShotTree.below(barElement)) {
+      final i = bar.tabs.indexWhere((t) => identical(t, e.widget));
+      if (i >= 0 && labels[i].isEmpty) {
+        labels[i] = GuideShotTree.textOf(e).trim();
+      }
+    }
+    return labels;
+  }
+
+  static Future<void> _frame() async {
+    SchedulerBinding.instance.scheduleFrame();
+    await SchedulerBinding.instance.endOfFrame;
+  }
+
+  // ---------------------------------------------------------------------------
+  // Dialogs by name
+  // ---------------------------------------------------------------------------
 
   /// Openers a screen registers while it shows (a record's Send Email, its
   /// Run Template), by dialog name.
@@ -56,7 +223,7 @@ abstract final class GuideShotHooks {
       {};
 
   /// [opener] opens [dialog] from the screen showing now; the returned
-  /// callback unregisters it. Does nothing outside a demo build.
+  /// callback unregisters it. Does nothing outside a capture build.
   static VoidCallback register(
     HelpDialog dialog,
     Future<void> Function(BuildContext) opener,
@@ -94,7 +261,7 @@ abstract final class GuideShotHooks {
 
   /// Opens the dialog the guide calls [name] (`@whats_new` or `whats_new`).
   /// False when it is not a guide name, nothing can open it from here, or
-  /// this is not a demo build.
+  /// this is not a capture build.
   static Future<bool> openDialog(BuildContext context, String name) async {
     if (!enabled) return false;
     final dialog = HelpDialogs.byName(name);
@@ -105,8 +272,12 @@ abstract final class GuideShotHooks {
     return true;
   }
 
+  // ---------------------------------------------------------------------------
+  // The outbox, controls, text, frames
+  // ---------------------------------------------------------------------------
+
   /// Discards every pending change in the active company's outbox, through
-  /// the sync engine as a user's Discard does. 0 outside a demo build.
+  /// the sync engine as a user's Discard does. 0 outside a capture build.
   static Future<int> discardOutbox(Services services) async {
     if (!enabled) return 0;
     final companyId = services.auth.session.value?.currentCompanyId;
@@ -116,25 +287,12 @@ abstract final class GuideShotHooks {
     return before;
   }
 
-  /// The global rectangle of the widget keyed [key] (`GuideKeys`), or null.
+  /// The global rectangle of the widget keyed [key] (`GuideKeys`), in logical
+  /// pixels (CSS pixels on the web), or null.
   static Rect? rectOf(String key) {
     if (!enabled) return null;
-    Rect? found;
-    void visit(Element e) {
-      if (found != null) return;
-      final k = e.widget.key;
-      if (k is ValueKey && k.value == key) {
-        final box = e.renderObject;
-        if (box is RenderBox && box.hasSize && box.attached) {
-          found = box.localToGlobal(Offset.zero) & box.size;
-          return;
-        }
-      }
-      e.visitChildren(visit);
-    }
-
-    WidgetsBinding.instance.rootElement?.visitChildren(visit);
-    return found;
+    final e = GuideShotTree.keyed(key);
+    return e == null ? null : GuideShotTree.rectOf(e);
   }
 
   /// How many `Text` / `RichText` widgets on screen read exactly [text].
@@ -170,11 +328,16 @@ abstract final class GuideShotHooks {
     }
   }
 
+  // ---------------------------------------------------------------------------
+  // The VM-service extensions (the iOS Simulator)
+  // ---------------------------------------------------------------------------
+
   static bool _installed = false;
 
-  /// Registers the VM-service extensions the iOS Simulator tool drives. A
-  /// demo build calls it once at start-up (`main.dart`); everywhere else it
-  /// returns false and registers nothing.
+  /// Binds the hooks ([bind]) and, off the web, registers one VM-service
+  /// extension per command for the iOS Simulator tool. A capture build calls
+  /// it once at start-up (`main.dart`); everywhere else it returns false and
+  /// does nothing.
   static bool install({
     required GoRouter router,
     required Services services,
@@ -182,80 +345,43 @@ abstract final class GuideShotHooks {
   }) {
     if (!enabled || _installed) return false;
     _installed = true;
-
-    Future<developer.ServiceExtensionResponse> ok(Object? result) async =>
-        developer.ServiceExtensionResponse.result(
-          jsonEncode({'result': result}),
-        );
-
-    void add(
-      String name,
-      FutureOr<Object?> Function(Map<String, String> params) run,
-    ) {
-      developer.registerExtension('ext.guideShots.$name', (_, params) async {
-        try {
-          return await ok(await run(params));
-        } catch (e) {
-          return developer.ServiceExtensionResponse.error(
-            developer.ServiceExtensionResponse.extensionError,
-            '$e',
-          );
-        }
-      });
+    bind(router: router, services: services, contextOf: contextOf);
+    // The web capture drives [run] through the entrypoint's JS bridge; a web
+    // build has no VM service to register with.
+    if (kIsWeb) return true;
+    for (final name in _commands.keys) {
+      developer.registerExtension('ext.guideShots.$name', handleExtension);
     }
-
-    add('go', (p) {
-      router.go(p['route'] ?? '/dashboard');
-      return true;
-    });
-    add('selectTab', (p) {
-      GuideShotFlags.requestTab(p['tab'] ?? '');
-      return true;
-    });
-    add('setScheme', (p) async {
-      final theme = services.theme;
-      final mode = switch (p['mode']) {
-        'dark' => ThemeMode.dark,
-        'light' => ThemeMode.light,
-        _ => ThemeMode.system,
-      };
-      await theme.setThemeMode(mode);
-      final palette = p['palette'];
-      for (final v in LightVariant.values) {
-        if (v.name == palette) await theme.setLightVariant(v);
-      }
-      for (final v in DarkVariant.values) {
-        if (v.name == palette) await theme.setDarkVariant(v);
-      }
-      return true;
-    });
-    add('settle', (p) async {
-      await settle();
-      return true;
-    });
-    add('countText', (p) => countText(p['text'] ?? ''));
-    add('openDialog', (p) async {
-      final context = contextOf();
-      if (context == null) return false;
-      return openDialog(context, p['name'] ?? '');
-    });
-    add('rectOf', (p) {
-      final r = rectOf(p['key'] ?? '');
-      return r == null
-          ? null
-          : {
-              'left': r.left,
-              'top': r.top,
-              'width': r.width,
-              'height': r.height,
-            };
-    });
-    add('stayOffline', (p) {
-      GuideShotFlags.stayOffline.value = p['on'] == 'true';
-      return GuideShotFlags.stayOffline.value;
-    });
-    add('discardOutbox', (p) => discardOutbox(services));
     return true;
+  }
+
+  /// Answers the VM-service call [method] (`ext.guideShots.<command>`):
+  /// `{"result": <what the command answers>}`, or an extension error.
+  static Future<developer.ServiceExtensionResponse> handleExtension(
+    String method,
+    Map<String, String> params,
+  ) async {
+    if (!enabled) {
+      return developer.ServiceExtensionResponse.error(
+        developer.ServiceExtensionResponse.extensionError,
+        'guide shots are off in this build',
+      );
+    }
+    const prefix = 'ext.guideShots.';
+    final command = method.startsWith(prefix)
+        ? method.substring(prefix.length)
+        : method;
+    try {
+      final result = await run(command, params);
+      return developer.ServiceExtensionResponse.result(
+        jsonEncode({'result': result}),
+      );
+    } catch (e) {
+      return developer.ServiceExtensionResponse.error(
+        developer.ServiceExtensionResponse.extensionError,
+        '$e',
+      );
+    }
   }
 }
 

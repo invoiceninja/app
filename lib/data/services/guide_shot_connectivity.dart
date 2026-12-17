@@ -6,9 +6,10 @@ import 'package:admin/data/services/connectivity_watcher.dart';
 
 /// The user guide's screenshots need the app offline on demand — a queued
 /// change, the offline banner, a draft — and the iOS Simulator can't cut one
-/// app's network. In a demo build only (`Env.isDemoBuild`), `Services` wraps
-/// the live watcher in this, and the screenshot bridge flips [forced]. Every
-/// other build never constructs it (docs/in-app-help.md).
+/// app's network. In a capture build only (`GuideShotFlags.enabled`, the
+/// `GUIDE_SHOTS` define), `Services` wraps the live watcher in this, and the
+/// screenshot bridge flips [forced]. Every other build never constructs it
+/// (docs/in-app-help.md).
 class GuideShotConnectivity extends ConnectivityWatcher {
   GuideShotConnectivity(this._inner, this.forced);
 

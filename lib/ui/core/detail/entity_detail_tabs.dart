@@ -158,7 +158,8 @@ class _EntityDetailTabsState extends State<EntityDetailTabs>
         // the rebuild this exists to handle. `BillingDocItemsTabs` (which rebuilds
         // its controller the same way) uses the plural mixin for the same reason.
         with
-        TickerProviderStateMixin {
+        TickerProviderStateMixin
+    implements GuideTabStrip {
   late TabController _controller = _newController(
     // Restore the tab the user last picked on this entity's pane, so clicking
     // down a list doesn't snap back to the first tab on every row. The router
@@ -267,33 +268,34 @@ class _EntityDetailTabsState extends State<EntityDetailTabs>
     widget.selectTab?.addListener(_onSelectRequested);
     // A restored tab is the help topic's from the first frame.
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _openDemoTab();
+      _openGuideShotTab();
       _reportHelpTab();
     });
-    // The user guide's screenshot tool asks for a tab (demo builds only;
-    // `GuideShotFlags.enabled` is constant-false everywhere else).
-    if (GuideShotFlags.enabled) {
-      GuideShotFlags.requestedTab.addListener(_onDemoTabRequested);
-    }
+    // The user guide's screenshot tool can ask this strip for a tab (capture
+    // builds only; `GuideShotFlags.enabled` is constant-false everywhere
+    // else, and adds nothing there).
+    GuideShotFlags.addTabStrip(this);
   }
 
-  /// A demo build's `?tab=<id>` on the record's URL opens that tab, so the
+  /// A capture build's `?tab=<id>` on the record's URL opens that tab, so the
   /// guide can shoot it.
-  void _openDemoTab() {
+  void _openGuideShotTab() {
     if (!GuideShotFlags.enabled || !mounted) return;
     if (GoRouter.maybeOf(context) == null) return;
     final id = GuideShotFlags.tabFromQuery(routerUriForEvent(context));
-    if (id != null) _selectById(id);
+    if (id != null) selectTabById(id);
   }
 
-  void _onDemoTabRequested() {
-    final request = GuideShotFlags.requestedTab.value;
-    if (request != null && mounted) _selectById(request.id);
-  }
+  @override
+  List<String?> get tabIds => [for (final t in widget.tabs) t.id];
 
-  void _selectById(String id) {
+  @override
+  bool selectTabById(String id) {
+    if (!mounted) return false;
     final index = widget.tabs.indexWhere((t) => t.id == id);
-    if (index >= 0 && index != _controller.index) _controller.index = index;
+    if (index < 0) return false;
+    if (index != _controller.index) _controller.index = index;
+    return true;
   }
 
   /// The location this strip last reported its tab for.
@@ -381,9 +383,7 @@ class _EntityDetailTabsState extends State<EntityDetailTabs>
 
   @override
   void dispose() {
-    if (GuideShotFlags.enabled) {
-      GuideShotFlags.requestedTab.removeListener(_onDemoTabRequested);
-    }
+    GuideShotFlags.removeTabStrip(this);
     if (_helpLocation case final location?) {
       HelpTabTracker.instance.forget(location, owner: this);
     }
