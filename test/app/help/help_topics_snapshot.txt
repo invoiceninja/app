@@ -518,6 +518,7 @@ settings.device_settings.forms.after_saving
 settings.device_settings.forms.after_saving_help
 settings.device_settings.forms.default_tab
 settings.device_settings.forms.edit_record
+settings.device_settings.forms.expense_lines
 settings.device_settings.forms.hide_unverified_users
 settings.device_settings.forms.hide_unverified_users_help
 settings.device_settings.forms.items_section_help
@@ -687,6 +688,7 @@ settings.expense_settings.add_documents_to_invoice
 settings.expense_settings.configure_categories
 settings.expense_settings.convert_currency
 settings.expense_settings.default_expense_payment_type
+settings.expense_settings.default_markup
 settings.expense_settings.enter_taxes
 settings.expense_settings.expense_mailbox
 settings.expense_settings.expense_mailbox_active
