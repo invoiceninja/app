@@ -14,9 +14,8 @@ import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 
-/// Settings tab: label, token billing, per-payment-type toggles, card
-/// bitmask. Rendered on both create and edit flows once a gateway type is
-/// selected.
+/// Settings tab: label, token billing, per-payment-type toggles. Rendered on
+/// both create and edit flows once a gateway type is selected.
 class GatewaySettingsTab extends StatelessWidget {
   const GatewaySettingsTab({
     super.key,
@@ -51,12 +50,11 @@ class GatewaySettingsTab extends StatelessWidget {
                 onChanged: (v) => vm.mutate((g) => g.copyWith(label: v)),
               ),
             ),
-            SwitchListTile(
-              title: Text(context.tr('test_mode')),
-              value: draft.testMode,
-              onChanged: (v) => vm.mutate((g) => g.copyWith(testMode: v)),
-              contentPadding: EdgeInsets.zero,
-            ),
+            // No Test Mode switch: the server derives `test_mode` from the
+            // gateway's `config.testMode` (`CompanyGateway::isTestMode`),
+            // which the Credentials tab edits, and `test_mode` is not in
+            // `$fillable`, so a switch writing it snapped back on the next
+            // sync. React has none.
             if (showTokenBilling)
               LabeledField(
                 label: context.tr('token_billing'),

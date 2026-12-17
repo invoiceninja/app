@@ -148,4 +148,42 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(CheckboxListTile), findsNothing);
   });
+  testWidgets('has no Test Mode switch: the server reads test mode from the '
+      "Credentials tab's config.testMode and ignores test_mode", (
+    tester,
+  ) async {
+    final vm = CompanyGatewayEditViewModel(
+      repo: _FakeGatewayRepo(),
+      companyId: 'co-1',
+      existing: const CompanyGateway(
+        id: 'g1',
+        gatewayKey: 'k_test',
+        tokenBilling: 'always',
+        feesAndLimits: {'1': FeesAndLimits(isEnabled: true)},
+      ),
+    );
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Provider<Services>.value(
+          value: _FakeServices(statics),
+          child: Scaffold(
+            body: GatewaySettingsTab(
+              vm: vm,
+              gateway: _gatewayWithTokenBilling(),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.text('Test Mode'), findsNothing);
+    // The one switch left is the payment method's.
+    expect(find.byType(SwitchListTile), findsOneWidget);
+  });
 }
