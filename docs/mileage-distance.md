@@ -115,6 +115,12 @@ field is left empty with a warning asking for the rate in the expense's currency
 rate is never charged as euros. A rate typed there is the trip's own, in the expense's
 currency, and is saved with the vehicle in that currency.
 
+## An answer is for the addresses it was asked about
+
+Changing From or To (typed, Trip to client, or a vehicle that starts elsewhere) while Apple Maps
+is being asked cancels the request and drops its answer, so a distance never lands under
+addresses it doesn't belong to.
+
 ## A unit change converts the rate and the distances, never relabels them
 
 "Distance in" on a vehicle with a published rate converts the rate (0.725 a mile is 0.4505

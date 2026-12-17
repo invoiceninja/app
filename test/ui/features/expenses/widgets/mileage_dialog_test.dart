@@ -512,6 +512,24 @@ void main() {
       );
     });
 
+    testWidgets('an address changed while asking drops the late answer', (
+      tester,
+    ) async {
+      await pump(tester, platform: TargetPlatform.iOS);
+      await route(tester);
+      await tester.tap(find.text('Get distance'));
+      await tester.pump();
+      final late = pendingRoad!;
+      await tester.enterText(field('to'), '2 Infinite Loop');
+      await tester.pump();
+      expect(find.text('Getting the distance by road…'), findsNothing);
+      // The answer was for 1 Infinite Loop.
+      late.complete({'metres': 5000.0, 'distance': '5.0'});
+      await tester.pumpAndSettle();
+      expect(text('distance'), '');
+      expect(roadCalls.map((c) => c.method), ['distance', 'cancel']);
+    });
+
     testWidgets('Cancel stops it, and a late answer is ignored', (
       tester,
     ) async {
@@ -810,6 +828,21 @@ void main() {
   });
 
   group('the unit changes under a distance', () {
+    testWidgets('with no vehicle, Miles converts the rate too: the amount '
+        'stays', (tester) async {
+      await pump(tester);
+      await tester.enterText(field('distance'), '100');
+      await tester.enterText(field('rate'), '0.30');
+      await tester.pump();
+      await tester.tap(find.text('Miles'));
+      await tester.pumpAndSettle();
+      expect(text('distance'), '62.1');
+      expect(text('rate'), '0.4828');
+      await apply(tester);
+      // 62.1 mi × 0.4828, not 62.1 × 0.30 = 18.63.
+      expect(answer!.amount, _d('29.98'));
+    });
+
     testWidgets('a typed distance is converted', (tester) async {
       await pump(
         tester,

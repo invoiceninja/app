@@ -8,6 +8,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// [rate] per [unit] in [currencyId], unrounded: "$0.725 / mi". A plain
@@ -84,6 +85,11 @@ String mileageHorsepowerLabel(
   return context.tr(key, {'count': '$horsepower'});
 }
 
+/// [value] (a rate, a distance) held left to right inside a sentence when
+/// the layout is right to left (docs/right-to-left-layout.md): display only.
+String mileageLtr(BuildContext context, String value) =>
+    Directionality.of(context) == TextDirection.rtl ? ltrIsolate(value) : value;
+
 /// "First 10,000 mi" / "Over 10,000 mi": the stretch of the year's distance.
 String mileageBandLabel(
   BuildContext context,
@@ -95,7 +101,7 @@ String mileageBandLabel(
   final limit = first ? band.upTo : band.over;
   final distance = '${formatter.decimal(limit ?? 0)} ${preset.unit.id}';
   return context.tr(first ? 'mileage_band_first' : 'mileage_band_over', {
-    'distance': distance,
+    'distance': mileageLtr(context, distance),
   });
 }
 

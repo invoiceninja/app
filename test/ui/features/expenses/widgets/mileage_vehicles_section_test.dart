@@ -57,6 +57,7 @@ void main() {
     String country = '840',
     Size size = const Size(1000, 1000),
     double textScale = 1,
+    TextDirection direction = TextDirection.ltr,
   }) async {
     patches = [];
     controller = MileageVehiclesController(
@@ -80,11 +81,14 @@ void main() {
         localizationsDelegates: kTestLocalizationsDelegates,
         supportedLocales: kTestSupportedLocales,
         home: Scaffold(
-          body: SingleChildScrollView(
-            child: MileageVehiclesSection(
-              controller: controller,
-              formatter: _formatter(country: country),
-              companyAddress: '200 Pine St, San Francisco',
+          body: Directionality(
+            textDirection: direction,
+            child: SingleChildScrollView(
+              child: MileageVehiclesSection(
+                controller: controller,
+                formatter: _formatter(country: country),
+                companyAddress: '200 Pine St, San Francisco',
+              ),
             ),
           ),
         ),
@@ -314,6 +318,39 @@ void main() {
       'rate': '0.4505',
       'currency_id': '1',
     });
+  });
+
+  testWidgets('an own rate picked as Custom again keeps its currency', (
+    tester,
+  ) async {
+    final settings = _stored();
+    ((settings[_key] as Map)['vehicles'] as Map)[_car] = {
+      'name': 'Prius',
+      'unit': 'mi',
+      'rate': '0.6',
+      'currency_id': '9',
+    };
+    await pump(tester, settings: settings);
+    await tester.tap(find.byKey(const ValueKey('mileage-vehicle-$_car')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mileage-rate-picker')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('mileage-preset-custom')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Save'));
+    await tester.pumpAndSettle();
+    // 0.6 Canadian dollars, never 0.6 of the company's.
+    expect((patches.single['$_key.vehicles.$_car'] as Map)['currency_id'], '9');
+  });
+
+  testWidgets('right to left, a vehicle\'s rate reads left to right', (
+    tester,
+  ) async {
+    await pump(tester, direction: TextDirection.rtl);
+    expect(find.textContaining('\u20660.60 / mi\u2069'), findsOneWidget);
+    expect(find.textContaining('\u20660.725 / mi\u2069'), findsOneWidget);
+    await pump(tester);
+    expect(find.textContaining('\u2066'), findsNothing);
   });
 
   group('the typed start', () {

@@ -341,9 +341,9 @@ class _MileageDialogState extends State<MileageDialog> {
       }
     }
     // A distance by road was between the old From and To.
-    if (_ready && _from != previousFrom && _road != null) {
-      _road = null;
-      _oneWay = null;
+    if (_ready && _from != previousFrom) {
+      if (_road != null) _oneWay = null;
+      _addressChanged();
     }
     if (previousUnit != null) _convertDistances(previousUnit);
     _ready = true;
@@ -380,6 +380,31 @@ class _MileageDialogState extends State<MileageDialog> {
     final end = _end;
     if (start != null) _start = mileageDistanceIn(start, from, _unit);
     if (end != null) _end = mileageDistanceIn(end, from, _unit);
+  }
+
+  /// The trip's rate follows a change of unit from [from], so the amount
+  /// stays what it was: a published rate becomes the trip's own, converted.
+  void _convertRate(MileageUnit from) {
+    if (from == _unit) return;
+    final preset = _preset;
+    if (preset != null) {
+      _ownRate = mileageRateIn(preset.rate, preset.unit, _unit);
+      _ownCurrencyId = preset.currencyId;
+      _preset = null;
+      return;
+    }
+    final own = _ownRate;
+    if (own != null) _ownRate = mileageRateIn(own, from, _unit);
+  }
+
+  /// An address changed while Apple Maps was asked: its answer would be for
+  /// the old one, so it is dropped.
+  void _addressChanged() {
+    _road = null;
+    if (_getting != _Getting.asking) return;
+    _ask++;
+    _getting = _Getting.idle;
+    unawaited(widget.roadDistance?.cancel());
   }
 
   void _usePreset(MileageRatePreset? preset) {
@@ -421,11 +446,9 @@ class _MileageDialogState extends State<MileageDialog> {
     if (factor == null || factor <= Decimal.zero) {
       return (rate: null, convertedFrom: null, noExchangeRate: true);
     }
-    final from = mileageRateText(
-      widget.formatter,
-      source,
-      _unit,
-      currencyId: currencyId,
+    final from = mileageLtr(
+      context,
+      mileageRateText(widget.formatter, source, _unit, currencyId: currencyId),
     );
     return (
       rate: (source * factor).round(scale: 4),
@@ -587,7 +610,7 @@ class _MileageDialogState extends State<MileageDialog> {
       if (address.isEmpty) return;
       _to = address;
       _toClient = clientPickerLabel(client!);
-      _road = null;
+      _addressChanged();
     });
   }
 
@@ -734,6 +757,7 @@ class _MileageDialogState extends State<MileageDialog> {
             onSelectionChanged: (s) => setState(() {
               final previousUnit = _unit;
               _unit = s.single;
+              _convertRate(previousUnit);
               _convertDistances(previousUnit);
             }),
           ),
@@ -876,7 +900,7 @@ class _MileageDialogState extends State<MileageDialog> {
           onChanged: (v) => setState(() {
             _from = v;
             _fromSource = _FromSource.typed;
-            _road = null;
+            _addressChanged();
           }),
         ),
         _FieldFoot(source: source),
@@ -900,7 +924,7 @@ class _MileageDialogState extends State<MileageDialog> {
           onChanged: (v) => setState(() {
             _to = v;
             _toClient = null;
-            _road = null;
+            _addressChanged();
           }),
         ),
         _FieldFoot(

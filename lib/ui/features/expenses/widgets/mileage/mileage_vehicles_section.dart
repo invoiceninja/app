@@ -41,7 +41,7 @@ String mileageVehicleSummary(
       ? context.tr('custom')
       : mileagePresetLabel(context, formatter, preset);
   return '${context.tr(unit == MileageUnit.km ? 'kilometers' : 'miles')}'
-      ' · $how, $rateText';
+      ' · $how, ${rateText.isEmpty ? '' : mileageLtr(context, rateText)}';
 }
 
 IconData mileageVehicleIcon(MileageVehicle vehicle) =>
@@ -613,12 +613,11 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
                 if (p == null) {
                   // The published rate, now the vehicle's own to change.
                   final was = _preset;
+                  // Already its own rate: it keeps its currency.
                   if (was != null) {
                     _rate = was.rate;
                     _rateCurrencyId = was.currencyId;
                     _unit = was.unit;
-                  } else {
-                    _rateCurrencyId = _companyCurrencyId;
                   }
                   _preset = null;
                 } else {
@@ -716,7 +715,9 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
               Padding(
                 padding: const EdgeInsets.only(top: InSpacing.xs),
                 child: Text(
-                  context.tr('rate_converted_from', {'rate': _convertedFrom!}),
+                  context.tr('rate_converted_from', {
+                    'rate': mileageLtr(context, _convertedFrom!),
+                  }),
                   style: TextStyle(fontSize: 12.5, color: tokens.ink3),
                 ),
               ),
