@@ -357,6 +357,7 @@ void main() {
         'idle_minutes',
         'receipt_fingerprints_json',
         'expense_duplicates_kept_json',
+        'invoice_expense_lines',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {
