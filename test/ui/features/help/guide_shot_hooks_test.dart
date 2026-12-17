@@ -199,15 +199,13 @@ void main() {
     });
 
     test('only main.dart reaches the hooks, behind the constant guard', () {
-      const hookFiles = {
-        'lib/ui/features/help/guide_shot_hooks.dart',
-        'lib/ui/features/help/guide_shot_tree.dart',
-      };
+      bool hookFile(String path) =>
+          path.startsWith('lib/ui/features/help/guide_shot_');
       final importers = [
         for (final f in libFiles)
-          if (!hookFiles.contains(f.path) &&
+          if (!hookFile(f.path) &&
               RegExp(
-                r"import 'package:admin/ui/features/help/guide_shot_(hooks|tree)\.dart'",
+                r"import 'package:admin/ui/features/help/guide_shot_\w+\.dart'",
               ).hasMatch(f.readAsStringSync()))
             f.path,
       ];
@@ -260,6 +258,8 @@ void main() {
         'settle',
         'install',
         'handleExtension',
+        'openDialogFor',
+        'dismiss',
       ]) {
         final at = src.indexOf(RegExp('static [^\n]*\\b$name\\('));
         expect(at, greaterThan(0), reason: name);

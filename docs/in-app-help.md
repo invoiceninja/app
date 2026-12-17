@@ -194,8 +194,17 @@ binds the router and `Services`, and off the web registers one VM-service extens
 - **`selectTab {tab}`**: a record's tab by its `DetailTabIds` id (every `EntityDetailTabs` adds
   itself to `GuideShotFlags.tabStrips` in a capture build), else any `TabBar` on screen whose tab
   reads `tab` (an editor's, a gateway's); `?tab=<id>` on a record route does the same at open.
-- **`openDialog {name}`**: a dialog by the guide's `@name` (`HelpDialogs`) — the app-wide ones built
-  in; a record-bound one once its screen registers an opener with `GuideShotHooks.register`.
+- **`openDialog {name, entity?, id?}`**: a dialog by the guide's `@name` — one registry, the
+  names `HelpDialogs` holds plus the ones proposed to the guide and not yet claimed
+  (`GuideShotDialogs.unclaimed`: Enter Payment, Apply Payment, Apply Credit, Refund, Clone, the
+  Convert To verbs, New Transaction Rule, the company menu), which stay out of the help topics
+  until the guide claims them. With `entity` and `id` the record's page opens first. A
+  record-bound dialog opens through **the record's own action** (`GuideShotDialogs.record`, by
+  the action's kind), so the shot is what a tap shows; a confirmed verb (Convert to Invoice)
+  shows only its question and its answer is thrown away, so nothing runs whatever closes it.
+  Then a screen's registered opener, then the app-wide ones built in.
+- **`dismiss`**: closes the menus, dialogs and sheets over the page with no answer, as Escape
+  does — so none of them acts.
 - **`go`, `setScheme`, `settle`, `countText`, `rectOf`, `stayOffline`, `discardOutbox`**: a route;
   a palette, applied through `ThemeController.adoptSynced` with no stamp so the appearance sync
   uploads nothing; frames settled; text counted; a `GuideKeys` control's box in logical (CSS)

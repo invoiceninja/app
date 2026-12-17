@@ -18,6 +18,7 @@ import 'package:admin/domain/welcome.dart';
 import 'package:admin/ui/features/clients/widgets/detail/add_comment_dialog.dart';
 import 'package:admin/ui/features/comments_inbox/comments_inbox_sheet.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
+import 'package:admin/ui/features/help/guide_shot_dialogs.dart';
 import 'package:admin/ui/features/help/guide_shot_tree.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/ui/features/recurring_invoices/widgets/increase_prices_dialog.dart';
@@ -25,6 +26,7 @@ import 'package:admin/ui/features/shell/widgets/about_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
 import 'package:admin/ui/features/shell/widgets/health_check_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/keyboard_shortcuts_dialog.dart';
+import 'package:admin/ui/features/shell/widgets/show_company_picker.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/ui/features/welcome/welcome_dialog.dart';
 import 'package:admin/ui/features/whats_new/whats_new_dialog.dart';
@@ -90,11 +92,9 @@ abstract final class GuideShotHooks {
     },
     'countText': (p) async => countText(p['text'] ?? ''),
     'selectTab': (p) => selectTab(p['tab'] ?? p['id'] ?? ''),
-    'openDialog': (p) async {
-      final context = _contextOf();
-      if (context == null) return false;
-      return openDialog(context, p['name'] ?? '');
-    },
+    'openDialog': (p) =>
+        openDialogFor(p['name'] ?? '', entity: p['entity'], id: p['id']),
+    'dismiss': (_) => dismiss(),
     'rectOf': (p) async {
       final r = rectOf(p['key'] ?? '');
       return r == null ? null : GuideShotTree.rectJson(r);
@@ -239,6 +239,9 @@ abstract final class GuideShotHooks {
 
   /// The dialogs the app can open on its own, wherever the user is.
   static final Map<String, Future<void> Function(BuildContext)> _builtIn = {
+    'new_transaction_rule': (c) async =>
+        _router?.go('/settings/bank_accounts/transaction_rules/new'),
+    'company_menu': (c) => showCompanyPicker(c),
     HelpDialogs.welcome.name: (c) =>
         showWelcomeDialog(c, kind: WelcomeKind.newAccount),
     HelpDialogs.commandPalette.name: showCommandPalette,
@@ -255,21 +258,105 @@ abstract final class GuideShotHooks {
     HelpDialogs.increasePrices.name: showIncreasePricesDialog,
   };
 
-  /// The names [openDialog] can open now.
+  /// Every name [openDialog] knows: the guide's (`HelpDialogs`) and the ones
+  /// proposed to it (`GuideShotDialogs.unclaimed`).
+  static Set<String> get dialogNames => enabled
+      ? {
+          for (final d in HelpDialogs.all) d.name,
+          ...GuideShotDialogs.unclaimed.keys,
+        }
+      : const {};
+
+  /// The names [openDialog] can open wherever the user is, or from the
+  /// screen showing now.
   static Set<String> get openable =>
       enabled ? {..._builtIn.keys, ..._registered.keys} : const {};
 
-  /// Opens the dialog the guide calls [name] (`@whats_new` or `whats_new`).
-  /// False when it is not a guide name, nothing can open it from here, or
-  /// this is not a capture build.
+  /// Opens the dialog the guide calls [name] (`@whats_new` or `whats_new`):
+  /// an opener the screen registered, then the record on screen's own action
+  /// (`GuideShotDialogs.record`), then one the app opens anywhere. False when
+  /// it is not a name the guide has or was offered, nothing can open it from
+  /// here, or this is not a capture build.
   static Future<bool> openDialog(BuildContext context, String name) async {
     if (!enabled) return false;
-    final dialog = HelpDialogs.byName(name);
-    if (dialog == null) return false;
-    final opener = _registered[dialog.name] ?? _builtIn[dialog.name];
-    if (opener == null) return false;
-    unawaited(opener(context));
+    final bare = name.startsWith('@') ? name.substring(1) : name;
+    if (!dialogNames.contains(bare)) return false;
+    final registered = _registered[bare];
+    if (registered != null) {
+      unawaited(registered(context));
+      return true;
+    }
+    final spec = GuideShotDialogs.record[bare];
+    if (spec != null && await GuideShotDialogs.openFromRecord(context, spec)) {
+      return true;
+    }
+    final builtIn = _builtIn[bare];
+    if (builtIn == null || !context.mounted) return false;
+    unawaited(builtIn(context));
     return true;
+  }
+
+  /// [openDialog] as the tool calls it: with [entity] and [id] (`invoices`,
+  /// `VolejRejNm`) the record's page is opened first, and the dialog waits
+  /// (up to 10 s) for the record's actions to arrive. Answers `{ok}` and,
+  /// when it could not, `{why}`.
+  static Future<Map<String, Object?>> openDialogFor(
+    String name, {
+    String? entity,
+    String? id,
+  }) async {
+    if (!enabled) return {'ok': false};
+    final bare = name.startsWith('@') ? name.substring(1) : name;
+    if (!dialogNames.contains(bare)) {
+      return {'ok': false, 'why': 'not a dialog name: $name'};
+    }
+    if (entity != null && entity.isNotEmpty && id != null && id.isNotEmpty) {
+      _go('/$entity/$id');
+      final spec = GuideShotDialogs.record[bare];
+      for (var i = 0; i < 100; i++) {
+        await _frame();
+        if (spec == null || GuideShotDialogs.find(spec.kinds) != null) break;
+        await Future<void>.delayed(const Duration(milliseconds: 100));
+      }
+    }
+    final context = _contextOf();
+    if (context == null || !context.mounted) {
+      return {'ok': false, 'why': 'app not booted'};
+    }
+    final ok = await openDialog(context, bare);
+    await _frame();
+    return ok ? {'ok': true} : {'ok': false, 'why': 'nothing opens $bare here'};
+  }
+
+  /// Closes every dialog, sheet and menu over the page, as Escape would: each
+  /// gets no answer, so none of them acts. Answers how many it closed.
+  static Future<int> dismiss() async {
+    if (!enabled) return 0;
+    final context = _contextOf();
+    if (context == null) return 0;
+    var closed = 0;
+    // An open menu is an overlay, not a route.
+    for (final e in GuideShotTree.elements()) {
+      final w = e.widget;
+      if (w is MenuAnchor && (w.controller?.isOpen ?? false)) {
+        w.controller!.close();
+        closed++;
+      }
+    }
+    final navigator = Navigator.of(context, rootNavigator: true);
+    while (true) {
+      Route<Object?>? top;
+      navigator.popUntil((route) {
+        top = route;
+        return true;
+      });
+      if (top == null || top is PageRoute || top!.isFirst) break;
+      navigator.pop();
+      closed++;
+      await _frame();
+    }
+    await _frame();
+    return closed;
   }
 
   // ---------------------------------------------------------------------------
