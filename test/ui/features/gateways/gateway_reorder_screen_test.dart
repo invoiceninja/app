@@ -177,6 +177,17 @@ void main() {
     expect(find.text('PayPal'), findsNothing);
     expect(find.text('Stripe'), findsNothing);
     expect(find.text('Square'), findsNothing);
+    // The company has gateways; this group offers none of them. "No
+    // gateways yet" would send the user off to add one.
+    expect(find.text('No gateways yet'), findsNothing);
+    expect(find.text('No gateways are offered here'), findsOneWidget);
+    expect(
+      find.text(
+        "Clients here can't pay online. Reset to default to offer the "
+        'inherited gateways again.',
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('with no order set anywhere, every gateway', (tester) async {

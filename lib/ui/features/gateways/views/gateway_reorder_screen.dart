@@ -237,8 +237,13 @@ class _GatewayReorderScreenState extends State<GatewayReorderScreen> {
           const SettingsScopeBanner(),
           if (showHint) _InheritanceHint(resolution: _resolution),
           Expanded(
-            child: ordered.isEmpty
+            child: _gateways.isEmpty
                 ? const _EmptyState()
+                : ordered.isEmpty
+                // The company has gateways, but this scope's list offers
+                // none of them ('0', or only ids no longer active): saying
+                // "No gateways yet" there would send the user off to add one.
+                ? _NoneOfferedState(isOverriding: _resolution.isOverriding)
                 : ReorderableListView.builder(
                     padding: const EdgeInsets.symmetric(vertical: InSpacing.sm),
                     buildDefaultDragHandles: false,
@@ -340,6 +345,29 @@ class _ReorderRow extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// The scope's gateway list names none of the company's active gateways, so
+/// its clients are offered none (`PaymentMethod::getGateways`). Where this
+/// scope set that itself, Reset to default (the AppBar) brings back the
+/// inherited list.
+class _NoneOfferedState extends StatelessWidget {
+  const _NoneOfferedState({required this.isOverriding});
+
+  final bool isOverriding;
+
+  @override
+  Widget build(BuildContext context) {
+    return EmptyState(
+      icon: Icons.account_balance_wallet_outlined,
+      title: context.tr('no_gateways_offered_here'),
+      subtitle: context.tr(
+        isOverriding
+            ? 'no_gateways_offered_here_reset'
+            : 'no_gateways_offered_here_inherited',
       ),
     );
   }
