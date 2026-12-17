@@ -131,6 +131,7 @@ AuthSession _session({
   String plan = 'pro',
   bool hosted = true,
   int modules = 0xFFFFFF,
+  int trialDaysLeft = -1,
 }) => AuthSession(
   baseUrl: 'https://example.com',
   isHosted: hosted,
@@ -139,6 +140,7 @@ AuthSession _session({
   currentCompanyId: 'co1',
   plan: plan,
   planExpires: '2099-01-01',
+  trialDaysLeft: trialDaysLeft,
   companies: [
     AuthCompany(
       id: 'co1',
@@ -382,6 +384,32 @@ void main() {
         linkOf(
           const AssistantFinding(AssistantCheck.useBankFeeds),
           session: _session(hosted: false, plan: ''),
+        ).plan,
+        isNull,
+      );
+    });
+
+    // A hosted trial is a Pro trial, and the server connects and syncs a bank
+    // only for a paid Enterprise plan (`NordigenController`,
+    // `BankTransactionSync`), so the screen keeps Connect from a trial and
+    // the link says why.
+    test('a hosted trial is told bank feeds need Enterprise', () {
+      final trial = _session(trialDaysLeft: 5);
+      expect(trial.hasEnterpriseAccess, isTrue);
+      for (final check in [
+        AssistantCheck.useBankFeeds,
+        AssistantCheck.bankConnections,
+      ]) {
+        expect(
+          linkOf(AssistantFinding(check), session: trial).plan,
+          PlanTier.enterprise,
+          reason: check.id,
+        );
+      }
+      expect(
+        linkOf(
+          const AssistantFinding(AssistantCheck.useBankFeeds),
+          session: _session(plan: 'enterprise'),
         ).plan,
         isNull,
       );

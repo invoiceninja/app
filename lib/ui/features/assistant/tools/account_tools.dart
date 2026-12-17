@@ -440,8 +440,9 @@ AssistantLink assistantFindingLink(
       'bank_accounts',
       'connect_accounts',
       l10n,
-      // Connecting a bank is Enterprise; the page itself is everyone's.
-      plan: session == null || session.hasEnterpriseAccess
+      // Connecting a bank is paid Enterprise, not a trial
+      // (`canConnectBankFeeds`); the page itself is everyone's.
+      plan: session == null || canConnectBankFeeds(session)
           ? null
           : PlanTier.enterprise,
       reveals: false,
