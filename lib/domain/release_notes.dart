@@ -309,6 +309,89 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.47',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.view_timeline_outlined,
+        title: 'Log time on a timeline',
+        body:
+            'The Day view shows your day by the hour: drag to log time, move '
+            'or resize an entry, and Undo.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+        major: true,
+      ),
+      ReleaseHighlight(
+        icon: Icons.bolt_outlined,
+        title: 'Log time in plain words',
+        body:
+            'Type "2h acme homepage" in the timer panel, and pin the timers '
+            'you start most.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+      ),
+      ReleaseHighlight(
+        icon: Icons.directions_car_outlined,
+        title: 'Mileage vehicles',
+        body:
+            'Each vehicle keeps its own rate and start address, and billed '
+            'expenses can carry your markup.',
+        target: ReleaseHighlightRoute('/expenses', module: EntityType.expense),
+      ),
+      ReleaseHighlight(
+        icon: Icons.print_outlined,
+        title: 'Print and save after emailing',
+        body:
+            'Print each invoice you email and save its PDF to a folder, '
+            'automatically.',
+        target: ReleaseHighlightRoute(
+          '/settings/device_settings',
+          setting: 'after_emailing_invoice',
+        ),
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: A Timeline on the Day view: drag across the hours to log '
+        'time, move or resize an entry, and drag a day\'s time to another '
+        'day on the calendar or the weekly timesheet',
+      ),
+      ReleaseNoteItem(
+        'Added: Log time in plain words, such as "2h acme homepage", and pin '
+        'the timers you start most, also in the Mac menu bar and the Windows '
+        'and Linux tray',
+      ),
+      ReleaseNoteItem(
+        'Added: Global shortcuts on the Mac and Windows start or stop the '
+        'timer and log time from any app',
+        hiddenOn: {ReleaseNoteSurface.nativePhone},
+      ),
+      ReleaseNoteItem(
+        'Added: Choose time entries in a task or across tasks on the Day view '
+        'and change them together: billable, description, shift, merge, '
+        'split, or move them to another task',
+      ),
+      ReleaseNoteItem(
+        'Added: Mileage vehicles with their own rates (or the IRS, HMRC, CRA '
+        'or French rate), a markup on billed expenses, and smarter category '
+        'and Should be invoiced defaults on New Expense',
+      ),
+      ReleaseNoteItem(
+        'Added: After emailing an invoice, the desktop app can print it on a '
+        'chosen printer and save its PDF to a chosen folder, and the Payments '
+        'report can show the invoices each payment paid',
+      ),
+      ReleaseNoteItem(
+        'Fixed: The timer stays in reach on the task form '
+        '([#252](https://github.com/invoiceninja/app/issues/252), '
+        '[#253](https://github.com/invoiceninja/app/issues/253)), new forms '
+        'open with the cursor in the first field '
+        '([#250](https://github.com/invoiceninja/app/issues/250)), a new '
+        'contact stays open while you type, and many fixes across invoices, '
+        'payments, e-invoicing and settings',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.46',
     highlights: [
       ReleaseHighlight(

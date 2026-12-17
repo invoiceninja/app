@@ -1,0 +1,8 @@
+- Log time on a timeline in the Day view
+- Log time in plain words, pinned timers
+- Global shortcuts on Mac and Windows
+- Edit time entries together
+- Mileage vehicles and expense markup
+- Print and save invoices after emailing (desktop)
+- Payments report shows the invoices paid
+- The timer stays in reach on the task form
