@@ -360,7 +360,6 @@
   "document_history_explainer": "Wersja jest zapisywana przy każdej zmianie dokumentu.",
   "document_history_requires_plan": "Historia dokumentu jest dostępna w płatnym planie.",
   "document_history_truncated": "Starsze wersje nie są wyświetlane.",
-  "document_language": "Język dokumentu",
   "document_options": "Opcje dokumentu",
   "document_picker_hint": "Faktura, którą wypełniana jest strona i podgląd. Nie jest zapisywana razem z motywem.",
   "document_settings": "Ustawienia dokumentu",

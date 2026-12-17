@@ -360,7 +360,6 @@
   "document_history_explainer": "Es desa una versió cada vegada que el document canvia.",
   "document_history_requires_plan": "L'historial de documents està disponible en un pla de pagament.",
   "document_history_truncated": "No es mostren les versions més antigues.",
-  "document_language": "Idioma del document",
   "document_options": "Opcions del document",
   "document_picker_hint": "La factura amb què s'omplen la pàgina i la previsualització. No es desa amb el disseny.",
   "document_settings": "Configuració del document",

@@ -360,7 +360,6 @@
   "document_history_explainer": "Pri každej zmene dokladu sa uloží verzia.",
   "document_history_requires_plan": "História dokladu je dostupná v platenom pláne.",
   "document_history_truncated": "Staršie verzie sa nezobrazujú.",
-  "document_language": "Jazyk dokladu",
   "document_options": "Možnosti dokladu",
   "document_picker_hint": "Faktúra, ktorou sa vyplní stránka a ukážka. Neukladá sa so vzhľadom.",
   "document_settings": "Nastavenia dokladu",

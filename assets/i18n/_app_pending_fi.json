@@ -360,7 +360,6 @@
   "document_history_explainer": "Versio tallennetaan aina, kun asiakirja muuttuu.",
   "document_history_requires_plan": "Asiakirjahistoria on käytettävissä maksullisessa paketissa.",
   "document_history_truncated": "Vanhempia versioita ei näytetä.",
-  "document_language": "Asiakirjan kieli",
   "document_options": "Asiakirjan asetukset",
   "document_picker_hint": "Lasku, jonka tiedoilla sivu ja esikatselu täytetään. Sitä ei tallenneta mallin mukana.",
   "document_settings": "Asiakirja-asetukset",

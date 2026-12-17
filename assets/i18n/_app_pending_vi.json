@@ -355,7 +355,6 @@
   "document_history_explainer": "Mỗi khi tài liệu thay đổi, một phiên bản sẽ được lưu.",
   "document_history_requires_plan": "Lịch sử tài liệu có trên gói trả phí.",
   "document_history_truncated": "Các phiên bản cũ hơn không được hiển thị.",
-  "document_language": "Ngôn ngữ tài liệu",
   "document_options": "Tùy chọn tài liệu",
   "document_picker_hint": "Hóa đơn dùng để điền vào trang và bản xem trước. Nó không được lưu cùng thiết kế.",
   "document_settings": "Cài đặt tài liệu",

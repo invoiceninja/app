@@ -377,7 +377,6 @@
   "document_history_explainer": "Bei jeder Änderung des Dokuments wird eine Version gespeichert.",
   "document_history_requires_plan": "Der Dokumentverlauf ist in einem kostenpflichtigen Tarif verfügbar.",
   "document_history_truncated": "Ältere Versionen werden nicht angezeigt.",
-  "document_language": "Dokumentsprache",
   "document_options": "Dokumentoptionen",
   "document_picker_hint": "Die Rechnung, mit der die Seite und die Vorschau gefüllt werden. Sie wird nicht mit dem Design gespeichert.",
   "document_settings": "Dokumenteinstellungen",

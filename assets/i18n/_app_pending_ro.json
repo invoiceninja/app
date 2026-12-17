@@ -374,7 +374,6 @@
   "document_history_explainer": "Se salvează o versiune de fiecare dată când documentul se modifică.",
   "document_history_requires_plan": "Istoricul documentelor este disponibil cu un plan plătit.",
   "document_history_truncated": "Versiunile mai vechi nu sunt afișate.",
-  "document_language": "Limba documentului",
   "document_options": "Opțiuni document",
   "document_picker_hint": "Factura cu care sunt completate pagina și previzualizarea. Nu se salvează împreună cu designul.",
   "document_settings": "Setări document",

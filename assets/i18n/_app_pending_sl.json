@@ -375,7 +375,6 @@
   "document_history_explainer": "Ob vsaki spremembi dokumenta se shrani nova različica.",
   "document_history_requires_plan": "Zgodovina dokumentov je na voljo v plačljivem paketu.",
   "document_history_truncated": "Starejše različice niso prikazane.",
-  "document_language": "Jezik dokumenta",
   "document_options": "Možnosti dokumenta",
   "document_picker_hint": "Račun, s katerim sta napolnjena stran in predogled. Ne shrani se z izgledom.",
   "document_settings": "Nastavitve dokumenta",

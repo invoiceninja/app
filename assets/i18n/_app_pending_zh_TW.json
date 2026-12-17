@@ -360,7 +360,6 @@
   "document_history_explainer": "每次文件變更時都會儲存一個版本。",
   "document_history_requires_plan": "付費方案才提供文件歷程記錄。",
   "document_history_truncated": "較舊的版本不會顯示。",
-  "document_language": "文件語言",
   "document_options": "文件選項",
   "document_picker_hint": "用來填入頁面與預覽的發票。它不會與設計一起儲存。",
   "document_settings": "文件設定",

@@ -375,7 +375,6 @@
   "document_history_explainer": "Se guarda una versión cada vez que cambia el documento.",
   "document_history_requires_plan": "El historial de documentos está disponible en un plan de pago.",
   "document_history_truncated": "No se muestran las versiones más antiguas.",
-  "document_language": "Idioma del documento",
   "document_options": "Opciones del documento",
   "document_picker_hint": "La factura con la que se rellenan la página y la vista previa. No se guarda con el diseño.",
   "document_settings": "Configuración del documento",

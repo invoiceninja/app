@@ -375,7 +375,6 @@
   "document_history_explainer": "每次文档更改时都会保存一个版本。",
   "document_history_requires_plan": "文档历史仅在付费方案中提供。",
   "document_history_truncated": "不显示较早的版本。",
-  "document_language": "文档语言",
   "document_options": "文档选项",
   "document_picker_hint": "用于填充页面和预览的账单。它不会随设计一起保存。",
   "document_settings": "文档设置",

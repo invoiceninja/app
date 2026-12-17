@@ -360,7 +360,6 @@
   "document_history_explainer": "Une version est enregistrée à chaque modification du document.",
   "document_history_requires_plan": "L'historique des documents est disponible avec un forfait payant.",
   "document_history_truncated": "Les versions plus anciennes ne sont pas affichées.",
-  "document_language": "Langue du document",
   "document_options": "Options du document",
   "document_picker_hint": "La facture utilisée pour remplir la page et l'aperçu. Elle n'est pas enregistrée avec le design.",
   "document_settings": "Paramètres du document",

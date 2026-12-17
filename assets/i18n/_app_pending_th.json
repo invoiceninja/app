@@ -375,7 +375,6 @@
   "document_history_explainer": "ระบบจะบันทึกเวอร์ชันทุกครั้งที่เอกสารเปลี่ยนแปลง",
   "document_history_requires_plan": "ประวัติเอกสารใช้ได้ในแผนแบบชำระเงิน",
   "document_history_truncated": "ไม่แสดงเวอร์ชันที่เก่ากว่า",
-  "document_language": "ภาษาของเอกสาร",
   "document_options": "ตัวเลือกเอกสาร",
   "document_picker_hint": "ใบแจ้งหนี้ที่ใช้เติมข้อมูลในหน้าและตัวอย่าง จะไม่ถูกบันทึกไปกับการออกแบบ",
   "document_settings": "การตั้งค่าเอกสาร",

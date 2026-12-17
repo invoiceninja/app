@@ -360,7 +360,6 @@
   "document_history_explainer": "Iga kord, kui dokument muutub, salvestatakse versioon.",
   "document_history_requires_plan": "Dokumendi ajalugu on saadaval tasulisel paketil.",
   "document_history_truncated": "Vanemaid versioone ei kuvata.",
-  "document_language": "Dokumendi keel",
   "document_options": "Dokumendi valikud",
   "document_picker_hint": "Arve, millega leht ja eelvaade täidetakse. Seda ei salvestata koos kujundusega.",
   "document_settings": "Dokumendi seaded",

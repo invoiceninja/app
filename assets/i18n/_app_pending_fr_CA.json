@@ -355,7 +355,6 @@
   "document_history_explainer": "Une version est sauvegardée chaque fois que le document change.",
   "document_history_requires_plan": "L'historique des documents est offert avec un forfait payant.",
   "document_history_truncated": "Les versions plus anciennes ne sont pas affichées.",
-  "document_language": "Langue du document",
   "document_options": "Options du document",
   "document_picker_hint": "La facture utilisée pour remplir la page et l'aperçu. Elle n'est pas sauvegardée avec le modèle.",
   "document_settings": "Paramètres du document",

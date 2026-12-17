@@ -375,7 +375,6 @@
   "document_history_explainer": "Una versione viene salvata ogni volta che il documento cambia.",
   "document_history_requires_plan": "La cronologia dei documenti è disponibile con un piano a pagamento.",
   "document_history_truncated": "Le versioni più vecchie non sono mostrate.",
-  "document_language": "Lingua del documento",
   "document_options": "Opzioni documento",
   "document_picker_hint": "La fattura con cui vengono compilate la pagina e l'anteprima. Non viene salvata con lo stile.",
   "document_settings": "Impostazioni documento",

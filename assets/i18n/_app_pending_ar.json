@@ -360,7 +360,6 @@
   "document_history_explainer": "يتم حفظ إصدار في كل مرة يتغير فيها المستند.",
   "document_history_requires_plan": "سجل المستند متاح في الخطط المدفوعة.",
   "document_history_truncated": "الإصدارات الأقدم غير معروضة.",
-  "document_language": "لغة المستند",
   "document_options": "خيارات المستند",
   "document_picker_hint": "الفاتورة التي تُملأ بها الصفحة والمعاينة. لا يتم حفظها مع التصميم.",
   "document_settings": "إعدادات المستند",

@@ -375,7 +375,6 @@
   "document_history_explainer": "書類が変更されるたびにバージョンが保存されます。",
   "document_history_requires_plan": "書類の履歴は有料プランで利用できます。",
   "document_history_truncated": "古いバージョンは表示されません。",
-  "document_language": "書類の言語",
   "document_options": "書類のオプション",
   "document_picker_hint": "ページとプレビューの表示に使用する請求書です。デザインと一緒には保存されません。",
   "document_settings": "書類の設定",

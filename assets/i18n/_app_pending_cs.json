@@ -375,7 +375,6 @@
   "document_history_explainer": "Při každé změně dokladu se uloží verze.",
   "document_history_requires_plan": "Historie dokladů je k dispozici v placeném tarifu.",
   "document_history_truncated": "Starší verze nejsou zobrazeny.",
-  "document_language": "Jazyk dokladu",
   "document_options": "Možnosti dokladu",
   "document_picker_hint": "Faktura, kterou se vyplní stránka a náhled. S návrhem se neukládá.",
   "document_settings": "Nastavení dokladu",

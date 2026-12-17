@@ -375,7 +375,6 @@
   "document_history_explainer": "هر بار که سند تغییر کند، یک نسخه ذخیره می‌شود.",
   "document_history_requires_plan": "تاریخچه سند در طرح‌های پولی در دسترس است.",
   "document_history_truncated": "نسخه‌های قدیمی‌تر نمایش داده نمی‌شوند.",
-  "document_language": "زبان سند",
   "document_options": "گزینه‌های سند",
   "document_picker_hint": "فاکتوری که صفحه و پیش‌نمایش با آن پر می‌شوند. همراه طرح ذخیره نمی‌شود.",
   "document_settings": "تنظیمات سند",

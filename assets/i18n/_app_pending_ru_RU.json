@@ -375,7 +375,6 @@
   "document_history_explainer": "Версия сохраняется при каждом изменении документа.",
   "document_history_requires_plan": "История документа доступна на платном тарифе.",
   "document_history_truncated": "Более старые версии не показаны.",
-  "document_language": "Язык документа",
   "document_options": "Параметры документа",
   "document_picker_hint": "Счёт, данными которого заполняются страница и предпросмотр. Он не сохраняется вместе с дизайном.",
   "document_settings": "Настройки документа",

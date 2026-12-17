@@ -26,7 +26,7 @@ const kUserDetailsDetailsSearchKeys = <String>[
   'last_name',
   'email',
   'phone',
-  'document_language',
+  'language',
   'signature',
   'sign_out',
 ];
@@ -102,9 +102,13 @@ class _DetailsForm extends StatelessWidget {
           ),
         ),
         SizedBox(height: InSpacing.lg(context)),
-        // Unset is a real choice — the company's own language — so the empty
-        // field says which one that is ("Default (English)") rather than
-        // reading as missing. The ✕ stays: clearing returns to it.
+        // The user's own language (`user.language_id`): the language this app
+        // and Web show them, ahead of the company's (`AppLocaleResolver`).
+        // Labelled "Language", as Web labels it — it was "Document
+        // language", but no PDF or email reads it; those use the client's or
+        // company's. Unset is a real choice — the company's own language — so
+        // the empty field says which one that is ("Default (English)") rather
+        // than reading as missing. The ✕ stays: clearing returns to it.
         WatchBuilder<Company?>(
           cacheKey: vm.companyId,
           create: () => services.company.watchCompany(vm.companyId),
@@ -113,7 +117,7 @@ class _DetailsForm extends StatelessWidget {
             final companyLanguage =
                 services.statics.languages[companyLanguageId]?.name;
             return SearchableDropdownField<Language>(
-              label: context.tr('document_language'),
+              label: context.tr('language'),
               items: languages,
               initialValue: activeLanguage,
               displayString: (l) => l.name,

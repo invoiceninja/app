@@ -375,7 +375,6 @@
   "document_history_explainer": "En versjon lagres hver gang dokumentet endres.",
   "document_history_requires_plan": "Dokumenthistorikk er tilgjengelig med et betalt abonnement.",
   "document_history_truncated": "Eldre versjoner vises ikke.",
-  "document_language": "Dokumentspråk",
   "document_options": "Dokumentvalg",
   "document_picker_hint": "Fakturaen siden og forhåndsvisningen fylles med. Den lagres ikke sammen med designet.",
   "document_settings": "Dokumentinnstillinger",

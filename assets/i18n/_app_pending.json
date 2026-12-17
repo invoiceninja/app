@@ -462,7 +462,6 @@
   "document_history_explainer": "A version is saved each time the document changes.",
   "document_history_requires_plan": "Document history is available on a paid plan.",
   "document_history_truncated": "Older versions aren't shown.",
-  "document_language": "Document language",
   "document_options": "Document Options",
   "document_picker_hint": "The invoice the page and the preview are filled in with. It is not saved with the design.",
   "document_settings": "Document settings",

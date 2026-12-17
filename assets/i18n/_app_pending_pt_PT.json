@@ -360,7 +360,6 @@
   "document_history_explainer": "É guardada uma versão sempre que o documento muda.",
   "document_history_requires_plan": "O histórico de documentos está disponível num plano pago.",
   "document_history_truncated": "As versões mais antigas não são mostradas.",
-  "document_language": "Idioma do documento",
   "document_options": "Opções do Documento",
   "document_picker_hint": "A fatura usada para preencher a página e a pré-visualização. Não é guardada com o modelo.",
   "document_settings": "Definições do documento",

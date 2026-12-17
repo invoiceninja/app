@@ -1035,12 +1035,12 @@ settings.user_details.connect.connect_gmail
 settings.user_details.connect.connect_google
 settings.user_details.connect.connect_microsoft
 settings.user_details.connect.disconnect
-settings.user_details.document_language
 settings.user_details.email
 settings.user_details.enable_two_factor
 settings.user_details.enable_two_factor.enable_two_factor
 settings.user_details.enable_two_factor.two_factor_authentication
 settings.user_details.first_name
+settings.user_details.language
 settings.user_details.last_name
 settings.user_details.notifications
 settings.user_details.notifications.all_events
