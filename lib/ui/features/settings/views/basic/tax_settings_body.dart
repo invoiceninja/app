@@ -198,7 +198,10 @@ class TaxSettingsBody extends StatelessWidget {
         if (isCompany &&
             company != null &&
             !(session?.isFreePlan ?? false) &&
-            (_calculateTaxesAvailableFor(host.settings.countryId) ||
+            (calculateTaxesAvailableForCountryId(
+                  host.settings.countryId,
+                  countries: services.statics.countries,
+                ) ||
                 calculateTaxes))
           FormSection(
             // Never `calculate_taxes`: that is the switch's label inside, and
@@ -231,17 +234,6 @@ class TaxSettingsBody extends StatelessWidget {
         ),
       ],
     );
-  }
-
-  /// React parity gate: `useCalculateTaxesRegion()` checks whether the
-  /// active company's country is in the supported list before exposing the
-  /// Calculate Taxes toggle. The set is built from US + AU + EU/EEA ISO
-  /// codes; see `lib/utils/tax_regions.dart`.
-  bool _calculateTaxesAvailableFor(String? countryId) {
-    if (countryId == null || countryId.isEmpty) return false;
-    final iso = kCountryIdToIso3166Alpha2[countryId];
-    if (iso == null) return false;
-    return kCalculateTaxesSupportedCountries.contains(iso);
   }
 
   String _slotLabel(BuildContext context, int slot) {
@@ -376,7 +368,10 @@ class _CalculateTaxesRegional extends StatelessWidget {
     final company = host.draft!;
     final taxData = company.taxData ?? const TaxConfigApi();
     final countryId = host.settings.countryId;
-    final subregionKind = sellerSubregionForCountryId(countryId);
+    final subregionKind = sellerSubregionForCountryId(
+      countryId,
+      countries: context.read<Services>().statics.countries,
+    );
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

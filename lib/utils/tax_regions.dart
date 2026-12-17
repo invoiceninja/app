@@ -12,11 +12,12 @@
 // Display values mirror what the React UI shows. Keep this file in sync
 // with the JS source so behaviour parity is provable by inspection.
 
-/// Static map of `country_id` (Invoice Ninja's numeric DB id, shipped as a
-/// String) → ISO-3166-2 code. The full statics blob keeps the canonical
-/// mapping; this constant only covers the three countries we need to special
-/// case for [calculateTaxesRegionForCountryId]. Add new ids here if the UI
-/// grows additional country-specific branches.
+import 'package:admin/data/models/value/country.dart';
+
+/// Fallback `country_id` (Invoice Ninja's numeric DB id, shipped as a
+/// String) → ISO-3166-2 code, for the four countries with their own
+/// seller-subregion branch, used only while the statics bundle (the
+/// canonical mapping, [isoForCountryId]) has not loaded.
 const Map<String, String> kCountryIdToIso3166Alpha2 = {
   '20': 'AD', // Andorra
   '36': 'AU', // Australia
@@ -76,6 +77,29 @@ final Set<String> kCalculateTaxesSupportedCountries = <String>{
   ...kEuCalculateTaxesCountries.keys,
 };
 
+/// The ISO-3166-2 code of [countryId], read from the statics [countries]
+/// (`iso_3166_2`) as React's `useResolveCountry` reads it, else from
+/// [kCountryIdToIso3166Alpha2]. Null for an unknown or empty id.
+String? isoForCountryId(
+  String? countryId, {
+  Map<String, Country> countries = const {},
+}) {
+  if (countryId == null || countryId.isEmpty) return null;
+  final fromStatics = countries[countryId]?.iso2 ?? '';
+  if (fromStatics.isNotEmpty) return fromStatics.toUpperCase();
+  return kCountryIdToIso3166Alpha2[countryId];
+}
+
+/// Whether the company's country supports Calculate Taxes — React's
+/// `useCalculateTaxesRegion`, which resolves the country through the statics.
+bool calculateTaxesAvailableForCountryId(
+  String? countryId, {
+  Map<String, Country> countries = const {},
+}) {
+  final iso = isoForCountryId(countryId, countries: countries);
+  return iso != null && kCalculateTaxesSupportedCountries.contains(iso);
+}
+
 /// Identifies which subregion-picker UI to render on the Tax Settings page.
 /// Mirrors the four-way switch in React `SellerSubregion.tsx`.
 enum SellerSubregionKind { us, eu, australia, britain, andorra, none }
@@ -83,9 +107,11 @@ enum SellerSubregionKind { us, eu, australia, britain, andorra, none }
 /// Resolve which seller-subregion widget to render for the given
 /// `country_id`. Returns [SellerSubregionKind.none] when the country isn't
 /// in any of the supported regions — the widget is then hidden.
-SellerSubregionKind sellerSubregionForCountryId(String? countryId) {
-  if (countryId == null || countryId.isEmpty) return SellerSubregionKind.none;
-  final iso = kCountryIdToIso3166Alpha2[countryId];
+SellerSubregionKind sellerSubregionForCountryId(
+  String? countryId, {
+  Map<String, Country> countries = const {},
+}) {
+  final iso = isoForCountryId(countryId, countries: countries);
   if (iso == 'US') return SellerSubregionKind.us;
   if (iso == 'AU') return SellerSubregionKind.australia;
   if (iso == 'GB') return SellerSubregionKind.britain;

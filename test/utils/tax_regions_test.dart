@@ -1,6 +1,34 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/value/country.dart';
 import 'package:admin/utils/tax_regions.dart';
+
+Country _country(String id, String iso2) => Country(
+  id: id,
+  name: iso2,
+  iso2: iso2,
+  iso3: '',
+  swapCurrencySymbol: false,
+  thousandSeparator: ',',
+  decimalSeparator: '.',
+  swapPostalCode: false,
+);
+
+/// A slice of the statics `countries`, as the server sends them.
+final _statics = {
+  for (final c in [
+    _country('276', 'DE'),
+    _country('250', 'FR'),
+    _country('724', 'ES'),
+    _country('578', 'NO'),
+    _country('840', 'US'),
+    _country('36', 'AU'),
+    _country('826', 'GB'),
+    _country('20', 'AD'),
+    _country('124', 'CA'),
+  ])
+    c.id: c,
+};
 
 /// Pins the country → SellerSubregion routing table to React's
 /// `useCalculateTaxesRegion.ts` + `SellerSubregion.tsx` behaviour. If the
@@ -43,6 +71,48 @@ void main() {
 
     test('unknown country_id renders no picker', () {
       expect(sellerSubregionForCountryId('999999'), SellerSubregionKind.none);
+    });
+  });
+
+  group('an EU / EEA company resolves through the statics', () {
+    // The fallback map holds only the four special-cased countries, so an EU
+    // id like Germany's 276 used to resolve to nothing: Calculate Taxes was
+    // hidden for every EU company and Seller Subregion never showed.
+    for (final id in const ['276', '250', '724', '578']) {
+      test('country_id $id → Calculate Taxes + the EU picker', () {
+        expect(
+          calculateTaxesAvailableForCountryId(id, countries: _statics),
+          isTrue,
+        );
+        expect(
+          sellerSubregionForCountryId(id, countries: _statics),
+          SellerSubregionKind.eu,
+        );
+      });
+    }
+
+    test('the special-cased countries still route as before', () {
+      expect(
+        sellerSubregionForCountryId('840', countries: _statics),
+        SellerSubregionKind.us,
+      );
+      expect(
+        sellerSubregionForCountryId('826', countries: _statics),
+        SellerSubregionKind.britain,
+      );
+      expect(calculateTaxesAvailableForCountryId('36'), isTrue);
+    });
+
+    test('an unsupported country stays off', () {
+      expect(
+        calculateTaxesAvailableForCountryId('124', countries: _statics),
+        isFalse,
+      );
+      expect(
+        sellerSubregionForCountryId('124', countries: _statics),
+        SellerSubregionKind.none,
+      );
+      expect(calculateTaxesAvailableForCountryId(null), isFalse);
     });
   });
 
