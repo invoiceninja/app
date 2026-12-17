@@ -3975,3 +3975,13 @@ Two figures worth knowing about, neither a bug: `weighted_*` multiplies what a c
 Gmail turns on forwarding to a new address only after that address confirms with a code Gmail mails to it. `InboundMailEngine` drops mail with no attachment, so the confirmation is never seen and Gmail users can't forward receipts to the mailbox automatically. **Ask:** keep mail from `forwarding-noreply@google.com` (or any mail with no attachment, for a short time after the mailbox is set up) and show it somewhere the user can read the code, such as the system log or a notice on Expense Settings.
 
 **Client status:** the recipe's Gmail tab says it can't be set up yet and offers forwarding by hand (`docs/expense-mailbox.md`).
+
+## Footer variables are not expanded in HTML designs — **O (found 2026-12-17 from user feedback; read against v5-develop and probed with a `live_preview` on the demo, which saves nothing)**
+
+A `$variable` typed in an invoice's **Footer** prints as raw text (`$invoice.number`, `$number`), while the same token in Terms or Public Notes is filled in.
+
+- `PdfBuilder.php:2318-2319` runs one `strtr` pass over the document. The footer arrives as the *value* of `$entity_footer` (`HtmlEngine.php:825`, e.g. `clean.html:420`), and `strtr` does not rescan text it has just put in, so a token inside the footer is never reached.
+- Terms and notes are put in the DOM before that pass (`PdfBuilder.php:1531`, `1535`), which is why they work. Only JSON designs run a second pass (`PdfBuilder.php:2336`).
+- Demo probe: notes and terms printed the number (`0025`); the footer printed `$invoice.number … $number` unchanged, for an HTML footer and a plain-text one.
+
+**Ask:** run the footer through the same substitution when `$entity_footer` is built, or a second pass for HTML designs. No app change: the editor sends the token intact.
