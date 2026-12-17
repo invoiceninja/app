@@ -60,12 +60,13 @@ class BankAccountListScreen extends StatelessWidget {
           emptyTitleKey: 'no_bank_accounts',
           emptyHintKey: 'no_bank_accounts_hint',
           supportsArchive: true,
-          // Bank-feed connect (Yodlee/Nordigen) is enterprise-only (React
-          // `BankAccountsPlanAlert`). The banner auto-hides for enterprise
-          // accounts; manual bank accounts stay available on any plan.
+          // Bank-feed connect (Yodlee/Nordigen) is paid Enterprise only, no
+          // trial (React `BankAccountsPlanAlert`, `canConnectBankFeeds`). The
+          // banner auto-hides for enterprise accounts; manual bank accounts
+          // stay available on any plan.
           banner: const PlanGateBanner(
             style: PlanGateStyle.stripe,
-            level: PlanGateLevel.enterprise,
+            level: PlanGateLevel.enterprisePaid,
           ),
           extraAppBarActions: const [_BankAccountsActions()],
           refreshAll: () async {
@@ -249,7 +250,7 @@ class _BankAccountsActions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.read<Services>().auth.session.value;
-    final enterprise = session?.hasEnterpriseAccess ?? false;
+    final enterprise = canConnectBankFeeds(session);
     final isHosted = session?.isHosted ?? false;
     final pro = session?.hasProAccess ?? false;
 
@@ -308,7 +309,7 @@ class _ConnectChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final session = context.read<Services>().auth.session.value;
-    if (!(session?.hasEnterpriseAccess ?? false) ||
+    if (!canConnectBankFeeds(session) ||
         bankFeedProvidersFor(session).isEmpty) {
       return const SizedBox.shrink();
     }

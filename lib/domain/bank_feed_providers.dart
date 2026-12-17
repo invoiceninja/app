@@ -14,8 +14,7 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 ///   Connect away — and Enable Banking only when `enablebanking_enabled` is
 ///   true, which no server without invoiceninja/invoiceninja#11988 sends.
 ///
-/// Plan gating is not decided here: Connect stays behind
-/// [AuthSession.hasEnterpriseAccess], which a self-hosted server always has.
+/// Plan gating is not decided here but by [canConnectBankFeeds].
 List<BankFeedProvider> availableBankFeedProviders({
   required bool isHosted,
   required bool? nordigenEnabled,
@@ -29,6 +28,16 @@ List<BankFeedProvider> availableBankFeedProviders({
     if (enableBankingEnabled) BankFeedProvider.enableBanking,
   ];
 }
+
+/// Whether [session]'s plan may connect a bank and have it synced: a paid
+/// Enterprise plan on hosted ([AuthSession.isEnterprisePlan]), anything
+/// self-hosted. **Not trial-aware**: GoCardless's connect page
+/// (`NordigenController`) and the nightly `BankTransactionSync` want
+/// `isEnterprisePaidClient()`, and a hosted trial is a Pro trial, so a
+/// trial's connect was refused and nothing it linked ever synced.
+/// React's Bank Accounts screen checks `enterprisePlan()`, as this does.
+bool canConnectBankFeeds(AuthSession? session) =>
+    session?.isEnterprisePlan ?? false;
 
 /// [availableBankFeedProviders] for [session]; none without a session.
 List<BankFeedProvider> bankFeedProvidersFor(AuthSession? session) {

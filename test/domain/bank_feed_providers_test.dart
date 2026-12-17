@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/domain/bank_feed_provider.dart';
+import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/bank_feed_providers.dart';
 
 void main() {
@@ -52,5 +53,42 @@ void main() {
 
   test('no session offers nothing', () {
     expect(bankFeedProvidersFor(null), isEmpty);
+  });
+
+  // GoCardless's connect page and the nightly sync want
+  // `isEnterprisePaidClient()` (`NordigenController`, `BankTransactionSync`),
+  // and a hosted trial is a Pro trial: a trial's connect was refused and
+  // nothing it linked synced. React checks `enterprisePlan()`.
+  group('canConnectBankFeeds', () {
+    AuthSession session({
+      bool isHosted = true,
+      String plan = '',
+      int trialDaysLeft = -1,
+    }) => AuthSession(
+      baseUrl: 'https://invoicing.co',
+      isHosted: isHosted,
+      accountId: 'acct',
+      companies: const [],
+      currentCompanyId: 'co',
+      plan: plan,
+      trialDaysLeft: trialDaysLeft,
+    );
+
+    test('a paid Enterprise plan or a self-hosted server can', () {
+      expect(canConnectBankFeeds(session(plan: 'enterprise')), isTrue);
+      expect(canConnectBankFeeds(session(isHosted: false)), isTrue);
+    });
+
+    test('free, Pro and a hosted trial cannot', () {
+      expect(canConnectBankFeeds(session()), isFalse);
+      expect(canConnectBankFeeds(session(plan: 'pro')), isFalse);
+      final trial = session(plan: 'pro', trialDaysLeft: 5);
+      expect(trial.hasEnterpriseAccess, isTrue);
+      expect(canConnectBankFeeds(trial), isFalse);
+    });
+
+    test('no session cannot', () {
+      expect(canConnectBankFeeds(null), isFalse);
+    });
   });
 }

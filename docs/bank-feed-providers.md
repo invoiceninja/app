@@ -49,8 +49,13 @@ Both flags ride the account envelope into `AuthSession` like `has_iap_plan`: the
 `features_json` blob it persists in, and `_accountFromRow`, which reads them with a type check, never
 a cast, so a bad stored value defaults instead of throwing out of the restore.
 
-Plan gating is not decided here: Connect stays behind `hasEnterpriseAccess`, which self-hosted
-always has.
+Plan gating is not decided here: Connect, Refresh and the per-row chip stay behind
+`canConnectBankFeeds`, which self-hosted always has. On hosted it is the paid Enterprise slug
+(`isEnterprisePlan`), **not** the trial-aware `hasEnterpriseAccess`: `NordigenController`'s connect
+page and the nightly `BankTransactionSync` (Yodlee and GoCardless) want `isEnterprisePaidClient()`,
+and a hosted trial is a Pro trial, so a trial's GoCardless connect was refused and no trial account
+ever synced. React's Bank Accounts screen checks `enterprisePlan()`. The banner is
+`PlanGateLevel.enterprisePaid`, so a trial is told why. Pinned by `bank_feed_providers_test`.
 
 - **One provider** opens directly, as self-hosted always did.
 - **Several** open a choice: each provider's name with its regions beneath (what a user actually
