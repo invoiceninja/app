@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:drift/drift.dart'
     show Value, BooleanExpressionOperators, Table, TableInfo, Variable;
 
@@ -481,6 +482,41 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
     return SaveResult(entity: stored, outboxRowId: rowId);
   }
 
+  /// The currency a client with none of its own takes, as the server's
+  /// create does it (`StoreClientRequest::prepareForValidation`): its
+  /// group's `settings.currency_id`, else the company's. `''` when neither is
+  /// cached.
+  @visibleForTesting
+  Future<String> inheritedCurrencyId({
+    required String companyId,
+    required String groupId,
+  }) async {
+    String read(String json) {
+      if (json.isEmpty) return '';
+      try {
+        final decoded = jsonDecode(json);
+        final settings = decoded is Map && decoded['settings'] is Map
+            ? decoded['settings'] as Map
+            : decoded;
+        final id = settings is Map ? settings['currency_id'] : null;
+        return id == null ? '' : '$id'.trim();
+      } catch (_) {
+        return '';
+      }
+    }
+
+    if (groupId.isNotEmpty) {
+      final groups = await db.groupSettingDao.getByIds(
+        companyId: companyId,
+        ids: [groupId],
+      );
+      final fromGroup = groups.isEmpty ? '' : read(groups.first.payload);
+      if (fromGroup.isNotEmpty) return fromGroup;
+    }
+    final company = await db.companiesDao.byId(companyId);
+    return read(company?.settings ?? '');
+  }
+
   /// Save an existing client. The local row updates instantly via the watch
   /// stream; the outbox handles the round-trip.
   /// [designDefaultUpdates] carries the Invoice Design "Update all records"
@@ -495,6 +531,21 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
   }) async {
     var rowId = 0;
     await db.transaction(() async {
+      // A blank currency is not inherited for good: the server stores one on
+      // every save, and on an update it fills the COMPANY's
+      // (`UpdateClientRequest::prepareForValidation`), so a client of a EUR
+      // group in a USD company became USD while the form said "Default
+      // (Euro), From group". Send what the form showed (the group's, else
+      // the company's), as a create already gets from the server.
+      if (client.currencyId.isEmpty) {
+        final inherited = await inheritedCurrencyId(
+          companyId: companyId,
+          groupId: client.groupSettingsId,
+        );
+        if (inherited.isNotEmpty) {
+          client = client.copyWith(currencyId: inherited);
+        }
+      }
       // If this entity's offline create already drained while the edit
       // form was open, id_remap now points the tmp id at the real row (the
       // tmp row was deleted). Saving under the stale tmp id would resurrect

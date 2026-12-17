@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -150,6 +151,58 @@ void main() {
   // Sentry FLUTTER-ADMIN-1M: screens hold this stream in State, and a
   // StreamBuilder remounted over it listened a second time — which a bare
   // `async*` generator refuses.
+  // The server stores a currency on every client save, and on an UPDATE a
+  // blank one becomes the company's (`UpdateClientRequest`), not the group's
+  // the edit form showed ("Default (Euro), From group"). The save sends the
+  // group's, else the company's, as the server's create picks it.
+  group('a save with no currency of its own', () {
+    Future<void> seedCompany(String currencyId) => db.companiesDao.upsertAll([
+      CompaniesCompanion.insert(
+        id: 'co',
+        name: 'Co',
+        settings: '{"currency_id": "$currencyId"}',
+        permissions: '',
+        accountId: 'acct',
+        token: 'tok',
+        updatedAt: 0,
+      ),
+    ]);
+
+    Future<Map<String, dynamic>> savedSettings(String clientId) async {
+      final client = await clients.watch(companyId: 'co', id: clientId).first;
+      await clients.save(
+        companyId: 'co',
+        client: client!.copyWith(currencyId: ''),
+      );
+      final row = [
+        for (final r in await db.select(db.outbox).get())
+          if (r.entityId == clientId) r,
+      ].last;
+      final payload = jsonDecode(row.payload) as Map<String, dynamic>;
+      return (payload['settings'] as Map).cast<String, dynamic>();
+    }
+
+    test("sends its group's currency, not the company's", () async {
+      await seedCompany('1');
+      await seedGroup(id: 'g1', currencyId: '3');
+      await seedClient(id: 'c1', currencyId: '1', groupId: 'g1');
+      expect((await savedSettings('c1'))['currency_id'], '3');
+    });
+
+    test("sends the company's when it has no group", () async {
+      await seedCompany('1');
+      await seedClient(id: 'c1', currencyId: '3');
+      expect((await savedSettings('c1'))['currency_id'], '1');
+    });
+
+    test("sends the company's when its group sets none", () async {
+      await seedCompany('1');
+      await seedGroup(id: 'g1');
+      await seedClient(id: 'c1', currencyId: '3', groupId: 'g1');
+      expect((await savedSettings('c1'))['currency_id'], '1');
+    });
+  });
+
   test('the same stream can be listened to again', () async {
     await seedGroup(id: 'g1', currencyId: '3');
     await seedClient(id: 'c1', groupId: 'g1');
