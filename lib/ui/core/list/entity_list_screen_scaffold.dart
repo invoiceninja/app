@@ -1116,6 +1116,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     NotifyAction? undo;
     if (result.ok > 0 &&
         (bulk.id == 'archive' || bulk.id == 'delete') &&
+        bulk.undoable &&
         affectedIds.isNotEmpty) {
       final restoreApply = _vm.bulkActionById('restore')?.apply;
       if (restoreApply != null) {

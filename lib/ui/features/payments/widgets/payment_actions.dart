@@ -117,8 +117,11 @@ class PaymentActions {
         false;
     final canArchive =
         canEditPayment && payment.archivedAt == null && !payment.isDeleted;
+    // Archived only, as React offers it: the server never brings back a
+    // deleted payment (`PaymentRepository::restore` returns early), so a
+    // Restore there showed it restored until the next sync.
     final canRestore =
-        canEditPayment && (payment.archivedAt != null || payment.isDeleted);
+        canEditPayment && payment.archivedAt != null && !payment.isDeleted;
     // `RefundPaymentRequest::authorize` is `isAdmin()` and nothing else, so
     // edit rights do not buy a refund.
     final isAdminOrOwner = (me?.isAdmin ?? false) || (me?.isOwner ?? false);
@@ -412,13 +415,12 @@ class PaymentActions {
           return;
         }
         if (!context.mounted) return;
+        // No Undo: the server can't restore a deleted payment (above).
         await StandardEntityActions.delete(
           context: context,
           wireName: 'payment',
           op: () =>
               services.payments.delete(companyId: companyId, id: payment.id),
-          undoOp: () =>
-              services.payments.restore(companyId: companyId, id: payment.id),
         );
     }
   }

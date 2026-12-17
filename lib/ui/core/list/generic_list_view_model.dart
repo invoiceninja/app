@@ -40,6 +40,7 @@ class BulkAction<T> {
     this.applyArg,
     this.requiresPassword = false,
     this.confirm = false,
+    this.undoable = true,
   }) : assert(
          apply != null || applyArg != null,
          'BulkAction needs either apply or applyArg',
@@ -88,6 +89,12 @@ class BulkAction<T> {
   /// the confirmation) and a prep-dialog verb opens its own compose/picker
   /// sheet. Stacking a second modal in front of either is worse than none.
   final bool confirm;
+
+  /// Whether the result toast of an archive / delete offers Undo (a bulk
+  /// `restore`, `EntityListScreenScaffold._onBulk`). False where the server
+  /// can't restore what this verb leaves: a deleted payment
+  /// (`PaymentRepository::restore` returns early for one).
+  final bool undoable;
 }
 
 /// Generic list-screen ViewModel. Owns pagination, search, sort, filter,

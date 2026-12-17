@@ -164,6 +164,8 @@ class PaymentListViewModel extends GenericListViewModel<Payment> {
       delete: (id) => repo.delete(companyId: companyId, id: id),
       // Server: `deleted_invoices_exist` — see `Payment.hasDeletedInvoice`.
       canDelete: (p) => !p.hasDeletedInvoice,
+      // `PaymentRepository::restore` returns early for a deleted payment.
+      restoresDeleted: false,
     ),
     BulkAction<Payment>(
       // Email the receipt (React's and v1's bulk `email`). Outward-facing —

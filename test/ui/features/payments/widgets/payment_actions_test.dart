@@ -214,12 +214,13 @@ void main() {
       expect(present(items, PaymentAction.archive), isFalse);
     });
 
-    testWidgets('a deleted payment offers restore but not delete', (
+    testWidgets('a deleted payment offers neither restore nor delete: the '
+        'server never brings a deleted payment back (React parity)', (
       tester,
     ) async {
       final items = await resolveItems(tester, _payment(isDeleted: true));
 
-      expect(present(items, PaymentAction.restore), isTrue);
+      expect(present(items, PaymentAction.restore), isFalse);
       expect(present(items, PaymentAction.delete), isFalse);
     });
 

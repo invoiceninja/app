@@ -29,6 +29,12 @@ import 'package:admin/ui/core/list/generic_list_view_model.dart';
 /// already-deleted one (not counted in the result toast), rather than queued
 /// to dead-letter. The per-row menu hides Delete for such a row and its
 /// dispatch explains why.
+///
+/// [restoresDeleted] false is for an entity the server can archive, restore
+/// and delete but never bring back once deleted (a payment:
+/// `PaymentRepository::restore` returns early for one, so a queued restore
+/// "succeeds" and changes nothing). Restore then takes only archived rows,
+/// and Delete's result toast offers no Undo.
 List<BulkAction<T>> standardCrudBulkActions<T>({
   required bool Function(T) isArchived,
   required bool Function(T) isDeleted,
@@ -36,6 +42,7 @@ List<BulkAction<T>> standardCrudBulkActions<T>({
   required Future<void> Function(String id) restore,
   required Future<void> Function(String id) delete,
   bool Function(T)? canDelete,
+  bool restoresDeleted = true,
 }) => [
   BulkAction<T>(
     id: 'archive',
@@ -46,7 +53,7 @@ List<BulkAction<T>> standardCrudBulkActions<T>({
   BulkAction<T>(
     id: 'restore',
     labelKey: 'restore',
-    eligible: (t) => isArchived(t) || isDeleted(t),
+    eligible: (t) => isDeleted(t) ? restoresDeleted : isArchived(t),
     apply: restore,
   ),
   BulkAction<T>(
@@ -55,5 +62,6 @@ List<BulkAction<T>> standardCrudBulkActions<T>({
     eligible: (t) => !isDeleted(t) && (canDelete?.call(t) ?? true),
     apply: delete,
     requiresPassword: true,
+    undoable: restoresDeleted,
   ),
 ];
