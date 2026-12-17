@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/router.dart';
@@ -23,6 +22,7 @@ import 'package:admin/ui/core/detail/activity_note_buttons.dart';
 import 'package:admin/ui/core/detail/activity_reveal_controller.dart';
 import 'package:admin/ui/core/detail/build_standard_documents_tab.dart';
 import 'package:admin/ui/core/detail/detail_tab_indices.dart';
+import 'package:admin/ui/core/detail/document_open_actions.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/detail/entity_detail_scaffold.dart';
 import 'package:admin/ui/core/detail/entity_detail_tabs.dart';
@@ -486,8 +486,17 @@ class _InvoiceDetailScreenState extends State<InvoiceDetailScreen>
               company,
               planActive: docuNinjaPlanActive(_services.auth.session.value),
             )
+            // The invoice's PDF route renders afresh, never the signed copy
+            // (`CreateRawPdf` serves it for quotes and purchase orders only),
+            // so the pill opens the signed file attached to the invoice.
             ? SignedDocumentPill(
-                onTap: () => context.go('/invoices/${invoice.id}/pdf?signed=1'),
+                onTap: switch (invoiceSignedFile(
+                  invoice.sync,
+                  invoice.documents,
+                )) {
+                  final file? => () => viewDocument(context, file),
+                  null => null,
+                },
               )
             : null,
         statusPill: ViewedStatusPillLink(

@@ -35,6 +35,26 @@ bool showSignedDocumentPill(
 bool docuNinjaPlanActive(AuthSession? session) =>
     session != null && session.isHosted && session.hasProAccess;
 
+/// The signed PDF attached to an invoice, which its pill opens as a document.
+/// The stored-PDF route serves DocuNinja's signed copy for a quote or a
+/// purchase order only (`CreateRawPdf` checks the entity type), and renders
+/// an invoice afresh, so the invoice's `?signed=1` PDF was unsigned. The
+/// signed file is one of the invoice's own documents, named by
+/// `sync.dn_document_hashed_id` (`BaseModel::getSignedPdfDocument`, the one
+/// the invoice emails attach). Null when it isn't attached (deleted from the
+/// Documents tab, or not yet fetched): the pill is then a plain label.
+Document? invoiceSignedFile(
+  Map<String, dynamic>? sync,
+  List<Document> documents,
+) {
+  final id = sync?['dn_document_hashed_id'];
+  if (id is! String || id.isEmpty) return null;
+  for (final d in documents) {
+    if (d.id == id) return d;
+  }
+  return null;
+}
+
 /// Whether "Authorized to sign" means anything for [company]: the server's
 /// `docuninjaActive()` whole — `enable_modules` *and* a plan that still runs
 /// DocuNinja. With the plan lapsed the server ignores `can_sign` on a saved
@@ -58,10 +78,12 @@ bool docuNinjaSigningActive(BuildContext context, Company? company) {
 /// React's green "Signed Document" badge, beside a signed invoice's, quote's
 /// or purchase order's status pill (see [showSignedDocumentPill]).
 ///
-/// A tap opens the document's PDF, which for a signed document is the signed
-/// copy: the stored-PDF route serves it in place of a fresh render. React's
-/// badge opens the DocuNinja document instead; the app keeps the PDF, which
-/// needs no DocuNinja seat (docs/docuninja.md).
+/// A tap opens the signed PDF: for a quote or purchase order the document's
+/// PDF, which the stored-PDF route serves as the signed copy in place of a
+/// fresh render; for an invoice, which that route renders afresh, the signed
+/// file attached to it ([invoiceSignedFile]). React's badge opens the
+/// DocuNinja document instead; the app keeps the PDF, which needs no
+/// DocuNinja seat (docs/docuninja.md).
 class SignedDocumentPill extends StatelessWidget {
   const SignedDocumentPill({super.key, this.onTap});
 

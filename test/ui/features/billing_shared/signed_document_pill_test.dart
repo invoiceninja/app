@@ -18,6 +18,32 @@ import '../../../_localization_helper.dart';
 /// pill (React's green badge): shown only for a signed document while
 /// DocuNinja is on, and a tap opens the (signed) PDF.
 void main() {
+  group('invoiceSignedFile', () {
+    // `CreateRawPdf` serves the signed copy for quotes and purchase orders
+    // only; an invoice's pill opens the signed file attached to it.
+    const signed = Document(id: 'dSigned', name: 'signed.pdf');
+    const other = Document(id: 'dOther', name: 'receipt.png');
+
+    test('the document sync.dn_document_hashed_id names', () {
+      expect(
+        invoiceSignedFile(
+          {'dn_completed': true, 'dn_document_hashed_id': 'dSigned'},
+          const [other, signed],
+        ),
+        signed,
+      );
+    });
+
+    test('null when that file is not attached, or none is named', () {
+      expect(
+        invoiceSignedFile({'dn_document_hashed_id': 'dSigned'}, const [other]),
+        isNull,
+      );
+      expect(invoiceSignedFile({'dn_completed': true}, const [signed]), isNull);
+      expect(invoiceSignedFile(null, const [signed]), isNull);
+    });
+  });
+
   group('docuNinjaPlanActive', () {
     AuthSession session({
       bool hosted = true,
