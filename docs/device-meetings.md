@@ -3,7 +3,9 @@
 Companion to CLAUDE.md § Tasks layout view. These are the rules for offering meetings from the phone's or Mac's own calendar to log as time (Tasks Release 3b).
 - The rules are in `lib/domain/tasks/device_meetings.dart`, with tests in `test/domain/tasks/device_meetings_test.dart`.
 - The design is `~/.claude/plans/tasks-expenses/tasks-r3-design/` (area `meetings`, DESIGN-r3b.md).
-- Not built yet: the native readers (EventKit on iOS and macOS, CalendarContract `Instances` on Android), the permission flow and the screens.
+- The channel's Dart side is `lib/data/services/device_calendar.dart` (`ChannelDeviceCalendar`). With no native reader in the build, it reads as unavailable.
+- Not on main yet: the native readers (EventKit on iOS and macOS, CalendarContract `Instances` on Android). They are built and tested, and held until the release that ships them (below).
+- Not built yet: the permission flow and the screens.
 
 ## Events live in memory for the days shown, never in Drift
 
@@ -18,16 +20,24 @@ The native readers hand over `DeviceCalendar`s and `DeviceEvent`s for the days o
 - it is on a calendar that is on;
 - the user hasn't hidden it.
 
-It is never offered when it is all-day, shown as free, declined, or zero-length. The results run by start, each in one state:
+It is never offered when it is all-day, shown as free, declined, cancelled (Exchange and Outlook keep "Canceled: …" events on the calendar), or zero-length. The results run by start, each in one state:
 - **Maybe** (answered tentative) is offered muted.
 - **Logged:** this device's record of logged meetings names it, or a task's `meta.calendar_event_id` does. It shows ticked, with the task.
 - **Covered:** the user's own entries already hold at least 80% of it (`kMeetingCovered`), with overlapping entries counted once and a running timer counted up to now. It shows ticked and is not offered.
 
-`calendarOnByDefault` decides which calendars start on. Work and shared calendars start on. Personal, birthday, holiday and subscribed calendars start off, so a private title never shows on the Tasks screen until the user turns its calendar on. The native reader classifies each calendar: one shared with the user is shared, and one on a work account (Exchange) or whose recent events have attendees is work.
+`defaultCalendarsOn` decides which calendars start on, once, when access is first granted:
+- work and shared calendars (`calendarOnByDefault`);
+- any personal calendar whose recent events have attendees, such as a freelancer's client meetings on a Gmail calendar.
+
+Personal calendars without meetings, and birthday, holiday and subscribed calendars, start off, so a private title never shows on the Tasks screen until the user turns its calendar on.
+
+`classifyDeviceCalendar` sorts each calendar from the raw facts the native readers send (type, account, owner, read only):
+- Exchange, or an account email that isn't at a public provider, is work;
+- a calendar owned by someone else is shared, or subscribed when it is read only.
 
 ## A logged meeting is remembered per occurrence, on the task and on the device
 
-`DeviceEvent.logKey` is `device:<external id>@<occurrence start>`. The external id must be the same on every device: EventKit's `calendarItemExternalIdentifier`, Android's `Events.UID_2445`, never `Instances.EVENT_ID` (a local row id). A recurring event's occurrences share it, so the start tells them apart. The server saves the key with `<userId>:` in front (`TaskRepository::userScopedCalendarEventId`), so a task's meta is matched with that prefix dropped (`unscopedEventId`).
+`DeviceEvent.logKey` is `device:<external id>@<occurrence start>`. The external id must be the same on every device: EventKit's `calendarItemExternalIdentifier`, Android's `Events.UID_2445`, never `Instances.EVENT_ID` (a local row id). A calendar that keeps no UID falls back to `local:<row id>`, which matches only on that device. Whether Google's Android sync fills `UID_2445` is one of the device checks. A recurring event's occurrences share it, so the start tells them apart. The server saves the key with `<userId>:` in front (`TaskRepository::userScopedCalendarEventId`), so a task's meta is matched with that prefix dropped (`unscopedEventId`).
 
 The key goes on a task the meeting creates (`meta.calendar_event_id`), and into a device-preference record of logged meetings. The record is needed for three reasons:
 - servers before 5.13.23 drop `meta`;

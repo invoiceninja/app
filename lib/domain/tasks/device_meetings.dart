@@ -39,15 +39,76 @@ class DeviceCalendar {
   /// ARGB, or null for the theme's.
   final int? color;
 
-  /// Classified by the native reader: a calendar shared with the user is
-  /// [DeviceCalendarKind.shared], and one whose recent events have attendees,
-  /// or on a work account (Exchange), is [DeviceCalendarKind.work].
+  /// From the native reader's facts, by [classifyDeviceCalendar].
   final DeviceCalendarKind kind;
 }
 
-/// On before the user chooses: work and shared calendars. Personal,
-/// birthday, holiday and subscribed calendars start off, so a private title
-/// never shows on the Tasks screen by default.
+/// What a calendar is, from the facts the native readers send:
+/// - [type]: EventKit's `birthday`, `subscription`, `exchange`, `caldav`,
+///   `icloud`, `local`; Android's `google`, `exchange`, `local`, `caldav`;
+/// - [account]: the account's name, often its email;
+/// - [owner]: Android's owner account (a Google holiday or birthday calendar
+///   is owned by a `#holiday@` / `#contacts@` group address), empty on Apple;
+/// - [readOnly]: the user may not add events to it.
+///
+/// A work account is Exchange, or one whose email is not at a public
+/// provider; a calendar owned by someone else is shared, or subscribed when
+/// read only.
+DeviceCalendarKind classifyDeviceCalendar({
+  required String type,
+  String name = '',
+  String account = '',
+  String owner = '',
+  bool readOnly = false,
+}) {
+  final t = type.toLowerCase();
+  final o = owner.toLowerCase();
+  final n = name.toLowerCase();
+  if (t == 'birthday' ||
+      o.contains('#contacts@') ||
+      o.contains('addressbook#')) {
+    return DeviceCalendarKind.birthdays;
+  }
+  if (o.contains('#holiday@') ||
+      (t == 'subscription' && n.contains('holiday'))) {
+    return DeviceCalendarKind.holidays;
+  }
+  if (t == 'subscription') return DeviceCalendarKind.subscribed;
+  if (t == 'exchange') return DeviceCalendarKind.work;
+  if (o.isNotEmpty && account.isNotEmpty && o != account.toLowerCase()) {
+    return readOnly ? DeviceCalendarKind.subscribed : DeviceCalendarKind.shared;
+  }
+  final domain = emailDomain(account);
+  if (domain != null && !kPublicEmailDomains.contains(domain)) {
+    return DeviceCalendarKind.work;
+  }
+  return DeviceCalendarKind.personal;
+}
+
+/// The calendars on before the user chooses: [calendarOnByDefault]'s, plus
+/// any personal one that [recent] events show people are invited to (a
+/// freelancer's client meetings on a Gmail calendar). Read once, when access
+/// is first granted.
+Set<String> defaultCalendarsOn(
+  Iterable<DeviceCalendar> calendars,
+  Iterable<DeviceEvent> recent,
+) {
+  final withPeople = {
+    for (final e in recent)
+      if (e.attendeeEmails.isNotEmpty) e.calendarId,
+  };
+  return {
+    for (final c in calendars)
+      if (calendarOnByDefault(c) ||
+          (c.kind == DeviceCalendarKind.personal && withPeople.contains(c.id)))
+        c.id,
+  };
+}
+
+/// On before the user chooses, by kind alone: work and shared calendars.
+/// Personal, birthday, holiday and subscribed calendars start off, so a
+/// private title never shows on the Tasks screen by default; a personal one
+/// with meetings is turned on by [defaultCalendarsOn].
 bool calendarOnByDefault(DeviceCalendar c) => switch (c.kind) {
   DeviceCalendarKind.work || DeviceCalendarKind.shared => true,
   DeviceCalendarKind.personal ||
@@ -70,6 +131,7 @@ class DeviceEvent {
     this.location = '',
     this.allDay = false,
     this.free = false,
+    this.cancelled = false,
     this.response = MeetingResponse.none,
     this.attendeeEmails = const [],
   });
@@ -97,6 +159,10 @@ class DeviceEvent {
 
   /// Shown as free (availability), so not a meeting to bill.
   final bool free;
+
+  /// Cancelled by its organizer but still on the calendar (Exchange and
+  /// Outlook keep "Canceled: …" events): never offered.
+  final bool cancelled;
   final MeetingResponse response;
 
   /// The other attendees' emails, lowercased; never the user's own.
@@ -194,7 +260,8 @@ List<MeetingSuggestion> meetingsToLog(
   ];
   final out = <MeetingSuggestion>[];
   for (final e in events) {
-    if (e.allDay || e.free || e.response == MeetingResponse.declined) continue;
+    if (e.allDay || e.free || e.cancelled) continue;
+    if (e.response == MeetingResponse.declined) continue;
     if (!e.end.isAfter(e.start) || e.end.isAfter(now)) continue;
     if (!calendarsOn.contains(e.calendarId)) continue;
     final key = e.logKey;

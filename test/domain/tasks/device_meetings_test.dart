@@ -18,6 +18,7 @@ DeviceEvent meeting(
   String calendar = 'work',
   bool allDay = false,
   bool free = false,
+  bool cancelled = false,
   MeetingResponse response = MeetingResponse.accepted,
   List<String> attendees = const [],
 }) => DeviceEvent(
@@ -28,6 +29,7 @@ DeviceEvent meeting(
   end: at(to),
   allDay: allDay,
   free: free,
+  cancelled: cancelled,
   response: response,
   attendeeEmails: attendees,
 );
@@ -97,6 +99,7 @@ void main() {
           meeting('allday', allDay: true),
           meeting('free', free: true),
           meeting('no', response: MeetingResponse.declined),
+          meeting('cancelled', cancelled: true),
           meeting('maybe', response: MeetingResponse.tentative),
           meeting(
             'unanswered',
@@ -211,6 +214,80 @@ void main() {
     ]) {
       expect(calendarOnByDefault(c(k)), isFalse, reason: '$k');
     }
+  });
+
+  test('what a calendar is, from what the reader sends', () {
+    DeviceCalendarKind k({
+      String type = 'caldav',
+      String name = 'Calendar',
+      String account = '',
+      String owner = '',
+      bool readOnly = false,
+    }) => classifyDeviceCalendar(
+      type: type,
+      name: name,
+      account: account,
+      owner: owner,
+      readOnly: readOnly,
+    );
+    expect(k(type: 'birthday'), DeviceCalendarKind.birthdays);
+    expect(
+      k(type: 'google', owner: 'en.usa#holiday@group.v.calendar.google.com'),
+      DeviceCalendarKind.holidays,
+    );
+    expect(
+      k(
+        type: 'google',
+        owner: 'addressbook#contacts@group.v.calendar.google.com',
+      ),
+      DeviceCalendarKind.birthdays,
+    );
+    expect(
+      k(type: 'subscription', name: 'US Holidays'),
+      DeviceCalendarKind.holidays,
+    );
+    expect(
+      k(type: 'subscription', name: 'Fixtures'),
+      DeviceCalendarKind.subscribed,
+    );
+    expect(
+      k(type: 'exchange', account: 'jo@gmail.com'),
+      DeviceCalendarKind.work,
+    );
+    expect(k(type: 'icloud', account: 'jo@acme.com'), DeviceCalendarKind.work);
+    expect(k(type: 'icloud', account: 'iCloud'), DeviceCalendarKind.personal);
+    expect(
+      k(type: 'google', account: 'jo@gmail.com', owner: 'jo@gmail.com'),
+      DeviceCalendarKind.personal,
+    );
+    expect(
+      k(type: 'google', account: 'jo@gmail.com', owner: 'team@acme.com'),
+      DeviceCalendarKind.shared,
+    );
+    expect(
+      k(
+        type: 'google',
+        account: 'jo@gmail.com',
+        owner: 'fixtures@club.org',
+        readOnly: true,
+      ),
+      DeviceCalendarKind.subscribed,
+    );
+  });
+
+  test('a personal calendar people are invited to starts on too', () {
+    const cals = [
+      DeviceCalendar(id: 'w', name: 'Work', kind: DeviceCalendarKind.work),
+      DeviceCalendar(id: 'g', name: 'Gmail', kind: DeviceCalendarKind.personal),
+      DeviceCalendar(id: 'h', name: 'Home', kind: DeviceCalendarKind.personal),
+      DeviceCalendar(id: 'b', name: 'B', kind: DeviceCalendarKind.birthdays),
+    ];
+    final on = defaultCalendarsOn(cals, [
+      meeting('client', calendar: 'g', attendees: ['jo@acme.com']),
+      meeting('dentist', calendar: 'h'),
+      meeting('party', calendar: 'b', attendees: ['x@y.com']),
+    ]);
+    expect(on, {'w', 'g'});
   });
 
   group('the client', () {
