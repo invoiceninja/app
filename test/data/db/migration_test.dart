@@ -360,6 +360,8 @@ void main() {
         'invoice_expense_lines',
         'after_emailing_json',
         'review_dismissals_json',
+        'time_check_json',
+        'time_check_dismissed_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {
