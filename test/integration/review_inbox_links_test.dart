@@ -146,14 +146,22 @@ void main() {
         ),
       }),
     );
-    links = ReviewInboxLinks(transactions: lines, sync: sync);
+    links = ReviewInboxLinks(
+      transactions: lines,
+      expenses: expenses,
+      sync: sync,
+    );
     kickingLines = BankTransactionRepository(
       db: db,
       api: linesApi,
       now: () => clock,
       onEnqueued: (companyId) => sync.drainOnce(companyId: companyId),
     );
-    kickingLinks = ReviewInboxLinks(transactions: kickingLines, sync: sync);
+    kickingLinks = ReviewInboxLinks(
+      transactions: kickingLines,
+      expenses: expenses,
+      sync: sync,
+    );
     events = [];
     landed = [];
     subs = [sync.events.listen(events.add), sync.landed.listen(landed.add)];

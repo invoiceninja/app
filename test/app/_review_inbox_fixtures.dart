@@ -194,6 +194,7 @@ class FakeReviewInboxSource implements ReviewInboxSource {
   final expenses = Live<List<Expense>>(const []);
   final claims = Live<BankLinkClaims>(BankLinkClaims.none);
   final uploading = Live<Set<String>>(const {});
+  final withChanges = Live<Set<String>>(const {});
   final vendors = Live<List<({String id, String name})>>(const [
     (id: 'v_blue', name: 'Blue Bottle'),
   ]);
@@ -209,6 +210,28 @@ class FakeReviewInboxSource implements ReviewInboxSource {
 
   @override
   int get dataGeneration => generation;
+
+  /// What the device holds beyond the window, by id (pruning reads it too).
+  final extraTransactions = <BankTransaction>[];
+  final extraExpenses = <Expense>[];
+
+  @override
+  Future<List<BankTransaction>> transactionsByIds(
+    String companyId,
+    Set<String> ids,
+  ) async => [
+    for (final t in [...transactions.value, ...extraTransactions])
+      if (ids.contains(t.id)) t,
+  ];
+
+  @override
+  Future<List<Expense>> expensesByIds(
+    String companyId,
+    Set<String> ids,
+  ) async => [
+    for (final e in [...expenses.value, ...extraExpenses])
+      if (ids.contains(e.id)) e,
+  ];
 
   /// When set, every run's company context throws it.
   Object? runError;
@@ -250,6 +273,10 @@ class FakeReviewInboxSource implements ReviewInboxSource {
   @override
   Stream<Set<String>> watchUploadingExpenseIds(String companyId) =>
       uploading.stream;
+
+  @override
+  Stream<Set<String>> watchExpensesWithChanges(String companyId) =>
+      withChanges.stream;
 
   @override
   Stream<List<({String id, String name})>> watchVendors(String companyId) =>

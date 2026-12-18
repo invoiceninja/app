@@ -8,11 +8,9 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/bank_transaction.dart';
 import 'package:admin/data/models/domain/client.dart';
-import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/payment.dart';
 import 'package:admin/data/models/domain/project.dart';
-import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/l10n/localization.dart';
@@ -24,6 +22,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/clients/widgets/client_picker_field_with_create.dart';
 import 'package:admin/ui/features/expense_categories/widgets/expense_category_picker_field.dart';
+import 'package:admin/ui/features/transactions/widgets/link_expenses_picker.dart';
 import 'package:admin/ui/features/transactions/widgets/multi_pick_sheet.dart';
 import 'package:admin/ui/features/vendors/widgets/vendor_picker_field.dart';
 import 'package:admin/utils/formatting.dart';
@@ -732,48 +731,15 @@ class _DebitLinkTabState extends State<_DebitLinkTab> {
   Future<void> _pickExpenses(BuildContext context) async {
     final services = context.read<Services>();
     final companyId = services.auth.session.value?.currentCompanyId ?? '';
-    // Watch one page of active expenses; filter to rows not already linked
-    // to a bank transaction. `transactionId` is the expense's own
-    // back-reference to a matched bank transaction, so an empty value means
-    // it's still available to match (a closer proxy than "has no invoice").
-    final expenses = await services.expenses
-        .watchPage(
-          companyId: companyId,
-          // Load a wide slice so the target expense is in range; the sheet's
-          // search filters this set client-side.
-          loadedPages: 20,
-          states: const {EntityState.active},
-        )
-        .first;
-    final candidates = expenses
-        .where((e) => e.transactionId.isEmpty && !e.isDeleted)
-        .toList(growable: false);
-    if (!context.mounted) return;
-    final picked = await showMultiPickSheet<Expense>(
-      context: context,
-      title: context.tr('select_expenses'),
-      items: candidates,
-      idOf: (e) => e.id,
-      displayString: (e) => e.number.isEmpty ? e.id : '#${e.number}',
-      // Expenses carry their own currency_id — format through it. Fall back
-      // to the raw `amount (CODE)` shape while the formatter is resolving.
-      subtitleOf: (e) {
-        final formatted = widget.formatter?.money(
-          e.amount,
-          currencyId: e.currencyId,
-        );
-        return (formatted != null && formatted.isNotEmpty)
-            ? formatted
-            : '${e.amount.toStringAsFixed(2)} '
-                  '${e.currencyId.isEmpty ? '' : '(${e.currencyId})'}';
-      },
-      amountOf: (e) => e.amount,
-      currencyOf: (e) => e.currencyId,
+    // Shared with the review inbox's Choose another…: unlinked expenses from
+    // the server and the device, less those a queued change has claimed.
+    final picked = await pickLinkExpenses(
+      context,
+      companyId: companyId,
       formatter: widget.formatter,
       initialSelected: _selectedExpenseIds.toList(),
-      addSelectAllButton: true,
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() => _selectedExpenseIds = picked.toSet());
     }
   }

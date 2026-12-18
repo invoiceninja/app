@@ -1,4 +1,7 @@
-import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:decimal/decimal.dart';
+import 'package:flutter/foundation.dart'
+    show SynchronousFuture, TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -12,6 +15,7 @@ import 'package:admin/data/models/domain/bank_transaction.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/expenses/review_dismissals.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/expenses/review_inbox.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
@@ -48,8 +52,19 @@ class _Recorded implements ReviewInboxActions {
   void addReceipt(BuildContext context, ReviewCard card) =>
       _note('addReceipt', card);
   @override
-  void createExpense(BuildContext context, ReviewCard card) =>
-      _note('createExpense', card);
+  Future<void> createExpense(
+    BuildContext context,
+    ReviewCard card, {
+    bool scan = false,
+  }) async => _note(scan ? 'scan' : 'createExpense', card);
+  @override
+  Future<void> confirmUsingBankAmount(
+    BuildContext context,
+    ReviewCard card,
+  ) async => _note('bankAmount', card);
+  @override
+  Future<void> chooseAnother(BuildContext context, ReviewCard card) async =>
+      _note('chooseAnother', card);
   @override
   Future<void> notBusiness(BuildContext context, ReviewCard card) async =>
       _note('notBusiness', card);
@@ -583,6 +598,247 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('All caught up'), findsNothing);
+  });
+
+  group('piece 2B', () {
+    testWidgets('a tip pair offers Confirm with the bank amount, a pair with '
+        'a runner-up its other match, a transaction Scan and Choose '
+        'expense', (tester) async {
+      seedEveryKind();
+      // A second receipt that would pair with the exact transaction too.
+      source.expenses.set([...source.expenses.value, expense('e_runner')]);
+      final c = controller();
+      final actions = _Recorded();
+      await pump(tester, c, actions);
+      expect(tester.takeException(), isNull);
+      final tip = card(pairKey('t_tip', 'e_tip'));
+      await tester.tap(
+        find.descendant(of: tip, matching: find.text(r'Confirm, use $50.40')),
+      );
+      final exact = c.cards.firstWhere((x) => x.pairKind == PairKind.exact);
+      await tester.tap(
+        find.byKey(ValueKey('review_other_matches_${exact.key}')),
+      );
+      final alone = card(needsExpenseKey('t_alone'));
+      await tester.tap(find.descendant(of: alone, matching: find.text('Scan')));
+      await tester.tap(
+        find.descendant(of: alone, matching: find.text('Choose expense…')),
+      );
+      expect(actions.calls, [
+        'bankAmount ${pairKey('t_tip', 'e_tip')}',
+        'chooseAnother ${exact.key}',
+        'scan ${needsExpenseKey('t_alone')}',
+        'chooseAnother ${needsExpenseKey('t_alone')}',
+      ]);
+      expect(
+        find.descendant(
+          of: card(exact.key),
+          matching: find.text(r'Confirm, use $12.40'),
+        ),
+        findsNothing,
+        reason: 'only a tip pair',
+      );
+    });
+
+    testWidgets('the bank amount is not offered on a tip taxed by rate', (
+      tester,
+    ) async {
+      seedEveryKind();
+      source.expenses.set([
+        for (final x in source.expenses.value)
+          if (x.id == 'e_tip')
+            x.copyWith(taxRate1: Decimal.parse('5'), taxName1: 'Tax')
+          else
+            x,
+      ]);
+      final c = controller();
+      await pump(tester, c, _Recorded());
+      expect(find.textContaining('Confirm, use'), findsNothing);
+    });
+
+    Future<FocusNode> keys(WidgetTester tester) async {
+      final node = tester
+          .widget<Focus>(
+            find.byWidgetPredicate(
+              (w) => w is Focus && w.focusNode?.debugLabel == 'review inbox',
+            ),
+          )
+          .focusNode!;
+      node.requestFocus();
+      await tester.pump(Duration.zero);
+      return node;
+    }
+
+    bool focusedCard(WidgetTester tester, String key) =>
+        tester.widget<ReviewCardView>(card(key)).focused;
+
+    testWidgets('J / K and the arrows move the focus, Enter runs the focused '
+        'card\'s primary action, X ticks', (tester) async {
+      source.transactions.set([line('t1'), line('t2', amount: '20.00')]);
+      source.expenses.set([expense('e1'), expense('e2', amount: '20.00')]);
+      final c = controller();
+      final actions = _Recorded();
+      await pump(tester, c, actions);
+      await keys(tester);
+      final first = c.cards[0].key;
+      final second = c.cards[1].key;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+      await tester.pump(Duration.zero);
+      expect(focusedCard(tester, first), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pump(Duration.zero);
+      expect(focusedCard(tester, second), isTrue);
+      expect(focusedCard(tester, first), isFalse);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyK);
+      await tester.pump(Duration.zero);
+      expect(focusedCard(tester, first), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.pump(Duration.zero);
+      expect(focusedCard(tester, first), isTrue, reason: 'stays at the top');
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyX);
+      await tester.pump(Duration.zero);
+      expect(find.text('1 pair agrees completely.'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(Duration.zero);
+      expect(actions.calls, ['confirm $first']);
+    });
+
+    testWidgets('Enter on a focused button runs that button, never the '
+        'focused card\'s primary action', (tester) async {
+      source.transactions.set([line('t1')]);
+      source.expenses.set([expense('e1')]);
+      final c = controller();
+      final actions = _Recorded();
+      await pump(tester, c, actions);
+      await keys(tester);
+      final key = c.cards.single.key;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+      await tester.pump(Duration.zero);
+      expect(focusedCard(tester, key), isTrue);
+      // Tab reaches the card's buttons; one of them takes the focus.
+      Focus.of(tester.element(find.text('Not a pair'))).requestFocus();
+      await tester.pump(Duration.zero);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(Duration.zero);
+      expect(actions.calls, ['dismiss $key']);
+    });
+
+    testWidgets('no bank amount over an expense with a change waiting to '
+        'sync', (tester) async {
+      seedEveryKind();
+      source.withChanges.set({'e_tip'});
+      final c = controller();
+      await pump(tester, c, _Recorded());
+      expect(find.textContaining('Confirm, use'), findsNothing);
+    });
+
+    testWidgets('when the focused card leaves, the next one takes the '
+        'focus', (tester) async {
+      source.transactions.set([line('t1'), line('t2', amount: '20.00')]);
+      source.expenses.set([expense('e1'), expense('e2', amount: '20.00')]);
+      final c = controller();
+      await pump(tester, c, _Recorded());
+      await keys(tester);
+      final first = c.cards[0].key;
+      final second = c.cards[1].key;
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+      await tester.pump(Duration.zero);
+      expect(focusedCard(tester, first), isTrue);
+      // Its pair confirmed elsewhere: the claim takes it away.
+      final gone = c.cards[0];
+      source.claims.set(
+        BankLinkClaims(
+          transactionIds: {gone.transaction!.id},
+          expenseIds: {gone.expense!.id},
+        ),
+      );
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+      expect(card(first), findsNothing);
+      expect(focusedCard(tester, second), isTrue);
+    });
+
+    testWidgets('Filters: the account, Show older, and Show dismissed with '
+        'Restore', (tester) async {
+      source.accounts.set(const [
+        (id: 'acct', name: 'Chase'),
+        (id: 'amex', name: 'Amex'),
+      ]);
+      source.transactions.set([line('t1')]);
+      source.expenses.set([expense('e1')]);
+      dismissals.value = recordReviewDismissal(
+        '',
+        reviewCo,
+        pairKey('t1', 'e1'),
+      );
+      final c = controller();
+      await pump(tester, c, _Recorded());
+      expect(find.byKey(const ValueKey('review_show_older')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('review_filters')));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byKey(const ValueKey('review_filter_account')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Amex').last);
+      await tester.pumpAndSettle();
+      expect(c.accountFilter, 'amex');
+
+      await tester.tap(find.byKey(const ValueKey('review_filter_wide')));
+      await tester.pump(Duration.zero);
+      expect(c.windowDays, kReviewWideWindowDays);
+
+      await tester.tap(find.byKey(const ValueKey('review_filter_dismissed')));
+      await tester.pumpAndSettle();
+      final row = find.byKey(
+        ValueKey('review_dismissed_${pairKey('t1', 'e1')}'),
+      );
+      expect(row, findsOneWidget);
+      await tester.tap(
+        find.descendant(of: row, matching: find.text('Restore')),
+      );
+      await tester.pump(Duration.zero);
+      expect(reviewDismissalsFor(dismissals.value, reviewCo), isEmpty);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('on a phone the Filters are a bottom sheet', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      final c = controller();
+      await pump(tester, c, _Recorded(), width: 390, height: 844);
+      await tester.tap(find.byKey(const ValueKey('review_filters')));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsOneWidget);
+      expect(find.text('Last 365 days'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('the new buttons and menus fit a phone at 2x text, right to '
+        'left', (tester) async {
+      seedEveryKind();
+      final c = controller();
+      await pump(
+        tester,
+        c,
+        _Recorded(),
+        width: 390,
+        height: 7000,
+        textScale: 2,
+        direction: TextDirection.rtl,
+      );
+      expect(tester.takeException(), isNull);
+      final tip = card(pairKey('t_tip', 'e_tip'));
+      await tester.tap(
+        find.descendant(of: tip, matching: find.byIcon(Icons.more_vert)),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      expect(find.textContaining('Confirm, use'), findsOneWidget);
+      expect(find.text('Choose another…'), findsOneWidget);
+    });
   });
 }
 

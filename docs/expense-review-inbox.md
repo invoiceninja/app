@@ -237,3 +237,120 @@ does.
 The route sits before `/expenses/:id` (`EntityHandlers.listPageRoutes`, the branch's
 `initialLocation` kept on the list), is a link target (`kEntityListPagePaths`) and survives a
 company switch, since it follows the active company. Its help topic is `expenses.review`.
+
+## Confirm, use bank amount
+
+A tip pair offers "Confirm, use $50.40" when the expense has no tax or taxes by amount, is not
+invoiced, and is in the transaction's currency (`bankAmountOffered`,
+`lib/domain/expenses/review_amounts.dart`). It queues the link, checked first, then in the same
+batch `ExpenseRepository.save(batchId:)` with the expense built as the record **after** the link:
+
+- the amount is the bank's when tax is inclusive, or the bank's less the tax when it is added on
+  top; the tax amounts stay (`expenseAtBankAmount`), and the converted amount follows as the edit
+  form keeps it;
+- the payment date is the transaction's date, and the reference its description when the expense
+  had none (`expenseAfterLink`) — exactly what `linkExpense` sets, so the update neither wipes it
+  nor sends a different payment date (which emails the vendor).
+
+Those predicted fields are named, with their values, in the row's payload under
+`kLinkPredictionPayloadKey` (`__link_prediction`), which the dispatcher strips and
+`_keepingLinkFields` carries into a plain save merged into the row. A refused link discards the
+update. If a plain save had been merged in, the row is the user's and is held dead
+(`kLinkRefusedHeldSaveError`) — but first `SyncRepository._settleRefused` takes out of it each
+predicted field still holding the predicted value (`withoutLinkPrediction`; a date the user typed
+since stays): a Retry then sends the user's edit and leaves the server's payment date and
+reference alone, since an absent key is untouched. The device's copy follows: a dirty row skips
+the guard's apply, so before it refuses the guard puts the server's payment date and reference
+back wherever the local value still is the prediction (`ExpenseRepository.revertLinkPrediction`),
+or the form's next save would send the date the link never set.
+
+A batched save replaces nothing outside its batch (`dedupPendingMutations` is skipped): an edit
+queued before it is the user's and goes first. And neither this nor an Undo after landing is
+offered over an expense with a change of its own waiting to sync, active or failed
+(`OutboxDao.watchEntityIdsWithChanges`, `hasChangesForEntity`; uploads aside): the button is
+hidden, and the Undo says "This expense has changes waiting to sync".
+
+## Undo after the link landed
+
+The toast's Undo (and ⌘Z) first takes back what was not sent. A link that already landed is undone
+by `ReviewInboxLinks.undoLanded`, which:
+
+- refuses over an expense with a change waiting to sync, which a restore built on the server's
+  copy would overwrite;
+- reads the transaction and the expense from the server; it goes on only while the transaction
+  holds exactly this expense (an unlink detaches every expense on it), and otherwise says why —
+  other expenses too, not linked any more, still being sent, or offline;
+- builds the restore from the server's copy (`expenseRestoredAfterUnlink`): the amount back only
+  while it is the bank amount the update wrote, the reference back only while it is the one the
+  link set, and the payment date cleared only when the link set it over none and it is still that
+  date — otherwise the server's own. So the restore sends a payment date that is empty or the
+  server's current one, never another;
+- queues the unlink and then, in the same batch, the restore.
+
+An unlink answers 200 even when it did nothing (no `edit` on the line, a trashed expense), so the
+Undo's unlink names its expense (`kUnlinkExpensePayloadKey`) and its handler,
+`BankLinkGuard.unlink`, reads the transaction back: one that still names the expense refuses the
+row (`kUnlinkRefusedStillLinked`), its restore is discarded, and the refusal's toast says so. A
+guard in the handler rather than a check in the action, because the action is long gone by the
+time the unlink is sent. Choose another's several links and a created expense are not undone
+after landing here; the toast says to use the transaction's Unlink.
+
+## Create expense in place
+
+"Create expense" on a transaction that needs one makes the expense on the device, as the server's
+convert would (`expenseForTransaction`, after `MatchBankTransactions::matchExpense`): the amount,
+currency and date, the vendor and category a rule set, and the company's invoiceable and
+invoice-documents defaults. It queues, in one parked batch, the create, the link naming the `tmp_`
+id, then any receipt (`ReviewInboxLinks.createAndLink`); the sync engine rewrites the id once the
+create lands. The receipts come last: an upload writes no field, so a refused link does not hold
+it and the receipt still lands, and a failed upload never kills the link. The create sends **no** `payment_date` or `transaction_reference`
+(`kReviewCreateLeavesOut`): a create with a vendor and a payment date emails the vendor, and the
+link sets both without one. It works offline. Undo before sending takes back the batch from the
+create, and `takeBackUnsent` removes the `tmp_` expense as `_discardRow` does a discarded ghost:
+the record, every row queued against it outside the batch (an edit or upload made in the Undo
+window, which ⌘Z reaches for 30 s), and what names it elsewhere (`_failTmpDependents`). A photo
+captured for it is released from `shared_intake/` (`releaseCapturedPhotos`). "Scan" asks for a receipt first — the camera on a touch device, a file
+elsewhere (`pickReviewReceipt`) — and uploads it in the same batch.
+
+## Choose another
+
+"Choose another…" on a pair, and "Choose expense…" on a transaction that needs one, open the shared
+picker the Transactions panel's Link expense uses (`pickLinkExpenses`,
+`lib/ui/features/transactions/widgets/link_expenses_picker.dart`): React's multi-select with a
+running total, on each expense's gross amount, over the server's `match_transactions=true` page
+and what the device holds, less what a queued bank change has claimed (`linkableExpenses`). It opens
+at once on the device's rows and takes in the server's when they land (`liveItems`); a second tap
+while one is opening opens nothing. Several
+picks are one batch of links, only the first checked first: once it lands the transaction is
+converted, and a pre-flight would refuse the rest, which are checked after an empty answer only.
+A pair with a runner-up says "1 other possible match", which opens the picker.
+
+## Filters
+
+The Filters button (a dialog on a wide screen, a bottom sheet on a phone, `useSafeArea`) holds the
+bank account (the active ones; the matcher still runs over every account — a receipt that pairs
+with another account's charge is no lone receipt — and the cards are filtered after it; a switch
+of company clears it, and one naming no active account is ignored), the window
+(the last 60 days, or "Show older"'s 365, also a row at the end of the list; the watches and the
+check for more follow it) and "Show dismissed", which lists the dismissals with Restore.
+
+## Keys
+
+The screen binds a fixed map (`docs/keyboard.md` § A record screen's own keys are a fixed map, not
+catalog entries) over one retained focus node behind a `FocusOwnerKeeper`: ↓ / J and ↑ / K move
+the focus between cards, Enter runs the focused card's primary action, X ticks an exact pair, and
+the menu key opens its other actions. They act only while the screen's own node holds the focus
+(handled in its `onKeyEvent`, not a `CallbackShortcuts` above the body): a button Tab reached keeps
+its own Enter. Enter, X and the menu key never act on a held key's repeats. When the focused card
+leaves, the one that takes its place takes the focus. A pointer device shows J K, Enter and X as
+caps under the chips, each key by its printed name; the menu key has no cap (a Mac has none). For a screen reader each
+card is one merged node whose buttons are its custom actions.
+
+## Dismissal pruning
+
+After each run the dismissals are read against the records they name, whatever their state or
+date: one whose transaction or expense is deleted, or a "Not a pair" whose expense is now linked or
+whose transaction now holds an expense, is dropped (`reviewDismissalsToPrune`). Each id is read
+against its own table — a key's first id is a transaction's, its second an expense's — since one
+Hashids salt gives expense #7 and transaction #7 the same id. One naming a record
+the device does not hold stays: that proves nothing.

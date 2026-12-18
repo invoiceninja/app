@@ -59,6 +59,8 @@ class ReviewCardView extends StatelessWidget {
     this.secondary = const [],
     this.selected,
     this.onSelected,
+    this.focused = false,
+    this.otherMatches,
   });
 
   final ReviewCard card;
@@ -71,6 +73,13 @@ class ReviewCardView extends StatelessWidget {
   final bool? selected;
   final ValueChanged<bool>? onSelected;
 
+  /// The card the screen's keys act on: drawn with an accent ring.
+  final bool focused;
+
+  /// "1 other possible match" on a pair with a runner-up, which opens Choose
+  /// another; null draws none.
+  final ReviewCardAction? otherMatches;
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
@@ -81,7 +90,9 @@ class ReviewCardView extends StatelessWidget {
         return DecoratedBox(
           decoration: BoxDecoration(
             color: tokens.surface,
-            border: Border.all(color: tokens.border),
+            border: focused
+                ? Border.all(color: tokens.accent, width: 2)
+                : Border.all(color: tokens.border),
             borderRadius: BorderRadius.circular(InRadii.r3),
           ),
           child: Padding(
@@ -102,6 +113,19 @@ class ReviewCardView extends StatelessWidget {
                   SizedBox(height: InSpacing.md(context)),
                   reason,
                 ],
+                if (otherMatches case final others?)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: ValueKey('review_other_matches_${card.key}'),
+                      onPressed: others.onPressed,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                      ),
+                      child: Text(others.label),
+                    ),
+                  ),
                 SizedBox(height: InSpacing.md(context)),
                 _actions(context, compact),
               ],

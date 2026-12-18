@@ -61,4 +61,72 @@ void main() {
       '{"co":["receipt:t"]}',
     );
   });
+
+  test('a dismissal is pruned once its records are deleted or, for a pair, '
+      'linked; one naming a record the device does not hold stays', () {
+    final stored = [
+      pairKey('t1', 'e1'),
+      pairKey('t2', 'e2'),
+      pairKey('t3', 'tmp_e3'),
+      needsReceiptKey('t4'),
+      needsReceiptKey('t5'),
+      pairKey('t6', 'e6'),
+    ];
+    expect(
+      reviewDismissalsToPrune(
+        stored,
+        remap: const {'tmp_e3': 'e3'},
+        deleted: (transactions: const {'t4'}, expenses: const {'e2'}),
+        linked: (transactions: const {'t5'}, expenses: const {'e1', 'e3'}),
+      ),
+      {
+        pairKey('t1', 'e1'),
+        pairKey('t2', 'e2'),
+        pairKey('t3', 'tmp_e3'),
+        needsReceiptKey('t4'),
+      },
+      reason: 'a converted transaction is what "needs a receipt" is about',
+    );
+    expect(
+      forgetReviewDismissals(
+        recordReviewDismissal(
+          recordReviewDismissal('', 'co', 'a:1'),
+          'co',
+          'b:2',
+        ),
+        'co',
+        {'a:1'},
+      ),
+      '{"co":["b:2"]}',
+    );
+  });
+
+  test('an id is read against its own table: a transaction and an expense '
+      'may share one', () {
+    // Expense #7 and transaction #7 have the same hashed id.
+    final stored = [
+      pairKey('h7', 'e1'),
+      needsReceiptKey('h7'),
+      pairKey('t2', 'h7'),
+    ];
+    expect(
+      reviewDismissalsToPrune(
+        stored,
+        remap: const {},
+        deleted: (transactions: const {}, expenses: const {'h7'}),
+        linked: (transactions: const {}, expenses: const {}),
+      ),
+      {pairKey('t2', 'h7')},
+      reason: 'only the key naming h7 as its expense',
+    );
+    expect(
+      reviewDismissalsToPrune(
+        stored,
+        remap: const {},
+        deleted: (transactions: const {}, expenses: const {}),
+        linked: (transactions: const {}, expenses: const {'h7'}),
+      ),
+      {pairKey('t2', 'h7')},
+    );
+  });
 }

@@ -90,6 +90,7 @@ class BaseEntitySyncDispatcher<TItem, TInner>
     // it unconditionally is safe for every dispatch path.
     final rawSaveQuery = payload.remove(kSaveQueryPayloadKey);
     payload.remove(kMergedSavePayloadKey);
+    payload.remove(kLinkPredictionPayloadKey);
     final Map<String, String>? saveQuery = rawSaveQuery is Map
         ? rawSaveQuery.map((k, v) => MapEntry(k.toString(), v.toString()))
         : null;

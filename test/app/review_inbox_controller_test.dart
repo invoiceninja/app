@@ -7,6 +7,7 @@ import 'package:admin/app/review_inbox_controller.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/domain/expenses/review_dismissals.dart';
+import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/domain/expenses/review_inbox.dart';
 
 import '_review_inbox_fixtures.dart';
@@ -205,6 +206,104 @@ void main() {
     session.value = reviewSession(companyId: 'co2');
     await c.undismiss(key, companyId: reviewCo);
     expect(reviewDismissalsFor(dismissals.value, reviewCo), isEmpty);
+  });
+
+  testWidgets('a dismissal whose expense is now linked is pruned', (
+    tester,
+  ) async {
+    dismissals.value = recordReviewDismissal(
+      recordReviewDismissal('', reviewCo, pairKey('t1', 'e9')),
+      reviewCo,
+      pairKey('t1', 'e1'),
+    );
+    source.extraExpenses.add(
+      Expense.fromApi(expenseApi('e9', transactionId: 't_other')),
+    );
+    final c = build(debounce: Duration.zero);
+    listen(c);
+    seedPair();
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(reviewDismissalsFor(dismissals.value, reviewCo), [
+      pairKey('t1', 'e1'),
+    ]);
+    expect(c.dismissed.map((d) => d.key), [pairKey('t1', 'e1')]);
+    expect(c.dismissed.single.expense?.id, 'e1');
+  });
+
+  testWidgets('the account filter shows that account\'s transactions '
+      'only', (tester) async {
+    source.accounts.set(const [
+      (id: 'acct', name: 'Chase'),
+      (id: 'amex', name: 'Amex'),
+    ]);
+    source.transactions.set([
+      line('t1'),
+      line('t2', amount: '20.00', account: 'amex'),
+    ]);
+    source.expenses.set([expense('e1'), expense('e2', amount: '20.00')]);
+    final c = build(debounce: Duration.zero);
+    listen(c);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(c.counts[ReviewCardKind.pair], 2);
+    c.setAccountFilter('amex');
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(c.cards.map((x) => x.key), [pairKey('t2', 'e2')]);
+  });
+
+  testWidgets('the account filter goes with a company switch, and one '
+      'naming no active account is ignored', (tester) async {
+    source.transactions.set([line('t1')]);
+    source.expenses.set([expense('e1')]);
+    final c = build(debounce: Duration.zero);
+    listen(c);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    c.setAccountFilter('gone');
+    expect(c.cards, hasLength(1), reason: 'no such account: ignored');
+    c.setAccountFilter('acct');
+    session.value = reviewSession(companyId: 'co2');
+    expect(c.accountFilter, isNull);
+  });
+
+  testWidgets('a receipt that pairs with another account\'s charge is not '
+      'shown as lone under the account filter', (tester) async {
+    source.accounts.set(const [
+      (id: 'acct', name: 'Chase'),
+      (id: 'amex', name: 'Amex'),
+    ]);
+    source.transactions.set([line('t2', amount: '20.00', account: 'amex')]);
+    // No vendor: alone, it would need details.
+    source.expenses.set([expense('e2', amount: '20.00', vendorId: '')]);
+    final c = build(debounce: Duration.zero);
+    listen(c);
+    c.setAccountFilter('acct');
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(c.cards, isEmpty);
+  });
+
+  testWidgets('Show older widens the window to 365 days, the watches and '
+      'the check for more with it', (tester) async {
+    final c = build(debounce: Duration.zero);
+    listen(c);
+    await tester.pump(Duration.zero);
+    await c.ensureCoverage();
+    final before = source.transactionsWatched;
+    c.setWide(true);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(c.windowDays, kReviewWideWindowDays);
+    expect(source.transactionsWatched, before + 1);
+    expect(source.transactionFetches.last.$1, reviewToday.addDays(-365));
+    // A transaction 200 days old is in the wider window.
+    source.transactions.set([line('t1', date: '2026-06-01')]);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(c.cards.single.kind, ReviewCardKind.transactionNeedsExpense);
   });
 
   group('gates', () {

@@ -91,6 +91,18 @@ class BankTransactionRepository
         .map((rows) => rows.map(_fromRow).toList(growable: false));
   }
 
+  /// [ids] as the device holds them, whatever their state or date.
+  Future<List<BankTransaction>> byIds({
+    required String companyId,
+    required Set<String> ids,
+  }) async => [
+    for (final row in await db.bankTransactionDao.getByIds(
+      companyId: companyId,
+      ids: ids,
+    ))
+      _fromRow(row),
+  ];
+
   Stream<int> watchCount({required String companyId}) =>
       db.bankTransactionDao.watchActiveCount(companyId: companyId);
 
@@ -393,19 +405,30 @@ class BankTransactionRepository
 
   /// Bulk: detach matched/converted rows from their linked entities.
   /// Same single-vs-bulk id treatment as [convertMatched].
+  ///
+  /// [expenseId] (one transaction only) names the expense the unlink is meant
+  /// to free, under [kUnlinkExpensePayloadKey]: its handler reads the
+  /// transaction back and refuses the row when it still names that expense —
+  /// the server answers an unlink that did nothing with a 200 — so what the
+  /// batch queued after it (the review inbox's restore) is discarded.
   Future<void> unlinkTransactions({
     required String companyId,
     required List<String> transactionIds,
     String? batchId,
+    String? expenseId,
   }) async {
     if (transactionIds.isEmpty) return;
+    assert(expenseId == null || transactionIds.length == 1);
     await enqueueMutation(
       companyId: companyId,
       entityId: transactionIds.length == 1
           ? transactionIds.first
           : kBulkTransactionEntityId,
       kind: MutationKind.unlinkTransaction,
-      payload: {'ids': transactionIds},
+      payload: {
+        'ids': transactionIds,
+        if (expenseId != null) kUnlinkExpensePayloadKey: expenseId,
+      },
       batchId: batchId,
     );
   }

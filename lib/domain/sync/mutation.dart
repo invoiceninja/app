@@ -52,6 +52,43 @@ bool carriesMergedSave(String rawPayload) {
   }
 }
 
+/// Reserved payload key on a batched expense `update` built as the record
+/// after its link (the review inbox's "Confirm, use bank amount",
+/// docs/expense-review-inbox.md § Confirm, use bank amount): the fields it
+/// predicted the link would set, by wire name, with their values. Stripped
+/// by the dispatcher, never sent. A refused link that holds a merged save
+/// dead takes these fields out of it first ([withoutLinkPrediction]).
+const String kLinkPredictionPayloadKey = '__link_prediction';
+
+/// Reserved payload key on an `unlink_transaction` row queued by the review
+/// inbox's Undo: the expense the unlink is meant to free. Its handler reads
+/// the transaction back and refuses the row when it still names it, since
+/// the server answers an unlink that did nothing with a 200. Never sent.
+const String kUnlinkExpensePayloadKey = '__unlink_expense';
+
+/// [rawPayload] without the fields its [kLinkPredictionPayloadKey] names
+/// that still hold the predicted value, nor the key itself: what a held
+/// merged save may send, its predicted link fields left to the server (an
+/// absent key leaves the stored value). As it is when it names none.
+String withoutLinkPrediction(String rawPayload) {
+  final Object? decoded;
+  try {
+    decoded = jsonDecode(rawPayload);
+  } catch (_) {
+    return rawPayload;
+  }
+  if (decoded is! Map) return rawPayload;
+  final predicted = decoded[kLinkPredictionPayloadKey];
+  if (predicted is! Map) return rawPayload;
+  final out = Map<String, dynamic>.from(decoded)
+    ..remove(kLinkPredictionPayloadKey);
+  for (final MapEntry(:key, :value) in predicted.entries) {
+    // A value the user typed since stays: it is theirs, not the prediction.
+    if ('${out['$key'] ?? ''}' == '${value ?? ''}') out.remove('$key');
+  }
+  return jsonEncode(out);
+}
+
 /// The kind of mutation queued in the outbox.
 ///
 /// Stored as a plain TEXT column so M2+ can add new server-side actions

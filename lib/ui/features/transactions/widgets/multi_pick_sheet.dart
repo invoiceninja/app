@@ -1,4 +1,5 @@
 import 'package:decimal/decimal.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -31,6 +32,7 @@ Future<List<String>?> showMultiPickSheet<T>({
   Formatter? formatter,
   List<String> initialSelected = const <String>[],
   bool addSelectAllButton = false,
+  ValueListenable<List<T>>? liveItems,
 }) {
   return showModalBottomSheet<List<String>>(
     context: context,
@@ -47,6 +49,7 @@ Future<List<String>?> showMultiPickSheet<T>({
       formatter: formatter,
       initialSelected: initialSelected.toSet(),
       addSelectAllButton: addSelectAllButton,
+      liveItems: liveItems,
     ),
   );
 }
@@ -63,6 +66,7 @@ class _MultiPickSheet<T> extends StatefulWidget {
     this.currencyOf,
     this.formatter,
     this.addSelectAllButton = false,
+    this.liveItems,
   });
 
   final String title;
@@ -75,6 +79,10 @@ class _MultiPickSheet<T> extends StatefulWidget {
   final Formatter? formatter;
   final Set<String> initialSelected;
   final bool addSelectAllButton;
+
+  /// Rows that may still grow while the sheet is open (the server's answer
+  /// arriving after the device's); [items] is ignored when set.
+  final ValueListenable<List<T>>? liveItems;
 
   @override
   State<_MultiPickSheet<T>> createState() => _MultiPickSheetState<T>();
@@ -90,18 +98,26 @@ class _MultiPickSheetState<T> extends State<_MultiPickSheet<T>> {
     super.initState();
     _selected = Set<String>.from(widget.initialSelected);
     _searchController = TextEditingController();
+    widget.liveItems?.addListener(_onItems);
+  }
+
+  void _onItems() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    widget.liveItems?.removeListener(_onItems);
     _searchController.dispose();
     super.dispose();
   }
 
+  List<T> get _items => widget.liveItems?.value ?? widget.items;
+
   Iterable<T> get _visibleItems {
     final words = foldedSearchWords(_query);
-    if (words.isEmpty) return widget.items;
-    return widget.items.where(
+    if (words.isEmpty) return _items;
+    return _items.where(
       (item) => fieldsMatchEveryWord(words, [
         widget.displayString(item),
         widget.subtitleOf?.call(item),
@@ -112,7 +128,7 @@ class _MultiPickSheetState<T> extends State<_MultiPickSheet<T>> {
   Decimal get _selectedTotal {
     if (widget.amountOf == null) return Decimal.zero;
     var total = Decimal.zero;
-    for (final item in widget.items) {
+    for (final item in _items) {
       if (_selected.contains(widget.idOf(item))) {
         total += widget.amountOf!(item);
       }
@@ -122,7 +138,7 @@ class _MultiPickSheetState<T> extends State<_MultiPickSheet<T>> {
 
   String? get _selectedCurrency {
     if (widget.currencyOf == null) return null;
-    for (final item in widget.items) {
+    for (final item in _items) {
       if (_selected.contains(widget.idOf(item))) {
         return widget.currencyOf!(item);
       }

@@ -7,12 +7,21 @@ import 'package:admin/app/review_inbox_controller.dart';
 import 'package:admin/app/review_inbox_links.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
+import 'package:admin/domain/expenses/review_amounts.dart';
 import 'package:admin/domain/expenses/review_inbox.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/standard_entity_actions.dart';
+import 'package:admin/ui/core/widgets/document_capture.dart'
+    show releaseCapturedPhotos;
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart' show NotifyVariant;
+import 'package:admin/ui/features/expenses/review/review_receipt_pick.dart';
+import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart'
+    show emptyExpense;
+import 'package:admin/ui/features/transactions/widgets/link_expenses_picker.dart';
 
 /// What a review card's buttons do (docs/expense-review-inbox.md § The inbox
 /// screen and its controller). An interface so the screen's tests can watch
@@ -34,9 +43,22 @@ abstract interface class ReviewInboxActions {
   /// is attached.
   void addReceipt(BuildContext context, ReviewCard card);
 
-  /// A transaction that needs an expense: its record, whose match panel
-  /// converts it.
-  void createExpense(BuildContext context, ReviewCard card);
+  /// A transaction that needs an expense: a new expense made on the device
+  /// and linked to it, with Undo. [scan] first asks for a receipt (the
+  /// camera on a phone, a file elsewhere), attached to the create.
+  Future<void> createExpense(
+    BuildContext context,
+    ReviewCard card, {
+    bool scan = false,
+  });
+
+  /// A tip pair: the link, and the expense's amount set to the bank's
+  /// (`bankAmountOffered`), with Undo.
+  Future<void> confirmUsingBankAmount(BuildContext context, ReviewCard card);
+
+  /// "Choose another…" on a pair, "Choose expense…" on a transaction that
+  /// needs one: the shared picker, then one link per expense, with Undo.
+  Future<void> chooseAnother(BuildContext context, ReviewCard card);
 
   /// "Not a business expense": the transaction archived, with Undo.
   Future<void> notBusiness(BuildContext context, ReviewCard card);
@@ -52,6 +74,18 @@ abstract interface class ReviewInboxActions {
 /// An Undo toast's time when there is no toast host to ask (a test).
 const Duration _kUndoToastFallback = Duration(seconds: 8);
 
+/// One queued change and what its Undo needs: the row to take back, the
+/// link to undo once it landed (none when a landed one is not undone here),
+/// the expense to put back on the device when an amount change is taken
+/// back unsent, and the receipts captured for it, removed from the app's
+/// folder when it is taken back.
+typedef _Queued = ({
+  int rowId,
+  ReviewLinkRecord? record,
+  Expense? before,
+  List<UploadSource> uploads,
+});
+
 /// The app's [ReviewInboxActions], over [Services].
 class ServicesReviewInboxActions implements ReviewInboxActions {
   ServicesReviewInboxActions(this.services, this.controller);
@@ -60,6 +94,7 @@ class ServicesReviewInboxActions implements ReviewInboxActions {
   final ReviewInboxController controller;
   late final ReviewInboxLinks _links = ReviewInboxLinks(
     transactions: services.bankTransactions,
+    expenses: services.expenses,
     sync: services.sync,
   );
 
@@ -67,62 +102,244 @@ class ServicesReviewInboxActions implements ReviewInboxActions {
 
   @override
   Future<void> confirm(BuildContext context, ReviewCard card) =>
-      _confirm(context, [card]);
+      confirmAll(context, [card]);
 
   @override
-  Future<void> confirmAll(BuildContext context, List<ReviewCard> cards) =>
-      _confirm(context, cards);
+  Future<void> confirmAll(BuildContext context, List<ReviewCard> cards) {
+    if (cards.isEmpty) return Future.value();
+    final tr = _translator(context);
+    return _queueWithUndo(
+      context,
+      _companyId,
+      cards.length == 1
+          ? tr('review_pair_confirmed')
+          : tr('review_pairs_confirmed', {'count': '${cards.length}'}),
+      (companyId, notBefore) async => [
+        for (final card in cards)
+          (
+            rowId: await _links.confirm(
+              companyId: companyId,
+              card: card,
+              notBefore: notBefore,
+            ),
+            record: _recordOf(card),
+            before: null,
+            uploads: const <UploadSource>[],
+          ),
+      ],
+    );
+  }
 
-  /// Queues [cards]' links, each parked for as long as the toast's Undo
-  /// shows (`ReviewInboxLinks.undoWindow`), then shows that toast.
-  Future<void> _confirm(BuildContext context, List<ReviewCard> cards) async {
-    if (cards.isEmpty) return;
+  @override
+  Future<void> confirmUsingBankAmount(
+    BuildContext context,
+    ReviewCard card,
+  ) async {
+    final tr = _translator(context);
+    final toasts = Notify.capture(context);
+    final companyId = _companyId;
+    final e = card.expense;
+    // A change of the expense's own waiting to sync would be overwritten by
+    // the amount change, or lost with it on an Undo.
+    if (e == null || await _links.hasChanges(companyId, e.id)) {
+      toasts?.info(tr('review_pending_changes'));
+      return;
+    }
+    if (!context.mounted) return;
+    return _queueWithUndo(
+      context,
+      companyId,
+      tr('review_pair_confirmed'),
+      (companyId, notBefore) async => [
+        (
+          rowId: await _links.confirmUsingBankAmount(
+            companyId: companyId,
+            card: card,
+            notBefore: notBefore,
+          ),
+          record: _recordOf(card, bankAmount: true),
+          before: card.expense,
+          uploads: const <UploadSource>[],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> chooseAnother(BuildContext context, ReviewCard card) async {
+    final t = card.transaction;
+    if (t == null) return;
+    final companyId = _companyId;
+    final picked = await pickLinkExpenses(
+      context,
+      companyId: companyId,
+      formatter: services.formatterIfReady(companyId),
+    );
+    if (picked == null || picked.isEmpty || !context.mounted) return;
+    final tr = _translator(context);
+    await _queueWithUndo(
+      context,
+      companyId,
+      picked.length == 1
+          ? tr('linked_expense')
+          : tr('review_expenses_linked', {'count': '${picked.length}'}),
+      (companyId, notBefore) async => [
+        (
+          rowId: await _links.linkExpenses(
+            companyId: companyId,
+            transactionId: t.id,
+            expenseIds: picked,
+            notBefore: notBefore,
+          ),
+          // Several expenses on one transaction: Undo after landing would
+          // unlink them all, which only the transaction's Unlink does.
+          record: null,
+          before: null,
+          uploads: const <UploadSource>[],
+        ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> createExpense(
+    BuildContext context,
+    ReviewCard card, {
+    bool scan = false,
+  }) async {
+    final t = card.transaction;
+    if (t == null) return;
+    final companyId = _companyId;
+    var uploads = const <UploadSource>[];
+    if (scan) {
+      uploads = await pickReviewReceipt(context);
+      if (uploads.isEmpty || !context.mounted) return;
+    }
+    final company = await services.company.watchCompany(companyId).first;
+    if (!context.mounted) return;
+    final draft = expenseForTransaction(
+      t,
+      blank: emptyExpense(),
+      shouldBeInvoiced: company?.markExpensesInvoiceable ?? false,
+      invoiceDocuments: company?.invoiceExpenseDocuments ?? false,
+    );
+    final tr = _translator(context);
+    await _queueWithUndo(
+      context,
+      companyId,
+      tr('review_expense_created'),
+      (companyId, notBefore) async => [
+        (
+          rowId: (await _links.createAndLink(
+            companyId: companyId,
+            transactionId: t.id,
+            draft: draft,
+            uploads: uploads,
+            notBefore: notBefore,
+          )).rowId,
+          record: null,
+          before: null,
+          uploads: uploads,
+        ),
+      ],
+    );
+  }
+
+  /// What Undo needs to put back a link of [card] that landed.
+  static ReviewLinkRecord? _recordOf(
+    ReviewCard card, {
+    bool bankAmount = false,
+  }) {
+    final t = card.transaction;
+    final e = card.expense;
+    if (t == null || e == null) return null;
+    return ReviewLinkRecord(
+      transactionId: t.id,
+      expenseId: e.id,
+      transactionDate: t.date,
+      before: e,
+      referenceSet: e.transactionReference.isEmpty ? t.description : null,
+      bankAmount: bankAmount ? expenseAtBankAmount(e, t.amount).amount : null,
+    );
+  }
+
+  /// Queues what [queue] makes, each row parked for as long as the toast's
+  /// Undo shows (`ReviewInboxLinks.undoWindow`), then shows that toast.
+  Future<void> _queueWithUndo(
+    BuildContext context,
+    String companyId,
+    String message,
+    Future<List<_Queued>> Function(String companyId, Duration notBefore) queue,
+  ) async {
     final toasts = Notify.capture(context);
     final tr = _translator(context);
-    final companyId = _companyId;
-    final message = cards.length == 1
-        ? tr('review_pair_confirmed')
-        : tr('review_pairs_confirmed', {'count': '${cards.length}'});
-    late final List<int> rows;
+    late final List<_Queued> queued;
     final undo = NotifyAction(
       tr('undo'),
-      () => unawaited(
-        _undo(
-          companyId,
-          rows,
-          tr,
-          toasts,
-          tooLate: cards.length == 1
-              ? 'review_undo_too_late'
-              : 'review_undo_some_too_late',
-        ),
-      ),
+      () => unawaited(_undo(companyId, queued, tr, toasts)),
       undo: true,
     );
     final shownFor =
         toasts?.durationOf(NotifyVariant.success, message, action: undo) ??
         _kUndoToastFallback;
     try {
-      rows = await _links.confirmAll(
-        companyId: companyId,
-        cards: cards,
-        notBefore: ReviewInboxLinks.undoWindow(shownFor),
-      );
+      queued = await queue(companyId, ReviewInboxLinks.undoWindow(shownFor));
       toasts?.success(message, action: undo);
     } catch (e) {
       toasts?.error(tr('could_not_save'), detail: formatNotifyError(e));
     }
   }
 
+  /// Takes back what was not sent; undoes a link that landed
+  /// ([ReviewInboxLinks.undoLanded]); and says what could not be.
   Future<void> _undo(
     String companyId,
-    List<int> rows,
+    List<_Queued> queued,
     String Function(String, [Map<String, String>?]) tr,
-    ToastController? toasts, {
-    required String tooLate,
-  }) async {
-    final taken = await _links.takeBack(companyId: companyId, rowIds: rows);
-    if (taken < rows.length) toasts?.info(tr(tooLate));
+    ToastController? toasts,
+  ) async {
+    final outcomes = <UndoLandedOutcome>[];
+    for (final q in queued) {
+      if (await _links.takeBack(companyId: companyId, rowIds: [q.rowId]) == 1) {
+        final before = q.before;
+        if (before != null) {
+          await services.expenses.putBackLocal(
+            companyId: companyId,
+            expense: before,
+          );
+        }
+        // A photo captured for it is personal data, and nothing names it
+        // now (`releaseCapturedPhotos` keeps any an upload still names).
+        if (q.uploads.isNotEmpty) {
+          await releaseCapturedPhotos(services.sharedIntakeFiles, q.uploads);
+        }
+        continue;
+      }
+      if (await _links.stillQueued(q.rowId)) {
+        outcomes.add(UndoLandedOutcome.stillSending);
+        continue;
+      }
+      final record = q.record;
+      outcomes.add(
+        record == null
+            ? UndoLandedOutcome.notHere
+            : await _links.undoLanded(companyId: companyId, record: record),
+      );
+    }
+    final unlinking = outcomes.where((o) => o == UndoLandedOutcome.queued);
+    if (unlinking.isNotEmpty) toasts?.success(tr('review_undo_unlinking'));
+    for (final o in outcomes.toSet()) {
+      final key = switch (o) {
+        UndoLandedOutcome.queued => null,
+        UndoLandedOutcome.shared => 'review_undo_shared',
+        UndoLandedOutcome.notLinked => 'review_undo_not_linked',
+        UndoLandedOutcome.stillSending => 'review_undo_still_sending',
+        UndoLandedOutcome.offline => 'review_undo_offline',
+        UndoLandedOutcome.notHere => 'review_undo_sent',
+        UndoLandedOutcome.pendingChanges => 'review_pending_changes',
+      };
+      if (key != null) toasts?.info(tr(key));
+    }
   }
 
   @override
@@ -155,12 +372,6 @@ class ServicesReviewInboxActions implements ReviewInboxActions {
   void addReceipt(BuildContext context, ReviewCard card) {
     final e = card.expense;
     if (e != null) goEntityFullDetail(context, '/expenses', e.id);
-  }
-
-  @override
-  void createExpense(BuildContext context, ReviewCard card) {
-    final t = card.transaction;
-    if (t != null) goEntityFullDetail(context, '/transactions', t.id);
   }
 
   @override

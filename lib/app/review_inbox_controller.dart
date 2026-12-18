@@ -57,6 +57,10 @@ abstract interface class ReviewInboxSource {
   /// Expenses with a receipt upload still queued.
   Stream<Set<String>> watchUploadingExpenseIds(String companyId);
 
+  /// Expenses with a change of their own waiting to sync
+  /// (`OutboxDao.watchEntityIdsWithChanges`).
+  Stream<Set<String>> watchExpensesWithChanges(String companyId);
+
   /// The company's active vendors.
   Stream<List<({String id, String name})>> watchVendors(String companyId);
 
@@ -83,6 +87,14 @@ abstract interface class ReviewInboxSource {
 
   /// The store's generation (`AppDatabase.dataGeneration`): bumped by a wipe.
   int get dataGeneration;
+
+  /// [ids] as the device holds them, whatever their state or date: what a
+  /// dismissal names, for pruning and for the Filters sheet's list.
+  Future<List<BankTransaction>> transactionsByIds(
+    String companyId,
+    Set<String> ids,
+  );
+  Future<List<Expense>> expensesByIds(String companyId, Set<String> ids);
 
   /// The coverage fetches: what the server holds in the window, paged into
   /// Drift.
@@ -160,8 +172,9 @@ class ReviewInboxController extends ChangeNotifier {
     ValueListenable<String>? duplicatesKept,
     Date Function()? today,
     this.debounce = const Duration(milliseconds: 300),
-    this.windowDays = kReviewWindowDays,
-  }) : _session = session,
+    int windowDays = kReviewWindowDays,
+  }) : _windowDays = windowDays,
+       _session = session,
        _source = source,
        _dismissals = dismissals,
        _saveDismissals = saveDismissals,
@@ -183,8 +196,19 @@ class ReviewInboxController extends ChangeNotifier {
   /// How long the inputs must stay put before the matcher runs.
   final Duration debounce;
 
-  /// The window, in days back from today.
-  final int windowDays;
+  /// The window, in days back from today: [kReviewWindowDays], or
+  /// [kReviewWideWindowDays] after "Show older".
+  int get windowDays => _windowDays;
+  int _windowDays;
+
+  /// The Filters sheet's bank account, or null for all.
+  String? get accountFilter => _accountFilter;
+  String? _accountFilter;
+
+  /// What "Show dismissed" lists: each dismissal with the records it names,
+  /// as the device holds them.
+  List<ReviewDismissal> get dismissed => _dismissedList;
+  List<ReviewDismissal> _dismissedList = const [];
 
   String _userId = '';
   String _companyId = '';
@@ -210,6 +234,12 @@ class ReviewInboxController extends ChangeNotifier {
   bool _hasCategories = false;
 
   List<ReviewCard> _cards = const [];
+
+  /// Every card the matcher gave, before the account filter.
+  List<ReviewCard> _allCards = const [];
+
+  /// Expenses with a change of their own waiting to sync.
+  Set<String> _expensesWithChanges = const {};
   bool _ran = false;
   bool _runFailed = false;
   Map<String, Currency> _currencies = const {};
@@ -286,7 +316,8 @@ class ReviewInboxController extends ChangeNotifier {
 
   /// Per user, company and store generation: a wipe or reset in the same
   /// session leaves nothing the fetches vouched for.
-  String get _coverageKey => '$_userId|$_companyId|${_source.dataGeneration}';
+  String get _coverageKey =>
+      '$_userId|$_companyId|${_source.dataGeneration}|$_windowDays';
 
   // ── Listeners ────────────────────────────────────────────────────────
 
@@ -326,10 +357,17 @@ class ReviewInboxController extends ChangeNotifier {
     }
     // Another person: what this session fetched vouches for nothing.
     if (userId != _userId) _coverage.clear();
+    final companyChanged = companyId != _companyId || userId != _userId;
     _userId = userId;
     _companyId = companyId;
     _gates = gates;
     _cards = const [];
+    _allCards = const [];
+    // Another company's account and dismissals mean nothing here.
+    if (companyChanged) {
+      _accountFilter = null;
+      _dismissedList = const [];
+    }
     _ran = false;
     _runFailed = false;
     if (_active) _unsubscribe();
@@ -342,13 +380,14 @@ class ReviewInboxController extends ChangeNotifier {
 
   void _subscribe() {
     final companyId = _companyId;
-    final from = _today().addDays(-windowDays);
+    final from = _today().addDays(-_windowDays);
     // An expense counts while the bank may still post its payment.
     final expensesFrom = from.addDays(-kPairDaysAfter);
     _waiting.addAll(const [
       'transactions',
       'expenses',
       'claims',
+      'changes',
       'uploads',
       'vendors',
       'accounts',
@@ -391,6 +430,11 @@ class ReviewInboxController extends ChangeNotifier {
       'claims',
       _source.watchClaims(companyId),
       (claims) => _claims = claims,
+    );
+    watch(
+      'changes',
+      _source.watchExpensesWithChanges(companyId),
+      (ids) => _expensesWithChanges = ids,
     );
     watch(
       'uploads',
@@ -485,6 +529,7 @@ class ReviewInboxController extends ChangeNotifier {
         keptBothJson: _duplicatesKept?.value ?? '',
       );
       final dismissed = await _dismissedFor(companyId);
+      final named = await _dismissedNamed(companyId);
       if (_disposed || run != _run || companyId != _companyId) return;
       final cards = reviewCards(
         ReviewInputs(
@@ -500,16 +545,23 @@ class ReviewInboxController extends ChangeNotifier {
           withUploads: _uploading,
           activeBankAccountIds: {for (final a in _accounts) a.id},
           hasCategories: _hasCategories,
-          windowDays: windowDays,
+          windowDays: _windowDays,
           bankCards: _gates.bankCards,
         ),
       );
       _currencies = context.currencies;
       _companyCurrencyId = context.currencyId;
-      _cards = List.unmodifiable(cards);
+      _allCards = List.unmodifiable(cards);
+      _cards = _filtered(_allCards);
+      _dismissedList = List.unmodifiable(named.list);
       _ran = true;
       _runFailed = false;
       notifyListeners();
+      if (named.prune.isNotEmpty) {
+        await _saveDismissals(
+          forgetReviewDismissals(_dismissals.value, companyId, named.prune),
+        );
+      }
     } catch (e, st) {
       // Inputs read again at the next emission; the cards stand meanwhile,
       // and the screen offers Retry rather than checking for ever.
@@ -528,6 +580,116 @@ class ReviewInboxController extends ChangeNotifier {
         ? const <String, String>{}
         : await _source.resolveTempIds(temps);
     return reviewDismissalsRemapped(json, companyId, remap);
+  }
+
+  /// The stored dismissals with the records they name, and those to prune
+  /// ([reviewDismissalsToPrune]).
+  Future<({List<ReviewDismissal> list, Set<String> prune})> _dismissedNamed(
+    String companyId,
+  ) async {
+    final json = _dismissals.value;
+    final stored = reviewDismissalsFor(json, companyId);
+    if (stored.isEmpty) {
+      return (list: const <ReviewDismissal>[], prune: const <String>{});
+    }
+    final temps = reviewDismissalTempIds(json, companyId);
+    final remap = temps.isEmpty
+        ? const <String, String>{}
+        : await _source.resolveTempIds(temps);
+    final txIds = <String>{};
+    final eIds = <String>{};
+    for (final key in stored) {
+      final ids = idsOfCardKey(remapCardKey(key, remap));
+      if (ids.isEmpty) continue;
+      txIds.add(ids.first);
+      if (ids.length > 1) eIds.add(ids[1]);
+    }
+    final lines = {
+      for (final t in await _source.transactionsByIds(companyId, txIds))
+        t.id: t,
+    };
+    final expenses = {
+      for (final e in await _source.expensesByIds(companyId, eIds)) e.id: e,
+    };
+    final prune = reviewDismissalsToPrune(
+      stored,
+      remap: remap,
+      deleted: (
+        transactions: {
+          for (final t in lines.values)
+            if (t.isDeleted) t.id,
+        },
+        expenses: {
+          for (final e in expenses.values)
+            if (e.isDeleted) e.id,
+        },
+      ),
+      linked: (
+        transactions: {
+          for (final t in lines.values)
+            if (t.linkedExpenseIds.isNotEmpty) t.id,
+        },
+        expenses: {
+          for (final e in expenses.values)
+            if (e.transactionId.isNotEmpty) e.id,
+        },
+      ),
+    );
+    final list = <ReviewDismissal>[];
+    for (final key in stored.reversed) {
+      if (prune.contains(key)) continue;
+      final ids = idsOfCardKey(remapCardKey(key, remap));
+      list.add(
+        ReviewDismissal(
+          key: key,
+          transaction: ids.isEmpty ? null : lines[ids.first],
+          expense: ids.length > 1 ? expenses[ids[1]] : null,
+        ),
+      );
+    }
+    return (list: list, prune: prune);
+  }
+
+  // ── Filters ──────────────────────────────────────────────────────────
+
+  /// Shows only [accountId]'s transactions (null for every account). The
+  /// matcher still runs over every account — a receipt that pairs with
+  /// another account's charge is not a lone receipt — and the cards are
+  /// filtered after it. A filter naming no active account is ignored.
+  void setAccountFilter(String? accountId) {
+    if (accountId == _accountFilter) return;
+    _accountFilter = accountId;
+    _cards = _filtered(_allCards);
+    notifyListeners();
+  }
+
+  List<ReviewCard> _filtered(List<ReviewCard> cards) {
+    final account = _accountFilter;
+    if (account == null || !_accounts.any((a) => a.id == account)) {
+      return cards;
+    }
+    return List.unmodifiable([
+      for (final c in cards)
+        if (c.transaction == null || c.transaction!.bankAccountId == account) c,
+    ]);
+  }
+
+  /// Whether [expenseId] has a change of its own waiting to sync: the inbox
+  /// offers no amount change over it.
+  bool hasChanges(String expenseId) => _expensesWithChanges.contains(expenseId);
+
+  /// "Show older": the window widens to [kReviewWideWindowDays] (or back),
+  /// the watches follow, and the server is asked for the wider window.
+  void setWide(bool wide) {
+    final days = wide ? kReviewWideWindowDays : kReviewWindowDays;
+    if (days == _windowDays) return;
+    _windowDays = days;
+    if (_active) {
+      _unsubscribe();
+      _subscribe();
+    }
+    notifyListeners();
+    unawaited(ensureCoverage());
   }
 
   // ── Coverage ─────────────────────────────────────────────────────────
@@ -557,7 +719,7 @@ class ReviewInboxController extends ChangeNotifier {
         next = ReviewCoverage.offline;
       } else {
         final today = _today();
-        final from = today.addDays(-windowDays);
+        final from = today.addDays(-_windowDays);
         await Future.wait([
           if (bank) _source.fetchTransactions(companyId, from, today),
           _source.fetchExpenses(
@@ -585,6 +747,7 @@ class ReviewInboxController extends ChangeNotifier {
     final company = companyId ?? _companyId;
     if (company == _companyId) {
       final before = _cards.length;
+      _allCards = List.unmodifiable(_allCards.where((c) => c.key != key));
       _cards = List.unmodifiable(_cards.where((c) => c.key != key));
       if (_cards.length != before) notifyListeners();
     }
@@ -608,4 +771,14 @@ class ReviewInboxController extends ChangeNotifier {
     _unsubscribe();
     super.dispose();
   }
+}
+
+/// A dismissed card, for "Show dismissed": its key and what it names, as the
+/// device holds them (null for a record it does not hold).
+class ReviewDismissal {
+  const ReviewDismissal({required this.key, this.transaction, this.expense});
+
+  final String key;
+  final BankTransaction? transaction;
+  final Expense? expense;
 }

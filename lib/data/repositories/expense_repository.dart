@@ -160,6 +160,18 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       .watchReviewWindow(companyId: companyId, fromIso: fromIso)
       .map((rows) => rows.map(_fromRow).toList(growable: false));
 
+  /// [ids] as the device holds them, whatever their state or date.
+  Future<List<Expense>> byIds({
+    required String companyId,
+    required Set<String> ids,
+  }) async => [
+    for (final row in await db.expenseDao.getByIds(
+      companyId: companyId,
+      ids: ids,
+    ))
+      _fromRow(row),
+  ];
+
   /// [ids], whatever their state or date (`ExpenseDao.watchByIds`).
   Stream<List<Expense>> watchByIds({
     required String companyId,
@@ -660,10 +672,20 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
 
   /// Create a new expense offline. Returns the expense with its tmp id so
   /// the UI can navigate to the detail screen immediately.
+  ///
+  /// [batchId] and [notBefore] queue it as the first row of a batch, parked
+  /// (the review inbox's Create expense, which queues its link behind it).
+  /// [leaveOut] names wire fields the body leaves out, so the server keeps
+  /// its own value: the inbox's create sends no `payment_date` or
+  /// `transaction_reference` — a create with a vendor and a payment date
+  /// emails the vendor, and the link sets both without one.
   Future<SaveResult<Expense>> create({
     required String companyId,
     required Expense draft,
     String? existingTempId,
+    String? batchId,
+    Duration? notBefore,
+    Set<String> leaveOut = const {},
   }) async {
     final tmpId = existingTempId ?? mintTempId();
     final stored = draft.copyWith(id: tmpId);
@@ -681,7 +703,13 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
         companyId: companyId,
         entityId: tmpId,
         kind: MutationKind.create,
-        payload: stored.toApiJson(forWire: true),
+        payload: {
+          for (final MapEntry(:key, :value)
+              in stored.toApiJson(forWire: true).entries)
+            if (!leaveOut.contains(key)) key: value,
+        },
+        batchId: batchId,
+        notBefore: notBefore,
       );
     });
     return SaveResult(entity: stored, outboxRowId: rowId);
@@ -693,10 +721,17 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
   /// while such a row still waits takes that row's place, in its batch, as
   /// `TaskRepository` does: a new row would leave the batch and go before the
   /// link (docs/expense-review-inbox.md).
+  ///
+  /// [linkPrediction] names the fields of [expense] built as what its link
+  /// will set (`payment_date`, `transaction_reference`), with their values;
+  /// it rides the row under [kLinkPredictionPayloadKey], never sent, so a
+  /// refused link can take them out of a save it holds
+  /// (docs/expense-review-inbox.md § Confirm, use bank amount).
   Future<SaveResult<Expense>> save({
     required String companyId,
     required Expense expense,
     String? batchId,
+    Map<String, Object?>? linkPrediction,
   }) async {
     var rowId = 0;
     await db.transaction(() async {
@@ -737,7 +772,11 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       }
       final companion = _domainToCompanion(expense, companyId, isDirty: true);
       await db.expenseDao.upsert(companion);
-      final body = expense.toApiJson(preserveTempId: true, forWire: true);
+      final body = <String, dynamic>{
+        ...expense.toApiJson(preserveTempId: true, forWire: true),
+        if (linkPrediction != null && linkPrediction.isNotEmpty)
+          kLinkPredictionPayloadKey: linkPrediction,
+      };
       if (batchId == null) {
         final batched = (await db.outboxDao.pendingRowsForEntity(
           companyId: companyId,
@@ -757,11 +796,15 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
           return;
         }
       }
-      await dedupPendingMutations(
-        companyId: companyId,
-        entityId: expense.id,
-        kind: MutationKind.update,
-      );
+      // A batched save replaces nothing outside its batch: an edit queued
+      // before it (offline, say) is the user's and goes first, as queued.
+      if (batchId == null) {
+        await dedupPendingMutations(
+          companyId: companyId,
+          entityId: expense.id,
+          kind: MutationKind.update,
+        );
+      }
       rowId = await enqueueMutation(
         companyId: companyId,
         entityId: expense.id,
@@ -772,6 +815,82 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     });
     return SaveResult(entity: expense, outboxRowId: rowId);
   }
+
+  /// Writes [expense] back as the device held it, unless a change of it is
+  /// still queued: an Undo that took back an amount change before it was
+  /// sent (the review inbox's "Confirm, use bank amount"), so the device does
+  /// not show the bank's amount until the next read.
+  Future<void> putBackLocal({
+    required String companyId,
+    required Expense expense,
+  }) => db.transaction(() async {
+    if (await db.outboxDao.hasActiveRowsForEntity(
+      companyId: companyId,
+      entityType: entityTypeName,
+      entityId: expense.id,
+    )) {
+      return;
+    }
+    await db.expenseDao.upsert(
+      _domainToCompanion(expense, companyId, isDirty: expense.isDirty),
+    );
+  });
+
+  /// A link of [server] queued as row [afterRowId] of [batchId] was refused:
+  /// on the device, each field the batch's update predicted
+  /// ([kLinkPredictionPayloadKey]) that still holds the predicted value goes
+  /// back to the server's. A dirty row skips the guard's apply, so without
+  /// this the form would show — and its next save send — a payment date the
+  /// link never set, which emails the vendor (docs/expense-review-inbox.md
+  /// § Confirm, use bank amount).
+  Future<void> revertLinkPrediction({
+    required String companyId,
+    required String batchId,
+    required int afterRowId,
+    required ExpenseApi server,
+  }) => db.transaction(() async {
+    final rows = await db.outboxDao.batchRowsAfter(
+      companyId: companyId,
+      batchId: batchId,
+      afterId: afterRowId,
+    );
+    final predicted = <String, Object?>{};
+    for (final r in rows) {
+      if (r.entityType != entityTypeName || r.entityId != server.id) continue;
+      final Object? decoded;
+      try {
+        decoded = jsonDecode(r.payload);
+      } catch (_) {
+        continue;
+      }
+      if (decoded is! Map) continue;
+      if (decoded[kLinkPredictionPayloadKey]
+          case final Map<Object?, Object?> p) {
+        for (final MapEntry(:key, :value) in p.entries) {
+          predicted['$key'] = value;
+        }
+      }
+    }
+    if (predicted.isEmpty) return;
+    final stored = (await db.expenseDao.getByIds(
+      companyId: companyId,
+      ids: [server.id],
+    )).firstOrNull;
+    if (stored == null) return;
+    var local = _fromRow(stored);
+    final fresh = Expense.fromApi(server);
+    if (predicted.containsKey('payment_date') &&
+        (local.paymentDate?.toIso() ?? '') == '${predicted['payment_date']}') {
+      local = local.copyWith(paymentDate: fresh.paymentDate);
+    }
+    if (predicted.containsKey('transaction_reference') &&
+        local.transactionReference == '${predicted['transaction_reference']}') {
+      local = local.copyWith(transactionReference: fresh.transactionReference);
+    }
+    await db.expenseDao.upsert(
+      _domainToCompanion(local, companyId, isDirty: stored.isDirty),
+    );
+  });
 
   /// [body] for a batched update row whose [queued] body was built as the
   /// record after its link (the review inbox's amount change): a payment date
@@ -794,6 +913,10 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       for (final key in const ['payment_date', 'transaction_reference'])
         if ('${body[key] ?? ''}'.isEmpty && '${old[key] ?? ''}'.isNotEmpty)
           key: old[key],
+      // What the queued row predicted stays named: a refused link takes
+      // those fields out of the merged save it holds.
+      if (old[kLinkPredictionPayloadKey] case final Map<Object?, Object?> p)
+        kLinkPredictionPayloadKey: p,
     };
   }
 
@@ -868,12 +991,16 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     required String companyId,
     required String entityId,
     required UploadSource source,
+    String? batchId,
+    Duration? notBefore,
   }) {
     return enqueueMutation(
       companyId: companyId,
       entityId: entityId,
       kind: MutationKind.documentUpload,
       payload: {'entity_id': entityId, ...source.toPayload()},
+      batchId: batchId,
+      notBefore: notBefore,
     );
   }
 

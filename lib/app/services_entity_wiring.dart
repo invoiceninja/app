@@ -1706,20 +1706,9 @@ _wireRecurringExpense(_EntityWiring reg) {
         }
         return null;
       },
-      MutationKind.unlinkTransaction: ({required row, required payload}) async {
-        final response = await bankTransactionsApi.bulkAction(
-          action: 'unlink',
-          ids: (payload['ids'] as List).cast<String>(),
-          idempotencyKey: row.idempotencyKey,
-        );
-        for (final tx in response.data) {
-          await bankTransactionRepo.applyUpdateResponse(
-            companyId: row.companyId,
-            serverResponse: tx,
-          );
-        }
-        return null;
-      },
+      // Checked after when it names the expense it frees (the review
+      // inbox's Undo): an unlink that did nothing answers 200 too.
+      MutationKind.unlinkTransaction: linkGuard.unlink,
     },
   );
 

@@ -800,6 +800,32 @@ class SyncRepository {
     if (taken == null) return false;
     for (final r in taken) {
       _noteDiscarded(r.id);
+      // A record created by this batch never reached the server: it goes
+      // with its create, as a discarded ghost does (the review inbox's
+      // Create expense).
+      if (MutationKind.tryParse(r.mutationKind) == MutationKind.create &&
+          r.entityId.startsWith('tmp_')) {
+        // As a discarded ghost's: what was queued against it outside the
+        // batch (an edit or upload made in the Undo window) goes too, and
+        // what names it elsewhere is resolved (`_discardRow`).
+        await _deleteGhostRecord(
+          companyId: r.companyId,
+          entityType: r.entityType,
+          entityId: r.entityId,
+        );
+        _noteDiscardedEntity(r.companyId, r.entityType, r.entityId);
+        await db.outboxDao.deleteAllForEntity(
+          companyId: r.companyId,
+          entityType: r.entityType,
+          entityId: r.entityId,
+        );
+        await _failTmpDependents(
+          r.companyId,
+          r.entityId,
+          _ParentGone.discarded,
+        );
+        continue;
+      }
       if (await _reconcileDiscardedDirty(r)) unawaited(_refetchDiscarded(r));
     }
     // As a discard: release what the rows projected, and let what waited on
@@ -2488,8 +2514,18 @@ class SyncRepository {
           // Discard with the record still showing it, as a dead batch row
           // does elsewhere.
           if (carriesMergedSave(fresh.payload)) {
+            // Without what it predicted the link would set: a Retry sends
+            // the user's own edit, and the server keeps the payment date and
+            // reference it holds (an absent key is left alone) rather than
+            // being sent a payment date the link never set, which emails the
+            // vendor (docs/expense-review-inbox.md § Confirm, use bank
+            // amount).
+            final held = withoutLinkPrediction(fresh.payload);
+            if (held != fresh.payload) {
+              await db.outboxDao.updatePayload(id: fresh.id, payload: held);
+            }
             await _markDead(
-              fresh,
+              (await db.outboxDao.byId(fresh.id)) ?? fresh,
               kLinkRefusedHeldSaveError,
               null,
               announce: _isActive(row.companyId),

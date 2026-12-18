@@ -78,6 +78,13 @@ class DriftReviewInboxSource implements ReviewInboxSource {
       );
 
   @override
+  Stream<Set<String>> watchExpensesWithChanges(String companyId) =>
+      db.outboxDao.watchEntityIdsWithChanges(
+        companyId: companyId,
+        entityType: expenses.entityTypeName,
+      );
+
+  @override
   Stream<List<({String id, String name})>> watchVendors(String companyId) =>
       vendors.watchActiveNames(companyId: companyId);
 
@@ -122,6 +129,16 @@ class DriftReviewInboxSource implements ReviewInboxSource {
 
   @override
   int get dataGeneration => db.dataGeneration;
+
+  @override
+  Future<List<BankTransaction>> transactionsByIds(
+    String companyId,
+    Set<String> ids,
+  ) => transactions.byIds(companyId: companyId, ids: ids);
+
+  @override
+  Future<List<Expense>> expensesByIds(String companyId, Set<String> ids) =>
+      expenses.byIds(companyId: companyId, ids: ids);
 
   @override
   Future<void> fetchTransactions(String companyId, Date from, Date to) =>

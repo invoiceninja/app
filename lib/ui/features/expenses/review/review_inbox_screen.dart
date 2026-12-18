@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:go_router/go_router.dart';
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -9,12 +11,16 @@ import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/review_inbox_controller.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/domain/expenses/review_amounts.dart';
 import 'package:admin/domain/expenses/review_inbox.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
+import 'package:admin/ui/core/widgets/key_cap.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/expenses/review/review_card_view.dart';
+import 'package:admin/ui/features/expenses/review/review_filters_sheet.dart';
 import 'package:admin/ui/features/expenses/review/review_inbox_actions.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/utils/formatting.dart';
@@ -150,10 +156,33 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
   /// Exact pairs the user unticked; every other one is ticked.
   final Set<String> _unticked = {};
 
+  /// The one node the screen's keys hang off (docs/keyboard.md § The whole
+  /// keyboard layer hangs off one focus node), kept by a [FocusOwnerKeeper].
+  final FocusNode _keys = FocusNode(debugLabel: 'review inbox');
+
+  /// The card the keys act on, and where it was, so the next one takes its
+  /// place when it leaves.
+  String? _focusedKey;
+  int _focusedIndex = 0;
+
+  /// Each card's box, for scrolling it into view and placing its menu.
+  final Map<String, GlobalKey> _boxes = {};
+
+  /// The cards as drawn, for the keys.
+  List<ReviewCard> _shown = const [];
+
+  @override
+  void dispose() {
+    _keys.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final globalNav = Breakpoints.isGlobalNavVisible(context);
+    void filters() =>
+        unawaited(showReviewFilters(context, controller: widget.controller));
     return Scaffold(
       backgroundColor: tokens.bg,
       appBar: globalNav
@@ -161,22 +190,172 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
           : AppBar(
               leading: BackButton(onPressed: () => context.go('/expenses')),
               title: Text(context.tr('review')),
-              actions: [if (isNewGuideOn) const HelpButton()],
+              actions: [
+                IconButton(
+                  key: const ValueKey('review_filters'),
+                  tooltip: context.tr('filters'),
+                  icon: const Icon(Icons.tune),
+                  onPressed: filters,
+                ),
+                if (isNewGuideOn) const HelpButton(),
+              ],
             ),
-      body: ListenableBuilder(
-        listenable: widget.controller,
-        builder: (context, _) => Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (globalNav) const _HeaderBand(),
-            if (widget.offline) const _OfflineStrip(),
-            if (widget.controller.checking) const _CheckingLine(),
-            Expanded(child: _body(context)),
-          ],
+      body: FocusOwnerKeeper(
+        node: _keys,
+        enabled: TickerMode.valuesOf(context).enabled,
+        child: Focus(
+          focusNode: _keys,
+          onKeyEvent: _onKey,
+          child: ListenableBuilder(
+            listenable: widget.controller,
+            builder: (context, _) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (globalNav) _HeaderBand(onFilters: filters),
+                if (widget.offline) const _OfflineStrip(),
+                if (widget.controller.checking) const _CheckingLine(),
+                Expanded(child: _body(context)),
+              ],
+            ),
+          ),
         ),
       ),
     );
   }
+
+  // ── Keys ─────────────────────────────────────────────────────────────
+
+  /// The screen's fixed map: ↓ / J and ↑ / K move, Enter runs the card's
+  /// primary action, X ticks an exact pair, the menu key opens the rest.
+  ///
+  /// Only while the screen's own node holds the focus: a button in the body
+  /// (Tab reaches them) keeps its own Enter, and the arrows stay with a menu
+  /// or a field. Enter, X and the menu key act once per press, never on a
+  /// held key's repeats; the moves repeat.
+  KeyEventResult _onKey(FocusNode node, KeyEvent event) {
+    if (!_keys.hasPrimaryFocus) return KeyEventResult.ignored;
+    final keyboard = HardwareKeyboard.instance;
+    if (keyboard.isControlPressed ||
+        keyboard.isMetaPressed ||
+        keyboard.isAltPressed) {
+      return KeyEventResult.ignored;
+    }
+    final repeat = event is KeyRepeatEvent;
+    if (event is! KeyDownEvent && !repeat) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    VoidCallback? run;
+    if (key == LogicalKeyboardKey.arrowDown || key == LogicalKeyboardKey.keyJ) {
+      run = () => _move(1);
+    } else if (key == LogicalKeyboardKey.arrowUp ||
+        key == LogicalKeyboardKey.keyK) {
+      run = () => _move(-1);
+    } else if (repeat) {
+      return KeyEventResult.ignored;
+    } else if (key == LogicalKeyboardKey.enter ||
+        key == LogicalKeyboardKey.numpadEnter) {
+      run = _runPrimary;
+    } else if (key == LogicalKeyboardKey.keyX) {
+      run = _tick;
+    } else if (key == LogicalKeyboardKey.contextMenu) {
+      run = _openMenu;
+    }
+    if (run == null) return KeyEventResult.ignored;
+    run();
+    return KeyEventResult.handled;
+  }
+
+  ReviewCard? get _focused {
+    for (final c in _shown) {
+      if (c.key == _focusedKey) return c;
+    }
+    return null;
+  }
+
+  void _move(int by) {
+    if (_shown.isEmpty) return;
+    final at = _shown.indexWhere((c) => c.key == _focusedKey);
+    final next = at < 0
+        ? (by > 0 ? 0 : _shown.length - 1)
+        : (at + by).clamp(0, _shown.length - 1);
+    setState(() {
+      _focusedIndex = next;
+      _focusedKey = _shown[next].key;
+    });
+    final box = _boxes[_focusedKey]?.currentContext;
+    if (box != null) {
+      unawaited(
+        Scrollable.ensureVisible(
+          box,
+          alignmentPolicy: by > 0
+              ? ScrollPositionAlignmentPolicy.keepVisibleAtEnd
+              : ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+          duration: InMotion.of(context).enabled
+              ? const Duration(milliseconds: 120)
+              : Duration.zero,
+        ),
+      );
+    }
+  }
+
+  void _runPrimary() {
+    final card = _focused;
+    if (card == null) return;
+    _actionsFor(context, card).$1.onPressed();
+  }
+
+  void _tick() {
+    final card = _focused;
+    if (card == null || !card.confirmsInBulk) return;
+    setState(() {
+      if (!_unticked.remove(card.key)) _unticked.add(card.key);
+    });
+  }
+
+  void _openMenu() {
+    final card = _focused;
+    if (card == null) return;
+    final secondary = _actionsFor(context, card).$2;
+    final box = _boxes[card.key]?.currentContext?.findRenderObject();
+    if (secondary.isEmpty || box is! RenderBox) return;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final at = box.localToGlobal(Offset.zero, ancestor: overlay);
+    unawaited(
+      showMenu<VoidCallback>(
+        context: context,
+        position: RelativeRect.fromRect(
+          at & box.size,
+          Offset.zero & overlay.size,
+        ),
+        items: [
+          for (final a in secondary)
+            PopupMenuItem(value: a.onPressed, child: Text(a.label)),
+        ],
+      ).then((run) => run?.call()),
+    );
+  }
+
+  /// Keeps the focus on a card that is still there: the one in the same
+  /// place when the focused card left.
+  void _settleFocus(List<ReviewCard> cards) {
+    _shown = cards;
+    // A card that left takes its box with it.
+    final keys = {for (final c in cards) c.key};
+    _boxes.removeWhere((key, _) => !keys.contains(key));
+    if (_focusedKey == null) return;
+    if (cards.any((c) => c.key == _focusedKey)) {
+      _focusedIndex = cards.indexWhere((c) => c.key == _focusedKey);
+      return;
+    }
+    if (cards.isEmpty) {
+      _focusedKey = null;
+      return;
+    }
+    _focusedIndex = _focusedIndex.clamp(0, cards.length - 1);
+    _focusedKey = cards[_focusedIndex].key;
+  }
+
+  // ── Body ─────────────────────────────────────────────────────────────
 
   Widget _body(BuildContext context) {
     final c = widget.controller;
@@ -187,6 +366,7 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
       for (final card in c.cards)
         if (kind == null || card.kind == kind) card,
     ];
+    _settleFocus(cards);
     if (c.cards.isEmpty) return _emptyState(context);
     final ticked = [
       for (final card in c.cards)
@@ -201,11 +381,23 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
         selected: kind,
         onSelected: (k) => setState(() => _kind = k),
       ),
+      if (!Env.isTouchPrimary) const _KeyHints(),
       if (showBulk)
         _BulkBanner(
           count: ticked.length,
           onConfirm: () =>
               unawaited(widget.actions.confirmAll(context, List.of(ticked))),
+        ),
+    ];
+    final trailing = <Widget>[
+      if (c.windowDays < kReviewWideWindowDays)
+        Center(
+          child: TextButton(
+            key: const ValueKey('review_show_older'),
+            onPressed: () => c.setWide(true),
+            style: TextButton.styleFrom(minimumSize: const Size(64, 40)),
+            child: Text(context.tr('review_show_older')),
+          ),
         ),
     ];
     final names = ReviewCardNames(
@@ -225,29 +417,56 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
         return ListView.separated(
           addAutomaticKeepAlives: false,
           padding: EdgeInsetsDirectional.fromSTEB(side, side, end, side * 2),
-          itemCount: leading.length + cards.length,
+          itemCount: leading.length + cards.length + trailing.length,
           separatorBuilder: (_, _) => SizedBox(height: InSpacing.md(context)),
           itemBuilder: (context, i) {
             if (i < leading.length) return leading[i];
-            final card = cards[i - leading.length];
-            return _card(context, card, names);
+            final at = i - leading.length;
+            if (at >= cards.length) return trailing[at - cards.length];
+            return _card(context, cards[at], names);
           },
         );
       },
     );
   }
 
-  Widget _card(BuildContext context, ReviewCard card, ReviewCardNames names) {
+  /// A card's primary action and the rest.
+  (ReviewCardAction, List<ReviewCardAction>) _actionsFor(
+    BuildContext context,
+    ReviewCard card,
+  ) {
     final a = widget.actions;
+    final c = widget.controller;
     final tr = context.tr;
     ReviewCardAction act(
       String key,
-      void Function(BuildContext, ReviewCard) f,
-    ) => ReviewCardAction(tr(key), () => f(context, card));
-    final (primary, secondary) = switch (card.kind) {
+      void Function(BuildContext, ReviewCard) f, [
+      Map<String, String>? params,
+    ]) => ReviewCardAction(tr(key, params), () => f(context, card));
+    final t = card.transaction;
+    final e = card.expense;
+    return switch (card.kind) {
       ReviewCardKind.pair => (
         act('review_confirm_pair', a.confirm),
-        [act('review_not_a_pair', a.dismiss)],
+        [
+          if (card.pairKind == PairKind.tip &&
+              t != null &&
+              e != null &&
+              !c.hasChanges(e.id) &&
+              bankAmountOffered(e, t, companyCurrencyId: c.companyCurrencyId))
+            act('review_confirm_bank_amount', a.confirmUsingBankAmount, {
+              'amount': isolatedValue(
+                context,
+                widget.formatter?.money(
+                      t.amount,
+                      currencyId: t.currencyId.isEmpty ? null : t.currencyId,
+                    ) ??
+                    t.amount.toString(),
+              ),
+            }),
+          act('review_choose_another', a.chooseAnother),
+          act('review_not_a_pair', a.dismiss),
+        ],
       ),
       ReviewCardKind.transactionNeedsReceipt => (
         act('review_add_receipt', a.addReceipt),
@@ -255,7 +474,14 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
       ),
       ReviewCardKind.transactionNeedsExpense => (
         act('create_expense', a.createExpense),
-        [act('review_not_business', a.notBusiness)],
+        [
+          act(
+            'review_scan',
+            (ctx, card) => a.createExpense(ctx, card, scan: true),
+          ),
+          act('review_choose_expense', a.chooseAnother),
+          act('review_not_business', a.notBusiness),
+        ],
       ),
       ReviewCardKind.receiptNeedsDetails => (
         act('review_add_details', a.addDetails),
@@ -266,23 +492,56 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
         [act('expense_keep_both', a.keepBoth)],
       ),
     };
-    return ReviewCardView(
+  }
+
+  Widget _card(BuildContext context, ReviewCard card, ReviewCardNames names) {
+    final (primary, secondary) = _actionsFor(context, card);
+    final focused = card.key == _focusedKey;
+    final others = card.otherMatches;
+    void tick(bool on) => setState(() {
+      if (on) {
+        _unticked.remove(card.key);
+      } else {
+        _unticked.add(card.key);
+      }
+    });
+    final view = ReviewCardView(
       key: ValueKey(card.key),
       card: card,
       formatter: widget.formatter,
       names: names,
       primary: primary,
       secondary: secondary,
-      selected: card.confirmsInBulk ? !_unticked.contains(card.key) : null,
-      onSelected: card.confirmsInBulk
-          ? (on) => setState(() {
-              if (on) {
-                _unticked.remove(card.key);
-              } else {
-                _unticked.add(card.key);
-              }
-            })
+      focused: focused,
+      otherMatches: card.kind == ReviewCardKind.pair && others > 0
+          ? ReviewCardAction(
+              others == 1
+                  ? context.tr('review_other_match')
+                  : context.tr('review_other_matches', {'count': '$others'}),
+              () => unawaited(widget.actions.chooseAnother(context, card)),
+            )
           : null,
+      selected: card.confirmsInBulk ? !_unticked.contains(card.key) : null,
+      onSelected: card.confirmsInBulk ? tick : null,
+    );
+    // One node for a screen reader, its buttons as its actions.
+    return KeyedSubtree(
+      key: _boxes[card.key] ??= GlobalKey(),
+      child: Semantics(
+        container: true,
+        selected: focused,
+        customSemanticsActions: {
+          CustomSemanticsAction(label: primary.label): primary.onPressed,
+          for (final a in secondary)
+            CustomSemanticsAction(label: a.label): a.onPressed,
+          if (card.confirmsInBulk)
+            CustomSemanticsAction(
+              label: context.tr('review_include_in_bulk'),
+            ): () =>
+                tick(_unticked.contains(card.key)),
+        },
+        child: MergeSemantics(child: view),
+      ),
     );
   }
 
@@ -339,7 +598,9 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
 
 /// The wide layout's header: back to the list, and the title.
 class _HeaderBand extends StatelessWidget {
-  const _HeaderBand();
+  const _HeaderBand({required this.onFilters});
+
+  final VoidCallback onFilters;
 
   @override
   Widget build(BuildContext context) {
@@ -373,7 +634,53 @@ class _HeaderBand extends StatelessWidget {
               ),
             ),
           ),
-          if (isNewGuideOn) const HelpButton(),
+          OutlinedButton.icon(
+            key: const ValueKey('review_filters'),
+            onPressed: onFilters,
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+            icon: const Icon(Icons.tune, size: 18),
+            label: Text(context.tr('filters')),
+          ),
+          if (isNewGuideOn) ...[
+            const SizedBox(width: InSpacing.sm),
+            const HelpButton(),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// The screen's keys, for a keyboard: drawn on a pointer device only.
+class _KeyHints extends StatelessWidget {
+  const _KeyHints();
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return ExcludeSemantics(
+      child: Wrap(
+        spacing: 14,
+        runSpacing: 4,
+        children: [
+          KeyCapRow(
+            keys: const ['J', 'K'],
+            label: context.tr('review_key_move'),
+            dense: true,
+            keyColor: tokens.ink3,
+          ),
+          KeyCapRow(
+            keys: const ['Enter'],
+            label: context.tr('review_key_primary'),
+            dense: true,
+            keyColor: tokens.ink3,
+          ),
+          KeyCapRow(
+            keys: const ['X'],
+            label: context.tr('review_key_tick'),
+            dense: true,
+            keyColor: tokens.ink3,
+          ),
         ],
       ),
     );

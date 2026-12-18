@@ -89,6 +89,49 @@ class BankLinkGuard {
     return null;
   }
 
+  /// The `unlink_transaction` handler. Posts the unlink and applies what the
+  /// server answers. A row that names the expense it frees
+  /// ([kUnlinkExpensePayloadKey], the review inbox's Undo) is checked after:
+  /// `BankTransactionRepository::unlink` answers 200 even when it did nothing
+  /// (no `edit` permission on the line, a trashed expense), so the
+  /// transaction is read back, and one that still names the expense refuses
+  /// the row ([kUnlinkRefusedStillLinked]) — its batch's restore is then
+  /// discarded, and the notice says so.
+  Future<BankTransactionApi?> unlink({
+    required OutboxRow row,
+    required Map<String, dynamic> payload,
+  }) async {
+    final ids = (payload['ids'] as List).cast<String>();
+    final response = await transactionsApi.bulkAction(
+      action: 'unlink',
+      ids: ids,
+      idempotencyKey: row.idempotencyKey,
+    );
+    for (final tx in response.data) {
+      await transactions.applyUpdateResponse(
+        companyId: row.companyId,
+        serverResponse: tx,
+      );
+    }
+    final expenseId = '${payload[kUnlinkExpensePayloadKey] ?? ''}';
+    if (expenseId.isEmpty || ids.length != 1) return null;
+    final BankTransactionApi line;
+    try {
+      line = await _readLine(row, ids.single);
+    } on LinkRefusedException {
+      // Gone: nothing holds the expense any more.
+      return null;
+    } catch (e) {
+      throw LinkReadBackFailedException(e);
+    }
+    if (!_names(line, [expenseId])) return line;
+    await transactions.applyUpdateResponse(
+      companyId: row.companyId,
+      serverResponse: line,
+    );
+    throw const LinkRefusedException(kUnlinkRefusedStillLinked);
+  }
+
   /// The transaction as the server holds it; refused when it is gone.
   Future<BankTransactionApi> _readLine(OutboxRow row, String id) async {
     try {
@@ -141,6 +184,18 @@ class BankLinkGuard {
         companyId: row.companyId,
         serverResponse: e,
       );
+      // What the batch's update predicted the link would set goes back to
+      // the server's value on the device: the row is dirty, so the apply
+      // above left it.
+      final batchId = row.batchId;
+      if (batchId != null) {
+        await expenses.revertLinkPrediction(
+          companyId: row.companyId,
+          batchId: batchId,
+          afterRowId: row.id,
+          server: e,
+        );
+      }
     }
     throw LinkRefusedException(reason ?? kLinkRefusedNotLinked);
   }
@@ -169,6 +224,9 @@ const String kLinkRefusedExpenseLinked = 'link_refused_expense_linked';
 
 /// "Not linked: the server did not link the expense to the transaction."
 const String kLinkRefusedNotLinked = 'link_refused_not_linked';
+
+/// "Not undone: the transaction still holds the expense."
+const String kUnlinkRefusedStillLinked = 'unlink_refused_still_linked';
 
 /// Why [line] can't take [expenses], as the key of its notice, or null when
 /// both are free: a live withdrawal not yet converted or linked, and live

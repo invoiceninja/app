@@ -247,6 +247,72 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   static bool _sameIds(Set<String> a, Set<String> b) =>
       a.length == b.length && a.containsAll(b);
 
+  /// Every row of [batchId] queued after row [afterId], whatever its state
+  /// or kind.
+  Future<List<OutboxRow>> batchRowsAfter({
+    required String companyId,
+    required String batchId,
+    required int afterId,
+  }) =>
+      (select(outbox)
+            ..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.batchId.equals(batchId) &
+                  o.id.isBiggerThanValue(afterId),
+            )
+            ..orderBy([(o) => OrderingTerm(expression: o.id)]))
+          .get();
+
+  /// The records of [entityType] with a change of their own still on its
+  /// way or failed (`dead` is still unsynced work) — a document upload aside,
+  /// which writes no field. The review inbox offers no amount change and no
+  /// Undo after landing over such an expense: its change would be lost or
+  /// overwritten (docs/expense-review-inbox.md § Confirm, use bank amount).
+  Expression<bool> _changesRecord($OutboxTable o) =>
+      o.state.isIn(const ['pending', 'in_flight', 'unconfirmed', 'dead']) &
+      _isDocumentUpload(o).not();
+
+  Stream<Set<String>> watchEntityIdsWithChanges({
+    required String companyId,
+    required String entityType,
+  }) {
+    final q = selectOnly(outbox, distinct: true)
+      ..addColumns([outbox.entityId])
+      ..where(
+        outbox.companyId.equals(companyId) &
+            outbox.entityType.equals(entityType) &
+            _changesRecord(outbox),
+      );
+    return q
+        .watch()
+        .map(
+          (rows) => {
+            for (final r in rows)
+              if (r.read(outbox.entityId) case final id?) id,
+          },
+        )
+        .distinct(_sameIds);
+  }
+
+  /// [watchEntityIdsWithChanges] for one record, once.
+  Future<bool> hasChangesForEntity({
+    required String companyId,
+    required String entityType,
+    required String entityId,
+  }) async =>
+      (await (select(outbox)
+                ..where(
+                  (o) =>
+                      o.companyId.equals(companyId) &
+                      o.entityType.equals(entityType) &
+                      o.entityId.equals(entityId) &
+                      _changesRecord(o),
+                )
+                ..limit(1))
+              .get())
+          .isNotEmpty;
+
   /// Takes back row [rowId] and the rows its batch queued after it — an Undo
   /// before anything was sent (the review inbox's Confirm,
   /// docs/expense-review-inbox.md § Confirm and its Undo). Only a row never

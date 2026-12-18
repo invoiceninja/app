@@ -138,6 +138,21 @@ class BankTransactionDao extends DatabaseAccessor<AppDatabase>
     return q.watch().distinctRows();
   }
 
+  /// [ids] of [companyId], whatever their state or date.
+  Future<List<BankTransactionRow>> getByIds({
+    required String companyId,
+    required Iterable<String> ids,
+  }) async {
+    final list = ids.toSet().toList(growable: false);
+    if (list.isEmpty) return const [];
+    return [
+      for (final chunk in chunkIdsForSqlIn(list))
+        ...await (select(bankTransactions)
+              ..where((t) => t.companyId.equals(companyId) & t.id.isIn(chunk)))
+            .get(),
+    ];
+  }
+
   Expression _sortExpression(BankTransactions t, String field) {
     switch (field) {
       case BankTransactionFieldIds.date:

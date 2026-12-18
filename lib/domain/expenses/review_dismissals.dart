@@ -101,3 +101,51 @@ List<Object?> _companyList(String json, String companyId) {
   final v = _decode(json)[companyId];
   return v is List ? v : const [];
 }
+
+/// [json] without any of [keys] in [companyId] (pruning).
+String forgetReviewDismissals(String json, String companyId, Set<String> keys) {
+  final list = reviewDismissalsFor(json, companyId);
+  if (!list.any(keys.contains)) return json;
+  final all = _decode(json);
+  all[companyId] = [
+    for (final e in list)
+      if (!keys.contains(e)) e,
+  ];
+  return jsonEncode(all);
+}
+
+/// The dismissals of [stored] (as kept, `tmp_` ids and all) that no longer
+/// mean anything, so they are dropped rather than kept to the cap: one whose
+/// transaction or expense is deleted, or — for "Not a pair" — whose expense
+/// is now linked or whose transaction now holds an expense. [remap] reads a
+/// `tmp_` id as its real one. The sets are per table — a transaction and an
+/// expense can share an id string (one Hashids salt) — of deleted records,
+/// and of linked ones (an expense with a transaction, a transaction with an
+/// expense), as the device holds them; a key's first id is a transaction's,
+/// its second an expense's. A record the device does not hold proves
+/// nothing, so its dismissal stays.
+Set<String> reviewDismissalsToPrune(
+  Iterable<String> stored, {
+  required Map<String, String> remap,
+  required ({Set<String> transactions, Set<String> expenses}) deleted,
+  required ({Set<String> transactions, Set<String> expenses}) linked,
+}) => {
+  for (final key in stored)
+    if (_prunable(remapCardKey(key, remap), deleted, linked)) key,
+};
+
+bool _prunable(
+  String key,
+  ({Set<String> transactions, Set<String> expenses}) deleted,
+  ({Set<String> transactions, Set<String> expenses}) linked,
+) {
+  final ids = idsOfCardKey(key);
+  if (ids.isEmpty) return false;
+  final t = ids.first;
+  final e = ids.length > 1 ? ids[1] : null;
+  if (deleted.transactions.contains(t)) return true;
+  if (e != null && deleted.expenses.contains(e)) return true;
+  if (!key.startsWith('pair:')) return false;
+  return linked.transactions.contains(t) ||
+      (e != null && linked.expenses.contains(e));
+}
