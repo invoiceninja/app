@@ -191,7 +191,7 @@ Token-based visual language.
 5. **A fixed-width slot holding `IconButton`s is sized from the touch branch, and the buttons pinned.**
 
 - **A `MenuAnchor` is not a route, so Android's back has to be wired by hand — use `BackDismissibleMenuAnchor`** → `docs/popup-dismissal.md`
-- **Shell and sidebar** (the company switcher is always a control, one safe-area owner and it is the last, short viewports, the main-menu preference, Settings and Outbox as pinned chrome) → `docs/sidebar-and-shell.md`
+- **Shell and sidebar** (the company switcher is always a control, one safe-area owner and it is the last, the strips pay the top inset and not the screen below, short viewports, the main-menu preference, Settings and Outbox as pinned chrome) → `docs/sidebar-and-shell.md`
 - **Content too wide for its pane** (a filter surface that becomes an icon, tab-strip budgets, the Tasks headers, a FAB's `Stack` and bottom inset) → `docs/pane-width-and-overflow.md`
 - **A landscape phone is not a small desktop.** → `docs/touch-targets.md`
 - **`Ink` is banned (`test/lint/no_ink_widget_test.dart`) — paint a tappable surface on a *local* `Material`.** → `docs/sidebar-and-shell.md`

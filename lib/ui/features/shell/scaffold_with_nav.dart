@@ -46,6 +46,7 @@ import 'package:admin/ui/core/widgets/web_app_banner.dart';
 import 'package:admin/ui/features/settings/views/advanced/debug_panel_section.dart';
 import 'package:admin/ui/features/shell/branch_company_gate.dart';
 import 'package:admin/ui/features/shell/widgets/in_sidebar.dart';
+import 'package:admin/ui/features/shell/widgets/shell_banners.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
 import 'package:admin/ui/features/shell/widgets/keyboard_shortcuts_dialog.dart';
 import 'package:admin/ui/features/shell/widgets/nav_history_buttons.dart';
@@ -852,156 +853,163 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                         final content = RepaintBoundary(
                           child: Column(
                             children: [
-                              // macOS's traffic lights stay at the window's
-                              // physical left. Left-to-right that is the rail's
-                              // top, whose own caption strip reserves them; in a
-                              // right-to-left locale the rail is at the right and
-                              // the lights sit over the content, which then needs
-                              // the band itself. Renders nothing off macOS.
-                              if (Directionality.of(context) ==
-                                  TextDirection.rtl)
-                                WindowCaptionStrip(
-                                  controller: services.screenshotWindow,
-                                ),
-                              const OfflineBanner(
-                                key: ValueKey(GuideKeys.offlineStrip),
-                              ),
-                              const CertificateBanner(),
-                              const CloudflareBanner(),
-                              const SessionExpiryBanner(),
-                              const WebAppBanner(),
                               Expanded(
-                                child: Stack(
-                                  children: [
-                                    widget.navigationShell,
-                                    // Pinned bottom-end above the active route's
-                                    // body. Hidden when no task is running — see
-                                    // `RunningTimerPill`. Lifted clear of a FAB
-                                    // whenever the pane may show one, which
-                                    // depends on the rail's width, so the offset
-                                    // follows the collapse toggle.
-                                    // Two listeners, because the offset depends on
-                                    // two things that change independently: the
-                                    // rail's width (collapse toggle) and whether
-                                    // the screen under it shows a FAB (the Tasks
-                                    // view toggle, which changes no route). The
-                                    // pill itself rides through `child` so neither
-                                    // rebuild reaches it.
-                                    ValueListenableBuilder<TasksViewMode?>(
-                                      valueListenable: services.tasksView,
-                                      // Leaves out the task whose edit
-                                      // screen is open (invoiceninja/app#204).
-                                      child: KeyedSubtree(
-                                        // A stable key the user guide's
-                                        // screenshots ring (`GuideKeys`).
-                                        key: const ValueKey(GuideKeys.timerBar),
-                                        child: RunningTimerPill(
-                                          hiddenTaskId: taskIdBeingEdited(
-                                            routerUriOf(context),
-                                          ),
-                                          // The one the shell places it by.
-                                          atStart: _timerPillAtStart,
-                                        ),
+                                child: ShellBanners(
+                                  banners: [
+                                    // macOS's traffic lights stay at the window's
+                                    // physical left. Left-to-right that is the rail's
+                                    // top, whose own caption strip reserves them; in a
+                                    // right-to-left locale the rail is at the right and
+                                    // the lights sit over the content, which then needs
+                                    // the band itself. Renders nothing off macOS.
+                                    if (Directionality.of(context) ==
+                                        TextDirection.rtl)
+                                      WindowCaptionStrip(
+                                        controller: services.screenshotWindow,
                                       ),
-                                      builder: (context, remembered, pill) {
-                                        final alwaysHasFab =
-                                            _activeScreenAlwaysHasFab(
-                                              context,
-                                              remembered,
-                                            );
-                                        // A third input: the height of a bar
-                                        // the screen pins to its bottom (the
-                                        // billing totals, a selection bar),
-                                        // published through `ToastBottomInset`
-                                        // — the mechanism that lifts toasts.
-                                        return ListenableBuilder(
-                                          listenable: Listenable.merge([
-                                            services.sidebar.effective,
-                                            services.toasts.bottomInset,
-                                            _timerPillAtStart,
-                                          ]),
-                                          child: pill,
-                                          builder: (context, inner) {
-                                            final collapsed =
-                                                services.sidebar.effectiveValue;
-                                            final atStart =
-                                                _timerPillAtStart.value;
-                                            final paneWidth =
-                                                constraints.maxWidth -
-                                                (collapsed
-                                                    ? kInSidebarCollapsedWidth
-                                                    : kInSidebarWidth);
-                                            return PositionedDirectional(
-                                              start: atStart ? 16 : null,
-                                              end: atStart ? null : 16,
-                                              bottom: runningTimerPillBottom(
-                                                atStart: atStart,
-                                                paneWidth: paneWidth,
-                                                isPhone: Breakpoints.isPhone(
-                                                  context,
+                                    const OfflineBanner(
+                                      key: ValueKey(GuideKeys.offlineStrip),
+                                    ),
+                                    const CertificateBanner(),
+                                    const CloudflareBanner(),
+                                    const SessionExpiryBanner(),
+                                    const WebAppBanner(),
+                                  ],
+                                  child: Stack(
+                                    children: [
+                                      widget.navigationShell,
+                                      // Pinned bottom-end above the active route's
+                                      // body. Hidden when no task is running — see
+                                      // `RunningTimerPill`. Lifted clear of a FAB
+                                      // whenever the pane may show one, which
+                                      // depends on the rail's width, so the offset
+                                      // follows the collapse toggle.
+                                      // Two listeners, because the offset depends on
+                                      // two things that change independently: the
+                                      // rail's width (collapse toggle) and whether
+                                      // the screen under it shows a FAB (the Tasks
+                                      // view toggle, which changes no route). The
+                                      // pill itself rides through `child` so neither
+                                      // rebuild reaches it.
+                                      ValueListenableBuilder<TasksViewMode?>(
+                                        valueListenable: services.tasksView,
+                                        // Leaves out the task whose edit
+                                        // screen is open (invoiceninja/app#204).
+                                        child: KeyedSubtree(
+                                          // A stable key the user guide's
+                                          // screenshots ring (`GuideKeys`).
+                                          key: const ValueKey(
+                                            GuideKeys.timerBar,
+                                          ),
+                                          child: RunningTimerPill(
+                                            hiddenTaskId: taskIdBeingEdited(
+                                              routerUriOf(context),
+                                            ),
+                                            // The one the shell places it by.
+                                            atStart: _timerPillAtStart,
+                                          ),
+                                        ),
+                                        builder: (context, remembered, pill) {
+                                          final alwaysHasFab =
+                                              _activeScreenAlwaysHasFab(
+                                                context,
+                                                remembered,
+                                              );
+                                          // A third input: the height of a bar
+                                          // the screen pins to its bottom (the
+                                          // billing totals, a selection bar),
+                                          // published through `ToastBottomInset`
+                                          // — the mechanism that lifts toasts.
+                                          return ListenableBuilder(
+                                            listenable: Listenable.merge([
+                                              services.sidebar.effective,
+                                              services.toasts.bottomInset,
+                                              _timerPillAtStart,
+                                            ]),
+                                            child: pill,
+                                            builder: (context, inner) {
+                                              final collapsed = services
+                                                  .sidebar
+                                                  .effectiveValue;
+                                              final atStart =
+                                                  _timerPillAtStart.value;
+                                              final paneWidth =
+                                                  constraints.maxWidth -
+                                                  (collapsed
+                                                      ? kInSidebarCollapsedWidth
+                                                      : kInSidebarWidth);
+                                              return PositionedDirectional(
+                                                start: atStart ? 16 : null,
+                                                end: atStart ? null : 16,
+                                                bottom: runningTimerPillBottom(
+                                                  atStart: atStart,
+                                                  paneWidth: paneWidth,
+                                                  isPhone: Breakpoints.isPhone(
+                                                    context,
+                                                  ),
+                                                  screenAlwaysHasFab:
+                                                      alwaysHasFab,
+                                                  bottomBar: services
+                                                      .toasts
+                                                      .bottomInset
+                                                      .value,
                                                 ),
-                                                screenAlwaysHasFab:
-                                                    alwaysHasFab,
-                                                bottomBar: services
-                                                    .toasts
-                                                    .bottomInset
-                                                    .value,
-                                              ),
-                                              // One edge is set, so nothing
-                                              // else bounds it: wider than a
-                                              // narrow pane, the pill's grip
-                                              // or Stop was clipped away.
-                                              child: ConstrainedBox(
-                                                constraints: BoxConstraints(
-                                                  maxWidth: math.max(
-                                                    0,
-                                                    paneWidth - 32,
+                                                // One edge is set, so nothing
+                                                // else bounds it: wider than a
+                                                // narrow pane, the pill's grip
+                                                // or Stop was clipped away.
+                                                child: ConstrainedBox(
+                                                  constraints: BoxConstraints(
+                                                    maxWidth: math.max(
+                                                      0,
+                                                      paneWidth - 32,
+                                                    ),
+                                                  ),
+                                                  // Toasts come up in this
+                                                  // corner, over a FAB and it.
+                                                  child: ToastBottomInset.corner(
+                                                    controller: services.toasts,
+                                                    lift:
+                                                        runningTimerPillBottom(
+                                                          paneWidth: paneWidth,
+                                                          isPhone:
+                                                              Breakpoints.isPhone(
+                                                                context,
+                                                              ),
+                                                          screenAlwaysHasFab:
+                                                              alwaysHasFab,
+                                                        ) -
+                                                        16,
+                                                    inCorner: !atStart,
+                                                    child: inner!,
                                                   ),
                                                 ),
-                                                // Toasts come up in this
-                                                // corner, over a FAB and it.
-                                                child: ToastBottomInset.corner(
-                                                  controller: services.toasts,
-                                                  lift:
-                                                      runningTimerPillBottom(
-                                                        paneWidth: paneWidth,
-                                                        isPhone:
-                                                            Breakpoints.isPhone(
-                                                              context,
-                                                            ),
-                                                        screenAlwaysHasFab:
-                                                            alwaysHasFab,
-                                                      ) -
-                                                      16,
-                                                  inCorner: !atStart,
-                                                  child: inner!,
-                                                ),
+                                              );
+                                            },
+                                          );
+                                        },
+                                      ),
+                                      // Over the timer pill, where that is in
+                                      // the same corner.
+                                      ListenableBuilder(
+                                        listenable: Listenable.merge([
+                                          services.toasts.bottomInset,
+                                          _timerPillAtStart,
+                                        ]),
+                                        child: const AssistantReturnButton(),
+                                        builder: (context, button) =>
+                                            PositionedDirectional(
+                                              start: 16,
+                                              bottom: _assistantReturnBottom(
+                                                context,
+                                                abovePill:
+                                                    _timerPillAtStart.value,
                                               ),
-                                            );
-                                          },
-                                        );
-                                      },
-                                    ),
-                                    // Over the timer pill, where that is in
-                                    // the same corner.
-                                    ListenableBuilder(
-                                      listenable: Listenable.merge([
-                                        services.toasts.bottomInset,
-                                        _timerPillAtStart,
-                                      ]),
-                                      child: const AssistantReturnButton(),
-                                      builder: (context, button) =>
-                                          PositionedDirectional(
-                                            start: 16,
-                                            bottom: _assistantReturnBottom(
-                                              context,
-                                              abovePill:
-                                                  _timerPillAtStart.value,
+                                              child: button!,
                                             ),
-                                            child: button!,
-                                          ),
-                                    ),
-                                  ],
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
                               _DebugPanelBand(),
@@ -1178,58 +1186,65 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                       final services = context.read<Services>();
                       return Column(
                         children: [
-                          // Desktop hidden-title-bar caption strip — macOS today. No
-                          // sidebar in the narrow layout, so this top strip keeps the
-                          // window controls from overlapping each screen's AppBar.
-                          WindowCaptionStrip(
-                            controller: services.screenshotWindow,
-                          ),
-                          const OfflineBanner(
-                            key: ValueKey(GuideKeys.offlineStrip),
-                          ),
-                          const CertificateBanner(),
-                          const CloudflareBanner(),
-                          const SessionExpiryBanner(),
-                          const WebAppBanner(),
                           Expanded(
-                            // Narrow: the running timer DOCKS under the content
-                            // as a full-width bar rather than floating over it —
-                            // the floating pill covered a field or a row on most
-                            // phone screens. The dock owns the bottom safe inset
-                            // (it is the last thing on screen), hides while the
-                            // keyboard is up and lifts toasts above itself, so
-                            // no screen carries code for it. Renders only
-                            // [widget.navigationShell] when nothing is running.
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                RunningTimerDock(
-                                  // Leaves out the task whose edit screen is open
-                                  // (invoiceninja/app#204).
-                                  hiddenTaskId: taskIdBeingEdited(
-                                    routerUriOf(context),
-                                  ),
-                                  // The screen a record leaves behind when it opens
-                                  // from another branch (a dashboard row): the
-                                  // record slides in over this boundary's last
-                                  // frame (`MasterDetailLayout`,
-                                  // docs/page-transitions.md).
-                                  child: LastFrameBoundary(
-                                    child: widget.navigationShell,
-                                  ),
+                            child: ShellBanners(
+                              banners: [
+                                // Desktop hidden-title-bar caption strip — macOS today. No
+                                // sidebar in the narrow layout, so this top strip keeps the
+                                // window controls from overlapping each screen's AppBar.
+                                WindowCaptionStrip(
+                                  controller: services.screenshotWindow,
                                 ),
-                                // Opposite a screen's FAB.
-                                ValueListenableBuilder<double>(
-                                  valueListenable: services.toasts.bottomInset,
-                                  child: const AssistantReturnButton(),
-                                  builder: (context, _, button) =>
-                                      PositionedDirectional(
-                                        start: 16,
-                                        bottom: _assistantReturnBottom(context),
-                                        child: button!,
-                                      ),
+                                const OfflineBanner(
+                                  key: ValueKey(GuideKeys.offlineStrip),
                                 ),
+                                const CertificateBanner(),
+                                const CloudflareBanner(),
+                                const SessionExpiryBanner(),
+                                const WebAppBanner(),
                               ],
+                              // Narrow: the running timer DOCKS under the content
+                              // as a full-width bar rather than floating over it —
+                              // the floating pill covered a field or a row on most
+                              // phone screens. The dock owns the bottom safe inset
+                              // (it is the last thing on screen), hides while the
+                              // keyboard is up and lifts toasts above itself, so
+                              // no screen carries code for it. Renders only
+                              // [widget.navigationShell] when nothing is running.
+                              child: Stack(
+                                fit: StackFit.expand,
+                                children: [
+                                  RunningTimerDock(
+                                    // Leaves out the task whose edit screen is open
+                                    // (invoiceninja/app#204).
+                                    hiddenTaskId: taskIdBeingEdited(
+                                      routerUriOf(context),
+                                    ),
+                                    // The screen a record leaves behind when it opens
+                                    // from another branch (a dashboard row): the
+                                    // record slides in over this boundary's last
+                                    // frame (`MasterDetailLayout`,
+                                    // docs/page-transitions.md).
+                                    child: LastFrameBoundary(
+                                      child: widget.navigationShell,
+                                    ),
+                                  ),
+                                  // Opposite a screen's FAB.
+                                  ValueListenableBuilder<double>(
+                                    valueListenable:
+                                        services.toasts.bottomInset,
+                                    child: const AssistantReturnButton(),
+                                    builder: (context, _, button) =>
+                                        PositionedDirectional(
+                                          start: 16,
+                                          bottom: _assistantReturnBottom(
+                                            context,
+                                          ),
+                                          child: button!,
+                                        ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                           _DebugPanelBand(),
