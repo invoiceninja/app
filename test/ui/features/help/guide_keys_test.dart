@@ -156,6 +156,48 @@ void main() {
       });
     }
 
+    // An editor's bar (Save + its actions) is compact on a phone too, and
+    // its `⋮` carries the record's key: the guide opens it the same way.
+    for (final width in const [400.0, 1400.0]) {
+      testWidgets('an editor\'s ⋮ is keyed where its bar is compact '
+          '($width px)', (tester) async {
+        await _pump(
+          tester,
+          SizedBox(
+            width: width,
+            child: EntityOverflowActionBar<_Action>(
+              leading: FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+                onPressed: () {},
+                child: const Text('Save'),
+              ),
+              items: [_item(_Action.archive, 'Archive')],
+            ),
+          ),
+          width: width,
+        );
+        final menu = find.byKey(const ValueKey(GuideKeys.recordMenu));
+        if (width < 600) {
+          expect(menu, findsOneWidget);
+          expect(
+            find.descendant(of: menu, matching: find.byIcon(Icons.more_vert)),
+            findsOneWidget,
+          );
+          expect(find.text('Archive'), findsNothing);
+          final result = await drive(
+            tester,
+            GuideShotHooks.run('openMenu', {'key': 'record_actions.menu'}),
+          );
+          await tester.pumpAndSettle();
+          expect(result, {'ok': true, 'via': 'menu'});
+          expect(find.text('Archive'), findsOneWidget);
+        } else {
+          expect(menu, findsNothing);
+          expect(find.byIcon(Icons.more_vert), findsNothing);
+        }
+      });
+    }
+
     testWidgets('the phone\'s menu button is keyed, and a tap on it opens the '
         'drawer', (tester) async {
       await _pump(

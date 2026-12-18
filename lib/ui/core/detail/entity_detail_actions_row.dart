@@ -444,7 +444,14 @@ class EntityOverflowActionBar<A> extends StatelessWidget {
       children: [
         leading!,
         if (shown.isNotEmpty) SizedBox(width: InSpacing.md(context)),
-        if (shown.isNotEmpty) _OverflowMenuButton<A>(items: shown),
+        if (shown.isNotEmpty)
+          _OverflowMenuButton<A>(
+            // The record's `⋮` key: an editor is pushed over its record in
+            // the same pane, so the two are never on screen together
+            // (`GuideKeys.recordMenu`).
+            key: const ValueKey(GuideKeys.recordMenu),
+            items: shown,
+          ),
       ],
     );
 

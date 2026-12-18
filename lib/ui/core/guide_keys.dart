@@ -24,7 +24,9 @@ abstract final class GuideKeys {
 
   /// The `⋮` of a record's actions, where the bar is compact (a phone, a
   /// narrow pane): an icon with no text to find it by. On a wide bar the menu
-  /// is "More", found by its text.
+  /// is "More", found by its text. A record's editor carries it too, on its
+  /// compact `⋮` beside Save: the editor is pushed over its record in the
+  /// same pane, so only one of the two is ever drawn.
   static const recordMenu = 'guide.record_actions.menu';
 
   /// A list's bulk actions while rows are selected, whose menu `openMenu`

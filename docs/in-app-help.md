@@ -224,7 +224,9 @@ binds the router and `Services`, and off the web registers one VM-service extens
   keys: the record and bulk action menus, the company switcher, Search, Save, the offline strip,
   Needs your attention, a client's standing card, a list's search field and status tabs,
   each list column's header (`GuideKeys.column(id)`, `guide.column.<ColumnDefinition.id>`), and
-  the icon-only controls: a compact record bar's `⋮` (`guide.record_actions.menu`), each list
+  the icon-only controls: a compact record bar's `⋮` (`guide.record_actions.menu`, which a
+  record's editor carries too on its compact bar beside Save: the editor is pushed over its record
+  in the same pane, so the two are never drawn together), each list
   row's `⋮` (`GuideKeys.rowMenu(id)`, `guide.row.<record id>.menu`) and the phone's `☰`
   (`guide.drawer_menu`). A row's `⋮` is named by its row through `GuideRowScope`, which the list
   scaffold puts above each row only in a capture build, so the key compiles out elsewhere.
