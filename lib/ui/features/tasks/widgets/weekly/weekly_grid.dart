@@ -249,7 +249,9 @@ class WeeklyGrid extends StatelessWidget {
                     vm: vm,
                     taskId: task.id,
                     day: d,
-                    label: weeklyHoursText(
+                    // The drag carries the day's entries, never this text,
+                    // so the label reads as the cell does at rest.
+                    label: weeklyTotalHoursText(
                       vm.secondsFor(task.id, d),
                       formatter,
                       hoursMinutes: hoursMinutes,
@@ -257,7 +259,12 @@ class WeeklyGrid extends StatelessWidget {
                     builder: (grip) => WeeklyDurationCell(
                       key: ValueKey('${task.id}|${d.toIso()}'),
                       grip: grip,
-                      displayText: weeklyHoursText(
+                      displayText: weeklyTotalHoursText(
+                        vm.secondsFor(task.id, d),
+                        formatter,
+                        hoursMinutes: hoursMinutes,
+                      ),
+                      editText: weeklyHoursText(
                         vm.secondsFor(task.id, d),
                         formatter,
                         hoursMinutes: hoursMinutes,
@@ -556,10 +563,18 @@ class HoursFormatSwitch extends StatelessWidget {
 /// cursor stability: the controller re-seeds only when the external value
 /// changed AND the user isn't mid-keystroke. Accepts decimal hours (`1.5`) or
 /// `h:mm` (`1:30`); an empty string clears the cell (deletes the entry).
+///
+/// At rest it reads [displayText], rounded as its row's total is ("1.4");
+/// the moment it takes focus it holds [editText], every place the formatter
+/// gives ("1.40361"), so a cell retyped as it reads saves the time it had.
+/// Only a keystroke writes (`onChanged`): focus arriving or leaving (a click,
+/// Enter, Tab) swaps the text shown and nothing else, so a cell nobody
+/// typed in never saves its rounded figure (docs/tasks-views.md).
 class WeeklyDurationCell extends StatefulWidget {
   const WeeklyDurationCell({
     super.key,
     required this.displayText,
+    String? editText,
     required this.readOnly,
     required this.hasNote,
     required this.onDuration,
@@ -567,12 +582,17 @@ class WeeklyDurationCell extends StatefulWidget {
     this.formatter,
     this.hoursMinutes = false,
     this.grip,
-  });
+  }) : editText = editText ?? displayText;
 
   /// The grip that drags this day's time to another day (`WeeklyDayDrag`).
   final Widget? grip;
 
+  /// What the cell reads while it is not focused (`weeklyTotalHoursText`).
   final String displayText;
+
+  /// What the cell holds while focused, and what typing starts from
+  /// (`weeklyHoursText`). Defaults to [displayText].
+  final String editText;
 
   /// Whether [displayText] is `H:MM` — what a typed value is re-rendered as.
   final bool hoursMinutes;
@@ -588,19 +608,43 @@ class WeeklyDurationCell extends StatefulWidget {
 
 class _WeeklyDurationCellState extends State<WeeklyDurationCell> {
   late final TextEditingController _controller;
+
+  /// Added before the field's own listener (the field is built after
+  /// [initState]), so the text is swapped before the field places its
+  /// selection: select-all or the caret at the end, over the new text.
+  final FocusNode _focus = FocusNode();
+
+  /// The full-precision text of what the cell holds ([WeeklyDurationCell.
+  /// editText], or what was just typed), whichever way it is shown.
   String _externalText = '';
 
   @override
   void initState() {
     super.initState();
-    _externalText = widget.displayText;
-    _controller = TextEditingController(text: _externalText);
+    _externalText = widget.editText;
+    _controller = TextEditingController(text: widget.displayText);
+    _focus.addListener(_onFocusChange);
+  }
+
+  /// Swaps the shown text, never writes: setting [TextEditingController.text]
+  /// does not call `onChanged`.
+  void _onFocusChange() {
+    _externalText = widget.editText;
+    final shown = _focus.hasFocus ? widget.editText : widget.displayText;
+    if (_controller.text != shown) _controller.text = shown;
   }
 
   @override
   void didUpdateWidget(covariant WeeklyDurationCell old) {
     super.didUpdateWidget(old);
-    final next = widget.displayText;
+    if (!_focus.hasFocus) {
+      _externalText = widget.editText;
+      if (_controller.text != widget.displayText) {
+        _controller.text = widget.displayText;
+      }
+      return;
+    }
+    final next = widget.editText;
     if (next != _externalText && next != _controller.text) {
       _externalText = next;
       _controller.text = next;
@@ -609,6 +653,7 @@ class _WeeklyDurationCellState extends State<WeeklyDurationCell> {
 
   @override
   void dispose() {
+    _focus.dispose();
     _controller.dispose();
     super.dispose();
   }
@@ -635,6 +680,7 @@ class _WeeklyDurationCellState extends State<WeeklyDurationCell> {
       waitDuration: InTooltip.hintDelay,
       child: TextField(
         controller: _controller,
+        focusNode: _focus,
         enabled: !widget.readOnly,
         textAlign: TextAlign.center,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),

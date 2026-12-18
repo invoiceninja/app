@@ -465,12 +465,13 @@ String formatDuration(
 
 /// Hours text for [seconds] (empty for zero): decimal hours, locale-aware
 /// via [f], or `H:MM` when [hoursMinutes] — the device's hours-format
-/// preference (`HoursFormatController`). The weekly timesheet's cells are
-/// seeded with it and edited in place, so it keeps every decimal the
+/// preference (`HoursFormatController`). A weekly timesheet cell holds it
+/// while it has focus and is edited in place, so it keeps every decimal the
 /// formatter gives: rounded, a cell retyped as it reads would save a
-/// different time. A figure nobody edits — a total, the header's week, a
-/// copy's summary — goes through [weeklyTotalHoursText], and the reports
-/// round the same way (`reportDurationText`).
+/// different time. At rest the cell reads [weeklyTotalHoursText], as does
+/// every figure nobody edits — a total, the header's week, a copy's summary,
+/// the drag's label — and the reports round the same way
+/// (`reportDurationText`; docs/tasks-views.md).
 String weeklyHoursText(int seconds, Formatter? f, {bool hoursMinutes = false}) {
   if (seconds <= 0) return '';
   if (hoursMinutes) return hoursMinutesText(seconds);
