@@ -151,6 +151,23 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
   );
 
   /// [activeClientsOnly]: see `ExpenseDao.watchForVendor`.
+  /// The review inbox's expenses: live ones dated on or after [fromIso]
+  /// (`ExpenseDao.watchReviewWindow`).
+  Stream<List<Expense>> watchReviewWindow({
+    required String companyId,
+    required String fromIso,
+  }) => db.expenseDao
+      .watchReviewWindow(companyId: companyId, fromIso: fromIso)
+      .map((rows) => rows.map(_fromRow).toList(growable: false));
+
+  /// [ids], whatever their state or date (`ExpenseDao.watchByIds`).
+  Stream<List<Expense>> watchByIds({
+    required String companyId,
+    required Set<String> ids,
+  }) => db.expenseDao
+      .watchByIds(companyId: companyId, ids: ids)
+      .map((rows) => rows.map(_fromRow).toList(growable: false));
+
   Stream<List<Expense>> watchForVendor({
     required String companyId,
     required String vendorId,

@@ -543,6 +543,16 @@ class ToastController extends ChangeNotifier {
   static Duration _atLeast(Duration d, Duration? floor) =>
       (floor != null && floor > d) ? floor : d;
 
+  /// How long a toast of [variant] saying [message] with [action] stays up
+  /// before it times out (pausing on hover and holds aside): what a change
+  /// parked for its toast's Undo waits for (the review inbox's Confirm).
+  Duration durationOf(
+    NotifyVariant variant,
+    String message, {
+    NotifyAction? action,
+    String? detail,
+  }) => _durationFor(variant, action, message, detail);
+
   Duration _durationFor(
     NotifyVariant variant,
     NotifyAction? action,

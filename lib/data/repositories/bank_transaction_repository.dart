@@ -94,6 +94,15 @@ class BankTransactionRepository
   Stream<int> watchCount({required String companyId}) =>
       db.bankTransactionDao.watchActiveCount(companyId: companyId);
 
+  /// The review inbox's transactions: live withdrawals dated on or after
+  /// [fromIso] (`BankTransactionDao.watchReviewWindow`).
+  Stream<List<BankTransaction>> watchReviewWindow({
+    required String companyId,
+    required String fromIso,
+  }) => db.bankTransactionDao
+      .watchReviewWindow(companyId: companyId, fromIso: fromIso)
+      .map((rows) => rows.map(_fromRow).toList(growable: false));
+
   /// Live count behind this entity's sidebar counter badge. [modeId] is one of
   /// the entity's `SidebarBadgeMode` ids; [currentUserId] is read only by the
   /// `assigned_to_me` mode.
@@ -308,13 +317,15 @@ class BankTransactionRepository
   /// (docs/expense-review-inbox.md § A link is checked before and after). The
   /// flag rides in the payload under [kCheckLinkFirstPayloadKey] and is never
   /// sent. [batchId] queues it in a batch: what comes after it waits for it,
-  /// and is discarded if it is refused.
+  /// and is discarded if it is refused. [notBefore] parks it for an Undo
+  /// window (`enqueueMutation`).
   Future<int> linkToExpense({
     required String companyId,
     required String transactionId,
     required String expenseId,
     bool checkFirst = false,
     String? batchId,
+    Duration? notBefore,
   }) => enqueueMutation(
     companyId: companyId,
     entityId: transactionId,
@@ -326,6 +337,7 @@ class BankTransactionRepository
       ],
     },
     batchId: batchId,
+    notBefore: notBefore,
   );
 
   /// The queued changes of this company's transactions, as the claims they

@@ -607,6 +607,39 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
     return _anyOf(terms.sublist(0, mid)) | _anyOf(terms.sublist(mid));
   }
 
+  /// The review inbox's expenses (docs/expense-review-inbox.md § The inbox
+  /// screen and its controller): live ones (neither deleted nor archived)
+  /// dated on or after [fromIso], an ISO `YYYY-MM-DD` that compares
+  /// lexically — the window, widened by the days a bank may post after a
+  /// receipt. Undated rows are never in it: the matcher needs a date.
+  Stream<List<ExpenseRow>> watchReviewWindow({
+    required String companyId,
+    required String fromIso,
+  }) {
+    final q = select(expenses)
+      ..where(
+        (e) =>
+            e.companyId.equals(companyId) &
+            e.isDeleted.equals(false) &
+            e.archivedAt.isNull() &
+            e.date.isBiggerOrEqualValue(fromIso),
+      );
+    return q.watch().distinctRows();
+  }
+
+  /// [ids] of [companyId], whatever their state or date: the expenses a
+  /// window's converted transactions name, so the inbox can tell whether
+  /// they hold a receipt.
+  Stream<List<ExpenseRow>> watchByIds({
+    required String companyId,
+    required Set<String> ids,
+  }) {
+    if (ids.isEmpty) return Stream.value(const []);
+    final q = select(expenses)
+      ..where((e) => e.companyId.equals(companyId) & e.id.isIn(ids.toList()));
+    return q.watch().distinctRows();
+  }
+
   /// Cheap streams used by cross-entity navigation (vendor/client/project
   /// detail pages → "Linked expenses" card). Each filters by a single id +
   /// excludes deleted rows.

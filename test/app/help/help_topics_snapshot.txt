@@ -89,6 +89,7 @@ expenses.edit
 expenses.edit.@mileage
 expenses.new
 expenses.new.@mileage
+expenses.review
 expenses.view
 expenses.view.activity
 expenses.view.comments

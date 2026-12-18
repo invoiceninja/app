@@ -217,6 +217,78 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
             ..orderBy([(o) => OrderingTerm.asc(o.id)]))
           .get();
 
+  /// The records of [entityType] with a document upload still on its way —
+  /// queued, in flight, waiting to be checked, or failed (still unsynced
+  /// work): the review inbox counts such an expense as holding a receipt
+  /// (docs/expense-review-inbox.md § The matcher). A watch twin of
+  /// [unsentUploadsForEntity], across the company.
+  Stream<Set<String>> watchUploadingEntityIds({
+    required String companyId,
+    required String entityType,
+  }) {
+    final q = selectOnly(outbox, distinct: true)
+      ..addColumns([outbox.entityId])
+      ..where(
+        outbox.companyId.equals(companyId) &
+            outbox.entityType.equals(entityType) &
+            _isDocumentUpload(outbox),
+      );
+    return q
+        .watch()
+        .map(
+          (rows) => {
+            for (final r in rows)
+              if (r.read(outbox.entityId) case final id?) id,
+          },
+        )
+        .distinct(_sameIds);
+  }
+
+  static bool _sameIds(Set<String> a, Set<String> b) =>
+      a.length == b.length && a.containsAll(b);
+
+  /// Takes back row [rowId] and the rows its batch queued after it — an Undo
+  /// before anything was sent (the review inbox's Confirm,
+  /// docs/expense-review-inbox.md § Confirm and its Undo). Only a row never
+  /// tried: `pending`, no attempt, no error — an `in_flight` one may have
+  /// landed, and so may a `pending` one put back in line after an attempt. A
+  /// later row of its batch waits for it, so it was never sent either. In one
+  /// transaction, so the drain can't pick the row between the check and the
+  /// delete. The rows taken back, or null when [rowId] can no longer be.
+  ///
+  /// Called only by `SyncRepository.takeBackUnsent`: outbox deletes belong
+  /// to the sync engine (test/lint/local_data_disposal_test.dart).
+  Future<List<OutboxRow>?> takeBackUnsentBatch({
+    required String companyId,
+    required int rowId,
+  }) => transaction(() async {
+    final row = await byId(rowId);
+    if (row == null ||
+        row.companyId != companyId ||
+        row.state != 'pending' ||
+        row.attempts != 0 ||
+        row.lastError != null) {
+      return null;
+    }
+    final batchId = row.batchId;
+    final later = batchId == null
+        ? const <OutboxRow>[]
+        : await (select(outbox)
+                ..where(
+                  (o) =>
+                      o.companyId.equals(companyId) &
+                      o.batchId.equals(batchId) &
+                      o.id.isBiggerThanValue(rowId),
+                )
+                ..orderBy([(o) => OrderingTerm(expression: o.id)]))
+              .get();
+    final taken = [row, ...later];
+    await (delete(
+      outbox,
+    )..where((o) => o.id.isIn([for (final r in taken) r.id]))).go();
+    return taken;
+  });
+
   /// True when a `create` outbox row for [entityId] exists in ANY state —
   /// pending, in_flight, or dead. The tmp-ref defer branch uses this to
   /// distinguish "parent create still around (recoverable — keep deferring)"

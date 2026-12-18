@@ -25,6 +25,7 @@ import 'package:admin/ui/features/help/guide_shot_hooks.dart';
 import 'package:admin/app/guide_shot_flags.dart';
 import 'package:admin/ui/features/help/help_shortcut_host.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
+import 'package:admin/app/review_inbox_controller.dart';
 import 'package:admin/data/services/barcode_scanner.dart';
 import 'package:admin/data/services/cloudflare/cloudflare_clearance.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
@@ -1346,6 +1347,11 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
         ChangeNotifierProvider<CommentsInboxController>.value(
           value: widget.services.commentsInbox,
         ),
+        // For the Expenses list's Review button and the review inbox, read
+        // as `context.read<ReviewInboxController?>()` for the same reason —
+        // and never listened to here: it watches Drift only while a reader
+        // does (`reviewInboxProvider`).
+        reviewInboxProvider(widget.services.reviewInbox),
         ChangeNotifierProvider<AssistantReturn>.value(value: _assistantReturn),
         // The help panel (docs/in-app-help.md), read as
         // `HelpPanelController?` by every entry point.

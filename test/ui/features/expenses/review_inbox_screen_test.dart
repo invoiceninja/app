@@ -1,0 +1,611 @@
+import 'package:flutter/foundation.dart' show SynchronousFuture;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/review_inbox_controller.dart';
+import 'package:admin/app/services.dart';
+import 'package:admin/app/theme.dart';
+import 'package:admin/data/models/value/company_format_settings.dart';
+import 'package:admin/data/models/domain/bank_transaction.dart';
+import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/domain/expenses/review_dismissals.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/domain/expenses/duplicate_expenses.dart';
+import 'package:admin/domain/expenses/review_inbox.dart';
+import 'package:admin/ui/core/widgets/toast_controller.dart';
+import 'package:admin/ui/features/expenses/review/review_card_view.dart';
+import 'package:admin/ui/features/expenses/review/review_inbox_actions.dart';
+import 'package:admin/ui/features/expenses/review/review_inbox_screen.dart';
+import 'package:admin/utils/bidi.dart';
+import 'package:admin/utils/formatting.dart';
+
+import '../../../_localization_helper.dart';
+import '../../../app/_review_inbox_fixtures.dart';
+
+/// The review inbox screen (docs/expense-review-inbox.md § The inbox screen
+/// and its controller): every card kind at desktop width and on a phone at
+/// 2x text, right to left, the bulk ticks, and Not a pair with its Undo.
+class _Recorded implements ReviewInboxActions {
+  final calls = <String>[];
+
+  void _note(String what, ReviewCard card) => calls.add('$what ${card.key}');
+
+  @override
+  Future<void> confirm(BuildContext context, ReviewCard card) async =>
+      _note('confirm', card);
+  @override
+  Future<void> confirmAll(BuildContext context, List<ReviewCard> cards) async =>
+      calls.add('confirmAll ${cards.map((c) => c.key).join(',')}');
+  @override
+  Future<void> dismiss(BuildContext context, ReviewCard card) async =>
+      _note('dismiss', card);
+  @override
+  void addDetails(BuildContext context, ReviewCard card) =>
+      _note('addDetails', card);
+  @override
+  void addReceipt(BuildContext context, ReviewCard card) =>
+      _note('addReceipt', card);
+  @override
+  void createExpense(BuildContext context, ReviewCard card) =>
+      _note('createExpense', card);
+  @override
+  Future<void> notBusiness(BuildContext context, ReviewCard card) async =>
+      _note('notBusiness', card);
+  @override
+  void openDuplicate(BuildContext context, ReviewCard card) =>
+      _note('openDuplicate', card);
+  @override
+  Future<void> keepBoth(BuildContext context, ReviewCard card) async =>
+      _note('keepBoth', card);
+}
+
+/// `ServicesReviewInboxActions` reaches nothing of `Services` to dismiss.
+class _NoServices implements Services {
+  @override
+  Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+final _formatter = Formatter(
+  settings: const CompanyFormatSettings(
+    currencyId: '1',
+    countryId: '',
+    dateFormatId: '',
+    useCommaAsDecimalPlace: false,
+    showCurrencyCode: false,
+    enableMilitaryTime: false,
+    locale: '',
+  ),
+  currencies: {'1': usd, '3': eur},
+  countries: const {},
+  dateFormats: const {},
+);
+
+void main() {
+  late FakeReviewInboxSource source;
+  late ValueNotifier<String> dismissals;
+  late ValueNotifier<AuthSession?> session;
+
+  ReviewInboxController controller() {
+    final c = ReviewInboxController(
+      session: session,
+      source: source,
+      dismissals: dismissals,
+      saveDismissals: (json) async => dismissals.value = json,
+      today: () => reviewToday,
+      debounce: Duration.zero,
+    );
+    addTearDown(c.dispose);
+    return c;
+  }
+
+  /// One card of every kind, and a tip.
+  void seedEveryKind() {
+    source.vendors.set(const [
+      (id: 'v_blue', name: 'Blue Bottle'),
+      (id: 'v_nopa', name: 'Nopa'),
+      (id: 'v_delta', name: 'Delta Air Lines'),
+    ]);
+    source.transactions.set([
+      line('t_exact'),
+      line(
+        't_tip',
+        amount: '50.40',
+        date: '2026-12-11',
+        description: 'NOPA SAN FRANCISCO',
+      ),
+      line('t_alone', amount: '99.00', description: 'AMAZON MKTPLACE PMTS'),
+      line(
+        't_conv',
+        amount: '64.99',
+        date: '2026-12-09',
+        statusId: kTransactionStatusConverted,
+        expenseId: 'e_conv',
+        description: 'AMAZON',
+      ),
+    ]);
+    source.expenses.set([
+      expense('e_exact'),
+      expense('e_tip', amount: '42.00', date: '2026-12-10', vendorId: 'v_nopa'),
+      expense('e_conv', amount: '64.99', date: '2026-12-09', documents: []),
+      expense('e_details', amount: '17.25', vendorId: ''),
+      expense(
+        'e_dup',
+        amount: '412.00',
+        date: '2026-12-03',
+        vendorId: 'v_delta',
+      ),
+    ]);
+    source.duplicateMatches = {
+      'e_dup': DuplicateMatch(
+        expense: expense(
+          'e_old',
+          amount: '412.00',
+          date: '2026-12-03',
+          vendorId: 'v_delta',
+        ),
+        reason: DuplicateReason.sameDetails,
+        daysApart: 0,
+      ),
+    };
+  }
+
+  setUp(() {
+    source = FakeReviewInboxSource();
+    dismissals = ValueNotifier('');
+    session = ValueNotifier(reviewSession());
+  });
+
+  Future<void> pump(
+    WidgetTester tester,
+    ReviewInboxController c,
+    ReviewInboxActions actions, {
+    double width = 1200,
+    double height = 3000,
+    double textScale = 1,
+    TextDirection direction = TextDirection.ltr,
+    ToastController? toasts,
+  }) async {
+    await tester.binding.setSurfaceSize(Size(width, height));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    Widget app = MaterialApp(
+      theme: buildInTheme(InTheme.light),
+      localizationsDelegates: kTestLocalizationsDelegates,
+      supportedLocales: kTestSupportedLocales,
+      builder: (context, inner) => Directionality(
+        textDirection: direction,
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            size: Size(width, height),
+            textScaler: TextScaler.linear(textScale),
+          ),
+          child: inner!,
+        ),
+      ),
+      home: ReviewInboxView(
+        controller: c,
+        formatter: _formatter,
+        actions: actions,
+      ),
+    );
+    if (toasts != null) {
+      app = ChangeNotifierProvider<ToastController>.value(
+        value: toasts,
+        child: app,
+      );
+    }
+    await tester.pumpWidget(app);
+    // The watches, then the run.
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+  }
+
+  Finder card(String key) => find.byKey(ValueKey(key));
+
+  testWidgets('every kind renders at desktop width, with its reason and its '
+      'buttons', (tester) async {
+    seedEveryKind();
+    final c = controller();
+    final actions = _Recorded();
+    await pump(tester, c, actions);
+    expect(tester.takeException(), isNull);
+
+    expect(c.counts, {
+      ReviewCardKind.pair: 2,
+      ReviewCardKind.transactionNeedsExpense: 1,
+      ReviewCardKind.transactionNeedsReceipt: 1,
+      ReviewCardKind.receiptNeedsDetails: 1,
+      ReviewCardKind.duplicate: 1,
+    });
+    for (final key in [
+      pairKey('t_exact', 'e_exact'),
+      pairKey('t_tip', 'e_tip'),
+      needsExpenseKey('t_alone'),
+      needsReceiptKey('t_conv'),
+      detailsKey('e_details'),
+      duplicateKey('e_dup'),
+    ]) {
+      expect(card(key), findsOneWidget, reason: key);
+    }
+    expect(find.text('Same amount, same day, same vendor.'), findsOneWidget);
+    expect(
+      find.text(r'Charged $8.40 (20%) more than the receipt. A tip?'),
+      findsOneWidget,
+    );
+    expect(find.text('Missing: Vendor.'), findsOneWidget);
+    expect(find.text('1 pair agrees completely.'), findsOneWidget);
+    // Chips: All and one per kind with cards.
+    expect(find.byKey(const ValueKey('review_chip_all')), findsOneWidget);
+    expect(find.byKey(const ValueKey('review_chip_pair')), findsOneWidget);
+
+    // Wide: the secondary actions are buttons on the card.
+    await tester.tap(
+      find.descendant(
+        of: card(needsExpenseKey('t_alone')),
+        matching: find.text('Not a business expense'),
+      ),
+    );
+    await tester.tap(
+      find.descendant(
+        of: card(pairKey('t_exact', 'e_exact')),
+        matching: find.text('Confirm pair'),
+      ),
+    );
+    await tester.tap(
+      find.descendant(
+        of: card(detailsKey('e_details')),
+        matching: find.text('Add details'),
+      ),
+    );
+    await tester.tap(
+      find.descendant(
+        of: card(duplicateKey('e_dup')),
+        matching: find.text('Keep both'),
+      ),
+    );
+    expect(actions.calls, [
+      'notBusiness ${needsExpenseKey('t_alone')}',
+      'confirm ${pairKey('t_exact', 'e_exact')}',
+      'addDetails ${detailsKey('e_details')}',
+      'keepBoth ${duplicateKey('e_dup')}',
+    ]);
+  });
+
+  testWidgets('a chip shows its kind only; a kind with no cards has no chip', (
+    tester,
+  ) async {
+    seedEveryKind();
+    source.duplicateMatches = const {};
+    final c = controller();
+    await pump(tester, c, _Recorded());
+    expect(find.byKey(const ValueKey('review_chip_duplicate')), findsNothing);
+    await tester.tap(
+      find.byKey(const ValueKey('review_chip_receiptNeedsDetails')),
+    );
+    await tester.pump(Duration.zero);
+    expect(find.byType(ReviewCardView), findsOneWidget);
+    expect(card(detailsKey('e_details')), findsOneWidget);
+  });
+
+  testWidgets('every kind fits a phone at 2x text, one primary button and a '
+      '⋮ for the rest', (tester) async {
+    seedEveryKind();
+    final c = controller();
+    final actions = _Recorded();
+    await pump(tester, c, actions, width: 390, height: 6000, textScale: 2);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(ReviewCardView), findsNWidgets(6));
+    // Not a pair is in the ⋮ menu, not on the card.
+    final pair = card(pairKey('t_exact', 'e_exact'));
+    expect(
+      find.descendant(of: pair, matching: find.text('Not a pair')),
+      findsNothing,
+    );
+    await tester.tap(
+      find.descendant(of: pair, matching: find.byIcon(Icons.more_vert)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Not a pair').last);
+    await tester.pumpAndSettle();
+    expect(actions.calls, ['dismiss ${pairKey('t_exact', 'e_exact')}']);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('right to left: amounts in a sentence keep their sign and '
+      'symbol, and nothing overflows', (tester) async {
+    seedEveryKind();
+    final c = controller();
+    await pump(tester, c, _Recorded(), direction: TextDirection.rtl);
+    expect(tester.takeException(), isNull);
+    expect(
+      find.textContaining(ltrIsolate(r'$8.40')),
+      findsOneWidget,
+      reason: 'the tip held left to right inside the RTL sentence',
+    );
+    await pump(
+      tester,
+      c,
+      _Recorded(),
+      width: 390,
+      height: 6000,
+      textScale: 2,
+      direction: TextDirection.rtl,
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('unticking an exact pair takes it out of Confirm N, live', (
+    tester,
+  ) async {
+    source.transactions.set([line('t1'), line('t2', amount: '20.00')]);
+    source.expenses.set([expense('e1'), expense('e2', amount: '20.00')]);
+    final c = controller();
+    final actions = _Recorded();
+    await pump(tester, c, actions);
+    expect(find.text('2 pairs agree completely.'), findsOneWidget);
+    await tester.tap(
+      find.descendant(
+        of: card(pairKey('t1', 'e1')),
+        matching: find.byType(Checkbox),
+      ),
+    );
+    await tester.pump(Duration.zero);
+    expect(find.text('1 pair agrees completely.'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('review_confirm_all')));
+    await tester.pump(Duration.zero);
+    expect(actions.calls, ['confirmAll ${pairKey('t2', 'e2')}']);
+    await tester.tap(
+      find.descendant(
+        of: card(pairKey('t2', 'e2')),
+        matching: find.byType(Checkbox),
+      ),
+    );
+    await tester.pump(Duration.zero);
+    expect(find.byKey(const ValueKey('review_confirm_all')), findsNothing);
+  });
+
+  testWidgets('Not a pair dismisses the card, and the toast\'s Undo brings '
+      'it back', (tester) async {
+    source.transactions.set([line('t1')]);
+    source.expenses.set([expense('e1')]);
+    final c = controller();
+    final toasts = ToastController();
+    addTearDown(toasts.dispose);
+    await pump(
+      tester,
+      c,
+      ServicesReviewInboxActions(_NoServices(), c),
+      toasts: toasts,
+    );
+    final key = pairKey('t1', 'e1');
+    expect(card(key), findsOneWidget);
+    await tester.tap(
+      find.descendant(of: card(key), matching: find.text('Not a pair')),
+    );
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(card(key), findsNothing);
+    expect(toasts.toasts.single.message, 'Marked as not a pair');
+    expect(toasts.runNewestUndo(), isTrue);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(card(key), findsOneWidget);
+    toasts.clearAll();
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('a dismissal\'s Undo reaches the company it was made in after '
+      'a switch', (tester) async {
+    source.transactions.set([line('t1')]);
+    source.expenses.set([expense('e1')]);
+    final c = controller();
+    final toasts = ToastController();
+    addTearDown(toasts.dispose);
+    await pump(
+      tester,
+      c,
+      ServicesReviewInboxActions(_NoServices(), c),
+      toasts: toasts,
+    );
+    await tester.tap(find.text('Not a pair'));
+    await tester.pump(Duration.zero);
+    expect(reviewDismissalsFor(dismissals.value, reviewCo), hasLength(1));
+    session.value = reviewSession(companyId: 'co2');
+    await tester.pump(Duration.zero);
+    expect(toasts.runNewestUndo(), isTrue);
+    await tester.pump(Duration.zero);
+    expect(reviewDismissalsFor(dismissals.value, reviewCo), isEmpty);
+    toasts.clearAll();
+    await tester.pump(const Duration(seconds: 10));
+  });
+
+  testWidgets('opening the screen under a listening ancestor builds '
+      'cleanly: the check for more is announced after the build', (
+    tester,
+  ) async {
+    final c = controller();
+    await tester.pumpWidget(
+      reviewInboxProvider(
+        c,
+        child: Provider<ReviewInboxActions?>.value(
+          value: _Recorded(),
+          child: ListenableBuilder(
+            listenable: c,
+            builder: (context, _) => MaterialApp(
+              theme: buildInTheme(InTheme.light),
+              localizationsDelegates: kTestLocalizationsDelegates,
+              supportedLocales: kTestSupportedLocales,
+              home: const ReviewInboxScreen(),
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(tester.takeException(), isNull);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(tester.takeException(), isNull);
+    expect(c.coverage, ReviewCoverage.done);
+  });
+
+  testWidgets('a check for more that found the device offline goes again '
+      'when it is back online', (tester) async {
+    source.online = false;
+    final c = controller();
+    final backOnline = ValueNotifier<int>(0);
+    addTearDown(backOnline.dispose);
+    await tester.pumpWidget(
+      reviewInboxProvider(
+        c,
+        child: Provider<ReviewInboxActions?>.value(
+          value: _Recorded(),
+          child: MaterialApp(
+            theme: buildInTheme(InTheme.light),
+            localizationsDelegates: kTestLocalizationsDelegates,
+            supportedLocales: kTestSupportedLocales,
+            home: ReviewInboxScreen(backOnline: backOnline),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(c.coverage, ReviewCoverage.offline);
+    source.online = true;
+    backOnline.value++;
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(c.coverage, ReviewCoverage.done);
+    expect(source.expenseFetches, hasLength(1));
+  });
+
+  testWidgets('without the Expenses module or view_expense the screen says '
+      'it is not available', (tester) async {
+    session.value = reviewSession(isAdmin: false, permissions: 'view_client');
+    final c = controller();
+    await pump(tester, c, _Recorded());
+    await c.ensureCoverage();
+    await tester.pump(Duration.zero);
+    expect(
+      find.text('Expense review is not available to you in this company.'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Nothing to review on this device. Connect to check for more.'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('a run that failed offers Retry, which runs again', (
+    tester,
+  ) async {
+    source.transactions.set([line('t1')]);
+    source.expenses.set([expense('e1')]);
+    source.runError = Exception('store closed');
+    final c = controller();
+    await pump(tester, c, _Recorded());
+    expect(
+      find.text('The review could not be worked out on this device.'),
+      findsOneWidget,
+    );
+    source.runError = null;
+    await tester.tap(find.text('Retry'));
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(card(pairKey('t1', 'e1')), findsOneWidget);
+  });
+
+  testWidgets('the bulk banner fits 320 px at 2x text with a long '
+      'translation: the button drops under the sentence', (tester) async {
+    source.transactions.set([line('t1'), line('t2', amount: '20.00')]);
+    source.expenses.set([expense('e1'), expense('e2', amount: '20.00')]);
+    final c = controller();
+    await tester.binding.setSurfaceSize(const Size(320, 3000));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: const [_LongStrings()],
+        supportedLocales: kTestSupportedLocales,
+        builder: (context, inner) => MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            size: const Size(320, 3000),
+            textScaler: const TextScaler.linear(2),
+          ),
+          child: inner!,
+        ),
+        home: ReviewInboxView(
+          controller: c,
+          formatter: _formatter,
+          actions: _Recorded(),
+        ),
+      ),
+    );
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    await tester.pump(Duration.zero);
+    expect(tester.takeException(), isNull);
+    final button = find.byKey(const ValueKey('review_confirm_all'));
+    expect(button, findsOneWidget);
+    expect(
+      tester.getTopLeft(button).dy,
+      greaterThan(
+        tester.getBottomLeft(find.textContaining('stimmen vollständig')).dy - 1,
+      ),
+      reason: 'under the sentence, not squeezed beside it',
+    );
+  });
+
+  testWidgets('All caught up only once the check for more is done', (
+    tester,
+  ) async {
+    final c = controller();
+    await pump(tester, c, _Recorded());
+    expect(find.text('All caught up'), findsNothing);
+    await c.ensureCoverage();
+    await tester.pump(Duration.zero);
+    expect(find.text('All caught up'), findsOneWidget);
+  });
+
+  testWidgets('offline with nothing to show says so', (tester) async {
+    source.online = false;
+    final c = controller();
+    await pump(tester, c, _Recorded());
+    await c.ensureCoverage();
+    await tester.pump(Duration.zero);
+    expect(
+      find.text('Nothing to review on this device. Connect to check for more.'),
+      findsOneWidget,
+    );
+    expect(find.text('All caught up'), findsNothing);
+  });
+}
+
+/// English, with the bulk banner's strings at a long translation's length.
+class _LongStrings extends LocalizationsDelegate<Localization> {
+  const _LongStrings();
+
+  @override
+  bool isSupported(Locale locale) => true;
+
+  @override
+  Future<Localization> load(Locale locale) => SynchronousFuture(
+    Localization.forTesting(
+      strings: enStrings(),
+      pending: {
+        ...pendingStrings(),
+        'review_bulk_many':
+            ':count Paare stimmen vollständig mit ihren Kontobewegungen überein.',
+        'review_confirm_count': 'Alle :count Paare jetzt bestätigen',
+      },
+    ),
+  );
+
+  @override
+  bool shouldReload(LocalizationsDelegate<Localization> old) => false;
+}

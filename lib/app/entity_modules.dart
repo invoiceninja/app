@@ -27,6 +27,8 @@ import 'package:admin/ui/features/expense_categories/views/expense_category_list
 import 'package:admin/ui/features/expenses/views/expense_detail_screen.dart';
 import 'package:admin/ui/features/expenses/views/expense_edit_screen.dart';
 import 'package:admin/ui/features/expenses/views/expense_list_screen.dart';
+import 'package:admin/ui/features/expenses/review/review_inbox_screen.dart';
+import 'package:admin/app/entity_links.dart' show kExpenseReviewRoute;
 import 'package:admin/ui/features/gateways/views/company_gateway_detail_screen.dart';
 import 'package:admin/ui/features/gateways/views/company_gateway_edit_screen.dart';
 import 'package:admin/ui/features/gateways/views/company_gateway_list_screen.dart';
@@ -107,6 +109,7 @@ class EntityModuleSpec {
     this.detailBuilder,
     this.editBuilder,
     this.extraChildRoutes = const [],
+    this.listPageRoutes = const [],
     this.badgeStream,
     this.badgeModes = kDefaultBadgeModes,
   });
@@ -134,6 +137,9 @@ class EntityModuleSpec {
   final GoRouterWidgetBuilder? detailBuilder;
   final GoRouterWidgetBuilder? editBuilder;
   final List<RouteBase> extraChildRoutes;
+
+  /// See [EntityHandlers.listPageRoutes].
+  final List<RouteBase> listPageRoutes;
   final SidebarBadgeStream? badgeStream;
 
   /// What the sidebar badge is allowed to count for this entity — the user
@@ -163,6 +169,7 @@ class EntityModuleSpec {
     detailBuilder: detailBuilder,
     editBuilder: editBuilder,
     extraChildRoutes: extraChildRoutes,
+    listPageRoutes: listPageRoutes,
     badgeStream: badgeStream,
     badgeModes: badgeModes,
   );
@@ -508,6 +515,13 @@ final kWiredEntityModules = <EntityModuleSpec>[
         ExpenseDetailScreen(id: state.pathParameters['id']!),
     editBuilder: (context, state) =>
         ExpenseEditScreen(existingId: state.pathParameters['id']),
+    // The review inbox (docs/expense-review-inbox.md), before `:id`.
+    listPageRoutes: [
+      GoRoute(
+        path: kExpenseReviewRoute,
+        builder: (context, state) => const ReviewInboxScreen(),
+      ),
+    ],
     badgeStream: (ctx, companyId, modeId) =>
         ctx.watchEntityCount(EntityType.expense, companyId, modeId: modeId),
     badgeModes: kExpenseBadgeModes,

@@ -56,6 +56,8 @@ import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/payment_types.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
+import 'package:admin/app/review_inbox_controller.dart';
+import 'package:admin/app/review_inbox_source.dart';
 import 'package:admin/app/sign_out_notice.dart';
 import 'package:admin/app/default_items_tab_controller.dart';
 import 'package:admin/app/hide_peppol_status_controller.dart';
@@ -1167,6 +1169,14 @@ class Services implements SidebarBadgeContext {
     fallback: '',
   );
 
+  /// The review inbox's dismissed cards (`recordReviewDismissal`), read and
+  /// written by [reviewInbox].
+  late final DevicePref<String> reviewDismissals = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.reviewDismissals,
+    fallback: '',
+  );
+
   /// The timer panel's Stops for companies that aren't active
   /// (`QueuedTimerStop`), waiting for their company to be opened.
   late final DevicePref<String> timerQueuedStops = DevicePref<String>(
@@ -1401,6 +1411,28 @@ class Services implements SidebarBadgeContext {
   /// The app-owned copies of files shared into the app from other ones, and
   /// the only code that deletes them.
   final SharedIntakeFiles sharedIntakeFiles;
+
+  /// The expense review inbox's one computation
+  /// (docs/expense-review-inbox.md § The inbox screen and its controller).
+  /// Provided at the root as `ReviewInboxController?` — read it that way,
+  /// never through `Services`, so a screen's tests run without one. It
+  /// watches Drift only while something listens.
+  late final ReviewInboxController reviewInbox = ReviewInboxController(
+    session: auth.session,
+    source: DriftReviewInboxSource(
+      db: db,
+      transactions: bankTransactions,
+      expenses: expenses,
+      vendors: vendors,
+      categories: expenseCategories,
+      bankAccounts: bankAccounts,
+      formatterFor: formatterFor,
+      online: () => connectivity.isOnline,
+    ),
+    dismissals: reviewDismissals,
+    saveDismissals: reviewDismissals.set,
+    duplicatesKept: expenseDuplicatesKept,
+  );
 
   /// Reads a barcode with the phone's camera, for the line-item picker
   /// (`docs/barcode-scanning.md`). Provided at the root as `BarcodeScanner?`,

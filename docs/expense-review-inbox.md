@@ -151,3 +151,89 @@ near pairs, then the rest, each newest first.
 
 Every card has a stable `key` (`pair:<t>|<e>`, `receipt:<t>`, `expense:<t>`, `details:<e>`,
 `duplicate:<e>`) for focus, selection and dismissals.
+
+## The inbox screen and its controller
+
+`/expenses/review` (`ReviewInboxScreen`, `lib/ui/features/expenses/review/`) lists the matcher's
+cards; `ReviewInboxController` (`lib/app/review_inbox_controller.dart`, built once in `Services`
+and provided as `ReviewInboxController?`) is the one computation behind it, the Expenses list's
+Review button, and later the badge and the dashboard card. Pinned by
+`test/app/review_inbox_controller_test.dart`, `review_inbox_source_test.dart`,
+`review_inbox_route_test.dart`, `test/integration/review_inbox_links_test.dart` and
+`test/ui/features/expenses/review_inbox_screen_test.dart`.
+
+- **What it reads, narrowed in SQL** (`DriftReviewInboxSource`): live withdrawals dated in the
+  window (`BankTransactionDao.watchReviewWindow`), live expenses dated from the window less the
+  five days a bank may post after a receipt (`ExpenseDao.watchReviewWindow`), and, whatever their
+  date, the expenses the window's converted transactions name (`watchByIds`) — whether one holds
+  a receipt decides a "needs a receipt" card. Then the claims, the expenses with a document upload
+  still on its way (`OutboxDao.watchUploadingEntityIds`), the active vendors, the active bank
+  accounts (an archived or deleted one is gone), whether the company has a category, R1's
+  duplicates (`olderDuplicates`, with `expenseDuplicatesKept`, as the list does) and the
+  dismissals.
+- **Only while someone listens.** The watches start with the first listener and stop with the
+  last, so a session that shows no reader of it pays nothing. So the app provides it through
+  `reviewInboxProvider` (an `InheritedProvider` with no listener of its own), never a
+  `ChangeNotifierProvider`, which listens from the first read for the app's life; readers `read`
+  it and listen through a `ListenableBuilder` that goes with them.
+- **Debounced, and a stale run is dropped.** A burst of emissions is one run, 300 ms after the
+  last; a run overtaken by a newer emission never replaces its answer.
+- **Coverage.** When the screen opens, the controller pages what the server holds in the window
+  into Drift, once per session per company: `bank_transactions?client_status=matched,unmatched,
+  withdrawals&active_banks=true&date_range=…` and `expenses?match_transactions=true&date_range=…`,
+  each through its repository's `ensurePageLoaded(extraFilters:)` (a narrowed fetch, so the delta
+  cursor is neither read nor moved), at most 20 pages. A badge never starts it (CLAUDE.md
+  § Sidebar counters). Until it finishes the screen says "Checking for more…" and never "All
+  caught up"; offline with nothing to show it says so, and a failed or offline try is forgotten,
+  so the next opening asks again — and so does coming back online with the screen open
+  (`Services.backOnline`). It is keyed by user, company and `AppDatabase.dataGeneration`, so a
+  wipe in the same session asks again. It announces itself after a yield: the screen asks from
+  `initState`, while its ancestors build.
+- **A run that fails** (a read throws) leaves the cards as they were and sets `runFailed`; the
+  screen offers Retry rather than "Checking for more…" for ever.
+- **Gates** (`reviewInboxGates`): the inbox needs the Expenses module and `view_expense`; bank
+  cards also the Transactions module (bit 256), `view_bank_transaction`, and admin or
+  `edit_bank_transaction` — narrower than the server's link (which takes `create` too) because
+  Undo's unlink needs `edit`. Without them the matcher runs with `bankCards: false` and no
+  transaction is watched or fetched; with no inbox at all the screen says it is not available.
+
+### Dismissals
+
+"Not a pair" and "No receipt needed" write the card's key (`pairKey`, `needsReceiptKey`) to
+`DevicePrefKeys.reviewDismissals` (`lib/domain/expenses/review_dismissals.dart`): account scope,
+kept for a returning user, per company, at most 500, the oldest dropped first. A key naming a
+`tmp_` record is read through `id_remap` once its create lands, as R1's kept-both pairs are. The
+card leaves at once; the toast's Undo forgets the key in the company it was made in, whatever is
+open by then. Two devices can disagree until the server
+has a `reviewed_at`.
+
+### Confirm and its Undo
+
+`ReviewInboxLinks` queues a pair's link checked first (`linkToExpense(checkFirst: true)`) in a
+batch of its own, **parked for the toast's Undo**: `enqueueMutation(notBefore:)` sets its
+`next_attempt_at` to the toast's own time (`ToastController.durationOf`) plus two seconds. Without
+it the drain the enqueue kicks claims the row within milliseconds, and offline the failed check
+sets its error — either way the take-back refused although nothing had reached the server. The
+drain leaves a parked row; `SyncRepository`'s retry timer, armed at the end of the pass the
+enqueue kicked, sends it when the wait is up, and so does any drain after it (a reconnect). An
+Undo by ⌘Z after the toast has gone (within `undoChordFor`) may find it sent. Confirm N is one such row per exact pair, each its own batch, so a refusal
+costs only its own pair and is toasted by its own `RefusedEvent`. The toast's Undo takes back a
+row that was never tried — `pending`, no attempt, no error — together with the rest of its batch,
+in one transaction (`OutboxDao.takeBackUnsentBatch`, called only by
+`SyncRepository.takeBackUnsent`: outbox deletes belong to the sync engine), which then releases
+the rows and kicks a drain, as a discard does. A row already sent is
+not undone here; the toast says so and the transaction's own Unlink remains. The plan's Undo
+after landing (read the expense, unlink and restore its reference and payment date in one batch,
+check the unlink) is not built yet.
+
+### The other actions
+
+Add details opens the expense's edit screen; Add receipt its record; Create expense the
+transaction's record, whose match panel converts it; Not a business expense archives the
+transaction (its toast's Undo restores it); a duplicate's Open is the newer expense's record,
+where R1's banner offers Move receipt, and Keep both writes `expenseDuplicatesKept` as that banner
+does.
+
+The route sits before `/expenses/:id` (`EntityHandlers.listPageRoutes`, the branch's
+`initialLocation` kept on the list), is a link target (`kEntityListPagePaths`) and survives a
+company switch, since it follows the active company. Its help topic is `expenses.review`.

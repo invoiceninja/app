@@ -118,6 +118,26 @@ class BankTransactionDao extends DatabaseAccessor<AppDatabase>
     return q.watch().distinctRows();
   }
 
+  /// The review inbox's transactions (docs/expense-review-inbox.md § The
+  /// inbox screen and its controller): live withdrawals (neither deleted nor
+  /// archived) dated on or after [fromIso], an ISO `YYYY-MM-DD` that compares
+  /// lexically. Every status: a converted one may still need a receipt.
+  Stream<List<BankTransactionRow>> watchReviewWindow({
+    required String companyId,
+    required String fromIso,
+  }) {
+    final q = select(bankTransactions)
+      ..where(
+        (t) =>
+            t.companyId.equals(companyId) &
+            t.baseType.equals(kTransactionTypeDebit) &
+            t.isDeleted.equals(false) &
+            t.archivedAt.isNull() &
+            t.date.isBiggerOrEqualValue(fromIso),
+      );
+    return q.watch().distinctRows();
+  }
+
   Expression _sortExpression(BankTransactions t, String field) {
     switch (field) {
       case BankTransactionFieldIds.date:

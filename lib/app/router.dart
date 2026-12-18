@@ -137,6 +137,8 @@ String companySafeLocation(
   // A DocuNinja settings tab is a page, not a record under
   // `/docuninja/settings`: a restart or a switch keeps it.
   if (docuNinjaSettingsTabOf(uri.path) != null) return currentLocation;
+  // A page under a list that follows the active company (the review inbox).
+  if (kEntityListPagePaths.contains(uri.path)) return currentLocation;
   for (final root in roots) {
     final prefix = '$root/';
     if (!uri.path.startsWith(prefix)) continue;
@@ -1310,9 +1312,15 @@ StatefulShellBranch _buildBranch(BranchSpec spec, EntityRegistry registry) {
         'Entity ${spec.type} is in branchOrder but missing screen builders',
       );
       return StatefulShellBranch(
+        // The list, not a page under it: go_router's default is the branch's
+        // first route, and [EntityHandlers.listPageRoutes] come first.
+        initialLocation: h!.listPageRoutes.isEmpty ? null : h.routePath,
         routes: [
+          // Before the block, so `/expenses/review` is never read as a
+          // record id.
+          ...h.listPageRoutes,
           buildEntityRouteBlock(
-            basePath: h!.routePath,
+            basePath: h.routePath,
             list: h.listBuilder!,
             create: h.createBuilder,
             detail: h.detailBuilder!,

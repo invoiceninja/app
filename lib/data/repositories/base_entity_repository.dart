@@ -418,12 +418,19 @@ abstract class BaseEntityRepository<TDomain, TApi> {
   /// would propagate Drift's `#drift_transaction` zone value into the
   /// timer callback, and the drain's `nextReady` would route through the
   /// now-closed transaction executor and silently return no rows.
+  ///
+  /// [notBefore] parks the row: the drain leaves it until then, and
+  /// `SyncRepository`'s retry timer (or the next drain after it) sends it.
+  /// For a change whose toast offers an Undo that takes the row back before
+  /// it is sent (the review inbox's Confirm, docs/expense-review-inbox.md
+  /// § Confirm and its Undo): without it the kick claims the row at once.
   Future<int> enqueueMutation({
     required String companyId,
     required String entityId,
     required MutationKind kind,
     required Map<String, dynamic> payload,
     String? batchId,
+    Duration? notBefore,
   }) async {
     final nowMs = _now().millisecondsSinceEpoch;
     final id = await _outbox.enqueue(
@@ -434,7 +441,7 @@ abstract class BaseEntityRepository<TDomain, TApi> {
         mutationKind: kind.wireName,
         payload: jsonEncode(payload),
         idempotencyKey: uuid.v4(),
-        nextAttemptAt: nowMs,
+        nextAttemptAt: nowMs + (notBefore?.inMilliseconds ?? 0),
         createdAt: nowMs,
         requiresPassword: requiresPasswordFor(kind)
             ? const Value(true)

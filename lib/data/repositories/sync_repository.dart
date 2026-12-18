@@ -783,6 +783,39 @@ class SyncRepository {
     return taken;
   }
 
+  /// An Undo before anything was sent (the review inbox's Confirm,
+  /// docs/expense-review-inbox.md § Confirm and its Undo): takes back row
+  /// [rowId] and what its batch queued after it
+  /// ([OutboxDao.takeBackUnsentBatch]), as if never queued, then releases
+  /// them and kicks a drain as [discardOutboxRow] does. False when it can no
+  /// longer be: tried, in flight, or gone.
+  Future<bool> takeBackUnsent({
+    required String companyId,
+    required int rowId,
+  }) async {
+    final taken = await db.outboxDao.takeBackUnsentBatch(
+      companyId: companyId,
+      rowId: rowId,
+    );
+    if (taken == null) return false;
+    for (final r in taken) {
+      _noteDiscarded(r.id);
+      if (await _reconcileDiscardedDirty(r)) unawaited(_refetchDiscarded(r));
+    }
+    // As a discard: release what the rows projected, and let what waited on
+    // them go now rather than at the next trigger.
+    await _notifyDiscarded(taken.first, taken.skip(1).toList());
+    if (_isActive(companyId)) {
+      unawaited(
+        drainOnce(companyId: companyId).catchError((Object e) {
+          _log.fine('drain after a take-back failed: $e');
+          return 0;
+        }),
+      );
+    }
+    return true;
+  }
+
   /// Release a discarded [row] and the [others] its discard deleted with it
   /// ([_notifyReleased]), newest first: a payment's projections stack in
   /// queue order, and each is taken back only while it is still on top.

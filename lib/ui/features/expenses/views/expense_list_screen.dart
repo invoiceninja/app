@@ -21,6 +21,7 @@ import 'package:admin/ui/features/expenses/widgets/expense_actions.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_list_empty_state.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_list_tile.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_token_search_field.dart';
+import 'package:admin/ui/features/expenses/widgets/review_inbox_button.dart';
 
 /// Expenses list screen — pure config + per-entity widgets. Mirrors
 /// `ProjectListScreen`; the screen-level chrome lives in
@@ -124,6 +125,10 @@ class ExpenseListScreen extends StatelessWidget {
       ],
       searchFieldBuilder: (context, vm, wide) =>
           ExpenseTokenSearchField(vm: vm, wide: wide),
+      // The review inbox's door, on the company-wide list only.
+      extraAppBarActions: embedded || cid != null || vid != null || pid != null
+          ? null
+          : (context, vm, wide) => [ReviewInboxButton(wide: wide)],
       emptyStateBuilder: (context, vm) => ExpenseListEmptyState(vm: vm),
       tileBuilder: (context, vm, expense, index, options) {
         final isUrlSelected = options.selectedId == expense.id;

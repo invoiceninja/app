@@ -846,6 +846,18 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// The expense review inbox's dismissed cards ("Not a pair", "No receipt
+  /// needed"), as JSON `{companyId: [cardKey, ...]}`, oldest first, at most
+  /// 500 per company (`recordReviewDismissal`; docs/expense-review-inbox.md
+  /// § The inbox screen and its controller). It names the account's expenses
+  /// and transactions, so it is account-scoped, and kept for a returning user:
+  /// a pair they said was not one stays that way.
+  static const reviewDismissals = PrefKey<String>(
+    'review_dismissals_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -935,6 +947,7 @@ abstract final class DevicePrefKeys {
     timeViewLayouts,
     globalHotkeys,
     afterEmailing,
+    reviewDismissals,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -967,6 +980,7 @@ abstract final class DevicePrefKeys {
     weeklyTemplates.name,
     pinnedTimers.name,
     timeViewLayouts.name,
+    reviewDismissals.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the

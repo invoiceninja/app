@@ -46,6 +46,7 @@ class EntityHandlers {
     this.detailBuilder,
     this.editBuilder,
     this.extraChildRoutes = const [],
+    this.listPageRoutes = const [],
     this.badgeStream,
     this.badgeModes = kDefaultBadgeModes,
   });
@@ -124,6 +125,13 @@ class EntityHandlers {
   /// Entity-specific child routes nested under `/<routePath>/:id/…`
   /// (e.g. `/clients/:id/statement`).
   final List<RouteBase> extraChildRoutes;
+
+  /// Full pages under the list path that are not records
+  /// (`/expenses/review`), matched before `/<routePath>/:id`, outside the
+  /// list's master-detail split. Each path is also in
+  /// `kEntityListPagePaths`, so a link may name it and a company switch
+  /// keeps it.
+  final List<RouteBase> listPageRoutes;
 
   /// Optional live count badge for the sidebar row. `null` means no badge.
   /// Receives the registry's [SidebarBadgeContext] so the callback can

@@ -359,6 +359,7 @@ void main() {
         'expense_duplicates_kept_json',
         'invoice_expense_lines',
         'after_emailing_json',
+        'review_dismissals_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

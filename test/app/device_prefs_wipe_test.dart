@@ -515,6 +515,12 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.expenseDuplicatesKept.set('{"co":["a|b"]}'),
     (s) => s.expenseDuplicatesKept.value.isEmpty,
   ),
+  // The review inbox's dismissals name the account's expenses and
+  // transactions (docs/expense-review-inbox.md).
+  DevicePrefKeys.reviewDismissals: _Probe(
+    (s) => s.reviewDismissals.set('{"co":["pair:t|e"]}'),
+    (s) => s.reviewDismissals.value.isEmpty,
+  ),
   // The watch apps' offers and results name the account's tasks
   // (docs/watch-apps.md).
   DevicePrefKeys.timerWatchOffers: _Probe(

@@ -44,6 +44,16 @@ bool entityTypeHasRecordRoute(EntityType type) =>
 /// entity route.
 const String kDashboardDeepLinkPath = '/dashboard';
 
+/// The expense review inbox (docs/expense-review-inbox.md): a page under the
+/// Expenses list, not a record, routed before `/expenses/:id`.
+const String kExpenseReviewRoute = '/expenses/review';
+
+/// The pages under an entity list that are not records
+/// (`EntityHandlers.listPageRoutes`). A link may name one
+/// ([parseAppDeepLink]), and a company switch keeps it
+/// (`companySafeLocation`): each follows the active company.
+const Set<String> kEntityListPagePaths = {kExpenseReviewRoute};
+
 /// The app's custom URL scheme. Registered on iOS/macOS (`CFBundleURLTypes`),
 /// Android (an `<intent-filter>` per host) and Windows (`msix_config`
 /// `protocol_activation` — packaged installs only). Linux registers nothing.
@@ -344,6 +354,12 @@ DeepLinkTarget? parseAppDeepLink(Uri uri, EntityRegistry registry) {
   // The one non-entity destination a link may name: the home-screen Business
   // snapshot widget opens it.
   if (route == kDashboardDeepLinkPath) {
+    return (path: route, companyId: _companyIdFrom(uri), listFilter: null);
+  }
+
+  // A page under a list (the review inbox): checked before the record
+  // roots, which would read its last segment as a record id.
+  if (kEntityListPagePaths.contains(route)) {
     return (path: route, companyId: _companyIdFrom(uri), listFilter: null);
   }
 
