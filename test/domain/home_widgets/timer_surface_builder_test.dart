@@ -6,6 +6,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
     show emptyTask;
 
@@ -405,6 +406,108 @@ void main() {
       final recent = (s.toJson()['recent']! as List).single as Map;
       expect(recent['quickStart'], isFalse);
       expect(recent.containsKey('validUntil'), isFalse);
+    });
+  });
+
+  // docs/pinned-timers.md: Siri's Start (a pin) and Android's launcher
+  // shortcuts start a pin as the menu bar does.
+  group('pins', () {
+    final worked = [
+      _entry(DateTime(2026, 10, 14, 8), DateTime(2026, 10, 14, 9)),
+    ];
+    PinnedTimer pin(String id, String task, {String label = ''}) => PinnedTimer(
+      id: id,
+      companyId: 'co1',
+      taskId: task,
+      description: 'Standup',
+      label: label,
+    );
+
+    test('the active company\'s, in order, named by the label else the task, '
+        'with the quick-start rule; none the user may not edit', () {
+      final a = _task('a', description: 'Client calls', log: worked);
+      final b = _task('b', description: 'Design review', log: worked);
+      // Booked ahead: a start would claim the booking, so it opens the app.
+      final c = _task(
+        'c',
+        description: 'Site visit',
+        log: [_entry(DateTime(2026, 10, 14, 15), DateTime(2026, 10, 14, 16))],
+      );
+      final s = _build(
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            pins: [
+              (pin: pin('p1', 'a', label: 'Daily standup'), task: a),
+              (pin: pin('p2', 'b'), task: b),
+              (pin: pin('p3', 'c'), task: c),
+            ],
+            canEdit: (t) => t.id != 'b',
+          ),
+          TimerSurfaceCompanyInput(
+            id: 'co2',
+            pins: [(pin: pin('p4', 'z'), task: _task('z', log: worked))],
+            canEdit: _yes,
+          ),
+        ],
+      );
+      final pins = s.toJson()['pins']! as List;
+      expect(pins, [
+        {
+          'companyId': 'co1',
+          'taskId': 'a',
+          'pin': 'p1',
+          'title': 'Daily standup',
+          'quickStart': true,
+          'validUntil': DateTime(2026, 10, 14, 23).millisecondsSinceEpoch,
+        },
+        {
+          'companyId': 'co1',
+          'taskId': 'c',
+          'pin': 'p3',
+          'title': 'Site visit',
+          'quickStart': false,
+        },
+      ]);
+    });
+
+    test('none under App Lock: a pin is known by its name', () {
+      final s = _build(
+        appLock: true,
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            pins: [(pin: pin('p1', 'a'), task: _task('a', log: worked))],
+            canEdit: _yes,
+          ),
+        ],
+      );
+      expect(s.toJson()['pins'], isEmpty);
+    });
+
+    test('a running or invoiced task is left out, and five at most', () {
+      final s = _build(
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            pins: [
+              (pin: pin('run', 'r'), task: _task('r', log: [_entry(_since)])),
+              (
+                pin: pin('inv', 'i'),
+                task: _task('i', log: worked).copyWith(invoiceId: 'x'),
+              ),
+              for (var i = 0; i < 7; i++)
+                (pin: pin('p$i', 't$i'), task: _task('t$i', log: worked)),
+            ],
+            canEdit: _yes,
+          ),
+        ],
+      );
+      final pins = s.toJson()['pins']! as List;
+      expect(
+        [for (final p in pins) (p as Map)['pin']],
+        ['p0', 'p1', 'p2', 'p3', 'p4'],
+      );
     });
   });
 

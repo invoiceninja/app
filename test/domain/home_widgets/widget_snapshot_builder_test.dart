@@ -608,6 +608,21 @@ void main() {
               inForm: true,
             ),
           ],
+          pins: [
+            TimerSurfacePin(
+              companyId: 'co1',
+              taskId: 't2',
+              pin: 'pin1',
+              title: 'Daily standup',
+              quickStartUntil: DateTime.utc(2026, 10, 14, 21, 30),
+            ),
+            const TimerSurfacePin(
+              companyId: 'co1',
+              taskId: 't3',
+              pin: 'pin2',
+              title: 'On-site install',
+            ),
+          ],
           recent: [
             TimerSurfaceTask(
               companyId: 'co1',

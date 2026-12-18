@@ -195,6 +195,35 @@ void main() {
       expect((timer['recent']! as List).length, 3);
     });
 
+    test('carries no pinned timers: those are for Siri and the launcher', () {
+      const pin = TimerSurfacePin(
+        companyId: 'co1',
+        taskId: 't4',
+        pin: 'p1',
+        title: 'Daily standup',
+      );
+      final b = block();
+      final pinned = TimerSurface(
+        enabled: b.enabled,
+        watch: b.watch,
+        names: b.names,
+        day: b.day,
+        timers: b.timers,
+        runningCount: b.runningCount,
+        recent: b.recent,
+        pins: const [pin],
+      );
+      expect(pinned.toJson()['pins'], isNotEmpty);
+      final timer =
+          buildWatchState(
+                snapshot: snapshot(pinned),
+                writtenAt: written,
+              )['timer']!
+              as Map;
+      expect(timer.containsKey('pins'), isFalse);
+      expect(timer['recent'], isNotEmpty);
+    });
+
     test('names no figure and no money', () {
       final text = jsonEncode(
         buildWatchState(snapshot: snapshot(block()), writtenAt: written),

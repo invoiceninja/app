@@ -76,6 +76,7 @@ class _Rig {
   final List<_StopCall> stops = [];
   final List<({String companyId, String taskId, DateTime startAt})> starts = [];
   final List<({String taskId, DateTime runningSince})> reopens = [];
+  final List<String> startPins = [];
   final List<WidgetCommand> keptGoing = [];
   final List<String> synced = [];
   final List<(WidgetCommand, WidgetCommandOutcome)> outcomes = [];
@@ -114,7 +115,9 @@ class _Rig {
           required String taskId,
           required DateTime startAt,
           required bool Function() stillCurrent,
+          String pin = '',
         }) async {
+          startPins.add(pin);
           starts.add((companyId: companyId, taskId: taskId, startAt: startAt));
           return startResult;
         },
@@ -322,6 +325,24 @@ void main() {
       await rig.commands.run();
       expect(rig.starts, hasLength(1));
     });
+    test("a pinned timer's quick start names its pin to the start", () async {
+      final rig = _Rig();
+      rig.bridge.files['f'] = _json(
+        WidgetCommand(
+          id: 'q',
+          kind: WidgetCommandKind.quickStart,
+          userId: 'u1',
+          companyId: 'co1',
+          taskId: 't1',
+          at: _tap,
+          pin: 'p1',
+        ),
+      );
+      await rig.commands.run();
+      expect(rig.starts, hasLength(1));
+      expect(rig.startPins, ['p1']);
+    });
+
     test('a quick start that waited past its validity (a company switch '
         'left it queued) is dropped, never started days back', () async {
       final rig = _Rig();

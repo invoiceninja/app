@@ -247,6 +247,23 @@
         "project": "",
         "quickStart": false
       }
+    ],
+    "pins": [
+      {
+        "companyId": "co1",
+        "taskId": "t2",
+        "pin": "pin1",
+        "title": "Daily standup",
+        "quickStart": true,
+        "validUntil": 1792013400000
+      },
+      {
+        "companyId": "co1",
+        "taskId": "t3",
+        "pin": "pin2",
+        "title": "On-site install",
+        "quickStart": false
+      }
     ]
   }
 }

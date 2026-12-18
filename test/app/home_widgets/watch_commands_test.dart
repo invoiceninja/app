@@ -154,6 +154,7 @@ class _Rig {
           required String taskId,
           required DateTime startAt,
           required bool Function() stillCurrent,
+          String pin = '',
         }) async {
           log.add('start $taskId');
           starts.add((taskId: taskId, startAt: startAt, answer: null));

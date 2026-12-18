@@ -220,16 +220,23 @@ void main() {
   });
 
   group('fixes', () {
-    test('Trim: the earlier entry ends where the later begins', () {
+    test('either side: End the earlier, or Start the later', () {
       final a = task('a', [entry(at(8), at(8, 30)), entry(at(9), at(11))]);
-      final issue = audit([
-        a,
-        task('b', [entry(at(10), at(12))]),
-      ]).issues.single;
-      expect(issue.overlapFix, OverlapFix.trim);
-      final fixed = issue.fix()!;
-      expect(fixed.problem, isNull);
-      expect(fixed.log, [entry(at(8), at(8, 30)), entry(at(9), at(10))]);
+      final b = task('b', [entry(at(10), at(12))]);
+      final issue = audit([a, b]).issues.single;
+      expect(issue.overlapFixes, [
+        OverlapFix.endEarlier,
+        OverlapFix.startLater,
+      ]);
+      expect(issue.changes(OverlapFix.endEarlier).task.id, 'a');
+      final ended = issue.fixOverlap(OverlapFix.endEarlier)!;
+      expect(ended.problem, isNull);
+      expect(ended.log, [entry(at(8), at(8, 30)), entry(at(9), at(10))]);
+      expect(issue.changes(OverlapFix.startLater).task.id, 'b');
+      expect(issue.fixOverlap(OverlapFix.startLater)!.log, [
+        entry(at(11), at(12)),
+      ]);
+      expect(issue.fixOverlap(OverlapFix.cutOut), isNull);
     });
 
     test('Cut out: an entry inside another leaves two pieces around it', () {
@@ -237,15 +244,45 @@ void main() {
         task('a', [entry(at(9), at(13))]),
         task('b', [entry(at(10), at(11))]),
       ]).issues.single;
-      expect(issue.overlapFix, OverlapFix.cutOut);
-      expect(issue.fix()!.log, [entry(at(9), at(10)), entry(at(11), at(13))]);
+      // Starting b at 13:00 would leave nothing of it.
+      expect(issue.overlapFixes, [OverlapFix.cutOut]);
+      expect(issue.fixOverlap(OverlapFix.cutOut)!.log, [
+        entry(at(9), at(10)),
+        entry(at(11), at(13)),
+      ]);
+    });
+
+    test('ending together: only End the earlier', () {
+      final issue = audit([
+        task('a', [entry(at(9), at(13))]),
+        task('b', [entry(at(10), at(13))]),
+      ]).issues.single;
+      expect(issue.overlapFixes, [OverlapFix.endEarlier]);
+      expect(issue.fixOverlap(OverlapFix.endEarlier)!.log, [
+        entry(at(9), at(10)),
+      ]);
+    });
+
+    test('an invoiced side offers only the other side\'s fix, if any', () {
+      final issue = audit([
+        task('a', [entry(at(9), at(11))], invoiceId: 'i1'),
+        task('b', [entry(at(10), at(12))]),
+      ]).issues.single;
+      expect(issue.overlapFixes, [OverlapFix.startLater]);
+      expect(issue.fixOverlap(OverlapFix.endEarlier), isNull);
+      final both = audit([
+        task('a', [entry(at(9), at(13))], invoiceId: 'i1'),
+        task('b', [entry(at(10), at(11))]),
+      ]).issues.single;
+      expect(both.overlapFixes, isEmpty);
+      expect(both.fixable, isFalse);
     });
 
     test('Delete: a zero-length entry goes, the rest stay', () {
       final issue = audit([
         task('z', [entry(at(9), at(10)), entry(at(10), at(10))]),
       ]).issues.single;
-      expect(issue.fix()!.log, [entry(at(9), at(10))]);
+      expect(issue.deleteEmpty()!.log, [entry(at(9), at(10))]);
     });
 
     test('Split at midnight: a day each, local midnights', () {
@@ -255,7 +292,8 @@ void main() {
       ]).issues.single;
       expect(issue.kind, TimeAuditKind.longEntry);
       expect(issue.crossesMidnight, isTrue);
-      expect(issue.fix(), isNull);
+      expect(issue.fixable, isTrue);
+      expect(issue.deleteEmpty(), isNull);
       final split = issue.splitAtMidnight()!;
       expect(split.problem, isNull);
       expect(split.log, [
@@ -271,6 +309,7 @@ void main() {
       ]).issues.single;
       expect(issue.crossesMidnight, isFalse);
       expect(issue.splitAtMidnight(), isNull);
+      expect(issue.fixable, isFalse);
     });
 
     test('an invoiced task is flagged with no fix', () {
@@ -278,7 +317,7 @@ void main() {
         task('inv', [entry(at(9), at(9))], invoiceId: 'i1'),
       ]).issues.single;
       expect(issue.fixable, isFalse);
-      expect(issue.fix(), isNull);
+      expect(issue.deleteEmpty(), isNull);
     });
 
     test('a fixed log is one the server accepts', () {
@@ -287,7 +326,7 @@ void main() {
         a,
         task('b', [entry(at(10), at(10, 30))]),
       ]).issues.single;
-      final fixed = issue.fix()!;
+      final fixed = issue.fixOverlap(OverlapFix.cutOut)!;
       expect(timeLogProblem(fixed.log), isNull);
       expect(fixed.log, [
         entry(at(9), at(10)),

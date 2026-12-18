@@ -100,6 +100,7 @@ import 'package:admin/domain/home_widgets/watch_state.dart'
         recordWatchResults;
 import 'package:admin/domain/home_widgets/widget_command.dart'
     show WidgetCommandKind;
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/tasks/task_schedule.dart'
     show TaskClaimFrom, sortTimeLog;
 import 'package:admin/app/home_widgets/home_widget_publisher.dart';
@@ -3237,6 +3238,7 @@ class Services implements SidebarBadgeContext {
           formatterFor: (companyId) => services.formatterFor(companyId),
           startedHere: () =>
               parseTimerStarts(services.timerStartedHere.value).toSet(),
+          readPins: () => PinnedTimers.decode(services.pinnedTimersPref.value),
         ),
         dataChanges: db
             .tableUpdates(
@@ -3252,6 +3254,7 @@ class Services implements SidebarBadgeContext {
           stillOnItAfter: _LateListenable(() => services.timerStillOnItAfter),
           keepGoing: _LateListenable(() => services.timerKeepGoing),
           inForm: _LateListenable(() => services.taskInForm),
+          pins: _LateListenable(() => services.pinnedTimersPref),
         ),
         // The watch apps' projection (docs/watch-apps.md).
         watch: WatchStateSources(
@@ -3329,8 +3332,14 @@ class Services implements SidebarBadgeContext {
               required taskId,
               required startAt,
               required stillCurrent,
+              required pin,
             }) async {
               final id = await entities.tasks.resolveId(taskId);
+              // A pinned timer's start: its description and Billable, from the
+              // device's own pin store (docs/pinned-timers.md).
+              final pinned = PinnedTimers.decode(
+                services.pinnedTimersPref.value,
+              ).named(pin, companyId: companyId, taskId: taskId);
               final before = await entities.tasks
                   .watch(companyId: companyId, id: id)
                   .first;
@@ -3341,6 +3350,8 @@ class Services implements SidebarBadgeContext {
                 companyId: companyId,
                 taskId: id,
                 at: startAt,
+                description: pinned?.description,
+                billable: pinned?.billable,
                 tr: (key) => publisher.translate(key) ?? key,
               );
               return started

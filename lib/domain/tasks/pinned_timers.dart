@@ -108,6 +108,23 @@ class PinnedTimers {
       if (p.companyId == companyId) p,
   ];
 
+  /// The pin a start from outside the app named ([pinId]), only when it is
+  /// still this company's pin for this task: a pin since deleted, or moved to
+  /// another task, starts the task plainly.
+  PinnedTimer? named(
+    String pinId, {
+    required String companyId,
+    required String taskId,
+  }) {
+    if (pinId.isEmpty) return null;
+    for (final p in _all) {
+      if (p.id == pinId) {
+        return p.companyId == companyId && p.taskId == taskId ? p : null;
+      }
+    }
+    return null;
+  }
+
   bool isFull(String companyId) =>
       forCompany(companyId).length >= maxPerCompany;
 

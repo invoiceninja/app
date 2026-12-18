@@ -18,6 +18,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 import 'package:admin/domain/menu_bar/menu_bar_state.dart' show isOwnTimer;
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/tasks/timer_panel_rules.dart' show isPanelTimer;
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
 import 'package:admin/utils/formatting.dart';
@@ -51,12 +52,17 @@ class HomeWidgetReader {
     required this.formatterFor,
     this.projects,
     this.startedHere,
+    this.readPins,
   });
 
   /// The sessions started on this device (`timerStartKey`s): the timer block
   /// names such a timer even on a teammate's task, until it stops, as the
   /// app's own timer panel does (docs/mobile-timer-panel.md).
   final Set<String> Function()? startedHere;
+
+  /// The device's pinned timers (docs/pinned-timers.md), for the timer
+  /// block's `pins`.
+  final PinnedTimers Function()? readPins;
 
   final DashboardRepository dashboard;
   final TaskRepository tasks;
@@ -210,6 +216,37 @@ class HomeWidgetReader {
     );
   }
 
+  /// The active company's pins a start may begin, as the menu bar offers
+  /// them: the user's own tasks, synced, not invoiced, deleted or running.
+  /// Whether the user may edit one is the builder's `canEdit`.
+  Future<List<({PinnedTimer pin, Task task})>> _pins(
+    AuthSession session,
+    String companyId,
+    bool Function(Task t) own,
+  ) async {
+    final read = readPins;
+    if (read == null || companyId != session.currentCompanyId) return const [];
+    final mine = read().forCompany(companyId);
+    if (mine.isEmpty) return const [];
+    final byId = {
+      for (final t in await tasks.getByIds(
+        companyId: companyId,
+        ids: [for (final p in mine) p.taskId],
+      ))
+        t.id: t,
+    };
+    return [
+      for (final p in mine)
+        if (byId[p.taskId] case final t?
+            when !t.isInvoiced &&
+                !t.isDeleted &&
+                !t.isRunning &&
+                !t.id.startsWith('tmp_') &&
+                own(t))
+          (pin: p, task: t),
+    ];
+  }
+
   /// What the timer block (`docs/timer-everywhere.md`) needs about [company]:
   /// the user's own running and recently worked tasks — own as the menu bar
   /// counts them (`isOwnTimer`), since a Lock Screen is as public as a menu
@@ -251,6 +288,7 @@ class HomeWidgetReader {
               .where((t) => own(t) && !t.isRunning)
               .toList()
         : const <Task>[];
+    final pins = await _pins(session, id, own);
     Set<String> ids(String Function(Task t) of) => {
       for (final t in [...running, ...recent, ...booked])
         if (of(t).isNotEmpty) of(t),
@@ -263,6 +301,7 @@ class HomeWidgetReader {
       running: running,
       recent: recent,
       booked: booked,
+      pins: pins,
       clientNames: clientIds.isEmpty
           ? const {}
           : {

@@ -96,6 +96,7 @@ import 'package:admin/data/services/tls/certificate_trust_store.dart';
 import 'package:admin/data/services/web_oauth.dart';
 import 'package:admin/data/services/web_sign_in.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/signup_attribution.dart';
 import 'package:admin/domain/upgrade/purchase_delivery.dart'
     show PurchaseResumeObserver;
@@ -1104,20 +1105,31 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     );
     // A home-screen widget's Start: the task's own link — held while locked,
     // company switched behind its guards — then the record's own start.
-    widget.services.homeWidgetCommands?.startTask = (command) =>
-        widget.services.deepLinks.open(
-          Uri(
-            scheme: kAppLinkScheme,
-            host: kAppLinkHost,
-            path: '/tasks/${command.taskId}',
-            queryParameters: {'company': command.companyId},
-          ),
-          then: (context) => TaskActions.startFromWidget(
-            context,
+    widget.services.homeWidgetCommands?.startTask = (command) {
+      // A pinned timer's start goes on with the pin's description and
+      // Billable (docs/pinned-timers.md).
+      final pin = PinnedTimers.decode(widget.services.pinnedTimersPref.value)
+          .named(
+            command.pin,
             companyId: command.companyId,
             taskId: command.taskId,
-          ),
-        );
+          );
+      return widget.services.deepLinks.open(
+        Uri(
+          scheme: kAppLinkScheme,
+          host: kAppLinkHost,
+          path: '/tasks/${command.taskId}',
+          queryParameters: {'company': command.companyId},
+        ),
+        then: (context) => TaskActions.startFromWidget(
+          context,
+          companyId: command.companyId,
+          taskId: command.taskId,
+          description: pin?.description,
+          billable: pin?.billable,
+        ),
+      );
+    };
     // The task open in its edit form, which the timer outside the app offers
     // to open rather than stop (docs/timer-everywhere.md).
     _router.routerDelegate.addListener(_onRouteForTimer);

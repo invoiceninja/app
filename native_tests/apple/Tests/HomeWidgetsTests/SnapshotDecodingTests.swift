@@ -141,6 +141,24 @@ final class SnapshotDecodingTests: XCTestCase {
     XCTAssertNil(t.timers[0].estimate)
   }
 
+  /// Pinned timers (docs/pinned-timers.md): the golden file's two, and none
+  /// read without names or without a pin id.
+  func testPinsAreReadOnlyWithNames() {
+    let golden = TimerSurface.parse(snapshot: Fixtures.data("v1_timer.json"))!
+    XCTAssertEqual(golden.pins.map(\.pin), ["pin1", "pin2"])
+    XCTAssertEqual(golden.pins[0].title, "Daily standup")
+    XCTAssertTrue(golden.pins[0].quickStart)
+    XCTAssertNotNil(golden.pins[0].validUntil)
+    XCTAssertFalse(golden.pins[1].quickStart)
+    let pin: [String: Any] = ["companyId": "co1", "taskId": "t2", "pin": "p", "title": "Standup"]
+    let hidden = TimerSurface.parse(["v": 1, "names": false, "pins": [pin]])!
+    XCTAssertTrue(hidden.pins.isEmpty, "App Lock")
+    let junk = TimerSurface.parse([
+      "v": 1, "names": true, "pins": [["taskId": "t2", "title": "x"], 7, pin],
+    ])!
+    XCTAssertEqual(junk.pins.map(\.pin), ["p"])
+  }
+
   func testPastDueShareIsClamped() {
     for (value, expected) in [(-1.0, 0.0), (0.25, 0.25), (7.0, 1.0)] {
       let s = WidgetSnapshot.parse(

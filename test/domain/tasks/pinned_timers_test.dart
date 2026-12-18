@@ -44,6 +44,20 @@ void main() {
     expect(pins.pin(_pin('10', co: 'b')), isTrue, reason: 'per company');
   });
 
+  test('a start names a pin only while it is still that task\'s', () {
+    final pins = PinnedTimers()
+      ..pin(_pin('1', d: 'Standup'))
+      ..pin(_pin('2', co: 'b', task: 't9'));
+    expect(
+      pins.named('1', companyId: 'a', taskId: 't1')?.description,
+      'Standup',
+    );
+    expect(pins.named('1', companyId: 'a', taskId: 't2'), isNull);
+    expect(pins.named('2', companyId: 'a', taskId: 't9'), isNull);
+    expect(pins.named('gone', companyId: 'a', taskId: 't1'), isNull);
+    expect(pins.named('', companyId: 'a', taskId: 't1'), isNull);
+  });
+
   test('reordering moves within one company, others keep their places', () {
     final pins = PinnedTimers([
       _pin('a1', task: '1'),

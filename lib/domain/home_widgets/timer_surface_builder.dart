@@ -4,6 +4,7 @@ import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart'
     show widgetDoneToday, widgetTaskTitle;
 import 'package:admin/domain/menu_bar/menu_bar_state.dart' show recentlyTimed;
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 
 /// What the timer block needs about one company, read by the publisher from
@@ -14,6 +15,7 @@ class TimerSurfaceCompanyInput {
     this.running = const [],
     this.recent = const [],
     this.booked = const [],
+    this.pins = const [],
     this.clientNames = const {},
     this.projectNames = const {},
     this.canEdit,
@@ -32,6 +34,11 @@ class TimerSurfaceCompanyInput {
   /// the ones booked today with the answers worked out in advance (D4), even
   /// when nothing touched them lately.
   final List<Task> booked;
+
+  /// The company's pins whose tasks a start may begin (the menu bar's rule:
+  /// the user's own, synced, not invoiced, deleted or running), in the
+  /// user's order. Read only for the active company.
+  final List<({PinnedTimer pin, Task task})> pins;
   final Map<String, String> clientNames;
   final Map<String, String> projectNames;
 
@@ -146,6 +153,30 @@ TimerSurface buildTimerSurface({
     }
   }
 
+  // A pin is known by its name, so none leaves the app under App Lock.
+  final pins = <TimerSurfacePin>[];
+  if (active != null && names) {
+    for (final p in active.pins) {
+      final t = p.task;
+      if (t.isRunning || t.isDeleted || t.isInvoiced) continue;
+      // As the menu bar and the panel: a pin the user may no longer edit is
+      // not offered at all.
+      final canEdit = active.canEdit?.call(t) ?? false;
+      if (!canEdit) continue;
+      final label = p.pin.label.trim();
+      pins.add(
+        TimerSurfacePin(
+          companyId: active.id,
+          taskId: t.id,
+          pin: p.pin.id,
+          title: label.isNotEmpty ? label : widgetTaskTitle(t),
+          quickStartUntil: quickStartUntil(t, now: now, canEdit: canEdit),
+        ),
+      );
+      if (pins.length == kTimerSurfacePins) break;
+    }
+  }
+
   return TimerSurface(
     enabled: enabled,
     watch: watch,
@@ -160,6 +191,7 @@ TimerSurface buildTimerSurface({
     timers: timers.take(kTimerSurfaceMaxTimers).toList(),
     runningCount: timers.length,
     recent: recent,
+    pins: pins,
   );
 }
 

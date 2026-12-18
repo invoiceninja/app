@@ -24,6 +24,11 @@ const int kTimerSurfaceMaxTimers = 3;
 /// first, Start Task Timer… lists them all.
 const int kTimerSurfaceRecentTasks = 5;
 
+/// The pinned timers the block offers to start (docs/pinned-timers.md), for
+/// Siri's and the Shortcuts app's Start (a pin) and Android's launcher
+/// shortcuts. Neither native reader is built yet (Tasks R3a).
+const int kTimerSurfacePins = 5;
+
 /// The longest a quick start stays valid even with nothing in its way: the
 /// snapshot it came from is rewritten long before, while the app runs.
 const Duration kQuickStartMaxValidity = Duration(hours: 12);
@@ -80,6 +85,7 @@ class TimerSurface {
     this.timers = const [],
     this.runningCount = 0,
     this.recent = const [],
+    this.pins = const [],
     this.watch = false,
   });
 
@@ -98,6 +104,7 @@ class TimerSurface {
       timers = const [],
       runningCount = 0,
       recent = const [],
+      pins = const [],
       watch = false;
 
   /// Device Settings → Running timer → Live Activity / Timer notification.
@@ -147,6 +154,11 @@ class TimerSurface {
   /// work first, at most [kTimerSurfaceRecentTasks].
   final List<TimerSurfaceTask> recent;
 
+  /// The active company's pinned timers that a start may begin, in the
+  /// user's order, at most [kTimerSurfacePins]. None while App Lock is on:
+  /// a pin is known by its name.
+  final List<TimerSurfacePin> pins;
+
   /// A watch app is installed and wants the content (docs/watch-apps.md):
   /// the block is filled when [enabled] **or** this, so the watch works with
   /// the Live Activity or the notification off. An old reader still treats
@@ -173,6 +185,7 @@ class TimerSurface {
       'timers': [for (final t in timers) t.toJson()],
       'runningCount': runningCount,
       'recent': [for (final t in recent) t.toJson()],
+      'pins': [for (final p in pins) p.toJson()],
     },
   };
 }
@@ -368,4 +381,41 @@ String recordKeepGoing(Map<String, DateTime> acks, String key, DateTime at) {
     for (final e in next.take(kKeepGoingKept))
       e.key: e.value.millisecondsSinceEpoch,
   });
+}
+
+/// One pinned timer (docs/pinned-timers.md): its task, started with the pin's
+/// description and Billable. A start names the pin by [pin]; the app reads the
+/// description and Billable from its own pin store when it applies it, so
+/// neither leaves the app.
+class TimerSurfacePin {
+  const TimerSurfacePin({
+    required this.companyId,
+    required this.taskId,
+    required this.pin,
+    required this.title,
+    this.quickStartUntil,
+  });
+
+  final String companyId;
+  final String taskId;
+
+  /// The pin's id in the app's pin store.
+  final String pin;
+
+  /// The pin's own label, else the task's title.
+  final String title;
+
+  /// As [TimerSurfaceTask.quickStartUntil]: until when a start may begin it in
+  /// place; null opens the app on the task instead.
+  final DateTime? quickStartUntil;
+
+  Map<String, Object?> toJson() => {
+    'companyId': companyId,
+    'taskId': taskId,
+    'pin': pin,
+    'title': title,
+    'quickStart': quickStartUntil != null,
+    if (quickStartUntil != null)
+      'validUntil': quickStartUntil!.millisecondsSinceEpoch,
+  };
 }

@@ -183,6 +183,28 @@ void main() {
     expect(again.toJson(), c.toJson());
   });
 
+  test('a start names its pin; other kinds carry none', () {
+    final pinned = {'companyId': 'co1', 'taskId': 't1', 'pin': 'p1'};
+    for (final kind in ['start', 'quickStart']) {
+      final c = WidgetCommand.tryParse(base(kind, pinned))!;
+      expect(c.pin, 'p1');
+      expect(WidgetCommand.tryParse(c.toJson())!.pin, 'p1');
+    }
+    final plain = WidgetCommand.tryParse(
+      base('quickStart', {'companyId': 'co1', 'taskId': 't1'}),
+    )!;
+    expect(plain.pin, isEmpty);
+    expect(plain.toJson().containsKey('pin'), isFalse);
+    // Not a string: read as no pin, never a refusal of the start.
+    expect(
+      WidgetCommand.tryParse(base('quickStart', {...pinned, 'pin': 7}))!.pin,
+      isEmpty,
+    );
+    final stop = WidgetCommand.tryParse(base('stop', {...timer, 'pin': 'p1'}))!;
+    expect(stop.pin, isEmpty);
+    expect(stop.toJson().containsKey('pin'), isFalse);
+  });
+
   test('nothing unreadable throws', () {
     for (final raw in <Object?>[
       null,

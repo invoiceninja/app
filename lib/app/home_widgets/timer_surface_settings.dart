@@ -54,6 +54,7 @@ class TimerSurfaceSettings {
     required this.stillOnItAfter,
     required this.keepGoing,
     required this.inForm,
+    this.pins,
   });
 
   /// Device Settings → Running timer → Live Activity / Timer notification.
@@ -74,6 +75,10 @@ class TimerSurfaceSettings {
   /// The active company's task open in its edit form, or null.
   final ValueListenable<String?> inForm;
 
+  /// The stored pinned timers (`DevicePrefKeys.pinnedTimers`), so a pin
+  /// change rewrites the block's `pins`.
+  final ValueListenable<String>? pins;
+
   List<Listenable> get listenables => [
     enabled,
     lockScreenNames,
@@ -81,6 +86,7 @@ class TimerSurfaceSettings {
     stillOnItAfter,
     keepGoing,
     inForm,
+    if (pins != null) pins!,
   ];
 
   StillOnItAfter get stillOnIt => StillOnItAfter.parse(stillOnItAfter.value);

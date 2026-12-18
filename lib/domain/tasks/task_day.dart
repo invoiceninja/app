@@ -58,8 +58,8 @@ Date? timeEntryLocalDate(TimeEntry e) {
 /// timeline. Entries without a start are skipped.
 ///
 /// This is the one read of a day's time log, per entry and by its start day,
-/// that other features call (the Expenses review inbox's matcher among them)
-/// rather than building their own: keep its signature stable.
+/// that other features call (the calendar meetings' coverage, automatic
+/// timesheets) rather than building their own: keep its signature stable.
 List<({Task task, TimeEntry entry})> entriesOnDay(
   Iterable<Task> tasks,
   Date day,

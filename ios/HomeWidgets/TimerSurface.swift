@@ -35,6 +35,17 @@ struct TimerSurface {
     var validUntil: Date?
   }
 
+  /// A pinned timer (docs/pinned-timers.md): a start names it by `pin`, and
+  /// the app reads its description and Billable from its own store.
+  struct Pin: Hashable {
+    var companyId: String
+    var taskId: String
+    var pin: String
+    var title: String
+    var quickStart: Bool
+    var validUntil: Date?
+  }
+
   var v: Int
   var tooNew: Bool
   var enabled: Bool
@@ -53,6 +64,9 @@ struct TimerSurface {
   var timers: [Timer]
   var runningCount: Int
   var recent: [Recent]
+  /// The active company's pins, none under App Lock (a pin is known by its
+  /// name), so none is read without names either.
+  var pins: [Pin] = []
 
   /// The block of a whole snapshot (`{..., "timer": {...}}`), or nil when it
   /// has none — which the native side reads as "end everything".
@@ -107,7 +121,20 @@ struct TimerSurface {
           project: names ? r["project"] as? String ?? "" : "",
           quickStart: r["quickStart"] as? Bool ?? false,
           validUntil: date(r["validUntil"]))
-      })
+      },
+      pins: names
+        ? objects(j["pins"]).compactMap { p in
+          guard let pin = p["pin"] as? String, !pin.isEmpty,
+            let task = p["taskId"] as? String, !task.isEmpty
+          else { return nil }
+          return Pin(
+            companyId: p["companyId"] as? String ?? "",
+            taskId: task,
+            pin: pin,
+            title: p["title"] as? String ?? "",
+            quickStart: p["quickStart"] as? Bool ?? false,
+            validUntil: date(p["validUntil"]))
+        } : [])
   }
 
   private static func objects(_ v: Any?) -> [[String: Any]] {

@@ -50,12 +50,19 @@ class AuditedEntry {
       '-${stop.millisecondsSinceEpoch ~/ 1000}';
 }
 
-/// What the fix for an overlap does to the earlier entry.
+/// The fixes an overlap offers, each changing one side, named for the entry
+/// it changes.
 enum OverlapFix {
-  /// It now ends where the later entry begins.
-  trim,
+  /// "End (the earlier) at (the later's start)": the earlier entry is trimmed. Not
+  /// when the later one sits inside it with time left after ([cutOut]).
+  endEarlier,
 
-  /// The later entry sits inside it: the overlap is cut out, leaving two.
+  /// "Start (the later) at (the earlier's end)": the later entry is trimmed. Only
+  /// when it runs past the earlier one, or nothing of it would be left.
+  startLater,
+
+  /// "Cut (the window) out of (the earlier)": the later entry sits inside it, so the
+  /// window is cut out, leaving two pieces.
   cutOut,
 }
 
@@ -69,7 +76,7 @@ class TimeAuditIssue {
 
   final TimeAuditKind kind;
 
-  /// For an overlap, the entry that began first: the one its fix changes.
+  /// The entry flagged; for an overlap, the one that began first.
   final AuditedEntry entry;
 
   /// For an overlap, the entry that began inside [entry].
@@ -96,60 +103,79 @@ class TimeAuditIssue {
     );
   }
 
-  /// An invoiced task can't be changed: flagged, with no fix but Open.
-  bool get fixable => !entry.task.isInvoiced && !entry.task.isDeleted;
+  /// An invoiced task can't be changed (`invoice_task_lock`), nor a deleted
+  /// one: what it offers is Open.
+  static bool _canChange(AuditedEntry e) =>
+      !e.task.isInvoiced && !e.task.isDeleted;
 
-  /// What [fix] would do, for an overlap.
-  OverlapFix? get overlapFix {
+  /// Whether any one-tap fix applies.
+  bool get fixable => switch (kind) {
+    TimeAuditKind.overlap => overlapFixes.isNotEmpty,
+    TimeAuditKind.longEntry => splitAtMidnight() != null,
+    TimeAuditKind.zeroLength => _canChange(entry),
+  };
+
+  /// The fixes an overlap offers, earlier side first; each only when the task
+  /// it changes can be changed. Empty for any other kind.
+  List<OverlapFix> get overlapFixes {
     final o = other;
-    if (o == null) return null;
-    return entry.stop.isAfter(o.stop) ? OverlapFix.cutOut : OverlapFix.trim;
+    if (o == null) return const [];
+    final inside = o.stop.isBefore(entry.stop);
+    return [
+      if (_canChange(entry)) inside ? OverlapFix.cutOut : OverlapFix.endEarlier,
+      if (!inside && o.stop.isAfter(entry.stop) && _canChange(o))
+        OverlapFix.startLater,
+    ];
+  }
+
+  /// The entry [fix] changes: the later one for [OverlapFix.startLater].
+  AuditedEntry changes(OverlapFix fix) =>
+      fix == OverlapFix.startLater ? other! : entry;
+
+  /// The changed task's log after [fix] (one of [overlapFixes]), or null when
+  /// it isn't offered. The caller saves it on [changes]'s task with
+  /// `replaceTimeLog`, passing [Task.timeLog] as expected, and offers Undo
+  /// with the two swapped.
+  EntryEdit? fixOverlap(OverlapFix fix) {
+    if (!overlapFixes.contains(fix)) return null;
+    final o = other!;
+    final target = changes(fix);
+    final log = target.task.timeLog;
+    final e = log[target.index];
+    final kept = switch (fix) {
+      OverlapFix.endEarlier => [e.copyWith(stop: o.start)],
+      OverlapFix.startLater => [e.copyWith(start: entry.stop)],
+      OverlapFix.cutOut => [
+        e.copyWith(stop: o.start),
+        e.copyWith(start: o.stop),
+      ],
+    };
+    return _edit([
+      for (var j = 0; j < log.length; j++)
+        if (j != target.index) log[j],
+      ...kept,
+    ]);
+  }
+
+  /// A zero-length entry's fix: its task's log without it. Null for any
+  /// other kind, or a task that can't be changed. Saved as [fixOverlap]'s.
+  EntryEdit? deleteEmpty() {
+    if (kind != TimeAuditKind.zeroLength || !_canChange(entry)) return null;
+    final log = entry.task.timeLog;
+    return _edit([
+      for (var j = 0; j < log.length; j++)
+        if (j != entry.index) log[j],
+    ]);
   }
 
   /// Whether Split at midnight applies: a long entry that crosses one.
   bool get crossesMidnight =>
       kind == TimeAuditKind.longEntry && _midnightsWithin(entry).isNotEmpty;
 
-  /// The task's log after the issue's own fix: an overlap trimmed (or cut
-  /// out), a zero-length entry deleted. Null when none applies (a long
-  /// entry: see [splitAtMidnight]) or the task can't be changed. The caller
-  /// saves it with `replaceTimeLog`, passing [Task.timeLog] as expected, and
-  /// offers Undo with the two swapped.
-  EntryEdit? fix() {
-    if (!fixable) return null;
-    final log = entry.task.timeLog;
-    final i = entry.index;
-    switch (kind) {
-      case TimeAuditKind.zeroLength:
-        return _edit([
-          for (var j = 0; j < log.length; j++)
-            if (j != i) log[j],
-        ]);
-      case TimeAuditKind.overlap:
-        final o = other!;
-        final e = log[i];
-        final kept = switch (overlapFix!) {
-          OverlapFix.trim => [e.copyWith(stop: o.start)],
-          OverlapFix.cutOut => [
-            e.copyWith(stop: o.start),
-            e.copyWith(start: o.stop),
-          ],
-        };
-        return _edit([
-          for (var j = 0; j < log.length; j++)
-            if (j != i) log[j],
-          for (final k in kept)
-            if (k.stop!.isAfter(k.start!)) k,
-        ]);
-      case TimeAuditKind.longEntry:
-        return null;
-    }
-  }
-
   /// A long entry split at each local midnight inside it, so every day gets
   /// its own share. Null unless it crosses one and the task can be changed.
   EntryEdit? splitAtMidnight() {
-    if (!fixable || kind != TimeAuditKind.longEntry) return null;
+    if (kind != TimeAuditKind.longEntry || !_canChange(entry)) return null;
     final cuts = _midnightsWithin(entry);
     if (cuts.isEmpty) return null;
     final log = entry.task.timeLog;

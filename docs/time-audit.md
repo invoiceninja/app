@@ -21,14 +21,18 @@ The device holds only what it has loaded. That is why `TimeAudit.checked` counts
 
 ## Each fix is one whole new log, checked as the server will check it
 
-A fix returns the task's whole log, sorted, together with the first reason the server would refuse it (`EntryEdit`). The caller saves it with `TaskRepository.replaceTimeLog`, passing the log it read as the expected one. A log that changed in the meantime is refused (`changedElsewhere`), never overwritten. Undo is the same call with the two logs swapped. An overlap's fix changes only the entry that began first.
+A fix returns the task's whole log, sorted, together with the first reason the server would refuse it (`EntryEdit`). The caller saves it with `TaskRepository.replaceTimeLog`, passing the log it read as the expected one. A log that changed in the meantime is refused (`changedElsewhere`), never overwritten. Undo is the same call with the two logs swapped.
 
-- **Trim:** the earlier entry now ends where the later one begins.
-- **Cut out:** the later entry sits inside the earlier one, so the overlap is cut out, leaving two pieces around it.
-- **Delete** removes a zero-length entry.
-- **Split at midnight** applies only to a long entry that crosses one. It cuts at each local midnight, built from the local calendar (`DateTime(y, m, d + 1)`), never by adding 24 hours. It keeps all the time; a forgotten timer's real end is set by opening the entry.
+An overlap offers one fix per side, each named for the entry it changes and each only when that entry's task can be changed (`TimeAuditIssue.overlapFixes`, saved on `changes(fix)`'s task):
+- **End the earlier** (`endEarlier`): the earlier entry now ends where the later one begins.
+- **Start the later** (`startLater`): the later entry now begins where the earlier one ends. It is offered only when the later entry runs past the earlier one, since otherwise nothing of it would be left.
+- **Cut out** (`cutOut`): when the later entry sits inside the earlier one with time left after it, the window is cut out of the earlier one, leaving two pieces. It is the only fix then.
 
-An invoiced task is flagged but offered no fix, only Open, because the server refuses any edit to it (`invoice_task_lock`). That holds even when only the earlier of two overlapping entries is invoiced.
+The other two fixes:
+- **Delete** (`deleteEmpty`) removes a zero-length entry.
+- **Split at midnight** applies only to a long entry that crosses one. It cuts at each local midnight, built from the local calendar (`DateTime(y, m, d + 1)`), never by adding 24 hours, so a three-day entry becomes three. It keeps all the time; a forgotten timer's real end is set by opening the entry.
+
+An invoiced task can't be changed (`invoice_task_lock`), so its side of an overlap offers nothing; the other side's fix still applies when there is one (a later entry inside an invoiced earlier one has none). When neither side can change, or the entry is a long one on an invoiced task, the issue offers only Open (`fixable` is false).
 
 ## The audit is an unindexed scan, measured
 

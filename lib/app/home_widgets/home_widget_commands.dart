@@ -142,6 +142,7 @@ typedef QuickStartTimer =
       required String taskId,
       required DateTime startAt,
       required bool Function() stillCurrent,
+      required String pin,
     });
 
 /// Reopens a stopped session for an Undo Stop:
@@ -855,6 +856,7 @@ class HomeWidgetCommands {
         taskId: command.taskId,
         startAt: command.startsAt,
         stillCurrent: stillCurrent,
+        pin: command.pin,
       );
     }
     _applied.add(command.id);

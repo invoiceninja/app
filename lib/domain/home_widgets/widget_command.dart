@@ -120,6 +120,7 @@ class WidgetCommand {
     this.from,
     this.commands = const [],
     this.sentKind = '',
+    this.pin = '',
   });
 
   /// An [WidgetCommandKind.unreadable] command's `kind` as sent.
@@ -176,6 +177,12 @@ class WidgetCommand {
 
   /// A batch's commands, in the order they apply.
   final List<WidgetCommand> commands;
+
+  /// A start's pinned timer (`TimerSurfacePin.pin`), or empty: the app starts
+  /// the task with that pin's description and Billable, read from its own pin
+  /// store. A pin it no longer holds, or one for another task, starts the
+  /// task plainly. A start or a quickStart only.
+  final String pin;
 
   bool get fromWatch => source == kWidgetCommandSourceWatch;
 
@@ -284,6 +291,11 @@ class WidgetCommand {
     final stoppedAt = millis(raw, 'stoppedAt');
     final stopAt = millis(raw, 'stopAt');
     final switchAt = millis(raw, 'switchAt');
+    final pin = switch (kind) {
+      WidgetCommandKind.start ||
+      WidgetCommandKind.quickStart => str(raw, 'pin'),
+      _ => null,
+    };
 
     final timers = <WidgetCommandTimer>[];
     final commands = <WidgetCommand>[];
@@ -355,6 +367,7 @@ class WidgetCommand {
       bookedEnd: bookedEnd,
       from: fromTimer,
       commands: commands,
+      pin: pin ?? '',
     );
   }
 
@@ -380,6 +393,7 @@ class WidgetCommand {
       if (answer != null) 'answer': answer,
       if (bookedStart != null)
         'bookedStart': bookedStart!.millisecondsSinceEpoch,
+      if (pin.isNotEmpty) 'pin': pin,
     },
     if (runningSince != null)
       'runningSince': runningSince!.millisecondsSinceEpoch,

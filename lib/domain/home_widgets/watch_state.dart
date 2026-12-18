@@ -425,7 +425,9 @@ Map<String, Object?> buildWatchState({
     };
   }
   final timer = snapshot.timer;
-  final block = timer.toJson();
+  // Pinned timers are for Siri and the launcher; the watch has its own start
+  // list and no use for them (docs/pinned-timers.md).
+  final block = timer.toJson()..remove('pins');
   // Under App Lock no name leaves the app, and the start list is one
   // Resume last task (D7).
   if (!timer.names) {
