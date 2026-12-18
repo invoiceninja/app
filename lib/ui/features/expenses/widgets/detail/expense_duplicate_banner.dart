@@ -11,6 +11,7 @@ import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
@@ -48,6 +49,11 @@ class ExpenseDuplicateBanner extends StatefulWidget {
 class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
   late final Services _services;
   StreamSubscription<bool>? _onlineSub;
+  StreamSubscription<BankLinkClaims>? _claimsSub;
+
+  /// What queued bank links name: an expense one names is not offered Move
+  /// receipt, whose delete would go before the link.
+  BankLinkClaims _claims = BankLinkClaims.none;
 
   /// Unknown reads as online: the move itself says so if the fetch fails, and
   /// a button that starts disabled and then enables is a flicker every time.
@@ -64,6 +70,11 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
     _onlineSub = _services.connectivity.isOnlineStream.listen((online) {
       if (mounted && online != _online) setState(() => _online = online);
     });
+    _claimsSub = _services.bankTransactions
+        .watchLinkClaims(companyId: widget.companyId)
+        .listen((claims) {
+          if (mounted) setState(() => _claims = claims);
+        });
     _check();
   }
 
@@ -77,6 +88,7 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
   void dispose() {
     _services.expenseDuplicatesKept.removeListener(_check);
     unawaited(_onlineSub?.cancel());
+    unawaited(_claimsSub?.cancel());
     super.dispose();
   }
 
@@ -202,6 +214,8 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
       );
       // This expense is deleted: go where the receipt is now.
       goToOther();
+    } on ExpenseLinkedException {
+      toasts?.error(tr('expense_move_receipt_linked'));
     } on DuplicateGoneException {
       toasts?.error(tr('expense_duplicate_gone', {'number': otherLabel}));
       if (mounted) _check();
@@ -230,7 +244,7 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
     // the delete alone, which needs neither a connection nor attachments.
     final deleteOnly = receiptsToMove(e, other).isEmpty;
     final moveOffered =
-        moveReceiptOffered(e, other) &&
+        moveReceiptOffered(e, other, claimedIds: _claims.expenseIds) &&
         _mayEdit(e) &&
         _mayEdit(other) &&
         (deleteOnly ||

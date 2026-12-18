@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 /// Synthetic `entity_id` used by `MutationKind.reorder` outbox rows.
 ///
 /// Reorder rows aren't keyed to a single entity — they carry a bulk-sort
@@ -28,6 +30,27 @@ const String kBulkTransactionEntityId = '_bulk';
 /// string — it is never sent in the body. Set by the edit screen's
 /// SAVE-PARAM action path (`GenericEditViewModel.setPendingSaveQuery`).
 const String kSaveQueryPayloadKey = '__save_query';
+
+/// Reserved payload key on a `link_to_expense` row: check both records before
+/// posting (`BankTransactionRepository.linkToExpense(checkFirst:)`). Never
+/// sent — the handler posts only the payload's `transactions`.
+const String kCheckLinkFirstPayloadKey = '__check_first';
+
+/// Reserved payload key on a batched `update` row that a plain save rewrote
+/// in place (`ExpenseRepository.save`): it now carries the user's own edit,
+/// so a refused link fails it rather than discarding it. Stripped by the
+/// dispatcher, never sent.
+const String kMergedSavePayloadKey = '__merged_save';
+
+/// Whether a raw outbox payload carries [kMergedSavePayloadKey].
+bool carriesMergedSave(String rawPayload) {
+  try {
+    final decoded = jsonDecode(rawPayload);
+    return decoded is Map && decoded[kMergedSavePayloadKey] == true;
+  } catch (_) {
+    return false;
+  }
+}
 
 /// The kind of mutation queued in the outbox.
 ///

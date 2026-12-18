@@ -37,6 +37,7 @@ import 'package:admin/data/models/api/transaction_rule_api_model.dart';
 import 'package:admin/data/models/api/vendor_api_model.dart';
 import 'package:admin/data/models/api/webhook_api_model.dart';
 import 'package:admin/data/repositories/bank_account_repository.dart';
+import 'package:admin/data/repositories/bank_link_guard.dart';
 import 'package:admin/data/repositories/bank_transaction_repository.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/client_repository.dart';
@@ -1635,15 +1636,26 @@ _wireRecurringExpense(_EntityWiring reg) {
 /// Top-level workspace entity at `/transactions`. Four `match` variants +
 /// two bulk actions (`convert_matched`, `unlink`) all route through this
 /// dispatcher's customActions map.
+///
+/// `link_to_expense` goes through [BankLinkGuard], which reads the expense
+/// too — so [_wireExpense] runs first.
 (BankTransactionsApi api, BankTransactionRepository repo) _wireBankTransaction(
-  _EntityWiring reg,
-) {
+  _EntityWiring reg, {
+  required ExpensesApi expensesApi,
+  required ExpenseRepository expenseRepo,
+}) {
   final bankTransactionsApi = BankTransactionsApi(reg.ctx.apiClient);
   final bankTransactionRepo = BankTransactionRepository(
     db: reg.ctx.db,
     api: bankTransactionsApi,
     onEnqueued: reg.ctx.kickDrain,
     onRelatedEntitiesAffected: reg.refreshRelatedEntities,
+  );
+  final linkGuard = BankLinkGuard(
+    transactionsApi: bankTransactionsApi,
+    expensesApi: expensesApi,
+    transactions: bankTransactionRepo,
+    expenses: expenseRepo,
   );
   reg.wire<BankTransactionItemApi, BankTransactionApi>(
     type: EntityType.transaction,
@@ -1674,14 +1686,9 @@ _wireRecurringExpense(_EntityWiring reg) {
         );
         return response.data.isEmpty ? null : response.data.first;
       },
-      MutationKind.linkToExpense: ({required row, required payload}) async {
-        final response = await bankTransactionsApi.match(
-          transactions: (payload['transactions'] as List)
-              .cast<Map<String, dynamic>>(),
-          idempotencyKey: row.idempotencyKey,
-        );
-        return response.data.isEmpty ? null : response.data.first;
-      },
+      // Checked before (when queued so) and after an empty answer, which
+      // the server gives a link it skipped (docs/expense-review-inbox.md).
+      MutationKind.linkToExpense: linkGuard.link,
       MutationKind.convertMatched: ({required row, required payload}) async {
         final response = await bankTransactionsApi.bulkAction(
           action: 'convert_matched',
@@ -2166,7 +2173,11 @@ WiredEntities wireEntities(EntityWiringContext ctx) {
   final (invoicesApi, invoiceRepo) = _wireInvoice(reg);
   final (quotesApi, quoteRepo) = _wireQuote(reg);
   final (bankAccountsApi, bankAccountRepo) = _wireBankAccount(reg);
-  final (bankTransactionsApi, bankTransactionRepo) = _wireBankTransaction(reg);
+  final (bankTransactionsApi, bankTransactionRepo) = _wireBankTransaction(
+    reg,
+    expensesApi: expensesApi,
+    expenseRepo: expenseRepo,
+  );
   final (transactionRulesApi, transactionRuleRepo) = _wireTransactionRule(reg);
   final (webhooksApi, webhookRepo) = _wireWebhook(reg);
   final (tokensApi, tokenRepo) = _wireToken(reg);

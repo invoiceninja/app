@@ -14,6 +14,7 @@ import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
 import 'package:admin/data/services/bank_transactions_api.dart';
 import 'package:admin/domain/entity_state.dart';
+import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/data/models/value/parsing.dart';
@@ -49,7 +50,7 @@ class BankTransactionRepository
   final RelatedEntitiesRefresher? onRelatedEntitiesAffected;
 
   @override
-  String get entityTypeName => 'bank_transaction';
+  String get entityTypeName => kBankTransactionEntityType;
 
   Stream<List<BankTransaction>> watchPage({
     required String companyId,
@@ -300,22 +301,62 @@ class BankTransactionRepository
   }
 
   /// DEBIT, link to existing expense.
-  Future<void> linkToExpense({
+  ///
+  /// [checkFirst] asks the handler to read both records before it posts, and
+  /// to refuse a link the server would skip or make wrongly — a transaction
+  /// already linked or converted, an expense already linked or deleted
+  /// (docs/expense-review-inbox.md § A link is checked before and after). The
+  /// flag rides in the payload under [kCheckLinkFirstPayloadKey] and is never
+  /// sent. [batchId] queues it in a batch: what comes after it waits for it,
+  /// and is discarded if it is refused.
+  Future<int> linkToExpense({
     required String companyId,
     required String transactionId,
     required String expenseId,
-  }) async {
-    await enqueueMutation(
+    bool checkFirst = false,
+    String? batchId,
+  }) => enqueueMutation(
+    companyId: companyId,
+    entityId: transactionId,
+    kind: MutationKind.linkToExpense,
+    payload: {
+      if (checkFirst) kCheckLinkFirstPayloadKey: true,
+      'transactions': [
+        {'id': transactionId, 'expense_id': expenseId},
+      ],
+    },
+    batchId: batchId,
+  );
+
+  /// The queued changes of this company's transactions, as the claims they
+  /// make on transactions and expenses ([bankLinkClaimsOf]).
+  Stream<BankLinkClaims> watchLinkClaims({
+    required String companyId,
+    Set<MutationKind> kinds = kBankLinkClaimKinds,
+  }) => db.outboxDao
+      .watchActiveRowsFor(companyId: companyId, entityType: entityTypeName)
+      .map((rows) => _claimsOf(rows, kinds))
+      .distinct();
+
+  /// [watchLinkClaims], once.
+  Future<BankLinkClaims> linkClaims({
+    required String companyId,
+    Set<MutationKind> kinds = kBankLinkClaimKinds,
+  }) async => _claimsOf(
+    await db.outboxDao.activeRowsFor(
       companyId: companyId,
-      entityId: transactionId,
-      kind: MutationKind.linkToExpense,
-      payload: {
-        'transactions': [
-          {'id': transactionId, 'expense_id': expenseId},
-        ],
-      },
-    );
-  }
+      entityType: entityTypeName,
+    ),
+    kinds,
+  );
+
+  static BankLinkClaims _claimsOf(
+    List<OutboxRow> rows,
+    Set<MutationKind> kinds,
+  ) => bankLinkClaimsOf([
+    for (final r in rows)
+      (mutationKind: r.mutationKind, entityId: r.entityId, payload: r.payload),
+  ], kinds: kinds);
 
   /// Bulk: convert matched rows into expenses/payments on the server.
   /// Single-id calls use the transaction's real id as the outbox row's
@@ -343,6 +384,7 @@ class BankTransactionRepository
   Future<void> unlinkTransactions({
     required String companyId,
     required List<String> transactionIds,
+    String? batchId,
   }) async {
     if (transactionIds.isEmpty) return;
     await enqueueMutation(
@@ -352,6 +394,7 @@ class BankTransactionRepository
           : kBulkTransactionEntityId,
       kind: MutationKind.unlinkTransaction,
       payload: {'ids': transactionIds},
+      batchId: batchId,
     );
   }
 

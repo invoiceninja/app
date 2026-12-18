@@ -302,13 +302,20 @@ bool canHaveDuplicate(Expense e) =>
 
 /// Whether "Move receipt" is offered on [e], a duplicate of [other]: [e] has
 /// a receipt to move, both are on the server, and [e] is neither invoiced nor
-/// linked to a bank transaction (deleting it would undo either).
-bool moveReceiptOffered(Expense e, Expense other) =>
+/// linked to a bank transaction (deleting it would undo either) — nor about to
+/// be: [claimedIds] are the expenses a queued bank link names
+/// (`BankLinkClaims.expenseIds`), whose link has not reached the server yet.
+bool moveReceiptOffered(
+  Expense e,
+  Expense other, {
+  Set<String> claimedIds = const {},
+}) =>
     receiptDocumentsOf(e).isNotEmpty &&
     !e.id.startsWith('tmp_') &&
     !other.id.startsWith('tmp_') &&
     e.invoiceId.isEmpty &&
     e.transactionId.isEmpty &&
+    !claimedIds.contains(e.id) &&
     !e.isDeleted &&
     !other.isDeleted;
 

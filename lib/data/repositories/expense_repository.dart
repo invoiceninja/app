@@ -21,6 +21,7 @@ import 'package:admin/data/repositories/entity_comment_mutations.dart';
 import 'package:admin/data/repositories/document_bearing_repository.dart';
 import 'package:admin/data/services/expenses_api.dart';
 import 'package:admin/domain/entity_state.dart';
+import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/expenses/expense_defaults.dart';
 import 'package:admin/domain/entity_type.dart';
@@ -298,8 +299,11 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
   /// otherwise the ordinary one: password-gated at the drain, and restorable.
   ///
   /// Throws [DuplicateGoneException] when [toId] is no longer on the device
-  /// or is deleted — the match the user saw is stale. Returns the files it
-  /// queued.
+  /// or is deleted — the match the user saw is stale — and
+  /// [ExpenseLinkedException] when [from] has been invoiced or linked to a
+  /// transaction since, or a queued bank link names it: deleting it would
+  /// undo that. Both are checked again inside the write. Returns the files
+  /// it queued.
   Future<List<BytesUploadSource>> moveReceiptsAndDelete({
     required String companyId,
     required Expense from,
@@ -316,7 +320,32 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       return to;
     }
 
+    Future<void> stillFree() async {
+      final rows = await db.expenseDao.getByIds(
+        companyId: companyId,
+        ids: [from.id],
+      );
+      final now = rows.isEmpty ? from : _fromRow(rows.first);
+      final claims = bankLinkClaimsOf([
+        for (final r in await db.outboxDao.activeRowsFor(
+          companyId: companyId,
+          entityType: kBankTransactionEntityType,
+        ))
+          (
+            mutationKind: r.mutationKind,
+            entityId: r.entityId,
+            payload: r.payload,
+          ),
+      ]);
+      if (now.transactionId.isNotEmpty ||
+          now.invoiceId.isNotEmpty ||
+          claims.expenseIds.contains(from.id)) {
+        throw const ExpenseLinkedException();
+      }
+    }
+
     if (receiptDocumentsOf(from).isEmpty) return const [];
+    await stillFree();
     final files = <BytesUploadSource>[];
     for (final d in receiptsToMove(from, await target())) {
       final bytes = await download(d.id);
@@ -329,6 +358,7 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       // Again, now that nothing can change under the write: the downloads
       // took a while.
       await target();
+      await stillFree();
       final batchId = files.isEmpty ? null : 'move_${uuid.v4()}';
       for (final f in files) {
         await enqueueMutation(
@@ -634,15 +664,22 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
         companyId: companyId,
         entityId: tmpId,
         kind: MutationKind.create,
-        payload: stored.toApiJson(),
+        payload: stored.toApiJson(forWire: true),
       );
     });
     return SaveResult(entity: stored, outboxRowId: rowId);
   }
 
+  /// Save an edit of [expense]. [batchId] queues it in a batch, behind the
+  /// batch's earlier rows — the review inbox's amount change waits for its
+  /// link, and is discarded if the link is refused. A save with no [batchId]
+  /// while such a row still waits takes that row's place, in its batch, as
+  /// `TaskRepository` does: a new row would leave the batch and go before the
+  /// link (docs/expense-review-inbox.md).
   Future<SaveResult<Expense>> save({
     required String companyId,
     required Expense expense,
+    String? batchId,
   }) async {
     var rowId = 0;
     await db.transaction(() async {
@@ -669,8 +706,40 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
         );
       }
 
+      // A save never changes the link (its body leaves `transaction_id`
+      // out), so the device keeps the one it holds — a form opened before a
+      // link landed would otherwise write it back as none.
+      final stored = (await db.expenseDao.getByIds(
+        companyId: companyId,
+        ids: [expense.id],
+      )).firstOrNull;
+      if (stored != null) {
+        expense = expense.copyWith(
+          transactionId: _fromRow(stored).transactionId,
+        );
+      }
       final companion = _domainToCompanion(expense, companyId, isDirty: true);
       await db.expenseDao.upsert(companion);
+      final body = expense.toApiJson(preserveTempId: true, forWire: true);
+      if (batchId == null) {
+        final batched = (await db.outboxDao.pendingRowsForEntity(
+          companyId: companyId,
+          entityType: entityTypeName,
+          entityId: expense.id,
+          mutationKind: MutationKind.update.wireName,
+        )).where((r) => r.batchId != null).lastOrNull;
+        if (batched != null &&
+            await db.outboxDao.updatePayload(
+              id: batched.id,
+              payload: jsonEncode({
+                ..._keepingLinkFields(body, batched.payload),
+                kMergedSavePayloadKey: true,
+              }),
+            )) {
+          rowId = batched.id;
+          return;
+        }
+      }
       await dedupPendingMutations(
         companyId: companyId,
         entityId: expense.id,
@@ -680,10 +749,35 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
         companyId: companyId,
         entityId: expense.id,
         kind: MutationKind.update,
-        payload: expense.toApiJson(preserveTempId: true),
+        payload: body,
+        batchId: batchId,
       );
     });
     return SaveResult(entity: expense, outboxRowId: rowId);
+  }
+
+  /// [body] for a batched update row whose [queued] body was built as the
+  /// record after its link (the review inbox's amount change): a payment date
+  /// or reference the link sets and [body] leaves blank is kept. Sent blank,
+  /// it would wipe what the link set; sent different and non-blank, it would
+  /// email the vendor "paid" (docs/expense-review-inbox.md).
+  static Map<String, dynamic> _keepingLinkFields(
+    Map<String, dynamic> body,
+    String queued,
+  ) {
+    Object? old;
+    try {
+      old = jsonDecode(queued);
+    } catch (_) {
+      return body;
+    }
+    if (old is! Map) return body;
+    return {
+      ...body,
+      for (final key in const ['payment_date', 'transaction_reference'])
+        if ('${body[key] ?? ''}'.isEmpty && '${old[key] ?? ''}'.isNotEmpty)
+          key: old[key],
+    };
   }
 
   /// Mass-update one whitelisted column on [expense] — the `bulk_update` bulk
@@ -1120,6 +1214,15 @@ class DuplicateGoneException implements Exception {
 
   @override
   String toString() => 'DuplicateGoneException';
+}
+
+/// Move receipt refused: the expense it would delete is invoiced or linked to
+/// a transaction, or a queued bank link names it.
+class ExpenseLinkedException implements Exception {
+  const ExpenseLinkedException();
+
+  @override
+  String toString() => 'ExpenseLinkedException';
 }
 
 /// A document whose download came back empty: the server had no file to send.

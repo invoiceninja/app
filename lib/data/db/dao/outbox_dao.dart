@@ -992,6 +992,23 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
             ..orderBy([(o) => OrderingTerm(expression: o.id)]))
           .get();
 
+  /// [activeRowsFor] as a stream: the bank link claims
+  /// (`bankLinkClaimsOf`) the Transactions panel, Move receipt and the review
+  /// inbox watch.
+  Stream<List<OutboxRow>> watchActiveRowsFor({
+    required String companyId,
+    required String entityType,
+  }) =>
+      (select(outbox)
+            ..where(
+              (o) =>
+                  o.companyId.equals(companyId) &
+                  o.entityType.equals(entityType) &
+                  o.state.isIn(const ['pending', 'in_flight', 'unconfirmed']),
+            )
+            ..orderBy([(o) => OrderingTerm(expression: o.id)]))
+          .watch();
+
   /// Which of [ids] (records of [entityType]) have a change on this device
   /// the server hasn't confirmed — pending, in flight, unconfirmed, or
   /// failed (`dead` is still unsynced work) — or are named in the payload of

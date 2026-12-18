@@ -136,6 +136,22 @@ class DeadEvent extends SyncEvent {
   final String? recordLabel;
 }
 
+/// A change the server would not make, or did not make, because the records
+/// it joins are no longer free — a bank link whose transaction or expense is
+/// taken or gone (`LinkRefusedException`). Its row is gone, and so is what its
+/// batch queued after it: there is nothing on the Outbox screen to retry, so
+/// the shell shows one toast with [reasonKey], never the failure modal.
+class RefusedEvent extends SyncEvent {
+  const RefusedEvent({
+    required super.entityType,
+    required super.entityId,
+    required this.reasonKey,
+  });
+
+  /// The translation key of the reason.
+  final String reasonKey;
+}
+
 /// A non-idempotent change whose attempt may have reached the server — the
 /// connection dropped after it was sent, the server answered 500 / 502 / 504,
 /// the app died mid-request, or the server accepted a create whose reply was

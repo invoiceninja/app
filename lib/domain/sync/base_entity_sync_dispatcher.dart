@@ -89,6 +89,7 @@ class BaseEntitySyncDispatcher<TItem, TInner>
     // the same save round-trip (no temp-id gap). Reserved key, so removing
     // it unconditionally is safe for every dispatch path.
     final rawSaveQuery = payload.remove(kSaveQueryPayloadKey);
+    payload.remove(kMergedSavePayloadKey);
     final Map<String, String>? saveQuery = rawSaveQuery is Map
         ? rawSaveQuery.map((k, v) => MapEntry(k.toString(), v.toString()))
         : null;

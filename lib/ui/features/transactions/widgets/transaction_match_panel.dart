@@ -6,7 +6,6 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
-import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/bank_transaction.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/expense.dart';
@@ -15,7 +14,7 @@ import 'package:admin/data/models/domain/payment.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
-import 'package:admin/domain/sync/mutation.dart';
+import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/entity_detail_tabs.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
@@ -44,16 +43,6 @@ import 'package:admin/ui/core/widgets/ltr_value.dart';
 typedef TransactionConversionRunner =
     Future<void> Function(Future<void> Function() convert, String successKey);
 
-/// The outbox kinds that convert a transaction. While one is queued the
-/// transaction is converted as far as the user is concerned — its local
-/// status only changes when the server answers.
-const Set<MutationKind> _kConversionKinds = {
-  MutationKind.matchToPayment,
-  MutationKind.linkToPayment,
-  MutationKind.matchToExpense,
-  MutationKind.linkToExpense,
-};
-
 class TransactionMatchPanel extends StatefulWidget {
   const TransactionMatchPanel({
     super.key,
@@ -77,27 +66,22 @@ class TransactionMatchPanel extends StatefulWidget {
 }
 
 class _TransactionMatchPanelState extends State<TransactionMatchPanel> {
-  late Stream<List<OutboxRow>> _pending;
+  late Stream<BankLinkClaims> _claims;
 
   @override
   void initState() {
     super.initState();
-    _pending = _watchPending();
-  }
-
-  @override
-  void didUpdateWidget(TransactionMatchPanel old) {
-    super.didUpdateWidget(old);
-    if (old.transaction.id != widget.transaction.id) _pending = _watchPending();
+    _claims = _watchClaims();
   }
 
   // Hoisted out of build: a per-build watch re-subscribes on every frame.
-  Stream<List<OutboxRow>> _watchPending() {
+  // The company's queued conversions, as claims (`bankLinkClaimsOf`), the
+  // same read Move receipt and the review inbox make.
+  Stream<BankLinkClaims> _watchClaims() {
     final services = context.read<Services>();
-    return services.db.outboxDao.watchPendingForEntity(
+    return services.bankTransactions.watchLinkClaims(
       companyId: services.auth.session.value?.currentCompanyId ?? '',
-      entityType: 'bank_transaction',
-      entityId: widget.transaction.id,
+      kinds: kTransactionConversionKinds,
     );
   }
 
@@ -111,16 +95,14 @@ class _TransactionMatchPanelState extends State<TransactionMatchPanel> {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<OutboxRow>>(
-      stream: _pending,
+    return StreamBuilder<BankLinkClaims>(
+      stream: _claims,
       builder: (context, snap) {
         // Nothing changes locally until the queued conversion syncs, so the
         // panel used to stay live — offline, the same transaction could be
         // converted twice. Hold it until the server has answered.
-        final converting = (snap.data ?? const <OutboxRow>[]).any(
-          (r) =>
-              _kConversionKinds.contains(MutationKind.tryParse(r.mutationKind)),
-        );
+        final converting = (snap.data ?? BankLinkClaims.none).transactionIds
+            .contains(widget.transaction.id);
         if (converting) {
           return EmptyState(
             key: const Key('transaction_conversion_pending'),

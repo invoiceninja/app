@@ -235,8 +235,19 @@ extension ExpenseStatus on Expense {
 /// Serialize back to the JSON shape the server expects. `preserveTempId`
 /// lets the local Drift cache keep the temp id; outbound `POST /expenses`
 /// drops it so the server can assign the real one.
+///
+/// [forWire] leaves out `transaction_id`, for the body of a create or update
+/// queued in the outbox: the server fills it from whatever is sent, so a
+/// stale `''` unlinks a transaction linked since, and a stale id re-links one
+/// unlinked. A link changes only through the bank routes
+/// (docs/expense-review-inbox.md § An expense save never sends its link). The
+/// local copy (Drift's `payload`) keeps it, or a linked expense would read
+/// as unlinked.
 extension ExpensePayload on Expense {
-  Map<String, dynamic> toApiJson({bool preserveTempId = false}) {
+  Map<String, dynamic> toApiJson({
+    bool preserveTempId = false,
+    bool forWire = false,
+  }) {
     return <String, dynamic>{
       if (preserveTempId || !id.startsWith('tmp_')) 'id': id,
       'user_id': userId,
@@ -254,7 +265,7 @@ extension ExpensePayload on Expense {
       'private_notes': privateNotes,
       'public_notes': publicNotes,
       'transaction_reference': transactionReference,
-      'transaction_id': transactionId,
+      if (!forWire) 'transaction_id': transactionId,
       'date': date?.toIso() ?? '',
       'number': number,
       'payment_date': paymentDate?.toIso() ?? '',

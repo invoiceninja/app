@@ -290,6 +290,14 @@ class _SyncEventListenerState extends State<SyncEventListener> {
       return;
     }
 
+    // A bank link the server would not make: its row is gone, so there is
+    // nothing to view or retry — one toast says why
+    // (docs/expense-review-inbox.md § A refused link is its own settle path).
+    if (event is RefusedEvent) {
+      Notify.error(context, context.tr(event.reasonKey));
+      return;
+    }
+
     // A change that may already have gone through is never sent again on its
     // own, so the user has to hear about it — escalated exactly like a death.
     if (event is UnconfirmedEvent) {
@@ -325,6 +333,7 @@ class _SyncEventListenerState extends State<SyncEventListener> {
       case ValidationFailedEvent():
       case DeadEvent():
       case UnconfirmedEvent():
+      case RefusedEvent():
         break; // handled above
     }
   }

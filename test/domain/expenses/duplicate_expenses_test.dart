@@ -305,6 +305,9 @@ void main() {
         isFalse,
       );
       expect(moveReceiptOffered(newer.copyWith(id: 'tmp_x'), older), isFalse);
+      // A queued bank link names it: its delete would go before the link.
+      expect(moveReceiptOffered(newer, older, claimedIds: {newer.id}), isFalse);
+      expect(moveReceiptOffered(newer, older, claimedIds: {older.id}), isTrue);
       expect(
         moveReceiptOffered(newer.copyWith(documents: const [mailBody]), older),
         isFalse,

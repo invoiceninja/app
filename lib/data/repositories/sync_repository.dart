@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/landed_mutation.dart';
+import 'package:admin/domain/sync/link_refused_exception.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/domain/sync/refresh_sync_constants.dart';
 import 'package:admin/domain/sync/sync_dispatcher.dart';
@@ -80,6 +81,12 @@ const String kWaitingForBatchError =
 const String kBatchRowFailedError =
     "Not sent: a change queued with it didn't go through. Retry that change "
     'first, or discard this one to keep the record as it is.';
+
+/// The `last_error` of a save the user made on top of a change queued behind
+/// a bank link the server refused (`SyncRepository._settleRefused`).
+const String kLinkRefusedHeldSaveError =
+    'Not sent: it was queued with a bank link that was not made. Retry to '
+    'send it anyway, or discard it to keep the expense as it is.';
 
 /// The `last_error` of a row of a batch refused because the user discarded a
 /// row queued before it in the batch. Retry sends it anyway.
@@ -2361,6 +2368,16 @@ class SyncRepository {
       if (await db.outboxDao.byId(row.id) == null) {
         landed = false;
         await _settleDiscardedInFlight(row, kind, scope, e);
+      } else if (e is LinkRefusedException) {
+        // Before the committed branch: a refusal found after the link was
+        // posted is still a link that did not happen.
+        landed = false;
+        await _settleRefused(row, e);
+      } else if (e is LinkReadBackFailedException) {
+        // Whether the link was made is unknown, and what its batch queued
+        // after it assumes it was: retried as the read's own failure, which a
+        // re-sent link can afford.
+        landed = await _settleFailed(row, handlers, kind, scope, e.cause, st);
       } else if (scope.committed) {
         // Settled by what reached the server before the exception says what
         // failed: once a write has committed, nothing that goes wrong after
@@ -2391,6 +2408,89 @@ class SyncRepository {
       scope.dropFollowUps();
     }
     return landed;
+  }
+
+  /// [row] is a bank link the server would not make, or did not make
+  /// ([LinkRefusedException]); its handler has already applied the fresh
+  /// copies of both records. The row is deleted, never retried: a re-send
+  /// meets the same records. What its batch queued after it is **discarded**,
+  /// not failed — an amount change made for this link, or the other expenses
+  /// picked with it — so each record's dirty flag is released and it is read
+  /// back ([_discardRow]); a failed batch row would hold every later change of
+  /// its record and keep the flag. Nothing counts it as landed (no
+  /// [_noteLanded], no [_emitLanded]): an [awaitRow] reads it as discarded,
+  /// and the review prompt never sees it as a win. One [RefusedEvent] names
+  /// the reason (docs/expense-review-inbox.md § A refused link is its own
+  /// settle path).
+  Future<void> _settleRefused(
+    OutboxRow row,
+    LinkRefusedException refusal,
+  ) async {
+    _log.info(
+      'Row ${row.id} (${row.entityType} ${row.mutationKind}) was refused: '
+      '${refusal.reasonKey}',
+    );
+    final batchId = row.batchId;
+    final followers = batchId == null
+        ? const <OutboxRow>[]
+        : await db.outboxDao.laterRowsOfBatch(
+            companyId: row.companyId,
+            batchId: batchId,
+            afterId: row.id,
+          );
+    String? drainFor;
+    final refetch = <OutboxRow>[];
+    final discarded = <OutboxRow>[];
+    // Dropped together: none of them fails another for going first.
+    _discardingTogether.addAll(followers.map((r) => r.id));
+    try {
+      await db.transaction(() async {
+        _noteDiscarded(row.id);
+        await db.outboxDao.deleteRow(row.id);
+        for (final follower in followers) {
+          final fresh = await db.outboxDao.byId(follower.id);
+          if (fresh == null) continue;
+          // A save the user made on top of the batch's change is theirs:
+          // failed, not discarded, so it waits in the Outbox for Retry or
+          // Discard with the record still showing it, as a dead batch row
+          // does elsewhere.
+          if (carriesMergedSave(fresh.payload)) {
+            await _markDead(
+              fresh,
+              kLinkRefusedHeldSaveError,
+              null,
+              announce: _isActive(row.companyId),
+              refetchReleased: false,
+            );
+            continue;
+          }
+          discarded.add(fresh);
+          await _discardRow(
+            fresh,
+            (companyId) => drainFor = companyId,
+            refetch.add,
+            discarded.addAll,
+          );
+        }
+      });
+    } finally {
+      _discardingTogether.removeAll(followers.map((r) => r.id));
+    }
+    if (drainFor != null) unawaited(drainOnce(companyId: drainFor!));
+    for (final r in refetch) {
+      RequestScope.outside(() => unawaited(_refetchDiscarded(r)));
+    }
+    await _notifyDiscarded(row, discarded);
+    final handlers = registry.byWireName(row.entityType);
+    if (handlers != null && _isActive(row.companyId) && !_events.isClosed) {
+      _events.add(
+        RefusedEvent(
+          entityType: handlers.type,
+          entityId: row.entityId,
+          reasonKey: refusal.reasonKey,
+        ),
+      );
+    }
   }
 
   /// [row] failed after the user discarded it mid-attempt. The discard

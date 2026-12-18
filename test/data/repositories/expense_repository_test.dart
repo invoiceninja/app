@@ -622,6 +622,75 @@ void main() {
       },
     );
 
+    test('an expense a queued bank link names, or one linked since, is '
+        'kept: Move queues nothing', () async {
+      await saved('old', createdAt: 1700000000);
+      await saved(
+        'new',
+        createdAt: 1700500000,
+        documents: const [DocumentApi(id: 'd1', name: 'a.pdf', size: 5)],
+      );
+      final from = (await all(['new'])).single;
+      var fetched = 0;
+      Future<Uint8List> download(String _) async {
+        fetched++;
+        return Uint8List.fromList([1]);
+      }
+
+      final link = await db.outboxDao.enqueue(
+        OutboxCompanion.insert(
+          companyId: co,
+          entityType: 'bank_transaction',
+          entityId: 'tx_1',
+          mutationKind: 'link_to_expense',
+          payload: '{"transactions":[{"id":"tx_1","expense_id":"new"}]}',
+          idempotencyKey: 'k1',
+          nextAttemptAt: 0,
+          createdAt: 0,
+        ),
+      );
+      await expectLater(
+        repo.moveReceiptsAndDelete(
+          companyId: co,
+          from: from,
+          toId: 'old',
+          download: download,
+        ),
+        throwsA(isA<ExpenseLinkedException>()),
+      );
+      expect(fetched, 0, reason: 'checked before the downloads');
+      expect([for (final r in await db.select(db.outbox).get()) r.id], [link]);
+
+      // The link landed: the device's copy now names the transaction.
+      await db.delete(db.outbox).go();
+      await repo.applyRefreshDelta(
+        companyId: co,
+        bundle: const [
+          ExpenseApi(
+            id: 'new',
+            number: 'new',
+            vendorId: 'v1',
+            amount: '14.23',
+            date: '2026-12-12',
+            transactionId: 'tx_1',
+            documents: [DocumentApi(id: 'd1', name: 'a.pdf', size: 5)],
+            updatedAt: 1700000100,
+          ),
+        ],
+      );
+      await expectLater(
+        repo.moveReceiptsAndDelete(
+          companyId: co,
+          from: from,
+          toId: 'old',
+          download: download,
+        ),
+        throwsA(isA<ExpenseLinkedException>()),
+      );
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect((await all(['new'])).single.isDeleted, isFalse);
+    });
+
     test('a failed download queues nothing', () async {
       await saved('old', createdAt: 1700000000);
       await saved(

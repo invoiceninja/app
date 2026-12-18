@@ -4236,5 +4236,12 @@
   "after_emailing_print_failed": "Invoice :number was emailed, but it couldn't be printed. Check the printer, or print it from the invoice.",
   "after_emailing_no_folder": "Invoice :number was emailed, but no folder is chosen to save its PDF in. Choose one in Device Settings.",
   "after_emailing_folder_missing": "Invoice :number was emailed, but its PDF couldn't be saved: the folder :folder can't be found. Choose a folder in Device Settings.",
-  "after_emailing_save_failed": "Invoice :number was emailed, but its PDF couldn't be saved in :folder. Check that the folder can be written to, or download it from the invoice."
+  "after_emailing_save_failed": "Invoice :number was emailed, but its PDF couldn't be saved in :folder. Check that the folder can be written to, or download it from the invoice.",
+  "link_refused_transaction_gone": "Not linked: the transaction was archived or deleted.",
+  "link_refused_not_withdrawal": "Not linked: the transaction is a deposit, not a withdrawal.",
+  "link_refused_transaction_linked": "Not linked: the transaction is already linked to an expense.",
+  "link_refused_expense_gone": "Not linked: the expense was deleted.",
+  "link_refused_expense_linked": "Not linked: the expense is already linked to another transaction.",
+  "link_refused_not_linked": "Not linked: the server didn't link the expense to the transaction.",
+  "expense_move_receipt_linked": "Not moved: this expense is invoiced or linked to a transaction, so it was kept."
 }
