@@ -56,6 +56,10 @@ Date? timeEntryLocalDate(TimeEntry e) {
 /// Every time entry across [tasks] whose start's local date is [day], paired
 /// with its owning task, sorted by start time ascending. Backs the daily
 /// timeline. Entries without a start are skipped.
+///
+/// This is the one read of a day's time log, per entry and by its start day,
+/// that other features call (the Expenses review inbox's matcher among them)
+/// rather than building their own: keep its signature stable.
 List<({Task task, TimeEntry entry})> entriesOnDay(
   Iterable<Task> tasks,
   Date day,

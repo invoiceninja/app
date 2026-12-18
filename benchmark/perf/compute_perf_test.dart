@@ -25,6 +25,7 @@ import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/report_engine.dart';
 import 'package:admin/domain/reports/task_items_source.dart';
 import 'package:admin/domain/tasks/quick_entry.dart';
+import 'package:admin/domain/tasks/time_audit.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_results.dart';
 import 'package:admin/utils/legacy_html_markdown.dart';
@@ -102,6 +103,23 @@ void main() {
       projects: qeProjects,
       tasks: qeTasks,
     ).leftover,
+  );
+
+  // The time audit reads every entry the device holds for the user each time
+  // the Day view's panel or the issues list rebuilds (docs/time-audit.md).
+  final auditTasks = timeAuditTasks();
+  benchmark(
+    'tasks.time_audit',
+    title: 'Time audit — one user\'s 12,500 entries of 75,000, overlaps found',
+    setUp: () => expect(
+      auditTimeLogs(auditTasks, userId: 'u0', now: taskItemsNow).issues,
+      isNotEmpty,
+    ),
+    run: () => auditTimeLogs(
+      auditTasks,
+      userId: 'u0',
+      now: taskItemsNow,
+    ).issues.length,
   );
 
   final preview = reportPreview();

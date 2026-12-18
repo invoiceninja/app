@@ -1,0 +1,35 @@
+# The time audit
+
+Companion to CLAUDE.md § Tasks layout view. The rules for what the time audit flags and how each fix is worked out (Tasks Release 3a). The rules are in `lib/domain/tasks/time_audit.dart`, with tests in `test/domain/tasks/time_audit_test.dart`. The design is `~/.claude/plans/tasks-expenses/tasks-r3-design/` (area `audit`). The screens are not built yet.
+
+## The audit judges only the user's own finished entries on this device
+
+`auditTimeLogs` reads the tasks it is given, which are the active company's tasks as this device holds them, and keeps the user's own (`isOwnTimer`: assigned to them, or nobody's and created by them; the same rule as the menu bar). Running entries are left out, since "Still on it?" and idle detection cover those. So is any entry whose stop is still to come, because that is a booking (docs/task-scheduling.md). So is a booking whose window passed unworked (`taskScheduleState` reads it as `late`): it looks just like worked time, and judging it would trim real work to make room for a plan. Deleted tasks are left out too.
+
+Three things are flagged:
+- **An overlap across two different tasks.** Several timers at once are supported, so the user may dismiss it as meant. An overlap inside one task can't be stored, because the server refuses it (`timeLogProblem`, `Request::checkTimeLog`). Entries that only touch don't overlap, and a zero-length entry overlaps nothing. **Two entries that start at the same instant are not an overlap.** That is how typed durations are stored: the weekly sheet and Log time on another day put each task's hours at 09:00, as React's quick log does. No clock starts two timers on the same second. Judging them would flag every timesheet day, and the fix would cut 4h on one task down to the 1h past the other's 3h.
+- **An entry longer than the setting**, which defaults to `kTimeAuditLongEntry` (10 h). Exactly the setting is not flagged.
+- **A zero-length entry.**
+
+The device holds only what it has loaded. That is why `TimeAudit.checked` counts the entries it looked at, so the screen can say "Checked 214 entries on this device". A ranged load goes by `calculated_start_date` (BACKEND.md R14 / R17), so it can miss a task begun before the window.
+
+`from` / `to` bound the audit to the days shown. An entry is checked when any part of it falls inside them. Each issue carries the day it shows on: where an overlap begins, otherwise where the entry begins, but never before `from`, so an overnight entry from the day before shows on the first day audited. `TimeAudit.days` drives the dots in Week and Month.
+
+## A dismissal is keyed by the entries as they are, so an edit brings the issue back
+
+`TimeAuditIssue.key` names the kind and each entry by its task id, start and stop. Entries have no ids. A dismissed key hides the issue until one of its entries changes. At that point it is a different entry, and it is judged again. A task created offline changes its id from `tmp_…` to the server's when it syncs, so a dismissal made before then comes back once. Dismissals are a device preference, which needs no schema change.
+
+## Each fix is one whole new log, checked as the server will check it
+
+A fix returns the task's whole log, sorted, together with the first reason the server would refuse it (`EntryEdit`). The caller saves it with `TaskRepository.replaceTimeLog`, passing the log it read as the expected one. A log that changed in the meantime is refused (`changedElsewhere`), never overwritten. Undo is the same call with the two logs swapped. An overlap's fix changes only the entry that began first.
+
+- **Trim:** the earlier entry now ends where the later one begins.
+- **Cut out:** the later entry sits inside the earlier one, so the overlap is cut out, leaving two pieces around it.
+- **Delete** removes a zero-length entry.
+- **Split at midnight** applies only to a long entry that crosses one. It cuts at each local midnight, built from the local calendar (`DateTime(y, m, d + 1)`), never by adding 24 hours. It keeps all the time; a forgotten timer's real end is set by opening the entry.
+
+An invoiced task is flagged but offered no fix, only Open, because the server refuses any edit to it (`invoice_task_lock`). That holds even when only the earlier of two overlapping entries is invoiced.
+
+## The audit is an unindexed scan, measured
+
+One pass collects the entries. A sweep by start then finds the overlaps, holding only the entries still open. On a large company's log, the benchmark `tasks.time_audit` (one user's 12,500 entries of 75,000, which overlap often) takes about 18 ms in a debug build on an M2 Pro. That is the stress case, so no index or cache table is needed. The screens run the audit when the task stream changes, never on every build.

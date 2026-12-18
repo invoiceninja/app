@@ -143,6 +143,57 @@ ReportPreview reportPreview() {
   );
 }
 
+/// A large company's whole time log for the time audit: 5,000 tasks of 15
+/// entries (75,000) over the three years before [taskItemsNow], shared by six
+/// users. The audit reads one user's, about 12,500 entries, and they overlap
+/// often: the stress case, not a typical day.
+List<Task> timeAuditTasks() {
+  final r = Lcg(47);
+  final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+  final first = taskItemsNow.subtract(const Duration(days: 1100));
+  return [
+    for (var i = 0; i < 5000; i++)
+      () {
+        final startDay = r.next(1080);
+        return Task(
+          id: 'a$i',
+          number: '${1000 + i}',
+          description: 'Task $i',
+          rate: Decimal.zero,
+          invoiceId: r.next(4) == 0 ? 'inv$i' : '',
+          clientId: 'c${r.next(40)}',
+          projectId: '',
+          statusId: 's1',
+          statusOrder: 0,
+          assignedUserId: 'u${r.next(6)}',
+          timeLog: [
+            for (var e = 0; e < 15; e++)
+              () {
+                final start = first.add(
+                  Duration(days: startDay + e, hours: 8 + r.next(9)),
+                );
+                return TimeEntry(
+                  start: start,
+                  stop: start.add(
+                    Duration(minutes: r.next(40) == 0 ? 0 : 15 + r.next(165)),
+                  ),
+                  description: 'Entry $e',
+                );
+              }(),
+          ],
+          customValue1: '',
+          customValue2: '',
+          customValue3: '',
+          customValue4: '',
+          updatedAt: epoch,
+          createdAt: epoch,
+          archivedAt: null,
+          isDeleted: false,
+        );
+      }(),
+  ];
+}
+
 /// The moment [taskItemsTasks] is read at: mid-October 2026, midday.
 final DateTime taskItemsNow = DateTime(2026, 10, 15, 12);
 

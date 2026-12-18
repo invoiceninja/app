@@ -65,6 +65,7 @@ Six files, by layer. Every id is `<area>.<what>`; the title is what a person rea
 | | `clients.list_search_typing` | The same three keystrokes on the client list over its 5,000 clients |
 | Compute | `billing.invoice_totals` | `computeTotals` for one 50-line invoice |
 | | `reports.group_and_sort` | `ReportEngine.compute` over 5,000 rows |
+| | `tasks.week_lane_blocks`, `tasks.quick_entry_match`, `tasks.time_audit` | The Week timeline's blocks over 600 tasks of 15 entries; quick entry's 20 words against 2,000 clients, 300 projects and 200 tasks; the time audit over one user's 12,500 entries of 75,000, which overlap often, the stress case (docs/time-audit.md) |
 | | `reports.task_items_build` | Task Items built on the device: "this month" from 600 tasks of 15 time entries (`buildTaskItemsPreview`) |
 | | `rich_text.legacy_html_to_markdown`, `rich_text.notes_plain_text` | 40 KB of legacy notes HTML, both directions |
 | | `startup.snapshot_load` | `jsonDecode` + `fromFullSnapshot` of a 3.4 MB cold-start `/refresh`. Nearly all SDK `jsonDecode`, which the calibration scales away — what it guards is that the full snapshot keeps dropping its 4,200 browsable rows before typing |
