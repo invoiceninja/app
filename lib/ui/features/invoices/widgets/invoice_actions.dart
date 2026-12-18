@@ -511,7 +511,7 @@ class InvoiceActions {
             EntityActionItem(
               kind: InvoiceAction.clone,
               icon: Icons.copy_outlined,
-              label: context.tr('clone_invoice'),
+              label: context.tr('clone_to_invoice'),
               enabled: true,
               onTap: () => onTap(InvoiceAction.clone),
             ),

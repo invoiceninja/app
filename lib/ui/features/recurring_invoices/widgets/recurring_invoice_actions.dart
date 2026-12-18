@@ -244,7 +244,7 @@ class RecurringInvoiceActions {
             EntityActionItem(
               kind: RecurringInvoiceAction.clone,
               icon: Icons.copy_outlined,
-              label: context.tr('clone_recurring_invoice'),
+              label: context.tr('clone_to_recurring'),
               enabled: true,
               onTap: () => onTap(RecurringInvoiceAction.clone),
             ),

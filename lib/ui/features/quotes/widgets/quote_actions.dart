@@ -347,7 +347,7 @@ class QuoteActions {
             EntityActionItem(
               kind: QuoteAction.clone,
               icon: Icons.copy_outlined,
-              label: context.tr('clone_quote'),
+              label: context.tr('clone_to_quote'),
               enabled: true,
               onTap: () => onTap(QuoteAction.clone),
             ),

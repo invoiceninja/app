@@ -256,7 +256,7 @@ class CreditActions {
             EntityActionItem(
               kind: CreditAction.clone,
               icon: Icons.copy_outlined,
-              label: context.tr('clone_credit'),
+              label: context.tr('clone_to_credit'),
               enabled: true,
               onTap: () => onTap(CreditAction.clone),
             ),

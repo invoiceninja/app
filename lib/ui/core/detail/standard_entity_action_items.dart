@@ -134,6 +134,11 @@ EntityActionItem<A>? purgeActionItem<A>({
 /// fly-out submenu so they stop burying the rest of the actions menu.
 /// The parent is never dispatched — selecting a [children] leaf invokes
 /// that child's own `onTap`.
+///
+/// Every child reads "Clone to" and a type, its own type included (an invoice's
+/// first child is "Clone to Invoice", `clone_to_invoice`, never
+/// `clone_invoice`'s "Clone To Invoice"), as React's Clone To dialog lists
+/// every type alike.
 EntityActionItem<A> cloneGroupActionItem<A>({
   required BuildContext context,
   required A kind,
