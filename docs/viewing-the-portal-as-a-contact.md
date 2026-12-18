@@ -76,7 +76,7 @@ Client Portal → Authorization → **Portal Links** (`portal_links_section.dart
 
 - **Company scope only.** The server reads both off the company alone (`Company::getSetting`), so a group or client value would be ignored.
 - **Only once the server answers that it enforces them** (`PortalAccessApi.support == true`). An older server stores both keys and ignores them, and a switch there would promise a protection that isn't applied.
-- **How support is learned.** `probe()` sends `{context: "portal"}` alone: a clean 422 (`contact_key` required) where the route exists, a 404 where it doesn't. It is memoized per server for the session, never throws and never notifies synchronously. It fires from the Client Portal shell, the settings search and the command palette.
+- **How support is learned.** `probe()` sends `{context: "portal"}` alone: a clean 422 (`contact_key` required) where the route exists, a 404 where it doesn't. It is memoized per server for the session, never throws and never notifies synchronously. It fires from the Client Portal shell, the settings search and the command palette, and from the change notice only when that is about to show (below).
 - **Search.** The section is left out of the Authorization tab's list rather than rendered empty, which would still cost a section gap. Search gates the same two labels (`SettingsSearchScope.supportsPortalLinks`, default false), so a hit never opens a page without its field.
 
 **Both keys survive any save.** `CompanySettingsSaver` rebuilds the settings from defaults, so a save that leaves a key out resets it. This app's company save merges `rawSettings` under the typed settings (`CompanyRepository.updateCompany`, since 5.1.10), so even a build that doesn't model a key sends it back. Pinned in `company_repository_test` (`the portal-link settings survive a save`).
@@ -105,7 +105,9 @@ Pinned by `portal_links_section_test.dart` and the search catalog's `Portal Link
 - **Not Now, a tap outside, or Esc** marks it seen for that company (`PortalLinksNoticeController`, an account-scope device preference).
 - **A teardown under the dialog** (a 401, the idle timeout) leaves it unseen.
 - **Review Setting** goes through the unsaved-changes guard, resets the settings scope to the company, and opens `/settings/client_portal/authorization`.
-- **A company that already turned key login on** is marked seen without a dialog.
+- **A company that already turned key login on** is marked seen without a dialog, and without asking the server.
+
+**The server is asked only when the notice is about to show.** The support probe is a POST, which the server logs. The host used to send it at every sign-in "so the answer is in by the time a quiet moment comes", so it went out on every launch the notice never showed on: another automatic dialog had the launch, no quiet moment came, or (an older server) never would. It now goes out from `_maybeShow`, after the company's own setting is read and only at a quiet moment no other dialog has. The round trip can outlast that moment, so the host checks again after it: another dialog that opened meanwhile has the launch, and a user who clicked or typed meanwhile gets the next check. Once shown the notice is marked seen and asks nothing again. Left as it is: on an older server, an admin's launch that reaches a quiet moment still asks once (`probe` remembers the answer for the session only). Remembering it per server would end that, and the version check above will replace the probe once `kMinServerVersion` includes the route.
 
 Pinned by `portal_links_notice_host_test.dart`.
 

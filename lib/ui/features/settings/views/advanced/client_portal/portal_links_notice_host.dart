@@ -114,8 +114,8 @@ class _PortalLinksNoticeHostState extends State<PortalLinksNoticeHost> {
     _checksLeft =
         1 + (_giveUpAfter - _settle).inMilliseconds ~/ _retry.inMilliseconds;
     _quiet = QuietMomentCheck();
-    // Asked now, so the answer is in by the time a quiet moment comes.
-    unawaited(_services!.portalAccess.probe());
+    // The server is not asked yet: its probe is a POST, so it waits for a
+    // launch the notice may show on (`_maybeShow`).
     _timer = Timer(_settle, _tryShow);
   }
 
@@ -148,17 +148,28 @@ class _PortalLinksNoticeHostState extends State<PortalLinksNoticeHost> {
     final services = _services!;
     _showing = true;
     try {
-      await services.portalAccess.probe();
-      // Unknown (offline) or an older server: nothing changed for it yet.
-      if (services.portalAccess.support.value != true) return;
       final company = await services.company.get(companyId);
       if (!mounted || company == null) return;
       if (company.settings.enablePortalKeyLogin ?? false) {
-        // Already on: nothing to tell, now or later.
+        // Already on: nothing to tell, now or later, whatever the server.
         await services.portalLinksNotice.markSeen(companyId);
         return;
       }
+      // Asked only here, at a quiet moment no other dialog has: the probe
+      // is a POST the server logs, and asked at every sign-in it went out
+      // on every launch the notice never showed on (docs/viewing-the-
+      // portal-as-a-contact.md).
+      await services.portalAccess.probe();
+      if (!mounted) return;
+      // Unknown (offline) or an older server: nothing changed for it yet.
+      if (services.portalAccess.support.value != true) return;
       if (_candidate != companyId) return;
+      // The answer took a round trip: the moment may have passed.
+      if (_otherDialogHasLaunch) return;
+      if (!_quiet!.isQuiet(context)) {
+        _timer = Timer(_retry, _tryShow);
+        return;
+      }
       AutomaticDialogs.noteShown();
       final review = await showPortalLinksNoticeDialog(context);
       // The shell replaced under the dialog (a 401, the idle timeout)

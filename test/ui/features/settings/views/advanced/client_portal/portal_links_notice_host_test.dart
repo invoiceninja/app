@@ -1,6 +1,8 @@
 // The one-time "Contact links now ask to sign in" notice
 // (docs/viewing-the-portal-as-a-contact.md).
 
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -153,6 +155,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(title, findsNothing);
     expect(notice.isSeen('co'), isTrue);
+    expect(api.probes, 1);
+  });
+
+  testWidgets('the server is not asked until the notice is about to show', (
+    tester,
+  ) async {
+    await pump(tester);
+    await tester.pump(const Duration(seconds: 2));
+    expect(api.probes, 0);
+    await settle(tester);
+    expect(api.probes, 1);
+    expect(title, findsOneWidget);
+    await tester.tap(find.text('Not now'));
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a launch that is never quiet asks the server nothing', (
+    tester,
+  ) async {
+    await pump(tester);
+    // A dialog of the user's own stays up, so no check is ever quiet, past
+    // the give-up.
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.text('home')),
+        builder: (_) => const AlertDialog(content: Text('busy')),
+      ),
+    );
+    await tester.pump();
+    for (var i = 0; i < 25; i++) {
+      await tester.pump(const Duration(seconds: 3));
+    }
+    expect(find.text('busy'), findsOneWidget);
+    expect(title, findsNothing);
+    expect(api.probes, 0);
   });
 
   testWidgets('stands down for a launch another automatic dialog already '
@@ -163,6 +200,9 @@ void main() {
     await tester.pump(const Duration(seconds: 70));
     expect(title, findsNothing);
     expect(notice.isSeen('co'), isFalse, reason: 'told on a later launch');
+    // The support probe is a POST: a launch the notice cannot show on sends
+    // none. Asked at every sign-in, it went out on every such launch.
+    expect(api.probes, 0);
   });
 
   testWidgets('it settles before the mobile-app promo, so a launch it opens '
@@ -241,5 +281,7 @@ void main() {
     await settle(tester);
     expect(title, findsNothing);
     expect(notice.isSeen('co'), isTrue);
+    // Nothing to tell, so nothing to ask the server.
+    expect(api.probes, 0);
   });
 }
