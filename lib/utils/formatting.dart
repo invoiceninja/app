@@ -467,13 +467,30 @@ String formatDuration(
 /// preference (`HoursFormatController`). The weekly timesheet's cells are
 /// seeded with it and edited in place, so it keeps every decimal the
 /// formatter gives: rounded, a cell retyped as it reads would save a
-/// different time. The reports, which only read, round
-/// (`reportDurationText`).
+/// different time. A figure nobody edits — a total, the header's week, a
+/// copy's summary — goes through [weeklyTotalHoursText], and the reports
+/// round the same way (`reportDurationText`).
 String weeklyHoursText(int seconds, Formatter? f, {bool hoursMinutes = false}) {
   if (seconds <= 0) return '';
   if (hoursMinutes) return hoursMinutesText(seconds);
   final hours = seconds / 3600.0;
   return f != null ? f.decimal(hours) : hours.toStringAsFixed(2);
+}
+
+/// [weeklyHoursText] for a figure that is read, never edited: decimal hours
+/// rounded to two places ("2.15", not "2.15361" — what the phone's weekly
+/// header showed), the reports' rounding. `H:MM` is unchanged.
+String weeklyTotalHoursText(
+  int seconds,
+  Formatter? f, {
+  bool hoursMinutes = false,
+}) {
+  if (seconds <= 0) return '';
+  if (hoursMinutes) return hoursMinutesText(seconds);
+  final hours = seconds / 3600.0;
+  return f != null
+      ? f.decimal(hours, maxDecimals: 2)
+      : hours.toStringAsFixed(2);
 }
 
 /// `H:MM` for [seconds], rounded to the nearest minute — React's

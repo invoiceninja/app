@@ -9,6 +9,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/ui/features/tasks/view_models/task_weekly_view_model.dart';
@@ -21,7 +22,7 @@ final _epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
 
 /// Two and a quarter hours on Monday 2026-06-08 — local times, so the VM's
 /// local-day bucketing puts it on that Monday in any timezone.
-Task _task() => Task(
+Task _task({Duration worked = const Duration(hours: 2, minutes: 15)}) => Task(
   id: 't1',
   number: '0001',
   description: 'Design review',
@@ -35,7 +36,7 @@ Task _task() => Task(
   timeLog: [
     TimeEntry(
       start: DateTime(2026, 6, 8, 9).toUtc(),
-      stop: DateTime(2026, 6, 8, 11, 15).toUtc(),
+      stop: DateTime(2026, 6, 8, 9).add(worked).toUtc(),
     ),
   ],
   customValue1: '',
@@ -79,6 +80,23 @@ void main() {
       expect(hoursMinutesText(41 * 3600 + 30 * 60), '41:30');
     });
   });
+
+  // The company's own formatter keeps up to five places, as the editable
+  // cells must (a cell retyped as it reads saves the time it had).
+  final formatter = Formatter(
+    settings: const CompanyFormatSettings(
+      currencyId: '1',
+      countryId: '840',
+      dateFormatId: '',
+      useCommaAsDecimalPlace: false,
+      showCurrencyCode: false,
+      enableMilitaryTime: false,
+      locale: '',
+    ),
+    currencies: const {},
+    countries: const {},
+    dateFormats: const {},
+  );
 
   group('weeklyHoursText', () {
     test('is empty for nothing logged, in both formats', () {
@@ -148,6 +166,59 @@ void main() {
 
     expect(hoursMinutes, isFalse);
     expect(find.text('2.25'), findsNWidgets(4));
+  });
+
+  // The phone's header read "2.15361 Hours": a figure nobody edits keeps
+  // two places, as the reports do; the cell, which is edited, keeps five.
+  test('a read-only total is rounded to two places, a cell is not', () {
+    const seconds = 7753; // 2.153611… hours
+    expect(weeklyHoursText(seconds, formatter), '2.15361');
+    expect(weeklyTotalHoursText(seconds, formatter), '2.15');
+    expect(weeklyTotalHoursText(seconds, null), '2.15');
+    expect(weeklyTotalHoursText(0, formatter), '');
+    expect(
+      weeklyTotalHoursText(seconds, formatter, hoursMinutes: true),
+      '2:09',
+    );
+  });
+
+  testWidgets('the grid\'s totals are rounded and its cell is not', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1400, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+
+    final controller = StreamController<List<Task>>();
+    addTearDown(controller.close);
+    final vm = TaskWeeklyViewModel(
+      repo: _FakeRepo(controller),
+      companyId: 'co',
+      firstDayOfWeek: 1,
+      focus: Date(2026, 6, 10),
+    );
+    addTearDown(vm.dispose);
+    controller.add([_task(worked: const Duration(seconds: 7753))]);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(
+          body: ChangeNotifierProvider<TaskWeeklyViewModel>.value(
+            value: vm,
+            child: WeeklyGrid(formatter: formatter),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+
+    // The Monday cell (an editable field) keeps every place.
+    expect(find.text('2.15361'), findsOneWidget);
+    // The task's week total, Monday's total and the grand total.
+    expect(find.text('2.15'), findsNWidgets(3));
   });
 
   testWidgets('no switch is drawn without a handler', (tester) async {

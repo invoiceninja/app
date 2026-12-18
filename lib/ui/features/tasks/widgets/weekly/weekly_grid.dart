@@ -94,7 +94,7 @@ class WeeklyGrid extends StatelessWidget {
         subtitle: lastWeek.isEmpty
             ? null
             : context.tr('last_week_summary', {
-                'hours': weeklyHoursText(
+                'hours': weeklyTotalHoursText(
                   lastWeekTotal.inSeconds,
                   formatter,
                   hoursMinutes: hoursMinutes,
@@ -283,7 +283,7 @@ class WeeklyGrid extends StatelessWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   child: Text(
-                    weeklyHoursText(
+                    weeklyTotalHoursText(
                       vm.weekTotalFor(task.id),
                       formatter,
                       hoursMinutes: hoursMinutes,
@@ -448,7 +448,7 @@ class WeeklyGrid extends StatelessWidget {
               width: _kDayCol,
               child: Center(
                 child: Text(
-                  weeklyHoursText(
+                  weeklyTotalHoursText(
                     dayTotals[i],
                     formatter,
                     hoursMinutes: hoursMinutes,
@@ -464,7 +464,7 @@ class WeeklyGrid extends StatelessWidget {
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 8),
                 child: Text(
-                  weeklyHoursText(
+                  weeklyTotalHoursText(
                     grandTotal,
                     formatter,
                     hoursMinutes: hoursMinutes,

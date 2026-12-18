@@ -372,7 +372,7 @@ class _WeeklyHeader extends StatelessWidget {
       0,
       (sum, t) => sum + vm.weekTotalFor(t.id),
     );
-    final hoursLabel = weeklyHoursText(
+    final hoursLabel = weeklyTotalHoursText(
       grandTotal,
       formatter,
       hoursMinutes: hoursMinutes,

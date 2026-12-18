@@ -236,3 +236,7 @@ Pinned by `task_repository_test.dart` (the three streams) and `running_timer_doc
 - **Where:** the wide header has both menus before Today; a narrow one puts the same items in a ⋮ after the `+`, with 16 px side padding there instead of 24, to leave the date range room. An empty week leads with "Nothing logged this week", last week's total, the copy menu, Templates (only once one exists) and Add row.
 
 Tests: `test/domain/tasks/weekly_copy_test.dart` (the rules), `test/ui/features/tasks/task_weekly_speed_test.dart` (the view model), `weekly_sheet_speed_widget_test.dart` (the drawn sheet and the confirm).
+
+## The weekly sheet's cells keep the formatter's five places, and every figure on it that is only read keeps two
+
+**The weekly sheet's cells keep the formatter's five places, and every figure on it that is only read keeps two.** A cell is an editable field seeded with `weeklyHoursText` (`Formatter.decimal`, five places): rounded, a cell retyped as it reads would save a different time. The totals are never edited, so they go through `weeklyTotalHoursText`, which rounds decimal hours to two places as the reports do (`reportDurationText`): the header's week total under the date range, the task's week total, each day's total, the grand total, the empty week's "last week" line and the Copy last week menu, dialog and toast. The phone's header read "2.15361 Hours" for a week of 2 h 9 m 13 s (the user guide's Mobile shots, 2026-12-18). `H:MM` is the same in both. Pinned by `test/ui/features/tasks/weekly_hours_format_test.dart`.

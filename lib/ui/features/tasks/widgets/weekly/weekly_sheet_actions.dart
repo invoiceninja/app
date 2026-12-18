@@ -40,7 +40,7 @@ List<Widget> _copyItems(
   final tokens = context.inTheme;
   final rowsOnly = vm.planCopy(withHours: false);
   final last = rowsOnly.rows.fold(Duration.zero, (s, r) => s + r.lastWeek);
-  final hours = weeklyHoursText(
+  final hours = weeklyTotalHoursText(
     last.inSeconds,
     formatter,
     hoursMinutes: hoursMinutes,
@@ -280,7 +280,7 @@ Future<void> copyLastWeek(
     if (ok != true || !context.mounted) return;
   }
   final tasks = _tasksText(context, plan.copiedTasks.length);
-  final hours = weeklyHoursText(
+  final hours = weeklyTotalHoursText(
     plan.copiedTotal.inSeconds,
     formatter,
     hoursMinutes: hoursMinutes,
@@ -310,7 +310,7 @@ class _CopyHoursDialog extends StatelessWidget {
   final bool hoursMinutes;
 
   String _hours(Duration d) =>
-      weeklyHoursText(d.inSeconds, formatter, hoursMinutes: hoursMinutes);
+      weeklyTotalHoursText(d.inSeconds, formatter, hoursMinutes: hoursMinutes);
 
   @override
   Widget build(BuildContext context) {
