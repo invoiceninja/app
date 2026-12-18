@@ -42,6 +42,62 @@ enum ReviewCardResult {
   rated,
 }
 
+/// What stops an automatic ask, first one first — the Debug Panel's answer
+/// to "why hasn't it asked?" ([ReviewPromptController.blockingGateAt],
+/// [ReviewPromptState.lastGate]; docs/review-prompt.md § Gates).
+enum ReviewGate {
+  // The device's own record ([ReviewPromptController.blockingGateAt]).
+  /// The prompt is off in this build: beta, `IN_REVIEW_PROMPT=false`, no
+  /// channel (the demo), or the device store not read yet.
+  off,
+
+  /// Rated, or out of card shows.
+  done,
+  gaAge,
+  installAge,
+  daysSeen,
+  wins,
+  recentProblem,
+
+  /// Before `nextAt`.
+  snoozed,
+
+  /// Not newer than the version last asked on.
+  sameVersion,
+
+  /// The OS's 3 a year, or the card's 3.
+  askCap,
+  whatsNew,
+
+  /// The promo or the first-run Welcome showed recently.
+  otherPrompt,
+
+  // The moment ([ReviewPromptController.dueBlockAt] and the host).
+  /// No finishing win just landed — the last one only counted, or its
+  /// minute passed.
+  moment,
+
+  /// Another automatic dialog opened this launch, or the prompt already
+  /// asked in it.
+  otherDialog,
+
+  /// A dead or unconfirmed change waits in the outbox.
+  outboxAttention,
+  offline,
+
+  /// The moment passed while the app was locked.
+  locked,
+
+  /// The moment passed while the outbox was still sending.
+  outboxBusy,
+
+  /// The moment passed while the user was busy (`QuietMomentCheck`).
+  notQuiet,
+
+  /// The OS was asked and said no (macOS with no main window).
+  osDeclined,
+}
+
 /// The review prompt's schedule — the owner of [DevicePrefKeys.reviewPrompt]
 /// (docs/review-prompt.md).
 ///
@@ -166,8 +222,18 @@ class ReviewPromptController extends ChangeNotifier {
   }
 
   /// A change the server confirmed. Returns whether it armed a moment.
-  Future<bool> noteWin(LandedMutation m) async {
-    final win = classifyReviewWin(m);
+  ///
+  /// [userId] is the signed-in user, whose own timer's stop may arm
+  /// ([classifyReviewWin]). [otherDialog] is whether another automatic
+  /// dialog already opened this launch, which the host knows. Every win
+  /// records the check it makes ([ReviewPromptState.lastGate]), and an
+  /// arming one that finds every gate open counts as due.
+  Future<bool> noteWin(
+    LandedMutation m, {
+    String userId = '',
+    bool otherDialog = false,
+  }) async {
+    final win = classifyReviewWin(m, userId: userId);
     if (win == ReviewWin.none || !_prefs.isLoaded) return false;
     await recordUseDay();
     final t = now;
@@ -176,77 +242,125 @@ class ReviewPromptController extends ChangeNotifier {
     final newBurst =
         last == null || t.difference(last) > burstWindow || t.isBefore(last);
     final today = _dateOf(t).toIso();
-    if (newBurst || s.lastWinDay != today) {
-      await _save(
-        s.copyWith(
-          wins: newBurst ? s.wins + 1 : null,
-          lastWinAt: t,
-          winDays: s.lastWinDay != today ? s.winDays + 1 : null,
-          lastWinDay: today,
-        ),
-      );
-    } else {
-      await _save(s.copyWith(lastWinAt: t));
-    }
+    final counted = newBurst || s.lastWinDay != today
+        ? s.copyWith(
+            wins: newBurst ? s.wins + 1 : null,
+            lastWinAt: t,
+            winDays: s.lastWinDay != today ? s.winDays + 1 : null,
+            lastWinDay: today,
+          )
+        : s.copyWith(lastWinAt: t);
     final age = t.difference(m.rowCreatedAt);
-    if (win == ReviewWin.arms &&
+    final arms =
+        win == ReviewWin.arms &&
         !m.committedSettle &&
         !age.isNegative &&
-        age <= freshRow) {
+        age <= freshRow;
+    // Checked against the counted state, so the win that meets the
+    // threshold is the one that finds it met.
+    _state = counted;
+    final gate = arms
+        ? (otherDialog || askedThisLaunch
+              ? ReviewGate.otherDialog
+              : blockingGateAt(t))
+        : blockingGateAt(t) ?? ReviewGate.moment;
+    await _save(_checked(counted, gate, t));
+    if (arms) {
       _armedAt = t;
       notifyListeners();
-      return true;
     }
-    return false;
+    return arms;
   }
+
+  /// The check that ended a moment without an ask — the host gave up on it
+  /// ([gate]: what it was still waiting on), or the OS said no.
+  Future<void> noteMomentLost(ReviewGate gate) {
+    if (!_prefs.isLoaded) return Future.value();
+    return _save(_checked(_state, gate, now));
+  }
+
+  /// [s] with a check's result recorded: [gate], or none — due.
+  static ReviewPromptState _checked(
+    ReviewPromptState s,
+    ReviewGate? gate,
+    DateTime t,
+  ) => s.copyWith(
+    lastCheckAt: t,
+    lastGate: gate?.name ?? ReviewPromptState.gateDue,
+    dueCount: gate == null ? s.dueCount + 1 : null,
+  );
 
   /// Something went wrong with the user's work — a dead, unconfirmed,
   /// conflicting or rejected change. No ask for [problemHold].
   Future<void> noteProblem() async {
+    final hadMoment = _armedAt != null;
     _armedAt = null;
     if (!_prefs.isLoaded) return;
-    await _save(_state.copyWith(lastProblemAt: now));
+    final t = now;
+    final next = _state.copyWith(lastProblemAt: t);
+    // A moment it ends is lost to it.
+    await _save(hadMoment ? _checked(next, ReviewGate.recentProblem, t) : next);
   }
 
   /// Whether this device has earned an ask, leaving out the moment and the
   /// live inputs ([isDue] adds those).
-  bool isEligibleAt(DateTime t) {
+  bool isEligibleAt(DateTime t) => blockingGateAt(t) == null;
+
+  /// The first gate [isEligibleAt] finds shut at [t], or null when every
+  /// one is open.
+  ReviewGate? blockingGateAt(DateTime t) {
     final s = _state;
-    if (!_prefs.isLoaded || !kReviewPromptEnabled || isBeta) return false;
-    if (channel == ReviewChannel.none || s.done) return false;
-    if (!_elapsed(s.gaFirstSeenAt, minGaAge, t)) return false;
-    if (!_elapsed(s.firstSeenAt, minInstallAge, t)) return false;
-    if (s.daysSeen < minDaysSeen) return false;
-    if (s.wins < minWins || s.winDays < minWinDays) return false;
+    if (!_prefs.isLoaded || !kReviewPromptEnabled || isBeta) {
+      return ReviewGate.off;
+    }
+    if (channel == ReviewChannel.none) return ReviewGate.off;
+    if (s.done) return ReviewGate.done;
+    if (!_elapsed(s.gaFirstSeenAt, minGaAge, t)) return ReviewGate.gaAge;
+    if (!_elapsed(s.firstSeenAt, minInstallAge, t)) {
+      return ReviewGate.installAge;
+    }
+    if (s.daysSeen < minDaysSeen) return ReviewGate.daysSeen;
+    if (s.wins < minWins || s.winDays < minWinDays) return ReviewGate.wins;
     final problem = s.lastProblemAt;
-    if (problem != null && !_elapsed(problem, problemHold, t)) return false;
+    if (problem != null && !_elapsed(problem, problemHold, t)) {
+      return ReviewGate.recentProblem;
+    }
     final next = s.nextAt;
-    if (next != null && t.isBefore(next)) return false;
+    if (next != null && t.isBefore(next)) return ReviewGate.snoozed;
     if (s.newerThan.isNotEmpty && compareSemver(version, s.newerThan) <= 0) {
-      return false;
+      return ReviewGate.sameVersion;
     }
     if (channel.isNative) {
       final yearAgo = t.subtract(const Duration(days: 365));
       final recent = s.asks.where((a) => a.isAfter(yearAgo)).length;
-      if (recent >= maxNativeAsksPerYear) return false;
+      if (recent >= maxNativeAsksPerYear) return ReviewGate.askCap;
     } else if (s.cardShows >= maxCardShows) {
-      return false;
+      return ReviewGate.askCap;
     }
-    if (_whatsNew?.holdsBackPromptsAt(t) ?? false) return false;
-    if (_promoShownRecently?.call(t) ?? false) return false;
-    return true;
+    // Only while What's New may still open this launch, or has: not for a
+    // day after it opens, which cost most of every update week.
+    if (_whatsNew?.holdsBackPromptsThisLaunch ?? false) {
+      return ReviewGate.whatsNew;
+    }
+    if (_promoShownRecently?.call(t) ?? false) return ReviewGate.otherPrompt;
+    return null;
   }
 
   /// Whether to ask right now: [isEligibleAt], a win that is still a moment,
   /// nothing waiting for the user's attention in the outbox, and online.
-  bool isDue({required int attentionCount, required bool online}) {
+  bool isDue({required int attentionCount, required bool online}) =>
+      dueBlockAt(attentionCount: attentionCount, online: online) == null;
+
+  /// What [isDue] finds shut, first one first; null when it is due.
+  ReviewGate? dueBlockAt({required int attentionCount, required bool online}) {
     final t = now;
     final armed = _armedAt;
-    if (armed == null) return false;
+    if (armed == null) return ReviewGate.moment;
     final since = t.difference(armed);
-    if (since.isNegative || since > momentWindow) return false;
-    if (attentionCount > 0 || !online) return false;
-    return isEligibleAt(t);
+    if (since.isNegative || since > momentWindow) return ReviewGate.moment;
+    if (attentionCount > 0) return ReviewGate.outboxAttention;
+    if (!online) return ReviewGate.offline;
+    return blockingGateAt(t);
   }
 
   /// Whether another automatic prompt (the mobile-app promo) must wait: for
@@ -265,6 +379,9 @@ class ReviewPromptController extends ChangeNotifier {
         nextAt: t.add(nativeInterval),
         newerThan: version,
         shownAt: t,
+        askCount: _state.askCount + 1,
+        lastGate: ReviewPromptState.gateAsked,
+        lastCheckAt: t,
       ),
     );
   }
@@ -273,8 +390,15 @@ class ReviewPromptController extends ChangeNotifier {
   /// still counts and still holds the promo back.
   Future<void> noteCardShown() {
     _armedAt = null;
+    final t = now;
     return _save(
-      _state.copyWith(cardShows: _state.cardShows + 1, shownAt: now),
+      _state.copyWith(
+        cardShows: _state.cardShows + 1,
+        shownAt: t,
+        askCount: _state.askCount + 1,
+        lastGate: ReviewPromptState.gateAsked,
+        lastCheckAt: t,
+      ),
     );
   }
 
@@ -361,6 +485,69 @@ class ReviewPromptController extends ChangeNotifier {
   }
 }
 
+/// The Debug Panel's review-prompt lines, as (label key, value): the asks
+/// that were due and made, what the last check found, and what blocks an ask
+/// at [t]. Values are diagnostic codes ([ReviewGate] names and counts), not
+/// prose — the panel is a developer's tool. On this device only.
+List<(String, String)> reviewPromptDiagnostics(
+  ReviewPromptController c,
+  DateTime t,
+) {
+  final s = c.state;
+  final last = s.shownAt;
+  final check = s.lastCheckAt;
+  final now = c.blockingGateAt(t);
+  return [
+    (
+      'review_diagnostics_asks',
+      'due ${s.dueCount} · asked ${s.askCount}'
+          '${last == null ? '' : ' · last ${_stamp(last)}'}',
+    ),
+    (
+      'review_diagnostics_last_check',
+      check == null || s.lastGate.isEmpty
+          ? '-'
+          // The gate alone: its numbers have moved on since.
+          : '${_stamp(check)} · ${s.lastGate}',
+    ),
+    (
+      'review_diagnostics_now',
+      // Every gate open: it waits only for a finishing win.
+      _gateDetail(c, (now ?? ReviewGate.moment).name),
+    ),
+  ];
+}
+
+/// A gate's name, with the numbers that say how far off it is.
+String _gateDetail(ReviewPromptController c, String gate) {
+  final s = c.state;
+  String until(DateTime? since, Duration span) =>
+      since == null ? '' : ' (until ${_stamp(since.add(span))})';
+  return switch (gate) {
+    'gaAge' =>
+      'gaAge${until(s.gaFirstSeenAt, ReviewPromptController.minGaAge)}',
+    'installAge' =>
+      'installAge${until(s.firstSeenAt, ReviewPromptController.minInstallAge)}',
+    'daysSeen' =>
+      'daysSeen ${s.daysSeen}/${ReviewPromptController.minDaysSeen}',
+    'wins' =>
+      'wins ${s.wins}/${ReviewPromptController.minWins}'
+          ' over ${s.winDays}/${ReviewPromptController.minWinDays} days',
+    'recentProblem' =>
+      'recentProblem${until(s.lastProblemAt, ReviewPromptController.problemHold)}',
+    'snoozed' => 'snoozed${until(s.nextAt, Duration.zero)}',
+    'sameVersion' => 'sameVersion (asked on ${s.newerThan})',
+    _ => gate,
+  };
+}
+
+/// A local `YYYY-MM-DD HH:MM`, the Debug Panel's own stamp.
+String _stamp(DateTime t) {
+  final l = t.toLocal();
+  String two(int n) => n.toString().padLeft(2, '0');
+  return '${l.year}-${two(l.month)}-${two(l.day)} ${two(l.hour)}:${two(l.minute)}';
+}
+
 /// The stored schedule — `review_prompt_json`.
 @immutable
 class ReviewPromptState {
@@ -380,7 +567,17 @@ class ReviewPromptState {
     this.nextAt,
     this.shownAt,
     this.done = false,
+    this.dueCount = 0,
+    this.askCount = 0,
+    this.lastCheckAt,
+    this.lastGate = '',
   });
+
+  /// [lastGate] when the last check found every gate open.
+  static const String gateDue = 'due';
+
+  /// [lastGate] when the last check asked.
+  static const String gateAsked = 'asked';
 
   /// The first launch that counted — the install's age.
   final DateTime? firstSeenAt;
@@ -422,6 +619,23 @@ class ReviewPromptState {
   /// Rated, or out of card shows: never ask again.
   final bool done;
 
+  // Diagnostics, on this device only — never sent anywhere. The Debug
+  // Panel's answer to "why hasn't it asked?" (docs/review-prompt.md §
+  // Testing it).
+
+  /// Arming wins that found every gate open.
+  final int dueCount;
+
+  /// Automatic asks made, native and card together; [shownAt] is the last.
+  final int askCount;
+
+  /// The last check: a win landing, a moment lost, an ask.
+  final DateTime? lastCheckAt;
+
+  /// What it found — a [ReviewGate] name, [gateDue] or [gateAsked]; empty
+  /// before the first.
+  final String lastGate;
+
   ReviewPromptState copyWith({
     DateTime? firstSeenAt,
     DateTime? gaFirstSeenAt,
@@ -438,6 +652,10 @@ class ReviewPromptState {
     DateTime? nextAt,
     DateTime? shownAt,
     bool? done,
+    int? dueCount,
+    int? askCount,
+    DateTime? lastCheckAt,
+    String? lastGate,
   }) => ReviewPromptState(
     firstSeenAt: firstSeenAt ?? this.firstSeenAt,
     gaFirstSeenAt: gaFirstSeenAt ?? this.gaFirstSeenAt,
@@ -454,6 +672,10 @@ class ReviewPromptState {
     nextAt: nextAt ?? this.nextAt,
     shownAt: shownAt ?? this.shownAt,
     done: done ?? this.done,
+    dueCount: dueCount ?? this.dueCount,
+    askCount: askCount ?? this.askCount,
+    lastCheckAt: lastCheckAt ?? this.lastCheckAt,
+    lastGate: lastGate ?? this.lastGate,
   );
 
   static int? _ms(DateTime? t) => t?.toUtc().millisecondsSinceEpoch;
@@ -474,6 +696,10 @@ class ReviewPromptState {
     if (nextAt != null) 'nextAt': _ms(nextAt),
     if (shownAt != null) 'shownAt': _ms(shownAt),
     'done': done,
+    'dueCount': dueCount,
+    'askCount': askCount,
+    if (lastCheckAt != null) 'lastCheckAt': _ms(lastCheckAt),
+    'lastGate': lastGate,
   });
 
   /// A missing or unreadable row is a device that has never been counted.
@@ -504,6 +730,10 @@ class ReviewPromptState {
         nextAt: _time(json['nextAt']),
         shownAt: _time(json['shownAt']),
         done: json['done'] == true,
+        dueCount: _int(json['dueCount']),
+        askCount: _int(json['askCount']),
+        lastCheckAt: _time(json['lastCheckAt']),
+        lastGate: _str(json['lastGate']),
       );
     } on FormatException {
       return const ReviewPromptState();

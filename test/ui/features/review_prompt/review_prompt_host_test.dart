@@ -86,6 +86,7 @@ AuthSession _session() => AuthSession(
     ),
   ],
   currentCompanyId: 'co',
+  userId: 'me',
   userEmail: 'me@example.com',
 );
 
@@ -211,6 +212,52 @@ void main() {
     expect(AutomaticDialogs.shownThisLaunch, isTrue);
     expect(controller.askedThisLaunch, isTrue);
     expect(prepares, 0, reason: 'the card needs no store warm-up');
+  });
+
+  testWidgets('stopping your own timer after a real stretch opens the card', (
+    tester,
+  ) async {
+    await pump(tester);
+    int secs(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+    LandedMutation stop(String assignee) => LandedMutation.fromRow(
+      entityType: 'task',
+      mutationKind: 'update',
+      payload:
+          '{"assigned_user_id":"$assignee","time_log":'
+          '"[[${secs(now.subtract(const Duration(minutes: 45)))},'
+          '${secs(now)},\\"\\",true]]"}',
+      createdAtMs: now.millisecondsSinceEpoch,
+    );
+    // Someone else's timer only counts.
+    await land(tester, stop('ann'));
+    expect(find.text(_question), findsNothing);
+    now = now.add(const Duration(minutes: 10));
+    await land(tester, stop('me'));
+    expect(find.text(_question), findsOneWidget);
+  });
+
+  testWidgets('a moment lost to a busy outbox is recorded as the reason', (
+    tester,
+  ) async {
+    pending = 2;
+    await pump(tester);
+    await land(tester);
+    expect(controller.state.lastGate, ReviewPromptState.gateDue);
+    expect(controller.state.dueCount, 1);
+    now = now.add(const Duration(minutes: 2));
+    await tester.pump(const Duration(seconds: 3));
+    expect(find.text(_question), findsNothing);
+    expect(controller.state.lastGate, ReviewGate.outboxBusy.name);
+  });
+
+  testWidgets('an OS that declines is the last check\'s answer', (
+    tester,
+  ) async {
+    requestSucceeds = false;
+    await pump(tester, channel: ReviewChannel.appleStore);
+    await land(tester);
+    expect(controller.state.lastGate, ReviewGate.osDeclined.name);
+    expect(controller.state.askCount, 0);
   });
 
   testWidgets('a store build asks the OS sheet and shows nothing of its '

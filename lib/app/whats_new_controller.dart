@@ -19,7 +19,8 @@ import 'package:admin/domain/release_notes.dart';
 /// notes wait in About and the command palette.
 ///
 /// While the dialog may still open on its own, and for [promptHold] after it
-/// opens, [holdsBackPromptsAt] keeps the mobile-app promo away.
+/// opens, [holdsBackPromptsAt] keeps the mobile-app promo away. The review
+/// prompt waits only for this launch ([holdsBackPromptsThisLaunch]).
 ///
 /// A device preference, so a sign-out keeps it. Built before the store loads,
 /// so it re-reads on the store's notify, as `MobileAppPromoController` does.
@@ -158,6 +159,13 @@ class WhatsNewController extends ChangeNotifier {
     if (autoOpens) return true;
     return promptHoldsBack(_state.shownAt, promptHold, now);
   }
+
+  /// Whether the review prompt must wait: the dialog may still open on its
+  /// own, or opened in this launch. Not for [promptHold] after — releases
+  /// ship every two or three days, so a day's hold cost the review prompt
+  /// most of every update week (docs/review-prompt.md § Cadence). The rest
+  /// of the launch is held by `AutomaticDialogs` too.
+  bool get holdsBackPromptsThisLaunch => autoOpens || shownThisLaunch;
 
   /// The releases About and the command palette open: [pending], else the
   /// newest release this build carries that has something for this

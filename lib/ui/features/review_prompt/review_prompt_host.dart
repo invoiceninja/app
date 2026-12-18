@@ -78,6 +78,10 @@ class _ReviewPromptHostState extends State<ReviewPromptHost>
   int _emptyOutboxChecks = 0;
   bool _showing = false;
 
+  /// What the wait for a quiet moment is held up by, recorded as the reason
+  /// if the moment passes first (the Debug Panel's last check).
+  ReviewGate? _waitingOn;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -143,12 +147,17 @@ class _ReviewPromptHostState extends State<ReviewPromptHost>
   Future<void> _onLanded(LandedMutation m) async {
     final controller = _controller;
     if (controller == null || !mounted || !_eligibleSession) return;
-    final armed = await controller.noteWin(m);
+    final armed = await controller.noteWin(
+      m,
+      userId: _session?.value?.userId ?? '',
+      otherDialog: AutomaticDialogs.shownThisLaunch,
+    );
     if (!armed || !mounted || _showing || _timer != null) return;
     if (controller.askedThisLaunch || AutomaticDialogs.shownThisLaunch) return;
     if (!controller.isEligibleAt(controller.now)) return;
     _quiet = QuietMomentCheck();
     _emptyOutboxChecks = 0;
+    _waitingOn = null;
     // Warm Play's review flow now, so the sheet needs no round trip later.
     if (controller.channel.isNative) {
       unawaited(widget.prepareNativeReview());
@@ -171,12 +180,19 @@ class _ReviewPromptHostState extends State<ReviewPromptHost>
     if (armed == null ||
         controller.now.difference(armed) >
             ReviewPromptController.momentWindow) {
-      return; // The moment passed; the next win may bring another.
+      // The moment passed; the next win may bring another. A problem that
+      // cleared it recorded its own reason.
+      if (armed != null) {
+        unawaited(controller.noteMomentLost(_waitingOn ?? ReviewGate.moment));
+      }
+      return;
     }
     final companyId = _session?.value?.currentCompanyId;
     if (companyId == null || !_eligibleSession) return;
     // Either lock: the native review sheet would open over it.
-    if (services.auth.appLocked.value) return _retryLater();
+    if (services.auth.appLocked.value) {
+      return _retryLater(ReviewGate.locked);
+    }
 
     final (:pending, :attention) = await (widget.outboxCounts ?? _outboxCounts)(
       companyId,
@@ -185,9 +201,18 @@ class _ReviewPromptHostState extends State<ReviewPromptHost>
         await (widget.isOnline ?? () => services.connectivity.isOnline)();
     if (!mounted) return;
     _emptyOutboxChecks = pending == 0 ? _emptyOutboxChecks + 1 : 0;
-    if (!controller.isDue(attentionCount: attention, online: online)) return;
-    if (_emptyOutboxChecks < _quietOutboxChecks) return _retryLater();
-    if (!_quiet!.isQuiet(context)) return _retryLater();
+    final block = controller.dueBlockAt(
+      attentionCount: attention,
+      online: online,
+    );
+    if (block != null) {
+      unawaited(controller.noteMomentLost(block));
+      return;
+    }
+    if (_emptyOutboxChecks < _quietOutboxChecks) {
+      return _retryLater(ReviewGate.outboxBusy);
+    }
+    if (!_quiet!.isQuiet(context)) return _retryLater(ReviewGate.notQuiet);
     await _show(controller);
   }
 
@@ -199,7 +224,8 @@ class _ReviewPromptHostState extends State<ReviewPromptHost>
     );
   }
 
-  void _retryLater() {
+  void _retryLater(ReviewGate waitingOn) {
+    _waitingOn = waitingOn;
     if (mounted) _timer = Timer(_retry, _tryShow);
   }
 
@@ -211,6 +237,8 @@ class _ReviewPromptHostState extends State<ReviewPromptHost>
       if (controller.channel.isNative) {
         if (await widget.requestNativeReview()) {
           await controller.noteNativeAsk();
+        } else {
+          await controller.noteMomentLost(ReviewGate.osDeclined);
         }
         return;
       }

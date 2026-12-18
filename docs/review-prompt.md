@@ -76,16 +76,46 @@ Read from `in_app_review` 2.0.10's README and source:
 
 - **arms** — a finishing action, after which asking is fine: `email_entity`, `send_e_invoice`,
   `mark_sent`, `mark_paid`, `apply_payment`, `auto_bill`; a payment or expense `create` (a receipt
-  filed is done); a create / update whose `__save_query` carries `paid`, `mark_paid` or
-  `mark_sent` (the edit screen's Mark Paid / Mark Sent ride on the save).
+  filed is done); a bank transaction's `link_to_expense` (the review inbox's Confirm, or a pick in
+  the Transactions panel — it lands only once `BankLinkGuard` has read the transaction naming the
+  expense, so it is a receipt filed too); a create / update whose `__save_query` carries `paid`,
+  `mark_paid` or `mark_sent` (the edit screen's Mark Paid / Mark Sent ride on the save); and **the
+  stop of a real stretch of tracked time** (below).
 - **counts** — real work, but the user's next step is usually Email or Download, so it is no
-  moment: a create of invoice / quote / credit / recurring invoice / purchase order / task;
+  moment: a create of invoice / quote / credit / recurring invoice / purchase order;
   `convert_to_invoice`, `approve`, `schedule_email`; a recurring invoice's bulk `start`; a save
   query with `approve`, `convert`, `auto_bill`, `send_now` or `start` (recurring Send Now and
-  Start ride the save); and **any task save** — a task's timer starts and stops by saving the
-  task (`TaskRepository.startTimer` / `stopRunningTimer`), so for a user who only tracks time
-  that is the only win there is. Stopping a recurring invoice is not a win.
+  Start ride the save); and **every other task save** — a timer's start, a short session's stop,
+  someone else's timer, an edit. Stopping a recurring invoice is not a win.
 - **none** — everything else, and anything with a `cancel` in its save query.
+
+### A finished stretch of tracked time arms
+
+A task's timer starts and stops by saving the whole task (`TaskRepository.startTimer` /
+`stopRunningTimer`, the list's toggle, the edit screen's Stop then Save), so a stop has no kind of
+its own. It is read from the payload the server accepted (`LandedMutation.taskSession`, built in
+`LandedMutation.fromRow` from the payload's `time_log`, `assigned_user_id` and `user_id`), and
+`stopsTrackedTime` arms only when all of these hold:
+
+- **nothing in the saved log is running** — a save that leaves a timer running started or resumed
+  it, or edited around it;
+- **its newest finished entry ended at most 5 minutes before the row was queued**
+  (`kReviewStopSlack`) — every stop stamps the running entry's stop as it saves, and the edit
+  screen's Stop is stamped at the tap and queued at Save. A booking still ahead is skipped; an
+  edit of a task last worked an hour ago reads as an old session and only counts;
+- **that entry ran at least 15 minutes** (`kReviewMinTrackedSession`), measured from the saved log;
+- **the timer is the signed-in user's own** — the menu bar's `isOwnTimer` rule: assigned to them,
+  or assigned to nobody and created by them — so an owner stopping a team member's timer only
+  counts;
+- and, as for every arming win, the row is fresh (queued at most 10 minutes before it landed), so
+  a stop made offline and sent at a reconnect only counts.
+
+A manual entry typed to end as it is saved reads the same as a stop, and is the same moment: a
+stretch of work just finished. So does a booking whose window closed in the last 5 minutes when
+its task is saved — rare, and harmless. **Time check's fixes do not arm**: each is a whole-log
+`replaceTimeLog` save, indistinguishable on the wire from any other task save, and telling it apart
+would take a reserved payload key through the outbox and the dispatcher; it also edits past time,
+which never reads as a stop.
 
 The signal is `SyncRepository.landed`, emitted where a delivered row is deleted: `_attempt`'s
 success and `_settleCommitted` (marked `committedSettle`, which counts but never arms — that path
@@ -111,7 +141,7 @@ before it landed is an offline edit arriving after a reconnect, not something th
 | Moment | an arming win ≤ 60 s ago |
 | No recent problem | none for 3 days — a `DeadEvent` / `UnconfirmedEvent` the user wasn't shown in its own form (`handledByCaller` false), or a `ConflictEvent` |
 | Nothing waiting | no dead / unconfirmed outbox rows, online |
-| No other prompt | What's New not holding prompts back (a day after it opens), the promo not shown in the last 7 days, no other automatic dialog this launch (`AutomaticDialogs`) |
+| No other prompt | What's New not holding prompts back (`holdsBackPromptsThisLaunch`: while it may still open on its own, and on the launch it opened on), the promo not shown in the last 7 days, no other automatic dialog this launch (`AutomaticDialogs`) |
 | Schedule | `now ≥ nextAt`, a version newer than `newerThan`, not `done` |
 
 The days are counted on every resume, not just on a session: the promo counts only on a session
@@ -131,10 +161,18 @@ pops as the email is queued, so an email win lands on a resting screen.
 
 **The first-run Welcome holds it too.** `promoShownRecently` also asks `WelcomeController.holdsBackPromptsAt` — despite its name, any recent automatic prompt — so no review is asked while a Welcome may open or within a week of it (docs/first-run-welcome.md).
 
+**What's New holds the review prompt back only on the launch it opens on**, not for a day after
+(`WhatsNewController.holdsBackPromptsThisLaunch`). Releases ship every two or three days, so the
+day-long hold (`promptHold`) cost the review prompt most of every update week. The promo still
+keeps the day (`holdsBackPromptsAt`); the review prompt stands down for the rest of the launch
+through `AutomaticDialogs` as well.
+
 - **Native**: an ask sets `nextAt = +120 days` and `newerThan = this version`, and at most 3 asks
   in any 365 days — Apple's own cap, kept as ours since neither OS says what happened. A re-ask
-  therefore always comes on an update launch, where What's New opens and holds prompts back a
-  day: the first re-ask lands about a day after an update. That's by design.
+  therefore always comes on a newer version. Its first launch is where What's New opens, which
+  holds the prompt for that launch, so the first re-ask lands on the next launch of the update
+  with a finishing win (on a phone, once the process has been ended and started again). That's by
+  design.
 - **Card** (`cardShows` counts automatic opens, at most 3, recorded as it opens):
   - closed at the first question → 30 days, then 90, then done;
   - closed after Yes → 90 days;
@@ -197,9 +235,19 @@ beta flag.
 ## Testing it
 
 - **Debug Panel** (About → Debug Panel): ☆ Force review prompt asks now, skipping every gate and
-  recording nothing; ↺ Reset review schedule starts the schedule over. On a store build Force is
-  offered only in a debug build — the panel ships in release, and a button that calls the OS
-  sheet is what Play forbids.
+  recording nothing; ↺ Reset review schedule starts the schedule over, the diagnostics below
+  included. On a store build Force is offered only in a debug build — the panel ships in release,
+  and a button that calls the OS sheet is what Play forbids.
+- **Why it hasn't asked**: the Debug Panel's App info tab has a Review prompt card
+  (`reviewPromptDiagnostics`) — the asks that were due and those made (native and card together)
+  with the last one's date; the last check's time and the `ReviewGate` it found shut (or `due`,
+  or `asked`); and the gate shut right now, with how far off it is (`wins 1/3 over 1/2 days`,
+  `installAge (until …)`). A check is recorded on every win, on a moment lost while the host
+  waited (`locked`, `outboxBusy`, `notQuiet`, `outboxAttention`, `offline`, `recentProblem`), and
+  when the OS declines. **Due** means an arming win found every gate open; the gap between due
+  and asked is moments the host waited out. Stored in the schedule's own row
+  (`review_prompt_json`, `dueCount` / `askCount` / `lastCheckAt` / `lastGate`) and never sent
+  anywhere.
 - **iOS**: the simulator or a device shows the sheet with Submit disabled; TestFlight shows
   nothing. The About link needs a physical device (the simulator has no App Store).
 - **macOS**: run locally; Force shows the sheet. With no focused main window the request returns

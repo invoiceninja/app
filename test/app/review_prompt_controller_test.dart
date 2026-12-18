@@ -1,10 +1,12 @@
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/review_prompt_controller.dart';
+import 'package:admin/app/whats_new_controller.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/domain/release_notes.dart';
 import 'package:admin/domain/review_prompt.dart';
 import 'package:admin/domain/sync/landed_mutation.dart';
 
@@ -48,6 +50,7 @@ void main() {
     ReviewChannel channel = ReviewChannel.capterra,
     String version = '5.2.0',
     bool Function(DateTime)? promoShownRecently,
+    WhatsNewController? whatsNew,
   }) {
     final c = ReviewPromptController(
       prefs: prefs,
@@ -56,6 +59,7 @@ void main() {
       channel: channel,
       version: version,
       promoShownRecently: promoShownRecently,
+      whatsNew: whatsNew,
       clock: () => now,
     );
     addTearDown(c.dispose);
@@ -248,6 +252,49 @@ void main() {
       expect(due(c), isTrue);
     });
 
+    test('What\'s New holds it only on the launch it opens on', () async {
+      const catalog = [
+        ReleaseNotes(version: '5.2.0', items: [ReleaseNoteItem('Added: x')]),
+      ];
+      await prefs.write(
+        DevicePrefKeys.whatsNew,
+        const WhatsNewState(seenVersion: '5.1.0').encode(),
+      );
+      WhatsNewController launch() {
+        final w = WhatsNewController(
+          prefs: prefs,
+          currentVersion: '5.2.0',
+          catalog: catalog,
+          surfaces: const {},
+          isDemoBuild: false,
+          demoMode: false,
+        );
+        addTearDown(w.dispose);
+        return w;
+      }
+
+      // The update's launch: the dialog may still open, then opens.
+      final first = launch();
+      await first.noteLaunch(existingInstall: true);
+      final c = controller(whatsNew: first);
+      await establish(c);
+      await c.noteWin(emailed());
+      expect(due(c), isFalse, reason: 'it may still open on its own');
+      expect(c.blockingGateAt(now), ReviewGate.whatsNew);
+      first.shownThisLaunch = true;
+      await first.noteOpened(now);
+      await first.markSeen();
+      expect(due(c), isFalse, reason: 'it opened on this launch');
+
+      // The next launch, an hour later: no day-long hold.
+      now = now.add(const Duration(hours: 1));
+      final next = launch();
+      await next.noteLaunch(existingInstall: true);
+      final again = controller(whatsNew: next);
+      expect(await again.noteWin(emailed()), isTrue);
+      expect(due(again), isTrue);
+    });
+
     test('the demo never asks', () async {
       final c = controller(channel: ReviewChannel.none);
       await establish(c);
@@ -421,5 +468,137 @@ void main() {
     await establish(c);
     await c.reset();
     expect(c.state, const ReviewPromptState());
+  });
+
+  group('a timer stop', () {
+    LandedMutation stopped(Duration session, {Duration age = Duration.zero}) {
+      final queued = now.subtract(age);
+      int secs(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+      return LandedMutation.fromRow(
+        entityType: 'task',
+        mutationKind: 'update',
+        payload:
+            '{"assigned_user_id":"me","time_log":"[[${secs(queued.subtract(session))},${secs(queued)},\\"\\",true]]"}',
+        createdAtMs: queued.millisecondsSinceEpoch,
+      );
+    }
+
+    test('of your own fresh session arms; a stale one only counts', () async {
+      final c = controller();
+      await establish(c);
+      final long = stopped(const Duration(minutes: 30));
+      expect(long.taskSession, isNotNull);
+      expect(await c.noteWin(long), isFalse, reason: 'no signed-in user');
+      expect(await c.noteWin(long, userId: 'me'), isTrue);
+      expect(due(c), isTrue);
+      final stale = stopped(
+        const Duration(minutes: 30),
+        age: const Duration(minutes: 11),
+      );
+      final wins = c.state.wins;
+      now = now.add(const Duration(minutes: 6));
+      expect(await c.noteWin(stale, userId: 'me'), isFalse);
+      expect(c.state.wins, wins + 1, reason: 'it still counts');
+    });
+  });
+
+  group('diagnostics', () {
+    test(
+      'every win records what blocks an ask, and a due one counts',
+      () async {
+        final c = controller();
+        await c.noteWin(created());
+        expect(c.state.lastGate, ReviewGate.gaAge.name);
+        expect(c.state.lastCheckAt, now);
+        await establish(c);
+        await c.noteWin(created());
+        expect(c.state.lastGate, ReviewGate.moment.name, reason: 'only counts');
+        expect(c.state.dueCount, 0);
+        await c.noteWin(emailed());
+        expect(c.state.lastGate, ReviewPromptState.gateDue);
+        expect(c.state.dueCount, 1);
+        await c.noteMomentLost(ReviewGate.notQuiet);
+        expect(c.state.lastGate, ReviewGate.notQuiet.name);
+        expect(c.state.dueCount, 1);
+        await c.noteWin(emailed(), otherDialog: true);
+        expect(c.state.lastGate, ReviewGate.otherDialog.name);
+        expect(c.state.dueCount, 1);
+      },
+    );
+
+    test('asks are counted, native and card, with the last date', () async {
+      final card = controller();
+      await establish(card);
+      await card.noteCardShown();
+      expect(card.state.askCount, 1);
+      expect(card.state.shownAt, now);
+      expect(card.state.lastGate, ReviewPromptState.gateAsked);
+      now = now.add(const Duration(days: 200));
+      await card.noteNativeAsk();
+      expect(card.state.askCount, 2);
+      expect(card.state.shownAt, now);
+    });
+
+    test('they survive the store, and reset clears them', () async {
+      final c = controller();
+      await establish(c);
+      await c.noteWin(emailed());
+      await c.noteCardShown();
+      await c.noteProblem();
+      final again = controller();
+      expect(again.state.dueCount, 1);
+      expect(again.state.askCount, 1);
+      expect(again.state.lastGate, ReviewPromptState.gateAsked);
+      await again.reset();
+      expect(again.state.dueCount, 0);
+      expect(again.state.lastGate, '');
+    });
+
+    test('a problem that ends a moment is the reason it was lost', () async {
+      final c = controller();
+      await establish(c);
+      await c.noteWin(emailed());
+      await c.noteProblem();
+      expect(c.state.lastGate, ReviewGate.recentProblem.name);
+    });
+
+    test('the Debug Panel lines say how far off each gate is', () async {
+      final c = controller();
+      await establish(c);
+      final lines = {
+        for (final (k, v) in reviewPromptDiagnostics(c, now)) k: v,
+      };
+      expect(lines['review_diagnostics_asks'], 'due 0 · asked 0');
+      expect(lines['review_diagnostics_now'], 'moment');
+      // establish's last win, two days into the GA build's three.
+      expect(lines['review_diagnostics_last_check'], endsWith('· gaAge'));
+      await c.noteWin(emailed());
+      await c.noteCardShown();
+      await c.noteCardResult(ReviewCardResult.closed);
+      final fresh = controller();
+      final after = {
+        for (final (k, v) in reviewPromptDiagnostics(fresh, now)) k: v,
+      };
+      expect(
+        after['review_diagnostics_asks'],
+        startsWith('due 1 · asked 1 · last '),
+      );
+      expect(after['review_diagnostics_now'], startsWith('snoozed (until '));
+      final young = ReviewPromptController(
+        prefs: DevicePrefsStore(null),
+        channel: ReviewChannel.capterra,
+        clock: () => now,
+        isBeta: false,
+      );
+      addTearDown(young.dispose);
+      await young.recordUseDay(today());
+      await young.noteWin(created());
+      now = now.add(const Duration(days: 7));
+      final y = {
+        for (final (k, v) in reviewPromptDiagnostics(young, now)) k: v,
+      };
+      expect(y['review_diagnostics_now'], 'daysSeen 1/5');
+      expect(y['review_diagnostics_last_check'], endsWith('· gaAge'));
+    });
   });
 }

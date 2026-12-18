@@ -120,8 +120,8 @@ enum ReviewWin {
   /// probably Email or Download, so it is no moment to ask in.
   counts,
 
-  /// A finishing action — sent, paid, a receipt filed. Counts, and may
-  /// open the prompt a moment later.
+  /// A finishing action — sent, paid, a receipt filed, a stretch of tracked
+  /// time stopped. Counts, and may open the prompt a moment later.
   arms,
 }
 
@@ -132,7 +132,20 @@ const _armingKinds = {
   MutationKind.markPaid,
   MutationKind.applyPayment,
   MutationKind.autoBill,
+  // A bank withdrawal matched to its expense — the review inbox's Confirm,
+  // or a pick in the Transactions panel. Lands only once `BankLinkGuard`
+  // has read the transaction naming the expense: a receipt filed.
+  MutationKind.linkToExpense,
 };
+
+/// The shortest session whose stop arms a moment: a stretch of work
+/// finished, not a timer started by mistake and stopped (§ Wins).
+const Duration kReviewMinTrackedSession = Duration(minutes: 15);
+
+/// How long before its row was queued a session may have ended and still
+/// read as stopped by that save. The edit screen's Stop is stamped at the
+/// tap and queued at Save; every other stop is stamped as it is queued.
+const Duration kReviewStopSlack = Duration(minutes: 5);
 
 const _countingKinds = {
   MutationKind.convertToInvoice,
@@ -164,8 +177,23 @@ const _billingDocs = {
   'purchase_order',
 };
 
-/// Classifies one confirmed change (docs/review-prompt.md § Wins).
-ReviewWin classifyReviewWin(LandedMutation m) {
+/// Whether [m] is a task save that stopped [userId]'s own timer after at
+/// least [kReviewMinTrackedSession]: the saved log has nothing running, and
+/// its newest finished entry ended no more than [kReviewStopSlack] before the
+/// row was queued — which is how a stop reads (`TaskRepository.
+/// stopRunningTimer`, the list's toggle and the edit screen's Stop all set the
+/// running entry's stop to now and save the whole task). The session's
+/// length is that entry's, as the server accepted it.
+bool stopsTrackedTime(LandedMutation m, {required String userId}) {
+  final session = m.taskSession;
+  if (session == null || !session.isOwnedBy(userId)) return false;
+  if (session.length < kReviewMinTrackedSession) return false;
+  return !session.stop.isBefore(m.rowCreatedAt.subtract(kReviewStopSlack));
+}
+
+/// Classifies one confirmed change (docs/review-prompt.md § Wins). [userId]
+/// is the signed-in user, whose own timer's stop may arm.
+ReviewWin classifyReviewWin(LandedMutation m, {String userId = ''}) {
   final kind = m.kind;
   if (kind == null) return ReviewWin.none;
   if (_armingKinds.contains(kind)) return ReviewWin.arms;
@@ -183,14 +211,16 @@ ReviewWin classifyReviewWin(LandedMutation m) {
       if (keys.any(_countingSaveParams.contains)) return ReviewWin.counts;
       // A task's timer starts and stops by saving the task
       // (`TaskRepository.startTimer` / `stopRunningTimer`), so every task save is
-      // tracked time — the only win a time-tracking user ever lands.
-      if (kind == MutationKind.update) {
-        return type == 'task' ? ReviewWin.counts : ReviewWin.none;
+      // tracked time — the only win a time-tracking user ever lands — and the
+      // stop of a real stretch of it is a finished piece of work.
+      if (type == 'task') {
+        return stopsTrackedTime(m, userId: userId)
+            ? ReviewWin.arms
+            : ReviewWin.counts;
       }
+      if (kind == MutationKind.update) return ReviewWin.none;
       if (type == 'payment' || type == 'expense') return ReviewWin.arms;
-      if (type == 'task' || _billingDocs.contains(type)) {
-        return ReviewWin.counts;
-      }
+      if (_billingDocs.contains(type)) return ReviewWin.counts;
       return ReviewWin.none;
     default:
       return ReviewWin.none;

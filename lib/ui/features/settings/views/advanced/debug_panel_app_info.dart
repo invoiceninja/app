@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/app_info.dart';
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/review_prompt_controller.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
@@ -86,41 +87,87 @@ class _DebugAppInfoTabState extends State<DebugAppInfoTab> {
       ),
       context.tr,
     );
-    // One card, so a plain scroll view: nothing here is lazy.
+    final reviewPrompt = context.read<ReviewPromptController?>();
+    // A couple of cards, so a plain scroll view: nothing here is lazy.
     return SingleChildScrollView(
       padding: EdgeInsets.all(InSpacing.lg(context)),
-      child: FormSection(
-        title: context.tr('app_info'),
-        trailing: OutlinedButton.icon(
-          style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
-          icon: const Icon(Icons.copy_outlined, size: 18),
-          label: Text(context.tr('app_info_copy_all')),
-          onPressed: () => copyToClipboard(
-            context,
-            appInfoText(rows),
-            label: context.tr('app_info'),
-          ),
-        ),
-        spacing: InSpacing.sm,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppSelectionArea(
-            child: LayoutBuilder(
-              builder: (context, constraints) {
-                final stacked = !Breakpoints.isWide(constraints);
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    for (final row in rows)
-                      _AppInfoRowView(row: row, stacked: stacked),
-                  ],
-                );
-              },
+          FormSection(
+            title: context.tr('app_info'),
+            trailing: OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+              icon: const Icon(Icons.copy_outlined, size: 18),
+              label: Text(context.tr('app_info_copy_all')),
+              onPressed: () => copyToClipboard(
+                context,
+                appInfoText(rows),
+                label: context.tr('app_info'),
+              ),
             ),
+            spacing: InSpacing.sm,
+            children: [_RowsView(rows: rows)],
           ),
+          if (reviewPrompt != null) ...[
+            SizedBox(height: InSpacing.lg(context)),
+            _ReviewPromptSection(controller: reviewPrompt),
+          ],
         ],
       ),
     );
   }
+}
+
+/// Label / value rows, selectable, stacked on a narrow pane.
+class _RowsView extends StatelessWidget {
+  const _RowsView({required this.rows});
+
+  final List<AppInfoRow> rows;
+
+  @override
+  Widget build(BuildContext context) => AppSelectionArea(
+    child: LayoutBuilder(
+      builder: (context, constraints) {
+        final stacked = !Breakpoints.isWide(constraints);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final row in rows) _AppInfoRowView(row: row, stacked: stacked),
+          ],
+        );
+      },
+    ),
+  );
+}
+
+/// Why the review prompt has or hasn't asked on this device
+/// (docs/review-prompt.md § Testing it): the asks that were due and made,
+/// the last check, and the gate shut now. Recorded on the device only.
+class _ReviewPromptSection extends StatelessWidget {
+  const _ReviewPromptSection({required this.controller});
+
+  final ReviewPromptController controller;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller,
+    builder: (context, _) => FormSection(
+      title: context.tr('review_diagnostics'),
+      spacing: InSpacing.sm,
+      children: [
+        _RowsView(
+          rows: [
+            for (final (key, value) in reviewPromptDiagnostics(
+              controller,
+              controller.now,
+            ))
+              AppInfoRow(context.tr(key), value),
+          ],
+        ),
+      ],
+    ),
+  );
 }
 
 /// One label / value pair: side by side when there is room, the label above

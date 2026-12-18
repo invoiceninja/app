@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -134,6 +136,8 @@ void main() {
       expect(win('invoice', 'update', query: {'paid'}), ReviewWin.arms);
       expect(win('invoice', 'create', query: {'mark_sent'}), ReviewWin.arms);
       expect(win('credit', 'update', query: {'mark_paid'}), ReviewWin.arms);
+      // A withdrawal matched to its expense: the review inbox's Confirm.
+      expect(win('bank_transaction', 'link_to_expense'), ReviewWin.arms);
     });
 
     test('work whose next step is Email or Download only counts', () {
@@ -190,6 +194,134 @@ void main() {
         ReviewWin.none,
       );
       expect(win('invoice', 'no_such_kind'), ReviewWin.none);
+    });
+  });
+
+  group('a timer stop', () {
+    final queued = DateTime.utc(2026, 11, 6, 12);
+    int secs(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
+
+    /// A task save as `TaskRepository.save` queues it, landed.
+    LandedMutation saved(
+      List<List<Object>> log, {
+      String kind = 'update',
+      String assigned = '',
+      String creator = 'me',
+    }) => LandedMutation.fromRow(
+      entityType: 'task',
+      mutationKind: kind,
+      payload: jsonEncode({
+        'id': 't1',
+        'assigned_user_id': assigned,
+        'user_id': creator,
+        'time_log': jsonEncode(log),
+      }),
+      createdAtMs: queued.millisecondsSinceEpoch,
+    );
+
+    List<Object> entry(Duration startAgo, Duration? stopAgo) => [
+      secs(queued.subtract(startAgo)),
+      stopAgo == null ? 0 : secs(queued.subtract(stopAgo)),
+      '',
+      true,
+    ];
+
+    ReviewWin of(LandedMutation m) => classifyReviewWin(m, userId: 'me');
+
+    test('of your own session of 15 minutes or more arms', () {
+      final stop = saved([entry(const Duration(minutes: 40), Duration.zero)]);
+      expect(stop.taskSession?.length, const Duration(minutes: 40));
+      expect(of(stop), ReviewWin.arms);
+      expect(
+        of(saved([entry(const Duration(minutes: 15), Duration.zero)])),
+        ReviewWin.arms,
+      );
+      // Assigned to you, created by someone else.
+      expect(
+        of(
+          saved(
+            [entry(const Duration(hours: 1), Duration.zero)],
+            assigned: 'me',
+            creator: 'boss',
+          ),
+        ),
+        ReviewWin.arms,
+      );
+      // The edit screen's Stop, saved a few minutes later.
+      expect(
+        of(
+          saved([
+            entry(const Duration(minutes: 50), const Duration(minutes: 4)),
+          ]),
+        ),
+        ReviewWin.arms,
+      );
+      // A booking still ahead is not the newest session.
+      expect(
+        of(
+          saved([
+            entry(const Duration(minutes: 30), Duration.zero),
+            entry(const Duration(hours: -2), const Duration(hours: -3)),
+          ]),
+        ),
+        ReviewWin.arms,
+      );
+    });
+
+    test('a start, a short session or another\'s timer only counts', () {
+      // Started: the log is left running.
+      expect(
+        of(
+          saved([
+            entry(const Duration(hours: 3), const Duration(hours: 2)),
+            entry(Duration.zero, null),
+          ]),
+        ),
+        ReviewWin.counts,
+      );
+      expect(
+        of(saved([entry(const Duration(minutes: 14), Duration.zero)])),
+        ReviewWin.counts,
+      );
+      // Someone else's task — an owner stopping a team member's timer.
+      expect(
+        of(
+          saved([
+            entry(const Duration(hours: 1), Duration.zero),
+          ], assigned: 'ann'),
+        ),
+        ReviewWin.counts,
+      );
+      expect(
+        classifyReviewWin(
+          saved([entry(const Duration(hours: 1), Duration.zero)]),
+        ),
+        ReviewWin.counts,
+        reason: 'no signed-in user, no own timer',
+      );
+    });
+
+    test('a save of time that ended earlier only counts', () {
+      // A rename of a task last worked an hour ago.
+      expect(
+        of(saved([entry(const Duration(hours: 3), const Duration(hours: 1))])),
+        ReviewWin.counts,
+      );
+      expect(
+        of(
+          saved([entry(const Duration(hours: 1), const Duration(minutes: 6))]),
+        ),
+        ReviewWin.counts,
+      );
+      expect(of(saved(const [])), ReviewWin.counts);
+      expect(
+        of(
+          saved([
+            entry(const Duration(hours: 1), Duration.zero),
+          ], kind: 'archive'),
+        ),
+        ReviewWin.none,
+      );
     });
   });
 
