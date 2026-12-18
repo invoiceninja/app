@@ -17,6 +17,8 @@ import '../../../_localization_helper.dart';
 import 'guide_shot_test_support.dart';
 
 enum _Action {
+  edit,
+  sendEmail,
   runTemplate,
   convertToInvoice,
   markSent,
@@ -164,6 +166,54 @@ void main() {
     expect(h.ran, isEmpty);
   });
 
+  testWidgets('on a phone, Send Email, Run Template and Clone\'s fly-out open '
+      'from the ⋮, though the quick actions come first and show Clone as a '
+      'tile', (tester) async {
+    final h = await _pumpPhone(tester);
+
+    // Clone: the bar's group, never the tile's plain clone (it would open
+    // the clone editor rather than the fly-out).
+    expect(
+      await drive(tester, GuideShotHooks.run('openDialog', {'name': 'clone'})),
+      {'ok': true},
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Clone to credit'), findsOneWidget);
+    expect(h.ran, isEmpty);
+    await drive(tester, GuideShotHooks.run('dismiss', {}));
+    await tester.pumpAndSettle();
+    expect(find.text('Clone to credit'), findsNothing);
+
+    // Send Email is the record's own screen, a route of its own, as the
+    // app's action goes to it.
+    expect(
+      await drive(
+        tester,
+        GuideShotHooks.run('openDialog', {'name': '@send_email'}),
+      ),
+      {'ok': true},
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Send email screen'), findsOneWidget);
+    expect(
+      h.router.routerDelegate.currentConfiguration.uri.toString(),
+      '/invoices/inv1/email?view=full',
+    );
+    await drive(tester, GuideShotHooks.run('go', {'route': '/invoices/inv1'}));
+    await tester.pumpAndSettle();
+
+    expect(
+      await drive(
+        tester,
+        GuideShotHooks.run('openDialog', {'name': '@run_template'}),
+      ),
+      {'ok': true},
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Run template dialog'), findsOneWidget);
+    expect(h.ran, isEmpty);
+  });
+
   testWidgets('New Transaction Rule is its route', (tester) async {
     final h = await _pump(tester);
     await drive(
@@ -263,6 +313,118 @@ Future<_Harness> _pump(WidgetTester tester) async {
       GoRoute(
         path: '/settings/bank_accounts/transaction_rules/new',
         builder: (_, _) => const Text('new rule'),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  h = _Harness(router);
+  await tester.pumpWidget(
+    Provider<Services>.value(
+      value: _ConfirmServices(),
+      child: MaterialApp.router(
+        theme: buildInTheme(InTheme.lightSand),
+        routerConfig: router,
+        localizationsDelegates: kTestLocalizationsDelegates,
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  GuideShotHooks.bind(
+    router: router,
+    services: _ConfirmServices(),
+    contextOf: () => navigatorKey.currentContext,
+  );
+  return h;
+}
+
+/// A record on a phone: the quick actions above the compact bar (Edit and
+/// its ⋮), and a Clone tile that is the Clone group's plain `clone`.
+Future<_Harness> _pumpPhone(WidgetTester tester) async {
+  await tester.binding.setSurfaceSize(const Size(400, 800));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  late _Harness h;
+  final navigatorKey = GlobalKey<NavigatorState>();
+
+  Widget record(BuildContext context) {
+    EntityActionItem<_Action> item(
+      _Action kind,
+      String label, {
+      VoidCallback? onTap,
+      List<EntityActionItem<_Action>>? children,
+      bool edit = false,
+    }) => EntityActionItem<_Action>(
+      kind: kind,
+      icon: Icons.circle,
+      label: label,
+      enabled: true,
+      isPrimary: edit,
+      isEdit: edit,
+      children: children,
+      onTap: children != null ? null : onTap ?? () => h.ran.add(kind),
+    );
+
+    Future<void> dialog(String text) => showDialog<void>(
+      context: context,
+      builder: (_) => AlertDialog(content: Text(text)),
+    );
+
+    return Scaffold(
+      body: Column(
+        children: [
+          EntityQuickActions<_Action>(
+            priority: [
+              EntityQuickAction(
+                item: item(_Action.clone, 'Clone'),
+                shortLabel: 'Clone',
+              ),
+            ],
+          ),
+          SizedBox(
+            width: 400,
+            child: EntityDetailActionsRow<_Action>(
+              items: [
+                item(_Action.edit, 'Edit', edit: true),
+                item(
+                  _Action.sendEmail,
+                  'Send email',
+                  // The record's Send Email screen, as the app goes to it.
+                  onTap: () =>
+                      GoRouter.of(context).go('/invoices/inv1/email?view=full'),
+                ),
+                item(
+                  _Action.runTemplate,
+                  'Run template',
+                  onTap: () => dialog('Run template dialog'),
+                ),
+                item(
+                  _Action.cloneGroup,
+                  'Clone',
+                  children: [
+                    item(_Action.clone, 'Clone'),
+                    item(_Action.cloneToCredit, 'Clone to credit'),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  final router = GoRouter(
+    navigatorKey: navigatorKey,
+    initialLocation: '/invoices/inv1',
+    routes: [
+      GoRoute(
+        path: '/invoices/:id',
+        builder: (c, _) => record(c),
+        routes: [
+          GoRoute(
+            path: 'email',
+            builder: (_, _) => const Scaffold(body: Text('Send email screen')),
+          ),
+        ],
       ),
     ],
   );

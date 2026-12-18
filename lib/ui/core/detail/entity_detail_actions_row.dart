@@ -514,7 +514,13 @@ class EntityDetailActionsRow<A> extends StatelessWidget {
         if (button != null) Flexible(child: _ActionButton<A>(item: button)),
         if (button != null && menu.isNotEmpty)
           SizedBox(width: InSpacing.md(context)),
-        if (menu.isNotEmpty) _OverflowMenuButton<A>(items: menu),
+        if (menu.isNotEmpty)
+          _OverflowMenuButton<A>(
+            // A stable key the user guide's screenshots ring: an icon has no
+            // text to find it by (`GuideKeys`).
+            key: const ValueKey(GuideKeys.recordMenu),
+            items: menu,
+          ),
       ],
     );
   }
@@ -711,7 +717,7 @@ class _MoreMenu<A> extends StatelessWidget {
 /// header is a plain `Row`, so unlike [_MoreMenu] — a child of `OverflowView`
 /// in [EntityOverflowActionBar] — this is free to use an `IconButton`/`Tooltip`).
 class _OverflowMenuButton<A> extends StatelessWidget {
-  const _OverflowMenuButton({required this.items});
+  const _OverflowMenuButton({super.key, required this.items});
   final List<EntityActionItem<A>> items;
 
   @override

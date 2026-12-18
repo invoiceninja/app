@@ -4,7 +4,9 @@ import 'package:admin/app/mdi_icons.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 import 'package:admin/ui/core/list/entity_list_constants.dart';
+import 'package:admin/ui/core/list/guide_row_scope.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 
 /// List-row trailing popup that consumes the same [EntityActionItem] list
@@ -107,7 +109,7 @@ class EntityActionsPopupButton<A> extends StatelessWidget {
 
     final style = _buttonStyle(actionButtonSize());
 
-    final popup = BackDismissibleMenuAnchor(
+    final menu = BackDismissibleMenuAnchor(
       // Match the old PopupMenuButton: an outside tap only dismisses the
       // menu, it doesn't also activate the row/widget underneath. Its OTHER
       // semantics — back closes the menu rather than leaving the screen — is
@@ -124,6 +126,13 @@ class EntityActionsPopupButton<A> extends StatelessWidget {
             controller.isOpen ? controller.close() : controller.open(),
       ),
     );
+    // On a list row, a stable key the user guide's screenshots ring and open,
+    // naming the row: an icon has no text to find it by (`GuideKeys`). Only
+    // a capture build has the row's id ([GuideRowScope]).
+    final rowId = GuideRowScope.idOf(context);
+    final popup = rowId == null
+        ? menu
+        : KeyedSubtree(key: ValueKey(GuideKeys.rowMenu(rowId)), child: menu);
 
     // In a Row like the split pair, so a slot wider than the button (a tile
     // with no Edit item still sits in the [colWMoreMenu] slot) does not

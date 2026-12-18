@@ -22,12 +22,20 @@ abstract final class GuideKeys {
   /// More) `openMenu` opens.
   static const recordActions = 'guide.record_actions';
 
+  /// The `⋮` of a record's actions, where the bar is compact (a phone, a
+  /// narrow pane): an icon with no text to find it by. On a wide bar the menu
+  /// is "More", found by its text.
+  static const recordMenu = 'guide.record_actions.menu';
+
   /// A list's bulk actions while rows are selected, whose menu `openMenu`
   /// opens.
   static const bulkActions = 'guide.bulk_actions';
 
   /// The company switcher (the sidebar's, or the phone drawer's footer row).
   static const companyMenu = 'guide.company_menu';
+
+  /// The phone's menu button (`☰`), which opens the drawer.
+  static const drawerMenu = 'guide.drawer_menu';
 
   /// The search field of the command palette (Search).
   static const searchField = 'guide.search_field';
@@ -59,18 +67,25 @@ abstract final class GuideKeys {
   static String column(String id) => '$columnPrefix$id';
   static const columnPrefix = 'guide.column.';
 
+  /// The `⋮` of the list row showing the record [id] (its id on the server,
+  /// as in the record's route): `guide.row.VolejRejNm.menu`.
+  static String rowMenu(String id) => '$rowPrefix$id.menu';
+  static const rowPrefix = 'guide.row.';
+
   /// The password field of the "confirm your password" prompt.
   static const confirmPassword = 'guide.confirm_password';
 
-  /// Every key above but [column]'s.
+  /// Every key above but [column]'s and [rowMenu]'s.
   static const all = [
     helpButton,
     timerBar,
     newRecord,
     sidebarUserGuide,
     recordActions,
+    recordMenu,
     bulkActions,
     companyMenu,
+    drawerMenu,
     searchField,
     save,
     settingsSave,

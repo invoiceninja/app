@@ -79,6 +79,8 @@ import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/app/docs_links.dart';
 import 'package:admin/ui/core/guide_keys.dart';
+import 'package:admin/ui/core/list/guide_row_scope.dart';
+import 'package:admin/app/guide_shot_flags.dart';
 
 // ─── Callbacks ───────────────────────────────────────────────────────────
 
@@ -2327,26 +2329,29 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
                 // Number link included — toggles it (`CellSlot`).
                 child: ListRowSelectingScope(
                   selecting: selecting,
-                  child: widget.tileBuilder(
-                    context,
-                    _vm,
-                    item,
-                    index,
-                    EntityListTileOptions(
-                      wide: wide,
-                      isLast: isLast,
-                      selecting: selecting,
-                      formatter: widget.wantsFormatter ? formatter : null,
-                      // Archived entities stay editable (matches legacy
-                      // Invoice Ninja: `isEditable => !isDeleted`); only
-                      // soft-deleted rows grey out the edit pencil.
-                      editable: !_vm.isDeleted(item),
-                      // Highlight variant: null while navigating to a
-                      // full-width editor so the row doesn't flash selected
-                      // before the editor covers the list.
-                      selectedId: selId,
-                      bottomDividerHidden:
-                          bottomDividerHidden || nextStartsGroup,
+                  child: _guideRow(
+                    id,
+                    widget.tileBuilder(
+                      context,
+                      _vm,
+                      item,
+                      index,
+                      EntityListTileOptions(
+                        wide: wide,
+                        isLast: isLast,
+                        selecting: selecting,
+                        formatter: widget.wantsFormatter ? formatter : null,
+                        // Archived entities stay editable (matches legacy
+                        // Invoice Ninja: `isEditable => !isDeleted`); only
+                        // soft-deleted rows grey out the edit pencil.
+                        editable: !_vm.isDeleted(item),
+                        // Highlight variant: null while navigating to a
+                        // full-width editor so the row doesn't flash selected
+                        // before the editor covers the list.
+                        selectedId: selId,
+                        bottomDividerHidden:
+                            bottomDividerHidden || nextStartsGroup,
+                      ),
                     ),
                   ),
                 ),
@@ -2511,6 +2516,13 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       title: context.tr(widget.emptyTitleKey!),
     );
   }
+
+  /// [tile] named by its record's [id] for the user guide's screenshots, so
+  /// its `⋮` carries `GuideKeys.rowMenu(id)` — capture builds only
+  /// (`GuideShotFlags.enabled` is constant-false elsewhere, so this is
+  /// [tile] there).
+  Widget _guideRow(String id, Widget tile) =>
+      GuideShotFlags.enabled ? GuideRowScope(id: id, child: tile) : tile;
 
   Widget _footer() {
     // A search's server half shows in the search field instead.

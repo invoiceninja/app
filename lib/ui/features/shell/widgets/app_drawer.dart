@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/guide_keys.dart';
 import 'package:admin/ui/core/widgets/stale_drawer_guard.dart';
 import 'package:admin/ui/features/assistant/assistant_return.dart';
 import 'package:admin/ui/features/shell/branch_company_gate.dart';
@@ -89,6 +90,9 @@ class DrawerHamburger extends StatelessWidget {
   Widget build(BuildContext context) {
     return Builder(
       builder: (context) => IconButton(
+        // A stable key the user guide's screenshots ring and tap: an icon
+        // has no text to find it by (`GuideKeys`).
+        key: const ValueKey(GuideKeys.drawerMenu),
         // A dot while teammates' comments wait in the drawer's inbox row.
         icon: const CommentsInboxDot(child: Icon(Icons.menu)),
         tooltip: context.tr('menu'),

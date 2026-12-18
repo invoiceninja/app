@@ -202,28 +202,49 @@ binds the router and `Services`, and off the web registers one VM-service extens
   record-bound dialog opens through **the record's own action** (`GuideShotDialogs.record`, by
   the action's kind), so the shot is what a tap shows; a confirmed verb (Convert to Invoice)
   shows only its question and its answer is thrown away, so nothing runs whatever closes it.
-  Then a screen's registered opener, then the app-wide ones built in.
+  Then a screen's registered opener, then the app-wide ones built in. No screen registers one:
+  Send Email (the record's own Send Email route), Run Template and Clone all open from the
+  record's actions. A fly-out (Clone's) is looked for as a **group** first: an invoice's quick
+  actions show the group's plain `clone` as a tile, which comes first in the tree and would open
+  the clone editor (`GuideShotDialogs.findFor`); a record whose Clone has no fly-out (a client)
+  opens its clone editor, which saves nothing.
 - **`dismiss`**: closes the menus, dialogs and sheets over the page with no answer, as Escape
   does — so none of them acts.
 - **`openMenu {key}`, `openSearch {text}`, `selectRows {entity, ids}`**: the menu of a keyed
   control opened through its own `MenuController` (`record_actions`: the record's `⋮` or More;
+  `record_actions.menu`: the compact bar's `⋮` alone; `row.<id>.menu`: a list row's `⋮`;
   `bulk_actions`; `company_menu`, the picker sheet on a phone, whose switcher is in the drawer),
-  any other keyed control tapped once; Search (the command palette) with text typed into its
+  any other keyed control tapped once (`drawer_menu`, the phone's `☰`, opens the drawer); a key
+  may be given whole or without its `guide.` prefix; Search (the command palette) with text typed into its
   field, so its `onChanged` lists results and nothing is chosen; a list's rows ticked through its
   view model's own `toggleSelected`, replacing the selection.
 - **`rectOf {key}`** answers a keyed control's box in logical pixels, which are CSS pixels on the
   web and points on a phone, at any device pixel ratio: `{x, y, width, height}`. The guide rings
   what it cannot find by its text — menus, figures, columns, repeated labels — through these
   keys: the record and bulk action menus, the company switcher, Search, Save, the offline strip,
-  Needs your attention, a client's standing card, a list's search field and status tabs, and
-  each list column's header (`GuideKeys.column(id)`, `guide.column.<ColumnDefinition.id>`).
+  Needs your attention, a client's standing card, a list's search field and status tabs,
+  each list column's header (`GuideKeys.column(id)`, `guide.column.<ColumnDefinition.id>`), and
+  the icon-only controls: a compact record bar's `⋮` (`guide.record_actions.menu`), each list
+  row's `⋮` (`GuideKeys.rowMenu(id)`, `guide.row.<record id>.menu`) and the phone's `☰`
+  (`guide.drawer_menu`). A row's `⋮` is named by its row through `GuideRowScope`, which the list
+  scaffold puts above each row only in a capture build, so the key compiles out elsewhere.
+- **What a text lookup sees** (`findText`, `countText`, `scrollTo {text}`, all through
+  `GuideShotTree.texts`): each text drawn, once. The walk asks each element for the children it
+  draws (`debugVisitOnstageChildren`, as `flutter_test`'s finders do), so an `OverflowView`'s
+  measured-and-hidden button or unneeded "More" (both laid out, with a box at the bar's start),
+  a dropdown's unchosen items (an `IndexedStack`) and a page under a full-screen one are left
+  out; a scroll view is the exception, its rows below the fold still reached by `scrollTo` and
+  `fillForm`. A screen reader already hears only the drawn children, so none of this needed a
+  change in the app. A field's text counts too — a picker's chosen value
+  (`SearchableDropdownField`, every picker built on it, a date) is an `EditableText`'s, painted
+  with no `Text` — ringed at its text's box, not the field's; a password field's never is.
 - **On the iOS Simulator** every command is a VM-service extension, `ext.guideShots.<command>`
   with string parameters (a list or map as JSON), answering `{"result": …}`: a debug simulator
   build with the define has them (`flutter run -d <sim> --dart-define=GUIDE_SHOTS=true`), since
   `install` registers them off the web. An `invoiceninja://` link reaches only records, so `go`
   is the way round the app. The mobile set adds `state`, `signIn {url, email, password}` (as the
   Self-Hosted form signs in, with no Welcome and the install strip dismissed on this device),
-  `findText {text}` (the on-screen boxes of a text, as the web bridge finds them) and
+  `findText {text}` (the on-screen boxes of a text) and
   `scrollTo {key | text}` (a control under the first screenful brought into view, answering
   its box).
 - **`fillForm {route?, fields}`** types each value into the text field its label, placeholder or

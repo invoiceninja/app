@@ -212,21 +212,20 @@ abstract final class GuideShotHooks {
     }
   }
 
-  /// Where the laid-out texts whose whole text is [text] (trimmed, case
+  /// Where the drawn texts whose whole text is [text] (trimmed, case
   /// ignored) sit inside the window, in logical (CSS) pixels: the boxes a
-  /// ring is drawn around. Only boxes inside the window count; the caller
-  /// decides what to do with none or several.
+  /// ring is drawn around. A text is a `Text`, or the text a field shows (a
+  /// picker's chosen value), each counted once (`GuideShotTree.texts`). Only
+  /// boxes inside the window count; the caller decides what to do with none
+  /// or several.
   static List<Map<String, double>> findText(String text) {
     if (!enabled) return const [];
-    final want = text.trim().toLowerCase();
+    final want = GuideShotTree.plain(text).trim().toLowerCase();
     return [
-      for (final e in GuideShotTree.elements())
-        if (e.widget case RichText(
-          text: final span,
-        ) when span.toPlainText().trim().toLowerCase() == want)
-          if (GuideShotTree.rectOf(e) case final r?
-              when GuideShotTree.onScreen(r))
-            GuideShotTree.rectJson(r),
+      for (final t in GuideShotTree.texts())
+        if (t.text.trim().toLowerCase() == want &&
+            GuideShotTree.onScreen(t.rect))
+          GuideShotTree.rectJson(t.rect),
     ];
   }
 
@@ -241,21 +240,14 @@ abstract final class GuideShotHooks {
     if (!enabled) return {'ok': false};
     Element? target;
     if (key != null && key.isNotEmpty) {
-      target = GuideShotTree.keyed(
-        GuideKeys.all.contains(key) || key.startsWith('guide.')
-            ? key
-            : 'guide.$key',
-      );
+      target = GuideShotTree.keyed(_fullKey(key));
       target ??= GuideShotTree.keyed(key);
     }
     if (target == null && text != null && text.isNotEmpty) {
-      final want = text.trim().toLowerCase();
-      for (final e in GuideShotTree.elements()) {
-        final w = e.widget;
-        if (w is RichText &&
-            w.text.toPlainText().trim().toLowerCase() == want &&
-            GuideShotTree.rectOf(e) != null) {
-          target = e;
+      final want = GuideShotTree.plain(text).trim().toLowerCase();
+      for (final t in GuideShotTree.texts()) {
+        if (t.text.trim().toLowerCase() == want) {
+          target = t.element;
           break;
         }
       }
@@ -265,7 +257,16 @@ abstract final class GuideShotHooks {
     }
     await Scrollable.ensureVisible(target, alignment: 0.3);
     await GuideShotDialogs.frames();
-    final r = target.mounted ? GuideShotTree.rectOf(target) : null;
+    final found = target;
+    final r = !found.mounted
+        ? null
+        : found.widget is EditableText
+        // A field answers its text's box, as findText does.
+        ? GuideShotTree.texts()
+              .where((t) => identical(t.element, found))
+              .firstOrNull
+              ?.rect
+        : GuideShotTree.rectOf(found);
     return {'ok': r != null, if (r != null) 'rect': GuideShotTree.rectJson(r)};
   }
 
@@ -502,16 +503,25 @@ abstract final class GuideShotHooks {
   // Menus, search, selection
   // ---------------------------------------------------------------------------
 
+  /// A `GuideKeys` key as the tool may give it: whole (`guide.row.<id>.menu`,
+  /// `help_button`) or without its `guide.` prefix (`record_actions`).
+  static String _fullKey(String key) =>
+      GuideKeys.all.contains(key) || key.startsWith('guide.')
+      ? key
+      : 'guide.$key';
+
   /// Opens the menu of the control keyed [key] (`GuideKeys`; the `guide.`
   /// prefix may be left off): a record's actions (`record_actions`, its `⋮` or
-  /// More), a list's bulk actions (`bulk_actions`), the company switcher
-  /// (`company_menu`). A control with a menu has it opened; any other keyed
+  /// More; `record_actions.menu`, its `⋮` alone), a list row's `⋮`
+  /// (`row.<id>.menu`), a list's bulk actions (`bulk_actions`), the company
+  /// switcher (`company_menu`). The phone's menu button (`drawer_menu`) has no
+  /// menu of its own, so it is tapped and the drawer opens. A control with a menu has it opened; any other keyed
   /// control is tapped once, as a finger would. The company switcher, which a
   /// phone keeps in its drawer, opens as the picker sheet there. Answers
   /// `{ok, via}` and, when it could not, `{why}`.
   static Future<Map<String, Object?>> openMenu(String key) async {
     if (!enabled) return {'ok': false};
-    final full = GuideKeys.all.contains(key) ? key : 'guide.$key';
+    final full = _fullKey(key);
     final element = GuideShotTree.keyed(full);
     if (element == null) {
       final context = _contextOf();
@@ -810,19 +820,15 @@ abstract final class GuideShotHooks {
     return e == null ? null : GuideShotTree.rectOf(e);
   }
 
-  /// How many laid-out texts on screen contain [text] (each `Text` draws one
-  /// `RichText`, which is what is counted): a sign that a screen's data has
-  /// arrived. The web bridge's `countText` counts the same way.
+  /// How many drawn texts on screen contain [text] (each `Text` draws one
+  /// `RichText`, and a field its own text: `GuideShotTree.texts`): a sign
+  /// that a screen's data has arrived.
   static int countText(String text) {
     if (!enabled) return 0;
+    final want = GuideShotTree.plain(text);
     var count = 0;
-    for (final e in GuideShotTree.elements()) {
-      final w = e.widget;
-      if (w is RichText &&
-          w.text.toPlainText().contains(text) &&
-          GuideShotTree.rectOf(e) != null) {
-        count++;
-      }
+    for (final t in GuideShotTree.texts()) {
+      if (t.text.contains(want)) count++;
     }
     return count;
   }

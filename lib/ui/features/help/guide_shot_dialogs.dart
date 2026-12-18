@@ -99,28 +99,44 @@ abstract final class GuideShotDialogs {
   static String kindName(Object? kind) => kind is Enum ? kind.name : '$kind';
 
   /// The first item, anywhere on [surfaces] (group fly-outs included), whose
-  /// kind is one of [kinds] and that can run now.
+  /// kind is one of [kinds] and that can run now. [groupsOnly] takes only a
+  /// group (an item with a fly-out).
   static ({Element element, EntityActionItem<Object?> item})? find(
-    Set<String> kinds,
-  ) {
+    Set<String> kinds, {
+    bool groupsOnly = false,
+  }) {
     for (final s in surfaces()) {
-      final item = _findIn(s.items, kinds);
+      final item = _findIn(s.items, kinds, groupsOnly);
       if (item != null) return (element: s.element, item: item);
     }
     return null;
   }
 
+  /// What [spec] opens from: for a fly-out ([GuideRecordDialog.submenu]) the
+  /// group on any surface first — an invoice's quick actions show the Clone
+  /// group's plain `clone` as a tile, and that tile, ahead of the bar in the
+  /// tree, would open the clone editor instead of the fly-out — then any item
+  /// of its kinds (a client's Clone has no fly-out).
+  static ({Element element, EntityActionItem<Object?> item})? findFor(
+    GuideRecordDialog spec,
+  ) =>
+      (spec.submenu ? find(spec.kinds, groupsOnly: true) : null) ??
+      find(spec.kinds);
+
   static EntityActionItem<Object?>? _findIn(
     List<EntityActionItem<Object?>> items,
     Set<String> kinds,
+    bool groupsOnly,
   ) {
     for (final item in items) {
-      if (kinds.contains(kindName(item.kind)) && item.enabled) {
+      if (kinds.contains(kindName(item.kind)) &&
+          item.enabled &&
+          (!groupsOnly || item.hasChildren)) {
         return item;
       }
       final children = item.children;
       if (children != null) {
-        final nested = _findIn(children, kinds);
+        final nested = _findIn(children, kinds, groupsOnly);
         if (nested != null) return nested;
       }
     }
@@ -138,7 +154,7 @@ abstract final class GuideShotDialogs {
     GuideRecordDialog spec,
   ) async {
     if (!GuideShotFlags.enabled) return false;
-    final found = find(spec.kinds);
+    final found = findFor(spec);
     if (found == null) return false;
     final item = found.item;
     if (item.hasChildren) {
