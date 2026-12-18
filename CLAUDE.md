@@ -398,6 +398,7 @@ Every surface calls `guardedOnTap(context, item)`, never `item.onTap`; surfaces 
 - **A dead token is a 403 ("Invalid token", any case) and ends the session like a 401 — veto, single-flight, `LocalDataPolicy.keep`; every other 403 is a refusal.** → `docs/sync.md`
 - **A forced logout logs a WARNING naming the request.** → `docs/sync.md`
 - The `x-minimum-client-version` response header is checked on every request; below threshold throws `ClientTooOldException`.
+- **A self-hosted server older than `AppVersion.kMinServerVersion` is told once per launch by a warning toast (`ServerVersionNoticeHost`); hosted and an unknown version never are.** → `docs/server-too-old.md`
 - 422 validation errors carry `Map<String, List<String>> fieldErrors`. Edit forms surface these inline.
 - **409 conflicts** are parked far in the future (1 year) instead of auto-retried. `ConflictResolutionSheet` either re-enqueues a fresh mutation or discards.
 - **This server does not 404 for a missing entity — it 400s.** → `docs/sync.md`

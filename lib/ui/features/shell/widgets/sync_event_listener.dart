@@ -28,6 +28,7 @@ import 'package:admin/ui/features/auth/widgets/name_required_dialog.dart';
 import 'package:admin/ui/features/mobile_promo/mobile_app_promo_host.dart';
 import 'package:admin/ui/features/review_prompt/review_prompt_host.dart';
 import 'package:admin/ui/features/shell/widgets/account_verification_actions.dart';
+import 'package:admin/ui/features/shell/widgets/server_version_notice_host.dart';
 import 'package:admin/ui/features/settings/views/advanced/client_portal/portal_links_notice_host.dart';
 import 'package:admin/ui/features/tokens/widgets/token_created_dialog.dart';
 import 'package:admin/ui/features/welcome/welcome_host.dart';
@@ -724,7 +725,12 @@ class _SyncEventListenerState extends State<SyncEventListener> {
           child: ReviewPromptHost(
             // Says when printing or saving an emailed invoice failed
             // (docs/after-emailing.md).
-            child: AfterEmailingHost(child: widget.child),
+            child: AfterEmailingHost(
+              // A toast, not a dialog, so it takes no launch from the hosts
+              // above: a self-hosted server older than this app supports
+              // (docs/server-too-old.md).
+              child: ServerVersionNoticeHost(child: widget.child),
+            ),
           ),
         ),
       ),

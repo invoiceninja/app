@@ -1,0 +1,17 @@
+# A server older than the app supports
+
+Companion to CLAUDE.md § Sync — non-obvious rules. What the app does when a self-hosted server is older than `AppVersion.kMinServerVersion` (`lib/app/version.dart`), and how that differs from the per-feature gates (`ServerFeatures`) and the opposite case, an app older than the server allows (`x-minimum-client-version`, the `/too-old` screen).
+
+## A self-hosted server older than `AppVersion.kMinServerVersion` is told once per launch by a warning toast (`ServerVersionNoticeHost`); hosted and an unknown version never are
+
+**A self-hosted server older than `AppVersion.kMinServerVersion` is told once per launch by a warning toast (`ServerVersionNoticeHost`); hosted and an unknown version never are.** The floor was declared from the start, with a comment promising a "server needs upgrade" screen, and shown on Settings → Advanced → System Logs, but nothing ever compared a server against it: an app newer than its server gave no warning, and a feature the server lacked failed with the server's own error. The user guide's error pages found it (2026-12-18).
+
+- **What the user sees.** A self-hosted user (any role) on a server below the floor gets an amber warning toast in the authenticated shell: "Your Invoice Ninja server is version 4.5.50, and this app needs 5.0.0 or newer. Update the server, or some features may not work." (`server_needs_update`, `_app_pending.json`). It stays up at least 30 seconds, like the other notices that arrive unasked. Nothing is blocked: the app keeps working as far as the server lets it. An admin on a server with a newer release also has the sidebar's Update Available (`UpdateAvailableFooter`), which is how they act on it.
+- **When.** At sign-in and on every `/refresh`, since both rebuild the session; the host listens to `auth.session` and to `Services.serverVersion`. It says it once per server and version per launch (`<baseUrl>|<version>`, a static set, so a company switch or a rebuilt shell does not repeat it); the next launch says it again while the server is still old.
+- **Which version.** The session's `serverCurrentVersion` (`account.current_version`, the installed release) first, else the last `x-app-version` header. A leading `v` is ignored.
+- **Never on hosted.** It runs current code, and its reported version lags (`invoicing.co` reported 5.13.32 on 2026-10-01) — the same exemption as `ServerFeatures.supports`. Never on the demo.
+- **Unknown is not old.** No version yet, a blank one or a non-numeric one (`dev`) says nothing: a warning must rest on a version the server reported. The per-feature gates go the other way (unknown hides the feature) because hiding an action is cheap and a warning that turns out wrong is not.
+- **A toast, not a screen.** A `/too-old`-style screen would lock a user out of a server that mostly works, for a floor (5.0.0) every v5 server clears. When the floor is raised for a real API dependency, the notice is already in place; whether that bump should also block is a separate decision.
+- **The per-feature gates stay.** A feature that needs a newer release than the floor is still hidden with `ServerFeatures.supports(serverVersion, since)` (or a gallery item's "Requires Invoice Ninja X or newer", `kGalleryBaselineVersion`); the floor is for what the whole app assumes.
+
+Pinned by `test/ui/features/shell/server_version_notice_test.dart` (the gate, once per launch, the header fallback, hosted, current and signed out).

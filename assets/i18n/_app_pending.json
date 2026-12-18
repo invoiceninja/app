@@ -1205,6 +1205,7 @@
   "sepa_qr_code": "SEPA / EPC QR",
   "server": "Server",
   "server_didnt_respond": "Server didn't respond. Please try again.",
+  "server_needs_update": "Your Invoice Ninja server is version :version, and this app needs :minimum or newer. Update the server, or some features may not work.",
   "server_url": "Server URL",
   "server_version_label": "Server version",
   "set_a_maximum_amount": "Set a maximum amount",

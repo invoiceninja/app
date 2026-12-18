@@ -17,9 +17,27 @@ class AppVersion {
 
   /// The minimum Invoice Ninja server version this client can talk to.
   ///
-  /// The server returns `x-app-version` on every response; if it's below this
-  /// we surface a "server needs upgrade" screen.
+  /// A self-hosted server below it is told once per launch, by a warning
+  /// toast naming both versions (`ServerVersionNoticeHost`, gated by
+  /// [serverNeedsUpgrade]) — docs/server-too-old.md.
   static const String kMinServerVersion = '5.0.0';
+
+  /// Whether a server reporting [serverVersion] is older than
+  /// [kMinServerVersion] and should be told to update. Never on hosted
+  /// ([isHosted]): it runs current code, and its reported version lags (the
+  /// same exemption as [ServerFeatures]). An unknown version (null / blank,
+  /// nothing heard yet) is not old — a warning must rest on a version the
+  /// server actually reported. A leading `v` is ignored.
+  static bool serverNeedsUpgrade(
+    String? serverVersion, {
+    bool isHosted = false,
+  }) {
+    if (isHosted) return false;
+    var v = (serverVersion ?? '').trim();
+    if (v.startsWith('v') || v.startsWith('V')) v = v.substring(1);
+    if (v.isEmpty || int.tryParse(v.split('.').first) == null) return false;
+    return compareSemver(v, kMinServerVersion) < 0;
+  }
 
   /// Combined version label shown in the About dialog, mirroring admin-portal's
   /// `AppState.appVersion`: `v<serverVersion>-<platformLetter><clientBuild>`
