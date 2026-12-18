@@ -40,6 +40,8 @@
 		4A271B3BE3399342ACB48FC2 /* HomeWidgetsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39913D090DD6334CD359931F /* HomeWidgetsBridge.swift */; };
 		4917E265A364A0C275D2CC2D /* MileageDistanceCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB8C25115B94D1855E67D9E5 /* MileageDistanceCore.swift */; };
 		B67469E35BA186875E054EAB /* MileageDistance.swift in Sources */ = {isa = PBXBuildFile; fileRef = 22B1100DF59BF8B2A6A1B0AC /* MileageDistance.swift */; };
+		DB46ACC67EDF4EFF3102AB27 /* DeviceCalendarCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A469E1B01FFEC76ED05FE824 /* DeviceCalendarCore.swift */; };
+		2EC28EE7C184D625615A79F4 /* DeviceCalendar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1FCE083A270765DAA43490AB /* DeviceCalendar.swift */; };
 		695A54553B6B5E8633A24339 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 0DDBD1268384CF7D1612E072 /* Pods_Runner.framework */; };
 		752AF158D472E13B4E90E13E /* WidgetIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 86FBFFC40DC49F79EE7061B2 /* WidgetIntents.swift */; };
 		78063049A7BD7AFACD7F491A /* WidgetViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42B1AE2CB03E70127FA06FE6 /* WidgetViews.swift */; };
@@ -139,6 +141,8 @@
 		39913D090DD6334CD359931F /* HomeWidgetsBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetsBridge.swift; sourceTree = "<group>"; };
 		FB8C25115B94D1855E67D9E5 /* MileageDistanceCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MileageDistanceCore.swift; sourceTree = "<group>"; };
 		22B1100DF59BF8B2A6A1B0AC /* MileageDistance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MileageDistance.swift; sourceTree = "<group>"; };
+		A469E1B01FFEC76ED05FE824 /* DeviceCalendarCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeviceCalendarCore.swift; sourceTree = "<group>"; };
+		1FCE083A270765DAA43490AB /* DeviceCalendar.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = DeviceCalendar.swift; sourceTree = "<group>"; };
 		42B1AE2CB03E70127FA06FE6 /* WidgetViews.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetViews.swift; sourceTree = "<group>"; };
 		51946E4C6D7413B007F0F1DB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		6920934040985485FAB371AA /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
@@ -298,6 +302,8 @@
 				39913D090DD6334CD359931F /* HomeWidgetsBridge.swift */,
 				FB8C25115B94D1855E67D9E5 /* MileageDistanceCore.swift */,
 				22B1100DF59BF8B2A6A1B0AC /* MileageDistance.swift */,
+				A469E1B01FFEC76ED05FE824 /* DeviceCalendarCore.swift */,
+				1FCE083A270765DAA43490AB /* DeviceCalendar.swift */,
 			);
 			name = SharedRunner;
 			path = ../../ios/Runner;
@@ -668,6 +674,8 @@
 				4A271B3BE3399342ACB48FC2 /* HomeWidgetsBridge.swift in Sources */,
 				4917E265A364A0C275D2CC2D /* MileageDistanceCore.swift in Sources */,
 				B67469E35BA186875E054EAB /* MileageDistance.swift in Sources */,
+				DB46ACC67EDF4EFF3102AB27 /* DeviceCalendarCore.swift in Sources */,
+				2EC28EE7C184D625615A79F4 /* DeviceCalendar.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -18,6 +18,7 @@ let package = Package(
     .library(name: "HomeWidgets", targets: ["HomeWidgets"]),
     .library(name: "MenuBar", targets: ["MenuBar"]),
     .library(name: "MileageDistance", targets: ["MileageDistance"]),
+    .library(name: "DeviceCalendar", targets: ["DeviceCalendar"]),
     .library(name: "FolderAccess", targets: ["FolderAccess"]),
   ],
   targets: [
@@ -32,12 +33,17 @@ let package = Package(
     // The Foundation-only half of Get distance (ios/Runner/MileageDistanceCore.swift,
     // which both Runners compile); the half that calls Apple Maps can't run here.
     .target(name: "MileageDistance", path: "Sources/MileageDistance"),
+    // The Foundation-only half of the device calendar reader
+    // (ios/Runner/DeviceCalendarCore.swift, which both Runners compile); the
+    // EventKit half needs a granted calendar and can't run here.
+    .target(name: "DeviceCalendar", path: "Sources/DeviceCalendar"),
     // The folder bookmark behind After Emailing an Invoice's save
     // (macos/Runner/NinjaFolderAccess.swift, Foundation only).
     .target(name: "FolderAccess", path: "Sources/FolderAccess"),
     .testTarget(name: "HomeWidgetsTests", dependencies: ["HomeWidgets"]),
     .testTarget(name: "MenuBarTests", dependencies: ["MenuBar"]),
     .testTarget(name: "MileageDistanceTests", dependencies: ["MileageDistance"]),
+    .testTarget(name: "DeviceCalendarTests", dependencies: ["DeviceCalendar"]),
     .testTarget(name: "FolderAccessTests", dependencies: ["FolderAccess"]),
   ]
 )

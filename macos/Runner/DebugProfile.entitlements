@@ -45,5 +45,7 @@
 		<string>$(AppIdentifierPrefix)com.invoiceninja.admin</string>
 		<string>$(AppIdentifierPrefix)com.google.GIDSignIn</string>
 	</array>
+	<key>com.apple.security.personal-information.calendars</key>
+	<true/>
 </dict>
 </plist>

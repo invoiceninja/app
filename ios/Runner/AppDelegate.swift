@@ -55,6 +55,11 @@ import VisionKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "MileageDistance") {
       MileageDistance.register(messenger: registrar.messenger())
     }
+    // Meetings to log, from the device's calendar (DeviceCalendar.swift,
+    // shared with macOS; docs/device-meetings.md).
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "DeviceCalendar") {
+      DeviceCalendar.register(messenger: registrar.messenger())
+    }
   }
 }
 

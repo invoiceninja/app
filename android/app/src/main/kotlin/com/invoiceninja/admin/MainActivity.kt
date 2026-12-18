@@ -59,6 +59,7 @@ class MainActivity : FlutterFragmentActivity() {
   private var appSettingsChannel: MethodChannel? = null
   private var appIdentityChannel: MethodChannel? = null
   private var timerNotificationChannel: TimerNotificationChannel? = null
+  private var deviceCalendarChannel: com.invoiceninja.admin.calendar.DeviceCalendarChannel? = null
 
   /** Whether the engine was already running Dart when this activity adopted it. */
   private var adoptedRunning = false
@@ -98,6 +99,7 @@ class MainActivity : FlutterFragmentActivity() {
       grantResults: IntArray,
   ) {
     if (timerNotificationChannel?.onPermissionResult(requestCode, grantResults) == true) return
+    if (deviceCalendarChannel?.onPermissionResult(requestCode, grantResults) == true) return
     super.onRequestPermissionsResult(requestCode, permissions, grantResults)
   }
 
@@ -157,6 +159,9 @@ class MainActivity : FlutterFragmentActivity() {
     // live on the engine itself (AppEngine), since a drain has no activity.
     // The timer notification's permission and settings need this activity.
     timerNotificationChannel = TimerNotificationChannel(this, messenger)
+    // Meetings to log, from the device's calendar (docs/device-meetings.md):
+    // its permission prompt needs this activity.
+    deviceCalendarChannel = com.invoiceninja.admin.calendar.DeviceCalendarChannel(this, messenger)
     if (adoptedRunning) {
       // Dart booted before this activity (a drain, or a recreation): a link
       // or a share claimed in onCreate has nobody pulling it, so say so.
@@ -229,6 +234,8 @@ class MainActivity : FlutterFragmentActivity() {
     appIdentityChannel = null
     timerNotificationChannel?.dispose()
     timerNotificationChannel = null
+    deviceCalendarChannel?.dispose()
+    deviceCalendarChannel = null
     super.cleanUpFlutterEngine(flutterEngine)
   }
 

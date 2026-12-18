@@ -3,8 +3,8 @@
 Companion to CLAUDE.md § Tasks layout view. These are the rules for offering meetings from the phone's or Mac's own calendar to log as time (Tasks Release 3b).
 - The rules are in `lib/domain/tasks/device_meetings.dart`, with tests in `test/domain/tasks/device_meetings_test.dart`.
 - The design is `~/.claude/plans/tasks-expenses/tasks-r3-design/` (area `meetings`, DESIGN-r3b.md).
-- The channel's Dart side is `lib/data/services/device_calendar.dart` (`ChannelDeviceCalendar`). With no native reader in the build, it reads as unavailable.
-- Not on main yet: the native readers (EventKit on iOS and macOS, CalendarContract `Instances` on Android). They are built and tested, and held until the release that ships them (below).
+- The channel's Dart side is `lib/data/services/device_calendar.dart` (`ChannelDeviceCalendar`). On a platform with no native reader (Windows, Linux, web), it reads as unavailable.
+- The native readers: EventKit on iOS and macOS (`DeviceCalendar.swift`, `DeviceCalendarCore.swift`), CalendarContract `Instances` on Android (`calendar/DeviceCalendarChannel.kt`, `calendar/DeviceCalendarCore.kt`). Nothing in the app constructs `ChannelDeviceCalendar` until the screens land, so no permission is ever asked before then.
 - Not built yet: the permission flow and the screens.
 
 ## Events live in memory for the days shown, never in Drift
@@ -50,6 +50,6 @@ So logging to an existing task is de-duplicated only on this device. A save the 
 
 `clientForAttendees` counts the attendees per email domain. It leaves out public providers (`kPublicEmailDomains`, with their regional variants) and the user's own domains. It picks the client whose contacts share the best-represented domain, and returns the domain and the count for the reason line ("Suggested because 3 attendees are from acme.com, one of Acme Corp's contact domains."). When nothing matches, or two clients match as well, nothing is preselected. All of this happens on the device; nothing is sent anywhere.
 
-## The native readers land after the 5.1.48 cut
+## The native readers ship only with the screens
 
-Apple's automated check flags a binary that uses the calendar APIs. Declaring `READ_CALENDAR` changes Play's data-safety listing. So the EventKit and CalendarContract code, the usage strings (`NSCalendarsFullAccessUsageDescription`, plus `NSCalendarsUsageDescription` for iOS 15 and 16), the macOS entitlement `com.apple.security.personal-information.calendars` and the Android permission all go into the release that ships the feature (5.1.49). The rules above are pure Dart and ship hidden before then.
+Apple's automated check flags a binary that uses the calendar APIs. Declaring `READ_CALENDAR` changes Play's data-safety listing. So the EventKit and CalendarContract code, the usage strings (`NSCalendarsFullAccessUsageDescription`, plus `NSCalendarsUsageDescription` for iOS 15 and 16), the macOS entitlement `com.apple.security.personal-information.calendars` and the Android permission ship only in the release that has the screens (5.1.48, with Tasks R3a). They are on main before the screens, so a hotfix cut before the screens land is cut with the readers commit reverted, or from the v5.1.47 tag. The App Store privacy label, Play's data-safety form and the review note are updated for that release.

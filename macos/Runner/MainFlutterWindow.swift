@@ -139,6 +139,10 @@ class MainFlutterWindow: NSWindow {
     // (ios/Runner/MileageDistance.swift, shared with iOS).
     MileageDistance.register(messenger: flutterViewController.engine.binaryMessenger)
 
+    // Meetings to log, from the Mac's calendar
+    // (ios/Runner/DeviceCalendar.swift, shared with iOS).
+    DeviceCalendar.register(messenger: flutterViewController.engine.binaryMessenger)
+
     connectMenuBarTimer(flutterViewController.engine.binaryMessenger)
     connectGlobalHotkeys(flutterViewController.engine.binaryMessenger)
     MainFlutterWindow.connectActivity(flutterViewController.engine.binaryMessenger)

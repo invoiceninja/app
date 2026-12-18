@@ -6,6 +6,7 @@
     <cloud-backup>
         <exclude domain="sharedpref" path="home_widget_settings.xml" />
         <exclude domain="sharedpref" path="pin_shortcuts.xml" />
+        <exclude domain="sharedpref" path="device_calendar.xml" />
         <exclude domain="sharedpref" path="stripe_terminal_shared_prefs.xml" />
         <exclude domain="sharedpref" path="com.visa.vac.tc.sharedPref.xml" />
         <exclude domain="database" path="stripe_offline_db" />
@@ -15,6 +16,7 @@
     <device-transfer>
         <exclude domain="sharedpref" path="home_widget_settings.xml" />
         <exclude domain="sharedpref" path="pin_shortcuts.xml" />
+        <exclude domain="sharedpref" path="device_calendar.xml" />
         <exclude domain="sharedpref" path="stripe_terminal_shared_prefs.xml" />
         <exclude domain="sharedpref" path="com.visa.vac.tc.sharedPref.xml" />
         <exclude domain="database" path="stripe_offline_db" />
