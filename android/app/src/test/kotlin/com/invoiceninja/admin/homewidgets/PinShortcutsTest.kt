@@ -11,6 +11,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -35,6 +36,12 @@ class PinShortcutsTest {
     File(context.noBackupFilesDir, "home_widgets").deleteRecursively()
     context.getSharedPreferences("pin_shortcuts", Context.MODE_PRIVATE).edit().clear().commit()
     manager.removeAllDynamicShortcuts()
+  }
+
+  /** Off again, as it ships, for any test class after this one. */
+  @After
+  fun restore() {
+    PinShortcuts.shipped = false
   }
 
   /** The golden timer snapshot: two pins of the active company, co1. */

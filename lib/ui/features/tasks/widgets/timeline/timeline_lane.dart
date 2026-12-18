@@ -2083,68 +2083,67 @@ class _BlockFace extends StatelessWidget {
     final picked = focus != null && focus.contains((b.task.id, b.entry));
     final dimmed = focus != null && !picked;
     // One tree shape in every state, so a hover in the panel repaints the
-    // lane and never remounts a block's labels.
-    return Opacity(
-      opacity: dimmed ? 0.45 : 1,
-      child: CustomPaint(
-        painter: booked
-            ? _HatchPainter(tokens.ink4.withValues(alpha: 0.35))
-            : null,
-        foregroundPainter: _MarkPainter(
-          outline: picked ? 2 : (stripes.isNotEmpty ? 1 : 0),
-          outlineColor: tokens.warning,
-          cut: cut,
-          cutColor: tokens.warningInk,
-          label: cut == null ? null : preview?.label,
-          labelFill: tokens.warningSoft,
-          textDirection: Directionality.of(context),
+    // lane and never remounts a block's labels; the dim is painted too, never
+    // an Opacity, which would give every block its own layer.
+    return CustomPaint(
+      painter: booked
+          ? _HatchPainter(tokens.ink4.withValues(alpha: 0.35))
+          : null,
+      foregroundPainter: _MarkPainter(
+        dim: dimmed ? tokens.surface.withValues(alpha: 0.55) : null,
+        outline: picked ? 2 : (stripes.isNotEmpty ? 1 : 0),
+        outlineColor: tokens.warning,
+        cut: cut,
+        cutColor: tokens.warningInk,
+        label: cut == null ? null : preview?.label,
+        labelFill: tokens.warningSoft,
+        textDirection: Directionality.of(context),
+      ),
+      child: Container(
+        clipBehavior: Clip.hardEdge,
+        decoration: BoxDecoration(
+          color: booked ? null : fill,
+          borderRadius: BorderRadius.circular(InRadii.r1),
+          border: booked ? Border.all(color: tokens.ink4) : null,
         ),
-        child: Container(
-          clipBehavior: Clip.hardEdge,
-          decoration: BoxDecoration(
-            color: booked ? null : fill,
-            borderRadius: BorderRadius.circular(InRadii.r1),
-            border: booked ? Border.all(color: tokens.ink4) : null,
-          ),
-          child: Stack(
-            fit: StackFit.passthrough,
-            children: [
-              Positioned.fill(
-                child: CustomPaint(
-                  painter: stripes.isEmpty
-                      ? null
-                      : _StripePainter(
-                          stripes,
-                          tokens.warningSoft,
-                          tokens.warning.withValues(alpha: 0.3),
-                        ),
-                ),
-              ),
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (bar != null)
-                    notBillable
-                        ? SizedBox(
-                            width: 3,
-                            child: CustomPaint(painter: _DashPainter(bar)),
-                          )
-                        : SizedBox(width: 3, child: ColoredBox(color: bar)),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsetsDirectional.fromSTEB(
-                        bar == null ? 8 : 6,
-                        minutes < 30 ? 1 : 4,
-                        8,
-                        1,
+        child: Stack(
+          fit: StackFit.passthrough,
+          children: [
+            Positioned.fill(
+              child: CustomPaint(
+                painter: stripes.isEmpty
+                    ? null
+                    : _StripePainter(
+                        stripes,
+                        tokens.warningSoft,
+                        tokens.warning.withValues(alpha: 0.3),
                       ),
-                      child: ClipRect(child: content),
-                    ),
-                  ),
-                ],
               ),
-            ],
-          ),
+            ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (bar != null)
+                  notBillable
+                      ? SizedBox(
+                          width: 3,
+                          child: CustomPaint(painter: _DashPainter(bar)),
+                        )
+                      : SizedBox(width: 3, child: ColoredBox(color: bar)),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(
+                      bar == null ? 8 : 6,
+                      minutes < 30 ? 1 : 4,
+                      8,
+                      1,
+                    ),
+                    child: ClipRect(child: content),
+                  ),
+                ),
+              ],
+            ),
+          ],
         ),
       ),
     );
@@ -2268,6 +2267,7 @@ class _StripePainter extends CustomPainter {
 /// previewed fix's cut as dashes with its label on a warningSoft chip.
 class _MarkPainter extends CustomPainter {
   _MarkPainter({
+    required this.dim,
     required this.outline,
     required this.outlineColor,
     required this.cut,
@@ -2277,6 +2277,8 @@ class _MarkPainter extends CustomPainter {
     required this.textDirection,
   });
 
+  /// Painted over a block another issue's outline leaves out, to dim it.
+  final Color? dim;
   final double outline;
   final Color outlineColor;
   final (double, double)? cut;
@@ -2287,6 +2289,16 @@ class _MarkPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final veil = dim;
+    if (veil != null) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          Offset.zero & size,
+          const Radius.circular(InRadii.r1),
+        ),
+        Paint()..color = veil,
+      );
+    }
     if (outline > 0) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -2357,6 +2369,7 @@ class _MarkPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_MarkPainter old) =>
+      old.dim != dim ||
       old.outline != outline ||
       old.outlineColor != outlineColor ||
       old.cut != cut ||

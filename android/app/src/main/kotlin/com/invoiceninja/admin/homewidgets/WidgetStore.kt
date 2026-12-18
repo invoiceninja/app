@@ -225,13 +225,8 @@ object WidgetStore {
   }
 
   /**
-   * A Start, as the app reads it (`HomeWidgetCommand`): the same file and id
-   * rules as a Stop, no `runningSince` — nothing is running yet. `at` is the
-   * tap; the app starts the task through its own start path when it opens,
-   * which may still ask its booking question.
-   */
-  /**
-   * A queued Start: [kind] is `start` (the app opens on the task and starts it
+   * A queued Start, as the app reads it (`HomeWidgetCommand`): the same file
+   * and id rules as a Stop, no `runningSince`. [kind] is `start` (the app opens on the task and starts it
    * there) or `quickStart` (one the snapshot offered, applied at [at]). [pin]
    * names a pinned timer, whose description and Billable the app reads from
    * its own store (docs/pinned-timers.md).
