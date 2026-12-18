@@ -67,6 +67,10 @@
     "expenses.receipt_parse": {
       "budgetMs": 1.0
     },
+    "expenses.review_inbox_match": {
+      "budgetMs": 78,
+      "since": "2026-12-18"
+    },
     "invoices.badge_counts": {
       "budgetMs": 16
     },

@@ -66,6 +66,7 @@ Six files, by layer. Every id is `<area>.<what>`; the title is what a person rea
 | Compute | `billing.invoice_totals` | `computeTotals` for one 50-line invoice |
 | | `reports.group_and_sort` | `ReportEngine.compute` over 5,000 rows |
 | | `tasks.week_lane_blocks`, `tasks.quick_entry_match`, `tasks.time_audit` | The Week timeline's blocks over 600 tasks of 15 entries; quick entry's 20 words against 2,000 clients, 300 projects and 200 tasks; the time audit over one user's 12,500 entries of 75,000, which overlap often, the stress case (docs/time-audit.md) |
+| | `expenses.review_inbox_match` | The expense review inbox's matcher: every card for 5,000 expenses and 2,000 transactions, all inside one 60-day window, the stress case (§ The review inbox matcher, measured) |
 | | `reports.task_items_build` | Task Items built on the device: "this month" from 600 tasks of 15 time entries (`buildTaskItemsPreview`) |
 | | `rich_text.legacy_html_to_markdown`, `rich_text.notes_plain_text` | 40 KB of legacy notes HTML, both directions |
 | | `startup.snapshot_load` | `jsonDecode` + `fromFullSnapshot` of a 3.4 MB cold-start `/refresh`. Nearly all SDK `jsonDecode`, which the calibration scales away — what it guards is that the full snapshot keeps dropping its 4,200 browsable rows before typing |
@@ -671,4 +672,20 @@ expenses, so the fixture's 5,000 is above it. Measured on an M2 Pro, debug, two 
 The fixture's payloads are smaller than a real expense with documents, and the scan is linear in
 their bytes, so a real store reads a few times slower; still well under the line. If it ever
 crosses its budget, the cheap fix is to scan only the `documents` column, not the payload fallback.
+
+## The review inbox matcher, measured
+
+**The matcher folds each vendor's name once and looks only inside each expense's pair window: 27 ms
+for 5,000 expenses and 2,000 transactions, from 151 ms.** `reviewCards`
+(docs/expense-review-inbox.md § The matcher) first ran `matchVendor` on every transaction's
+description, and each call folded every vendor's name again: 121 of the 151 ms. `VendorMatcher`
+folds them once and indexes them by first word, which a match always shares. Transactions are
+indexed by (day, currency, amount) for exact pairs and by (vendor, day) for near ones, with days
+as whole-day numbers, so an expense reads seven days of each. Measured on an M2 Pro, debug, two
+passes; the fixture puts the whole of both lists inside the window, far more than one window of
+the expense-heaviest staging account:
+
+| Benchmark | Median |
+|---|--:|
+| `expenses.review_inbox_match` | 27 ms |
 

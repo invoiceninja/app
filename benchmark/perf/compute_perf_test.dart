@@ -21,6 +21,7 @@ import 'package:admin/domain/assistant/assistant_transcript.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/domain/expenses/receipt_parser.dart';
+import 'package:admin/domain/expenses/review_inbox.dart';
 import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/report_engine.dart';
 import 'package:admin/domain/reports/task_items_source.dart';
@@ -120,6 +121,22 @@ void main() {
       userId: 'u0',
       now: taskItemsNow,
     ).issues.length,
+  );
+
+  // The expense review inbox's matcher (docs/expense-review-inbox.md § The
+  // matcher): every card for 5,000 expenses and 2,000 transactions in one
+  // 60-day window. The controller reruns it on each change it watches.
+  final inbox = reviewInboxInputs();
+  benchmark(
+    'expenses.review_inbox_match',
+    title:
+        'Review inbox — cards for 5,000 expenses and 2,000 transactions, '
+        'pairs found',
+    setUp: () => expect(
+      reviewCards(inbox).where((c) => c.kind == ReviewCardKind.pair),
+      isNotEmpty,
+    ),
+    run: () => reviewCards(inbox).length,
   );
 
   final preview = reportPreview();

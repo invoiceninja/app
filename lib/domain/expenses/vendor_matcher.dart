@@ -23,29 +23,48 @@ List<String> _tokens(String s) => foldSearchText(s)
 String? matchVendor(
   String receiptName,
   Iterable<({String id, String name})> vendors,
-) {
-  final line = _tokens(receiptName);
-  if (line.isEmpty) return null;
-  final exact = <String>{};
-  // id → number of the line's leading words the vendor's name covers.
-  final prefix = <String, int>{};
-  for (final v in vendors) {
-    final name = _tokens(v.name);
-    if (name.isEmpty || name.join().length < 3) continue;
-    if (name.length == line.length && _startsWith(line, name)) {
-      exact.add(v.id);
-    } else if (name.length < line.length && _startsWith(line, name)) {
-      prefix[v.id] = name.length;
+) => VendorMatcher(vendors).match(receiptName);
+
+/// [matchVendor] for many lines against one vendor list: each name is folded
+/// once, and indexed by its first word, which a match always shares — the
+/// review inbox reads every transaction's description this way.
+class VendorMatcher {
+  VendorMatcher(Iterable<({String id, String name})> vendors) {
+    for (final v in vendors) {
+      final name = _tokens(v.name);
+      if (name.isEmpty || name.join().length < 3) continue;
+      (_byFirstWord[name.first] ??= []).add((id: v.id, words: name));
     }
   }
-  if (exact.length == 1) return exact.single;
-  if (exact.length > 1) return null;
-  if (prefix.isEmpty) return null;
-  // The most specific name wins — `Shell Station` over `Shell` — but only
-  // when nothing else is as specific.
-  final best = prefix.values.reduce((a, b) => a > b ? a : b);
-  final winners = prefix.entries.where((e) => e.value == best).toList();
-  return winners.length == 1 ? winners.single.key : null;
+
+  final Map<String, List<({String id, List<String> words})>> _byFirstWord = {};
+
+  /// The id of the one vendor [receiptName] names, or null.
+  String? match(String receiptName) {
+    final line = _tokens(receiptName);
+    if (line.isEmpty) return null;
+    final exact = <String>{};
+    // id → number of the line's leading words the vendor's name covers.
+    final prefix = <String, int>{};
+    for (final v
+        in _byFirstWord[line.first] ??
+            const <({String id, List<String> words})>[]) {
+      final name = v.words;
+      if (name.length == line.length && _startsWith(line, name)) {
+        exact.add(v.id);
+      } else if (name.length < line.length && _startsWith(line, name)) {
+        prefix[v.id] = name.length;
+      }
+    }
+    if (exact.length == 1) return exact.single;
+    if (exact.length > 1) return null;
+    if (prefix.isEmpty) return null;
+    // The most specific name wins — `Shell Station` over `Shell` — but only
+    // when nothing else is as specific.
+    final best = prefix.values.reduce((a, b) => a > b ? a : b);
+    final winners = prefix.entries.where((e) => e.value == best).toList();
+    return winners.length == 1 ? winners.single.key : null;
+  }
 }
 
 bool _startsWith(List<String> line, List<String> name) {

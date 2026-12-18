@@ -9,13 +9,19 @@
 
 import 'package:decimal/decimal.dart';
 
+import 'package:admin/data/models/api/bank_transaction_api_model.dart';
+import 'package:admin/data/models/api/document_api_model.dart';
+import 'package:admin/data/models/api/expense_api_model.dart';
+import 'package:admin/data/models/domain/bank_transaction.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/domain/billing/line_item_type.dart';
 import 'package:admin/data/models/domain/report_preview.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
+import 'package:admin/domain/expenses/review_inbox.dart';
 import 'package:admin/domain/reports/report_column_types.dart';
 
 /// A tiny deterministic generator, so both compilers get the same inputs.
@@ -192,6 +198,87 @@ List<Task> timeAuditTasks() {
         );
       }(),
   ];
+}
+
+/// The review inbox's stress case (docs/expense-review-inbox.md § The
+/// matcher): 5,000 expenses and 2,000 transactions all inside the 60-day
+/// window before [reviewInboxToday], far more than one window of the
+/// expense-heaviest staging account holds. A third of the withdrawals have an
+/// expense of the same amount within the pair window, a tenth a tipped one;
+/// 60 vendors, most named in the descriptions behind a card processor's
+/// prefix.
+ReviewInputs reviewInboxInputs() {
+  final r = Lcg(61);
+  const today = reviewInboxToday;
+  final vendors = [
+    for (var v = 0; v < 60; v++) (id: 'vn_$v', name: 'Merchant ${_word(v)}'),
+  ];
+  String iso(Date d) => d.toIso();
+  final expenses = <Expense>[];
+  final lines = <BankTransaction>[];
+  for (var n = 0; n < 5000; n++) {
+    final day = today.addDays(-r.next(60));
+    final v = r.next(60);
+    final cents = 100 + r.next(50000);
+    expenses.add(
+      Expense.fromApi(
+        ExpenseApi(
+          id: 'exp_$n',
+          number: '${5000 + n}',
+          date: iso(day),
+          amount: '${cents / 100}',
+          vendorId: n % 7 == 0 ? '' : 'vn_$v',
+          categoryId: 'cat_${n % 12}',
+          documents: n % 3 == 0
+              ? null
+              : [DocumentApi(id: 'd$n', name: 'r$n.jpg', size: 4000 + n)],
+          createdAt: 1700000000 + n * 60,
+          updatedAt: 1710000000 + n * 60,
+        ),
+      ),
+    );
+    if (n < 2000) {
+      final kind = n % 10;
+      final amount = kind < 3
+          ? '${cents / 100}'
+          : kind == 3
+          ? '${(cents * 118 / 100).round() / 100}'
+          : '${(100 + r.next(50000)) / 100}';
+      lines.add(
+        BankTransaction.fromApi(
+          BankTransactionApi(
+            id: 'btx_$n',
+            date: iso(day.addDays(r.next(4))),
+            amount: amount,
+            baseType: n % 13 == 0 ? 'CREDIT' : 'DEBIT',
+            statusId: n % 9 == 0 ? '3' : '1',
+            expenseId: n % 9 == 0 ? 'exp_${n + 2500}' : '',
+            description: n % 4 == 0
+                ? 'CARD ${r.next(99999)}'
+                : 'SQ *MERCHANT ${_word(v).toUpperCase()} #${r.next(99)}',
+            bankIntegrationId: 'bi_${n % 3}',
+            updatedAt: 1710000000 + n * 60,
+          ),
+        ),
+      );
+    }
+  }
+  return ReviewInputs(
+    transactions: lines,
+    expenses: expenses,
+    today: today,
+    companyCurrencyId: '1',
+    vendors: vendors,
+    hasCategories: true,
+  );
+}
+
+/// The day [reviewInboxInputs] is read on.
+const Date reviewInboxToday = Date(2026, 10, 15);
+
+String _word(int v) {
+  const syllables = ['ka', 'lo', 'mi', 'ne', 'ru', 'sa', 'to', 'vi'];
+  return '${syllables[v % 8]}${syllables[(v ~/ 8) % 8]}';
 }
 
 /// The moment [taskItemsTasks] is read at: mid-October 2026, midday.
