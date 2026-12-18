@@ -678,6 +678,28 @@ void main() {
       expect(p['worked'], 0);
     });
 
+    test('a running pin carries no worked time, which would change the '
+        'block at every rebuild', () {
+      final running = _task('t1', log: [...worked, _entry(_since)]);
+      final s = forSiri(
+        running: [running],
+        pins: [
+          (
+            pin: PinnedTimer(
+              id: 'p1',
+              companyId: 'co1',
+              taskId: 't1',
+              description: '',
+            ),
+            task: running,
+          ),
+        ],
+      );
+      final p = (s.toJson()['pins']! as List).single as Map;
+      expect(p.containsKey('worked'), isFalse);
+      expect(p['quickStart'], isFalse);
+    });
+
     test('under App Lock it is filled, naming nothing and with no pins', () {
       final s = forSiri(
         appLock: true,

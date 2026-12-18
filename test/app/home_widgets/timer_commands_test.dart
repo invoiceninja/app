@@ -365,6 +365,50 @@ void main() {
     });
   });
 
+  group('from Siri or the Task Timer Control', () {
+    for (final source in [
+      kWidgetCommandSourceSiri,
+      kWidgetCommandSourceControl,
+    ]) {
+      test('$source: a quick start applied 13 hours after its tap (the app '
+          'never ran) starts at its tap, as the iPhone showed it', () async {
+        final rig = _Rig();
+        final tap = _now.subtract(const Duration(hours: 13));
+        rig.bridge.files['f'] = _json(
+          WidgetCommand(
+            id: 'q',
+            kind: WidgetCommandKind.quickStart,
+            userId: 'u1',
+            companyId: 'co1',
+            taskId: 't1',
+            at: tap,
+            source: source,
+          ),
+        );
+        await rig.commands.run();
+        expect(rig.starts.single.startAt, tap);
+      });
+    }
+
+    test('it is still dropped past the stops\' week', () async {
+      final rig = _Rig();
+      rig.bridge.files['f'] = _json(
+        WidgetCommand(
+          id: 'q',
+          kind: WidgetCommandKind.quickStart,
+          userId: 'u1',
+          companyId: 'co1',
+          taskId: 't1',
+          at: _now.subtract(kWidgetCommandMaxAge + const Duration(minutes: 1)),
+          source: kWidgetCommandSourceSiri,
+        ),
+      );
+      await rig.commands.run();
+      expect(rig.starts, isEmpty);
+      expect(rig.outcomes.single.$2, WidgetCommandOutcome.expired);
+    });
+  });
+
   group('Undo Stop', () {
     test('reopens the session it names', () async {
       final rig = _Rig();

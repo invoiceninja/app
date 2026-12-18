@@ -190,14 +190,16 @@ enum WidgetFiles {
     return out
   }
 
-  /// Every plain quick start still queued (no booking answer): Siri's, the
-  /// Task Timer Control's, a pinned timer's. The Live Activity and the
-  /// Control show it running before the app has applied it
-  /// (`TimerIntentsCore.withPendingStarts`).
+  /// Every quick start Siri or the Task Timer Control queued (`source`
+  /// `siri` / `control`, `TimerIntentsCore.Source`) that the app hasn't
+  /// applied yet. The Live Activity and the Control show it running from its
+  /// tap (`TimerIntentsCore.withPendingStarts`); the app keeps exactly these
+  /// as long as a stop. A watch's start is the watch's to show.
   static func pendingStarts(in dir: URL? = commandsURL) -> [PendingStart] {
     queuedJSON(in: dir).compactMap { json in
       guard
         json["kind"] as? String == "quickStart", json["answer"] == nil,
+        ["siri", "control"].contains(json["source"] as? String ?? ""),
         let company = json["companyId"] as? String, !company.isEmpty,
         let task = json["taskId"] as? String, !task.isEmpty,
         let at = WidgetJSON.date(json["at"])

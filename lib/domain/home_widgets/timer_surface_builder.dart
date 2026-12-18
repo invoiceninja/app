@@ -225,8 +225,12 @@ List<TimerSurfacePin> _pinsOf(
         booking: siri && !t.isRunning
             ? wristAnswers(t, now: now, canEdit: canEdit)?.booking
             : null,
-        worked: siri ? t.workedTime(now).inSeconds : null,
-        estimate: siri && t.estimatedSeconds > 0 ? t.estimatedSeconds : null,
+        // Not for a running one: its time grows, and the block would be
+        // rewritten at every rebuild for nothing a start could use.
+        worked: siri && !t.isRunning ? t.workedTime(now).inSeconds : null,
+        estimate: siri && !t.isRunning && t.estimatedSeconds > 0
+            ? t.estimatedSeconds
+            : null,
       ),
     );
     if (pins.length == kTimerSurfacePins) break;

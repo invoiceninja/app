@@ -67,6 +67,15 @@ enum WidgetCommandKind {
 /// D11, one owner per notification).
 const String kWidgetCommandSourceWatch = 'watch';
 
+/// A quick start or Stop all from Siri or the Shortcuts app (`siri`) or the
+/// Task Timer Control (`control`) on the iPhone. Nothing applies one until
+/// the app next runs, so its start is kept as long as a stop
+/// ([kWidgetCommandMaxAge]) and applied at its tap, never dropped after
+/// [kQuickStartMaxValidity]: the native side showed it running from the tap
+/// (docs/timer-everywhere.md § Siri and the Task Timer Control).
+const String kWidgetCommandSourceSiri = 'siri';
+const String kWidgetCommandSourceControl = 'control';
+
 /// Commands older than this are dropped rather than applied: a stop from a
 /// month ago would rewrite a month of someone's time log.
 const Duration kWidgetCommandMaxAge = Duration(days: 7);
@@ -185,6 +194,11 @@ class WidgetCommand {
   final String pin;
 
   bool get fromWatch => source == kWidgetCommandSourceWatch;
+
+  /// From Siri, the Shortcuts app or the Task Timer Control.
+  bool get fromIntent =>
+      source == kWidgetCommandSourceSiri ||
+      source == kWidgetCommandSourceControl;
 
   /// When a start this command makes begins: a switch's [switchAt], else the
   /// tap.

@@ -71,7 +71,8 @@ final class TimerIntentsTests: XCTestCase {
     // Only the pins (Siri's fill off): nothing to act on.
     let off = block(recent: [recent("t2")], siri: false)
     XCTAssertEqual(TimerIntentsCore.mode(context(off), now: now), .choose)
-    XCTAssertNil(TimerIntentsCore.stop(context(block(timers: [timer("t1")], siri: false))))
+    XCTAssertEqual(
+      TimerIntentsCore.stop(context(block(timers: [timer("t1")], siri: false))), .nothing)
     XCTAssertEqual(TimerIntentsCore.resume(context(nil), now: now), .unavailable)
   }
 
@@ -90,6 +91,19 @@ final class TimerIntentsTests: XCTestCase {
       TimerIntentsCore.resume(context(block(recent: [recent("t2", quick: false)])), now: now),
       .cannot(companyId: "co1", taskId: "t2", pin: "", title: "Task t2"))
     XCTAssertEqual(TimerIntentsCore.resume(context(block()), now: now), .choose)
+  }
+
+  func testStartMyTimerNeverStartsASecondTimer() {
+    // Siri asked twice, or a Control drawn before the timer started.
+    XCTAssertEqual(
+      TimerIntentsCore.resume(context(block(timers: [timer("t1")], recent: [recent("t2")])), now: now),
+      .running(title: "Task t1"))
+    var two = block(timers: [timer("t1"), timer("t9", company: "co2")], recent: [recent("t2")])
+    XCTAssertEqual(TimerIntentsCore.resume(context(two), now: now), .running(title: ""))
+    // One listed, more running than the block lists: no one name.
+    two = block(timers: [timer("t1")], recent: [recent("t2")])
+    two.runningCount = 4
+    XCTAssertEqual(TimerIntentsCore.resume(context(two), now: now), .running(title: ""))
   }
 
   func testAPinStartsWithItsIdAndOneNotOfferedIsUnavailable() {
@@ -119,39 +133,56 @@ final class TimerIntentsTests: XCTestCase {
         timer("t1", since: since), timer("t9", company: "co2", since: since),
         timer("t3", inForm: true), timer("t4", canStop: false),
       ]))
-    let stop = try! XCTUnwrap(TimerIntentsCore.stop(c))
     XCTAssertEqual(
-      stop.timers,
-      [
-        .init(companyId: "co1", taskId: "t1", runningSince: WidgetJSON.ms(since)),
-        .init(companyId: "co2", taskId: "t9", runningSince: WidgetJSON.ms(since)),
-      ])
-    XCTAssertEqual(stop.title, "", "two timers: no name")
-    XCTAssertEqual(TimerIntentsCore.stop(context(block(timers: [timer("t1")])))?.title, "Task t1")
-    XCTAssertNil(TimerIntentsCore.stop(context(block(timers: [timer("t3", inForm: true)]))))
-    XCTAssertNil(TimerIntentsCore.stop(context(block())))
+      TimerIntentsCore.stop(c),
+      .stop(
+        timers: [
+          .init(companyId: "co1", taskId: "t1", runningSince: WidgetJSON.ms(since)),
+          .init(companyId: "co2", taskId: "t9", runningSince: WidgetJSON.ms(since)),
+        ], title: "", left: 2))
+    XCTAssertEqual(
+      TimerIntentsCore.stop(context(block(timers: [timer("t1", since: since)]))),
+      .stop(
+        timers: [.init(companyId: "co1", taskId: "t1", runningSince: WidgetJSON.ms(since))],
+        title: "Task t1", left: 0))
+    XCTAssertEqual(TimerIntentsCore.stop(context(block(timers: [timer("t3", inForm: true)]))), .inApp)
+    XCTAssertEqual(TimerIntentsCore.stop(context(block(timers: [timer("t4", canStop: false)]))), .inApp)
+    XCTAssertEqual(TimerIntentsCore.stop(context(block())), .nothing)
+  }
+
+  func testMoreRunningThanTheBlockListsAreCountedAsLeft() {
+    var b = block(timers: [timer("t1"), timer("t2"), timer("t3")])
+    b.runningCount = 5
+    guard case .stop(let timers, _, let left) = TimerIntentsCore.stop(context(b)) else {
+      return XCTFail("stops the three listed")
+    }
+    XCTAssertEqual(timers.count, 3)
+    XCTAssertEqual(left, 2)
   }
 
   // MARK: The commands
 
   func testTheCommandsAreTheContractsShape() {
     let q = TimerIntentsCore.quickStartCommand(
-      userId: "u1", companyId: "co1", taskId: "t2", pin: "p1", at: now, id: "a")
+      userId: "u1", companyId: "co1", taskId: "t2", pin: "p1", at: now, source: .siri, id: "a")
     XCTAssertEqual(q["kind"] as? String, "quickStart")
+    XCTAssertEqual(q["source"] as? String, "siri", "kept by the app as long as a stop")
     XCTAssertEqual(q["pin"] as? String, "p1")
     XCTAssertEqual(q["at"] as? Int, 1_792_000_000_000)
     XCTAssertEqual(q["v"] as? Int, 1)
     XCTAssertNil(
       TimerIntentsCore.quickStartCommand(
-        userId: "u1", companyId: "co1", taskId: "t2", pin: "", at: now)["pin"],
+        userId: "u1", companyId: "co1", taskId: "t2", pin: "", at: now, source: .control)["pin"],
       "no pin, no field")
-    XCTAssertEqual(
-      TimerIntentsCore.startCommand(
-        userId: "u1", companyId: "co1", taskId: "t2", pin: "", at: now)["kind"] as? String,
-      "start")
+    let start = TimerIntentsCore.startCommand(
+      userId: "u1", companyId: "co1", taskId: "t2", pin: "", at: now)
+    XCTAssertEqual(start["kind"] as? String, "start")
+    XCTAssertNil(start["source"], "the widgets' start, applied within ten minutes")
     let all = TimerIntentsCore.stopAllCommand(
-      userId: "u1", timers: [.init(companyId: "co2", taskId: "t9", runningSince: 42)], at: now)
+      userId: "u1", timers: [.init(companyId: "co2", taskId: "t9", runningSince: 42)], at: now,
+      source: .control)
     XCTAssertEqual(all["kind"] as? String, "stopAll")
+    XCTAssertEqual(all["source"] as? String, "control")
     let timers = all["timers"] as? [[String: Any]]
     XCTAssertEqual(timers?.first?["runningSince"] as? Int64, 42)
     XCTAssertEqual(timers?.first?["companyId"] as? String, "co2")
@@ -218,6 +249,32 @@ final class TimerIntentsTests: XCTestCase {
     XCTAssertEqual(TimerIntentsCore.mode(context(shown), now: now), .resume)
   }
 
+  func testAStartStoppedBeforeTheAppRanIsNotShownRunning() {
+    let tap = now.addingTimeInterval(-600)
+    let b = block(recent: [recent("t2"), recent("t3")])
+    let shown = TimerIntentsCore.withPendingStarts(
+      b, starts: [.init(companyId: "co1", taskId: "t2", pin: "", at: tap)],
+      stopping: [WidgetFiles.stopKey("t2", tap)], now: now)
+    XCTAssertTrue(shown.timers.isEmpty)
+    XCTAssertEqual(shown.runningCount, 0)
+    XCTAssertEqual(TimerIntentsCore.mode(context(shown), now: now), .resume)
+  }
+
+  func testAQueuedStartShowsNoLongerThanTheAppKeepsIt() {
+    let b = block(recent: [recent("t2")])
+    func shown(_ age: TimeInterval) -> [String] {
+      TimerIntentsCore.withPendingStarts(
+        b, starts: [.init(companyId: "co1", taskId: "t2", pin: "", at: now.addingTimeInterval(-age))],
+        stopping: [], now: now
+      ).timers.map(\.taskId)
+    }
+    // kWidgetCommandMaxAge for a source of siri / control (home_widget_commands.dart).
+    XCTAssertEqual(TimerIntentsCore.maxPendingAge, 7 * 24 * 3600)
+    XCTAssertEqual(shown(13 * 3600), ["t2"], "past the 12 hours of a plain quick start")
+    XCTAssertEqual(shown(7 * 24 * 3600 - 60), ["t2"])
+    XCTAssertEqual(shown(7 * 24 * 3600 + 60), [])
+  }
+
   // MARK: What Siri says
 
   let en = Locale(identifier: "en_US")
@@ -237,6 +294,19 @@ final class TimerIntentsTests: XCTestCase {
     let pin = TimerIntentsCore.Start.quick(
       companyId: "co1", taskId: "t5", pin: "p1", title: "Morning standup", resumed: false)
     XCTAssertEqual(TimerIntentsCore.reply(to: pin, context(block())), "Started Morning standup")
+  }
+
+  func testAlreadyRunningIsSaidSoNeverStarted() {
+    XCTAssertEqual(
+      TimerIntentsCore.reply(to: .running(title: "Homepage redesign"), context(block())),
+      "Homepage redesign is already running")
+    XCTAssertEqual(
+      TimerIntentsCore.reply(
+        to: .running(title: "Homepage redesign"), context(block(lockScreenNames: false))),
+      "Your timer is already running")
+    XCTAssertEqual(
+      TimerIntentsCore.reply(to: .running(title: ""), context(block())),
+      "Your timer is already running")
   }
 
   func testSiriSaysWhyItContinuesInTheApp() {
@@ -277,21 +347,26 @@ final class TimerIntentsTests: XCTestCase {
   func testStopReplies() {
     let at = Date(timeIntervalSince1970: 1_791_971_160)  // 9:46 AM UTC
     let time = TimerIntentsCore.time(at, locale: en, timeZone: utc)
-    let one = (timers: [TimerIntentsCore.TimerRef(companyId: "c", taskId: "t", runningSince: 1)],
-      title: "Homepage redesign")
-    XCTAssertEqual(
-      TimerIntentsCore.stopReply(one, context(block()), at: at, locale: en, timeZone: utc),
-      "Stopped Homepage redesign at \(time)")
-    XCTAssertEqual(
+    let ref = TimerIntentsCore.TimerRef(companyId: "c", taskId: "t", runningSince: 1)
+    let one = TimerIntentsCore.Stop.stop(timers: [ref], title: "Homepage redesign", left: 0)
+    func reply(_ stop: TimerIntentsCore.Stop, _ b: TimerSurface? = nil, queued: Bool = true)
+      -> String
+    {
       TimerIntentsCore.stopReply(
-        one, context(block(lockScreenNames: false)), at: at, locale: en, timeZone: utc),
-      "Stopped your timer at \(time)")
-    let two = (timers: one.timers + one.timers, title: "")
+        stop, context(b ?? block()), at: at, queued: queued, locale: en, timeZone: utc)
+    }
+    XCTAssertEqual(reply(one), "Stopped Homepage redesign at \(time)")
+    XCTAssertEqual(reply(one, block(lockScreenNames: false)), "Stopped your timer at \(time)")
     XCTAssertEqual(
-      TimerIntentsCore.stopReply(two, context(block()), at: at, locale: en, timeZone: utc),
-      "Stopped 2 timers at \(time)")
+      reply(.stop(timers: [ref, ref], title: "", left: 0)), "Stopped 2 timers at \(time)")
     XCTAssertEqual(
-      TimerIntentsCore.stopReply(nil, context(block()), at: at), "No timer is running")
+      reply(.stop(timers: [ref, ref, ref], title: "", left: 2)),
+      "Stopped 3 timers at \(time). 2 more still running. Open Invoice Ninja to stop them.")
+    XCTAssertEqual(reply(.nothing), "No timer is running")
+    XCTAssertEqual(reply(.inApp), "Your timer is open in Invoice Ninja. Stop it there.")
+    XCTAssertEqual(
+      reply(one, queued: false), "That didn't work. Open Invoice Ninja to try again.",
+      "a command that wasn't written stopped nothing")
   }
 
   // MARK: The files
@@ -302,8 +377,15 @@ final class TimerIntentsTests: XCTestCase {
     defer { try? FileManager.default.removeItem(at: dir.deletingLastPathComponent()) }
     try WidgetFiles.queueCommand(
       TimerIntentsCore.quickStartCommand(
-        userId: "u1", companyId: "co1", taskId: "t2", pin: "p1", at: now), in: dir)
-    // A watch's booked answer is not a plain start.
+        userId: "u1", companyId: "co1", taskId: "t2", pin: "p1", at: now, source: .control),
+      in: dir)
+    // The watch's starts are the watch's to show: neither its plain start
+    // nor its booked answer.
+    try WidgetFiles.queueCommand(
+      [
+        "id": "w2", "kind": "quickStart", "companyId": "co1", "taskId": "t4", "source": "watch",
+        "at": 6,
+      ], in: dir)
     try WidgetFiles.queueCommand(
       [
         "id": "w", "kind": "quickStart", "companyId": "co1", "taskId": "t3", "answer": "now",
@@ -315,7 +397,7 @@ final class TimerIntentsTests: XCTestCase {
         timers: [
           .init(companyId: "co1", taskId: "t1", runningSince: 1_000),
           .init(companyId: "co2", taskId: "t9", runningSince: 2_000),
-        ], at: now), in: dir)
+        ], at: now, source: .siri), in: dir)
     XCTAssertEqual(
       WidgetFiles.pendingStarts(in: dir),
       [.init(companyId: "co1", taskId: "t2", pin: "p1", at: now)])

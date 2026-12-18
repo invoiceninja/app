@@ -98,7 +98,12 @@
     "siri_cannot_start": "T:siri_cannot_start",
     "siri_cannot_start_hidden": "T:siri_cannot_start_hidden",
     "siri_choose_task": "T:siri_choose_task",
-    "siri_pin_unavailable": "T:siri_pin_unavailable"
+    "siri_pin_unavailable": "T:siri_pin_unavailable",
+    "siri_already_running": "T:siri_already_running",
+    "siri_already_running_hidden": "T:siri_already_running_hidden",
+    "siri_stop_in_app": "T:siri_stop_in_app",
+    "siri_still_running": "T:siri_still_running",
+    "siri_failed": "T:siri_failed"
   },
   "companies": [],
   "timer": {

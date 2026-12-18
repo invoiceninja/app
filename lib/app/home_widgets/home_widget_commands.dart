@@ -630,6 +630,10 @@ class HomeWidgetCommands {
       // Its clock has run since the tap, but no longer than the snapshot it
       // came from promised: one that waited days for its company would start
       // a running entry days back. The wrist's promise is longer (D15).
+      // Siri's and the Control's wait for the app as long as a stop: the
+      // iPhone showed them running from the tap.
+      WidgetCommandKind.quickStart when command.fromIntent =>
+        kWidgetCommandMaxAge,
       WidgetCommandKind.quickStart || WidgetCommandKind.switchTo =>
         command.fromWatch
             ? kWristQuickStartMaxValidity

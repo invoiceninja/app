@@ -367,12 +367,20 @@
     /// Stop all (Siri's Stop My Timer, the Task Timer Control): one queued
     /// `stopAll` for [timers] (D8), then each shown stopped at the tap — a
     /// cut, as a stop of several timers is — and after the hold the summary
-    /// or the timers left.
-    func stopAll(userId: String, timers: [TimerIntentsCore.TimerRef]) async {
-      guard !timers.isEmpty else { return }
+    /// or the timers left. False when the command could not be written, and
+    /// then nothing is shown stopped.
+    @discardableResult
+    func stopAll(
+      userId: String, timers: [TimerIntentsCore.TimerRef], source: TimerIntentsCore.Source
+    ) async -> Bool {
+      guard !timers.isEmpty else { return false }
       let at = Date()
-      try? WidgetFiles.queueCommand(
-        TimerIntentsCore.stopAllCommand(userId: userId, timers: timers, at: at))
+      do {
+        try WidgetFiles.queueCommand(
+          TimerIntentsCore.stopAllCommand(userId: userId, timers: timers, at: at, source: source))
+      } catch {
+        return false
+      }
       Self.tellTheApp()
       let offline = await Self.isOffline()
       for a in A.activities where a.attributes.userId == userId && a.activityState != .ended {
@@ -405,6 +413,7 @@
           await TimerActivityController.shared.afterStopAll(id)
         }
       }
+      return true
     }
 
     private func afterStopAll(_ id: String) async {
