@@ -36,6 +36,7 @@ import 'package:admin/ui/core/detail/detail_refresh_scope.dart';
 import 'package:admin/ui/core/detail/detail_scroll_scope.dart';
 import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
+import 'package:admin/ui/core/list/cell_slot.dart';
 import 'package:admin/ui/core/list/bulk_undo.dart';
 import 'package:admin/ui/core/list/entity_bulk_message.dart';
 import 'package:admin/ui/core/list/embedded_list_scope.dart';
@@ -2319,25 +2320,31 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
             // and a standalone wide table's Comfortable floor is 5.1.30's.
             : EntityListRowFloor(
                 wideTable: wide && !widget.embedded,
-                child: widget.tileBuilder(
-                  context,
-                  _vm,
-                  item,
-                  index,
-                  EntityListTileOptions(
-                    wide: wide,
-                    isLast: isLast,
-                    selecting: selecting,
-                    formatter: widget.wantsFormatter ? formatter : null,
-                    // Archived entities stay editable (matches legacy
-                    // Invoice Ninja: `isEditable => !isDeleted`); only
-                    // soft-deleted rows grey out the edit pencil.
-                    editable: !_vm.isDeleted(item),
-                    // Highlight variant: null while navigating to a
-                    // full-width editor so the row doesn't flash selected
-                    // before the editor covers the list.
-                    selectedId: selId,
-                    bottomDividerHidden: bottomDividerHidden || nextStartsGroup,
+                // While selecting, a click anywhere on the row — its
+                // Number link included — toggles it (`CellSlot`).
+                child: ListRowSelectingScope(
+                  selecting: selecting,
+                  child: widget.tileBuilder(
+                    context,
+                    _vm,
+                    item,
+                    index,
+                    EntityListTileOptions(
+                      wide: wide,
+                      isLast: isLast,
+                      selecting: selecting,
+                      formatter: widget.wantsFormatter ? formatter : null,
+                      // Archived entities stay editable (matches legacy
+                      // Invoice Ninja: `isEditable => !isDeleted`); only
+                      // soft-deleted rows grey out the edit pencil.
+                      editable: !_vm.isDeleted(item),
+                      // Highlight variant: null while navigating to a
+                      // full-width editor so the row doesn't flash selected
+                      // before the editor covers the list.
+                      selectedId: selId,
+                      bottomDividerHidden:
+                          bottomDividerHidden || nextStartsGroup,
+                    ),
                   ),
                 ),
               );
