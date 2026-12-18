@@ -143,6 +143,17 @@ void main() {
     },
   );
 
+  // The server sets `on_receipt` on a recurring invoice it makes from a
+  // payment (`UpdateInvoicePayment`); it read as the raw value.
+  _screenTest(
+    'a series due on receipt says so, not the stored value',
+    _recurring(dueDateDays: 'on_receipt'),
+    (tester, screen) async {
+      expect(find.text('Due on Receipt'), findsOneWidget);
+      expect(find.text('on_receipt'), findsNothing);
+    },
+  );
+
   _screenTest('a deleted series is read-only', _recurring(deleted: true), (
     tester,
     screen,

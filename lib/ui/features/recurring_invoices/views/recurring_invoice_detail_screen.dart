@@ -46,6 +46,7 @@ import 'package:admin/ui/features/billing_shared/sends/billing_doc_sends_tab.dar
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/ui/features/recurring_invoices/view_models/recurring_invoice_detail_view_model.dart';
 import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_actions.dart';
+import 'package:admin/ui/features/recurring_invoices/widgets/due_date_days_label.dart';
 import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_status_pill.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/private_notes_callout.dart';
@@ -454,12 +455,7 @@ class _RecurringInvoiceDetailScreenState
 String? _dueDateLabel(BuildContext context, String dueDateDays) =>
     switch (dueDateDays) {
       '' || 'terms' => null,
-      '1' => context.tr('first_day_of_the_month'),
-      '31' => context.tr('last_day_of_the_month'),
-      _ =>
-        int.tryParse(dueDateDays) != null
-            ? context.tr('day_count', {'count': dueDateDays})
-            : dueDateDays,
+      _ => recurringDueDateDaysLabel(context, dueDateDays),
     };
 
 /// The auto-bill mode, when there is one. `always` reads "Enabled", as it does

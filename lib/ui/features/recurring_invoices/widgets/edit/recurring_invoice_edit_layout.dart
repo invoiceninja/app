@@ -18,6 +18,7 @@ import 'package:admin/ui/features/billing_shared/edit/e_invoice_fields_tab.dart'
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_draft_preview.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/recurring_invoices/view_models/recurring_invoice_edit_view_model.dart';
+import 'package:admin/ui/features/recurring_invoices/widgets/due_date_days_label.dart';
 
 /// The recurring-invoice edit body: [BillingDocEditLayout] as a recurring
 /// invoice. What makes it one is [BillingDocType.recurringInvoice] — no
@@ -250,20 +251,14 @@ List<DropdownMenuItem<String>> _autoBillItems(BuildContext context) => [
 ];
 
 /// `due_date_days` options: `terms` + day-of-month `1..31` (matches React /
-/// admin-portal). An unrecognized stored value (e.g. a legacy `on_receipt`) is
+/// admin-portal). An unrecognized stored value (e.g. the server's
+/// `on_receipt`, labelled Due on Receipt by [recurringDueDateDaysLabel]) is
 /// preserved at the head so the picker never silently drops it.
 List<String> _dueDateDaysOptions(String current) {
   final base = <String>['terms', for (var i = 1; i <= 31; i++) '$i'];
   if (current.isNotEmpty && !base.contains(current)) return [current, ...base];
   return base;
 }
-
-String _dueDateDaysLabel(BuildContext context, String v) => switch (v) {
-  'terms' => context.tr('use_payment_terms'),
-  '1' => context.tr('first_day_of_the_month'),
-  '31' => context.tr('last_day_of_the_month'),
-  _ => int.tryParse(v) != null ? context.tr('day_count', {'count': v}) : v,
-};
 
 /// `remaining_cycles` options: endless (`-1`) + `0..36`. An out-of-range stored
 /// value is preserved (same anti-drop guard as due-date days).
@@ -288,7 +283,7 @@ class _DueDateDaysField extends StatelessWidget {
       label: context.tr('due_date_days'),
       items: _dueDateDaysOptions(current),
       initialValue: current.isEmpty ? null : current,
-      displayString: (v) => _dueDateDaysLabel(context, v),
+      displayString: (v) => recurringDueDateDaysLabel(context, v),
       idOf: (v) => v,
       onChanged: (v) => vm.setDueDateDays(v ?? 'terms'),
     );
