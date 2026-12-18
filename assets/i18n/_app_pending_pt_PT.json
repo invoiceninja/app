@@ -3862,5 +3862,9 @@
   "siri_already_running_hidden": "O seu temporizador já está em curso",
   "siri_stop_in_app": "O seu temporizador está aberto no Invoice Ninja. Pare-o lá.",
   "siri_still_running": "Mais :count ainda em curso. Abra o Invoice Ninja para os parar.",
-  "siri_failed": "Não funcionou. Abra o Invoice Ninja e tente novamente."
+  "siri_failed": "Não funcionou. Abra o Invoice Ninja e tente novamente.",
+  "siri_open_to_start": "Abra o Invoice Ninja para iniciar :task.",
+  "siri_open_to_start_hidden": "Abra o Invoice Ninja para iniciar o seu temporizador.",
+  "siri_unavailable": "Abra o Invoice Ninja e tente novamente.",
+  "siri_stop_not_allowed": "Esse temporizador não pode ser parado pela Siri. Abra o Invoice Ninja para ver porquê."
 }

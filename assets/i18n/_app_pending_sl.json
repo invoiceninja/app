@@ -3945,5 +3945,9 @@
   "siri_already_running_hidden": "Vaša štoparica že teče",
   "siri_stop_in_app": "Vaša štoparica je odprta v Invoice Ninja. Ustavite jo tam.",
   "siri_still_running": "Še :count jih teče. Odprite Invoice Ninja, da jih ustavite.",
-  "siri_failed": "Ni uspelo. Odprite Invoice Ninja in poskusite znova."
+  "siri_failed": "Ni uspelo. Odprite Invoice Ninja in poskusite znova.",
+  "siri_open_to_start": "Odprite Invoice Ninja, da začnete :task.",
+  "siri_open_to_start_hidden": "Odprite Invoice Ninja, da zaženete štoparico.",
+  "siri_unavailable": "Odprite Invoice Ninja in poskusite znova.",
+  "siri_stop_not_allowed": "Te štoparice ni mogoče ustaviti prek Siri. Odprite Invoice Ninja in si oglejte zakaj."
 }

@@ -105,7 +105,11 @@
     "siri_already_running_hidden": "T:siri_already_running_hidden",
     "siri_stop_in_app": "T:siri_stop_in_app",
     "siri_still_running": "T:siri_still_running",
-    "siri_failed": "T:siri_failed"
+    "siri_failed": "T:siri_failed",
+    "siri_open_to_start": "T:siri_open_to_start",
+    "siri_open_to_start_hidden": "T:siri_open_to_start_hidden",
+    "siri_unavailable": "T:siri_unavailable",
+    "siri_stop_not_allowed": "T:siri_stop_not_allowed"
   },
   "companies": [
     {
@@ -265,7 +269,8 @@
         "quickStart": true,
         "validUntil": 1792020600000,
         "worked": 5400,
-        "estimate": 7200
+        "estimate": 7200,
+        "siriUntil": 1792105200000
       },
       {
         "companyId": "co1",

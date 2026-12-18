@@ -638,6 +638,7 @@ void main() {
               quickStartUntil: DateTime.utc(2026, 10, 14, 23, 30),
               worked: 5400,
               estimate: 7200,
+              siriUntil: DateTime.utc(2026, 10, 15, 23),
             ),
             TimerSurfaceTask(
               companyId: 'co1',

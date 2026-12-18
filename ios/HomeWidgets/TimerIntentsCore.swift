@@ -50,13 +50,19 @@ enum TimerIntentsCore {
   static func mode(_ c: Context, now: Date) -> Mode {
     guard c.usable, let block = c.block else { return .choose }
     if block.runningCount > 0 || !block.timers.isEmpty { return .running }
-    if let r = block.recent.first, isQuick(r.quickStart, r.validUntil, now) { return .resume }
+    if let r = block.recent.first,
+      let until = quickUntil(r.quickStart, r.validUntil, r.siriUntil), now < until
+    {
+      return .resume
+    }
     return .choose
   }
 
-  static func isQuick(_ quickStart: Bool, _ validUntil: Date?, _ now: Date) -> Bool {
-    guard quickStart, let validUntil else { return false }
-    return now < validUntil
+  /// Until when Siri and the Control may start it in place: its own
+  /// `siriUntil` (the watch's rule, past midnight), else the Live
+  /// Activity's quick start; nil when it never could.
+  static func quickUntil(_ quickStart: Bool, _ validUntil: Date?, _ siriUntil: Date?) -> Date? {
+    siriUntil ?? (quickStart ? validUntil : nil)
   }
 
   // MARK: Starting
@@ -69,13 +75,17 @@ enum TimerIntentsCore {
     /// Can't start in place (invoiced, deleted, not the user's, the plan
     /// changed since the snapshot): continue in the app, which says why.
     case cannot(companyId: String, taskId: String, pin: String, title: String)
+    /// It was a quick start, but the snapshot is too old to say it still is
+    /// (the app hasn't run for a day or more): continue in the app.
+    case expired(companyId: String, taskId: String, pin: String, title: String)
     /// Nothing to resume: choose a task in the app.
     case choose
     /// The pin is not in the snapshot (removed, App Lock, another company).
     case pinUnavailable
     /// Already running: nothing to start. [title] only for one timer.
     case running(title: String)
-    /// Signed out, or a snapshot this build can't read: open the app.
+    /// Signed out, or a snapshot this build can't read or that isn't filled
+    /// for Siri yet (just after an update): open the app, then try again.
     case unavailable
   }
 
@@ -90,7 +100,7 @@ enum TimerIntentsCore {
     guard let r = block.recent.first else { return .choose }
     return plan(
       companyId: r.companyId, taskId: r.taskId, pin: "", title: r.title,
-      quickStart: r.quickStart, validUntil: r.validUntil, bookedFrom: r.bookedFrom,
+      until: quickUntil(r.quickStart, r.validUntil, r.siriUntil), bookedFrom: r.bookedFrom,
       resumed: true, block: block, now: now)
   }
 
@@ -102,22 +112,25 @@ enum TimerIntentsCore {
     }
     return plan(
       companyId: p.companyId, taskId: p.taskId, pin: p.pin, title: p.title,
-      quickStart: p.quickStart, validUntil: p.validUntil, bookedFrom: p.bookedFrom,
+      until: quickUntil(p.quickStart, p.validUntil, p.siriUntil), bookedFrom: p.bookedFrom,
       resumed: false, block: block, now: now)
   }
 
   private static func plan(
-    companyId: String, taskId: String, pin: String, title: String, quickStart: Bool,
-    validUntil: Date?, bookedFrom: Date?, resumed: Bool, block: TimerSurface, now: Date
+    companyId: String, taskId: String, pin: String, title: String, until: Date?,
+    bookedFrom: Date?, resumed: Bool, block: TimerSurface, now: Date
   ) -> Start {
     if block.timers.contains(where: { $0.companyId == companyId && $0.taskId == taskId }) {
       return .running(title: title)
     }
-    if isQuick(quickStart, validUntil, now) {
+    if let until, now < until {
       return .quick(companyId: companyId, taskId: taskId, pin: pin, title: title, resumed: resumed)
     }
     if let bookedFrom {
       return .booked(companyId: companyId, taskId: taskId, pin: pin, title: title, from: bookedFrom)
+    }
+    if until != nil {
+      return .expired(companyId: companyId, taskId: taskId, pin: pin, title: title)
     }
     return .cannot(companyId: companyId, taskId: taskId, pin: pin, title: title)
   }
@@ -140,16 +153,23 @@ enum TimerIntentsCore {
     case stop(timers: [TimerRef], title: String, left: Int)
     /// Nothing runs.
     case nothing
-    /// Timers run, but none can be stopped from here.
-    case inApp
+    /// Timers run, but each is open in its edit form: stop it there.
+    case inForm
+    /// Timers run, but none is the user's to stop (or the block doesn't
+    /// list the ones running).
+    case notAllowed
+    /// No snapshot to go by (signed out, or not filled for Siri yet).
+    case unavailable
   }
 
   static func stop(_ c: Context) -> Stop {
-    guard c.usable, let block = c.block else { return .nothing }
+    guard c.usable, let block = c.block else { return .unavailable }
     let running = max(block.runningCount, block.timers.count)
     guard running > 0 else { return .nothing }
     let timers = block.timers.filter { $0.canStop && !$0.inForm }
-    guard !timers.isEmpty else { return .inApp }
+    guard !timers.isEmpty else {
+      return block.timers.contains(where: \.inForm) ? .inForm : .notAllowed
+    }
     return .stop(
       timers: timers.map {
         TimerRef(
@@ -210,6 +230,37 @@ enum TimerIntentsCore {
           as [String: Any]
       },
     ]
+  }
+
+  // MARK: Links
+
+  /// `invoiceninja://app<route>?company=<id>`, as the widgets link (WidgetLink).
+  static func link(_ route: String, company: String = "") -> URL {
+    var c = URLComponents()
+    c.scheme = "invoiceninja"
+    c.host = "app"
+    c.path = route
+    if !company.isEmpty { c.queryItems = [URLQueryItem(name: "company", value: company)] }
+    return c.url ?? URL(string: "invoiceninja://app/tasks")!
+  }
+
+  /// A task's record, or the list for one still on a `tmp_` id.
+  static func taskLink(companyId: String, taskId: String) -> URL {
+    link(taskId.isEmpty || taskId.hasPrefix("tmp_") ? "/tasks" : "/tasks/\(taskId)", company: companyId)
+  }
+
+  /// Where the Control opens the app (iOS 18.2 on) for a press it can't do
+  /// in place: the task for one, else the Tasks list. Nil for nothing to open.
+  static func controlLink(_ start: Start) -> URL? {
+    switch start {
+    case .booked(let company, let task, _, _, _), .cannot(let company, let task, _, _),
+      .expired(let company, let task, _, _):
+      return taskLink(companyId: company, taskId: task)
+    case .choose, .unavailable:
+      return link("/tasks")
+    case .quick, .running, .pinUnavailable:
+      return nil
+    }
   }
 
   // MARK: What is queued, shown before the app applies it
@@ -317,6 +368,12 @@ enum TimerIntentsCore {
         c.string(
           "siri_cannot_start", ":task can't be started from Siri. Open it in the app to see why."),
         ["task": title])
+    case .expired(_, _, _, let title):
+      guard named(title) else {
+        return c.string("siri_open_to_start_hidden", "Open Invoice Ninja to start your timer.")
+      }
+      return WidgetText.fill(
+        c.string("siri_open_to_start", "Open Invoice Ninja to start :task."), ["task": title])
     case .choose:
       return c.string("siri_choose_task", "Choose a task to start in the app.")
     case .pinUnavailable:
@@ -329,7 +386,7 @@ enum TimerIntentsCore {
       return WidgetText.fill(
         c.string("siri_already_running", ":task is already running"), ["task": title])
     case .unavailable:
-      return c.string("siri_choose_task", "Choose a task to start in the app.")
+      return unavailable(c)
     }
   }
 
@@ -343,8 +400,14 @@ enum TimerIntentsCore {
     switch stop {
     case .nothing:
       return c.string("siri_nothing_running", "No timer is running")
-    case .inApp:
+    case .inForm:
       return c.string("siri_stop_in_app", "Your timer is open in Invoice Ninja. Stop it there.")
+    case .notAllowed:
+      return c.string(
+        "siri_stop_not_allowed",
+        "That timer can't be stopped from Siri. Open Invoice Ninja to see why.")
+    case .unavailable:
+      return unavailable(c)
     case .stop(let timers, let title, let left):
       guard queued else { return failed(c) }
       let when = time(at, locale: locale, timeZone: timeZone)
@@ -367,6 +430,11 @@ enum TimerIntentsCore {
             "siri_still_running", ":count more still running. Open Invoice Ninja to stop them."),
           ["count": "\(left)"])
     }
+  }
+
+  /// No snapshot to go by: the app writes it when it runs.
+  static func unavailable(_ c: Context) -> String {
+    c.string("siri_unavailable", "Open Invoice Ninja, then try again.")
   }
 
   /// A command that could not be written: nothing happened.

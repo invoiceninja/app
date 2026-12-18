@@ -3958,5 +3958,9 @@
   "siri_already_running_hidden": "Jūsu taimeris jau darbojas",
   "siri_stop_in_app": "Jūsu taimeris ir atvērts Invoice Ninja. Apturiet to tur.",
   "siri_still_running": "Vēl :count darbojas. Atveriet Invoice Ninja, lai tos apturētu.",
-  "siri_failed": "Neizdevās. Atveriet Invoice Ninja un mēģiniet vēlreiz."
+  "siri_failed": "Neizdevās. Atveriet Invoice Ninja un mēģiniet vēlreiz.",
+  "siri_open_to_start": "Atveriet Invoice Ninja, lai sāktu :task.",
+  "siri_open_to_start_hidden": "Atveriet Invoice Ninja, lai sāktu savu taimeri.",
+  "siri_unavailable": "Atveriet Invoice Ninja un mēģiniet vēlreiz.",
+  "siri_stop_not_allowed": "Šo taimeri nevar apturēt no Siri. Atveriet Invoice Ninja, lai redzētu iemeslu."
 }

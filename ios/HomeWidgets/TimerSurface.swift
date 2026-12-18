@@ -40,6 +40,9 @@ struct TimerSurface {
     /// Live Activity a start from Siri shows before the app applies it.
     var worked: Int? = nil
     var estimate: Int? = nil
+    /// Until when Siri and the Task Timer Control may start it in place (the
+    /// watch's rule, past midnight): Siri's block only.
+    var siriUntil: Date? = nil
   }
 
   /// A pinned timer (docs/pinned-timers.md): a start names it by `pin`, and
@@ -54,6 +57,7 @@ struct TimerSurface {
     var bookedFrom: Date? = nil
     var worked: Int? = nil
     var estimate: Int? = nil
+    var siriUntil: Date? = nil
   }
 
   var v: Int
@@ -127,10 +131,15 @@ struct TimerSurface {
       lastStartDay: j["lastStartDay"] as? String ?? "",
       timers: timers,
       runningCount: max(int(j["runningCount"]) ?? timers.count, timers.count),
-      recent: objects(j["recent"]).map { r in
-        Recent(
-          companyId: r["companyId"] as? String ?? "",
-          taskId: r["taskId"] as? String ?? "",
+      // A recent task or pin without its company or task is no start (as
+      // Kotlin's TimerBlock reads it).
+      recent: objects(j["recent"]).compactMap { r in
+        guard let company = r["companyId"] as? String, !company.isEmpty,
+          let task = r["taskId"] as? String, !task.isEmpty
+        else { return nil }
+        return Recent(
+          companyId: company,
+          taskId: task,
           title: names ? r["title"] as? String ?? "" : "",
           client: names ? r["client"] as? String ?? "" : "",
           project: names ? r["project"] as? String ?? "" : "",
@@ -138,15 +147,17 @@ struct TimerSurface {
           validUntil: date(r["validUntil"]),
           bookedFrom: date((r["booking"] as? [String: Any])?["start"]),
           worked: int(r["worked"]).map { max(0, $0) },
-          estimate: int(r["estimate"]).flatMap { $0 > 0 ? $0 : nil })
+          estimate: int(r["estimate"]).flatMap { $0 > 0 ? $0 : nil },
+          siriUntil: date(r["siriUntil"]))
       },
       pins: names
         ? objects(j["pins"]).compactMap { p in
           guard let pin = p["pin"] as? String, !pin.isEmpty,
+            let company = p["companyId"] as? String, !company.isEmpty,
             let task = p["taskId"] as? String, !task.isEmpty
           else { return nil }
           return Pin(
-            companyId: p["companyId"] as? String ?? "",
+            companyId: company,
             taskId: task,
             pin: pin,
             title: p["title"] as? String ?? "",
@@ -154,7 +165,8 @@ struct TimerSurface {
             validUntil: date(p["validUntil"]),
             bookedFrom: date((p["booking"] as? [String: Any])?["start"]),
             worked: int(p["worked"]).map { max(0, $0) },
-            estimate: int(p["estimate"]).flatMap { $0 > 0 ? $0 : nil })
+            estimate: int(p["estimate"]).flatMap { $0 > 0 ? $0 : nil },
+            siriUntil: date(p["siriUntil"]))
         } : [])
   }
 

@@ -3875,5 +3875,9 @@
   "siri_already_running_hidden": "Jou tydhouer loop reeds",
   "siri_stop_in_app": "Jou tydhouer is oop in Invoice Ninja. Stop dit daar.",
   "siri_still_running": ":count meer loop nog. Maak Invoice Ninja oop om hulle te stop.",
-  "siri_failed": "Dit het nie gewerk nie. Maak Invoice Ninja oop om weer te probeer."
+  "siri_failed": "Dit het nie gewerk nie. Maak Invoice Ninja oop om weer te probeer.",
+  "siri_open_to_start": "Maak Invoice Ninja oop om :task te begin.",
+  "siri_open_to_start_hidden": "Maak Invoice Ninja oop om jou tydhouer te begin.",
+  "siri_unavailable": "Maak Invoice Ninja oop en probeer dan weer.",
+  "siri_stop_not_allowed": "Daardie tydhouer kan nie vanaf Siri gestop word nie. Maak Invoice Ninja oop om te sien hoekom."
 }

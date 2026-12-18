@@ -3901,5 +3901,9 @@
   "siri_already_running_hidden": "Az időzítőd már fut",
   "siri_stop_in_app": "Az időzítőd meg van nyitva az Invoice Ninjában. Ott állítsd le.",
   "siri_still_running": "Még :count fut. Nyisd meg az Invoice Ninját a leállításukhoz.",
-  "siri_failed": "Nem sikerült. Nyisd meg az Invoice Ninját, és próbáld újra."
+  "siri_failed": "Nem sikerült. Nyisd meg az Invoice Ninját, és próbáld újra.",
+  "siri_open_to_start": "Nyisd meg az Invoice Ninját a(z) :task indításához.",
+  "siri_open_to_start_hidden": "Nyisd meg az Invoice Ninját az időzítőd indításához.",
+  "siri_unavailable": "Nyisd meg az Invoice Ninját, majd próbáld újra.",
+  "siri_stop_not_allowed": "Ez az időzítő nem állítható le a Sirivel. Nyisd meg az Invoice Ninját, hogy lásd, miért."
 }

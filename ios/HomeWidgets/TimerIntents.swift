@@ -32,7 +32,7 @@
       let snapshot = data.flatMap(WidgetSnapshot.parse)
       let block = data.flatMap { TimerSurface.parse(snapshot: $0) }.map {
         TimerIntentsCore.withPendingStarts(
-          $0, starts: WidgetFiles.pendingStarts(),
+          $0, starts: WidgetFiles.pendingStarts(userId: snapshot?.userId ?? ""),
           stopping: Set(WidgetFiles.pendingStops().keys), now: now)
       }
       return TimerIntentsCore.Context(
@@ -119,6 +119,8 @@
     /// both documented for Siri and the Shortcuts app.
     @available(iOS 17.0, *)
     extension ForegroundContinuableIntent {
+      /// Before iOS 26 this throws, and the system asks, then runs [then] in
+      /// the app; on 26 it returns once the app is in front.
       func continueInApp(
         _ dialog: IntentDialog?, then: @escaping @MainActor () async -> Void
       ) async throws {
@@ -130,7 +132,9 @@
         }
       }
 
-      /// Runs [start]: in place, else in the app. Returns what Siri says.
+      /// Runs [start]: in place, else in the app. Returns what Siri says
+      /// after it: empty when the reply was already the prompt that brought
+      /// the app forward, so it is said once.
       func run(_ start: TimerIntentsCore.Start, _ c: TimerIntentsCore.Context) async throws
         -> String
       {
@@ -141,18 +145,20 @@
             c, companyId: company, taskId: task, pin: pin, source: .siri)
           return queued ? reply : TimerIntentsCore.failed(c)
         case .booked(let company, let task, let pin, _, _),
-          .cannot(let company, let task, let pin, _):
+          .cannot(let company, let task, let pin, _),
+          .expired(let company, let task, let pin, _):
           try await continueInApp(TimerIntents.dialog(reply)) {
             TimerIntents.startInApp(c, companyId: company, taskId: task, pin: pin)
           }
-        case .choose, .unavailable:
+          return ""
+        case .choose:
           try await continueInApp(TimerIntents.dialog(reply)) {
             await TimerIntents.openTasks()
           }
-        case .pinUnavailable, .running:
-          break
+          return ""
+        case .pinUnavailable, .running, .unavailable:
+          return reply
         }
-        return reply
       }
     }
 
@@ -164,6 +170,8 @@
       static var description = IntentDescription("Resumes the task you worked on last.")
       static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
+      // Computed, not Apple's `static let`: a stored property can't carry
+      // the iOS 26 availability this iOS 17 target needs.
       @available(iOS 26.0, *)
       static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
 
@@ -217,6 +225,8 @@
       static var description = IntentDescription("Starts one of your pinned timers.")
       static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
 
+      // Computed, not Apple's `static let`: a stored property can't carry
+      // the iOS 26 availability this iOS 17 target needs.
       @available(iOS 26.0, *)
       static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
 
@@ -285,19 +295,17 @@
   }
 
   /// The Control's press. On (Resume) starts `recent[0]` in place; off
-  /// (Running) stops every own timer. Choose task, a booking or a task that
-  /// can't start in place continue in the app on iOS 26 (`supportedModes`,
-  /// `continueInForeground`); before it a control has no documented way to
-  /// open the app on a condition, so those presses do nothing and write
-  /// nothing. A press that no longer matches (a stale Control) does nothing.
+  /// (Running) stops every own timer. A press it can't do in place (Choose
+  /// task, a booking, a task that can't start here, no snapshot yet) opens
+  /// the app from iOS 18.2 (`.result(opensIntent:)`, the same result type
+  /// as `.result()`): the task's own record, or the Tasks list. It never
+  /// queues a start for that. On 18.0 and 18.1 such a press does nothing.
+  /// A press that no longer matches (a stale Control) does nothing.
   @available(iOS 18.0, *)
   struct TaskTimerToggleIntent: SetValueIntent, LiveActivityIntent {
     static var title: LocalizedStringResource = "Task Timer"
     static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
     static var isDiscoverable = false
-
-    @available(iOS 26.0, *)
-    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
 
     @Parameter(title: "Running") var value: Bool
 
@@ -312,23 +320,14 @@
         }
         return .result()
       }
-      switch TimerIntentsCore.resume(c, now: Date()) {
-      case .quick(let company, let task, let pin, _, _):
+      let start = TimerIntentsCore.resume(c, now: Date())
+      if case .quick(let company, let task, let pin, _, _) = start {
         _ = await TimerIntents.startHere(
           c, companyId: company, taskId: task, pin: pin, source: .control)
-      case .booked(let company, let task, let pin, _, _),
-        .cannot(let company, let task, let pin, _):
-        if #available(iOS 26.0, *) {
-          try await continueInForeground(nil, alwaysConfirm: false)
-          TimerIntents.startInApp(c, companyId: company, taskId: task, pin: pin)
-        }
-      case .choose, .unavailable:
-        if #available(iOS 26.0, *) {
-          try await continueInForeground(nil, alwaysConfirm: false)
-          await TimerIntents.openTasks()
-        }
-      case .running, .pinUnavailable:
-        break
+        return .result()
+      }
+      if #available(iOS 18.2, *), let url = TimerIntentsCore.controlLink(start) {
+        return .result(opensIntent: OpenURLIntent(url))
       }
       return .result()
     }

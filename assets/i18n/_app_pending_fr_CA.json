@@ -3827,5 +3827,9 @@
   "siri_already_running_hidden": "Votre minuterie est déjà en cours",
   "siri_stop_in_app": "Votre minuterie est ouverte dans Invoice Ninja. Arrêtez-la là.",
   "siri_still_running": "Encore :count en cours. Ouvrez Invoice Ninja pour les arrêter.",
-  "siri_failed": "Ça n'a pas fonctionné. Ouvrez Invoice Ninja et réessayez."
+  "siri_failed": "Ça n'a pas fonctionné. Ouvrez Invoice Ninja et réessayez.",
+  "siri_open_to_start": "Ouvrez Invoice Ninja pour démarrer :task.",
+  "siri_open_to_start_hidden": "Ouvrez Invoice Ninja pour démarrer votre minuterie.",
+  "siri_unavailable": "Ouvrez Invoice Ninja, puis réessayez.",
+  "siri_stop_not_allowed": "Cette minuterie ne peut pas être arrêtée depuis Siri. Ouvrez Invoice Ninja pour savoir pourquoi."
 }

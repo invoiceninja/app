@@ -195,9 +195,11 @@ enum WidgetFiles {
   /// applied yet. The Live Activity and the Control show it running from its
   /// tap (`TimerIntentsCore.withPendingStarts`); the app keeps exactly these
   /// as long as a stop. A watch's start is the watch's to show.
-  static func pendingStarts(in dir: URL? = commandsURL) -> [PendingStart] {
+  /// Only [userId]'s: another user's file is never applied to this one.
+  static func pendingStarts(userId: String, in dir: URL? = commandsURL) -> [PendingStart] {
     queuedJSON(in: dir).compactMap { json in
       guard
+        !userId.isEmpty, json["userId"] as? String == userId,
         json["kind"] as? String == "quickStart", json["answer"] == nil,
         ["siri", "control"].contains(json["source"] as? String ?? ""),
         let company = json["companyId"] as? String, !company.isEmpty,

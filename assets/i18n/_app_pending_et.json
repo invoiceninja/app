@@ -3862,5 +3862,9 @@
   "siri_already_running_hidden": "Sinu taimer juba töötab",
   "siri_stop_in_app": "Sinu taimer on Invoice Ninjas avatud. Peata see seal.",
   "siri_still_running": "Veel :count töötab. Ava Invoice Ninja, et need peatada.",
-  "siri_failed": "See ei õnnestunud. Ava Invoice Ninja ja proovi uuesti."
+  "siri_failed": "See ei õnnestunud. Ava Invoice Ninja ja proovi uuesti.",
+  "siri_open_to_start": "Ava Invoice Ninja, et alustada :task.",
+  "siri_open_to_start_hidden": "Ava Invoice Ninja, et käivitada oma taimer.",
+  "siri_unavailable": "Ava Invoice Ninja ja proovi uuesti.",
+  "siri_stop_not_allowed": "Seda taimerit ei saa Siri kaudu peatada. Ava Invoice Ninja, et näha põhjust."
 }

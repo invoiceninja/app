@@ -138,8 +138,14 @@ or a sign-out can't leave a stale fragment behind.
 - **A rebuild re-checks the sign-out generation after its write too.** Otherwise a write that
   was in flight during a sign-out re-arms the "nothing changed" cache, and the same user
   signing back in is left looking at "Sign in".
-- **Only what an installed widget shows is read.** Task and client names leave the encrypted
-  store only for a Timer widget, and figures only for a Snapshot or Attention widget.
+- **Only what an installed widget shows is read.** In the snapshot's company sections, task and
+  client names leave the encrypted store only for a Timer widget, and figures only for a
+  Snapshot or Attention widget. The `timer` block has its own rule (`docs/timer-everywhere.md`):
+  never a name under App Lock; the user's own timers and recent tasks with their names while the
+  Live Activity, the notification or a watch shows them; on an iPhone (iOS 17 on) the same for
+  Siri and the Task Timer Control, but with task, client and project names only when Show names
+  is on; and the active company's pin labels whenever there are pins (Android's launcher
+  shortcuts, Siri's pinned timers).
 - **The strings are the bundled words** (`lookupBundled`), never the active company's Custom
   Labels. There is one `strings` map for every widget, and a widget pinned to another company
   would read the wrong company's words.

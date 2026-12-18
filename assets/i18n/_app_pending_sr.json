@@ -3861,5 +3861,9 @@
   "siri_already_running_hidden": "Vaš tajmer je već pokrenut",
   "siri_stop_in_app": "Vaš tajmer je otvoren u Invoice Ninja. Zaustavite ga tamo.",
   "siri_still_running": "Još :count i dalje radi. Otvorite Invoice Ninja da ih zaustavite.",
-  "siri_failed": "Nije uspelo. Otvorite Invoice Ninja i pokušajte ponovo."
+  "siri_failed": "Nije uspelo. Otvorite Invoice Ninja i pokušajte ponovo.",
+  "siri_open_to_start": "Otvorite Invoice Ninja da pokrenete zadatak :task.",
+  "siri_open_to_start_hidden": "Otvorite Invoice Ninja da pokrenete svoj tajmer.",
+  "siri_unavailable": "Otvorite Invoice Ninja, pa pokušajte ponovo.",
+  "siri_stop_not_allowed": "Taj tajmer ne može da se zaustavi preko Siri. Otvorite Invoice Ninja da vidite zašto."
 }

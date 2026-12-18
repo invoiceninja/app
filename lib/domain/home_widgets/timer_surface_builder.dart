@@ -167,6 +167,9 @@ TimerSurface buildTimerSurface({
           answers: watch ? booked?.answers ?? const [] : const [],
           worked: siri ? t.workedTime(now).inSeconds : null,
           estimate: siri && t.estimatedSeconds > 0 ? t.estimatedSeconds : null,
+          siriUntil: siri
+              ? wristQuickStartUntil(t, now: now, canEdit: canEdit)
+              : null,
         ),
       );
       if (recent.length == kTimerSurfaceRecentTasks) break;
@@ -227,6 +230,9 @@ List<TimerSurfacePin> _pinsOf(
             : null,
         // Not for a running one: its time grows, and the block would be
         // rewritten at every rebuild for nothing a start could use.
+        siriUntil: siri && !t.isRunning
+            ? wristQuickStartUntil(t, now: now, canEdit: canEdit)
+            : null,
         worked: siri && !t.isRunning ? t.workedTime(now).inSeconds : null,
         estimate: siri && !t.isRunning && t.estimatedSeconds > 0
             ? t.estimatedSeconds

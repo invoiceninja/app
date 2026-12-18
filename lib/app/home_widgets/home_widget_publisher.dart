@@ -438,7 +438,8 @@ class HomeWidgetPublisher {
                 installed: installed,
                 figures: showFigures && wanted.contains(c.id),
                 // Task names and client names leave the encrypted store only
-                // for a Timer widget that shows them.
+                // for a Timer widget that shows them (the timer block has its
+                // own rule: docs/home-screen-widgets.md).
                 timers: showTimers && wanted.contains(c.id),
                 localeTag: _localeTag,
                 today: today,

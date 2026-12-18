@@ -3874,5 +3874,9 @@
   "siri_already_running_hidden": "Pengatur waktu Anda sudah berjalan",
   "siri_stop_in_app": "Pengatur waktu Anda terbuka di Invoice Ninja. Hentikan di sana.",
   "siri_still_running": ":count lainnya masih berjalan. Buka Invoice Ninja untuk menghentikannya.",
-  "siri_failed": "Tidak berhasil. Buka Invoice Ninja dan coba lagi."
+  "siri_failed": "Tidak berhasil. Buka Invoice Ninja dan coba lagi.",
+  "siri_open_to_start": "Buka Invoice Ninja untuk memulai :task.",
+  "siri_open_to_start_hidden": "Buka Invoice Ninja untuk memulai pengatur waktu Anda.",
+  "siri_unavailable": "Buka Invoice Ninja, lalu coba lagi.",
+  "siri_stop_not_allowed": "Pengatur waktu itu tidak dapat dihentikan dari Siri. Buka Invoice Ninja untuk melihat alasannya."
 }

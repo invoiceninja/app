@@ -3954,5 +3954,9 @@
   "siri_already_running_hidden": "Kohëmatësi yt po punon tashmë",
   "siri_stop_in_app": "Kohëmatësi yt është i hapur në Invoice Ninja. Ndale atje.",
   "siri_still_running": "Edhe :count po punojnë ende. Hap Invoice Ninja për t'i ndalur.",
-  "siri_failed": "Nuk funksionoi. Hap Invoice Ninja dhe provo përsëri."
+  "siri_failed": "Nuk funksionoi. Hap Invoice Ninja dhe provo përsëri.",
+  "siri_open_to_start": "Hap Invoice Ninja për të nisur :task.",
+  "siri_open_to_start_hidden": "Hap Invoice Ninja për të nisur kohëmatësin tënd.",
+  "siri_unavailable": "Hap Invoice Ninja dhe provo përsëri.",
+  "siri_stop_not_allowed": "Ky kohëmatës nuk mund të ndalet nga Siri. Hap Invoice Ninja për të parë pse."
 }

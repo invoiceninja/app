@@ -3862,5 +3862,9 @@
   "siri_already_running_hidden": "កម្មវិធីកំណត់ម៉ោងរបស់អ្នកកំពុងដំណើរការរួចហើយ",
   "siri_stop_in_app": "កម្មវិធីកំណត់ម៉ោងរបស់អ្នកកំពុងបើកនៅក្នុង Invoice Ninja។ បញ្ឈប់វានៅទីនោះ។",
   "siri_still_running": "នៅមាន :count ទៀតកំពុងដំណើរការ។ បើក Invoice Ninja ដើម្បីបញ្ឈប់ពួកវា។",
-  "siri_failed": "មិនបានសម្រេចទេ។ បើក Invoice Ninja ហើយព្យាយាមម្តងទៀត។"
+  "siri_failed": "មិនបានសម្រេចទេ។ បើក Invoice Ninja ហើយព្យាយាមម្តងទៀត។",
+  "siri_open_to_start": "បើក Invoice Ninja ដើម្បីចាប់ផ្តើម :task។",
+  "siri_open_to_start_hidden": "បើក Invoice Ninja ដើម្បីចាប់ផ្តើមកម្មវិធីកំណត់ម៉ោងរបស់អ្នក។",
+  "siri_unavailable": "បើក Invoice Ninja រួចព្យាយាមម្តងទៀត។",
+  "siri_stop_not_allowed": "មិនអាចបញ្ឈប់កម្មវិធីកំណត់ម៉ោងនោះពី Siri បានទេ។ បើក Invoice Ninja ដើម្បីមើលមូលហេតុ។"
 }

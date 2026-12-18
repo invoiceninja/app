@@ -317,6 +317,7 @@ class TimerSurfaceTask {
     this.answers = const [],
     this.worked,
     this.estimate,
+    this.siriUntil,
   });
 
   final String companyId;
@@ -330,6 +331,12 @@ class TimerSurfaceTask {
   /// app has applied it. Only in a block filled for Siri.
   final int? worked;
   final int? estimate;
+
+  /// Until when Siri and the Task Timer Control may start it in place: the
+  /// watch's rule (D15, `wristQuickStartUntil`), with no local-midnight cap,
+  /// so the first start of the morning works from last night's snapshot; the
+  /// app plans it again when it applies it. Only in a block filled for Siri.
+  final DateTime? siriUntil;
 
   /// Until when a start from outside the app may start it in place, with no
   /// question to ask — null when it can't (it would claim a booking, the
@@ -368,6 +375,7 @@ class TimerSurfaceTask {
     if (answers.isNotEmpty) 'answers': [for (final a in answers) a.toJson()],
     if (worked != null) 'worked': worked,
     if (estimate != null) 'estimate': estimate,
+    if (siriUntil != null) 'siriUntil': siriUntil!.millisecondsSinceEpoch,
   };
 }
 
@@ -423,16 +431,19 @@ class TimerSurfacePin {
     this.booking,
     this.worked,
     this.estimate,
+    this.siriUntil,
   });
 
   final String companyId;
   final String taskId;
 
-  /// As [TimerSurfaceTask.booking], [TimerSurfaceTask.worked] and
-  /// [TimerSurfaceTask.estimate]: only in a block filled for Siri.
+  /// As [TimerSurfaceTask.booking], [TimerSurfaceTask.worked],
+  /// [TimerSurfaceTask.estimate] and [TimerSurfaceTask.siriUntil]: only in a
+  /// block filled for Siri.
   final TimerSurfaceBooking? booking;
   final int? worked;
   final int? estimate;
+  final DateTime? siriUntil;
 
   /// The pin's id in the app's pin store.
   final String pin;
@@ -455,5 +466,6 @@ class TimerSurfacePin {
     if (booking != null) 'booking': booking!.toJson(),
     if (worked != null) 'worked': worked,
     if (estimate != null) 'estimate': estimate,
+    if (siriUntil != null) 'siriUntil': siriUntil!.millisecondsSinceEpoch,
   };
 }

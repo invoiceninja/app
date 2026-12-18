@@ -128,6 +128,10 @@ const List<String> kWidgetStringKeys = [
   'siri_stop_in_app',
   'siri_still_running',
   'siri_failed',
+  'siri_open_to_start',
+  'siri_open_to_start_hidden',
+  'siri_unavailable',
+  'siri_stop_not_allowed',
 ];
 
 /// Everything the builder needs about one company, read by the publisher

@@ -3954,5 +3954,9 @@
   "siri_already_running_hidden": "Časovač už běží",
   "siri_stop_in_app": "Časovač je otevřený v Invoice Ninja. Zastavte ho tam.",
   "siri_still_running": "Další běžící časovače: :count. Zastavte je v aplikaci Invoice Ninja.",
-  "siri_failed": "Nepovedlo se. Otevřete Invoice Ninja a zkuste to znovu."
+  "siri_failed": "Nepovedlo se. Otevřete Invoice Ninja a zkuste to znovu.",
+  "siri_open_to_start": "Otevřete Invoice Ninja a spusťte :task.",
+  "siri_open_to_start_hidden": "Otevřete Invoice Ninja a spusťte časovač.",
+  "siri_unavailable": "Otevřete Invoice Ninja a zkuste to znovu.",
+  "siri_stop_not_allowed": "Tento časovač nelze zastavit ze Siri. Otevřete Invoice Ninja a zjistěte proč."
 }

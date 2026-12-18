@@ -3825,5 +3825,9 @@
   "siri_already_running_hidden": "Bộ hẹn giờ của bạn đang chạy rồi",
   "siri_stop_in_app": "Bộ hẹn giờ của bạn đang mở trong Invoice Ninja. Hãy dừng ở đó.",
   "siri_still_running": "Còn :count bộ đang chạy. Mở Invoice Ninja để dừng chúng.",
-  "siri_failed": "Không thành công. Mở Invoice Ninja và thử lại."
+  "siri_failed": "Không thành công. Mở Invoice Ninja và thử lại.",
+  "siri_open_to_start": "Mở Invoice Ninja để bắt đầu :task.",
+  "siri_open_to_start_hidden": "Mở Invoice Ninja để bắt đầu bộ hẹn giờ của bạn.",
+  "siri_unavailable": "Mở Invoice Ninja rồi thử lại.",
+  "siri_stop_not_allowed": "Không thể dừng bộ hẹn giờ đó từ Siri. Mở Invoice Ninja để xem lý do."
 }

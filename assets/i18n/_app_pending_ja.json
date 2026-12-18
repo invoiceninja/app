@@ -3946,5 +3946,9 @@
   "siri_already_running_hidden": "タイマーはすでに実行中です",
   "siri_stop_in_app": "タイマーは Invoice Ninja で開かれています。そこで停止してください。",
   "siri_still_running": "ほかに :count 個が実行中です。Invoice Ninja を開いて停止してください。",
-  "siri_failed": "うまくいきませんでした。Invoice Ninja を開いてもう一度お試しください。"
+  "siri_failed": "うまくいきませんでした。Invoice Ninja を開いてもう一度お試しください。",
+  "siri_open_to_start": "Invoice Ninja を開いて :task を開始してください。",
+  "siri_open_to_start_hidden": "Invoice Ninja を開いてタイマーを開始してください。",
+  "siri_unavailable": "Invoice Ninja を開いてから、もう一度お試しください。",
+  "siri_stop_not_allowed": "このタイマーは Siri から停止できません。理由は Invoice Ninja を開いて確認してください。"
 }

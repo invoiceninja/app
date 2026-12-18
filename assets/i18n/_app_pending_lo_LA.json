@@ -3946,5 +3946,9 @@
   "siri_already_running_hidden": "ໂມງຈັບເວລາຂອງທ່ານກຳລັງແລ່ນຢູ່ແລ້ວ",
   "siri_stop_in_app": "ໂມງຈັບເວລາຂອງທ່ານເປີດຢູ່ໃນ Invoice Ninja. ຢຸດຢູ່ທີ່ນັ້ນ.",
   "siri_still_running": "ຍັງມີອີກ :count ກຳລັງແລ່ນ. ເປີດ Invoice Ninja ເພື່ອຢຸດ.",
-  "siri_failed": "ບໍ່ສຳເລັດ. ເປີດ Invoice Ninja ແລະລອງໃໝ່."
+  "siri_failed": "ບໍ່ສຳເລັດ. ເປີດ Invoice Ninja ແລະລອງໃໝ່.",
+  "siri_open_to_start": "ເປີດ Invoice Ninja ເພື່ອເລີ່ມ :task.",
+  "siri_open_to_start_hidden": "ເປີດ Invoice Ninja ເພື່ອເລີ່ມໂມງຈັບເວລາຂອງທ່ານ.",
+  "siri_unavailable": "ເປີດ Invoice Ninja ແລ້ວລອງໃໝ່.",
+  "siri_stop_not_allowed": "ບໍ່ສາມາດຢຸດໂມງຈັບເວລານັ້ນຈາກ Siri ໄດ້. ເປີດ Invoice Ninja ເພື່ອເບິ່ງເຫດຜົນ."
 }

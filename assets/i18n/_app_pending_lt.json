@@ -3904,5 +3904,9 @@
   "siri_already_running_hidden": "Jūsų laikmatis jau veikia",
   "siri_stop_in_app": "Jūsų laikmatis atidarytas Invoice Ninja. Sustabdykite jį ten.",
   "siri_still_running": "Dar veikia: :count. Atidarykite Invoice Ninja, kad juos sustabdytumėte.",
-  "siri_failed": "Nepavyko. Atidarykite Invoice Ninja ir bandykite dar kartą."
+  "siri_failed": "Nepavyko. Atidarykite Invoice Ninja ir bandykite dar kartą.",
+  "siri_open_to_start": "Atidarykite Invoice Ninja, kad pradėtumėte :task.",
+  "siri_open_to_start_hidden": "Atidarykite Invoice Ninja, kad paleistumėte laikmatį.",
+  "siri_unavailable": "Atidarykite Invoice Ninja ir bandykite dar kartą.",
+  "siri_stop_not_allowed": "Šio laikmačio negalima sustabdyti per Siri. Atidarykite Invoice Ninja, kad pamatytumėte kodėl."
 }

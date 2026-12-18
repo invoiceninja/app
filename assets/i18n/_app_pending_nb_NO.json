@@ -3954,5 +3954,9 @@
   "siri_already_running_hidden": "Tidtakeren din går allerede",
   "siri_stop_in_app": "Tidtakeren din er åpen i Invoice Ninja. Stopp den der.",
   "siri_still_running": ":count til går fortsatt. Åpne Invoice Ninja for å stoppe dem.",
-  "siri_failed": "Det fungerte ikke. Åpne Invoice Ninja og prøv igjen."
+  "siri_failed": "Det fungerte ikke. Åpne Invoice Ninja og prøv igjen.",
+  "siri_open_to_start": "Åpne Invoice Ninja for å starte :task.",
+  "siri_open_to_start_hidden": "Åpne Invoice Ninja for å starte tidtakeren din.",
+  "siri_unavailable": "Åpne Invoice Ninja, og prøv igjen.",
+  "siri_stop_not_allowed": "Den tidtakeren kan ikke stoppes fra Siri. Åpne Invoice Ninja for å se hvorfor."
 }

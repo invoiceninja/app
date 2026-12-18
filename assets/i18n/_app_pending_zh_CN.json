@@ -3957,5 +3957,9 @@
   "siri_already_running_hidden": "你的计时器已在运行",
   "siri_stop_in_app": "你的计时器在 Invoice Ninja 中打开。请在那里停止。",
   "siri_still_running": "还有 :count 个仍在运行。请打开 Invoice Ninja 停止它们。",
-  "siri_failed": "操作未成功。请打开 Invoice Ninja 后重试。"
+  "siri_failed": "操作未成功。请打开 Invoice Ninja 后重试。",
+  "siri_open_to_start": "打开 Invoice Ninja 开始 :task。",
+  "siri_open_to_start_hidden": "打开 Invoice Ninja 开始你的计时器。",
+  "siri_unavailable": "请打开 Invoice Ninja 后重试。",
+  "siri_stop_not_allowed": "无法通过 Siri 停止该计时器。请打开 Invoice Ninja 查看原因。"
 }

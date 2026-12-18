@@ -3863,5 +3863,9 @@
   "siri_already_running_hidden": "Το χρονόμετρό σας τρέχει ήδη",
   "siri_stop_in_app": "Το χρονόμετρό σας είναι ανοιχτό στο Invoice Ninja. Σταματήστε το εκεί.",
   "siri_still_running": "Τρέχουν ακόμη :count. Ανοίξτε το Invoice Ninja για να τα σταματήσετε.",
-  "siri_failed": "Δεν λειτούργησε. Ανοίξτε το Invoice Ninja και δοκιμάστε ξανά."
+  "siri_failed": "Δεν λειτούργησε. Ανοίξτε το Invoice Ninja και δοκιμάστε ξανά.",
+  "siri_open_to_start": "Ανοίξτε το Invoice Ninja για να ξεκινήσει η εργασία :task.",
+  "siri_open_to_start_hidden": "Ανοίξτε το Invoice Ninja για να ξεκινήσει το χρονόμετρό σας.",
+  "siri_unavailable": "Ανοίξτε το Invoice Ninja και δοκιμάστε ξανά.",
+  "siri_stop_not_allowed": "Αυτό το χρονόμετρο δεν μπορεί να σταματήσει από το Siri. Ανοίξτε το Invoice Ninja για να δείτε γιατί."
 }

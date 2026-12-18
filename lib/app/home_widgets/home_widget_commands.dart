@@ -445,6 +445,18 @@ class HomeWidgetCommands {
   DateTime? _started;
   DateTime? _priorStop;
 
+  /// Where a quick start from Siri or the Task Timer Control really began,
+  /// by `company|task|tap seconds`, when it resumed a rounded entry and so
+  /// runs from that entry's start, not the tap: the iPhone named the session
+  /// by its tap, and a Stop (all) queued after it must still find it
+  /// ([_session]). Kept for this run of the app, the newest
+  /// [_intentStartsKept].
+  final Map<String, DateTime> _intentStarts = {};
+  static const int _intentStartsKept = 20;
+
+  static String _sessionKey(String companyId, String taskId, DateTime tap) =>
+      '$companyId|$taskId|${tap.millisecondsSinceEpoch ~/ 1000}';
+
   /// Set when [_applyOne] skipped a command it applied earlier this run: no
   /// result is reported over the one it already has.
   bool _repeat = false;
@@ -568,14 +580,18 @@ class HomeWidgetCommands {
     );
   }
 
-  /// [since] as the phone wrote it: a watch's start that resumed a rounded
-  /// entry runs from that entry's start, not the tap the watch still holds.
+  /// [since] as the phone wrote it: a watch's start, or Siri's or the
+  /// Control's, that resumed a rounded entry runs from that entry's start,
+  /// not the tap the watch or the iPhone still holds. Any stop of such a
+  /// session finds it (the Live Activity's Stop of a start Siri made too).
   DateTime _session(
     WidgetCommand command,
     String companyId,
     String taskId,
     DateTime since,
   ) {
+    final resumed = _intentStarts[_sessionKey(companyId, taskId, since)];
+    if (resumed != null) return resumed;
     if (!command.fromWatch) return since;
     int secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
     for (final r in [..._passResults, ...?watchResults?.call()]) {
@@ -867,6 +883,24 @@ class HomeWidgetCommands {
     switch (result) {
       case QuickStartResult.started:
         _touch(command.companyId, command.taskId);
+        if (command.fromIntent) {
+          final began = (await lastEntry?.call(
+            command.companyId,
+            command.taskId,
+          ))?.start;
+          int secs(DateTime d) => d.millisecondsSinceEpoch ~/ 1000;
+          if (began != null && secs(began) < secs(command.startsAt)) {
+            _intentStarts[_sessionKey(
+                  command.companyId,
+                  command.taskId,
+                  command.startsAt,
+                )] =
+                began;
+            while (_intentStarts.length > _intentStartsKept) {
+              _intentStarts.remove(_intentStarts.keys.first);
+            }
+          }
+        }
         if (command.fromWatch) {
           final after = await lastEntry?.call(
             command.companyId,

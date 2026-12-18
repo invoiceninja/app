@@ -602,6 +602,14 @@ void main() {
       expect(r['quickStart'], isTrue);
       expect(r['worked'], 90 * 60);
       expect(r['estimate'], 7200);
+      // Siri's own validity is the watch's (D15): past midnight, so the
+      // first start of the morning works from last night's snapshot; the
+      // Live Activity's stays capped at midnight.
+      expect(
+        r['validUntil'],
+        DateTime(2026, 10, 14, 23).millisecondsSinceEpoch,
+      );
+      expect(r['siriUntil'], DateTime(2026, 10, 15, 23).millisecondsSinceEpoch);
       // No watch: the wrist's own fields stay out.
       expect(r.containsKey('wristUntil'), isFalse);
       expect(r.containsKey('answers'), isFalse);

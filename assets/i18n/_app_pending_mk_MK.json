@@ -3953,5 +3953,9 @@
   "siri_already_running_hidden": "Вашиот тајмер веќе работи",
   "siri_stop_in_app": "Вашиот тајмер е отворен во Invoice Ninja. Запрете го таму.",
   "siri_still_running": "Уште :count работат. Отворете го Invoice Ninja за да ги запрете.",
-  "siri_failed": "Не успеа. Отворете го Invoice Ninja и обидете се повторно."
+  "siri_failed": "Не успеа. Отворете го Invoice Ninja и обидете се повторно.",
+  "siri_open_to_start": "Отворете го Invoice Ninja за да ја започнете :task.",
+  "siri_open_to_start_hidden": "Отворете го Invoice Ninja за да го започнете вашиот тајмер.",
+  "siri_unavailable": "Отворете го Invoice Ninja, па обидете се повторно.",
+  "siri_stop_not_allowed": "Тој тајмер не може да се запре од Siri. Отворете го Invoice Ninja за да видите зошто."
 }

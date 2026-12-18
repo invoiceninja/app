@@ -3865,5 +3865,9 @@
   "siri_already_running_hidden": "הטיימר שלך כבר פועל",
   "siri_stop_in_app": "הטיימר שלך פתוח ב-Invoice Ninja. עצור אותו שם.",
   "siri_still_running": "עוד :count עדיין פועלים. פתח את Invoice Ninja כדי לעצור אותם.",
-  "siri_failed": "זה לא הצליח. פתח את Invoice Ninja ונסה שוב."
+  "siri_failed": "זה לא הצליח. פתח את Invoice Ninja ונסה שוב.",
+  "siri_open_to_start": "פתח את Invoice Ninja כדי להפעיל את :task.",
+  "siri_open_to_start_hidden": "פתח את Invoice Ninja כדי להפעיל את הטיימר שלך.",
+  "siri_unavailable": "פתח את Invoice Ninja ונסה שוב.",
+  "siri_stop_not_allowed": "אי אפשר לעצור את הטיימר הזה דרך Siri. פתח את Invoice Ninja כדי לראות למה."
 }

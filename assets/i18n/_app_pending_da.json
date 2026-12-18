@@ -3867,5 +3867,9 @@
   "siri_already_running_hidden": "Din timer kører allerede",
   "siri_stop_in_app": "Din timer er åben i Invoice Ninja. Stop den der.",
   "siri_still_running": ":count mere kører stadig. Åbn Invoice Ninja for at stoppe dem.",
-  "siri_failed": "Det virkede ikke. Åbn Invoice Ninja, og prøv igen."
+  "siri_failed": "Det virkede ikke. Åbn Invoice Ninja, og prøv igen.",
+  "siri_open_to_start": "Åbn Invoice Ninja for at starte :task.",
+  "siri_open_to_start_hidden": "Åbn Invoice Ninja for at starte din timer.",
+  "siri_unavailable": "Åbn Invoice Ninja, og prøv igen.",
+  "siri_stop_not_allowed": "Den timer kan ikke stoppes fra Siri. Åbn Invoice Ninja for at se hvorfor."
 }

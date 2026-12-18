@@ -72,7 +72,13 @@ final class TimerIntentsTests: XCTestCase {
     let off = block(recent: [recent("t2")], siri: false)
     XCTAssertEqual(TimerIntentsCore.mode(context(off), now: now), .choose)
     XCTAssertEqual(
-      TimerIntentsCore.stop(context(block(timers: [timer("t1")], siri: false))), .nothing)
+      TimerIntentsCore.stop(context(block(timers: [timer("t1")], siri: false))), .unavailable,
+      "a pins-only snapshot (just after an update) is no answer")
+    XCTAssertEqual(
+      TimerIntentsCore.reply(to: .unavailable, context(nil)), "Open Invoice Ninja, then try again.")
+    XCTAssertEqual(
+      TimerIntentsCore.stopReply(.unavailable, context(nil), at: now),
+      "Open Invoice Ninja, then try again.")
     XCTAssertEqual(TimerIntentsCore.resume(context(nil), now: now), .unavailable)
   }
 
@@ -91,6 +97,44 @@ final class TimerIntentsTests: XCTestCase {
       TimerIntentsCore.resume(context(block(recent: [recent("t2", quick: false)])), now: now),
       .cannot(companyId: "co1", taskId: "t2", pin: "", title: "Task t2"))
     XCTAssertEqual(TimerIntentsCore.resume(context(block()), now: now), .choose)
+  }
+
+  func testSirisOwnValidityRunsPastTheLiveActivitysMidnight() {
+    // Last night's snapshot: the Live Activity's quick start ended at
+    // midnight, Siri's (the watch's rule) still holds this morning.
+    var r = recent("t2", quick: true, until: now.addingTimeInterval(-60))
+    r.siriUntil = later
+    XCTAssertEqual(TimerIntentsCore.mode(context(block(recent: [r])), now: now), .resume)
+    XCTAssertEqual(
+      TimerIntentsCore.resume(context(block(recent: [r])), now: now),
+      .quick(companyId: "co1", taskId: "t2", pin: "", title: "Task t2", resumed: true))
+    // Past both: an honest "open the app", not "can't be started".
+    r.siriUntil = now.addingTimeInterval(-1)
+    let expired = TimerIntentsCore.resume(context(block(recent: [r])), now: now)
+    XCTAssertEqual(
+      expired, .expired(companyId: "co1", taskId: "t2", pin: "", title: "Task t2"))
+    XCTAssertEqual(
+      TimerIntentsCore.reply(to: expired, context(block(recent: [r]))),
+      "Open Invoice Ninja to start Task t2.")
+    XCTAssertEqual(
+      TimerIntentsCore.reply(to: expired, context(block(lockScreenNames: false))),
+      "Open Invoice Ninja to start your timer.")
+  }
+
+  func testTheControlOpensTheTaskOrTheListItCantStartInPlace() {
+    XCTAssertEqual(
+      TimerIntentsCore.controlLink(.cannot(companyId: "co1", taskId: "t2", pin: "", title: ""))?
+        .absoluteString, "invoiceninja://app/tasks/t2?company=co1")
+    XCTAssertEqual(
+      TimerIntentsCore.controlLink(
+        .booked(companyId: "co1", taskId: "tmp_1", pin: "", title: "", from: nil))?
+        .absoluteString, "invoiceninja://app/tasks?company=co1")
+    XCTAssertEqual(
+      TimerIntentsCore.controlLink(.choose)?.absoluteString, "invoiceninja://app/tasks")
+    XCTAssertNil(
+      TimerIntentsCore.controlLink(
+        .quick(companyId: "co1", taskId: "t2", pin: "", title: "", resumed: true)))
+    XCTAssertNil(TimerIntentsCore.controlLink(.running(title: "")))
   }
 
   func testStartMyTimerNeverStartsASecondTimer() {
@@ -145,8 +189,10 @@ final class TimerIntentsTests: XCTestCase {
       .stop(
         timers: [.init(companyId: "co1", taskId: "t1", runningSince: WidgetJSON.ms(since))],
         title: "Task t1", left: 0))
-    XCTAssertEqual(TimerIntentsCore.stop(context(block(timers: [timer("t3", inForm: true)]))), .inApp)
-    XCTAssertEqual(TimerIntentsCore.stop(context(block(timers: [timer("t4", canStop: false)]))), .inApp)
+    XCTAssertEqual(
+      TimerIntentsCore.stop(context(block(timers: [timer("t3", inForm: true)]))), .inForm)
+    XCTAssertEqual(
+      TimerIntentsCore.stop(context(block(timers: [timer("t4", canStop: false)]))), .notAllowed)
     XCTAssertEqual(TimerIntentsCore.stop(context(block())), .nothing)
   }
 
@@ -363,7 +409,9 @@ final class TimerIntentsTests: XCTestCase {
       reply(.stop(timers: [ref, ref, ref], title: "", left: 2)),
       "Stopped 3 timers at \(time). 2 more still running. Open Invoice Ninja to stop them.")
     XCTAssertEqual(reply(.nothing), "No timer is running")
-    XCTAssertEqual(reply(.inApp), "Your timer is open in Invoice Ninja. Stop it there.")
+    XCTAssertEqual(reply(.inForm), "Your timer is open in Invoice Ninja. Stop it there.")
+    XCTAssertEqual(
+      reply(.notAllowed), "That timer can't be stopped from Siri. Open Invoice Ninja to see why.")
     XCTAssertEqual(
       reply(one, queued: false), "That didn't work. Open Invoice Ninja to try again.",
       "a command that wasn't written stopped nothing")
@@ -398,9 +446,14 @@ final class TimerIntentsTests: XCTestCase {
           .init(companyId: "co1", taskId: "t1", runningSince: 1_000),
           .init(companyId: "co2", taskId: "t9", runningSince: 2_000),
         ], at: now, source: .siri), in: dir)
+    // Another user's file is never theirs to show.
+    try WidgetFiles.queueCommand(
+      TimerIntentsCore.quickStartCommand(
+        userId: "u2", companyId: "co1", taskId: "t7", pin: "", at: now, source: .siri), in: dir)
     XCTAssertEqual(
-      WidgetFiles.pendingStarts(in: dir),
+      WidgetFiles.pendingStarts(userId: "u1", in: dir),
       [.init(companyId: "co1", taskId: "t2", pin: "p1", at: now)])
+    XCTAssertEqual(WidgetFiles.pendingStarts(userId: "", in: dir), [])
     let stops = WidgetFiles.pendingStops(in: dir)
     XCTAssertEqual(Set(stops.keys), ["t1|1000", "t9|2000"])
   }
@@ -410,14 +463,21 @@ final class TimerIntentsTests: XCTestCase {
     XCTAssertTrue(golden.siri)
     XCTAssertEqual(golden.recent[0].worked, 5400)
     XCTAssertEqual(golden.recent[0].estimate, 7200)
+    XCTAssertNotNil(golden.recent[0].siriUntil)
     XCTAssertNotNil(golden.recent[1].bookedFrom)
     XCTAssertNotNil(golden.pins[1].bookedFrom)
     XCTAssertEqual(golden.pins[1].worked, 0)
     // Junk is no booking, and no negative time.
     let junk = TimerSurface.parse([
       "v": 1, "names": true,
-      "recent": [["taskId": "t", "booking": "x", "worked": -5, "estimate": 0]],
+      "recent": [
+        ["taskId": "t", "booking": "x", "worked": -5, "estimate": 0],  // no company: no start
+        ["companyId": "co1", "taskId": "t", "booking": "x", "worked": -5, "estimate": 0],
+      ],
+      "pins": [["companyId": "", "taskId": "t", "pin": "p"]],
     ])!
+    XCTAssertEqual(junk.recent.count, 1)
+    XCTAssertTrue(junk.pins.isEmpty)
     XCTAssertNil(junk.recent[0].bookedFrom)
     XCTAssertEqual(junk.recent[0].worked, 0)
     XCTAssertNil(junk.recent[0].estimate)

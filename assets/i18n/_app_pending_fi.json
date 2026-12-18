@@ -3866,5 +3866,9 @@
   "siri_already_running_hidden": "Ajastimesi on jo käynnissä",
   "siri_stop_in_app": "Ajastimesi on auki Invoice Ninjassa. Pysäytä se siellä.",
   "siri_still_running": "Vielä :count käynnissä. Pysäytä ne avaamalla Invoice Ninja.",
-  "siri_failed": "Se ei onnistunut. Avaa Invoice Ninja ja yritä uudelleen."
+  "siri_failed": "Se ei onnistunut. Avaa Invoice Ninja ja yritä uudelleen.",
+  "siri_open_to_start": "Avaa Invoice Ninja aloittaaksesi tehtävän :task.",
+  "siri_open_to_start_hidden": "Avaa Invoice Ninja käynnistääksesi ajastimesi.",
+  "siri_unavailable": "Avaa Invoice Ninja ja yritä uudelleen.",
+  "siri_stop_not_allowed": "Tätä ajastinta ei voi pysäyttää Sirin kautta. Avaa Invoice Ninja nähdäksesi syyn."
 }

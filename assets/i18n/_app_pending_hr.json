@@ -3864,5 +3864,9 @@
   "siri_already_running_hidden": "Vaš mjerač vremena već je pokrenut",
   "siri_stop_in_app": "Vaš mjerač vremena otvoren je u Invoice Ninja. Zaustavite ga ondje.",
   "siri_still_running": "Još :count i dalje radi. Otvorite Invoice Ninja da ih zaustavite.",
-  "siri_failed": "Nije uspjelo. Otvorite Invoice Ninja i pokušajte ponovno."
+  "siri_failed": "Nije uspjelo. Otvorite Invoice Ninja i pokušajte ponovno.",
+  "siri_open_to_start": "Otvorite Invoice Ninja da pokrenete zadatak :task.",
+  "siri_open_to_start_hidden": "Otvorite Invoice Ninja da pokrenete svoj mjerač vremena.",
+  "siri_unavailable": "Otvorite Invoice Ninja pa pokušajte ponovno.",
+  "siri_stop_not_allowed": "Taj se mjerač vremena ne može zaustaviti putem Siri. Otvorite Invoice Ninja da vidite zašto."
 }

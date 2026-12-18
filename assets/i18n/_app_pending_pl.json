@@ -3865,5 +3865,9 @@
   "siri_already_running_hidden": "Twój minutnik już działa",
   "siri_stop_in_app": "Twój minutnik jest otwarty w Invoice Ninja. Zatrzymaj go tam.",
   "siri_still_running": "Działa jeszcze :count. Otwórz Invoice Ninja, aby je zatrzymać.",
-  "siri_failed": "Nie udało się. Otwórz Invoice Ninja i spróbuj ponownie."
+  "siri_failed": "Nie udało się. Otwórz Invoice Ninja i spróbuj ponownie.",
+  "siri_open_to_start": "Otwórz Invoice Ninja, aby rozpocząć :task.",
+  "siri_open_to_start_hidden": "Otwórz Invoice Ninja, aby uruchomić minutnik.",
+  "siri_unavailable": "Otwórz Invoice Ninja i spróbuj ponownie.",
+  "siri_stop_not_allowed": "Tego minutnika nie można zatrzymać z Siri. Otwórz Invoice Ninja, aby zobaczyć dlaczego."
 }

@@ -3946,5 +3946,9 @@
   "siri_already_running_hidden": "Il tuo timer è già in corso",
   "siri_stop_in_app": "Il tuo timer è aperto in Invoice Ninja. Fermalo lì.",
   "siri_still_running": "Altri :count ancora in corso. Apri Invoice Ninja per fermarli.",
-  "siri_failed": "Non ha funzionato. Apri Invoice Ninja e riprova."
+  "siri_failed": "Non ha funzionato. Apri Invoice Ninja e riprova.",
+  "siri_open_to_start": "Apri Invoice Ninja per avviare :task.",
+  "siri_open_to_start_hidden": "Apri Invoice Ninja per avviare il tuo timer.",
+  "siri_unavailable": "Apri Invoice Ninja, poi riprova.",
+  "siri_stop_not_allowed": "Quel timer non può essere fermato da Siri. Apri Invoice Ninja per vedere perché."
 }

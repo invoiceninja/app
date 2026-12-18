@@ -3934,5 +3934,9 @@
   "siri_already_running_hidden": "Cronometrul tău este deja pornit",
   "siri_stop_in_app": "Cronometrul tău este deschis în Invoice Ninja. Oprește-l acolo.",
   "siri_still_running": "Încă :count sunt pornite. Deschide Invoice Ninja ca să le oprești.",
-  "siri_failed": "Nu a mers. Deschide Invoice Ninja și încearcă din nou."
+  "siri_failed": "Nu a mers. Deschide Invoice Ninja și încearcă din nou.",
+  "siri_open_to_start": "Deschide Invoice Ninja ca să pornești :task.",
+  "siri_open_to_start_hidden": "Deschide Invoice Ninja ca să pornești cronometrul.",
+  "siri_unavailable": "Deschide Invoice Ninja, apoi încearcă din nou.",
+  "siri_stop_not_allowed": "Acest cronometru nu poate fi oprit din Siri. Deschide Invoice Ninja ca să vezi de ce."
 }

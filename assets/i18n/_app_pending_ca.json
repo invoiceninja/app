@@ -3870,5 +3870,9 @@
   "siri_already_running_hidden": "El temporitzador ja està en marxa",
   "siri_stop_in_app": "El temporitzador està obert a Invoice Ninja. Atura'l allà.",
   "siri_still_running": "Encara n'hi ha :count més en marxa. Obre Invoice Ninja per aturar-los.",
-  "siri_failed": "No ha funcionat. Obre Invoice Ninja i torna-ho a provar."
+  "siri_failed": "No ha funcionat. Obre Invoice Ninja i torna-ho a provar.",
+  "siri_open_to_start": "Obre Invoice Ninja per iniciar :task.",
+  "siri_open_to_start_hidden": "Obre Invoice Ninja per iniciar el temporitzador.",
+  "siri_unavailable": "Obre Invoice Ninja i torna-ho a provar.",
+  "siri_stop_not_allowed": "Aquest temporitzador no es pot aturar des de Siri. Obre Invoice Ninja per veure per què."
 }

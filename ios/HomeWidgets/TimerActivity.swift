@@ -100,7 +100,8 @@
       // the Task Timer Control); queued stops are `stopping` below.
       let block = data.flatMap { TimerSurface.parse(snapshot: $0) }.map {
         TimerIntentsCore.withPendingStarts(
-          $0, starts: WidgetFiles.pendingStarts(), stopping: [], now: Date())
+          $0, starts: WidgetFiles.pendingStarts(userId: snapshot?.userId ?? ""), stopping: [],
+          now: Date())
       }
       guard
         let snapshot, snapshot.signedIn, !snapshot.tooNew,

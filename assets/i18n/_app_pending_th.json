@@ -3954,5 +3954,9 @@
   "siri_already_running_hidden": "ตัวจับเวลาของคุณกำลังทำงานอยู่แล้ว",
   "siri_stop_in_app": "ตัวจับเวลาของคุณเปิดอยู่ใน Invoice Ninja หยุดได้ที่นั่น",
   "siri_still_running": "ยังมีอีก :count ตัวที่กำลังทำงาน เปิด Invoice Ninja เพื่อหยุด",
-  "siri_failed": "ไม่สำเร็จ เปิด Invoice Ninja แล้วลองอีกครั้ง"
+  "siri_failed": "ไม่สำเร็จ เปิด Invoice Ninja แล้วลองอีกครั้ง",
+  "siri_open_to_start": "เปิด Invoice Ninja เพื่อเริ่ม :task",
+  "siri_open_to_start_hidden": "เปิด Invoice Ninja เพื่อเริ่มตัวจับเวลาของคุณ",
+  "siri_unavailable": "เปิด Invoice Ninja แล้วลองอีกครั้ง",
+  "siri_stop_not_allowed": "หยุดตัวจับเวลานั้นจาก Siri ไม่ได้ เปิด Invoice Ninja เพื่อดูเหตุผล"
 }

@@ -87,6 +87,10 @@ class _Rig {
   String? inForm;
   int unsent = 0;
 
+  /// The task's last entry as the app sees it after a start: a start that
+  /// resumed a rounded entry runs from that entry's start.
+  TaskLastEntry? Function(String taskId) lastEntry = (_) => null;
+
   late final commands = HomeWidgetCommands(
     bridge: bridge,
     session: session,
@@ -132,6 +136,7 @@ class _Rig {
           return reopenResult;
         },
     keepGoing: (command) async => keptGoing.add(command),
+    lastEntry: (companyId, taskId) async => lastEntry(taskId),
     inForm: () => inForm,
     syncOutbox: (companyId) async => synced.add(companyId),
     unsentFor: (companyId, taskIds) async => unsent,
@@ -389,6 +394,49 @@ void main() {
         expect(rig.starts.single.startAt, tap);
       });
     }
+
+    test('a start that resumed a rounded entry is still found by the Stop all '
+        'queued after it, which names the session by its tap', () async {
+      final rig = _Rig();
+      final tap = _now.subtract(const Duration(hours: 2));
+      // Resumed: the entry stopped a minute before the tap runs on.
+      final resumedFrom = tap.subtract(const Duration(hours: 1));
+      rig.lastEntry = (_) => (start: resumedFrom, stop: null);
+      rig.bridge.files['a'] = _json(
+        WidgetCommand(
+          id: 'q',
+          kind: WidgetCommandKind.quickStart,
+          userId: 'u1',
+          companyId: 'co1',
+          taskId: 't1',
+          at: tap,
+          source: kWidgetCommandSourceSiri,
+        ),
+      );
+      rig.bridge.files['b'] = _json(
+        WidgetCommand(
+          id: 's',
+          kind: WidgetCommandKind.stopAll,
+          userId: 'u1',
+          at: tap.add(const Duration(hours: 1)),
+          source: kWidgetCommandSourceSiri,
+          timers: [
+            WidgetCommandTimer(
+              companyId: 'co1',
+              taskId: 't1',
+              runningSince: tap,
+            ),
+          ],
+        ),
+      );
+      await rig.commands.run();
+      expect(rig.starts.single.startAt, tap);
+      expect(rig.stops.single.runningSince, resumedFrom);
+      expect(
+        rig.outcomes.map((o) => o.$2),
+        everyElement(WidgetCommandOutcome.applied),
+      );
+    });
 
     test('it is still dropped past the stops\' week', () async {
       final rig = _Rig();

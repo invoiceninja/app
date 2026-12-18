@@ -3960,5 +3960,9 @@
   "siri_already_running_hidden": "زمان‌سنج شما از قبل در حال اجراست",
   "siri_stop_in_app": "زمان‌سنج شما در Invoice Ninja باز است. آن را همان‌جا متوقف کنید.",
   "siri_still_running": ":count مورد دیگر هنوز در حال اجراست. برای توقف آن‌ها Invoice Ninja را باز کنید.",
-  "siri_failed": "انجام نشد. Invoice Ninja را باز کنید و دوباره امتحان کنید."
+  "siri_failed": "انجام نشد. Invoice Ninja را باز کنید و دوباره امتحان کنید.",
+  "siri_open_to_start": "برای شروع :task، Invoice Ninja را باز کنید.",
+  "siri_open_to_start_hidden": "برای شروع زمان‌سنج، Invoice Ninja را باز کنید.",
+  "siri_unavailable": "Invoice Ninja را باز کنید و دوباره امتحان کنید.",
+  "siri_stop_not_allowed": "این زمان‌سنج را نمی‌توان از Siri متوقف کرد. برای دیدن دلیل، Invoice Ninja را باز کنید."
 }
