@@ -24,6 +24,13 @@ import com.invoiceninja.admin.R
  * when it is offered again.
  */
 object PinShortcuts {
+  /**
+   * Off until Tasks R3a ships: the mockups are in review and the device spike
+   * (a launcher reaching the private start activity, the disable) is to come.
+   * Tests turn it on.
+   */
+  @JvmStatic var shipped = false
+
   /** The pins published: most launchers show four or five shortcuts in all. */
   const val MAX = 2
 
@@ -131,6 +138,7 @@ object PinShortcuts {
   /** Brings the launcher in line with the snapshot just written. Never
    * throws: a launcher that refuses costs the shortcuts, never the write. */
   fun update(context: Context) {
+    if (!shipped) return
     runCatching { apply(context) }
         .onFailure { android.util.Log.w("HomeWidgets", "Pin shortcuts not updated", it) }
   }

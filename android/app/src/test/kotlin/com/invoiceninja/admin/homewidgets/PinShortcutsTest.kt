@@ -31,6 +31,7 @@ class PinShortcutsTest {
 
   @Before
   fun clean() {
+    PinShortcuts.shipped = true
     File(context.noBackupFilesDir, "home_widgets").deleteRecursively()
     context.getSharedPreferences("pin_shortcuts", Context.MODE_PRIVATE).edit().clear().commit()
     manager.removeAllDynamicShortcuts()
