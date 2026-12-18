@@ -13,7 +13,8 @@ void main() {
     final idColumn = RegExp(
       r'valueBuilder: \(\w+\) =>\s+cellNonZeroString\(\s*\w+\.'
       r'(clientId|vendorId|projectId|designId|assignedUserId|invoiceId|'
-      r'categoryId|companyGatewayId|bankAccountId)\s*\),'
+      r'categoryId|companyGatewayId|bankAccountId|groupSettingsId|countryId|'
+      r'languageId)\s*\),'
       r'(\s*copiesCellName: true,)?',
     );
     final offenders = <String>[];

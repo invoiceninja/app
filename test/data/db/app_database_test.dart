@@ -229,6 +229,9 @@ void main() {
       String customValue2 = '',
       String customValue3 = '',
       String customValue4 = '',
+      String? countryId,
+      String? groupSettingsId,
+      String? classification,
     }) async {
       await db.clientDao.upsert(
         ClientsCompanion.insert(
@@ -249,6 +252,9 @@ void main() {
           customValue2: Value(customValue2),
           customValue3: Value(customValue3),
           customValue4: Value(customValue4),
+          countryId: Value(countryId),
+          groupSettingsId: Value(groupSettingsId),
+          classification: Value(classification),
           payload: '{}',
         ),
       );
@@ -347,6 +353,74 @@ void main() {
           )
           .first;
       expect(desc.map((c) => c.id), ['b', 'c', 'a']);
+    });
+
+    Future<List<String>> sortedIds(String field, {bool asc = true}) async {
+      final rows = await db.clientDao
+          .watchPage(
+            companyId: 'co',
+            offset: 0,
+            limit: 50,
+            sortField: field,
+            sortAscending: asc,
+          )
+          .first;
+      return rows.map((c) => c.id).toList();
+    }
+
+    test(
+      'sort: country orders by the numeric id, as the server does',
+      () async {
+        // Text order would put "36" (Australia) after "124" (Canada) and "840".
+        await seedRow('us', countryId: '840');
+        await seedRow('au', countryId: '36');
+        await seedRow('ca', countryId: '124');
+        await seedRow('none');
+
+        expect(await sortedIds(ClientFieldIds.country), [
+          'none',
+          'au',
+          'ca',
+          'us',
+        ]);
+        expect(await sortedIds(ClientFieldIds.country, asc: false), [
+          'us',
+          'ca',
+          'au',
+          'none',
+        ]);
+      },
+    );
+
+    test('sort: group orders by the group name, not its id', () async {
+      Future<void> group(String id, String name) =>
+          db.groupSettingDao.upsertAll([
+            GroupSettingsCompanion.insert(
+              id: id,
+              companyId: 'co',
+              name: name,
+              updatedAt: 1,
+              payload: '{}',
+            ),
+          ]);
+      // Ids in the opposite order to the names.
+      await group('g1', 'zebra');
+      await group('g2', 'Retail');
+      await group('g3', 'apple');
+      await seedRow('z', groupSettingsId: 'g1');
+      await seedRow('r', groupSettingsId: 'g2');
+      await seedRow('a', groupSettingsId: 'g3');
+      await seedRow('none');
+
+      expect(await sortedIds(ClientFieldIds.group), ['none', 'a', 'r', 'z']);
+    });
+
+    test('sort: classification orders by the stored key', () async {
+      await seedRow('t', classification: 'trust');
+      await seedRow('b', classification: 'business');
+      await seedRow('i', classification: 'individual');
+
+      expect(await sortedIds(ClientFieldIds.classification), ['b', 'i', 't']);
     });
 
     test('sort: createdAt descending', () async {

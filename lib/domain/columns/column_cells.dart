@@ -7,6 +7,7 @@ import 'package:admin/app/color_hex.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
 import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/ui/core/widgets/link_text.dart';
 import 'package:admin/utils/notes_html.dart';
@@ -91,6 +92,29 @@ Widget cellPaymentType(BuildContext context, String typeId) {
     context.read<Services>().statics.paymentTypes[typeId]?.name ?? '',
   );
   return cellText(name.isEmpty ? typeId : name);
+}
+
+/// A cell showing a name resolved locally — from the static catalog (a
+/// country, a currency code, a language) or a translation (a classification) —
+/// and nothing else: null or empty draws the dimmed dash, never the id behind
+/// it ("840" under Country says nothing).
+///
+/// Its column sets `copiesCellName: true`: the cell reports the name it drew
+/// ([CellCopyNameScope]), so the copy icon copies "Canada", not the id the
+/// `valueBuilder` keeps as the row's canonical value.
+Widget cellResolvedName(String? name) => _ResolvedNameCell(name: name);
+
+class _ResolvedNameCell extends StatelessWidget {
+  const _ResolvedNameCell({required this.name});
+
+  final String? name;
+
+  @override
+  Widget build(BuildContext context) {
+    final value = name ?? '';
+    CellCopyNameScope.report(context, value.isEmpty ? null : value);
+    return cellText(value);
+  }
 }
 
 /// Linked text cell. Renders the value with the same typographic weight as

@@ -1,14 +1,19 @@
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'package:admin/app/router.dart';
+import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/contact.dart';
+import 'package:admin/data/repositories/statics_repository.dart';
 import 'package:admin/domain/columns/column_cells.dart';
 import 'package:admin/domain/columns/column_factories.dart';
 import 'package:admin/domain/columns/column_definition.dart';
 import 'package:admin/domain/columns/custom_field_columns.dart';
 import 'package:admin/domain/columns/ids/client_column_ids.dart';
+import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/group_name_label.dart';
 import 'package:admin/ui/features/clients/widgets/overdue_clients_scope.dart';
 import 'package:admin/utils/notes_html.dart';
 
@@ -38,11 +43,15 @@ const List<String> kDefaultClientColumns = <String>[
 
 /// Every column the new app knows how to render for the client list.
 ///
-/// Includes columns we can't yet fully populate (e.g. `country`, `language`,
-/// `currency` — those need statics maps; rendered as empty for now) so a
-/// list saved from this app round-trips cleanly through the old admin-portal
-/// without losing entries. Unknown ids read from the server are not in this
-/// list but are preserved in storage via `extraJson` (see UserSettings DAO).
+/// The ids are admin-portal's and React's, so a layout saved in either app
+/// round-trips through this one. Unknown ids read from the server are not in
+/// this list but are preserved in storage via `extraJson` (see UserSettings
+/// DAO).
+///
+/// A column holding a reference shows its name, resolved locally and never
+/// over the network: country, currency and language from the static catalog,
+/// the group from the `group_settings` table, the classification through the
+/// translation the client form's picker shows.
 final List<ClientColumn> kAllClientColumns = <ClientColumn>[
   ClientColumn(
     id: ClientFieldIds.number,
@@ -191,6 +200,15 @@ final List<ClientColumn> kAllClientColumns = <ClientColumn>[
     valueBuilder: (c) => cellNonZeroString(c.postalCode),
   ),
   ClientColumn(
+    id: ClientFieldIds.country,
+    labelKey: 'country',
+    width: 140,
+    cellBuilder: (c, ctx) =>
+        cellResolvedName(_statics(ctx).country(c.countryId)?.name),
+    valueBuilder: (c) => cellNonZeroString(c.countryId),
+    copiesCellName: true,
+  ),
+  ClientColumn(
     id: ClientFieldIds.phone,
     labelKey: 'phone',
     width: 130,
@@ -203,6 +221,54 @@ final List<ClientColumn> kAllClientColumns = <ClientColumn>[
     width: 160,
     cellBuilder: (c, _) => cellText(c.website),
     valueBuilder: (c) => cellNonZeroString(c.website),
+  ),
+  // The client's OWN currency and language (`settings.currency_id` /
+  // `language_id`), blank when it inherits one from its group or the company —
+  // the edit form's Settings card shows the same. React's Currency column does
+  // this too; its Language column falls back to the company's language, which
+  // reads a group's language wrong, so it isn't followed. Payload-only, so
+  // neither sorts.
+  ClientColumn(
+    id: ClientFieldIds.currency,
+    labelKey: 'currency',
+    width: 100,
+    // The ISO code, as React's column and the other lists' Currency columns.
+    cellBuilder: (c, ctx) =>
+        cellResolvedName(_statics(ctx).currency(c.currencyId)?.code),
+    valueBuilder: (c) => cellNonZeroString(c.currencyId),
+    copiesCellName: true,
+    sortable: false,
+  ),
+  ClientColumn(
+    id: ClientFieldIds.language,
+    labelKey: 'language',
+    width: 130,
+    cellBuilder: (c, ctx) =>
+        cellResolvedName(_statics(ctx).language(c.languageId)?.name),
+    valueBuilder: (c) => cellNonZeroString(c.languageId),
+    copiesCellName: true,
+    sortable: false,
+  ),
+  ClientColumn(
+    id: ClientFieldIds.group,
+    labelKey: 'group',
+    width: 140,
+    cellBuilder: (c, _) => c.groupSettingsId.isEmpty
+        ? cellEmpty()
+        : GroupNameLabel(groupId: c.groupSettingsId, link: true),
+    valueBuilder: (c) => cellNonZeroString(c.groupSettingsId),
+    copiesCellName: true,
+  ),
+  ClientColumn(
+    id: ClientFieldIds.classification,
+    labelKey: 'classification',
+    width: 130,
+    // The label the client form's Classification picker shows for the value.
+    cellBuilder: (c, ctx) => cellResolvedName(
+      c.classification.isEmpty ? null : ctx.tr(c.classification),
+    ),
+    valueBuilder: (c) => cellNonZeroString(c.classification),
+    copiesCellName: true,
   ),
   ClientColumn(
     id: ClientFieldIds.publicNotes,
@@ -288,6 +354,11 @@ List<ClientColumn> resolveClientColumns(List<String> ids) {
   }
   return out;
 }
+
+/// The static catalog (countries, currencies, languages): loaded at sign-in
+/// and read synchronously, so a cell needs no watch.
+StaticsRepository _statics(BuildContext context) =>
+    context.read<Services>().statics;
 
 Contact? _primary(List<Contact> contacts) {
   if (contacts.isEmpty) return null;

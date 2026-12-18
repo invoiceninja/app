@@ -47,6 +47,27 @@ class ClientFieldIds {
   /// Real Drift column — sortable.
   static const String assignedUserId = 'assigned_user_id';
 
+  // ── Settings-like fields (invoiceninja/app#254) ─────────────────────
+  // The ids admin-portal (`ClientFields`) and React (`useClientColumns`'s
+  // `column`) store in `table_columns`, so a layout saved in either app shows
+  // these columns here too.
+
+  /// `clients.country_id` — sortable (by the catalog's numeric id, the order
+  /// the server pages `country_id` in).
+  static const String country = 'country';
+
+  /// The client's own `settings.currency_id`. Payload-only — display-only.
+  static const String currency = 'currency';
+
+  /// The client's own `settings.language_id`. Payload-only — display-only.
+  static const String language = 'language';
+
+  /// `clients.group_settings_id` — sortable, by the group's name.
+  static const String group = 'group';
+
+  /// `clients.classification` — sortable.
+  static const String classification = 'classification';
+
   // ── Standard record metadata ────────────────────────────────────────
   /// Real Drift column (`EntityFlagColumns`) — sortable.
   static const String isDeleted = 'is_deleted';
@@ -99,6 +120,11 @@ const Set<String> kClientColumnIds = <String>{
   ClientFieldIds.archivedAt,
   ClientFieldIds.tagIds,
   ClientFieldIds.assignedUserId,
+  ClientFieldIds.country,
+  ClientFieldIds.currency,
+  ClientFieldIds.language,
+  ClientFieldIds.group,
+  ClientFieldIds.classification,
   ClientFieldIds.entityState,
   ClientFieldIds.isDeleted,
   ClientFieldIds.documents,

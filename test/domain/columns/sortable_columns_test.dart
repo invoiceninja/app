@@ -283,7 +283,14 @@ void main() {
     const payloadAssignee = <String>['assigned_user_id'];
 
     final displayOnly = <String, List<String>>{
-      'client': [ClientFieldIds.tagIds, ...sharedMetadata],
+      // The client's own currency and language live in `settings`, in the
+      // payload.
+      'client': [
+        ClientFieldIds.tagIds,
+        ClientFieldIds.currency,
+        ClientFieldIds.language,
+        ...sharedMetadata,
+      ],
       'vendor': [VendorFieldIds.tagIds, ...sharedMetadata, ...payloadAssignee],
       'product': [
         ProductFieldIds.tagIds,

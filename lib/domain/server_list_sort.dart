@@ -119,6 +119,10 @@ const Map<EntityType, Map<String, String>> _byEntity = {
     'balance': 'balance',
     'paid_to_date': 'paid_to_date',
     'credit_balance': 'credit_balance',
+    // Both orders are the stored value's: the integer `country_id` (the device
+    // casts its text copy), and the classification key.
+    'country': 'country_id',
+    'classification': 'classification',
   },
   EntityType.vendor: {..._common, 'name': 'name'},
   EntityType.product: {

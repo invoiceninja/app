@@ -215,6 +215,7 @@ the honest default.
 | Client — cross-entity "New invoice / recurring / quote / credit / payment / task / expense" | ✅ | ✅ | ✅ | ✅ | |
 | Client — view client invoices / quotes / payments / credits / recurring / projects / tasks / expenses | ✅ | ✅ | ✅ | ✅ | |
 | Client — tags (attach via picker, list `tag_ids` filter + column, detail chips) | ✅ | — | ✅ | | |
+| Client — list columns for country, currency, language, group and classification (each a name resolved on the device; currency and language the client's own) | 🟡 | ✅ | ✅ | | invoiceninja/app#254. React has no Classification column, and its Language falls back to the company's |
 | Client — create inline from the billing-doc Client picker, auto-selected on the document (invoice / quote / credit / recurring) | ✅ | ✅ | ✅ | | |
 | Client — create inline from the task / project Client picker, auto-selected | ✅ | ✅ | ✅ | | |
 

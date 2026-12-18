@@ -449,6 +449,26 @@ class ClientDao extends BaseEntityDao<$ClientsTable, ClientRow>
       // fallback would silently "work" while doing more work.
       case ClientFieldIds.assignedUserId:
         return c.assignedUserId;
+      // The catalog's numeric id, cast so "36" follows "124" as the server
+      // orders its integer `country_id` (`server_list_sort.dart` sends this
+      // sort): the clients of one country together, not alphabetical — a
+      // name order would need the static catalog, which lives in one JSON
+      // blob a per-row subquery would re-parse.
+      case ClientFieldIds.country:
+        return const CustomExpression<int>('CAST(country_id AS INTEGER)');
+      // The group's name, which is what the column shows. `group_settings` is
+      // keyed by (company_id, id), so this is an index lookup per row. Not
+      // sent to the server, which would order its `group_settings_id` by id.
+      case ClientFieldIds.group:
+        return const CustomExpression<String>(
+          '(SELECT LOWER(g.name) FROM group_settings g '
+          'WHERE g.company_id = clients.company_id '
+          'AND g.id = clients.group_settings_id)',
+        );
+      // The stored key (`individual`, `business`, …), which in English is
+      // also the order of the labels shown.
+      case ClientFieldIds.classification:
+        return c.classification;
     }
     // Monetary payload fields: cast to REAL so "9" < "1000".
     if (field == ClientFieldIds.paidToDate ||

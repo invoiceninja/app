@@ -56,6 +56,17 @@ void main() {
     );
   });
 
+  test('a client sorted by country or classification pages in that order', () {
+    expect(
+      serverSortParams(EntityType.client, 'country', ascending: true),
+      containsPair('sort[0]', 'country_id|asc'),
+    );
+    expect(
+      serverSortParams(EntityType.client, 'classification', ascending: false),
+      containsPair('sort[0]', 'classification|desc'),
+    );
+  });
+
   test('a column the server orders differently stays local', () {
     for (final (type, column) in [
       // The server sorts by name, the device by id.
@@ -73,6 +84,8 @@ void main() {
       (EntityType.recurringExpense, 'amount'),
       // Payload-only.
       (EntityType.expense, 'public_notes'),
+      // The device orders a client's group by name, the server by id.
+      (EntityType.client, 'group'),
     ]) {
       expect(
         serverSortParams(type, column, ascending: true),
