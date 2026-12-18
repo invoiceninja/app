@@ -25,7 +25,21 @@ data class TimerBlock(
     val todayStart: Long?,
     val timers: List<Timer>,
     val runningCount: Int,
+    /** The active company's pinned timers (docs/pinned-timers.md); none
+     * without [names]. */
+    val pins: List<Pin> = emptyList(),
 ) {
+  /** A pinned timer: a start names it by [pin], and the app reads its
+   * description and Billable from its own store. */
+  data class Pin(
+      val companyId: String,
+      val taskId: String,
+      val pin: String,
+      val title: String,
+      val quickStart: Boolean,
+      val validUntil: Long?,
+  )
+
   data class Timer(
       val companyId: String,
       val taskId: String,
@@ -71,17 +85,35 @@ data class TimerBlock(
       if (json == null) return null
       val version = json.optVersion()
       val timers = json.optJSONArray("timers").objects().mapNotNull(::timer)
+      val names = json.optBoolean("names", false)
       return TimerBlock(
           version = version,
           tooNew = version > VERSION,
           enabled = json.optBoolean("enabled", false),
-          names = json.optBoolean("names", false),
+          names = names,
           stillOnItAfterSeconds = json.optCountOrNull("stillOnItAfter")?.takeIf { it > 0 },
           day = json.optString("day", ""),
           todayDone = json.optCount("todayDone").coerceAtLeast(0),
           todayStart = json.optEpochMs("todayStart"),
           timers = timers,
           runningCount = json.optInt("runningCount", timers.size).coerceAtLeast(timers.size),
+          pins = if (names) json.optJSONArray("pins").objects().mapNotNull(::pin) else emptyList(),
+      )
+    }
+
+    /** One `pins[]` entry; null without its ids. */
+    fun pin(p: JSONObject): Pin? {
+      val companyId = p.optString("companyId", "")
+      val taskId = p.optString("taskId", "")
+      val pin = p.optString("pin", "")
+      if (companyId.isEmpty() || taskId.isEmpty() || pin.isEmpty()) return null
+      return Pin(
+          companyId = companyId,
+          taskId = taskId,
+          pin = pin,
+          title = p.optString("title", ""),
+          quickStart = p.optBoolean("quickStart", false),
+          validUntil = p.optEpochMs("validUntil"),
       )
     }
 

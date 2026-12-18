@@ -156,7 +156,9 @@ class TimerSurface {
 
   /// The active company's pinned timers that a start may begin, in the
   /// user's order, at most [kTimerSurfacePins]. None while App Lock is on:
-  /// a pin is known by its name.
+  /// a pin is known by its name. Written even when the block is not [filled]
+  /// (the Live Activity and the notification off, no watch), for the
+  /// launcher and Siri.
   final List<TimerSurfacePin> pins;
 
   /// A watch app is installed and wants the content (docs/watch-apps.md):
@@ -185,6 +187,11 @@ class TimerSurface {
       'timers': [for (final t in timers) t.toJson()],
       'runningCount': runningCount,
       'recent': [for (final t in recent) t.toJson()],
+      'pins': [for (final p in pins) p.toJson()],
+    } else if (pins.isNotEmpty) ...{
+      // The Live Activity and the notification are off, and no watch: only
+      // the pins, for the launcher and Siri.
+      'names': names,
       'pins': [for (final p in pins) p.toJson()],
     },
   };

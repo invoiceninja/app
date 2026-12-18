@@ -230,15 +230,30 @@ object WidgetStore {
    * tap; the app starts the task through its own start path when it opens,
    * which may still ask its booking question.
    */
-  fun startCommand(id: String, userId: String, companyId: String, taskId: String, at: Long): JSONObject =
+  /**
+   * A queued Start: [kind] is `start` (the app opens on the task and starts it
+   * there) or `quickStart` (one the snapshot offered, applied at [at]). [pin]
+   * names a pinned timer, whose description and Billable the app reads from
+   * its own store (docs/pinned-timers.md).
+   */
+  fun startCommand(
+      id: String,
+      userId: String,
+      companyId: String,
+      taskId: String,
+      at: Long,
+      kind: String = "start",
+      pin: String = "",
+  ): JSONObject =
       JSONObject()
           .put("v", 1)
           .put("id", id)
-          .put("kind", "start")
+          .put("kind", kind)
           .put("userId", userId)
           .put("companyId", companyId)
           .put("taskId", taskId)
           .put("at", at)
+          .apply { if (pin.isNotEmpty()) put("pin", pin) }
 
   fun deleteCommand(context: Context, fileId: String) = deleteCommand(commandsDir(context), fileId)
 

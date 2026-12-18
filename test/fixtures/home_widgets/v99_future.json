@@ -80,7 +80,13 @@
     "watch_not_recorded_not_allowed": "T:watch_not_recorded_not_allowed",
     "watch_not_recorded_booking": "T:watch_not_recorded_booking",
     "watch_not_recorded_missing": "T:watch_not_recorded_missing",
-    "watch_not_recorded_unreadable": "T:watch_not_recorded_unreadable"
+    "watch_not_recorded_unreadable": "T:watch_not_recorded_unreadable",
+    "pin_shortcut_start": "T:pin_shortcut_start",
+    "pin_shortcut_hidden_label": "T:pin_shortcut_hidden_label",
+    "pin_shortcut_signed_out": "T:pin_shortcut_signed_out",
+    "pin_shortcut_other_company": "T:pin_shortcut_other_company",
+    "pin_shortcut_app_lock": "T:pin_shortcut_app_lock",
+    "pin_shortcut_removed": "T:pin_shortcut_removed"
   },
   "companies": [
     {

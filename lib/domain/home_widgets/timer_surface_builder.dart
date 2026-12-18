@@ -67,10 +67,18 @@ TimerSurface buildTimerSurface({
   // A watch app fills the block even with the Live Activity or the
   // notification off (docs/watch-apps.md); `enabled` still says whether they
   // show it.
-  if (!enabled && !watch) return const TimerSurface.off();
   // While App Lock is on nothing is named outside the app: the Lock Screen,
   // the Island and the notification are readable by whoever holds the phone.
   final names = !appLock;
+  final active = companies.where((c) => c.id == activeCompanyId).firstOrNull;
+  if (!enabled && !watch) {
+    // Only the pins, for the launcher and Siri, which need no Live Activity
+    // or notification (docs/pinned-timers.md).
+    final pins = _pinsOf(active, names: names, now: now);
+    return pins.isEmpty
+        ? const TimerSurface.off()
+        : TimerSurface(enabled: false, names: names, pins: pins);
+  }
   String named(String value) => names ? value : '';
   final after = stillOnItAfter.after;
 
@@ -121,7 +129,6 @@ TimerSurface buildTimerSurface({
     );
   }
 
-  final active = companies.where((c) => c.id == activeCompanyId).firstOrNull;
   final recent = <TimerSurfaceTask>[];
   if (active != null) {
     final seen = <String>{};
@@ -153,29 +160,7 @@ TimerSurface buildTimerSurface({
     }
   }
 
-  // A pin is known by its name, so none leaves the app under App Lock.
-  final pins = <TimerSurfacePin>[];
-  if (active != null && names) {
-    for (final p in active.pins) {
-      final t = p.task;
-      if (t.isRunning || t.isDeleted || t.isInvoiced) continue;
-      // As the menu bar and the panel: a pin the user may no longer edit is
-      // not offered at all.
-      final canEdit = active.canEdit?.call(t) ?? false;
-      if (!canEdit) continue;
-      final label = p.pin.label.trim();
-      pins.add(
-        TimerSurfacePin(
-          companyId: active.id,
-          taskId: t.id,
-          pin: p.pin.id,
-          title: label.isNotEmpty ? label : widgetTaskTitle(t),
-          quickStartUntil: quickStartUntil(t, now: now, canEdit: canEdit),
-        ),
-      );
-      if (pins.length == kTimerSurfacePins) break;
-    }
-  }
+  final pins = _pinsOf(active, names: names, now: now);
 
   return TimerSurface(
     enabled: enabled,
@@ -193,6 +178,40 @@ TimerSurface buildTimerSurface({
     recent: recent,
     pins: pins,
   );
+}
+
+/// The active company's pins a start may begin. A pin is known by its name,
+/// so none leaves the app under App Lock; one the user may no longer edit is
+/// not offered at all, as in the menu bar and the panel. A running one stays
+/// listed (a launcher shortcut on the home screen must not go grey while its
+/// timer runs), with no quick start.
+List<TimerSurfacePin> _pinsOf(
+  TimerSurfaceCompanyInput? active, {
+  required bool names,
+  required DateTime now,
+}) {
+  final pins = <TimerSurfacePin>[];
+  if (active == null || !names) return pins;
+  for (final p in active.pins) {
+    final t = p.task;
+    if (t.isDeleted || t.isInvoiced) continue;
+    final canEdit = active.canEdit?.call(t) ?? false;
+    if (!canEdit) continue;
+    final label = p.pin.label.trim();
+    pins.add(
+      TimerSurfacePin(
+        companyId: active.id,
+        taskId: t.id,
+        pin: p.pin.id,
+        title: label.isNotEmpty ? label : widgetTaskTitle(t),
+        quickStartUntil: t.isRunning
+            ? null
+            : quickStartUntil(t, now: now, canEdit: canEdit),
+      ),
+    );
+    if (pins.length == kTimerSurfacePins) break;
+  }
+  return pins;
 }
 
 /// Until when starting [task] from outside the app is a plain start with no

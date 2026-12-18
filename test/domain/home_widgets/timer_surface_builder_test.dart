@@ -485,7 +485,46 @@ void main() {
       expect(s.toJson()['pins'], isEmpty);
     });
 
-    test('a running or invoiced task is left out, and five at most', () {
+    test('with the Live Activity and the notification off and no watch, '
+        'only the pins are written', () {
+      final input = TimerSurfaceCompanyInput(
+        id: 'co1',
+        pins: [(pin: pin('p1', 'a'), task: _task('a', log: worked))],
+        canEdit: _yes,
+      );
+      final s = _build(enabled: false, companies: [input]);
+      expect(s.toJson(), {
+        'v': kTimerContractVersion,
+        'enabled': false,
+        'names': true,
+        'pins': [
+          {
+            'companyId': 'co1',
+            'taskId': 'a',
+            'pin': 'p1',
+            'title': 'Task a',
+            'quickStart': true,
+            'validUntil': DateTime(2026, 10, 14, 23).millisecondsSinceEpoch,
+          },
+        ],
+      });
+      // No pins: the block is off, as before.
+      expect(
+        _build(
+          enabled: false,
+          companies: [TimerSurfaceCompanyInput(id: 'co1', canEdit: _yes)],
+        ).toJson(),
+        {'v': kTimerContractVersion, 'enabled': false},
+      );
+      // Under App Lock, none.
+      expect(
+        _build(enabled: false, appLock: true, companies: [input]).toJson(),
+        {'v': kTimerContractVersion, 'enabled': false},
+      );
+    });
+
+    test('a running pin stays listed with no quick start; an invoiced one is '
+        'left out; five at most', () {
       final s = _build(
         companies: [
           TimerSurfaceCompanyInput(
@@ -506,8 +545,9 @@ void main() {
       final pins = s.toJson()['pins']! as List;
       expect(
         [for (final p in pins) (p as Map)['pin']],
-        ['p0', 'p1', 'p2', 'p3', 'p4'],
+        ['run', 'p0', 'p1', 'p2', 'p3'],
       );
+      expect((pins.first as Map)['quickStart'], isFalse);
     });
   });
 

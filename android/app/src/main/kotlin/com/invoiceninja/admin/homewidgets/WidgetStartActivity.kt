@@ -46,6 +46,18 @@ class WidgetStartActivity : Activity() {
       val snapshot = WidgetStore.readSnapshot(this) ?: return
       if (!snapshot.signedIn || snapshot.userId.isEmpty() || snapshot.userId != drawnFor) return
       if (snapshot.companies.none { it.id == companyId }) return
+      val now = System.currentTimeMillis()
+      // A pinned timer's launcher shortcut (PinShortcuts): only a pin the
+      // snapshot still lists for this task; one since removed just opens the
+      // app. Always a Start the app opens on, never a quick start: the app is
+      // brought forward anyway, and there it can ask about a booking.
+      val pinId = intent.getStringExtra(EXTRA_PIN).orEmpty()
+      if (pinId.isNotEmpty() &&
+          snapshot.timer?.pins?.none {
+            it.pin == pinId && it.taskId == taskId && it.companyId == companyId
+          } != false) {
+        return
+      }
       // Small enough to write here, before the app is brought forward: the
       // command must be on disk before a cold start reads the folder.
       WidgetStore.queueCommand(
@@ -55,7 +67,8 @@ class WidgetStartActivity : Activity() {
               userId = snapshot.userId,
               companyId = companyId,
               taskId = taskId,
-              at = System.currentTimeMillis(),
+              at = now,
+              pin = pinId,
           ),
       )
       HomeWidgetsChannel.active?.notifyCommandsQueued()
@@ -70,5 +83,6 @@ class WidgetStartActivity : Activity() {
     const val EXTRA_TASK = "taskId"
     const val EXTRA_COMPANY = "companyId"
     const val EXTRA_USER = "userId"
+    const val EXTRA_PIN = "pin"
   }
 }

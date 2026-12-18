@@ -101,6 +101,13 @@ const List<String> kWidgetStringKeys = [
   'watch_not_recorded_booking',
   'watch_not_recorded_missing',
   'watch_not_recorded_unreadable',
+  // Pinned timers as Android launcher shortcuts (PinShortcuts.kt).
+  'pin_shortcut_start',
+  'pin_shortcut_hidden_label',
+  'pin_shortcut_signed_out',
+  'pin_shortcut_other_company',
+  'pin_shortcut_app_lock',
+  'pin_shortcut_removed',
 ];
 
 /// Everything the builder needs about one company, read by the publisher

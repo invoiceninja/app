@@ -216,8 +216,9 @@ class HomeWidgetReader {
     );
   }
 
-  /// The active company's pins a start may begin, as the menu bar offers
-  /// them: the user's own tasks, synced, not invoiced, deleted or running.
+  /// The active company's pins a start may begin: the user's own tasks,
+  /// synced, not invoiced or deleted. Unlike the menu bar's, a running one is
+  /// kept (the builder lists it with no quick start).
   /// Whether the user may edit one is the builder's `canEdit`.
   Future<List<({PinnedTimer pin, Task task})>> _pins(
     AuthSession session,
@@ -240,7 +241,6 @@ class HomeWidgetReader {
         if (byId[p.taskId] case final t?
             when !t.isInvoiced &&
                 !t.isDeleted &&
-                !t.isRunning &&
                 !t.id.startsWith('tmp_') &&
                 own(t))
           (pin: p, task: t),

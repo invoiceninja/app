@@ -14,6 +14,7 @@ import 'package:admin/domain/home_widgets/timer_surface_builder.dart';
 import 'package:admin/domain/home_widgets/watch_state.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/utils/perf_trace.dart';
 
 final _log = Logger('HomeWidgetPublisher');
@@ -451,10 +452,27 @@ class HomeWidgetPublisher {
   Future<TimerSurface> _timerSurface(AuthSession s) async {
     final settings = timer;
     final wantsWatch = _watchInstalled;
-    if (settings == null ||
-        !_timerSupported ||
-        (!settings.enabled.value && !wantsWatch)) {
-      return const TimerSurface.off();
+    if (settings == null || !_timerSupported) return const TimerSurface.off();
+    if (!settings.enabled.value && !wantsWatch) {
+      // Only the pins, for the launcher and Siri (docs/pinned-timers.md):
+      // read for the active company alone, and only when it has some.
+      final pinned = settings.pins?.value ?? '';
+      if (PinnedTimers.decode(pinned).forCompany(s.currentCompanyId).isEmpty) {
+        return const TimerSurface.off();
+      }
+      final active = s.companies
+          .where((c) => c.id == s.currentCompanyId)
+          .firstOrNull;
+      return buildTimerSurface(
+        enabled: false,
+        appLock: s.biometricEnabled,
+        lockScreenNames: false,
+        animate: settings.animate.value,
+        stillOnItAfter: settings.stillOnIt,
+        activeCompanyId: s.currentCompanyId,
+        companies: [if (active != null) await reader.readTimer(s, active)],
+        now: _now(),
+      );
     }
     final block = buildTimerSurface(
       enabled: settings.enabled.value,

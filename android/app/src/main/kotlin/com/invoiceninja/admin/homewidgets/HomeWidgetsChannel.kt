@@ -39,6 +39,10 @@ class HomeWidgetsChannel(context: Context, messenger: BinaryMessenger) {
                   // The timer block changed: the notification re-renders from
                   // the file it just wrote (docs/timer-everywhere.md).
                   if (call.argument<Boolean>("timer") == true) TimerNotifications.update(app)
+                  // Pinned timers on the launcher follow every write: a pin
+                  // change, a company switch, App Lock, a sign-out. Skipped
+                  // when nothing they show changed (docs/pinned-timers.md).
+                  PinShortcuts.update(app)
                   // The watch projection (docs/watch-apps.md), relayed verbatim by
                   // the store build's Wear relay.
                   call.argument<String>("watch")?.let { WatchRelay.publish(app, it) }
