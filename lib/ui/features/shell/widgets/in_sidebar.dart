@@ -198,6 +198,11 @@ class _InSidebarState extends State<InSidebar> {
   /// rebuilds every row of the menu, and the `companies` row is rewritten on
   /// every `/refresh`.
   CachedStream<bool>? _trackInventory;
+
+  /// Whether the company has an active bank account, which Expenses' review
+  /// counter needs (`SidebarBadgeMode.requiresBankAccount`). Bank accounts
+  /// are bundled on login and refresh, so this reads Drift only.
+  CachedStream<bool>? _hasBankAccount;
   final Map<Object, CachedStream<int>> _badgeStreams =
       <Object, CachedStream<int>>{};
 
@@ -264,6 +269,13 @@ class _InSidebarState extends State<InSidebar> {
             .map((company) => company?.trackInventory ?? false)
             .distinct(),
       );
+      _hasBankAccount?.close();
+      _hasBankAccount = CachedStream<bool>(
+        services.db.bankAccountDao
+            .watchActiveCount(companyId: companyId)
+            .map((n) => n > 0)
+            .distinct(),
+      );
       for (final s in _badgeStreams.values) {
         s.close();
       }
@@ -323,6 +335,7 @@ class _InSidebarState extends State<InSidebar> {
     _activeView?.close();
     _savedViews?.close();
     _trackInventory?.close();
+    _hasBankAccount?.close();
     for (final s in _badgeStreams.values) {
       s.close();
     }
@@ -658,22 +671,29 @@ class _InSidebarState extends State<InSidebar> {
                             stream: _trackInventory?.stream,
                             initialData: _trackInventory?.latest,
                             builder: (context, inventorySnap) =>
-                                StreamBuilder<SavedView?>(
-                                  stream: _activeView?.stream,
-                                  builder: (context, snap) => Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.stretch,
-                                    children: _buildItems(
-                                      context,
-                                      services,
-                                      session.currentCompanyId,
-                                      compact: collapsed,
-                                      touch: touch,
-                                      activeViewId: snap.data?.id,
-                                      trackInventory:
-                                          inventorySnap.data ?? false,
-                                    ),
-                                  ),
+                                StreamBuilder<bool>(
+                                  stream: _hasBankAccount?.stream,
+                                  initialData: _hasBankAccount?.latest,
+                                  builder: (context, bankSnap) =>
+                                      StreamBuilder<SavedView?>(
+                                        stream: _activeView?.stream,
+                                        builder: (context, snap) => Column(
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.stretch,
+                                          children: _buildItems(
+                                            context,
+                                            services,
+                                            session.currentCompanyId,
+                                            compact: collapsed,
+                                            touch: touch,
+                                            activeViewId: snap.data?.id,
+                                            trackInventory:
+                                                inventorySnap.data ?? false,
+                                            hasBankAccount:
+                                                bankSnap.data ?? false,
+                                          ),
+                                        ),
+                                      ),
                                 ),
                           ),
                         ),
@@ -861,6 +881,7 @@ class _InSidebarState extends State<InSidebar> {
     required bool touch,
     required String? activeViewId,
     required bool trackInventory,
+    required bool hasBankAccount,
   }) {
     final entries = _buildMenuEntries(
       context,
@@ -870,6 +891,7 @@ class _InSidebarState extends State<InSidebar> {
       touch: touch,
       activeViewId: activeViewId,
       trackInventory: trackInventory,
+      hasBankAccount: hasBankAccount,
     );
     // The collapsed rail ignores the grid: it is already denser than any grid,
     // and 64 px has no room for a tile's label at all.
@@ -1039,6 +1061,7 @@ class _InSidebarState extends State<InSidebar> {
     required bool touch,
     required String? activeViewId,
     required bool trackInventory,
+    required bool hasBankAccount,
   }) {
     final registry = services.entityRegistry;
     // Modules disabled for the active company hide their sidebar row entirely
@@ -1088,6 +1111,7 @@ class _InSidebarState extends State<InSidebar> {
               tile: tile,
               activeViewId: activeViewId,
               trackInventory: trackInventory,
+              hasBankAccount: hasBankAccount,
             ),
           ),
       // Reports — hidden when the active company lacks `view_reports`. It
@@ -1204,6 +1228,7 @@ class _InSidebarState extends State<InSidebar> {
     required bool tile,
     required String? activeViewId,
     required bool trackInventory,
+    required bool hasBankAccount,
   }) {
     final branch = services.entityRegistry.branchIndexFor(handlers.type);
     // The current-branch entity row yields its highlight to the active
@@ -1274,6 +1299,7 @@ class _InSidebarState extends State<InSidebar> {
     final offered = availableBadgeModes(
       handlers.badgeModes,
       trackInventory: trackInventory,
+      hasBankAccount: hasBankAccount,
     );
     final modeId = services.sidebarBadgeModes.modeFor(
       handlers.type,

@@ -84,6 +84,13 @@ class DashboardKind {
   /// The Quotes panel — [invoicesPipeline]'s twin over the quotes table.
   static const String quotesPipeline = 'quotes_pipeline';
 
+  /// Expenses to review: the review inbox's cards by kind
+  /// (docs/expense-review-inbox.md § The dashboard panel). Like
+  /// [taskCalendar] it reads the device (`ReviewInboxController`), so it is in
+  /// [panelKinds] only; its emptiness is the view model's own
+  /// (`DashboardViewModel`), never a `dashboard_cache` section's.
+  static const String expensesReview = 'expenses_review';
+
   /// The single Invoices & Quotes panel the two above replaced. Never a panel
   /// kind any more: it survives only so `DashboardViewModel._parsePanels` can
   /// map a saved arrangement that names it onto both halves, in its place and
@@ -149,6 +156,9 @@ class DashboardKind {
     expiredQuotes,
     upcomingRecurring,
     taskCalendar,
+    // Last: new in Release 3, so an existing arrangement gains it at its end
+    // rather than between panels the user placed.
+    expensesReview,
   ];
 
   /// Per-configured-card cache/section kind. The card's stable

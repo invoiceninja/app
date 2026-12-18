@@ -596,6 +596,7 @@ settings.device_settings.phone.warn_outside_business_hours_help
 settings.device_settings.phone.widget_settings_section
 settings.device_settings.private_notes_color
 settings.device_settings.private_notes_color_help
+settings.device_settings.review_badge_mode
 settings.device_settings.security
 settings.device_settings.security.biometric_authentication
 settings.device_settings.security.confirm_actions

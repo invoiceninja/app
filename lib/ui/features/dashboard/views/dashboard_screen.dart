@@ -4,6 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/review_inbox_controller.dart';
+import 'package:admin/ui/features/dashboard/widgets/review_inbox_card.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
@@ -157,6 +159,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // the ones this company or user is not offered. Read live, so a module
     // switched on mid-session is seen on the next emission.
     panelEnabled: (kind) => _enabledPanels().contains(kind),
+    // Expenses to review reads the review inbox; its emptiness is the view
+    // model's to set.
+    reviewInbox: context.read<ReviewInboxController?>(),
     // Sync best-effort: if the formatter is already cached (e.g. navigating
     // back to the dashboard) we get the real fiscal year immediately;
     // otherwise _loadFormatter pushes it in once it resolves.
@@ -1141,6 +1146,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
     );
     bool on(String kind) => enabled.contains(kind);
     final actions = _attentionActions();
+    final review = context.read<ReviewInboxController?>();
 
     // Past-due is not here: it is the needs-attention band that leads the
     // page (`_buildScroll`), on this layout as on the narrow one.
@@ -1256,6 +1262,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
           formatter: formatter,
           refreshNonce: _vm.panelRefreshNonce,
         ),
+      // Device-backed too: the review inbox's own controller.
+      if (on(DashboardKind.expensesReview) && review != null)
+        DashboardKind.expensesReview: () => ReviewInboxCard(controller: review),
     };
 
     // The builder is what rebuilds this grid when a panel empties or fills

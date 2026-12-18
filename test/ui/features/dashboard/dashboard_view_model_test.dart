@@ -516,6 +516,7 @@ void main() {
           'expired_quotes',
           'upcoming_recurring',
           'task_calendar',
+          'expenses_review',
           'invoices_pipeline',
         ]);
       },
@@ -641,6 +642,7 @@ void main() {
           'expired_quotes',
           'upcoming_recurring',
           'task_calendar',
+          'expenses_review',
         ]);
         expect(reader.panelPrefs.length, DashboardKind.panelKinds.length);
         expect(

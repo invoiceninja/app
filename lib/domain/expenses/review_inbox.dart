@@ -70,6 +70,15 @@ enum ReviewCardKind {
   duplicate,
 }
 
+/// The kind a `?kind=` query names (`ReviewCardKind.name`), or null for an
+/// absent or unknown one — the inbox then opens on All.
+ReviewCardKind? reviewCardKindFromQuery(String? value) {
+  for (final k in ReviewCardKind.values) {
+    if (k.name == value) return k;
+  }
+  return null;
+}
+
 enum PairKind { exact, tip, currency }
 
 /// Where a pair's vendor agreement came from, for the reason line.

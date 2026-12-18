@@ -377,6 +377,16 @@ Counts come from the **local Drift cache**, which after login holds page 1 per e
 
 Second known staleness: `Date.today()` is baked into the SQL when a badge stream is built, and a sidebar stream lives for the whole session — so **leaving the app open past midnight keeps the date-sensitive counters (invoice/client/project `overdue`, quote `expired`) on yesterday's date** until a restart or company switch. The list filter chip has always had this property; it's just more visible on a permanent surface. Fixing it needs a date-rollover trigger to re-key the streams — deliberately not built. A rolling date filter (`date,rel:m0s,rel:m0e` — `docs/list-search-field.md` § A rolling date is one token per bound) has the same property: its bounds are resolved when the list's watch is built.
 
+## The count and the rows are one predicate
+
+A sidebar counter and its status tab are one SQL predicate (`badgeModePredicate`), so the number
+above a list and the rows in it cannot disagree; `list_status_tab_filter_test` asserts it.
+**The one exception is Expenses' `review` mode**: its count is the review inbox's cards
+(`ReviewInboxController`, docs/expense-review-inbox.md § The badge), which no single table's
+predicate can express. It is intercepted in `countWatchers[EntityType.expense]` before
+`ExpenseDao.watchBadgeCount`, has no status tab (the list VM's `_dropUnknownBadgeMode` drops a mode
+with no tab), and `sidebar_badge_count_test` and `list_status_tabs_test` exempt it by name.
+
 ## Tab counts on a record screen are not sidebar counters
 
 The badge beside a record's related tab ("Invoices 12") looks like a sidebar counter and is the opposite trade. A sidebar counter is answered from Drift and never issues a request, so it can under-report until the user browses or syncs. A tab count is a **server total** — one `per_page=1` request per tab, read for `meta.pagination.total` — because the tab's list pages in fifty at a time and the local table only knows how many rows it has fetched. Unknown (offline, an unsynced record, a failed request) draws no badge. `docs/detail-screen-layout.md` § Tab counts are server totals, and unknown is not zero.

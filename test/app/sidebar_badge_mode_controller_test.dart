@@ -28,12 +28,12 @@ void main() {
       expect(controller.modeFor(EntityType.invoice), 'overdue');
       expect(controller.modeFor(EntityType.quote), 'expired');
       expect(controller.modeFor(EntityType.payment), 'unapplied');
+      expect(controller.modeFor(EntityType.expense), kBadgeModeReview);
       for (final type in [
         EntityType.client,
         EntityType.product,
         EntityType.credit,
         EntityType.task,
-        EntityType.expense,
         EntityType.vendor,
       ]) {
         expect(controller.modeFor(type), kBadgeModeNone, reason: type.name);
@@ -41,11 +41,73 @@ void main() {
       expect(controller.hasOverrides, isFalse);
     });
 
+    group('Expenses defaults to the review inbox', () {
+      List<SidebarBadgeMode> offered({required bool bank}) =>
+          availableBadgeModes(
+            kExpenseBadgeModes,
+            trackInventory: false,
+            hasBankAccount: bank,
+          );
+
+      test('with no stored choice: review with an active bank account, no '
+          'badge without one', () {
+        final controller = SidebarBadgeModeController();
+        expect(
+          controller.modeFor(
+            EntityType.expense,
+            available: offered(bank: true),
+          ),
+          kBadgeModeReview,
+        );
+        expect(
+          controller.modeFor(
+            EntityType.expense,
+            available: offered(bank: false),
+          ),
+          kBadgeModeNone,
+        );
+      });
+
+      test('a stored choice is kept, and review is never stored', () async {
+        final controller = SidebarBadgeModeController();
+        await controller.set(EntityType.expense, 'unpaid');
+        expect(
+          controller.modeFor(
+            EntityType.expense,
+            available: offered(bank: true),
+          ),
+          'unpaid',
+        );
+        expect(controller.modesToJson(), {'expense': 'unpaid'});
+        await controller.set(EntityType.expense, kBadgeModeReview);
+        expect(controller.modesToJson(), isEmpty);
+        // A blob from before Review existed: none was the default, so never
+        // stored, and a user who never picked moves to Review.
+        controller.restoreFromJson('{"invoice":"total"}');
+        expect(
+          controller.modeFor(
+            EntityType.expense,
+            available: offered(bank: true),
+          ),
+          kBadgeModeReview,
+        );
+      });
+
+      test('only Expenses\' review needs a bank account', () {
+        expect(
+          offered(bank: false).map((m) => m.id),
+          isNot(contains('review')),
+        );
+        expect(offered(bank: false).length, kExpenseBadgeModes.length - 1);
+      });
+    });
+
     test('every actionable default is a mode its entity offers', () {
       for (final (type, modes) in [
         (EntityType.invoice, kInvoiceBadgeModes),
         (EntityType.quote, kQuoteBadgeModes),
         (EntityType.payment, kPaymentBadgeModes),
+        (EntityType.expense, kExpenseBadgeModes),
       ]) {
         final id = defaultBadgeModeFor(type);
         expect(id, isNot(kBadgeModeNone), reason: type.name);

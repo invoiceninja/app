@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/review_inbox_controller.dart';
+import 'package:admin/ui/features/dashboard/widgets/review_inbox_card.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_activity.dart';
@@ -483,6 +485,8 @@ class MobileDashboardBody extends StatelessWidget {
         formatter: formatter,
         refreshNonce: vm.panelRefreshNonce,
       ),
+      if (context.read<ReviewInboxController?>() case final review?)
+        DashboardKind.expensesReview: () => ReviewInboxCard(controller: review),
     };
     final out = <Widget>[];
     for (final p in vm.panelPrefs) {

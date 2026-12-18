@@ -4416,5 +4416,12 @@
   "review_key_primary": "Do it",
   "review_key_tick": "Tick",
   "review_undo_sent": "Already sent. To undo it, unlink the transaction.",
-  "review_pending_changes": "This expense has changes waiting to sync."
+  "review_pending_changes": "This expense has changes waiting to sync.",
+  "review_badge_mode": "To review",
+  "expenses_to_review": "Expenses to review",
+  "review_panel_pairs": "Receipts to pair with transactions",
+  "review_panel_needs_expense": "Payments with no expense",
+  "review_panel_needs_receipt": "Payments that need a receipt",
+  "review_panel_needs_details": "Receipts that need details",
+  "review_panel_duplicates": "Possible duplicates"
 }

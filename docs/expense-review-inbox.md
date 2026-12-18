@@ -354,3 +354,54 @@ whose transaction now holds an expense, is dropped (`reviewDismissalsToPrune`). 
 against its own table — a key's first id is a transaction's, its second an expense's — since one
 Hashids salt gives expense #7 and transaction #7 the same id. One naming a record
 the device does not hold stays: that proves nothing.
+
+## The badge
+
+Expenses' sidebar badge has a `review` mode (`kBadgeModeReview`), and it is the Expenses default
+(`defaultBadgeModeFor`). Its count is the review inbox's cards — `ReviewInboxController.totalCount`,
+whatever the inbox's account filter — through `reviewInboxCount`, which `countWatchers[EntityType.expense]`
+returns for that mode, so `ExpenseDao.watchBadgeCount` never sees it. It is the one mode not
+counted by a DAO predicate (docs/entity-lists.md § The count and the rows are one predicate), so it
+has no status tab.
+
+- **A listener only while it shows.** The badge's stream adds a listener to the controller on
+  subscribe and removes it on cancel; a row on another mode (or on none) opens no stream, so the
+  controller stays idle.
+- **Never a fetch.** It counts what Drift holds; the coverage fetch stays the screen's and the
+  dashboard panel's (CLAUDE.md § Sidebar counters).
+- **Unknown is not zero.** Nothing is emitted until the first run has worked the cards out.
+- **No bank account, no badge.** The mode carries `requiresBankAccount`, which
+  `availableBadgeModes(hasBankAccount:)` filters (the sidebar and the Sidebar counters card read the
+  active bank accounts from Drift — they are bundled on login and refresh). For such a company
+  `modeFor(available:)` finds neither the stored mode nor the default offered and falls back to
+  none.
+- **Who moves to it.** Only choices other than the default are stored, and `none` was the Expenses
+  default, so it was never stored. So **everyone without a stored non-None Expenses mode moves to
+  Review** — including a user who once picked another mode and then deliberately went back to
+  None, since that None was removed from the store as the default. One whose stored choice is
+  total, unpaid, pending, logged or assigned to me keeps it.
+
+The list's Review button shows the same count. Tapping the row still opens the Expenses list.
+
+## The dashboard panel
+
+"Expenses to review" (`DashboardKind.expensesReview`, gated in `enabledPanelKinds` on the Expenses
+module and `view_expense`, ranked last) shows the inbox's cards by kind — receipts
+to pair with transactions, payments with no expense, payments that need a receipt, receipts that need
+details, possible duplicates — a zero-count kind with no row. Each row opens the inbox on that kind's
+chip (`/expenses/review?kind=<ReviewCardKind.name>`, `reviewCardKindFromQuery`; an unknown value is
+All), and "Review N" opens it whole: never a blind Confirm.
+
+It reads the device, so its emptiness is the view model's: `DashboardViewModel` listens to the
+controller only while the panel is offered and shown, and calls it empty only once the cards are
+worked out **and** the check for more is done — before that it is a skeleton or "Checking for
+more…", never "nothing to show". The panel asks for the check for more when it shows, again for a
+new company (its State outlives a switch) or once the controller's answer is gone (a wipe), and
+again when the device comes back online after an offline or failed try (the badge never asks). A
+run that failed shows an inline error with Retry, not a skeleton. On the wide grid it never spans a
+row (`kNeverSpanPanels`): its label … count rows would stretch across it.
+
+A row or Review N opens the inbox as a fresh visit (`ReviewInboxVisit`, which keys the screen), so
+it opens on that kind's chip even if the branch kept a screen left on another. "Show older" lasts
+for the visit: the screen puts the normal window back when it goes, so the badge and the panel
+never keep counting a year of cards.

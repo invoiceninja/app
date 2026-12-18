@@ -94,4 +94,7 @@ const Set<String> kNeverSpanPanels = {
   DashboardKind.taskCalendar,
   DashboardKind.invoicesPipeline,
   DashboardKind.quotesPipeline,
+  // Rows of label … count: across a whole row the count sits ~1,100 px from
+  // its label.
+  DashboardKind.expensesReview,
 };

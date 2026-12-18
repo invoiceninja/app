@@ -20,12 +20,16 @@ void main() {
   };
 
   /// The modes that are eligible to be a tab: everything the entity declares
-  /// minus the two universals and the personal lens.
+  /// minus the two universals and the personal lens — and Expenses' review,
+  /// the one counter with no predicate to list rows by (it counts the review
+  /// inbox's cards; docs/entity-lists.md § The count and the rows are one
+  /// predicate).
   Set<String> tabbableModeIds(List<SidebarBadgeMode> modes) => {
     for (final m in modes)
       if (m.id != kBadgeModeTotal &&
           m.id != kBadgeModeNone &&
-          m.id != kBadgeModeAssignedToMe)
+          m.id != kBadgeModeAssignedToMe &&
+          m.id != kBadgeModeReview)
         m.id,
   };
 

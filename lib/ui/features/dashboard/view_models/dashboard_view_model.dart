@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
+import 'package:admin/app/review_inbox_controller.dart';
 import 'package:admin/app/resync_controller.dart';
 import 'package:admin/data/db/dao/nav_state_dao.dart';
 import 'package:admin/data/models/domain/dashboard/dashboard_activity.dart';
@@ -50,6 +51,7 @@ class DashboardViewModel extends ChangeNotifier {
     ValueListenable<RealtimeRefresh?>? realtimeRefreshes,
     Stream<int>? outboxActive,
     bool Function(String kind)? panelEnabled,
+    ReviewInboxController? reviewInbox,
     Duration appliedChangeDelay = kAppliedChangeDelay,
     Duration realtimeRefetchGap = kRealtimeRefetchGap,
     Duration dayCheckInterval = kDayCheckInterval,
@@ -61,6 +63,7 @@ class DashboardViewModel extends ChangeNotifier {
        _realtimeRefreshes = realtimeRefreshes,
        _appliedChangeDelay = appliedChangeDelay,
        _panelEnabled = panelEnabled,
+       _reviewInbox = reviewInbox,
        _realtimeRefetchGap = realtimeRefetchGap,
        _dayCheckInterval = dayCheckInterval,
        _fiscalYearStart = firstMonthOfYear,
@@ -72,6 +75,50 @@ class DashboardViewModel extends ChangeNotifier {
     realtimeRefreshes?.addListener(_onRealtimeRefresh);
     _outboxActiveSub = outboxActive?.listen(_onOutboxActive);
     unawaited(_init());
+  }
+
+  /// The review inbox, whose cards the Expenses to review panel shows. Its
+  /// emptiness is set here, from the controller — the panel has no
+  /// `dashboard_cache` section — and listened to only while the panel is
+  /// offered and shown ([_syncReviewWatch]), so a dashboard without it
+  /// leaves the controller idle.
+  final ReviewInboxController? _reviewInbox;
+  bool _watchingReview = false;
+
+  bool get _showsReview =>
+      !_disposed &&
+      _reviewInbox != null &&
+      (_panelEnabled?.call(DashboardKind.expensesReview) ?? true) &&
+      panelPrefs.any(
+        (p) => p.kind == DashboardKind.expensesReview && p.visible,
+      );
+
+  void _syncReviewWatch() {
+    final want = _showsReview;
+    if (want == _watchingReview) return;
+    _watchingReview = want;
+    if (want) {
+      _reviewInbox!.addListener(_onReview);
+      _onReview();
+    } else {
+      _reviewInbox?.removeListener(_onReview);
+      _setPanelEmpty(DashboardKind.expensesReview, false);
+    }
+  }
+
+  /// Empty only once the cards are known and the server has been asked —
+  /// unknown is not zero: before the first run, or while the check for more
+  /// is out, the panel stays (docs/expense-review-inbox.md § The dashboard
+  /// panel).
+  void _onReview() {
+    final c = _reviewInbox;
+    if (c == null || _disposed) return;
+    final known =
+        c.enabled &&
+        c.companyId == companyId &&
+        c.ready &&
+        c.coverage == ReviewCoverage.done;
+    _setPanelEmpty(DashboardKind.expensesReview, known && c.totalCount == 0);
   }
 
   /// How often [_checkDayRollover] looks at the calendar.
@@ -966,6 +1013,8 @@ class DashboardViewModel extends ChangeNotifier {
     isAnyRefreshing = true;
     await _hydrate();
     _adoptSynced(await _readSynced(), initial: true);
+    // The panel arrangement is known: watch the review inbox if it shows.
+    if (!_disposed) _syncReviewWatch();
     _subscribeAll();
     final synced = userSettings?.watchSettings(companyId);
     if (synced != null && !_disposed) {
@@ -1626,6 +1675,8 @@ class DashboardViewModel extends ChangeNotifier {
   @override
   void notifyListeners() {
     if (_disposed) return;
+    // Every change of the panels notifies, so the review watch follows them.
+    _syncReviewWatch();
     super.notifyListeners();
   }
 
@@ -1638,6 +1689,8 @@ class DashboardViewModel extends ChangeNotifier {
     unawaited(_outboxActiveSub?.cancel());
     _realtimeRefetchTimer?.cancel();
     _dayCheckTimer?.cancel();
+    if (_watchingReview) _reviewInbox?.removeListener(_onReview);
+    _watchingReview = false;
     _disposed = true;
     _persistTimer?.cancel();
     for (final sub in _subs.values) {

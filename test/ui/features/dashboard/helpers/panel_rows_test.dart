@@ -10,6 +10,7 @@ const _b = DashboardKind.recentPayments;
 const _c = DashboardKind.upcomingQuotes;
 const _d = DashboardKind.expiredQuotes;
 const _e = DashboardKind.upcomingRecurring;
+const _rev = DashboardKind.expensesReview;
 
 void main() {
   group('two columns', () {
@@ -75,6 +76,22 @@ void main() {
       expect(layoutPanelRows([_inv, _quo, _cal], columns: 2), [
         const PanelRow.pair(_inv, _quo),
         const PanelRow.half(_cal),
+      ]);
+    });
+
+    test('Expenses to review is never the panel that is stretched', () {
+      // Its count would sit a whole row away from its label.
+      expect(layoutPanelRows([_a, _b, _c, _rev], columns: 2), [
+        const PanelRow.pair(_a, _b),
+        const PanelRow.pair(_c, _rev),
+      ]);
+      expect(layoutPanelRows([_a, _b, _rev], columns: 2), [
+        const PanelRow.span(_a),
+        const PanelRow.pair(_b, _rev),
+      ]);
+      expect(layoutPanelRows([_inv, _quo, _rev], columns: 2), [
+        const PanelRow.pair(_inv, _quo),
+        const PanelRow.half(_rev),
       ]);
     });
 

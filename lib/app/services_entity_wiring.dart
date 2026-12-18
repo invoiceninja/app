@@ -108,6 +108,7 @@ import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/data/services/webhooks_api.dart';
 import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/domain/sync/base_entity_sync_dispatcher.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/domain/sync/sync_dispatcher.dart';
@@ -124,6 +125,7 @@ class EntityWiringContext {
     required this.dispatchers,
     this.onDocumentUploaded,
     this.resolveDocumentSource,
+    this.reviewCount,
   });
 
   final ApiClient apiClient;
@@ -146,6 +148,11 @@ class EntityWiringContext {
   /// (`SharedIntakeFiles.resolve`). Wired for every entity, as above.
   final Future<UploadSource> Function(UploadSource source)?
   resolveDocumentSource;
+
+  /// The Expenses badge's `review` count (`reviewInboxCount`): the review
+  /// inbox's cards, not a DAO predicate. Bound late, since the controller is
+  /// built with `Services`; null counts nothing.
+  final Stream<int> Function(String companyId)? reviewCount;
 }
 
 /// Closure that mirrors a single bundled-entity upsert. Called once per
@@ -2203,11 +2210,16 @@ WiredEntities wireEntities(EntityWiringContext ctx) {
       modeId: mode,
       currentUserId: user,
     ),
-    EntityType.expense: (c, mode, user) => expenseRepo.watchBadgeCount(
-      companyId: c,
-      modeId: mode,
-      currentUserId: user,
-    ),
+    // `review` is the review inbox's count, never a DAO predicate
+    // (docs/entity-lists.md § The count and the rows are one predicate), so
+    // `ExpenseDao.watchBadgeCount` never sees it.
+    EntityType.expense: (c, mode, user) => mode == kBadgeModeReview
+        ? (reg.ctx.reviewCount?.call(c) ?? const Stream<int>.empty())
+        : expenseRepo.watchBadgeCount(
+            companyId: c,
+            modeId: mode,
+            currentUserId: user,
+          ),
     EntityType.recurringExpense: (c, mode, user) => recurringExpenseRepo
         .watchBadgeCount(companyId: c, modeId: mode, currentUserId: user),
     EntityType.invoice: (c, mode, user) => invoiceRepo.watchBadgeCount(

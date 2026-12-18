@@ -87,63 +87,73 @@ class SidebarCountersSection extends StatelessWidget {
       create: () => services.db.companiesDao.watchById(companyId),
       builder: (context, snap) {
         final trackInventory = snap.data?.trackInventory ?? false;
-        return ListenableBuilder(
-          listenable: Listenable.merge([
-            services.sidebarBadgeModes,
-            services.sidebarMenu,
-          ]),
-          builder: (context, _) {
-            final byId = {for (final h in handlers) h.type.name: h};
-            final ordered = [
-              for (final entry in services.sidebarMenu.entriesFor([
-                for (final h in handlers) h.type.name,
-              ]))
-                ?byId[entry.id],
-            ];
-            final rows = [
-              for (final h in ordered)
-                _CounterRow(
-                  key: ValueKey('menu_counter_${h.type.name}'),
-                  handlers: h,
-                  companyId: companyId,
-                  modes: availableBadgeModes(
-                    h.badgeModes,
-                    trackInventory: trackInventory,
-                  ),
-                ),
-            ];
-            final on = rows
-                .where(
-                  (r) =>
-                      services.sidebarBadgeModes.modeFor(
-                        r.handlers.type,
-                        available: r.modes,
-                      ) !=
-                      kBadgeModeNone,
-                )
-                .length;
-            return FormSection(
-              title: null,
-              flush: true,
-              children: [
-                SettingRow(
-                  icon: const Icon(Icons.looks_one_outlined),
-                  title: context.tr('menu_counters'),
-                  // Spelled out, not `tr(menuCountersHelpKey())`: the
-                  // catalog consistency scan reads each key as a literal.
-                  subtitle: Env.isTouchPrimary
-                      ? context.tr('menu_counters_help_touch')
-                      : context.tr('menu_counters_help_pointer'),
-                  stackWhenNarrow: false,
-                  control: _CountersSummary(
-                    on: on,
-                    onReset: services.sidebarBadgeModes.hasOverrides
-                        ? services.sidebarBadgeModes.resetAll
-                        : null,
-                  ),
-                ),
-                SettingBlock(child: _CounterColumns(rows: rows)),
-              ],
+        // Expenses' review counter needs an active bank account.
+        return WatchBuilder<int>(
+          cacheKey: 'bank_accounts:$companyId',
+          create: () =>
+              services.db.bankAccountDao.watchActiveCount(companyId: companyId),
+          builder: (context, bankSnap) {
+            final hasBankAccount = (bankSnap.data ?? 0) > 0;
+            return ListenableBuilder(
+              listenable: Listenable.merge([
+                services.sidebarBadgeModes,
+                services.sidebarMenu,
+              ]),
+              builder: (context, _) {
+                final byId = {for (final h in handlers) h.type.name: h};
+                final ordered = [
+                  for (final entry in services.sidebarMenu.entriesFor([
+                    for (final h in handlers) h.type.name,
+                  ]))
+                    ?byId[entry.id],
+                ];
+                final rows = [
+                  for (final h in ordered)
+                    _CounterRow(
+                      key: ValueKey('menu_counter_${h.type.name}'),
+                      handlers: h,
+                      companyId: companyId,
+                      modes: availableBadgeModes(
+                        h.badgeModes,
+                        trackInventory: trackInventory,
+                        hasBankAccount: hasBankAccount,
+                      ),
+                    ),
+                ];
+                final on = rows
+                    .where(
+                      (r) =>
+                          services.sidebarBadgeModes.modeFor(
+                            r.handlers.type,
+                            available: r.modes,
+                          ) !=
+                          kBadgeModeNone,
+                    )
+                    .length;
+                return FormSection(
+                  title: null,
+                  flush: true,
+                  children: [
+                    SettingRow(
+                      icon: const Icon(Icons.looks_one_outlined),
+                      title: context.tr('menu_counters'),
+                      // Spelled out, not `tr(menuCountersHelpKey())`: the
+                      // catalog consistency scan reads each key as a literal.
+                      subtitle: Env.isTouchPrimary
+                          ? context.tr('menu_counters_help_touch')
+                          : context.tr('menu_counters_help_pointer'),
+                      stackWhenNarrow: false,
+                      control: _CountersSummary(
+                        on: on,
+                        onReset: services.sidebarBadgeModes.hasOverrides
+                            ? services.sidebarBadgeModes.resetAll
+                            : null,
+                      ),
+                    ),
+                    SettingBlock(child: _CounterColumns(rows: rows)),
+                  ],
+                );
+              },
             );
           },
         );

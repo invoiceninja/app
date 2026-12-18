@@ -74,5 +74,6 @@ String panelTitleKey(String kind) => switch (kind) {
   // same title.
   DashboardKind.invoicesPipeline => 'invoices',
   DashboardKind.quotesPipeline => 'quotes',
+  DashboardKind.expensesReview => 'expenses_to_review',
   _ => kind,
 };

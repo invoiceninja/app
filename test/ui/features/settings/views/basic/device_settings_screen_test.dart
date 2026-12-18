@@ -854,7 +854,12 @@ void main() {
       for (final h in services.entityRegistry.sidebarTop) {
         if (h.disabled || h.badgeStream == null) continue;
         if (!isEntityModuleEnabledForCompany(h.type, modules)) continue;
-        final modes = availableBadgeModes(h.badgeModes, trackInventory: false);
+        // The fixture holds no bank account: Expenses' review is off offer.
+        final modes = availableBadgeModes(
+          h.badgeModes,
+          trackInventory: false,
+          hasBankAccount: false,
+        );
         if (services.sidebarBadgeModes.modeFor(h.type, available: modes) !=
             kBadgeModeNone) {
           on++;

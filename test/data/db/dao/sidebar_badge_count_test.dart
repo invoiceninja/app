@@ -621,6 +621,14 @@ void main() {
             if (mode.id == kBadgeModeTotal || mode.id == kBadgeModeNone) {
               continue;
             }
+            // The one mode no DAO counts: Expenses' review is the review
+            // inbox's cards (`countWatchers[EntityType.expense]`;
+            // docs/entity-lists.md § The count and the rows are one
+            // predicate).
+            if (entry.key == EntityType.expense &&
+                mode.id == kBadgeModeReview) {
+              continue;
+            }
             expect(
               predicateFor(mode.id),
               isNotNull,

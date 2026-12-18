@@ -1398,6 +1398,9 @@ void main() {
           in counts.entries) {
         for (final mode in modes) {
           if (mode.id == kBadgeModeNone) continue;
+          // Counted by the review inbox, never by the DAO
+          // (docs/entity-lists.md § The count and the rows are one predicate).
+          if (table == 'expenses' && mode.id == kBadgeModeReview) continue;
           final detail = await _planOf(
             db,
             recorder,

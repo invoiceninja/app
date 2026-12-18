@@ -22,10 +22,12 @@ const _allModules = {
   EntityType.quote,
   EntityType.recurringInvoice,
   EntityType.task,
+  EntityType.expense,
 };
 
 const _allPermissions = {
   'view_task',
+  'view_expense',
   'view_invoice',
   'view_quote',
   'view_dashboard',
@@ -74,6 +76,26 @@ void main() {
         DashboardKind.upcomingQuotes,
         DashboardKind.expiredQuotes,
       });
+    });
+
+    test('Expenses to review needs the Expenses module and view_expense', () {
+      expect(
+        _for(const {EntityType.expense}, permissions: const {'view_expense'}),
+        {DashboardKind.expensesReview},
+      );
+      expect(
+        _for(const {EntityType.expense}),
+        isEmpty,
+        reason: 'no view_expense: the device holds none to count',
+      );
+      expect(
+        _for(
+          _allModules.difference({EntityType.expense}),
+          permissions: _allPermissions,
+        ),
+        isNot(contains(DashboardKind.expensesReview)),
+        reason: 'a company without Expenses',
+      );
     });
 
     test('payments and recurring invoices carry one each', () {
@@ -151,6 +173,7 @@ void main() {
         DashboardKind.taskCalendar,
         DashboardKind.invoicesPipeline,
         DashboardKind.quotesPipeline,
+        DashboardKind.expensesReview,
       });
     });
   });

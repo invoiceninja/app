@@ -100,4 +100,10 @@ void main() {
 
 class _FakeContext extends Fake implements BuildContext {}
 
-class _FakeState extends Fake implements GoRouterState {}
+class _FakeState extends Fake implements GoRouterState {
+  @override
+  Uri get uri => Uri.parse(kExpenseReviewRoute);
+
+  @override
+  Object? get extra => null;
+}

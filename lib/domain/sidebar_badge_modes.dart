@@ -39,6 +39,7 @@ class SidebarBadgeMode {
     required this.labelKey,
     this.tone = SidebarBadgeTone.neutral,
     this.requiresInventoryTracking = false,
+    this.requiresBankAccount = false,
   });
 
   /// Persisted token. **Never rename a shipped id** — it's what lands in
@@ -61,6 +62,11 @@ class SidebarBadgeMode {
   /// `bool Function(Company)` because exactly one gate exists; generalize when
   /// a second one shows up.
   final bool requiresInventoryTracking;
+
+  /// Only Expenses' [kBadgeModeReview] sets this: the review inbox pairs
+  /// receipts with transactions, so for a company with no active bank account
+  /// both pickers drop it, and its default falls back to no badge.
+  final bool requiresBankAccount;
 }
 
 /// Count every active row — what the badge did before modes existed, and the
@@ -82,6 +88,13 @@ const String kBadgeModeAssignedToMe = 'assigned_to_me';
 /// VM's cache top-up. Three of them agreeing on a bare string is how that top-up
 /// came to be unreachable.
 const String kBadgeModeUpcoming = 'upcoming';
+
+/// Expenses to review: the review inbox's cards
+/// (docs/expense-review-inbox.md § The badge). **The one mode not counted by
+/// a DAO predicate** — its count is `ReviewInboxController`'s, intercepted in
+/// `countWatchers[EntityType.expense]`, so it has no status tab either
+/// (docs/entity-lists.md § The count and the rows are one predicate).
+const String kBadgeModeReview = 'review';
 
 const SidebarBadgeMode _total = SidebarBadgeMode(
   kBadgeModeTotal,
@@ -288,6 +301,14 @@ const List<SidebarBadgeMode> kPurchaseOrderBadgeModes = [
 
 const List<SidebarBadgeMode> kExpenseBadgeModes = [
   _total,
+  // The default: work waiting, from the review inbox. A warning tone — a
+  // badge tone, never the accent.
+  SidebarBadgeMode(
+    kBadgeModeReview,
+    labelKey: 'review_badge_mode',
+    tone: SidebarBadgeTone.warning,
+    requiresBankAccount: true,
+  ),
   SidebarBadgeMode('unpaid', labelKey: 'unpaid', tone: SidebarBadgeTone.danger),
   SidebarBadgeMode(
     'pending',
@@ -323,8 +344,9 @@ const List<SidebarBadgeMode> kTransactionBadgeModes = [
   _none,
 ];
 
-/// The subset of [modes] this company can actually use. Today that's only the
-/// product stock counters, which mean nothing with inventory tracking off —
+/// The subset of [modes] this company can actually use: the product stock
+/// counters mean nothing with inventory tracking off, and Expenses' review
+/// counter nothing without an active bank account ([hasBankAccount]) —
 /// offering them would be offering a counter guaranteed to read zero.
 ///
 /// Both pickers (the row's right-click menu and the Sidebar counters settings
@@ -332,11 +354,14 @@ const List<SidebarBadgeMode> kTransactionBadgeModes = [
 List<SidebarBadgeMode> availableBadgeModes(
   List<SidebarBadgeMode> modes, {
   required bool trackInventory,
+  bool hasBankAccount = true,
 }) {
-  if (trackInventory) return modes;
+  if (trackInventory && hasBankAccount) return modes;
   return [
     for (final m in modes)
-      if (!m.requiresInventoryTracking) m,
+      if ((trackInventory || !m.requiresInventoryTracking) &&
+          (hasBankAccount || !m.requiresBankAccount))
+        m,
   ];
 }
 
@@ -347,11 +372,14 @@ const Map<EntityType, String> _kActionableDefaults = {
   EntityType.invoice: 'overdue',
   EntityType.quote: 'expired',
   EntityType.payment: 'unapplied',
+  EntityType.expense: kBadgeModeReview,
 };
 
 /// What [type]'s sidebar badge counts until the user picks something else:
-/// the actionable count for Invoices (overdue), Quotes (expired) and Payments
-/// (unapplied), [kBadgeModeNone] — no badge — for every other row.
+/// the actionable count for Invoices (overdue), Quotes (expired), Payments
+/// (unapplied) and Expenses (to review — which, for a company with no active
+/// bank account, is not offered, so `modeFor(available:)` falls back to no
+/// badge), [kBadgeModeNone] — no badge — for every other row.
 ///
 /// The user's saved choice wins (`SidebarBadgeModeController.modeFor`), and
 /// Reset returns every row here. Only choices that differ from this are
@@ -415,4 +443,5 @@ const List<String> kSidebarBadgeModeSearchKeys = [
   'open_purchase_orders',
   'uninvoiced',
   'unmatched',
+  'review_badge_mode',
 ];

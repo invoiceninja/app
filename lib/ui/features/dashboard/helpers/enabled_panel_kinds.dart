@@ -44,4 +44,8 @@ Set<String> enabledPanelKinds({
     DashboardKind.invoicesPipeline,
   if (moduleOn(EntityType.quote) && can('view_quote'))
     DashboardKind.quotesPipeline,
+  // As the review inbox gates itself (`reviewInboxGates`): the device's
+  // expenses, so the permission matters as it does for the pipelines.
+  if (moduleOn(EntityType.expense) && can('view_expense'))
+    DashboardKind.expensesReview,
 };

@@ -6,6 +6,8 @@ import 'package:admin/app/entity_links.dart' show kExpenseReviewRoute;
 import 'package:admin/app/review_inbox_controller.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/list/entity_list_constants.dart';
+import 'package:admin/ui/features/expenses/review/review_inbox_screen.dart'
+    show ReviewInboxVisit;
 
 /// The Expenses list header's Review button (docs/expense-review-inbox.md
 /// § The inbox screen and its controller): shown only while the review
@@ -26,9 +28,10 @@ class ReviewInboxButton extends StatelessWidget {
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
-        final count = controller.enabled ? controller.count : 0;
+        final count = controller.enabled ? controller.totalCount : 0;
         if (count <= 0) return const SizedBox.shrink();
-        void open() => context.go(kExpenseReviewRoute);
+        void open() =>
+            context.go(kExpenseReviewRoute, extra: ReviewInboxVisit());
         final label = context.tr('review_button', {'count': '$count'});
         if (wide) {
           return OutlinedButton.icon(

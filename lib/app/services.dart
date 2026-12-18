@@ -2530,6 +2530,9 @@ class Services implements SidebarBadgeContext {
         dispatchers: dispatchers,
         onDocumentUploaded: onDocumentUploaded,
         resolveDocumentSource: sharedIntakeFiles.resolve,
+        // Bound late: `services` is assigned once built below.
+        reviewCount: (companyId) =>
+            reviewInboxCount(services.reviewInbox, companyId),
       ),
     );
     // Bind every repo to the live active company. `ApiClient` resolves

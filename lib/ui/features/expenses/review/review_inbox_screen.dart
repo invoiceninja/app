@@ -25,13 +25,34 @@ import 'package:admin/ui/features/expenses/review/review_inbox_actions.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/utils/formatting.dart';
 
+/// Navigation extra marking a fresh visit to `/expenses/review`: the screen
+/// is keyed by it, so a visit gets a new State and opens on its `?kind=` chip
+/// even when the branch kept the last visit's screen, left on another chip.
+/// Compared by identity.
+class ReviewInboxVisit {}
+
+/// The `/expenses/review` route's builder: `?kind=` opens it on that kind's
+/// chip (an unknown value is All), and each visit ([ReviewInboxVisit]) is a
+/// new screen.
+Widget reviewInboxRoute(BuildContext context, GoRouterState state) {
+  final visit = state.extra;
+  return ReviewInboxScreen(
+    key: visit is ReviewInboxVisit ? ValueKey(visit) : null,
+    initialKind: reviewCardKindFromQuery(state.uri.queryParameters['kind']),
+  );
+}
+
 /// `/expenses/review`: every expense and transaction that needs a person,
 /// each card saying why and what one tap does (docs/expense-review-inbox.md
 /// § The inbox screen and its controller). The cards are
 /// [ReviewInboxController]'s; this screen asks it for the coverage fetches
 /// when it opens, and draws them through [ReviewInboxView].
 class ReviewInboxScreen extends StatefulWidget {
-  const ReviewInboxScreen({super.key, this.backOnline});
+  const ReviewInboxScreen({super.key, this.backOnline, this.initialKind});
+
+  /// The chip it opens on (`?kind=`, the dashboard panel's rows); null is
+  /// All.
+  final ReviewCardKind? initialKind;
 
   /// Fires when the device comes back online; `Services.backOnline` when
   /// null. A check for more that found the device offline, or failed, is
@@ -107,6 +128,13 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
 
   @override
   void dispose() {
+    // "Show older" is this visit's: the badge and the dashboard panel count
+    // the normal window once the user has left. After the frame — dispose
+    // runs while the tree is locked, and the controller notifies.
+    final c = _controller;
+    if (c != null && c.windowDays != kReviewWindowDays) {
+      Future.microtask(() => c.setWide(false));
+    }
     _controller?.removeListener(_onController);
     _backOnline?.removeListener(_onBackOnline);
     unawaited(_onlineSub?.cancel());
@@ -124,6 +152,7 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
       formatter: _formatter,
       actions: reviewInboxActionsOf(context, controller),
       offline: _offline,
+      initialKind: widget.initialKind,
     );
   }
 }
@@ -138,6 +167,7 @@ class ReviewInboxView extends StatefulWidget {
     required this.formatter,
     required this.actions,
     this.offline = false,
+    this.initialKind,
   });
 
   final ReviewInboxController controller;
@@ -145,13 +175,23 @@ class ReviewInboxView extends StatefulWidget {
   final ReviewInboxActions actions;
   final bool offline;
 
+  /// The chip to open on; null is All.
+  final ReviewCardKind? initialKind;
+
   @override
   State<ReviewInboxView> createState() => _ReviewInboxViewState();
 }
 
 class _ReviewInboxViewState extends State<ReviewInboxView> {
   /// The chip: null for All.
-  ReviewCardKind? _kind;
+  late ReviewCardKind? _kind = widget.initialKind;
+
+  @override
+  void didUpdateWidget(ReviewInboxView old) {
+    super.didUpdateWidget(old);
+    // Another row of the dashboard panel, the inbox already open.
+    if (widget.initialKind != old.initialKind) _kind = widget.initialKind;
+  }
 
   /// Exact pairs the user unticked; every other one is ticked.
   final Set<String> _unticked = {};

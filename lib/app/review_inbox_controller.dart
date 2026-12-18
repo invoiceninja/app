@@ -260,8 +260,15 @@ class ReviewInboxController extends ChangeNotifier {
   /// Every card, in the matcher's order.
   List<ReviewCard> get cards => _cards;
 
-  /// How many cards there are.
+  /// How many cards there are (under the inbox's account filter).
   int get count => _cards.length;
+
+  /// How many cards there are, whatever the inbox's account filter: what the
+  /// sidebar badge, the Review button and the dashboard panel count.
+  int get totalCount => _allCards.length;
+
+  /// Every card, whatever the inbox's account filter.
+  List<ReviewCard> get allCards => _allCards;
 
   /// How many cards of each kind; a kind with none is absent.
   Map<ReviewCardKind, int> get counts {
@@ -781,4 +788,35 @@ class ReviewDismissal {
   final String key;
   final BankTransaction? transaction;
   final Expense? expense;
+}
+
+/// The sidebar badge's count for [companyId]: [controller]'s cards, whatever
+/// the inbox's account filter (docs/expense-review-inbox.md § The badge). A
+/// listener while subscribed — so the controller watches Drift only while a
+/// badge shows — and nothing before the first run has worked the cards out
+/// (unknown is not zero). It never asks for the coverage fetch: a badge
+/// counts what the device holds (CLAUDE.md § Sidebar counters).
+Stream<int> reviewInboxCount(
+  ReviewInboxController controller,
+  String companyId,
+) {
+  late final StreamController<int> out;
+  int? last;
+  void emit() {
+    if (controller.companyId != companyId || !controller.enabled) return;
+    if (!controller.ready) return;
+    final n = controller.totalCount;
+    if (n == last) return;
+    last = n;
+    out.add(n);
+  }
+
+  out = StreamController<int>(
+    onListen: () {
+      controller.addListener(emit);
+      emit();
+    },
+    onCancel: () => controller.removeListener(emit),
+  );
+  return out.stream;
 }

@@ -531,7 +531,9 @@ final kWiredEntityModules = <EntityModuleSpec>[
     listPageRoutes: [
       GoRoute(
         path: kExpenseReviewRoute,
-        builder: (context, state) => const ReviewInboxScreen(),
+        // `?kind=` opens it on one kind's chip (the dashboard panel's rows),
+        // and each visit is a fresh screen (`reviewInboxRoute`).
+        builder: reviewInboxRoute,
       ),
     ],
     badgeStream: (ctx, companyId, modeId) =>
