@@ -34,6 +34,15 @@ bool timerSurfaceShipped({String Function() system = hostSystemDescription}) {
   };
 }
 
+/// Whether Siri, the App Shortcuts and the Task Timer Control read the timer
+/// block here (docs/timer-everywhere.md § Siri and the Task Timer Control):
+/// the iPhone from iOS 17, the App Shortcuts' first version. The block is
+/// then filled with the Live Activity off too.
+bool timerIntentsSupported({String Function() system = hostSystemDescription}) {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) return false;
+  return liveActivitiesSupported(system());
+}
+
 /// Whether the iOS version in [description] (`Platform.operatingSystemVersion`,
 /// e.g. `Version 17.2 (Build 21C52)`) runs the Live Activity: 17 or later.
 /// Unreadable counts as yes — the native side does nothing where it can't.

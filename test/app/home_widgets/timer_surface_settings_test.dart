@@ -36,4 +36,21 @@ void main() {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     expect(timerSurfaceShipped(), isFalse);
   });
+
+  test('Siri and the Task Timer Control fill the block on an iPhone from '
+      'iOS 17 only', () {
+    debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+    expect(
+      timerIntentsSupported(system: () => 'Version 17.0 (Build 21A329)'),
+      isTrue,
+    );
+    expect(
+      timerIntentsSupported(system: () => 'Version 16.4 (Build 20E247)'),
+      isFalse,
+    );
+    debugDefaultTargetPlatformOverride = TargetPlatform.android;
+    expect(timerIntentsSupported(), isFalse);
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    expect(timerIntentsSupported(), isFalse);
+  });
 }

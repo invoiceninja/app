@@ -87,6 +87,7 @@ class TimerSurface {
     this.recent = const [],
     this.pins = const [],
     this.watch = false,
+    this.siri = false,
   });
 
   /// Signed out, switched off, or nothing to say: the activity ends and the
@@ -105,7 +106,8 @@ class TimerSurface {
       runningCount = 0,
       recent = const [],
       pins = const [],
-      watch = false;
+      watch = false,
+      siri = false;
 
   /// Device Settings → Running timer → Live Activity / Timer notification.
   final bool enabled;
@@ -168,13 +170,20 @@ class TimerSurface {
   /// "Still on it?" reminder to the watch (one owner per notification, D11).
   final bool watch;
 
+  /// The iPhone's Siri, App Shortcuts and Task Timer Control want the content
+  /// (docs/timer-everywhere.md § Siri and the Task Timer Control): they read
+  /// `recent[0]`, the pins and the running timers with the Live Activity off
+  /// too. As with [watch], `enabled: false` still ends the Live Activity.
+  final bool siri;
+
   /// Whether the block carries its content.
-  bool get filled => enabled || watch;
+  bool get filled => enabled || watch || siri;
 
   Map<String, Object?> toJson() => {
     'v': kTimerContractVersion,
     'enabled': enabled,
     if (watch) 'watch': true,
+    if (siri) 'siri': true,
     if (filled) ...{
       'names': names,
       'lockScreenNames': lockScreenNames && names,
@@ -306,6 +315,8 @@ class TimerSurfaceTask {
     this.lastWorked,
     this.booking,
     this.answers = const [],
+    this.worked,
+    this.estimate,
   });
 
   final String companyId;
@@ -313,6 +324,12 @@ class TimerSurfaceTask {
   final String title;
   final String client;
   final String project;
+
+  /// Seconds worked on the task so far, and its estimate (null for none):
+  /// for Siri's start, which shows the timer on the Live Activity before the
+  /// app has applied it. Only in a block filled for Siri.
+  final int? worked;
+  final int? estimate;
 
   /// Until when a start from outside the app may start it in place, with no
   /// question to ask — null when it can't (it would claim a booking, the
@@ -349,6 +366,8 @@ class TimerSurfaceTask {
     if (lastWorked != null) 'lastWorked': lastWorked!.millisecondsSinceEpoch,
     if (booking != null) 'booking': booking!.toJson(),
     if (answers.isNotEmpty) 'answers': [for (final a in answers) a.toJson()],
+    if (worked != null) 'worked': worked,
+    if (estimate != null) 'estimate': estimate,
   };
 }
 
@@ -401,10 +420,19 @@ class TimerSurfacePin {
     required this.pin,
     required this.title,
     this.quickStartUntil,
+    this.booking,
+    this.worked,
+    this.estimate,
   });
 
   final String companyId;
   final String taskId;
+
+  /// As [TimerSurfaceTask.booking], [TimerSurfaceTask.worked] and
+  /// [TimerSurfaceTask.estimate]: only in a block filled for Siri.
+  final TimerSurfaceBooking? booking;
+  final int? worked;
+  final int? estimate;
 
   /// The pin's id in the app's pin store.
   final String pin;
@@ -424,5 +452,8 @@ class TimerSurfacePin {
     'quickStart': quickStartUntil != null,
     if (quickStartUntil != null)
       'validUntil': quickStartUntil!.millisecondsSinceEpoch,
+    if (booking != null) 'booking': booking!.toJson(),
+    if (worked != null) 'worked': worked,
+    if (estimate != null) 'estimate': estimate,
   };
 }

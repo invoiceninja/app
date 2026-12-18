@@ -578,6 +578,7 @@ void main() {
         ...full().toJson(writtenAt: _fetched),
         'timer': TimerSurface(
           enabled: true,
+          siri: true,
           names: true,
           animate: true,
           stillOnItAfter: const Duration(hours: 6),
@@ -616,11 +617,16 @@ void main() {
               title: 'Daily standup',
               quickStartUntil: DateTime.utc(2026, 10, 14, 21, 30),
             ),
-            const TimerSurfacePin(
+            TimerSurfacePin(
               companyId: 'co1',
               taskId: 't3',
               pin: 'pin2',
               title: 'On-site install',
+              booking: TimerSurfaceBooking(
+                start: DateTime.utc(2026, 10, 14, 14),
+                end: DateTime.utc(2026, 10, 14, 16),
+              ),
+              worked: 0,
             ),
           ],
           recent: [
@@ -630,11 +636,18 @@ void main() {
               title: 'Logo refresh',
               client: 'Lumen Labs',
               quickStartUntil: DateTime.utc(2026, 10, 14, 23, 30),
+              worked: 5400,
+              estimate: 7200,
             ),
-            const TimerSurfaceTask(
+            TimerSurfaceTask(
               companyId: 'co1',
               taskId: 't3',
               title: 'On-site install',
+              booking: TimerSurfaceBooking(
+                start: DateTime.utc(2026, 10, 14, 14),
+                end: DateTime.utc(2026, 10, 14, 16),
+              ),
+              worked: 0,
             ),
           ],
         ).toJson(),

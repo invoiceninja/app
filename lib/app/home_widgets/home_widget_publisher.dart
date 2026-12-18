@@ -97,11 +97,13 @@ class HomeWidgetPublisher {
     this.timer,
     this.watch,
     bool? timerSupported,
+    bool? siri,
     DateTime Function()? now,
     Date Function()? today,
   }) : _now = now ?? DateTime.now,
        _today = today ?? Date.today,
        _timerSupported = timerSupported ?? timerSurfacePlatform(),
+       _siri = siri ?? timerIntentsSupported(),
        _dataChanges = dataChanges,
        _fetchRequests = fetchRequests;
 
@@ -133,6 +135,10 @@ class HomeWidgetPublisher {
   /// Whether this platform has a timer outside the app to feed
   /// ([timerSurfacePlatform]).
   final bool _timerSupported;
+
+  /// Siri and the Task Timer Control read the block here, so it is filled
+  /// with the Live Activity off too ([timerIntentsSupported]).
+  final bool _siri;
   final DateTime Function() _now;
   final Date Function() _today;
   final Stream<void> _dataChanges;
@@ -452,9 +458,10 @@ class HomeWidgetPublisher {
   Future<TimerSurface> _timerSurface(AuthSession s) async {
     final settings = timer;
     final wantsWatch = _watchInstalled;
+    final wantsSiri = _siri;
     if (settings == null || !_timerSupported) return const TimerSurface.off();
-    if (!settings.enabled.value && !wantsWatch) {
-      // Only the pins, for the launcher and Siri (docs/pinned-timers.md):
+    if (!settings.enabled.value && !wantsWatch && !wantsSiri) {
+      // Only the pins, for the launcher (docs/pinned-timers.md):
       // read for the active company alone, and only when it has some.
       final pinned = settings.pins?.value ?? '';
       if (PinnedTimers.decode(pinned).forCompany(s.currentCompanyId).isEmpty) {
@@ -477,6 +484,7 @@ class HomeWidgetPublisher {
     final block = buildTimerSurface(
       enabled: settings.enabled.value,
       watch: wantsWatch,
+      siri: wantsSiri,
       appLock: s.biometricEnabled,
       lockScreenNames: settings.lockScreenNames.value,
       animate: settings.animate.value,

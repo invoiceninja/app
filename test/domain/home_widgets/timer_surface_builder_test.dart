@@ -551,6 +551,177 @@ void main() {
     });
   });
 
+  // docs/timer-everywhere.md § Siri and the Task Timer Control.
+  group('for Siri', () {
+    TimerSurface forSiri({
+      bool enabled = false,
+      bool appLock = false,
+      bool lockScreenNames = true,
+      List<Task> recent = const [],
+      List<Task> running = const [],
+      List<Task> booked = const [],
+      List<({PinnedTimer pin, Task task})> pins = const [],
+    }) => buildTimerSurface(
+      enabled: enabled,
+      siri: true,
+      appLock: appLock,
+      lockScreenNames: lockScreenNames,
+      animate: true,
+      stillOnItAfter: StillOnItAfter.hours6,
+      activeCompanyId: 'co1',
+      companies: [
+        TimerSurfaceCompanyInput(
+          id: 'co1',
+          running: running,
+          recent: recent,
+          booked: booked,
+          pins: pins,
+          canEdit: _yes,
+        ),
+      ],
+      now: _now,
+    );
+    final worked = [
+      _entry(DateTime(2026, 10, 14, 8), DateTime(2026, 10, 14, 9, 30)),
+    ];
+
+    test('the block is filled with the Live Activity off, and says so, with '
+        'what Siri\'s start shows before the app applies it', () {
+      final s = forSiri(
+        recent: [_task('t1', log: worked, estimate: 7200)],
+        running: [
+          _task('t2', log: [_entry(_since)]),
+        ],
+      );
+      final j = s.toJson();
+      expect(j['enabled'], isFalse);
+      expect(j['siri'], isTrue);
+      expect(j['lockScreenNames'], isTrue);
+      expect((j['timers']! as List).single, containsPair('taskId', 't2'));
+      final r = (j['recent']! as List).single as Map;
+      expect(r['quickStart'], isTrue);
+      expect(r['worked'], 90 * 60);
+      expect(r['estimate'], 7200);
+      // No watch: the wrist's own fields stay out.
+      expect(r.containsKey('wristUntil'), isFalse);
+      expect(r.containsKey('answers'), isFalse);
+      expect(j.containsKey('watch'), isFalse);
+    });
+
+    test('with the Live Activity off and Hide names, no task name is written '
+        'for Siri, which would not say it; the pins keep theirs', () {
+      final pins = [
+        (
+          pin: PinnedTimer(
+            id: 'p1',
+            companyId: 'co1',
+            taskId: 't1',
+            description: '',
+            label: 'Standup',
+          ),
+          task: _task('t1', log: worked),
+        ),
+      ];
+      final hidden = forSiri(
+        lockScreenNames: false,
+        recent: [_task('t1', log: worked)],
+        running: [
+          _task('t2', log: [_entry(_since)]),
+        ],
+        pins: pins,
+      ).toJson();
+      expect(hidden['names'], isTrue);
+      expect(((hidden['recent']! as List).single as Map)['title'], '');
+      expect(((hidden['timers']! as List).single as Map)['title'], '');
+      expect(((hidden['pins']! as List).single as Map)['title'], 'Standup');
+      // With the Live Activity on, the names are there for the unlocked
+      // Island, as before.
+      final shown = forSiri(
+        enabled: true,
+        lockScreenNames: false,
+        recent: [_task('t1', log: worked)],
+      ).toJson();
+      expect(((shown['recent']! as List).single as Map)['title'], 'Task t1');
+    });
+
+    test('a booked task says when its booking begins, with no answers', () {
+      final booking = _entry(
+        DateTime(2026, 10, 14, 14),
+        DateTime(2026, 10, 14, 16),
+      );
+      final s = forSiri(
+        booked: [
+          _task('t5', log: [booking]),
+        ],
+        pins: [
+          (
+            pin: PinnedTimer(
+              id: 'p1',
+              companyId: 'co1',
+              taskId: 't5',
+              description: '',
+            ),
+            task: _task('t5', log: [booking]),
+          ),
+        ],
+      );
+      final r = s.recent.single;
+      expect(r.quickStartUntil, isNull);
+      expect(r.booking?.start, booking.start);
+      expect(r.answers, isEmpty);
+      final p = (s.toJson()['pins']! as List).single as Map;
+      expect(p['quickStart'], isFalse);
+      expect(
+        (p['booking']! as Map)['start'],
+        booking.start!.millisecondsSinceEpoch,
+      );
+      expect(p['worked'], 0);
+    });
+
+    test('under App Lock it is filled, naming nothing and with no pins', () {
+      final s = forSiri(
+        appLock: true,
+        recent: [_task('t1', log: worked)],
+        pins: [
+          (
+            pin: PinnedTimer(
+              id: 'p1',
+              companyId: 'co1',
+              taskId: 't1',
+              description: '',
+            ),
+            task: _task('t1', log: worked),
+          ),
+        ],
+      );
+      final j = s.toJson();
+      expect(j['names'], isFalse);
+      expect(j['lockScreenNames'], isFalse);
+      expect(((j['recent']! as List).single as Map)['title'], '');
+      expect(j['pins'], isEmpty);
+    });
+
+    test('without Siri the same block is only the pins', () {
+      final s = buildTimerSurface(
+        enabled: false,
+        appLock: false,
+        lockScreenNames: true,
+        animate: true,
+        stillOnItAfter: StillOnItAfter.hours6,
+        activeCompanyId: 'co1',
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            recent: [_task('t1', log: worked)],
+            canEdit: _yes,
+          ),
+        ],
+        now: _now,
+      );
+      expect(s.toJson(), {'v': kTimerContractVersion, 'enabled': false});
+    });
+  });
+
   // docs/watch-apps.md: what the wrist may start, worked out in advance.
   group('for a watch', () {
     TimerSurface watched(

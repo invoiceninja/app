@@ -237,11 +237,13 @@ class _Rig {
     Duration sessionFetchDelay = Duration.zero,
     TimerSurfaceSettings? timer,
     WatchStateSources? watch,
+    bool siri = false,
   }) : session = ValueNotifier(session) {
     publisher = HomeWidgetPublisher(
       timer: timer,
       watch: watch,
       timerSupported: timer != null,
+      siri: siri,
       heartbeatEvery: heartbeat,
       sessionFetchDelay: sessionFetchDelay,
       bridge: bridge,
@@ -416,6 +418,22 @@ void main() {
       await tester.pump(const Duration(seconds: 3));
       expect(rig.bridge.writes.last.timer, isTrue);
       expect(rig.bridge.writes.last.json['timer'], {'v': 1, 'enabled': false});
+    });
+
+    testWidgets('switched off on an iPhone, Siri and the Control still get '
+        'the timers', (tester) async {
+      final prefs = _TimerPrefs()..enabled.value = false;
+      final rig = _Rig(session: _session(), timer: prefs.settings, siri: true)
+        ..start();
+      addTearDown(rig.dispose);
+      rig.reader.runningTaskIds = ['t1'];
+      await tester.pump(const Duration(seconds: 3));
+      final block = rig.bridge.writes.last.json['timer']! as Map;
+      expect(block['enabled'], isFalse);
+      expect(block['siri'], isTrue);
+      final timers = block['timers']! as List;
+      expect((timers.single as Map)['taskId'], 't1');
+      expect(rig.bridge.writes.last.timer, isTrue);
     });
 
     testWidgets('a sign-out tells the native side to end the timer', (

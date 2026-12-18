@@ -63,23 +63,30 @@ TimerSurface buildTimerSurface({
   Map<String, DateTime> keepGoing = const {},
   String? inFormTaskId,
   bool watch = false,
+  bool siri = false,
 }) {
   // A watch app fills the block even with the Live Activity or the
-  // notification off (docs/watch-apps.md); `enabled` still says whether they
-  // show it.
+  // notification off (docs/watch-apps.md), and so do the iPhone's Siri and
+  // Task Timer Control (docs/timer-everywhere.md); `enabled` still says
+  // whether the Live Activity or the notification shows it.
   // While App Lock is on nothing is named outside the app: the Lock Screen,
   // the Island and the notification are readable by whoever holds the phone.
   final names = !appLock;
   final active = companies.where((c) => c.id == activeCompanyId).firstOrNull;
-  if (!enabled && !watch) {
-    // Only the pins, for the launcher and Siri, which need no Live Activity
-    // or notification (docs/pinned-timers.md).
+  if (!enabled && !watch && !siri) {
+    // Only the pins, for the launcher, which needs no notification
+    // (docs/pinned-timers.md).
     final pins = _pinsOf(active, names: names, now: now);
     return pins.isEmpty
         ? const TimerSurface.off()
         : TimerSurface(enabled: false, names: names, pins: pins);
   }
-  String named(String value) => names ? value : '';
+  // Filled for Siri alone (no Live Activity, notification or watch): a task's
+  // name is needed only for Siri to say, which it does only with Show names.
+  // Pins keep theirs: the Shortcuts app lists them by name.
+  final siriOnly = !enabled && !watch && siri;
+  final showTitles = names && (!siriOnly || lockScreenNames);
+  String named(String value) => showTitles ? value : '';
   final after = stillOnItAfter.after;
 
   final timers = <TimerSurfaceTimer>[];
@@ -139,7 +146,11 @@ TimerSurface buildTimerSurface({
     for (final t in recentlyTimed(candidates)) {
       if (t.isRunning || t.isDeleted) continue;
       final canEdit = active.canEdit?.call(t) ?? false;
-      final booked = watch ? wristAnswers(t, now: now, canEdit: canEdit) : null;
+      // Siri says when a booked task's booking begins ("booked from
+      // 10:30 AM"); only the watch starts one, with its answers.
+      final booked = watch || siri
+          ? wristAnswers(t, now: now, canEdit: canEdit)
+          : null;
       recent.add(
         TimerSurfaceTask(
           companyId: active.id,
@@ -153,18 +164,21 @@ TimerSurface buildTimerSurface({
               : null,
           lastWorked: watch ? _lastWorked(t, now) : null,
           booking: booked?.booking,
-          answers: booked?.answers ?? const [],
+          answers: watch ? booked?.answers ?? const [] : const [],
+          worked: siri ? t.workedTime(now).inSeconds : null,
+          estimate: siri && t.estimatedSeconds > 0 ? t.estimatedSeconds : null,
         ),
       );
       if (recent.length == kTimerSurfaceRecentTasks) break;
     }
   }
 
-  final pins = _pinsOf(active, names: names, now: now);
+  final pins = _pinsOf(active, names: names, now: now, siri: siri);
 
   return TimerSurface(
     enabled: enabled,
     watch: watch,
+    siri: siri,
     names: names,
     lockScreenNames: lockScreenNames && names,
     animate: animate,
@@ -189,6 +203,7 @@ List<TimerSurfacePin> _pinsOf(
   TimerSurfaceCompanyInput? active, {
   required bool names,
   required DateTime now,
+  bool siri = false,
 }) {
   final pins = <TimerSurfacePin>[];
   if (active == null || !names) return pins;
@@ -207,6 +222,11 @@ List<TimerSurfacePin> _pinsOf(
         quickStartUntil: t.isRunning
             ? null
             : quickStartUntil(t, now: now, canEdit: canEdit),
+        booking: siri && !t.isRunning
+            ? wristAnswers(t, now: now, canEdit: canEdit)?.booking
+            : null,
+        worked: siri ? t.workedTime(now).inSeconds : null,
+        estimate: siri && t.estimatedSeconds > 0 ? t.estimatedSeconds : null,
       ),
     );
     if (pins.length == kTimerSurfacePins) break;

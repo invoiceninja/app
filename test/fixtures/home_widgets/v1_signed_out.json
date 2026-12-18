@@ -84,7 +84,21 @@
     "pin_shortcut_signed_out": "T:pin_shortcut_signed_out",
     "pin_shortcut_other_company": "T:pin_shortcut_other_company",
     "pin_shortcut_app_lock": "T:pin_shortcut_app_lock",
-    "pin_shortcut_removed": "T:pin_shortcut_removed"
+    "pin_shortcut_removed": "T:pin_shortcut_removed",
+    "running": "T:running",
+    "siri_resumed": "T:siri_resumed",
+    "siri_started": "T:siri_started",
+    "siri_started_hidden": "T:siri_started_hidden",
+    "siri_stopped_at": "T:siri_stopped_at",
+    "siri_stopped_hidden_at": "T:siri_stopped_hidden_at",
+    "siri_stopped_count_at": "T:siri_stopped_count_at",
+    "siri_nothing_running": "T:siri_nothing_running",
+    "siri_booked": "T:siri_booked",
+    "siri_booked_hidden": "T:siri_booked_hidden",
+    "siri_cannot_start": "T:siri_cannot_start",
+    "siri_cannot_start_hidden": "T:siri_cannot_start_hidden",
+    "siri_choose_task": "T:siri_choose_task",
+    "siri_pin_unavailable": "T:siri_pin_unavailable"
   },
   "companies": [],
   "timer": {

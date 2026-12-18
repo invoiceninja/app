@@ -108,6 +108,21 @@ const List<String> kWidgetStringKeys = [
   'pin_shortcut_other_company',
   'pin_shortcut_app_lock',
   'pin_shortcut_removed',
+  // Siri's replies and the Task Timer Control (TimerIntents.swift).
+  'running',
+  'siri_resumed',
+  'siri_started',
+  'siri_started_hidden',
+  'siri_stopped_at',
+  'siri_stopped_hidden_at',
+  'siri_stopped_count_at',
+  'siri_nothing_running',
+  'siri_booked',
+  'siri_booked_hidden',
+  'siri_cannot_start',
+  'siri_cannot_start_hidden',
+  'siri_choose_task',
+  'siri_pin_unavailable',
 ];
 
 /// Everything the builder needs about one company, read by the publisher
