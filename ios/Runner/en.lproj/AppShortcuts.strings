@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "New invoice in ${applicationName}";
 "Create an invoice in ${applicationName}" = "Create an invoice in ${applicationName}";
 "New task in ${applicationName}" = "New task in ${applicationName}";
-"Start a task in ${applicationName}" = "Start a task in ${applicationName}";
+"Add a task in ${applicationName}" = "Add a task in ${applicationName}";
 "New expense in ${applicationName}" = "New expense in ${applicationName}";
 "Add an expense in ${applicationName}" = "Add an expense in ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Show unpaid invoices in ${applicationName}";
 "What's outstanding in ${applicationName}" = "What's outstanding in ${applicationName}";
+"Start my timer in ${applicationName}" = "Start my timer in ${applicationName}";
+"Resume my ${applicationName} timer" = "Resume my ${applicationName} timer";
+"Start ${pin} in ${applicationName}" = "Start ${pin} in ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Start my ${pin} timer in ${applicationName}";
+"Stop my timer in ${applicationName}" = "Stop my timer in ${applicationName}";
+"Stop my ${applicationName} timer" = "Stop my ${applicationName} timer";

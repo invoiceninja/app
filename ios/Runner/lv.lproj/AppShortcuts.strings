@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Jauns rēķins lietotnē ${applicationName}";
 "Create an invoice in ${applicationName}" = "Izveido rēķinu lietotnē ${applicationName}";
 "New task in ${applicationName}" = "Jauns uzdevums lietotnē ${applicationName}";
-"Start a task in ${applicationName}" = "Sāc uzdevumu lietotnē ${applicationName}";
+"Add a task in ${applicationName}" = "Pievieno uzdevumu lietotnē ${applicationName}";
 "New expense in ${applicationName}" = "Jauns izdevums lietotnē ${applicationName}";
 "Add an expense in ${applicationName}" = "Pievieno izdevumu lietotnē ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Parādi neapmaksātos rēķinus lietotnē ${applicationName}";
 "What's outstanding in ${applicationName}" = "Kas ir nesamaksāts lietotnē ${applicationName}";
+"Start my timer in ${applicationName}" = "Sāc manu taimeri lietotnē ${applicationName}";
+"Resume my ${applicationName} timer" = "Atsāc manu ${applicationName} taimeri";
+"Start ${pin} in ${applicationName}" = "Sāc ${pin} lietotnē ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Sāc manu ${pin} taimeri lietotnē ${applicationName}";
+"Stop my timer in ${applicationName}" = "Apturi manu taimeri lietotnē ${applicationName}";
+"Stop my ${applicationName} timer" = "Apturi manu ${applicationName} taimeri";

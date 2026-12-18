@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Nova factura a ${applicationName}";
 "Create an invoice in ${applicationName}" = "Crea una factura a ${applicationName}";
 "New task in ${applicationName}" = "Nova tasca a ${applicationName}";
-"Start a task in ${applicationName}" = "Inicia una tasca a ${applicationName}";
+"Add a task in ${applicationName}" = "Afegeix una tasca a ${applicationName}";
 "New expense in ${applicationName}" = "Nova despesa a ${applicationName}";
 "Add an expense in ${applicationName}" = "Afegeix una despesa a ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Mostra les factures impagades a ${applicationName}";
 "What's outstanding in ${applicationName}" = "Què hi ha pendent a ${applicationName}";
+"Start my timer in ${applicationName}" = "Inicia el meu temporitzador a ${applicationName}";
+"Resume my ${applicationName} timer" = "Reprèn el meu temporitzador de ${applicationName}";
+"Start ${pin} in ${applicationName}" = "Inicia ${pin} a ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Inicia el meu temporitzador ${pin} a ${applicationName}";
+"Stop my timer in ${applicationName}" = "Atura el meu temporitzador a ${applicationName}";
+"Stop my ${applicationName} timer" = "Atura el meu temporitzador de ${applicationName}";

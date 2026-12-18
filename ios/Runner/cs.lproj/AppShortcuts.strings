@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Nová faktura v ${applicationName}";
 "Create an invoice in ${applicationName}" = "Vytvoř fakturu v ${applicationName}";
 "New task in ${applicationName}" = "Nová úloha v ${applicationName}";
-"Start a task in ${applicationName}" = "Spusť úlohu v ${applicationName}";
+"Add a task in ${applicationName}" = "Přidej úlohu v ${applicationName}";
 "New expense in ${applicationName}" = "Nový náklad v ${applicationName}";
 "Add an expense in ${applicationName}" = "Přidej náklad v ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Ukaž nezaplacené faktury v ${applicationName}";
 "What's outstanding in ${applicationName}" = "Co je nezaplaceno v ${applicationName}";
+"Start my timer in ${applicationName}" = "Spusť můj časovač v ${applicationName}";
+"Resume my ${applicationName} timer" = "Obnov můj časovač v ${applicationName}";
+"Start ${pin} in ${applicationName}" = "Spusť ${pin} v ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Spusť můj časovač ${pin} v ${applicationName}";
+"Stop my timer in ${applicationName}" = "Zastav můj časovač v ${applicationName}";
+"Stop my ${applicationName} timer" = "Zastav můj časovač aplikace ${applicationName}";

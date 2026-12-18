@@ -15,7 +15,12 @@ import VisionKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
-    if #available(iOS 17.0, *) { TimerActivityHost.install() }
+    if #available(iOS 17.0, *) {
+      TimerActivityHost.install()
+      // Siri and the Task Timer Control open the app on a link when a start
+      // needs it (TimerIntents.swift).
+      installTimerIntentLinks()
+    }
     // The time-tracking reminders (flutter_local_notifications): the plugin
     // answers through the app delegate, which forwards to it. The router
     // answers every other notification itself (`NotificationRouter`).

@@ -32,10 +32,12 @@ TARGET = 'HomeWidgets'
 # TimerSurface (the timer block), TimerActivity (the Live Activity's
 # attributes, controller and LiveActivityIntents) and NinjaCast (the ninja's
 # moves, which the controller picks and plays) are in the Runner too: iOS runs
-# a LiveActivityIntent in the app's process only when the app has it.
+# a LiveActivityIntent in the app's process only when the app has it. So are
+# TimerIntents (Siri, the App Shortcuts and the Task Timer Control, which are
+# LiveActivityIntents) and TimerIntentsCore (what they decide).
 SHARED_WITH_RUNNER = %w[
   WidgetFiles.swift WidgetSnapshot.swift WidgetIntents.swift TimerSurface.swift TimerActivity.swift
-  NinjaCast.swift
+  NinjaCast.swift TimerIntents.swift TimerIntentsCore.swift
 ].freeze
 
 group = project.main_group.children.find { |g| g.display_name == TARGET } ||
@@ -111,6 +113,9 @@ def add_resource(target, ref)
 end
 
 add_resource(target, file_ref(group, 'Localizable.xcstrings'))
+# The Task Timer Control's glyph: the ninja as two one-colour custom symbols
+# (`ninja.doze`, `ninja.awake`); a Control draws only symbols.
+add_resource(target, file_ref(group, 'Symbols.xcassets'))
 # Its own privacy manifest: TimerActivity.swift uses UserDefaults, a
 # required-reason API, and Apple checks the extension's binary on its own.
 add_resource(target, file_ref(group, 'PrivacyInfo.xcprivacy'))

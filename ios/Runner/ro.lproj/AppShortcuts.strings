@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Factură nouă în ${applicationName}";
 "Create an invoice in ${applicationName}" = "Creează o factură în ${applicationName}";
 "New task in ${applicationName}" = "Task nou în ${applicationName}";
-"Start a task in ${applicationName}" = "Pornește un task în ${applicationName}";
+"Add a task in ${applicationName}" = "Adaugă un task în ${applicationName}";
 "New expense in ${applicationName}" = "Cheltuială nouă în ${applicationName}";
 "Add an expense in ${applicationName}" = "Adaugă o cheltuială în ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Arată facturile neplătite în ${applicationName}";
 "What's outstanding in ${applicationName}" = "Ce e restant în ${applicationName}";
+"Start my timer in ${applicationName}" = "Pornește cronometrul meu în ${applicationName}";
+"Resume my ${applicationName} timer" = "Reia cronometrul meu ${applicationName}";
+"Start ${pin} in ${applicationName}" = "Pornește ${pin} în ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Pornește cronometrul meu ${pin} în ${applicationName}";
+"Stop my timer in ${applicationName}" = "Oprește cronometrul meu în ${applicationName}";
+"Stop my ${applicationName} timer" = "Oprește cronometrul meu ${applicationName}";

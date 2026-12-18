@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "فاکتور جدید در ${applicationName}";
 "Create an invoice in ${applicationName}" = "ایجاد فاکتور در ${applicationName}";
 "New task in ${applicationName}" = "وظیفهٔ جدید در ${applicationName}";
-"Start a task in ${applicationName}" = "شروع وظیفه در ${applicationName}";
+"Add a task in ${applicationName}" = "افزودن وظیفه در ${applicationName}";
 "New expense in ${applicationName}" = "هزینهٔ جدید در ${applicationName}";
 "Add an expense in ${applicationName}" = "افزودن هزینه در ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "نمایش فاکتورهای پرداخت‌نشده در ${applicationName}";
 "What's outstanding in ${applicationName}" = "مانده در ${applicationName} چقدر است";
+"Start my timer in ${applicationName}" = "شروع زمان‌سنج من در ${applicationName}";
+"Resume my ${applicationName} timer" = "ادامه زمان‌سنج ${applicationName} من";
+"Start ${pin} in ${applicationName}" = "شروع ${pin} در ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "شروع زمان‌سنج ${pin} من در ${applicationName}";
+"Stop my timer in ${applicationName}" = "توقف زمان‌سنج من در ${applicationName}";
+"Stop my ${applicationName} timer" = "توقف زمان‌سنج ${applicationName} من";

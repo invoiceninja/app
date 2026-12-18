@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Faturë e re në ${applicationName}";
 "Create an invoice in ${applicationName}" = "Krijo një faturë në ${applicationName}";
 "New task in ${applicationName}" = "Detyrë e re në ${applicationName}";
-"Start a task in ${applicationName}" = "Fillo një detyrë në ${applicationName}";
+"Add a task in ${applicationName}" = "Shto një detyrë në ${applicationName}";
 "New expense in ${applicationName}" = "Shpenzim i ri në ${applicationName}";
 "Add an expense in ${applicationName}" = "Shto një shpenzim në ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Shfaq faturat e papaguara në ${applicationName}";
 "What's outstanding in ${applicationName}" = "Çfarë është pa paguar në ${applicationName}";
+"Start my timer in ${applicationName}" = "Nis kohëmatësin tim në ${applicationName}";
+"Resume my ${applicationName} timer" = "Rifillo kohëmatësin tim të ${applicationName}";
+"Start ${pin} in ${applicationName}" = "Nis ${pin} në ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Nis kohëmatësin tim ${pin} në ${applicationName}";
+"Stop my timer in ${applicationName}" = "Ndalo kohëmatësin tim në ${applicationName}";
+"Stop my ${applicationName} timer" = "Ndalo kohëmatësin tim të ${applicationName}";

@@ -1,0 +1,303 @@
+#if os(iOS)
+  import AppIntents
+  import Foundation
+  import WidgetKit
+
+  // Siri, the App Shortcuts and the Task Timer Control
+  // (docs/timer-everywhere.md § Siri and the Task Timer Control).
+  //
+  // Compiled into BOTH the Runner and the widget extension, like
+  // TimerActivity.swift: because the Runner has them, iOS runs these
+  // LiveActivityIntents in the app's process — launched in the background
+  // with no scene, so no Flutter engine — where a start may begin the Live
+  // Activity. None holds a token or touches the network: each queues a
+  // command that only the app's own code applies, through the outbox, when
+  // Dart next runs (at once if it is running). What they decide is
+  // `TimerIntentsCore`, which the native tests run.
+
+  @available(iOS 17.0, *)
+  enum TimerIntents {
+    /// Set by the Runner: hands an `invoiceninja://app/…` link to the app
+    /// (app_links), once an intent has brought the app to the front.
+    nonisolated(unsafe) static var openLink: ((URL) async -> Void)?
+
+    /// The Control's kind, for its reloads.
+    static let controlKind = "com.invoiceninja.admin.control.taskTimer"
+
+    /// The snapshot as the intents read it: what is queued counts already.
+    static func context(now: Date = Date()) -> TimerIntentsCore.Context {
+      let data = WidgetFiles.readSnapshot()
+      let snapshot = data.flatMap(WidgetSnapshot.parse)
+      let block = data.flatMap { TimerSurface.parse(snapshot: $0) }.map {
+        TimerIntentsCore.withPendingStarts(
+          $0, starts: WidgetFiles.pendingStarts(),
+          stopping: Set(WidgetFiles.pendingStops().keys), now: now)
+      }
+      return TimerIntentsCore.Context(
+        signedIn: snapshot?.signedIn ?? false, tooNew: snapshot?.tooNew ?? false,
+        userId: snapshot?.userId ?? "", block: block, strings: snapshot?.strings ?? [:])
+    }
+
+    /// Queues a start in place and shows it on the Live Activity (when it is
+    /// on) and the Control.
+    static func startHere(_ c: TimerIntentsCore.Context, companyId: String, taskId: String, pin: String)
+      async
+    {
+      try? WidgetFiles.queueCommand(
+        TimerIntentsCore.quickStartCommand(
+          userId: c.userId, companyId: companyId, taskId: taskId, pin: pin, at: Date()))
+      tellTheApp()
+      await TimerActivityController.shared.reconcile()
+      reloadControl()
+    }
+
+    /// The open-the-app start: the app opens the task and starts it there,
+    /// asking its booking question (`startFromWidget`). Queued only once the
+    /// app is coming forward, so a start the user didn't continue is never
+    /// applied later.
+    static func startInApp(
+      _ c: TimerIntentsCore.Context, companyId: String, taskId: String, pin: String
+    ) {
+      try? WidgetFiles.queueCommand(
+        TimerIntentsCore.startCommand(
+          userId: c.userId, companyId: companyId, taskId: taskId, pin: pin, at: Date()))
+      tellTheApp()
+    }
+
+    static func stopAll(_ c: TimerIntentsCore.Context, _ timers: [TimerIntentsCore.TimerRef]) async {
+      await TimerActivityController.shared.stopAll(userId: c.userId, timers: timers)
+      reloadControl()
+    }
+
+    /// The Tasks list, where a task is chosen (as the Live Activity's
+    /// Switch… opens it).
+    static func openTasks() async {
+      guard let url = URL(string: "invoiceninja://app/tasks") else { return }
+      await openLink?(url)
+    }
+
+    static func reloadControl() {
+      if #available(iOS 18.0, *) {
+        ControlCenter.shared.reloadControls(ofKind: controlKind)
+      }
+    }
+
+    /// The app, if it is running, applies the command at once.
+    static func tellTheApp() {
+      CFNotificationCenterPostNotification(
+        CFNotificationCenterGetDarwinNotifyCenter(),
+        CFNotificationName(WidgetFiles.commandsQueuedNotification as CFString),
+        nil, nil, true)
+    }
+
+    static func dialog(_ text: String) -> IntentDialog {
+      IntentDialog(LocalizedStringResource(stringLiteral: text))
+    }
+  }
+
+  #if HOME_WIDGETS_EXTENSION
+    /// In the widget extension, the types only: `ForegroundContinuableIntent`
+    /// is unavailable to an app extension, and iOS runs these
+    /// LiveActivityIntents in the app's process anyway.
+    @available(iOS 17.0, *)
+    protocol TimerContinuableIntent: AppIntent {}
+  #else
+    @available(iOS 17.0, *)
+    protocol TimerContinuableIntent: ForegroundContinuableIntent {}
+  #endif
+
+  /// Brings the app forward to finish there: iOS 26's `continueInForeground`
+  /// (`supportedModes`), before it `ForegroundContinuableIntent`'s error.
+  @available(iOS 17.0, *)
+  extension TimerContinuableIntent {
+    func continueInApp(
+      _ dialog: IntentDialog?, confirm: Bool, then: @escaping @MainActor () async -> Void
+    ) async throws {
+      if #available(iOS 26.0, *) {
+        try await continueInForeground(dialog, alwaysConfirm: confirm)
+        await then()
+        return
+      }
+      #if HOME_WIDGETS_EXTENSION
+        await then()
+      #else
+        throw needsToContinueInForegroundError(dialog) { await then() }
+      #endif
+    }
+
+    /// Runs [start] (a start Siri or the Control worked out): in place,
+    /// else in the app. Returns what Siri says.
+    func run(_ start: TimerIntentsCore.Start, _ c: TimerIntentsCore.Context, confirm: Bool)
+      async throws -> String
+    {
+      let reply = TimerIntentsCore.reply(to: start, c)
+      switch start {
+      case .quick(let company, let task, let pin, _, _):
+        await TimerIntents.startHere(c, companyId: company, taskId: task, pin: pin)
+      case .booked(let company, let task, let pin, _, _), .cannot(let company, let task, let pin, _):
+        try await continueInApp(TimerIntents.dialog(reply), confirm: confirm) {
+          TimerIntents.startInApp(c, companyId: company, taskId: task, pin: pin)
+        }
+      case .choose, .unavailable:
+        try await continueInApp(TimerIntents.dialog(reply), confirm: confirm) {
+          await TimerIntents.openTasks()
+        }
+      case .pinUnavailable, .running:
+        break
+      }
+      return reply
+    }
+  }
+
+  // MARK: - Siri and the Shortcuts app
+
+  /// "Start my timer in Invoice Ninja": `recent[0]`, in place when the app
+  /// worked out a quick start for it, else in the app.
+  @available(iOS 17.0, *)
+  struct StartMyTimerIntent: LiveActivityIntent, TimerContinuableIntent {
+    static var title: LocalizedStringResource = "Start My Timer"
+    static var description = IntentDescription("Resumes the task you worked on last.")
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+      let c = TimerIntents.context()
+      let reply = try await run(TimerIntentsCore.resume(c, now: Date()), c, confirm: true)
+      return .result(dialog: TimerIntents.dialog(reply))
+    }
+  }
+
+  /// A pinned timer (docs/pinned-timers.md) as Siri knows it: the active
+  /// company's pins in the snapshot, none under App Lock.
+  @available(iOS 17.0, *)
+  struct PinnedTimerEntity: AppEntity {
+    /// The pin's id in the app's pin store.
+    var id: String
+    var title: String
+
+    static var typeDisplayRepresentation: TypeDisplayRepresentation = "Pinned Timer"
+    static var defaultQuery = PinnedTimerQuery()
+
+    var displayRepresentation: DisplayRepresentation { DisplayRepresentation(title: "\(title)") }
+  }
+
+  @available(iOS 17.0, *)
+  struct PinnedTimerQuery: EntityQuery {
+    private func all() -> [PinnedTimerEntity] {
+      guard let block = TimerIntents.context().block else { return [] }
+      return block.pins.map { PinnedTimerEntity(id: $0.pin, title: $0.title) }
+    }
+
+    func entities(for identifiers: [PinnedTimerEntity.ID]) async throws -> [PinnedTimerEntity] {
+      let known = all()
+      // A pin no longer offered keeps its id, so the start says it isn't
+      // available rather than starting another.
+      return identifiers.map { id in
+        known.first { $0.id == id } ?? PinnedTimerEntity(id: id, title: "")
+      }
+    }
+
+    func suggestedEntities() async throws -> [PinnedTimerEntity] { all() }
+  }
+
+  /// "Start <pin> in Invoice Ninja": the pin's task with its description and
+  /// Billable, which the app reads from its own pin store.
+  @available(iOS 17.0, *)
+  struct StartPinnedTimerIntent: LiveActivityIntent, TimerContinuableIntent {
+    static var title: LocalizedStringResource = "Start a Pinned Timer"
+    static var description = IntentDescription("Starts one of your pinned timers.")
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+
+    @Parameter(title: "Pinned timer") var pin: PinnedTimerEntity
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+      let c = TimerIntents.context()
+      let reply = try await run(TimerIntentsCore.pin(c, id: pin.id, now: Date()), c, confirm: true)
+      return .result(dialog: TimerIntents.dialog(reply))
+    }
+  }
+
+  /// "Stop my timer in Invoice Ninja": every own timer, as the Control's
+  /// press while running (D8).
+  @available(iOS 17.0, *)
+  struct StopMyTimerIntent: LiveActivityIntent {
+    static var title: LocalizedStringResource = "Stop My Timer"
+    static var description = IntentDescription("Stops your running timers.")
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+    init() {}
+
+    func perform() async throws -> some IntentResult & ProvidesDialog {
+      let c = TimerIntents.context()
+      let stop = TimerIntentsCore.stop(c)
+      if let stop { await TimerIntents.stopAll(c, stop.timers) }
+      return .result(dialog: TimerIntents.dialog(TimerIntentsCore.stopReply(stop, c, at: Date())))
+    }
+  }
+
+  // MARK: - The Task Timer Control (iOS 18)
+
+  /// What the Control draws: its mode, and the word for it in the app's
+  /// language. It never names a task.
+  @available(iOS 18.0, *)
+  struct TaskTimerValue {
+    var mode: TimerIntentsCore.Mode
+    var text: String
+
+    static func current() -> TaskTimerValue {
+      let c = TimerIntents.context()
+      let mode = TimerIntentsCore.mode(c, now: Date())
+      let text =
+        switch mode {
+        case .resume: c.string("resume", "Resume")
+        case .choose: c.string("timer_choose_task", "Choose task")
+        case .running: c.string("running", "Running")
+        }
+      return TaskTimerValue(mode: mode, text: text)
+    }
+  }
+
+  @available(iOS 18.0, *)
+  struct TaskTimerValueProvider: ControlValueProvider {
+    var previewValue: TaskTimerValue { TaskTimerValue(mode: .resume, text: "Resume") }
+
+    func currentValue() async throws -> TaskTimerValue { .current() }
+  }
+
+  /// The Control's press: on (Resume or Choose task) starts `recent[0]` in
+  /// place or continues in the app; off (Running) stops every own timer.
+  @available(iOS 18.0, *)
+  struct TaskTimerToggleIntent: SetValueIntent, LiveActivityIntent, TimerContinuableIntent {
+    static var title: LocalizedStringResource = "Task Timer"
+    static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+    static var isDiscoverable = false
+
+    @available(iOS 26.0, *)
+    static var supportedModes: IntentModes { [.background, .foreground(.dynamic)] }
+
+    @Parameter(title: "Running") var value: Bool
+
+    init() {}
+
+    func perform() async throws -> some IntentResult {
+      let c = TimerIntents.context()
+      if value {
+        // No dialog to confirm: the press was the choice.
+        _ = try await run(TimerIntentsCore.resume(c, now: Date()), c, confirm: false)
+      } else if let stop = TimerIntentsCore.stop(c) {
+        await TimerIntents.stopAll(c, stop.timers)
+      }
+      TimerIntents.reloadControl()
+      return .result()
+    }
+  }
+#endif

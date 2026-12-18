@@ -3,11 +3,12 @@ import Foundation
 import SwiftUI
 import WidgetKit
 
-// Compiled into the widget extension ONLY. Were it in the Runner too, the app
-// would register the intent as well, and iOS could run a Stop tap in the
-// app's process — launching Flutter for a widget, which the one-engine rule
-// forbids (docs/home-screen-widgets.md). tools/add_home_widgets_target.rb
-// keeps it out of the Runner.
+// Compiled into the widget extension ONLY: a Stop needs nothing from the
+// app's process, so it runs in the extension. (An intent the Runner also has
+// runs in the app's process, launched in the background with no scene and so
+// no Flutter engine — how the Live Activity's buttons and Siri's intents run,
+// TimerIntents.swift.) tools/add_home_widgets_target.rb keeps it out of the
+// Runner.
 
 /// The Timer widget's Stop (docs/home-screen-widgets.md § The only write is a
 /// queued command).
@@ -105,10 +106,10 @@ struct StopTimerIntent: AppIntent {
     var body: some ControlWidgetConfiguration {
       StaticControlConfiguration(kind: "com.invoiceninja.admin.control.stopTimer") {
         ControlWidgetButton(action: StopRunningTimerIntent()) {
-          Label("Stop timer", systemImage: "stop.circle")
+          Label("Stop Timer", systemImage: "stop.circle")
         }
       }
-      .displayName("Stop timer")
+      .displayName("Stop Timer")
       .description("Stops the running timer.")
     }
   }

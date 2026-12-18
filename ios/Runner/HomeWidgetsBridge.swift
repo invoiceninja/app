@@ -115,6 +115,10 @@ enum HomeWidgetsBridge {
     #if os(iOS)
       if #available(iOS 17.0, *) {
         Task { await TimerActivityController.shared.reconcile() }
+        // Siri's pins and the Task Timer Control follow the block
+        // (docs/timer-everywhere.md § Siri and the Task Timer Control).
+        InvoiceNinjaShortcuts.updateAppShortcutParameters()
+        TimerIntents.reloadControl()
       }
     #endif
   }

@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Novi račun u aplikaciji ${applicationName}";
 "Create an invoice in ${applicationName}" = "Izradi račun u aplikaciji ${applicationName}";
 "New task in ${applicationName}" = "Novi zadatak u aplikaciji ${applicationName}";
-"Start a task in ${applicationName}" = "Pokreni zadatak u aplikaciji ${applicationName}";
+"Add a task in ${applicationName}" = "Dodaj zadatak u aplikaciji ${applicationName}";
 "New expense in ${applicationName}" = "Novi trošak u aplikaciji ${applicationName}";
 "Add an expense in ${applicationName}" = "Dodaj trošak u aplikaciji ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Prikaži neplaćene račune u aplikaciji ${applicationName}";
 "What's outstanding in ${applicationName}" = "Što je nenaplaćeno u aplikaciji ${applicationName}";
+"Start my timer in ${applicationName}" = "Pokreni moj mjerač vremena u aplikaciji ${applicationName}";
+"Resume my ${applicationName} timer" = "Nastavi moj mjerač vremena u aplikaciji ${applicationName}";
+"Start ${pin} in ${applicationName}" = "Pokreni ${pin} u aplikaciji ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Pokreni moj mjerač ${pin} u aplikaciji ${applicationName}";
+"Stop my timer in ${applicationName}" = "Zaustavi moj mjerač vremena u aplikaciji ${applicationName}";
+"Stop my ${applicationName} timer" = "Zaustavi moj mjerač vremena aplikacije ${applicationName}";

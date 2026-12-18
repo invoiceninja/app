@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE svg PUBLIC "-//W3C//DTD SVG 1.1//EN" "http://www.w3.org/Graphics/SVG/1.1/DTD/svg11.dtd">
+<!-- The ninja (awake) as a one-colour custom symbol for the Task Timer Control. Generated from the mockups' ninja.js geometry; see docs/timer-everywhere.md. -->
+<svg version="1.1" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="3300" height="2200">
+ <!--glyph: "ninja.awake" | Invoice Ninja-->
+ <g id="Notes">
+  <rect height="2200" id="artboard" style="fill:white;opacity:1" width="3300" x="0" y="0"/>
+  <text id="template-version" style="stroke:none;fill:black;font-family:sans-serif;font-size:13" transform="matrix(1 0 0 1 3036 1933)">Template v.3.0</text>
+ </g>
+ <g id="Guides">
+  <line id="Baseline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="696" y2="696"/>
+  <line id="Capline-S" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="625.541" y2="625.541"/>
+  <line id="Baseline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1126" y2="1126"/>
+  <line id="Capline-M" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1055.54" y2="1055.54"/>
+  <line id="Baseline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1556" y2="1556"/>
+  <line id="Capline-L" style="fill:none;stroke:#27AAE1;opacity:1;stroke-width:0.5;" x1="263" x2="3036" y1="1485.54" y2="1485.54"/>
+  <line id="left-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1385.67" x2="1385.67" y1="1030.79" y2="1150.12"/>
+  <line id="right-margin-Regular-M" style="fill:none;stroke:#00AEEF;stroke-width:0.5;opacity:1.0;" x1="1527.92" x2="1527.92" y1="1030.79" y2="1150.12"/>
+ </g>
+ <g id="Symbols">
+  <g id="Regular-M" transform="matrix(1 0 0 1 1385.67 1126)">
+   <path d="M1.19 -72.09 L7.48 -66.34 L14.18 -61.46 L19.11 -60.20 L25.33 -58.60 L27.09 -58.02 L33.93 -55.78 L38.03 -54.43 L49.90 -51.20 L52.99 -50.36 L53.56 -50.16 L54.75 -49.76 L59.91 -47.98 L60.30 -47.94 L62.39 -47.70 L66.55 -47.22 L67.80 -47.07 L70.24 -47.10 L71.14 -47.11 L73.87 -47.13 L76.91 -47.56 L79.96 -47.99 L83.91 -49.23 L85.69 -49.80 L87.46 -50.36 L90.72 -51.26 L102.20 -54.43 L106.23 -55.73 L113.37 -58.03 L115.13 -58.60 L121.36 -60.20 L126.59 -61.55 L132.99 -66.28 L139.28 -72.09 L131.87 -67.79 L125.62 -63.16 L120.58 -59.28 L114.37 -55.30 L112.58 -54.15 L105.44 -49.58 L101.42 -47.03 L89.96 -39.75 L86.67 -37.55 L84.89 -36.36 L83.16 -35.20 L79.55 -33.50 L76.86 -33.50 L73.96 -33.99 L71.20 -34.46 L70.22 -34.44 L67.75 -34.39 L66.48 -34.15 L62.45 -33.36 L60.71 -33.54 L60.59 -33.61 L55.53 -36.60 L54.35 -37.30 L53.77 -37.66 L50.64 -39.61 L38.80 -47.09 L34.73 -49.66 L27.89 -54.10 L26.10 -55.25 L19.89 -59.28 L15.15 -63.07 L8.59 -67.86 Z M133.41 -71.05 L7.05 -71.05 L8.67 -71.57 L15.14 -69.76 L19.91 -68.43 L26.16 -66.68 L27.92 -66.18 L34.74 -64.42 L38.82 -63.37 L50.67 -60.31 L53.79 -59.51 L54.39 -59.35 L55.56 -59.05 L60.60 -57.85 L60.90 -57.78 L62.98 -57.28 L67.06 -56.31 L68.16 -56.14 L70.23 -55.83 L70.82 -55.92 L73.41 -56.31 L76.30 -57.00 L79.27 -57.71 L83.14 -58.63 L84.91 -59.05 L86.68 -59.51 L89.95 -60.35 L101.41 -63.31 L105.42 -64.34 L112.55 -66.18 L114.31 -66.68 L120.56 -68.43 L125.62 -69.84 L131.79 -71.57 Z M2.08 -59.85 L45.55 -31.98 L50.43 -28.42 L50.03 -29.26 L2.08 -7.39 Z M140.17 -59.92 L95.22 -31.97 L90.52 -28.47 L90.98 -29.16 L140.17 -7.35 Z M8.18 0.29 L21.41 -5.32 L50.21 -18.06 L63.50 -23.37 L67.88 -24.80 L72.58 -24.80 L76.96 -23.37 L90.26 -18.06 L119.08 -5.31 L133.75 0.38 Z M34.24 -50.69 L35.05 -50.17 L39.12 -47.59 L50.85 -40.18 L51.36 -40.63 L52.25 -41.64 L53.00 -42.76 L53.59 -43.96 L54.02 -45.23 L54.28 -46.55 L54.37 -47.89 L54.28 -49.23 L54.27 -49.29 L53.37 -49.60 L52.82 -49.79 L49.74 -50.63 L37.86 -53.86 L36.19 -54.41 L35.96 -54.14 L35.21 -53.03 L34.62 -51.82 Z M89.58 -40.21 L89.63 -40.25 L101.11 -47.53 L105.12 -50.08 L106.20 -50.77 L105.85 -51.82 L105.25 -53.03 L104.51 -54.14 L104.23 -54.46 L102.37 -53.86 L90.88 -50.68 L87.63 -49.79 L86.20 -49.33 L86.18 -49.23 L86.09 -47.89 L86.18 -46.55 L86.44 -45.23 L86.88 -43.96 L87.47 -42.76 L88.22 -41.64 L89.10 -40.63 Z" fill-rule="evenodd"/>
+  </g>
+ </g>
+</svg>

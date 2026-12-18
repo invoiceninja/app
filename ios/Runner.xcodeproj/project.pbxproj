@@ -18,10 +18,13 @@
 		0DF8799077420AD9A4099350 /* WatchStringsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 62F62AE4A0D1178E969D1624 /* WatchStringsTests.swift */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
 		17AB895E0D7AF65BA9DEC7E9 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 6E8A309ED12E3B1802B16B36 /* Pods_RunnerTests.framework */; };
+		1917EFC0DFF772905F252AC5 /* TimerIntentsCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E72887812A573F7DFB0F4FC /* TimerIntentsCore.swift */; };
 		1D3457AA0CCC688C6C170BF5 /* WatchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4ACFB2340254F65C205A177 /* WatchEngine.swift */; };
+		1D699CA1755E8A673FA15B89 /* MileageDistanceCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68FB239119E4A992018817B9 /* MileageDistanceCore.swift */; };
 		209240CC6A2CD1129F5396F5 /* WatchWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 8103769AF15D86935DFEF274 /* WatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		215BB8D8934BE8D8805599C8 /* FaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 129304492B909C79C219BBE0 /* FaceViews.swift */; };
 		2386523CBFC1429AE4C68E47 /* WatchWords.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3AB5FB1A0DFB523D82377D75 /* WatchWords.swift */; };
+		243B486FF3D5DF2A261F73C8 /* TimerIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B36760D9FF981FD9893EA11 /* TimerIntents.swift */; };
 		252E3E275DB4C2E819589071 /* WatchProjection.swift in Sources */ = {isa = PBXBuildFile; fileRef = F80498999403CFF2B9CCBC29 /* WatchProjection.swift */; };
 		25869C53870D0077C3E6B1C9 /* NinjaCast.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6551CED09F035E6CE75D37C1 /* NinjaCast.swift */; };
 		2AA2E13F7F04267B143901FF /* NinjaView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0784415CA3C4068196AD8CD /* NinjaView.swift */; };
@@ -67,6 +70,7 @@
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		9A15581D1ABFCF672C6E3D3B /* Symbols.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A39883ECA7C7D75393F80A17 /* Symbols.xcassets */; };
 		9C810197CFCE1C656BA3F6B7 /* WatchFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 84E2BB7596D76DFF2CED3D70 /* WatchFiles.swift */; };
 		A2227A50F5A49980BB81EDBC /* FaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 129304492B909C79C219BBE0 /* FaceViews.swift */; };
 		A3E4A36BDDACE9AF7728C014 /* TimerSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */; };
@@ -94,15 +98,16 @@
 		D0CC3B40B3F99AD6A08D1C0E /* WatchFormat.swift in Sources */ = {isa = PBXBuildFile; fileRef = E5ADFA3CCD477D887D91ADFE /* WatchFormat.swift */; };
 		D343A1E6BBD8EBA71463361A /* AppShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = F456AFA7477456239B85B69C /* AppShortcuts.swift */; };
 		D3A33F58F6B4A25F8087244D /* BundleStringsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9FABD663D8891E89C9A6C931 /* BundleStringsTests.swift */; };
+		D786D63E5CA3D532409A6C6F /* TimerIntents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B36760D9FF981FD9893EA11 /* TimerIntents.swift */; };
 		DB96A26462024590DA85E9E5 /* HomeWidgetsBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8523DB43B65DEB9641FCB403 /* HomeWidgetsBridge.swift */; };
-		1D699CA1755E8A673FA15B89 /* MileageDistanceCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68FB239119E4A992018817B9 /* MileageDistanceCore.swift */; };
-		E06B9937506E595AD262FC94 /* MileageDistance.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB2CBFB8BB25D6D5FB451D34 /* MileageDistance.swift */; };
 		DE39D549057145876A3D9302 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = 36B3990DA62B3E6352D4D828 /* AppShortcuts.strings */; };
 		DE6BA18DF9142847983CBADF /* FaceState.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1BB8A2D6DA38603AB426F06 /* FaceState.swift */; };
+		E06B9937506E595AD262FC94 /* MileageDistance.swift in Sources */ = {isa = PBXBuildFile; fileRef = EB2CBFB8BB25D6D5FB451D34 /* MileageDistance.swift */; };
 		E1A7074462E5269A7141A10C /* EngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C646EAF2CEB7E3E9CC7456 /* EngineTests.swift */; };
 		E3A1B205ECA602CF01CC4D67 /* timer_silence.caf in Resources */ = {isa = PBXBuildFile; fileRef = CA02056E8588EE66CB71AB2A /* timer_silence.caf */; };
 		E72A66D5EC9C90EDAB0AA61A /* Controls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A15CE5788DC7342A081EB8F /* Controls.swift */; };
 		E7FAB4A64F2B6FF81B5809CD /* HomeWidgetsBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A93C6F0F461CCB20F878806 /* HomeWidgetsBundle.swift */; };
+		F612DA9222D6AAC8FBFE5BED /* TimerIntentsCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E72887812A573F7DFB0F4FC /* TimerIntentsCore.swift */; };
 		F6D200B1E2DE206E0825DEB8 /* WatchShortcuts.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF49E620E6578AA7F4A7912F /* WatchShortcuts.swift */; };
 		F84C9C87973568D1956F1213 /* WidgetFiles.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94B0B96067A92232E48238F2 /* WidgetFiles.swift */; };
 		F93668D92FD86E7E00DECF6C /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = F93668D82FD86E7E00DECF6C /* AppIcon.icon */; };
@@ -232,6 +237,7 @@
 		295E1887E764AC685DA6F7C0 /* he */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = he; path = he.lproj/Watch.strings; sourceTree = "<group>"; };
 		296B90B28B9126DFC3CAE7BC /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		29BF0D2F28C0A1F5B44EF3F1 /* ReviewStoreTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReviewStoreTests.swift; sourceTree = "<group>"; };
+		2B36760D9FF981FD9893EA11 /* TimerIntents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerIntents.swift; sourceTree = "<group>"; };
 		2D21FA9941C0A28D93EAD601 /* ReviewTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = ReviewTests.swift; path = Tests/WatchCoreTests/ReviewTests.swift; sourceTree = "<group>"; };
 		2D88E3DEA265AB55CE5C5057 /* sr-Latn */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "sr-Latn"; path = "sr-Latn.lproj/Watch.strings"; sourceTree = "<group>"; };
 		2DF838BAA53AE39D35433990 /* WatchLink.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchLink.swift; sourceTree = "<group>"; };
@@ -273,6 +279,7 @@
 		6551CED09F035E6CE75D37C1 /* NinjaCast.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NinjaCast.swift; sourceTree = "<group>"; };
 		65AF7840BE80FFE24C65FB0A /* it */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		664F276F5F79D100495B3801 /* es-419 */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "es-419"; path = "es-419.lproj/Watch.strings"; sourceTree = "<group>"; };
+		68FB239119E4A992018817B9 /* MileageDistanceCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MileageDistanceCore.swift; sourceTree = "<group>"; };
 		6A1552C65A51AC327D0D8FF6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		6A750AFDBE870DA2558524E0 /* WatchRelay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRelay.swift; sourceTree = "<group>"; };
 		6AA78ABDF841E8745477E19C /* Fixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Fixtures.swift; path = Tests/WatchCoreTests/Fixtures.swift; sourceTree = "<group>"; };
@@ -300,14 +307,13 @@
 		795ADB9698279F0B117D594B /* en */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/Watch.strings; sourceTree = "<group>"; };
 		7AA2E5684B2C1E2FF921D78E /* hr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = hr; path = hr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
+		7E72887812A573F7DFB0F4FC /* TimerIntentsCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerIntentsCore.swift; sourceTree = "<group>"; };
 		7F8E8EE4F41F18AEF3C9B568 /* TimerActivityWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = TimerActivityWidget.swift; sourceTree = "<group>"; };
 		8103769AF15D86935DFEF274 /* WatchWidgets.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = WatchWidgets.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		82F5175E92A287AF548978DC /* el */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = el; path = el.lproj/Watch.strings; sourceTree = "<group>"; };
 		835371B4991EB1B526417CF7 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/Watch.strings; sourceTree = "<group>"; };
 		84E2BB7596D76DFF2CED3D70 /* WatchFiles.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchFiles.swift; sourceTree = "<group>"; };
 		8523DB43B65DEB9641FCB403 /* HomeWidgetsBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetsBridge.swift; sourceTree = "<group>"; };
-		68FB239119E4A992018817B9 /* MileageDistanceCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MileageDistanceCore.swift; sourceTree = "<group>"; };
-		EB2CBFB8BB25D6D5FB451D34 /* MileageDistance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MileageDistance.swift; sourceTree = "<group>"; };
 		8564601F3023833114187E11 /* vi */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = vi; path = vi.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		89D609C88D47A22499A5FAE0 /* WatchStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchStore.swift; sourceTree = "<group>"; };
 		8BDED80EDE26F4F124C35933 /* sl */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = sl; path = sl.lproj/Watch.strings; sourceTree = "<group>"; };
@@ -332,6 +338,7 @@
 		9BA66B61C403D4BE203F663F /* fr-CA */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "fr-CA"; path = "fr-CA.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
 		9FABD663D8891E89C9A6C931 /* BundleStringsTests.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BundleStringsTests.swift; sourceTree = "<group>"; };
 		A0784415CA3C4068196AD8CD /* NinjaView.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = NinjaView.swift; sourceTree = "<group>"; };
+		A39883ECA7C7D75393F80A17 /* Symbols.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Symbols.xcassets; sourceTree = "<group>"; };
 		A4451201EBBC7D61C70AF745 /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
 		A4ACFB2340254F65C205A177 /* WatchEngine.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = WatchEngine.swift; path = Sources/WatchCore/WatchEngine.swift; sourceTree = "<group>"; };
 		A52B2D614D6EB4C811F6CC30 /* fr */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = fr; path = fr.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
@@ -384,6 +391,7 @@
 		EA748DDD3C38E88E86FE161C /* pl */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = pl; path = pl.lproj/Watch.strings; sourceTree = "<group>"; };
 		EAA9BEC51EC1FC744E1224E9 /* cs */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = cs; path = cs.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		EB04E14A3E96A88B1761EEA2 /* HomeWidgets.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; path = HomeWidgets.xcconfig; sourceTree = "<group>"; };
+		EB2CBFB8BB25D6D5FB451D34 /* MileageDistance.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MileageDistance.swift; sourceTree = "<group>"; };
 		EBBF9AA8E27191B6CD623BCB /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		F07724B61E6B57FC676E1181 /* ShareExtension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = ShareExtension.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 		F456AFA7477456239B85B69C /* AppShortcuts.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = AppShortcuts.swift; sourceTree = "<group>"; };
@@ -530,6 +538,9 @@
 				CCE703F77F1D1DDFAA447B27 /* TimerSurface.swift */,
 				6551CED09F035E6CE75D37C1 /* NinjaCast.swift */,
 				EBBF9AA8E27191B6CD623BCB /* PrivacyInfo.xcprivacy */,
+				2B36760D9FF981FD9893EA11 /* TimerIntents.swift */,
+				7E72887812A573F7DFB0F4FC /* TimerIntentsCore.swift */,
+				A39883ECA7C7D75393F80A17 /* Symbols.xcassets */,
 			);
 			name = HomeWidgets;
 			path = HomeWidgets;
@@ -975,6 +986,7 @@
 			files = (
 				412C422733192EC5DD268E99 /* Localizable.xcstrings in Resources */,
 				B7EAA4757368E9B35562A6CB /* PrivacyInfo.xcprivacy in Resources */,
+				9A15581D1ABFCF672C6E3D3B /* Symbols.xcassets in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1146,6 +1158,8 @@
 				B06E95BE725364F640FF7C21 /* TimerActivityWidget.swift in Sources */,
 				A3E4A36BDDACE9AF7728C014 /* TimerSurface.swift in Sources */,
 				BEA4B113C78DBBCAF28AB5FD /* NinjaCast.swift in Sources */,
+				D786D63E5CA3D532409A6C6F /* TimerIntents.swift in Sources */,
+				F612DA9222D6AAC8FBFE5BED /* TimerIntentsCore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1168,6 +1182,8 @@
 				68704BBC976906C36F38AD0F /* TimerSurface.swift in Sources */,
 				07BA1EADE0BEADC7E7BB425D /* TimerActivity.swift in Sources */,
 				25869C53870D0077C3E6B1C9 /* NinjaCast.swift in Sources */,
+				243B486FF3D5DF2A261F73C8 /* TimerIntents.swift in Sources */,
+				1917EFC0DFF772905F252AC5 /* TimerIntentsCore.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

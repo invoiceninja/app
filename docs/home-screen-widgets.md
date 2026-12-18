@@ -380,13 +380,16 @@ registers it in `MainFlutterWindow.awakeFromNib`.
   Expense), each carrying an `invoiceninja://app/…` link that `SceneDelegate.open` opens
   through the system. It arrives through app_links like any link, so DeepLinkRouter validates
   it, holds it while locked, and switches company.
-- **Siri / Shortcuts / Spotlight:** `ios/Runner/AppShortcuts.swift` (`openAppWhenRun` intents
-  that open the same links). Nothing in it writes: Stop timer stays the widget's.
+- **Siri / Shortcuts / Spotlight:** `ios/Runner/AppShortcuts.swift`. New Invoice, New Task, New
+  Expense and Unpaid Invoices are `openAppWhenRun` intents that open the same links and write
+  nothing. The timer's Start My Timer, Start a Pinned Timer and Stop My Timer queue timer
+  commands (`docs/timer-everywhere.md` § Siri and the Task Timer Control).
 - **Control Center controls (iOS 18):** New Invoice and New Task (`ios/HomeWidgets/Controls.swift`),
   each returning an `OpenURLIntent` for its link, and **Stop timer** (`StopTimerControl` in
   `StopTimerIntent.swift`). Stop queues the same command as the widget's button, for the newest
   stoppable timer of the current company, so it is extension-only like `StopTimerIntent`. With
-  nothing running it does nothing.
+  nothing running it does nothing. **Task Timer** (`TaskTimerControl`) starts or stops the
+  timer (`docs/timer-everywhere.md` § Siri and the Task Timer Control).
 - **Translations:** String Catalogs, with the device's language deciding:
   - `ios/HomeWidgets/Localizable.xcstrings` (gallery, Edit Widget, controls);
   - `ios/Runner/InfoPlist.xcstrings` (quick-action titles);

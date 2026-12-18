@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Uus arve rakenduses ${applicationName}";
 "Create an invoice in ${applicationName}" = "Loo arve rakenduses ${applicationName}";
 "New task in ${applicationName}" = "Uus ülesanne rakenduses ${applicationName}";
-"Start a task in ${applicationName}" = "Alusta ülesannet rakenduses ${applicationName}";
+"Add a task in ${applicationName}" = "Lisa ülesanne rakenduses ${applicationName}";
 "New expense in ${applicationName}" = "Uus kulu rakenduses ${applicationName}";
 "Add an expense in ${applicationName}" = "Lisa kulu rakenduses ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Näita maksmata arveid rakenduses ${applicationName}";
 "What's outstanding in ${applicationName}" = "Mis on tasumata rakenduses ${applicationName}";
+"Start my timer in ${applicationName}" = "Käivita mu taimer rakenduses ${applicationName}";
+"Resume my ${applicationName} timer" = "Jätka mu ${applicationName} taimerit";
+"Start ${pin} in ${applicationName}" = "Käivita ${pin} rakenduses ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Käivita mu ${pin} taimer rakenduses ${applicationName}";
+"Stop my timer in ${applicationName}" = "Peata mu taimer rakenduses ${applicationName}";
+"Stop my ${applicationName} timer" = "Peata mu ${applicationName} taimer";

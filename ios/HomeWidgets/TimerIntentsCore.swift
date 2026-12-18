@@ -1,0 +1,320 @@
+import Foundation
+
+/// Siri, the App Shortcuts and the Task Timer Control (docs/timer-everywhere.md
+/// § Siri and the Task Timer Control): what a phrase or a press does, worked
+/// out from the snapshot alone, and what Siri says about it.
+///
+/// Foundation only, so native_tests/apple runs it. The intents that use it
+/// (`TimerIntents.swift`) hold no token and touch no network: they queue a
+/// command that only the app's own code applies, through the outbox.
+enum TimerIntentsCore {
+  /// What the snapshot says, as the intents read it.
+  struct Context {
+    var signedIn: Bool
+    var tooNew: Bool
+    var userId: String
+    /// The `timer` block with the quick starts still queued shown running
+    /// and the stops still queued left out (`withPendingStarts`).
+    var block: TimerSurface?
+    var strings: [String: String]
+
+    /// A block the intents may act on: signed in, a contract this build
+    /// reads, and filled.
+    var usable: Bool {
+      guard signedIn, !tooNew, !userId.isEmpty, let block, !block.tooNew else { return false }
+      return block.enabled || block.watch || block.siri
+    }
+
+    /// Siri names a task only with Show names (never under App Lock).
+    var speaksNames: Bool { block?.lockScreenNames ?? false }
+
+    func string(_ key: String, _ fallback: String) -> String {
+      if let s = strings[key], !s.trimmingCharacters(in: .whitespaces).isEmpty { return s }
+      return fallback
+    }
+  }
+
+  // MARK: The Control
+
+  /// The Task Timer Control's three faces (board 12, D8). It never names a
+  /// task: Control Center and the Lock Screen are reachable on a locked phone.
+  enum Mode: Equatable {
+    /// `recent[0]` starts in place.
+    case resume
+    /// Nothing to resume in place: a press continues in the app.
+    case choose
+    /// Any of the user's own timers runs, in any company.
+    case running
+  }
+
+  static func mode(_ c: Context, now: Date) -> Mode {
+    guard c.usable, let block = c.block else { return .choose }
+    if block.runningCount > 0 || !block.timers.isEmpty { return .running }
+    if let r = block.recent.first, isQuick(r.quickStart, r.validUntil, now) { return .resume }
+    return .choose
+  }
+
+  static func isQuick(_ quickStart: Bool, _ validUntil: Date?, _ now: Date) -> Bool {
+    guard quickStart, let validUntil else { return false }
+    return now < validUntil
+  }
+
+  // MARK: Starting
+
+  enum Start: Equatable {
+    /// Starts in place: a `quickStart` (with the pin, for a pin).
+    case quick(companyId: String, taskId: String, pin: String, title: String, resumed: Bool)
+    /// Its booking needs the app's question: continue there.
+    case booked(companyId: String, taskId: String, pin: String, title: String, from: Date?)
+    /// Can't start in place (invoiced, deleted, not the user's, the plan
+    /// changed since the snapshot): continue in the app, which says why.
+    case cannot(companyId: String, taskId: String, pin: String, title: String)
+    /// Nothing to resume: choose a task in the app.
+    case choose
+    /// The pin is not in the snapshot (removed, App Lock, another company).
+    case pinUnavailable
+    /// Already running: nothing to start.
+    case running(title: String)
+    /// Signed out, or a snapshot this build can't read: open the app.
+    case unavailable
+  }
+
+  /// Start My Timer, and the Control's Resume: `recent[0]`.
+  static func resume(_ c: Context, now: Date) -> Start {
+    guard c.usable, let block = c.block else { return .unavailable }
+    guard let r = block.recent.first else { return .choose }
+    return plan(
+      companyId: r.companyId, taskId: r.taskId, pin: "", title: r.title,
+      quickStart: r.quickStart, validUntil: r.validUntil, bookedFrom: r.bookedFrom,
+      resumed: true, block: block, now: now)
+  }
+
+  /// Start a Pinned Timer: the pin named [pinId] of the active company.
+  static func pin(_ c: Context, id pinId: String, now: Date) -> Start {
+    guard c.usable, let block = c.block else { return .unavailable }
+    guard !pinId.isEmpty, let p = block.pins.first(where: { $0.pin == pinId }) else {
+      return .pinUnavailable
+    }
+    return plan(
+      companyId: p.companyId, taskId: p.taskId, pin: p.pin, title: p.title,
+      quickStart: p.quickStart, validUntil: p.validUntil, bookedFrom: p.bookedFrom,
+      resumed: false, block: block, now: now)
+  }
+
+  private static func plan(
+    companyId: String, taskId: String, pin: String, title: String, quickStart: Bool,
+    validUntil: Date?, bookedFrom: Date?, resumed: Bool, block: TimerSurface, now: Date
+  ) -> Start {
+    if block.timers.contains(where: { $0.companyId == companyId && $0.taskId == taskId }) {
+      return .running(title: title)
+    }
+    if isQuick(quickStart, validUntil, now) {
+      return .quick(companyId: companyId, taskId: taskId, pin: pin, title: title, resumed: resumed)
+    }
+    if let bookedFrom {
+      return .booked(companyId: companyId, taskId: taskId, pin: pin, title: title, from: bookedFrom)
+    }
+    return .cannot(companyId: companyId, taskId: taskId, pin: pin, title: title)
+  }
+
+  // MARK: Stopping
+
+  /// One timer a Stop all names, as the snapshot showed it.
+  struct TimerRef: Equatable {
+    var companyId: String
+    var taskId: String
+    var runningSince: Int64
+  }
+
+  /// What Stop My Timer and the Control's Running press stop (D8): every
+  /// own timer the user may stop, in every company the block lists, except a
+  /// task open in its edit form; none whose Stop is already queued. Nil when
+  /// there is none.
+  static func stop(_ c: Context) -> (timers: [TimerRef], title: String)? {
+    guard c.usable, let block = c.block else { return nil }
+    let timers = block.timers.filter { $0.canStop && !$0.inForm }
+    guard !timers.isEmpty else { return nil }
+    return (
+      timers.map {
+        TimerRef(
+          companyId: $0.companyId, taskId: $0.taskId,
+          runningSince: WidgetJSON.ms($0.runningSince))
+      },
+      timers.count == 1 ? timers[0].title : ""
+    )
+  }
+
+  // MARK: The commands (docs/timer-everywhere.md § Every timer command is a queued file)
+
+  static func quickStartCommand(
+    userId: String, companyId: String, taskId: String, pin: String, at: Date,
+    id: String = UUID().uuidString
+  ) -> [String: Any] {
+    var c: [String: Any] = [
+      "v": 1, "id": id, "kind": "quickStart", "userId": userId, "companyId": companyId,
+      "taskId": taskId, "at": Int(WidgetJSON.ms(at)),
+    ]
+    if !pin.isEmpty { c["pin"] = pin }
+    return c
+  }
+
+  /// The widgets' open-the-app start: the app opens the task and starts it
+  /// there, asking its booking question.
+  static func startCommand(
+    userId: String, companyId: String, taskId: String, pin: String, at: Date,
+    id: String = UUID().uuidString
+  ) -> [String: Any] {
+    var c = quickStartCommand(
+      userId: userId, companyId: companyId, taskId: taskId, pin: pin, at: at, id: id)
+    c["kind"] = "start"
+    return c
+  }
+
+  static func stopAllCommand(
+    userId: String, timers: [TimerRef], at: Date, id: String = UUID().uuidString
+  ) -> [String: Any] {
+    [
+      "v": 1, "id": id, "kind": "stopAll", "userId": userId, "at": Int(WidgetJSON.ms(at)),
+      "timers": timers.map {
+        ["companyId": $0.companyId, "taskId": $0.taskId, "runningSince": $0.runningSince]
+          as [String: Any]
+      },
+    ]
+  }
+
+  // MARK: What is queued, shown before the app applies it
+
+  /// [block] with each queued quick start shown running from its tap, and
+  /// each session with a Stop queued ([stopping], `WidgetFiles.stopKey`)
+  /// left out — so the Control flips at once, and the Live Activity shows a
+  /// start from Siri before the app has run. A start is shown only for a
+  /// task the block still offers (in `recent` or the pins) that isn't
+  /// running; the app plans it again when it applies it, and the next
+  /// snapshot is the truth.
+  static func withPendingStarts(
+    _ block: TimerSurface, starts: [WidgetFiles.PendingStart], stopping: Set<String>,
+    now: Date, calendar: Calendar = .current
+  ) -> TimerSurface {
+    var out = block
+    let stopped = out.timers.filter {
+      stopping.contains(WidgetFiles.stopKey($0.taskId, $0.runningSince))
+    }
+    out.timers.removeAll { stopping.contains(WidgetFiles.stopKey($0.taskId, $0.runningSince)) }
+    out.runningCount = max(out.timers.count, out.runningCount - stopped.count)
+    var added = 0
+    for s in starts.sorted(by: { $0.at < $1.at }) {
+      // A start the app would drop by now, or one from the future.
+      guard now.timeIntervalSince(s.at) <= maxPendingAge, s.at <= now.addingTimeInterval(60)
+      else { continue }
+      guard !out.timers.contains(where: { $0.companyId == s.companyId && $0.taskId == s.taskId })
+      else { continue }
+      let recent = out.recent.first { $0.companyId == s.companyId && $0.taskId == s.taskId }
+      let pin = out.pins.first {
+        $0.companyId == s.companyId && $0.taskId == s.taskId && (s.pin.isEmpty || $0.pin == s.pin)
+      }
+      guard recent != nil || pin != nil else { continue }
+      out.timers.append(
+        TimerSurface.Timer(
+          companyId: s.companyId, taskId: s.taskId,
+          title: recent?.title ?? pin?.title ?? "",
+          client: recent?.client ?? "", project: recent?.project ?? "",
+          runningSince: s.at, workedSoFar: recent?.worked ?? pin?.worked ?? 0,
+          estimate: recent?.estimate ?? pin?.estimate, canStop: true, inForm: false,
+          stillOnItAt: out.stillOnItAfter.map { s.at.addingTimeInterval(TimeInterval($0)) }))
+      out.recent.removeAll { $0.companyId == s.companyId && $0.taskId == s.taskId }
+      added += 1
+    }
+    guard added > 0 || !stopped.isEmpty else { return out }
+    out.runningCount += added
+    out.timers.sort { $0.runningSince > $1.runningSince }
+    // Today counts up from one start only with exactly one timer.
+    if out.runningCount == 1, let t = out.timers.first {
+      let midnight = calendar.startOfDay(for: now)
+      out.todayStart = max(t.runningSince, midnight).addingTimeInterval(-TimeInterval(out.todayDone))
+    } else {
+      out.todayStart = nil
+    }
+    if added > 0 { out.lastStartDay = max(out.lastStartDay, WidgetText.iso(now)) }
+    return out
+  }
+
+  /// `kWidgetCommandMaxAge`: the app drops a command older than this.
+  static let maxPendingAge: TimeInterval = 7 * 24 * 3600
+
+  // MARK: What Siri says
+
+  static func time(_ date: Date, locale: Locale = .current, timeZone: TimeZone = .current) -> String {
+    let f = DateFormatter()
+    f.locale = locale
+    f.timeZone = timeZone
+    f.dateStyle = .none
+    f.timeStyle = .short
+    return f.string(from: date)
+  }
+
+  /// Siri's reply to a start (docs/timer-everywhere.md § Siri's replies):
+  /// the task named only with Show names.
+  static func reply(
+    to start: Start, _ c: Context, locale: Locale = .current, timeZone: TimeZone = .current
+  ) -> String {
+    let names = c.speaksNames
+    func named(_ title: String) -> Bool { names && !title.isEmpty }
+    switch start {
+    case .quick(_, _, _, let title, let resumed):
+      guard named(title) else { return c.string("siri_started_hidden", "Started your timer") }
+      return resumed
+        ? WidgetText.fill(c.string("siri_resumed", "Resumed :task"), ["task": title])
+        : WidgetText.fill(c.string("siri_started", "Started :task"), ["task": title])
+    case .booked(_, _, _, let title, let from):
+      guard named(title), let from else {
+        return c.string(
+          "siri_booked_hidden", "Your timer's task is booked. Choose how to start it in the app.")
+      }
+      return WidgetText.fill(
+        c.string("siri_booked", ":task is booked from :time. Choose how to start it in the app."),
+        ["task": title, "time": time(from, locale: locale, timeZone: timeZone)])
+    case .cannot(_, _, _, let title):
+      guard named(title) else {
+        return c.string(
+          "siri_cannot_start_hidden",
+          "That timer can't be started from Siri. Open it in the app to see why.")
+      }
+      return WidgetText.fill(
+        c.string(
+          "siri_cannot_start", ":task can't be started from Siri. Open it in the app to see why."),
+        ["task": title])
+    case .choose:
+      return c.string("siri_choose_task", "Choose a task to start in the app.")
+    case .pinUnavailable:
+      return c.string(
+        "siri_pin_unavailable", "That pinned timer isn't available. Open Invoice Ninja to start it.")
+    case .running(let title):
+      // Already going: said as a start would be, since it is running.
+      guard named(title) else { return c.string("siri_started_hidden", "Started your timer") }
+      return WidgetText.fill(c.string("siri_started", "Started :task"), ["task": title])
+    case .unavailable:
+      return c.string("siri_choose_task", "Choose a task to start in the app.")
+    }
+  }
+
+  /// Siri's reply to Stop My Timer: the task named only with Show names, and
+  /// "Stopped 2 timers" whatever the setting.
+  static func stopReply(
+    _ stop: (timers: [TimerRef], title: String)?, _ c: Context, at: Date,
+    locale: Locale = .current, timeZone: TimeZone = .current
+  ) -> String {
+    guard let stop else { return c.string("siri_nothing_running", "No timer is running") }
+    let when = time(at, locale: locale, timeZone: timeZone)
+    if stop.timers.count > 1 {
+      return WidgetText.fill(
+        c.string("siri_stopped_count_at", "Stopped :count timers at :time"),
+        ["count": "\(stop.timers.count)", "time": when])
+    }
+    guard c.speaksNames, !stop.title.isEmpty else {
+      return WidgetText.fill(
+        c.string("siri_stopped_hidden_at", "Stopped your timer at :time"), ["time": when])
+    }
+    return WidgetText.fill(
+      c.string("siri_stopped_at", "Stopped :task at :time"), ["task": stop.title, "time": when])
+  }
+}

@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Ny faktura i ${applicationName}";
 "Create an invoice in ${applicationName}" = "Skapa en faktura i ${applicationName}";
 "New task in ${applicationName}" = "Ny uppgift i ${applicationName}";
-"Start a task in ${applicationName}" = "Starta en uppgift i ${applicationName}";
+"Add a task in ${applicationName}" = "Lägg till en uppgift i ${applicationName}";
 "New expense in ${applicationName}" = "Ny utgift i ${applicationName}";
 "Add an expense in ${applicationName}" = "Lägg till en utgift i ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Visa obetalda fakturor i ${applicationName}";
 "What's outstanding in ${applicationName}" = "Vad är utestående i ${applicationName}";
+"Start my timer in ${applicationName}" = "Starta min timer i ${applicationName}";
+"Resume my ${applicationName} timer" = "Återuppta min ${applicationName}-timer";
+"Start ${pin} in ${applicationName}" = "Starta ${pin} i ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Starta min ${pin}-timer i ${applicationName}";
+"Stop my timer in ${applicationName}" = "Stoppa min timer i ${applicationName}";
+"Stop my ${applicationName} timer" = "Stoppa min ${applicationName}-timer";

@@ -95,7 +95,13 @@
     func reconcile() async {
       let data = WidgetFiles.readSnapshot()
       let snapshot = data.flatMap(WidgetSnapshot.parse)
-      let block = data.flatMap { TimerSurface.parse(snapshot: $0) }
+      // A start from Siri or the Task Timer Control shows from its tap,
+      // before the app has applied it (docs/timer-everywhere.md § Siri and
+      // the Task Timer Control); queued stops are `stopping` below.
+      let block = data.flatMap { TimerSurface.parse(snapshot: $0) }.map {
+        TimerIntentsCore.withPendingStarts(
+          $0, starts: WidgetFiles.pendingStarts(), stopping: [], now: Date())
+      }
       guard
         let snapshot, snapshot.signedIn, !snapshot.tooNew,
         let block, block.enabled, !block.tooNew,
@@ -357,6 +363,54 @@
     }
 
     // MARK: From the buttons
+
+    /// Stop all (Siri's Stop My Timer, the Task Timer Control): one queued
+    /// `stopAll` for [timers] (D8), then each shown stopped at the tap — a
+    /// cut, as a stop of several timers is — and after the hold the summary
+    /// or the timers left.
+    func stopAll(userId: String, timers: [TimerIntentsCore.TimerRef]) async {
+      guard !timers.isEmpty else { return }
+      let at = Date()
+      try? WidgetFiles.queueCommand(
+        TimerIntentsCore.stopAllCommand(userId: userId, timers: timers, at: at))
+      Self.tellTheApp()
+      let offline = await Self.isOffline()
+      for a in A.activities where a.attributes.userId == userId && a.activityState != .ended {
+        var state = a.content.state
+        var stopped = 0
+        for i in state.rows.indices where state.rows[i].running {
+          let row = state.rows[i]
+          guard
+            timers.contains(where: {
+              $0.companyId == row.companyId && $0.taskId == row.taskId
+                && $0.runningSince == Int64(row.sinceMs)
+            })
+          else { continue }
+          state.rows[i].stoppedAt = at
+          state.rows[i].frozenAt = TimerActivityState.frozen(since: row.since, tap: at)
+          state.rows[i].sync = offline ? .offline : .syncing
+          stopped += 1
+        }
+        guard stopped > 0 else { continue }
+        state.runningCount = max(0, state.runningCount - stopped)
+        state.beat = nil
+        state.moving = nil
+        turns += 1
+        moves[a.id] = nil
+        if waiting?.id == a.id { waiting = nil }
+        await a.update(ActivityContent(state: state, staleDate: state.staleDate))
+        let id = a.id
+        Self.later("timer.stopAll") {
+          try? await Task.sleep(nanoseconds: UInt64(Self.stopHold * 1_000_000_000))
+          await TimerActivityController.shared.afterStopAll(id)
+        }
+      }
+    }
+
+    private func afterStopAll(_ id: String) async {
+      guard moves[id] == nil else { return }
+      await afterStop(id)
+    }
 
     /// Stop: the command first (at the tap's time), then the stopped beat,
     /// then — detached, after the hold — the summary or the remaining timers.

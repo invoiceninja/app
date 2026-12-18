@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Nieuwe factuur in ${applicationName}";
 "Create an invoice in ${applicationName}" = "Maak een factuur in ${applicationName}";
 "New task in ${applicationName}" = "Nieuwe taak in ${applicationName}";
-"Start a task in ${applicationName}" = "Start een taak in ${applicationName}";
+"Add a task in ${applicationName}" = "Voeg een taak toe in ${applicationName}";
 "New expense in ${applicationName}" = "Nieuwe uitgave in ${applicationName}";
 "Add an expense in ${applicationName}" = "Voeg een uitgave toe in ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Toon onbetaalde facturen in ${applicationName}";
 "What's outstanding in ${applicationName}" = "Wat staat er open in ${applicationName}";
+"Start my timer in ${applicationName}" = "Start mijn timer in ${applicationName}";
+"Resume my ${applicationName} timer" = "Hervat mijn ${applicationName}-timer";
+"Start ${pin} in ${applicationName}" = "Start ${pin} in ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Start mijn ${pin}-timer in ${applicationName}";
+"Stop my timer in ${applicationName}" = "Stop mijn timer in ${applicationName}";
+"Stop my ${applicationName} timer" = "Stop mijn ${applicationName}-timer";

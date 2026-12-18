@@ -165,19 +165,61 @@ enum WidgetFiles {
   /// widget shows that session as stopped already. Keyed by the session, not
   /// the task: a stop still waiting (deferred for another company) must not
   /// mark a later, restarted session of the same task as stopped.
+  ///
+  /// A Stop all (the Task Timer Control, Siri's Stop My Timer, the watch)
+  /// counts for each timer it names.
   static func pendingStops(in dir: URL? = commandsURL) -> [String: Int64] {
     var out: [String: Int64] = [:]
-    for entry in commands(in: dir) {
-      guard
-        let data = entry["json"]?.data(using: .utf8),
-        let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-        json["kind"] as? String == "stop",
-        let task = json["taskId"] as? String
-      else { continue }
-      let since = (json["runningSince"] as? NSNumber)?.int64Value ?? 0
-      out[stopKey(task, since)] = (json["at"] as? NSNumber)?.int64Value ?? 0
+    for json in queuedJSON(in: dir) {
+      let at = (json["at"] as? NSNumber)?.int64Value ?? 0
+      switch json["kind"] as? String {
+      case "stop":
+        guard let task = json["taskId"] as? String else { continue }
+        let since = (json["runningSince"] as? NSNumber)?.int64Value ?? 0
+        out[stopKey(task, since)] = at
+      case "stopAll":
+        for t in (json["timers"] as? [Any] ?? []).compactMap({ $0 as? [String: Any] }) {
+          guard let task = t["taskId"] as? String else { continue }
+          let since = (t["runningSince"] as? NSNumber)?.int64Value ?? 0
+          out[stopKey(task, since)] = at
+        }
+      default:
+        continue
+      }
     }
     return out
+  }
+
+  /// Every plain quick start still queued (no booking answer): Siri's, the
+  /// Task Timer Control's, a pinned timer's. The Live Activity and the
+  /// Control show it running before the app has applied it
+  /// (`TimerIntentsCore.withPendingStarts`).
+  static func pendingStarts(in dir: URL? = commandsURL) -> [PendingStart] {
+    queuedJSON(in: dir).compactMap { json in
+      guard
+        json["kind"] as? String == "quickStart", json["answer"] == nil,
+        let company = json["companyId"] as? String, !company.isEmpty,
+        let task = json["taskId"] as? String, !task.isEmpty,
+        let at = WidgetJSON.date(json["at"])
+      else { return nil }
+      return PendingStart(
+        companyId: company, taskId: task, pin: json["pin"] as? String ?? "", at: at)
+    }
+  }
+
+  /// A queued quick start, as `pendingStarts` reads it.
+  struct PendingStart: Equatable {
+    var companyId: String
+    var taskId: String
+    var pin: String
+    var at: Date
+  }
+
+  private static func queuedJSON(in dir: URL?) -> [[String: Any]] {
+    commands(in: dir).compactMap { entry in
+      guard let data = entry["json"]?.data(using: .utf8) else { return nil }
+      return (try? JSONSerialization.jsonObject(with: data)) as? [String: Any]
+    }
   }
 
   static func stopKey(_ taskId: String, _ runningSinceMs: Int64) -> String {

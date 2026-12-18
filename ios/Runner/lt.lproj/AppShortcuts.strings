@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Nauja sąskaita programoje ${applicationName}";
 "Create an invoice in ${applicationName}" = "Sukurk sąskaitą programoje ${applicationName}";
 "New task in ${applicationName}" = "Naujas darbas programoje ${applicationName}";
-"Start a task in ${applicationName}" = "Pradėk darbą programoje ${applicationName}";
+"Add a task in ${applicationName}" = "Pridėk darbą programoje ${applicationName}";
 "New expense in ${applicationName}" = "Naujos išlaidos programoje ${applicationName}";
 "Add an expense in ${applicationName}" = "Pridėk išlaidas programoje ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Rodyk neapmokėtas sąskaitas programoje ${applicationName}";
 "What's outstanding in ${applicationName}" = "Kas neapmokėta programoje ${applicationName}";
+"Start my timer in ${applicationName}" = "Paleisk mano laikmatį programoje ${applicationName}";
+"Resume my ${applicationName} timer" = "Tęsk mano ${applicationName} laikmatį";
+"Start ${pin} in ${applicationName}" = "Paleisk ${pin} programoje ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Paleisk mano ${pin} laikmatį programoje ${applicationName}";
+"Stop my timer in ${applicationName}" = "Sustabdyk mano laikmatį programoje ${applicationName}";
+"Stop my ${applicationName} timer" = "Sustabdyk mano ${applicationName} laikmatį";

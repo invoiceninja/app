@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Uusi lasku sovelluksessa ${applicationName}";
 "Create an invoice in ${applicationName}" = "Luo lasku sovelluksessa ${applicationName}";
 "New task in ${applicationName}" = "Uusi tehtävä sovelluksessa ${applicationName}";
-"Start a task in ${applicationName}" = "Aloita tehtävä sovelluksessa ${applicationName}";
+"Add a task in ${applicationName}" = "Lisää tehtävä sovelluksessa ${applicationName}";
 "New expense in ${applicationName}" = "Uusi kulu sovelluksessa ${applicationName}";
 "Add an expense in ${applicationName}" = "Lisää kulu sovelluksessa ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Näytä maksamattomat laskut sovelluksessa ${applicationName}";
 "What's outstanding in ${applicationName}" = "Mitä on avoinna sovelluksessa ${applicationName}";
+"Start my timer in ${applicationName}" = "Käynnistä ajastimeni sovelluksessa ${applicationName}";
+"Resume my ${applicationName} timer" = "Jatka ${applicationName}-ajastintani";
+"Start ${pin} in ${applicationName}" = "Käynnistä ${pin} sovelluksessa ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Käynnistä ${pin}-ajastimeni sovelluksessa ${applicationName}";
+"Stop my timer in ${applicationName}" = "Pysäytä ajastimeni sovelluksessa ${applicationName}";
+"Stop my ${applicationName} timer" = "Pysäytä ${applicationName}-ajastimeni";

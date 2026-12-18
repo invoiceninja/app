@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Νέο τιμολόγιο στο ${applicationName}";
 "Create an invoice in ${applicationName}" = "Δημιούργησε τιμολόγιο στο ${applicationName}";
 "New task in ${applicationName}" = "Νέα εργασία στο ${applicationName}";
-"Start a task in ${applicationName}" = "Ξεκίνα εργασία στο ${applicationName}";
+"Add a task in ${applicationName}" = "Πρόσθεσε εργασία στο ${applicationName}";
 "New expense in ${applicationName}" = "Νέα δαπάνη στο ${applicationName}";
 "Add an expense in ${applicationName}" = "Πρόσθεσε δαπάνη στο ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Δείξε τα απλήρωτα τιμολόγια στο ${applicationName}";
 "What's outstanding in ${applicationName}" = "Τι εκκρεμεί στο ${applicationName}";
+"Start my timer in ${applicationName}" = "Ξεκίνα το χρονόμετρό μου στο ${applicationName}";
+"Resume my ${applicationName} timer" = "Συνέχισε το χρονόμετρό μου στο ${applicationName}";
+"Start ${pin} in ${applicationName}" = "Ξεκίνα ${pin} στο ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Ξεκίνα το χρονόμετρο ${pin} στο ${applicationName}";
+"Stop my timer in ${applicationName}" = "Σταμάτα το χρονόμετρό μου στο ${applicationName}";
+"Stop my ${applicationName} timer" = "Σταμάτα το χρονόμετρο του ${applicationName}";

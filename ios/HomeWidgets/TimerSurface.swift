@@ -33,6 +33,13 @@ struct TimerSurface {
     var project: String
     var quickStart: Bool
     var validUntil: Date?
+    /// When a booking it would claim begins ("booked from 10:30 AM"); Siri's
+    /// block only.
+    var bookedFrom: Date? = nil
+    /// Seconds worked so far, and the estimate: Siri's block only, for the
+    /// Live Activity a start from Siri shows before the app applies it.
+    var worked: Int? = nil
+    var estimate: Int? = nil
   }
 
   /// A pinned timer (docs/pinned-timers.md): a start names it by `pin`, and
@@ -44,6 +51,9 @@ struct TimerSurface {
     var title: String
     var quickStart: Bool
     var validUntil: Date?
+    var bookedFrom: Date? = nil
+    var worked: Int? = nil
+    var estimate: Int? = nil
   }
 
   var v: Int
@@ -52,6 +62,10 @@ struct TimerSurface {
   /// A watch app is installed (docs/watch-apps.md): the block is filled with
   /// `enabled` false too, and the watch owns "Still on it?" (D11).
   var watch: Bool
+  /// Siri, the App Shortcuts and the Task Timer Control want the content
+  /// (docs/timer-everywhere.md § Siri and the Task Timer Control): filled
+  /// with `enabled` false too.
+  var siri: Bool = false
   var names: Bool
   var lockScreenNames: Bool
   var animate: Bool
@@ -101,6 +115,7 @@ struct TimerSurface {
       tooNew: v > version,
       enabled: j["enabled"] as? Bool ?? false,
       watch: j["watch"] as? Bool ?? false,
+      siri: j["siri"] as? Bool ?? false,
       names: names,
       // Never true without names (App Lock).
       lockScreenNames: names && (j["lockScreenNames"] as? Bool ?? false),
@@ -120,7 +135,10 @@ struct TimerSurface {
           client: names ? r["client"] as? String ?? "" : "",
           project: names ? r["project"] as? String ?? "" : "",
           quickStart: r["quickStart"] as? Bool ?? false,
-          validUntil: date(r["validUntil"]))
+          validUntil: date(r["validUntil"]),
+          bookedFrom: date((r["booking"] as? [String: Any])?["start"]),
+          worked: int(r["worked"]).map { max(0, $0) },
+          estimate: int(r["estimate"]).flatMap { $0 > 0 ? $0 : nil })
       },
       pins: names
         ? objects(j["pins"]).compactMap { p in
@@ -133,7 +151,10 @@ struct TimerSurface {
             pin: pin,
             title: p["title"] as? String ?? "",
             quickStart: p["quickStart"] as? Bool ?? false,
-            validUntil: date(p["validUntil"]))
+            validUntil: date(p["validUntil"]),
+            bookedFrom: date((p["booking"] as? [String: Any])?["start"]),
+            worked: int(p["worked"]).map { max(0, $0) },
+            estimate: int(p["estimate"]).flatMap { $0 > 0 ? $0 : nil })
         } : [])
   }
 

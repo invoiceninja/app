@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Új számla az ${applicationName} alkalmazásban";
 "Create an invoice in ${applicationName}" = "Hozz létre egy számlát az ${applicationName} alkalmazásban";
 "New task in ${applicationName}" = "Új feladat az ${applicationName} alkalmazásban";
-"Start a task in ${applicationName}" = "Indíts el egy feladatot az ${applicationName} alkalmazásban";
+"Add a task in ${applicationName}" = "Adj hozzá egy feladatot az ${applicationName} alkalmazásban";
 "New expense in ${applicationName}" = "Új kiadás az ${applicationName} alkalmazásban";
 "Add an expense in ${applicationName}" = "Adj hozzá egy kiadást az ${applicationName} alkalmazásban";
 "Show unpaid invoices in ${applicationName}" = "Mutasd a kifizetetlen számlákat az ${applicationName} alkalmazásban";
 "What's outstanding in ${applicationName}" = "Mi a kintlévőség az ${applicationName} alkalmazásban";
+"Start my timer in ${applicationName}" = "Indítsd el az időzítőmet az ${applicationName} alkalmazásban";
+"Resume my ${applicationName} timer" = "Folytasd az ${applicationName} időzítőmet";
+"Start ${pin} in ${applicationName}" = "Indítsd el: ${pin} az ${applicationName} alkalmazásban";
+"Start my ${pin} timer in ${applicationName}" = "Indítsd el a(z) ${pin} időzítőmet az ${applicationName} alkalmazásban";
+"Stop my timer in ${applicationName}" = "Állítsd le az időzítőmet az ${applicationName} alkalmazásban";
+"Stop my ${applicationName} timer" = "Állítsd le az ${applicationName} időzítőmet";

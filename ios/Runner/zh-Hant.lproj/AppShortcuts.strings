@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "在 ${applicationName} 中新增發票";
 "Create an invoice in ${applicationName}" = "在 ${applicationName} 中建立發票";
 "New task in ${applicationName}" = "在 ${applicationName} 中新增任務";
-"Start a task in ${applicationName}" = "在 ${applicationName} 中開始任務";
+"Add a task in ${applicationName}" = "在 ${applicationName} 中加入任務";
 "New expense in ${applicationName}" = "在 ${applicationName} 中新增支出";
 "Add an expense in ${applicationName}" = "在 ${applicationName} 中加入支出";
 "Show unpaid invoices in ${applicationName}" = "在 ${applicationName} 中顯示未付款發票";
 "What's outstanding in ${applicationName}" = "${applicationName} 中有哪些未付款";
+"Start my timer in ${applicationName}" = "在 ${applicationName} 中開始我的計時器";
+"Resume my ${applicationName} timer" = "繼續我的 ${applicationName} 計時器";
+"Start ${pin} in ${applicationName}" = "在 ${applicationName} 中開始 ${pin}";
+"Start my ${pin} timer in ${applicationName}" = "在 ${applicationName} 中開始我的 ${pin} 計時器";
+"Stop my timer in ${applicationName}" = "在 ${applicationName} 中停止我的計時器";
+"Stop my ${applicationName} timer" = "停止我的 ${applicationName} 計時器";

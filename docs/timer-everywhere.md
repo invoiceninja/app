@@ -45,6 +45,8 @@ The block (every field optional on the native side; `enabled: false` carries not
 | `runningCount` | Every running timer, of which `timers` is the newest few. |
 | `recent[]` | The active company's recently worked tasks that aren't running, newest work first, at most 5: `companyId`, `taskId`, `title`, `client`, `project`, `quickStart`, `validUntil` (ms, only when `quickStart`). |
 | `watch` | A watch app is installed (docs/watch-apps.md): the block is filled with `enabled` false too, and carries the wrist's `recent[].wristUntil`, `lastWorked`, `booking` and `answers`. |
+| `siri` | iPhone, iOS 17 on (`timerIntentsSupported`): Siri, the App Shortcuts and the Task Timer Control read the block, so it is filled with `enabled` false too, and `recent[]` and `pins[]` carry `worked` (s), `estimate` (s) and a `booking` a start would claim (§ Siri and the Task Timer Control). |
+| `pins[]` | The active company's pinned timers (docs/pinned-timers.md), none under App Lock. |
 
 The words the native side draws come in the snapshot's `strings`, in the app's language: `timer_running`, `timer_running_count`, `timer_since`, `timer_since_yesterday`, `timer_task_of_estimate`, `timer_started`, `timer_stopped_at`, `timer_tap_to_undo`, `timer_syncs_when_online`, `timer_stopped_elsewhere`, `timer_still_on_it`, `timer_keep_going`, `timer_stop_now`, `timer_stopped_earlier`, `timer_open_task`, `timer_choose_task`, `timer_switch`, `timer_this_session`, `timer_task_estimate_label`, plus `task`, `today`, `stop`, `stop_all`, `resume`, `undo`, `syncing`, `widget_stopped_syncs`. Android's notification channel is named by the widgets' `widget_timer_name` ("Running timer", in the device's language). Text the OS shows before any snapshot exists (gallery names, the Control's title) stays in the native string catalogs.
 
@@ -64,7 +66,7 @@ The words the native side draws come in the snapshot's `strings`, in the app's l
 
 - The iPhone default is hidden: "Timer running · Since 9:42 AM". Show names is one tap away in Device Settings (`DevicePrefKeys.timerLockScreenNames`, account scope, so the next person to sign in starts hidden). The start alert, the Smart Stack and CarPlay follow the same flag; the Island compact and the Android chip never name anything.
 - Android ignores `lockScreenNames`: its notification is `VISIBILITY_PRIVATE` with a public version naming nothing, so the system's own sensitive-content setting decides (Device Settings says so in one line).
-- The names are needed even when hidden on the Lock Screen: the unlocked Island, the expanded notification and Start Task Timer… show them.
+- The names are needed even when hidden on the Lock Screen: the unlocked Island and the expanded notification show them. Siri says a task's name only with Show names (§ Siri and the Task Timer Control).
 
 ## A start from outside the app runs only as a quick start the app worked out in advance
 
@@ -74,6 +76,19 @@ The words the native side draws come in the snapshot's `strings`, in the app's l
 - **Only the active company's tasks are quick**: a start is written through the active company's outbox, and one for another company would wait, unsent, for a company switch while the Lock Screen said it was running.
 - **The Control reads Resume when `recent[0]` is quick, else Choose task** (and its press continues in the app).
 - **The app plans again when it applies it**, as of the tap (`TaskRepository.startTimer(startAt:)`, through `TaskActions.startInBackground(at:)`), against the task as it is then. Anything but a plain start writes nothing (`TaskStartResult.blocked`) and the user is told (`timer_start_not_applied`); the next snapshot names no such timer, so the native side ends it.
+
+## Siri and the Task Timer Control queue commands from the snapshot alone, and name a task only with Show names
+
+**Start My Timer, Start a Pinned Timer, Stop My Timer and the Task Timer Control (`ios/HomeWidgets/TimerIntents.swift`) decide from the `timer` block alone (`TimerIntentsCore.swift`, Foundation only, `TimerIntentsTests`) and write only a queued `quickStart`, `start` or `stopAll`; none holds a token or touches the network, and Siri names a task only when `lockScreenNames` is true.**
+
+- **Where they run:** `TimerIntents.swift` and `TimerIntentsCore.swift` are compiled into the Runner and the widget extension (`tools/add_home_widgets_target.rb`), and the intents are `LiveActivityIntent`s, so iOS runs them in the app's process: launched in the background with no scene, so no Flutter engine. There a start may begin the Live Activity. `.requiresAuthentication`: a locked phone asks to unlock first (the system's prompt). The App Shortcuts are in `ios/Runner/AppShortcuts.swift` (7 of Apple's 10), each phrase in every `<lang>.lproj/AppShortcuts.strings` (`app_shortcuts_phrases_test`); the Mac has none.
+- **The block is filled for them** (`siri`): on the iPhone from iOS 17 the publisher fills it whatever the Live Activity setting, as a watch does. Filled for them alone (the Live Activity off, no watch), it writes a task's, client's or project's name only with Show names, the one time Siri says it; the pins keep their names, which the Shortcuts app lists. With App Lock on it names nothing and lists no pins.
+- **The Task Timer Control** (iOS 18, `TaskTimerControl` in Controls.swift) is a `ControlWidgetToggle`: **Running** while any own timer runs in any company, else **Resume** when `recent[0]` is a quick start before its `validUntil`, else **Choose task**. Its words come from the snapshot (`running`, `resume`, `timer_choose_task`); its glyph is the ninja as two one-colour custom symbols in `ios/HomeWidgets/Symbols.xcassets` (`ninja.doze`, `ninja.awake`), generated from the mockups' ninja geometry. It never names a task. The Action button runs it when the user assigns it there (system UI, no app setting). The bridge reloads it on every write that says `timer: true`, with `updateAppShortcutParameters()` for the pins.
+- **A start** is `TimerIntentsCore.resume` (`recent[0]`) or `.pin`: a quick start before its `validUntil` is queued as `quickStart` (with `pin`) and shown at once; one with a `booking` or none that is quick continues in the app (iOS 26 `continueInForeground`, before it `ForegroundContinuableIntent`), which queues the widgets' `start` only once the app is coming forward, so the app opens the task and asks its booking question; no recent task opens the Tasks list. The app plans every start again when it applies it.
+- **A stop** is one `stopAll` of every own timer the block lists that `canStop` and isn't `inForm` (D8).
+- **What is queued shows at once:** `WidgetFiles.pendingStarts` and `pendingStops` (a `stopAll` counts for each timer it names) are laid over the block (`TimerIntentsCore.withPendingStarts`), so the Control flips and the Live Activity shows a start from Siri from its tap, before Dart has run; the start's row takes `worked` and `estimate` from the `recent` or pin entry. The next snapshot is the truth: a start the app refused leaves the block and the activity ends.
+- **Siri's replies** are the snapshot's `siri_*` strings, in the app's language, English when there is no snapshot: "Resumed Homepage redesign" / "Started Morning standup" with Show names, else "Started your timer"; "Stopped Homepage redesign at 11:06 AM", "Stopped 2 timers at 11:06 AM"; "No timer is running"; a booking or a task that can't start says why it continues in the app. A pin's description never leaves the app.
+- **On a device only** (`~/.claude/plans/tasks-expenses/r3-device-spikes.md` check 2): that a start from Siri or the Action button with the app closed shows the Live Activity, and whether the Control's Choose task flashes Running before the app opens.
 
 ## Every timer command is a queued file, applied through the outbox at the tap's time
 
@@ -85,7 +100,7 @@ Common fields: `v: 1`, `id` (unique per tap; the file is named after it), `kind`
 |---|---|---|
 | `stop` | `companyId`, `taskId`, `runningSince` | Stops at `at`, only if the running entry still starts at `runningSince`. Waits for its company. |
 | `stopAll` | `timers: [{companyId, taskId, runningSince}]` | The Control pressed while timers run (D8): each one as a `stop`, at the same `at`, except the task open in its edit form (`inForm`). Timers of another company keep the file until it is active. |
-| `quickStart` | `companyId`, `taskId` | Starts at `at` if still a plain start (above). Waits for its company. Not dropped after 10 minutes like the widgets' `start`: its clock has run since the tap. |
+| `quickStart` | `companyId`, `taskId`, `pin` (a pinned timer's id, optional) | Starts at `at` if still a plain start (above), with the pin's description and Billable. Waits for its company. Not dropped after 10 minutes like the widgets' `start`: its clock has run since the tap. |
 | `undoStop` | `companyId`, `taskId`, `runningSince`, `stoppedAt` | Reopens that session (`TaskRepository.reopenStoppedTimer`) if it is still the task's last entry and nothing runs; refused more than `kTimerUndoWindow` (15 min) after `stoppedAt`. Waits for its company. |
 | `keepGoing` | `companyId`, `taskId`, `runningSince` | Records the Keep going (`DevicePrefKeys.timerKeepGoing`); writes nothing to the server, so it never waits. |
 | `start` | `companyId`, `taskId` | The widgets' open-the-app start, unchanged. |

@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "فاتورة جديدة في ${applicationName}";
 "Create an invoice in ${applicationName}" = "أنشئ فاتورة في ${applicationName}";
 "New task in ${applicationName}" = "مهمة جديدة في ${applicationName}";
-"Start a task in ${applicationName}" = "ابدأ مهمة في ${applicationName}";
+"Add a task in ${applicationName}" = "أضف مهمة في ${applicationName}";
 "New expense in ${applicationName}" = "نفقة جديدة في ${applicationName}";
 "Add an expense in ${applicationName}" = "أضف نفقة في ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "اعرض الفواتير غير المدفوعة في ${applicationName}";
 "What's outstanding in ${applicationName}" = "ما المستحق في ${applicationName}";
+"Start my timer in ${applicationName}" = "ابدأ المؤقت في ${applicationName}";
+"Resume my ${applicationName} timer" = "استأنف مؤقت ${applicationName}";
+"Start ${pin} in ${applicationName}" = "ابدأ ${pin} في ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "ابدأ مؤقت ${pin} في ${applicationName}";
+"Stop my timer in ${applicationName}" = "أوقف المؤقت في ${applicationName}";
+"Stop my ${applicationName} timer" = "أوقف مؤقت ${applicationName}";

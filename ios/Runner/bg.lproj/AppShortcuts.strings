@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "Нова фактура в ${applicationName}";
 "Create an invoice in ${applicationName}" = "Създай фактура в ${applicationName}";
 "New task in ${applicationName}" = "Нова задача в ${applicationName}";
-"Start a task in ${applicationName}" = "Стартирай задача в ${applicationName}";
+"Add a task in ${applicationName}" = "Добави задача в ${applicationName}";
 "New expense in ${applicationName}" = "Нов разход в ${applicationName}";
 "Add an expense in ${applicationName}" = "Добави разход в ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "Покажи неплатените фактури в ${applicationName}";
 "What's outstanding in ${applicationName}" = "Какво е дължимото в ${applicationName}";
+"Start my timer in ${applicationName}" = "Стартирай таймера ми в ${applicationName}";
+"Resume my ${applicationName} timer" = "Продължи таймера ми в ${applicationName}";
+"Start ${pin} in ${applicationName}" = "Стартирай ${pin} в ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Стартирай таймера ${pin} в ${applicationName}";
+"Stop my timer in ${applicationName}" = "Спри таймера ми в ${applicationName}";
+"Stop my ${applicationName} timer" = "Спри таймера ми на ${applicationName}";

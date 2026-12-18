@@ -4,3 +4,9 @@
 // uses so the extension's version always matches the app's (App Store
 // validation rejects a mismatch) — the same reason as ShareExtension.xcconfig.
 #include? "../Flutter/Generated.xcconfig"
+
+// Code compiled into both this extension and the Runner can tell them apart:
+// `ForegroundContinuableIntent` is unavailable to an app extension, and the
+// timer's intents (TimerIntents.swift) need it only in the app, where iOS
+// runs them.
+SWIFT_ACTIVE_COMPILATION_CONDITIONS = $(inherited) HOME_WIDGETS_EXTENSION

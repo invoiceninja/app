@@ -5,8 +5,14 @@
 "New invoice in ${applicationName}" = "ใบแจ้งหนี้ใหม่ใน ${applicationName}";
 "Create an invoice in ${applicationName}" = "สร้างใบแจ้งหนี้ใน ${applicationName}";
 "New task in ${applicationName}" = "งานใหม่ใน ${applicationName}";
-"Start a task in ${applicationName}" = "เริ่มงานใน ${applicationName}";
+"Add a task in ${applicationName}" = "เพิ่มงานใน ${applicationName}";
 "New expense in ${applicationName}" = "ค่าใช้จ่ายใหม่ใน ${applicationName}";
 "Add an expense in ${applicationName}" = "เพิ่มค่าใช้จ่ายใน ${applicationName}";
 "Show unpaid invoices in ${applicationName}" = "แสดงใบแจ้งหนี้ที่ยังไม่ชำระใน ${applicationName}";
 "What's outstanding in ${applicationName}" = "มีอะไรค้างชำระใน ${applicationName}";
+"Start my timer in ${applicationName}" = "เริ่มตัวจับเวลาของฉันใน ${applicationName}";
+"Resume my ${applicationName} timer" = "เริ่มตัวจับเวลา ${applicationName} ของฉันต่อ";
+"Start ${pin} in ${applicationName}" = "เริ่ม ${pin} ใน ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "เริ่มตัวจับเวลา ${pin} ของฉันใน ${applicationName}";
+"Stop my timer in ${applicationName}" = "หยุดตัวจับเวลาของฉันใน ${applicationName}";
+"Stop my ${applicationName} timer" = "หยุดตัวจับเวลา ${applicationName} ของฉัน";
