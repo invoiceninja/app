@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/semantics.dart';
 import 'package:flutter/services.dart';
@@ -47,6 +48,50 @@ String laneDurationLabel(int minutes) {
   return '${h}h ${m}m';
 }
 
+/// A window of one entry that Time check marks on the lane
+/// (docs/time-audit.md § Where Time check shows).
+class LaneMark {
+  const LaneMark({
+    required this.taskId,
+    required this.entry,
+    required this.from,
+    required this.to,
+    required this.semantics,
+    this.label,
+  });
+
+  final String taskId;
+  final TimeEntry entry;
+  final DateTime from;
+  final DateTime to;
+
+  /// Drawn in a preview's dashed outline: "Takes off 12:30 – 1:30 PM".
+  final String? label;
+
+  /// Read after the block's own label: "Overlap, 12:30 to 1:30 PM".
+  final String semantics;
+}
+
+/// What Time check draws over the lane.
+class LaneMarks {
+  const LaneMarks({this.overlaps = const [], this.focus, this.preview});
+
+  static const none = LaneMarks();
+
+  /// Windows two tasks' entries share: striped amber inside each block.
+  final List<LaneMark> overlaps;
+
+  /// The entries of the issue picked in the panel: outlined amber while the
+  /// rest dim. Null when none is picked.
+  final Set<(String, TimeEntry)>? focus;
+
+  /// The part a fix under the pointer takes off: a dashed outline with its
+  /// [LaneMark.label].
+  final LaneMark? preview;
+
+  bool get isEmpty => overlaps.isEmpty && focus == null && preview == null;
+}
+
 /// A day, or a week of days, on a 24-hour axis: the logged time as blocks to
 /// drag, resize and draw new ones on (docs/timeline-lane.md). The rules are
 /// `timeline_lane.dart` in `lib/domain`; this draws them and turns pointers,
@@ -70,7 +115,11 @@ class TimelineLane extends StatefulWidget {
     this.dayHeader,
     this.now = DateTime.now,
     this.bottomClearance = 0,
+    this.marks = LaneMarks.none,
   });
+
+  /// Time check's overlaps, picked issue and fix preview.
+  final LaneMarks marks;
 
   /// Room kept below the last hour, and under the touch bar, for a
   /// floating button over the lane (`fabScrollClearance`).
@@ -1587,13 +1636,23 @@ class _BlockViewState extends State<_BlockView> {
         editable && !b.isRunning && !b.continuesBefore && !b.continuesAfter;
     final canStretchStart = editable && !b.continuesBefore;
     final canStretchEnd = editable && !b.isRunning && !b.continuesAfter;
+    final marks = lane.widget.marks;
+    final marked = [
+      for (final m in marks.overlaps)
+        if (m.taskId == b.task.id && m.entry == b.entry) m.semantics,
+      if (marks.preview case final p?
+          when p.taskId == b.task.id && p.entry == b.entry)
+        p.semantics,
+    ];
     final label =
         '${taskPrimaryLabel(b.task)}, '
         '${lane._range(b.startMinute, b.endMinute)}'
-        '${b.locked ? ', ${context.tr('timeline_invoiced')}' : ''}';
+        '${b.locked ? ', ${context.tr('timeline_invoiced')}' : ''}'
+        '${marked.map((m) => ', $m').join()}';
 
     final face = _BlockFace(
       block: b,
+      day: widget.day,
       lane: lane,
       compact: widget.compact,
       width: widget.width,
@@ -1823,12 +1882,14 @@ class _BlockViewState extends State<_BlockView> {
 class _BlockFace extends StatelessWidget {
   const _BlockFace({
     required this.block,
+    required this.day,
     required this.lane,
     required this.compact,
     required this.width,
   });
 
   final LaneBlock block;
+  final Date day;
   final TimelineLaneState lane;
   final bool compact;
 
@@ -1996,39 +2057,94 @@ class _BlockFace extends StatelessWidget {
       LaneBlockKind.notBillable => tokens.ink4,
       _ => null,
     };
-    return CustomPaint(
-      painter: booked
-          ? _HatchPainter(tokens.ink4.withValues(alpha: 0.35))
-          : null,
-      child: Container(
-        clipBehavior: Clip.hardEdge,
-        decoration: BoxDecoration(
-          color: booked ? null : fill,
-          borderRadius: BorderRadius.circular(InRadii.r1),
-          border: booked ? Border.all(color: tokens.ink4) : null,
+    // Time check: the shared minutes striped, a picked issue's blocks
+    // outlined (the rest dimmed), and a previewed fix's cut dashed.
+    final marks = lane.widget.marks;
+    final span = math.max(1, b.endMinute - b.startMinute);
+    (double, double)? fraction(LaneMark m) {
+      final from = laneMinuteOf(m.from, day).clamp(b.startMinute, b.endMinute);
+      final to = laneMinuteOf(m.to, day).clamp(b.startMinute, b.endMinute);
+      if (to <= from) return null;
+      return ((from - b.startMinute) / span, (to - b.startMinute) / span);
+    }
+
+    final stripes = [
+      for (final m in marks.overlaps)
+        if (m.taskId == b.task.id && m.entry == b.entry) fraction(m),
+    ].whereType<(double, double)>().toList();
+    final preview = marks.preview;
+    final cut =
+        preview != null &&
+            preview.taskId == b.task.id &&
+            preview.entry == b.entry
+        ? fraction(preview)
+        : null;
+    final focus = marks.focus;
+    final picked = focus != null && focus.contains((b.task.id, b.entry));
+    final dimmed = focus != null && !picked;
+    // One tree shape in every state, so a hover in the panel repaints the
+    // lane and never remounts a block's labels.
+    return Opacity(
+      opacity: dimmed ? 0.45 : 1,
+      child: CustomPaint(
+        painter: booked
+            ? _HatchPainter(tokens.ink4.withValues(alpha: 0.35))
+            : null,
+        foregroundPainter: _MarkPainter(
+          outline: picked ? 2 : (stripes.isNotEmpty ? 1 : 0),
+          outlineColor: tokens.warning,
+          cut: cut,
+          cutColor: tokens.warningInk,
+          label: cut == null ? null : preview?.label,
+          labelFill: tokens.warningSoft,
+          textDirection: Directionality.of(context),
         ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (bar != null)
-              notBillable
-                  ? SizedBox(
-                      width: 3,
-                      child: CustomPaint(painter: _DashPainter(bar)),
-                    )
-                  : SizedBox(width: 3, child: ColoredBox(color: bar)),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  bar == null ? 8 : 6,
-                  minutes < 30 ? 1 : 4,
-                  8,
-                  1,
+        child: Container(
+          clipBehavior: Clip.hardEdge,
+          decoration: BoxDecoration(
+            color: booked ? null : fill,
+            borderRadius: BorderRadius.circular(InRadii.r1),
+            border: booked ? Border.all(color: tokens.ink4) : null,
+          ),
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              Positioned.fill(
+                child: CustomPaint(
+                  painter: stripes.isEmpty
+                      ? null
+                      : _StripePainter(
+                          stripes,
+                          tokens.warningSoft,
+                          tokens.warning.withValues(alpha: 0.3),
+                        ),
                 ),
-                child: ClipRect(child: content),
               ),
-            ),
-          ],
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (bar != null)
+                    notBillable
+                        ? SizedBox(
+                            width: 3,
+                            child: CustomPaint(painter: _DashPainter(bar)),
+                          )
+                        : SizedBox(width: 3, child: ColoredBox(color: bar)),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsetsDirectional.fromSTEB(
+                        bar == null ? 8 : 6,
+                        minutes < 30 ? 1 : 4,
+                        8,
+                        1,
+                      ),
+                      child: ClipRect(child: content),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -2113,6 +2229,141 @@ class _HatchPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_HatchPainter old) => old.color != color;
+}
+
+/// Time check's overlap: warning stripes over warningSoft inside the
+/// fractions of the block that two tasks share.
+class _StripePainter extends CustomPainter {
+  _StripePainter(this.bands, this.soft, this.line);
+
+  final List<(double, double)> bands;
+  final Color soft;
+  final Color line;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final fill = Paint()..color = soft;
+    final p = Paint()
+      ..color = line
+      ..strokeWidth = 1.5;
+    for (final (a, b) in bands) {
+      final r = Rect.fromLTRB(0, a * size.height, size.width, b * size.height);
+      canvas.save();
+      canvas.clipRect(r);
+      canvas.drawRect(r, fill);
+      for (var x = -r.height; x < size.width; x += 6) {
+        canvas.drawLine(Offset(x, r.bottom), Offset(x + r.height, r.top), p);
+      }
+      canvas.restore();
+    }
+  }
+
+  @override
+  bool shouldRepaint(_StripePainter old) =>
+      old.soft != soft || old.line != line || !listEquals(old.bands, bands);
+}
+
+/// Time check over a block: the amber outline of an overlap (1 px) or a
+/// picked issue (2 px), drawn inside the edge so the text never moves, and a
+/// previewed fix's cut as dashes with its label on a warningSoft chip.
+class _MarkPainter extends CustomPainter {
+  _MarkPainter({
+    required this.outline,
+    required this.outlineColor,
+    required this.cut,
+    required this.cutColor,
+    required this.label,
+    required this.labelFill,
+    required this.textDirection,
+  });
+
+  final double outline;
+  final Color outlineColor;
+  final (double, double)? cut;
+  final Color cutColor;
+  final String? label;
+  final Color labelFill;
+  final TextDirection textDirection;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (outline > 0) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          (Offset.zero & size).deflate(outline / 2),
+          const Radius.circular(InRadii.r1),
+        ),
+        Paint()
+          ..color = outlineColor
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = outline,
+      );
+    }
+    final band = cut;
+    if (band == null) return;
+    final top = band.$1 * size.height, bottom = band.$2 * size.height;
+    // Under 2 px there is no box to draw.
+    if (bottom - top < 2) return;
+    final r = Rect.fromLTRB(1, top + 1, size.width - 1, bottom - 1);
+    final p = Paint()
+      ..color = cutColor
+      ..strokeWidth = 1.5
+      ..style = PaintingStyle.stroke;
+    void dash(Offset a, Offset b) {
+      final len = (b - a).distance;
+      if (len == 0) return;
+      final d = (b - a) / len;
+      for (var t = 0.0; t < len; t += 8) {
+        canvas.drawLine(a + d * t, a + d * math.min(t + 4, len), p);
+      }
+    }
+
+    dash(r.topLeft, r.topRight);
+    dash(r.topRight, r.bottomRight);
+    dash(r.bottomRight, r.bottomLeft);
+    dash(r.bottomLeft, r.topLeft);
+
+    // The label only where the box can hold a line of it, on its own fill so
+    // it never mixes with the block's text.
+    final text = label;
+    if (text == null || r.height < 18 || r.width < 40) return;
+    final tp = TextPainter(
+      text: TextSpan(
+        text: text,
+        style: TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w600,
+          color: cutColor,
+        ),
+      ),
+      textDirection: textDirection,
+      maxLines: 1,
+      ellipsis: '…',
+    )..layout(maxWidth: r.width - 16);
+    final x = textDirection == TextDirection.rtl
+        ? r.right - 8 - tp.width
+        : r.left + 8;
+    final y = r.bottom - 4 - tp.height;
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        Rect.fromLTWH(x - 4, y - 1, tp.width + 8, tp.height + 2),
+        const Radius.circular(InRadii.r1),
+      ),
+      Paint()..color = labelFill,
+    );
+    tp.paint(canvas, Offset(x, y));
+    tp.dispose();
+  }
+
+  @override
+  bool shouldRepaint(_MarkPainter old) =>
+      old.outline != outline ||
+      old.outlineColor != outlineColor ||
+      old.cut != cut ||
+      old.cutColor != cutColor ||
+      old.label != label ||
+      old.labelFill != labelFill ||
+      old.textDirection != textDirection;
 }
 
 class _DashPainter extends CustomPainter {

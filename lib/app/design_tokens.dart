@@ -214,6 +214,14 @@ class InTheme extends ThemeExtension<InTheme> {
       ? InTheme.lightSand.warning
       : InTheme.darkCarbon.warning;
 
+  /// Amber text on [warningSoft] (Time check's chip, day marks and kind
+  /// lines): darker than [warning], which reads under 4.5:1 there. 6.0:1
+  /// light, 7.3:1 dark. Every preset shares one [warningSoft] per
+  /// brightness, so this needs no per-preset value.
+  Color get warningInk => brightness == Brightness.dark
+      ? const Color(0xFFE8B04F)
+      : const Color(0xFF92400E);
+
   /// Over budget on [inverseSurface] (the timer panel's cards): the other
   /// brightness's [overdue], for the reason [warningOnInverse] swaps its amber
   /// — a theme's own red is tuned for the opposite lightness to `ink`.

@@ -172,6 +172,18 @@ class TimeAuditIssue {
   bool get crossesMidnight =>
       kind == TimeAuditKind.longEntry && _midnightsWithin(entry).isNotEmpty;
 
+  /// The lengths [splitAtMidnight] leaves, in order: one a day. Empty when
+  /// it doesn't cross a midnight.
+  List<Duration> get splitLengths {
+    if (kind != TimeAuditKind.longEntry) return const [];
+    final cuts = _midnightsWithin(entry);
+    if (cuts.isEmpty) return const [];
+    final edges = [entry.start, ...cuts, entry.stop];
+    return [
+      for (var i = 1; i < edges.length; i++) edges[i].difference(edges[i - 1]),
+    ];
+  }
+
   /// A long entry split at each local midnight inside it, so every day gets
   /// its own share. Null unless it crosses one and the task can be changed.
   EntryEdit? splitAtMidnight() {

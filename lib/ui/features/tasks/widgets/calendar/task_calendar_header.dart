@@ -36,7 +36,12 @@ class TaskCalendarHeader extends StatelessWidget {
     this.formatter,
     this.onWeek,
     this.onLogTime,
+    this.check,
   });
+
+  /// Time check's "5 to check" chip, beside the Month | Week switch on a
+  /// wide header; null shows none.
+  final Widget? check;
 
   final bool wide;
   final Formatter? formatter;
@@ -81,6 +86,10 @@ class TaskCalendarHeader extends StatelessWidget {
   /// The Month | Week switch, and the Log time button, on the wide row.
   static const double _switchWidth = 2 * 96 + 6;
   static const double _logTimeWidth = 120;
+
+  /// Time check's "5 to check" chip at 1x (its icon, the gap and the
+  /// count's words), scaled at the call.
+  static const double _checkWidth = 130;
 
   @override
   Widget build(BuildContext context) {
@@ -155,14 +164,25 @@ class TaskCalendarHeader extends StatelessWidget {
           // buys is the strong one: on the wide branch the month label is
           // never truncated, and it is the address that steps back into its
           // menu.
+          final scaler = MediaQuery.textScalerOf(context);
+          final labelWidth = scaler.scale(
+            week ? _weekLabelWidth : _monthLabelWidth,
+          );
+          // Time check's chip only where the row keeps the label and the
+          // inline account whole with it; the day marks still show without.
+          final checkWidth = scaler.scale(_checkWidth) + 8;
+          final showCheck =
+              wide &&
+              check != null &&
+              constraints.maxWidth >=
+                  _wideChromeWithChip + extra + checkWidth + labelWidth;
           final inlineAccount =
               wide &&
               constraints.maxWidth >=
                   _wideChromeWithChip +
                       extra +
-                      MediaQuery.textScalerOf(
-                        context,
-                      ).scale(week ? _weekLabelWidth : _monthLabelWidth);
+                      (showCheck ? checkWidth : 0) +
+                      labelWidth;
           return Row(
             children: [
               IconButton(
@@ -213,6 +233,7 @@ class TaskCalendarHeader extends StatelessWidget {
               // trailing space, floating `Today` in from the right gutter.
               CalendarConnectMenu(compact: !inlineAccount),
               const SizedBox(width: 8),
+              if (showCheck) ...[check!, const SizedBox(width: 8)],
               if (onWeek != null) ...[
                 InSegmented<bool>(
                   segmentWidth: 96,

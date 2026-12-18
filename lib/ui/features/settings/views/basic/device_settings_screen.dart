@@ -18,6 +18,8 @@ import 'package:admin/app/expense_lines_pref.dart';
 import 'package:admin/app/task_lines_pref.dart';
 import 'package:admin/data/models/domain/enabled_modules.dart';
 import 'package:admin/data/services/local_notifications.dart';
+import 'package:admin/domain/tasks/time_check_prefs.dart'
+    show kTimeCheckShipped;
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
@@ -172,6 +174,7 @@ const kDeviceSettingsDataSearchKeys = <String>[
 const kDeviceSettingsTimeTrackingSearchKeys = <String>[
   'time_tracking',
   ...kBudgetAlertsSearchKeys,
+  if (kTimeCheckShipped) ...kTimeCheckSearchKeys,
   if (kRemindersShipped) ...kTrackingRemindersSearchKeys,
   ...kIdleTimeSearchKeys,
   ...kGlobalHotkeysSearchKeys,
@@ -578,6 +581,7 @@ class _TimeTrackingTab extends StatelessWidget {
         IdleTimeSection(),
         GlobalHotkeysSection(),
         BudgetAlertsSection(),
+        TimeCheckSection(),
         TrackingRemindersSection(),
       ],
     );

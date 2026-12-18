@@ -764,6 +764,22 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Device Settings → Time Tracking → Time check (`TimeCheckPrefs`): on,
+  /// flagging entries over 10 h, over the last 14 days, when unset.
+  static const timeCheck = PrefKey<String>(
+    'time_check_json',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
+  /// The Time check issues marked "Looks right" (`TimeCheckDismissals`), by
+  /// company. They name the account's tasks.
+  static const timeCheckDismissed = PrefKey<String>(
+    'time_check_dismissed_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// Device Settings → Time Tracking → Reminders (`ReminderPrefs`): both
   /// off when unset.
   static const trackingReminders = PrefKey<String>(
@@ -938,6 +954,8 @@ abstract final class DevicePrefKeys {
     weeklyTemplates,
     budgetAlerts,
     budgetAlertsAnnounced,
+    timeCheck,
+    timeCheckDismissed,
     trackingReminders,
     trackingReminderLog,
     idleMinutes,
@@ -981,6 +999,7 @@ abstract final class DevicePrefKeys {
     pinnedTimers.name,
     timeViewLayouts.name,
     reviewDismissals.name,
+    timeCheckDismissed.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the

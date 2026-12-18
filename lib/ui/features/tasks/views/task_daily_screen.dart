@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -14,11 +15,16 @@ import 'package:admin/domain/quick_create.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/list/entity_create_fab.dart';
 import 'package:admin/ui/core/adaptive.dart';
+import 'package:admin/ui/core/utils/calendar_week_start.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/domain/tasks/time_audit.dart';
+import 'package:admin/ui/features/tasks/time_check/time_check_card.dart';
+import 'package:admin/ui/features/tasks/time_check/time_check_model.dart';
+import 'package:admin/ui/features/tasks/time_check/time_check_views.dart';
 import 'package:admin/ui/features/tasks/view_models/task_daily_view_model.dart';
 import 'package:admin/ui/features/tasks/views/task_list_screen.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/day_entry_selection.dart';
@@ -31,6 +37,8 @@ import 'package:admin/ui/features/tasks/widgets/task_filters_sheet.dart';
 import 'package:admin/ui/features/tasks/widgets/tasks_view_toggle.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/daily_timeline.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_edits.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
+    show LaneMarks;
 import 'package:admin/utils/formatting.dart';
 
 /// Daily timeline view: a single day's time entries across all tasks, with
@@ -51,6 +59,20 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   late String _companyId;
   late TaskDailyViewModel _vm;
   late TimelineEdits _edits;
+
+  /// Time check for the active company: null until it ships.
+  TimeCheckModel? _timeCheck;
+
+  /// The Time check card, and the fix, under the pointer: the lane outlines
+  /// the one and previews the other.
+  final ValueNotifier<TimeAuditIssue?> _checkFocus = ValueNotifier(null);
+  final ValueNotifier<({TimeAuditIssue issue, String fix})?> _checkPreview =
+      ValueNotifier(null);
+
+  /// Time check's "This week" start: the Week view's
+  /// (`calendarFirstDayOfWeek`), set once localizations and the formatter are
+  /// known.
+  int _weekStart = 0;
 
   /// The entries chosen for the selection bar (docs/entry-bulk-edit.md § The
   /// Day view chooses across tasks); cleared on another day or company.
@@ -98,7 +120,13 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       focusDay: widget.focusDate,
     );
     _edits = _timelineEdits();
+    _timeCheck = buildTimeCheckModel(
+      _services,
+      _companyId,
+      firstDayOfWeek: () => _weekStart,
+    );
     _services.auth.session.addListener(_onSessionChanged);
+    _listenForHoverReset();
     _builtMayCreateTask = _mayCreateTask;
     _resolveFormatter();
   }
@@ -109,6 +137,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     if (!mounted || forCompany != _companyId) return;
     setState(() {
       _formatter = f;
+      _weekStart = calendarFirstDayOfWeek(context, f);
       _edits = _timelineEdits();
     });
   }
@@ -144,16 +173,31 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       return;
     }
     final old = _vm;
+    final oldCheck = _timeCheck;
     _companyId = s.currentCompanyId;
     _formatter = _services.formatterIfReady(_companyId);
     setState(() {
       _vm = TaskDailyViewModel(repo: _services.tasks, companyId: _companyId);
+      _timeCheck = buildTimeCheckModel(
+        _services,
+        _companyId,
+        firstDayOfWeek: () => _weekStart,
+      );
       _selection.clear();
       _edits = _timelineEdits();
       _builtMayCreateTask = _mayCreateTask;
     });
     old.dispose();
+    oldCheck?.dispose();
+    _clearCheckHover();
+    _listenForHoverReset();
     _resolveFormatter();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _weekStart = calendarFirstDayOfWeek(context, _formatter);
   }
 
   @override
@@ -161,7 +205,10 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _services.auth.session.removeListener(_onSessionChanged);
     _selection.dispose();
     _splitRequest.dispose();
+    _checkFocus.dispose();
+    _checkPreview.dispose();
     _vm.dispose();
+    _timeCheck?.dispose();
     super.dispose();
   }
 
@@ -270,32 +317,143 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                   },
                 ),
                 Expanded(
-                  child: timeline
-                      ? DailyTimeline(
-                          companyId: _companyId,
-                          wide: wide,
-                          edits: _edits,
-                          mayLog: _mayCreateTask || _mayEditTask,
-                          mayCreate: _mayCreateTask,
-                          military:
-                              _formatter?.settings.enableMilitaryTime ?? false,
-                          phone: Breakpoints.isPhone(context),
-                          selection: _selection,
-                          splitRequest: _splitRequest,
-                        )
-                      : _DailyList(
-                          formatter: _formatter,
-                          companyId: _companyId,
-                          mayCreate: _mayCreateTask,
-                          wide: wide,
-                          selection: _selection,
-                        ),
+                  child: _withTimeCheck(
+                    context,
+                    paneWidth: constraints.maxWidth,
+                    content: timeline
+                        ? _laneMarked(
+                            (marks) => DailyTimeline(
+                              marks: marks,
+                              companyId: _companyId,
+                              wide: wide,
+                              edits: _edits,
+                              mayLog: _mayCreateTask || _mayEditTask,
+                              mayCreate: _mayCreateTask,
+                              military:
+                                  _formatter?.settings.enableMilitaryTime ??
+                                  false,
+                              phone: Breakpoints.isPhone(context),
+                              selection: _selection,
+                              splitRequest: _splitRequest,
+                            ),
+                          )
+                        : _DailyList(
+                            formatter: _formatter,
+                            companyId: _companyId,
+                            mayCreate: _mayCreateTask,
+                            wide: wide,
+                            selection: _selection,
+                          ),
+                  ),
                 ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  /// A pointer leaving a card that a fix just removed never says so, and an
+  /// Undo brings the same issue back: so any change to the tasks or the day
+  /// ends the outline and the preview.
+  void _clearCheckHover() {
+    _checkFocus.value = null;
+    _checkPreview.value = null;
+  }
+
+  void _listenForHoverReset() {
+    _vm.addListener(_clearCheckHover);
+    _timeCheck?.addListener(_clearCheckHover);
+  }
+
+  /// [lane] with Time check's marks for the focused day: overlaps striped,
+  /// the card under the pointer outlined, its fix previewed.
+  Widget _laneMarked(Widget Function(LaneMarks marks) lane) {
+    final model = _timeCheck;
+    if (model == null) return lane(LaneMarks.none);
+    return ListenableBuilder(
+      listenable: Listenable.merge([model, _vm, _checkFocus, _checkPreview]),
+      builder: (context, _) {
+        if (!model.enabled || !model.hasLoaded) return lane(LaneMarks.none);
+        return lane(
+          timeCheckLaneMarks(
+            context,
+            // Every issue touching the day, an overlap from last night
+            // included, whatever the panel's range.
+            model.between(_vm.day, _vm.day).issues,
+            military: _formatter?.settings.enableMilitaryTime ?? false,
+            focus: _checkFocus.value,
+            preview: _checkPreview.value,
+          ),
+        );
+      },
+    );
+  }
+
+  /// Time check beside [content] where the pane has room for its panel,
+  /// else its banner above it (docs/time-audit.md § Where Time check shows).
+  ///
+  /// One shape in every case, so [content] keeps its place in the tree and
+  /// the lane its scroll and drag across the 1080 px line or the setting.
+  Widget _withTimeCheck(
+    BuildContext context, {
+    required double paneWidth,
+    required Widget content,
+  }) {
+    final model = _timeCheck;
+    Widget layout() {
+      final on = model != null && model.enabled;
+      final panel = on && paneWidth >= kTimeCheckPanelMinPane;
+      final military = _formatter?.settings.enableMilitaryTime ?? false;
+      return Column(
+        children: [
+          if (on && !panel) TimeCheckBanner(model: model, day: _vm.day),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: content),
+                if (panel)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      top: 12,
+                      end: 16,
+                      bottom: 12,
+                    ),
+                    child: SizedBox(
+                      width: kTimeCheckPanelWidth,
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: TimeCheckPanel(
+                          model: model,
+                          actions: TimeCheckActions(
+                            edits: _edits,
+                            model: model,
+                          ),
+                          day: _vm.day,
+                          military: military,
+                          formatter: _formatter,
+                          touch: Env.isTouchPrimary,
+                          onOpenDay: _vm.goTo,
+                          onFocus: (i) => _checkFocus.value = i,
+                          onHoverFix: (i, fix) => _checkPreview.value =
+                              fix == null ? null : (issue: i, fix: fix),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      );
+    }
+
+    if (model == null) return layout();
+    return ListenableBuilder(
+      listenable: Listenable.merge([model, _vm]),
+      builder: (context, _) => layout(),
     );
   }
 }

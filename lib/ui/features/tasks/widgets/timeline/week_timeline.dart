@@ -23,6 +23,8 @@ import 'package:admin/ui/features/tasks/widgets/calendar/convert_event_to_task_s
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/new_entry_form.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_edits.dart';
+import 'package:admin/ui/features/tasks/time_check/time_check_views.dart'
+    show TimeCheckDayMark;
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -38,7 +40,11 @@ class WeekTimeline extends StatelessWidget {
     required this.mayLog,
     required this.mayCreate,
     this.formatter,
+    this.checkCounts,
   });
+
+  /// How many Time check issues each day holds; null shows no marks.
+  final Map<Date, int>? checkCounts;
 
   /// Whether the screen shows its `+` (create_task).
   final bool mayCreate;
@@ -74,6 +80,7 @@ class WeekTimeline extends StatelessWidget {
         bottomClearance: mayCreate ? fabScrollClearance(context) : 0,
         dayHeader: (day) => _DayHeading(
           day: day,
+          checkCount: checkCounts?[day] ?? 0,
           worked: load[day] ?? Duration.zero,
           due: [
             for (final t in tasks)
@@ -118,9 +125,11 @@ class _DayHeading extends StatelessWidget {
     required this.events,
     required this.onConvert,
     this.formatter,
+    this.checkCount = 0,
   });
 
   final Date day;
+  final int checkCount;
   final Duration worked;
   final List<Task> due;
   final List<CalendarEvent> events;
@@ -185,6 +194,10 @@ class _DayHeading extends StatelessWidget {
                   ),
                 ),
               ),
+              if (checkCount > 0) ...[
+                const SizedBox(width: 6),
+                TimeCheckDayMark(count: checkCount),
+              ],
             ],
           ),
           Text(

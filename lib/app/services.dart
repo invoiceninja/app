@@ -1355,6 +1355,16 @@ class Services implements SidebarBadgeContext {
     DevicePrefKeys.budgetAlerts,
     fallback: '',
   );
+  late final DevicePref<String> timeCheckPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.timeCheck,
+    fallback: '',
+  );
+  late final DevicePref<String> timeCheckDismissedPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.timeCheckDismissed,
+    fallback: '',
+  );
   late final DevicePref<String> idleMinutesPref = DevicePref<String>(
     devicePrefs,
     DevicePrefKeys.idleMinutes,

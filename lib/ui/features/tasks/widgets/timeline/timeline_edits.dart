@@ -259,6 +259,23 @@ class TimelineEdits {
     message: (_) => message,
   );
 
+  /// Saves [next] as [task]'s whole log, worked out from the log it holds
+  /// now (a Time check fix), with Undo. Returns whether it was saved.
+  Future<bool> saveLog(
+    BuildContext context,
+    Task task,
+    List<TimeEntry> next, {
+    required String message,
+  }) => _save(
+    context,
+    taskId: task.id,
+    before: laneLog(task),
+    beforeDue: task.dueDate,
+    after: next,
+    afterDue: task.dueDate,
+    message: (_) => message,
+  );
+
   /// Saves a new entry's log on an existing task (the New entry form).
   /// Returns whether it was saved.
   Future<bool> logOn(

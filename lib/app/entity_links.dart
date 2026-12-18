@@ -2,6 +2,8 @@ import 'package:admin/domain/docuninja/docuninja_settings_tabs.dart';
 import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
+import 'package:admin/domain/tasks/time_check_prefs.dart'
+    show kTimeCheckShipped;
 
 /// Entity types whose `routePath` is a **settings screen, not an addressable
 /// `<root>/<id>` record route**. Both link building and link parsing must
@@ -48,11 +50,18 @@ const String kDashboardDeepLinkPath = '/dashboard';
 /// Expenses list, not a record, routed before `/expenses/:id`.
 const String kExpenseReviewRoute = '/expenses/review';
 
+/// Time check on a phone (docs/time-audit.md): a page under the Tasks list,
+/// routed before `/tasks/:id`, only once Time check ships.
+const String kTimeCheckRoute = '/tasks/time-check';
+
 /// The pages under an entity list that are not records
 /// (`EntityHandlers.listPageRoutes`). A link may name one
 /// ([parseAppDeepLink]), and a company switch keeps it
 /// (`companySafeLocation`): each follows the active company.
-const Set<String> kEntityListPagePaths = {kExpenseReviewRoute};
+const Set<String> kEntityListPagePaths = {
+  kExpenseReviewRoute,
+  if (kTimeCheckShipped) kTimeCheckRoute,
+};
 
 /// The app's custom URL scheme. Registered on iOS/macOS (`CFBundleURLTypes`),
 /// Android (an `<intent-filter>` per host) and Windows (`msix_config`

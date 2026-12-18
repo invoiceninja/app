@@ -25,6 +25,7 @@ import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/data/models/value/country.dart';
 import 'package:admin/data/models/value/currency.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/models/value/datetime_format.dart';
 import 'package:admin/utils/address_format.dart';
 import 'package:admin/utils/amount_expression.dart';
@@ -1410,6 +1411,21 @@ class Formatter {
     if (parsed == null) return '';
     final locale = settings.locale.isEmpty ? null : settings.locale;
     return DateFormat.yMMMd(locale).format(parsed);
+  }
+
+  /// [day] with its weekday and month as words and no year, in the
+  /// company's locale: `Tue, Mar 17`. For a list grouped by day.
+  String dayWithWeekday(Date day) {
+    final locale = settings.locale.isEmpty ? null : settings.locale;
+    return DateFormat.MMMEd(
+      locale,
+    ).format(DateTime(day.year, day.month, day.day));
+  }
+
+  /// [day]'s weekday as a short word, in the company's locale: `Tue`.
+  String weekdayShort(Date day) {
+    final locale = settings.locale.isEmpty ? null : settings.locale;
+    return DateFormat.E(locale).format(DateTime(day.year, day.month, day.day));
   }
 
   /// `MMM d - MMM d, yyyy` range, year suppressed for the current year.

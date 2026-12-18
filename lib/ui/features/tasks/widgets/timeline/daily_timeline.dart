@@ -37,7 +37,12 @@ class DailyTimeline extends StatelessWidget {
     required this.mayCreate,
     this.selection,
     this.splitRequest,
+    this.marks = LaneMarks.none,
   });
+
+  /// Time check's marks on the lane (docs/time-audit.md § Where Time check
+  /// shows).
+  final LaneMarks marks;
 
   /// The Day view's chosen entries: a Shift / ⌘ / Ctrl click on a block
   /// chooses one.
@@ -98,6 +103,7 @@ class DailyTimeline extends StatelessWidget {
                     ? null
                     : (b) => selection!.toggle(b.task.id, b.entry),
                 splitRequest: splitRequest,
+                marks: marks,
                 onCreate: !mayLog
                     ? null
                     : (day, start, stop, anchor) => showNewEntryForm(

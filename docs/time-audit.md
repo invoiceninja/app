@@ -1,6 +1,6 @@
 # The time audit
 
-Companion to CLAUDE.md § Tasks layout view. The rules for what the time audit flags and how each fix is worked out (Tasks Release 3a). The rules are in `lib/domain/tasks/time_audit.dart`, with tests in `test/domain/tasks/time_audit_test.dart`. The design is `~/.claude/plans/tasks-expenses/tasks-r3-design/` (area `audit`). The screens are not built yet.
+Companion to CLAUDE.md § Tasks layout view. The rules for what the time audit flags and how each fix is worked out (Tasks Release 3a). The rules are in `lib/domain/tasks/time_audit.dart`, with tests in `test/domain/tasks/time_audit_test.dart`. The design is `~/.claude/plans/tasks-expenses/tasks-r3-design/` (area `audit`). The screens, called **Time check**, are in `lib/ui/features/tasks/time_check/`, hidden behind `kTimeCheckShipped` until all of them are built and reviewed.
 
 ## The audit judges only the user's own finished entries on this device
 
@@ -37,3 +37,23 @@ An invoiced task can't be changed (`invoice_task_lock`), so its side of an overl
 ## The audit is an unindexed scan, measured
 
 One pass collects the entries. A sweep by start then finds the overlaps, holding only the entries still open. On a large company's log, the benchmark `tasks.time_audit` (one user's 12,500 entries of 75,000, which overlap often) takes about 18 ms in a debug build on an M2 Pro. That is the stress case, so no index or cache table is needed. The screens run the audit when the task stream changes, never on every build.
+
+## Where Time check shows
+
+- **The Day view, in a pane at least `kTimeCheckPanelMinPane` (1080 px) wide:** a 360 px panel beside the lane or the list (`TimeCheckPanel`). The focused day's issues are cards. Every other day's issue is one row that opens its day. Below them the footer says what was checked. With nothing to check, the panel is one line.
+- **Narrower panes and phones:** a banner above the Day view (`TimeCheckBanner`), "3 to check: 2 overlaps, 1 empty · 5 in the last 14 days". It opens `/tasks/time-check` (`kTimeCheckRoute`, `TimeCheckScreen`, registered only once `kTimeCheckShipped`), every issue of the range as a card, newest day first. The banner pushes it rather than going to it, on purpose: the Day view's focused day lives in its view model, not the URL, so Back pops to the same day instead of reopening today.
+- **Week and Month (the calendar screen):** an amber mark with a count beside each day number (`TimeCheckDayMark`), and on a wide header a "5 to check" chip over the days shown, which opens the first such day in Day (`TimeCheckChip`).
+
+On the Day lane (`LaneMarks`, built by `timeCheckLaneMarks` from every issue touching the day): each overlap is striped inside both blocks and read after the block's label ("Overlap, 12:30 PM to 1:30 PM"); the card under the pointer outlines its blocks and dims the rest; the fix under the pointer dashes the part it takes off ("Takes off …"). All of it is painted, never a different widget tree, so a hover only repaints. Any change to the tasks or the day clears the outline and the preview, since a card a fix removed never reports the pointer leaving it.
+
+Each fix is one `TimelineEdits.saveLog`: a whole-log `replaceTimeLog` over the log the fix was worked out from, with Undo in its toast, and ⌘Z / Ctrl+Z in the Day view, whose lane shares the edits. A fix whose log the server would refuse (`EntryEdit.problem`) is not saved; its reason is shown instead. Amber text on the amber fill uses `InTheme.warningInk`, because `warning` reads under 4.5:1 there.
+
+## The Time check settings are device preferences
+
+`DevicePrefKeys.timeCheck` (`TimeCheckPrefs`: on, how long counts as long, the panel's range) is device-scoped, since it names nobody's data. `DevicePrefKeys.timeCheckDismissed` (`TimeCheckDismissals`) is account-scoped, because each mark names a task. It keeps "Looks right" marks by company, at most `kTimeCheckDismissedMax` (500) each, the oldest dropped first. Show again clears the active company's. Neither needs a schema change. Device Settings → Time Tracking → Time check (`TimeCheckSection`) holds them.
+
+## Time check reads the task stream once per change
+
+`TimeCheckModel` watches the company's active and archived tasks, the settings and the marks. It runs the audit only when one of them changes, memoised per range, so the panel, the banner, the marks and the chip share one result and no build runs it. Each screen that shows Time check owns one model and rebuilds it on a company switch.
+
+The ranged load ("Load Mar 4 – 17 and check again") pages `/tasks` for the range, up to `kTimeCheckLoadMaxPages` pages of 50. It uses `activity_dates` where the server has it (`ServerFeatures.taskActivityDates`), else `date_range` on `calculated_start_date`. It says "The range is loaded" only when it reached the last page. Past the page cap or after a failure, the footer keeps its "may not be on this device yet" line and offers the load again.

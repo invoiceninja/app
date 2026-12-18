@@ -47,9 +47,13 @@ class TaskCalendarGrid extends StatelessWidget {
     this.formatter,
     this.onMoveDay,
     this.canMove,
+    this.checkCounts,
   });
 
   final Formatter? formatter;
+
+  /// How many Time check issues each day holds; null shows no marks.
+  final Map<Date, int>? checkCounts;
 
   /// Moves a task's entries on one day to another — a chip dragged to
   /// another cell (docs/timeline-lane.md); null leaves chips undraggable.
@@ -115,6 +119,7 @@ class TaskCalendarGrid extends StatelessWidget {
                                   day.month == month.month &&
                                   day.year == month.year,
                               isToday: day == today,
+                              checkCount: checkCounts?[day] ?? 0,
                               onMoveDay: onMoveDay,
                               canMove: canMove,
                             ),

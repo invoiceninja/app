@@ -468,6 +468,22 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.devicePrefs.read(DevicePrefKeys.budgetAlertsAnnounced) == null,
   ),
+  // How this device checks time: nobody's data.
+  DevicePrefKeys.timeCheck: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.timeCheck,
+      '{"enabled":false,"longHours":12,"range":"thisWeek"}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.timeCheck) == null,
+  ),
+  // It names the account's tasks.
+  DevicePrefKeys.timeCheckDismissed: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.timeCheckDismissed,
+      '{"co1":["zero|t1@1-1"]}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.timeCheckDismissed) == null,
+  ),
   // When this device's owner works: nobody's data.
   DevicePrefKeys.trackingReminders: _Probe(
     (s) => s.devicePrefs.write(

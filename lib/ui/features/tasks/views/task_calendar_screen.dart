@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:provider/provider.dart';
@@ -15,11 +16,13 @@ import 'package:admin/domain/quick_create.dart';
 import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/core/list/entity_create_fab.dart';
 import 'package:admin/ui/core/adaptive.dart';
-import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/core/utils/calendar_week_start.dart';
+import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
 import 'package:admin/ui/features/tasks/view_models/calendar_connection_view_model.dart';
+import 'package:admin/ui/features/tasks/time_check/time_check_model.dart';
+import 'package:admin/ui/features/tasks/time_check/time_check_views.dart';
 import 'package:admin/ui/features/tasks/view_models/task_calendar_view_model.dart';
 import 'package:admin/ui/features/tasks/views/task_list_screen.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/calendar_connect_menu.dart';
@@ -59,6 +62,14 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
   late String _companyId;
   late TaskCalendarViewModel _vm;
   late TimelineEdits _edits;
+
+  /// Time check's marks and chip: null until it ships.
+  TimeCheckModel? _timeCheck;
+
+  /// Time check's "This week" start: the Week view's
+  /// (`calendarFirstDayOfWeek`), set once localizations and the formatter are
+  /// known.
+  int _weekStart = 0;
   late final CalendarConnectionViewModel _calVm;
   Formatter? _formatter;
 
@@ -108,6 +119,11 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
       ),
     );
     _calVm = CalendarConnectionViewModel(repo: _services.calendarConnection);
+    _timeCheck = buildTimeCheckModel(
+      _services,
+      _companyId,
+      firstDayOfWeek: () => _weekStart,
+    );
     _edits = _timelineEdits();
     _vm.addListener(_onTaskVmChanged);
     _calVm.addListener(_onCalVmChanged);
@@ -120,6 +136,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _weekStart = calendarFirstDayOfWeek(context, _formatter);
     // The rendered week start needs `MaterialLocalizations`, which isn't
     // reachable from `initState` — so the VM is seeded with the company value
     // there and corrected here (and again on any locale change).
@@ -195,6 +212,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
     if (!mounted || forCompany != _companyId) return;
     setState(() {
       _formatter = f;
+      _weekStart = calendarFirstDayOfWeek(context, f);
       _edits = _timelineEdits();
     });
     _applyCalendarWeekStart();
@@ -252,6 +270,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
       return;
     }
     final old = _vm;
+    final oldCheck = _timeCheck;
     _companyId = s.currentCompanyId;
     _formatter = _services.formatterIfReady(_companyId);
     setState(() {
@@ -267,6 +286,12 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
       );
       _edits = _timelineEdits();
       _builtMayCreateTask = _mayCreateTask;
+      oldCheck?.dispose();
+      _timeCheck = buildTimeCheckModel(
+        _services,
+        _companyId,
+        firstDayOfWeek: () => _weekStart,
+      );
     });
     old.removeListener(_onTaskVmChanged);
     old.dispose();
@@ -285,7 +310,37 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
     _calVm.removeListener(_onCalVmChanged);
     _vm.dispose();
     _calVm.dispose();
+    _timeCheck?.dispose();
     super.dispose();
+  }
+
+  /// Time check's count per day over the days shown, or null when it is off.
+  Map<Date, int>? _checkCounts(List<Date> days) {
+    final model = _timeCheck;
+    if (model == null || !model.enabled || days.isEmpty) return null;
+    final counts = <Date, int>{};
+    for (final i in model.between(days.first, days.last).issues) {
+      counts[i.day] = (counts[i.day] ?? 0) + 1;
+    }
+    return counts;
+  }
+
+  static Date _lastOfMonth(Date month) {
+    final d = DateTime(month.year, month.month + 1, 0);
+    return Date(d.year, d.month, d.day);
+  }
+
+  void _openDay(Date day) =>
+      context.go('/tasks?view=daily&date=${day.toIso()}');
+
+  /// Rebuilds [child] when Time check changes, as well as the month.
+  Widget _checked(Widget Function(BuildContext context) child) {
+    final model = _timeCheck;
+    if (model == null) return child(context);
+    return ListenableBuilder(
+      listenable: Listenable.merge([model, _vm]),
+      builder: (context, _) => child(context),
+    );
   }
 
   /// The single call site per screen: the AppBar's filter action and the chip
@@ -361,17 +416,31 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                   inline: inline,
                   onEditFilters: _openFilters,
                 ),
-                TaskCalendarHeader(
-                  formatter: _formatter,
-                  wide: wide,
-                  onWeek: weekRoom ? _setWeek : null,
-                  onLogTime: wide && (_mayCreateTask || _mayEditTask)
-                      ? () => showQuickLogTimeSheet(
-                          context,
-                          companyId: _companyId,
-                          day: _logDay,
-                        )
-                      : null,
+                _checked(
+                  (context) => TaskCalendarHeader(
+                    check: _timeCheck == null
+                        ? null
+                        : TimeCheckChip(
+                            model: _timeCheck!,
+                            from: _vm.showsWeek
+                                ? _vm.weekDays.first
+                                : Date(_vm.month.year, _vm.month.month, 1),
+                            to: _vm.showsWeek
+                                ? _vm.weekDays.last
+                                : _lastOfMonth(_vm.month),
+                            onOpenDay: _openDay,
+                          ),
+                    formatter: _formatter,
+                    wide: wide,
+                    onWeek: weekRoom ? _setWeek : null,
+                    onLogTime: wide && (_mayCreateTask || _mayEditTask)
+                        ? () => showQuickLogTimeSheet(
+                            context,
+                            companyId: _companyId,
+                            day: _logDay,
+                          )
+                        : null,
+                  ),
                 ),
                 // Clear the `+` above (invoiceninja/app#167) with whatever
                 // height is going spare. Around the grid, because the month
@@ -397,12 +466,15 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                   Expanded(
                     child: ContentPanel(
                       wide: wide,
-                      child: WeekTimeline(
-                        companyId: _companyId,
-                        edits: _edits,
-                        mayLog: _mayCreateTask || _mayEditTask,
-                        mayCreate: _mayCreateTask,
-                        formatter: _formatter,
+                      child: _checked(
+                        (context) => WeekTimeline(
+                          companyId: _companyId,
+                          edits: _edits,
+                          mayLog: _mayCreateTask || _mayEditTask,
+                          mayCreate: _mayCreateTask,
+                          formatter: _formatter,
+                          checkCounts: _checkCounts(_vm.weekDays),
+                        ),
                       ),
                     ),
                   )
@@ -428,22 +500,25 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                                 ? fabScrollClearance(context)
                                 : ContentPanel.bottomOf(context, wide: wide),
                           ),
-                          child: TaskCalendarGrid(
-                            formatter: _formatter,
-                            canMove: (t) =>
-                                !t.isDeleted &&
-                                !t.isInvoiced &&
-                                TaskActions.canEditTask(
-                                  _services.auth.session.value,
-                                  t,
-                                ),
-                            onMoveDay: (task, from, to) => _edits.moveDay(
-                              context,
-                              task,
-                              from: from,
-                              to: to,
-                              dayLabel:
-                                  _formatter?.date(to.toIso()) ?? to.toIso(),
+                          child: _checked(
+                            (context) => TaskCalendarGrid(
+                              checkCounts: _checkCounts(_vm.gridDays),
+                              formatter: _formatter,
+                              canMove: (t) =>
+                                  !t.isDeleted &&
+                                  !t.isInvoiced &&
+                                  TaskActions.canEditTask(
+                                    _services.auth.session.value,
+                                    t,
+                                  ),
+                              onMoveDay: (task, from, to) => _edits.moveDay(
+                                context,
+                                task,
+                                from: from,
+                                to: to,
+                                dayLabel:
+                                    _formatter?.date(to.toIso()) ?? to.toIso(),
+                              ),
                             ),
                           ),
                         );

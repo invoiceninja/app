@@ -123,6 +123,9 @@ class TaskDailyViewModel extends ChangeNotifier with TaskFiltersMixin {
   void nextDay() => _setDay(_day.addDays(1));
   void goToToday() => _setDay(Date.today());
 
+  /// Time check's "other days" rows open their day here.
+  void goTo(Date day) => _setDay(day);
+
   void _setDay(Date next) {
     if (next == _day) return;
     _day = next;

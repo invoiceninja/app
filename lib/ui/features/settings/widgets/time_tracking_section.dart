@@ -9,6 +9,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/services/activity_monitor.dart';
 import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
+import 'package:admin/domain/tasks/time_check_prefs.dart';
 import 'package:admin/domain/tasks/tracking_reminders.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
@@ -17,6 +18,8 @@ import 'package:admin/ui/core/widgets/document_capture.dart'
 import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
 import 'package:admin/ui/features/tasks/widgets/reminder_host.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
+    show laneDurationLabel;
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 
@@ -86,6 +89,96 @@ const kBudgetAlertsSearchKeys = <String>[
   'budget_alerts_help',
   'budget_alerts_alert_me',
   'budget_alerts_at',
+];
+
+/// Device Settings → Time Tracking → Time check (docs/time-audit.md): whether
+/// the Tasks views flag overlaps, empty entries and long entries, how long is
+/// long, and the issues marked "Looks right". All on this device only.
+class TimeCheckSection extends StatelessWidget {
+  const TimeCheckSection({super.key, this.ignoreGate = false});
+
+  /// Shows the card before Time check ships ([kTimeCheckShipped]): for the
+  /// card's own tests.
+  @visibleForTesting
+  final bool ignoreGate;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!kTimeCheckShipped && !ignoreGate) return const SizedBox.shrink();
+    final services = context.read<Services>();
+    final companyId = services.auth.session.value?.currentCompanyId ?? '';
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        services.timeCheckPref,
+        services.timeCheckDismissedPref,
+      ]),
+      builder: (context, _) {
+        final p = TimeCheckPrefs.decode(services.timeCheckPref.value);
+        final hidden = TimeCheckDismissals.decode(
+          services.timeCheckDismissedPref.value,
+        ).of(companyId).length;
+        Future<void> save(TimeCheckPrefs next) =>
+            services.timeCheckPref.set(next.encode());
+        return FormSection(
+          title: context.tr('time_check'),
+          description: context.tr('time_check_help'),
+          flush: true,
+          children: withSettingDividers([
+            SettingRow.toggle(
+              key: const Key('time_check_enabled'),
+              icon: const Icon(Icons.fact_check_outlined),
+              title: context.tr('check_my_time'),
+              subtitle: context.tr('check_my_time_help'),
+              value: p.enabled,
+              onChanged: (on) => save(p.copyWith(enabled: on)),
+            ),
+            if (p.enabled)
+              SettingRow(
+                icon: const Icon(Icons.more_time),
+                title: context.tr('flag_entries_longer_than'),
+                control: InSegmented<int>(
+                  key: const Key('time_check_long_hours'),
+                  segments: [
+                    for (final h in kTimeCheckLongChoices)
+                      InSegment(value: h, label: laneDurationLabel(h * 60)),
+                  ],
+                  selected: p.longHours,
+                  onChanged: (h) => save(p.copyWith(longHours: h)),
+                ),
+              ),
+            if (p.enabled)
+              SettingRow(
+                icon: const Icon(Icons.visibility_off_outlined),
+                title: context.tr('hidden'),
+                subtitle: hidden == 0
+                    ? context.tr('time_check_hidden_none')
+                    : context.tr('time_check_hidden_count', {
+                        'count': '$hidden',
+                      }),
+                control: hidden == 0
+                    ? null
+                    : TextButton(
+                        key: const Key('time_check_show_again'),
+                        onPressed: () => services.timeCheckDismissedPref.set(
+                          TimeCheckDismissals.decode(
+                            services.timeCheckDismissedPref.value,
+                          ).clear(companyId).encode(),
+                        ),
+                        child: Text(context.tr('show_again')),
+                      ),
+              ),
+          ]),
+        );
+      },
+    );
+  }
+}
+
+/// What settings search finds of the Time check card.
+const kTimeCheckSearchKeys = <String>[
+  'time_check',
+  'check_my_time',
+  'flag_entries_longer_than',
 ];
 
 /// Device Settings → Time Tracking → Reminders: "Start tracking?" during work

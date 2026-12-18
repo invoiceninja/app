@@ -14,6 +14,8 @@ import 'package:admin/ui/features/tasks/view_models/calendar_connection_view_mod
 import 'package:admin/ui/features/tasks/widgets/calendar/calendar_event_chip.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/convert_event_to_task_sheet.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/task_calendar_chip.dart';
+import 'package:admin/ui/features/tasks/time_check/time_check_views.dart'
+    show TimeCheckDayMark;
 import 'package:admin/utils/formatting.dart';
 
 /// Moves [task]'s entries that start on [from] to [to].
@@ -33,6 +35,7 @@ class TaskCalendarDayCell extends StatelessWidget {
     required this.tasks,
     required this.inMonth,
     required this.isToday,
+    this.checkCount = 0,
     this.events = const [],
     this.formatter,
     this.onMoveDay,
@@ -48,6 +51,9 @@ class TaskCalendarDayCell extends StatelessWidget {
   final List<CalendarEvent> events;
   final bool inMonth;
   final bool isToday;
+
+  /// What Time check flags on this day: an amber mark beside the number.
+  final int checkCount;
   final Formatter? formatter;
 
   static const _maxChips = 3;
@@ -175,7 +181,24 @@ class TaskCalendarDayCell extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: [
-                _dayNumber(context, tokens),
+                if (checkCount > 0)
+                  Row(
+                    children: [
+                      _dayNumber(context, tokens),
+                      const SizedBox(width: 4),
+                      // A narrow phone cell scales the mark down, never
+                      // overflows it.
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: AlignmentDirectional.centerStart,
+                          child: TimeCheckDayMark(count: checkCount),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  _dayNumber(context, tokens),
                 const SizedBox(height: 2),
                 for (final task in tasks.take(_maxChips))
                   Padding(

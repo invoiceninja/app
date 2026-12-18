@@ -28,7 +28,11 @@ import 'package:admin/ui/features/expenses/views/expense_detail_screen.dart';
 import 'package:admin/ui/features/expenses/views/expense_edit_screen.dart';
 import 'package:admin/ui/features/expenses/views/expense_list_screen.dart';
 import 'package:admin/ui/features/expenses/review/review_inbox_screen.dart';
-import 'package:admin/app/entity_links.dart' show kExpenseReviewRoute;
+import 'package:admin/app/entity_links.dart'
+    show kExpenseReviewRoute, kTimeCheckRoute;
+import 'package:admin/ui/features/tasks/time_check/time_check_screen.dart';
+import 'package:admin/domain/tasks/time_check_prefs.dart'
+    show kTimeCheckShipped;
 import 'package:admin/ui/features/gateways/views/company_gateway_detail_screen.dart';
 import 'package:admin/ui/features/gateways/views/company_gateway_edit_screen.dart';
 import 'package:admin/ui/features/gateways/views/company_gateway_list_screen.dart';
@@ -276,6 +280,14 @@ final kWiredEntityModules = <EntityModuleSpec>[
         TaskDetailScreen(id: state.pathParameters['id']!),
     editBuilder: (context, state) =>
         TaskEditScreen(existingId: state.pathParameters['id']),
+    // Time check on a phone (docs/time-audit.md), before `:id`.
+    listPageRoutes: [
+      if (kTimeCheckShipped)
+        GoRoute(
+          path: kTimeCheckRoute,
+          builder: (context, state) => const TimeCheckScreen(),
+        ),
+    ],
     badgeStream: (ctx, companyId, modeId) =>
         ctx.watchEntityCount(EntityType.task, companyId, modeId: modeId),
     badgeModes: kTaskBadgeModes,
