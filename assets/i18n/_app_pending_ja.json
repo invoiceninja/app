@@ -4444,5 +4444,17 @@
   "record_age_months_singular": ":count か月前",
   "record_age_months_plural": ":count か月前",
   "record_age_years_singular": ":count 年前",
-  "record_age_years_plural": ":count 年前"
+  "record_age_years_plural": ":count 年前",
+  "review_include_in_confirm": "「:count 件を確定」に含める",
+  "review_leave_out_of_confirm": "「:count 件を確定」から除外",
+  "review_confirm_keep_amount": "確定して :amount を維持",
+  "review_bulk_together": "まとめて確定します。",
+  "review_reason_same_day_unnamed": "金額と日付が同じです。",
+  "review_reason_one_later_unnamed": "金額が同じで、1 日後に請求されています。",
+  "review_reason_later_unnamed": "金額が同じで、:count 日後に請求されています。",
+  "review_reason_earlier_unnamed": "金額が同じで、1 日前に請求されています。",
+  "review_receipt_title_no_amount": "領収書 · :date",
+  "review_panel_needs_expense_label": "経費のない取引",
+  "review_panel_needs_receipt_label": "領収書が必要な取引",
+  "link_refused_named": ":name · :reason"
 }

@@ -4362,5 +4362,17 @@
   "record_age_months_singular": "For :count måned siden",
   "record_age_months_plural": "For :count måneder siden",
   "record_age_years_singular": "For :count år siden",
-  "record_age_years_plural": "For :count år siden"
+  "record_age_years_plural": "For :count år siden",
+  "review_include_in_confirm": "Medtag i »Bekræft :count«",
+  "review_leave_out_of_confirm": "Udelad fra »Bekræft :count«",
+  "review_confirm_keep_amount": "Bekræft, behold :amount",
+  "review_bulk_together": "Bekræft dem samlet.",
+  "review_reason_same_day_unnamed": "Samme beløb og dag.",
+  "review_reason_one_later_unnamed": "Samme beløb, trukket 1 dag senere.",
+  "review_reason_later_unnamed": "Samme beløb, trukket :count dage senere.",
+  "review_reason_earlier_unnamed": "Samme beløb, trukket 1 dag tidligere.",
+  "review_receipt_title_no_amount": "Kvittering · :date",
+  "review_panel_needs_expense_label": "Transaktioner uden udgift",
+  "review_panel_needs_receipt_label": "Transaktioner, der mangler en kvittering",
+  "link_refused_named": ":name · :reason"
 }

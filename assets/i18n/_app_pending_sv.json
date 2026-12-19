@@ -4428,5 +4428,17 @@
   "record_age_months_singular": "För :count månad sedan",
   "record_age_months_plural": "För :count månader sedan",
   "record_age_years_singular": "För :count år sedan",
-  "record_age_years_plural": "För :count år sedan"
+  "record_age_years_plural": "För :count år sedan",
+  "review_include_in_confirm": "Ta med i ”Bekräfta :count”",
+  "review_leave_out_of_confirm": "Utelämna från ”Bekräfta :count”",
+  "review_confirm_keep_amount": "Bekräfta, behåll :amount",
+  "review_bulk_together": "Bekräfta dem tillsammans.",
+  "review_reason_same_day_unnamed": "Samma belopp och dag.",
+  "review_reason_one_later_unnamed": "Samma belopp, debiterat 1 dag senare.",
+  "review_reason_later_unnamed": "Samma belopp, debiterat :count dagar senare.",
+  "review_reason_earlier_unnamed": "Samma belopp, debiterat 1 dag tidigare.",
+  "review_receipt_title_no_amount": "Kvitto · :date",
+  "review_panel_needs_expense_label": "Transaktioner utan utgift",
+  "review_panel_needs_receipt_label": "Transaktioner som behöver kvitto",
+  "link_refused_named": ":name · :reason"
 }

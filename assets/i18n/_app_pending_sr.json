@@ -4356,5 +4356,17 @@
   "record_age_months_singular": "Pre :count mesec",
   "record_age_months_plural": "Pre :count mes.",
   "record_age_years_singular": "Pre :count godinu",
-  "record_age_years_plural": "Pre :count god."
+  "record_age_years_plural": "Pre :count god.",
+  "review_include_in_confirm": "Uključi u Potvrdi :count",
+  "review_leave_out_of_confirm": "Izostavi iz Potvrdi :count",
+  "review_confirm_keep_amount": "Potvrdi, zadrži :amount",
+  "review_bulk_together": "Potvrdite ih zajedno.",
+  "review_reason_same_day_unnamed": "Isti iznos i dan.",
+  "review_reason_one_later_unnamed": "Isti iznos, zaduženo 1 dan kasnije.",
+  "review_reason_later_unnamed": "Isti iznos, zaduženo :count dana kasnije.",
+  "review_reason_earlier_unnamed": "Isti iznos, zaduženo 1 dan ranije.",
+  "review_receipt_title_no_amount": "Fiskalni račun · :date",
+  "review_panel_needs_expense_label": "Transakcije bez troška",
+  "review_panel_needs_receipt_label": "Transakcije kojima je potreban fiskalni račun",
+  "link_refused_named": ":name · :reason"
 }

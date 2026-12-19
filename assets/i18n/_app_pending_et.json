@@ -4357,5 +4357,17 @@
   "record_age_months_singular": ":count kuu tagasi",
   "record_age_months_plural": ":count kuud tagasi",
   "record_age_years_singular": ":count aasta tagasi",
-  "record_age_years_plural": ":count aastat tagasi"
+  "record_age_years_plural": ":count aastat tagasi",
+  "review_include_in_confirm": "Kaasa „Kinnita :count“ hulka",
+  "review_leave_out_of_confirm": "Jäta „Kinnita :count“ hulgast välja",
+  "review_confirm_keep_amount": "Kinnita, säilita :amount",
+  "review_bulk_together": "Kinnita need korraga.",
+  "review_reason_same_day_unnamed": "Sama summa ja päev.",
+  "review_reason_one_later_unnamed": "Sama summa, debiteeriti 1 päev hiljem.",
+  "review_reason_later_unnamed": "Sama summa, debiteeriti :count päeva hiljem.",
+  "review_reason_earlier_unnamed": "Sama summa, debiteeriti 1 päev varem.",
+  "review_receipt_title_no_amount": "Kviitung · :date",
+  "review_panel_needs_expense_label": "Tehingud ilma kuluta",
+  "review_panel_needs_receipt_label": "Kviitungit vajavad tehingud",
+  "link_refused_named": ":name · :reason"
 }

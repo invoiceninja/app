@@ -4453,5 +4453,17 @@
   "record_age_months_singular": ":count ay önce",
   "record_age_months_plural": ":count ay önce",
   "record_age_years_singular": ":count yıl önce",
-  "record_age_years_plural": ":count yıl önce"
+  "record_age_years_plural": ":count yıl önce",
+  "review_include_in_confirm": "':count onayla' işlemine dahil et",
+  "review_leave_out_of_confirm": "':count onayla' işleminin dışında bırak",
+  "review_confirm_keep_amount": "Onayla, :amount koru",
+  "review_bulk_together": "Hepsini birlikte onaylayın.",
+  "review_reason_same_day_unnamed": "Aynı tutar ve gün.",
+  "review_reason_one_later_unnamed": "Aynı tutar, 1 gün sonra tahsil edildi.",
+  "review_reason_later_unnamed": "Aynı tutar, :count gün sonra tahsil edildi.",
+  "review_reason_earlier_unnamed": "Aynı tutar, 1 gün önce tahsil edildi.",
+  "review_receipt_title_no_amount": "Fiş · :date",
+  "review_panel_needs_expense_label": "Gideri olmayan işlemler",
+  "review_panel_needs_receipt_label": "Fiş gereken işlemler",
+  "link_refused_named": ":name · :reason"
 }

@@ -4359,5 +4359,17 @@
   "record_age_months_singular": "לפני :count חודש",
   "record_age_months_plural": "לפני :count חודשים",
   "record_age_years_singular": "לפני :count שנה",
-  "record_age_years_plural": "לפני :count שנים"
+  "record_age_years_plural": "לפני :count שנים",
+  "review_include_in_confirm": "הכללה ב„אשר :count”",
+  "review_leave_out_of_confirm": "הוצאה מ„אשר :count”",
+  "review_confirm_keep_amount": "אשר, שמור על :amount",
+  "review_bulk_together": "אשר אותם יחד.",
+  "review_reason_same_day_unnamed": "אותו סכום ואותו יום.",
+  "review_reason_one_later_unnamed": "אותו סכום, חויב יום אחד מאוחר יותר.",
+  "review_reason_later_unnamed": "אותו סכום, חויב :count ימים מאוחר יותר.",
+  "review_reason_earlier_unnamed": "אותו סכום, חויב יום אחד מוקדם יותר.",
+  "review_receipt_title_no_amount": "קבלה · :date",
+  "review_panel_needs_expense_label": "עסקאות ללא הוצאה",
+  "review_panel_needs_receipt_label": "עסקאות שדרושה להן קבלה",
+  "link_refused_named": ":name · :reason"
 }

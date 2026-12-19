@@ -4444,5 +4444,17 @@
   "record_age_months_singular": ":count ເດືອນກ່ອນ",
   "record_age_months_plural": ":count ເດືອນກ່ອນ",
   "record_age_years_singular": ":count ປີກ່ອນ",
-  "record_age_years_plural": ":count ປີກ່ອນ"
+  "record_age_years_plural": ":count ປີກ່ອນ",
+  "review_include_in_confirm": "ລວມໃນ \"ຢືນຢັນ :count\"",
+  "review_leave_out_of_confirm": "ບໍ່ລວມໃນ \"ຢືນຢັນ :count\"",
+  "review_confirm_keep_amount": "ຢືນຢັນ, ຮັກສາ :amount",
+  "review_bulk_together": "ຢືນຢັນທັງໝົດພ້ອມກັນ.",
+  "review_reason_same_day_unnamed": "ຈຳນວນ ແລະ ມື້ດຽວກັນ.",
+  "review_reason_one_later_unnamed": "ຈຳນວນດຽວກັນ, ຕັດເງິນຊ້າກວ່າ 1 ມື້.",
+  "review_reason_later_unnamed": "ຈຳນວນດຽວກັນ, ຕັດເງິນຊ້າກວ່າ :count ມື້.",
+  "review_reason_earlier_unnamed": "ຈຳນວນດຽວກັນ, ຕັດເງິນໄວກວ່າ 1 ມື້.",
+  "review_receipt_title_no_amount": "ໃບຮັບເງິນ · :date",
+  "review_panel_needs_expense_label": "ທຸລະກຳທີ່ບໍ່ມີຄ່າໃຊ້ຈ່າຍ",
+  "review_panel_needs_receipt_label": "ທຸລະກຳທີ່ຕ້ອງການໃບຮັບເງິນ",
+  "link_refused_named": ":name · :reason"
 }

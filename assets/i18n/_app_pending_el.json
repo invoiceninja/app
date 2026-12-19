@@ -4357,5 +4357,17 @@
   "record_age_months_singular": "Πριν από :count μήνα",
   "record_age_months_plural": "Πριν από :count μήνες",
   "record_age_years_singular": "Πριν από :count χρόνο",
-  "record_age_years_plural": "Πριν από :count χρόνια"
+  "record_age_years_plural": "Πριν από :count χρόνια",
+  "review_include_in_confirm": "Συμπερίληψη στην «Επιβεβαίωση :count»",
+  "review_leave_out_of_confirm": "Εξαίρεση από την «Επιβεβαίωση :count»",
+  "review_confirm_keep_amount": "Επιβεβαίωση, διατήρηση :amount",
+  "review_bulk_together": "Επιβεβαιώστε τα μαζί.",
+  "review_reason_same_day_unnamed": "Ίδιο ποσό και ημέρα.",
+  "review_reason_one_later_unnamed": "Ίδιο ποσό, χρεώθηκε 1 ημέρα αργότερα.",
+  "review_reason_later_unnamed": "Ίδιο ποσό, χρεώθηκε :count ημέρες αργότερα.",
+  "review_reason_earlier_unnamed": "Ίδιο ποσό, χρεώθηκε 1 ημέρα νωρίτερα.",
+  "review_receipt_title_no_amount": "Απόδειξη · :date",
+  "review_panel_needs_expense_label": "Συναλλαγές χωρίς δαπάνη",
+  "review_panel_needs_receipt_label": "Συναλλαγές που χρειάζονται απόδειξη",
+  "link_refused_named": ":name · :reason"
 }

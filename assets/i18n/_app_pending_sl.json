@@ -4444,5 +4444,17 @@
   "record_age_months_singular": "Pred :count mesecem",
   "record_age_months_plural": "Pred :count meseci",
   "record_age_years_singular": "Pred :count letom",
-  "record_age_years_plural": "Pred :count leti"
+  "record_age_years_plural": "Pred :count leti",
+  "review_include_in_confirm": "Vključi v Potrdi :count",
+  "review_leave_out_of_confirm": "Izpusti iz Potrdi :count",
+  "review_confirm_keep_amount": "Potrdi, obdrži :amount",
+  "review_bulk_together": "Potrdite jih skupaj.",
+  "review_reason_same_day_unnamed": "Enak znesek in dan.",
+  "review_reason_one_later_unnamed": "Enak znesek, bremenjeno 1 dan pozneje.",
+  "review_reason_later_unnamed": "Enak znesek, bremenjeno pozneje (število dni: :count).",
+  "review_reason_earlier_unnamed": "Enak znesek, bremenjeno 1 dan prej.",
+  "review_receipt_title_no_amount": "Potrdilo · :date",
+  "review_panel_needs_expense_label": "Transakcije brez stroška",
+  "review_panel_needs_receipt_label": "Transakcije, ki potrebujejo potrdilo",
+  "link_refused_named": ":name · :reason"
 }

@@ -4357,5 +4357,17 @@
   "record_age_months_singular": ":count 個月前",
   "record_age_months_plural": ":count 個月前",
   "record_age_years_singular": ":count 年前",
-  "record_age_years_plural": ":count 年前"
+  "record_age_years_plural": ":count 年前",
+  "review_include_in_confirm": "納入「確認 :count」",
+  "review_leave_out_of_confirm": "不納入「確認 :count」",
+  "review_confirm_keep_amount": "確認，保留 :amount",
+  "review_bulk_together": "一併確認。",
+  "review_reason_same_day_unnamed": "金額和日期相同。",
+  "review_reason_one_later_unnamed": "金額相同，晚 1 天扣款。",
+  "review_reason_later_unnamed": "金額相同，晚 :count 天扣款。",
+  "review_reason_earlier_unnamed": "金額相同，早 1 天扣款。",
+  "review_receipt_title_no_amount": "收據 · :date",
+  "review_panel_needs_expense_label": "沒有支出的交易",
+  "review_panel_needs_receipt_label": "需要收據的交易",
+  "link_refused_named": ":name · :reason"
 }

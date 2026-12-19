@@ -4456,5 +4456,17 @@
   "record_age_months_singular": "Pirms :count mēneša",
   "record_age_months_plural": "Pirms :count mēnešiem",
   "record_age_years_singular": "Pirms :count gada",
-  "record_age_years_plural": "Pirms :count gadiem"
+  "record_age_years_plural": "Pirms :count gadiem",
+  "review_include_in_confirm": "Iekļaut darbībā “Apstiprināt :count”",
+  "review_leave_out_of_confirm": "Neiekļaut darbībā “Apstiprināt :count”",
+  "review_confirm_keep_amount": "Apstiprināt, paturēt :amount",
+  "review_bulk_together": "Apstipriniet tos kopā.",
+  "review_reason_same_day_unnamed": "Tā pati summa un diena.",
+  "review_reason_one_later_unnamed": "Tā pati summa, iekasēts 1 dienu vēlāk.",
+  "review_reason_later_unnamed": "Tā pati summa, iekasēts vēlāk (dienas: :count).",
+  "review_reason_earlier_unnamed": "Tā pati summa, iekasēts 1 dienu agrāk.",
+  "review_receipt_title_no_amount": "Čeks · :date",
+  "review_panel_needs_expense_label": "Darījumi bez izdevuma",
+  "review_panel_needs_receipt_label": "Darījumi, kam vajag čeku",
+  "link_refused_named": ":name · :reason"
 }

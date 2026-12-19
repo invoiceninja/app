@@ -4458,5 +4458,17 @@
   "record_age_months_singular": ":count ماه پیش",
   "record_age_months_plural": ":count ماه پیش",
   "record_age_years_singular": ":count سال پیش",
-  "record_age_years_plural": ":count سال پیش"
+  "record_age_years_plural": ":count سال پیش",
+  "review_include_in_confirm": "گنجاندن در «تأیید :count»",
+  "review_leave_out_of_confirm": "کنار گذاشتن از «تأیید :count»",
+  "review_confirm_keep_amount": "تأیید، حفظ :amount",
+  "review_bulk_together": "آن‌ها را با هم تأیید کنید.",
+  "review_reason_same_day_unnamed": "مبلغ و روز یکسان.",
+  "review_reason_one_later_unnamed": "مبلغ یکسان، ۱ روز بعد کسر شده.",
+  "review_reason_later_unnamed": "مبلغ یکسان، :count روز بعد کسر شده.",
+  "review_reason_earlier_unnamed": "مبلغ یکسان، ۱ روز زودتر کسر شده.",
+  "review_receipt_title_no_amount": "رسید · :date",
+  "review_panel_needs_expense_label": "تراکنش‌های بدون هزینه",
+  "review_panel_needs_receipt_label": "تراکنش‌هایی که به رسید نیاز دارند",
+  "link_refused_named": ":name · :reason"
 }

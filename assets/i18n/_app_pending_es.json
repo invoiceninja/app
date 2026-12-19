@@ -4446,5 +4446,17 @@
   "record_age_months_singular": "Hace :count mes",
   "record_age_months_plural": "Hace :count meses",
   "record_age_years_singular": "Hace :count año",
-  "record_age_years_plural": "Hace :count años"
+  "record_age_years_plural": "Hace :count años",
+  "review_include_in_confirm": "Incluir en «Confirmar :count»",
+  "review_leave_out_of_confirm": "Excluir de «Confirmar :count»",
+  "review_confirm_keep_amount": "Confirmar, mantener :amount",
+  "review_bulk_together": "Confirmarlos juntos.",
+  "review_reason_same_day_unnamed": "Misma cantidad y día.",
+  "review_reason_one_later_unnamed": "Misma cantidad, cobrado 1 día después.",
+  "review_reason_later_unnamed": "Misma cantidad, cobrado :count días después.",
+  "review_reason_earlier_unnamed": "Misma cantidad, cobrado 1 día antes.",
+  "review_receipt_title_no_amount": "Recibo · :date",
+  "review_panel_needs_expense_label": "Transacciones sin gasto",
+  "review_panel_needs_receipt_label": "Transacciones que necesitan un recibo",
+  "link_refused_named": ":name · :reason"
 }

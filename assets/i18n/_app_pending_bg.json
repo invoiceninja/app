@@ -4357,5 +4357,17 @@
   "record_age_months_singular": "Преди :count месец",
   "record_age_months_plural": "Преди :count месеца",
   "record_age_years_singular": "Преди :count година",
-  "record_age_years_plural": "Преди :count години"
+  "record_age_years_plural": "Преди :count години",
+  "review_include_in_confirm": "Включи в „Потвърди :count“",
+  "review_leave_out_of_confirm": "Изключи от „Потвърди :count“",
+  "review_confirm_keep_amount": "Потвърди, запази :amount",
+  "review_bulk_together": "Потвърдете ги заедно.",
+  "review_reason_same_day_unnamed": "Същата сума и ден.",
+  "review_reason_one_later_unnamed": "Същата сума, изтеглено 1 ден по-късно.",
+  "review_reason_later_unnamed": "Същата сума, изтеглено по-късно (дни: :count).",
+  "review_reason_earlier_unnamed": "Същата сума, изтеглено 1 ден по-рано.",
+  "review_receipt_title_no_amount": "Касова бележка · :date",
+  "review_panel_needs_expense_label": "Транзакции без разход",
+  "review_panel_needs_receipt_label": "Транзакции, които се нуждаят от касова бележка",
+  "link_refused_named": ":name · :reason"
 }

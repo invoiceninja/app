@@ -4446,5 +4446,17 @@
   "record_age_months_singular": "Vor :count Monat",
   "record_age_months_plural": "Vor :count Monaten",
   "record_age_years_singular": "Vor :count Jahr",
-  "record_age_years_plural": "Vor :count Jahren"
+  "record_age_years_plural": "Vor :count Jahren",
+  "review_include_in_confirm": "In „:count bestätigen“ aufnehmen",
+  "review_leave_out_of_confirm": "Aus „:count bestätigen“ herausnehmen",
+  "review_confirm_keep_amount": "Bestätigen, :amount behalten",
+  "review_bulk_together": "Bestätigen Sie sie gemeinsam.",
+  "review_reason_same_day_unnamed": "Gleicher Betrag und Tag.",
+  "review_reason_one_later_unnamed": "Gleicher Betrag, 1 Tag später belastet.",
+  "review_reason_later_unnamed": "Gleicher Betrag, :count Tage später belastet.",
+  "review_reason_earlier_unnamed": "Gleicher Betrag, 1 Tag früher belastet.",
+  "review_receipt_title_no_amount": "Beleg · :date",
+  "review_panel_needs_expense_label": "Transaktionen ohne Ausgabe",
+  "review_panel_needs_receipt_label": "Transaktionen, die einen Beleg brauchen",
+  "link_refused_named": ":name · :reason"
 }

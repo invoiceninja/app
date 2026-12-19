@@ -4369,5 +4369,17 @@
   "record_age_months_singular": ":count maand gelede",
   "record_age_months_plural": ":count maande gelede",
   "record_age_years_singular": ":count jaar gelede",
-  "record_age_years_plural": ":count jaar gelede"
+  "record_age_years_plural": ":count jaar gelede",
+  "review_include_in_confirm": "Sluit in by “Bevestig :count”",
+  "review_leave_out_of_confirm": "Laat uit by “Bevestig :count”",
+  "review_confirm_keep_amount": "Bevestig, behou :amount",
+  "review_bulk_together": "Bevestig hulle saam.",
+  "review_reason_same_day_unnamed": "Dieselfde bedrag en dag.",
+  "review_reason_one_later_unnamed": "Dieselfde bedrag, 1 dag later gehef.",
+  "review_reason_later_unnamed": "Dieselfde bedrag, :count dae later gehef.",
+  "review_reason_earlier_unnamed": "Dieselfde bedrag, 1 dag vroeër gehef.",
+  "review_receipt_title_no_amount": "Kwitansie · :date",
+  "review_panel_needs_expense_label": "Transaksies sonder uitgawe",
+  "review_panel_needs_receipt_label": "Transaksies wat ’n kwitansie benodig",
+  "link_refused_named": ":name · :reason"
 }

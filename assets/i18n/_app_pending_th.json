@@ -4452,5 +4452,17 @@
   "record_age_months_singular": ":count เดือนที่แล้ว",
   "record_age_months_plural": ":count เดือนที่แล้ว",
   "record_age_years_singular": ":count ปีที่แล้ว",
-  "record_age_years_plural": ":count ปีที่แล้ว"
+  "record_age_years_plural": ":count ปีที่แล้ว",
+  "review_include_in_confirm": "รวมใน \"ยืนยัน :count\"",
+  "review_leave_out_of_confirm": "ไม่รวมใน \"ยืนยัน :count\"",
+  "review_confirm_keep_amount": "ยืนยัน คงไว้ :amount",
+  "review_bulk_together": "ยืนยันทั้งหมดพร้อมกัน",
+  "review_reason_same_day_unnamed": "ยอดเงินและวันเดียวกัน",
+  "review_reason_one_later_unnamed": "ยอดเงินเท่ากัน ตัดเงินช้ากว่า 1 วัน",
+  "review_reason_later_unnamed": "ยอดเงินเท่ากัน ตัดเงินช้ากว่า :count วัน",
+  "review_reason_earlier_unnamed": "ยอดเงินเท่ากัน ตัดเงินเร็วกว่า 1 วัน",
+  "review_receipt_title_no_amount": "ใบเสร็จ · :date",
+  "review_panel_needs_expense_label": "ธุรกรรมที่ไม่มีค่าใช้จ่าย",
+  "review_panel_needs_receipt_label": "ธุรกรรมที่ต้องมีใบเสร็จ",
+  "link_refused_named": ":name · :reason"
 }

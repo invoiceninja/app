@@ -4319,5 +4319,17 @@
   "record_age_months_singular": ":count tháng trước",
   "record_age_months_plural": ":count tháng trước",
   "record_age_years_singular": ":count năm trước",
-  "record_age_years_plural": ":count năm trước"
+  "record_age_years_plural": ":count năm trước",
+  "review_include_in_confirm": "Đưa vào Xác nhận :count",
+  "review_leave_out_of_confirm": "Bỏ khỏi Xác nhận :count",
+  "review_confirm_keep_amount": "Xác nhận, giữ :amount",
+  "review_bulk_together": "Xác nhận tất cả cùng lúc.",
+  "review_reason_same_day_unnamed": "Cùng số tiền và ngày.",
+  "review_reason_one_later_unnamed": "Cùng số tiền, bị trừ tiền muộn hơn 1 ngày.",
+  "review_reason_later_unnamed": "Cùng số tiền, bị trừ tiền muộn hơn :count ngày.",
+  "review_reason_earlier_unnamed": "Cùng số tiền, bị trừ tiền sớm hơn 1 ngày.",
+  "review_receipt_title_no_amount": "Biên lai · :date",
+  "review_panel_needs_expense_label": "Giao dịch chưa có chi phí",
+  "review_panel_needs_receipt_label": "Giao dịch cần biên lai",
+  "link_refused_named": ":name · :reason"
 }

@@ -4366,5 +4366,17 @@
   "record_age_months_singular": "Fa :count mes",
   "record_age_months_plural": "Fa :count mesos",
   "record_age_years_singular": "Fa :count any",
-  "record_age_years_plural": "Fa :count anys"
+  "record_age_years_plural": "Fa :count anys",
+  "review_include_in_confirm": "Inclou a «Confirma :count»",
+  "review_leave_out_of_confirm": "Deixa fora de «Confirma :count»",
+  "review_confirm_keep_amount": "Confirma, conserva :amount",
+  "review_bulk_together": "Confirma-les juntes.",
+  "review_reason_same_day_unnamed": "Mateixa quantitat i dia.",
+  "review_reason_one_later_unnamed": "Mateixa quantitat, cobrat 1 dia més tard.",
+  "review_reason_later_unnamed": "Mateixa quantitat, cobrat :count dies més tard.",
+  "review_reason_earlier_unnamed": "Mateixa quantitat, cobrat 1 dia abans.",
+  "review_receipt_title_no_amount": "Rebut · :date",
+  "review_panel_needs_expense_label": "Transaccions sense despesa",
+  "review_panel_needs_receipt_label": "Transaccions que necessiten un rebut",
+  "link_refused_named": ":name · :reason"
 }

@@ -4356,5 +4356,17 @@
   "record_age_months_singular": ":count ខែមុន",
   "record_age_months_plural": ":count ខែមុន",
   "record_age_years_singular": ":count ឆ្នាំមុន",
-  "record_age_years_plural": ":count ឆ្នាំមុន"
+  "record_age_years_plural": ":count ឆ្នាំមុន",
+  "review_include_in_confirm": "បញ្ចូលក្នុង \"បញ្ជាក់ :count\"",
+  "review_leave_out_of_confirm": "ដកចេញពី \"បញ្ជាក់ :count\"",
+  "review_confirm_keep_amount": "បញ្ជាក់ រក្សា :amount",
+  "review_bulk_together": "បញ្ជាក់ពួកវាទាំងអស់ក្នុងពេលតែមួយ។",
+  "review_reason_same_day_unnamed": "ចំនួនទឹកប្រាក់ និងថ្ងៃដូចគ្នា។",
+  "review_reason_one_later_unnamed": "ចំនួនទឹកប្រាក់ដូចគ្នា កាត់ប្រាក់យឺត 1 ថ្ងៃ។",
+  "review_reason_later_unnamed": "ចំនួនទឹកប្រាក់ដូចគ្នា កាត់ប្រាក់យឺត :count ថ្ងៃ។",
+  "review_reason_earlier_unnamed": "ចំនួនទឹកប្រាក់ដូចគ្នា កាត់ប្រាក់មុន 1 ថ្ងៃ។",
+  "review_receipt_title_no_amount": "បង្កាន់ដៃ · :date",
+  "review_panel_needs_expense_label": "ប្រតិបត្តិការដែលគ្មានការចំណាយ",
+  "review_panel_needs_receipt_label": "ប្រតិបត្តិការដែលត្រូវការបង្កាន់ដៃ",
+  "link_refused_named": ":name · :reason"
 }

@@ -4452,5 +4452,17 @@
   "record_age_months_singular": "Para :count muaji",
   "record_age_months_plural": "Para :count muajsh",
   "record_age_years_singular": "Para :count viti",
-  "record_age_years_plural": "Para :count vitesh"
+  "record_age_years_plural": "Para :count vitesh",
+  "review_include_in_confirm": "Përfshi te Konfirmo :count",
+  "review_leave_out_of_confirm": "Përjashto nga Konfirmo :count",
+  "review_confirm_keep_amount": "Konfirmo, mbaj :amount",
+  "review_bulk_together": "Konfirmoji së bashku.",
+  "review_reason_same_day_unnamed": "E njëjta shumë dhe ditë.",
+  "review_reason_one_later_unnamed": "E njëjta shumë, e tarifuar 1 ditë më vonë.",
+  "review_reason_later_unnamed": "E njëjta shumë, e tarifuar :count ditë më vonë.",
+  "review_reason_earlier_unnamed": "E njëjta shumë, e tarifuar 1 ditë më herët.",
+  "review_receipt_title_no_amount": "Kupon · :date",
+  "review_panel_needs_expense_label": "Transaksione pa shpenzim",
+  "review_panel_needs_receipt_label": "Transaksione që kërkojnë kupon",
+  "link_refused_named": ":name · :reason"
 }

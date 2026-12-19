@@ -4451,5 +4451,17 @@
   "record_age_months_singular": "Пред :count месец",
   "record_age_months_plural": "Пред :count месеци",
   "record_age_years_singular": "Пред :count година",
-  "record_age_years_plural": "Пред :count години"
+  "record_age_years_plural": "Пред :count години",
+  "review_include_in_confirm": "Вклучи во „Потврди :count“",
+  "review_leave_out_of_confirm": "Исклучи од „Потврди :count“",
+  "review_confirm_keep_amount": "Потврди, задржи :amount",
+  "review_bulk_together": "Потврдете ги заедно.",
+  "review_reason_same_day_unnamed": "Ист износ и ден.",
+  "review_reason_one_later_unnamed": "Ист износ, наплатено 1 ден подоцна.",
+  "review_reason_later_unnamed": "Ист износ, наплатено подоцна (денови: :count).",
+  "review_reason_earlier_unnamed": "Ист износ, наплатено 1 ден порано.",
+  "review_receipt_title_no_amount": "Сметка · :date",
+  "review_panel_needs_expense_label": "Трансакции без трошок",
+  "review_panel_needs_receipt_label": "Трансакции на кои им треба сметка",
+  "link_refused_named": ":name · :reason"
 }

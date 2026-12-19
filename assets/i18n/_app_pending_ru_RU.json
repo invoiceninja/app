@@ -4444,5 +4444,17 @@
   "record_age_months_singular": ":count месяц назад",
   "record_age_months_plural": ":count мес. назад",
   "record_age_years_singular": ":count год назад",
-  "record_age_years_plural": ":count г. назад"
+  "record_age_years_plural": ":count г. назад",
+  "review_include_in_confirm": "Включить в «Подтвердить :count»",
+  "review_leave_out_of_confirm": "Исключить из «Подтвердить :count»",
+  "review_confirm_keep_amount": "Подтвердить, оставить :amount",
+  "review_bulk_together": "Подтвердите их вместе.",
+  "review_reason_same_day_unnamed": "Та же сумма и день.",
+  "review_reason_one_later_unnamed": "Та же сумма, списано на 1 день позже.",
+  "review_reason_later_unnamed": "Та же сумма, списано позже (дней: :count).",
+  "review_reason_earlier_unnamed": "Та же сумма, списано на 1 день раньше.",
+  "review_receipt_title_no_amount": "Чек · :date",
+  "review_panel_needs_expense_label": "Транзакции без расхода",
+  "review_panel_needs_receipt_label": "Транзакции, которым нужен чек",
+  "link_refused_named": ":name · :reason"
 }

@@ -4445,5 +4445,17 @@
   "record_age_months_singular": ":count maand geleden",
   "record_age_months_plural": ":count maanden geleden",
   "record_age_years_singular": ":count jaar geleden",
-  "record_age_years_plural": ":count jaar geleden"
+  "record_age_years_plural": ":count jaar geleden",
+  "review_include_in_confirm": "Opnemen in ':count bevestigen'",
+  "review_leave_out_of_confirm": "Weglaten uit ':count bevestigen'",
+  "review_confirm_keep_amount": "Bevestigen, :amount behouden",
+  "review_bulk_together": "Bevestig ze in één keer.",
+  "review_reason_same_day_unnamed": "Zelfde bedrag en dag.",
+  "review_reason_one_later_unnamed": "Zelfde bedrag, 1 dag later afgeschreven.",
+  "review_reason_later_unnamed": "Zelfde bedrag, :count dagen later afgeschreven.",
+  "review_reason_earlier_unnamed": "Zelfde bedrag, 1 dag eerder afgeschreven.",
+  "review_receipt_title_no_amount": "Bon · :date",
+  "review_panel_needs_expense_label": "Transacties zonder uitgave",
+  "review_panel_needs_receipt_label": "Transacties die een bon nodig hebben",
+  "link_refused_named": ":name · :reason"
 }

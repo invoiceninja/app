@@ -4445,5 +4445,17 @@
   "record_age_months_singular": ":count mese fa",
   "record_age_months_plural": ":count mesi fa",
   "record_age_years_singular": ":count anno fa",
-  "record_age_years_plural": ":count anni fa"
+  "record_age_years_plural": ":count anni fa",
+  "review_include_in_confirm": "Includi in «Conferma :count»",
+  "review_leave_out_of_confirm": "Escludi da «Conferma :count»",
+  "review_confirm_keep_amount": "Conferma, mantieni :amount",
+  "review_bulk_together": "Confermale insieme.",
+  "review_reason_same_day_unnamed": "Stesso importo e giorno.",
+  "review_reason_one_later_unnamed": "Stesso importo, addebitato 1 giorno dopo.",
+  "review_reason_later_unnamed": "Stesso importo, addebitato :count giorni dopo.",
+  "review_reason_earlier_unnamed": "Stesso importo, addebitato 1 giorno prima.",
+  "review_receipt_title_no_amount": "Ricevuta · :date",
+  "review_panel_needs_expense_label": "Transazioni senza spesa",
+  "review_panel_needs_receipt_label": "Transazioni che richiedono una ricevuta",
+  "link_refused_named": ":name · :reason"
 }

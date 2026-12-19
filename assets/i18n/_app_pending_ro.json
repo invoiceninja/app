@@ -4430,5 +4430,17 @@
   "record_age_months_singular": "Acum :count lună",
   "record_age_months_plural": "Acum :count luni",
   "record_age_years_singular": "Acum :count an",
-  "record_age_years_plural": "Acum :count ani"
+  "record_age_years_plural": "Acum :count ani",
+  "review_include_in_confirm": "Includeți în Confirmă :count",
+  "review_leave_out_of_confirm": "Excludeți din Confirmă :count",
+  "review_confirm_keep_amount": "Confirmă, păstrează :amount",
+  "review_bulk_together": "Confirmați-le împreună.",
+  "review_reason_same_day_unnamed": "Aceeași sumă și zi.",
+  "review_reason_one_later_unnamed": "Aceeași sumă, debitat cu 1 zi mai târziu.",
+  "review_reason_later_unnamed": "Aceeași sumă, debitat cu :count zile mai târziu.",
+  "review_reason_earlier_unnamed": "Aceeași sumă, debitat cu 1 zi mai devreme.",
+  "review_receipt_title_no_amount": "Bon · :date",
+  "review_panel_needs_expense_label": "Tranzacții fără cheltuială",
+  "review_panel_needs_receipt_label": "Tranzacții care necesită un bon",
+  "link_refused_named": ":name · :reason"
 }

@@ -4360,5 +4360,17 @@
   "record_age_months_singular": ":count kuukausi sitten",
   "record_age_months_plural": ":count kuukautta sitten",
   "record_age_years_singular": ":count vuosi sitten",
-  "record_age_years_plural": ":count vuotta sitten"
+  "record_age_years_plural": ":count vuotta sitten",
+  "review_include_in_confirm": "Sisällytä kohtaan ”Vahvista :count”",
+  "review_leave_out_of_confirm": "Jätä pois kohdasta ”Vahvista :count”",
+  "review_confirm_keep_amount": "Vahvista, säilytä :amount",
+  "review_bulk_together": "Vahvista ne yhdessä.",
+  "review_reason_same_day_unnamed": "Sama summa ja päivä.",
+  "review_reason_one_later_unnamed": "Sama summa, veloitettu 1 päivää myöhemmin.",
+  "review_reason_later_unnamed": "Sama summa, veloitettu :count päivää myöhemmin.",
+  "review_reason_earlier_unnamed": "Sama summa, veloitettu 1 päivää aiemmin.",
+  "review_receipt_title_no_amount": "Kuitti · :date",
+  "review_panel_needs_expense_label": "Tapahtumat ilman kulua",
+  "review_panel_needs_receipt_label": "Kuittia tarvitsevat tapahtumat",
+  "link_refused_named": ":name · :reason"
 }

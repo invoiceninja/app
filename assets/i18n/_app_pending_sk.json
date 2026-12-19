@@ -4357,5 +4357,17 @@
   "record_age_months_singular": "Pred :count mesiacom",
   "record_age_months_plural": "Pred :count mesiacmi",
   "record_age_years_singular": "Pred :count rokom",
-  "record_age_years_plural": "Pred :count rokmi"
+  "record_age_years_plural": "Pred :count rokmi",
+  "review_include_in_confirm": "Zahrnúť do Potvrdiť :count",
+  "review_leave_out_of_confirm": "Vynechať z Potvrdiť :count",
+  "review_confirm_keep_amount": "Potvrdiť, ponechať :amount",
+  "review_bulk_together": "Potvrďte ich spolu.",
+  "review_reason_same_day_unnamed": "Rovnaká suma aj deň.",
+  "review_reason_one_later_unnamed": "Rovnaká suma, zaúčtované o 1 deň neskôr.",
+  "review_reason_later_unnamed": "Rovnaká suma, zaúčtované neskôr (počet dní: :count).",
+  "review_reason_earlier_unnamed": "Rovnaká suma, zaúčtované o 1 deň skôr.",
+  "review_receipt_title_no_amount": "Bloček · :date",
+  "review_panel_needs_expense_label": "Transakcie bez výdavku",
+  "review_panel_needs_receipt_label": "Transakcie, ktoré potrebujú bloček",
+  "link_refused_named": ":name · :reason"
 }

@@ -4369,5 +4369,17 @@
   "record_age_months_singular": ":count bulan yang lalu",
   "record_age_months_plural": ":count bulan yang lalu",
   "record_age_years_singular": ":count tahun yang lalu",
-  "record_age_years_plural": ":count tahun yang lalu"
+  "record_age_years_plural": ":count tahun yang lalu",
+  "review_include_in_confirm": "Sertakan dalam “Konfirmasi :count”",
+  "review_leave_out_of_confirm": "Keluarkan dari “Konfirmasi :count”",
+  "review_confirm_keep_amount": "Konfirmasi, pertahankan :amount",
+  "review_bulk_together": "Konfirmasikan bersama-sama.",
+  "review_reason_same_day_unnamed": "Jumlah dan hari sama.",
+  "review_reason_one_later_unnamed": "Jumlah sama, ditagih 1 hari kemudian.",
+  "review_reason_later_unnamed": "Jumlah sama, ditagih :count hari kemudian.",
+  "review_reason_earlier_unnamed": "Jumlah sama, ditagih 1 hari lebih awal.",
+  "review_receipt_title_no_amount": "Struk · :date",
+  "review_panel_needs_expense_label": "Transaksi tanpa pengeluaran",
+  "review_panel_needs_receipt_label": "Transaksi yang perlu struk",
+  "link_refused_named": ":name · :reason"
 }

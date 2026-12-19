@@ -4395,5 +4395,17 @@
   "record_age_months_singular": ":count hónapja",
   "record_age_months_plural": ":count hónapja",
   "record_age_years_singular": ":count éve",
-  "record_age_years_plural": ":count éve"
+  "record_age_years_plural": ":count éve",
+  "review_include_in_confirm": "Hozzáadás ehhez: „:count megerősítése”",
+  "review_leave_out_of_confirm": "Kihagyás ebből: „:count megerősítése”",
+  "review_confirm_keep_amount": "Megerősítés, :amount megtartása",
+  "review_bulk_together": "Erősítse meg őket együtt.",
+  "review_reason_same_day_unnamed": "Azonos összeg és nap.",
+  "review_reason_one_later_unnamed": "Azonos összeg, 1 nappal később terhelve.",
+  "review_reason_later_unnamed": "Azonos összeg, :count nappal később terhelve.",
+  "review_reason_earlier_unnamed": "Azonos összeg, 1 nappal korábban terhelve.",
+  "review_receipt_title_no_amount": "Nyugta · :date",
+  "review_panel_needs_expense_label": "Kiadás nélküli tranzakciók",
+  "review_panel_needs_receipt_label": "Nyugtát igénylő tranzakciók",
+  "link_refused_named": ":name · :reason"
 }

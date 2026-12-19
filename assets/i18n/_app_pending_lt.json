@@ -4398,5 +4398,17 @@
   "record_age_months_singular": "Prieš :count mėn.",
   "record_age_months_plural": "Prieš :count mėn.",
   "record_age_years_singular": "Prieš :count m.",
-  "record_age_years_plural": "Prieš :count m."
+  "record_age_years_plural": "Prieš :count m.",
+  "review_include_in_confirm": "Įtraukti į „Patvirtinti :count“",
+  "review_leave_out_of_confirm": "Neįtraukti į „Patvirtinti :count“",
+  "review_confirm_keep_amount": "Patvirtinti, palikti :amount",
+  "review_bulk_together": "Patvirtinkite jas kartu.",
+  "review_reason_same_day_unnamed": "Ta pati suma ir diena.",
+  "review_reason_one_later_unnamed": "Ta pati suma, nurašyta 1 diena vėliau.",
+  "review_reason_later_unnamed": "Ta pati suma, nurašyta vėliau (dienų: :count).",
+  "review_reason_earlier_unnamed": "Ta pati suma, nurašyta 1 diena anksčiau.",
+  "review_receipt_title_no_amount": "Kvitas · :date",
+  "review_panel_needs_expense_label": "Operacijos be išlaidų",
+  "review_panel_needs_receipt_label": "Operacijos, kurioms reikia kvito",
+  "link_refused_named": ":name · :reason"
 }

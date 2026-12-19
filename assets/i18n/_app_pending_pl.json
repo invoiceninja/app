@@ -4359,5 +4359,17 @@
   "record_age_months_singular": ":count miesiąc temu",
   "record_age_months_plural": "Przed :count miesiącami",
   "record_age_years_singular": ":count rok temu",
-  "record_age_years_plural": "Przed :count laty"
+  "record_age_years_plural": "Przed :count laty",
+  "review_include_in_confirm": "Uwzględnij w „Potwierdź :count”",
+  "review_leave_out_of_confirm": "Pomiń w „Potwierdź :count”",
+  "review_confirm_keep_amount": "Potwierdź, zachowaj :amount",
+  "review_bulk_together": "Potwierdź je razem.",
+  "review_reason_same_day_unnamed": "Ta sama kwota i dzień.",
+  "review_reason_one_later_unnamed": "Ta sama kwota, obciążono 1 dzień później.",
+  "review_reason_later_unnamed": "Ta sama kwota, obciążono :count dni później.",
+  "review_reason_earlier_unnamed": "Ta sama kwota, obciążono 1 dzień wcześniej.",
+  "review_receipt_title_no_amount": "Paragon · :date",
+  "review_panel_needs_expense_label": "Transakcje bez wydatku",
+  "review_panel_needs_receipt_label": "Transakcje wymagające paragonu",
+  "link_refused_named": ":name · :reason"
 }

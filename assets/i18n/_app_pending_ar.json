@@ -4356,5 +4356,17 @@
   "record_age_months_singular": "منذ :count شهر",
   "record_age_months_plural": "منذ :count أشهر",
   "record_age_years_singular": "منذ :count سنة",
-  "record_age_years_plural": "منذ :count سنوات"
+  "record_age_years_plural": "منذ :count سنوات",
+  "review_include_in_confirm": "تضمين في «تأكيد :count»",
+  "review_leave_out_of_confirm": "استبعاد من «تأكيد :count»",
+  "review_confirm_keep_amount": "تأكيد، الإبقاء على :amount",
+  "review_bulk_together": "أكّدها معًا.",
+  "review_reason_same_day_unnamed": "المبلغ واليوم نفسهما.",
+  "review_reason_one_later_unnamed": "المبلغ نفسه، وتم الخصم بعد يوم واحد.",
+  "review_reason_later_unnamed": "المبلغ نفسه، وتم الخصم بعد :count أيام.",
+  "review_reason_earlier_unnamed": "المبلغ نفسه، وتم الخصم قبل يوم واحد.",
+  "review_receipt_title_no_amount": "إيصال · :date",
+  "review_panel_needs_expense_label": "معاملات بلا مصروف",
+  "review_panel_needs_receipt_label": "معاملات تحتاج إلى إيصال",
+  "link_refused_named": ":name · :reason"
 }

@@ -4455,5 +4455,17 @@
   "record_age_months_singular": ":count 个月前",
   "record_age_months_plural": ":count 个月前",
   "record_age_years_singular": ":count 年前",
-  "record_age_years_plural": ":count 年前"
+  "record_age_years_plural": ":count 年前",
+  "review_include_in_confirm": "包含在“确认 :count”中",
+  "review_leave_out_of_confirm": "不包含在“确认 :count”中",
+  "review_confirm_keep_amount": "确认，保留 :amount",
+  "review_bulk_together": "一并确认。",
+  "review_reason_same_day_unnamed": "金额和日期相同。",
+  "review_reason_one_later_unnamed": "金额相同，晚 1 天扣款。",
+  "review_reason_later_unnamed": "金额相同，晚 :count 天扣款。",
+  "review_reason_earlier_unnamed": "金额相同，早 1 天扣款。",
+  "review_receipt_title_no_amount": "收据 · :date",
+  "review_panel_needs_expense_label": "没有费用的交易",
+  "review_panel_needs_receipt_label": "需要收据的交易",
+  "link_refused_named": ":name · :reason"
 }

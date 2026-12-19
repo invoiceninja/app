@@ -4453,5 +4453,17 @@
   "record_age_months_singular": "Před :count měsícem",
   "record_age_months_plural": "Před :count měsíci",
   "record_age_years_singular": "Před :count rokem",
-  "record_age_years_plural": "Před :count lety"
+  "record_age_years_plural": "Před :count lety",
+  "review_include_in_confirm": "Zahrnout do „Potvrdit :count“",
+  "review_leave_out_of_confirm": "Vynechat z „Potvrdit :count“",
+  "review_confirm_keep_amount": "Potvrdit, ponechat :amount",
+  "review_bulk_together": "Potvrďte je společně.",
+  "review_reason_same_day_unnamed": "Stejná částka i den.",
+  "review_reason_one_later_unnamed": "Stejná částka, strženo o 1 den později.",
+  "review_reason_later_unnamed": "Stejná částka, strženo později (počet dní: :count).",
+  "review_reason_earlier_unnamed": "Stejná částka, strženo o 1 den dříve.",
+  "review_receipt_title_no_amount": "Účtenka · :date",
+  "review_panel_needs_expense_label": "Transakce bez nákladu",
+  "review_panel_needs_receipt_label": "Transakce, které potřebují účtenku",
+  "link_refused_named": ":name · :reason"
 }
