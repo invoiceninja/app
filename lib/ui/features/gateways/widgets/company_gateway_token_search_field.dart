@@ -21,7 +21,7 @@ class CompanyGatewayTokenSearchField extends StatelessWidget {
       vm: vm,
       filterKeys: buildCompanyGatewayFilterKeys(),
       wide: wide,
-      hintKey: 'search_company_gateways_or_filter_hint',
+      hintKey: 'search_company_gateways_list_hint',
     );
   }
 }

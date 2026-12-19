@@ -23,7 +23,7 @@ class ExpenseCategoryTokenSearchField extends StatelessWidget {
       vm: vm,
       filterKeys: buildExpenseCategoryFilterKeys(),
       wide: wide,
-      hintKey: 'search_expense_categories_or_filter_hint',
+      hintKey: 'search_expense_categories_list_hint',
     );
   }
 }

@@ -19,7 +19,7 @@ class RecurringExpenseTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_recurring_expenses_or_filter_hint',
+    hintKey: 'search_recurring_expenses_list_hint',
     // Recurring expenses read the `expense1..4` slots.
     customFieldPrefix: 'expense',
     keysBuilder: (services, companyId, company, names) =>

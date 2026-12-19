@@ -23,7 +23,7 @@ class PaymentTokenSearchField extends StatelessWidget {
     // Matches the other entity search fields. The Transifex `search_payments`
     // is a bare "Search Payments" label and never mentions the filter tokens
     // this field accepts.
-    hintKey: 'search_payments_or_filter_hint',
+    hintKey: 'search_payments_list_hint',
     customFieldPrefix: 'payment',
     nameSources: [ClientFilterKey.chipNames],
     keysBuilder: (services, companyId, company, names) =>

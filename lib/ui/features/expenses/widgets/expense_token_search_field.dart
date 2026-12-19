@@ -21,7 +21,7 @@ class ExpenseTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_expenses_or_filter_hint',
+    hintKey: 'search_expenses_list_hint',
     // The custom-field filters read the company's `expense1..4` labels.
     customFieldPrefix: 'expense',
     nameSources: [ClientFilterKey.chipNames, projectChipNames, vendorChipNames],

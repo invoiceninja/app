@@ -19,7 +19,7 @@ class ProductTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_products_or_filter_hint',
+    hintKey: 'search_products_list_hint',
     customFieldPrefix: 'product',
     // `track_inventory` gates the stock filter, so it shapes the keys too.
     extraSignature: (c) => c?.trackInventory.toString() ?? '',

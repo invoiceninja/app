@@ -6,10 +6,11 @@ import 'package:admin/ui/features/documents/widgets/document_filter_keys.dart';
 
 /// Thin wrapper wiring [TokenSearchField] for the Documents list.
 ///
-/// The one list whose hint is a plain "Search Documents" rather than the
-/// shared "Search or try is:archived": it has no `is:` key to advertise
-/// (see [buildDocumentFilterKeys]), so that hint would be a lie —
-/// `search_hint_key_convention_test` exempts it by name.
+/// The one list whose hint is Transifex's "Search Documents" rather than an
+/// app-local `search_<entity>_list_hint`, and whose filter button has no
+/// `is:archived` tip: it has no `is:` key to advertise (see
+/// [buildDocumentFilterKeys]) — `search_hint_key_convention_test` exempts it
+/// by name.
 class DocumentTokenSearchField extends StatelessWidget {
   const DocumentTokenSearchField({
     required this.vm,

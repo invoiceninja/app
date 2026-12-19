@@ -20,7 +20,7 @@ class QuoteTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_quotes_or_filter_hint',
+    hintKey: 'search_quotes_list_hint',
     // Quotes share Invoice Ninja's `invoice1..4` custom-field slots.
     customFieldPrefix: 'invoice',
     nameSources: [ClientFilterKey.chipNames],

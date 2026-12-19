@@ -20,7 +20,7 @@ class InvoiceTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_invoices_or_filter_hint',
+    hintKey: 'search_invoices_list_hint',
     customFieldPrefix: 'invoice',
     nameSources: [ClientFilterKey.chipNames],
     keysBuilder: (services, companyId, company, names) =>

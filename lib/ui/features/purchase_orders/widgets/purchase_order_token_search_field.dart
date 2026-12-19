@@ -21,7 +21,7 @@ class PurchaseOrderTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_purchase_orders_or_filter_hint',
+    hintKey: 'search_purchase_orders_list_hint',
     // Purchase orders share Invoice Ninja's `invoice1..4` slots.
     customFieldPrefix: 'invoice',
     nameSources: [ClientFilterKey.chipNames, vendorChipNames],

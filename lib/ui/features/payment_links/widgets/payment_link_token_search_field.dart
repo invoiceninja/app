@@ -24,7 +24,7 @@ class PaymentLinkTokenSearchField extends StatelessWidget {
       // Matches the other entity search fields. The Transifex
       // `search_payment_links` is "Search :count Payment Links" and this hint
       // substitutes nothing.
-      hintKey: 'search_payment_links_or_filter_hint',
+      hintKey: 'search_payment_links_list_hint',
     );
   }
 }

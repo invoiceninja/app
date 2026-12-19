@@ -17,7 +17,7 @@ class TaskTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_tasks_or_filter_hint',
+    hintKey: 'search_tasks_list_hint',
     customFieldPrefix: 'task',
     nameSources: [ClientFilterKey.chipNames, projectChipNames],
     keysBuilder: (services, companyId, company, names) => buildTaskFilterKeys(

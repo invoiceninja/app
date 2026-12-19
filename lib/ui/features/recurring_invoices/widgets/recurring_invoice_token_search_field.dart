@@ -20,7 +20,7 @@ class RecurringInvoiceTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_recurring_invoices_or_filter_hint',
+    hintKey: 'search_recurring_invoices_list_hint',
     // Recurring invoices share Invoice Ninja's `invoice1..4` slots.
     customFieldPrefix: 'invoice',
     nameSources: [ClientFilterKey.chipNames],

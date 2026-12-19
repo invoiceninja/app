@@ -21,7 +21,7 @@ class ClientTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_clients_or_filter_hint',
+    hintKey: 'search_clients_list_hint',
     customFieldPrefix: 'client',
     nameSources: [
       (services, companyId) => services.groupSettings

@@ -21,7 +21,7 @@ class TransactionTokenSearchField extends StatelessWidget {
     wide: wide,
     // Its keys ignore the company, so don't open a watch for it.
     watchesCompany: false,
-    hintKey: 'search_transactions_or_filter_hint',
+    hintKey: 'search_transactions_list_hint',
     keysBuilder: (services, companyId, company, names) =>
         buildTransactionFilterKeys(tags: services.tags, companyId: companyId),
   );

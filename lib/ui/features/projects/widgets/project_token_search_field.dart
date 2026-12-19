@@ -20,7 +20,7 @@ class ProjectTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_projects_or_filter_hint',
+    hintKey: 'search_projects_list_hint',
     customFieldPrefix: 'project',
     nameSources: [ClientFilterKey.chipNames],
     keysBuilder: (services, companyId, company, names) =>

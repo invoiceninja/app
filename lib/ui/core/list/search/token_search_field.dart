@@ -1071,7 +1071,14 @@ class _TokenSearchFieldState extends State<TokenSearchField> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   _boxButton(
-                    tooltip: context.tr('add_filter'),
+                    // The `is:` tip lives here since the placeholder became
+                    // "Search invoices" (docs/list-search-field.md); only on a
+                    // list that has the key, so Documents never offers it.
+                    tooltip: context.tr(
+                      widget.filterKeys.any((k) => k.id == 'is')
+                          ? 'add_filter_or_type_is_archived'
+                          : 'add_filter',
+                    ),
                     // A magnifier: this is the search box. It used to be the
                     // `tune` glyph, which says "settings" and left the box
                     // with no sign of what it is until the hint was read.

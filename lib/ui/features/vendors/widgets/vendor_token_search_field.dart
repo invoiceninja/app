@@ -19,7 +19,7 @@ class VendorTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_vendors_or_filter_hint',
+    hintKey: 'search_vendors_list_hint',
     customFieldPrefix: 'vendor',
     keysBuilder: (services, companyId, company, names) => buildVendorFilterKeys(
       company: company,

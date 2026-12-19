@@ -20,7 +20,7 @@ class CreditTokenSearchField extends StatelessWidget {
   Widget build(BuildContext context) => EntityTokenSearchField(
     vm: vm,
     wide: wide,
-    hintKey: 'search_credits_or_filter_hint',
+    hintKey: 'search_credits_list_hint',
     // Credits share Invoice Ninja's `invoice1..4` custom-field slots.
     customFieldPrefix: 'invoice',
     nameSources: [ClientFilterKey.chipNames],
