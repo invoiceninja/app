@@ -86,6 +86,7 @@ void main() {
         'expired_quotes',
         'upcoming_recurring',
         'task_calendar',
+        'expenses_review',
       ]);
     });
 
