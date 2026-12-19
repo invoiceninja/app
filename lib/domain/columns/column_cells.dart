@@ -227,19 +227,22 @@ Widget cellMoney(
 /// (the column's own caller decides, through the entity's past-due predicate).
 /// The cell still shows only the date; whatever says how late belongs in a
 /// tooltip around it, never in the cell.
-Widget cellDate(DateTime value, BuildContext context, {bool overdue = false}) {
+Widget cellDate(DateTime value, BuildContext context, {bool overdue = false}) =>
+    CellText(value: cellDateText(value, context), overdue: overdue);
+
+/// The text [cellDate] draws for [value], for a cell that needs the string
+/// itself (to report it as its copy value).
+String cellDateText(DateTime value, BuildContext context) {
   final local = value.toLocal();
   final formatted = FormatterScope.maybeOf(context)?.date(
     '${local.year.toString().padLeft(4, '0')}-'
     '${local.month.toString().padLeft(2, '0')}-'
     '${local.day.toString().padLeft(2, '0')}',
   );
-  if (formatted != null && formatted.isNotEmpty) {
-    return CellText(value: formatted, overdue: overdue);
-  }
+  if (formatted != null && formatted.isNotEmpty) return formatted;
   final localeKey = Localizations.localeOf(context).toString();
   final fallback = _dateFormatCache[localeKey] ??= DateFormat.yMMMd(localeKey);
-  return CellText(value: fallback.format(local), overdue: overdue);
+  return fallback.format(local);
 }
 
 /// Colour cell — a small swatch plus the stored hex. Parses through the

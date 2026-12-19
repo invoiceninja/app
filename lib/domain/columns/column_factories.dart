@@ -1,7 +1,10 @@
+import 'package:material_ui/material_ui.dart';
+
 import 'package:admin/domain/columns/column_cells.dart';
 import 'package:admin/domain/columns/column_definition.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/cell_copy_hover.dart';
 import 'package:admin/ui/core/widgets/entity_tags_view.dart';
 import 'package:admin/ui/core/widgets/user_name_label.dart';
 import 'package:admin/utils/notes_html.dart';
@@ -177,6 +180,47 @@ ColumnDefinition<T> colFlag<T>(
   // Only the true rows are worth copying — otherwise an `is_deleted` column
   // paints a copy affordance over "No" on every row of a normal list.
   valueBuilder: (e) => get(e) ? 'true' : null,
+);
+
+/// Is Viewed (`is_viewed`) on the emailed billing lists: the date a contact
+/// opened the document, in the company's date format, or "No" — React's cell
+/// (`date(resourceViewedAt(invoice), dateFormat)` else `t('no')`).
+///
+/// [viewedDate] is the raw `viewed_date` React's walk picks
+/// (`InvitationViewers.lastViewedDateInOrder`), '' when never viewed. The
+/// server sends a MySQL datetime with no zone, which both apps read as local
+/// time and show the date part of; a `Z` value goes to local time in both
+/// (`dayjs(value)`, [cellDateText]). A value that won't parse is still a view,
+/// so it shows verbatim rather than "No". Whatever the status: a document
+/// opened and then paid or approved still shows the date.
+///
+/// The copy icon copies the date the cell shows (reported through
+/// `CellCopyNameScope`); "No" offers nothing, as on every `colFlag` column.
+/// [ColumnDefinition.valueBuilder] carries the raw value only as the hover's
+/// row key. Payload-only, so never sortable.
+ColumnDefinition<T> colViewedDate<T>(
+  String id,
+  String Function(T entity) viewedDate,
+) => ColumnDefinition<T>(
+  id: id,
+  labelKey: 'is_viewed',
+  width: 110,
+  sortable: false,
+  copiesCellName: true,
+  cellBuilder: (e, _) => Builder(
+    builder: (ctx) {
+      final raw = viewedDate(e);
+      if (raw.isEmpty) {
+        CellCopyNameScope.report(ctx, null);
+        return cellText(ctx.tr('no'));
+      }
+      final parsed = DateTime.tryParse(raw);
+      final shown = parsed == null ? raw : cellDateText(parsed, ctx);
+      CellCopyNameScope.report(ctx, shown);
+      return CellText(value: shown);
+    },
+  ),
+  valueBuilder: (e) => cellNonZeroString(viewedDate(e)),
 );
 
 /// Number of attached documents, or an em-dash for none.

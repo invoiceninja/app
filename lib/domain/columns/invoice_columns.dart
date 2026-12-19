@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/router.dart';
 import 'package:admin/data/db/dao/invoice_dao.dart';
+import 'package:admin/data/models/domain/billing/invitation.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/columns/column_cells.dart';
@@ -279,15 +280,10 @@ final List<InvoiceColumn> kAllInvoiceColumns = <InvoiceColumn>[
     (i) => i.isDeleted,
     labelKey: 'is_deleted',
   ),
-  // Yes once any contact has opened it (React's `resourceViewedAt`,
-  // admin-portal's `isViewed`), whatever the status: an invoice opened and
-  // then paid stays Yes while its pill reads Paid. Derived from the
-  // invitations in the payload, so it doesn't sort.
-  colFlag<Invoice>(
+  // The date a contact opened it, or No (`colViewedDate`). As React's cell.
+  colViewedDate<Invoice>(
     InvoiceFieldIds.isViewed,
-    (i) => i.hasViewedInvitation,
-    labelKey: 'is_viewed',
-    sortable: false,
+    (i) => i.invitations.lastViewedDateInOrder,
   ),
   colDocumentsCount<Invoice>(
     InvoiceFieldIds.documents,

@@ -1,5 +1,6 @@
 import 'package:admin/app/router.dart';
 import 'package:admin/data/db/dao/purchase_order_dao.dart';
+import 'package:admin/data/models/domain/billing/invitation.dart';
 import 'package:admin/data/models/domain/purchase_order.dart';
 import 'package:admin/domain/columns/column_cells.dart';
 import 'package:admin/domain/columns/column_factories.dart';
@@ -198,15 +199,10 @@ final kAllPurchaseOrderColumns = <PurchaseOrderColumn>[
     (p) => p.isDeleted,
     labelKey: 'is_deleted',
   ),
-  // Yes once any contact has opened it (React's `resourceViewedAt`,
-  // admin-portal's `isViewed`), whatever the status: an invoice opened and
-  // then paid stays Yes while its pill reads Paid. Derived from the
-  // invitations in the payload, so it doesn't sort.
-  colFlag<PurchaseOrder>(
+  // The date a contact opened it, or No (`colViewedDate`). React has no column here; it reads as the other three.
+  colViewedDate<PurchaseOrder>(
     PurchaseOrderFieldIds.isViewed,
-    (p) => p.hasViewedInvitation,
-    labelKey: 'is_viewed',
-    sortable: false,
+    (p) => p.invitations.lastViewedDateInOrder,
   ),
   colDocumentsCount<PurchaseOrder>(
     PurchaseOrderFieldIds.documents,

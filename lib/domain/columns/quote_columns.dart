@@ -1,5 +1,6 @@
 import 'package:admin/app/router.dart';
 import 'package:admin/data/db/dao/quote_dao.dart';
+import 'package:admin/data/models/domain/billing/invitation.dart';
 import 'package:admin/data/models/domain/quote.dart';
 import 'package:admin/domain/columns/column_cells.dart';
 import 'package:admin/domain/columns/column_factories.dart';
@@ -209,15 +210,10 @@ final List<QuoteColumn> kAllQuoteColumns = <QuoteColumn>[
     (q) => q.isDeleted,
     labelKey: 'is_deleted',
   ),
-  // Yes once any contact has opened it (React's `resourceViewedAt`,
-  // admin-portal's `isViewed`), whatever the status: an invoice opened and
-  // then paid stays Yes while its pill reads Paid. Derived from the
-  // invitations in the payload, so it doesn't sort.
-  colFlag<Quote>(
+  // The date a contact opened it, or No (`colViewedDate`). As React's cell.
+  colViewedDate<Quote>(
     QuoteFieldIds.isViewed,
-    (q) => q.hasViewedInvitation,
-    labelKey: 'is_viewed',
-    sortable: false,
+    (q) => q.invitations.lastViewedDateInOrder,
   ),
   colDocumentsCount<Quote>(QuoteFieldIds.documents, (q) => q.documents.length),
   // Created by. `labelKey: 'user'` — NOT `created_by`, which is

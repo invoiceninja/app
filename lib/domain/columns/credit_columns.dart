@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/router.dart';
 import 'package:admin/data/db/dao/credit_dao.dart';
+import 'package:admin/data/models/domain/billing/invitation.dart';
 import 'package:admin/data/models/domain/credit.dart';
 import 'package:admin/domain/columns/column_cells.dart';
 import 'package:admin/domain/columns/column_factories.dart';
@@ -217,15 +218,10 @@ final List<CreditColumn> kAllCreditColumns = <CreditColumn>[
     (c) => c.isDeleted,
     labelKey: 'is_deleted',
   ),
-  // Yes once any contact has opened it (React's `resourceViewedAt`,
-  // admin-portal's `isViewed`), whatever the status: an invoice opened and
-  // then paid stays Yes while its pill reads Paid. Derived from the
-  // invitations in the payload, so it doesn't sort.
-  colFlag<Credit>(
+  // The date a contact opened it, or No (`colViewedDate`). As React's cell.
+  colViewedDate<Credit>(
     CreditFieldIds.isViewed,
-    (c) => c.hasViewedInvitation,
-    labelKey: 'is_viewed',
-    sortable: false,
+    (c) => c.invitations.lastViewedDateInOrder,
   ),
   colDocumentsCount<Credit>(
     CreditFieldIds.documents,

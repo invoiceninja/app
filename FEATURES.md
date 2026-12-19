@@ -309,7 +309,7 @@ the honest default.
 | Invoice — custom fields | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — tags (attach via picker, list `tag_ids` filter + column, detail chips) | ✅ | — | ✅ | | |
 | Invoice — Last Sent Date list column (sortable) | ✅ | ✅ | ✅ | | |
-| Invoice — Is Viewed list column (Yes once any contact has opened it, also once paid) | ✅ | ✅ | ✅ | | `is_viewed`, the id React and v1 store, so a saved layout carries over. React shows the date it was viewed in place of Yes |
+| Invoice — Is Viewed list column (the date a contact opened it, or No, also once paid) | ✅ | ✅ | ✅ | | `is_viewed`, the id React and v1 store, so a saved layout carries over. As React: the date, from the last viewed invitation in server order (`resourceViewedAt`), in the company date format |
 
 ---
 
@@ -347,7 +347,7 @@ the honest default.
 | Quote — custom fields | ✅ | ✅ | ✅ | ✅ | |
 | Quote — list columns for private notes + vendor | ✅ | ✅ | ✅ | | |
 | Quote — Last Sent Date list column (sortable) | ✅ | ✅ | ✅ | | |
-| Quote — Is Viewed list column (Yes once any contact has opened it, also once approved) | ✅ | ✅ | ✅ | | `is_viewed`, the id React and v1 store, so a saved layout carries over. React shows the date it was viewed in place of Yes |
+| Quote — Is Viewed list column (the date a contact opened it, or No, also once approved) | ✅ | ✅ | ✅ | | `is_viewed`, the id React and v1 store, so a saved layout carries over. As React: the date, from the last viewed invitation in server order (`resourceViewedAt`), in the company date format |
 | Quote — tags (attach via picker, list `tag_ids` filter + column, detail chips) | ✅ | — | ✅ | | |
 
 ---
@@ -381,7 +381,7 @@ the honest default.
 | Credit — bulk mark paid (negative credits only) | ❌ | ✅ | ✅ | | docs/bulk-actions.md |
 | Credit — custom fields | ✅ | ✅ | ✅ | ✅ | |
 | Credit — list columns for public / private notes, project, vendor, assigned user | ✅ | ✅ | ✅ | | |
-| Credit — Is Viewed list column (Yes once any contact has opened it) | ✅ | ✅ | ✅ | | `is_viewed`, the id React and v1 store, so a saved layout carries over. React shows the date it was viewed in place of Yes |
+| Credit — Is Viewed list column (the date a contact opened it, or No) | ✅ | ✅ | ✅ | | `is_viewed`, the id React and v1 store, so a saved layout carries over. As React: the date, from the last viewed invitation in server order (`resourceViewedAt`), in the company date format |
 | Credit — tags (attach via picker, list `tag_ids` filter + column, detail chips) | ✅ | — | ✅ | | |
 
 ---
@@ -667,7 +667,7 @@ the honest default.
 | Purchase order — custom fields | ✅ | ✅ | ✅ | ✅ | |
 | Purchase order — list columns for public / private notes, project, assigned user | ✅ | ✅ | ✅ | | |
 | Purchase order — Expense list column (the expense it was converted to, by number, linked) | ❌ | ✅ | ✅ | | Beta-user request |
-| Purchase order — Is Viewed list column (Yes once any vendor contact has opened it) | ❌ | ✅ | ✅ | | `is_viewed`, v1's id, so a layout saved there carries over |
+| Purchase order — Is Viewed list column (the date a vendor contact opened it, or No) | ❌ | ✅ | ✅ | | `is_viewed`, v1's id, so a layout saved there carries over. Reads as the invoice column does |
 | Purchase order — tags (attach via picker, list `tag_ids` filter + column, detail chips) | ✅ | — | ✅ | | |
 
 ---

@@ -266,6 +266,23 @@ extension InvitationViewers on Iterable<Invitation> {
     return rows.isEmpty ? null : rows.first;
   }
 
+  /// The `viewed_date` the lists' Is Viewed column shows: that of the **last
+  /// viewed invitation in the order the server lists them**, not the newest —
+  /// React's `resourceViewedAt` (`useInvoiceColumns.tsx`, and `quoteViewedAt`
+  /// in the quotes hooks) walks `invitations` overwriting with each truthy
+  /// `viewed_date`. Matched exactly, so both apps show the same date for a
+  /// document several contacts opened. '' when nobody has looked.
+  ///
+  /// The record header's caption reads [newestViewed]; only the list column
+  /// follows React's walk.
+  String get lastViewedDateInOrder {
+    var viewed = '';
+    for (final i in this) {
+      if (i.hasBeenViewed) viewed = i.viewedDate;
+    }
+    return viewed;
+  }
+
   /// How many contacts have viewed the document.
   ///
   /// **Contacts, not views.** `markViewed()` is gated on
