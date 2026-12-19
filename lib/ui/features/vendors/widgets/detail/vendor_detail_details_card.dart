@@ -155,8 +155,8 @@ class VendorDetailDetailsCard extends StatelessWidget {
         ),
       // The vendor's own last portal login, as a local calendar day. It is a
       // UTC instant, and the ISO date of the UTC instant is the wrong day for
-      // anyone whose evening crosses the boundary. On a phone it is part of
-      // the dates line above the tabs instead (`RecordTimestampsLine`).
+      // anyone whose evening crosses the boundary. On a phone it is in the
+      // info sheet the dates line above the tabs opens (`RecordInfoSheet`).
       if (lastLogin != null &&
           formatter != null &&
           !isPhoneRecordLayout(context))

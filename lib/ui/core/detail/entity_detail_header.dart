@@ -286,9 +286,9 @@ class _Timestamps extends StatelessWidget {
       if (updated != null) context.tr('updated_short', {'date': updated}),
     ];
     if (parts.isEmpty) return const SizedBox.shrink();
-    // `ink2` and the subtitle's separator: the same line as
-    // `RecordTimestampsLine`, which is what a phone shows instead. `ink3` was
-    // under the 4.5:1 floor at this size.
+    // `ink2` and the subtitle's separator; a phone shows
+    // `RecordTimestampsLine` instead. `ink3` was under the 4.5:1 floor at
+    // this size.
     return Text(
       parts.join(_kSegmentSeparator),
       style: theme.textTheme.bodySmall?.copyWith(color: tokens.ink2),

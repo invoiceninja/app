@@ -5,6 +5,7 @@
 
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -47,21 +48,25 @@ final _formatter = Formatter(
 final _created = DateTime.utc(2025, 5, 17, 12);
 final _updated = DateTime.utc(2025, 11, 25, 12);
 
+/// "Now" for the dates line: a fixed clock, weeks after [_updated], so it
+/// reads the company date rather than "Updated 3 days ago".
+DateTime _clock() => DateTime.utc(2025, 12, 19, 12);
+
 /// A phone: touch-primary at 390 × 844. Otherwise a 1200 px desktop window.
 Future<void> _pump(
   WidgetTester tester,
   Widget child, {
   required bool phone,
   ListDensityController? density,
+  double textScale = 1,
+  double width = 390,
 }) async {
   debugDefaultTargetPlatformOverride = phone
       ? TargetPlatform.android
       : TargetPlatform.macOS;
   // The view, not `setSurfaceSize`: `Breakpoints.isPhone` reads the
   // MediaQuery, which `setSurfaceSize` leaves at 800 × 600.
-  tester.view.physicalSize = phone
-      ? const Size(390, 844)
-      : const Size(1200, 900);
+  tester.view.physicalSize = phone ? Size(width, 844) : const Size(1200, 900);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -69,9 +74,14 @@ Future<void> _pump(
       theme: buildInTheme(InTheme.light),
       localizationsDelegates: kTestLocalizationsDelegates,
       supportedLocales: kTestSupportedLocales,
-      builder: (context, inner) => density == null
-          ? inner!
-          : ListDensityScope(controller: density, child: inner!),
+      builder: (context, inner) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: density == null
+            ? inner!
+            : ListDensityScope(controller: density, child: inner!),
+      ),
       home: Scaffold(
         body: SingleChildScrollView(
           child: Builder(
@@ -159,29 +169,34 @@ void main() {
   });
 
   group('created / updated', () {
-    _test('a phone has one line and no rows', (tester) async {
+    _test('a phone has one start-aligned line and no rows', (tester) async {
       await _pump(
         tester,
         Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             const _Rows(),
             RecordTimestampsLine(
               createdAt: _created,
               updatedAt: _updated,
               formatter: _formatter,
+              now: _clock,
             ),
           ],
         ),
         phone: true,
       );
       expect(find.byType(DetailInfoRow), findsNothing);
-      expect(find.textContaining('17/May/2025'), findsOneWidget);
-      expect(find.textContaining('25/Nov/2025'), findsOneWidget);
-      // One line holds both.
+      // Updated only; Created waits in the info sheet.
+      expect(find.text('Updated 25/Nov/2025'), findsOneWidget);
+      expect(find.textContaining('17/May/2025'), findsNothing);
+      expect(find.textContaining('Created'), findsNothing);
+      // On the cards' text edge (`InSpacing.lg`, 12 on a phone), not centred.
       expect(
-        find.textContaining(RegExp('17/May/2025.*25/Nov/2025')),
-        findsOneWidget,
+        tester.getTopLeft(find.text('Updated 25/Nov/2025')).dx,
+        closeTo(12, 1),
       );
+      expect(find.byIcon(Icons.chevron_right), findsOneWidget);
     });
 
     _test('a pointer keeps the rows and draws no line', (tester) async {
@@ -194,16 +209,55 @@ void main() {
               createdAt: _created,
               updatedAt: _updated,
               formatter: _formatter,
+              now: _clock,
             ),
           ],
         ),
         phone: false,
       );
       expect(find.byType(DetailInfoRow), findsNWidgets(2));
-      expect(
-        find.textContaining(RegExp('17/May/2025.*25/Nov/2025')),
-        findsNothing,
+      expect(find.textContaining('Updated 25/Nov/2025'), findsNothing);
+    });
+
+    _test('the line never wraps: a long format at 1.4 ellipsizes', (
+      tester,
+    ) async {
+      final long = Formatter(
+        settings: _formatter.settings,
+        currencies: const {},
+        countries: const {},
+        dateFormats: const {
+          'X': DatetimeFormat(id: 'X', format: 'EEEE, d. MMMM yyyy'),
+        },
       );
+      await _pump(
+        tester,
+        RecordTimestampsLine(
+          createdAt: _created,
+          // A Wednesday in September: the longest weekday and month words.
+          updatedAt: DateTime.utc(2025, 9, 17, 12),
+          lastLogin: DateTime.utc(2025, 11, 30, 12),
+          formatter: long,
+          now: _clock,
+        ),
+        phone: true,
+        textScale: 1.4,
+        width: 320,
+      );
+      final text = find.textContaining('Updated');
+      final paragraph = tester.renderObject<RenderParagraph>(text);
+      final boxes = paragraph.getBoxesForSelection(
+        TextSelection(
+          baseOffset: 0,
+          extentOffset: paragraph.text.toPlainText().length,
+        ),
+      );
+      expect(
+        boxes.map((b) => b.top.round()).toSet(),
+        hasLength(1),
+        reason: 'one line, however long the date',
+      );
+      expect(paragraph.didExceedMaxLines, isTrue, reason: 'it ellipsized');
     });
   });
 
@@ -268,6 +322,7 @@ void main() {
             createdAt: _created,
             updatedAt: _updated,
             formatter: _formatter,
+            now: _clock,
           ),
         ),
         phone: true,
@@ -275,7 +330,7 @@ void main() {
       final above = find.byKey(const Key('card')).evaluate().isEmpty
           ? find.byKey(const Key('standing'))
           : find.byKey(const Key('card'));
-      return tester.getTopLeft(find.textContaining('Created')).dy -
+      return tester.getTopLeft(find.textContaining('Updated')).dy -
           tester.getBottomLeft(above).dy;
     }
 
@@ -320,7 +375,9 @@ void main() {
     );
   });
 
-  _test('a vendor\'s last login joins the dates line', (tester) async {
+  _test("a vendor's last login leaves the line for the info sheet", (
+    tester,
+  ) async {
     await _pump(
       tester,
       RecordTimestampsLine(
@@ -328,13 +385,16 @@ void main() {
         updatedAt: _updated,
         lastLogin: DateTime.utc(2025, 11, 30, 12),
         formatter: _formatter,
+        now: _clock,
       ),
       phone: true,
     );
-    expect(
-      find.textContaining(RegExp('Last.login.30/Nov/2025')),
-      findsOneWidget,
-    );
+    expect(find.textContaining('Last'), findsNothing);
+    await tester.tap(find.text('Updated 25/Nov/2025'));
+    await tester.pumpAndSettle();
+    expect(find.byType(RecordInfoSheet), findsOneWidget);
+    expect(find.text('Last Login'), findsOneWidget);
+    expect(find.textContaining('30/Nov/2025'), findsOneWidget);
   });
 
   _test('on a phone a copy-only secondary copies on long-press, never a tap', (
