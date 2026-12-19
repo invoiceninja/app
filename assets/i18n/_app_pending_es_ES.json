@@ -3957,5 +3957,6 @@
   "review_panel_needs_details": "Recibos que necesitan detalles",
   "review_panel_duplicates": "Posibles duplicados",
   "review_kept_both": "Se han conservado ambos gastos",
-  "review_undo_edited_since": "Este gasto se ha editado desde entonces. Para deshacerlo, desvincúlalo de la transacción una vez que se haya enviado."
+  "review_undo_edited_since": "Este gasto se ha editado desde entonces. Para deshacerlo, desvincúlalo de la transacción una vez que se haya enviado.",
+  "clone_to_purchase_order_label": "Clonar a Orden de compra"
 }

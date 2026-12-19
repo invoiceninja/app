@@ -4041,5 +4041,6 @@
   "review_panel_needs_details": "Ricevute che richiedono dettagli",
   "review_panel_duplicates": "Possibili duplicati",
   "review_kept_both": "Entrambe le spese tenute",
-  "review_undo_edited_since": "Questa spesa è stata modificata nel frattempo. Per annullare, scollegala dalla transazione una volta inviata."
+  "review_undo_edited_since": "Questa spesa è stata modificata nel frattempo. Per annullare, scollegala dalla transazione una volta inviata.",
+  "clone_to_purchase_order_label": "Clona come ordine d'acquisto"
 }

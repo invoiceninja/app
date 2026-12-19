@@ -4029,5 +4029,6 @@
   "review_panel_needs_details": "Bonuri care necesită detalii",
   "review_panel_duplicates": "Posibile duplicate",
   "review_kept_both": "Ambele cheltuieli au fost păstrate",
-  "review_undo_edited_since": "Această cheltuială a fost editată între timp. Pentru a anula, deconectați-o de la tranzacție după ce este trimisă."
+  "review_undo_edited_since": "Această cheltuială a fost editată între timp. Pentru a anula, deconectați-o de la tranzacție după ce este trimisă.",
+  "clone_to_purchase_order_label": "Multiplicați în ordin de achiziție"
 }

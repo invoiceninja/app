@@ -3962,5 +3962,6 @@
   "review_panel_needs_details": "Kvitteringer, der mangler detaljer",
   "review_panel_duplicates": "Mulige dubletter",
   "review_kept_both": "Begge udgifter beholdt",
-  "review_undo_edited_since": "Denne udgift er blevet redigeret siden. For at fortryde skal du fjerne dens tilknytning til transaktionen, når den er sendt."
+  "review_undo_edited_since": "Denne udgift er blevet redigeret siden. For at fortryde skal du fjerne dens tilknytning til transaktionen, når den er sendt.",
+  "clone_to_purchase_order_label": "Klon til købsordre"
 }

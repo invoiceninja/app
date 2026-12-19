@@ -4049,5 +4049,6 @@
   "review_panel_needs_details": "Kupona që kërkojnë detaje",
   "review_panel_duplicates": "Dublikata të mundshme",
   "review_kept_both": "U mbajtën të dyja shpenzimet",
-  "review_undo_edited_since": "Ky shpenzim është redaktuar që atëherë. Për ta zhbërë, zgjidheni nga transaksioni sapo të jetë dërguar."
+  "review_undo_edited_since": "Ky shpenzim është redaktuar që atëherë. Për ta zhbërë, zgjidheni nga transaksioni sapo të jetë dërguar.",
+  "clone_to_purchase_order_label": "Klono në porosi blerjeje"
 }

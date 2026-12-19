@@ -4041,5 +4041,6 @@
   "review_panel_needs_details": "詳細が必要な領収書",
   "review_panel_duplicates": "重複の可能性",
   "review_kept_both": "両方の経費を残しました",
-  "review_undo_edited_since": "この経費はその後編集されています。元に戻すには、送信後に取引からリンクを解除してください。"
+  "review_undo_edited_since": "この経費はその後編集されています。元に戻すには、送信後に取引からリンクを解除してください。",
+  "clone_to_purchase_order_label": "発注書に複製"
 }

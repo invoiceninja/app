@@ -552,7 +552,7 @@ class InvoiceActions {
               EntityActionItem(
                 kind: InvoiceAction.cloneToPurchaseOrder,
                 icon: Icons.shopping_bag_outlined,
-                label: context.tr('clone_to_purchase_order'),
+                label: context.tr('clone_to_purchase_order_label'),
                 enabled: true,
                 onTap: () => onTap(InvoiceAction.cloneToPurchaseOrder),
               ),

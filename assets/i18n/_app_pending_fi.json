@@ -3961,5 +3961,6 @@
   "review_panel_needs_details": "Tietoja tarvitsevat kuitit",
   "review_panel_duplicates": "Mahdolliset kaksoiskappaleet",
   "review_kept_both": "Molemmat kulut säilytetty",
-  "review_undo_edited_since": "Tätä kulua on muokattu sen jälkeen. Kumoa poistamalla kulun linkitys tapahtumaan, kun se on lähetetty."
+  "review_undo_edited_since": "Tätä kulua on muokattu sen jälkeen. Kumoa poistamalla kulun linkitys tapahtumaan, kun se on lähetetty.",
+  "clone_to_purchase_order_label": "Kloonaa ostotilaukseksi"
 }

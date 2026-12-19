@@ -3960,5 +3960,6 @@
   "review_undo_unlinking": "בוטל: הקישור לעסקה מנותק.",
   "unlink_refused_still_linked": "לא בוטל: העסקה עדיין כוללת את ההוצאה.",
   "review_kept_both": "שתי ההוצאות נשמרו",
-  "review_undo_edited_since": "ההוצאה הזו נערכה מאז. כדי לבטל, נתק אותה מהעסקה לאחר שתישלח."
+  "review_undo_edited_since": "ההוצאה הזו נערכה מאז. כדי לבטל, נתק אותה מהעסקה לאחר שתישלח.",
+  "clone_to_purchase_order_label": "שכפל להזמנת רכש"
 }

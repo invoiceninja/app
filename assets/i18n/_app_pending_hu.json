@@ -3996,5 +3996,6 @@
   "review_panel_needs_details": "Részleteket igénylő nyugták",
   "review_panel_duplicates": "Lehetséges duplikátumok",
   "review_kept_both": "Mindkét kiadás megtartva",
-  "review_undo_edited_since": "Ezt a kiadást azóta szerkesztették. A visszavonáshoz válassza le a tranzakcióról, miután elküldték."
+  "review_undo_edited_since": "Ezt a kiadást azóta szerkesztették. A visszavonáshoz válassza le a tranzakcióról, miután elküldték.",
+  "clone_to_purchase_order_label": "Klónozás beszerzési rendeléssé"
 }

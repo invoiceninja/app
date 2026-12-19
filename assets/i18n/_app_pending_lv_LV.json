@@ -4053,5 +4053,6 @@
   "review_undo_unlinking": "Atsaukts: darījums tiek atsaistīts.",
   "unlink_refused_still_linked": "Nav atsaukts: darījumā joprojām ir izdevums.",
   "review_kept_both": "Abi izdevumi paturēti",
-  "review_undo_edited_since": "Šis izdevums kopš tā laika ir rediģēts. Lai atsauktu, atsaistiet to no darījuma, kad tas būs nosūtīts."
+  "review_undo_edited_since": "Šis izdevums kopš tā laika ir rediģēts. Lai atsauktu, atsaistiet to no darījuma, kad tas būs nosūtīts.",
+  "clone_to_purchase_order_label": "Nokopēt uz pirkuma pasūtījumu"
 }

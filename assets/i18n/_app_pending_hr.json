@@ -3959,5 +3959,6 @@
   "review_panel_needs_details": "Računi kojima trebaju detalji",
   "review_panel_duplicates": "Mogući duplikati",
   "review_kept_both": "Zadržana su oba troška",
-  "review_undo_edited_since": "Ovaj je trošak u međuvremenu uređen. Da biste poništili, razdvojite ga od transakcije kada bude poslan."
+  "review_undo_edited_since": "Ovaj je trošak u međuvremenu uređen. Da biste poništili, razdvojite ga od transakcije kada bude poslan.",
+  "clone_to_purchase_order_label": "Kloniraj u narudžbenicu"
 }

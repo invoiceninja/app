@@ -3956,5 +3956,6 @@
   "review_panel_needs_details": "Fiskalni računi kojima su potrebni detalji",
   "review_panel_duplicates": "Mogući duplikati",
   "review_kept_both": "Zadržana su oba troška",
-  "review_undo_edited_since": "Ovaj trošak je u međuvremenu izmenjen. Da biste opozvali, razdvojite ga od transakcije kada bude poslat."
+  "review_undo_edited_since": "Ovaj trošak je u međuvremenu izmenjen. Da biste opozvali, razdvojite ga od transakcije kada bude poslat.",
+  "clone_to_purchase_order_label": "Kloniraj u narudžbenicu"
 }

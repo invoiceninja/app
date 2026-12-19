@@ -3958,5 +3958,6 @@
   "review_panel_needs_details": "需要詳細資料的收據",
   "review_panel_duplicates": "可能的重複項目",
   "review_kept_both": "已保留兩筆支出",
-  "review_undo_edited_since": "此支出之後已被編輯。如需復原，請在其傳送後從該交易取消連結。"
+  "review_undo_edited_since": "此支出之後已被編輯。如需復原，請在其傳送後從該交易取消連結。",
+  "clone_to_purchase_order_label": "複製到採購訂單"
 }

@@ -1590,6 +1590,7 @@
   "expense_currency_mismatch": "Some expenses are in another currency with no conversion. Check the line amounts.",
   "account_plan_expired": "Account Plan Expired",
   "convert_to_purchase_order": "Convert to Purchase Order",
+  "clone_to_purchase_order_label": "Clone to Purchase Order",
   "po_lines_without_cost": ":count lines have no product cost. Set their cost before sending the order.",
   "estimated_hours": "Estimated Hours",
   "remaining_estimated_hours": "Remaining Estimated Hours",

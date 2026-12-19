@@ -4043,5 +4043,6 @@
   "review_panel_needs_details": "Belege, die Details brauchen",
   "review_panel_duplicates": "Mögliche Duplikate",
   "review_kept_both": "Beide Ausgaben behalten",
-  "review_undo_edited_since": "Diese Ausgabe wurde seitdem bearbeitet. Um dies rückgängig zu machen, trennen Sie sie von der Transaktion, sobald sie gesendet wurde."
+  "review_undo_edited_since": "Diese Ausgabe wurde seitdem bearbeitet. Um dies rückgängig zu machen, trennen Sie sie von der Transaktion, sobald sie gesendet wurde.",
+  "clone_to_purchase_order_label": "Zur Bestellung duplizieren"
 }

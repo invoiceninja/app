@@ -64,7 +64,7 @@ class _CloneOptionsSheet extends StatelessWidget {
       ),
       _CloneTarget(
         type: BillingDocType.purchaseOrder,
-        labelKey: 'clone_to_purchase_order',
+        labelKey: 'clone_to_purchase_order_label',
         icon: Icons.shopping_bag_outlined,
       ),
     ];

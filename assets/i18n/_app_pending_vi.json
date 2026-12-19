@@ -3920,5 +3920,6 @@
   "review_panel_needs_details": "Biên lai cần chi tiết",
   "review_panel_duplicates": "Có thể trùng lặp",
   "review_kept_both": "Đã giữ cả hai chi phí",
-  "review_undo_edited_since": "Chi phí này đã được chỉnh sửa sau đó. Để hoàn tác, hãy hủy liên kết nó khỏi giao dịch sau khi đã gửi."
+  "review_undo_edited_since": "Chi phí này đã được chỉnh sửa sau đó. Để hoàn tác, hãy hủy liên kết nó khỏi giao dịch sau khi đã gửi.",
+  "clone_to_purchase_order_label": "Sao chép vào đơn đặt hàng"
 }

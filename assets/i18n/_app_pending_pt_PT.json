@@ -3957,5 +3957,6 @@
   "review_panel_needs_details": "Recibos que precisam de detalhes",
   "review_panel_duplicates": "Possíveis duplicados",
   "review_kept_both": "As duas despesas foram mantidas",
-  "review_undo_edited_since": "Esta despesa foi editada entretanto. Para anular, desvincule-a da transação assim que for enviada."
+  "review_undo_edited_since": "Esta despesa foi editada entretanto. Para anular, desvincule-a da transação assim que for enviada.",
+  "clone_to_purchase_order_label": "Duplicar para Ordem de Compra"
 }

@@ -3999,5 +3999,6 @@
   "review_undo_unlinking": "Atšaukta: operacija atsiejama.",
   "unlink_refused_still_linked": "Neatšaukta: operacijoje vis dar yra šios išlaidos.",
   "review_kept_both": "Abi išlaidos paliktos",
-  "review_undo_edited_since": "Šios išlaidos nuo to laiko buvo redaguotos. Norėdami atšaukti, atsiekite jas nuo operacijos, kai jos bus išsiųstos."
+  "review_undo_edited_since": "Šios išlaidos nuo to laiko buvo redaguotos. Norėdami atšaukti, atsiekite jas nuo operacijos, kai jos bus išsiųstos.",
+  "clone_to_purchase_order_label": "Klonuoti į pirkimo užsakymą"
 }

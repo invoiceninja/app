@@ -3957,5 +3957,6 @@
   "review_panel_needs_details": "Bločky, ktoré potrebujú údaje",
   "review_panel_duplicates": "Možné duplikáty",
   "review_kept_both": "Oba výdavky ponechané",
-  "review_undo_edited_since": "Tento výdavok bol medzitým upravený. Ak to chcete vrátiť späť, zrušte jeho prepojenie s transakciou, keď bude odoslaný."
+  "review_undo_edited_since": "Tento výdavok bol medzitým upravený. Ak to chcete vrátiť späť, zrušte jeho prepojenie s transakciou, keď bude odoslaný.",
+  "clone_to_purchase_order_label": "Duplikovať do objednávky"
 }

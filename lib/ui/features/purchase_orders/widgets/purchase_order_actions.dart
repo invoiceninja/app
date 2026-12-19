@@ -313,7 +313,7 @@ class PurchaseOrderActions {
             EntityActionItem(
               kind: PurchaseOrderAction.clone,
               icon: Icons.copy_outlined,
-              label: context.tr('clone_to_purchase_order'),
+              label: context.tr('clone_to_purchase_order_label'),
               enabled: true,
               onTap: () => onTap(PurchaseOrderAction.clone),
             ),

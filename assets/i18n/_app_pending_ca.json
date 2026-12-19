@@ -3965,5 +3965,6 @@
   "review_panel_needs_details": "Rebuts que necessiten detalls",
   "review_panel_duplicates": "Possibles duplicats",
   "review_kept_both": "S'han conservat les dues despeses",
-  "review_undo_edited_since": "Aquesta despesa s'ha editat des de llavors. Per desfer-ho, desvinculeu-la de la transacció un cop s'hagi enviat."
+  "review_undo_edited_since": "Aquesta despesa s'ha editat des de llavors. Per desfer-ho, desvinculeu-la de la transacció un cop s'hagi enviat.",
+  "clone_to_purchase_order_label": "Clona a comanda de compra"
 }

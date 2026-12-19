@@ -4052,5 +4052,6 @@
   "review_panel_needs_details": "需要详情的收据",
   "review_panel_duplicates": "可能的重复项",
   "review_kept_both": "已保留两笔费用",
-  "review_undo_edited_since": "此费用此后已被编辑。如需撤销，请在其发送后从该交易中取消关联。"
+  "review_undo_edited_since": "此费用此后已被编辑。如需撤销，请在其发送后从该交易中取消关联。",
+  "clone_to_purchase_order_label": "克隆到采购订单"
 }

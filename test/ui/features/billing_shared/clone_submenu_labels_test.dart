@@ -84,7 +84,7 @@ void main() {
           ),
         ),
         'purchase order': (
-          'Clone to PO',
+          'Clone to Purchase Order',
           (c) => PurchaseOrderActions.itemsFor(
             c,
             PurchaseOrder.fromApi(
@@ -117,4 +117,42 @@ void main() {
       }
     });
   }
+
+  // The guide's phone run, December 2026: an invoice's `⋮` read "Clone to PO"
+  // right above "Convert to Purchase Order". React names the type "Purchase
+  // Order" in both its Clone To and Convert dialogs.
+  testWidgets('an invoice names a purchase order alike in Clone and Convert', (
+    tester,
+  ) async {
+    final fixture = await buildFixture(
+      companies: [
+        FakeCompany(id: 'co1', name: 'Co', isOwner: true, isAdmin: true),
+      ],
+    );
+    addTearDown(fixture.dispose);
+    late List<EntityActionItem<InvoiceAction>> items;
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        Builder(
+          builder: (context) {
+            items = InvoiceActions.itemsFor(
+              context,
+              Invoice.fromApi(const InvoiceApi(id: 'i1', statusId: '1')),
+              (_) {},
+            );
+            return const SizedBox.shrink();
+          },
+        ),
+      ),
+    );
+    final clone = items
+        .expand((i) => i.children ?? const <EntityActionItem<InvoiceAction>>[])
+        .singleWhere((i) => i.kind == InvoiceAction.cloneToPurchaseOrder);
+    final convert = items.singleWhere(
+      (i) => i.kind == InvoiceAction.convertToPurchaseOrder,
+    );
+    expect(clone.label, 'Clone to Purchase Order');
+    expect(convert.label, 'Convert to Purchase Order');
+  });
 }
