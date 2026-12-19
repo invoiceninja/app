@@ -229,11 +229,11 @@ void main() {
       expect(find.text(r'$100.00'), findsOneWidget);
       await screen.untilFound(find.text('In progress'), 'the status');
 
-      // The harness is a phone (touch, 480 px), so created / updated are one
-      // line above the tabs, and a Details card that held nothing else is
-      // not drawn (invoiceninja/app#187).
+      // The harness is a phone (touch, 480 px), so the record's dates are one
+      // "Updated …" line above the tabs (Created is in its Info sheet), and a
+      // Details card that held nothing else is not drawn (invoiceninja/app#187).
       expect(find.text('Details'), findsNothing);
-      expect(find.textContaining('Created'), findsOneWidget);
+      expect(find.textContaining('Updated'), findsOneWidget);
       // A description the header shows whole is not printed a second time.
       expect(find.byType(TaskDetailDescriptionCard), findsNothing);
 
