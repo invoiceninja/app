@@ -56,4 +56,51 @@ void main() {
     expect(defaultLanguageId(languages, const Locale('xx')), '1');
     expect(defaultLanguageId(languages, null), '1');
   });
+
+  group('deviceLanguageIdForNewCompany', () {
+    const server = [
+      Language(id: '1', name: 'English', locale: 'en'),
+      Language(id: '23', name: 'English - United Kingdom', locale: 'en_GB'),
+      Language(id: '13', name: 'Dutch', locale: 'nl'),
+      Language(id: '7', name: 'Spanish', locale: 'es'),
+      Language(id: '30', name: 'Persian', locale: 'fa'),
+      Language(id: '40', name: 'Welsh', locale: 'cy'),
+    ];
+
+    String? pick(String company, Locale? device) =>
+        deviceLanguageIdForNewCompany(
+          languages: server,
+          companyLanguageId: company,
+          deviceLocale: device,
+        );
+
+    test('a Dutch phone preselects Dutch over the server\'s English', () {
+      expect(pick('1', const Locale('nl', 'NL')), '13');
+    });
+
+    test('the same language keeps the company\'s', () {
+      expect(pick('1', const Locale('en', 'US')), isNull);
+      expect(
+        pick('1', const Locale('en', 'GB')),
+        isNull,
+        reason: 'English (UK) is not a different language from English',
+      );
+      expect(pick('7', const Locale('es', 'ES')), isNull);
+    });
+
+    test('a language the app does not ship, or only on request, is no '
+        'reason to change', () {
+      expect(pick('1', const Locale('cy', 'GB')), isNull);
+      expect(pick('1', const Locale('fa', 'IR')), isNull);
+    });
+
+    test('a language the server lacks is no reason to change', () {
+      expect(pick('1', const Locale('de', 'DE')), isNull);
+    });
+
+    test('a company with no language is left to the fallback', () {
+      expect(pick('', const Locale('nl', 'NL')), isNull);
+      expect(pick('1', null), isNull);
+    });
+  });
 }

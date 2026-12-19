@@ -208,25 +208,39 @@ class _SetupWizardScreenState extends State<_SetupWizard>
   }
 
   /// The company's own currency and language if it has them, else the
-  /// device locale's — once statics are warm.
+  /// device locale's — once statics are warm. A device language the app
+  /// ships wins over a different company language, and opens the row so the
+  /// user sees it (`deviceLanguageIdForNewCompany`): the server gives a new
+  /// company English in nearly every country.
   void _seedRegion() {
     final statics = _services.statics;
     if (statics.currencies.isEmpty || statics.languages.isEmpty) return;
     if (_vm.companyId.isEmpty) return;
     _regionSeeded = true;
     final locale = Localizations.maybeLocaleOf(context);
+    final deviceLocale = WidgetsBinding.instance.platformDispatcher.locale;
     _services.company.get(_vm.companyId).then((company) {
       if (!mounted) return;
       final cur = company?.settings.currencyId ?? '';
       final lang = company?.settings.languageId ?? '';
+      final device = deviceLanguageIdForNewCompany(
+        languages: statics.languages.values,
+        companyLanguageId: lang,
+        deviceLocale: deviceLocale,
+      );
       _vm.seedRegion(
         currencyId: cur.isNotEmpty
             ? cur
             : defaultCurrencyId(statics.currencies.values, locale),
-        languageId: lang.isNotEmpty
-            ? lang
-            : defaultLanguageId(statics.languages.values, locale),
+        languageId:
+            device ??
+            (lang.isNotEmpty
+                ? lang
+                : defaultLanguageId(statics.languages.values, locale)),
       );
+      if (device != null && _vm.languageId == device && !_regionExpanded) {
+        setState(() => _regionExpanded = true);
+      }
     });
   }
 

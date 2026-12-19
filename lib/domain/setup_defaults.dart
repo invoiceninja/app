@@ -4,6 +4,7 @@ import 'package:collection/collection.dart';
 
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/language.dart';
+import 'package:admin/l10n/supported_locales.dart';
 
 /// The setup wizard's starting currency and invoice language, from the
 /// device locale (docs/first-run-welcome.md). Pure, so the guesses are
@@ -69,6 +70,39 @@ String defaultLanguageId(Iterable<Language> languages, Locale? locale) {
           .firstWhereOrNull((l) => l.locale.toLowerCase().startsWith(lang))
           ?.id ??
       kFallbackLanguageId;
+}
+
+/// The invoice language a **new** company's `/setup` preselects in place of
+/// the company's own, or null to keep the company's.
+///
+/// The server seeds most countries no language (`CountryDefaults`: only Spain
+/// gets one), so a new company is English even on a Dutch phone — while the
+/// login screen, following the device, was Dutch. When the device's language
+/// ([deviceLocale], the platform's first) is one the app ships
+/// ([kSupportedLocales], never an opt-in-only one) and the server has it,
+/// and it is a different *language* from the company's (English (UK) is not
+/// different from English), its id is returned. Only the wizard calls this:
+/// it runs for an unnamed company alone, and shows the choice open.
+String? deviceLanguageIdForNewCompany({
+  required Iterable<Language> languages,
+  required String companyLanguageId,
+  required Locale? deviceLocale,
+}) {
+  // A company with no language is the wizard's own fallback's to fill.
+  if (companyLanguageId.isEmpty) return null;
+  final lang = deviceLocale?.languageCode.toLowerCase();
+  if (lang == null || lang.isEmpty) return null;
+  if (kOptInOnlyLanguages.contains(lang)) return null;
+  if (!kSupportedLocales.any((l) => l.languageCode.toLowerCase() == lang)) {
+    return null;
+  }
+  String code(String locale) =>
+      locale.toLowerCase().split(RegExp('[_-]')).first;
+  final current = languages.firstWhereOrNull((l) => l.id == companyLanguageId);
+  if (current != null && code(current.locale) == lang) return null;
+  if (!languages.any((l) => code(l.locale) == lang)) return null;
+  final id = defaultLanguageId(languages, deviceLocale);
+  return id == companyLanguageId ? null : id;
 }
 
 /// A company name the server seeds, or the resolver falls back to — what

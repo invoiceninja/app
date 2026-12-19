@@ -229,6 +229,69 @@ void main() {
       expect(find.text('Step 1 of 2'), findsOneWidget);
     });
 
+    Future<ShellFixture> englishCompany() async {
+      final f = await buildFixture(
+        companies: const [
+          FakeCompany(
+            id: 'c1',
+            name: 'Untitled Company',
+            settings: {'language_id': '1', 'currency_id': '3'},
+          ),
+        ],
+        currentCompanyId: 'c1',
+      );
+      f.services.refreshScheduler.stop();
+      await f.services.statics.applyStatic(<String, dynamic>{
+        'currencies': [
+          {
+            'id': '3',
+            'name': 'Euro',
+            'code': 'EUR',
+            'symbol': '€',
+            'precision': 2,
+            'thousand_separator': '.',
+            'decimal_separator': ',',
+            'swap_currency_symbol': false,
+            'exchange_rate': 1,
+          },
+        ],
+        'languages': [
+          {'id': '1', 'name': 'English', 'locale': 'en'},
+          {'id': '13', 'name': 'Dutch', 'locale': 'nl'},
+        ],
+      });
+      return f;
+    }
+
+    // The server gives a new Dutch company English (`CountryDefaults` seeds
+    // a language for Spain alone), so the user who signed up on a Dutch
+    // login screen landed in English with the language folded away.
+    testWidgets('a Dutch phone preselects Dutch and shows the choice open', (
+      tester,
+    ) async {
+      tester.platformDispatcher.localeTestValue = const Locale('nl', 'NL');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      final f = await englishCompany();
+      addTearDown(f.dispose);
+      await pump(tester, f);
+      await tester.pump();
+      expect(find.textContaining('Euro (EUR) · Dutch'), findsOneWidget);
+      expect(find.byKey(const ValueKey('setup_currency')), findsOneWidget);
+    });
+
+    testWidgets('a phone in the company\'s language keeps it, folded', (
+      tester,
+    ) async {
+      tester.platformDispatcher.localeTestValue = const Locale('en', 'US');
+      addTearDown(tester.platformDispatcher.clearLocaleTestValue);
+      final f = await englishCompany();
+      addTearDown(f.dispose);
+      await pump(tester, f);
+      await tester.pump();
+      expect(find.textContaining('Euro (EUR) · English'), findsOneWidget);
+      expect(find.byKey(const ValueKey('setup_currency')), findsNothing);
+    });
+
     testWidgets('Esc goes back a step', (tester) async {
       final f = await fixture();
       addTearDown(f.dispose);
