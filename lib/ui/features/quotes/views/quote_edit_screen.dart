@@ -191,6 +191,7 @@ class QuoteEditScreen extends StatelessWidget {
               QuoteActions.itemsFor(ctx, vm.draft, (a) => onTap(a)),
               isCreate: vm.isCreate,
               isLifecycle: QuoteActions.isLifecycle,
+              offeredOnCreate: QuoteActions.offeredOnCreate,
             ),
           ),
       saveParamFor: (a) => QuoteActions.saveParamFor(a as QuoteAction),

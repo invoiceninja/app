@@ -118,6 +118,15 @@ class QuoteActions {
   /// Actions the old admin-portal hid on a brand-new (unsaved) record.
   /// Fed to `filterForEditScreen` so the create screen drops clone /
   /// archive / restore / delete (the clone group collapses as a whole).
+  /// What a new document's editor offers beside Save: PDF and Send Email,
+  /// which each save first and then run. React's create page offers Save
+  /// alone; these two stay because "save and send" is what a new user came
+  /// to do (`filterForEditScreen`).
+  static bool offeredOnCreate(QuoteAction action) => switch (action) {
+    QuoteAction.pdfGroup || QuoteAction.sendEmail => true,
+    _ => false,
+  };
+
   static bool isLifecycle(QuoteAction action) {
     switch (action) {
       case QuoteAction.cloneGroup:

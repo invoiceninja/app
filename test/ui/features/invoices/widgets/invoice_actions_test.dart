@@ -771,6 +771,34 @@ void main() {
     });
   });
 
+  // React's create page offers Save alone. A new invoice keeps PDF and Send
+  // Email (each saves first, then runs); Enter Payment, Mark Sent, Mark Paid
+  // and Run Template wait for the first save.
+  group('a new invoice\'s editor bar', () {
+    testWidgets('offers only PDF and Send Email beside Save', (tester) async {
+      final items = await resolveItems(tester, _invoice(id: ''));
+      final onEditor = filterForEditScreen(
+        items,
+        isCreate: true,
+        isLifecycle: InvoiceActions.isLifecycle,
+        offeredOnCreate: InvoiceActions.offeredOnCreate,
+      ).map((i) => i.kind);
+      expect(onEditor, [InvoiceAction.pdfGroup, InvoiceAction.sendEmail]);
+    });
+
+    testWidgets('an existing invoice keeps the rest', (tester) async {
+      final items = await resolveItems(tester, _invoice());
+      final onEditor = filterForEditScreen(
+        items,
+        isCreate: false,
+        isLifecycle: InvoiceActions.isLifecycle,
+        offeredOnCreate: InvoiceActions.offeredOnCreate,
+      ).map((i) => i.kind);
+      expect(onEditor, contains(InvoiceAction.markSent));
+      expect(onEditor, contains(InvoiceAction.enterPayment));
+    });
+  });
+
   // The create screen's bar is `filterForEditScreen(itemsFor(...))`: a new
   // invoice cannot take a note, an existing one still can.
   group('the edit screen\'s Add Comment / Log Call', () {

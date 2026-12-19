@@ -103,6 +103,17 @@ class RecurringInvoiceActions {
   /// Actions the old admin-portal hid on a brand-new (unsaved) record.
   /// Fed to `filterForEditScreen` so the create screen drops clone /
   /// archive / restore / delete (the clone group collapses as a whole).
+  /// What a new recurring invoice's editor offers beside Save: PDF, and
+  /// React's two save options, Send Now and Start — each saves first
+  /// (`filterForEditScreen`).
+  static bool offeredOnCreate(RecurringInvoiceAction action) =>
+      switch (action) {
+        RecurringInvoiceAction.pdfGroup ||
+        RecurringInvoiceAction.sendNow ||
+        RecurringInvoiceAction.start => true,
+        _ => false,
+      };
+
   static bool isLifecycle(RecurringInvoiceAction action) {
     switch (action) {
       case RecurringInvoiceAction.cloneGroup:

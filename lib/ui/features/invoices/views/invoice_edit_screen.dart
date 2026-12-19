@@ -268,6 +268,7 @@ class InvoiceEditScreen extends StatelessWidget {
               InvoiceActions.itemsFor(ctx, vm.draft, (a) => onTap(a)),
               isCreate: vm.isCreate,
               isLifecycle: InvoiceActions.isLifecycle,
+              offeredOnCreate: InvoiceActions.offeredOnCreate,
             ),
           ),
       saveParamFor: (a) => InvoiceActions.saveParamFor(a as InvoiceAction),

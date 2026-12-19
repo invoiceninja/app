@@ -137,6 +137,7 @@ class PurchaseOrderEditScreen extends StatelessWidget {
               PurchaseOrderActions.itemsFor(ctx, vm.draft, (a) => onTap(a)),
               isCreate: vm.isCreate,
               isLifecycle: PurchaseOrderActions.isLifecycle,
+              offeredOnCreate: PurchaseOrderActions.offeredOnCreate,
             ),
           ),
       saveParamFor: (a) =>

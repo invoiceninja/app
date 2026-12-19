@@ -151,6 +151,7 @@ class RecurringInvoiceEditScreen extends StatelessWidget {
               RecurringInvoiceActions.itemsFor(ctx, vm.draft, (a) => onTap(a)),
               isCreate: vm.isCreate,
               isLifecycle: RecurringInvoiceActions.isLifecycle,
+              offeredOnCreate: RecurringInvoiceActions.offeredOnCreate,
             ),
           ),
       saveParamFor: (a) =>

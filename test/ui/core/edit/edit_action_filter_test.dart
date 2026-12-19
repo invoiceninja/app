@@ -147,4 +147,34 @@ void main() {
     // The flag survives the primary demotion's copy.
     expect(note.copyWith(isPrimary: true).needsSavedRecord, isTrue);
   });
+
+  // A new invoice's bar offered Enter Payment, Mark Sent, Mark Paid and Run
+  // Template before there was an invoice; React's create page offers Save
+  // alone. The billing documents name what a new record keeps.
+  test('offeredOnCreate keeps only what it names, on create only', () {
+    final bar = [
+      _item(_Action.enterPayment),
+      _item(_Action.sendEmail),
+      _item(_Action.archive, isLifecycle: true),
+    ];
+    bool offered(_Action a) => a == _Action.sendEmail;
+    expect(
+      filterForEditScreen(
+        bar,
+        isCreate: true,
+        isLifecycle: _isLifecycle,
+        offeredOnCreate: offered,
+      ).map((i) => i.kind),
+      [_Action.sendEmail],
+    );
+    expect(
+      filterForEditScreen(
+        bar,
+        isCreate: false,
+        isLifecycle: _isLifecycle,
+        offeredOnCreate: offered,
+      ).map((i) => i.kind),
+      [_Action.enterPayment, _Action.sendEmail, _Action.archive],
+    );
+  });
 }

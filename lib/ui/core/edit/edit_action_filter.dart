@@ -26,6 +26,14 @@ import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 ///    dropped on every entity: a record that does not exist yet cannot take a
 ///    note.
 ///
+///  * **On create**, when the caller passes [offeredOnCreate], only the
+///    actions it names are kept. The billing documents pass it: React's
+///    create page offers Save alone, and a new invoice's bar drew Enter
+///    Payment, Mark Sent, Mark Paid and Run Template before there was an
+///    invoice to act on. PDF and Send Email stay — each saves first and then
+///    runs (`dispatchAfterSaveOnCreate`), and "save and send" is what a new
+///    user came to do. A group is kept or dropped whole, by its own kind.
+///
 /// On an existing record (`isCreate == false`) the full set is kept (minus
 /// Edit), matching the detail screen.
 ///
@@ -37,12 +45,14 @@ List<EntityActionItem<A>> filterForEditScreen<A>(
   List<EntityActionItem<A>> items, {
   required bool isCreate,
   required bool Function(A kind) isLifecycle,
+  bool Function(A kind)? offeredOnCreate,
 }) {
   return [
     for (final item in items)
       if (!item.isEdit &&
           !item.isNavigationOnly &&
-          !(isCreate && (isLifecycle(item.kind) || item.needsSavedRecord)))
+          !(isCreate && (isLifecycle(item.kind) || item.needsSavedRecord)) &&
+          !(isCreate && !(offeredOnCreate?.call(item.kind) ?? true)))
         item.isPrimary ? item.copyWith(isPrimary: false) : item,
   ];
 }
