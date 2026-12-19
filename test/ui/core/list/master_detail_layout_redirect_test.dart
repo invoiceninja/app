@@ -237,4 +237,40 @@ void main() {
       reason: 'auto-promote must not re-fire after a user-initiated F-toggle',
     );
   });
+
+  // The guide's desktop run, December 2026: `/invoices/<id>/edit` once
+  // opened in the side pane. The editor was already open full width from the
+  // shot before, and the tool's `go` of the same bare URL found the redirect
+  // key still set, so nothing promoted it again.
+  testWidgets('a bare go of the edit URL already open full width is promoted '
+      'again', (tester) async {
+    final router = await pumpApp(tester);
+
+    router.go('/things/1/edit');
+    await tester.pumpAndSettle();
+    expect(currentUri(router), '/things/1/edit?view=full');
+
+    router.go('/things/1/edit');
+    await tester.pumpAndSettle();
+    expect(currentUri(router), '/things/1/edit?view=full');
+  });
+
+  testWidgets('a collapse is kept until the user goes somewhere else', (
+    tester,
+  ) async {
+    final router = await pumpApp(tester);
+
+    router.go('/things/1/edit');
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyF);
+    await tester.pumpAndSettle();
+    expect(currentUri(router), '/things/1/edit');
+
+    // Another record, then back: the choice is never remembered.
+    router.go('/things/2');
+    await tester.pumpAndSettle();
+    router.go('/things/1/edit');
+    await tester.pumpAndSettle();
+    expect(currentUri(router), '/things/1/edit?view=full');
+  });
 }

@@ -267,6 +267,11 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
   /// this we'd loop redirecting forever on every rebuild.
   String? _lastRedirectKey;
 
+  /// The location the user collapsed to the slide-over themselves (the
+  /// pane's expand control, or F). The one bare edit URL the promotion
+  /// leaves alone; forgotten once the layout is anywhere else.
+  String? _userCollapsedAt;
+
   /// Drives the slide-over's IN / OUT translate. `0` = pane fully
   /// off-screen past the end edge (or unmounted); `1` = docked. Created in
   /// [initState] (not a lazy field) so the Ticker is never built during
@@ -1043,6 +1048,18 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
     // clearing here has no other side effect; a successful promotion
     // keeps the pane mounted (`_hasPane` stays true) so it never loops.
     if (!_hasPane) _lastRedirectKey = null;
+    // Promoted (or opened full): the next arrival here without `?view`
+    // resolves fresh. Otherwise a bare `go` of the same edit URL — another
+    // screen's link, the guide's capture tool reopening it for a second shot
+    // — found the key still set and stayed in the slide-over: the
+    // full-width invoice editor that once opened in the side pane.
+    final here = routerStateOf(context).matchedLocation;
+    if (_isFullScreen ||
+        !_hasPane ||
+        (_userCollapsedAt != null && here != _userCollapsedAt)) {
+      _userCollapsedAt = null;
+    }
+    if (_isFullScreen) _lastRedirectKey = null;
 
     // A foldable in book posture: the list in the half before the fold, the
     // pane in the half after, nothing on the fold — whatever the width, and
@@ -1066,12 +1083,20 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
     // detail already settled. Cross-entity nav lives in a different
     // State, so no cross-entity leak.
     if (isWide && _hasPane && widget.viewMode == null) {
-      final loc = routerStateOf(context).matchedLocation;
-      if (_lastRedirectKey != loc) {
+      final loc = here;
+      if (_lastRedirectKey != loc && _userCollapsedAt != loc) {
         _lastRedirectKey = loc;
         if (_resolveDesiredMode(loc) == 'full') {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             if (!mounted) return;
+            // Decided a frame ago: promote only the screen it was decided
+            // for, still without `?view` — never a URL the user (or a link)
+            // moved to since.
+            final now = routerStateOf(context);
+            if (now.matchedLocation != loc ||
+                now.uri.queryParameters['view'] != null) {
+              return;
+            }
             _toggleFullScreenInUrl(context, isFullScreen: false);
           });
         }
@@ -1644,6 +1669,12 @@ void _toggleFullScreenInUrl(
   final params = Map<String, String>.from(uri.queryParameters);
   if (isFullScreen) {
     params.remove('view');
+    // A collapse is the user's choice for this screen: the auto-promotion
+    // must not take it back ([_MasterDetailLayoutState._userCollapsedAt]).
+    context
+            .findAncestorStateOfType<_MasterDetailLayoutState>()
+            ?._userCollapsedAt =
+        state.matchedLocation;
   } else {
     params['view'] = 'full';
   }
