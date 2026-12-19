@@ -1,3 +1,5 @@
+import 'dart:ui' show CheckedState;
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart'
     show SynchronousFuture, TargetPlatform, debugDefaultTargetPlatformOverride;
@@ -844,11 +846,35 @@ void main() {
       final key = pairKey('t1', 'e1');
       final node = tester.getSemantics(card(key));
       final data = node.getSemanticsData();
+      expect(data.label, startsWith('Receipt and transaction. '));
+      expect(data.label, contains('Same amount, same day, same vendor.'));
       expect(data.hasAction(SemanticsAction.tap), isTrue);
-      expect([
-        for (final id in data.customSemanticsActionIds ?? const <int>[])
-          CustomSemanticsAction.getAction(id)?.label,
-      ], containsAll(['Choose another…', 'Not a pair']));
+      expect(
+        [
+          for (final id in data.customSemanticsActionIds ?? const <int>[])
+            CustomSemanticsAction.getAction(id)?.label,
+        ],
+        containsAll([
+          'Choose another…',
+          'Not a pair',
+          'Leave out of Confirm 1',
+        ]),
+      );
+      // The checkbox carries the tick; the card has none.
+      expect(data.flagsCollection.isChecked, CheckedState.none);
+      // Each button and the checkbox is its own node, announced when a
+      // desktop reader's Tab reaches it.
+      for (final label in ['Confirm pair', 'Not a pair', 'Choose another…']) {
+        expect(
+          find.descendant(
+            of: card(key),
+            matching: find.bySemanticsLabel(label),
+          ),
+          findsOneWidget,
+          reason: label,
+        );
+      }
+      expect(find.bySemanticsLabel('Include in Confirm 1'), findsOneWidget);
       node.owner!.performAction(node.id, SemanticsAction.tap);
       await tester.pump(Duration.zero);
       expect(actions.calls, ['confirm $key'], reason: 'never Not a pair');
@@ -878,8 +904,135 @@ void main() {
       expect(hints(), isTrue);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
       await tester.pump(Duration.zero);
-      expect(focusedCard(tester, c.cards.first.key), isTrue);
+      expect(
+        focusedCard(tester, c.cards[1].key),
+        isTrue,
+        reason: 'the first card had the focus from the start',
+      );
+      // A chip clicked keeps the focus: the keys come back once it is used.
+      final chip = find.byKey(const ValueKey('review_chip_all'));
+      Focus.of(
+        tester.element(
+          find.descendant(of: chip, matching: find.byType(Text)).first,
+        ),
+      ).requestFocus();
+      await tester.pump(Duration.zero);
+      expect(hints(), isFalse);
+      await tester.tap(chip);
+      await tester.pump(Duration.zero);
+      expect(hints(), isTrue);
       debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('on a pointer device the first card has the keys at once, and '
+        'X is hinted only while a pair it could tick is on screen', (
+      tester,
+    ) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      source.transactions.set([line('t_alone', amount: '99.00')]);
+      final c = controller();
+      final actions = _Recorded();
+      await pump(tester, c, actions);
+      expect(find.text('Do it'), findsOneWidget);
+      expect(find.text('Tick'), findsNothing);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.pump(Duration.zero);
+      expect(actions.calls, ['createExpense ${needsExpenseKey('t_alone')}']);
+
+      source.expenses.set([expense('e1', amount: '99.00')]);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(Duration.zero);
+      }
+      expect(find.text('Tick'), findsOneWidget);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a card says what it does: keep the receipt amount, open the '
+        'newer expense, confirm them together', (tester) async {
+      seedEveryKind();
+      source.transactions.set([
+        ...source.transactions.value,
+        line('t3', amount: '33.00'),
+      ]);
+      source.expenses.set([
+        ...source.expenses.value,
+        expense('e3', amount: '33.00'),
+      ]);
+      final c = controller();
+      await pump(tester, c, _Recorded());
+      expect(
+        find.descendant(
+          of: card(pairKey('t_tip', 'e_tip')),
+          matching: find.text(r'Confirm, keep $42.00'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: card(duplicateKey('e_dup')),
+          matching: find.text('Open #e_dup'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Confirm them together.'), findsOneWidget);
+    });
+
+    testWidgets('a receipt missing its amount shows no zero, and a nameless '
+        'transaction no empty name', (tester) async {
+      source.vendors.set(const [(id: 'v_nopa', name: 'Nopa')]);
+      source.transactions.set([line('t1', description: '')]);
+      source.expenses.set([
+        expense('e1', vendorId: 'v_nopa'),
+        expense('e_details', amount: '0', vendorId: ''),
+      ]);
+      final c = controller();
+      await pump(tester, c, _Recorded());
+      expect(find.text('Same amount and day.'), findsOneWidget);
+      expect(find.textContaining('the bank calls it'), findsNothing);
+      final details = card(detailsKey('e_details'));
+      expect(
+        find.descendant(
+          of: details,
+          matching: find.textContaining(RegExp(r'^Receipt · ')),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(of: details, matching: find.textContaining(r'$0.00')),
+        findsNothing,
+      );
+      expect(
+        find.descendant(of: details, matching: find.text('—')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an empty inbox offers to remove its account filter and to '
+        'show older', (tester) async {
+      source.accounts.set(const [
+        (id: 'acct', name: 'Chase'),
+        (id: 'amex', name: 'Amex'),
+      ]);
+      source.transactions.set([line('t1')]);
+      source.expenses.set([expense('e1')]);
+      final c = controller();
+      await pump(tester, c, _Recorded());
+      c.setAccountFilter('amex');
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(Duration.zero);
+      }
+      expect(c.cards, isEmpty);
+      expect(
+        find.byKey(const ValueKey('review_empty_show_older')),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('review_empty_clear_filter')));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(Duration.zero);
+      }
+      expect(c.accountFilter, isNull);
+      expect(card(pairKey('t1', 'e1')), findsOneWidget);
     });
 
     testWidgets('the Filters button names the account while one is set', (

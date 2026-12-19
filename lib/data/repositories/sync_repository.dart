@@ -2593,6 +2593,7 @@ class SyncRepository {
           entityType: handlers.type,
           entityId: row.entityId,
           reasonKey: refusal.reasonKey,
+          label: refusal.label,
         ),
       );
     }

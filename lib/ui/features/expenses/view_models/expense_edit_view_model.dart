@@ -1414,7 +1414,9 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
       _rememberSavedFingerprints(result.entity.id);
       return result;
     }
-    return repo.save(companyId: companyId, expense: draft);
+    // The record the form opened on: a form opened before a link landed
+    // sends the link's fields only where the user changed them.
+    return repo.save(companyId: companyId, expense: draft, original: original);
   }
 
   void resetToEmpty() => reset(emptyDraft: emptyExpense());

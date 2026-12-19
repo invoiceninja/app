@@ -45,23 +45,61 @@ class BankLinkGuard {
   final BankTransactionRepository transactions;
   final ExpenseRepository expenses;
 
-  /// The handler. Returns the transaction to apply, or throws.
+  /// The handler. Returns the transaction to apply, or throws — a refusal
+  /// naming its expense ([LinkRefusedException.label]).
   Future<BankTransactionApi?> link({
     required OutboxRow row,
     required Map<String, dynamic> payload,
   }) async {
     final entries = (payload['transactions'] as List)
         .cast<Map<String, dynamic>>();
-    final entry = entries.first;
-    final transactionId = '${entry['id'] ?? ''}';
-    final expenseIds = '${entry['expense_id'] ?? ''}'
+    final expenseIds = '${entries.first['expense_id'] ?? ''}'
         .split(',')
         .map((id) => id.trim())
         .where((id) => id.isNotEmpty)
         .toList(growable: false);
+    try {
+      return await _link(row, payload, entries, expenseIds);
+    } on LinkRefusedException catch (e) {
+      if (e.label != null) rethrow;
+      throw e.labelled(await _labelOf(row.companyId, expenseIds));
+    }
+  }
+
+  /// What a refusal calls the expense: `#number`, else its vendor's name,
+  /// as the device holds them (the refusal has applied the server's copy).
+  Future<String?> _labelOf(String companyId, List<String> expenseIds) async {
+    if (expenseIds.isEmpty) return null;
+    try {
+      final id = await expenses.resolveId(expenseIds.first);
+      final e = await expenses.watch(companyId: companyId, id: id).first;
+      if (e == null) return null;
+      if (e.number.isNotEmpty) return '#${e.number}';
+      if (e.vendorId.isEmpty) return null;
+      final vendors = await expenses.db.vendorDao
+          .watchAllNames(companyId: companyId)
+          .first;
+      for (final v in vendors) {
+        if (v.id == e.vendorId && v.name.trim().isNotEmpty) return v.name;
+      }
+      return null;
+    } catch (_) {
+      // A name is a courtesy: never let it change how the row settles.
+      return null;
+    }
+  }
+
+  Future<BankTransactionApi?> _link(
+    OutboxRow row,
+    Map<String, dynamic> payload,
+    List<Map<String, dynamic>> entries,
+    List<String> expenseIds,
+  ) async {
+    final entry = entries.first;
+    final transactionId = '${entry['id'] ?? ''}';
     if (payload[kCheckLinkFirstPayloadKey] == true) {
       final line = await _readLine(row, transactionId);
-      if (_names(line, expenseIds)) return line;
+      if (_names(line, expenseIds)) return _landed(row, line, expenseIds);
       await _refuseUnlessFree(row, line, expenseIds);
     }
     final response = await transactionsApi.match(
@@ -69,7 +107,7 @@ class BankLinkGuard {
       idempotencyKey: row.idempotencyKey,
     );
     if (response.data.isNotEmpty && _names(response.data.first, expenseIds)) {
-      return response.data.first;
+      return _landed(row, response.data.first, expenseIds);
     }
     // Skipped, or a re-send of a link that already landed: the server answers
     // both with nothing. A read that fails here leaves it unknown, so the row
@@ -83,10 +121,26 @@ class BankLinkGuard {
     } catch (e) {
       throw LinkReadBackFailedException(e);
     }
-    if (_names(line, expenseIds)) return line;
+    if (_names(line, expenseIds)) return _landed(row, line, expenseIds);
     await _refuseUnlessFree(row, line, expenseIds, afterPost: true);
     // Unreachable: [_refuseUnlessFree] always throws after a post.
     return null;
+  }
+
+  /// The link landed: the device's expenses take what the server set on
+  /// them, dirty or not (`ExpenseRepository.applyLinkLanded`), and the
+  /// transaction is returned for the dispatcher to apply.
+  Future<BankTransactionApi> _landed(
+    OutboxRow row,
+    BankTransactionApi line,
+    List<String> expenseIds,
+  ) async {
+    await expenses.applyLinkLanded(
+      companyId: row.companyId,
+      line: BankTransaction.fromApi(line),
+      expenseIds: expenseIds,
+    );
+    return line;
   }
 
   /// The `unlink_transaction` handler. Posts the unlink and applies what the
@@ -129,7 +183,10 @@ class BankLinkGuard {
       companyId: row.companyId,
       serverResponse: line,
     );
-    throw const LinkRefusedException(kUnlinkRefusedStillLinked);
+    throw LinkRefusedException(
+      kUnlinkRefusedStillLinked,
+      label: await _labelOf(row.companyId, [expenseId]),
+    );
   }
 
   /// The transaction as the server holds it; refused when it is gone.

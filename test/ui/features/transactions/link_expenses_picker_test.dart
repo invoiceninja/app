@@ -20,6 +20,33 @@ void main() {
     expect(rows.map((e) => e.id), ['free']);
   });
 
+  test('a row is titled by its vendor, never an id, and its subtitle is '
+      'number, date and amount', () {
+    final synced = expense('e1', vendorId: 'v_blue');
+    final unsynced = Expense.fromApi(
+      expenseApi('tmp_9c1f', vendorId: 'v_gone'),
+    ).copyWith(number: '');
+    expect(
+      linkExpenseTitle(
+        synced,
+        vendorNames: const {'v_blue': 'Blue Bottle'},
+        fallback: 'Expense',
+      ),
+      'Blue Bottle',
+    );
+    expect(
+      linkExpenseTitle(unsynced, vendorNames: const {}, fallback: 'Expense'),
+      'Expense',
+    );
+    expect(
+      linkExpenseSubtitle(synced, formatter: null),
+      '#e1 · 2026-12-12 · 12.4',
+    );
+    final sub = linkExpenseSubtitle(unsynced, formatter: null);
+    expect(sub, isNot(contains('tmp_')));
+    expect(sub, '2026-12-12 · 12.4');
+  });
+
   test('the runner-up is listed first, the rest as they were', () {
     final rows = expensesListedFirst(
       [expense('a'), expense('b'), expense('runner'), expense('c')],

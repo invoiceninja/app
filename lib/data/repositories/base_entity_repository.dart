@@ -665,17 +665,11 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     final dead = [
       if (kind == MutationKind.update ||
           (kind == MutationKind.create && entityId.startsWith('tmp_')))
-        for (final row in await _outbox.deadSavesForEntity(
+        ...await _deadSavesReplaced(
           companyId: companyId,
-          entityType: entityTypeName,
           entityId: entityId,
           includeCreates: kind == MutationKind.create,
-        ))
-          // A batch row that died (its batch's earlier row failed) is
-          // not a failed save this one fixes: it holds the record's later
-          // changes until the user retries or discards it (docs/sync.md
-          // § A change queued in a batch waits for the batch's earlier rows).
-          if (!_carriesRecordAction(row.payload) && row.batchId == null) row,
+        ),
     ];
     await _outbox.deletePendingForEntity(
       companyId: companyId,
@@ -703,6 +697,46 @@ abstract class BaseEntityRepository<TDomain, TApi> {
     }
     return {...carried};
   }
+
+  /// The failed saves [dedupPendingMutations] replaces and deletes.
+  Future<List<OutboxRow>> _deadSavesReplaced({
+    required String companyId,
+    required String entityId,
+    required bool includeCreates,
+  }) async => [
+    for (final row in await _outbox.deadSavesForEntity(
+      companyId: companyId,
+      entityType: entityTypeName,
+      entityId: entityId,
+      includeCreates: includeCreates,
+    ))
+      // A batch row that died (its batch's earlier row failed) is not a
+      // failed save this one fixes: it holds the record's later changes
+      // until the user retries or discards it (docs/sync.md § A change
+      // queued in a batch waits for the batch's earlier rows).
+      if (!_carriesRecordAction(row.payload) && row.batchId == null) row,
+  ];
+
+  /// The rows an `update` save's [dedupPendingMutations] replaces, in id
+  /// order: the record's pending updates and its failed ones. For a caller
+  /// that must carry something of them into the new body.
+  @protected
+  Future<List<OutboxRow>> updateRowsReplacedBySave({
+    required String companyId,
+    required String entityId,
+  }) async => [
+    ...await _outbox.pendingRowsForEntity(
+      companyId: companyId,
+      entityType: entityTypeName,
+      entityId: entityId,
+      mutationKind: MutationKind.update.wireName,
+    ),
+    ...await _deadSavesReplaced(
+      companyId: companyId,
+      entityId: entityId,
+      includeCreates: false,
+    ),
+  ]..sort((a, b) => a.id - b.id);
 
   /// Whether a raw outbox payload carries a company / user `_action` (an
   /// upload, an OAuth connect…) — not a save of the record's fields. An

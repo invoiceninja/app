@@ -34,6 +34,7 @@ import 'package:admin/ui/features/tokens/widgets/token_created_dialog.dart';
 import 'package:admin/ui/features/welcome/welcome_host.dart';
 import 'package:admin/ui/features/whats_new/whats_new_host.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/utils/bidi.dart';
 
 final _log = Logger('SyncEventListener');
 
@@ -295,7 +296,19 @@ class _SyncEventListenerState extends State<SyncEventListener> {
     // nothing to view or retry — one toast says why
     // (docs/expense-review-inbox.md § A refused link is its own settle path).
     if (event is RefusedEvent) {
-      Notify.error(context, context.tr(event.reasonKey));
+      final reason = context.tr(event.reasonKey);
+      final label = event.label;
+      // Named, so two refusals of one bulk Confirm read apart; a name in
+      // either script is a unit of its own in the sentence.
+      Notify.error(
+        context,
+        label == null || label.isEmpty
+            ? reason
+            : context.tr('link_refused_named', {
+                'reason': reason,
+                'name': firstStrongIsolate(label),
+              }),
+      );
       return;
     }
 

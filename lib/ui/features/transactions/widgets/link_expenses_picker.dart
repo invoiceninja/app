@@ -9,6 +9,7 @@ import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/transactions/widgets/multi_pick_sheet.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// The expenses a transaction may be linked to ([pickLinkExpenses]): live,
@@ -44,6 +45,41 @@ List<Expense> expensesListedFirst(List<Expense> expenses, List<String> first) {
   ];
 }
 
+/// A picker row's title: the expense's vendor, else "Expense" — never an
+/// id, which for one not yet synced is a `tmp_` token.
+String linkExpenseTitle(
+  Expense e, {
+  required Map<String, String> vendorNames,
+  required String fallback,
+}) {
+  final vendor = vendorNames[e.vendorId] ?? '';
+  return vendor.trim().isEmpty ? fallback : vendor;
+}
+
+/// A picker row's subtitle: `#number` (only once it has one), the date and
+/// the gross amount (what the bank charged), each through [formatter] and
+/// held left to right in a right-to-left layout ([rtl]).
+String linkExpenseSubtitle(
+  Expense e, {
+  required Formatter? formatter,
+  bool rtl = false,
+}) {
+  String value(String v) => rtl && v.isNotEmpty ? ltrIsolate(v) : v;
+  final date = e.date;
+  final amount =
+      formatter?.money(
+        e.grossAmount,
+        currencyId: e.currencyId.isEmpty ? null : e.currencyId,
+      ) ??
+      e.grossAmount.toString();
+  return [
+    if (e.number.isNotEmpty && !e.number.startsWith('tmp_'))
+      value('#${e.number}'),
+    if (date != null) value(formatter?.date(date.toIso()) ?? date.toIso()),
+    if (amount.isNotEmpty) value(amount),
+  ].join(' · ');
+}
+
 /// Whether a link picker is open: a second tap before the first sheet covers
 /// the screen opens nothing.
 bool _picking = false;
@@ -69,6 +105,9 @@ Future<List<String>?> pickLinkExpenses(
   _picking = true;
   final services = context.read<Services>();
   final title = context.tr('select_expenses');
+  final fallbackTitle = context.tr('expense');
+  final rtl = Directionality.of(context) == TextDirection.rtl;
+  var vendorNames = const <String, String>{};
   final rows = ValueNotifier<List<Expense>>(const []);
   var open = true;
   Future<List<Expense>> read() async {
@@ -83,6 +122,7 @@ Future<List<String>?> pickLinkExpenses(
     final claims = await services.bankTransactions.linkClaims(
       companyId: companyId,
     );
+    vendorNames = await services.vendors.headingNames(companyId: companyId);
     return expensesListedFirst(linkableExpenses(expenses, claims), first);
   }
 
@@ -112,17 +152,12 @@ Future<List<String>?> pickLinkExpenses(
       items: rows.value,
       liveItems: rows,
       idOf: (e) => e.id,
-      displayString: (e) => e.number.isEmpty ? e.id : '#${e.number}',
-      subtitleOf: (e) {
-        final formatted = formatter?.money(
-          e.grossAmount,
-          currencyId: e.currencyId.isEmpty ? null : e.currencyId,
-        );
-        return (formatted != null && formatted.isNotEmpty)
-            ? formatted
-            : '${e.grossAmount.toStringAsFixed(2)} '
-                  '${e.currencyId.isEmpty ? '' : '(${e.currencyId})'}';
-      },
+      displayString: (e) => linkExpenseTitle(
+        e,
+        vendorNames: vendorNames,
+        fallback: fallbackTitle,
+      ),
+      subtitleOf: (e) => linkExpenseSubtitle(e, formatter: formatter, rtl: rtl),
       amountOf: (e) => e.grossAmount,
       currencyOf: (e) => e.currencyId,
       formatter: formatter,

@@ -11,6 +11,7 @@ import 'package:admin/data/db/dao/billing_extra_filters.dart';
 import 'package:admin/data/db/dao/expense_dao.dart';
 import 'package:admin/data/models/api/document_api_model.dart';
 import 'package:admin/data/models/api/expense_api_model.dart';
+import 'package:admin/data/models/domain/bank_transaction.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
@@ -728,11 +729,21 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
   /// rides the row under [kLinkPredictionPayloadKey], never sent, so a
   /// refused link can take them out of a save it holds
   /// (docs/expense-review-inbox.md § Confirm, use bank amount).
+  ///
+  /// [original] is the record the edit form opened on, if a form made this
+  /// save: a form opened before a link landed (or an unlink) holds the old
+  /// payment date and reference, and saving them would wipe what the link
+  /// set or send another date, which emails the vendor. So when [expense]'s
+  /// link is not the one the device holds, those two fields go only if the
+  /// user changed them from [original] — never without one
+  /// (docs/expense-review-inbox.md § A form opened before its link landed
+  /// sends none of the link's fields).
   Future<SaveResult<Expense>> save({
     required String companyId,
     required Expense expense,
     String? batchId,
     Map<String, Object?>? linkPrediction,
+    Expense? original,
   }) async {
     var rowId = 0;
     await db.transaction(() async {
@@ -766,9 +777,23 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
         companyId: companyId,
         ids: [expense.id],
       )).firstOrNull;
-      if (stored != null) {
+      final storedExpense = stored == null ? null : _fromRow(stored);
+      // Read before the stored link is copied on: a form whose link is not
+      // the device's was opened before a link landed, or an unlink.
+      final leftToServer = batchId == null && storedExpense != null
+          ? _staleLinkFields(expense, stored: storedExpense, original: original)
+          : const <String>{};
+      if (storedExpense != null) {
         expense = expense.copyWith(
-          transactionId: _fromRow(stored).transactionId,
+          transactionId: storedExpense.transactionId,
+          // The device keeps the server's values of what is not sent, so a
+          // form opened next does not take the stale ones for the record's.
+          paymentDate: leftToServer.contains('payment_date')
+              ? storedExpense.paymentDate
+              : expense.paymentDate,
+          transactionReference: leftToServer.contains('transaction_reference')
+              ? storedExpense.transactionReference
+              : expense.transactionReference,
         );
       }
       final companion = _domainToCompanion(expense, companyId, isDirty: true);
@@ -777,7 +802,7 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
         ...expense.toApiJson(preserveTempId: true, forWire: true),
         if (linkPrediction != null && linkPrediction.isNotEmpty)
           kLinkPredictionPayloadKey: linkPrediction,
-      };
+      }..removeWhere((key, _) => leftToServer.contains(key));
       if (batchId == null) {
         final batched = (await db.outboxDao.pendingRowsForEntity(
           companyId: companyId,
@@ -909,6 +934,61 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     );
   });
 
+  /// The link fields a save of [expense] leaves to the server: none while
+  /// its link is the one the device holds ([stored]); otherwise each of
+  /// [_linkSetFields] the user did not change from [original], and both
+  /// when there is no [original] to tell.
+  static Set<String> _staleLinkFields(
+    Expense expense, {
+    required Expense stored,
+    required Expense? original,
+  }) {
+    if (expense.transactionId == stored.transactionId) return const {};
+    if (original == null) return {..._linkSetFields};
+    final now = expense.toApiJson(preserveTempId: true, forWire: true);
+    final was = original.toApiJson(preserveTempId: true, forWire: true);
+    return {
+      for (final key in _linkSetFields)
+        if ('${now[key] ?? ''}' == '${was[key] ?? ''}') key,
+    };
+  }
+
+  /// A link of [line] to [expenseIds] landed: the device writes on each
+  /// expense what the server's `linkExpense` set — the link, the payment
+  /// date, and the reference when it had none — even over a dirty row,
+  /// whose refresh the landing skips. They are the server's facts, and a
+  /// form opened next must not read the old ones as the record's
+  /// (docs/expense-review-inbox.md § A form opened before its link landed
+  /// sends none of the link's fields). Nothing else is touched.
+  Future<void> applyLinkLanded({
+    required String companyId,
+    required BankTransaction line,
+    required List<String> expenseIds,
+  }) => db.transaction(() async {
+    for (final raw in expenseIds) {
+      final id = await resolveId(raw);
+      final stored = (await db.expenseDao.getByIds(
+        companyId: companyId,
+        ids: [id],
+      )).firstOrNull;
+      if (stored == null) continue;
+      final local = _fromRow(stored);
+      await db.expenseDao.upsert(
+        _domainToCompanion(
+          local.copyWith(
+            transactionId: line.id,
+            paymentDate: line.date ?? local.paymentDate,
+            transactionReference: local.transactionReference.isEmpty
+                ? line.description
+                : local.transactionReference,
+          ),
+          companyId,
+          isDirty: stored.isDirty,
+        ),
+      );
+    }
+  });
+
   /// The fields a queued link sets on its expense (`MatchBankTransactions::
   /// linkExpense`): the payment date always, the reference when it has none.
   static const List<String> _linkSetFields = [
@@ -958,12 +1038,13 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     }
     if (linkRowId == null) return;
     final storedJson = stored?.toApiJson(preserveTempId: true, forWire: true);
+    // Exactly the rows the save's dedup replaces: the pending updates and
+    // the failed (dead) ones — a payment date changed in a save that failed
+    // is still the user's.
     final replaced = [
-      for (final r in await db.outboxDao.pendingRowsForEntity(
+      for (final r in await updateRowsReplacedBySave(
         companyId: companyId,
-        entityType: entityTypeName,
         entityId: expenseId,
-        mutationKind: MutationKind.update.wireName,
       ))
         if (_decodedMap(r.payload) case final p?) (id: r.id, payload: p),
     ];

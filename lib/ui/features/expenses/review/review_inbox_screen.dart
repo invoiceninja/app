@@ -11,6 +11,7 @@ import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/review_inbox_controller.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/domain/expenses/review_amounts.dart';
 import 'package:admin/domain/expenses/review_inbox.dart';
 import 'package:admin/l10n/localization.dart';
@@ -216,6 +217,11 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
   /// The cards as drawn, for the keys.
   List<ReviewCard> _shown = const [];
 
+  /// Whether the first card has been given the keys' focus: once, when the
+  /// screen first shows cards, on a pointer device — so Enter works, as its
+  /// hint says, without a J first.
+  bool _openedOnFirst = false;
+
   @override
   void initState() {
     super.initState();
@@ -248,8 +254,13 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final globalNav = Breakpoints.isGlobalNavVisible(context);
-    void filters() =>
-        unawaited(showReviewFilters(context, controller: widget.controller));
+    // Once the dialog or sheet closes, the keys are the screen's again.
+    void filters() => unawaited(
+      showReviewFilters(
+        context,
+        controller: widget.controller,
+      ).whenComplete(_focusKeys),
+    );
     return Scaffold(
       backgroundColor: tokens.bg,
       appBar: globalNav
@@ -437,6 +448,14 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
     // A card that left takes its box with it.
     final keys = {for (final c in cards) c.key};
     _boxes.removeWhere((key, _) => !keys.contains(key));
+    if (!_openedOnFirst && cards.isNotEmpty) {
+      _openedOnFirst = true;
+      if (_focusedKey == null && !Env.isTouchPrimary) {
+        _focusedIndex = 0;
+        _focusedKey = cards.first.key;
+        return;
+      }
+    }
     if (_focusedKey == null) return;
     if (cards.any((c) => c.key == _focusedKey)) {
       _focusedIndex = cards.indexWhere((c) => c.key == _focusedKey);
@@ -474,7 +493,11 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
         counts: counts,
         total: c.count,
         selected: kind,
-        onSelected: (k) => setState(() => _kind = k),
+        onSelected: (k) {
+          setState(() => _kind = k);
+          // A chip keeps the focus it was clicked with: the keys come back.
+          _focusKeys();
+        },
       ),
       // Drawn only while the keys work; the room is kept, so the cards don't
       // jump as the focus comes and goes.
@@ -487,7 +510,9 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
             maintainSize: true,
             maintainAnimation: true,
             maintainState: true,
-            child: const _KeyHints(),
+            // X only while an exact pair it could tick is on screen: a hint
+            // never names a dead key.
+            child: _KeyHints(tick: cards.any((c) => c.confirmsInBulk)),
           ),
         ),
       if (showBulk)
@@ -502,7 +527,10 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
         Center(
           child: TextButton(
             key: const ValueKey('review_show_older'),
-            onPressed: () => c.setWide(true),
+            onPressed: () {
+              c.setWide(true);
+              _focusKeys();
+            },
             style: TextButton.styleFrom(minimumSize: const Size(64, 40)),
             child: Text(context.tr('review_show_older')),
           ),
@@ -531,7 +559,7 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
             if (i < leading.length) return leading[i];
             final at = i - leading.length;
             if (at >= cards.length) return trailing[at - cards.length];
-            return _card(context, cards[at], names);
+            return _card(context, cards[at], names, ticked.length);
           },
         );
       },
@@ -563,7 +591,20 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
     final e = card.expense;
     return switch (card.kind) {
       ReviewCardKind.pair => (
-        act('review_confirm_pair', a.confirm),
+        // A tip pair says which amount Confirm keeps: the receipt's, beside
+        // "Confirm, use" the bank's.
+        card.pairKind == PairKind.tip && e != null
+            ? act('review_confirm_keep_amount', a.confirm, {
+                'amount': isolatedValue(
+                  context,
+                  widget.formatter?.money(
+                        e.grossAmount,
+                        currencyId: e.currencyId.isEmpty ? null : e.currencyId,
+                      ) ??
+                      e.grossAmount.toString(),
+                ),
+              })
+            : act('review_confirm_pair', a.confirm),
         [
           if (card.pairKind == PairKind.tip &&
               t != null &&
@@ -604,13 +645,24 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
         const <ReviewCardAction>[],
       ),
       ReviewCardKind.duplicate => (
-        act('open', a.openDuplicate),
+        // Names the newer expense, the one it opens.
+        act('expense_duplicate_open', a.openDuplicate, {
+          'number': isolatedValue(
+            context,
+            e == null || e.number.isEmpty ? tr('expense') : '#${e.number}',
+          ),
+        }),
         [act('expense_keep_both', a.keepBoth)],
       ),
     };
   }
 
-  Widget _card(BuildContext context, ReviewCard card, ReviewCardNames names) {
+  Widget _card(
+    BuildContext context,
+    ReviewCard card,
+    ReviewCardNames names,
+    int bulkCount,
+  ) {
     final (primary, secondary) = _actionsFor(context, card);
     final focused = card.key == _focusedKey;
     final others = card.otherMatches;
@@ -639,35 +691,40 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
           : null,
       selected: card.confirmsInBulk ? !_unticked.contains(card.key) : null,
       onSelected: card.confirmsInBulk ? tick : null,
-      buttonsInSemantics: false,
+      bulkCount: bulkCount,
+      summarized: true,
     );
     final other = view.otherMatches;
-    // One node for a screen reader: a double-tap runs the primary action,
-    // and every other one is a custom action. Its buttons add no tap of
-    // their own (`buttonsInSemantics`), or the merged node would run the
-    // last of them.
+    final ticked = !_unticked.contains(card.key);
+    // A container a screen reader reads as one summary, whose double-tap
+    // runs the primary action and whose other actions are custom actions.
+    // Its checkbox and buttons stay its own children, each announced when
+    // Tab or VoiceOver reaches it (desktop readers move between them); the
+    // checkbox alone carries the tick.
     return KeyedSubtree(
       key: _boxes[card.key] ??= GlobalKey(),
-      child: MergeSemantics(
-        child: Semantics(
-          container: true,
-          selected: focused,
-          checked: card.confirmsInBulk ? !_unticked.contains(card.key) : null,
-          onTap: primary.onPressed,
-          onTapHint: primary.label,
-          customSemanticsActions: {
-            for (final a in secondary)
-              CustomSemanticsAction(label: a.label): a.onPressed,
-            if (other != null)
-              CustomSemanticsAction(label: other.label): other.onPressed,
-            if (card.confirmsInBulk)
-              CustomSemanticsAction(
-                label: context.tr('review_include_in_bulk'),
-              ): () =>
-                  tick(_unticked.contains(card.key)),
-          },
-          child: view,
-        ),
+      child: Semantics(
+        container: true,
+        label: view.semanticsSummary(context),
+        onTap: primary.onPressed,
+        onTapHint: primary.label,
+        customSemanticsActions: {
+          for (final a in secondary)
+            CustomSemanticsAction(label: a.label): a.onPressed,
+          if (other != null)
+            CustomSemanticsAction(label: other.label): other.onPressed,
+          if (card.confirmsInBulk)
+            CustomSemanticsAction(
+              label: context.tr(
+                ticked
+                    ? 'review_leave_out_of_confirm'
+                    : 'review_include_in_confirm',
+                {'count': '$bulkCount'},
+              ),
+            ): () =>
+                tick(!ticked),
+        },
+        child: view,
       ),
     );
   }
@@ -701,6 +758,7 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
           subtitle: c.bankCards
               ? tr('review_all_caught_up_detail')
               : tr('review_all_caught_up_no_bank'),
+          action: _emptyActions(context),
         );
       case ReviewCoverage.failed:
         return EmptyState(
@@ -718,8 +776,39 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
         return EmptyState(
           icon: Icons.cloud_off_outlined,
           title: tr('review_offline_empty'),
+          action: _emptyActions(context),
         );
     }
+  }
+
+  /// What an empty inbox can still do: drop its account filter, which may be
+  /// all that hides the cards, and look further back.
+  Widget? _emptyActions(BuildContext context) {
+    final c = widget.controller;
+    final filtered = c.accountFilter != null;
+    final older = c.windowDays < kReviewWideWindowDays;
+    if (!filtered && !older) return null;
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: InSpacing.md(context),
+      runSpacing: InSpacing.sm,
+      children: [
+        if (filtered)
+          OutlinedButton(
+            key: const ValueKey('review_empty_clear_filter'),
+            onPressed: () => c.setAccountFilter(null),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+            child: Text(context.tr('clear_filter')),
+          ),
+        if (older)
+          OutlinedButton(
+            key: const ValueKey('review_empty_show_older'),
+            onPressed: () => c.setWide(true),
+            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+            child: Text(context.tr('review_show_older')),
+          ),
+      ],
+    );
   }
 }
 
@@ -791,7 +880,10 @@ class _HeaderBand extends StatelessWidget {
 
 /// The screen's keys, for a keyboard: drawn on a pointer device only.
 class _KeyHints extends StatelessWidget {
-  const _KeyHints();
+  const _KeyHints({required this.tick});
+
+  /// Whether X has a pair to tick.
+  final bool tick;
 
   @override
   Widget build(BuildContext context) {
@@ -813,12 +905,13 @@ class _KeyHints extends StatelessWidget {
             dense: true,
             keyColor: tokens.ink3,
           ),
-          KeyCapRow(
-            keys: const ['X'],
-            label: context.tr('review_key_tick'),
-            dense: true,
-            keyColor: tokens.ink3,
-          ),
+          if (tick)
+            KeyCapRow(
+              keys: const ['X'],
+              label: context.tr('review_key_tick'),
+              dense: true,
+              keyColor: tokens.ink3,
+            ),
         ],
       ),
     );
@@ -1006,15 +1099,27 @@ class _BulkBanner extends StatelessWidget {
               Icon(Icons.check_circle, size: 18, color: tokens.paid),
               SizedBox(width: InSpacing.md(context)),
               Flexible(
-                child: Text(
-                  count == 1
-                      ? context.tr('review_bulk_one')
-                      : context.tr('review_bulk_many', {'count': '$count'}),
-                  style: TextStyle(
-                    color: tokens.ink,
-                    fontSize: 14,
-                    fontWeight: FontWeight.w600,
-                  ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      count == 1
+                          ? context.tr('review_bulk_one')
+                          : context.tr('review_bulk_many', {'count': '$count'}),
+                      style: TextStyle(
+                        color: tokens.ink,
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    // What the button does with them: one press, all of them.
+                    if (count > 1)
+                      Text(
+                        context.tr('review_bulk_together'),
+                        style: TextStyle(color: tokens.ink2, fontSize: 13),
+                      ),
+                  ],
                 ),
               ),
             ],

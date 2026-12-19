@@ -146,10 +146,15 @@ class RefusedEvent extends SyncEvent {
     required super.entityType,
     required super.entityId,
     required this.reasonKey,
+    this.label,
   });
 
   /// The translation key of the reason.
   final String reasonKey;
+
+  /// The record it was about (`#number`, or a vendor's name), for the
+  /// notice; null when none is known.
+  final String? label;
 }
 
 /// A non-idempotent change whose attempt may have reached the server — the

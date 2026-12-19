@@ -727,4 +727,67 @@ void main() {
       isEmpty,
     );
   });
+
+  testWidgets('a refused bank link\'s toast names its expense', (tester) async {
+    final fixture = await buildFixture(
+      companies: const [FakeCompany(id: 'co', name: 'Co')],
+      currentCompanyId: 'co',
+      online: true,
+      httpClient: MockClient((request) async {
+        final path = request.url.path;
+        if (path.endsWith('/bank_transactions/match')) {
+          return http.Response('{"data":[]}', 200);
+        }
+        if (path.endsWith('/bank_transactions/tx_1')) {
+          return http.Response(
+            '{"data":{"id":"tx_1","base_type":"DEBIT","status_id":"1",'
+            '"expense_id":"","amount":12,"updated_at":1700000100}}',
+            200,
+          );
+        }
+        if (path.endsWith('/expenses/e_1')) {
+          return http.Response(
+            '{"data":{"id":"e_1","number":"0042","amount":12,"transaction_id":"tx_9",'
+            '"updated_at":1700000100}}',
+            200,
+          );
+        }
+        return http.Response('{"message":"unexpected"}', 500);
+      }),
+    );
+    addTearDown(fixture.dispose);
+
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        const SyncEventListener(child: SizedBox.shrink()),
+      ),
+    );
+    await tester.pump();
+
+    await tester.runAsync(() async {
+      await fixture.services.bankTransactions.linkToExpense(
+        companyId: 'co',
+        transactionId: 'tx_1',
+        expenseId: 'e_1',
+      );
+      await fixture.services.sync.drainOnce(companyId: 'co');
+    });
+    await tester.pumpAndSettle();
+
+    expect(
+      find.text(
+        '\u2068#0042\u2069 · '
+        'Not linked: the expense is already linked to another transaction.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      await tester.runAsync(
+        () => fixture.services.db.select(fixture.services.db.outbox).get(),
+      ),
+      isEmpty,
+    );
+  });
 }

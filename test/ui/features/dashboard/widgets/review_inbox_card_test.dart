@@ -118,10 +118,10 @@ void main() {
     await pump(tester, c);
     expect(tester.takeException(), isNull);
     expect(find.text('Receipts to pair with transactions'), findsOneWidget);
-    expect(find.text('Payments with no expense'), findsOneWidget);
+    expect(find.text('Transactions with no expense'), findsOneWidget);
     expect(find.text('Receipts that need details'), findsOneWidget);
     expect(find.text('Possible duplicates'), findsOneWidget);
-    expect(find.text('Payments that need a receipt'), findsNothing);
+    expect(find.text('Transactions that need a receipt'), findsNothing);
     expect(find.text('Review 4'), findsOneWidget);
     expect(
       source.expenseFetches,

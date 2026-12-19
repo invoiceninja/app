@@ -42,12 +42,12 @@ class ReviewInboxCard extends StatefulWidget {
     (
       ReviewCardKind.transactionNeedsExpense,
       Icons.account_balance_outlined,
-      'review_panel_needs_expense',
+      'review_panel_needs_expense_label',
     ),
     (
       ReviewCardKind.transactionNeedsReceipt,
       Icons.receipt_long_outlined,
-      'review_panel_needs_receipt',
+      'review_panel_needs_receipt_label',
     ),
     (
       ReviewCardKind.receiptNeedsDetails,

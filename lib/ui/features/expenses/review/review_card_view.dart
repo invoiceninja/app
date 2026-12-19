@@ -61,7 +61,8 @@ class ReviewCardView extends StatelessWidget {
     this.onSelected,
     this.focused = false,
     this.otherMatches,
-    this.buttonsInSemantics = true,
+    this.bulkCount = 0,
+    this.summarized = false,
   });
 
   final ReviewCard card;
@@ -81,11 +82,14 @@ class ReviewCardView extends StatelessWidget {
   /// another; null draws none.
   final ReviewCardAction? otherMatches;
 
-  /// False when the screen makes the card one screen-reader node whose tap
-  /// is [primary] and whose other actions are custom actions: the buttons
-  /// and the checkbox then add no tap of their own, which a merged node
-  /// would otherwise run instead (the last one merged wins).
-  final bool buttonsInSemantics;
+  /// How many pairs Confirm N takes now: the checkbox's label names it.
+  final int bulkCount;
+
+  /// True when the screen labels the card itself with
+  /// [semanticsSummary]: its text is then left out of the semantics tree,
+  /// so a screen reader does not read it twice, while the checkbox and the
+  /// buttons stay its own children, each announced when it takes the focus.
+  final bool summarized;
 
   @override
   Widget build(BuildContext context) {
@@ -115,32 +119,29 @@ class ReviewCardView extends StatelessWidget {
               children: [
                 _header(context),
                 SizedBox(height: InSpacing.md(context)),
-                _body(context, compact),
+                ExcludeSemantics(
+                  excluding: summarized,
+                  child: _body(context, compact),
+                ),
                 if (reason != null) ...[
                   SizedBox(height: InSpacing.md(context)),
-                  reason,
+                  ExcludeSemantics(excluding: summarized, child: reason),
                 ],
                 if (otherMatches case final others?)
-                  ExcludeSemantics(
-                    excluding: !buttonsInSemantics,
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: TextButton(
-                        key: ValueKey('review_other_matches_${card.key}'),
-                        onPressed: others.onPressed,
-                        style: TextButton.styleFrom(
-                          minimumSize: const Size(0, 36),
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                        ),
-                        child: Text(others.label),
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      key: ValueKey('review_other_matches_${card.key}'),
+                      onPressed: others.onPressed,
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(0, 36),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
                       ),
+                      child: Text(others.label),
                     ),
                   ),
                 SizedBox(height: InSpacing.md(context)),
-                ExcludeSemantics(
-                  excluding: !buttonsInSemantics,
-                  child: _actions(context, compact),
-                ),
+                _actions(context, compact),
               ],
             ),
           ),
@@ -177,20 +178,20 @@ class ReviewCardView extends StatelessWidget {
     return Row(
       children: [
         if (selected != null) ...[
-          ExcludeSemantics(
-            excluding: !buttonsInSemantics,
-            child: SizedBox(
-              // The touch-target floor on touch; compact beside a pointer.
-              width: touch ? InSizes.touchTarget : 24,
-              height: touch ? InSizes.touchTarget : 24,
-              child: Checkbox(
-                value: selected,
-                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                semanticLabel: context.tr('review_include_in_bulk'),
-                onChanged: onSelected == null
-                    ? null
-                    : (v) => onSelected!(v ?? false),
-              ),
+          SizedBox(
+            // The touch-target floor on touch; compact beside a pointer.
+            width: touch ? InSizes.touchTarget : 24,
+            height: touch ? InSizes.touchTarget : 24,
+            child: Checkbox(
+              value: selected,
+              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              // What it is; its tick is read as its state.
+              semanticLabel: context.tr('review_include_in_confirm', {
+                'count': '$bulkCount',
+              }),
+              onChanged: onSelected == null
+                  ? null
+                  : (v) => onSelected!(v ?? false),
             ),
           ),
           const SizedBox(width: InSpacing.sm),
@@ -198,20 +199,72 @@ class ReviewCardView extends StatelessWidget {
         Icon(icon, size: 16, color: tokens.ink3),
         const SizedBox(width: InSpacing.sm),
         Expanded(
-          child: Text(
-            context.tr(key),
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: tokens.ink3,
-              fontSize: 12,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
+          child: ExcludeSemantics(
+            excluding: summarized,
+            child: Text(
+              context.tr(key),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: tokens.ink3,
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.4,
+              ),
             ),
           ),
         ),
       ],
     );
+  }
+
+  /// The card's title: what kind of card it is.
+  String _kindTitle(BuildContext context) => context.tr(switch (card.kind) {
+    ReviewCardKind.pair => 'review_card_pair',
+    ReviewCardKind.transactionNeedsReceipt => 'review_card_needs_receipt',
+    ReviewCardKind.transactionNeedsExpense => 'review_card_needs_expense',
+    ReviewCardKind.receiptNeedsDetails => 'review_card_needs_details',
+    ReviewCardKind.duplicate => 'review_card_duplicate',
+  });
+
+  /// What a screen reader says for the whole card: its kind, each side
+  /// (title, subtitle, amount) and its reason, as [summarized] leaves out.
+  String semanticsSummary(BuildContext context) {
+    final t = card.transaction;
+    final e = card.expense;
+    final sides = switch (card.kind) {
+      ReviewCardKind.pair => [
+        _receiptParts(context, e!),
+        _transactionParts(context, t!),
+      ],
+      ReviewCardKind.duplicate => [
+        _receiptParts(context, e!, numbered: true),
+        _receiptParts(context, card.duplicate!.expense, numbered: true),
+      ],
+      ReviewCardKind.transactionNeedsReceipt => [
+        _transactionParts(context, t!, converted: true),
+      ],
+      ReviewCardKind.transactionNeedsExpense => [
+        _transactionParts(context, t!),
+      ],
+      ReviewCardKind.receiptNeedsDetails => [_receiptParts(context, e!)],
+    };
+    final reason = reviewReasonText(
+      context,
+      card,
+      formatter: formatter,
+      names: names,
+    );
+    return [
+      _kindTitle(context),
+      for (final side in sides)
+        [
+          side.title,
+          side.subtitle,
+          side.amount,
+        ].where((x) => x.isNotEmpty).join(', '),
+      ?reason,
+    ].join('. ');
   }
 
   // ── Body ─────────────────────────────────────────────────────────────
@@ -293,23 +346,33 @@ class ReviewCardView extends StatelessWidget {
     return formatter?.date(d.toIso()) ?? d.toIso();
   }
 
-  Widget _receiptTile(
+  /// A receipt's title, subtitle and amount. One that is missing its amount
+  /// shows none: its title is "Receipt · date", and its amount a dash.
+  ({String title, String subtitle, String amount}) _receiptParts(
     BuildContext context,
     Expense e, {
     bool numbered = false,
   }) {
     final vendor = names.vendors[e.vendorId] ?? '';
-    final amount = _money(e.grossAmount, e.currencyId);
+    final noAmount =
+        card.kind == ReviewCardKind.receiptNeedsDetails &&
+        card.expense?.id == e.id &&
+        card.missing.contains('amount');
+    final amount = noAmount ? '' : _money(e.grossAmount, e.currencyId);
     final date = _date(context, e, null);
     final receipts = receiptDocumentsOf(e);
     final String title;
     if (vendor.isNotEmpty) {
       title = vendor;
     } else if (card.kind == ReviewCardKind.receiptNeedsDetails) {
-      title = context.tr('review_receipt_title', {
-        'amount': isolatedValue(context, amount),
-        'date': isolatedValue(context, date),
-      });
+      title = noAmount
+          ? context.tr('review_receipt_title_no_amount', {
+              'date': isolatedValue(context, date),
+            })
+          : context.tr('review_receipt_title', {
+              'amount': isolatedValue(context, amount),
+              'date': isolatedValue(context, date),
+            });
     } else {
       title = context.tr('receipt');
     }
@@ -318,15 +381,10 @@ class ReviewCardView extends StatelessWidget {
       if (receipts.isNotEmpty) receipts.first.name,
       if (date.isNotEmpty) isolatedValue(context, date),
     ].join(' · ');
-    return _Tile(
-      icon: Icons.image_outlined,
-      title: title,
-      subtitle: subtitle,
-      amount: amount,
-    );
+    return (title: title, subtitle: subtitle, amount: amount);
   }
 
-  Widget _transactionTile(
+  ({String title, String subtitle, String amount}) _transactionParts(
     BuildContext context,
     BankTransaction t, {
     bool converted = false,
@@ -338,11 +396,39 @@ class ReviewCardView extends StatelessWidget {
       if (date.isNotEmpty) isolatedValue(context, date),
       if (converted) context.tr('review_converted'),
     ].join(' · ');
-    return _Tile(
-      icon: Icons.account_balance_outlined,
+    return (
       title: t.description.isEmpty ? context.tr('transaction') : t.description,
       subtitle: subtitle,
       amount: _money(t.amount, t.currencyId),
+    );
+  }
+
+  Widget _receiptTile(
+    BuildContext context,
+    Expense e, {
+    bool numbered = false,
+  }) {
+    final parts = _receiptParts(context, e, numbered: numbered);
+    return _Tile(
+      icon: Icons.image_outlined,
+      title: parts.title,
+      subtitle: parts.subtitle,
+      // A dash in the amount's own slot: the receipt has none yet.
+      amount: parts.amount.isEmpty ? '—' : parts.amount,
+    );
+  }
+
+  Widget _transactionTile(
+    BuildContext context,
+    BankTransaction t, {
+    bool converted = false,
+  }) {
+    final parts = _transactionParts(context, t, converted: converted);
+    return _Tile(
+      icon: Icons.account_balance_outlined,
+      title: parts.title,
+      subtitle: parts.subtitle,
+      amount: parts.amount,
     );
   }
 
@@ -502,9 +588,19 @@ String? reviewReasonText(
           // The bank's own text, in either script: a unit of its own, so a
           // Hebrew or Arabic name (or a Latin one in an RTL sentence) can't
           // pull the sentence's neutrals and digits apart.
-          final name = {
-            'name': r.bankName.isEmpty ? '' : firstStrongIsolate(r.bankName),
-          };
+          // A transaction with no description has no name to give: the
+          // sentence without it, never "the bank calls it ."
+          if (r.bankName.trim().isEmpty) {
+            return switch (days) {
+              0 => context.tr('review_reason_same_day_unnamed'),
+              1 => context.tr('review_reason_one_later_unnamed'),
+              < 0 => context.tr('review_reason_earlier_unnamed'),
+              _ => context.tr('review_reason_later_unnamed', {
+                'count': isolatedValue(context, '$days'),
+              }),
+            };
+          }
+          final name = {'name': firstStrongIsolate(r.bankName)};
           return switch (days) {
             0 => context.tr('review_reason_same_day_bank', name),
             1 => context.tr('review_reason_one_later_bank', name),

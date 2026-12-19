@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:decimal/decimal.dart';
-import 'package:drift/drift.dart' show OrderingTerm;
+import 'package:drift/drift.dart' show OrderingTerm, Value;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' show Icons;
@@ -52,6 +52,9 @@ class _Server {
 
   /// Every expense write fails as a dropped connection does.
   bool offline = false;
+
+  /// Only expense updates fail so.
+  bool updatesOffline = false;
 
   /// Every read of a transaction fails as a dropped connection does.
   bool linesOffline = false;
@@ -167,7 +170,9 @@ class _Expenses implements ExpensesApi {
     bool requiresPassword = false,
     Map<String, String>? query,
   }) async {
-    if (server.offline) throw const NetworkException('Connection reset');
+    if (server.offline || server.updatesOffline) {
+      throw const NetworkException('Connection reset');
+    }
     RequestScope.current
       ?..markWriteSent()
       ..markCommitted();
@@ -632,6 +637,177 @@ void main() {
       expect(update.containsKey('payment_date'), isFalse);
       expect(update.containsKey('transaction_reference'), isFalse);
       expect(server.expenses['e_real']!.paymentDate, '2026-12-09');
+    });
+  });
+
+  group('A form opened before its link landed', () {
+    final exactLine = lineApi('t1', date: '2026-12-12');
+    final exactExpense = expenseApi('e1');
+
+    /// The form opens, then the link is confirmed and lands.
+    Future<Expense> openedThenLinked(ExpenseApi e) async {
+      await seed(exactLine, [e]);
+      final form = (await local('e1'))!;
+      await links.confirm(companyId: reviewCo, card: cardFor(exactLine, e));
+      await sync.drainOnce(companyId: reviewCo);
+      expect(server.lines['t1']!.expenseId, 'e1');
+      return form;
+    }
+
+    test('its empty payment date is not sent over the one the link set, nor '
+        'a reference', () async {
+      final form = await openedThenLinked(exactExpense);
+      expect(form.paymentDate, isNull);
+      await expenses.save(
+        companyId: reviewCo,
+        expense: form.copyWith(publicNotes: 'Client lunch'),
+        original: form,
+      );
+      await sync.drainOnce(companyId: reviewCo);
+
+      final update = server.updates.single;
+      expect(update['public_notes'], 'Client lunch');
+      expect(update.containsKey('payment_date'), isFalse);
+      expect(update.containsKey('transaction_reference'), isFalse);
+      expect(server.expenses['e1']!.paymentDate, '2026-12-12');
+      // The device keeps the server's, so the next form opens on it.
+      expect((await local('e1'))!.paymentDate, const Date(2026, 12, 12));
+    });
+
+    test('nor its older payment date', () async {
+      final form = await openedThenLinked(
+        exactExpense.copyWith(paymentDate: '2026-11-01'),
+      );
+      await expenses.save(
+        companyId: reviewCo,
+        expense: form.copyWith(publicNotes: 'Client lunch'),
+        original: form,
+      );
+      await sync.drainOnce(companyId: reviewCo);
+
+      expect(server.updates.single.containsKey('payment_date'), isFalse);
+      expect(server.expenses['e1']!.paymentDate, '2026-12-12');
+    });
+
+    test('a payment date the user changed in it is sent', () async {
+      final form = await openedThenLinked(exactExpense);
+      await expenses.save(
+        companyId: reviewCo,
+        expense: form.copyWith(paymentDate: const Date(2026, 12, 1)),
+        original: form,
+      );
+      await sync.drainOnce(companyId: reviewCo);
+
+      expect(server.updates.single['payment_date'], '2026-12-01');
+    });
+
+    test('with no record to compare with, neither field is sent', () async {
+      final form = await openedThenLinked(exactExpense);
+      await expenses.save(
+        companyId: reviewCo,
+        expense: form.copyWith(paymentDate: const Date(2026, 12, 1)),
+      );
+      await sync.drainOnce(companyId: reviewCo);
+
+      expect(server.updates.single.containsKey('payment_date'), isFalse);
+    });
+
+    test('a save queued while the link waited, then re-saved after it landed, '
+        'sends no stale field', () async {
+      await seed(exactLine, [exactExpense]);
+      final form = (await local('e1'))!;
+      await links.confirm(
+        companyId: reviewCo,
+        card: cardFor(exactLine, exactExpense),
+      );
+      await expenses.save(
+        companyId: reviewCo,
+        expense: form.copyWith(publicNotes: 'First'),
+        original: form,
+      );
+      // The link lands; the save after it does not (the expense is dirty).
+      server.updatesOffline = true;
+      await sync.drainOnce(companyId: reviewCo);
+      expect(server.lines['t1']!.expenseId, 'e1');
+      final landed = (await local('e1'))!;
+      expect(landed.transactionId, 't1', reason: 'written though dirty');
+      expect(landed.paymentDate, const Date(2026, 12, 12));
+
+      await expenses.save(
+        companyId: reviewCo,
+        expense: form.copyWith(publicNotes: 'Second'),
+        original: form,
+      );
+      server.updatesOffline = false;
+      await sync.flushNow(companyId: reviewCo);
+      await sync.drainOnce(companyId: reviewCo);
+
+      final update = server.updates.single;
+      expect(update['public_notes'], 'Second');
+      expect(update.containsKey('payment_date'), isFalse);
+      expect(update.containsKey('transaction_reference'), isFalse);
+      expect(server.expenses['e1']!.paymentDate, '2026-12-12');
+    });
+  });
+
+  group('A save while its link waits, over a failed one', () {
+    test('a payment date changed in a save that failed is still '
+        'sent', () async {
+      final exactLine = lineApi('t1', date: '2026-12-12');
+      await seed(exactLine, [expenseApi('e1')]);
+      await links.confirm(
+        companyId: reviewCo,
+        card: cardFor(exactLine, expenseApi('e1')),
+      );
+      var e = (await local('e1'))!;
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(paymentDate: const Date(2026, 12, 1)),
+      );
+      final failed = (await outbox()).last;
+      expect(jsonDecode(failed.payload)['payment_date'], '2026-12-01');
+      // Rejected (a 422 on another field, say): dead, waiting for a fix.
+      await (db.update(db.outbox)..where((o) => o.id.equals(failed.id))).write(
+        const OutboxCompanion(state: Value('dead')),
+      );
+      e = (await local('e1'))!;
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(publicNotes: 'Fixed'),
+      );
+      final rows = await outbox();
+      expect(rows.map((r) => r.mutationKind), ['link_to_expense', 'update']);
+      final body = jsonDecode(rows.last.payload) as Map;
+      expect(body['public_notes'], 'Fixed');
+      expect(body['payment_date'], '2026-12-01');
+    });
+  });
+
+  group('A refusal names its expense', () {
+    test('two refusals of one bulk Confirm read apart', () async {
+      final a = lineApi('t1');
+      final b = lineApi('t2', amount: '20.00');
+      await seed(a, [expenseApi('e1')]);
+      await seed(b, [expenseApi('e2', amount: '20.00')]);
+      final cards = [
+        cardFor(a, expenseApi('e1')),
+        cardFor(b, expenseApi('e2', amount: '20.00')),
+      ];
+      await links.confirmAll(companyId: reviewCo, cards: cards);
+      server.expenses['e1'] = server.expenses['e1']!.copyWith(
+        transactionId: 't_other',
+      );
+      server.expenses['e2'] = server.expenses['e2']!.copyWith(
+        transactionId: 't_other',
+      );
+
+      await sync.drainOnce(companyId: reviewCo);
+      await pumpEventQueue();
+
+      expect(events.whereType<RefusedEvent>().map((e) => e.label), [
+        '#e1',
+        '#e2',
+      ]);
     });
   });
 
