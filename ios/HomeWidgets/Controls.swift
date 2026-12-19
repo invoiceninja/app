@@ -9,26 +9,10 @@ import WidgetKit
 
 #if os(iOS)
   @available(iOS 18.0, *)
-  struct OpenAppLinkIntent: AppIntent {
-    static var title: LocalizedStringResource = "Open in Invoice Ninja"
-    static var isDiscoverable = false
-
-    @Parameter(title: "Route") var route: String
-
-    init() {}
-    init(route: String) { self.route = route }
-
-    func perform() async throws -> some IntentResult & OpensIntent {
-      let url = URL(string: "invoiceninja://app\(route)") ?? URL(string: "invoiceninja://app/dashboard")!
-      return .result(opensIntent: OpenURLIntent(url))
-    }
-  }
-
-  @available(iOS 18.0, *)
   struct NewInvoiceControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
       StaticControlConfiguration(kind: "com.invoiceninja.admin.control.newInvoice") {
-        ControlWidgetButton(action: OpenAppLinkIntent(route: "/invoices/new")) {
+        ControlWidgetButton(action: OpenInAppIntent(TimerIntentsCore.link("/invoices/new"))) {
           Label("New Invoice", systemImage: "doc.badge.plus")
         }
       }
@@ -41,7 +25,7 @@ import WidgetKit
   struct NewTaskControl: ControlWidget {
     var body: some ControlWidgetConfiguration {
       StaticControlConfiguration(kind: "com.invoiceninja.admin.control.newTask") {
-        ControlWidgetButton(action: OpenAppLinkIntent(route: "/tasks/new")) {
+        ControlWidgetButton(action: OpenInAppIntent(TimerIntentsCore.link("/tasks/new"))) {
           Label("New Task", systemImage: "timer")
         }
       }
@@ -54,7 +38,7 @@ import WidgetKit
   /// Timer Control): Resume, else Choose task, and while any own timer runs,
   /// Running, whose press stops them all. It never names a task — Control
   /// Center and the Lock Screen are reachable on a locked phone. The glyph is
-  /// the ninja as a one-colour symbol: eyes shut, and open while running.
+  /// play, and stop while running.
   /// What the Action button runs when the user assigns it there.
   @available(iOS 18.0, *)
   struct TaskTimerControl: ControlWidget {
@@ -62,11 +46,11 @@ import WidgetKit
       StaticControlConfiguration(kind: TimerIntents.controlKind, provider: TaskTimerValueProvider()) {
         value in
         ControlWidgetToggle(isOn: value.mode == .running, action: TaskTimerToggleIntent()) {
-          Label {
-            Text("Task Timer")
-          } icon: {
-            Image(value.mode == .running ? "ninja.awake" : "ninja.doze")
-          }
+          // An SF Symbol, as the other controls: on iOS 26.6 Control Center
+          // found no image for the custom ninja symbols (SpringBoard: "No
+          // image named 'ninja.doze' found in asset catalog" for the
+          // extension, though its Assets.car holds both), and drew nothing.
+          Label("Task Timer", systemImage: value.mode == .running ? "stop.fill" : "play.fill")
         } valueLabel: { _ in
           Text(verbatim: value.text)
         }

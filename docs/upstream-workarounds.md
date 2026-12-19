@@ -468,6 +468,17 @@ When an upstream fix ships: follow the revert, verify, then **delete the entry**
 - Revert: once super_editor overwrites non-mergeable keys, delete the `addRulesBefore` rule.
 - Recheck trigger: a super_editor bump; check `_mergeStyles` for an `else` that overwrites.
 
+## 36. iOS 26: Control Center draws no image for the extension's custom symbols
+
+- Issue / waiting on: not filed (Feedback Assistant, Hillel) • Found: 2026-12-19 (device check 2, iPhone 16 Pro, iOS 26.6) • Xcode 26 SDK
+- Symptom: the Task Timer Control showed no icon. SpringBoard logged `No image named 'ninja.doze' found in asset catalog` for `HomeWidgets.appex`, though `assetutil --info` on its `Assets.car` lists both symbols as Vector Glyph renditions.
+- Root cause: unknown. A `Label { } icon: { Image(...) }` and a `Label(_:image:)` both failed; SF Symbols draw.
+- Commit ref: (this change)
+- Change(s):
+  - `ios/HomeWidgets/Controls.swift` — **MUST-REVERT**: `TaskTimerControl` draws `play.fill` / `stop.fill` instead of the ninja. `ios/HomeWidgets/Symbols.xcassets` stays in the extension, unused, for the revert.
+- Revert: `Label("Task Timer", image: value.mode == .running ? "ninja.awake" : "ninja.doze")`, then check Control Center and its edit mode on a device.
+- Recheck trigger: each iOS major, or once the cause is found.
+
 ## Considered but NOT tracked (permanent adaptations — do not revert)
 
 These look workaround-shaped but are correct-forever (or inherent), not "waiting on an upstream fix". Listed so they aren't re-litigated:

@@ -391,7 +391,10 @@ registers it in `MainFlutterWindow.awakeFromNib`.
   nothing. The timer's Start My Timer, Start a Pinned Timer and Stop My Timer queue timer
   commands (`docs/timer-everywhere.md` § Siri and the Task Timer Control).
 - **Control Center controls (iOS 18):** New Invoice and New Task (`ios/HomeWidgets/Controls.swift`),
-  each returning an `OpenURLIntent` for its link, and **Stop timer** (`StopTimerControl` in
+  each running `OpenInAppIntent` (`TimerIntents.swift`, in the app and the extension,
+  `openAppWhenRun`), which brings the app to the front and hands its link to the deep-link
+  pipeline (an `OpenURLIntent` of the `invoiceninja://` link launched the app suspended on
+  iOS 26.6, and the press did nothing), and **Stop timer** (`StopTimerControl` in
   `StopTimerIntent.swift`). Stop queues the same command as the widget's button, for the newest
   stoppable timer of the current company, so it is extension-only like `StopTimerIntent`. With
   nothing running it does nothing. **Task Timer** (`TaskTimerControl`) starts or stops the

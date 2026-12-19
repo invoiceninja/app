@@ -299,6 +299,32 @@
     func currentValue() async throws -> TaskTimerValue { .current() }
   }
 
+  /// The app brought to the front on a link: New Invoice's and New Task's
+  /// press, and what a Task Timer press it can't do in place opens.
+  /// `openAppWhenRun`, compiled into the app and the extension (Apple's rule
+  /// for a control that opens its app), so it runs in the app's process and
+  /// hands the link to the deep-link pipeline once the app is in front. An
+  /// `OpenURLIntent` of the `invoiceninja://` link did nothing on iOS 26.6:
+  /// the app was launched suspended, in the background.
+  @available(iOS 18.0, *)
+  struct OpenInAppIntent: AppIntent {
+    static var title: LocalizedStringResource = "Open in Invoice Ninja"
+    static var isDiscoverable = false
+    static var openAppWhenRun = true
+
+    @Parameter(title: "Link") var link: String
+
+    init() {}
+    init(_ url: URL) { link = url.absoluteString }
+
+    func perform() async throws -> some IntentResult {
+      if let url = URL(string: link), url.scheme == "invoiceninja" {
+        await TimerIntents.openLink?(url)
+      }
+      return .result()
+    }
+  }
+
   /// The Control's press. On (Resume) starts `recent[0]` in place; off
   /// (Running) stops every own timer. A press it can't do in place (Choose
   /// task, a booking, a task that can't start here, no snapshot yet) opens
@@ -316,7 +342,13 @@
 
     init() {}
 
-    func perform() async throws -> some IntentResult {
+    /// `& OpensIntent`, though most presses open nothing: iOS checks the
+    /// result against the declared type (its metadata's `outputFlags`), and
+    /// dropped every `opensIntent` of a plain `some IntentResult` with
+    /// "perform() returned types not declared" — a Choose task press did
+    /// nothing. `.result()` is the same `IntentResultContainer`, which is
+    /// always `OpensIntent`, so the presses that open nothing still compile.
+    func perform() async throws -> some IntentResult & OpensIntent {
       defer { TimerIntents.reloadControl() }
       let c = TimerIntents.context()
       guard value else {
@@ -332,7 +364,9 @@
         return .result()
       }
       if #available(iOS 18.2, *), let url = TimerIntentsCore.controlLink(start) {
-        return .result(opensIntent: OpenURLIntent(url))
+        // Not OpenURLIntent: on iOS 26.6 it launched the app suspended, in
+        // the background, and the press seemed to do nothing.
+        return .result(opensIntent: OpenInAppIntent(url))
       }
       return .result()
     }

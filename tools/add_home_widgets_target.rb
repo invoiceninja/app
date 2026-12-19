@@ -113,8 +113,9 @@ def add_resource(target, ref)
 end
 
 add_resource(target, file_ref(group, 'Localizable.xcstrings'))
-# The Task Timer Control's glyph: the ninja as two one-colour custom symbols
-# (`ninja.doze`, `ninja.awake`); a Control draws only symbols.
+# The ninja as two one-colour custom symbols (`ninja.doze`, `ninja.awake`),
+# meant for the Task Timer Control's glyph; unused while it draws SF Symbols
+# (docs/upstream-workarounds.md: Control Center found no image for them).
 add_resource(target, file_ref(group, 'Symbols.xcassets'))
 # Its own privacy manifest: TimerActivity.swift uses UserDefaults, a
 # required-reason API, and Apple checks the extension's binary on its own.
