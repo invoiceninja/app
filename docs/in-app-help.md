@@ -252,8 +252,15 @@ binds the router and `Services`, and off the web registers one VM-service extens
 - **`fillForm {route?, fields}`** types each value into the text field its label, placeholder or
   key names, through the field's own editing path, so the form reacts as to typing; it never
   presses Save or submits, and the draft stays on this device, as any unsaved edit does.
-- **`switchCompany {id | name}`** goes through `switchCompanyGuarded`, as the switcher does, and
-  reopens the screen in the other company.
+- **`switchCompany {id | name, discard?}`** goes through `switchCompanyGuarded`, as the switcher
+  does, and reopens the screen in the other company. **It never waits on a question**: an unsaved
+  change on screen answers `{ok: false, why}` at once, or with `discard=true` is thrown away as the
+  Discard dialog's Discard does (`UnsavedChangesGuard.discardWithoutAsking`); any other dialog the
+  switch puts up (unsynced Outbox changes, the assistant still writing) is dismissed, which its
+  guard takes as Cancel, and named in `why`; a switch still running after 30 s answers too. It used
+  to await the guard's Discard dialog for ever: the E-Invoicing shot picks EN16931 and its `after`
+  steps put PEPPOL back, but PEPPOL sits below the picker's first screenful once EN16931 is chosen,
+  so the step found nothing, the change stayed, and the switch home hung.
 - **`setOffline {on}`** holds the app offline (`GuideShotConnectivity`) **and** holds the sync
   engine's drains (`SyncRepository.holdDrains`), so a change made meanwhile waits in the Outbox
   and never leaves the device; `discardOutbox` drops it before going back online.

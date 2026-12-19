@@ -84,10 +84,26 @@ class UnsavedChangesGuard extends ChangeNotifier {
     }
     final discard = await showDiscardChangesDialog(context);
     if (!discard) return false;
+    _discardDirty();
+    return true;
+  }
+
+  /// Discards every dirty editor's changes with no question, as the
+  /// dialog's Discard does — for the user guide's capture build alone
+  /// (`GuideShotHooks.switchCompany`, `discard=true`). False, and nothing
+  /// discarded, while an entry that can't be discarded is dirty.
+  bool discardWithoutAsking() {
+    if (_entries.any((e) => e.blockedMessage != null && e.isDirty())) {
+      return false;
+    }
+    _discardDirty();
+    return !hasUnsaved;
+  }
+
+  void _discardDirty() {
     for (final entry in _entries.toList()) {
       if (entry.isDirty()) entry.onDiscard?.call();
     }
-    return true;
   }
 
   void _bump() {

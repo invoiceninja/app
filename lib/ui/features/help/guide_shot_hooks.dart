@@ -126,7 +126,10 @@ abstract final class GuideShotHooks {
                 e.key: '${e.value}',
             },
     ),
-    'switchCompany': (p) => switchCompany(p['id'] ?? p['name'] ?? ''),
+    'switchCompany': (p) => switchCompany(
+      p['id'] ?? p['name'] ?? '',
+      discard: p['discard'] == 'true',
+    ),
     'confirmPassword': (p) => confirmPassword(p['password'] ?? ''),
     'discardOutbox': (p) async {
       final services = _services;
@@ -709,8 +712,23 @@ abstract final class GuideShotHooks {
   /// Switches to the company [idOrName] (its id, or its name as the switcher
   /// shows it) the way the switcher does — the unsaved-changes and outbox
   /// guards included — and opens the same screen there. Answers `{ok,
-  /// companyId}`.
-  static Future<Map<String, Object?>> switchCompany(String idOrName) async {
+  /// companyId}`, or `{ok: false, why}`.
+  ///
+  /// **Never waits on a question.** It used to await the switch, and the
+  /// switch awaits its guards' dialogs, which nobody answers in a capture:
+  /// a screen left holding a change (E-Invoicing with EN16931 picked, whose
+  /// `after` steps could not reach PEPPOL again) hung the tool until it
+  /// timed out. Now an unsaved change answers at once — or, with
+  /// [discard], is thrown away as the dialog's Discard would — and any
+  /// other dialog the switch puts up (unsynced Outbox changes, the AI
+  /// assistant still writing) is dismissed, answered as a Cancel, and named
+  /// in `why`. A switch still running after [waitTicks] tenths of a second
+  /// answers too, and runs on.
+  static Future<Map<String, Object?>> switchCompany(
+    String idOrName, {
+    bool discard = false,
+    int waitTicks = 300,
+  }) async {
     if (!enabled) return {'ok': false};
     final services = _services;
     final router = _router;
@@ -732,20 +750,99 @@ abstract final class GuideShotHooks {
     if (company.id == session?.currentCompanyId) {
       return {'ok': true, 'companyId': company.id};
     }
+    final guard = services.unsavedChangesGuard;
+    if (guard.hasUnsaved) {
+      if (!discard) {
+        return {
+          'ok': false,
+          'why': 'unsaved changes on screen; pass discard=true to drop them',
+        };
+      }
+      if (!guard.discardWithoutAsking()) {
+        return {'ok': false, 'why': 'unsaved changes that cannot be discarded'};
+      }
+      await GuideShotDialogs.frames();
+      if (!context.mounted) return {'ok': false, 'why': 'app not booted'};
+    }
     final location = router.routerDelegate.currentConfiguration.uri.toString();
-    final outcome = await switchCompanyGuarded(
-      context,
-      company.id,
-      companyName: company.displayName,
+    final before = _topRoute(context);
+    var done = false;
+    SwitchCompanyResult? outcome;
+    Object? failure;
+    unawaited(
+      switchCompanyGuarded(
+        context,
+        company.id,
+        companyName: company.displayName,
+      ).then(
+        (v) {
+          outcome = v;
+          done = true;
+        },
+        onError: (Object e) {
+          failure = e;
+          done = true;
+        },
+      ),
     );
+    for (var i = 0; !done; i++) {
+      if (i >= waitTicks) {
+        return {
+          'ok': false,
+          'why': 'the switch did not finish in ${waitTicks / 10} s',
+        };
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      if (done) break;
+      final nav = _contextOf();
+      final top = nav == null || !nav.mounted ? null : _topRoute(nav);
+      if (top != null && !identical(top, before) && top is! PageRoute) {
+        final asked = _dialogText();
+        await dismiss();
+        // A dismissed guard answers as a Cancel; give it a moment to.
+        for (var j = 0; j < 30 && !done; j++) {
+          await Future<void>.delayed(const Duration(milliseconds: 100));
+        }
+        return {
+          'ok': false,
+          'why':
+              'a dialog asked before the switch and was dismissed'
+              '${asked == null ? '' : ': $asked'}',
+        };
+      }
+    }
+    if (failure != null) return {'ok': false, 'why': '$failure'};
     if (outcome != SwitchCompanyResult.ok) {
-      return {'ok': false, 'why': '$outcome'};
+      return {'ok': false, 'why': '${outcome ?? 'cancelled at a guard'}'};
     }
     router.go(
       companySafeLocation(location, services.entityRegistry.uiRoutePaths),
     );
     await GuideShotDialogs.frames();
     return {'ok': true, 'companyId': company.id};
+  }
+
+  /// The root navigator's top route under [context].
+  static Route<Object?>? _topRoute(BuildContext context) {
+    Route<Object?>? top;
+    Navigator.of(context, rootNavigator: true).popUntil((route) {
+      top = route;
+      return true;
+    });
+    return top;
+  }
+
+  /// The title (else the body) of the alert dialog on screen, if it has one
+  /// in plain text.
+  static String? _dialogText() {
+    for (final e in GuideShotTree.elements()) {
+      final w = e.widget;
+      if (w is! AlertDialog) continue;
+      for (final part in [w.title, w.content]) {
+        if (part is Text && (part.data ?? '').isNotEmpty) return part.data;
+      }
+    }
+    return null;
   }
 
   static bool _drainsHeld = false;
