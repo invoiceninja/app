@@ -29,7 +29,8 @@ final NumberFormat _invoiceAmountFallback = NumberFormat.decimalPattern()
 
 /// One row in the invoices list. Wide-mode mirrors `ExpenseListTile`'s
 /// anatomy. Narrow-mode shows the invoice number + client as identity, with
-/// the balance + status pill on the trailing side.
+/// the balance (the amount once nothing is owed) + status pill on the
+/// trailing side.
 class InvoiceListTile extends StatefulWidget {
   const InvoiceListTile({
     super.key,
@@ -146,7 +147,7 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
     // Invoice amounts are denominated in the *client's* currency — resolve it
     // per-row (Drift dedupes with the client name label's watch) and fall back
     // to locale-only when no FormatterScope is in the tree.
-    final amount = w.invoice.balanceOrAmount;
+    final amount = w.invoice.listRowAmount;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [

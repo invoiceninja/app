@@ -215,6 +215,16 @@ extension InvoiceCalculation on Invoice {
   Decimal get balanceOrAmount =>
       statusId == InvoiceStatus.draft ? amount : balance;
 
+  /// The figure a phone list row shows: the balance while one is owed, else
+  /// the amount — so a paid (or cancelled) invoice reads its total, never
+  /// `£0.00`. v1's `invoice.balance != 0 ? balance : amount`
+  /// (admin-portal `invoice_list_item.dart`). Payment pickers keep
+  /// [balanceOrAmount], where a paid invoice really has nothing left to apply.
+  Decimal get listRowAmount {
+    final open = balanceOrAmount;
+    return open == Decimal.zero ? amount : open;
+  }
+
   bool get isDraft => statusId == InvoiceStatus.draft;
   bool get isSent =>
       statusId == InvoiceStatus.sent ||
