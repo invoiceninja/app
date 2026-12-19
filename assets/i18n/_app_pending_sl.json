@@ -4037,5 +4037,7 @@
   "review_panel_needs_expense": "Plačila brez stroška",
   "review_panel_needs_receipt": "Plačila, ki potrebujejo potrdilo",
   "review_panel_needs_details": "Potrdila, ki potrebujejo podrobnosti",
-  "review_panel_duplicates": "Možni dvojniki"
+  "review_panel_duplicates": "Možni dvojniki",
+  "review_kept_both": "Obdržana sta oba stroška",
+  "review_undo_edited_since": "Ta strošek je bil medtem urejen. Za razveljavitev prekinite njegovo povezavo s transakcijo, ko bo poslan."
 }

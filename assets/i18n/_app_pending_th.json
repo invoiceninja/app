@@ -4046,5 +4046,7 @@
   "review_panel_needs_expense": "การจ่ายเงินที่ไม่มีค่าใช้จ่าย",
   "review_panel_needs_receipt": "การจ่ายเงินที่ต้องมีใบเสร็จ",
   "review_panel_needs_details": "ใบเสร็จที่ต้องมีรายละเอียด",
-  "review_panel_duplicates": "อาจเป็นรายการซ้ำ"
+  "review_panel_duplicates": "อาจเป็นรายการซ้ำ",
+  "review_kept_both": "เก็บค่าใช้จ่ายไว้ทั้งคู่แล้ว",
+  "review_undo_edited_since": "ค่าใช้จ่ายนี้ถูกแก้ไขหลังจากนั้น หากต้องการเลิกทำ ให้ยกเลิกการเชื่อมโยงจากธุรกรรมเมื่อส่งแล้ว"
 }

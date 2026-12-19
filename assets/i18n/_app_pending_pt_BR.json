@@ -4039,5 +4039,7 @@
   "review_panel_needs_expense": "Pagamentos sem despesa",
   "review_panel_needs_receipt": "Pagamentos que precisam de recibo",
   "review_panel_needs_details": "Recibos que precisam de detalhes",
-  "review_panel_duplicates": "Possíveis duplicatas"
+  "review_panel_duplicates": "Possíveis duplicatas",
+  "review_kept_both": "As duas despesas foram mantidas",
+  "review_undo_edited_since": "Esta despesa foi editada desde então. Para desfazer, desvincule-a da transação assim que for enviada."
 }

@@ -3955,5 +3955,7 @@
   "review_panel_needs_expense": "Πληρωμές χωρίς δαπάνη",
   "review_panel_needs_receipt": "Πληρωμές που χρειάζονται απόδειξη",
   "review_panel_needs_details": "Αποδείξεις που χρειάζονται στοιχεία",
-  "review_panel_duplicates": "Πιθανά διπλότυπα"
+  "review_panel_duplicates": "Πιθανά διπλότυπα",
+  "review_kept_both": "Διατηρήθηκαν και οι δύο δαπάνες",
+  "review_undo_edited_since": "Αυτή η δαπάνη έχει επεξεργαστεί από τότε. Για αναίρεση, αποσυνδέστε την από τη συναλλαγή μόλις σταλεί."
 }

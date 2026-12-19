@@ -4047,5 +4047,7 @@
   "review_panel_needs_expense": "Gideri olmayan ödemeler",
   "review_panel_needs_receipt": "Fiş gereken ödemeler",
   "review_panel_needs_details": "Ayrıntı gereken fişler",
-  "review_panel_duplicates": "Olası kopyalar"
+  "review_panel_duplicates": "Olası kopyalar",
+  "review_kept_both": "İki gider de tutuldu",
+  "review_undo_edited_since": "Bu gider o zamandan beri düzenlendi. Geri almak için gönderildikten sonra giderin işlemle bağlantısını kaldırın."
 }

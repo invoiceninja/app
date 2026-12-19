@@ -3917,5 +3917,7 @@
   "review_panel_needs_expense": "Khoản thanh toán chưa có chi phí",
   "review_panel_needs_receipt": "Khoản thanh toán cần biên lai",
   "review_panel_needs_details": "Biên lai cần chi tiết",
-  "review_panel_duplicates": "Có thể trùng lặp"
+  "review_panel_duplicates": "Có thể trùng lặp",
+  "review_kept_both": "Đã giữ cả hai chi phí",
+  "review_undo_edited_since": "Chi phí này đã được chỉnh sửa sau đó. Để hoàn tác, hãy hủy liên kết nó khỏi giao dịch sau khi đã gửi."
 }

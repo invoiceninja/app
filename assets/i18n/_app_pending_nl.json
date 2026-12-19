@@ -4038,5 +4038,7 @@
   "review_panel_needs_expense": "Betalingen zonder uitgave",
   "review_panel_needs_receipt": "Betalingen die een bon nodig hebben",
   "review_panel_needs_details": "Bonnen die details nodig hebben",
-  "review_panel_duplicates": "Mogelijke duplicaten"
+  "review_panel_duplicates": "Mogelijke duplicaten",
+  "review_kept_both": "Beide uitgaven behouden",
+  "review_undo_edited_since": "Deze uitgave is sindsdien bewerkt. Ontkoppel haar van de transactie zodra ze is verzonden om dit ongedaan te maken."
 }

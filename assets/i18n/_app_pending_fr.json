@@ -4037,5 +4037,7 @@
   "review_panel_needs_expense": "Paiements sans dépense",
   "review_panel_needs_receipt": "Paiements nécessitant un reçu",
   "review_panel_needs_details": "Reçus nécessitant des détails",
-  "review_panel_duplicates": "Doublons possibles"
+  "review_panel_duplicates": "Doublons possibles",
+  "review_kept_both": "Les deux dépenses ont été gardées",
+  "review_undo_edited_since": "Cette dépense a été modifiée depuis. Pour annuler, dissociez-la de la transaction une fois qu'elle aura été envoyée."
 }

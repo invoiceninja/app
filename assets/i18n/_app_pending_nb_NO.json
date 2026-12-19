@@ -4046,5 +4046,7 @@
   "review_panel_needs_expense": "Betalinger uten utgift",
   "review_panel_needs_receipt": "Betalinger som trenger kvittering",
   "review_panel_needs_details": "Kvitteringer som trenger detaljer",
-  "review_panel_duplicates": "Mulige duplikater"
+  "review_panel_duplicates": "Mulige duplikater",
+  "review_kept_both": "Beholdt begge utgiftene",
+  "review_undo_edited_since": "Denne utgiften er redigert siden. For å angre, koble den fra transaksjonen når den er sendt."
 }

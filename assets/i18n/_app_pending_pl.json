@@ -3957,5 +3957,7 @@
   "review_panel_needs_expense": "Płatności bez wydatku",
   "review_panel_needs_receipt": "Płatności wymagające paragonu",
   "review_panel_needs_details": "Paragony wymagające szczegółów",
-  "review_panel_duplicates": "Możliwe duplikaty"
+  "review_panel_duplicates": "Możliwe duplikaty",
+  "review_kept_both": "Zachowano oba wydatki",
+  "review_undo_edited_since": "Ten wydatek został od tego czasu edytowany. Aby cofnąć, odepnij go od transakcji, gdy zostanie wysłany."
 }

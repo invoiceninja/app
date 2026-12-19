@@ -3954,5 +3954,7 @@
   "review_panel_needs_expense": "Maksed ilma kuluta",
   "review_panel_needs_receipt": "Kviitungit vajavad maksed",
   "review_panel_needs_details": "Üksikasju vajavad kviitungid",
-  "review_panel_duplicates": "Võimalikud duplikaadid"
+  "review_panel_duplicates": "Võimalikud duplikaadid",
+  "review_kept_both": "Mõlemad kulud säilitati",
+  "review_undo_edited_since": "Seda kulu on vahepeal muudetud. Tagasivõtmiseks eemaldage selle sidumine tehinguga, kui see on saadetud."
 }

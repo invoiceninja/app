@@ -3966,5 +3966,7 @@
   "review_panel_needs_expense": "Pembayaran tanpa pengeluaran",
   "review_panel_needs_receipt": "Pembayaran yang perlu struk",
   "review_panel_needs_details": "Struk yang perlu detail",
-  "review_panel_duplicates": "Kemungkinan duplikat"
+  "review_panel_duplicates": "Kemungkinan duplikat",
+  "review_kept_both": "Kedua pengeluaran disimpan",
+  "review_undo_edited_since": "Pengeluaran ini telah diedit sejak itu. Untuk membatalkan, lepas tautannya dari transaksi setelah terkirim."
 }

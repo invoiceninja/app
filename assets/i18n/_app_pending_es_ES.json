@@ -3954,5 +3954,7 @@
   "review_panel_needs_expense": "Pagos sin gasto",
   "review_panel_needs_receipt": "Pagos que necesitan un recibo",
   "review_panel_needs_details": "Recibos que necesitan detalles",
-  "review_panel_duplicates": "Posibles duplicados"
+  "review_panel_duplicates": "Posibles duplicados",
+  "review_kept_both": "Se han conservado ambos gastos",
+  "review_undo_edited_since": "Este gasto se ha editado desde entonces. Para deshacerlo, desvincúlalo de la transacción una vez que se haya enviado."
 }

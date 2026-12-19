@@ -3955,5 +3955,7 @@
   "review_panel_needs_expense": "沒有支出的付款",
   "review_panel_needs_receipt": "需要收據的付款",
   "review_panel_needs_details": "需要詳細資料的收據",
-  "review_panel_duplicates": "可能的重複項目"
+  "review_panel_duplicates": "可能的重複項目",
+  "review_kept_both": "已保留兩筆支出",
+  "review_undo_edited_since": "此支出之後已被編輯。如需復原，請在其傳送後從該交易取消連結。"
 }

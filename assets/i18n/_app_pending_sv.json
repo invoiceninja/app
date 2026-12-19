@@ -4025,5 +4025,7 @@
   "review_panel_needs_expense": "Betalningar utan utgift",
   "review_panel_needs_receipt": "Betalningar som behöver kvitto",
   "review_panel_needs_details": "Kvitton som behöver detaljer",
-  "review_panel_duplicates": "Möjliga dubbletter"
+  "review_panel_duplicates": "Möjliga dubbletter",
+  "review_kept_both": "Behöll båda utgifterna",
+  "review_undo_edited_since": "Den här utgiften har redigerats sedan dess. För att ångra, koppla bort den från transaktionen när den har skickats."
 }

@@ -3967,5 +3967,7 @@
   "review_panel_needs_expense": "Betalings sonder uitgawe",
   "review_panel_needs_receipt": "Betalings wat 'n kwitansie kort",
   "review_panel_needs_details": "Kwitansies wat besonderhede kort",
-  "review_panel_duplicates": "Moontlike duplikate"
+  "review_panel_duplicates": "Moontlike duplikate",
+  "review_kept_both": "Albei uitgawes gehou",
+  "review_undo_edited_since": "Hierdie uitgawe is sedertdien gewysig. Om dit ongedaan te maak, ontkoppel dit van die transaksie sodra dit gestuur is."
 }

@@ -3954,5 +3954,7 @@
   "review_panel_needs_expense": "Platby bez výdavku",
   "review_panel_needs_receipt": "Platby, ktoré potrebujú bloček",
   "review_panel_needs_details": "Bločky, ktoré potrebujú údaje",
-  "review_panel_duplicates": "Možné duplikáty"
+  "review_panel_duplicates": "Možné duplikáty",
+  "review_kept_both": "Oba výdavky ponechané",
+  "review_undo_edited_since": "Tento výdavok bol medzitým upravený. Ak to chcete vrátiť späť, zrušte jeho prepojenie s transakciou, keď bude odoslaný."
 }

@@ -4046,5 +4046,7 @@
   "review_panel_needs_expense": "Platby bez nákladu",
   "review_panel_needs_receipt": "Platby, které potřebují účtenku",
   "review_panel_needs_details": "Účtenky, které potřebují údaje",
-  "review_panel_duplicates": "Možné duplicity"
+  "review_panel_duplicates": "Možné duplicity",
+  "review_kept_both": "Oba náklady ponechány",
+  "review_undo_edited_since": "Tento náklad byl mezitím upraven. Chcete-li to vrátit zpět, odpojte ho od transakce, jakmile bude odeslán."
 }

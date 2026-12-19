@@ -3996,5 +3996,7 @@
   "review_undo_shared": "Čia neatšaukta: operacijoje yra ir kitų išlaidų. Atsiekite išlaidas nuo operacijos.",
   "review_undo_still_sending": "Vis dar siunčiama. Po akimirkos dar kartą bandykite Atšaukti.",
   "review_undo_unlinking": "Atšaukta: operacija atsiejama.",
-  "unlink_refused_still_linked": "Neatšaukta: operacijoje vis dar yra šios išlaidos."
+  "unlink_refused_still_linked": "Neatšaukta: operacijoje vis dar yra šios išlaidos.",
+  "review_kept_both": "Abi išlaidos paliktos",
+  "review_undo_edited_since": "Šios išlaidos nuo to laiko buvo redaguotos. Norėdami atšaukti, atsiekite jas nuo operacijos, kai jos bus išsiųstos."
 }

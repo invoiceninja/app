@@ -3953,5 +3953,7 @@
   "review_panel_needs_expense": "Plaćanja bez troška",
   "review_panel_needs_receipt": "Plaćanja kojima je potreban fiskalni račun",
   "review_panel_needs_details": "Fiskalni računi kojima su potrebni detalji",
-  "review_panel_duplicates": "Mogući duplikati"
+  "review_panel_duplicates": "Mogući duplikati",
+  "review_kept_both": "Zadržana su oba troška",
+  "review_undo_edited_since": "Ovaj trošak je u međuvremenu izmenjen. Da biste opozvali, razdvojite ga od transakcije kada bude poslat."
 }
