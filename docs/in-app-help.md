@@ -204,7 +204,7 @@ binds the router and `Services`, and off the web registers one VM-service extens
   shows only its question and its answer is thrown away, so nothing runs whatever closes it.
   Then a screen's registered opener, then the app-wide ones built in. No screen registers one:
   Send Email (the record's own Send Email route), Run Template and Clone all open from the
-  record's actions. A fly-out (Clone's) is looked for as a **group** first: an invoice's quick
+  record's actions. A fly-out (Clone's) is looked for as a **group** first (in a window narrower than 600 its children are listed in the menu itself, and the menu holding them is opened): an invoice's quick
   actions show the group's plain `clone` as a tile, which comes first in the tree and would open
   the clone editor (`GuideShotDialogs.findFor`); a record whose Clone has no fly-out (a client)
   opens its clone editor, which saves nothing.

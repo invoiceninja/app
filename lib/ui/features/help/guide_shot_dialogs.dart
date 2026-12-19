@@ -189,7 +189,13 @@ abstract final class GuideShotDialogs {
     EntityActionItem<Object?> group,
   ) async {
     if (!GuideShotFlags.enabled) return false;
-    final childLabels = {for (final c in group.children!) c.label};
+    // The children drawn: a phone lists them in the menu itself, in place of
+    // the group (`EntityActionItem.menuChildrenFor`), and a hidden one (a
+    // module turned off) is not among them.
+    final childLabels = {
+      for (final c in group.children!)
+        if (c.isVisible) c.label,
+    };
     for (final e in GuideShotTree.below(surface)) {
       final anchor = e.widget;
       if (anchor is! MenuAnchor ||

@@ -216,7 +216,8 @@ class EntityActionItem<A> {
   /// surfaces (the detail-header overflow [_MoreMenu] and the list-row
   /// `EntityActionsPopupButton`) so they always agree on styling,
   /// hide-when-unsupported behavior, and submenu nesting. Recurses into
-  /// [children] to render nested fly-out submenus.
+  /// [children] to render nested fly-out submenus, or, in a window narrower
+  /// than [Breakpoints.wide], to list them in place of their group.
   static List<Widget> menuChildrenFor<A>(
     BuildContext context,
     List<EntityActionItem<A>> items,
@@ -230,10 +231,23 @@ class EntityActionItem<A> {
     // The `emittedAny` / `lastWasDivider` guards also suppress a stray leading
     // divider when the slice opens on such an item (e.g. an overflow "More"
     // menu whose hidden tail is all lifecycle).
+    //
+    // A group (Clone, New) is a fly-out where the window can hold two menus
+    // side by side. Narrower than [Breakpoints.wide] it can't: Flutter places
+    // a submenu that fits on neither side flush with the screen's edge, over
+    // its own parent, whose left strip still shows. There its children are
+    // listed in place of the group, between a divider above and one below
+    // (the one below only once something follows), so each reads as its own
+    // section; every child's label names its act ("Clone to Credit"). The
+    // width is the window's, not the platform's: a narrow desktop window has
+    // the same overlap, and a tablet room for the fly-out
+    // (docs/popup-dismissal.md).
+    final inline = MediaQuery.sizeOf(context).width < Breakpoints.wide;
     final children = <Widget>[];
     var emittedAny = false;
     var lastWasDivider = false;
     var lifecycleDividerEmitted = false;
+    var dividerOwed = false;
     void divide() {
       if (!emittedAny || lastWasDivider) return;
       children.add(Divider(height: 9, color: context.inTheme.border));
@@ -242,6 +256,15 @@ class EntityActionItem<A> {
 
     for (final item in items) {
       if (!item.isVisible) continue;
+      final listed = inline && item.hasChildren
+          ? menuChildrenFor<A>(context, item.children!)
+          : null;
+      // A group with nothing to list draws nothing, not even its dividers.
+      if (listed != null && listed.isEmpty) continue;
+      if (dividerOwed) {
+        divide();
+        dividerOwed = false;
+      }
       if (item.isLifecycle) {
         if (!lifecycleDividerEmitted) {
           divide();
@@ -249,6 +272,14 @@ class EntityActionItem<A> {
         }
       } else if (item.startsGroup) {
         divide();
+      }
+      if (listed != null) {
+        divide();
+        children.addAll(listed);
+        emittedAny = true;
+        lastWasDivider = false;
+        dividerOwed = true;
+        continue;
       }
       emittedAny = true;
       lastWasDivider = false;
