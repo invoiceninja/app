@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Jauns rēķins lietotnē ${applicationName}";
-"Create an invoice in ${applicationName}" = "Izveido rēķinu lietotnē ${applicationName}";
-"New task in ${applicationName}" = "Jauns uzdevums lietotnē ${applicationName}";
-"Add a task in ${applicationName}" = "Pievieno uzdevumu lietotnē ${applicationName}";
-"New expense in ${applicationName}" = "Jauns izdevums lietotnē ${applicationName}";
-"Add an expense in ${applicationName}" = "Pievieno izdevumu lietotnē ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Parādi neapmaksātos rēķinus lietotnē ${applicationName}";
-"What's outstanding in ${applicationName}" = "Kas ir nesamaksāts lietotnē ${applicationName}";
-"Start my timer in ${applicationName}" = "Sāc manu taimeri lietotnē ${applicationName}";
-"Resume my ${applicationName} timer" = "Atsāc manu ${applicationName} taimeri";
+"Start my timer in ${applicationName}" = "Sāc manu hronometru lietotnē ${applicationName}";
+"Resume my ${applicationName} timer" = "Turpini manu ${applicationName} hronometru";
+"Start tracking in ${applicationName}" = "Sāc laika uzskaiti lietotnē ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Sāc ${pin} lietotnē ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Sāc manu ${pin} taimeri lietotnē ${applicationName}";
-"Stop my timer in ${applicationName}" = "Apturi manu taimeri lietotnē ${applicationName}";
-"Stop my ${applicationName} timer" = "Apturi manu ${applicationName} taimeri";
+"Start my ${pin} timer in ${applicationName}" = "Sāc manu hronometru ${pin} lietotnē ${applicationName}";
+"Stop my timer in ${applicationName}" = "Aptur manu hronometru lietotnē ${applicationName}";
+"Stop my ${applicationName} timer" = "Aptur manu ${applicationName} hronometru";
+"Stop tracking in ${applicationName}" = "Aptur laika uzskaiti lietotnē ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Sagatavo rēķinu lietotnē ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Izveido ${kind} lietotnē ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Sagatavo ${kind} lietotnē ${applicationName}";
+"What's outstanding in ${applicationName}" = "Kas ir nesamaksāts lietotnē ${applicationName}";
+"Who owes me in ${applicationName}" = "Kas man ir parādā lietotnē ${applicationName}";
+"How much am I owed in ${applicationName}" = "Cik man ir parādā lietotnē ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Cik ilgi šodien strādāju lietotnē ${applicationName}";
+"What's my time today in ${applicationName}" = "Kāds ir mans šodienas laiks lietotnē ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Ko es iztērēju šomēnes lietotnē ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Cik es iztērēju šomēnes lietotnē ${applicationName}";

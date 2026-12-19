@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Nová faktúra v ${applicationName}";
-"Create an invoice in ${applicationName}" = "Vytvor faktúru v ${applicationName}";
-"New task in ${applicationName}" = "Nová úloha v ${applicationName}";
-"Add a task in ${applicationName}" = "Pridaj úlohu v ${applicationName}";
-"New expense in ${applicationName}" = "Nový výdaj v ${applicationName}";
-"Add an expense in ${applicationName}" = "Pridaj výdaj v ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Ukáž nezaplatené faktúry v ${applicationName}";
-"What's outstanding in ${applicationName}" = "Čo je nezaplatené v ${applicationName}";
-"Start my timer in ${applicationName}" = "Spusti môj časovač v ${applicationName}";
-"Resume my ${applicationName} timer" = "Obnov môj časovač v ${applicationName}";
+"Start my timer in ${applicationName}" = "Spusti moje stopky v ${applicationName}";
+"Resume my ${applicationName} timer" = "Obnov moje stopky v ${applicationName}";
+"Start tracking in ${applicationName}" = "Začni merať čas v ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Spusti ${pin} v ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Spusti môj časovač ${pin} v ${applicationName}";
-"Stop my timer in ${applicationName}" = "Zastav môj časovač v ${applicationName}";
-"Stop my ${applicationName} timer" = "Zastav môj časovač aplikácie ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Spusti moje stopky ${pin} v ${applicationName}";
+"Stop my timer in ${applicationName}" = "Zastav moje stopky v ${applicationName}";
+"Stop my ${applicationName} timer" = "Zastav stopky aplikácie ${applicationName}";
+"Stop tracking in ${applicationName}" = "Prestaň merať čas v ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Priprav faktúru v ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Vytvor ${kind} v ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Priprav ${kind} v ${applicationName}";
+"What's outstanding in ${applicationName}" = "Čo je nezaplatené v ${applicationName}";
+"Who owes me in ${applicationName}" = "Kto mi dlhuje v ${applicationName}";
+"How much am I owed in ${applicationName}" = "Koľko mi dlhujú v ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Ako dlho som dnes pracoval v ${applicationName}";
+"What's my time today in ${applicationName}" = "Aký je môj dnešný čas v ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Čo som tento mesiac minul v ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Koľko som tento mesiac minul v ${applicationName}";

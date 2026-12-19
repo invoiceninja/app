@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "${applicationName} で新しい請求書";
-"Create an invoice in ${applicationName}" = "${applicationName} で請求書を作成";
-"New task in ${applicationName}" = "${applicationName} で新しいタスク";
-"Add a task in ${applicationName}" = "${applicationName} でタスクを追加";
-"New expense in ${applicationName}" = "${applicationName} で新しい経費";
-"Add an expense in ${applicationName}" = "${applicationName} で経費を追加";
-"Show unpaid invoices in ${applicationName}" = "${applicationName} で未払いの請求書を表示";
-"What's outstanding in ${applicationName}" = "${applicationName} の未回収額は";
-"Start my timer in ${applicationName}" = "${applicationName} でタイマーを開始";
-"Resume my ${applicationName} timer" = "${applicationName} のタイマーを再開";
+"Start my timer in ${applicationName}" = "${applicationName} でストップウォッチを開始";
+"Resume my ${applicationName} timer" = "${applicationName} のストップウォッチを再開";
+"Start tracking in ${applicationName}" = "${applicationName} で時間の記録を開始";
 "Start ${pin} in ${applicationName}" = "${applicationName} で ${pin} を開始";
-"Start my ${pin} timer in ${applicationName}" = "${applicationName} で ${pin} のタイマーを開始";
-"Stop my timer in ${applicationName}" = "${applicationName} でタイマーを停止";
-"Stop my ${applicationName} timer" = "${applicationName} のタイマーを停止";
+"Start my ${pin} timer in ${applicationName}" = "${applicationName} で ${pin} のストップウォッチを開始";
+"Stop my timer in ${applicationName}" = "${applicationName} でストップウォッチを停止";
+"Stop my ${applicationName} timer" = "${applicationName} のストップウォッチを停止";
+"Stop tracking in ${applicationName}" = "${applicationName} で時間の記録を停止";
+"Draft an invoice in ${applicationName}" = "${applicationName} で請求書の下書き";
+"Create a new ${kind} in ${applicationName}" = "${applicationName} で${kind}を作成";
+"Draft a new ${kind} in ${applicationName}" = "${applicationName} で${kind}を下書き";
+"What's outstanding in ${applicationName}" = "${applicationName} の未回収額は";
+"Who owes me in ${applicationName}" = "${applicationName} で誰が支払っていない";
+"How much am I owed in ${applicationName}" = "${applicationName} でいくら受け取れる";
+"How long have I worked today in ${applicationName}" = "${applicationName} で今日どれくらい働いた";
+"What's my time today in ${applicationName}" = "${applicationName} で今日の時間は";
+"What did I spend this month in ${applicationName}" = "${applicationName} で今月何に使った";
+"How much have I spent this month in ${applicationName}" = "${applicationName} で今月いくら使った";

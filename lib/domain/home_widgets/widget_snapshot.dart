@@ -128,9 +128,15 @@ class WidgetCompany {
     this.runningCount = 0,
     this.recentTasks = const [],
     this.today,
+    this.expensesOff = false,
   });
 
   final String id;
+
+  /// The company has the Expenses module off, known whatever is cached:
+  /// Siri says so, where a month not loaded says to open the dashboard.
+  /// Written only where the figures were read.
+  final bool expensesOff;
   final String name;
 
   /// `#rrggbb`, or empty. Used only to tell companies apart — never for paid
@@ -167,6 +173,7 @@ class WidgetCompany {
     'runningCount': runningCount,
     'recentTasks': [for (final t in recentTasks) t.toJson()],
     if (today != null) 'today': today!.toJson(),
+    if (expensesOff) 'expensesOff': true,
   };
 }
 
@@ -191,14 +198,35 @@ const int kWidgetRecentTasks = 2;
 const int kWidgetAttentionRows = 5;
 
 /// A pre-formatted amount: the full form and the compact one (`$12.4K`) for a
-/// small widget or the lock screen.
+/// small widget or the lock screen — and, for Siri and Shortcuts, the amount
+/// itself with its ISO currency code, which Shortcuts takes as a number.
 class WidgetMoney {
-  const WidgetMoney({required this.text, required this.compact});
+  const WidgetMoney({
+    required this.text,
+    required this.compact,
+    this.value = '',
+    this.currency = '',
+  });
 
   final String text;
   final String compact;
 
-  Map<String, Object?> toJson() => {'text': text, 'compact': compact};
+  /// The amount as a decimal string (`12400.5`), never a `double`: Siri's
+  /// `IntentCurrencyAmount` reads it as a `Decimal`. Empty when unknown.
+  final String value;
+
+  /// ISO 4217 (`USD`), or empty when the currency is unknown — then no value
+  /// is offered to Shortcuts.
+  final String currency;
+
+  Map<String, Object?> toJson() => {
+    'text': text,
+    'compact': compact,
+    if (value.isNotEmpty && currency.isNotEmpty) ...{
+      'value': value,
+      'currency': currency,
+    },
+  };
 }
 
 class WidgetFigures {
@@ -239,9 +267,19 @@ class WidgetOutstanding {
     this.pastDueExact = true,
     this.pastDueAmount,
     this.pastDueShare,
+    this.fetchedAt,
+    this.pastDueFetchedAt,
   });
 
   final WidgetMoney amount;
+
+  /// When the Outstanding totals were fetched — Siri's "As of" for them,
+  /// never the oldest of every figure.
+  final DateTime? fetchedAt;
+
+  /// When the past-due list was fetched: Siri's "As of" too, only when it
+  /// says the past-due amount.
+  final DateTime? pastDueFetchedAt;
   final int unpaidCount;
 
   /// Null while the past-due list has not loaded.
@@ -265,6 +303,9 @@ class WidgetOutstanding {
     'pastDueExact': pastDueExact,
     if (pastDueAmount != null) 'pastDueAmount': pastDueAmount!.toJson(),
     if (pastDueShare != null) 'pastDueShare': pastDueShare,
+    if (fetchedAt != null) 'fetchedAt': fetchedAt!.millisecondsSinceEpoch,
+    if (pastDueAmount != null && pastDueFetchedAt != null)
+      'pastDueFetchedAt': pastDueFetchedAt!.millisecondsSinceEpoch,
   };
 }
 
@@ -292,7 +333,8 @@ class WidgetPeriodFigures {
   final WidgetFigure? invoices;
   final WidgetFigure? payments;
 
-  /// Null when the user's expense permission or module hides it in the app.
+  /// Null while not loaded, and when the company has the Expenses module
+  /// off ([WidgetCompany.expensesOff]), as the dashboard hides its figure.
   final WidgetFigure? expenses;
 
   Map<String, Object?> toJson() => {

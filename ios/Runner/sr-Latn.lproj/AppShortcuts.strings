@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Novi račun u aplikaciji ${applicationName}";
-"Create an invoice in ${applicationName}" = "Napravi račun u aplikaciji ${applicationName}";
-"New task in ${applicationName}" = "Novi zadatak u aplikaciji ${applicationName}";
-"Add a task in ${applicationName}" = "Dodaj zadatak u aplikaciji ${applicationName}";
-"New expense in ${applicationName}" = "Novi trošak u aplikaciji ${applicationName}";
-"Add an expense in ${applicationName}" = "Dodaj trošak u aplikaciji ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Prikaži neplaćene račune u aplikaciji ${applicationName}";
-"What's outstanding in ${applicationName}" = "Šta je nenaplaćeno u aplikaciji ${applicationName}";
-"Start my timer in ${applicationName}" = "Pokreni moj tajmer u aplikaciji ${applicationName}";
-"Resume my ${applicationName} timer" = "Nastavi moj tajmer u aplikaciji ${applicationName}";
+"Start my timer in ${applicationName}" = "Pokreni moju štopericu u aplikaciji ${applicationName}";
+"Resume my ${applicationName} timer" = "Nastavi moju štopericu u aplikaciji ${applicationName}";
+"Start tracking in ${applicationName}" = "Pokreni praćenje vremena u aplikaciji ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Pokreni ${pin} u aplikaciji ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Pokreni moj tajmer ${pin} u aplikaciji ${applicationName}";
-"Stop my timer in ${applicationName}" = "Zaustavi moj tajmer u aplikaciji ${applicationName}";
-"Stop my ${applicationName} timer" = "Zaustavi moj tajmer aplikacije ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Pokreni moju štopericu ${pin} u aplikaciji ${applicationName}";
+"Stop my timer in ${applicationName}" = "Zaustavi moju štopericu u aplikaciji ${applicationName}";
+"Stop my ${applicationName} timer" = "Zaustavi štopericu aplikacije ${applicationName}";
+"Stop tracking in ${applicationName}" = "Zaustavi praćenje vremena u aplikaciji ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Sastavi fakturu u aplikaciji ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Napravi ${kind} u aplikaciji ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Sastavi ${kind} u aplikaciji ${applicationName}";
+"What's outstanding in ${applicationName}" = "Šta je nenaplaćeno u aplikaciji ${applicationName}";
+"Who owes me in ${applicationName}" = "Ko mi duguje u aplikaciji ${applicationName}";
+"How much am I owed in ${applicationName}" = "Koliko mi duguju u aplikaciji ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Koliko sam danas radio u aplikaciji ${applicationName}";
+"What's my time today in ${applicationName}" = "Koje je moje vreme danas u aplikaciji ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Šta sam potrošio ovog meseca u aplikaciji ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Koliko sam potrošio ovog meseca u aplikaciji ${applicationName}";

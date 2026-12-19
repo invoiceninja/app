@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "${applicationName} uygulamasında yeni fatura";
-"Create an invoice in ${applicationName}" = "${applicationName} uygulamasında fatura oluştur";
-"New task in ${applicationName}" = "${applicationName} uygulamasında yeni görev";
-"Add a task in ${applicationName}" = "${applicationName} uygulamasında görev ekle";
-"New expense in ${applicationName}" = "${applicationName} uygulamasında yeni gider";
-"Add an expense in ${applicationName}" = "${applicationName} uygulamasında gider ekle";
-"Show unpaid invoices in ${applicationName}" = "${applicationName} uygulamasında ödenmemiş faturaları göster";
-"What's outstanding in ${applicationName}" = "${applicationName} uygulamasında ödenmemiş ne var";
-"Start my timer in ${applicationName}" = "${applicationName} uygulamasında zamanlayıcımı başlat";
-"Resume my ${applicationName} timer" = "${applicationName} zamanlayıcımı sürdür";
+"Start my timer in ${applicationName}" = "${applicationName} uygulamasında kronometremi başlat";
+"Resume my ${applicationName} timer" = "${applicationName} kronometremi sürdür";
+"Start tracking in ${applicationName}" = "${applicationName} uygulamasında zaman takibini başlat";
 "Start ${pin} in ${applicationName}" = "${applicationName} uygulamasında ${pin} başlat";
-"Start my ${pin} timer in ${applicationName}" = "${applicationName} uygulamasında ${pin} zamanlayıcımı başlat";
-"Stop my timer in ${applicationName}" = "${applicationName} uygulamasında zamanlayıcımı durdur";
-"Stop my ${applicationName} timer" = "${applicationName} zamanlayıcımı durdur";
+"Start my ${pin} timer in ${applicationName}" = "${applicationName} uygulamasında ${pin} kronometremi başlat";
+"Stop my timer in ${applicationName}" = "${applicationName} uygulamasında kronometremi durdur";
+"Stop my ${applicationName} timer" = "${applicationName} kronometremi durdur";
+"Stop tracking in ${applicationName}" = "${applicationName} uygulamasında zaman takibini durdur";
+"Draft an invoice in ${applicationName}" = "${applicationName} uygulamasında fatura taslağı hazırla";
+"Create a new ${kind} in ${applicationName}" = "${applicationName} uygulamasında ${kind} oluştur";
+"Draft a new ${kind} in ${applicationName}" = "${applicationName} uygulamasında ${kind} hazırla";
+"What's outstanding in ${applicationName}" = "${applicationName} uygulamasında ödenmemiş ne var";
+"Who owes me in ${applicationName}" = "${applicationName} uygulamasında bana kim borçlu";
+"How much am I owed in ${applicationName}" = "${applicationName} uygulamasında ne kadar alacağım var";
+"How long have I worked today in ${applicationName}" = "${applicationName} uygulamasında bugün ne kadar çalıştım";
+"What's my time today in ${applicationName}" = "${applicationName} uygulamasında bugünkü sürem ne";
+"What did I spend this month in ${applicationName}" = "${applicationName} uygulamasında bu ay ne harcadım";
+"How much have I spent this month in ${applicationName}" = "${applicationName} uygulamasında bu ay ne kadar harcadım";

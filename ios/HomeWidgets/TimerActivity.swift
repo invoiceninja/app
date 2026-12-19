@@ -370,15 +370,20 @@
     /// cut, as a stop of several timers is — and after the hold the summary
     /// or the timers left. False when the command could not be written, and
     /// then nothing is shown stopped.
+    /// [stopAt]: Stop My Timer At's chosen end, which the rows show and the
+    /// command carries; the tap otherwise.
     @discardableResult
     func stopAll(
-      userId: String, timers: [TimerIntentsCore.TimerRef], source: TimerIntentsCore.Source
+      userId: String, timers: [TimerIntentsCore.TimerRef], source: TimerIntentsCore.Source,
+      stopAt: Date? = nil
     ) async -> Bool {
       guard !timers.isEmpty else { return false }
-      let at = Date()
+      let tap = Date()
+      let at = min(stopAt ?? tap, tap)
       do {
         try WidgetFiles.queueCommand(
-          TimerIntentsCore.stopAllCommand(userId: userId, timers: timers, at: at, source: source))
+          TimerIntentsCore.stopAllCommand(
+            userId: userId, timers: timers, at: tap, source: source, stopAt: stopAt))
       } catch {
         return false
       }

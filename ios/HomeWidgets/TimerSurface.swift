@@ -126,7 +126,8 @@ struct TimerSurface {
       animate: j["animate"] as? Bool ?? true,
       stillOnItAfter: int(j["stillOnItAfter"]).flatMap { $0 > 0 ? $0 : nil },
       day: j["day"] as? String ?? "",
-      todayDone: max(0, int(j["todayDone"]) ?? 0),
+      // Bounded: Siri adds the running share to it (`SiriAnswers.today`).
+      todayDone: min(604_800, max(0, int(j["todayDone"]) ?? 0)),
       todayStart: date(j["todayStart"]),
       lastStartDay: j["lastStartDay"] as? String ?? "",
       timers: timers,

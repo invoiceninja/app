@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Нова фактура во ${applicationName}";
-"Create an invoice in ${applicationName}" = "Креирај фактура во ${applicationName}";
-"New task in ${applicationName}" = "Нова задача во ${applicationName}";
-"Add a task in ${applicationName}" = "Додај задача во ${applicationName}";
-"New expense in ${applicationName}" = "Нов трошок во ${applicationName}";
-"Add an expense in ${applicationName}" = "Додај трошок во ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Прикажи неплатени фактури во ${applicationName}";
-"What's outstanding in ${applicationName}" = "Што е ненаплатено во ${applicationName}";
-"Start my timer in ${applicationName}" = "Започни го мојот тајмер во ${applicationName}";
-"Resume my ${applicationName} timer" = "Продолжи го мојот тајмер во ${applicationName}";
+"Start my timer in ${applicationName}" = "Започни го мојот хронометар во ${applicationName}";
+"Resume my ${applicationName} timer" = "Продолжи го мојот хронометар во ${applicationName}";
+"Start tracking in ${applicationName}" = "Започни следење на времето во ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Започни ${pin} во ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Започни го мојот тајмер ${pin} во ${applicationName}";
-"Stop my timer in ${applicationName}" = "Запри го мојот тајмер во ${applicationName}";
-"Stop my ${applicationName} timer" = "Запри го мојот тајмер на ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Започни го мојот хронометар ${pin} во ${applicationName}";
+"Stop my timer in ${applicationName}" = "Запри го мојот хронометар во ${applicationName}";
+"Stop my ${applicationName} timer" = "Запри го хронометарот на ${applicationName}";
+"Stop tracking in ${applicationName}" = "Запри го следењето на времето во ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Подготви фактура во ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Создај ${kind} во ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Подготви ${kind} во ${applicationName}";
+"What's outstanding in ${applicationName}" = "Што е ненаплатено во ${applicationName}";
+"Who owes me in ${applicationName}" = "Кој ми должи во ${applicationName}";
+"How much am I owed in ${applicationName}" = "Колку ми должат во ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Колку работев денес во ${applicationName}";
+"What's my time today in ${applicationName}" = "Кое е моето време денес во ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Што потрошив овој месец во ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Колку потрошив овој месец во ${applicationName}";

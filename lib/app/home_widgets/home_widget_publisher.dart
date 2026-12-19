@@ -55,6 +55,20 @@ const Duration kWidgetSessionFetchDelay = Duration(seconds: 10);
 /// well inside the widget's 12 h "may have been stopped elsewhere" threshold.
 const Duration kWidgetHeartbeat = Duration(hours: 1);
 
+/// [installed] as Siri reads it for the active company: Outstanding and This
+/// Month's figures, as a Business snapshot widget on This Month would read
+/// them from the cache, added to whatever is placed. Never fetched for Siri.
+InstalledWidgets siriWidgets(InstalledWidgets installed) => InstalledWidgets(
+  kinds: {...installed.kinds, WidgetKind.snapshot},
+  companyIds: installed.companyIds,
+  // Empty reads the default (This Month); a placed widget's own periods
+  // keep theirs, with This Month added.
+  periods: installed.periods.isEmpty
+      ? const {}
+      : {...installed.periods, WidgetPeriod.thisMonth},
+  watch: installed.watch,
+);
+
 /// What the watch projection needs besides the snapshot (docs/watch-apps.md).
 class WatchStateSources {
   const WatchStateSources({
@@ -358,6 +372,8 @@ class HomeWidgetPublisher {
     final s = session.value;
     if (!_started || _disposed || s == null || _blocked) return;
     final installed = await bridge.installed();
+    // Siri never fetches: it says what the app already has, as of when
+    // (docs/home-screen-widgets.md § Siri's figures).
     if (installed == null || installed.isEmpty) return;
     await reader.fetch(s, installed: installed, today: _today());
   }
@@ -420,6 +436,7 @@ class HomeWidgetPublisher {
         final showFigures = installed.kinds.any((k) => k != WidgetKind.timer);
         final showTimers = installed.kinds.contains(WidgetKind.timer);
         final wanted = {s.currentCompanyId, ...installed.companyIds};
+        final forSiri = _siriFigures(s);
         _watchInstalled = watch != null && installed.watch;
         final timerSurface = await _timerSurface(s);
         return buildWidgetSnapshot(
@@ -435,8 +452,15 @@ class HomeWidgetPublisher {
               await reader.read(
                 s,
                 c,
-                installed: installed,
-                figures: showFigures && wanted.contains(c.id),
+                installed: forSiri && c.id == s.currentCompanyId
+                    ? siriWidgets(installed)
+                    : installed,
+                figures:
+                    (showFigures && wanted.contains(c.id)) ||
+                    (forSiri && c.id == s.currentCompanyId),
+                // Siri says totals, never a row: the past-due and due-soon
+                // rows are written only for a widget that draws them.
+                invoiceRows: showFigures && wanted.contains(c.id),
                 // Task names and client names leave the encrypted store only
                 // for a Timer widget that shows them (the timer block has its
                 // own rule: docs/home-screen-widgets.md).
@@ -454,7 +478,15 @@ class HomeWidgetPublisher {
     }
   }
 
-  /// The `timer` block: every company's own timers, whether or not a widget
+  /// Whether the active company's cached figures are written for Siri and
+  /// Shortcuts ("What's outstanding", "What did I spend this month") whatever
+  /// widgets are placed, as the timer block is (docs/home-screen-widgets.md
+  /// § Siri's figures): on an iPhone from iOS 17, never under App Lock, where
+  /// Siri says amounts to whoever holds the phone. `view_dashboard` still
+  /// gates every figure (`HomeWidgetReader.read`), and nothing is fetched.
+  bool _siriFigures(AuthSession s) => _siri && !s.biometricEnabled;
+
+  /// The timer block: every company's own timers, whether or not a widget
   /// is installed — the Live Activity and the notification need no widget.
   Future<TimerSurface> _timerSurface(AuthSession s) async {
     final settings = timer;

@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Nov račun v aplikaciji ${applicationName}";
-"Create an invoice in ${applicationName}" = "Ustvari račun v aplikaciji ${applicationName}";
-"New task in ${applicationName}" = "Novo opravilo v aplikaciji ${applicationName}";
-"Add a task in ${applicationName}" = "Dodaj opravilo v aplikaciji ${applicationName}";
-"New expense in ${applicationName}" = "Nov strošek v aplikaciji ${applicationName}";
-"Add an expense in ${applicationName}" = "Dodaj strošek v aplikaciji ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Pokaži neplačane račune v aplikaciji ${applicationName}";
-"What's outstanding in ${applicationName}" = "Kaj je odprto v aplikaciji ${applicationName}";
 "Start my timer in ${applicationName}" = "Zaženi mojo štoparico v aplikaciji ${applicationName}";
 "Resume my ${applicationName} timer" = "Nadaljuj mojo štoparico v aplikaciji ${applicationName}";
+"Start tracking in ${applicationName}" = "Začni sledenje času v aplikaciji ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Zaženi ${pin} v aplikaciji ${applicationName}";
 "Start my ${pin} timer in ${applicationName}" = "Zaženi mojo štoparico ${pin} v aplikaciji ${applicationName}";
 "Stop my timer in ${applicationName}" = "Ustavi mojo štoparico v aplikaciji ${applicationName}";
 "Stop my ${applicationName} timer" = "Ustavi mojo štoparico aplikacije ${applicationName}";
+"Stop tracking in ${applicationName}" = "Ustavi sledenje času v aplikaciji ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Pripravi račun v aplikaciji ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Ustvari ${kind} v aplikaciji ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Pripravi ${kind} v aplikaciji ${applicationName}";
+"What's outstanding in ${applicationName}" = "Kaj je odprto v aplikaciji ${applicationName}";
+"Who owes me in ${applicationName}" = "Kdo mi dolguje v aplikaciji ${applicationName}";
+"How much am I owed in ${applicationName}" = "Koliko mi dolgujejo v aplikaciji ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Koliko sem danes delal v aplikaciji ${applicationName}";
+"What's my time today in ${applicationName}" = "Kakšen je moj današnji čas v aplikaciji ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Kaj sem ta mesec zapravil v aplikaciji ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Koliko sem ta mesec zapravil v aplikaciji ${applicationName}";

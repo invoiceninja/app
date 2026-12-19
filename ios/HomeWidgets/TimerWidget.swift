@@ -421,7 +421,7 @@ struct TimerWidgetView: View {
     {
       let midnight = Calendar.current.startOfDay(for: entry.date)
       let since = max(t.runningSince, midnight)
-      let start = since.addingTimeInterval(-TimeInterval(done))
+      let start = min(since.addingTimeInterval(-TimeInterval(done)), entry.date)
       HStack(spacing: 4) {
         Text(s.string("today", "Today"))
         Text("·")

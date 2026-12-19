@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Uusi lasku sovelluksessa ${applicationName}";
-"Create an invoice in ${applicationName}" = "Luo lasku sovelluksessa ${applicationName}";
-"New task in ${applicationName}" = "Uusi tehtävä sovelluksessa ${applicationName}";
-"Add a task in ${applicationName}" = "Lisää tehtävä sovelluksessa ${applicationName}";
-"New expense in ${applicationName}" = "Uusi kulu sovelluksessa ${applicationName}";
-"Add an expense in ${applicationName}" = "Lisää kulu sovelluksessa ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Näytä maksamattomat laskut sovelluksessa ${applicationName}";
-"What's outstanding in ${applicationName}" = "Mitä on avoinna sovelluksessa ${applicationName}";
-"Start my timer in ${applicationName}" = "Käynnistä ajastimeni sovelluksessa ${applicationName}";
-"Resume my ${applicationName} timer" = "Jatka ${applicationName}-ajastintani";
+"Start my timer in ${applicationName}" = "Käynnistä ajanottoni sovelluksessa ${applicationName}";
+"Resume my ${applicationName} timer" = "Jatka ${applicationName}-ajanottoani";
+"Start tracking in ${applicationName}" = "Aloita ajanseuranta sovelluksessa ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Käynnistä ${pin} sovelluksessa ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Käynnistä ${pin}-ajastimeni sovelluksessa ${applicationName}";
-"Stop my timer in ${applicationName}" = "Pysäytä ajastimeni sovelluksessa ${applicationName}";
-"Stop my ${applicationName} timer" = "Pysäytä ${applicationName}-ajastimeni";
+"Start my ${pin} timer in ${applicationName}" = "Käynnistä ajanottoni ${pin} sovelluksessa ${applicationName}";
+"Stop my timer in ${applicationName}" = "Pysäytä ajanottoni sovelluksessa ${applicationName}";
+"Stop my ${applicationName} timer" = "Pysäytä ${applicationName}-ajanottoni";
+"Stop tracking in ${applicationName}" = "Lopeta ajanseuranta sovelluksessa ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Laadi lasku sovelluksessa ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Luo ${kind} sovelluksessa ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Laadi ${kind} sovelluksessa ${applicationName}";
+"What's outstanding in ${applicationName}" = "Mitä on avoinna sovelluksessa ${applicationName}";
+"Who owes me in ${applicationName}" = "Kuka on minulle velkaa sovelluksessa ${applicationName}";
+"How much am I owed in ${applicationName}" = "Paljonko minulle ollaan velkaa sovelluksessa ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Kauanko olen tehnyt töitä tänään sovelluksessa ${applicationName}";
+"What's my time today in ${applicationName}" = "Mikä on aikani tänään sovelluksessa ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Mitä olen kuluttanut tässä kuussa sovelluksessa ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Paljonko olen kuluttanut tässä kuussa sovelluksessa ${applicationName}";

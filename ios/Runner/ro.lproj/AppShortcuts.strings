@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Factură nouă în ${applicationName}";
-"Create an invoice in ${applicationName}" = "Creează o factură în ${applicationName}";
-"New task in ${applicationName}" = "Task nou în ${applicationName}";
-"Add a task in ${applicationName}" = "Adaugă un task în ${applicationName}";
-"New expense in ${applicationName}" = "Cheltuială nouă în ${applicationName}";
-"Add an expense in ${applicationName}" = "Adaugă o cheltuială în ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Arată facturile neplătite în ${applicationName}";
-"What's outstanding in ${applicationName}" = "Ce e restant în ${applicationName}";
 "Start my timer in ${applicationName}" = "Pornește cronometrul meu în ${applicationName}";
 "Resume my ${applicationName} timer" = "Reia cronometrul meu ${applicationName}";
+"Start tracking in ${applicationName}" = "Începe urmărirea timpului în ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Pornește ${pin} în ${applicationName}";
 "Start my ${pin} timer in ${applicationName}" = "Pornește cronometrul meu ${pin} în ${applicationName}";
 "Stop my timer in ${applicationName}" = "Oprește cronometrul meu în ${applicationName}";
 "Stop my ${applicationName} timer" = "Oprește cronometrul meu ${applicationName}";
+"Stop tracking in ${applicationName}" = "Oprește urmărirea timpului în ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Redactează o factură în ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Creează ${kind} în ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Pregătește ${kind} în ${applicationName}";
+"What's outstanding in ${applicationName}" = "Ce e restant în ${applicationName}";
+"Who owes me in ${applicationName}" = "Cine îmi datorează în ${applicationName}";
+"How much am I owed in ${applicationName}" = "Cât mi se datorează în ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Cât am lucrat azi în ${applicationName}";
+"What's my time today in ${applicationName}" = "Care e timpul meu de azi în ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Ce am cheltuit luna aceasta în ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Cât am cheltuit luna aceasta în ${applicationName}";

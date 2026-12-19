@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "חשבונית חדשה באפליקציה ${applicationName}";
-"Create an invoice in ${applicationName}" = "צור חשבונית באפליקציה ${applicationName}";
-"New task in ${applicationName}" = "משימה חדשה באפליקציה ${applicationName}";
-"Add a task in ${applicationName}" = "הוסף משימה באפליקציה ${applicationName}";
-"New expense in ${applicationName}" = "הוצאה חדשה באפליקציה ${applicationName}";
-"Add an expense in ${applicationName}" = "הוסף הוצאה באפליקציה ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "הצג חשבוניות שלא שולמו באפליקציה ${applicationName}";
-"What's outstanding in ${applicationName}" = "מה היתרה לתשלום באפליקציה ${applicationName}";
-"Start my timer in ${applicationName}" = "הפעל את הטיימר שלי באפליקציה ${applicationName}";
-"Resume my ${applicationName} timer" = "המשך את הטיימר שלי באפליקציה ${applicationName}";
+"Start my timer in ${applicationName}" = "הפעל את הסטופר שלי באפליקציה ${applicationName}";
+"Resume my ${applicationName} timer" = "המשך את הסטופר שלי ב-${applicationName}";
+"Start tracking in ${applicationName}" = "התחל מעקב זמן באפליקציה ${applicationName}";
 "Start ${pin} in ${applicationName}" = "הפעל את ${pin} באפליקציה ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "הפעל את הטיימר ${pin} שלי באפליקציה ${applicationName}";
-"Stop my timer in ${applicationName}" = "עצור את הטיימר שלי באפליקציה ${applicationName}";
-"Stop my ${applicationName} timer" = "עצור את הטיימר שלי ב־${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "הפעל את הסטופר ${pin} באפליקציה ${applicationName}";
+"Stop my timer in ${applicationName}" = "עצור את הסטופר שלי באפליקציה ${applicationName}";
+"Stop my ${applicationName} timer" = "עצור את הסטופר של ${applicationName}";
+"Stop tracking in ${applicationName}" = "עצור מעקב זמן באפליקציה ${applicationName}";
+"Draft an invoice in ${applicationName}" = "נסח חשבונית באפליקציה ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "צור ${kind} באפליקציה ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "הכן ${kind} באפליקציה ${applicationName}";
+"What's outstanding in ${applicationName}" = "מה היתרה לתשלום באפליקציה ${applicationName}";
+"Who owes me in ${applicationName}" = "מי חייב לי באפליקציה ${applicationName}";
+"How much am I owed in ${applicationName}" = "כמה חייבים לי באפליקציה ${applicationName}";
+"How long have I worked today in ${applicationName}" = "כמה זמן עבדתי היום באפליקציה ${applicationName}";
+"What's my time today in ${applicationName}" = "מה הזמן שלי היום באפליקציה ${applicationName}";
+"What did I spend this month in ${applicationName}" = "כמה הוצאתי החודש באפליקציה ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "מה הוצאתי החודש באפליקציה ${applicationName}";

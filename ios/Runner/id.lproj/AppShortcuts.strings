@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Faktur baru di ${applicationName}";
-"Create an invoice in ${applicationName}" = "Buat faktur di ${applicationName}";
-"New task in ${applicationName}" = "Tugas baru di ${applicationName}";
-"Add a task in ${applicationName}" = "Tambah tugas di ${applicationName}";
-"New expense in ${applicationName}" = "Pengeluaran baru di ${applicationName}";
-"Add an expense in ${applicationName}" = "Tambah pengeluaran di ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Tampilkan faktur belum dibayar di ${applicationName}";
-"What's outstanding in ${applicationName}" = "Apa yang belum dibayar di ${applicationName}";
-"Start my timer in ${applicationName}" = "Mulai pengatur waktu saya di ${applicationName}";
-"Resume my ${applicationName} timer" = "Lanjutkan pengatur waktu ${applicationName} saya";
+"Start my timer in ${applicationName}" = "Mulai pencatat waktu saya di ${applicationName}";
+"Resume my ${applicationName} timer" = "Lanjutkan pencatat waktu ${applicationName} saya";
+"Start tracking in ${applicationName}" = "Mulai pelacakan waktu di ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Mulai ${pin} di ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Mulai pengatur waktu ${pin} saya di ${applicationName}";
-"Stop my timer in ${applicationName}" = "Hentikan pengatur waktu saya di ${applicationName}";
-"Stop my ${applicationName} timer" = "Hentikan pengatur waktu ${applicationName} saya";
+"Start my ${pin} timer in ${applicationName}" = "Mulai pencatat waktu ${pin} saya di ${applicationName}";
+"Stop my timer in ${applicationName}" = "Hentikan pencatat waktu saya di ${applicationName}";
+"Stop my ${applicationName} timer" = "Hentikan pencatat waktu ${applicationName} saya";
+"Stop tracking in ${applicationName}" = "Hentikan pelacakan waktu di ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Buat draf faktur di ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Buat ${kind} di ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Siapkan ${kind} di ${applicationName}";
+"What's outstanding in ${applicationName}" = "Apa yang belum dibayar di ${applicationName}";
+"Who owes me in ${applicationName}" = "Siapa yang berutang kepada saya di ${applicationName}";
+"How much am I owed in ${applicationName}" = "Berapa piutang saya di ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Berapa lama saya bekerja hari ini di ${applicationName}";
+"What's my time today in ${applicationName}" = "Berapa waktu saya hari ini di ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Apa yang saya belanjakan bulan ini di ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Berapa yang saya belanjakan bulan ini di ${applicationName}";

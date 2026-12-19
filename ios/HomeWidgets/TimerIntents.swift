@@ -30,14 +30,18 @@
     static func context(now: Date = Date()) -> TimerIntentsCore.Context {
       let data = WidgetFiles.readSnapshot()
       let snapshot = data.flatMap(WidgetSnapshot.parse)
-      let block = data.flatMap { TimerSurface.parse(snapshot: $0) }.map {
+      let raw = data.flatMap { TimerSurface.parse(snapshot: $0) }
+      let stops = WidgetFiles.pendingStops()
+      let starts = WidgetFiles.pendingStarts(userId: snapshot?.userId ?? "")
+      let block = raw.map {
         TimerIntentsCore.withPendingStarts(
-          $0, starts: WidgetFiles.pendingStarts(userId: snapshot?.userId ?? ""),
-          stopping: Set(WidgetFiles.pendingStops().keys), now: now)
+          $0, starts: starts, stopping: Set(stops.keys), now: now)
       }
       return TimerIntentsCore.Context(
         signedIn: snapshot?.signedIn ?? false, tooNew: snapshot?.tooNew ?? false,
-        userId: snapshot?.userId ?? "", block: block, strings: snapshot?.strings ?? [:])
+        userId: snapshot?.userId ?? "", block: block, strings: snapshot?.strings ?? [:],
+        appLock: snapshot?.appLock ?? false,
+        stopped: TimerIntentsCore.stoppedSpans(raw, stops: stops, starts: starts))
     }
 
     /// Queues a start in place and shows it on the Live Activity (when it is
@@ -76,10 +80,10 @@
     /// False when the command could not be written.
     static func stopAll(
       _ c: TimerIntentsCore.Context, _ timers: [TimerIntentsCore.TimerRef],
-      source: TimerIntentsCore.Source
+      source: TimerIntentsCore.Source, stopAt: Date? = nil
     ) async -> Bool {
       let queued = await TimerActivityController.shared.stopAll(
-        userId: c.userId, timers: timers, source: source)
+        userId: c.userId, timers: timers, source: source, stopAt: stopAt)
       reloadControl()
       return queued
     }
@@ -266,6 +270,61 @@
         return .result(
           dialog: TimerIntents.dialog(
             TimerIntentsCore.stopReply(stop, c, at: Date(), queued: queued)))
+      }
+    }
+
+    /// "I forgot to stop my timer": a Shortcuts action (no phrase), every
+    /// own timer stopped at a chosen time, as a watch's "Stopped at…". The
+    /// app clamps the time to each entry when it applies the stop.
+    @available(iOS 17.0, *)
+    struct StopMyTimerAtIntent: LiveActivityIntent {
+      static var title: LocalizedStringResource = "Stop My Timer At"
+      static var description = IntentDescription(
+        "Stops your running timers at the time you choose, for a timer you forgot to stop.")
+      static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
+
+      @Parameter(title: "Time", kind: .time) var time: Date
+
+      static var parameterSummary: some ParameterSummary {
+        Summary("Stop my timer at \(\.$time)")
+      }
+
+      init() {}
+
+      func perform() async throws -> some IntentResult & ProvidesDialog {
+        let c = TimerIntents.context()
+        let now = Date()
+        // A time-only pick is today's; one later than now meant yesterday's.
+        let when = TimerIntentsCore.pastMoment(time, now: now)
+        let stop = TimerIntentsCore.stop(c, at: when, now: now)
+        var queued = true
+        if case .stop(let timers, _, _, _, let at) = stop {
+          queued = await TimerIntents.stopAll(c, timers, source: .siri, stopAt: at)
+        }
+        return .result(
+          dialog: TimerIntents.dialog(
+            TimerIntentsCore.stopAtReply(stop, c, queued: queued, now: now)))
+      }
+    }
+
+    /// "How long have I worked today in Invoice Ninja": today's tracked time
+    /// across the user's own tasks, from the timer block; the duration for
+    /// Shortcuts.
+    @available(iOS 17.0, *)
+    struct TimeTodayIntent: AppIntent {
+      static var title: LocalizedStringResource = "Time Tracked Today"
+      static var description = IntentDescription("Says how long you've tracked today.")
+      static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+
+      init() {}
+
+      func perform() async throws
+        -> some IntentResult & ReturnsValue<Measurement<UnitDuration>?> & ProvidesDialog
+      {
+        let answer = SiriAnswers.today(TimerIntents.context(), now: Date())
+        return .result(
+          value: answer.seconds.map { Measurement(value: Double($0), unit: UnitDuration.seconds) },
+          dialog: TimerIntents.dialog(answer.text))
       }
     }
   #endif

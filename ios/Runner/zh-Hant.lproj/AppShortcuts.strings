@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "在 ${applicationName} 中新增發票";
-"Create an invoice in ${applicationName}" = "在 ${applicationName} 中建立發票";
-"New task in ${applicationName}" = "在 ${applicationName} 中新增任務";
-"Add a task in ${applicationName}" = "在 ${applicationName} 中加入任務";
-"New expense in ${applicationName}" = "在 ${applicationName} 中新增支出";
-"Add an expense in ${applicationName}" = "在 ${applicationName} 中加入支出";
-"Show unpaid invoices in ${applicationName}" = "在 ${applicationName} 中顯示未付款發票";
-"What's outstanding in ${applicationName}" = "${applicationName} 中有哪些未付款";
-"Start my timer in ${applicationName}" = "在 ${applicationName} 中開始我的計時器";
-"Resume my ${applicationName} timer" = "繼續我的 ${applicationName} 計時器";
+"Start my timer in ${applicationName}" = "在 ${applicationName} 中開始我的碼錶";
+"Resume my ${applicationName} timer" = "繼續我的 ${applicationName} 碼錶";
+"Start tracking in ${applicationName}" = "在 ${applicationName} 中開始計時";
 "Start ${pin} in ${applicationName}" = "在 ${applicationName} 中開始 ${pin}";
-"Start my ${pin} timer in ${applicationName}" = "在 ${applicationName} 中開始我的 ${pin} 計時器";
-"Stop my timer in ${applicationName}" = "在 ${applicationName} 中停止我的計時器";
-"Stop my ${applicationName} timer" = "停止我的 ${applicationName} 計時器";
+"Start my ${pin} timer in ${applicationName}" = "在 ${applicationName} 中開始我的 ${pin} 碼錶";
+"Stop my timer in ${applicationName}" = "在 ${applicationName} 中停止我的碼錶";
+"Stop my ${applicationName} timer" = "停止我的 ${applicationName} 碼錶";
+"Stop tracking in ${applicationName}" = "在 ${applicationName} 中停止計時";
+"Draft an invoice in ${applicationName}" = "在 ${applicationName} 中起草發票";
+"Create a new ${kind} in ${applicationName}" = "在 ${applicationName} 中新增${kind}";
+"Draft a new ${kind} in ${applicationName}" = "在 ${applicationName} 中起草${kind}";
+"What's outstanding in ${applicationName}" = "${applicationName} 中有哪些未付款";
+"Who owes me in ${applicationName}" = "在 ${applicationName} 中誰欠我錢";
+"How much am I owed in ${applicationName}" = "在 ${applicationName} 中別人欠我多少";
+"How long have I worked today in ${applicationName}" = "我今天在 ${applicationName} 中工作了多久";
+"What's my time today in ${applicationName}" = "我今天在 ${applicationName} 中的時間";
+"What did I spend this month in ${applicationName}" = "我這個月在 ${applicationName} 中花了什麼";
+"How much have I spent this month in ${applicationName}" = "我這個月在 ${applicationName} 中花了多少";

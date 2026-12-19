@@ -583,6 +583,7 @@ settings.device_settings.phone.phone_numbers_help
 settings.device_settings.phone.remove_synced_contacts
 settings.device_settings.phone.running_timer
 settings.device_settings.phone.show_task_names
+settings.device_settings.phone.siri_shortcuts_title
 settings.device_settings.phone.still_on_it_after
 settings.device_settings.phone.sync_contacts_to_device
 settings.device_settings.phone.sync_contacts_to_device_help

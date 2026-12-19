@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "New invoice in ${applicationName}";
-"Create an invoice in ${applicationName}" = "Create an invoice in ${applicationName}";
-"New task in ${applicationName}" = "New task in ${applicationName}";
-"Add a task in ${applicationName}" = "Add a task in ${applicationName}";
-"New expense in ${applicationName}" = "New expense in ${applicationName}";
-"Add an expense in ${applicationName}" = "Add an expense in ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Show unpaid invoices in ${applicationName}";
-"What's outstanding in ${applicationName}" = "What's outstanding in ${applicationName}";
 "Start my timer in ${applicationName}" = "Start my timer in ${applicationName}";
 "Resume my ${applicationName} timer" = "Resume my ${applicationName} timer";
+"Start tracking in ${applicationName}" = "Start tracking in ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Start ${pin} in ${applicationName}";
 "Start my ${pin} timer in ${applicationName}" = "Start my ${pin} timer in ${applicationName}";
 "Stop my timer in ${applicationName}" = "Stop my timer in ${applicationName}";
 "Stop my ${applicationName} timer" = "Stop my ${applicationName} timer";
+"Stop tracking in ${applicationName}" = "Stop tracking in ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Draft an invoice in ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Create a new ${kind} in ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Draft a new ${kind} in ${applicationName}";
+"What's outstanding in ${applicationName}" = "What's outstanding in ${applicationName}";
+"Who owes me in ${applicationName}" = "Who owes me in ${applicationName}";
+"How much am I owed in ${applicationName}" = "How much am I owed in ${applicationName}";
+"How long have I worked today in ${applicationName}" = "How long have I worked today in ${applicationName}";
+"What's my time today in ${applicationName}" = "What's my time today in ${applicationName}";
+"What did I spend this month in ${applicationName}" = "What did I spend this month in ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "How much have I spent this month in ${applicationName}";

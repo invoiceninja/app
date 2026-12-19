@@ -161,7 +161,8 @@ enum WidgetFiles {
     return entries.sorted { $0.at < $1.at }.map(\.entry)
   }
 
-  /// `taskId|runningSince` → tap time (epoch ms) for every queued Stop — the
+  /// `taskId|runningSince` → stop time (epoch ms: its `stopAt`, else the
+  /// tap) for every queued Stop — the
   /// widget shows that session as stopped already. Keyed by the session, not
   /// the task: a stop still waiting (deferred for another company) must not
   /// mark a later, restarted session of the same task as stopped.
@@ -171,7 +172,10 @@ enum WidgetFiles {
   static func pendingStops(in dir: URL? = commandsURL) -> [String: Int64] {
     var out: [String: Int64] = [:]
     for json in queuedJSON(in: dir) {
-      let at = (json["at"] as? NSNumber)?.int64Value ?? 0
+      // A chosen end ("Stopped at…", Stop My Timer At) is when it stopped,
+      // never after the tap.
+      let tap = (json["at"] as? NSNumber)?.int64Value ?? 0
+      let at = (json["stopAt"] as? NSNumber).map { min($0.int64Value, tap) } ?? tap
       switch json["kind"] as? String {
       case "stop":
         guard let task = json["taskId"] as? String else { continue }

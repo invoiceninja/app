@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "ใบแจ้งหนี้ใหม่ใน ${applicationName}";
-"Create an invoice in ${applicationName}" = "สร้างใบแจ้งหนี้ใน ${applicationName}";
-"New task in ${applicationName}" = "งานใหม่ใน ${applicationName}";
-"Add a task in ${applicationName}" = "เพิ่มงานใน ${applicationName}";
-"New expense in ${applicationName}" = "ค่าใช้จ่ายใหม่ใน ${applicationName}";
-"Add an expense in ${applicationName}" = "เพิ่มค่าใช้จ่ายใน ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "แสดงใบแจ้งหนี้ที่ยังไม่ชำระใน ${applicationName}";
-"What's outstanding in ${applicationName}" = "มีอะไรค้างชำระใน ${applicationName}";
-"Start my timer in ${applicationName}" = "เริ่มตัวจับเวลาของฉันใน ${applicationName}";
-"Resume my ${applicationName} timer" = "เริ่มตัวจับเวลา ${applicationName} ของฉันต่อ";
+"Start my timer in ${applicationName}" = "เริ่มนาฬิกาจับเวลาของฉันใน ${applicationName}";
+"Resume my ${applicationName} timer" = "ทำต่อนาฬิกาจับเวลา ${applicationName} ของฉัน";
+"Start tracking in ${applicationName}" = "เริ่มติดตามเวลาใน ${applicationName}";
 "Start ${pin} in ${applicationName}" = "เริ่ม ${pin} ใน ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "เริ่มตัวจับเวลา ${pin} ของฉันใน ${applicationName}";
-"Stop my timer in ${applicationName}" = "หยุดตัวจับเวลาของฉันใน ${applicationName}";
-"Stop my ${applicationName} timer" = "หยุดตัวจับเวลา ${applicationName} ของฉัน";
+"Start my ${pin} timer in ${applicationName}" = "เริ่มนาฬิกาจับเวลา ${pin} ของฉันใน ${applicationName}";
+"Stop my timer in ${applicationName}" = "หยุดนาฬิกาจับเวลาของฉันใน ${applicationName}";
+"Stop my ${applicationName} timer" = "หยุดนาฬิกาจับเวลา ${applicationName} ของฉัน";
+"Stop tracking in ${applicationName}" = "หยุดติดตามเวลาใน ${applicationName}";
+"Draft an invoice in ${applicationName}" = "ร่างใบแจ้งหนี้ใน ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "สร้าง${kind}ใน ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "ร่าง${kind}ใน ${applicationName}";
+"What's outstanding in ${applicationName}" = "มีอะไรค้างชำระใน ${applicationName}";
+"Who owes me in ${applicationName}" = "ใครค้างจ่ายฉันใน ${applicationName}";
+"How much am I owed in ${applicationName}" = "มียอดค้างรับเท่าไรใน ${applicationName}";
+"How long have I worked today in ${applicationName}" = "วันนี้ฉันทำงานไปนานเท่าไรใน ${applicationName}";
+"What's my time today in ${applicationName}" = "เวลาของฉันวันนี้เท่าไรใน ${applicationName}";
+"What did I spend this month in ${applicationName}" = "เดือนนี้ฉันใช้จ่ายอะไรไปใน ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "เดือนนี้ฉันใช้จ่ายไปเท่าไรใน ${applicationName}";

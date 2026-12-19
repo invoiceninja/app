@@ -17,6 +17,11 @@ enum TimerIntentsCore {
     /// and the stops still queued left out (`withPendingStarts`).
     var block: TimerSurface?
     var strings: [String: String]
+    /// App Lock is on (the snapshot's `appLock`): Time Today says nothing.
+    var appLock: Bool = false
+    /// Each listed session with a Stop still queued (left out of [block]),
+    /// from its start to the stop's time: Time Today still counts it.
+    var stopped: [(since: Date, until: Date)] = []
 
     /// A block the intents may act on: signed in, a contract this build
     /// reads, and filled.
@@ -187,6 +192,45 @@ enum TimerIntentsCore {
       left: running - timers.count)
   }
 
+  /// Stop My Timer At ("I forgot to stop my timer"): [stop]'s timers that
+  /// were already running at [at], each to stop there. [at] after [now] is
+  /// now; the app clamps it again to each entry when it applies the stop.
+  enum StopAt: Equatable {
+    /// [left] still run for Stop My Timer's reasons; [later] started after
+    /// [at] and run on.
+    case stop(timers: [TimerRef], title: String, left: Int, later: Int, at: Date)
+    /// Every timer it would stop started after [at]: stopping one there
+    /// would leave an empty entry.
+    case startedLater(at: Date)
+    /// Nothing to stop, as [stop] says.
+    case other(Stop)
+  }
+
+  /// The last time it was [time]'s hour and minute: today's, or yesterday's
+  /// when today's is still ahead (6 PM asked at 1 AM). A Shortcuts time
+  /// parameter can carry any date, so only its hour and minute are read.
+  static func pastMoment(_ time: Date, now: Date, calendar: Calendar = .current) -> Date {
+    let hm = calendar.dateComponents([.hour, .minute], from: time)
+    guard
+      let today = calendar.date(
+        bySettingHour: hm.hour ?? 0, minute: hm.minute ?? 0, second: 0, of: now)
+    else { return now }
+    guard today > now else { return today }
+    return calendar.date(byAdding: .day, value: -1, to: today) ?? now
+  }
+
+  static func stop(_ c: Context, at: Date, now: Date) -> StopAt {
+    let when = min(at, now)
+    let all = stop(c)
+    guard case .stop(let timers, let title, let left) = all else { return .other(all) }
+    let ms = WidgetJSON.ms(when)
+    let before = timers.filter { $0.runningSince < ms }
+    guard !before.isEmpty else { return .startedLater(at: when) }
+    return .stop(
+      timers: before, title: before.count == 1 && timers.count == 1 ? title : "",
+      left: left, later: timers.count - before.count, at: when)
+  }
+
   // MARK: The commands (docs/timer-everywhere.md § Every timer command is a queued file)
 
   /// Who queued a command: Siri or the Shortcuts app, or the Control. The
@@ -225,11 +269,13 @@ enum TimerIntentsCore {
     return c
   }
 
+  /// [stopAt]: a chosen end no later than [at] ("Stopped at…", Stop My
+  /// Timer At), which the app clamps to each entry.
   static func stopAllCommand(
-    userId: String, timers: [TimerRef], at: Date, source: Source,
+    userId: String, timers: [TimerRef], at: Date, source: Source, stopAt: Date? = nil,
     id: String = UUID().uuidString
   ) -> [String: Any] {
-    [
+    var c: [String: Any] = [
       "v": 1, "id": id, "kind": "stopAll", "userId": userId, "at": Int(WidgetJSON.ms(at)),
       "source": source.rawValue,
       "timers": timers.map {
@@ -237,6 +283,8 @@ enum TimerIntentsCore {
           as [String: Any]
       },
     ]
+    if let stopAt { c["stopAt"] = Int(WidgetJSON.ms(min(stopAt, at))) }
+    return c
   }
 
   // MARK: Links
@@ -326,6 +374,32 @@ enum TimerIntentsCore {
       out.todayStart = nil
     }
     if added > 0 { out.lastStartDay = max(out.lastStartDay, WidgetText.iso(now)) }
+    return out
+  }
+
+  /// Each session [block] lists that a queued Stop names (`stops`, keyed
+  /// `WidgetFiles.stopKey`), from its start to the stop's time — the time a
+  /// stop not yet applied still counts today.
+  ///
+  /// [starts]: Siri's and the Control's quick starts the app hasn't applied;
+  /// one stopped before the app ran exists only in the queued files, from
+  /// its tap to its stop.
+  static func stoppedSpans(
+    _ block: TimerSurface?, stops: [String: Int64], starts: [WidgetFiles.PendingStart] = []
+  ) -> [(since: Date, until: Date)] {
+    func until(_ ms: Int64) -> Date { Date(timeIntervalSince1970: TimeInterval(ms) / 1000) }
+    var out: [(since: Date, until: Date)] = []
+    var seen = Set<String>()
+    for t in block?.timers ?? [] {
+      let key = WidgetFiles.stopKey(t.taskId, WidgetJSON.ms(t.runningSince))
+      guard let ms = stops[key], seen.insert(key).inserted else { continue }
+      out.append((t.runningSince, until(ms)))
+    }
+    for s in starts {
+      let key = WidgetFiles.stopKey(s.taskId, WidgetJSON.ms(s.at))
+      guard let ms = stops[key], seen.insert(key).inserted else { continue }
+      out.append((s.at, until(ms)))
+    }
     return out
   }
 
@@ -439,6 +513,63 @@ enum TimerIntentsCore {
     }
   }
 
+  /// Siri's reply to Stop My Timer At: Stop My Timer's, at the chosen time,
+  /// which says "yesterday" when it was; and how many started after it.
+  static func stopAtReply(
+    _ stop: StopAt, _ c: Context, queued: Bool = true, now: Date = Date(),
+    locale: Locale = .current, timeZone: TimeZone = .current
+  ) -> String {
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = timeZone
+    func yesterday(_ at: Date) -> Bool { !cal.isDate(at, inSameDayAs: now) }
+    switch stop {
+    case .stop(let timers, let title, let left, let later, let at):
+      guard queued else { return failed(c) }
+      let when = time(at, locale: locale, timeZone: timeZone)
+      let y = yesterday(at)
+      var said: String
+      if timers.count > 1 {
+        said = WidgetText.fill(
+          y
+            ? c.string("siri_stopped_count_yesterday_at", "Stopped :count timers yesterday at :time")
+            : c.string("siri_stopped_count_at", "Stopped :count timers at :time"),
+          ["count": "\(timers.count)", "time": when])
+      } else if c.speaksNamesLocked, !title.isEmpty {
+        said = WidgetText.fill(
+          y
+            ? c.string("siri_stopped_yesterday_at", "Stopped :task yesterday at :time")
+            : c.string("siri_stopped_at", "Stopped :task at :time"),
+          ["task": title, "time": when])
+      } else {
+        said = WidgetText.fill(
+          y
+            ? c.string("siri_stopped_hidden_yesterday_at", "Stopped your timer yesterday at :time")
+            : c.string("siri_stopped_hidden_at", "Stopped your timer at :time"),
+          ["time": when])
+      }
+      if later > 0 {
+        said += ". " + WidgetText.fill(
+          c.string(
+            "siri_started_after_count", ":count more started after that time and kept running"),
+          ["count": "\(later)"])
+      }
+      guard left > 0 else { return said }
+      return said + ". "
+        + WidgetText.fill(
+          c.string(
+            "siri_still_running", ":count more still running. Open Invoice Ninja to stop them."),
+          ["count": "\(left)"])
+    case .startedLater(let at):
+      return WidgetText.fill(
+        yesterday(at)
+          ? c.string("siri_started_after_yesterday", "Your timer started after :time yesterday.")
+          : c.string("siri_started_after", "Your timer started after :time."),
+        ["time": time(at, locale: locale, timeZone: timeZone)])
+    case .other(let other):
+      return stopReply(other, c, at: now, queued: queued, locale: locale, timeZone: timeZone)
+    }
+  }
+
   /// No snapshot to go by: the app writes it when it runs.
   static func unavailable(_ c: Context) -> String {
     c.string("siri_unavailable", "Open Invoice Ninja, then try again.")
@@ -447,5 +578,238 @@ enum TimerIntentsCore {
   /// A command that could not be written: nothing happened.
   static func failed(_ c: Context) -> String {
     c.string("siri_failed", "That didn't work. Open Invoice Ninja to try again.")
+  }
+}
+
+// MARK: - Siri's answers (docs/timer-everywhere.md § Siri's answers)
+
+/// What Siri says, and Shortcuts gets, for "What's outstanding", "What did I
+/// spend this month" and "How long have I worked today": read from the
+/// snapshot alone, never the network. Money is the app's own formatted text
+/// (the company's Formatter), with the amount itself for Shortcuts.
+enum SiriAnswers {
+  struct Amount: Equatable {
+    var value: Decimal
+    var currency: String
+  }
+
+  struct Answer: Equatable {
+    var text: String
+    /// Outstanding or spent, for Shortcuts; nil when not said.
+    var amount: Amount? = nil
+    /// Today's tracked time, for Shortcuts; nil when not known.
+    var seconds: Int? = nil
+  }
+
+  static func amount(_ m: WidgetSnapshot.Money) -> Amount? {
+    guard let v = m.value, !m.currency.isEmpty else { return nil }
+    return Amount(value: v, currency: m.currency)
+  }
+
+  /// The active company's figures, or what Siri says instead: signed out,
+  /// App Lock on (amounts to whoever holds the phone), no dashboard
+  /// permission, or nothing loaded yet.
+  static func figures(_ s: WidgetSnapshot?) -> Result<WidgetSnapshot.Figures, Refusal> {
+    guard let s, s.signedIn, !s.tooNew else { return .failure(.unavailable) }
+    if s.appLock { return .failure(.appLock) }
+    guard let company = s.company("") else { return .failure(.unavailable) }
+    guard company.canViewDashboard else { return .failure(.noPermission) }
+    guard let f = company.figures else { return .failure(.notLoaded) }
+    return .success(f)
+  }
+
+  enum Refusal: Error, Equatable { case unavailable, appLock, noPermission, notLoaded }
+
+  static func refusal(_ r: Refusal, _ s: WidgetSnapshot?) -> String {
+    func string(_ key: String, _ fallback: String) -> String {
+      s?.string(key, fallback) ?? fallback
+    }
+    switch r {
+    case .unavailable: return string("siri_unavailable", "Open Invoice Ninja, then try again.")
+    case .appLock:
+      return string("siri_figures_app_lock", "App Lock is on. Open Invoice Ninja to see your figures.")
+    case .noPermission:
+      return string("widget_no_dashboard_permission", "Your role can't view dashboard figures")
+    case .notLoaded:
+      return string(
+        "siri_figures_not_on_dashboard",
+        "Your figures aren't loaded yet. Open the Invoice Ninja dashboard, then try again.")
+    }
+  }
+
+  /// "As of 9:40 AM" today, else "As of Dec 18", from the figures' own
+  /// fetch time, never the snapshot's write time.
+  static func asOf(
+    _ at: Date?, _ s: WidgetSnapshot, now: Date, locale: Locale, timeZone: TimeZone
+  ) -> String {
+    guard let at else { return "" }
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = timeZone
+    let f = DateFormatter()
+    f.locale = locale
+    f.timeZone = timeZone
+    if cal.isDate(at, inSameDayAs: now) {
+      f.dateStyle = .none
+      f.timeStyle = .short
+    } else {
+      f.setLocalizedDateFormatFromTemplate("MMMd")
+    }
+    return " " + WidgetText.fill(s.string("siri_as_of", "As of :time."), ["time": f.string(from: at)])
+  }
+
+  static func outstanding(
+    _ snapshot: WidgetSnapshot?, now: Date, locale: Locale = .current,
+    timeZone: TimeZone = .current
+  ) -> Answer {
+    let f: WidgetSnapshot.Figures
+    switch figures(snapshot) {
+    case .failure(let r): return Answer(text: refusal(r, snapshot))
+    case .success(let figures): f = figures
+    }
+    guard let s = snapshot, let o = f.outstanding else {
+      return Answer(text: refusal(.notLoaded, snapshot))
+    }
+    // Outstanding's own stamp, never the oldest of every figure; the
+    // past-due list's too only when its sentence is said.
+    let own = o.fetchedAt ?? f.fetchedAt
+    if o.unpaidCount == 0 || o.amount.value == 0 {
+      return Answer(
+        text: s.string("siri_owed_nothing", "Nothing is outstanding.")
+          + asOf(own, s, now: now, locale: locale, timeZone: timeZone),
+        amount: amount(o.amount))
+    }
+    var stampAt = own
+    var text = WidgetText.fill(s.string("siri_owed", "You're owed :amount."), ["amount": o.amount.text])
+    // Past due only in the Outstanding amount's own currency: a sum in
+    // another reads as a share of it ("$3,100 of it" out of €12,400).
+    if let late = o.pastDueAmount, late.value.map({ $0 > 0 }) ?? !late.text.isEmpty,
+      o.pastDueShare != nil || (!late.currency.isEmpty && late.currency == o.amount.currency)
+    {
+      text += " " + WidgetText.fill(
+        s.string("siri_owed_past_due", ":amount of it is past due."), ["amount": late.text])
+      if let listAt = o.pastDueFetchedAt { stampAt = stampAt.map { min($0, listAt) } ?? listAt }
+    }
+    return Answer(
+      text: text + asOf(stampAt, s, now: now, locale: locale, timeZone: timeZone),
+      amount: amount(o.amount))
+  }
+
+  static func spentThisMonth(
+    _ snapshot: WidgetSnapshot?, now: Date, locale: Locale = .current,
+    timeZone: TimeZone = .current
+  ) -> Answer {
+    let notLoaded =
+      "This month's spending isn't loaded yet. Open the dashboard on This Month, then try again."
+    let f: WidgetSnapshot.Figures
+    switch figures(snapshot) {
+    case .failure(.notLoaded):
+      // Nothing cached at all: still, the module off is known without it.
+      if let s = snapshot, s.company("")?.expensesOff == true {
+        return Answer(text: s.string("siri_expenses_off", "Expenses are turned off for this company."))
+      }
+      return Answer(text: snapshot?.string("siri_spent_not_loaded", notLoaded) ?? notLoaded)
+    case .failure(let r): return Answer(text: refusal(r, snapshot))
+    case .success(let figures): f = figures
+    }
+    guard let s = snapshot else { return Answer(text: refusal(.unavailable, snapshot)) }
+    if s.company("")?.expensesOff == true {
+      return Answer(text: s.string("siri_expenses_off", "Expenses are turned off for this company."))
+    }
+    // This Month isn't cached: Siri never fetches, and the dashboard loads it
+    // only while it shows This Month.
+    guard let p = f.periods["this_month"], let e = p.expenses else {
+      return Answer(text: s.string("siri_spent_not_loaded", notLoaded))
+    }
+    let stamp = asOf(p.fetchedAt ?? f.fetchedAt, s, now: now, locale: locale, timeZone: timeZone)
+    // Once the month has turned and the app hasn't fetched the new one, the
+    // figure is last month's: say so by its name.
+    if ended(p.endsOn, now: now, timeZone: timeZone), !p.name.isEmpty {
+      return Answer(
+        text: WidgetText.fill(
+          s.string("siri_spent_in", "You spent :amount in :period."),
+          ["amount": e.amount.text, "period": p.name]) + stamp,
+        amount: amount(e.amount))
+    }
+    return Answer(
+      text: WidgetText.fill(
+        s.string("siri_spent_this_month", "You've spent :amount this month."),
+        ["amount": e.amount.text]) + stamp,
+      amount: amount(e.amount))
+  }
+
+  /// Whether [now]'s local day is past `yyyy-MM-dd` [endsOn].
+  static func ended(_ endsOn: String, now: Date, timeZone: TimeZone) -> Bool {
+    guard endsOn.count == 10 else { return false }
+    return WidgetText.iso(now, timeZone: timeZone) > endsOn
+  }
+
+  /// Today's tracked time: the block's finished time for its day, plus each
+  /// listed timer's share of today. A block written on another day counts
+  /// none of its finished time.
+  static func today(
+    _ c: TimerIntentsCore.Context, now: Date, locale: Locale = .current,
+    timeZone: TimeZone = .current
+  ) -> Answer {
+    guard c.usable, let block = c.block else {
+      return Answer(text: TimerIntentsCore.unavailable(c))
+    }
+    if c.appLock {
+      return Answer(
+        text: c.string("siri_time_app_lock", "App Lock is on. Open Invoice Ninja to see your time."))
+    }
+    var cal = Calendar(identifier: .gregorian)
+    cal.timeZone = timeZone
+    let midnight = cal.startOfDay(for: now)
+    var seconds = block.day == WidgetText.iso(now, timeZone: timeZone) ? max(0, block.todayDone) : 0
+    func add(_ since: Date, _ until: Date) {
+      let from = max(since, midnight)
+      let to = min(until, now)
+      if to > from { seconds += Int(to.timeIntervalSince(from)) }
+    }
+    for t in block.timers { add(t.runningSince, now) }
+    // Stopped from Siri or the Control and not applied yet: still today's.
+    for s in c.stopped { add(s.since, s.until) }
+    let running = max(block.runningCount, block.timers.count)
+    // Past the block's few, a timer's start isn't known: say the total
+    // leaves it out, and give Shortcuts no number.
+    let uncounted = running - block.timers.count
+    var text =
+      seconds == 0 && running == 0
+      ? c.string("siri_today_none", "You haven't tracked any time today.")
+      : WidgetText.fill(
+        c.string("siri_today_tracked", "You've tracked :duration today."),
+        ["duration": duration(seconds, locale: locale)])
+    if running > 1 {
+      text += " " + WidgetText.fill(
+        c.string("siri_today_running_count", ":count timers are running."), ["count": "\(running)"])
+    } else if running == 1 {
+      let title = block.timers.first?.title ?? ""
+      text += " "
+        + (c.speaksNames && !title.isEmpty
+          ? WidgetText.fill(c.string("siri_today_running", ":task is running."), ["task": title])
+          : c.string("siri_today_running_hidden", "Your timer is running."))
+    }
+    if uncounted > 0 {
+      text += " " + WidgetText.fill(
+        c.string(
+          "siri_today_uncounted",
+          "That leaves out :count of them. Open Invoice Ninja for the full total."),
+        ["count": "\(uncounted)"])
+      return Answer(text: text)
+    }
+    return Answer(text: text, seconds: seconds)
+  }
+
+  /// "2 hours, 15 minutes" in the device's language; seconds only under a
+  /// minute.
+  static func duration(_ seconds: Int, locale: Locale) -> String {
+    let f = DateComponentsFormatter()
+    var cal = Calendar(identifier: .gregorian)
+    cal.locale = locale
+    f.calendar = cal
+    f.unitsStyle = .full
+    f.allowedUnits = seconds < 60 ? [.second] : [.hour, .minute]
+    f.zeroFormattingBehavior = .dropAll
+    return f.string(from: TimeInterval(max(0, seconds))) ?? ""
   }
 }

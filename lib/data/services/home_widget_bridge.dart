@@ -58,6 +58,26 @@ class InstalledWidgets {
   }
 }
 
+/// [HomeWidgetBridge.siriPhrases]' answer.
+class SiriPhrases {
+  const SiriPhrases({required this.language, required this.phrases});
+
+  static const SiriPhrases none = SiriPhrases(language: '', phrases: []);
+
+  /// The phrase files' language (`fr`, `zh-Hans`), or empty when unknown.
+  final String language;
+  final List<SiriPhrase> phrases;
+}
+
+class SiriPhrase {
+  const SiriPhrase({required this.text, this.mayAskApp = false});
+
+  final String text;
+
+  /// Siri may answer it with "Invoice Ninja or Wallet?" (an invoice).
+  final bool mayAskApp;
+}
+
 /// The app's half of the home-screen widgets: writes the snapshot they read,
 /// asks which are installed, and takes the commands they queued. The native
 /// halves live in `ios/HomeWidgets/` (iOS and macOS) and the Android
@@ -224,6 +244,42 @@ class HomeWidgetBridge {
   /// the home screen; iOS never can.
   Future<bool> pin(WidgetKind kind) async =>
       (await _invoke<bool>('pin', {'kind': kind.wire})) ?? false;
+
+  /// A few of the app's Siri phrases (iPhone), as Siri hears them: in the
+  /// phone's language ([SiriPhrases.language], a BCP 47 tag), from the app's
+  /// own phrase files, with the app's name filled in. Empty where there are
+  /// none or the native side can't say.
+  ///
+  /// No [kCallTimeout]: nothing waits on it but a settings card, which shows
+  /// its title and fills the phrases in when they come.
+  Future<SiriPhrases> siriPhrases() async {
+    if (!supported) return SiriPhrases.none;
+    Object? raw;
+    try {
+      raw = await _channel.invokeMethod<Object?>('siriPhrases');
+    } on MissingPluginException {
+      return SiriPhrases.none;
+    } on PlatformException {
+      return SiriPhrases.none;
+    }
+    if (raw is! Map) return SiriPhrases.none;
+    final language = raw['language'];
+    final phrases = raw['phrases'];
+    return SiriPhrases(
+      language: language is String ? language : '',
+      phrases: [
+        if (phrases is List)
+          for (final p in phrases)
+            if (p is Map &&
+                p['text'] is String &&
+                (p['text'] as String).trim().isNotEmpty)
+              SiriPhrase(
+                text: (p['text'] as String).trim(),
+                mayAskApp: p['mayAskApp'] == true,
+              ),
+      ],
+    );
+  }
 
   Future<void> deleteCommand(String fileId) =>
       _invoke<void>('deleteCommand', {'fileId': fileId});

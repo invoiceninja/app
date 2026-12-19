@@ -95,6 +95,13 @@ class _FakeReader implements HomeWidgetReader {
   /// The `timers` flag of every read.
   final List<bool> timerReads = [];
 
+  /// Every read's company, `figures`, `invoiceRows` and installed kinds.
+  final List<({String company, bool figures, bool rows, Set<WidgetKind> kinds})>
+  reads = [];
+
+  /// The installed kinds of every fetch.
+  final List<Set<WidgetKind>> fetchKinds = [];
+
   /// Completes a read only when set — lets a test sign out mid-rebuild.
   Completer<void>? gate;
 
@@ -107,9 +114,16 @@ class _FakeReader implements HomeWidgetReader {
     required bool timers,
     required String localeTag,
     required Date today,
+    bool invoiceRows = true,
   }) async {
     await gate?.future;
     timerReads.add(timers);
+    reads.add((
+      company: company.id,
+      figures: figures,
+      rows: invoiceRows,
+      kinds: installed.kinds,
+    ));
     final current = company.id == session.currentCompanyId;
     return WidgetCompanyInput(
       id: company.id,
@@ -146,7 +160,10 @@ class _FakeReader implements HomeWidgetReader {
     AuthSession session, {
     required InstalledWidgets installed,
     required Date today,
-  }) async => fetches++;
+  }) async {
+    fetches++;
+    fetchKinds.add(installed.kinds);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
@@ -626,6 +643,74 @@ void main() {
     expect(rig.reader.fetches, before);
     await tester.pump(kWidgetSessionFetchDelay);
     expect(rig.reader.fetches, before + 1);
+  });
+
+  group("Siri's figures (docs/home-screen-widgets.md § Siri's figures)", () {
+    testWidgets('with no widget, the active company\'s cached figures are read '
+        'for Siri, without its invoice rows, and nothing is fetched', (
+      tester,
+    ) async {
+      final rig = _Rig(session: _session(), siri: true);
+      rig.bridge.installedValue = InstalledWidgets.none;
+      rig.start();
+      addTearDown(rig.dispose);
+      await tester.pump(const Duration(seconds: 3));
+      final active = rig.reader.reads.lastWhere((r) => r.company == 'co1');
+      expect(active.figures, isTrue);
+      expect(active.rows, isFalse);
+      expect(active.kinds, contains(WidgetKind.snapshot));
+      final other = rig.reader.reads.lastWhere((r) => r.company == 'co2');
+      expect(other.figures, isFalse);
+      rig.fetches.add(null);
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.reader.fetches, 0);
+    });
+
+    testWidgets('a placed widget keeps its invoice rows', (tester) async {
+      final rig = _Rig(session: _session(), siri: true)..start();
+      addTearDown(rig.dispose);
+      await tester.pump(const Duration(seconds: 3));
+      final active = rig.reader.reads.lastWhere((r) => r.company == 'co1');
+      expect(active.figures, isTrue);
+      expect(active.rows, isTrue);
+    });
+
+    for (final (name, session, siri) in [
+      (
+        'never under App Lock',
+        _session().copyWith(biometricEnabled: true),
+        true,
+      ),
+      ('never without Siri', _session(), false),
+    ]) {
+      testWidgets(name, (tester) async {
+        final rig = _Rig(session: session, siri: siri);
+        rig.bridge.installedValue = InstalledWidgets.none;
+        rig.start();
+        addTearDown(rig.dispose);
+        await tester.pump(const Duration(seconds: 3));
+        expect(rig.reader.reads.where((r) => r.figures), isEmpty);
+      });
+    }
+
+    test('siriWidgets adds This Month to a placed widget\'s periods', () {
+      final none = siriWidgets(InstalledWidgets.none);
+      expect(none.kinds, {WidgetKind.snapshot});
+      // Empty reads the default, This Month.
+      expect(none.periods, isEmpty);
+      final placed = siriWidgets(
+        const InstalledWidgets(
+          kinds: {WidgetKind.snapshot, WidgetKind.timer},
+          companyIds: {'co2'},
+          periods: {WidgetPeriod.last30Days},
+          watch: true,
+        ),
+      );
+      expect(placed.kinds, {WidgetKind.snapshot, WidgetKind.timer});
+      expect(placed.periods, {WidgetPeriod.last30Days, WidgetPeriod.thisMonth});
+      expect(placed.companyIds, {'co2'});
+      expect(placed.watch, isTrue);
+    });
   });
 
   testWidgets('no fetch with no widget installed', (tester) async {

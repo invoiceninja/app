@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Nueva factura en ${applicationName}";
-"Create an invoice in ${applicationName}" = "Crea una factura en ${applicationName}";
-"New task in ${applicationName}" = "Nueva tarea en ${applicationName}";
-"Add a task in ${applicationName}" = "Añade una tarea en ${applicationName}";
-"New expense in ${applicationName}" = "Nuevo gasto en ${applicationName}";
-"Add an expense in ${applicationName}" = "Añade un gasto en ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Muestra las facturas impagadas en ${applicationName}";
-"What's outstanding in ${applicationName}" = "Qué hay pendiente de cobro en ${applicationName}";
-"Start my timer in ${applicationName}" = "Inicia mi temporizador en ${applicationName}";
-"Resume my ${applicationName} timer" = "Reanuda mi temporizador de ${applicationName}";
+"Start my timer in ${applicationName}" = "Inicia mi cronómetro en ${applicationName}";
+"Resume my ${applicationName} timer" = "Reanuda mi cronómetro de ${applicationName}";
+"Start tracking in ${applicationName}" = "Empieza el seguimiento en ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Inicia ${pin} en ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Inicia mi temporizador ${pin} en ${applicationName}";
-"Stop my timer in ${applicationName}" = "Detén mi temporizador en ${applicationName}";
-"Stop my ${applicationName} timer" = "Detén mi temporizador de ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Inicia mi cronómetro ${pin} en ${applicationName}";
+"Stop my timer in ${applicationName}" = "Detén mi cronómetro en ${applicationName}";
+"Stop my ${applicationName} timer" = "Detén mi cronómetro de ${applicationName}";
+"Stop tracking in ${applicationName}" = "Detén el seguimiento en ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Redacta una factura en ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Crea ${kind} en ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Prepara ${kind} en ${applicationName}";
+"What's outstanding in ${applicationName}" = "Qué hay pendiente de cobro en ${applicationName}";
+"Who owes me in ${applicationName}" = "Quién me debe en ${applicationName}";
+"How much am I owed in ${applicationName}" = "Cuánto me deben en ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Cuánto he trabajado hoy en ${applicationName}";
+"What's my time today in ${applicationName}" = "Cuál es mi tiempo de hoy en ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Qué he gastado este mes en ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Cuánto he gastado este mes en ${applicationName}";

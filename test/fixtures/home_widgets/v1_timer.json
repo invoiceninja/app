@@ -109,7 +109,30 @@
     "siri_open_to_start": "T:siri_open_to_start",
     "siri_open_to_start_hidden": "T:siri_open_to_start_hidden",
     "siri_unavailable": "T:siri_unavailable",
-    "siri_stop_not_allowed": "T:siri_stop_not_allowed"
+    "siri_stop_not_allowed": "T:siri_stop_not_allowed",
+    "siri_owed": "T:siri_owed",
+    "siri_owed_past_due": "T:siri_owed_past_due",
+    "siri_owed_nothing": "T:siri_owed_nothing",
+    "siri_as_of": "T:siri_as_of",
+    "siri_spent_this_month": "T:siri_spent_this_month",
+    "siri_spent_in": "T:siri_spent_in",
+    "siri_figures_app_lock": "T:siri_figures_app_lock",
+    "siri_figures_not_on_dashboard": "T:siri_figures_not_on_dashboard",
+    "siri_expenses_off": "T:siri_expenses_off",
+    "siri_spent_not_loaded": "T:siri_spent_not_loaded",
+    "siri_time_app_lock": "T:siri_time_app_lock",
+    "siri_today_uncounted": "T:siri_today_uncounted",
+    "siri_stopped_yesterday_at": "T:siri_stopped_yesterday_at",
+    "siri_stopped_hidden_yesterday_at": "T:siri_stopped_hidden_yesterday_at",
+    "siri_stopped_count_yesterday_at": "T:siri_stopped_count_yesterday_at",
+    "siri_started_after_yesterday": "T:siri_started_after_yesterday",
+    "siri_started_after_count": "T:siri_started_after_count",
+    "siri_today_tracked": "T:siri_today_tracked",
+    "siri_today_none": "T:siri_today_none",
+    "siri_today_running": "T:siri_today_running",
+    "siri_today_running_hidden": "T:siri_today_running_hidden",
+    "siri_today_running_count": "T:siri_today_running_count",
+    "siri_started_after": "T:siri_started_after"
   },
   "companies": [
     {
@@ -122,16 +145,22 @@
         "outstanding": {
           "amount": {
             "text": "$12,431.50",
-            "compact": "$12.4K"
+            "compact": "$12.4K",
+            "value": "12431.5",
+            "currency": "USD"
           },
           "unpaidCount": 4,
           "pastDueCount": 1,
           "pastDueExact": true,
           "pastDueAmount": {
             "text": "$100.00",
-            "compact": "$100"
+            "compact": "$100",
+            "value": "100",
+            "currency": "USD"
           },
-          "pastDueShare": 0.01
+          "pastDueShare": 0.01,
+          "fetchedAt": 1791977400000,
+          "pastDueFetchedAt": 1791977400000
         },
         "periods": {
           "this_month": {
@@ -142,18 +171,24 @@
             "invoices": {
               "text": "$12,000.00",
               "compact": "$12K",
+              "value": "12000",
+              "currency": "USD",
               "deltaPct": 20,
               "good": true
             },
             "payments": {
               "text": "$8,000.00",
               "compact": "$8K",
+              "value": "8000",
+              "currency": "USD",
               "deltaPct": -20,
               "good": false
             },
             "expenses": {
               "text": "$900.00",
               "compact": "$900",
+              "value": "900",
+              "currency": "USD",
               "deltaPct": -10,
               "good": true
             }
@@ -167,7 +202,9 @@
               "client": "Acme",
               "amount": {
                 "text": "$100.00",
-                "compact": "$100"
+                "compact": "$100",
+                "value": "100",
+                "currency": "USD"
               },
               "lateSince": "2026-10-02"
             }
@@ -179,7 +216,9 @@
               "client": "Acme",
               "amount": {
                 "text": "$100.00",
-                "compact": "$100"
+                "compact": "$100",
+                "value": "100",
+                "currency": "USD"
               },
               "dueOn": "2026-10-17"
             }
@@ -190,7 +229,9 @@
             "client": "Acme",
             "amount": {
               "text": "$100.00",
-              "compact": "$100"
+              "compact": "$100",
+              "value": "100",
+              "currency": "USD"
             },
             "dueOn": "2026-10-17"
           }

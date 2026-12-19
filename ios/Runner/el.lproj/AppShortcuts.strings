@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Νέο τιμολόγιο στο ${applicationName}";
-"Create an invoice in ${applicationName}" = "Δημιούργησε τιμολόγιο στο ${applicationName}";
-"New task in ${applicationName}" = "Νέα εργασία στο ${applicationName}";
-"Add a task in ${applicationName}" = "Πρόσθεσε εργασία στο ${applicationName}";
-"New expense in ${applicationName}" = "Νέα δαπάνη στο ${applicationName}";
-"Add an expense in ${applicationName}" = "Πρόσθεσε δαπάνη στο ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Δείξε τα απλήρωτα τιμολόγια στο ${applicationName}";
-"What's outstanding in ${applicationName}" = "Τι εκκρεμεί στο ${applicationName}";
 "Start my timer in ${applicationName}" = "Ξεκίνα το χρονόμετρό μου στο ${applicationName}";
 "Resume my ${applicationName} timer" = "Συνέχισε το χρονόμετρό μου στο ${applicationName}";
+"Start tracking in ${applicationName}" = "Ξεκίνα την καταγραφή χρόνου στο ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Ξεκίνα ${pin} στο ${applicationName}";
 "Start my ${pin} timer in ${applicationName}" = "Ξεκίνα το χρονόμετρο ${pin} στο ${applicationName}";
 "Stop my timer in ${applicationName}" = "Σταμάτα το χρονόμετρό μου στο ${applicationName}";
 "Stop my ${applicationName} timer" = "Σταμάτα το χρονόμετρο του ${applicationName}";
+"Stop tracking in ${applicationName}" = "Σταμάτα την καταγραφή χρόνου στο ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Σύνταξε ένα τιμολόγιο στο ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Δημιούργησε ${kind} στο ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Σύνταξε ${kind} στο ${applicationName}";
+"What's outstanding in ${applicationName}" = "Τι εκκρεμεί στο ${applicationName}";
+"Who owes me in ${applicationName}" = "Ποιος μου χρωστάει στο ${applicationName}";
+"How much am I owed in ${applicationName}" = "Πόσα μου χρωστάνε στο ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Πόση ώρα δούλεψα σήμερα στο ${applicationName}";
+"What's my time today in ${applicationName}" = "Ποιος είναι ο χρόνος μου σήμερα στο ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Τι ξόδεψα αυτόν τον μήνα στο ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Πόσα ξόδεψα αυτόν τον μήνα στο ${applicationName}";

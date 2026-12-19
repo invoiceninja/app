@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "فاتورة جديدة في ${applicationName}";
-"Create an invoice in ${applicationName}" = "أنشئ فاتورة في ${applicationName}";
-"New task in ${applicationName}" = "مهمة جديدة في ${applicationName}";
-"Add a task in ${applicationName}" = "أضف مهمة في ${applicationName}";
-"New expense in ${applicationName}" = "نفقة جديدة في ${applicationName}";
-"Add an expense in ${applicationName}" = "أضف نفقة في ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "اعرض الفواتير غير المدفوعة في ${applicationName}";
-"What's outstanding in ${applicationName}" = "ما المستحق في ${applicationName}";
-"Start my timer in ${applicationName}" = "ابدأ المؤقت في ${applicationName}";
-"Resume my ${applicationName} timer" = "استأنف مؤقت ${applicationName}";
+"Start my timer in ${applicationName}" = "ابدأ ساعة الإيقاف في ${applicationName}";
+"Resume my ${applicationName} timer" = "استأنف ساعة الإيقاف في ${applicationName}";
+"Start tracking in ${applicationName}" = "ابدأ تتبع الوقت في ${applicationName}";
 "Start ${pin} in ${applicationName}" = "ابدأ ${pin} في ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "ابدأ مؤقت ${pin} في ${applicationName}";
-"Stop my timer in ${applicationName}" = "أوقف المؤقت في ${applicationName}";
-"Stop my ${applicationName} timer" = "أوقف مؤقت ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "ابدأ ساعة الإيقاف ${pin} في ${applicationName}";
+"Stop my timer in ${applicationName}" = "أوقف ساعة الإيقاف في ${applicationName}";
+"Stop my ${applicationName} timer" = "أوقف ساعة إيقاف ${applicationName}";
+"Stop tracking in ${applicationName}" = "أوقف تتبع الوقت في ${applicationName}";
+"Draft an invoice in ${applicationName}" = "اكتب مسودة فاتورة في ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "أنشئ ${kind} في ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "حضّر ${kind} في ${applicationName}";
+"What's outstanding in ${applicationName}" = "ما المستحق في ${applicationName}";
+"Who owes me in ${applicationName}" = "من يدين لي في ${applicationName}";
+"How much am I owed in ${applicationName}" = "كم يُستحق لي في ${applicationName}";
+"How long have I worked today in ${applicationName}" = "كم عملت اليوم في ${applicationName}";
+"What's my time today in ${applicationName}" = "ما وقتي اليوم في ${applicationName}";
+"What did I spend this month in ${applicationName}" = "كم أنفقت هذا الشهر في ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "كم صرفت هذا الشهر في ${applicationName}";

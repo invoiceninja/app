@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "ໃບແຈ້ງໜີ້ໃໝ່ໃນ ${applicationName}";
-"Create an invoice in ${applicationName}" = "ສ້າງໃບແຈ້ງໜີ້ໃນ ${applicationName}";
-"New task in ${applicationName}" = "ໜ້າວຽກໃໝ່ໃນ ${applicationName}";
-"Add a task in ${applicationName}" = "ເພີ່ມໜ້າວຽກໃນ ${applicationName}";
-"New expense in ${applicationName}" = "ຄ່າໃຊ້ຈ່າຍໃໝ່ໃນ ${applicationName}";
-"Add an expense in ${applicationName}" = "ເພີ່ມຄ່າໃຊ້ຈ່າຍໃນ ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "ສະແດງໃບແຈ້ງໜີ້ທີ່ຍັງບໍ່ໄດ້ຈ່າຍໃນ ${applicationName}";
-"What's outstanding in ${applicationName}" = "ມີຫຍັງຍັງຄ້າງຊຳລະໃນ ${applicationName}";
 "Start my timer in ${applicationName}" = "ເລີ່ມໂມງຈັບເວລາຂອງຂ້ອຍໃນ ${applicationName}";
 "Resume my ${applicationName} timer" = "ສືບຕໍ່ໂມງຈັບເວລາ ${applicationName} ຂອງຂ້ອຍ";
+"Start tracking in ${applicationName}" = "ເລີ່ມຕິດຕາມເວລາໃນ ${applicationName}";
 "Start ${pin} in ${applicationName}" = "ເລີ່ມ ${pin} ໃນ ${applicationName}";
 "Start my ${pin} timer in ${applicationName}" = "ເລີ່ມໂມງຈັບເວລາ ${pin} ຂອງຂ້ອຍໃນ ${applicationName}";
 "Stop my timer in ${applicationName}" = "ຢຸດໂມງຈັບເວລາຂອງຂ້ອຍໃນ ${applicationName}";
 "Stop my ${applicationName} timer" = "ຢຸດໂມງຈັບເວລາ ${applicationName} ຂອງຂ້ອຍ";
+"Stop tracking in ${applicationName}" = "ຢຸດຕິດຕາມເວລາໃນ ${applicationName}";
+"Draft an invoice in ${applicationName}" = "ຮ່າງໃບແຈ້ງໜີ້ໃນ ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "ສ້າງ${kind}ໃນ ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "ຮ່າງ${kind}ໃນ ${applicationName}";
+"What's outstanding in ${applicationName}" = "ມີຫຍັງຍັງຄ້າງຊຳລະໃນ ${applicationName}";
+"Who owes me in ${applicationName}" = "ໃຜຕິດໜີ້ຂ້ອຍໃນ ${applicationName}";
+"How much am I owed in ${applicationName}" = "ເຂົາຕິດໜີ້ຂ້ອຍເທົ່າໃດໃນ ${applicationName}";
+"How long have I worked today in ${applicationName}" = "ມື້ນີ້ຂ້ອຍເຮັດວຽກດົນເທົ່າໃດໃນ ${applicationName}";
+"What's my time today in ${applicationName}" = "ເວລາຂອງຂ້ອຍມື້ນີ້ເທົ່າໃດໃນ ${applicationName}";
+"What did I spend this month in ${applicationName}" = "ເດືອນນີ້ຂ້ອຍໃຊ້ຈ່າຍຫຍັງໃນ ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "ເດືອນນີ້ຂ້ອຍໃຊ້ຈ່າຍເທົ່າໃດໃນ ${applicationName}";

@@ -13,7 +13,15 @@ import Foundation
 struct WidgetSnapshot {
   static let version = 1
 
-  struct Money { var text: String; var compact: String }
+  struct Money {
+    var text: String
+    var compact: String
+    /// The amount itself, for Siri and Shortcuts (`IntentCurrencyAmount`);
+    /// nil when the file carries none or it fails `WidgetJSON.amount`.
+    var value: Decimal? = nil
+    /// ISO 4217, upper case; empty with no [value].
+    var currency: String = ""
+  }
   struct Figure { var amount: Money; var deltaPct: Int?; var good: Bool? }
   struct Outstanding {
     var amount: Money
@@ -23,6 +31,9 @@ struct WidgetSnapshot {
     var pastDueAmount: Money?
     /// `pastDueAmount` over `amount`, 0–1; nil unless proven, one currency.
     var pastDueShare: Double?
+    /// When the Outstanding totals, and the past-due list, were fetched.
+    var fetchedAt: Date? = nil
+    var pastDueFetchedAt: Date? = nil
   }
   struct Period {
     var label: String
@@ -72,6 +83,8 @@ struct WidgetSnapshot {
     var runningCount: Int
     var recentTasks: [Task]
     var today: Today?
+    /// The Expenses module is off (written only where figures were read).
+    var expensesOff: Bool = false
   }
 
   var v: Int
@@ -158,8 +171,10 @@ struct WidgetSnapshot {
       },
       today: (c["today"] as? [String: Any]).flatMap { t in
         guard let date = t["date"] as? String, !date.isEmpty else { return nil }
-        return Today(date: date, doneSeconds: int(t["doneSeconds"]) ?? 0)
-      })
+        // Never negative, never past a week (overlapping entries can sum past a day): a range built from it can't trap.
+        return Today(date: date, doneSeconds: min(604_800, max(0, int(t["doneSeconds"]) ?? 0)))
+      },
+      expensesOff: c["expensesOff"] as? Bool ?? false)
   }
 
   private static func figures(_ f: [String: Any]) -> Figures {
@@ -183,7 +198,8 @@ struct WidgetSnapshot {
         pastDueCount: int(o["pastDueCount"]),
         pastDueExact: o["pastDueExact"] as? Bool ?? true,
         pastDueAmount: (o["pastDueAmount"] as? [String: Any]).map(money),
-        pastDueShare: (o["pastDueShare"] as? NSNumber).map { min(1, max(0, $0.doubleValue)) })
+        pastDueShare: (o["pastDueShare"] as? NSNumber).map { min(1, max(0, $0.doubleValue)) },
+        fetchedAt: date(o["fetchedAt"]), pastDueFetchedAt: date(o["pastDueFetchedAt"]))
     }
     var attention: Attention?
     if let a = f["attention"] as? [String: Any] {
@@ -207,7 +223,10 @@ struct WidgetSnapshot {
   private static func money(_ m: [String: Any]) -> Money {
     let text = m["text"] as? String ?? ""
     let compact = m["compact"] as? String ?? ""
-    return Money(text: text, compact: compact.isEmpty ? text : compact)
+    let amount = WidgetJSON.amount(m["value"], currency: m["currency"])
+    return Money(
+      text: text, compact: compact.isEmpty ? text : compact,
+      value: amount?.value, currency: amount?.currency ?? "")
   }
 
   private static func invoiceRow(_ r: [String: Any]) -> InvoiceRow? {
@@ -264,6 +283,29 @@ enum WidgetJSON {
     return Date(timeIntervalSince1970: ms / 1000)
   }
 
+  /// Below a quadrillion: past it an amount is not one the app wrote.
+  static let maxAmount = Decimal(string: "1000000000000000")!
+
+  /// An amount as the app writes it (a decimal string, never a double) with
+  /// its ISO code. Nil when either is missing or malformed: not plain
+  /// `-?digits[.digits]`, at or past [maxAmount], or a code not three
+  /// letters.
+  static func amount(_ v: Any?, currency: Any?) -> (value: Decimal, currency: String)? {
+    guard let s = v as? String, let code = currency as? String else { return nil }
+    let upper = code.uppercased()
+    guard upper.count == 3, upper.allSatisfy({ $0.isASCII && $0.isLetter }) else { return nil }
+    let unsigned = s.hasPrefix("-") ? s.dropFirst() : Substring(s)
+    guard !unsigned.isEmpty, unsigned.count <= 40 else { return nil }
+    let parts = unsigned.split(separator: ".", omittingEmptySubsequences: false)
+    guard parts.count <= 2,
+      parts.allSatisfy({ part in !part.isEmpty && part.allSatisfy { ("0"..."9").contains($0) } })
+    else { return nil }
+    guard let d = Decimal(string: s, locale: Locale(identifier: "en_US_POSIX")),
+      !d.isNaN, abs(d) < maxAmount
+    else { return nil }
+    return (d, upper)
+  }
+
   /// [date] in epoch ms, as the commands and stop keys carry it; never a trap.
   static func ms(_ date: Date) -> Int64 {
     let ms = (date.timeIntervalSince1970 * 1000).rounded()
@@ -302,11 +344,13 @@ enum WidgetText {
 
   /// `date` as `yyyy-MM-dd` in the device's calendar — the form the
   /// snapshot's `today.date` takes.
-  static func iso(_ date: Date) -> String {
+  static func iso(_ date: Date) -> String { iso(date, timeZone: .current) }
+
+  static func iso(_ date: Date, timeZone: TimeZone) -> String {
     let f = DateFormatter()
     f.calendar = Calendar(identifier: .gregorian)
     f.locale = Locale(identifier: "en_US_POSIX")
-    f.timeZone = .current
+    f.timeZone = timeZone
     f.dateFormat = "yyyy-MM-dd"
     return f.string(from: date)
   }

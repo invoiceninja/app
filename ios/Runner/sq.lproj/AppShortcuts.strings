@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Faturë e re në ${applicationName}";
-"Create an invoice in ${applicationName}" = "Krijo një faturë në ${applicationName}";
-"New task in ${applicationName}" = "Detyrë e re në ${applicationName}";
-"Add a task in ${applicationName}" = "Shto një detyrë në ${applicationName}";
-"New expense in ${applicationName}" = "Shpenzim i ri në ${applicationName}";
-"Add an expense in ${applicationName}" = "Shto një shpenzim në ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Shfaq faturat e papaguara në ${applicationName}";
-"What's outstanding in ${applicationName}" = "Çfarë është pa paguar në ${applicationName}";
-"Start my timer in ${applicationName}" = "Nis kohëmatësin tim në ${applicationName}";
-"Resume my ${applicationName} timer" = "Rifillo kohëmatësin tim të ${applicationName}";
+"Start my timer in ${applicationName}" = "Nis kronometrin tim në ${applicationName}";
+"Resume my ${applicationName} timer" = "Vazhdo kronometrin tim të ${applicationName}";
+"Start tracking in ${applicationName}" = "Nis ndjekjen e kohës në ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Nis ${pin} në ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Nis kohëmatësin tim ${pin} në ${applicationName}";
-"Stop my timer in ${applicationName}" = "Ndalo kohëmatësin tim në ${applicationName}";
-"Stop my ${applicationName} timer" = "Ndalo kohëmatësin tim të ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Nis kronometrin tim ${pin} në ${applicationName}";
+"Stop my timer in ${applicationName}" = "Ndalo kronometrin tim në ${applicationName}";
+"Stop my ${applicationName} timer" = "Ndalo kronometrin tim të ${applicationName}";
+"Stop tracking in ${applicationName}" = "Ndalo ndjekjen e kohës në ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Përgatit një faturë në ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Krijo ${kind} në ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Përgatit ${kind} në ${applicationName}";
+"What's outstanding in ${applicationName}" = "Çfarë është pa paguar në ${applicationName}";
+"Who owes me in ${applicationName}" = "Kush më detyrohet në ${applicationName}";
+"How much am I owed in ${applicationName}" = "Sa më detyrohen në ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Sa kam punuar sot në ${applicationName}";
+"What's my time today in ${applicationName}" = "Sa është koha ime sot në ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Çfarë kam shpenzuar këtë muaj në ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Sa kam shpenzuar këtë muaj në ${applicationName}";

@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "វិក្កយបត្រថ្មីក្នុង ${applicationName}";
-"Create an invoice in ${applicationName}" = "បង្កើតវិក្កយបត្រក្នុង ${applicationName}";
-"New task in ${applicationName}" = "ភារកិច្ចថ្មីក្នុង ${applicationName}";
-"Add a task in ${applicationName}" = "បន្ថែមភារកិច្ចក្នុង ${applicationName}";
-"New expense in ${applicationName}" = "ការចំណាយថ្មីក្នុង ${applicationName}";
-"Add an expense in ${applicationName}" = "បន្ថែមការចំណាយក្នុង ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "បង្ហាញវិក្កយបត្រដែលមិនទាន់បង់ក្នុង ${applicationName}";
-"What's outstanding in ${applicationName}" = "តើមានអ្វីមិនទាន់ទូទាត់ក្នុង ${applicationName}";
-"Start my timer in ${applicationName}" = "ចាប់ផ្តើមកម្មវិធីកំណត់ម៉ោងរបស់ខ្ញុំក្នុង ${applicationName}";
-"Resume my ${applicationName} timer" = "បន្តកម្មវិធីកំណត់ម៉ោង ${applicationName} របស់ខ្ញុំ";
+"Start my timer in ${applicationName}" = "ចាប់ផ្តើមនាឡិកាចាប់ម៉ោងរបស់ខ្ញុំក្នុង ${applicationName}";
+"Resume my ${applicationName} timer" = "បន្តនាឡិកាចាប់ម៉ោង ${applicationName} របស់ខ្ញុំ";
+"Start tracking in ${applicationName}" = "ចាប់ផ្តើមតាមដានពេលវេលាក្នុង ${applicationName}";
 "Start ${pin} in ${applicationName}" = "ចាប់ផ្តើម ${pin} ក្នុង ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "ចាប់ផ្តើមកម្មវិធីកំណត់ម៉ោង ${pin} របស់ខ្ញុំក្នុង ${applicationName}";
-"Stop my timer in ${applicationName}" = "បញ្ឈប់កម្មវិធីកំណត់ម៉ោងរបស់ខ្ញុំក្នុង ${applicationName}";
-"Stop my ${applicationName} timer" = "បញ្ឈប់កម្មវិធីកំណត់ម៉ោង ${applicationName} របស់ខ្ញុំ";
+"Start my ${pin} timer in ${applicationName}" = "ចាប់ផ្តើមនាឡិកាចាប់ម៉ោង ${pin} របស់ខ្ញុំក្នុង ${applicationName}";
+"Stop my timer in ${applicationName}" = "បញ្ឈប់នាឡិកាចាប់ម៉ោងរបស់ខ្ញុំក្នុង ${applicationName}";
+"Stop my ${applicationName} timer" = "បញ្ឈប់នាឡិកាចាប់ម៉ោង ${applicationName} របស់ខ្ញុំ";
+"Stop tracking in ${applicationName}" = "បញ្ឈប់ការតាមដានពេលវេលាក្នុង ${applicationName}";
+"Draft an invoice in ${applicationName}" = "ព្រាងវិក្កយបត្រក្នុង ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "បង្កើត${kind}ក្នុង ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "រៀបចំ${kind}ក្នុង ${applicationName}";
+"What's outstanding in ${applicationName}" = "តើមានអ្វីមិនទាន់ទូទាត់ក្នុង ${applicationName}";
+"Who owes me in ${applicationName}" = "តើនរណាជំពាក់ខ្ញុំក្នុង ${applicationName}";
+"How much am I owed in ${applicationName}" = "តើគេជំពាក់ខ្ញុំប៉ុន្មានក្នុង ${applicationName}";
+"How long have I worked today in ${applicationName}" = "តើថ្ងៃនេះខ្ញុំធ្វើការប៉ុន្មានម៉ោងក្នុង ${applicationName}";
+"What's my time today in ${applicationName}" = "តើពេលវេលារបស់ខ្ញុំថ្ងៃនេះប៉ុន្មានក្នុង ${applicationName}";
+"What did I spend this month in ${applicationName}" = "តើខ្ញុំចំណាយអ្វីខ្លះខែនេះក្នុង ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "តើខ្ញុំចំណាយប៉ុន្មានខែនេះក្នុង ${applicationName}";

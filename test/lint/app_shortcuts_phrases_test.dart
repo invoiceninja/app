@@ -80,4 +80,36 @@ void main() {
       }
     });
   }
+
+  // Device Settings' Siri card reads these phrases back from the files:
+  // one the app no longer has would show its English key.
+  test("the Siri card's phrases are the app's", () {
+    final bridge = File(
+      'ios/Runner/HomeWidgetsBridge.swift',
+    ).readAsStringSync();
+    final block = RegExp(
+      r'siriPhraseKeys = \[([^\]]*)\]',
+    ).firstMatch(bridge)!.group(1)!;
+    final keys = [
+      for (final m in RegExp(r'"((?:[^"\\]|\\.)*)"').allMatches(block))
+        m.group(1)!,
+    ];
+    expect(keys, isNotEmpty);
+    expect(phrases, containsAll(keys));
+    // The card's "Siri may ask which app" note goes under a phrase it shows.
+    final wallet = RegExp(
+      r'walletPhraseKeys: Set<String> = \[([^\]]*)\]',
+    ).firstMatch(bridge)!.group(1)!;
+    final walletKeys = [
+      for (final m in RegExp(r'"((?:[^"\\]|\\.)*)"').allMatches(wallet))
+        m.group(1)!,
+    ];
+    expect(walletKeys, isNotEmpty);
+    expect(keys, containsAll(walletKeys));
+    expect(
+      keys.where((k) => params(k).length != 1),
+      isEmpty,
+      reason: 'only phrases with no parameter but the app name',
+    );
+  });
 }

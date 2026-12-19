@@ -50,6 +50,7 @@ import 'package:admin/ui/features/settings/widgets/dashboard_panels_section.dart
 import 'package:admin/ui/features/settings/widgets/downloads_folder_section.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/home_widgets_section.dart';
+import 'package:admin/ui/features/settings/widgets/siri_shortcuts_section.dart';
 import 'package:admin/ui/features/settings/widgets/list_status_tabs_section.dart';
 import 'package:admin/ui/features/settings/widgets/lock_after_inactivity_tile.dart';
 import 'package:admin/ui/features/settings/widgets/local_data_copies.dart';
@@ -137,6 +138,7 @@ const kDeviceSettingsPhoneSearchKeys = <String>[
   ...kRunningTimerIPhoneSearchKeys,
   ...kRunningTimerAndroidSearchKeys,
   ...kHomeWidgetsSearchKeys,
+  ...kSiriShortcutsSearchKeys,
   ...kCardReaderSearchKeys,
   ...kMobileAppSearchKeys,
   ...kDesktopAppSearchKeys,
@@ -486,6 +488,8 @@ class _PhoneTab extends StatelessWidget {
         // iOS, Android and macOS: how to add the home-screen widgets, which
         // nothing else in the app mentions.
         HomeWidgetsSection(),
+        // The iPhone from iOS 17: a few things to say to Siri.
+        SiriShortcutsSection(),
         // The store build of the mobile app: Tap to Pay and card readers for
         // in-person card payments.
         CardReaderSection(),

@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Hóa đơn mới trong ${applicationName}";
-"Create an invoice in ${applicationName}" = "Tạo hóa đơn trong ${applicationName}";
-"New task in ${applicationName}" = "Nhiệm vụ mới trong ${applicationName}";
-"Add a task in ${applicationName}" = "Thêm nhiệm vụ trong ${applicationName}";
-"New expense in ${applicationName}" = "Chi phí mới trong ${applicationName}";
-"Add an expense in ${applicationName}" = "Thêm chi phí trong ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Hiển thị hóa đơn chưa thanh toán trong ${applicationName}";
-"What's outstanding in ${applicationName}" = "Còn gì chưa thanh toán trong ${applicationName}";
-"Start my timer in ${applicationName}" = "Bắt đầu bộ hẹn giờ của tôi trong ${applicationName}";
-"Resume my ${applicationName} timer" = "Tiếp tục bộ hẹn giờ ${applicationName} của tôi";
+"Start my timer in ${applicationName}" = "Bắt đầu đồng hồ bấm giờ của tôi trong ${applicationName}";
+"Resume my ${applicationName} timer" = "Tiếp tục đồng hồ bấm giờ ${applicationName} của tôi";
+"Start tracking in ${applicationName}" = "Bắt đầu theo dõi thời gian trong ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Bắt đầu ${pin} trong ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Bắt đầu bộ hẹn giờ ${pin} của tôi trong ${applicationName}";
-"Stop my timer in ${applicationName}" = "Dừng bộ hẹn giờ của tôi trong ${applicationName}";
-"Stop my ${applicationName} timer" = "Dừng bộ hẹn giờ ${applicationName} của tôi";
+"Start my ${pin} timer in ${applicationName}" = "Bắt đầu đồng hồ bấm giờ ${pin} của tôi trong ${applicationName}";
+"Stop my timer in ${applicationName}" = "Dừng đồng hồ bấm giờ của tôi trong ${applicationName}";
+"Stop my ${applicationName} timer" = "Dừng đồng hồ bấm giờ ${applicationName} của tôi";
+"Stop tracking in ${applicationName}" = "Dừng theo dõi thời gian trong ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Soạn hóa đơn trong ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Tạo ${kind} trong ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Soạn ${kind} trong ${applicationName}";
+"What's outstanding in ${applicationName}" = "Còn gì chưa thanh toán trong ${applicationName}";
+"Who owes me in ${applicationName}" = "Ai nợ tôi trong ${applicationName}";
+"How much am I owed in ${applicationName}" = "Tôi được nợ bao nhiêu trong ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Hôm nay tôi đã làm việc bao lâu trong ${applicationName}";
+"What's my time today in ${applicationName}" = "Thời gian hôm nay của tôi trong ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Tháng này tôi đã chi gì trong ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Tháng này tôi đã chi bao nhiêu trong ${applicationName}";

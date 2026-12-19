@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Ny faktura i ${applicationName}";
-"Create an invoice in ${applicationName}" = "Opret en faktura i ${applicationName}";
-"New task in ${applicationName}" = "Ny opgave i ${applicationName}";
-"Add a task in ${applicationName}" = "Tilføj en opgave i ${applicationName}";
-"New expense in ${applicationName}" = "Ny udgift i ${applicationName}";
-"Add an expense in ${applicationName}" = "Tilføj en udgift i ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Vis ubetalte fakturaer i ${applicationName}";
-"What's outstanding in ${applicationName}" = "Hvad er udestående i ${applicationName}";
-"Start my timer in ${applicationName}" = "Start min timer i ${applicationName}";
-"Resume my ${applicationName} timer" = "Genoptag min ${applicationName}-timer";
+"Start my timer in ${applicationName}" = "Start mit stopur i ${applicationName}";
+"Resume my ${applicationName} timer" = "Genoptag mit ${applicationName}-stopur";
+"Start tracking in ${applicationName}" = "Start tidsregistrering i ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Start ${pin} i ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Start min ${pin}-timer i ${applicationName}";
-"Stop my timer in ${applicationName}" = "Stop min timer i ${applicationName}";
-"Stop my ${applicationName} timer" = "Stop min ${applicationName}-timer";
+"Start my ${pin} timer in ${applicationName}" = "Start mit ${pin}-stopur i ${applicationName}";
+"Stop my timer in ${applicationName}" = "Stop mit stopur i ${applicationName}";
+"Stop my ${applicationName} timer" = "Stop mit ${applicationName}-stopur";
+"Stop tracking in ${applicationName}" = "Stop tidsregistrering i ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Lav et udkast til en faktura i ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Opret ${kind} i ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Lav ${kind} i ${applicationName}";
+"What's outstanding in ${applicationName}" = "Hvad er udestående i ${applicationName}";
+"Who owes me in ${applicationName}" = "Hvem skylder mig penge i ${applicationName}";
+"How much am I owed in ${applicationName}" = "Hvor meget skylder de mig i ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Hvor længe har jeg arbejdet i dag i ${applicationName}";
+"What's my time today in ${applicationName}" = "Hvad er min tid i dag i ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Hvad har jeg brugt denne måned i ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Hvor meget har jeg brugt denne måned i ${applicationName}";

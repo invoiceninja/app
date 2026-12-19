@@ -130,7 +130,9 @@ WidgetCompanyInput _company({
   List<DashboardInvoiceRow>? upcoming,
   List<Task> running = const [],
   List<Task> recent = const [],
+  bool invoiceRows = true,
 }) => WidgetCompanyInput(
+  invoiceRows: invoiceRows,
   id: 'co1',
   name: 'Acme Studio',
   accent: '#2f6fed',
@@ -215,6 +217,108 @@ void main() {
       expect((out['amount']! as Map)['compact'], isNot(r'$12,431.50'));
       expect(out['unpaidCount'], 4);
       expect(out, isNot(contains('pastDueCount')), reason: 'list not loaded');
+    });
+
+    test('an amount carries its value and currency for Siri and Shortcuts', () {
+      final s = _build([
+        _company(
+          outstanding: _totals(outstanding: '12431.50', outstandingCount: 4),
+          periods: {WidgetPeriod.thisMonth: _thisMonth},
+        ),
+      ]);
+      final amount = (_figures(s)['outstanding']! as Map)['amount']! as Map;
+      expect(amount['value'], '12431.5');
+      expect(amount['currency'], 'USD');
+      final month = (_figures(s)['periods']! as Map)['this_month']! as Map;
+      expect((month['expenses']! as Map)['value'], '900');
+      expect((month['expenses']! as Map)['currency'], 'USD');
+    });
+
+    test('the value is rounded to the currency, as the text is', () {
+      final s = _build([
+        _company(
+          outstanding: _totals(outstanding: '1.005', outstandingCount: 1),
+        ),
+      ]);
+      final amount = (_figures(s)['outstanding']! as Map)['amount']! as Map;
+      expect(amount['text'], r'$1.01');
+      expect(amount['value'], '1.01');
+    });
+
+    test('expenses off is said so; a month not loaded writes neither', () {
+      final off = _build([
+        _company(
+          showExpenses: false,
+          periods: {WidgetPeriod.thisMonth: _thisMonth},
+        ),
+      ]);
+      final month = (_figures(off)['periods']! as Map)['this_month']! as Map;
+      expect(month, isNot(contains('expenses')));
+      // The company's, known whatever is cached.
+      final company = (_json(off)['companies']! as List).single as Map;
+      expect(company['expensesOff'], isTrue);
+      final nothing =
+          (_json(_build([_company(showExpenses: false)]))['companies']! as List)
+                  .single
+              as Map;
+      expect(nothing, isNot(contains('figures')));
+      expect(nothing['expensesOff'], isTrue);
+      final unloaded = _build([
+        _company(
+          periods: {
+            WidgetPeriod.thisMonth: WidgetPeriodInput(
+              start: const Date(2026, 10, 1),
+              end: const Date(2026, 10, 31),
+            ),
+          },
+        ),
+      ]);
+      final empty =
+          (_figures(unloaded)['periods']! as Map)['this_month']! as Map;
+      expect(empty, isNot(contains('expenses')));
+      expect(
+        (_json(unloaded)['companies']! as List).single as Map,
+        isNot(contains('expensesOff')),
+      );
+    });
+
+    test('outstanding carries its own stamps, the list\'s with a past-due '
+        'amount', () {
+      final s = _build([
+        _company(
+          outstanding: _totals(outstanding: '300', outstandingCount: 3),
+          pastDue: [_inv('1', due: const Date(2026, 10, 2))],
+          upcoming: const [],
+        ),
+      ]);
+      final out = _figures(s)['outstanding']! as Map;
+      expect(out['fetchedAt'], _fetched.millisecondsSinceEpoch);
+      expect(out['pastDueFetchedAt'], _fetched.millisecondsSinceEpoch);
+      final noList = _build([
+        _company(outstanding: _totals(outstanding: '300', outstandingCount: 3)),
+      ]);
+      final bare = _figures(noList)['outstanding']! as Map;
+      expect(bare['fetchedAt'], _fetched.millisecondsSinceEpoch);
+      expect(bare, isNot(contains('pastDueFetchedAt')));
+    });
+
+    test('read for Siri alone, the figures carry no invoice rows', () {
+      final s = _build([
+        _company(
+          outstanding: _totals(outstanding: '300', outstandingCount: 3),
+          pastDue: [
+            _inv('1', due: const Date(2026, 10, 2)),
+            _inv('2', due: const Date(2026, 10, 9), balance: '50'),
+          ],
+          upcoming: [_inv('3', due: const Date(2026, 10, 17))],
+          invoiceRows: false,
+        ),
+      ]);
+      final f = _figures(s);
+      expect(f, isNot(contains('attention')));
+      // The lists still prove the past-due sum Siri says.
+      final out = f['outstanding']! as Map;
+      expect((out['pastDueAmount']! as Map)['text'], r'$150.00');
     });
 
     test('the past-due amount is only written when proven', () {

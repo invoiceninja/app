@@ -87,6 +87,7 @@ class HomeWidgetReader {
     required bool timers,
     required String localeTag,
     required Date today,
+    bool invoiceRows = true,
   }) async {
     final id = company.id;
     final canView = company.can('view_dashboard');
@@ -203,7 +204,11 @@ class HomeWidgetReader {
       ),
       periods: periods,
       pastDue: await dashboard.watchPastDue(id).first,
-      upcoming: await dashboard.watchUpcomingInvoices(id).first,
+      // The due-soon rows only for a widget that draws them; Siri's
+      // past-due sum needs only the past-due list.
+      upcoming: invoiceRows
+          ? await dashboard.watchUpcomingInvoices(id).first
+          : null,
       listsFetchedAt: await dashboard.fetchedAt(
         id,
         DashboardKind.pastDue,
@@ -213,6 +218,7 @@ class HomeWidgetReader {
       recentTasks: recent,
       clientNames: names,
       canEditTask: canEdit,
+      invoiceRows: invoiceRows,
     );
   }
 

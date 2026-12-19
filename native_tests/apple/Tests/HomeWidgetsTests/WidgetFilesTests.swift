@@ -92,6 +92,18 @@ final class WidgetFilesTests: XCTestCase {
       WidgetFiles.stopKey("t1", Date(timeIntervalSince1970: 1)), WidgetFiles.stopKey("t1", 1_000))
   }
 
+  func testAStopAtAChosenTimeIsPendingFromThatTimeNeverAfterTheTap() throws {
+    let ref = TimerIntentsCore.TimerRef(companyId: "c", taskId: "t1", runningSince: 1_000)
+    try WidgetFiles.queueCommand(
+      TimerIntentsCore.stopAllCommand(
+        userId: "u", timers: [ref], at: Date(timeIntervalSince1970: 50), source: .siri,
+        stopAt: Date(timeIntervalSince1970: 20), id: "a"), in: dir)
+    try WidgetFiles.queueCommand(
+      ["id": "b", "kind": "stop", "taskId": "t2", "runningSince": 1_000, "at": 50_000,
+       "stopAt": 90_000], in: dir)
+    XCTAssertEqual(WidgetFiles.pendingStops(in: dir), ["t1|1000": 20_000, "t2|1000": 50_000])
+  }
+
   func testStopKeysOfAnyDateAreNotATrap() {
     for date in [
       Date.distantPast, .distantFuture, Date(timeIntervalSince1970: 1e300),

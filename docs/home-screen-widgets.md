@@ -140,7 +140,7 @@ or a sign-out can't leave a stale fragment behind.
   signing back in is left looking at "Sign in".
 - **Only what an installed widget shows is read.** In the snapshot's company sections, task and
   client names leave the encrypted store only for a Timer widget, and figures only for a
-  Snapshot or Attention widget. The `timer` block has its own rule (`docs/timer-everywhere.md`):
+  Snapshot or Attention widget, or for Siri (§ Siri's figures). The `timer` block has its own rule (`docs/timer-everywhere.md`):
   never a name under App Lock; the user's own timers and recent tasks with their names while the
   Live Activity, the notification or a watch shows them; on an iPhone (iOS 17 on) the same for
   Siri and the Task Timer Control, but with task, client and project names only when Show names
@@ -149,6 +149,18 @@ or a sign-out can't leave a stale fragment behind.
 - **The strings are the bundled words** (`lookupBundled`), never the active company's Custom
   Labels. There is one `strings` map for every widget, and a widget pinned to another company
   would read the wrong company's words.
+
+## Siri's figures are written whatever widgets are placed, without their invoice rows
+
+**On an iPhone from iOS 17, the active company's cached Outstanding and This Month figures are written for Siri and Shortcuts whatever widgets are placed (`HomeWidgetPublisher._siriFigures`, `siriWidgets`), never fetched for Siri, never under App Lock, and with no past-due or due-soon rows unless a widget draws them (`invoiceRows`).**
+
+- **Why:** "What's outstanding" and "What did I spend this month" answer from the snapshot alone (docs/timer-everywhere.md § Siri's answers), and figures used to be written only while a Snapshot or Attention widget was placed.
+- **The gates stay the widgets':** `view_dashboard` (no figures without it, `HomeWidgetReader.read`), expenses only where the app shows them, `pastDueAmount` only when proven. Under App Lock nothing is read for Siri: it would say amounts to whoever holds the phone. A placed widget still gets its figures under App Lock, and hides them itself.
+- **No rows for Siri:** the past-due list is still read, to prove the past-due sum Siri says, but client names and invoice numbers are written only for a widget that draws them, and the due-soon list isn't read at all. What a widget doesn't show stays in the encrypted store.
+- **Raw amounts:** every `WidgetMoney` also carries `value` (a decimal string at the currency's own places, rounded as the text is, never a double) and `currency` (ISO 4217) beside its formatted text, for Shortcuts' numbers (`WidgetJSON.amount` bounds them on the native side). Adding them was no version bump.
+- **Expenses off is the company's `expensesOff`**, written wherever the figures were read, so Siri can say the module is off rather than that the month isn't loaded, even with nothing cached.
+- **Outstanding carries its own stamps** (`fetchedAt`, and `pastDueFetchedAt` with a past-due amount), so Siri's "As of" is that figure's, never the oldest of every figure.
+- **Siri makes no request:** `fetch()` keeps its rule, only for a placed widget. Siri says what the dashboard's cache already holds and "As of" when it was fetched; This Month is there only once the dashboard has shown This Month, and Siri says so until then.
 
 ## Every session end leaves the widget snapshot signed out
 
@@ -386,10 +398,12 @@ registers it in `MainFlutterWindow.awakeFromNib`.
   Expense), each carrying an `invoiceninja://app/…` link that `SceneDelegate.open` opens
   through the system. It arrives through app_links like any link, so DeepLinkRouter validates
   it, holds it while locked, and switches company.
-- **Siri / Shortcuts / Spotlight:** `ios/Runner/AppShortcuts.swift`. New Invoice, New Task, New
-  Expense and Unpaid Invoices are `openAppWhenRun` intents that open the same links and write
-  nothing. The timer's Start My Timer, Start a Pinned Timer and Stop My Timer queue timer
-  commands (`docs/timer-everywhere.md` § Siri and the Task Timer Control).
+- **Siri / Shortcuts / Spotlight:** `ios/Runner/AppShortcuts.swift`. Create (and the older New
+  Invoice, New Task, New Expense and Unpaid Invoices, kept as Shortcuts actions) are
+  `openAppWhenRun` intents that open the same links and write nothing. What's Outstanding and
+  Spent This Month answer from the figures (§ Siri's figures). The timer's Start My Timer, Start
+  a Pinned Timer and Stop My Timer queue timer commands (`docs/timer-everywhere.md` § Siri and
+  the Task Timer Control, § Siri's phrases, § Siri's answers).
 - **Control Center controls (iOS 18):** New Invoice and New Task (`ios/HomeWidgets/Controls.swift`),
   each running `OpenInAppIntent` (`TimerIntents.swift`, in the app and the extension,
   `openAppWhenRun`), which brings the app to the front and hands its link to the deep-link

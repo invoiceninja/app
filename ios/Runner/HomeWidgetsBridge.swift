@@ -67,6 +67,12 @@ enum HomeWidgetsBridge {
           WidgetCenter.shared.reloadTimelines(ofKind: WidgetFiles.kindTimer)
           DispatchQueue.main.async { result(nil) }
         }
+      case "siriPhrases":
+        #if os(iOS)
+          result(siriPhrases())
+        #else
+          result(nil)
+        #endif
       case "deleteAllCommands":
         queue.async {
           WidgetFiles.deleteAllCommands()
@@ -108,6 +114,42 @@ enum HomeWidgetsBridge {
       },
       WidgetFiles.commandsQueuedNotification as CFString, nil, .deliverImmediately)
   }
+
+  #if os(iOS)
+    /// Device Settings' "Siri and Shortcuts" card: a few phrases in the
+    /// phone's language (AppShortcuts.strings, as Siri reads them), with the
+    /// app's name in place of `${applicationName}`.
+    static let siriPhraseKeys = [
+      "Start my timer in ${applicationName}",
+      "Stop my timer in ${applicationName}",
+      "How long have I worked today in ${applicationName}",
+      "Draft an invoice in ${applicationName}",
+      "What's outstanding in ${applicationName}",
+      "What did I spend this month in ${applicationName}",
+    ]
+
+    /// The phrases Siri may answer with "Invoice Ninja or Wallet?" (an
+    /// invoice, measured on iOS 26.6): the card notes it under them.
+    static let walletPhraseKeys: Set<String> = ["Draft an invoice in ${applicationName}"]
+
+    /// `{language, phrases}`: the phrase files' language (the one the app
+    /// resolved from the phone's), so the card lays them out in its
+    /// direction.
+    private static func siriPhrases() -> [String: Any] {
+      let name =
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String ?? "Invoice Ninja"
+      return [
+        "language": Bundle.main.preferredLocalizations.first ?? "en",
+        "phrases": siriPhraseKeys.map { key -> [String: Any] in
+          [
+            "text": Bundle.main.localizedString(forKey: key, value: key, table: "AppShortcuts")
+              .replacingOccurrences(of: "${applicationName}", with: name),
+            "mayAskApp": walletPhraseKeys.contains(key),
+          ]
+        },
+      ]
+    }
+  #endif
 
   /// The snapshot's `timer` block changed: the iPhone's Live Activity
   /// follows it (docs/timer-everywhere.md). Nothing on macOS.

@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Nauja sąskaita programoje ${applicationName}";
-"Create an invoice in ${applicationName}" = "Sukurk sąskaitą programoje ${applicationName}";
-"New task in ${applicationName}" = "Naujas darbas programoje ${applicationName}";
-"Add a task in ${applicationName}" = "Pridėk darbą programoje ${applicationName}";
-"New expense in ${applicationName}" = "Naujos išlaidos programoje ${applicationName}";
-"Add an expense in ${applicationName}" = "Pridėk išlaidas programoje ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Rodyk neapmokėtas sąskaitas programoje ${applicationName}";
-"What's outstanding in ${applicationName}" = "Kas neapmokėta programoje ${applicationName}";
-"Start my timer in ${applicationName}" = "Paleisk mano laikmatį programoje ${applicationName}";
-"Resume my ${applicationName} timer" = "Tęsk mano ${applicationName} laikmatį";
+"Start my timer in ${applicationName}" = "Paleisk mano chronometrą programoje ${applicationName}";
+"Resume my ${applicationName} timer" = "Tęsk mano ${applicationName} chronometrą";
+"Start tracking in ${applicationName}" = "Pradėk laiko sekimą programoje ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Paleisk ${pin} programoje ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Paleisk mano ${pin} laikmatį programoje ${applicationName}";
-"Stop my timer in ${applicationName}" = "Sustabdyk mano laikmatį programoje ${applicationName}";
-"Stop my ${applicationName} timer" = "Sustabdyk mano ${applicationName} laikmatį";
+"Start my ${pin} timer in ${applicationName}" = "Paleisk mano chronometrą ${pin} programoje ${applicationName}";
+"Stop my timer in ${applicationName}" = "Sustabdyk mano chronometrą programoje ${applicationName}";
+"Stop my ${applicationName} timer" = "Sustabdyk mano ${applicationName} chronometrą";
+"Stop tracking in ${applicationName}" = "Sustabdyk laiko sekimą programoje ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Parenk sąskaitos juodraštį programoje ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Sukurk ${kind} programoje ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Parenk ${kind} programoje ${applicationName}";
+"What's outstanding in ${applicationName}" = "Kas neapmokėta programoje ${applicationName}";
+"Who owes me in ${applicationName}" = "Kas man skolingas programoje ${applicationName}";
+"How much am I owed in ${applicationName}" = "Kiek man skolingi programoje ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Kiek šiandien dirbau programoje ${applicationName}";
+"What's my time today in ${applicationName}" = "Koks mano šiandienos laikas programoje ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Ką išleidau šį mėnesį programoje ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Kiek išleidau šį mėnesį programoje ${applicationName}";

@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Nova fatura no ${applicationName}";
-"Create an invoice in ${applicationName}" = "Crie uma fatura no ${applicationName}";
-"New task in ${applicationName}" = "Nova tarefa no ${applicationName}";
-"Add a task in ${applicationName}" = "Adicione uma tarefa no ${applicationName}";
-"New expense in ${applicationName}" = "Nova despesa no ${applicationName}";
-"Add an expense in ${applicationName}" = "Adicione uma despesa no ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Mostre as faturas não pagas no ${applicationName}";
-"What's outstanding in ${applicationName}" = "O que está em aberto no ${applicationName}";
 "Start my timer in ${applicationName}" = "Inicie meu cronômetro no ${applicationName}";
 "Resume my ${applicationName} timer" = "Retome meu cronômetro do ${applicationName}";
+"Start tracking in ${applicationName}" = "Comece o controle de tempo no ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Inicie ${pin} no ${applicationName}";
 "Start my ${pin} timer in ${applicationName}" = "Inicie meu cronômetro ${pin} no ${applicationName}";
 "Stop my timer in ${applicationName}" = "Pare meu cronômetro no ${applicationName}";
 "Stop my ${applicationName} timer" = "Pare meu cronômetro do ${applicationName}";
+"Stop tracking in ${applicationName}" = "Pare o controle de tempo no ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Faça um rascunho de fatura no ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Crie ${kind} no ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Prepare ${kind} no ${applicationName}";
+"What's outstanding in ${applicationName}" = "O que está em aberto no ${applicationName}";
+"Who owes me in ${applicationName}" = "Quem me deve no ${applicationName}";
+"How much am I owed in ${applicationName}" = "Quanto me devem no ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Quanto trabalhei hoje no ${applicationName}";
+"What's my time today in ${applicationName}" = "Qual é meu tempo hoje no ${applicationName}";
+"What did I spend this month in ${applicationName}" = "O que gastei este mês no ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Quanto gastei este mês no ${applicationName}";

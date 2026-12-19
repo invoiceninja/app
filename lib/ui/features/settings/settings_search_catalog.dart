@@ -95,6 +95,7 @@ import 'package:admin/ui/features/settings/widgets/downloads_folder_section.dart
 import 'package:admin/ui/features/settings/widgets/desktop_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/mobile_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/home_widgets_section.dart';
+import 'package:admin/ui/features/settings/widgets/siri_shortcuts_section.dart';
 import 'package:admin/ui/features/settings/widgets/sidebar_counters_section.dart';
 import 'package:admin/utils/search_fold.dart';
 import 'package:admin/app/version.dart';
@@ -598,6 +599,8 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'meetings_show_switch': _meetingsShown,
   'meetings_calendars': _meetingsRowsShown,
   'meetings_access': _meetingsRowsShown,
+  // kSiriShortcutsSearchKeys
+  'siri_shortcuts_title': _siriShortcutsShown,
   // kGlobalHotkeysSearchKeys
   'global_shortcuts': _globalHotkeysShown,
   'hotkey_toggle_timer': _globalHotkeysShown,
@@ -671,6 +674,7 @@ bool _scrollbarsShown(SettingsSearchScope? _) => pointerScrollbars;
 bool _contactsSyncShown(SettingsSearchScope? _) => contactsSyncSectionShown();
 
 bool _homeWidgetsShown(SettingsSearchScope? _) => homeWidgetsSectionShown();
+bool _siriShortcutsShown(SettingsSearchScope? _) => siriShortcutsSectionShown();
 
 bool _runningTimerShown(SettingsSearchScope? _) => runningTimerSectionShown();
 

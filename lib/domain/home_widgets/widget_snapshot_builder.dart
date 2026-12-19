@@ -132,6 +132,30 @@ const List<String> kWidgetStringKeys = [
   'siri_open_to_start_hidden',
   'siri_unavailable',
   'siri_stop_not_allowed',
+  // Siri's answers and Stop My Timer At (SiriAnswers, TimerIntentsCore.swift).
+  'siri_owed',
+  'siri_owed_past_due',
+  'siri_owed_nothing',
+  'siri_as_of',
+  'siri_spent_this_month',
+  'siri_spent_in',
+  'siri_figures_app_lock',
+  'siri_figures_not_on_dashboard',
+  'siri_expenses_off',
+  'siri_spent_not_loaded',
+  'siri_time_app_lock',
+  'siri_today_uncounted',
+  'siri_stopped_yesterday_at',
+  'siri_stopped_hidden_yesterday_at',
+  'siri_stopped_count_yesterday_at',
+  'siri_started_after_yesterday',
+  'siri_started_after_count',
+  'siri_today_tracked',
+  'siri_today_none',
+  'siri_today_running',
+  'siri_today_running_hidden',
+  'siri_today_running_count',
+  'siri_started_after',
 ];
 
 /// Everything the builder needs about one company, read by the publisher
@@ -159,6 +183,7 @@ class WidgetCompanyInput {
     this.recentTasks = const [],
     this.clientNames = const {},
     this.canEditTask,
+    this.invoiceRows = true,
   });
 
   final String id;
@@ -168,7 +193,7 @@ class WidgetCompanyInput {
   /// `view_dashboard` (or admin) — without it no figure is written.
   final bool canViewDashboard;
 
-  /// The in-app `showExpenses` gate (module + permission).
+  /// The Expenses module, as the dashboard shows its figure.
   final bool showExpenses;
 
   /// The invoices module: off, the past-due and due-soon rows are left out,
@@ -205,6 +230,12 @@ class WidgetCompanyInput {
   /// The user's edit rule for a task (`AuthSession.canEditRecord`); null
   /// offers no Stop at all.
   final bool Function(Task task)? canEditTask;
+
+  /// Whether the past-due and due-soon rows (client names, invoice numbers)
+  /// are written. False when the figures are read only for Siri, which says
+  /// totals and never a row: what a widget doesn't draw stays in the
+  /// encrypted store. The lists still feed the proven past-due sum.
+  final bool invoiceRows;
 }
 
 class WidgetPeriodInput {
@@ -280,6 +311,9 @@ WidgetCompany _company(
     figures: c.canViewDashboard && c.formatter != null
         ? _figures(c, c.formatter!, today, tr)
         : null,
+    // Known only where the figures were read (a formatter is resolved
+    // only there).
+    expensesOff: c.canViewDashboard && c.formatter != null && !c.showExpenses,
     timers: running.take(kWidgetMaxTimers).toList(),
     runningCount: running.length,
     recentTasks: [
@@ -324,6 +358,14 @@ Duration widgetDoneToday(List<Task> tasks, {required DateTime now}) {
   return total;
 }
 
+/// [amount] at the currency's own places, rounded as `Formatter.money`
+/// rounds its text (the magnitude, then the sign), so Shortcuts gets the
+/// number Siri says.
+String _roundedValue(Decimal amount, int precision) {
+  final magnitude = Decimal.parse(amount.abs().toStringAsFixed(precision));
+  return (amount < Decimal.zero ? -magnitude : magnitude).toString();
+}
+
 WidgetFigures? _figures(
   WidgetCompanyInput c,
   Formatter f,
@@ -333,6 +375,8 @@ WidgetFigures? _figures(
   WidgetMoney money(Decimal amount, String? currencyId) => WidgetMoney(
     text: f.money(amount, currencyId: currencyId),
     compact: f.money(amount, currencyId: currencyId, compact: true),
+    value: _roundedValue(amount, f.precisionFor(currencyId: currencyId)),
+    currency: f.currencyCodeFor(currencyId: currencyId) ?? '',
   );
 
   final key = c.currencyKey;
@@ -373,6 +417,8 @@ WidgetFigures? _figures(
         key ?? c.baseCurrencyId,
         c.baseCurrencyId,
       ),
+      fetchedAt: c.outstandingFetchedAt,
+      pastDueFetchedAt: c.listsFetchedAt,
     );
   }
 
@@ -424,7 +470,7 @@ WidgetFigures? _figures(
   }
 
   WidgetAttention? attentionRows;
-  if (attention != null) {
+  if (attention != null && c.invoiceRows) {
     WidgetInvoiceRow row(DashboardInvoiceRow r) {
       final late = daysLate(r, today);
       final next = nextDueDate(r, today);

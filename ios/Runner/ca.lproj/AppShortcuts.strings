@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Nova factura a ${applicationName}";
-"Create an invoice in ${applicationName}" = "Crea una factura a ${applicationName}";
-"New task in ${applicationName}" = "Nova tasca a ${applicationName}";
-"Add a task in ${applicationName}" = "Afegeix una tasca a ${applicationName}";
-"New expense in ${applicationName}" = "Nova despesa a ${applicationName}";
-"Add an expense in ${applicationName}" = "Afegeix una despesa a ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Mostra les factures impagades a ${applicationName}";
-"What's outstanding in ${applicationName}" = "Què hi ha pendent a ${applicationName}";
-"Start my timer in ${applicationName}" = "Inicia el meu temporitzador a ${applicationName}";
-"Resume my ${applicationName} timer" = "Reprèn el meu temporitzador de ${applicationName}";
+"Start my timer in ${applicationName}" = "Inicia el meu cronòmetre a ${applicationName}";
+"Resume my ${applicationName} timer" = "Reprèn el meu cronòmetre de ${applicationName}";
+"Start tracking in ${applicationName}" = "Comença el seguiment a ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Inicia ${pin} a ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Inicia el meu temporitzador ${pin} a ${applicationName}";
-"Stop my timer in ${applicationName}" = "Atura el meu temporitzador a ${applicationName}";
-"Stop my ${applicationName} timer" = "Atura el meu temporitzador de ${applicationName}";
+"Start my ${pin} timer in ${applicationName}" = "Inicia el meu cronòmetre ${pin} a ${applicationName}";
+"Stop my timer in ${applicationName}" = "Atura el meu cronòmetre a ${applicationName}";
+"Stop my ${applicationName} timer" = "Atura el meu cronòmetre de ${applicationName}";
+"Stop tracking in ${applicationName}" = "Atura el seguiment a ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Redacta una factura a ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Crea ${kind} a ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Prepara ${kind} a ${applicationName}";
+"What's outstanding in ${applicationName}" = "Què hi ha pendent a ${applicationName}";
+"Who owes me in ${applicationName}" = "Qui em deu diners a ${applicationName}";
+"How much am I owed in ${applicationName}" = "Quant em deuen a ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Quant he treballat avui a ${applicationName}";
+"What's my time today in ${applicationName}" = "Quin és el meu temps d’avui a ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Què he gastat aquest mes a ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Quant he gastat aquest mes a ${applicationName}";

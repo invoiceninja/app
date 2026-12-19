@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "فاکتور جدید در ${applicationName}";
-"Create an invoice in ${applicationName}" = "ایجاد فاکتور در ${applicationName}";
-"New task in ${applicationName}" = "وظیفهٔ جدید در ${applicationName}";
-"Add a task in ${applicationName}" = "افزودن وظیفه در ${applicationName}";
-"New expense in ${applicationName}" = "هزینهٔ جدید در ${applicationName}";
-"Add an expense in ${applicationName}" = "افزودن هزینه در ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "نمایش فاکتورهای پرداخت‌نشده در ${applicationName}";
-"What's outstanding in ${applicationName}" = "مانده در ${applicationName} چقدر است";
-"Start my timer in ${applicationName}" = "شروع زمان‌سنج من در ${applicationName}";
-"Resume my ${applicationName} timer" = "ادامه زمان‌سنج ${applicationName} من";
+"Start my timer in ${applicationName}" = "کرنومتر من را در ${applicationName} شروع کن";
+"Resume my ${applicationName} timer" = "کرنومتر ${applicationName} من را ادامه بده";
+"Start tracking in ${applicationName}" = "ثبت زمان را در ${applicationName} شروع کن";
 "Start ${pin} in ${applicationName}" = "شروع ${pin} در ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "شروع زمان‌سنج ${pin} من در ${applicationName}";
-"Stop my timer in ${applicationName}" = "توقف زمان‌سنج من در ${applicationName}";
-"Stop my ${applicationName} timer" = "توقف زمان‌سنج ${applicationName} من";
+"Start my ${pin} timer in ${applicationName}" = "کرنومتر ${pin} من را در ${applicationName} شروع کن";
+"Stop my timer in ${applicationName}" = "کرنومتر من را در ${applicationName} متوقف کن";
+"Stop my ${applicationName} timer" = "کرنومتر ${applicationName} من را متوقف کن";
+"Stop tracking in ${applicationName}" = "ثبت زمان را در ${applicationName} متوقف کن";
+"Draft an invoice in ${applicationName}" = "پیش‌نویس فاکتور در ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "در ${applicationName} ${kind} بساز";
+"Draft a new ${kind} in ${applicationName}" = "در ${applicationName} ${kind} آماده کن";
+"What's outstanding in ${applicationName}" = "مانده در ${applicationName} چقدر است";
+"Who owes me in ${applicationName}" = "چه کسی در ${applicationName} به من بدهکار است";
+"How much am I owed in ${applicationName}" = "در ${applicationName} چقدر طلبکارم";
+"How long have I worked today in ${applicationName}" = "امروز در ${applicationName} چقدر کار کرده‌ام";
+"What's my time today in ${applicationName}" = "زمان امروز من در ${applicationName} چقدر است";
+"What did I spend this month in ${applicationName}" = "این ماه در ${applicationName} چقدر خرج کردم";
+"How much have I spent this month in ${applicationName}" = "این ماه در ${applicationName} چه مقدار خرج کرده‌ام";

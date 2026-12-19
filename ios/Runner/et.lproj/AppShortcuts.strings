@@ -2,17 +2,21 @@
    Generated from the translations; ${applicationName} must appear
    exactly once in every phrase. */
 
-"New invoice in ${applicationName}" = "Uus arve rakenduses ${applicationName}";
-"Create an invoice in ${applicationName}" = "Loo arve rakenduses ${applicationName}";
-"New task in ${applicationName}" = "Uus ülesanne rakenduses ${applicationName}";
-"Add a task in ${applicationName}" = "Lisa ülesanne rakenduses ${applicationName}";
-"New expense in ${applicationName}" = "Uus kulu rakenduses ${applicationName}";
-"Add an expense in ${applicationName}" = "Lisa kulu rakenduses ${applicationName}";
-"Show unpaid invoices in ${applicationName}" = "Näita maksmata arveid rakenduses ${applicationName}";
-"What's outstanding in ${applicationName}" = "Mis on tasumata rakenduses ${applicationName}";
-"Start my timer in ${applicationName}" = "Käivita mu taimer rakenduses ${applicationName}";
-"Resume my ${applicationName} timer" = "Jätka mu ${applicationName} taimerit";
+"Start my timer in ${applicationName}" = "Käivita mu stopper rakenduses ${applicationName}";
+"Resume my ${applicationName} timer" = "Jätka mu ${applicationName} stopperit";
+"Start tracking in ${applicationName}" = "Alusta aja jälgimist rakenduses ${applicationName}";
 "Start ${pin} in ${applicationName}" = "Käivita ${pin} rakenduses ${applicationName}";
-"Start my ${pin} timer in ${applicationName}" = "Käivita mu ${pin} taimer rakenduses ${applicationName}";
-"Stop my timer in ${applicationName}" = "Peata mu taimer rakenduses ${applicationName}";
-"Stop my ${applicationName} timer" = "Peata mu ${applicationName} taimer";
+"Start my ${pin} timer in ${applicationName}" = "Käivita mu stopper ${pin} rakenduses ${applicationName}";
+"Stop my timer in ${applicationName}" = "Peata mu stopper rakenduses ${applicationName}";
+"Stop my ${applicationName} timer" = "Peata mu ${applicationName} stopper";
+"Stop tracking in ${applicationName}" = "Lõpeta aja jälgimine rakenduses ${applicationName}";
+"Draft an invoice in ${applicationName}" = "Koosta arve rakenduses ${applicationName}";
+"Create a new ${kind} in ${applicationName}" = "Loo ${kind} rakenduses ${applicationName}";
+"Draft a new ${kind} in ${applicationName}" = "Koosta ${kind} rakenduses ${applicationName}";
+"What's outstanding in ${applicationName}" = "Mis on tasumata rakenduses ${applicationName}";
+"Who owes me in ${applicationName}" = "Kes mulle võlgneb rakenduses ${applicationName}";
+"How much am I owed in ${applicationName}" = "Kui palju mulle võlgnetakse rakenduses ${applicationName}";
+"How long have I worked today in ${applicationName}" = "Kui kaua olen täna töötanud rakenduses ${applicationName}";
+"What's my time today in ${applicationName}" = "Milline on mu tänane aeg rakenduses ${applicationName}";
+"What did I spend this month in ${applicationName}" = "Mida ma sel kuul kulutasin rakenduses ${applicationName}";
+"How much have I spent this month in ${applicationName}" = "Kui palju ma sel kuul kulutasin rakenduses ${applicationName}";
