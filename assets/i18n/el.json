@@ -4425,6 +4425,7 @@
   "quote_number_prefix": "Σειρά Προσφοράς",
   "quote_number_short": "Προσφορά #",
   "quote_number_taken": "Ο αριθμός προσφοράς έχει ήδη ληφθεί",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Προσφορά στηλών προϊόντων",
   "quote_rejected": "Η προσφορά απορρίφθηκε",
   "quote_reminder1": "Υπενθύμιση πρώτου αποσπάσματος",

@@ -3969,6 +3969,7 @@
   "quote_number_pattern": "Citatos skaičių modelis",
   "quote_number_short": "Sąmata #",
   "quote_number_taken": "Citatos numeris jau užimtas",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Cituoti produkto stulpelius",
   "quote_rejected": "Citata atmesta",
   "quote_reminder1": "Pirmosios citatos priminimas",

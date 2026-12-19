@@ -792,6 +792,7 @@
   "quickbooks_requires_reauth": "QuickBooks vereis herverifikasie",
   "quickbooks_requires_reauth_body": "Jou QuickBooks-verbinding het verval en vereis herverifikasie. Meld asseblief aan by die administrateurportaal en koppel weer aan jou QuickBooks- Rekening . Ons sal hierdie kennisgewing daagliks aan jou stuur totdat hierdie probleem opgelos is.",
   "quote_field": "Aanhalingsveld",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_rejected": "Aanhaling Verwerp",
   "quote_signed_notification": "Kwotasie getekende kennisgewing",
   "quotes_with_status_sent_can_be_rejected": "Slegs aanhalings met die status \"Gestuur\" kan verwerp word.",

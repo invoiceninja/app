@@ -4301,6 +4301,7 @@
   "quote_number_prefix": "Prefiks numeru oferty",
   "quote_number_short": "Oferta #",
   "quote_number_taken": "Numer oferty już zajęty",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Kolumny produktów cytatowych",
   "quote_rejected": "Cytat odrzucony",
   "quote_reminder1": "Przypomnienie o pierwszym cytacie",

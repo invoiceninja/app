@@ -3848,6 +3848,7 @@
   "quote_number_prefix": "Offertprefix",
   "quote_number_short": "Offert #",
   "quote_number_taken": "Offertnummer har redan tagits",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Offert produktkolumner",
   "quote_rejected": "Citat avvisat",
   "quote_reminder1": "Påminnelse om första citat",

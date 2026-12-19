@@ -3922,6 +3922,7 @@
   "quote_number_prefix": "Préfixe du numéro de l'offre",
   "quote_number_short": "Offre n° #",
   "quote_number_taken": "Ce numéro de offre est déjà pris",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Colonnes de produits pour offre",
   "quote_rejected": "Devis refusé",
   "quote_reminder1": "Premier rappel pour l'offre",

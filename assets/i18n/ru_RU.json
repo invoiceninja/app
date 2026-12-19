@@ -3823,6 +3823,7 @@
   "quote_number_prefix": "Префикс номера цитаты",
   "quote_number_short": "№ Номер коммерческого предложения",
   "quote_number_taken": "Номер предложения уже занят",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Цитата Столбцы продукта",
   "quote_reminder1": "Напоминание о первой цитате",
   "quote_reminder_emails": "Письма с напоминаниями о расценках",

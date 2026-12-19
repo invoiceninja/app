@@ -4306,6 +4306,7 @@
   "quote_number_prefix": "Hinnapakkumise numbri eesliide",
   "quote_number_short": "Pakkumus #",
   "quote_number_taken": "Hinnapakkumise number juba võetud",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Tsiteeri toote veerge",
   "quote_rejected": "Tsitaat tagasi lükatud",
   "quote_reminder1": "Esimese tsitaadi meeldetuletus",

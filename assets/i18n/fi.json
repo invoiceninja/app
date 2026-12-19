@@ -3783,6 +3783,7 @@
   "quote_number_prefix": "Tarjousnumeron etuliite",
   "quote_number_short": "Tarjousnumero",
   "quote_number_taken": "Tarjousnumero on jo varattu",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Lainaus tuotesarakkeista",
   "quote_rejected": "Lainaus hylätty",
   "quote_reminder1": "Ensimmäisen lainauksen muistutus",

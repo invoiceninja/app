@@ -4330,6 +4330,7 @@
   "quote_number_prefix": "Prefix číslovania ponúk",
   "quote_number_short": "Ponuka #",
   "quote_number_taken": "Číslo ponuky je už obsadené",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Stĺpce ponuky produktov",
   "quote_rejected": "Cenová ponuka zamietnutá",
   "quote_reminder1": "Pripomenutie prvého citátu",

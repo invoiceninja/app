@@ -4130,6 +4130,7 @@
   "quote_number_prefix": "Prefixo da Numeração nos Orçamentos",
   "quote_number_short": "Orçamento #",
   "quote_number_taken": "Número de orçamento já utilizado",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Cotar Colunas de Produtos",
   "quote_rejected": "Citação rejeitada",
   "quote_reminder1": "Lembrete da primeira citação",

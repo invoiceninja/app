@@ -4116,6 +4116,7 @@
   "quote_number_prefix": "Tilbuds nummer-præfiks",
   "quote_number_short": "Tilbuds #",
   "quote_number_taken": "Citatnummer er allerede taget",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Citat produktkolonner",
   "quote_rejected": "Tilbud afvist",
   "quote_reminder1": "Første Tilbuds påmindelse",

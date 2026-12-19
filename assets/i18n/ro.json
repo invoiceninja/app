@@ -4018,6 +4018,7 @@
   "quote_number_prefix": "Prefix Proformă",
   "quote_number_short": "Proforma #",
   "quote_number_taken": "Numărul de ofertă nu este disponibil",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Cotați coloanele pentru produse",
   "quote_rejected": "Ofertă respinsă",
   "quote_reminder1": "Memento pentru primul citat",

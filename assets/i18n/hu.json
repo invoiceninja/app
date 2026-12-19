@@ -4012,6 +4012,7 @@
   "quote_number_prefix": "Árajánlat szám előtag",
   "quote_number_short": "Ajánlat #",
   "quote_number_taken": "Árajánlat száma már foglalt.",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "árajánlat termék oszlopok",
   "quote_rejected": "Árajánlat elutasítva",
   "quote_reminder1": "Emlékeztető az első idézetre",

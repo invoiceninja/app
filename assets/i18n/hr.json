@@ -3370,6 +3370,7 @@
   "quote_number_prefix": "Prefiks broja ponude",
   "quote_number_short": "Ponuda #",
   "quote_number_taken": "Broj ponude je već zauzet",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "Stupci ponude proizvoda",
   "quote_rejected": "Ponuda odbijena",
   "quote_reminder1": "Podsjetnik na prvu ponudu",

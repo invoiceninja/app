@@ -3420,6 +3420,7 @@
   "quote_number_prefix": "Predpona številke predračuna",
   "quote_number_short": "Ponudba#",
   "quote_number_taken": "ponudba številka že zasedena",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_product_columns": "ponudba Stolpci izdelkov",
   "quote_reminder1": "Prva ponudba Opomnik",
   "quote_reminder_emails": "Opomnik preko e-pošte",

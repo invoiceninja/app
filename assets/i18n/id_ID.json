@@ -1686,6 +1686,7 @@
   "quote_message": "Untuk melihat penawaran Anda sejumlah :amount, klik tautan di bawah ini.",
   "quote_number": "Nomor Penawaran",
   "quote_number_short": "Penawaran #",
+  "quote_options_locked": "The selected scope is confirmed. The client must restart their selections before the scope can be changed.",
   "quote_rejected": "Penawaran Ditolak",
   "quote_reminder1": "Pengingat Penawaran Pertama",
   "quote_reminder_message": "Pengingat untuk kutipan :number untuk :amount",
