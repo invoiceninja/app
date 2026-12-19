@@ -209,6 +209,16 @@ final List<QuoteColumn> kAllQuoteColumns = <QuoteColumn>[
     (q) => q.isDeleted,
     labelKey: 'is_deleted',
   ),
+  // Yes once any contact has opened it (React's `resourceViewedAt`,
+  // admin-portal's `isViewed`), whatever the status: an invoice opened and
+  // then paid stays Yes while its pill reads Paid. Derived from the
+  // invitations in the payload, so it doesn't sort.
+  colFlag<Quote>(
+    QuoteFieldIds.isViewed,
+    (q) => q.hasViewedInvitation,
+    labelKey: 'is_viewed',
+    sortable: false,
+  ),
   colDocumentsCount<Quote>(QuoteFieldIds.documents, (q) => q.documents.length),
   // Created by. `labelKey: 'user'` — NOT `created_by`, which is
   // "Created by :name" and would leak the raw placeholder.

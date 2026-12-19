@@ -61,6 +61,12 @@ class InvoiceFieldIds {
   /// column is display-only.
   static const String entityState = 'entity_state';
 
+  /// Whether any contact has opened the document (an invitation carries a
+  /// `viewed_date`) — React's and admin-portal's `is_viewed`, so a saved
+  /// layout carries over. Derived from the invitations in the payload, so
+  /// display-only.
+  static const String isViewed = 'is_viewed';
+
   /// Attachment count, read from the `documents` JSON column. Display-only.
   static const String documents = 'documents';
 

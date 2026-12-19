@@ -217,6 +217,16 @@ final List<CreditColumn> kAllCreditColumns = <CreditColumn>[
     (c) => c.isDeleted,
     labelKey: 'is_deleted',
   ),
+  // Yes once any contact has opened it (React's `resourceViewedAt`,
+  // admin-portal's `isViewed`), whatever the status: an invoice opened and
+  // then paid stays Yes while its pill reads Paid. Derived from the
+  // invitations in the payload, so it doesn't sort.
+  colFlag<Credit>(
+    CreditFieldIds.isViewed,
+    (c) => c.hasViewedInvitation,
+    labelKey: 'is_viewed',
+    sortable: false,
+  ),
   colDocumentsCount<Credit>(
     CreditFieldIds.documents,
     (c) => c.documents.length,

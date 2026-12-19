@@ -308,12 +308,14 @@ void main() {
         CreditFieldIds.tagIds,
         CreditFieldIds.publicNotes,
         CreditFieldIds.privateNotes,
+        CreditFieldIds.isViewed,
         ...sharedMetadata,
       ],
       'quote': [
         QuoteFieldIds.publicNotes,
         QuoteFieldIds.privateNotes,
         QuoteFieldIds.tagIds,
+        QuoteFieldIds.isViewed,
         ...sharedMetadata,
       ],
       'purchase_order': [
@@ -321,6 +323,7 @@ void main() {
         PurchaseOrderFieldIds.expenseId,
         PurchaseOrderFieldIds.publicNotes,
         PurchaseOrderFieldIds.privateNotes,
+        PurchaseOrderFieldIds.isViewed,
         ...sharedMetadata,
       ],
       'recurring_invoice': [
@@ -339,6 +342,7 @@ void main() {
         InvoiceFieldIds.publicNotes,
         InvoiceFieldIds.privateNotes,
         InvoiceFieldIds.tagIds,
+        InvoiceFieldIds.isViewed,
         ...sharedMetadata,
       ],
       'expense': [

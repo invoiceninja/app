@@ -198,6 +198,16 @@ final kAllPurchaseOrderColumns = <PurchaseOrderColumn>[
     (p) => p.isDeleted,
     labelKey: 'is_deleted',
   ),
+  // Yes once any contact has opened it (React's `resourceViewedAt`,
+  // admin-portal's `isViewed`), whatever the status: an invoice opened and
+  // then paid stays Yes while its pill reads Paid. Derived from the
+  // invitations in the payload, so it doesn't sort.
+  colFlag<PurchaseOrder>(
+    PurchaseOrderFieldIds.isViewed,
+    (p) => p.hasViewedInvitation,
+    labelKey: 'is_viewed',
+    sortable: false,
+  ),
   colDocumentsCount<PurchaseOrder>(
     PurchaseOrderFieldIds.documents,
     (p) => p.documents.length,

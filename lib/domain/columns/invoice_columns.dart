@@ -279,6 +279,16 @@ final List<InvoiceColumn> kAllInvoiceColumns = <InvoiceColumn>[
     (i) => i.isDeleted,
     labelKey: 'is_deleted',
   ),
+  // Yes once any contact has opened it (React's `resourceViewedAt`,
+  // admin-portal's `isViewed`), whatever the status: an invoice opened and
+  // then paid stays Yes while its pill reads Paid. Derived from the
+  // invitations in the payload, so it doesn't sort.
+  colFlag<Invoice>(
+    InvoiceFieldIds.isViewed,
+    (i) => i.hasViewedInvitation,
+    labelKey: 'is_viewed',
+    sortable: false,
+  ),
   colDocumentsCount<Invoice>(
     InvoiceFieldIds.documents,
     (i) => i.documents.length,
