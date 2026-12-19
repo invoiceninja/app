@@ -633,8 +633,14 @@ class EntityDetailActionsRow<A> extends StatelessWidget {
                   // Three beside the primary, the rest under More, as on the
                   // edit screens: a record's bar spread six or seven bordered
                   // buttons above the quick actions that already offer the
-                  // common ones.
-                  maxInline: kEditBarMaxInline,
+                  // common ones. Beside a strip of tiles, none: the tiles
+                  // are the common actions, and the bar's three slots went to
+                  // the rare ones (Auto Bill, Cancel, Convert to Purchase
+                  // Order) — Edit and More alone
+                  // (`docs/detail-screen-layout.md`).
+                  maxInline: QuickActionKindsScope.showsTilesOf(context)
+                      ? 0
+                      : kEditBarMaxInline,
                   child: EntityOverflowActionBar<A>(
                     leading: primary == null
                         ? null

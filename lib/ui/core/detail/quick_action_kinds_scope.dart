@@ -15,6 +15,12 @@ import 'package:material_ui/material_ui.dart';
 /// `ShortcutHintController` once hit. The bar takes them one frame later.
 class QuickActionKinds extends ChangeNotifier {
   Set<Object?> _kinds = const {};
+  bool _showsTiles = false;
+
+  /// Whether the strip shows any tile at all — not just a kind on screen.
+  /// A wide record bar then draws Edit and More alone
+  /// (`EntityDetailActionsRow`).
+  bool get showsTiles => _showsTiles;
 
   /// What the bar leaves under More: the tiled kinds, and the kinds whose
   /// result is already on screen (`EntityQuickAction.onScreen` — the PDF
@@ -25,10 +31,12 @@ class QuickActionKinds extends ChangeNotifier {
   /// offer, because what they open is already showing.
   void publish(Set<Object?> tiled, {Set<Object?> onScreen = const {}}) {
     final kinds = onScreen.isEmpty ? tiled : {...tiled, ...onScreen};
-    if (setEquals(kinds, _kinds)) return;
+    final showsTiles = tiled.isNotEmpty;
+    if (setEquals(kinds, _kinds) && showsTiles == _showsTiles) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (setEquals(kinds, _kinds)) return;
+      if (setEquals(kinds, _kinds) && showsTiles == _showsTiles) return;
       _kinds = kinds;
+      _showsTiles = showsTiles;
       notifyListeners();
     });
   }
@@ -49,6 +57,15 @@ class QuickActionKindsScope extends InheritedNotifier<QuickActionKinds> {
           ?.notifier
           ?.kinds ??
       const {};
+
+  /// Whether the strip shows tiles, subscribing; false outside a record
+  /// screen.
+  static bool showsTilesOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<QuickActionKindsScope>()
+          ?.notifier
+          ?.showsTiles ??
+      false;
 
   /// The notifier to publish to, without subscribing.
   static QuickActionKinds? maybeOf(BuildContext context) =>

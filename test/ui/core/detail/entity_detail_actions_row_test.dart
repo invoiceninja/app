@@ -324,6 +324,71 @@ void main() {
       expect(find.widgetWithText(FilledButton, 'Edit'), findsOneWidget);
     });
 
+    // An invoice's wide bar spread Auto Bill, Cancel and Convert to
+    // Purchase Order beside Edit — the rare actions, in the best spots, above
+    // tiles that already offer the common ones.
+    testWidgets('beside tiles the wide bar is Edit and More alone', (
+      tester,
+    ) async {
+      const rare = [
+        EntityActionItem<String>(
+          kind: 'autoBill',
+          icon: Icons.credit_card,
+          label: 'Auto Bill',
+          enabled: true,
+        ),
+        EntityActionItem<String>(
+          kind: 'cancel',
+          icon: Icons.cancel_outlined,
+          label: 'Cancel',
+          enabled: true,
+        ),
+      ];
+      await pumpBar(
+        tester,
+        [
+          edit,
+          ...rare,
+          const EntityActionItem(
+            kind: 'email',
+            icon: Icons.email_outlined,
+            label: 'Send Email',
+            enabled: true,
+          ),
+        ],
+        width: 800,
+        tiled: {'email'},
+      );
+      expect(find.widgetWithText(FilledButton, 'Edit'), findsOneWidget);
+      expect(find.widgetWithText(OutlinedButton, 'Auto Bill'), findsNothing);
+      expect(find.widgetWithText(OutlinedButton, 'Cancel'), findsNothing);
+      await tester.tap(find.widgetWithIcon(OutlinedButton, Icons.more_vert));
+      await tester.pumpAndSettle();
+      expect(find.widgetWithText(MenuItemButton, 'Auto Bill'), findsOneWidget);
+      expect(find.widgetWithText(MenuItemButton, 'Cancel'), findsOneWidget);
+      expect(find.widgetWithText(MenuItemButton, 'Send Email'), findsOneWidget);
+    });
+
+    testWidgets('with no tiles the wide bar still spreads its actions', (
+      tester,
+    ) async {
+      await pumpBar(
+        tester,
+        [
+          edit,
+          const EntityActionItem(
+            kind: 'cancel',
+            icon: Icons.cancel_outlined,
+            label: 'Cancel',
+            enabled: true,
+          ),
+        ],
+        width: 800,
+        onScreen: {'pdf'},
+      );
+      expect(find.widgetWithText(OutlinedButton, 'Cancel'), findsOneWidget);
+    });
+
     testWidgets('a menu-only item never gets a bar button, but is in More', (
       tester,
     ) async {
