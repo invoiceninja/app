@@ -1,6 +1,8 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart'
     show SynchronousFuture, TargetPlatform, debugDefaultTargetPlatformOverride;
+import 'package:flutter/semantics.dart'
+    show CustomSemanticsAction, SemanticsAction;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -12,6 +14,9 @@ import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/domain/bank_transaction.dart';
+import 'package:admin/data/prefs/device_pref.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/expenses/review_dismissals.dart';
 import 'package:admin/l10n/localization.dart';
@@ -74,6 +79,18 @@ class _Recorded implements ReviewInboxActions {
   @override
   Future<void> keepBoth(BuildContext context, ReviewCard card) async =>
       _note('keepBoth', card);
+}
+
+/// `ServicesReviewInboxActions` reaches only the kept-both pairs to keep
+/// both.
+class _KeptServices implements Services {
+  _KeptServices(this.expenseDuplicatesKept);
+
+  @override
+  final DevicePref<String> expenseDuplicatesKept;
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }
 
 /// `ServicesReviewInboxActions` reaches nothing of `Services` to dismiss.
@@ -814,6 +831,120 @@ void main() {
       expect(find.byType(BottomSheet), findsOneWidget);
       expect(find.text('Last 365 days'), findsOneWidget);
       debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('a screen reader\'s double-tap on a card runs its primary '
+        'action, and the others are its custom actions', (tester) async {
+      final handle = tester.ensureSemantics();
+      source.transactions.set([line('t1')]);
+      source.expenses.set([expense('e1')]);
+      final c = controller();
+      final actions = _Recorded();
+      await pump(tester, c, actions);
+      final key = pairKey('t1', 'e1');
+      final node = tester.getSemantics(card(key));
+      final data = node.getSemanticsData();
+      expect(data.hasAction(SemanticsAction.tap), isTrue);
+      expect([
+        for (final id in data.customSemanticsActionIds ?? const <int>[])
+          CustomSemanticsAction.getAction(id)?.label,
+      ], containsAll(['Choose another…', 'Not a pair']));
+      node.owner!.performAction(node.id, SemanticsAction.tap);
+      await tester.pump(Duration.zero);
+      expect(actions.calls, ['confirm $key'], reason: 'never Not a pair');
+      handle.dispose();
+    });
+
+    testWidgets('the key hints show only while the keys work, and a card\'s '
+        'button gives the keys back once it has run', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      source.transactions.set([line('t1'), line('t2', amount: '20.00')]);
+      source.expenses.set([expense('e1'), expense('e2', amount: '20.00')]);
+      final c = controller();
+      final actions = _Recorded();
+      await pump(tester, c, actions);
+      bool hints() => tester
+          .widget<Visibility>(find.byKey(const ValueKey('review_key_hints')))
+          .visible;
+      expect(hints(), isTrue, reason: 'the screen takes the keys on opening');
+      // Tab reaches a card's button: the keys are its now.
+      Focus.of(tester.element(find.text('Not a pair').first)).requestFocus();
+      await tester.pump(Duration.zero);
+      expect(hints(), isFalse);
+      await tester.tap(find.text('Not a pair').first);
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+      expect(hints(), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyJ);
+      await tester.pump(Duration.zero);
+      expect(focusedCard(tester, c.cards.first.key), isTrue);
+      debugDefaultTargetPlatformOverride = null;
+    });
+
+    testWidgets('the Filters button names the account while one is set', (
+      tester,
+    ) async {
+      source.transactions.set([line('t1')]);
+      source.expenses.set([expense('e1')]);
+      final c = controller();
+      await pump(tester, c, _Recorded());
+      expect(find.text('Filters'), findsOneWidget);
+      c.setAccountFilter('acct');
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+      expect(find.text('Filters · Chase'), findsOneWidget);
+    });
+
+    testWidgets('Keep both says so, and its Undo forgets the pair', (
+      tester,
+    ) async {
+      seedEveryKind();
+      final store = DevicePrefsStore(null);
+      final kept = DevicePref<String>(
+        store,
+        DevicePrefKeys.expenseDuplicatesKept,
+        fallback: '',
+      );
+      final c = controller();
+      final toasts = ToastController();
+      addTearDown(toasts.dispose);
+      await pump(
+        tester,
+        c,
+        ServicesReviewInboxActions(_KeptServices(kept), c),
+        toasts: toasts,
+      );
+      await tester.tap(
+        find.descendant(
+          of: card(duplicateKey('e_dup')),
+          matching: find.text('Keep both'),
+        ),
+      );
+      await tester.pump(Duration.zero);
+      await tester.pump(Duration.zero);
+      expect(keptBothWith(kept.value, reviewCo, 'e_dup'), {'e_old'});
+      expect(toasts.toasts.single.message, 'Kept both expenses');
+      expect(toasts.runNewestUndo(), isTrue);
+      await tester.pump(Duration.zero);
+      expect(keptBothWith(kept.value, reviewCo, 'e_dup'), isEmpty);
+      toasts.clearAll();
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('the bank\'s own name is isolated in a reason line', (
+      tester,
+    ) async {
+      source.transactions.set([line('t1')]);
+      // Another vendor's receipt: the reason names the bank's description.
+      source.expenses.set([expense('e1', vendorId: 'v_nopa')]);
+      source.vendors.set(const [(id: 'v_nopa', name: 'Nopa')]);
+      final c = controller();
+      await pump(tester, c, _Recorded(), direction: TextDirection.rtl);
+      expect(
+        find.textContaining(RegExp('\u2068SQ \\*BLUE BOTTLE\u2069')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('the new buttons and menus fit a phone at 2x text, right to '

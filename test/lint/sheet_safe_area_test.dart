@@ -109,6 +109,17 @@ await showModalBottomSheet<void>(
     expect(_isScrollControlled(offArgs), isTrue);
     expect(_paysTopInset(offArgs), isFalse);
 
+    const nested =
+        'showModalBottomSheet<List<String>>(context: c, '
+        'isScrollControlled: true, builder: b)';
+    final nestedArgs = _sheetCalls(nested).single.args;
+    expect(
+      _isScrollControlled(nestedArgs),
+      isTrue,
+      reason: 'a nested type argument does not hide the call',
+    );
+    expect(_paysTopInset(nestedArgs), isFalse);
+
     for (final capped in const [
       'showModalBottomSheet(context: c, builder: b)',
       'showModalBottomSheet<int>(context: c, isScrollControlled: false, '
@@ -143,7 +154,9 @@ class _Call {
 List<_Call> _sheetCalls(String source) {
   final calls = <_Call>[];
   final pattern = RegExp(
-    r'(?<![A-Za-z0-9_.])showModalBottomSheet\s*(<[^>(]*>)?\s*\(',
+    // A type argument may nest one level (`<List<String>>`): the
+    // multi-pick sheet hid from the scan behind one.
+    r'(?<![A-Za-z0-9_.])showModalBottomSheet\s*(<(?:[^<>(]|<[^<>(]*>)*>)?\s*\(',
   );
   for (final match in pattern.allMatches(source)) {
     var depth = 1;

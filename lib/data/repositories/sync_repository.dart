@@ -7,6 +7,8 @@ import 'package:logging/logging.dart';
 
 import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/data/repositories/bank_link_guard.dart'
+    show kTransactionLinkRefusals;
 import 'package:admin/domain/sync/landed_mutation.dart';
 import 'package:admin/domain/sync/link_refused_exception.dart';
 import 'package:admin/domain/sync/mutation.dart';
@@ -2472,11 +2474,15 @@ class SyncRepository {
   /// [row] is a bank link the server would not make, or did not make
   /// ([LinkRefusedException]); its handler has already applied the fresh
   /// copies of both records. The row is deleted, never retried: a re-send
-  /// meets the same records. What its batch queued after it is **discarded**,
-  /// not failed — an amount change made for this link, or the other expenses
-  /// picked with it — so each record's dirty flag is released and it is read
+  /// meets the same records. What its batch built on it is **discarded**,
+  /// not failed — an amount change made for this link — so each record's
+  /// dirty flag is released and it is read
   /// back ([_discardRow]); a failed batch row would hold every later change of
-  /// its record and keep the flag. Nothing counts it as landed (no
+  /// its record and keep the flag. The other expenses picked with it ("Choose
+  /// another…") are links of their own and stay queued, the first of them
+  /// checked first when this one was; only a refusal about the transaction
+  /// itself ([kTransactionLinkRefusals]) discards them too. Nothing counts
+  /// it as landed (no
   /// [_noteLanded], no [_emitLanded]): an [awaitRow] reads it as discarded,
   /// and the review prompt never sees it as a win. One [RefusedEvent] names
   /// the reason (docs/expense-review-inbox.md § A refused link is its own
@@ -2500,13 +2506,40 @@ class SyncRepository {
     String? drainFor;
     final refetch = <OutboxRow>[];
     final discarded = <OutboxRow>[];
+    // The other expenses picked with it ("Choose another…") are links of
+    // their own, not built on this one: they stay queued — unless the
+    // transaction itself refused, which refuses every one of them.
+    final keepsLinks =
+        MutationKind.tryParse(row.mutationKind) == MutationKind.linkToExpense &&
+        !kTransactionLinkRefusals.contains(refusal.reasonKey);
+    bool isOtherLink(OutboxRow r) =>
+        keepsLinks &&
+        r.entityType == row.entityType &&
+        MutationKind.tryParse(r.mutationKind) == MutationKind.linkToExpense;
+    final dropped = [
+      for (final r in followers)
+        if (!isOtherLink(r)) r,
+    ];
+    // The first of the kept links goes with the pre-flight this one had: no
+    // link of the pick has landed, so the transaction is still free to check.
+    final checked = carriesCheckLinkFirst(row.payload);
+    final nextLink = checked ? followers.where(isOtherLink).firstOrNull : null;
     // Dropped together: none of them fails another for going first.
-    _discardingTogether.addAll(followers.map((r) => r.id));
+    _discardingTogether.addAll(dropped.map((r) => r.id));
     try {
       await db.transaction(() async {
         _noteDiscarded(row.id);
         await db.outboxDao.deleteRow(row.id);
-        for (final follower in followers) {
+        if (nextLink != null) {
+          final fresh = await db.outboxDao.byId(nextLink.id);
+          if (fresh != null) {
+            await db.outboxDao.updatePayload(
+              id: fresh.id,
+              payload: withCheckLinkFirst(fresh.payload),
+            );
+          }
+        }
+        for (final follower in dropped) {
           final fresh = await db.outboxDao.byId(follower.id);
           if (fresh == null) continue;
           // A save the user made on top of the batch's change is theirs:
@@ -2543,7 +2576,10 @@ class SyncRepository {
         }
       });
     } finally {
-      _discardingTogether.removeAll(followers.map((r) => r.id));
+      _discardingTogether.removeAll(dropped.map((r) => r.id));
+    }
+    if (dropped.length != followers.length && _isActive(row.companyId)) {
+      drainFor ??= row.companyId;
     }
     if (drainFor != null) unawaited(drainOnce(companyId: drainFor!));
     for (final r in refetch) {

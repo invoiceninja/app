@@ -170,10 +170,14 @@ class ServicesReviewInboxActions implements ReviewInboxActions {
     final t = card.transaction;
     if (t == null) return;
     final companyId = _companyId;
+    // The runner-up ("1 other possible match") at the top, ticked by
+    // nobody: the user picks it.
+    final runnerUp = card.runnerUp?.id;
     final picked = await pickLinkExpenses(
       context,
       companyId: companyId,
       formatter: services.formatterIfReady(companyId),
+      first: [?runnerUp],
     );
     if (picked == null || picked.isEmpty || !context.mounted) return;
     final tr = _translator(context);
@@ -315,8 +319,13 @@ class ServicesReviewInboxActions implements ReviewInboxActions {
         }
         continue;
       }
-      if (await _links.stillQueued(q.rowId)) {
-        outcomes.add(UndoLandedOutcome.stillSending);
+      final why = await _links.notTakenBack(
+        companyId,
+        q.rowId,
+        online: _online,
+      );
+      if (why != null) {
+        outcomes.add(why);
         continue;
       }
       final record = q.record;
@@ -337,8 +346,18 @@ class ServicesReviewInboxActions implements ReviewInboxActions {
         UndoLandedOutcome.offline => 'review_undo_offline',
         UndoLandedOutcome.notHere => 'review_undo_sent',
         UndoLandedOutcome.pendingChanges => 'review_pending_changes',
+        UndoLandedOutcome.editedSince => 'review_undo_edited_since',
       };
       if (key != null) toasts?.info(tr(key));
+    }
+  }
+
+  /// Whether the device is online; online when it can't tell.
+  Future<bool> _online() async {
+    try {
+      return await services.connectivity.isOnline;
+    } catch (_) {
+      return true;
     }
   }
 
@@ -400,8 +419,27 @@ class ServicesReviewInboxActions implements ReviewInboxActions {
     final e = card.expense;
     final other = card.duplicate?.expense;
     if (e == null || other == null) return;
+    final toasts = Notify.capture(context);
+    final tr = _translator(context);
     final pref = services.expenseDuplicatesKept;
-    await pref.set(recordKeptBoth(pref.value, _companyId, e.id, other.id));
+    // The company it was kept in, whatever is open when Undo is tapped.
+    final companyId = _companyId;
+    // Kept already (on the expense's banner, say): Undo leaves it kept.
+    final already = keptBothWith(
+      pref.value,
+      companyId,
+      e.id,
+    ).contains(other.id);
+    await pref.set(recordKeptBoth(pref.value, companyId, e.id, other.id));
+    toasts?.success(
+      tr('review_kept_both'),
+      action: NotifyAction(tr('undo'), () {
+        if (already) return;
+        unawaited(
+          pref.set(forgetKeptBoth(pref.value, companyId, e.id, other.id)),
+        );
+      }, undo: true),
+    );
   }
 
   static String Function(String, [Map<String, String>?]) _translator(

@@ -61,6 +61,7 @@ class ReviewCardView extends StatelessWidget {
     this.onSelected,
     this.focused = false,
     this.otherMatches,
+    this.buttonsInSemantics = true,
   });
 
   final ReviewCard card;
@@ -79,6 +80,12 @@ class ReviewCardView extends StatelessWidget {
   /// "1 other possible match" on a pair with a runner-up, which opens Choose
   /// another; null draws none.
   final ReviewCardAction? otherMatches;
+
+  /// False when the screen makes the card one screen-reader node whose tap
+  /// is [primary] and whose other actions are custom actions: the buttons
+  /// and the checkbox then add no tap of their own, which a merged node
+  /// would otherwise run instead (the last one merged wins).
+  final bool buttonsInSemantics;
 
   @override
   Widget build(BuildContext context) {
@@ -114,20 +121,26 @@ class ReviewCardView extends StatelessWidget {
                   reason,
                 ],
                 if (otherMatches case final others?)
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton(
-                      key: ValueKey('review_other_matches_${card.key}'),
-                      onPressed: others.onPressed,
-                      style: TextButton.styleFrom(
-                        minimumSize: const Size(0, 36),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                  ExcludeSemantics(
+                    excluding: !buttonsInSemantics,
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton(
+                        key: ValueKey('review_other_matches_${card.key}'),
+                        onPressed: others.onPressed,
+                        style: TextButton.styleFrom(
+                          minimumSize: const Size(0, 36),
+                          padding: const EdgeInsets.symmetric(horizontal: 6),
+                        ),
+                        child: Text(others.label),
                       ),
-                      child: Text(others.label),
                     ),
                   ),
                 SizedBox(height: InSpacing.md(context)),
-                _actions(context, compact),
+                ExcludeSemantics(
+                  excluding: !buttonsInSemantics,
+                  child: _actions(context, compact),
+                ),
               ],
             ),
           ),
@@ -164,17 +177,20 @@ class ReviewCardView extends StatelessWidget {
     return Row(
       children: [
         if (selected != null) ...[
-          SizedBox(
-            // The touch-target floor on touch; compact beside a pointer.
-            width: touch ? InSizes.touchTarget : 24,
-            height: touch ? InSizes.touchTarget : 24,
-            child: Checkbox(
-              value: selected,
-              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              semanticLabel: context.tr('review_include_in_bulk'),
-              onChanged: onSelected == null
-                  ? null
-                  : (v) => onSelected!(v ?? false),
+          ExcludeSemantics(
+            excluding: !buttonsInSemantics,
+            child: SizedBox(
+              // The touch-target floor on touch; compact beside a pointer.
+              width: touch ? InSizes.touchTarget : 24,
+              height: touch ? InSizes.touchTarget : 24,
+              child: Checkbox(
+                value: selected,
+                materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                semanticLabel: context.tr('review_include_in_bulk'),
+                onChanged: onSelected == null
+                    ? null
+                    : (v) => onSelected!(v ?? false),
+              ),
             ),
           ),
           const SizedBox(width: InSpacing.sm),
@@ -483,7 +499,12 @@ String? reviewReasonText(
               }),
             };
           }
-          final name = {'name': r.bankName};
+          // The bank's own text, in either script: a unit of its own, so a
+          // Hebrew or Arabic name (or a Latin one in an RTL sentence) can't
+          // pull the sentence's neutrals and digits apart.
+          final name = {
+            'name': r.bankName.isEmpty ? '' : firstStrongIsolate(r.bankName),
+          };
           return switch (days) {
             0 => context.tr('review_reason_same_day_bank', name),
             1 => context.tr('review_reason_one_later_bank', name),

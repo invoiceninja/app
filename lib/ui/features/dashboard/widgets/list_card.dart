@@ -165,9 +165,12 @@ class DashboardPanelMessage extends StatelessWidget {
 /// the retry beside it. It used to be a full error view that scrolled inside
 /// its own card.
 class DashboardPanelError extends StatelessWidget {
-  const DashboardPanelError({super.key, required this.onRetry});
+  const DashboardPanelError({super.key, required this.onRetry, this.message});
 
   final VoidCallback? onRetry;
+
+  /// What failed, when "Could not load" says too little; that when null.
+  final String? message;
 
   @override
   Widget build(BuildContext context) {
@@ -185,7 +188,7 @@ class DashboardPanelError extends StatelessWidget {
           const SizedBox(width: InSpacing.sm),
           Expanded(
             child: Text(
-              context.tr('could_not_load_label'),
+              message ?? context.tr('could_not_load_label'),
               style: Theme.of(
                 context,
               ).textTheme.bodyMedium?.copyWith(color: tokens.ink2),

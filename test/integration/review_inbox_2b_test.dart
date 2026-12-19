@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart' show OrderingTerm;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +14,7 @@ import 'package:admin/data/models/api/bank_transaction_api_model.dart';
 import 'package:admin/data/models/api/expense_api_model.dart';
 import 'package:admin/data/models/domain/bank_transaction.dart';
 import 'package:admin/data/models/domain/expense.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/bank_link_guard.dart';
 import 'package:admin/data/repositories/bank_transaction_repository.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
@@ -51,6 +53,12 @@ class _Server {
   /// Every expense write fails as a dropped connection does.
   bool offline = false;
 
+  /// Every read of a transaction fails as a dropped connection does.
+  bool linesOffline = false;
+
+  /// How many times a transaction was read.
+  int lineReads = 0;
+
   /// `MatchBankTransactions::linkExpense`.
   BankTransactionApi? link(String id, String expenseId) {
     final line = lines[id];
@@ -82,6 +90,8 @@ class _Lines implements BankTransactionsApi {
 
   @override
   Future<BankTransactionItemApi> get(String id) async {
+    if (server.linesOffline) throw const NetworkException('Connection reset');
+    server.lineReads++;
     final line = server.lines[id];
     if (line == null) throw const NotFoundException();
     return BankTransactionItemApi(data: line);
@@ -345,6 +355,7 @@ void main() {
       expect(predicted, {
         'payment_date': '2026-12-11',
         'transaction_reference': 'NOPA SAN FRANCISCO',
+        'amount': '50.4',
       });
       // The local copy shows the bank's amount at once.
       expect((await local('e1'))!.amount.toString(), '50.4');
@@ -406,12 +417,59 @@ void main() {
       expect(body.containsKey('payment_date'), isFalse);
       expect(body.containsKey('transaction_reference'), isFalse);
       expect(body.containsKey(kLinkPredictionPayloadKey), isFalse);
+      expect(
+        body.containsKey('amount'),
+        isFalse,
+        reason: 'the bank amount was the prediction, not the user\'s',
+      );
       // On the device too: the form's next save must not send the date the
-      // link never set.
+      // link never set, nor the bank's amount.
       final after = (await local('e1'))!;
       expect(after.paymentDate, isNull);
       expect(after.transactionReference, '');
+      expect(after.amount.toString(), '42');
       expect(after.publicNotes, 'Team dinner');
+    });
+
+    test('an amount the user typed since stays in the held save and on the '
+        'device', () async {
+      await seed(tipLine, [tipExpense]);
+      final card = cardFor(tipLine, tipExpense);
+      await links.confirmUsingBankAmount(companyId: reviewCo, card: card);
+      final e = (await local('e1'))!;
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(amount: Decimal.parse('45')),
+      );
+      server.expenses['e1'] = tipExpense.copyWith(transactionId: 't_other');
+
+      await sync.drainOnce(companyId: reviewCo);
+
+      final body = jsonDecode((await outbox()).single.payload) as Map;
+      expect(body['amount'], '45');
+      expect((await local('e1'))!.amount.toString(), '45');
+    });
+
+    test('Undo of it refuses to take back a form edit merged into it, and '
+        'says so', () async {
+      await seed(tipLine, [tipExpense]);
+      final link = await links.confirmUsingBankAmount(
+        companyId: reviewCo,
+        card: cardFor(tipLine, tipExpense),
+      );
+      final e = (await local('e1'))!;
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(publicNotes: 'Team dinner'),
+      );
+      expect(await links.takeBack(companyId: reviewCo, rowIds: [link]), 0);
+      final left = await outbox();
+      expect(left.map((r) => r.mutationKind), ['link_to_expense', 'update']);
+      expect(jsonDecode(left[1].payload)['public_notes'], 'Team dinner');
+      expect(
+        await links.notTakenBack(reviewCo, link, online: () async => true),
+        UndoLandedOutcome.editedSince,
+      );
     });
 
     test('an edit queued before it survives it, and its take-back', () async {
@@ -436,7 +494,220 @@ void main() {
     });
   });
 
+  group('Undo while it is still being sent', () {
+    test('offline, it says to connect; online, to try again in a '
+        'moment', () async {
+      final line = lineApi('t1');
+      await seed(line, [expenseApi('e1')]);
+      final row = await links.confirm(
+        companyId: reviewCo,
+        card: cardFor(line, expenseApi('e1')),
+      );
+      // Tried offline: queued again, so no longer taken back.
+      server.linesOffline = true;
+      await sync.drainOnce(companyId: reviewCo);
+      expect(await links.takeBack(companyId: reviewCo, rowIds: [row]), 0);
+      expect(
+        await links.notTakenBack(reviewCo, row, online: () async => false),
+        UndoLandedOutcome.offline,
+      );
+      expect(
+        await links.notTakenBack(reviewCo, row, online: () async => true),
+        UndoLandedOutcome.stillSending,
+      );
+    });
+  });
+
+  group('A plain save while its link waits', () {
+    final exactLine = lineApi('t1', date: '2026-12-12');
+    final exactExpense = expenseApi('e1');
+
+    Future<void> confirmed(ExpenseApi e) async {
+      await seed(exactLine, [e]);
+      await links.confirm(companyId: reviewCo, card: cardFor(exactLine, e));
+    }
+
+    test('an empty payment date is not sent over the one the link set, nor '
+        'a reference', () async {
+      await confirmed(exactExpense);
+      final e = (await local('e1'))!;
+      expect(e.paymentDate, isNull);
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(publicNotes: 'Client lunch'),
+      );
+      await sync.drainOnce(companyId: reviewCo);
+
+      final update = server.updates.single;
+      expect(update['public_notes'], 'Client lunch');
+      expect(update.containsKey('payment_date'), isFalse);
+      expect(update.containsKey('transaction_reference'), isFalse);
+      expect(server.expenses['e1']!.paymentDate, '2026-12-12');
+      expect(server.expenses['e1']!.transactionReference, 'SQ *BLUE BOTTLE');
+      expect(await outbox(), isEmpty);
+    });
+
+    test('an older payment date is not sent over the one the link '
+        'set', () async {
+      await confirmed(exactExpense.copyWith(paymentDate: '2026-11-01'));
+      final e = (await local('e1'))!;
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(publicNotes: 'Client lunch'),
+      );
+      await sync.drainOnce(companyId: reviewCo);
+
+      expect(server.updates.single.containsKey('payment_date'), isFalse);
+      expect(server.expenses['e1']!.paymentDate, '2026-12-12');
+    });
+
+    test('a payment date the user changed is sent', () async {
+      await confirmed(exactExpense);
+      final e = (await local('e1'))!;
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(paymentDate: const Date(2026, 12, 1)),
+      );
+      await sync.drainOnce(companyId: reviewCo);
+
+      expect(server.updates.single['payment_date'], '2026-12-01');
+    });
+
+    test('a change of it in a save the next one replaces is still '
+        'sent', () async {
+      await confirmed(exactExpense);
+      var e = (await local('e1'))!;
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(paymentDate: const Date(2026, 12, 1)),
+      );
+      e = (await local('e1'))!;
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(publicNotes: 'Client lunch'),
+      );
+      expect((await outbox()).map((r) => r.mutationKind), [
+        'link_to_expense',
+        'update',
+      ], reason: 'the second save replaced the first');
+      await sync.drainOnce(companyId: reviewCo);
+
+      final update = server.updates.single;
+      expect(update['payment_date'], '2026-12-01');
+      expect(update['public_notes'], 'Client lunch');
+    });
+
+    test('an edit of an expense made in place, in its Undo window, sends '
+        'neither field', () async {
+      final alone = lineApi(
+        't9',
+        amount: '64.99',
+        date: '2026-12-09',
+        description: 'AMAZON MKTPLACE PMTS',
+        vendorId: 'v_amazon',
+      );
+      await seed(alone, const []);
+      final made = await links.createAndLink(
+        companyId: reviewCo,
+        transactionId: 't9',
+        draft: expenseForTransaction(
+          BankTransaction.fromApi(alone),
+          blank: Expense.fromApi(const ExpenseApi(exchangeRate: '1')),
+          shouldBeInvoiced: false,
+          invoiceDocuments: false,
+        ),
+      );
+      final e = (await local(made.expenseId))!;
+      await expenses.save(
+        companyId: reviewCo,
+        expense: e.copyWith(publicNotes: 'Printer ink'),
+      );
+      final queued = jsonDecode((await outbox()).last.payload) as Map;
+      expect(queued['public_notes'], 'Printer ink');
+      expect(queued.containsKey('payment_date'), isFalse);
+      expect(queued.containsKey('transaction_reference'), isFalse);
+
+      await sync.drainOnce(companyId: reviewCo);
+      final update = server.updates.single;
+      expect(update.containsKey('payment_date'), isFalse);
+      expect(update.containsKey('transaction_reference'), isFalse);
+      expect(server.expenses['e_real']!.paymentDate, '2026-12-09');
+    });
+  });
+
   group('Choose another', () {
+    test('one refused pick leaves the later ones queued, and they '
+        'land', () async {
+      final line = lineApi('t1');
+      await seed(line, [expenseApi('e1'), expenseApi('e2'), expenseApi('e3')]);
+      await links.linkExpenses(
+        companyId: reviewCo,
+        transactionId: 't1',
+        expenseIds: ['e1', 'e2', 'e3'],
+      );
+      // e2 was linked elsewhere since: its post does nothing.
+      server.expenses['e2'] = server.expenses['e2']!.copyWith(
+        transactionId: 't_other',
+      );
+
+      await sync.drainOnce(companyId: reviewCo);
+      await sync.drainOnce(companyId: reviewCo);
+      await pumpEventQueue();
+
+      expect(server.matched.map((m) => m['expense_id']), ['e1', 'e2', 'e3']);
+      expect(server.lines['t1']!.expenseId, 'e1,e3');
+      expect(await outbox(), isEmpty);
+      expect(
+        events.whereType<RefusedEvent>().single.reasonKey,
+        kLinkRefusedExpenseLinked,
+      );
+    });
+
+    test('when the first pick is refused for its expense, the next is checked '
+        'first in its place', () async {
+      final line = lineApi('t1');
+      await seed(line, [expenseApi('e1'), expenseApi('e2')]);
+      await links.linkExpenses(
+        companyId: reviewCo,
+        transactionId: 't1',
+        expenseIds: ['e1', 'e2'],
+      );
+      server.expenses['e1'] = server.expenses['e1']!.copyWith(
+        transactionId: 't_other',
+      );
+
+      await sync.drainOnce(companyId: reviewCo);
+      await sync.drainOnce(companyId: reviewCo);
+      await pumpEventQueue();
+
+      expect(server.matched.map((m) => m['expense_id']), ['e2']);
+      expect(server.lineReads, 2, reason: 'each checked before its post');
+      expect(server.lines['t1']!.expenseId, 'e2');
+      expect(await outbox(), isEmpty);
+    });
+
+    test('a refusal about the transaction takes the other picks with '
+        'it', () async {
+      final line = lineApi('t1');
+      await seed(line, [expenseApi('e1'), expenseApi('e2')]);
+      await links.linkExpenses(
+        companyId: reviewCo,
+        transactionId: 't1',
+        expenseIds: ['e1', 'e2'],
+      );
+      server.lines['t1'] = lineApi('t1', archived: true);
+
+      await sync.drainOnce(companyId: reviewCo);
+      await sync.drainOnce(companyId: reviewCo);
+      await pumpEventQueue();
+
+      expect(server.matched, isEmpty);
+      expect(await outbox(), isEmpty);
+      expect(events.whereType<RefusedEvent>().map((e) => e.reasonKey), [
+        kLinkRefusedTransactionGone,
+      ], reason: 'one refusal, not one per pick');
+    });
+
     test('several picks are one batch, and only the first is checked '
         'first', () async {
       final first = await links.linkExpenses(

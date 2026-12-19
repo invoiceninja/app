@@ -53,10 +53,16 @@ so a queued edit is not overwritten) and throws `LinkRefusedException(reasonKey)
 the post is still a link that did not happen — and `_settleRefused`:
 
 - deletes the row: a re-send meets the same records, so it is never retried;
-- **discards** what its batch queued after it (an amount change made for the link, the other
-  expenses picked with it), through `_discardRow`, so each record's dirty flag is released and it
-  is read back. Not `_failBatchFollowers`: a dead batch row holds every later change of its record
+- **discards** what its batch built on it (an amount change made for the link), through
+  `_discardRow`, so each record's dirty flag is released and it is read back. Not
+  `_failBatchFollowers`: a dead batch row holds every later change of its record
   (`deadBatchRowAhead`), and `_markDead` keeps the flag;
+- leaves the batch's later `link_to_expense` rows queued — the other expenses picked with it
+  ("Choose another…") are links of their own, so e1 landing, e2 refused and e3 free still links
+  e3. When the refused row was the checked-first one, the first of them is checked first in its
+  place (`withCheckLinkFirst`): no link of the pick has landed. Only a refusal about the
+  transaction itself (`kTransactionLinkRefusals`: gone, a deposit, linked already) discards them
+  too, since every one would meet it;
 - except a row a plain save rewrote in place (`kMergedSavePayloadKey`, below): that body carries
   the user's own edit, so it is failed with `kLinkRefusedHeldSaveError` and waits in the Outbox
   for Retry or Discard, the record still showing it;
@@ -107,6 +113,24 @@ while that row waits rewrites it in place, in its batch, as `TaskRepository` doe
 payment date or reference the new body leaves blank (`_keepingLinkFields`), and marks the row
 (`kMergedSavePayloadKey`, stripped by the dispatcher) so a refused link fails it rather than
 discarding the user's edit.
+
+## A save while its link waits leaves the link's fields alone
+
+An exact Confirm, Choose another, Create in place and the Transactions panel's Link expense queue
+only a `bank_transaction` row, so a form save of that expense — offline, or inside the parked Undo
+window — is an ordinary unbatched update that goes *after* the link. Its body carried the form's
+`payment_date` (`''`, or an older date) and `transaction_reference`: the link set both, and the
+PUT then wiped them, or sent a different non-empty date, which emails the vendor
+(`VendorExpenseNotify`). So while an active `bank_transaction` row of a conversion kind names the
+expense (`bankLinkClaimsOf` over `activeRowsFor`; a `tmp_` id counts, and follows the create's
+remap), `ExpenseRepository._leaveLinkFieldsToLink` leaves both out of the body — an absent key
+leaves the server's value — unless the user changed them: the value differs from the device's
+stored copy, or a pending update the save replaces (`dedupPendingMutations`) carried a change of
+it. A replaced row queued after the link carries the field only when the user changed it (this
+same rule), so it is kept; one queued before it would have gone before the link, which sets the
+payment date whatever it held and a reference only over none, so only its non-empty reference is
+kept. The device's copy is the form's, unchanged. Pinned by the "A plain save while its link
+waits" group in `test/integration/review_inbox_2b_test.dart`.
 
 A save also keeps the link the device holds (`transactionId` from the stored row): its body never
 changes the link, and a form opened before a link landed would otherwise store it as none until
@@ -222,17 +246,17 @@ row that was never tried — `pending`, no attempt, no error — together with t
 in one transaction (`OutboxDao.takeBackUnsentBatch`, called only by
 `SyncRepository.takeBackUnsent`: outbox deletes belong to the sync engine), which then releases
 the rows and kicks a drain, as a discard does. A row already sent is
-not undone here; the toast says so and the transaction's own Unlink remains. The plan's Undo
-after landing (read the expense, unlink and restore its reference and payment date in one batch,
-check the unlink) is not built yet.
+not undone here by a take-back, but by an Undo after landing (§ Undo after the link landed). One
+still on its way says "Still being sent. Try Undo again in a moment." — or, offline, "Connect to
+undo…", since it then waits for a connection (`ReviewInboxLinks.notTakenBack`).
 
 ### The other actions
 
-Add details opens the expense's edit screen; Add receipt its record; Create expense the
-transaction's record, whose match panel converts it; Not a business expense archives the
-transaction (its toast's Undo restores it); a duplicate's Open is the newer expense's record,
-where R1's banner offers Move receipt, and Keep both writes `expenseDuplicatesKept` as that banner
-does.
+Add details opens the expense's edit screen; Add receipt its record; Create expense makes the
+expense in place (§ Create expense in place); Not a business expense archives the transaction
+(its toast's Undo restores it); a duplicate's Open is the newer expense's record, where R1's
+banner offers Move receipt, and Keep both writes `expenseDuplicatesKept` as that banner does, with
+a toast whose Undo forgets the pair (`forgetKeptBoth`) unless it was kept already.
 
 The route sits before `/expenses/:id` (`EntityHandlers.listPageRoutes`, the branch's
 `initialLocation` kept on the list), is a link target (`kEntityListPagePaths`) and survives a
@@ -253,7 +277,8 @@ batch `ExpenseRepository.save(batchId:)` with the expense built as the record **
   nor sends a different payment date (which emails the vendor).
 
 Those predicted fields are named, with their values, in the row's payload under
-`kLinkPredictionPayloadKey` (`__link_prediction`), which the dispatcher strips and
+`kLinkPredictionPayloadKey` (`__link_prediction`) — and, for the bank amount, `amount` and
+`foreign_amount` when it moves with it (`bankAmountLinkPrediction`) — which the dispatcher strips and
 `_keepingLinkFields` carries into a plain save merged into the row. A refused link discards the
 update. If a plain save had been merged in, the row is the user's and is held dead
 (`kLinkRefusedHeldSaveError`) — but first `SyncRepository._settleRefused` takes out of it each
@@ -262,7 +287,14 @@ since stays): a Retry then sends the user's edit and leaves the server's payment
 reference alone, since an absent key is untouched. The device's copy follows: a dirty row skips
 the guard's apply, so before it refuses the guard puts the server's payment date and reference
 back wherever the local value still is the prediction (`ExpenseRepository.revertLinkPrediction`),
-or the form's next save would send the date the link never set.
+and the amounts too, or the form's next save would send the date the link never set, or the
+bank's amount.
+
+An Undo of it (toast or ⌘Z) takes nothing back once a form save has been merged into the batch's
+update (`kMergedSavePayloadKey`): taking the batch back would delete that edit.
+`OutboxDao.takeBackUnsentBatch` refuses inside its transaction, and the toast says "This expense
+was edited since. To undo, unlink it from the transaction once it is sent."
+(`UndoLandedOutcome.editedSince`).
 
 A batched save replaces nothing outside its batch (`dedupPendingMutations` is skipped): an edit
 queued before it is the user's and goes first. And neither this nor an Undo after landing is
@@ -323,14 +355,16 @@ at once on the device's rows and takes in the server's when they land (`liveItem
 while one is opening opens nothing. Several
 picks are one batch of links, only the first checked first: once it lands the transaction is
 converted, and a pre-flight would refuse the rest, which are checked after an empty answer only.
-A pair with a runner-up says "1 other possible match", which opens the picker.
+A pair with a runner-up says "1 other possible match", which opens the picker with the runner-up
+listed first (`expensesListedFirst`) and nothing ticked.
 
 ## Filters
 
 The Filters button (a dialog on a wide screen, a bottom sheet on a phone, `useSafeArea`) holds the
 bank account (the active ones; the matcher still runs over every account — a receipt that pairs
 with another account's charge is no lone receipt — and the cards are filtered after it; a switch
-of company clears it, and one naming no active account is ignored), the window
+of company clears it, so does leaving the inbox, one naming no active account is ignored, and
+while one is set the Filters button names it), the window
 (the last 60 days, or "Show older"'s 365, also a row at the end of the list; the watches and the
 check for more follow it) and "Show dismissed", which lists the dismissals with Restore.
 
@@ -343,8 +377,12 @@ the menu key opens its other actions. They act only while the screen's own node 
 (handled in its `onKeyEvent`, not a `CallbackShortcuts` above the body): a button Tab reached keeps
 its own Enter. Enter, X and the menu key never act on a held key's repeats. When the focused card
 leaves, the one that takes its place takes the focus. A pointer device shows J K, Enter and X as
-caps under the chips, each key by its printed name; the menu key has no cap (a Mac has none). For a screen reader each
-card is one merged node whose buttons are its custom actions.
+caps under the chips, each key by its printed name, only while the screen's node holds the focus
+(the room is kept); the menu key has no cap (a Mac has none). The node takes the focus when the
+screen opens and again after a card's action has run, unless a dialog, a sheet or another screen
+took it. For a screen reader each card is one merged node: its tap is the primary action (the
+buttons and the checkbox add none of their own, `buttonsInSemantics: false`, or the merged node
+would run the last of them), and every other action is a custom action.
 
 ## Dismissal pruning
 
@@ -398,7 +436,8 @@ worked out **and** the check for more is done — before that it is a skeleton o
 more…", never "nothing to show". The panel asks for the check for more when it shows, again for a
 new company (its State outlives a switch) or once the controller's answer is gone (a wipe), and
 again when the device comes back online after an offline or failed try (the badge never asks). A
-run that failed shows an inline error with Retry, not a skeleton. On the wide grid it never spans a
+run that failed shows an inline error with Retry, not a skeleton, and so does a check for more
+that failed online (its Retry asks again); offline it says to connect, and goes again by itself. On the wide grid it never spans a
 row (`kNeverSpanPanels`): its label … count rows would stretch across it.
 
 A row or Review N opens the inbox as a fresh visit (`ReviewInboxVisit`, which keys the screen), so

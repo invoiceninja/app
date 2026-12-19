@@ -724,7 +724,8 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
   ///
   /// [linkPrediction] names the fields of [expense] built as what its link
   /// will set (`payment_date`, `transaction_reference`), with their values;
-  /// it rides the row under [kLinkPredictionPayloadKey], never sent, so a
+  /// "Confirm, use bank amount" adds `amount` and `foreign_amount`. It
+  /// rides the row under [kLinkPredictionPayloadKey], never sent, so a
   /// refused link can take them out of a save it holds
   /// (docs/expense-review-inbox.md § Confirm, use bank amount).
   Future<SaveResult<Expense>> save({
@@ -799,6 +800,12 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
       // A batched save replaces nothing outside its batch: an edit queued
       // before it (offline, say) is the user's and goes first, as queued.
       if (batchId == null) {
+        await _leaveLinkFieldsToLink(
+          companyId: companyId,
+          body: body,
+          expenseId: expense.id,
+          stored: stored == null ? null : _fromRow(stored),
+        );
         await dedupPendingMutations(
           companyId: companyId,
           entityId: expense.id,
@@ -887,10 +894,102 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
         local.transactionReference == '${predicted['transaction_reference']}') {
       local = local.copyWith(transactionReference: fresh.transactionReference);
     }
+    // "Use bank amount": the amounts it set, by value, as the save holding
+    // them is stripped (`withoutLinkPrediction`).
+    if (predicted.containsKey('amount') &&
+        local.amount.toString() == '${predicted['amount']}') {
+      local = local.copyWith(amount: fresh.amount);
+    }
+    if (predicted.containsKey('foreign_amount') &&
+        local.foreignAmount.toString() == '${predicted['foreign_amount']}') {
+      local = local.copyWith(foreignAmount: fresh.foreignAmount);
+    }
     await db.expenseDao.upsert(
       _domainToCompanion(local, companyId, isDirty: stored.isDirty),
     );
   });
+
+  /// The fields a queued link sets on its expense (`MatchBankTransactions::
+  /// linkExpense`): the payment date always, the reference when it has none.
+  static const List<String> _linkSetFields = [
+    'payment_date',
+    'transaction_reference',
+  ];
+
+  /// An unbatched save of expense [expenseId] while a queued link names it
+  /// (docs/expense-review-inbox.md § A save while its link waits leaves the
+  /// link's fields alone): the link lands first and sets [_linkSetFields],
+  /// so a save that carried the form's copy of them would then wipe them, or
+  /// send a different payment date, which emails the vendor. Each is left
+  /// out of [body] — an absent key leaves the server's value — unless the
+  /// user changed it: its value differs from the device's [stored] copy, or
+  /// a pending update this save replaces carried a change of it. A replaced
+  /// row queued after the link carries the field only when the user changed
+  /// it (this rule); one queued before it went first, so only a reference
+  /// it sets survives the link (which sets one only when there is none),
+  /// and that is kept. The device's copy is the form's, unchanged.
+  Future<void> _leaveLinkFieldsToLink({
+    required String companyId,
+    required Map<String, dynamic> body,
+    required String expenseId,
+    required Expense? stored,
+  }) async {
+    int? linkRowId;
+    for (final r in await db.outboxDao.activeRowsFor(
+      companyId: companyId,
+      entityType: kBankTransactionEntityType,
+    )) {
+      final named = bankLinkClaimsOf([
+        (
+          mutationKind: r.mutationKind,
+          entityId: r.entityId,
+          payload: r.payload,
+        ),
+      ], kinds: kTransactionConversionKinds).expenseIds;
+      var claims = named.contains(expenseId);
+      // A `tmp_` id the link was queued with follows the create's remap.
+      for (final id in named) {
+        if (claims) break;
+        if (id.startsWith('tmp_') && await resolveId(id) == expenseId) {
+          claims = true;
+        }
+      }
+      if (claims && (linkRowId == null || r.id < linkRowId)) linkRowId = r.id;
+    }
+    if (linkRowId == null) return;
+    final storedJson = stored?.toApiJson(preserveTempId: true, forWire: true);
+    final replaced = [
+      for (final r in await db.outboxDao.pendingRowsForEntity(
+        companyId: companyId,
+        entityType: entityTypeName,
+        entityId: expenseId,
+        mutationKind: MutationKind.update.wireName,
+      ))
+        if (_decodedMap(r.payload) case final p?) (id: r.id, payload: p),
+    ];
+    for (final key in _linkSetFields) {
+      final value = '${body[key] ?? ''}';
+      var keep = storedJson == null || value != '${storedJson[key] ?? ''}';
+      for (final r in replaced) {
+        if (keep) break;
+        if (!r.payload.containsKey(key)) continue;
+        keep = r.id > linkRowId
+            ? true
+            : key == 'transaction_reference' &&
+                  '${r.payload[key] ?? ''}'.isNotEmpty;
+      }
+      if (!keep) body.remove(key);
+    }
+  }
+
+  static Map<String, dynamic>? _decodedMap(String raw) {
+    try {
+      final decoded = jsonDecode(raw);
+      return decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    } catch (_) {
+      return null;
+    }
+  }
 
   /// [body] for a batched update row whose [queued] body was built as the
   /// record after its link (the review inbox's amount change): a payment date

@@ -212,6 +212,28 @@ void main() {
     expect(find.text('All caught up'), findsOneWidget);
   });
 
+  testWidgets('a check that failed online says so, and its Retry asks '
+      'again', (tester) async {
+    source.fetchError = Exception('500');
+    final c = controller();
+    await pump(tester, c);
+    expect(c.coverage, ReviewCoverage.failed);
+    expect(
+      find.text(
+        'Nothing to review on this device. The check for more did not finish.',
+      ),
+      findsOneWidget,
+    );
+    final asked = source.expenseFetches.length;
+    source.fetchError = null;
+    await tester.tap(find.text('Retry'));
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(Duration.zero);
+    }
+    expect(source.expenseFetches.length, greaterThan(asked));
+    expect(c.coverage, ReviewCoverage.done);
+  });
+
   testWidgets('never All caught up while the check for more is out', (
     tester,
   ) async {

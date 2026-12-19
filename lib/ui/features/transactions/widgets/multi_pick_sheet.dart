@@ -37,6 +37,7 @@ Future<List<String>?> showMultiPickSheet<T>({
   return showModalBottomSheet<List<String>>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     showDragHandle: true,
     builder: (sheetCtx) => _MultiPickSheet<T>(
       title: title,

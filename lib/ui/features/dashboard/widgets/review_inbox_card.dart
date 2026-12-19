@@ -163,8 +163,15 @@ class _ReviewInboxCardState extends State<ReviewInboxCard> {
               ? tr('review_all_caught_up_detail')
               : tr('review_all_caught_up_no_bank'),
         ),
-        ReviewCoverage.offline || ReviewCoverage.failed =>
-          DashboardPanelMessage(title: tr('review_offline_empty')),
+        // Offline it goes again by itself once back online; a check that
+        // failed online needs a Retry.
+        ReviewCoverage.offline => DashboardPanelMessage(
+          title: tr('review_offline_empty'),
+        ),
+        ReviewCoverage.failed => DashboardPanelError(
+          message: tr('review_failed_empty'),
+          onRetry: () => unawaited(c.ensureCoverage()),
+        ),
         ReviewCoverage.idle || ReviewCoverage.checking => DashboardPanelMessage(
           title: tr('review_checking'),
         ),

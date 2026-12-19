@@ -52,6 +52,21 @@ Map<String, Object?> linkPrediction(Expense e, BankTransaction t) => {
   if (e.transactionReference.isEmpty) 'transaction_reference': t.description,
 };
 
+/// [linkPrediction] for "Confirm, use bank amount": also the amount the
+/// update sets ([expenseAtBankAmount]), and the foreign amount when it moves
+/// with it, by wire value — so a refused link takes those out of a save it
+/// holds, and puts them back on the device, only while they still equal what
+/// was predicted (docs/expense-review-inbox.md § Confirm, use bank amount).
+Map<String, Object?> bankAmountLinkPrediction(Expense e, BankTransaction t) {
+  final at = expenseAtBankAmount(e, t.amount);
+  return {
+    ...linkPrediction(e, t),
+    'amount': at.amount.toString(),
+    if (at.invoiceCurrencyId.isNotEmpty)
+      'foreign_amount': at.foreignAmount.toString(),
+  };
+}
+
 /// [e] as `linkExpense` leaves it after linking [t] ([linkPrediction]).
 Expense expenseAfterLink(Expense e, BankTransaction t) => e.copyWith(
   paymentDate: t.date,

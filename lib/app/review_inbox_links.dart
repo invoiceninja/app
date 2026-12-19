@@ -45,6 +45,11 @@ enum UndoLandedOutcome {
   /// Sent, and not undone from the inbox: several expenses picked together,
   /// or an expense the inbox created. The transaction's Unlink remains.
   notHere,
+
+  /// Not yet sent, but the user has edited the expense since, and the edit
+  /// was merged into the batch's update ("Confirm, use bank amount"): taking
+  /// the batch back would delete it, so nothing is taken back.
+  editedSince,
 }
 
 /// The review inbox's writes around a link (docs/expense-review-inbox.md
@@ -151,7 +156,7 @@ class ReviewInboxLinks {
       companyId: companyId,
       expense: expenseAfterLink(expenseAtBankAmount(e, t.amount), t),
       batchId: batchId,
-      linkPrediction: linkPrediction(e, t),
+      linkPrediction: bankAmountLinkPrediction(e, t),
     );
     return row;
   }
@@ -248,6 +253,32 @@ class ReviewInboxLinks {
         entityType: expenses.entityTypeName,
         entityId: expenseId,
       );
+
+  /// Whether row [rowId]'s batch carries a form save merged into it, which a
+  /// take-back refuses to delete (`OutboxDao.batchCarriesMergedSave`).
+  Future<bool> editedSince(String companyId, int rowId) => transactions
+      .db
+      .outboxDao
+      .batchCarriesMergedSave(companyId: companyId, rowId: rowId);
+
+  /// Why row [rowId] could not be taken back ([takeBack] answered 0), or
+  /// null when it is gone — sent, for an Undo after landing to handle:
+  /// edited since ([editedSince]), or still on its way — said as offline
+  /// when [online] says the device is, since it then waits for a connection,
+  /// not a moment.
+  Future<UndoLandedOutcome?> notTakenBack(
+    String companyId,
+    int rowId, {
+    required Future<bool> Function() online,
+  }) async {
+    if (await editedSince(companyId, rowId)) {
+      return UndoLandedOutcome.editedSince;
+    }
+    if (!await stillQueued(rowId)) return null;
+    return await online()
+        ? UndoLandedOutcome.stillSending
+        : UndoLandedOutcome.offline;
+  }
 
   /// Whether row [rowId] is still in the outbox (on its way, or waiting).
   Future<bool> stillQueued(int rowId) async =>

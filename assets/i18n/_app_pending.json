@@ -4398,6 +4398,8 @@
   "review_undo_not_linked": "Nothing to undo: the transaction no longer holds this expense.",
   "review_undo_still_sending": "Still being sent. Try Undo again in a moment.",
   "review_undo_offline": "Connect to undo a pair that has already been sent.",
+  "review_kept_both": "Kept both expenses",
+  "review_undo_edited_since": "This expense was edited since. To undo, unlink it from the transaction once it is sent.",
   "unlink_refused_still_linked": "Not undone: the transaction still holds the expense.",
   "review_confirm_bank_amount": "Confirm, use :amount",
   "review_choose_another": "Choose another…",

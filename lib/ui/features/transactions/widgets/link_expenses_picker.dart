@@ -27,6 +27,23 @@ List<Expense> linkableExpenses(
       e,
 ];
 
+/// [expenses] with those of [first] ahead of the rest, in [first]'s order;
+/// the rest as they were.
+List<Expense> expensesListedFirst(List<Expense> expenses, List<String> first) {
+  if (first.isEmpty) return expenses;
+  final byId = {for (final e in expenses) e.id: e};
+  final ahead = [
+    for (final id in first)
+      if (byId[id] case final e?) e,
+  ];
+  final aheadIds = {for (final e in ahead) e.id};
+  return [
+    ...ahead,
+    for (final e in expenses)
+      if (!aheadIds.contains(e.id)) e,
+  ];
+}
+
 /// Whether a link picker is open: a second tap before the first sheet covers
 /// the screen opens nothing.
 bool _picking = false;
@@ -38,12 +55,15 @@ bool _picking = false;
 /// the bank charged). It opens at once on what the device holds, less the
 /// claimed ([linkableExpenses]), and takes in the server's unlinked expenses
 /// (`match_transactions=true`, page one) when they arrive. Null when the
-/// user backs out, or when a picker is already open.
+/// user backs out, or when a picker is already open. [first] lists those
+/// expenses ahead of the rest, in its order, none of them ticked (the review
+/// inbox's runner-up, "1 other possible match").
 Future<List<String>?> pickLinkExpenses(
   BuildContext context, {
   required String companyId,
   Formatter? formatter,
   List<String> initialSelected = const [],
+  List<String> first = const [],
 }) async {
   if (_picking) return null;
   _picking = true;
@@ -63,7 +83,7 @@ Future<List<String>?> pickLinkExpenses(
     final claims = await services.bankTransactions.linkClaims(
       companyId: companyId,
     );
-    return linkableExpenses(expenses, claims);
+    return expensesListedFirst(linkableExpenses(expenses, claims), first);
   }
 
   try {

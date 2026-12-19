@@ -19,4 +19,19 @@ void main() {
     ], const BankLinkClaims(expenseIds: {'claimed'}));
     expect(rows.map((e) => e.id), ['free']);
   });
+
+  test('the runner-up is listed first, the rest as they were', () {
+    final rows = expensesListedFirst(
+      [expense('a'), expense('b'), expense('runner'), expense('c')],
+      ['runner', 'gone'],
+    );
+    expect(rows.map((e) => e.id), ['runner', 'a', 'b', 'c']);
+    expect(
+      expensesListedFirst([
+        expense('a'),
+        expense('b'),
+      ], const []).map((e) => e.id),
+      ['a', 'b'],
+    );
+  });
 }

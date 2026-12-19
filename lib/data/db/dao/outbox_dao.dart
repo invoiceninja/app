@@ -320,7 +320,9 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   /// landed, and so may a `pending` one put back in line after an attempt. A
   /// later row of its batch waits for it, so it was never sent either. In one
   /// transaction, so the drain can't pick the row between the check and the
-  /// delete. The rows taken back, or null when [rowId] can no longer be.
+  /// delete. The rows taken back, or null when [rowId] can no longer be — nor
+  /// when a row of the batch carries a save the user merged into it
+  /// ([batchCarriesMergedSave]).
   ///
   /// Called only by `SyncRepository.takeBackUnsent`: outbox deletes belong
   /// to the sync engine (test/lint/local_data_disposal_test.dart).
@@ -349,11 +351,33 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
                 ..orderBy([(o) => OrderingTerm(expression: o.id)]))
               .get();
     final taken = [row, ...later];
+    // A form save the user made since was merged into the batch's update
+    // (`ExpenseRepository.save`): taking it back would delete their edit.
+    if (taken.any((r) => carriesMergedSave(r.payload))) return null;
     await (delete(
       outbox,
     )..where((o) => o.id.isIn([for (final r in taken) r.id]))).go();
     return taken;
   });
+
+  /// Whether row [rowId] or a later row of its batch carries a form save the
+  /// user merged into the batch ([kMergedSavePayloadKey]): what an Undo that
+  /// [takeBackUnsentBatch] refused says.
+  Future<bool> batchCarriesMergedSave({
+    required String companyId,
+    required int rowId,
+  }) async {
+    final row = await byId(rowId);
+    if (row == null || row.companyId != companyId) return false;
+    final batchId = row.batchId;
+    if (batchId == null) return carriesMergedSave(row.payload);
+    final rows = await batchRowsAfter(
+      companyId: companyId,
+      batchId: batchId,
+      afterId: rowId - 1,
+    );
+    return rows.any((r) => carriesMergedSave(r.payload));
+  }
 
   /// True when a `create` outbox row for [entityId] exists in ANY state —
   /// pending, in_flight, or dead. The tmp-ref defer branch uses this to

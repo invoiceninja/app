@@ -135,6 +135,11 @@ class _ReviewInboxScreenState extends State<ReviewInboxScreen> {
     if (c != null && c.windowDays != kReviewWindowDays) {
       Future.microtask(() => c.setWide(false));
     }
+    // So is the account filter: kept, it would narrow the next visit with
+    // nothing to show for it, and "Review N" lead to "All caught up".
+    if (c != null && c.accountFilter != null) {
+      Future.microtask(() => c.setAccountFilter(null));
+    }
     _controller?.removeListener(_onController);
     _backOnline?.removeListener(_onBackOnline);
     unawaited(_onlineSub?.cancel());
@@ -212,9 +217,31 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
   List<ReviewCard> _shown = const [];
 
   @override
+  void initState() {
+    super.initState();
+    // The keys and their hints work only while the screen's own node holds
+    // the focus: it takes it when the screen opens.
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focusKeys());
+  }
+
+  @override
   void dispose() {
     _keys.dispose();
     super.dispose();
+  }
+
+  /// Gives the screen's node the focus when nothing else on purpose holds it:
+  /// none, an ancestor (the screen just opened), or a control on a card that
+  /// was just used — never a dialog, a sheet or another screen.
+  void _focusKeys() {
+    if (!mounted || _keys.hasPrimaryFocus) return;
+    final primary = FocusManager.instance.primaryFocus;
+    final above =
+        primary == null ||
+        primary.parent == null ||
+        _keys.ancestors.contains(primary);
+    final below = primary != null && primary.ancestors.contains(_keys);
+    if (above || below) _keys.requestFocus();
   }
 
   @override
@@ -231,11 +258,21 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
               leading: BackButton(onPressed: () => context.go('/expenses')),
               title: Text(context.tr('review')),
               actions: [
-                IconButton(
-                  key: const ValueKey('review_filters'),
-                  tooltip: context.tr('filters'),
-                  icon: const Icon(Icons.tune),
-                  onPressed: filters,
+                ListenableBuilder(
+                  listenable: widget.controller,
+                  builder: (context, _) {
+                    final account = _activeAccount();
+                    return IconButton(
+                      key: const ValueKey('review_filters'),
+                      tooltip: _filtersLabel(context, account),
+                      icon: Badge(
+                        isLabelVisible: account != null,
+                        smallSize: 8,
+                        child: const Icon(Icons.tune),
+                      ),
+                      onPressed: filters,
+                    );
+                  },
                 ),
                 if (isNewGuideOn) const HelpButton(),
               ],
@@ -251,7 +288,11 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
             builder: (context, _) => Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (globalNav) _HeaderBand(onFilters: filters),
+                if (globalNav)
+                  _HeaderBand(
+                    onFilters: filters,
+                    filtersLabel: _filtersLabel(context, _activeAccount()),
+                  ),
                 if (widget.offline) const _OfflineStrip(),
                 if (widget.controller.checking) const _CheckingLine(),
                 Expanded(child: _body(context)),
@@ -262,6 +303,20 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
       ),
     );
   }
+
+  /// The name of the account the inbox is narrowed to, or null for all.
+  String? _activeAccount() {
+    final id = widget.controller.accountFilter;
+    if (id == null) return null;
+    final name = widget.controller.bankAccountNames[id] ?? '';
+    return name.isEmpty ? context.tr('bank_account') : name;
+  }
+
+  /// "Filters", or "Filters · `account`" while one is set.
+  static String _filtersLabel(BuildContext context, String? account) =>
+      account == null
+      ? context.tr('filters')
+      : '${context.tr('filters')} · $account';
 
   // ── Keys ─────────────────────────────────────────────────────────────
 
@@ -421,7 +476,20 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
         selected: kind,
         onSelected: (k) => setState(() => _kind = k),
       ),
-      if (!Env.isTouchPrimary) const _KeyHints(),
+      // Drawn only while the keys work; the room is kept, so the cards don't
+      // jump as the focus comes and goes.
+      if (!Env.isTouchPrimary)
+        ListenableBuilder(
+          listenable: _keys,
+          builder: (context, _) => Visibility(
+            key: const ValueKey('review_key_hints'),
+            visible: _keys.hasPrimaryFocus,
+            maintainSize: true,
+            maintainAnimation: true,
+            maintainState: true,
+            child: const _KeyHints(),
+          ),
+        ),
       if (showBulk)
         _BulkBanner(
           count: ticked.length,
@@ -478,11 +546,19 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
     final a = widget.actions;
     final c = widget.controller;
     final tr = context.tr;
+    // Once it has run (a picker closed, say), the keys are the screen's
+    // again: a clicked button keeps the focus, and with it the keys.
     ReviewCardAction act(
       String key,
-      void Function(BuildContext, ReviewCard) f, [
+      FutureOr<void> Function(BuildContext, ReviewCard) f, [
       Map<String, String>? params,
-    ]) => ReviewCardAction(tr(key, params), () => f(context, card));
+    ]) => ReviewCardAction(tr(key, params), () async {
+      try {
+        await f(context, card);
+      } finally {
+        _focusKeys();
+      }
+    });
     final t = card.transaction;
     final e = card.expense;
     return switch (card.kind) {
@@ -563,24 +639,35 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
           : null,
       selected: card.confirmsInBulk ? !_unticked.contains(card.key) : null,
       onSelected: card.confirmsInBulk ? tick : null,
+      buttonsInSemantics: false,
     );
-    // One node for a screen reader, its buttons as its actions.
+    final other = view.otherMatches;
+    // One node for a screen reader: a double-tap runs the primary action,
+    // and every other one is a custom action. Its buttons add no tap of
+    // their own (`buttonsInSemantics`), or the merged node would run the
+    // last of them.
     return KeyedSubtree(
       key: _boxes[card.key] ??= GlobalKey(),
-      child: Semantics(
-        container: true,
-        selected: focused,
-        customSemanticsActions: {
-          CustomSemanticsAction(label: primary.label): primary.onPressed,
-          for (final a in secondary)
-            CustomSemanticsAction(label: a.label): a.onPressed,
-          if (card.confirmsInBulk)
-            CustomSemanticsAction(
-              label: context.tr('review_include_in_bulk'),
-            ): () =>
-                tick(_unticked.contains(card.key)),
-        },
-        child: MergeSemantics(child: view),
+      child: MergeSemantics(
+        child: Semantics(
+          container: true,
+          selected: focused,
+          checked: card.confirmsInBulk ? !_unticked.contains(card.key) : null,
+          onTap: primary.onPressed,
+          onTapHint: primary.label,
+          customSemanticsActions: {
+            for (final a in secondary)
+              CustomSemanticsAction(label: a.label): a.onPressed,
+            if (other != null)
+              CustomSemanticsAction(label: other.label): other.onPressed,
+            if (card.confirmsInBulk)
+              CustomSemanticsAction(
+                label: context.tr('review_include_in_bulk'),
+              ): () =>
+                  tick(_unticked.contains(card.key)),
+          },
+          child: view,
+        ),
       ),
     );
   }
@@ -638,9 +725,12 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
 
 /// The wide layout's header: back to the list, and the title.
 class _HeaderBand extends StatelessWidget {
-  const _HeaderBand({required this.onFilters});
+  const _HeaderBand({required this.onFilters, required this.filtersLabel});
 
   final VoidCallback onFilters;
+
+  /// "Filters", naming the account while the inbox is narrowed to one.
+  final String filtersLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -674,12 +764,20 @@ class _HeaderBand extends StatelessWidget {
               ),
             ),
           ),
-          OutlinedButton.icon(
-            key: const ValueKey('review_filters'),
-            onPressed: onFilters,
-            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
-            icon: const Icon(Icons.tune, size: 18),
-            label: Text(context.tr('filters')),
+          // A long account name ellipsizes rather than squeeze the title.
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 280),
+            child: OutlinedButton.icon(
+              key: const ValueKey('review_filters'),
+              onPressed: onFilters,
+              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+              icon: const Icon(Icons.tune, size: 18),
+              label: Text(
+                filtersLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
           ),
           if (isNewGuideOn) ...[
             const SizedBox(width: InSpacing.sm),

@@ -225,6 +225,15 @@ const String kLinkRefusedExpenseLinked = 'link_refused_expense_linked';
 /// "Not linked: the server did not link the expense to the transaction."
 const String kLinkRefusedNotLinked = 'link_refused_not_linked';
 
+/// The refusals about the transaction, not the expense: every other link to
+/// it would meet the same, so a refused pick's other links go with it
+/// (`SyncRepository._settleRefused`).
+const Set<String> kTransactionLinkRefusals = {
+  kLinkRefusedTransactionGone,
+  kLinkRefusedNotWithdrawal,
+  kLinkRefusedTransactionLinked,
+};
+
 /// "Not undone: the transaction still holds the expense."
 const String kUnlinkRefusedStillLinked = 'unlink_refused_still_linked';
 

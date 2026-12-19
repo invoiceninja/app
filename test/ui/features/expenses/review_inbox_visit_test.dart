@@ -139,4 +139,30 @@ void main() {
     await frames(tester);
     expect(c.windowDays, kReviewWindowDays);
   });
+
+  testWidgets('so does the account filter: the next visit is not narrowed '
+      'with nothing to show for it', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(1200, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final c = controller();
+    await tester.pumpWidget(
+      host(
+        c,
+        MaterialApp(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: kTestLocalizationsDelegates,
+          supportedLocales: kTestSupportedLocales,
+          home: const ReviewInboxScreen(),
+        ),
+      ),
+    );
+    await frames(tester);
+    c.setAccountFilter('acct');
+    await frames(tester);
+    expect(c.accountFilter, 'acct');
+    expect(find.text('Filters · Chase'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await frames(tester);
+    expect(c.accountFilter, isNull);
+  });
 }

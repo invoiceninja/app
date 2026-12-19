@@ -443,6 +443,20 @@ String recordKeptBoth(String json, String companyId, String a, String b) {
   return jsonEncode(all);
 }
 
+/// [json] with [a] and [b] no longer kept both: the Undo of a Keep both
+/// that recorded them (the review inbox). As it is when they were not.
+String forgetKeptBoth(String json, String companyId, String a, String b) {
+  final pair = ([a, b]..sort()).join('|');
+  final list = _companyList(json, companyId);
+  if (!list.contains(pair)) return json;
+  final all = _decode(json);
+  all[companyId] = [
+    for (final e in list)
+      if (e != pair) e,
+  ];
+  return jsonEncode(all);
+}
+
 Map<String, Object?> _decode(String json) {
   if (json.isEmpty) return {};
   try {

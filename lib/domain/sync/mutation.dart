@@ -36,6 +36,27 @@ const String kSaveQueryPayloadKey = '__save_query';
 /// sent — the handler posts only the payload's `transactions`.
 const String kCheckLinkFirstPayloadKey = '__check_first';
 
+/// Whether a raw `link_to_expense` payload asks for the check first.
+bool carriesCheckLinkFirst(String rawPayload) {
+  try {
+    final decoded = jsonDecode(rawPayload);
+    return decoded is Map && decoded[kCheckLinkFirstPayloadKey] == true;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// [rawPayload] asking for the check first; as it is when it can't be read.
+String withCheckLinkFirst(String rawPayload) {
+  try {
+    final decoded = jsonDecode(rawPayload);
+    if (decoded is! Map) return rawPayload;
+    return jsonEncode({...decoded, kCheckLinkFirstPayloadKey: true});
+  } catch (_) {
+    return rawPayload;
+  }
+}
+
 /// Reserved payload key on a batched `update` row that a plain save rewrote
 /// in place (`ExpenseRepository.save`): it now carries the user's own edit,
 /// so a refused link fails it rather than discarding it. Stripped by the
