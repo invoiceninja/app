@@ -401,8 +401,12 @@ final class TimerIntentsTests: XCTestCase {
       TimerIntentsCore.stopReply(
         stop, context(b ?? block()), at: at, queued: queued, locale: en, timeZone: utc)
     }
-    XCTAssertEqual(reply(one), "Stopped Homepage redesign at \(time)")
-    XCTAssertEqual(reply(one, block(lockScreenNames: false)), "Stopped your timer at \(time)")
+    // Stop runs on a locked phone: a name only with the Live Activity on.
+    XCTAssertEqual(reply(one, block(enabled: true)), "Stopped Homepage redesign at \(time)")
+    XCTAssertEqual(
+      reply(one, block(lockScreenNames: false, enabled: true)), "Stopped your timer at \(time)")
+    // Filled for Siri alone, the Show names row is hidden: never a name.
+    XCTAssertEqual(reply(one), "Stopped your timer at \(time)")
     XCTAssertEqual(
       reply(.stop(timers: [ref, ref], title: "", left: 0)), "Stopped 2 timers at \(time)")
     XCTAssertEqual(

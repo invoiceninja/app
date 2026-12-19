@@ -28,6 +28,13 @@ enum TimerIntentsCore {
     /// Siri names a task only with Show names (never under App Lock).
     var speaksNames: Bool { block?.lockScreenNames ?? false }
 
+    /// Stop My Timer runs on a locked phone (`.alwaysAllowed`), so it names a
+    /// task only where the Lock Screen already does: with the Live Activity
+    /// on, whose Show names row the user can see. Filled for Siri alone, that
+    /// row is hidden, so its stored value must not speak a name to whoever
+    /// holds a locked phone.
+    var speaksNamesLocked: Bool { (block?.enabled ?? false) && speaksNames }
+
     func string(_ key: String, _ fallback: String) -> String {
       if let s = strings[key], !s.trimmingCharacters(in: .whitespaces).isEmpty { return s }
       return fallback
@@ -416,7 +423,7 @@ enum TimerIntentsCore {
         said = WidgetText.fill(
           c.string("siri_stopped_count_at", "Stopped :count timers at :time"),
           ["count": "\(timers.count)", "time": when])
-      } else if c.speaksNames, !title.isEmpty {
+      } else if c.speaksNamesLocked, !title.isEmpty {
         said = WidgetText.fill(
           c.string("siri_stopped_at", "Stopped :task at :time"), ["task": title, "time": when])
       } else {

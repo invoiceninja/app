@@ -247,7 +247,12 @@
     struct StopMyTimerIntent: LiveActivityIntent {
       static var title: LocalizedStringResource = "Stop My Timer"
       static var description = IntentDescription("Stops your running timers.")
-      static var authenticationPolicy: IntentAuthenticationPolicy = .requiresAuthentication
+      /// Runs on a locked phone, as the Live Activity's Stop does, so a
+      /// "when I leave work" automation can stop the timer: a stop only ends
+      /// the clock, and its reply names a task only with the Live Activity on
+      /// and Show names, as the Lock Screen does (`speaksNamesLocked`,
+      /// docs/timer-everywhere.md).
+      static var authenticationPolicy: IntentAuthenticationPolicy = .alwaysAllowed
 
       init() {}
 
