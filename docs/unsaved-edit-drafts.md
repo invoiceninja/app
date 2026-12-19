@@ -141,7 +141,12 @@ offer. `UnsavedDraftsNotice` covers the rest: once per company per launch
 (`announceOnce`, kept on the repository so a remount can't repeat it), two
 seconds after the app settles and outside the lock (`LocalDataNoticeHold`),
 it names the newest draft no open editor offers itself in a toast that stays
-until dismissed. Its Restore stages a one-shot request
+until dismissed **or until the user moves to another screen** (a path change;
+a query change on the same screen keeps it). It belongs to the screen the app
+settled on: left up for good it rode over every screen the user went on to,
+and on a phone the user guide's shots showed a new client's draft named over
+another client's editor, Email Settings and Group Localization, none of which
+holds it. Its Restore stages a one-shot request
 (`EntityEditScreenScaffold.requestDraftRestore`, stale after a minute like
 `_carriedEdits`) and goes to the editor, which restores that draft as it opens
 instead of offering it. Ignoring the toast loses nothing.
@@ -184,7 +189,8 @@ On web the store is unencrypted drift WASM by a locked decision (CLAUDE.md
 - `test/ui/core/edit/edit_draft_codec_test.dart` — invoice and client round
   trips; the merge keeps invitation keys and a field the server changed.
 - `test/ui/features/boot/unsaved_drafts_notice_test.dart` — once per launch,
-  held by the lock, quiet for a draft an open editor offers.
+  held by the lock, quiet for a draft an open editor offers, gone once the
+  user moves to another screen.
 - `test/ui/features/shell/confirm_pending_outbox_test.dart` — the sign-out
   review counts them.
 - `test/data/db/migration_test.dart` — v21 → v22, re-run safe.

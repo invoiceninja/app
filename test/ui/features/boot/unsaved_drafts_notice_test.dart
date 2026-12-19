@@ -151,4 +151,64 @@ void main() {
     );
     expect(toasts.toasts, isEmpty);
   });
+
+  // The guide's phone run, 2026-12: a new client's recovered draft was named
+  // over another client's editor, Email Settings and Group Localization —
+  // the toast stayed up on every screen the user went on to. Mounted above
+  // the router, as `main.dart` does.
+  testWidgets('goes when the user moves to another screen, not before', (
+    tester,
+  ) async {
+    await orphan(label: 'Client Maple Street Bakery');
+    final navigatorKey = GlobalKey<NavigatorState>();
+    final router = GoRouter(
+      navigatorKey: navigatorKey,
+      initialLocation: '/dashboard',
+      routes: [
+        GoRoute(path: '/dashboard', builder: (_, _) => const Text('home')),
+        GoRoute(
+          path: '/clients/:id/edit',
+          builder: (_, state) => Text('editor ${state.pathParameters['id']}'),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    final session = ValueNotifier<AuthSession?>(_session('co'));
+    await tester.pumpWidget(
+      MaterialApp.router(
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        routerConfig: router,
+        builder: (context, child) => Stack(
+          children: [
+            ?child,
+            UnsavedDraftsNotice(
+              drafts: repo,
+              session: session,
+              holdWhile: ValueNotifier(false),
+              toasts: toasts,
+              resolveTempId: (_) async => null,
+              contextOf: () => navigatorKey.currentContext,
+              settle: Duration.zero,
+            ),
+          ],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(toasts.toasts.single.detail, 'Client Maple Street Bakery');
+
+    // The same screen with another query is still where it was shown.
+    router.go('/dashboard?tab=1');
+    await tester.pumpAndSettle();
+    expect(toasts.toasts, hasLength(1));
+
+    router.go('/clients/pine/edit');
+    await tester.pumpAndSettle();
+    expect(
+      toasts.toasts,
+      isEmpty,
+      reason: 'another editor does not hold the draft the toast names',
+    );
+  });
 }

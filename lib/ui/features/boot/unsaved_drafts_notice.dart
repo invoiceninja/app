@@ -37,9 +37,15 @@ List<EditDraftRow> draftsToAnnounce(
 /// Tells the user, once per company per launch, that unsaved changes were
 /// kept from an editor the app went without closing — a crash, a freeze
 /// they force-quit, an OS kill (docs/unsaved-edit-drafts.md). A toast that
-/// stays until dismissed, never a dialog: nothing is lost by ignoring it,
-/// since each editor offers its own draft again when it opens. **Restore**
-/// goes to the newest draft's editor, which puts it in the form unsaved.
+/// stays until dismissed or until the user moves to another screen, never a
+/// dialog: nothing is lost by ignoring it, since each editor offers its own
+/// draft again when it opens. **Restore** goes to the newest draft's editor,
+/// which puts it in the form unsaved.
+///
+/// It belongs to the screen the app settled on. Left up, it rode over every
+/// screen the user opened after (another client's editor, Email Settings),
+/// naming a draft none of them holds — so the first move to another path
+/// takes it down ([_withdrawOnLeave]).
 ///
 /// Paints nothing. Mounted beside `LocalDataRecoveryNotice` and held like it
 /// ([holdWhile]): never over the lock screen, never while no one is signed
@@ -80,6 +86,12 @@ class UnsavedDraftsNotice extends StatefulWidget {
 class _UnsavedDraftsNoticeState extends State<UnsavedDraftsNotice> {
   Timer? _timer;
 
+  /// The toast on screen, the router it watches and the path it was shown
+  /// on ([_withdrawOnLeave]).
+  int? _toastId;
+  GoRouter? _router;
+  String? _shownOn;
+
   @override
   void initState() {
     super.initState();
@@ -104,6 +116,7 @@ class _UnsavedDraftsNoticeState extends State<UnsavedDraftsNotice> {
   @override
   void dispose() {
     _timer?.cancel();
+    _stopWatching();
     widget.session.removeListener(_schedule);
     widget.holdWhile.removeListener(_schedule);
     super.dispose();
@@ -153,7 +166,7 @@ class _UnsavedDraftsNoticeState extends State<UnsavedDraftsNotice> {
             'label': label,
             'count': '${rows.length - 1}',
           });
-    widget.toasts.show(
+    final id = widget.toasts.show(
       variant: NotifyVariant.info,
       message: target.tr('unsaved_draft_toast'),
       detail: detail,
@@ -163,6 +176,37 @@ class _UnsavedDraftsNoticeState extends State<UnsavedDraftsNotice> {
         () => unawaited(_open(newest)),
       ),
     );
+    if (id != null) _withdrawOnLeave(id, GoRouter.maybeOf(target));
+  }
+
+  /// Takes toast [id] down once the router leaves the path it was shown on:
+  /// the toast names a draft of one editor, and the screens the user goes
+  /// on to are not it. The editor still offers its own draft when opened.
+  void _withdrawOnLeave(int id, GoRouter? router) {
+    _stopWatching();
+    if (router == null) return;
+    _toastId = id;
+    _router = router;
+    _shownOn = router.routerDelegate.currentConfiguration.uri.path;
+    router.routerDelegate.addListener(_onRouteChanged);
+  }
+
+  void _onRouteChanged() {
+    final router = _router;
+    final id = _toastId;
+    if (router == null || id == null) return;
+    if (router.routerDelegate.currentConfiguration.uri.path == _shownOn) {
+      return;
+    }
+    _stopWatching();
+    widget.toasts.dismiss(id);
+  }
+
+  void _stopWatching() {
+    _router?.routerDelegate.removeListener(_onRouteChanged);
+    _router = null;
+    _toastId = null;
+    _shownOn = null;
   }
 
   @override
