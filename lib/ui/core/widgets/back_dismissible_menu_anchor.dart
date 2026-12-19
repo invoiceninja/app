@@ -46,6 +46,7 @@ class BackDismissibleMenuAnchor extends StatefulWidget {
     this.consumeOutsideTap = false,
     this.childFocusNode,
     this.controller,
+    this.clearOfAnchor = false,
   });
 
   /// Passed through to [MenuAnchor.menuChildren].
@@ -77,6 +78,15 @@ class BackDismissibleMenuAnchor extends StatefulWidget {
   /// (the editor's Esc, above). Null: the anchor makes its own.
   final MenuController? controller;
 
+  /// Never lay the menu over its own anchor: it opens wholly below the
+  /// anchor, or wholly above it where there is more room there, and a menu
+  /// taller than that room scrolls. For a bar's menu — a record's or an
+  /// editor's `⋮` in the app bar. Left to itself, `_MenuLayout` moves a menu
+  /// that fits neither below nor above up until it fits on screen, so on a
+  /// phone the editor's long `⋮` started part way up the app bar, the top of
+  /// the blue Save button showing above it.
+  final bool clearOfAnchor;
+
   @override
   State<BackDismissibleMenuAnchor> createState() =>
       _BackDismissibleMenuAnchorState();
@@ -102,6 +112,47 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
     // A menu open at dispose never gets its `onClose`.
     _release();
     super.dispose();
+  }
+
+  /// The tallest the menu may be to stay clear of its anchor
+  /// ([BackDismissibleMenuAnchor.clearOfAnchor]), measured as it opens.
+  double? _maxHeight;
+
+  void _onOpen() {
+    if (widget.clearOfAnchor) _measure();
+    _claim();
+  }
+
+  void _measure() {
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize || !box.attached) return;
+    final anchor = box.localToGlobal(Offset.zero) & box.size;
+    final view = View.maybeOf(context);
+    final screen = view == null
+        ? MediaQuery.sizeOf(context)
+        : view.physicalSize / view.devicePixelRatio;
+    final reserved = _reserved(context);
+    final below = screen.height - reserved.bottom - anchor.bottom;
+    final above = anchor.top - reserved.top;
+    final room = below >= above ? below : above;
+    final height = room < 0 ? 0.0 : room;
+    if (height == _maxHeight) return;
+    setState(() => _maxHeight = height);
+  }
+
+  /// What the menu keeps clear of: the default 8, the safe area and the
+  /// keyboard (docs/upstream-workarounds.md, entry 33) — the window's, not
+  /// this context's: an anchor in an `AppBar` sees its `MediaQuery` with the
+  /// padding removed, so a bar's menu reserved no room for the home
+  /// indicator.
+  static EdgeInsets _reserved(BuildContext context) {
+    final view = View.maybeOf(context);
+    final data = view == null
+        ? MediaQuery.of(context)
+        : MediaQueryData.fromView(view);
+    return const EdgeInsets.all(_kMenuViewPadding) +
+        data.padding +
+        data.viewInsets;
   }
 
   void _claim() {
@@ -135,17 +186,26 @@ class _BackDismissibleMenuAnchorState extends State<BackDismissibleMenuAnchor> {
     // of a notched phone, past where it can be scrolled: a quote's Delete.
     // Reserving the safe area and the keyboard sizes it to the room it has
     // (docs/upstream-workarounds.md, entry 33).
-    final reserved =
-        const EdgeInsets.all(_kMenuViewPadding) +
-        MediaQuery.paddingOf(context) +
-        MediaQuery.viewInsetsOf(context);
+    // Read for the rebuild alone: [_reserved] reads the window, which
+    // registers no dependency on its metrics.
+    MediaQuery.sizeOf(context);
+    MediaQuery.viewInsetsOf(context);
+    final reserved = _reserved(context);
+    final maxHeight = widget.clearOfAnchor ? _maxHeight : null;
     return MenuAnchor(
       reservedPadding: reserved,
+      style: maxHeight == null
+          ? null
+          : MenuStyle(
+              maximumSize: WidgetStatePropertyAll(
+                Size(double.infinity, maxHeight),
+              ),
+            ),
       controller: _controller,
       consumeOutsideTap: widget.consumeOutsideTap,
       childFocusNode: widget.childFocusNode,
       menuChildren: widget.menuChildren,
-      onOpen: _claim,
+      onOpen: _onOpen,
       onClose: _release,
       builder: widget.builder,
     );

@@ -157,4 +157,63 @@ void main() {
     );
     expect(find.widgetWithIcon(IconButton, Icons.more_vert), findsNothing);
   });
+
+  // The guide's phone run, December 2026: the invoice editor's `⋮` (the Clone
+  // choices inline), a purchase order's and a recurring invoice's opened
+  // part way up the app bar, the top of the blue Save showing above the menu.
+  testWidgets('on a phone a long `⋮` opens below the app bar, never over it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390 * 3, 844 * 3);
+    tester.view.devicePixelRatio = 3;
+    tester.view.padding = const FakeViewPadding(top: 47 * 3, bottom: 34 * 3);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(
+          appBar: AppBar(
+            title: const Text('Invoice'),
+            actions: [
+              ActionBarLayoutScope(
+                wide: false,
+                child: EntityOverflowActionBar<String>(
+                  leading: _leading(),
+                  items: _items(18),
+                ),
+              ),
+            ],
+          ),
+          body: const SizedBox.expand(),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final save = tester.getRect(find.byKey(const ValueKey('leading')));
+
+    await tester.tap(find.widgetWithIcon(IconButton, Icons.more_vert));
+    await tester.pumpAndSettle();
+    // The menu's panel: the scroll view its rows sit in.
+    final menu = tester.getRect(
+      find
+          .ancestor(
+            of: find.text('Action 0'),
+            matching: find.byType(SingleChildScrollView),
+          )
+          .first,
+    );
+    expect(
+      menu.top,
+      greaterThanOrEqualTo(save.bottom),
+      reason: 'no sliver of Save above the menu',
+    );
+    expect(menu.bottom, lessThanOrEqualTo(844 - 34));
+
+    // Taller than the room below, it scrolls to its last action.
+    await tester.drag(find.text('Action 2'), const Offset(0, -3000));
+    await tester.pumpAndSettle();
+    expect(find.text('Action 17').hitTestable(), findsOneWidget);
+  });
 }

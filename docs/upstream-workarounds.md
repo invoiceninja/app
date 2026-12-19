@@ -441,7 +441,7 @@ When an upstream fix ships: follow the revert, verify, then **delete the entry**
 - Root cause: `_MenuLayout.getConstraintsForChild` sizes the menu to the whole overlay less `reservedPadding` (8 a side by default), while `getPositionForChild` starts one too tall to fit at the safe area's top. The end is off screen by the notch's height, and scrolling moves the list inside that panel, not the panel.
 - Commit ref: (this change)
 - Change(s):
-  - `lib/ui/core/widgets/back_dismissible_menu_anchor.dart` — **MUST-REVERT**: `reservedPadding` is the default 8 plus `MediaQuery`'s padding and view insets.
+  - `lib/ui/core/widgets/back_dismissible_menu_anchor.dart` — **MUST-REVERT**: `reservedPadding` is the default 8 plus the window's padding and view insets (`MediaQueryData.fromView`: an anchor inside an `AppBar` sees a `MediaQuery` with the padding removed, so reading the context's reserved nothing for a bar's menu).
   - `test/ui/core/widgets/back_dismissible_menu_anchor_test.dart` — **KEEP**: a menu taller than the screen ends inside the safe area.
 - Revert: drop the `reservedPadding:` argument and its constant; the test says whether upstream still needs it.
 - Recheck trigger: each Flutter / `material_ui` bump.

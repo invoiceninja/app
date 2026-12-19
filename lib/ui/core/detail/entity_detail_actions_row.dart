@@ -679,6 +679,7 @@ class _ActionButton<A> extends StatelessWidget {
     if (item.hasChildren) {
       return BackDismissibleMenuAnchor(
         consumeOutsideTap: true,
+        clearOfAnchor: true,
         menuChildren: EntityActionItem.menuChildrenFor<A>(
           context,
           item.children!,
@@ -735,6 +736,7 @@ class _MoreMenu<A> extends StatelessWidget {
   Widget build(BuildContext context) {
     return BackDismissibleMenuAnchor(
       consumeOutsideTap: true,
+      clearOfAnchor: true,
       menuChildren: EntityActionItem.menuChildrenFor<A>(context, items),
       // Trigger styled as an OutlinedButton so it sits flush with the
       // other action buttons (same height, border, padding). The `⋮` beside a
@@ -762,6 +764,8 @@ class _OverflowMenuButton<A> extends StatelessWidget {
   Widget build(BuildContext context) {
     return BackDismissibleMenuAnchor(
       consumeOutsideTap: true,
+      // A bar's menu: never over the bar (the Save beside it showed through).
+      clearOfAnchor: true,
       menuChildren: EntityActionItem.menuChildrenFor<A>(context, items),
       builder: (context, controller, _) => IconButton(
         tooltip: context.tr('more'),
