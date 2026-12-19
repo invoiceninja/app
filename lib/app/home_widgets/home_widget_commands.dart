@@ -242,8 +242,19 @@ class HomeWidgetCommands {
     this.watchOffers,
     this.watchResults,
     this.recordWatchResults,
+    this.onStopped,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
+
+  /// Each timer a `stop` or `stopAll` stopped, at the tap's time: the panel
+  /// lists it under Just stopped (`TimerPanelController.noteStopped`).
+  final void Function({
+    required String companyId,
+    required String taskId,
+    required DateTime since,
+    required DateTime stoppedAt,
+  })?
+  onStopped;
 
   /// A watch's answer to a booking; null keeps it waiting.
   final AnswerStartTimer? answerStart;
@@ -730,6 +741,12 @@ class HomeWidgetCommands {
         _applied.add(command.id);
         if (result == TimerStopResult.stopped) {
           _touch(command.companyId, command.taskId);
+          onStopped?.call(
+            companyId: command.companyId,
+            taskId: command.taskId,
+            since: since(command.runningSince!),
+            stoppedAt: command.stopAt ?? command.at,
+          );
         }
         if (result == TimerStopResult.refused) {
           _reason = WatchRefusal.notAllowed;
@@ -1003,11 +1020,17 @@ class HomeWidgetCommands {
         deferred = true;
         continue;
       }
+      final runningSince = _session(
+        command,
+        t.companyId,
+        t.taskId,
+        t.runningSince,
+      );
       final result = await stopTimer(
         companyId: t.companyId,
         taskId: t.taskId,
         stopAt: command.stopAt ?? command.at,
-        runningSince: _session(command, t.companyId, t.taskId, t.runningSince),
+        runningSince: runningSince,
         only: (task) => task.id != skip && canEdit(task),
         stillCurrent: stillCurrent,
       );
@@ -1016,6 +1039,12 @@ class HomeWidgetCommands {
         case WidgetCommandOutcome.applied:
           stopped = true;
           _touch(t.companyId, t.taskId);
+          onStopped?.call(
+            companyId: t.companyId,
+            taskId: t.taskId,
+            since: runningSince,
+            stoppedAt: command.stopAt ?? command.at,
+          );
         case WidgetCommandOutcome.changedElsewhere:
           changed = true;
         case _:

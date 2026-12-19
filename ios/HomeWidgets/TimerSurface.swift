@@ -300,7 +300,7 @@ struct TimerActivityState: Codable, Hashable {
     "timer_since_yesterday": "Since yesterday :time",
     "timer_task_of_estimate": "Task :worked of :estimate est.",
     "timer_stopped_at": "Stopped at :time",
-    "timer_tap_to_undo": "Tap to undo or resume",
+    "timer_tap_to_undo": "Tap to open the task",
     "timer_syncs_when_online": "Syncs when online",
     "timer_stopped_elsewhere": "Stopped on another device",
     "timer_still_on_it": "Still on it?",

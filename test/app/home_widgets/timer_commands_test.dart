@@ -87,6 +87,9 @@ class _Rig {
   String? inForm;
   int unsent = 0;
 
+  /// What `onStopped` was told: the panel's Just stopped.
+  final List<({String taskId, DateTime since, DateTime stoppedAt})> noted = [];
+
   /// The task's last entry as the app sees it after a start: a start that
   /// resumed a rounded entry runs from that entry's start.
   TaskLastEntry? Function(String taskId) lastEntry = (_) => null;
@@ -141,6 +144,13 @@ class _Rig {
     syncOutbox: (companyId) async => synced.add(companyId),
     unsentFor: (companyId, taskIds) async => unsent,
     onOutcome: (command, outcome) => outcomes.add((command, outcome)),
+    onStopped:
+        ({
+          required String companyId,
+          required String taskId,
+          required DateTime since,
+          required DateTime stoppedAt,
+        }) => noted.add((taskId: taskId, since: since, stoppedAt: stoppedAt)),
   );
 }
 
@@ -237,6 +247,18 @@ void main() {
       expect(rig.stops.every((s) => s.runningSince == _start), isTrue);
       expect(rig.bridge.deleted, ['f']);
       expect(rig.outcomes.single.$2, WidgetCommandOutcome.applied);
+    });
+
+    test('tells the panel each timer it stopped, at the tap, and not one '
+        'it did not', () async {
+      final rig = _Rig()
+        ..stopResult = (id) =>
+            id == 't2' ? TimerStopResult.notRunning : TimerStopResult.stopped;
+      rig.bridge.files['f'] = _json(_stopAll());
+      await rig.commands.run();
+      expect(rig.noted.map((n) => n.taskId), ['t1']);
+      expect(rig.noted.single.since, _start);
+      expect(rig.noted.single.stoppedAt, _tap);
     });
 
     test('leaves the task open in its edit form running (D8)', () async {

@@ -10,6 +10,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/services/home_widget_bridge.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart';
 
@@ -35,6 +36,7 @@ Future<void> settle(WidgetTester tester, {int turns = 14}) async {
 Future<ShellFixture> panelFixture(
   WidgetTester tester, {
   bool globex = false,
+  HomeWidgetBridge? homeWidgetBridge,
 }) async {
   final f = await buildFixture(
     companies: [
@@ -42,6 +44,7 @@ Future<ShellFixture> panelFixture(
       if (globex) const FakeCompany(id: 'co2', name: 'Globex Ltd'),
     ],
     closeStreamsSynchronously: true,
+    homeWidgetBridge: homeWidgetBridge,
   );
   addTearDown(f.dispose);
   // A pump first: a write waits on a database turn the fixture's own start

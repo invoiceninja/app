@@ -85,6 +85,7 @@ import 'package:admin/app/phone_actions_controller.dart';
 import 'package:admin/app/recently_viewed_controller.dart';
 import 'package:admin/app/full_download_scheduler.dart';
 import 'package:admin/app/resync_controller.dart';
+import 'package:admin/app/home_widgets/pending_timer_stops.dart';
 import 'package:admin/app/home_widgets/home_widget_commands.dart';
 import 'package:admin/data/repositories/gallery_repository.dart';
 import 'package:admin/data/repositories/docuninja/docuninja_session.dart';
@@ -1203,7 +1204,92 @@ class Services implements SidebarBadgeContext {
   /// the user's own timers in every company, Just stopped, and the queued
   /// Stops for other companies (docs/mobile-timer-panel.md). Built on first
   /// read — the shell's timer surface — and kept for the app's life.
-  late final TimerPanelController timerPanel = TimerPanelController(
+  late final TimerPanelController timerPanel = _buildTimerPanel();
+
+  /// Whether [timerPanel] has been built: a stop applied before it (a cold
+  /// start, the Android notification's `--timer-drain` launch) waits in
+  /// [_stopsBeforePanel] instead of building it, since its session hook
+  /// applies queued stops, which refresh over the network — and nothing in
+  /// the drain refreshes (docs/timer-everywhere.md).
+  bool _timerPanelBuilt = false;
+  final PendingTimerStops _stopsBeforePanel = PendingTimerStops();
+  bool _clearsStopsAtSignOut = false;
+
+  /// The notes, one at a time and in order.
+  Future<void> _notes = Future<void>.value();
+
+  /// How many stops wait for the panel; for tests.
+  @visibleForTesting
+  int get stopsWaitingForPanel => _stopsBeforePanel.length;
+
+  /// A Stop applied from outside the app (`HomeWidgetCommands.onStopped`):
+  /// listed under the panel's Just stopped, now or once the panel is built.
+  void noteTimerStopped({
+    required String companyId,
+    required String taskId,
+    required DateTime since,
+    required DateTime stoppedAt,
+  }) {
+    final userId = auth.session.value?.userId;
+    if (userId == null) return;
+    if (!_timerPanelBuilt) {
+      // A sign-out forgets them: they are the outgoing user's.
+      if (!_clearsStopsAtSignOut) {
+        _clearsStopsAtSignOut = true;
+        auth.session.addListener(() {
+          if (auth.session.value == null) _stopsBeforePanel.clear();
+        });
+      }
+      _stopsBeforePanel.add(
+        PendingTimerStop(
+          userId: userId,
+          companyId: companyId,
+          taskId: taskId,
+          since: since,
+          stoppedAt: stoppedAt,
+        ),
+      );
+      return;
+    }
+    _note(timerPanel, [
+      PendingTimerStop(
+        userId: userId,
+        companyId: companyId,
+        taskId: taskId,
+        since: since,
+        stoppedAt: stoppedAt,
+      ),
+    ]);
+  }
+
+  void _note(TimerPanelController panel, List<PendingTimerStop> stops) {
+    if (stops.isEmpty) return;
+    _notes = _notes.then((_) async {
+      for (final s in stops) {
+        try {
+          await panel.noteStopped(
+            companyId: s.companyId,
+            taskId: s.taskId,
+            since: s.since,
+            stoppedAt: s.stoppedAt,
+          );
+        } catch (e, st) {
+          // Only the panel's list is lost; the stop itself was applied.
+          _servicesLog.warning('Just stopped could not list a stop', e, st);
+        }
+      }
+    });
+  }
+
+  TimerPanelController _buildTimerPanel() {
+    final panel = _newTimerPanel();
+    _timerPanelBuilt = true;
+    // Only the signed-in user's, in the order they were applied.
+    _note(panel, _stopsBeforePanel.takeFor(auth.session.value?.userId));
+    return panel;
+  }
+
+  TimerPanelController _newTimerPanel() => TimerPanelController(
     tasks: tasks,
     clients: clients,
     projects: projects,
@@ -2298,6 +2384,9 @@ class Services implements SidebarBadgeContext {
     // (docs/timer-everywhere.md): each company activation's foreground work
     // and the realtime socket wait for the app to be opened.
     bool backgroundLaunch = false,
+    // A test's stand-in for the platform bridge: home widgets on, with a
+    // bridge that answers like a phone's (docs/home-screen-widgets.md).
+    @visibleForTesting HomeWidgetBridge? homeWidgetBridge,
   }) {
     final foregroundGate = ForegroundGate(background: backgroundLaunch);
     final passwordCache = PasswordCache();
@@ -3263,7 +3352,8 @@ class Services implements SidebarBadgeContext {
         : null;
     // Home-screen widgets: built before `Services` so the closures above can
     // reach them through it.
-    final widgetBridge = homeWidgets ? HomeWidgetBridge() : null;
+    final widgetBridge =
+        homeWidgetBridge ?? (homeWidgets ? HomeWidgetBridge() : null);
     HomeWidgetPublisher? homeWidgetPublisher;
     HomeWidgetCommands? homeWidgetCommands;
     if (widgetBridge != null && widgetBridge.supported) {
@@ -3334,6 +3424,21 @@ class Services implements SidebarBadgeContext {
       homeWidgetCommands = HomeWidgetCommands(
         bridge: widgetBridge,
         session: auth.session,
+        // A stop from Siri, the Control, the Live Activity, a widget or the
+        // watch shows under the panel's Just stopped, with Undo Stop and
+        // Resume (docs/mobile-timer-panel.md).
+        onStopped:
+            ({
+              required companyId,
+              required taskId,
+              required since,
+              required stoppedAt,
+            }) => services.noteTimerStopped(
+              companyId: companyId,
+              taskId: taskId,
+              since: since,
+              stoppedAt: stoppedAt,
+            ),
         stopTimer:
             ({
               required companyId,

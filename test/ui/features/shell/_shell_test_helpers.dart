@@ -5,6 +5,7 @@
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:admin/data/services/home_widget_bridge.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/services/biometric_service.dart';
@@ -179,6 +180,9 @@ Future<ShellFixture> buildFixture({
   // (fake async, nothing advancing the clock) then waits forever. Drift's own
   // advice for widget tests is to close streams synchronously instead.
   bool closeStreamsSynchronously = false,
+  // A stand-in for the home-widget platform bridge: home widgets on, as on a
+  // phone (`Services.build(homeWidgetBridge:)`).
+  HomeWidgetBridge? homeWidgetBridge,
 }) async {
   final db = AppDatabase(
     closeStreamsSynchronously
@@ -255,6 +259,7 @@ Future<ShellFixture> buildFixture({
     httpClient: httpClient ?? _failFastClient(),
     deviceContactsService: deviceContactsService,
     biometricService: biometricService,
+    homeWidgetBridge: homeWidgetBridge,
   );
   await services.auth.restore();
   // `restore()` starts the Services-owned RefreshScheduler's periodic 5-min

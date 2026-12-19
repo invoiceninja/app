@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_links.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
@@ -195,6 +196,10 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   );
   Map<String, Task> _pinTasks = const {};
 
+  /// The company whose pins' tasks [_pinTasks] holds, once loaded: until
+  /// then a pin may yet show, so the empty panel's hint waits.
+  String? _pinsLoadedFor;
+
   int _pinLoad = 0;
 
   /// The pins' tasks as stored, the ones a pin may start: the user's own,
@@ -223,8 +228,9 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     }
     final session = _services.auth.session.value;
     final userId = session?.userId ?? '';
-    setState(
-      () => _pinTasks = {
+    setState(() {
+      _pinsLoadedFor = companyId;
+      _pinTasks = {
         for (final t in found)
           if (!t.isDeleted &&
               !t.isInvoiced &&
@@ -232,8 +238,8 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
               isOwnTimer(t, userId) &&
               TaskActions.canEditTask(session, t))
             t.id: t,
-      },
-    );
+      };
+    });
   }
 
   /// The running set changed: a pin's task may have started or stopped.
@@ -475,10 +481,10 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
   bool _starting = false;
 
   /// Starts [task]; with [switchFrom], stops that one only once the start
-  /// worked, so a switch that fails loses no time.
-  Future<void> _start(Task task, {PanelTimer? switchFrom}) async {
+  /// worked, so a switch that fails loses no time. True when it started.
+  Future<bool> _start(Task task, {PanelTimer? switchFrom}) async {
     final companyId = _c.activeCompanyId;
-    if (companyId == null || _starting) return;
+    if (companyId == null || _starting) return false;
     _starting = true;
     final bool ok;
     try {
@@ -491,10 +497,11 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
     } finally {
       _starting = false;
     }
-    if (!ok) return;
+    if (!ok) return false;
     unawaited(InHaptics.light());
     if (switchFrom != null) await _c.stop(switchFrom);
     if (_query.text.isNotEmpty) _query.clear();
+    return true;
   }
 
   /// The New task row and Go: a running task named [name], In progress.
@@ -620,13 +627,25 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
 
     Widget stoppedRow(PanelStopped s, {required bool inRunning}) {
       final queued = _c.isQueued(s);
+      // Resume only what a start row would offer: the active company's own
+      // timeable, editable task (another company's is never started from
+      // here: switch first).
+      final startable = s.companyId == activeId && !queued
+          ? _startableOf(s.taskId)
+          : null;
       return _StoppedRow(
+        key: ValueKey('stopped/${s.key}'),
         stopped: s,
         inRunning: inRunning,
         queued: queued,
         // Stopped through its company's outbox, which is no longer the open
         // one: an Undo Stop could only say it wasn't applied, every tap.
         onUndo: queued || s.companyId == activeId ? () => _undo(s) : null,
+        switching: switchFrom != null,
+        onResume: startable == null
+            ? null
+            : () => _resume(s, startable.task, switchFrom: switchFrom),
+        onOpen: () => _actions.openTask(s.companyId, s.taskId),
       );
     }
 
@@ -755,7 +774,33 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
         .where((r) => !justStopped.contains(r.task.id))
         .take(timerPanelRecentCount(running.length))
         .toList();
-    if (due == null && recent.isEmpty) return out;
+    if (due == null && recent.isEmpty) {
+      // Nothing running, nothing to offer: say where a start comes from
+      // instead of an empty panel above the box.
+      // Only once the first read and the pins have answered, or it flashes
+      // above what they bring.
+      if (_c.ready &&
+          activeId != null &&
+          _pinsLoadedFor == activeId &&
+          running.isEmpty &&
+          stopped.isEmpty &&
+          // Any pin set up here, shown or not (its task still loading, or
+          // running): the panel isn't empty of starts.
+          _pinStore.read().forCompany(activeId).isEmpty) {
+        out.add(
+          _Section(
+            label: context.tr('start_a_timer'),
+            caption: context.tr('timer_start_empty_hint'),
+            trailing: _LinkButton(
+              label: context.tr('all_tasks'),
+              trailingIcon: Icons.chevron_right,
+              onPressed: _actions.allTasks,
+            ),
+          ),
+        );
+      }
+      return out;
+    }
     out.add(
       _Section(
         label: running.isEmpty
@@ -804,6 +849,25 @@ class _TimerPanelContentState extends State<TimerPanelContent> {
       first = false;
     }
     return out;
+  }
+
+  /// The Just stopped card's task, when the panel would offer it a start.
+  PanelStartable? _startableOf(String taskId) {
+    for (final r in [?_c.due, ..._c.recent]) {
+      if (r.task.id == taskId) return r;
+    }
+    return null;
+  }
+
+  /// Resume on a Just stopped card: a new session through the start rows'
+  /// own path (never the old one reopened — that is Undo Stop), and the card
+  /// goes once it ran.
+  Future<void> _resume(
+    PanelStopped stopped,
+    Task task, {
+    PanelTimer? switchFrom,
+  }) async {
+    if (await _start(task, switchFrom: switchFrom)) _c.forget(stopped);
   }
 
   /// The timer a start here switches from: the one running, when the panel
@@ -1710,14 +1774,23 @@ class _BudgetLine extends StatelessWidget {
   }
 }
 
-/// A timer stopped here: a soft block with Undo Stop for the rest of the 15
-/// minutes, and, for another company, when its Stop is sent.
+/// A start row's Start / Switch (and Resume) height: the touch floor on a
+/// finger platform, 40 under a pointer.
+double get _startButtonHeight => Env.isTouchPrimary ? InSizes.touchTarget : 40;
+
+/// A timer stopped here: a soft block with Resume and Undo Stop for the rest
+/// of the 15 minutes, and, for another company, when its Stop is sent. Its tap
+/// opens the task, as a start row's does.
 class _StoppedRow extends StatelessWidget {
   const _StoppedRow({
+    super.key,
     required this.stopped,
     required this.inRunning,
     required this.queued,
     required this.onUndo,
+    required this.onOpen,
+    this.onResume,
+    this.switching = false,
   });
 
   final PanelStopped stopped;
@@ -1730,6 +1803,15 @@ class _StoppedRow extends StatelessWidget {
   /// Null hides Undo Stop: a stop already in another company's outbox can't
   /// be taken back from here.
   final VoidCallback? onUndo;
+
+  /// A new session on the task (never the old one reopened); null where the
+  /// panel would offer it no start (another company, invoiced, deleted, not
+  /// the user's to edit).
+  final VoidCallback? onResume;
+
+  /// With exactly one timer running Resume reads Switch, as a start row does.
+  final bool switching;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -1758,88 +1840,159 @@ class _StoppedRow extends StatelessWidget {
     final fill = tokens.brightness == Brightness.dark
         ? tokens.surfaceAlt
         : tokens.bg;
+    final radius = BorderRadius.circular(InRadii.r3);
+
+    final undo = onUndo == null
+        ? null
+        : Semantics(
+            button: true,
+            label: context.tr('timer_undo_stop_named', {'name': name}),
+            onTap: onUndo,
+            excludeSemantics: true,
+            child: TextButton.icon(
+              onPressed: onUndo,
+              icon: const Icon(Icons.undo, size: 18),
+              label: Text(context.tr('timer_undo_stop')),
+              style: TextButton.styleFrom(
+                foregroundColor: tokens.accentInk,
+                minimumSize: const Size(44, InSizes.touchTarget),
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                textStyle: _buttonText(context, 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(InRadii.r2),
+                ),
+              ),
+            ),
+          );
+
+    final resume = onResume == null
+        ? null
+        : Semantics(
+            button: true,
+            label: switching
+                ? context.tr('timer_switch_named', {'name': name})
+                : context.tr('timer_resume_named', {'name': name}),
+            onTap: onResume,
+            excludeSemantics: true,
+            child: OutlinedButton(
+              onPressed: onResume,
+              style: OutlinedButton.styleFrom(
+                minimumSize: Size(64, _startButtonHeight),
+                foregroundColor: tokens.ink,
+                side: BorderSide(color: tokens.borderStrong),
+                padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(InRadii.r2),
+                ),
+                textStyle: _buttonText(context, 14),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    switching ? Icons.swap_horiz : Icons.play_circle_outlined,
+                    size: 18,
+                    color: tokens.accentInk,
+                  ),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      switching
+                          ? context.tr('switch')
+                          : context.tr('timer_resume'),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(16, 0, 16, 8),
-      child: Container(
-        constraints: const BoxConstraints(minHeight: 64),
-        padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 4, 10),
-        decoration: BoxDecoration(
-          color: fill,
-          borderRadius: BorderRadius.circular(InRadii.r3),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
+      // A local Material, so the tap's ink shows on the card's own fill.
+      child: Material(
+        color: fill,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onOpen,
+          borderRadius: radius,
+          child: Container(
+            constraints: const BoxConstraints(minHeight: 64),
+            padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 4, 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.check_circle, size: 20, color: tokens.paid),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w600,
-                          color: tokens.ink,
-                        ),
+                Row(
+                  children: [
+                    Icon(Icons.check_circle, size: 20, color: tokens.paid),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: tokens.ink,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            sub,
+                            style: TextStyle(fontSize: 12, color: tokens.ink3),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 2),
-                      Text(
-                        sub,
-                        style: TextStyle(fontSize: 12, color: tokens.ink3),
-                      ),
-                    ],
-                  ),
+                    ),
+                    // Alone, Undo Stop keeps its place beside the name.
+                    if (resume == null && undo != null) undo,
+                  ],
                 ),
-                if (onUndo != null)
-                  Semantics(
-                    button: true,
-                    label: context.tr('timer_undo_stop_named', {'name': name}),
-                    onTap: onUndo,
-                    excludeSemantics: true,
-                    child: TextButton.icon(
-                      onPressed: onUndo,
-                      icon: const Icon(Icons.undo, size: 18),
-                      label: Text(context.tr('timer_undo_stop')),
-                      style: TextButton.styleFrom(
-                        foregroundColor: tokens.accentInk,
-                        minimumSize: const Size(44, InSizes.touchTarget),
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                        textStyle: _buttonText(context, 14),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(InRadii.r2),
+                if (resume != null)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 32,
+                      top: 6,
+                      end: 8,
+                    ),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [resume, ?undo],
+                    ),
+                  ),
+                if (queued)
+                  Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: 32,
+                      top: 4,
+                    ),
+                    child: Row(
+                      children: [
+                        Icon(Icons.sync, size: 14, color: tokens.ink3),
+                        const SizedBox(width: 4),
+                        Flexible(
+                          child: Text(
+                            context.tr('timer_sends_when_opened', {
+                              'company': s.companyName,
+                            }),
+                            style: TextStyle(fontSize: 12, color: tokens.ink3),
+                          ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
               ],
             ),
-            if (queued)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(start: 32, top: 4),
-                child: Row(
-                  children: [
-                    Icon(Icons.sync, size: 14, color: tokens.ink3),
-                    const SizedBox(width: 4),
-                    Flexible(
-                      child: Text(
-                        context.tr('timer_sends_when_opened', {
-                          'company': s.companyName,
-                        }),
-                        style: TextStyle(fontSize: 12, color: tokens.ink3),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -1981,7 +2134,7 @@ class _StartRow extends StatelessWidget {
               child: OutlinedButton(
                 onPressed: onStart,
                 style: OutlinedButton.styleFrom(
-                  minimumSize: const Size(64, 40),
+                  minimumSize: Size(64, _startButtonHeight),
                   foregroundColor: due ? tokens.warning : tokens.ink,
                   side: BorderSide(color: tokens.borderStrong),
                   padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
@@ -2201,7 +2354,7 @@ class _NewTaskRow extends StatelessWidget {
                 icon: const Icon(Icons.play_circle_outlined, size: 18),
                 label: Text(context.tr('start')),
                 style: FilledButton.styleFrom(
-                  minimumSize: const Size(64, 40),
+                  minimumSize: Size(64, _startButtonHeight),
                   backgroundColor: tokens.accent,
                   foregroundColor: tokens.onAccent,
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,

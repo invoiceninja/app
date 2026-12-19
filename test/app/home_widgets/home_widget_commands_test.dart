@@ -98,6 +98,9 @@ class _Rig {
   final List<WidgetCommandOutcome> outcomes = [];
   TimerStopResult stopResult = TimerStopResult.stopped;
 
+  /// What `onStopped` was told: the panel's Just stopped.
+  final List<_Stop> noted = [];
+
   /// Runs inside the stop — lets a test sign out mid-pass.
   void Function()? onStop;
   Object? stopThrows;
@@ -126,6 +129,13 @@ class _Rig {
           return stopResult;
         },
     onOutcome: (_, outcome) => outcomes.add(outcome),
+    onStopped:
+        ({
+          required String companyId,
+          required String taskId,
+          required DateTime since,
+          required DateTime stoppedAt,
+        }) => noted.add(_Stop(companyId, taskId, stoppedAt, since)),
   );
 }
 
@@ -185,6 +195,21 @@ void main() {
       expect(rig.outcomes, [WidgetCommandOutcome.applied]);
     },
   );
+
+  test('a stop that stopped tells the panel, at the tap; one that found '
+      'nothing running does not', () async {
+    final rig = _Rig();
+    rig.bridge.files['f1'] = _cmd();
+    await rig.commands.run();
+    expect(rig.noted.single.taskId, 't1');
+    expect(rig.noted.single.stopAt, _tap);
+    expect(rig.noted.single.runningSince, _start);
+
+    final idle = _Rig()..stopResult = TimerStopResult.notRunning;
+    idle.bridge.files['f1'] = _cmd();
+    await idle.commands.run();
+    expect(idle.noted, isEmpty);
+  });
 
   test("another user's command is discarded unapplied", () async {
     final rig = _Rig();

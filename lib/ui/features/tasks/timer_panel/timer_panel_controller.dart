@@ -224,6 +224,20 @@ class TimerPanelController extends ChangeNotifier {
 
   final List<PanelStopped> _stopped = [];
 
+  /// Each card's place in the order the cards were made: a read that began
+  /// after a card was made, and found its task running, drops it.
+  final Map<String, int> _stoppedSeq = {};
+  int _seq = 0;
+
+  void _addStopped(PanelStopped stopped) {
+    _stopped
+      ..removeWhere((s) => s.key == stopped.key)
+      ..add(stopped)
+      // Newest stop last, as `stoppedAt` reads them reversed.
+      ..sort((a, b) => a.stoppedAt.compareTo(b.stoppedAt));
+    _stoppedSeq[stopped.key] = ++_seq;
+  }
+
   /// Stopped here within [kTimerUndoWindow], newest first.
   List<PanelStopped> stoppedAt(DateTime now) => [
     for (final s in _stopped.reversed)
@@ -280,6 +294,7 @@ class TimerPanelController extends ChangeNotifier {
     final id = session.value?.currentCompanyId;
     if (session.value == null) {
       _stopped.clear();
+      _stoppedSeq.clear();
     }
     if (id != _activeCompanyId) {
       _activeCompanyId = id;
@@ -341,6 +356,9 @@ class TimerPanelController extends ChangeNotifier {
       return;
     }
     final now = _now();
+    // Only cards made before this read began can be judged by it: one made
+    // while it ran may be a Stop it read before the Stop saved.
+    final readSeq = _seq;
     final userId = s.userId;
     final started = parseTimerStarts(startedHere.value).toSet();
     final queuedKeys = {for (final q in queued) q.key};
@@ -466,6 +484,18 @@ class TimerPanelController extends ChangeNotifier {
       }
     }
     running.sort((a, b) => b.since.compareTo(a.since));
+    // A stopped task running again — resumed here or from Siri, its stop
+    // undone on the Lock Screen, the Live Activity or the watch, a start that
+    // resumed its rounded entry, another device: its Undo Stop could only
+    // fail, and the card would sit beside the running timer.
+    _stopped.removeWhere(
+      (s) =>
+          (_stoppedSeq[s.key] ?? 0) <= readSeq &&
+          running.any(
+            (t) => t.companyId == s.companyId && t.taskId == s.taskId,
+          ),
+    );
+    _stoppedSeq.removeWhere((k, _) => !_stopped.any((s) => s.key == k));
     _running = running;
     _due = running.isEmpty ? due : null;
     _recent = recent;
@@ -545,19 +575,105 @@ class TimerPanelController extends ChangeNotifier {
         ]),
       );
     }
-    _stopped
-      ..removeWhere((s) => s.key == timer.key)
-      ..add(
-        PanelStopped(
-          companyId: timer.companyId,
-          companyName: timer.companyName,
-          taskId: timer.taskId,
-          title: timer.title,
-          since: timer.since,
-          stoppedAt: stopAt,
-        ),
-      );
+    _addStopped(
+      PanelStopped(
+        companyId: timer.companyId,
+        companyName: timer.companyName,
+        taskId: timer.taskId,
+        title: timer.title,
+        since: timer.since,
+        stoppedAt: stopAt,
+      ),
+    );
     notifyListeners();
+  }
+
+  /// A Stop made outside the panel — Siri, the Control, the Live Activity, a
+  /// widget, the watch, the notification — applied by the app: listed under
+  /// Just stopped like one made here, with Undo Stop and Resume for the rest
+  /// of [kTimerUndoWindow] from the tap's [stoppedAt].
+  Future<void> noteStopped({
+    required String companyId,
+    required String taskId,
+    required DateTime since,
+    required DateTime stoppedAt,
+  }) async {
+    final s = session.value;
+    if (s == null || !s.companies.any((c) => c.id == companyId)) return;
+    final String id;
+    final Task? task;
+    try {
+      id = await tasks.resolveId(taskId);
+      task = (await tasks.getByIds(
+        companyId: companyId,
+        ids: [id],
+      )).firstOrNull;
+    } catch (e, st) {
+      _log.warning('timer panel could not list a stop', e, st);
+      return;
+    }
+    final after = session.value;
+    // A sign-out or another user meanwhile; a refreshed session of the same
+    // user and company is still the one the stop was made in.
+    if (_disposed ||
+        task == null ||
+        after == null ||
+        after.userId != s.userId ||
+        after.currentCompanyId != s.currentCompanyId) {
+      return;
+    }
+    final key = timerStartKey(companyId, id, since);
+    // The card says what the task says now, whatever order the notes for one
+    // session land in (a watch's Stop at 10:30, then its Change end time's
+    // Stop at 10:00, replayed or applied in one pass): listed only while the
+    // task's last entry is still this session, stopped and not running again
+    // (no new session started since, from Siri or elsewhere), from the stop
+    // it holds. Compared to the second, as the time log stores them.
+    final before = _stopped.length;
+    _stopped.removeWhere((p) => p.key == key);
+    final last = task.timeLog.isEmpty ? null : task.timeLog.last;
+    final stop = last?.stop;
+    final stillThisStop =
+        !task.isRunning &&
+        last?.start != null &&
+        stop != null &&
+        _sameSecond(last!.start!, since);
+    // The earlier of the two: the server's echo may have rounded the entry's
+    // stop up (`task_round_up`, `task_round_to_nearest`) — an hour's rounding
+    // makes a 10:05 stop 11:00, and a card from it would last until 11:15 and
+    // its Undo bill the break. The earlier also keeps a Change end time's
+    // 10:00 over the 10:30 it replaced, whichever note lands first.
+    final shown = stop == null
+        ? null
+        : (stoppedAt.isBefore(stop) ? stoppedAt : stop);
+    if (!stillThisStop ||
+        shown == null ||
+        _now().difference(shown) > kTimerUndoWindow) {
+      if (_stopped.length != before) notifyListeners();
+      return;
+    }
+    _addStopped(
+      PanelStopped(
+        companyId: companyId,
+        companyName: companyName(companyId),
+        taskId: id,
+        title: widgetTaskTitle(task),
+        since: last.start!,
+        stoppedAt: shown,
+      ),
+    );
+    notifyListeners();
+  }
+
+  static bool _sameSecond(DateTime a, DateTime b) =>
+      a.millisecondsSinceEpoch ~/ 1000 == b.millisecondsSinceEpoch ~/ 1000;
+
+  /// The card of a stop that was resumed: its task runs again, so Undo Stop
+  /// could only say it wasn't applied.
+  void forget(PanelStopped stopped) {
+    final before = _stopped.length;
+    _stopped.removeWhere((s) => s.key == stopped.key);
+    if (_stopped.length != before) notifyListeners();
   }
 
   /// Stop all: every timer shown that this user may stop, at one moment —
