@@ -18,11 +18,13 @@ struct SeveralView: View {
     ScrollView {
       VStack(alignment: .leading, spacing: 6) {
         CornerLine(text: Text(verbatim: label))
-        ForEach(model.timers) { t in
-          SeveralCard(timer: t, showCompany: model.showCompany)
-        }
-        ForEach(model.stopped) { row in
-          StoppedCard(row: row)
+        // Every card where it was, running or stopped (review U12): a stop
+        // never slides the next card's Stop under the finger.
+        ForEach(model.items) { item in
+          switch item {
+          case .running(let t): SeveralCard(timer: t, showCompany: model.showCompany)
+          case .stopped(let row): StoppedCard(row: row)
+          }
         }
         if model.timers.filter(\.canStop).count > 1 {
           WristButton(
@@ -123,7 +125,8 @@ struct StoppedCard: View {
           .wristName()
       }
       HStack {
-        Text(verbatim: w.own("stopped_row", ["duration": store.format.duration(row.seconds)]))
+        Text(verbatim: w.own("stopped_row", ["duration": store.format.duration(row.seconds)])
+          .replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}"))
           .font(.footnote).foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
         Spacer(minLength: 4)

@@ -15,26 +15,29 @@ struct WatchFormat {
   /// "1h 24m", "12m", "0m": hours and minutes, never seconds and never
   /// "1:24" (DESIGN.md § Always-On) — the phone's `TimerFace.minutes`.
   func duration(_ seconds: Int) -> String {
-    Duration.seconds(max(0, seconds)).formatted(
-      .units(allowed: [.hours, .minutes], width: .narrow, fractionalPart: .hide(rounded: .down))
-        .locale(locale))
+    Duration.seconds(max(0, seconds)).formatted(Self.durationStyle)
   }
+
+  /// "1h 27m" in every language, as the phone app's timer panel and menu bar
+  /// write it (`timerHoursMinutes`), never "1 Std., 27 Min.".
+  static let durationStyle = Duration.UnitsFormatStyle(
+    allowedUnits: [.hours, .minutes], width: .narrow, fractionalPart: .hide(rounded: .down)
+  ).locale(Locale(identifier: "en_US_POSIX"))
 
   /// "12h": hours only, floored, where "12h 5m" doesn't fit (a circular
   /// complication).
   func hours(_ seconds: Int) -> String {
     Duration.seconds(max(0, seconds)).formatted(
-      .units(allowed: [.hours], width: .narrow, fractionalPart: .hide(rounded: .down)).locale(locale))
+      .units(allowed: [.hours], width: .narrow, fractionalPart: .hide(rounded: .down))
+        .locale(Locale(identifier: "en_US_POSIX")))
   }
 
   /// "1:24:07": the session clock as drawn when it is not ticking (a stop's
   /// frozen time, a test, VoiceOver's text).
   func clock(_ seconds: Int) -> String {
-    let s = max(0, seconds)
-    let h = s / 3600
-    let m = (s % 3600) / 60
-    let sec = s % 60
-    return String(format: "%d:%02d:%02d", h, m, sec)
+    // In the locale's digits, as the ticking clock beside it is drawn.
+    Duration.seconds(max(0, seconds)).formatted(
+      .time(pattern: .hourMinuteSecond(padHourToLength: 1)).locale(locale))
   }
 
   /// "9:42 AM".
@@ -104,7 +107,7 @@ struct WatchFormat {
   /// The time picker's choices (DECISIONS D55), latest first: [top], then
   /// every 5 minutes on the clock (:00, :05 …) down to the session's start,
   /// which is the last.
-  static func pickerChoices(since: Int64, top: Int64) -> [Int64] {
+  static func pickerChoices(since: Int64, top: Int64, including mark: Int64? = nil) -> [Int64] {
     let step: Int64 = 5 * 60_000
     var out: [Int64] = [top]
     // Compared by the minute: 9:25:30 is "9:25 PM" already, so the next
@@ -116,6 +119,14 @@ struct WatchFormat {
       t -= step
     }
     if out.last != since && since < top { out.append(since) }
+    // Change end time's stop itself (review R2): in the list, in place of a
+    // choice in its minute, so the picker can open on it.
+    if let mark, mark > since, mark <= top {
+      let minute = mark / 60_000
+      out.removeAll { $0 / 60_000 == minute }
+      out.append(mark)
+      out.sort(by: >)
+    }
     return out
   }
 

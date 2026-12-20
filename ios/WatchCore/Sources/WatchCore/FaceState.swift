@@ -75,32 +75,37 @@ extension Array where Element == FaceEntry {
   }
 
   /// The entries from [now], with one a minute for [minutes] while a timer
-  /// runs, so a face draws its minutes as fixed text it can fit (review U8:
-  /// ticking text can't be scaled or measured). The state of each is the
-  /// state in effect then; after the last minute, the state changes as
-  /// before.
-  func minuteByMinute(from now: Int64, for minutes: Int = 60) -> [FaceEntry] {
+  /// runs, each on the minute of the running session (since + k minutes,
+  /// review R4) so a face's fixed "1h 24m" turns with the app's clock. Each
+  /// is `fixed` (its minutes drawn as fixed text a face can fit, review U8)
+  /// except the last and anything past the hour: those tick as system text,
+  /// so a face whose reload WidgetKit defers never freezes.
+  func minuteByMinute(from now: Int64, for minutes: Int = 60) -> [FaceMoment] {
     let minute: Int64 = 60_000
-    let first = now / minute * minute
-    let horizon = first + Int64(minutes) * minute
-    let start = last(where: { $0.date <= now })
+    let horizon = now + Int64(minutes) * minute
     var out: [FaceEntry] = []
-    if let start { out.append(FaceEntry(date: now, state: start.state)) }
+    if let start = last(where: { $0.date <= now }) { out.append(FaceEntry(date: now, state: start.state)) }
     for e in self where e.date > now { out.append(e) }
-    var times: Set<Int64> = Set(out.map(\.date))
+    var times = Set(out.map(\.date))
     var stamped: [FaceEntry] = []
-    var t = first + minute
-    while t < horizon {
-      if !times.contains(t), let current = out.last(where: { $0.date <= t }) {
-        let k = current.state.kind
-        if k == .running || k == .stillOnIt || k == .several {
-          stamped.append(FaceEntry(date: t, state: current.state))
+    for (i, e) in out.enumerated() {
+      let k = e.state.kind
+      guard k == .running || k == .stillOnIt || k == .several, let since = e.state.since else { continue }
+      let end = Swift.min(horizon, i + 1 < out.count ? out[i + 1].date : horizon)
+      // The next minute of the session after this entry.
+      var t = since + ((Swift.max(e.date, since) - since) / minute + 1) * minute
+      while t < end {
+        if !times.contains(t) {
+          stamped.append(FaceEntry(date: t, state: e.state))
           times.insert(t)
         }
+        t += minute
       }
-      t += minute
     }
-    return (out + stamped).sorted { $0.date < $1.date }
+    let all = (out + stamped).sorted { $0.date < $1.date }
+    return all.enumerated().map { i, e in
+      FaceMoment(entry: e, fixed: i + 1 < all.count && e.date < horizon)
+    }
   }
 
   /// What the complications would draw, without the moment it was worked
@@ -197,4 +202,11 @@ extension WatchEngine {
     dates.insert(midnight)
     return dates.sorted().map { FaceEntry(date: $0, state: face(now: $0)) }
   }
+}
+
+/// A face timeline entry and how it draws its minutes: fixed text as of its
+/// date, or ticking system text.
+struct FaceMoment: Equatable {
+  var entry: FaceEntry
+  var fixed: Bool
 }

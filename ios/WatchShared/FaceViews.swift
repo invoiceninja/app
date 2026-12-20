@@ -292,8 +292,7 @@ struct FaceView: View {
   // MARK: Parts
 
   /// "1h 24m", floored, never zero-padded (D9).
-  static let minutesFormat = Duration.UnitsFormatStyle(
-    allowedUnits: [.hours, .minutes], width: .narrow, fractionalPart: .hide(rounded: .down))
+  static let minutesFormat = WatchFormat.durationStyle
 
   static func ticking(_ from: Date) -> Text {
     Text(.durationOffset(to: from), format: minutesFormat)

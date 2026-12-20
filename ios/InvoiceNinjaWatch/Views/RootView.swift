@@ -130,7 +130,7 @@ struct MessageView<Action: View>: View {
           .accessibilityAddTraits(.isHeader)
         Text(verbatim: message).font(.footnote).foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)
-        if spinner && !dim { ProgressView().frame(maxWidth: .infinity, alignment: .leading) }
+        if spinner && !dim { ProgressView().fixedSize().frame(maxWidth: .infinity, alignment: .leading) }
         action()
       }
       .multilineTextAlignment(.leading)

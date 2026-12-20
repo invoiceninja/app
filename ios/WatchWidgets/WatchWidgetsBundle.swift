@@ -19,6 +19,9 @@ struct FaceTimelineEntry: TimelineEntry {
   let date: Date
   let state: FaceState
   let relevance: TimelineEntryRelevance?
+  /// The moment its minutes are drawn for, as fixed text; nil: ticking
+  /// system text (the last entry, and anything past the hour, review R4).
+  var at: Date? = nil
 }
 
 /// Timeline entries only at state changes (a start, Still on it?, a stop and
@@ -49,16 +52,21 @@ struct FaceProvider: TimelineProvider {
   private func entries(now: Date) -> [FaceTimelineEntry] {
     // The newest entry at or before now, then every later one, with one a
     // minute while a timer runs (the faces' minutes as fixed text).
-    var list = WatchFiles.loadFace().minuteByMinute(from: now.ms)
-    if list.isEmpty { list = [FaceEntry(date: now.ms, state: FaceState(asOf: now.ms))] }
-    return list.enumerated().map { i, e in
-      FaceTimelineEntry(
+    var moments = WatchFiles.loadFace().minuteByMinute(from: now.ms)
+    if moments.isEmpty {
+      moments = [FaceMoment(entry: FaceEntry(date: now.ms, state: FaceState(asOf: now.ms)), fixed: false)]
+    }
+    let list = moments.map(\.entry)
+    return moments.enumerated().map { i, m in
+      let e = m.entry
+      return FaceTimelineEntry(
         date: Date(ms: e.date), state: e.state,
         // D8: lead the Smart Stack only while the mirrored Live Activity
         // isn't the truth; never when nothing runs or waits.
         relevance: e.state.boost
           ? TimelineEntryRelevance(score: 100, duration: list.boostSeconds(at: i))
-          : TimelineEntryRelevance(score: 0))
+          : TimelineEntryRelevance(score: 0),
+        at: m.fixed ? Date(ms: e.date) : nil)
     }
   }
 
@@ -94,7 +102,7 @@ struct FaceEntryView: View {
   @Environment(\.isLuminanceReduced) private var dim
 
   var body: some View {
-    FaceView(state: entry.state, family: faceFamily, dim: dim, at: entry.date)
+    FaceView(state: entry.state, family: faceFamily, dim: dim, at: entry.at)
       // A tap opens the app, which shows the screen for its state.
       .containerBackground(for: .widget) { Color.clear }
   }

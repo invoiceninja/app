@@ -211,18 +211,93 @@ final class RedesignTests: XCTestCase {
     XCTAssertEqual(none.label("app_name"), "Invoice Ninja")
   }
 
-  /// Review U8: a running face has an entry a minute for the next hour, so
-  /// its minutes are fixed text a face can fit; an idle one has none extra.
-  func testARunningFaceHasAnEntryAMinute() {
+  /// Review U8, R4: a running face has an entry each minute of its session
+  /// (since + k minutes) for the next hour, fixed text a face can fit; the
+  /// last, and anything past the hour, ticks; an idle one has none extra.
+  func testARunningFaceHasAnEntryEachMinuteOfItsSession() throws {
     let running = Fixtures.engine().faceTimeline(now: now)
+    let since = try XCTUnwrap(running.first?.state.since)
     let list = running.minuteByMinute(from: now)
-    let minutes = list.filter { $0.date > now && $0.date < now + 3_600_000 }
+    XCTAssertEqual(list.first?.entry.date, now)
+    XCTAssertEqual(list.map(\.entry.date), list.map(\.entry.date).sorted())
+    let minutes = list.dropFirst().filter { $0.entry.date < now + 3_600_000 && $0.entry.state.kind == .running }
     XCTAssertGreaterThanOrEqual(minutes.count, 59)
-    XCTAssertEqual(list.first?.date, now)
-    XCTAssertEqual(list.map(\.date), list.map(\.date).sorted())
-    XCTAssertTrue(list.allSatisfy { $0.date % 60_000 == 0 || $0.date == now || running.contains($0) })
+    XCTAssertTrue(minutes.allSatisfy { ($0.entry.date - since) % 60_000 == 0 }, "on the session's minutes")
+    XCTAssertEqual(list.last?.fixed, false, "the last entry ticks")
+    XCTAssertTrue(list.filter { $0.entry.date >= now + 3_600_000 }.allSatisfy { !$0.fixed })
+    XCTAssertTrue(list.first?.fixed == true)
     let idle = Fixtures.engine { j in Fixtures.timer(&j) { $0["timers"] = [] } }.faceTimeline(now: now)
     XCTAssertEqual(idle.minuteByMinute(from: now).count, idle.filter { $0.date >= now }.count)
+  }
+
+  /// Review R1: the same session keeps its key through the phone's rounding
+  /// (and two minutes on, its start record kept); a new session of the same
+  /// task gets a new one.
+  func testTheKeyFollowsTheSessionNotTheTask() throws {
+    var e = Fixtures.engine { j in Fixtures.timer(&j) { $0["timers"] = [] } }
+    let tap = now + 123
+    let row = try XCTUnwrap(e.startRows(now: tap).first { $0.recent.taskId == "t2" })
+    let q = try XCTUnwrap(e.start(row, now: tap))
+    let before = e.screen(now: tap + 1_000).key
+    func phone(_ since: Int64, at: Int64, results: [[String: Any]] = []) -> WatchProjection {
+      Fixtures.projection { j in
+        j["writtenAt"] = at
+        j["results"] = results
+        Fixtures.timer(&j) { t in
+          t["timers"] = [["companyId": "co1", "taskId": "t2", "title": "Logo refresh", "runningSince": since,
+                          "workedSoFar": 0, "canStop": true]]
+        }
+      }
+    }
+    let rounded = tap / 1000 * 1000
+    e.receive(phone(rounded, at: tap + 2_000, results: [
+      ["id": q.id, "kind": "quickStart", "outcome": "applied", "at": tap, "runningSince": rounded, "handledAt": tap + 1_500],
+    ]), now: tap + 2_000)
+    XCTAssertEqual(e.screen(now: tap + 3_000).key, before)
+    e.receive(phone(rounded, at: tap + 120_000), now: tap + 120_000)
+    XCTAssertEqual(e.screen(now: tap + 121_000).key, before, "still the start made here, two minutes on")
+    // The phone stopped it and started the task again.
+    e.receive(phone(tap + 300_000, at: tap + 301_000), now: tap + 301_000)
+    XCTAssertNotEqual(e.screen(now: tap + 302_000).key, before)
+    // A phone session keeps its key through a later write.
+    let again = e.screen(now: tap + 302_000).key
+    e.receive(phone(tap + 300_000, at: tap + 400_000), now: tap + 400_000)
+    XCTAssertEqual(e.screen(now: tap + 401_000).key, again)
+  }
+
+  /// Review R2: Change end time's list holds the stop itself, once in its
+  /// minute.
+  func testChangeEndTimeOpensOnTheStop() {
+    let stop = at(11, 25, 10)
+    let list = WatchFormat.pickerChoices(since: at(9, 0), top: at(11, 25, 40), including: stop)
+    XCTAssertEqual(list.first, stop)
+    XCTAssertEqual(list.filter { $0 / 60_000 == stop / 60_000 }.count, 1)
+    XCTAssertEqual(list.firstIndex { $0 <= stop }, 0)
+    XCTAssertEqual(Array(list.prefix(3)), [stop, at(11, 20), at(11, 15)])
+  }
+
+  /// Review U12: a card stopped from Several keeps its place.
+  func testSeveralKeepsEveryCardInPlace() throws {
+    var e = Fixtures.engine { j in
+      Fixtures.timer(&j) { t in t["timers"] = (t["timers"] as! [[String: Any]]) + [Fixtures.secondTimer()] }
+    }
+    guard case .several(let before) = e.screen(now: now) else { return XCTFail() }
+    let order = before.items.map(\.since)
+    let newest = try XCTUnwrap(before.timers.first)
+    e.stop(newest, now: now, fromSeveral: true)
+    guard case .several(let after) = e.screen(now: now + 1_000) else { return XCTFail() }
+    XCTAssertEqual(after.items.map(\.since), order)
+    if case .stopped = after.items[0] {} else { XCTFail("the stopped card stays first") }
+  }
+
+  /// Review U14 and the phone's durations: the clock in the locale's digits,
+  /// "1h 27m" in every language.
+  func testDigitsAndDurations() {
+    let ar = WatchFormat(locale: Locale(identifier: "ar_SA"), timeZone: TimeZone(identifier: "UTC")!)
+    XCTAssertFalse(ar.clock(5_047).contains("1"), ar.clock(5_047))
+    XCTAssertEqual(Fixtures.utc.clock(5_047), "1:24:07")
+    let de = WatchFormat(locale: Locale(identifier: "de_DE"), timeZone: TimeZone(identifier: "UTC")!)
+    XCTAssertEqual(de.duration(5_220), "1h 27m")
   }
 
   // MARK: D82, D83

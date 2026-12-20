@@ -67,12 +67,30 @@ struct SessionClock: View {
     .lineLimit(1)
     .minimumScaleFactor(0.5)
     .fixedSize(horizontal: false, vertical: true)
-    // Laid out left to right, so the leading edge in Arabic is the trailing
-    // one here: the clock sits at the right, its digits still in order.
-    .multilineTextAlignment(direction == .rightToLeft ? .trailing : .leading)
-    .frame(maxWidth: .infinity, alignment: direction == .rightToLeft ? .trailing : .leading)
-    .environment(\.layoutDirection, .leftToRight)
+    .modifier(LeadingClock(direction: direction))
     .accessibilityHidden(true)
+  }
+}
+
+/// A clock at the page's leading edge, its digits left to right (D2). A
+/// ticking Text fills its frame and draws from the left whatever its
+/// alignment, so in a right-to-left language it takes its own width and a
+/// spacer pushes it to the right (review U15).
+private struct LeadingClock: ViewModifier {
+  let direction: LayoutDirection
+
+  func body(content: Content) -> some View {
+    if direction == .rightToLeft {
+      HStack(spacing: 0) {
+        Spacer(minLength: 0)
+        content.fixedSize()
+      }
+      .environment(\.layoutDirection, .leftToRight)
+    } else {
+      content
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .environment(\.layoutDirection, .leftToRight)
+    }
   }
 }
 
@@ -139,15 +157,24 @@ struct CornerState: View {
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.wristWidth) private var width
 
-  /// The room right of the ninja and left of the system time.
-  private var room: CGFloat {
-    CornerFit.bar(width) - CornerFit.systemTime - WristMetrics.cornerNinja(width) - 5
+  /// The room beside the ninja, short of the system time with a 6 pt gap
+  /// (review U11).
+  private var room: CGFloat { Self.room(width) }
+
+  static func room(_ width: CGFloat) -> CGFloat {
+    CornerFit.bar(width) - CornerFit.systemTime(width) - 6 - WristMetrics.cornerNinja(width) - 5
+  }
+
+  /// Whether [text] shows in the corner at all (with no icon).
+  static func holds(_ text: String, width: CGFloat) -> Bool {
+    CornerFit.width(text, .footnote, weight: .medium, digits: true) <= room(width)
   }
 
   var body: some View {
     let iconWidth: CGFloat = icon == nil ? 0 : CornerFit.width("M", .footnote, weight: .medium) + 3
+    // As drawn: medium, with monospaced digits.
     let fits = { (text: String, withIcon: Bool) in
-      CornerFit.width(text, .footnote, weight: .medium) + (withIcon ? iconWidth : 0) <= room
+      CornerFit.width(text, .footnote, weight: .medium, digits: true) + (withIcon ? iconWidth : 0) <= room
     }
     // Each word with its icon, then the word alone, then the icon.
     let withIcon = texts.firstIndex { fits($0.1, true) }
@@ -313,8 +340,13 @@ enum CornerFit {
   /// button draws about 34 pt wide (its hit region is the system's), a
   /// labelled one (CornerPillStyle) its text plus 24 pt, plus 16 for an icon.
   static let circle: CGFloat = 36
-  /// The system time in the top corner ("10:09", two-digit hours), with its gap.
-  static let systemTime: CGFloat = 56
+
+  /// The system time in the top corner at its widest ("88:88"), in the
+  /// system's size for this screen.
+  static func systemTime(_ width: CGFloat) -> CGFloat {
+    let font = UIFont.monospacedDigitSystemFont(ofSize: (width * 0.085).rounded(), weight: .semibold)
+    return ceil(("88:88" as NSString).size(withAttributes: [.font: font]).width)
+  }
   static let gap: CGFloat = 8
   /// A labelled button's insets, and an icon with its spacing.
   static let insets: CGFloat = 24
@@ -329,8 +361,12 @@ enum CornerFit {
   }
 
   /// [text] in [style] (regular unless [weight]).
-  static func width(_ text: String, _ style: UIFont.TextStyle, weight: UIFont.Weight = .regular) -> CGFloat {
-    let font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: style).pointSize, weight: weight)
+  static func width(
+    _ text: String, _ style: UIFont.TextStyle, weight: UIFont.Weight = .regular, digits: Bool = false
+  ) -> CGFloat {
+    let size = UIFont.preferredFont(forTextStyle: style).pointSize
+    let font = digits
+      ? UIFont.monospacedDigitSystemFont(ofSize: size, weight: weight) : UIFont.systemFont(ofSize: size, weight: weight)
     return ceil((text as NSString).size(withAttributes: [.font: font]).width)
   }
 
@@ -580,34 +616,59 @@ struct EstimateCentre: View {
   @Environment(\.wristWidth) private var width
   @Environment(\.wristDim) private var dim
 
-  /// The room between the two corner circles.
-  private var room: CGFloat { CornerFit.bar(width) - 2 * (CornerFit.circle + 2 * CornerFit.gap) }
-
   var body: some View {
-    let w = store.words
-    let f = store.format
     let taskStart = Date(ms: timer.taskStart)
-    let worked = Int(max(0, store.now - timer.taskStart) / 1000)
+    let fits = Self.wordsFit(timer, words: store.words, format: store.format, now: store.now, width: width)
     Group {
       if let est = timer.estimate {
-        // "2h 24m / 3h" under the bar while it fits, else the bar alone. The
-        // toolbar proposes less than it has, so the words are measured.
-        let words = "\(f.duration(worked)) / \(f.duration(est))"
         VStack(spacing: 3) {
           bar(taskStart, est)
-          if CornerFit.width(words, .footnote) <= room {
-            Text("\(MinutesText.text(taskStart)) / \(f.duration(est))")
-              .font(.footnote).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
-              .environment(\.layoutDirection, .leftToRight)
-          }
+          if fits { Self.words(timer, words: store.words, format: store.format) }
         }
-      } else if timer.workedSoFar > 0, CornerFit.width("\(w.phone("task")) \(f.duration(worked))", .footnote) <= room {
-        Text("\(w.phone("task")) \(MinutesText.text(taskStart))")
-          .font(.footnote).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+      } else if fits {
+        Self.words(timer, words: store.words, format: store.format)
       }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: spoken))
+  }
+
+  /// The room between the two corner circles.
+  static func room(_ width: CGFloat) -> CGFloat { CornerFit.bar(width) - 2 * CornerFit.circle - 3 * CornerFit.gap }
+
+  /// Whether the words fit under the bar, decided from the widest they can
+  /// be this hour ("2h 88m / 3h"), so they never come and go with the
+  /// minutes (review U9). When they don't, the page shows them under the
+  /// client instead.
+  static func wordsFit(_ timer: RunningTimer, words: WatchWords, format: WatchFormat, now: Int64, width: CGFloat) -> Bool {
+    let worked = Int(max(0, now - timer.taskStart) / 1000)
+    let widest = "\(worked / 3600)h 88m"
+    let text: String
+    if let est = timer.estimate {
+      text = "\(widest) / \(format.duration(est))"
+    } else if timer.workedSoFar > 0 {
+      // Alone between the circles it ran into Stop on the larger watches:
+      // "Task 2h 24m" always goes under the client.
+      return false
+    } else {
+      return true
+    }
+    return CornerFit.width(text, .footnote, digits: true) <= room(width)
+  }
+
+  /// "2h 24m / 3h" (over the estimate too: "3h 12m / 3h"), or "Task 2h 24m";
+  /// nothing for a task with no time before this session (D18).
+  @ViewBuilder
+  static func words(_ timer: RunningTimer, words: WatchWords, format: WatchFormat) -> some View {
+    let taskStart = Date(ms: timer.taskStart)
+    if let est = timer.estimate {
+      Text("\(MinutesText.text(taskStart)) / \(format.duration(est))")
+        .font(.footnote).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+        .environment(\.layoutDirection, .leftToRight)
+    } else if timer.workedSoFar > 0 {
+      Text("\(words.phone("task")) \(MinutesText.text(taskStart))")
+        .font(.footnote).monospacedDigit().foregroundStyle(.secondary).lineLimit(1)
+    }
   }
 
   private func bar(_ taskStart: Date, _ est: Int) -> some View {

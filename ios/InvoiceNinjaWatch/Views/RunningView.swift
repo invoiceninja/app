@@ -105,6 +105,17 @@ struct RunningPage: View {
       if !second.isEmpty {
         Text(verbatim: second).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
       }
+      // The task's time, when the bottom bar has no room for it (review U9).
+      if !first10 && !still
+        && !EstimateCentre.wordsFit(t, words: w, format: store.format, now: store.now, width: width)
+      {
+        EstimateCentre.words(t, words: w, format: store.format)
+      }
+      // "Still on it?" in the body when the corner can't hold it (German).
+      if still && !type.stacksCorners && !CornerState.holds(w.phone("timer_still_on_it"), width: width) {
+        Text(verbatim: w.phone("timer_still_on_it")).font(.footnote.weight(.semibold))
+          .foregroundStyle(WatchPalette.amber)
+      }
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: spoken))
@@ -331,6 +342,7 @@ struct StoppedEarlierPage: View {
   @EnvironmentObject private var store: WatchStore
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.wristWidth) private var width
+  @Environment(\.wristDim) private var dim
 
   var body: some View {
     let w = store.words
@@ -345,13 +357,18 @@ struct StoppedEarlierPage: View {
           Text(verbatim: w.own("stop_at_finished")).font(.footnote).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
           if !choices.isEmpty && timer.canStop {
-            if twoColumns(choices, now: now) {
-              grid(choices, now: now)
-            } else {
-              VStack(spacing: 6) {
-                ForEach(choices, id: \.at) { cell($0, now: now, inner: cellInner(columns: 1)) }
+            // The cards' full width (review U10).
+            Group {
+              if twoColumns(choices, now: now) {
+                grid(choices, now: now)
+              } else {
+                VStack(spacing: 6) {
+                  ForEach(choices, id: \.at) { cell($0, now: now, inner: cellInner(columns: 1)) }
+                }
               }
             }
+            .padding(.horizontal, -WristMetrics.cardBleed(width))
+            .opacity(dim ? 0.4 : 1)
           }
           if timer.canStop {
             NavigationLink {
@@ -363,6 +380,7 @@ struct StoppedEarlierPage: View {
                 .frame(minHeight: 28)
             }
             .buttonStyle(CardButtonStyle(fill: WatchPalette.neutral))
+            .opacity(dim ? 0.4 : 1)
           }
         }
         .wristPage()
@@ -370,10 +388,10 @@ struct StoppedEarlierPage: View {
     }
   }
 
-  /// The room inside a chip (10 pt each side), the chips within the page
-  /// margins.
+  /// The room inside a chip (10 pt each side), the chips reaching to 3 pt
+  /// from the screen's edges, as the cards do.
   private func cellInner(columns: Int) -> CGFloat {
-    let span = width - 2 * WristMetrics.margin(width)
+    let span = width - 6
     return (span - CGFloat(columns - 1) * 6) / CGFloat(columns) - 20
   }
 
@@ -385,10 +403,9 @@ struct StoppedEarlierPage: View {
     guard !type.stacksCorners else { return false }
     let inner = cellInner(columns: 2)
     return choices.allSatisfy { c in
-      let bills = billsText(c)
-      let words = bills.split(separator: " ").map { CornerFit.width(String($0), .footnote) }
+      // The time and what it bills each on one line, scaled to 0.8 at most.
       return CornerFit.width(label(c, now: now), .body, weight: .semibold) * 0.8 <= inner
-        && (words.max() ?? 0) <= inner && CornerFit.width(bills, .footnote) <= inner * 1.8
+        && CornerFit.width(billsText(c), .footnote) * 0.8 <= inner
     }
   }
 
@@ -397,8 +414,10 @@ struct StoppedEarlierPage: View {
     return c.top ? f.time(c.at) : store.words.own("ago", ["duration": f.duration(Int((now - c.at) / 1000))])
   }
 
+  /// "Bills 1h 14m", never broken between its words (review U10).
   private func billsText(_ c: StopChoice) -> String {
     store.words.own("bills", ["duration": store.format.duration(Int((c.at - timer.since) / 1000))])
+      .replacingOccurrences(of: " ", with: "\u{00A0}")
   }
 
   /// Rows of two, each row one height; an odd last chip spans both (U4).
@@ -435,8 +454,8 @@ struct StoppedEarlierPage: View {
         Text(verbatim: label).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
         // One line, then a scaled line, then two lines.
         Text(verbatim: bills).font(.footnote).foregroundStyle(.secondary)
-          .lineLimit(billsWidth * 0.85 <= inner ? 1 : 2)
-          .minimumScaleFactor(billsWidth <= inner ? 1 : 0.85)
+          .lineLimit(billsWidth * 0.8 <= inner ? 1 : 2)
+          .minimumScaleFactor(billsWidth <= inner ? 1 : 0.8)
           .fixedSize(horizontal: false, vertical: true)
       }
       .multilineTextAlignment(.leading)
@@ -467,6 +486,7 @@ private struct ChipButtonStyle: ButtonStyle {
 struct SwitchToList: View {
   let from: RunningTimer
   @EnvironmentObject private var store: WatchStore
+  @Environment(\.wristDim) private var dim
   @State private var switchAt: Int64?
 
   var body: some View {
@@ -506,6 +526,7 @@ struct SwitchToList: View {
             .foregroundStyle(switchAt == nil ? Color.primary : WatchPalette.running)
         }
         .accessibilityLabel(Text(verbatim: w.own("switched_at")))
+        .opacity(dim ? 0.4 : 1)
       }
     }
   }

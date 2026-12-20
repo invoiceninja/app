@@ -88,7 +88,7 @@ struct JustStoppedPage: View {
             .font(.footnote)
           }
         }
-        CornerLine(text: Text(verbatim: status.short), icon: status.icon, tint: status.tint)
+        CornerLine(text: Text(verbatim: status.short), icon: model.status == .saved ? nil : status.icon, tint: status.tint)
         if type.stacksCorners {
           VStack(spacing: 6) {
             StoppedCorner(model: model, side: .trailing, stacked: true)
@@ -102,7 +102,9 @@ struct JustStoppedPage: View {
     .toolbar {
       ToolbarItem(placement: .topBarLeading) {
         CornerState(
-          pose: .stamped, texts: [(Text(verbatim: status.short), status.short)], icon: status.icon, tint: status.tint,
+          pose: .stamped, texts: [(Text(verbatim: status.short), status.short)],
+          // The seal says stopped; no ✓ beside "Saved" (review).
+          icon: model.status == .saved ? nil : status.icon, tint: status.tint,
           spoken: status.long)
       }
       if ownBar && !type.stacksCorners {
@@ -396,7 +398,8 @@ struct RowLabel: View {
             .fixedSize(horizontal: false, vertical: true)
           let company = store.engine.projection?.companyName(row.recent.companyId) ?? ""
           let stopped = row.recent.lastWorked.map { w.own("stopped_time", ["time": f.dayTime($0, now: store.now)]) } ?? ""
-          Text(verbatim: [company, stopped].filter { !$0.isEmpty }.joined(separator: " · "))
+          // Never a line break before the "·" (review).
+          Text(verbatim: [company, stopped].filter { !$0.isEmpty }.joined(separator: "\u{00A0}· "))
             .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         } else {
           Text(verbatim: row.recent.title).font(.headline).lineLimit(2).wristName()

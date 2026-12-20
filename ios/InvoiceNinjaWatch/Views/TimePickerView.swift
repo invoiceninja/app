@@ -27,7 +27,13 @@ struct TimePickerView: View {
     }
   }
 
-  private func choices(_ top: Int64) -> [Int64] { WatchFormat.pickerChoices(since: since, top: top) }
+  private func choices(_ top: Int64) -> [Int64] {
+    // Change end time's list holds the stop itself, and opens on it (R2).
+    if case .changeEnd(_, _, let end) = mode {
+      return WatchFormat.pickerChoices(since: since, top: top, including: end)
+    }
+    return WatchFormat.pickerChoices(since: since, top: top)
+  }
 
   /// Where each mode opens (D56): Stopped at, the first step below now;
   /// Switched at, now; Change end time, the step at or below the stop.
@@ -77,7 +83,12 @@ struct TimePickerView: View {
     // content, scroll (D5). Otherwise the hints go, the later time first,
     // before anything slides under the bottom bar (review U6: "Angehalten
     // um" wraps at 41 mm).
+    // The title in the content, in the primary colour: a title bar's grey
+    // read as one of the wheel's rows (review).
+    let heading = Text(verbatim: title).font(.headline).fixedSize(horizontal: false, vertical: true)
+      .accessibilityAddTraits(.isHeader)
     let content = VStack(alignment: .leading, spacing: 2) {
+        heading
         if type.stacksCorners {
           above.accessibilityHidden(true)
           chosen.accessibilityHidden(true)
@@ -112,7 +123,6 @@ struct TimePickerView: View {
     Group {
       if type.stacksCorners { ScrollView { content } } else { content }
     }
-    .navigationTitle(Text(verbatim: title))
     .toolbar {
       if !type.stacksCorners {
         ToolbarItem(placement: .bottomBar) { commit(picked) }
