@@ -29,6 +29,19 @@ const int kTimerSurfaceRecentTasks = 5;
 /// shortcuts. Neither native reader is built yet (Tasks R3a).
 const int kTimerSurfacePins = 5;
 
+/// The longest a name in the block runs (a task, client, project or pin
+/// title), in characters: a task's description has no cap of its own, and the
+/// watch projection must stay under `kWatchStateMaxBytes`. A longer one ends
+/// in "…"; every surface shows two lines of it at most.
+const int kTimerSurfaceTitleMax = 120;
+
+/// [value] cut to [kTimerSurfaceTitleMax] characters (whole code points).
+String surfaceTitle(String value) {
+  final runes = value.runes;
+  if (runes.length <= kTimerSurfaceTitleMax) return value;
+  return '${String.fromCharCodes(runes.take(kTimerSurfaceTitleMax - 1)).trimRight()}…';
+}
+
 /// The longest a quick start stays valid even with nothing in its way: the
 /// snapshot it came from is rewritten long before, while the app runs.
 const Duration kQuickStartMaxValidity = Duration(hours: 12);

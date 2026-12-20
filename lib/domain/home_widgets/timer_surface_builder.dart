@@ -86,7 +86,7 @@ TimerSurface buildTimerSurface({
   // Pins keep theirs: the Shortcuts app lists them by name.
   final siriOnly = !enabled && !watch && siri;
   final showTitles = names && (!siriOnly || lockScreenNames);
-  String named(String value) => showTitles ? value : '';
+  String named(String value) => showTitles ? surfaceTitle(value) : '';
   final after = stillOnItAfter.after;
 
   final timers = <TimerSurfaceTimer>[];
@@ -228,7 +228,7 @@ List<TimerSurfacePin> _pinsOf(
         companyId: active.id,
         taskId: t.id,
         pin: p.pin.id,
-        title: label.isNotEmpty ? label : widgetTaskTitle(t),
+        title: surfaceTitle(label.isNotEmpty ? label : widgetTaskTitle(t)),
         quickStartUntil: t.isRunning
             ? null
             : quickStartUntil(t, now: now, canEdit: canEdit),

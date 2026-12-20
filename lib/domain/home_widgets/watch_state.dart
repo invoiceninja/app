@@ -442,7 +442,7 @@ Map<String, Object?> buildWatchState({
       block['recent'] = recent.take(1).toList();
     }
   }
-  return {
+  return _fitted({
     'v': kWatchContractVersion,
     'writtenAt': writtenAt.millisecondsSinceEpoch,
     'signedIn': true,
@@ -469,5 +469,35 @@ Map<String, Object?> buildWatchState({
               : null,
         ),
     ],
-  };
+  });
+}
+
+/// [state] under [kWatchStateMaxBytes]: a relay drops a larger projection
+/// whole and the watch would stay on the last one. What goes first is what
+/// the watch can do without: the pins, then the recent tasks from the end,
+/// then the oldest results. The running timers, the user and the words stay.
+Map<String, Object?> _fitted(Map<String, Object?> state) {
+  int size() => utf8.encode(jsonEncode(state)).length;
+  if (size() < kWatchStateMaxBytes) return state;
+  final timer = state['timer'];
+  if (timer is Map<String, Object?>) {
+    timer.remove('pins');
+    final recent = timer['recent'];
+    if (recent is List) {
+      final kept = [...recent];
+      while (kept.isNotEmpty && size() >= kWatchStateMaxBytes) {
+        kept.removeLast();
+        timer['recent'] = kept;
+      }
+    }
+  }
+  final results = state['results'];
+  if (results is List) {
+    final kept = [...results];
+    while (kept.isNotEmpty && size() >= kWatchStateMaxBytes) {
+      kept.removeLast();
+      state['results'] = kept;
+    }
+  }
+  return state;
 }

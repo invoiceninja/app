@@ -494,6 +494,32 @@ void main() {
       expect((phone.first as Map).containsKey('wristUntil'), isFalse);
     });
 
+    test('a name is cut to kTimerSurfaceTitleMax characters, so the watch '
+        'projection stays small', () {
+      final long = 'Ä' * 500;
+      final s = _build(
+        watch: true,
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            recent: [_task('a', description: long, log: worked)],
+            pins: [
+              (pin: pin('p1', 'b', label: long), task: _task('b', log: worked)),
+            ],
+            canEdit: _yes,
+          ),
+        ],
+      ).toJson();
+      final pinTitle = ((s['pins']! as List).single as Map)['title']! as String;
+      final recentTitle =
+          ((s['recent']! as List).single as Map)['title']! as String;
+      for (final title in [pinTitle, recentTitle]) {
+        expect(title.runes.length, kTimerSurfaceTitleMax);
+        expect(title, endsWith('…'));
+      }
+      expect(surfaceTitle('Short'), 'Short');
+    });
+
     test('none under App Lock: a pin is known by its name', () {
       final s = _build(
         appLock: true,

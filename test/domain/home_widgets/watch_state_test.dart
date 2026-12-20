@@ -52,6 +52,8 @@ void main() {
             taskId: 't4',
             title: names ? 'Service call: 14 Elm St' : '',
             client: names ? "Dev's Electric" : '',
+            // Under App Lock this is Resume last task: "stopped 5:40 PM".
+            lastWorked: DateTime.utc(2026, 10, 13, 17, 40),
             booking: TimerSurfaceBooking(
               start: DateTime.utc(2026, 10, 14, 11),
               end: DateTime.utc(2026, 10, 14, 13),
@@ -255,6 +257,51 @@ void main() {
               )['timer']!
               as Map;
       expect(lockedTimer.containsKey('pins'), isFalse);
+    });
+
+    test('stays under kWatchStateMaxBytes: the pins go first, then the '
+        'recent tasks from the end; the running timer stays', () {
+      final b = block();
+      final huge = TimerSurface(
+        enabled: true,
+        watch: true,
+        names: true,
+        day: b.day,
+        timers: b.timers,
+        runningCount: 1,
+        recent: [
+          for (var i = 0; i < 5; i++)
+            TimerSurfaceTask(
+              companyId: 'co1',
+              taskId: 'r$i',
+              title: 'r$i ${'x' * 12000}',
+            ),
+        ],
+        pins: [
+          for (var i = 0; i < 5; i++)
+            TimerSurfacePin(
+              companyId: 'co1',
+              taskId: 'p$i',
+              pin: 'p$i',
+              title: 'y' * 4000,
+            ),
+        ],
+      );
+      final s = buildWatchState(snapshot: snapshot(huge), writtenAt: written);
+      expect(utf8.encode(jsonEncode(s)).length, lessThan(kWatchStateMaxBytes));
+      final timer = s['timer']! as Map;
+      expect(timer.containsKey('pins'), isFalse);
+      expect(
+        [for (final r in timer['recent']! as List) (r as Map)['taskId']],
+        ['r0', 'r1', 'r2'],
+      );
+      expect((timer['timers']! as List).single, containsPair('taskId', 't1'));
+      // A projection that fits keeps everything.
+      final fits = buildWatchState(
+        snapshot: snapshot(block()),
+        writtenAt: written,
+      );
+      expect(((fits['timer']! as Map)['pins']! as List), hasLength(2));
     });
 
     test('names no figure and no money', () {

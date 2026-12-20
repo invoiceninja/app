@@ -88,6 +88,7 @@
         "client": "",
         "project": "",
         "quickStart": false,
+        "lastWorked": 1791913200000,
         "booking": {
           "start": 1791975600000,
           "end": 1791982800000
