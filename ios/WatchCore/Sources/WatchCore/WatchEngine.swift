@@ -519,6 +519,23 @@ struct WatchEngine {
     }
   }
 
+  /// The pinned timers (docs/pinned-timers.md): the active company's, in the
+  /// user's order, less any running. One taps a plain start naming the pin
+  /// while the phone offers it; otherwise only the iPhone can start it.
+  func pinRows(now: Int64) -> [StartRow] {
+    guard signedIn, let p = projection, now - p.writtenAt < Self.commandKeep, namesShown(now: now)
+    else { return [] }
+    let running = running(now: now)
+    return p.pins.compactMap { pin in
+      if !p.activeCompanyId.isEmpty && pin.companyId != p.activeCompanyId { return nil }
+      if running.contains(where: { $0.ref.companyId == pin.companyId && $0.ref.taskId == pin.taskId }) {
+        return nil
+      }
+      let quick = pin.wristUntil.map { $0 > now } ?? false
+      return StartRow(recent: pin.asRecent, kind: quick ? .quick : .phone, pin: pin.pin)
+    }
+  }
+
   /// The screen for [now].
   func screen(now: Int64, voiceOver: Bool = false) -> WatchScreen {
     guard let p = projection else { return .looking }
@@ -603,6 +620,9 @@ struct WatchEngine {
       if let u = r.wristUntil { out.insert(u) }
       for a in r.answers { out.insert(a.wristUntil) }
     }
+    for p in projection?.pins ?? [] {
+      if let u = p.wristUntil { out.insert(u) }
+    }
     return out.filter { $0 > now }.sorted().prefix(8).map { $0 }
   }
 
@@ -630,14 +650,20 @@ struct WatchEngine {
       return enqueue(d)
     }
     guard r.answers.isEmpty, let until = r.wristUntil, until > now else { return nil }
-    let d = factory.quickStart(companyId: r.companyId, taskId: r.taskId, at: now)
+    let d = factory.quickStart(companyId: r.companyId, taskId: r.taskId, at: now, pin: row.pin)
     local.starts.append(record(r, draft: d, envelope: d.id, at: now, since: now, answer: nil))
     return enqueue(d)
   }
 
-  /// The projection's own entry for a (possibly name-blanked) row.
+  /// The projection's own entry for a (possibly name-blanked) row; a pin's
+  /// as a plain start.
   private func original(_ row: StartRow) -> WatchProjection.Recent? {
-    projection?.recent.first { $0.companyId == row.recent.companyId && $0.taskId == row.recent.taskId }
+    if let pin = row.pin {
+      return projection?.pins.first {
+        $0.pin == pin && $0.companyId == row.recent.companyId && $0.taskId == row.recent.taskId
+      }?.asRecent
+    }
+    return projection?.recent.first { $0.companyId == row.recent.companyId && $0.taskId == row.recent.taskId }
   }
 
   private func since(of answer: WatchProjection.Answer, booking: WatchProjection.Booking, tap: Int64) -> Int64 {
@@ -697,7 +723,8 @@ struct WatchEngine {
     from t: RunningTimer, row: StartRow, answer: WatchProjection.Answer? = nil, switchAt: Int64? = nil,
     now: Int64
   ) -> QueuedCommand? {
-    guard signedIn, let r = original(row) else { return nil }
+    // A switch has no `pin` (DECISIONS D37): pins are never in Switch to.
+    guard signedIn, row.pin == nil, let r = original(row) else { return nil }
     if let answer {
       guard answer.wristUntil > now, r.answers.contains(answer), r.booking != nil else { return nil }
     } else {
@@ -762,7 +789,7 @@ struct WatchEngine {
     }
     let q = factory.quickStart(
       companyId: r.companyId, taskId: r.taskId, at: s.at, answer: answer?.answer,
-      bookedStart: answer == nil ? nil : r.booking?.start)
+      bookedStart: answer == nil ? nil : r.booking?.start, pin: row.pin)
     let startsAt = answer.flatMap { a in r.booking.map { self.since(of: a, booking: $0, tap: s.at) } } ?? s.at
     if let unsent = unsentAlone(s.envelopeId) {
       local.queue.remove(at: unsent)
@@ -944,8 +971,10 @@ struct StartRow: Equatable, Identifiable {
 
   var recent: WatchProjection.Recent
   var kind: Kind
+  /// A pinned timer's row: its pin's id, which its start names.
+  var pin: String? = nil
 
-  var id: String { "\(recent.companyId)|\(recent.taskId)" }
+  var id: String { pin.map { "pin|\($0)" } ?? "\(recent.companyId)|\(recent.taskId)" }
 }
 
 struct RunningModel: Equatable {

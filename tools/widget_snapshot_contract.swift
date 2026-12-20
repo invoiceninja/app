@@ -475,6 +475,16 @@ if let stateData = FileManager.default.contents(atPath: "\(dir)/v1_watch.json"),
       }
     }
   }
+  // A pinned timer's start names the pin (docs/watch-apps.md).
+  var pinned = 0
+  for row in engine.pinRows(now: tap) {
+    var e = engine
+    if let q = e.start(row, now: tap) {
+      built.append(q)
+      pinned += 1
+    }
+  }
+  check(pinned == 1, "watch: the fixture's offered pin starts (\(pinned))")
   if let first = t.first {
     var e = engine
     if let q = e.stop(first, stopAt: tap - 60_000, now: tap) {

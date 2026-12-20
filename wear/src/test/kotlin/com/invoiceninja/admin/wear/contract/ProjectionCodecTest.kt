@@ -46,6 +46,20 @@ class ProjectionCodecTest {
   }
 
   @Test
+  fun `the pins the phone adds are tolerated, and forgotten with the names`() {
+    val text = Fixtures.text("v1_watch.json")
+    assertTrue("the fixture carries pins", text.contains("\"pins\""))
+    // Read as before: the pins are ignored, nothing else changes.
+    val p = Fixtures.projection()
+    assertEquals(3, p.timer!!.recent.size)
+    assertEquals(1, p.timer!!.timers.size)
+    // Seven days without the phone: no pin's name stays in storage.
+    val forgotten = ProjectionCodec.forgetNames(text)!!
+    assertFalse(forgotten.contains("Daily standup"))
+    assertFalse(forgotten.contains("\"pins\""))
+  }
+
+  @Test
   fun `App Lock hides every name`() {
     val p = Fixtures.projection("v1_watch_locked.json")
     assertFalse(p.names)

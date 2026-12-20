@@ -432,10 +432,16 @@ class TimerSurfacePin {
     this.worked,
     this.estimate,
     this.siriUntil,
+    this.wristUntil,
   });
 
   final String companyId;
   final String taskId;
+
+  /// As [TimerSurfaceTask.wristUntil]: only in a block filled for a watch,
+  /// and only for a pin that isn't running. A watch starts the pin with a
+  /// plain `quickStart` naming it (docs/watch-apps.md).
+  final DateTime? wristUntil;
 
   /// As [TimerSurfaceTask.booking], [TimerSurfaceTask.worked],
   /// [TimerSurfaceTask.estimate] and [TimerSurfaceTask.siriUntil]: only in a
@@ -467,5 +473,6 @@ class TimerSurfacePin {
     if (worked != null) 'worked': worked,
     if (estimate != null) 'estimate': estimate,
     if (siriUntil != null) 'siriUntil': siriUntil!.millisecondsSinceEpoch,
+    if (wristUntil != null) 'wristUntil': wristUntil!.millisecondsSinceEpoch,
   };
 }

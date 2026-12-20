@@ -48,6 +48,7 @@ TimerSurface _build({
   Map<String, DateTime> keepGoing = const {},
   String? inForm,
   DateTime? now,
+  bool watch = false,
 }) => buildTimerSurface(
   enabled: enabled,
   appLock: appLock,
@@ -59,6 +60,7 @@ TimerSurface _build({
   now: now ?? _now,
   keepGoing: keepGoing,
   inFormTaskId: inForm,
+  watch: watch,
 );
 
 bool _yes(Task _) => true;
@@ -469,6 +471,27 @@ void main() {
           'quickStart': false,
         },
       ]);
+    });
+
+    test('for a watch, each pin not running carries the wrist\'s one-tap '
+        'start (docs/watch-apps.md); without one, none does', () {
+      final input = TimerSurfaceCompanyInput(
+        id: 'co1',
+        pins: [
+          (pin: pin('p1', 'a'), task: _task('a', log: worked)),
+          (pin: pin('run', 'r'), task: _task('r', log: [_entry(_since)])),
+        ],
+        canEdit: _yes,
+      );
+      final pins =
+          _build(watch: true, companies: [input]).toJson()['pins']! as List;
+      expect(
+        (pins.first as Map)['wristUntil'],
+        DateTime(2026, 10, 15, 23).millisecondsSinceEpoch,
+      );
+      expect((pins.last as Map).containsKey('wristUntil'), isFalse);
+      final phone = _build(companies: [input]).toJson()['pins']! as List;
+      expect((phone.first as Map).containsKey('wristUntil'), isFalse);
     });
 
     test('none under App Lock: a pin is known by its name', () {

@@ -176,7 +176,13 @@ TimerSurface buildTimerSurface({
     }
   }
 
-  final pins = _pinsOf(active, names: names, now: now, siri: siri);
+  final pins = _pinsOf(
+    active,
+    names: names,
+    now: now,
+    siri: siri,
+    watch: watch,
+  );
 
   return TimerSurface(
     enabled: enabled,
@@ -207,6 +213,7 @@ List<TimerSurfacePin> _pinsOf(
   required bool names,
   required DateTime now,
   bool siri = false,
+  bool watch = false,
 }) {
   final pins = <TimerSurfacePin>[];
   if (active == null || !names) return pins;
@@ -236,6 +243,11 @@ List<TimerSurfacePin> _pinsOf(
         worked: siri && !t.isRunning ? t.workedTime(now).inSeconds : null,
         estimate: siri && !t.isRunning && t.estimatedSeconds > 0
             ? t.estimatedSeconds
+            : null,
+        // The watch's one-tap start of a pin (docs/watch-apps.md): the
+        // recent list's rule, checked by the phone against this offer.
+        wristUntil: watch && !t.isRunning
+            ? wristQuickStartUntil(t, now: now, canEdit: canEdit)
             : null,
       ),
     );

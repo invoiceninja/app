@@ -124,6 +124,23 @@
         "quickStart": false,
         "lastWorked": 1791817200000
       }
+    ],
+    "pins": [
+      {
+        "companyId": "co1",
+        "taskId": "t5",
+        "pin": "p5",
+        "title": "Daily standup",
+        "quickStart": false,
+        "wristUntil": 1792105200000
+      },
+      {
+        "companyId": "co1",
+        "taskId": "t6",
+        "pin": "p6",
+        "title": "Site visit",
+        "quickStart": false
+      }
     ]
   },
   "results": [

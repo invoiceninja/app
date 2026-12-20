@@ -341,7 +341,8 @@ Map<String, WatchOffer> parseWatchOffers(String stored) {
 }
 
 /// The offers in [block]'s `recent` (a plain start's `wristUntil`, each
-/// booked answer).
+/// booked answer) and its `pins` (a plain start's `wristUntil`: a pin is
+/// started by a plain `quickStart` naming it).
 List<WatchOffer> watchOffersIn(TimerSurface block) => [
   for (final r in block.recent) ...[
     if (r.wristUntil case final until?)
@@ -355,6 +356,9 @@ List<WatchOffer> watchOffersIn(TimerSurface block) => [
         until: a.wristUntil,
       ),
   ],
+  for (final p in block.pins)
+    if (p.wristUntil case final until?)
+      WatchOffer(companyId: p.companyId, taskId: p.taskId, until: until),
 ];
 
 /// [stored] with [block]'s offers added — the later `until` winning — and
@@ -425,12 +429,14 @@ Map<String, Object?> buildWatchState({
     };
   }
   final timer = snapshot.timer;
-  // Pinned timers are for Siri and the launcher; the watch has its own start
-  // list and no use for them (docs/pinned-timers.md).
-  final block = timer.toJson()..remove('pins');
+  // The pins ride along (docs/pinned-timers.md): the watch lists them above
+  // its start list and starts one with a plain quickStart naming it.
+  final block = timer.toJson();
   // Under App Lock no name leaves the app, and the start list is one
-  // Resume last task (D7).
+  // Resume last task (D7). A pin is known by its name, so there are none
+  // (the builder writes none then; this holds it for the watch too).
   if (!timer.names) {
+    block.remove('pins');
     final recent = block['recent'];
     if (recent is List && recent.length > 1) {
       block['recent'] = recent.take(1).toList();

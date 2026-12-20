@@ -46,11 +46,24 @@ The `timer` block for a watch adds (all additive; `timer.v` stays `1`):
 | `recent[].wristUntil` | A plain one-tap start, valid for a tap before this (D15): until the task's next entry begins or ends, or 36 hours (`kWristQuickStartMaxValidity`) on the hour. |
 | `recent[].lastWorked` | The end of its last worked entry: "Resume last task · stopped 5:40 PM". |
 | `recent[].booking` | `{start, end}` of the booking a start today would claim. |
+| `pins[]` | The active company's pinned timers (docs/pinned-timers.md), in the user's order, `{companyId, taskId, pin, title}`, and `wristUntil` for one a wrist tap may start (not running, a plain start, as `recent[].wristUntil`). None under App Lock. |
 | `recent[].answers[]` | The booked starts worked out in advance (D4): `{answer: "booking", startAt, wristUntil}` (the booked entry keeps its start) and `{answer: "now", wristUntil}` (it runs from the tap). Both while the booking is under way; only `now` for a booking later today ("Start now · moves the booking"); none for another day, a late booking, two bookings, an invoiced or `tmp_` task — those show **Send to iPhone** / **Open on phone**. |
 
 - **Under App Lock** `names` and `faceNames` are false, every name is `""`, and `recent` holds one entry: the watch shows **Resume last task** with its company and `lastWorked`.
 - **Booked jobs** come from the active company's bookings that haven't ended (`TaskRepository.watchBookedTasks`) as well as the recent list, so a job booked weeks ago is offered on its day.
 - **Size**: under `kWatchStateMaxBytes` (48 KB; the fixture is about 4 KB). A relay drops a larger one rather than truncate it.
+
+## A watch lists the pins and starts one with the existing quickStart
+
+**The projection carries the active company's pins (`timer.pins`), each with the wrist's own `wristUntil` while a tap may start it; the watch starts one with a plain `quickStart` naming its `pin`, which the phone checks against that offer like a recent task's and starts with the pin's description and Billable.**
+
+- **Names**: a pin is known by its title, so there are none under App Lock (`_pinsOf` writes none without `names`, `buildWatchState` drops any that got into a locked block, and the Apple Watch decoder reads none without `names`). Shown in the app only, never on a complication.
+- **The offer**: `watchOffersIn` counts each pin's `wristUntil` as a plain offer for its task, so `checkWatchStart` takes a pin's start exactly as a recent task's. A pin with no `wristUntil` (running, a booking a start would claim, invoiced) can't start on the wrist: the row says to open Invoice Ninja on the iPhone.
+- **Wrong task?** may pick a pin: its `quickStart` names the pin and keeps the original tap.
+- **Never in Switch to** (follow-up): a `switch`'s `to` has no `pin`, and making one out of a `stop` and a `quickStart` would lose "a refused switch writes nothing". Offering pins there needs an additive `to.pin` the phone reads; until then `WatchEngine.switchTo` refuses a pin row.
+- **The phone applies the pin as it does Siri's** (`PinnedTimers.named`, docs/pinned-timers.md): a pin since deleted or moved starts the task plainly.
+- **Wear OS** doesn't show pins yet: its decode ignores the key, and its seven-day forget drops them from storage with the names (`ProjectionCodec.forgetNames`).
+- Tests: `watch_state_test` (the golden fixture's two pins, App Lock, the offer), `timer_surface_builder_test` (`wristUntil` only for a watch), `watch_commands_test` (a pin's start and a Wrong task? to a pin pass the pin, though the task isn't recent), `PinTests` (WatchCore), `ProjectionCodecTest` (Wear), and `tools/widget_snapshot_contract.swift` (a pin's start passes the iPhone relay).
 
 ## Every watch command is a queued command, stamped at the tap
 
@@ -62,7 +75,7 @@ Common fields: `v: 1`, `id` (`^[A-Za-z0-9-]{1,64}$`, unique per tap, a UUID), `k
 |---|---|---|
 | `stop` | `companyId`, `taskId`, `runningSince`, `stopAt`? | Stops at `stopAt` ("Stopped at…"; one past `at` is taken as `at`) or `at`, only if the running entry still starts at `runningSince`. |
 | `stopAll` | `timers: [{companyId, taskId, runningSince}]`, `stopAt`? | Each as a `stop`; a timer of another company keeps the command for it. |
-| `quickStart` | `companyId`, `taskId`, `answer`?, `bookedStart`? | Plain: starts at `at` if it was offered (`wristUntil`) and is still a plain start. With `answer` (`booking` / `now`) and the offered booking's `bookedStart`: claims that booking as of the tap, from its start or from the tap, or writes nothing. |
+| `quickStart` | `companyId`, `taskId`, `answer`?, `bookedStart`?, `pin`? | Plain: starts at `at` if it was offered (`wristUntil`) and is still a plain start; a pinned timer's names its `pin`, whose description and Billable the new session takes. With `answer` (`booking` / `now`) and the offered booking's `bookedStart`: claims that booking as of the tap, from its start or from the tap, or writes nothing. |
 | `switch` | `from: {companyId, taskId, runningSince}`, `to: {companyId, taskId, answer?, bookedStart?}`, `switchAt`? | Starts `to` (as a `quickStart`) at `switchAt` ("Switched at…", ≤ `at`) or `at`, then stops `from` at the same moment only if the start ran. A refused switch writes nothing: `from` is shown running again. A `from` in another company is stopped once that company is active, the start not made twice. |
 | `cancelStart` | `companyId`, `taskId`, `runningSince`, `bookedStart`?, `bookedEnd`? | Cancel within the first 10 s (30 s with a screen reader): only from the watch, only for a start this watch made (its applied result, matched by `runningSince` = that start's `from`), and only when tapped within 35 s of that start's tap (`kWatchCancelWindow`), else refused (`expired`, or `changed` for a start it never made; `skipped` when the start was itself refused). Removes the entry that start made, only while it is the task's last entry and running; a claimed booking is put back as `bookedStart`–`bookedEnd`; a start that resumed a rounded entry puts that entry back with the stop it had (the start's `priorStop`), never removing the work before it. |
 | `undoStop` | `companyId`, `taskId`, `runningSince`, `stoppedAt` | Reopens the session (`stoppedAt` is the Stop's **tap**, not its `stopAt`); refused when tapped, or applied, more than 15 min after it, so one waiting days for its company never reopens a session days back. |
@@ -289,4 +302,5 @@ Needs a device (the design's spikes): WatchConnectivity delivery and order on re
 - **`stopAt` / `switchAt` past `at`** are taken as `at` instead of making the command unreadable (a relay clamps a tap from a watch clock ahead of the phone's).
 - **`cancelStart` is narrower**: only for a start this watch made, within 35 s of its tap; anything else is refused.
 - **`undoStop` is narrower**: a watch's is refused when applied more than 15 min after `stoppedAt`, as well as when tapped then. A Lock Screen or widget Undo keeps the tap-time rule only, since iOS applies it when the app next runs.
+- **Pinned timers** (2026-12-20, 5.1.48): the projection's `timer.pins` (`wristUntil` for a watch), started by a `quickStart`'s existing `pin`. An older watch ignores the key; an older phone sends no pins, so a watch shows none.
 - **The iPhone's 8-hour reminder** is left to the watch only once the watch has sent a look or a command in the last 7 days, and never with Still on it? set to Never. A watch should send `look` whenever it opens.

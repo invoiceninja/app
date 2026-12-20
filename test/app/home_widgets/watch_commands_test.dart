@@ -57,7 +57,8 @@ final _booked = DateTime.utc(2026, 10, 14, 11);
 final _bookedEnd = DateTime.utc(2026, 10, 14, 13);
 
 /// What the phone offered the wrist: a plain start of t2 and t3 until
-/// tomorrow night, and t4's booking both ways until its end.
+/// tomorrow night, t4's booking both ways until its end, and the pin p5
+/// (task t5, not in the recent list) until tomorrow night.
 final _offers = parseWatchOffers(
   recordWatchOffers(
     const {},
@@ -89,6 +90,15 @@ final _offers = parseWatchOffers(
           ],
         ),
       ],
+      pins: [
+        TimerSurfacePin(
+          companyId: 'co1',
+          taskId: 't5',
+          pin: 'p5',
+          title: 'Standup',
+          wristUntil: DateTime.utc(2026, 10, 15, 23),
+        ),
+      ],
     ),
     _now,
   ),
@@ -106,6 +116,9 @@ class _Rig {
   final List<({String taskId, DateTime stopAt, DateTime runningSince})> stops =
       [];
   final List<({String taskId, DateTime startAt, String? answer})> starts = [];
+
+  /// The pin each quick start named ('' for none).
+  final List<String> pins = [];
   final List<
     ({
       String taskId,
@@ -158,6 +171,7 @@ class _Rig {
         }) async {
           log.add('start $taskId');
           starts.add((taskId: taskId, startAt: startAt, answer: null));
+          pins.add(pin);
           return startResult;
         },
     answerStart:
@@ -237,6 +251,7 @@ WidgetCommand _cmd(
   WidgetCommandTimer? from,
   List<WidgetCommand> commands = const [],
   String source = kWidgetCommandSourceWatch,
+  String pin = '',
 }) => WidgetCommand(
   id: id,
   kind: kind,
@@ -254,6 +269,7 @@ WidgetCommand _cmd(
   from: from,
   commands: commands,
   source: source,
+  pin: pin,
 );
 
 void main() {
@@ -269,6 +285,18 @@ void main() {
       expect(r.from, _tap);
       expect(r.runningSince, _tap);
       expect(rig.bridge.files, isEmpty);
+    });
+
+    test('a pinned timer the phone offered starts with its pin, though its '
+        'task is not in the recent list', () async {
+      final rig = _Rig()..runningSince = _tap;
+      rig.queue(
+        _cmd('s1p', WidgetCommandKind.quickStart, taskId: 't5', pin: 'p5'),
+      );
+      await rig.commands.run();
+      expect(rig.starts.single.taskId, 't5');
+      expect(rig.pins, ['p5']);
+      expect(rig.result('s1p').outcome, WatchOutcome.applied);
     });
 
     test('a start the phone never offered writes nothing and reports the '
@@ -645,6 +673,35 @@ void main() {
       expect(rig.result('b1-1').outcome, WatchOutcome.applied);
       expect(rig.result('b1-2').outcome, WatchOutcome.applied);
       expect(rig.bridge.files, isEmpty);
+    });
+
+    test('Wrong task? may pick a pinned timer: its start names the pin and '
+        'keeps the original tap', () async {
+      final rig = _Rig()..runningSince = _tap;
+      final correction = _tap.add(const Duration(seconds: 6));
+      rig.queue(_cmd('p0', WidgetCommandKind.quickStart, taskId: 't2'));
+      rig.queue(
+        _cmd(
+          'p1',
+          WidgetCommandKind.batch,
+          at: correction,
+          commands: [
+            _cmd(
+              'p1-1',
+              WidgetCommandKind.cancelStart,
+              taskId: 't2',
+              runningSince: _tap,
+              at: correction,
+            ),
+            _cmd('p1-2', WidgetCommandKind.quickStart, taskId: 't5', pin: 'p5'),
+          ],
+        ),
+      );
+      await rig.commands.run();
+      expect(rig.log, ['start t2', 'cancel t2', 'start t5']);
+      expect(rig.starts.last.startAt, _tap);
+      expect(rig.pins, ['', 'p5']);
+      expect(rig.result('p1-2').outcome, WatchOutcome.applied);
     });
 
     test('Change end time: the Undo, then the stop at its new end', () async {

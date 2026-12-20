@@ -84,6 +84,24 @@ void main() {
             lastWorked: DateTime.utc(2026, 10, 12, 15),
           ),
         ],
+        // The builder writes none under App Lock.
+        pins: [
+          if (names) ...[
+            TimerSurfacePin(
+              companyId: 'co1',
+              taskId: 't5',
+              pin: 'p5',
+              title: 'Daily standup',
+              wristUntil: DateTime.utc(2026, 10, 15, 23),
+            ),
+            const TimerSurfacePin(
+              companyId: 'co1',
+              taskId: 't6',
+              pin: 'p6',
+              title: 'Site visit',
+            ),
+          ],
+        ],
       );
 
   WidgetSnapshot snapshot(TimerSurface timer) => WidgetSnapshot(
@@ -195,33 +213,48 @@ void main() {
       expect((timer['recent']! as List).length, 3);
     });
 
-    test('carries no pinned timers: those are for Siri and the launcher', () {
-      const pin = TimerSurfacePin(
-        companyId: 'co1',
-        taskId: 't4',
-        pin: 'p1',
-        title: 'Daily standup',
+    test('carries the pins, each with its one-tap start; none under App '
+        'Lock, whatever the block holds', () {
+      final timer =
+          buildWatchState(
+                snapshot: snapshot(block()),
+                writtenAt: written,
+              )['timer']!
+              as Map;
+      final pins = timer['pins']! as List;
+      expect([for (final p in pins) (p as Map)['pin']], ['p5', 'p6']);
+      expect(
+        (pins.first as Map)['wristUntil'],
+        DateTime.utc(2026, 10, 15, 23).millisecondsSinceEpoch,
       );
-      final b = block();
-      final pinned = TimerSurface(
+      expect((pins.first as Map)['title'], 'Daily standup');
+      // A pin is known by its name: one that got into a locked block still
+      // never reaches the watch.
+      final b = block(names: false);
+      final locked = TimerSurface(
         enabled: b.enabled,
         watch: b.watch,
-        names: b.names,
+        names: false,
         day: b.day,
         timers: b.timers,
         runningCount: b.runningCount,
         recent: b.recent,
-        pins: const [pin],
+        pins: const [
+          TimerSurfacePin(
+            companyId: 'co1',
+            taskId: 't5',
+            pin: 'p5',
+            title: 'Daily standup',
+          ),
+        ],
       );
-      expect(pinned.toJson()['pins'], isNotEmpty);
-      final timer =
+      final lockedTimer =
           buildWatchState(
-                snapshot: snapshot(pinned),
+                snapshot: snapshot(locked),
                 writtenAt: written,
               )['timer']!
               as Map;
-      expect(timer.containsKey('pins'), isFalse);
-      expect(timer['recent'], isNotEmpty);
+      expect(lockedTimer.containsKey('pins'), isFalse);
     });
 
     test('names no figure and no money', () {
@@ -380,6 +413,16 @@ void main() {
       );
       expect(checkWatchStart(start('t3'), offers), WatchRefusal.missing);
       expect(checkWatchStart(start('t9'), offers), WatchRefusal.missing);
+    });
+
+    test('a pin is offered as a plain start until its wristUntil; one '
+        'without (running, booked) is not', () {
+      expect(checkWatchStart(start('t5'), offers), isNull);
+      expect(
+        checkWatchStart(start('t5', at: DateTime.utc(2026, 10, 16)), offers),
+        WatchRefusal.expired,
+      );
+      expect(checkWatchStart(start('t6'), offers), WatchRefusal.missing);
     });
 
     test('a booked answer names its booking, and only an offered one', () {

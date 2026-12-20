@@ -81,6 +81,26 @@ struct WatchProjection: Equatable {
     var answers: [Answer]
   }
 
+  /// A pinned timer (docs/pinned-timers.md): the active company's, in the
+  /// user's order, known by its title (the pin's label, else the task's).
+  /// Started with a plain `quickStart` naming [pin], tapped before
+  /// [wristUntil]; without one (running, booked, invoiced) only the iPhone
+  /// can start it. None under App Lock.
+  struct Pin: Equatable {
+    var companyId: String
+    var taskId: String
+    var pin: String
+    var title: String
+    var wristUntil: Int64?
+
+    /// The pin as a start row's entry: no client, no booking, no answers.
+    var asRecent: Recent {
+      Recent(
+        companyId: companyId, taskId: taskId, title: title, client: "", project: "",
+        quickStart: false, wristUntil: wristUntil, lastWorked: nil, booking: nil, answers: [])
+    }
+  }
+
   /// The phone's verdict on one of this watch's commands.
   struct Result: Equatable {
     var id: String
@@ -118,6 +138,7 @@ struct WatchProjection: Equatable {
   var todayDone: Int
   var timers: [Timer]
   var recent: [Recent]
+  var pins: [Pin] = []
   var results: [Result]
 
   /// A newer contract: the watch asks for the phone app to be updated and
@@ -207,6 +228,16 @@ struct WatchProjection: Equatable {
         client: named(r["client"]), project: named(r["project"]),
         quickStart: r["quickStart"] as? Bool ?? false, wristUntil: ms(r["wristUntil"]),
         lastWorked: ms(r["lastWorked"]), booking: booking, answers: answers)
+    }
+    // A pin is known by its name: none at all without `names`.
+    p.pins = !names ? [] : objects(t["pins"]).compactMap { x in
+      let task = string(x["taskId"])
+      let pin = string(x["pin"])
+      let title = string(x["title"])
+      guard !task.isEmpty, !pin.isEmpty, !title.isEmpty else { return nil }
+      return Pin(
+        companyId: string(x["companyId"]), taskId: task, pin: pin, title: title,
+        wristUntil: ms(x["wristUntil"]))
     }
     p.results = objects(j["results"]).compactMap { r in
       let id = string(r["id"])

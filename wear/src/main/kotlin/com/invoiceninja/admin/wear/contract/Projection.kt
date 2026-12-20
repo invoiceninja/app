@@ -157,8 +157,8 @@ object ProjectionCodec {
   }
 
   /**
-   * [text] with every name and the recents taken out (seven days without the
-   * phone), for the watch's storage; null when it isn't a projection.
+   * [text] with every name, the recents and the pins taken out (seven days
+   * without the phone), for the watch's storage; null when it isn't a projection.
    */
   fun forgetNames(text: String): String? =
       try {
@@ -166,6 +166,9 @@ object ProjectionCodec {
         o.put("names", false).put("faceNames", false)
         o.optJSONObject("timer")?.let { t ->
           t.put("recent", JSONArray())
+          // Pinned timers are known by their names (docs/pinned-timers.md);
+          // this app doesn't show them yet, but never keeps their names either.
+          t.remove("pins")
           t.optJSONArray("timers")?.let { timers ->
             for (i in 0 until timers.length()) {
               timers.optJSONObject(i)?.put("title", "")?.put("client", "")?.put("project", "")

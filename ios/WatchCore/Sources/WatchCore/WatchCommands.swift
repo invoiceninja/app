@@ -63,14 +63,18 @@ struct WatchCommandFactory {
   }
 
   /// A plain one-tap start, or a booked one with its `answer` and the offered
-  /// booking's start as `bookedStart`.
+  /// booking's start as `bookedStart`. A pinned timer's start names its
+  /// [pin] (always a plain start).
   func quickStart(
-    companyId: String, taskId: String, at: Int64, answer: String? = nil, bookedStart: Int64? = nil
+    companyId: String, taskId: String, at: Int64, answer: String? = nil, bookedStart: Int64? = nil,
+    pin: String? = nil
   ) -> CommandDraft {
     var f: [String: WireValue] = ["companyId": .string(companyId), "taskId": .string(taskId)]
     if let answer, let bookedStart {
       f["answer"] = .string(answer)
       f["bookedStart"] = .int(bookedStart)
+    } else if let pin, !pin.isEmpty {
+      f["pin"] = .string(pin)
     }
     return CommandDraft(id: newId(), kind: "quickStart", at: at, fields: f)
   }
