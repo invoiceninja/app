@@ -56,41 +56,40 @@ struct SessionClock: View {
 
   var body: some View {
     Group {
-      if dim {
-        MinutesText(since: since)
+      if direction == .rightToLeft {
+        // A ticking Text fills its frame and draws from the left whatever its
+        // alignment, so here it takes its own width, the largest of these
+        // sizes that fits, and sits at the right (review U15).
+        ViewThatFits(in: .horizontal) {
+          ForEach([1.0, 0.9, 0.8, 0.7, 0.6, 0.5] as [CGFloat], id: \.self) { k in
+            clock.font(font(size * k)).fixedSize()
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .trailing)
       } else {
-        Text(timerInterval: since...since.addingTimeInterval(400 * 3600), countsDown: false)
+        clock.font(font(size))
+          .minimumScaleFactor(0.5)
+          .fixedSize(horizontal: false, vertical: true)
+          .frame(maxWidth: .infinity, alignment: .leading)
       }
     }
-    .font(.system(size: size, weight: dim ? .medium : .semibold, design: .rounded).monospacedDigit())
     .foregroundStyle(color)
     .lineLimit(1)
-    .minimumScaleFactor(0.5)
-    .fixedSize(horizontal: false, vertical: true)
-    .modifier(LeadingClock(direction: direction))
+    .environment(\.layoutDirection, .leftToRight)
     .accessibilityHidden(true)
   }
-}
 
-/// A clock at the page's leading edge, its digits left to right (D2). A
-/// ticking Text fills its frame and draws from the left whatever its
-/// alignment, so in a right-to-left language it takes its own width and a
-/// spacer pushes it to the right (review U15).
-private struct LeadingClock: ViewModifier {
-  let direction: LayoutDirection
-
-  func body(content: Content) -> some View {
-    if direction == .rightToLeft {
-      HStack(spacing: 0) {
-        Spacer(minLength: 0)
-        content.fixedSize()
-      }
-      .environment(\.layoutDirection, .leftToRight)
+  @ViewBuilder
+  private var clock: some View {
+    if dim {
+      MinutesText(since: since)
     } else {
-      content
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .environment(\.layoutDirection, .leftToRight)
+      Text(timerInterval: since...since.addingTimeInterval(400 * 3600), countsDown: false)
     }
+  }
+
+  private func font(_ size: CGFloat) -> Font {
+    .system(size: size, weight: dim ? .medium : .semibold, design: .rounded).monospacedDigit()
   }
 }
 
@@ -162,7 +161,8 @@ struct CornerState: View {
   private var room: CGFloat { Self.room(width) }
 
   static func room(_ width: CGFloat) -> CGFloat {
-    CornerFit.bar(width) - CornerFit.systemTime(width) - 6 - WristMetrics.cornerNinja(width) - 5
+    // The glyph's frame is 6 pt wider than the ninja (CornerGlyph).
+    CornerFit.bar(width) - CornerFit.systemTime(width) - 6 - (WristMetrics.cornerNinja(width) + 6) - 5
   }
 
   /// Whether [text] shows in the corner at all (with no icon).
@@ -653,7 +653,9 @@ struct EstimateCentre: View {
     } else {
       return true
     }
-    return CornerFit.width(text, .footnote, digits: true) <= room(width)
+    // 6 pt clear of each circle: on screen the room is the space between the
+    // two corner items, and the words are centred in it.
+    return CornerFit.width(text, .footnote, digits: true) <= room(width) - 12
   }
 
   /// "2h 24m / 3h" (over the estimate too: "3h 12m / 3h"), or "Task 2h 24m";

@@ -124,16 +124,24 @@ struct StoppedCard: View {
           .fixedSize(horizontal: false, vertical: true)
           .wristName()
       }
-      HStack {
-        Text(verbatim: w.own("stopped_row", ["duration": store.format.duration(row.seconds)])
-          .replacingOccurrences(of: " · ", with: "\u{00A0}·\u{00A0}"))
-          .font(.footnote).foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-        Spacer(minLength: 4)
-        UndoButton(title: w.phone("timer_undo_stop"), from: row.undoFrom, now: store.now) {
-          store.undoStop(group: row.stop.group)
+      // "Stopped · 24m" and Undo side by side while both fit whole, else
+      // Undo goes under it (German: "Angehalten · 24m").
+      let words = Text(verbatim: w.own("stopped_row", ["duration": store.format.duration(row.seconds)])
+        .replacingOccurrences(of: " · ", with: "\u{00A0}· "))
+        .font(.footnote).foregroundStyle(.secondary)
+      let undo = UndoButton(title: w.phone("timer_undo_stop"), from: row.undoFrom, now: store.now) {
+        store.undoStop(group: row.stop.group)
+      }
+      ViewThatFits(in: .horizontal) {
+        HStack {
+          words.fixedSize()
+          Spacer(minLength: 4)
+          undo.fixedSize()
         }
-        .fixedSize()
+        VStack(alignment: .leading, spacing: 6) {
+          words.fixedSize(horizontal: false, vertical: true)
+          undo
+        }
       }
     }
     .cardFill()

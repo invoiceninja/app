@@ -102,6 +102,9 @@ struct TimePickerView: View {
             VStack(alignment: .leading, spacing: 2) { chosen; summary }
             chosen
           }
+          // The bottom bar's button draws over the page: what fits, fits
+          // above it.
+          .padding(.bottom, CornerFit.circle + 4)
           .accessibilityHidden(true)
         }
       }

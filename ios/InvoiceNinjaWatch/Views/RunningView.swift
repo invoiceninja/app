@@ -92,6 +92,9 @@ struct RunningPage: View {
     let w = store.words
     let named = !t.title.isEmpty && !dim
     let second = still || !named ? sinceText : t.client
+    // "Still on it?" where the corner can't hold it (German): in amber, in
+    // place of the start time, which the amber clock already counts from.
+    let stillInBody = still && !type.stacksCorners && !CornerState.holds(w.phone("timer_still_on_it"), width: width)
     return VStack(alignment: .leading, spacing: 0) {
       SessionClock(
         since: Date(ms: t.since), color: still ? WatchPalette.amber : WatchPalette.running,
@@ -102,7 +105,10 @@ struct RunningPage: View {
         .font(.headline)
         .lineLimit(2)
         .fixedSize(horizontal: false, vertical: true)
-      if !second.isEmpty {
+      if stillInBody {
+        Text(verbatim: w.phone("timer_still_on_it")).font(.footnote.weight(.semibold))
+          .foregroundStyle(WatchPalette.amber).lineLimit(1)
+      } else if !second.isEmpty {
         Text(verbatim: second).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
       }
       // The task's time, when the bottom bar has no room for it (review U9).
@@ -110,11 +116,6 @@ struct RunningPage: View {
         && !EstimateCentre.wordsFit(t, words: w, format: store.format, now: store.now, width: width)
       {
         EstimateCentre.words(t, words: w, format: store.format)
-      }
-      // "Still on it?" in the body when the corner can't hold it (German).
-      if still && !type.stacksCorners && !CornerState.holds(w.phone("timer_still_on_it"), width: width) {
-        Text(verbatim: w.phone("timer_still_on_it")).font(.footnote.weight(.semibold))
-          .foregroundStyle(WatchPalette.amber)
       }
     }
     .accessibilityElement(children: .ignore)

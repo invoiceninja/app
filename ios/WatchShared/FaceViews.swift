@@ -291,8 +291,9 @@ struct FaceView: View {
 
   // MARK: Parts
 
-  /// "1h 24m", floored, never zero-padded (D9).
-  static let minutesFormat = WatchFormat.durationStyle
+  /// "1h 24m", floored, never zero-padded (D9), in every language: a Text
+  /// sets its format's locale to the environment's, so the style keeps its own.
+  static let minutesFormat = PinnedDuration(base: WatchFormat.durationStyle)
 
   static func ticking(_ from: Date) -> Text {
     Text(.durationOffset(to: from), format: minutesFormat)
@@ -342,4 +343,17 @@ struct FaceView: View {
       return state.label("app_name")
     }
   }
+}
+
+/// A duration format a Text can't re-localize: "1h 27m" in every language, as
+/// the phone app's timer panel writes it (review). SwiftUI hands a Text's
+/// format the environment's locale through `locale(_:)`; this one keeps its
+/// own.
+struct PinnedDuration: DiscreteFormatStyle {
+  var base: Duration.UnitsFormatStyle
+
+  func format(_ value: Duration) -> String { base.format(value) }
+  func locale(_ locale: Locale) -> PinnedDuration { self }
+  func discreteInput(before input: Duration) -> Duration? { base.discreteInput(before: input) }
+  func discreteInput(after input: Duration) -> Duration? { base.discreteInput(after: input) }
 }
