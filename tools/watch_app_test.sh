@@ -80,7 +80,11 @@ echo "watchOS Simulator: $udid ($runtime)"
 # while it is still starting ("Busy: Application has termination
 # assertions"), or the test runner can hang without ever connecting ("The
 # test runner hung before establishing connection"; both on CI, 2026-12-14,
-# with the code of a green run). Those Simulator failures, where no test ran,
+# with the code of a green run), or the host is killed while it bootstraps
+# ("Early unexpected exit, operation never finished bootstrapping ... Test
+# crashed with signal kill before establishing connection"; CI run
+# 50617338114, 2026-12-20, the watch app's code unchanged since a green run
+# whose first try had hung). Those Simulator failures, where no test ran,
 # and only those, get one more try on a freshly rebooted device; a failing
 # test still fails at once. Only this device is ever shut down.
 boot_ready() {
@@ -99,7 +103,7 @@ run_tests() {
 }
 boot_ready
 if ! run_tests; then
-  if grep -Eq 'termination assertions|test runner hung before establishing connection|Failed to install or launch the test runner|Test runner never began executing tests' "$test_log"; then
+  if grep -Eq 'termination assertions|test runner hung before establishing connection|Failed to install or launch the test runner|Test runner never began executing tests|operation never finished bootstrapping|crashed with signal kill before establishing connection' "$test_log"; then
     echo "::warning::The watch Simulator never ran the tests (the test host was refused or its runner hung); rebooting it and trying once more."
     xcrun simctl shutdown "$udid" 2>/dev/null || true
     boot_ready
