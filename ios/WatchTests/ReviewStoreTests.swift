@@ -114,4 +114,25 @@ final class ReviewStoreTests: XCTestCase {
     XCTAssertEqual(WatchFiles.loadLocal().stops.count, 1, "and not saved over")
     XCTAssertTrue(s.engine.running(now: now + 2_000).isEmpty)
   }
+
+  // Final review: the engine the files give (the app's launch, the Stop
+  // intent) keeps the session tokens it persisted.
+
+  func testTheFilesEngineKeepsItsSessionTokens() throws {
+    let root = try XCTUnwrap(WatchFiles.root)
+    try? FileManager.default.removeItem(at: root)
+    defer { try? FileManager.default.removeItem(at: root) }
+    let data = Fixtures.data("v1_watch.json")
+    let p = try XCTUnwrap(WatchProjection.decode(data))
+    var e = WatchEngine(projection: p, format: Fixtures.utc)
+    let ref = try XCTUnwrap(e.running(now: now).first?.ref)
+    e.local.sessions = [
+      SessionToken(companyId: ref.companyId, taskId: ref.taskId, token: "persisted", since: ref.runningSince + 500)
+    ]
+    WatchFiles.saveProjection(data)
+    WatchFiles.saveLocal(e.local)
+    let loaded = WatchFiles.engine()
+    XCTAssertEqual(loaded.local.sessions.first?.token, "persisted")
+    XCTAssertEqual(loaded.local.sessions.first?.since, ref.runningSince + 500)
+  }
 }

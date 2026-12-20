@@ -81,9 +81,9 @@ enum WatchFiles {
   }
 
   /// The engine as the files have it.
+  /// Built with its projection, so the persisted session tokens are matched
+  /// against the running timers, not cleared by an engine that has none yet.
   static func engine() -> WatchEngine {
-    var e = WatchEngine(local: loadLocal())
-    if let (p, _) = loadProjection() { e.projection = p }
-    return e
+    WatchEngine(local: loadLocal(), projection: loadProjection()?.0)
   }
 }

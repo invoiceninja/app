@@ -631,6 +631,9 @@ struct EstimateCentre: View {
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: spoken))
+    // Words that don't fit here are drawn, and read, with the hero
+    // (RunningPage.spoken): the bar alone says nothing more.
+    .accessibilityHidden(!fits)
   }
 
   /// The room between the two corner circles.

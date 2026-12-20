@@ -492,10 +492,10 @@ Map<String, Object?> _fitted(Map<String, Object?> state) {
     final named = <Object?>{
       state['activeCompanyId'],
       for (final key in ['timers', 'recent', 'pins'])
-        if (timer[key] case final List list)
+        if (timer[key] case final List<Object?> list)
           for (final e in list)
             if (e is Map) e['companyId'],
-      if (state['results'] case final List list)
+      if (state['results'] case final List<Object?> list)
         for (final e in list)
           if (e is Map) e['companyId'],
     };
