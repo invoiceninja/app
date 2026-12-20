@@ -387,6 +387,10 @@ class TaskCalendarViewModel extends ChangeNotifier with TaskFiltersMixin {
   }
 
   /// Every task the filters let through, for the week's lane.
+  /// Every task loaded, whatever the filters: a meeting from the device's
+  /// calendar is logged or covered by the user's own time, filtered or not.
+  List<Task> get allTasks => _tasks;
+
   List<Task> get laneTasks =>
       (filtersActive ? _tasks.where(matchesFilters) : _tasks).toList(
         growable: false,

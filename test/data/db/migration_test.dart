@@ -362,6 +362,8 @@ void main() {
         'review_dismissals_json',
         'time_check_json',
         'time_check_dismissed_json',
+        'device_meetings_json',
+        'device_meetings_record_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

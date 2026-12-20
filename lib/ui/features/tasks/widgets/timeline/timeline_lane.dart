@@ -17,6 +17,7 @@ import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/client_name_label.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
@@ -92,6 +93,49 @@ class LaneMarks {
   bool get isEmpty => overlaps.isEmpty && focus == null && preview == null;
 }
 
+/// A meeting from the device's calendar on the lane: a dashed accent
+/// outline (dotted ink3 and MAYBE for a tentative one), with Log and Hide on
+/// hover; one screen-reader button with Log and Hide as actions.
+class LaneSuggestion {
+  const LaneSuggestion({
+    required this.key,
+    required this.day,
+    required this.startMinute,
+    required this.endMinute,
+    required this.title,
+    required this.range,
+    required this.who,
+    required this.semantics,
+    required this.logLabel,
+    required this.onLog,
+    required this.onHide,
+    this.maybe = false,
+  });
+
+  final String key;
+
+  /// The day it is drawn on, from [startMinute] to [endMinute] wall-clock.
+  final Date day;
+  final int startMinute;
+  final int endMinute;
+  final String title;
+
+  /// "10:00 – 11:00 AM · 1h".
+  final String range;
+
+  /// "3 people from acme.com", or empty.
+  final String who;
+  final String semantics;
+
+  /// "Log 1h".
+  final String logLabel;
+
+  /// Opens the Log meeting popover beside [anchor] (global).
+  final void Function(Rect anchor) onLog;
+  final VoidCallback onHide;
+  final bool maybe;
+}
+
 /// A day, or a week of days, on a 24-hour axis: the logged time as blocks to
 /// drag, resize and draw new ones on (docs/timeline-lane.md). The rules are
 /// `timeline_lane.dart` in `lib/domain`; this draws them and turns pointers,
@@ -116,10 +160,21 @@ class TimelineLane extends StatefulWidget {
     this.now = DateTime.now,
     this.bottomClearance = 0,
     this.marks = LaneMarks.none,
+    this.suggestions = const [],
+    this.meetingMatch,
   });
 
   /// Time check's overlaps, picked issue and fix preview.
   final LaneMarks marks;
+
+  /// Meetings from the device's calendar to log, drawn as dashed outlines
+  /// under the worked blocks.
+  /// docs/device-meetings.md § On the lane a meeting to log is a dashed outline
+  final List<LaneSuggestion> suggestions;
+
+  /// The logged meeting a block's entry matches, if any: the block carries
+  /// "Meeting logged" with the meeting's title in its tooltip.
+  final String? Function(LaneBlock block)? meetingMatch;
 
   /// Room kept below the last hour, and under the touch bar, for a
   /// floating button over the lane (`fabScrollClearance`).
@@ -822,6 +877,8 @@ class TimelineLaneState extends State<TimelineLane> {
                             _grid(tokens),
                             _background(),
                             for (var i = 0; i < widget.days.length; i++)
+                              ..._daySuggestions(i, dayWidth),
+                            for (var i = 0; i < widget.days.length; i++)
                               ..._dayBlocks(context, i, dayWidth, now),
                             if (_drag != null) _ghost(context, dayWidth),
                             if (_pending != null)
@@ -944,6 +1001,31 @@ class TimelineLaneState extends State<TimelineLane> {
       onVerticalDragCancel: _touch ? null : _cancelDrag,
     ),
   );
+
+  /// The day's meetings to log, under its worked blocks.
+  List<Widget> _daySuggestions(int dayIndex, double dayWidth) {
+    final day = widget.days[dayIndex];
+    final left = _gutter + dayIndex * dayWidth + 4;
+    return [
+      for (final s in widget.suggestions)
+        if (s.day == day)
+          // A meeting across midnight is drawn on its start day, to the
+          // day's end.
+          if (math.min(s.endMinute, kLaneMinutes) case final end)
+            PositionedDirectional(
+              key: ValueKey('suggestion-${s.key}'),
+              start: left,
+              top: _y(s.startMinute) + 1,
+              width: dayWidth - 12,
+              height:
+                  math.max(_y(end) - _y(s.startMinute), _y(_minDrawn) - 2) - 2,
+              child: _SuggestionView(
+                suggestion: s,
+                compact: _y(end) - _y(s.startMinute) < 40,
+              ),
+            ),
+    ];
+  }
 
   /// The day [b] is drawn on, for a block the touch bar acts on.
   Date _selectedDay(LaneBlock b) {
@@ -1949,6 +2031,37 @@ class _BlockFace extends StatelessWidget {
         Icon(Icons.lock_outline, size: 13, color: ink2),
       ],
     ];
+    // "Meeting logged", at the block's end: the meeting this entry holds.
+    final meeting = lane.widget.meetingMatch?.call(b);
+    final Widget? mark = meeting == null
+        ? null
+        : Padding(
+            padding: const EdgeInsetsDirectional.only(start: 6),
+            child: Tooltip(
+              message: context.tr('meetings_matches', {'title': meeting}),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.event_available,
+                    size: 14,
+                    color: running ? ink : tokens.paidInk,
+                  ),
+                  if (!compact) ...[
+                    const SizedBox(width: 3),
+                    Text(
+                      context.tr('meetings_logged_mark'),
+                      style: TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: running ? ink : tokens.paidInk,
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          );
     final clock = running
         ? Row(
             mainAxisSize: MainAxisSize.min,
@@ -1990,8 +2103,9 @@ class _BlockFace extends StatelessWidget {
       content = Row(
         children: [
           ...lead,
-          Flexible(child: title),
+          if (mark == null) Flexible(child: title) else Expanded(child: title),
           ...trail,
+          ?mark,
         ],
       );
     } else if (compact) {
@@ -2001,8 +2115,12 @@ class _BlockFace extends StatelessWidget {
           Row(
             children: [
               ...lead,
-              Flexible(child: title),
+              if (mark == null)
+                Flexible(child: title)
+              else
+                Expanded(child: title),
               ...trail,
+              ?mark,
             ],
           ),
           if (h >= 36) Row(children: [Flexible(child: clock)]),
@@ -2028,6 +2146,7 @@ class _BlockFace extends StatelessWidget {
             child: clock,
           ),
           ...trail,
+          ?mark,
         ],
       );
     } else {
@@ -2044,6 +2163,7 @@ class _BlockFace extends StatelessWidget {
                 child: clock,
               ),
               ...trail,
+              ?mark,
             ],
           ),
           const SizedBox(height: 2),
@@ -2394,4 +2514,396 @@ class _DashPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_DashPainter old) => old.color != color;
+}
+
+/// A meeting to log on the lane: the shipped block's layout (a calendar icon
+/// and the title, the times at the end; who attended on line 2) inside a
+/// 1.5 px dashed accent outline on the surface, dotted ink3 for a Maybe.
+/// Hover and focus add a 2 px accent ring outside the dash, and Log and Hide
+/// at line 2's end; a click opens the Log popover.
+///
+/// Only a tap is its own: a drag, a long press and the lane's focus tap pass
+/// through to the lane underneath, so time can still be drawn across a
+/// meeting's span. Its look ignores the pointer, and its tap and hover
+/// layers are translucent; only Log and Hide stop the lane.
+class _SuggestionView extends StatefulWidget {
+  const _SuggestionView({required this.suggestion, required this.compact});
+
+  final LaneSuggestion suggestion;
+  final bool compact;
+
+  @override
+  State<_SuggestionView> createState() => _SuggestionViewState();
+}
+
+class _SuggestionViewState extends State<_SuggestionView> {
+  bool _hover = false;
+  bool _focus = false;
+
+  /// A narrow column's Maybe mark is an icon, its word a tooltip shown while
+  /// the pointer is over the meeting (the look ignores the pointer, so drags
+  /// reach the lane: the tooltip is shown from the suggestion's own hover).
+  final _maybeTip = GlobalKey<TooltipState>();
+  bool _maybeIcon = false;
+
+  void _setHover(bool hover) {
+    setState(() => _hover = hover);
+    if (!_maybeIcon) return;
+    if (hover) {
+      _maybeTip.currentState?.ensureTooltipVisible();
+    } else {
+      Tooltip.dismissAllToolTips();
+    }
+  }
+
+  void _log() {
+    final box = context.findRenderObject() as RenderBox?;
+    final rect = box == null
+        ? Rect.zero
+        : box.localToGlobal(Offset.zero) & box.size;
+    widget.suggestion.onLog(rect);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final s = widget.suggestion;
+    final active = _hover || _focus;
+    final ink = s.maybe ? tokens.ink2 : tokens.accentInk;
+    final titleStyle = TextStyle(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: ink,
+      height: 1.2,
+    );
+    final subStyle = TextStyle(fontSize: 12, color: tokens.ink2, height: 1.2);
+    final timesStyle = subStyle.copyWith(
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    return Semantics(
+      container: true,
+      button: true,
+      label: s.semantics,
+      onTap: _log,
+      customSemanticsActions: {
+        CustomSemanticsAction(label: context.tr('meetings_log_action')): _log,
+        CustomSemanticsAction(label: context.tr('hide')): s.onHide,
+      },
+      child: ExcludeSemantics(
+        child: LayoutBuilder(
+          builder: (context, c) {
+            // A narrow column (the Week's) moves the times to line 2 and
+            // keeps Log and Hide off; a click still opens the popover.
+            final narrow = c.maxWidth < 220;
+            final roomForActions = c.maxWidth >= 160;
+            final inlineActions = active && roomForActions;
+            _maybeIcon = narrow && s.maybe;
+            final title = Row(
+              children: [
+                Icon(Icons.event, size: 14, color: ink),
+                const SizedBox(width: 5),
+                Expanded(
+                  child: Row(
+                    children: [
+                      Flexible(
+                        child: Text(
+                          s.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: titleStyle,
+                        ),
+                      ),
+                      if (s.maybe) ...[
+                        const SizedBox(width: 6),
+                        // A narrow column keeps the mark, as an icon.
+                        narrow
+                            ? Tooltip(
+                                key: _maybeTip,
+                                message: context.tr('meetings_maybe'),
+                                excludeFromSemantics: true,
+                                child: Icon(
+                                  Icons.help_outline,
+                                  size: 12,
+                                  color: tokens.ink3,
+                                ),
+                              )
+                            : _MaybeTag(color: tokens.ink3),
+                      ],
+                    ],
+                  ),
+                ),
+                // A short one's Log and Hide take the times' place.
+                if (!narrow && !(widget.compact && inlineActions)) ...[
+                  const SizedBox(width: 8),
+                  LtrText(s.range, maxLines: 1, style: timesStyle),
+                ],
+              ],
+            );
+            final line2 = narrow
+                ? LtrText(
+                    s.range,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: timesStyle,
+                  )
+                : Text(
+                    s.who,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: subStyle,
+                  );
+            final look = IgnorePointer(
+              child: CustomPaint(
+                painter: _DashedOutline(
+                  color: s.maybe ? tokens.ink3 : tokens.accent,
+                  fill: tokens.surface,
+                  dotted: s.maybe,
+                  ring: active ? tokens.accent : null,
+                ),
+                child: Padding(
+                  padding: widget.compact
+                      ? const EdgeInsetsDirectional.fromSTEB(10, 0, 8, 0)
+                      : const EdgeInsetsDirectional.fromSTEB(10, 5, 8, 5),
+                  child: ClipRect(
+                    child: widget.compact
+                        ? Align(
+                            alignment: AlignmentDirectional.centerStart,
+                            child: Padding(
+                              // Clear of Log and Hide while they show.
+                              padding: EdgeInsetsDirectional.only(
+                                end: inlineActions ? 72 : 0,
+                              ),
+                              child: title,
+                            ),
+                          )
+                        : Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              title,
+                              const SizedBox(height: 3),
+                              Padding(
+                                // Clear of Log and Hide while they show.
+                                padding: EdgeInsetsDirectional.only(
+                                  end: active && roomForActions ? 96 : 0,
+                                ),
+                                child: line2,
+                              ),
+                            ],
+                          ),
+                  ),
+                ),
+              ),
+            );
+            return Focus(
+              onFocusChange: (v) => setState(() => _focus = v),
+              onKeyEvent: (node, event) {
+                if (event is KeyDownEvent &&
+                    (event.logicalKey == LogicalKeyboardKey.enter ||
+                        event.logicalKey == LogicalKeyboardKey.space)) {
+                  _log();
+                  return KeyEventResult.handled;
+                }
+                return KeyEventResult.ignored;
+              },
+              child: Stack(
+                children: [
+                  Positioned.fill(child: look),
+                  Positioned.fill(
+                    child: MouseRegion(
+                      hitTestBehavior: HitTestBehavior.translucent,
+                      cursor: SystemMouseCursors.click,
+                      onEnter: (_) => _setHover(true),
+                      onExit: (_) => _setHover(false),
+                      child: GestureDetector(
+                        behavior: HitTestBehavior.translucent,
+                        onTap: _log,
+                      ),
+                    ),
+                  ),
+                  if (inlineActions && !widget.compact)
+                    PositionedDirectional(
+                      end: 6,
+                      bottom: 4,
+                      child: _SuggestionActions(
+                        logLabel: s.logLabel,
+                        onLog: _log,
+                        onHide: s.onHide,
+                      ),
+                    ),
+                  // A short meeting's row: the two inline, Log as an icon.
+                  if (inlineActions && widget.compact)
+                    PositionedDirectional(
+                      end: 6,
+                      top: 0,
+                      bottom: 0,
+                      child: Center(
+                        child: _SuggestionActions(
+                          logLabel: s.logLabel,
+                          onLog: _log,
+                          onHide: s.onHide,
+                          iconOnly: true,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Log 1h and Hide, at a suggestion's line 2 end while it is hovered or
+/// focused.
+class _SuggestionActions extends StatelessWidget {
+  const _SuggestionActions({
+    required this.logLabel,
+    required this.onLog,
+    required this.onHide,
+    this.iconOnly = false,
+  });
+
+  final String logLabel;
+  final VoidCallback onLog;
+  final VoidCallback onHide;
+
+  /// Log as an icon with the label as its tooltip, for a short row.
+  final bool iconOnly;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (iconOnly)
+          SizedBox(
+            width: 24,
+            height: 24,
+            child: IconButton.filled(
+              tooltip: logLabel,
+              padding: EdgeInsets.zero,
+              style: IconButton.styleFrom(
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              ),
+              iconSize: 14,
+              icon: const Icon(Icons.add_task),
+              onPressed: onLog,
+            ),
+          )
+        else
+          FilledButton(
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(0, 24),
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              visualDensity: VisualDensity.compact,
+              textStyle: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+            onPressed: onLog,
+            child: Text(logLabel),
+          ),
+        const SizedBox(width: 4),
+        SizedBox(
+          width: 24,
+          height: 24,
+          child: IconButton(
+            tooltip: context.tr('hide'),
+            padding: EdgeInsets.zero,
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            iconSize: 14,
+            icon: Icon(Icons.close, color: tokens.ink2),
+            onPressed: onHide,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// MAYBE, in the BOOKED tag's style.
+class _MaybeTag extends StatelessWidget {
+  const _MaybeTag({required this.color});
+
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+    decoration: BoxDecoration(
+      border: Border.all(color: color),
+      borderRadius: BorderRadius.circular(InRadii.r1),
+    ),
+    child: Text(
+      context.tr('meetings_maybe').toUpperCase(),
+      style: TextStyle(
+        fontSize: 10,
+        fontWeight: FontWeight.w600,
+        letterSpacing: 0.6,
+        color: color,
+      ),
+    ),
+  );
+}
+
+/// A dashed (or dotted) 1.5 px rounded outline on a fill, with an optional
+/// 2 px ring 2 px outside it.
+class _DashedOutline extends CustomPainter {
+  _DashedOutline({
+    required this.color,
+    required this.fill,
+    required this.dotted,
+    this.ring,
+  });
+
+  final Color color;
+  final Color fill;
+  final bool dotted;
+  final Color? ring;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = RRect.fromRectAndRadius(
+      Offset.zero & size,
+      const Radius.circular(InRadii.r1),
+    );
+    canvas.drawRRect(r, Paint()..color = fill);
+    if (ring != null) {
+      canvas.drawRRect(
+        r.inflate(3),
+        Paint()
+          ..color = ring!
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2,
+      );
+    }
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final dash = dotted ? 2.0 : 6.0;
+    final gap = dotted ? 3.0 : 4.0;
+    final path = Path()..addRRect(r.deflate(0.75));
+    for (final metric in path.computeMetrics()) {
+      var d = 0.0;
+      while (d < metric.length) {
+        canvas.drawPath(metric.extractPath(d, d + dash), paint);
+        d += dash + gap;
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(_DashedOutline old) =>
+      old.color != color ||
+      old.fill != fill ||
+      old.dotted != dotted ||
+      old.ring != ring;
 }

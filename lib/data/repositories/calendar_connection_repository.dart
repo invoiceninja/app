@@ -19,11 +19,23 @@ class CalendarConnectionRepository {
   CalendarConnectionRepository({
     required ApiClient apiClient,
     required AuthRepository auth,
+    DateTime Function() now = DateTime.now,
   }) : _api = apiClient,
-       _auth = auth;
+       _auth = auth,
+       _now = now;
 
   final ApiClient _api;
   final AuthRepository _auth;
+  final DateTime Function() _now;
+
+  /// The [status] request in flight, shared by every caller, and when the
+  /// last one answered: [statusIfStale] asks again only after
+  /// [statusFreshFor].
+  Future<CalendarConnection>? _statusInFlight;
+  DateTime? _statusReadAt;
+
+  /// How long a read status stands for [statusIfStale].
+  static const statusFreshFor = Duration(minutes: 5);
   final _uuid = const Uuid();
 
   /// Shared, app-lifetime source of truth for the connection. `complete` /
@@ -42,6 +54,8 @@ class CalendarConnectionRepository {
   /// leak). The connection is per-user server-side; the next [status] repopulates.
   void resetSessionState() {
     connectionState.value = null;
+    _statusReadAt = null;
+    _statusInFlight = null;
   }
 
   /// Providers the server supports for calendar connect.
@@ -94,17 +108,36 @@ class CalendarConnectionRepository {
     final conn =
         _connectionFrom(raw) ?? const CalendarConnection(connected: true);
     connectionState.value = conn;
+    _statusReadAt = _now();
     return conn;
   }
 
   /// Current connection status. Returns a disconnected sentinel when the server
-  /// envelope is `null`.
-  Future<CalendarConnection> status() async {
+  /// envelope is `null`. Callers at the same time share one request.
+  Future<CalendarConnection> status() => _statusInFlight ??= _readStatus()
+      .whenComplete(() => _statusInFlight = null);
+
+  Future<CalendarConnection> _readStatus() async {
     final raw = await _api.getOne('/api/v1/calendar_connection');
     final conn =
         _connectionFrom(raw) ?? const CalendarConnection(connected: false);
     connectionState.value = conn;
+    _statusReadAt = _now();
     return conn;
+  }
+
+  /// [status] for a background read (the device-calendar meetings on every
+  /// build and resume): none when one answered within [statusFreshFor], or
+  /// the one in flight.
+  Future<void> statusIfStale() async {
+    final at = _statusReadAt;
+    if (_statusInFlight == null &&
+        at != null &&
+        connectionState.value != null &&
+        _now().difference(at) < statusFreshFor) {
+      return;
+    }
+    await status();
   }
 
   /// Every calendar the provider exposes, each flagged `selected` if it's in
@@ -149,6 +182,7 @@ class CalendarConnectionRepository {
       idempotencyKey: _uuid.v4(),
     );
     connectionState.value = const CalendarConnection(connected: false);
+    _statusReadAt = _now();
   }
 
   // ---- tolerant parsing (mirrors QuickbooksRepository) ----

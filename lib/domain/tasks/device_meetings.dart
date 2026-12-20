@@ -79,7 +79,7 @@ DeviceCalendarKind classifyDeviceCalendar({
     return readOnly ? DeviceCalendarKind.subscribed : DeviceCalendarKind.shared;
   }
   final domain = emailDomain(account);
-  if (domain != null && !kPublicEmailDomains.contains(domain)) {
+  if (domain != null && !isPublicEmailDomain(domain)) {
     return DeviceCalendarKind.work;
   }
   return DeviceCalendarKind.personal;
@@ -229,14 +229,25 @@ class MeetingSuggestion {
 /// as logged already.
 const double kMeetingCovered = 0.8;
 
+/// The longest a timed event may run and still be offered: a longer one (a
+/// conference block, a trip kept as one event) is not one meeting to log.
+const Duration kMeetingMaxLength = Duration(hours: 12);
+
 /// The meetings to offer, by start: only ones that have ended, on a calendar
 /// that is on, not hidden. All-day, free and declined events are never
-/// offered.
+/// offered, nor one longer than [kMeetingMaxLength].
 ///
-/// [entries] are the user's own time entries around the meetings (from
-/// `entriesOnDay`); [tasks] are looked through for a `meta.calendar_event_id`
-/// naming one; [logged] is this device's record of logged meetings
-/// (`logKey` → task id), which outlives a server that drops `meta`.
+/// [entries] are the user's own time entries around the meetings; [tasks]
+/// are the user's tasks, unfiltered, looked through for a
+/// `meta.calendar_event_id` naming one (only those [userId] created: a
+/// colleague's task never ticks a meeting both were at); [logged] is this
+/// device's record of logged meetings (`logKey` → task id), which outlives
+/// a server that drops `meta`.
+///
+/// A record or a `meta` counts only while its task still holds an entry
+/// overlapping the meeting: a task deleted, an entry moved off it, or a save
+/// the Outbox discarded offers the meeting again. A recorded task missing
+/// from [tasks] (archived, or not loaded) keeps its record.
 List<MeetingSuggestion> meetingsToLog(
   Iterable<DeviceEvent> events, {
   required DateTime now,
@@ -245,30 +256,65 @@ List<MeetingSuggestion> meetingsToLog(
   Iterable<Task> tasks = const [],
   Map<String, String> logged = const {},
   Set<String> hidden = const {},
+  String? userId,
 }) {
-  final byMeta = <String, String>{
+  final byId = {for (final t in tasks) t.id: t};
+  final byMeta = <String, Task>{
     for (final t in tasks)
-      if (t.meta?.calendarEventId case final id? when id.isNotEmpty)
-        unscopedEventId(id): t.id,
+      if (userId == null || t.userId == userId)
+        if (t.meta?.calendarEventId case final id? when id.isNotEmpty)
+          unscopedEventId(id): t,
   };
+  bool holds(Task? t, DeviceEvent e) =>
+      t != null &&
+      !t.isDeleted &&
+      t.timeLog.any((x) {
+        final s = x.start;
+        if (s == null) return false;
+        final stop = x.stop ?? now;
+        return s.isBefore(e.end) && stop.isAfter(e.start);
+      });
+  // Only the entries around the meetings are measured against them.
+  DateTime? from, to;
+  for (final e in events) {
+    if (from == null || e.start.isBefore(from)) from = e.start;
+    if (to == null || e.end.isAfter(to)) to = e.end;
+  }
   // A running timer covers up to now.
   final worked = [
-    for (final e in entries)
-      if (e.start != null)
-        if ((e.stop ?? now) case final stop when stop.isAfter(e.start!))
-          e.copyWith(stop: stop),
+    if (from != null && to != null)
+      for (final e in entries)
+        if (e.start case final start?)
+          if ((e.stop ?? now) case final stop
+              when stop.isAfter(start) &&
+                  start.isBefore(to) &&
+                  stop.isAfter(from))
+            e.copyWith(stop: stop),
   ];
   final out = <MeetingSuggestion>[];
   for (final e in events) {
     if (e.allDay || e.free || e.cancelled) continue;
     if (e.response == MeetingResponse.declined) continue;
     if (!e.end.isAfter(e.start) || e.end.isAfter(now)) continue;
+    if (e.end.difference(e.start) > kMeetingMaxLength) continue;
     if (!calendarsOn.contains(e.calendarId)) continue;
     final key = e.logKey;
     if (hidden.contains(key)) continue;
-    final task = logged[key] ?? byMeta[key];
-    if (task != null) {
-      out.add(MeetingSuggestion(e, MeetingState.logged, loggedTo: task));
+    final recordedId = logged[key];
+    final recorded = byId[recordedId];
+    final meta = byMeta[key];
+    // A recorded task missing from [tasks] (archived, or not loaded) keeps
+    // the record: only one present that no longer holds the time, or
+    // deleted, makes it stale.
+    final String? loggedTo = recordedId != null && recorded == null
+        ? recordedId
+        : holds(recorded, e)
+        ? recorded!.id
+        : holds(meta, e)
+        ? meta!.id
+        : null;
+    if (loggedTo != null) {
+      out.add(MeetingSuggestion(e, MeetingState.logged, loggedTo: loggedTo));
       continue;
     }
     if (_covered(e, worked) >= kMeetingCovered) {
@@ -366,7 +412,78 @@ const Set<String> kPublicEmailDomains = {
   'hey.com',
   'qq.com',
   '163.com',
+  'wanadoo.fr',
+  'laposte.net',
+  'sfr.fr',
+  'seznam.cz',
+  'wp.pl',
+  'o2.pl',
+  'interia.pl',
+  'onet.pl',
+  'virgilio.it',
+  'tiscali.it',
+  'alice.it',
+  'rambler.ru',
+  'inbox.ru',
+  'list.ru',
+  'bk.ru',
+  'ukr.net',
+  'abv.bg',
+  'bigpond.com',
+  'att.net',
+  'sbcglobal.net',
+  'verizon.net',
+  'rogers.com',
+  'shaw.ca',
+  'rediffmail.com',
+  'uol.com.br',
+  'bol.com.br',
+  'terra.com.br',
+  'hanmail.net',
+  'daum.net',
+  'foxmail.com',
+  'sina.com',
+  'yeah.net',
+  'rocketmail.com',
+  'aim.com',
+  'mail.de',
+  'freenet.de',
+  'arcor.de',
+  'hushmail.com',
+  'zoho.eu',
 };
+
+/// The free-mail brands whose every country domain is public (yahoo.co.jp,
+/// hotmail.it, outlook.de, live.fr, gmx.at, …): matched by the label before
+/// the country part, not listed one by one.
+const Set<String> kPublicEmailBrands = {
+  'yahoo',
+  'ymail',
+  'hotmail',
+  'outlook',
+  'live',
+  'msn',
+  'gmx',
+  'aol',
+  'yandex',
+};
+
+/// Whether [domain] is a provider anyone can sign up to: [kPublicEmailDomains],
+/// or any country domain of a [kPublicEmailBrands] brand ("yahoo.com.br",
+/// "hotmail.co.uk", "live.fr").
+bool isPublicEmailDomain(String domain) {
+  final d = domain.trim().toLowerCase();
+  if (kPublicEmailDomains.contains(d)) return true;
+  final dot = d.indexOf('.');
+  if (dot <= 0) return false;
+  final brand = d.substring(0, dot);
+  final rest = d.substring(dot + 1);
+  // A brand then only a country / generic suffix ("co.uk", "fr", "com.br"),
+  // never a company's subdomain under someone else's name ("live.acme.com"
+  // has three labels after the brand only when it is a country pair).
+  return kPublicEmailBrands.contains(brand) &&
+      RegExp(r'^(com?\.)?[a-z]{2,3}$').hasMatch(rest);
+}
 
 /// The domain of [email], lowercased, or null.
 String? emailDomain(String email) {
@@ -394,9 +511,7 @@ ClientMatch? clientForAttendees(
   final byDomain = <String, int>{};
   for (final email in attendeeEmails) {
     final d = emailDomain(email);
-    if (d == null ||
-        kPublicEmailDomains.contains(d) ||
-        ownDomains.contains(d)) {
+    if (d == null || isPublicEmailDomain(d) || ownDomains.contains(d)) {
       continue;
     }
     byDomain[d] = (byDomain[d] ?? 0) + 1;

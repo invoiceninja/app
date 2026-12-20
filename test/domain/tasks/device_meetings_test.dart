@@ -34,7 +34,12 @@ DeviceEvent meeting(
   attendeeEmails: attendees,
 );
 
-Task task(String id, {String meta = ''}) => Task(
+Task task(
+  String id, {
+  String meta = '',
+  String userId = '',
+  List<TimeEntry> log = const [],
+}) => Task(
   id: id,
   number: id,
   description: id,
@@ -45,7 +50,8 @@ Task task(String id, {String meta = ''}) => Task(
   statusId: 's1',
   statusOrder: 0,
   assignedUserId: '',
-  timeLog: const [],
+  timeLog: log,
+  userId: userId,
   meta: meta.isEmpty ? null : TaskMeta(calendarEventId: meta),
   customValue1: '',
   customValue2: '',
@@ -126,13 +132,109 @@ void main() {
         now: now,
         calendarsOn: {'work'},
         logged: {a.logKey: 't1'},
-        // As the server saves it: `<userId>:` in front.
-        tasks: [task('t2', meta: '42:${b.logKey}')],
+        userId: 'me',
+        tasks: [
+          task(
+            't1',
+            log: [TimeEntry(start: at(9), stop: at(10))],
+          ),
+          // As the server saves it: `<userId>:` in front.
+          task(
+            't2',
+            meta: '42:${b.logKey}',
+            userId: 'me',
+            log: [TimeEntry(start: at(12), stop: at(13))],
+          ),
+        ],
       );
       expect(
         [for (final x in s) (x.state, x.loggedTo)],
         [(MeetingState.logged, 't1'), (MeetingState.logged, 't2')],
       );
+    });
+
+    test('a record or meta counts only while its task still holds the '
+        'meeting\'s time', () {
+      final a = meeting('a', from: 9, to: 10);
+      final b = meeting('b', from: 12, to: 13);
+      List<MeetingSuggestion> run(List<Task> tasks) => meetingsToLog(
+        [a, b],
+        now: now,
+        calendarsOn: {'work'},
+        logged: {a.logKey: 't1'},
+        userId: 'me',
+        tasks: tasks,
+      );
+      // The entry moved off, the meta task emptied, the record's task gone.
+      expect(
+        [
+          for (final x in run([
+            task(
+              't1',
+              log: [TimeEntry(start: at(15), stop: at(16))],
+            ),
+            task('t2', meta: b.logKey, userId: 'me'),
+          ]))
+            x.state,
+        ],
+        [MeetingState.toLog, MeetingState.toLog],
+      );
+      // A recorded task not among those read (archived) keeps its record.
+      expect(run(const []).map((x) => x.state), [
+        MeetingState.logged,
+        MeetingState.toLog,
+      ]);
+    });
+
+    test('a recorded task missing from those read (archived) keeps the '
+        'record; one deleted does not', () {
+      final a = meeting('a', from: 9, to: 10);
+      List<MeetingState> run(List<Task> tasks) => [
+        for (final x in meetingsToLog(
+          [a],
+          now: now,
+          calendarsOn: {'work'},
+          logged: {a.logKey: 't1'},
+          tasks: tasks,
+        ))
+          x.state,
+      ];
+      expect(run(const []), [MeetingState.logged]);
+      expect(
+        run([
+          task(
+            't1',
+            log: [TimeEntry(start: at(9), stop: at(10))],
+          ).copyWith(isDeleted: true),
+        ]),
+        [MeetingState.toLog],
+      );
+    });
+
+    test('a colleague\'s task never ticks a meeting both were at', () {
+      final b = meeting('b', from: 12, to: 13);
+      final s = meetingsToLog(
+        [b],
+        now: now,
+        calendarsOn: {'work'},
+        userId: 'me',
+        tasks: [
+          task(
+            'theirs',
+            meta: b.logKey,
+            userId: 'colleague',
+            log: [TimeEntry(start: at(12), stop: at(13))],
+          ),
+        ],
+      );
+      expect(s.single.state, MeetingState.toLog);
+    });
+
+    test('an event over 12 hours is not one meeting to log', () {
+      expect(offered([meeting('long', from: 0, to: 13)]), isEmpty);
+      expect(offered([meeting('ok', from: 1, to: 13)]), [
+        ('ok', MeetingState.toLog),
+      ]);
     });
 
     test('covered when the user\'s entries hold 80% of it, overlaps once', () {
@@ -330,6 +432,40 @@ void main() {
         ),
         isNull,
       );
+    });
+
+    test('every country domain of a free-mail brand, and the regional '
+        'providers, are public; a company under a brand word is not', () {
+      for (final d in [
+        'yahoo.co.jp',
+        'yahoo.com.br',
+        'hotmail.it',
+        'outlook.de',
+        'live.fr',
+        'gmx.at',
+        'wanadoo.fr',
+        'seznam.cz',
+        'wp.pl',
+        'rambler.ru',
+        'uol.com.br',
+        'hanmail.net',
+        'foxmail.com',
+      ]) {
+        expect(isPublicEmailDomain(d), isTrue, reason: d);
+        expect(
+          clientForAttendees(
+            ['x@$d'],
+            clientEmails: {
+              'sole': ['owner@$d'],
+            },
+          ),
+          isNull,
+          reason: d,
+        );
+      }
+      for (final d in ['acme.com', 'live.acme.com', 'yahoofans.org']) {
+        expect(isPublicEmailDomain(d), isFalse, reason: d);
+      }
     });
 
     test('nothing when two clients match as well, or none does', () {

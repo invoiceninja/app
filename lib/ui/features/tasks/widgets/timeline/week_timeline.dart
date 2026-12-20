@@ -11,11 +11,15 @@ import 'package:admin/app/shortcut_hint_controller.dart';
 import 'package:admin/data/models/api/calendar_connection_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/domain/tasks/timeline_lane.dart' show LaneBlock;
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/shortcut_hint_scope.dart';
+import 'package:admin/ui/features/tasks/meetings/device_meetings_model.dart';
+import 'package:admin/ui/features/tasks/meetings/meetings_views.dart';
 import 'package:admin/ui/features/tasks/view_models/calendar_connection_view_model.dart';
 import 'package:admin/ui/features/tasks/view_models/task_calendar_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/calendar/calendar_event_chip.dart';
@@ -41,7 +45,12 @@ class WeekTimeline extends StatelessWidget {
     required this.mayCreate,
     this.formatter,
     this.checkCounts,
+    this.meetings,
   });
+
+  /// Meetings from the device's calendar, drawn in each day's column
+  /// (docs/device-meetings.md); null where the platform has none.
+  final DeviceMeetingsModel? meetings;
 
   /// How many Time check issues each day holds; null shows no marks.
   final Map<Date, int>? checkCounts;
@@ -67,6 +76,96 @@ class WeekTimeline extends StatelessWidget {
         : const <String, List<CalendarEvent>>{};
     bool canEdit(Task t) =>
         !t.isDeleted && TaskActions.canEditTask(services.auth.session.value, t);
+    final meetings = this.meetings;
+    if (meetings == null) {
+      return _lane(context, vm, calVm, load, tasks, events, canEdit, military);
+    }
+    return MeetingsLaneFrame(
+      model: meetings,
+      lane: _meetingsLane(
+        context,
+        meetings,
+        vm,
+        calVm,
+        load,
+        tasks,
+        events,
+        canEdit,
+        military,
+        services.auth.session.value?.userId ?? '',
+      ),
+    );
+  }
+
+  /// [_lane] with the week's meetings from the device's calendar.
+  Widget _meetingsLane(
+    BuildContext context,
+    DeviceMeetingsModel meetings,
+    TaskCalendarViewModel vm,
+    CalendarConnectionViewModel calVm,
+    Map<Date, Duration> load,
+    List<Task> tasks,
+    Map<String, List<CalendarEvent>> events,
+    bool Function(Task) canEdit,
+    bool military,
+    String userId,
+  ) {
+    return ListenableBuilder(
+      listenable: meetings,
+      builder: (context, _) {
+        // The company's tasks, unfiltered: a filter never un-logs one.
+        final suggestions = meetings.suggestions(
+          tasks: vm.allTasks,
+          userId: userId,
+          companyId: companyId,
+        );
+        final logged = [
+          for (final s in suggestions)
+            if (s.state == MeetingState.logged ||
+                s.state == MeetingState.covered)
+              s,
+        ];
+        return _lane(
+          context,
+          vm,
+          calVm,
+          load,
+          tasks,
+          events,
+          canEdit,
+          military,
+          suggestions: [
+            for (final s in suggestions)
+              if (s.state == MeetingState.toLog ||
+                  s.state == MeetingState.maybe)
+                laneSuggestionFor(
+                  context,
+                  meetings,
+                  s,
+                  companyId: companyId,
+                  military: military,
+                ),
+          ],
+          meetingMatch: logged.isEmpty
+              ? null
+              : (b) => meetingMatchFor(b, logged),
+        );
+      },
+    );
+  }
+
+  Widget _lane(
+    BuildContext context,
+    TaskCalendarViewModel vm,
+    CalendarConnectionViewModel calVm,
+    Map<Date, Duration> load,
+    List<Task> tasks,
+    Map<String, List<CalendarEvent>> events,
+    bool Function(Task) canEdit,
+    bool military, {
+    List<LaneSuggestion> suggestions = const [],
+    String? Function(LaneBlock)? meetingMatch,
+  }) {
     return ShortcutHintScope(
       hints: [
         ShortcutHint(keys: [platformModifierLabel(), 'Z'], labelKey: 'undo'),
@@ -100,6 +199,8 @@ class WeekTimeline extends StatelessWidget {
             edits.commit(context, block, edit, change),
         onOpen: (task) => context.go('/tasks/${task.id}/edit'),
         onUndo: () => unawaited(edits.undoLast(context)),
+        suggestions: suggestions,
+        meetingMatch: meetingMatch,
         onCreate: !mayLog
             ? null
             : (day, start, stop, anchor) => showNewEntryForm(

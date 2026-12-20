@@ -247,6 +247,16 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
     return rows.map(_fromRow).toList();
   }
 
+  /// Each active client with a contact at one of [domains], with its
+  /// contacts' emails ([ClientDao.contactEmailsAtDomains]).
+  Future<Map<String, List<String>>> contactEmailsAtDomains({
+    required String companyId,
+    required Iterable<String> domains,
+  }) => db.clientDao.contactEmailsAtDomains(
+    companyId: companyId,
+    domains: domains,
+  );
+
   /// One-shot batch read by id — one query instead of N `watchByRealId`
   /// subscriptions. Backs the names on a report built on the device. Ids the
   /// cache doesn't hold are simply absent from the result.

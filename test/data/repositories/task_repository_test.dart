@@ -297,6 +297,42 @@ void main() {
   // React #3380: the task list's due-date window (`due_date_range`) has a
   // local mirror, or the chip would narrow the server page while the Drift
   // window still showed every cached task.
+  test('watchWorkedSince looks back by enteredAhead, a month unless a '
+      'caller asks less', () async {
+    final repo = makeRepo();
+    final day = DateTime(2025, 3, 17);
+    Future<void> put(String id, DateTime updated) => db.taskDao.upsert(
+      TasksCompanion.insert(
+        id: id,
+        companyId: 'co',
+        updatedAt: updated.millisecondsSinceEpoch ~/ 1000,
+        payload: jsonEncode({'id': id, 'user_id': 'me', 'time_log': '[]'}),
+      ),
+    );
+    await put('same-day', day.add(const Duration(hours: 9)));
+    await put('day-before', day.subtract(const Duration(hours: 12)));
+    await put('week-before', day.subtract(const Duration(days: 7)));
+    Future<Set<String>> ids([Duration? ahead]) async => {
+      for (final t
+          in await (ahead == null
+                  ? repo.watchWorkedSince(
+                      companyId: 'co',
+                      since: day,
+                      userId: 'me',
+                    )
+                  : repo.watchWorkedSince(
+                      companyId: 'co',
+                      since: day,
+                      userId: 'me',
+                      enteredAhead: ahead,
+                    ))
+              .first)
+        t.id,
+    };
+    expect(await ids(), {'same-day', 'day-before', 'week-before'});
+    expect(await ids(const Duration(days: 1)), {'same-day', 'day-before'});
+  });
+
   test('watchPage mirrors the due_date_range window, inclusive', () async {
     final repo = makeRepo();
     for (final (n, due) in [

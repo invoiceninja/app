@@ -222,6 +222,13 @@ class InTheme extends ThemeExtension<InTheme> {
       ? const Color(0xFFE8B04F)
       : const Color(0xFF92400E);
 
+  /// Small "done" text in green (a logged meeting's "Logged to …" line,
+  /// docs/device-meetings.md): darker than [paid], which reads under 4.5:1 at
+  /// 12 px. Shared by every preset, as [warningInk] is.
+  Color get paidInk => brightness == Brightness.dark
+      ? const Color(0xFF4CC38A)
+      : const Color(0xFF17704A);
+
   /// Over budget on [inverseSurface] (the timer panel's cards): the other
   /// brightness's [overdue], for the reason [warningOnInverse] swaps its amber
   /// — a theme's own red is tuned for the opposite lightness to `ink`.

@@ -520,6 +520,59 @@ class ClientDao extends BaseEntityDao<$ClientsTable, ClientRow>
     );
   }
 
+  /// Each active client with a contact at one of [domains], with its
+  /// contacts' emails, lowercased: the meeting attendees' domains, for the
+  /// client a meeting is likely for. Read on the device; nothing is sent.
+  /// docs/device-meetings.md § The client is preselected only when the attendees point at one client
+  Future<Map<String, List<String>>> contactEmailsAtDomains({
+    required String companyId,
+    required Iterable<String> domains,
+  }) async {
+    final wanted = {
+      for (final d in domains)
+        if (d.trim().isNotEmpty) d.trim().toLowerCase(),
+    };
+    if (wanted.isEmpty) return const {};
+    String escape(String v) =>
+        v.replaceAll(r'\', r'\\').replaceAll('%', r'\%').replaceAll('_', r'\_');
+    Expression<bool>? any;
+    for (final d in wanted) {
+      final like = clients.payload.like('%@${escape(d)}%', escapeChar: r'\');
+      any = any == null ? like : any | like;
+    }
+    final rows =
+        await (selectOnly(clients)
+              ..addColumns([clients.id, clients.payload])
+              ..where(
+                clients.companyId.equals(companyId) &
+                    clients.isDeleted.equals(false) &
+                    clients.archivedAt.isNull() &
+                    any!,
+              ))
+            .get();
+    final out = <String, List<String>>{};
+    for (final row in rows) {
+      final id = row.read(clients.id) ?? '';
+      if (id.isEmpty) continue;
+      try {
+        final contacts =
+            (jsonDecode(row.read(clients.payload) ?? '') as Map)['contacts'];
+        if (contacts is! List) continue;
+        final emails = [
+          for (final c in contacts)
+            if (c is Map)
+              if ('${c['email'] ?? ''}'.trim().toLowerCase() case final e
+                  when e.contains('@'))
+                e,
+        ];
+        if (emails.isNotEmpty) out[id] = emails;
+      } catch (_) {
+        // A payload that can't be read suggests nothing.
+      }
+    }
+    return out;
+  }
+
   /// One page of full client rows for the contacts-sync reconcile.
   ///
   /// A [Future], not a [Stream], and paged rather than "all rows": a reconcile

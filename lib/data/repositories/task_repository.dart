@@ -302,15 +302,19 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
   static const _enteredAhead = Duration(days: 31);
 
   /// [userId]'s own tasks that can hold time worked since [since] — see
-  /// [TaskDao.watchChangedSince].
+  /// [TaskDao.watchChangedSince]. [enteredAhead] is how much further back to
+  /// look for time entered ahead of its day; a caller that only needs the
+  /// days it shows (the device-calendar meetings) passes a small margin, so
+  /// an old day doesn't watch every task changed since.
   Stream<List<Task>> watchWorkedSince({
     required String companyId,
     required DateTime since,
     required String userId,
+    Duration enteredAhead = _enteredAhead,
   }) => db.taskDao
       .watchChangedSince(
         companyId: companyId,
-        since: dateToEpochSeconds(since.subtract(_enteredAhead)),
+        since: dateToEpochSeconds(since.subtract(enteredAhead)),
         userId: userId,
       )
       .map((rows) => rows.map(_fromRow).toList(growable: false));

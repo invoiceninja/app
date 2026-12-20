@@ -484,6 +484,22 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.devicePrefs.read(DevicePrefKeys.timeCheckDismissed) == null,
   ),
+  // This device's calendars: the device's, not the account's.
+  DevicePrefKeys.deviceMeetings: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.deviceMeetings,
+      '{"enabled":true,"calendars_on":["cal1"]}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.deviceMeetings) == null,
+  ),
+  // It names the account's tasks.
+  DevicePrefKeys.deviceMeetingsRecord: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.deviceMeetingsRecord,
+      '{"logged":{"device:e1@1":"t1"}}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.deviceMeetingsRecord) == null,
+  ),
   // When this device's owner works: nobody's data.
   DevicePrefKeys.trackingReminders: _Probe(
     (s) => s.devicePrefs.write(

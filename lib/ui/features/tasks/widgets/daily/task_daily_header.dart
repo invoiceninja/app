@@ -18,7 +18,12 @@ class TaskDailyHeader extends StatelessWidget {
     this.formatter,
     this.timeline,
     this.onTimeline,
+    this.meetingsToLog = 0,
   });
+
+  /// Meetings from the device's calendar still to log on the day: "· 2
+  /// meetings to log" after the totals.
+  final int meetingsToLog;
 
   /// Whether the day shows as the timeline, for the List | Timeline switch;
   /// null hides the switch.
@@ -84,7 +89,8 @@ class TaskDailyHeader extends StatelessWidget {
                 ),
                 Text(
                   '$totalStr ${context.tr('total')} · '
-                  '$billableStr ${context.tr('billable_hours')}',
+                  '$billableStr ${context.tr('billable_hours')}'
+                  '${meetingsToLog == 0 ? '' : ' · ${context.tr(meetingsToLog == 1 ? 'meetings_one_to_log' : 'meetings_count_to_log', {'count': '$meetingsToLog'})}'}',
                   style: TextStyle(fontSize: 12, color: tokens.ink3),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

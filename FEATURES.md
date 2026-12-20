@@ -514,6 +514,7 @@ the honest default.
 | Task — calendar Week on the timeline lane (Month \| Week, Log time in the header, day totals, due tasks and calendar events above each day); drag a month chip or a weekly cell to another day to move that day's time | — | — | ✅ |  | React's calendar is a month grid |
 | Task — calendar places a task on every day one of its time entries touches (hosted, or self-hosted ≥ 5.13.43, fetches the month by `activity_dates`) | ✅ | ❌ | ✅ |  | |
 | Task — calendar month window fetched from the server (`date_range` on `calculated_start_date`), shared by the calendar view and the dashboard panel | — | — | ✅ |  | |
+| Task — meetings from the device's calendar to log as time (iOS, macOS, Android): a Meetings to log card on the Day list, dashed suggestions on the Day and Week timelines, logged to a task or a new task with the client preselected from the attendees' email domains on the device; hide with Undo, per-calendar choice, Device Settings card, Already logged in the Outbox | — | — | 🟡 |  | Tasks R3b, docs/device-meetings.md. Partial until checked on devices (EventKit, CalendarContract `UID_2445`) and the store privacy labels are updated |
 | Task — remembers the chosen view (list / daily / weekly / calendar / kanban) | ❌ | 🟡 | ✅ |  | |
 | Task — connect Google/Microsoft calendar + convert event to task (hosted only; the native callback shipped server-side 2026-07-24) | ✅ | ❌ | ✅ |  | |
 | Task — detail | ✅ | ✅ | ✅ | ✅ | ✅ |

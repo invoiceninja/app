@@ -242,6 +242,45 @@ void main() {
     await teardownTree(tester);
   });
 
+  testWidgets('a meeting\'s task the server refused as a duplicate reads '
+      'Already logged, with the note in place of the error and no Retry', (
+    tester,
+  ) async {
+    await db.outboxDao.enqueue(
+      OutboxCompanion.insert(
+        companyId: 'co',
+        entityType: 'task',
+        entityId: 'tmp_1',
+        mutationKind: 'create',
+        payload: jsonEncode({'description': 'Acme kickoff'}),
+        idempotencyKey: 'k-task',
+        nextAttemptAt: 0,
+        createdAt: 0,
+        state: const Value('dead'),
+        lastError: const Value('The given data was invalid.'),
+        lastStatusCode: const Value(422),
+        fieldErrorsJson: Value(
+          jsonEncode({
+            'meta.calendar_event_id': [
+              'A task already exists for this calendar event.',
+            ],
+          }),
+        ),
+      ),
+    );
+    await tester.pumpWidget(host());
+    await tester.pumpAndSettle();
+    expect(find.text('Already logged'), findsOneWidget);
+    expect(find.text('Sync failed'), findsNothing);
+    expect(find.textContaining('already logged on a task'), findsOneWidget);
+    expect(find.text('The given data was invalid.'), findsNothing);
+    await tester.tap(find.byIcon(Icons.more_vert).first);
+    await tester.pumpAndSettle();
+    expect(find.text('Retry'), findsNothing);
+    expect(find.text('Discard'), findsWidgets);
+    await teardownTree(tester);
+  });
+
   testWidgets('a send refused until the email is confirmed offers Resend '
       'Email', (tester) async {
     session.value = hosted(emailVerified: false, smsVerified: false);

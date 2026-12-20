@@ -216,6 +216,7 @@ import 'package:admin/data/services/connectivity_watcher.dart';
 import 'package:admin/data/services/dashboard_api.dart';
 import 'package:admin/data/services/entity_totals_api.dart';
 import 'package:admin/data/services/home_widget_bridge.dart';
+import 'package:admin/data/services/device_calendar.dart';
 import 'package:admin/data/services/device_contacts_service.dart';
 import 'package:admin/data/services/device_contacts_service_factory.dart';
 import 'package:admin/data/services/document_versions_api.dart';
@@ -1451,6 +1452,32 @@ class Services implements SidebarBadgeContext {
     DevicePrefKeys.timeCheckDismissed,
     fallback: '',
   );
+
+  /// Meetings from the device's calendar (docs/device-meetings.md): the
+  /// screens' choices about this device ([DevicePrefKeys.deviceMeetings])
+  /// and the meetings hidden and logged ([DevicePrefKeys.deviceMeetingsRecord]).
+  late final DevicePref<String> deviceMeetingsPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.deviceMeetings,
+    fallback: '',
+  );
+  late final DevicePref<String> deviceMeetingsRecordPref = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.deviceMeetingsRecord,
+    fallback: '',
+  );
+
+  /// The device's own calendar, read for meetings to log. Built on first
+  /// use, so nothing reads or asks before a meeting screen does
+  /// (docs/device-meetings.md).
+  DeviceCalendarSource get deviceCalendar =>
+      _deviceCalendar ??= ChannelDeviceCalendar();
+  DeviceCalendarSource? _deviceCalendar;
+
+  /// A stand-in for the platform reader.
+  @visibleForTesting
+  set deviceCalendar(DeviceCalendarSource source) => _deviceCalendar = source;
+
   late final DevicePref<String> idleMinutesPref = DevicePref<String>(
     devicePrefs,
     DevicePrefKeys.idleMinutes,

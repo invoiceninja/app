@@ -368,13 +368,23 @@ class _OutboxTile extends StatelessWidget {
             translate: context.tr,
           )
         : null;
-    final fieldErrors = _presentable(
-      context,
-      row,
-      verification == null
-          ? rawFieldErrors
-          : _withoutVerificationRefusals(context, rawFieldErrors),
+    // A meeting's task the server refused as a duplicate: nothing is wrong
+    // and nothing counts twice.
+    // docs/device-meetings.md § A meeting logged twice reads Already logged in the Outbox
+    final alreadyLogged = isAlreadyLoggedMeeting(
+      state: row.state,
+      entityType: row.entityType,
+      fieldErrors: rawFieldErrors,
     );
+    final fieldErrors = alreadyLogged
+        ? const <String, List<String>>{}
+        : _presentable(
+            context,
+            row,
+            verification == null
+                ? rawFieldErrors
+                : _withoutVerificationRefusals(context, rawFieldErrors),
+          );
 
     return Material(
       color: tokens.surface,
@@ -418,7 +428,13 @@ class _OutboxTile extends StatelessWidget {
                       ],
                     ),
                   ),
-                  _StatePill(state: row.state),
+                  alreadyLogged
+                      ? StatusPill(
+                          label: context.tr('meetings_already_logged'),
+                          fgColor: tokens.draft,
+                          bgColor: tokens.draftSoft,
+                        )
+                      : _StatePill(state: row.state),
                 ],
               ),
               const SizedBox(height: InSpacing.sm),
@@ -444,7 +460,8 @@ class _OutboxTile extends StatelessWidget {
                     row: row,
                     handlers: handlers,
                     canSend: canSend,
-                    replaced: replaced,
+                    // An already logged meeting has no Retry: it would be refused again.
+                    replaced: replaced || alreadyLogged,
                     onDiscard: onDiscard,
                     onRetry: onRetry,
                     onCheck: onCheck,
@@ -467,7 +484,16 @@ class _OutboxTile extends StatelessWidget {
                   style: TextStyle(color: tokens.ink2, fontSize: 12),
                 ),
               ],
-              if (verification != null) ...[
+              if (alreadyLogged) ...[
+                const SizedBox(height: InSpacing.sm),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 720),
+                  child: Text(
+                    context.tr('meetings_already_logged_note'),
+                    style: TextStyle(color: tokens.ink2, fontSize: 12),
+                  ),
+                ),
+              ] else if (verification != null) ...[
                 const SizedBox(height: InSpacing.sm),
                 _VerificationRefusal(step: verification),
               ] else if (row.lastError != null &&
@@ -706,6 +732,20 @@ class _StatePill extends StatelessWidget {
     return StatusPill(label: label, fgColor: fg, bgColor: bg);
   }
 }
+
+/// A task create the server refused because a task already holds its
+/// calendar meeting (`TaskRepository::guardDuplicateCalendarEventTask`, a 422
+/// on `meta.calendar_event_id`): the meeting was logged from another device
+/// or the connected calendar. Retry would only be refused again.
+@visibleForTesting
+bool isAlreadyLoggedMeeting({
+  required String state,
+  required String entityType,
+  required Map<String, List<String>> fieldErrors,
+}) =>
+    state == 'dead' &&
+    entityType == 'task' &&
+    fieldErrors.containsKey('meta.calendar_event_id');
 
 /// A row's field errors as the outbox shows them: a client the Free plan
 /// refused reads in the app's words where a store build sells nothing

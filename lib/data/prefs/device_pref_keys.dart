@@ -780,6 +780,24 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Device Settings → Time Tracking → Meetings from your calendar
+  /// (`DeviceMeetingsPrefs`): the switch, the calendars on, and the teaser's
+  /// and the refused line's ×. This device's calendars, so a device
+  /// preference.
+  static const deviceMeetings = PrefKey<String>(
+    'device_meetings_json',
+    PrefCodec.string,
+    PrefScope.device,
+  );
+
+  /// The calendar meetings the user hid or logged on this device
+  /// (`MeetingsRecord`). It names the account's tasks.
+  static const deviceMeetingsRecord = PrefKey<String>(
+    'device_meetings_record_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// Device Settings → Time Tracking → Reminders (`ReminderPrefs`): both
   /// off when unset.
   static const trackingReminders = PrefKey<String>(
@@ -956,6 +974,8 @@ abstract final class DevicePrefKeys {
     budgetAlertsAnnounced,
     timeCheck,
     timeCheckDismissed,
+    deviceMeetings,
+    deviceMeetingsRecord,
     trackingReminders,
     trackingReminderLog,
     idleMinutes,
@@ -1000,6 +1020,7 @@ abstract final class DevicePrefKeys {
     timeViewLayouts.name,
     reviewDismissals.name,
     timeCheckDismissed.name,
+    deviceMeetingsRecord.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the

@@ -84,6 +84,8 @@ import 'package:admin/ui/features/payment_links/views/payment_link_list_screen.d
 import 'package:admin/ui/core/widgets/spell_check.dart';
 import 'package:admin/ui/features/settings/views/basic/device_settings_screen.dart';
 import 'package:admin/ui/features/settings/widgets/running_timer_section.dart';
+import 'package:admin/ui/features/settings/widgets/meetings_settings_section.dart'
+    show meetingsSettingsRowsShown, meetingsSettingsShown;
 import 'package:admin/ui/features/settings/widgets/global_hotkeys_section.dart'
     show globalHotkeysSectionShown;
 import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
@@ -591,6 +593,11 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'desktop_app_promo_entry': _desktopAppShown,
   // kHomeWidgetsSearchKeys
   'widget_settings_section': _homeWidgetsShown,
+  // kMeetingsSettingsSearchKeys
+  'meetings_settings_title': _meetingsShown,
+  'meetings_show_switch': _meetingsShown,
+  'meetings_calendars': _meetingsRowsShown,
+  'meetings_access': _meetingsRowsShown,
   // kGlobalHotkeysSearchKeys
   'global_shortcuts': _globalHotkeysShown,
   'hotkey_toggle_timer': _globalHotkeysShown,
@@ -668,6 +675,10 @@ bool _homeWidgetsShown(SettingsSearchScope? _) => homeWidgetsSectionShown();
 bool _runningTimerShown(SettingsSearchScope? _) => runningTimerSectionShown();
 
 bool _globalHotkeysShown(SettingsSearchScope? _) => globalHotkeysSectionShown();
+
+bool _meetingsShown(SettingsSearchScope? _) => meetingsSettingsShown();
+
+bool _meetingsRowsShown(SettingsSearchScope? _) => meetingsSettingsRowsShown();
 
 bool _runningTimerIPhoneShown(SettingsSearchScope? _) =>
     runningTimerSectionShown() && runningTimerIsIPhone();

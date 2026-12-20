@@ -627,6 +627,10 @@ settings.device_settings.time_tracking.global_shortcuts
 settings.device_settings.time_tracking.hotkey_quick_entry
 settings.device_settings.time_tracking.hotkey_toggle_timer
 settings.device_settings.time_tracking.idle_time
+settings.device_settings.time_tracking.meetings_access
+settings.device_settings.time_tracking.meetings_calendars
+settings.device_settings.time_tracking.meetings_settings_title
+settings.device_settings.time_tracking.meetings_show_switch
 settings.device_settings.time_tracking.time_tracking
 settings.device_settings.unapplied
 settings.device_settings.uninvoiced

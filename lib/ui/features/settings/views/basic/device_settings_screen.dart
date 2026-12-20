@@ -38,6 +38,7 @@ import 'package:admin/ui/core/widgets/spell_check.dart';
 import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/ui/features/settings/settings_actions.dart';
 import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart';
+import 'package:admin/ui/features/settings/widgets/meetings_settings_section.dart';
 import 'package:admin/ui/features/settings/widgets/after_emailing_section.dart';
 import 'package:admin/ui/features/settings/widgets/assigned_users_section.dart';
 import 'package:admin/ui/features/settings/widgets/biometric_toggle_tile.dart';
@@ -173,6 +174,7 @@ const kDeviceSettingsDataSearchKeys = <String>[
 /// Time Tracking tab: budget alerts.
 const kDeviceSettingsTimeTrackingSearchKeys = <String>[
   'time_tracking',
+  ...kMeetingsSettingsSearchKeys,
   ...kBudgetAlertsSearchKeys,
   if (kTimeCheckShipped) ...kTimeCheckSearchKeys,
   if (kRemindersShipped) ...kTrackingRemindersSearchKeys,
@@ -578,6 +580,7 @@ class _TimeTrackingTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return const SettingsFormShell(
       sections: [
+        MeetingsSettingsSection(),
         IdleTimeSection(),
         GlobalHotkeysSection(),
         BudgetAlertsSection(),

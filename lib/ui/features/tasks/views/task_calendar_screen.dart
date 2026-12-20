@@ -20,6 +20,8 @@ import 'package:admin/ui/core/utils/calendar_week_start.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
+import 'package:admin/ui/features/tasks/meetings/device_meetings_model.dart';
+import 'package:admin/ui/features/tasks/meetings/meetings_views.dart';
 import 'package:admin/ui/features/tasks/view_models/calendar_connection_view_model.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_model.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_views.dart';
@@ -125,7 +127,9 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
       firstDayOfWeek: () => _weekStart,
     );
     _edits = _timelineEdits();
+    _meetings = buildDeviceMeetingsModel(_services);
     _vm.addListener(_onTaskVmChanged);
+    _loadMeetingsWeek();
     _calVm.addListener(_onCalVmChanged);
     _services.auth.session.addListener(_onSessionChanged);
     _builtMayCreateTask = _mayCreateTask;
@@ -178,7 +182,10 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
   }
 
   // Reload events when the visible window changes (month / first-day-of-week).
-  void _onTaskVmChanged() => _maybeLoadEvents();
+  void _onTaskVmChanged() {
+    _maybeLoadEvents();
+    _loadMeetingsWeek();
+  }
 
   // Force a reload the moment we transition to connected (e.g. the native
   // deep-link complete flow finished while this screen stayed mounted).
@@ -296,6 +303,8 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
     old.removeListener(_onTaskVmChanged);
     old.dispose();
     _vm.addListener(_onTaskVmChanged);
+    _meetingsWeek = null;
+    _loadMeetingsWeek();
     // The connection is user-scoped, so it's unchanged — just reload events for
     // the new VM's window.
     _loadedWindowKey = null;
@@ -311,7 +320,30 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
     _vm.dispose();
     _calVm.dispose();
     _timeCheck?.dispose();
+    _meetings?.dispose();
     super.dispose();
+  }
+
+  /// Meetings from the device's calendar for the Week: null where the
+  /// platform has none (docs/device-meetings.md).
+  DeviceMeetingsModel? _meetings;
+  Date? _meetingsWeek;
+
+  /// Reads the week in view's meetings, when the Week shows another week.
+  void _loadMeetingsWeek() {
+    final m = _meetings;
+    if (m == null || !_vm.showsWeek) return;
+    final start = _vm.weekStart;
+    if (_meetingsWeek == start) return;
+    _meetingsWeek = start;
+    unawaited(
+      m.load(
+        start,
+        days: 7,
+        companyId: _companyId,
+        userId: _services.auth.session.value?.userId,
+      ),
+    );
   }
 
   /// Time check's count per day over the days shown, or null when it is off.
@@ -474,6 +506,7 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
                           mayCreate: _mayCreateTask,
                           formatter: _formatter,
                           checkCounts: _checkCounts(_vm.weekDays),
+                          meetings: _meetings,
                         ),
                       ),
                     ),

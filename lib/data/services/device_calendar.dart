@@ -145,6 +145,18 @@ DateTime? _instant(Object? v) {
   return DateTime.fromMillisecondsSinceEpoch(v.toInt(), isUtc: true);
 }
 
+/// Whether [platform] (this one by default) has a device calendar reader:
+/// iOS, macOS and Android; never Windows, Linux or the web.
+bool deviceCalendarPlatform([TargetPlatform? platform]) {
+  if (kIsWeb) return false;
+  return switch (platform ?? defaultTargetPlatform) {
+    TargetPlatform.iOS ||
+    TargetPlatform.macOS ||
+    TargetPlatform.android => true,
+    _ => false,
+  };
+}
+
 class ChannelDeviceCalendar implements DeviceCalendarSource {
   ChannelDeviceCalendar({MethodChannel? channel, TargetPlatform? platform})
     : _channel = channel ?? const MethodChannel(kChannel),
@@ -157,15 +169,7 @@ class ChannelDeviceCalendar implements DeviceCalendarSource {
   final TargetPlatform? _platform;
 
   @override
-  bool get isAvailable {
-    if (kIsWeb) return false;
-    return switch (_platform ?? defaultTargetPlatform) {
-      TargetPlatform.iOS ||
-      TargetPlatform.macOS ||
-      TargetPlatform.android => true,
-      _ => false,
-    };
-  }
+  bool get isAvailable => deviceCalendarPlatform(_platform);
 
   /// [method]'s answer, or null when there is no reader (this build has
   /// none yet, or the platform never will) or it failed.
