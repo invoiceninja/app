@@ -689,3 +689,30 @@ the expense-heaviest staging account:
 |---|--:|
 | `expenses.review_inbox_match` | 27 ms |
 
+
+## What slowed it down, and the rule that prevents it
+
+**A check that skips work must cost less than the work it skips, and a scan of every row or
+character runs only when the input can need it — measure both sides with the benchmark that covers
+the path.** Alerts from December 2026 (run 50648149294, against the October runs), measured
+again on an M2 Pro with the two sides run back to back. Each entry is what the code did, why it
+cost time, the numbers, and the rule.
+
+`screens.client_record_open` (+44% on CI) is not among them: on this Mac it is the same at v5.1.47
+and main (84–86 ms), and faster than the October code (~124 ms on Flutter 3.47.7, 83 ms at the 3.50
+move), with the same single data round before the standing card draws. The rise is the runner's,
+not the app's; watch it on the next CI runs.
+
+### Checking a page against the stored rows read every column the slow way
+
+**Rule: read whole rows through the table's row class (`select(table)`), never `selectOnly` with
+every column.** `upsertAllPreservingDirty` skips a server copy identical to the stored row
+(`10e1b4ae2`, Nov 30), so a re-delivered page re-runs no live query. To compare, it read each
+stored row with `selectOnly(table)..addColumns(table.$columns)` and then `TypedResult.read(column)`
+once per column per row: a hash lookup keyed by the column expression, ~40 columns × 50 rows. That
+read took 4.5 ms of a 6.0 ms store, more than writing the page had cost, so `invoices.page_write`
+went from 6.5 to 8.4 ms (`page_write_watched` fell from 21.6 to 9.8 ms, which is why the check
+stays). `storedColumnsAmong` now reads the row class, whose generated mapping reads each column
+once by position, and takes its values from `toColumns(false)`: the read is 2.2 ms.
+`invoices.page_write` 8.2 → 6.3 ms (median of six runs each), and `page_write_watched` 8.5 → 5.8
+ms. `stored_columns_among_test` pins that both reads hold the same values.

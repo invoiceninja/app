@@ -162,6 +162,7 @@ See `docs/architecture.md` for the offline-first write pipeline (Drift→outbox�
 - **The menu bar timer (Windows: the taskbar's; Linux: the system tray's) draws what Dart sends and shows only the user's own timers; a choice carries the entry it was made about, a locked app names nothing, and closing the window hides the app only while the icon shows (Windows, Linux: while a timer runs).** → `docs/menu-bar-timer.md`
 - **The tray ninja is the Mac's drawing at the logo's proportions, drawn in Dart and handed over as pixels; it moves only when something happens, as the animator's triage has each move at each size.** → `docs/menu-bar-timer.md`
 - **A web view on Windows is WebView2 through the pinned `webview_flutter_windows` (`webview_flutter` has none), and every web view surface keeps the same rules on both packages — `HtmlWebView` for a document, `DnEmbedSurface` for the builder.** → `docs/windows-web-view.md`
+- **A check that skips work must cost less than the work it skips, and a scan of every row or character runs only when the input can need it — measure both sides with the benchmark that covers the path.** → `docs/performance-tracking.md`
 
 ## Design system (v2)
 

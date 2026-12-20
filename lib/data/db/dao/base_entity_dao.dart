@@ -906,6 +906,13 @@ abstract class BaseEntityDao<TableT extends Table, RowT>
 ///
 /// A whole-row read is far cheaper than the write it can save: writing a page
 /// re-runs every query watching the table.
+///
+/// The whole row is read as the table's own row class, whose generated
+/// mapping is the cheap way to read every column: `selectOnly` with all of
+/// them took twice as long, a lookup per column per row, and made storing a
+/// re-delivered page of 50 invoices dearer than writing it had been
+/// (docs/performance-tracking.md § Checking a page against the stored rows
+/// read every column the slow way).
 Future<Map<String, Map<String, Object?>>>
 storedColumnsAmong<T extends Table, R>(
   DatabaseConnectionUser db,
@@ -917,16 +924,39 @@ storedColumnsAmong<T extends Table, R>(
   List<GeneratedColumn<Object>>? columns,
 }) async {
   if (ids.isEmpty) return const {};
-  final read = columns ?? table.$columns;
   final out = <String, Map<String, Object?>>{};
+  if (columns == null) {
+    for (final chunk in chunkIdsForSqlIn(ids)) {
+      final q = db.select(
+        table,
+      )..where((_) => companyIdColumn.equals(companyId) & idColumn.isIn(chunk));
+      for (final row in await q.get()) {
+        // Every generated row class is an `Insertable` of itself, and its
+        // `toColumns` holds the SQL-side values, converters applied.
+        final values = <String, Object?>{
+          for (final MapEntry(key: name, value: expression)
+              in (row as Insertable<Object?>).toColumns(false).entries)
+            name: switch (expression) {
+              Variable(:final value) => value,
+              Constant(:final value) => value,
+              // Never produced by a row class; kept as itself, it compares
+              // unequal, which only costs a write.
+              _ => expression,
+            },
+        };
+        if (values[idColumn.name] case final String id) out[id] = values;
+      }
+    }
+    return out;
+  }
   for (final chunk in chunkIdsForSqlIn(ids)) {
     final q = db.selectOnly(table)
-      ..addColumns(read)
+      ..addColumns(columns)
       ..where(companyIdColumn.equals(companyId) & idColumn.isIn(chunk));
     for (final r in await q.get()) {
       final id = r.read(idColumn);
       if (id == null) continue;
-      out[id] = {for (final c in read) c.name: r.read(c)};
+      out[id] = {for (final c in columns) c.name: r.read(c)};
     }
   }
   return out;
