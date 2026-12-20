@@ -16,7 +16,6 @@ import 'dart:convert';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:http/http.dart' as http;
-import 'package:http/testing.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -49,6 +48,7 @@ import 'package:admin/ui/features/invoices/views/invoice_list_screen.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_list_tile.dart';
 import 'package:admin/ui/features/payments/views/payment_edit_screen.dart';
 
+import '../../test/_assistant_turn_harness.dart';
 import '../../test/_localization_helper.dart';
 import '../../test/_support/record_screen_harness.dart' show seedUsd;
 import '../../test/ui/features/shell/_shell_test_helpers.dart';
@@ -312,7 +312,9 @@ Future<void> _typeAndSettle(
 /// `test/ui/features/assistant/assistant_panel_test.dart` builds it: the
 /// controller's real loop, transcript, projector and view model, an
 /// `ApiClient` whose HTTP client answers the model's turns from [_turns] and
-/// every MCP read with five invoices.
+/// every MCP read with five invoices. `assistantTurnClient` turns each
+/// scripted SSE turn into the server's real delivery (a 202 ticket, then the
+/// reply fetched), as the panel tests do.
 class _AssistantChat {
   _AssistantChat() {
     final session = ValueNotifier<AuthSession?>(_assistantSession);
@@ -330,7 +332,7 @@ class _AssistantChat {
         ),
         passwordCache: PasswordCache(),
         onUnauthorized: () async {},
-        httpClient: MockClient(_answer),
+        httpClient: assistantTurnClient(_answer),
       ),
       loadClients: (_, ids) async => {
         for (final id in ids)
