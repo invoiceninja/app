@@ -1,20 +1,24 @@
 import SwiftUI
 
-/// Stopped at…, Change end time and Switched at… (D14): presets first
-/// (the hour, −30m, −1h), then the crown in 5-minute steps, each showing
-/// what it bills. Never before the session's start, never after now.
+/// Stopped at, Change end time and Switched at (DECISIONS § K): latest first
+/// in 5-minute steps on the clock, from now down to the session's start. The
+/// later choice above, the chosen one with what it bills, the earlier one
+/// below; turning the crown up moves to earlier times, as scrolling a list.
+/// One full-width button in the bottom bar commits.
 struct TimePickerView: View {
   enum Mode {
     case stopAt(RunningTimer)
-    case changeEnd(group: String, since: Int64, stoppedAt: Int64)
+    /// [end]: where the stop ended, which the picker opens on.
+    case changeEnd(group: String, since: Int64, end: Int64)
     case switchAt(RunningTimer, chosen: Binding<Int64?>)
   }
 
   let mode: Mode
   @EnvironmentObject private var store: WatchStore
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.dynamicTypeSize) private var type
   @State private var crown = 0.0
-  @State private var opened = Date().ms
+  @State private var opened: Int64?
 
   private var since: Int64 {
     switch mode {
@@ -23,58 +27,63 @@ struct TimePickerView: View {
     }
   }
 
-  /// Every choice, latest first: now, then each 5 minutes back to the start.
-  private var choices: [Int64] {
-    let step: Int64 = 5 * 60_000
-    var out: [Int64] = [opened]
-    var t = opened / step * step
-    if t == opened { t -= step }
-    while t > since && out.count < 300 {
-      out.append(t)
-      t -= step
+  private func choices(_ top: Int64) -> [Int64] { WatchFormat.pickerChoices(since: since, top: top) }
+
+  /// Where each mode opens (D56): Stopped at, the first step below now;
+  /// Switched at, now; Change end time, the step at or below the stop.
+  private func start(_ list: [Int64]) -> Int {
+    switch mode {
+    case .stopAt: return min(1, list.count - 1)
+    case .switchAt: return 0
+    case .changeEnd(_, _, let end): return list.firstIndex { $0 <= end } ?? 0
     }
-    if out.last != since { out.append(since) }
-    return out
   }
-
-  private var presets: [Int64] {
-    let hour: Int64 = 3_600_000
-    let top = opened / hour * hour
-    return [top, opened - 30 * 60_000, opened - hour].filter { $0 > since && $0 < opened }
-  }
-
-  private var index: Int { min(max(0, Int(crown.rounded())), choices.count - 1) }
 
   var body: some View {
     let w = store.words
     let f = store.format
-    let list = choices
+    let top = opened ?? store.now
+    let list = choices(top)
+    let index = min(max(0, Int(crown.rounded())), list.count - 1)
     let picked = list[index]
-    VStack(spacing: 4) {
-      HStack(spacing: 4) {
-        ForEach(presets, id: \.self) { p in
-          Button {
-            crown = Double(list.firstIndex { $0 <= p } ?? 0)
-          } label: {
-            Text(verbatim: p == presets.first && p % 3_600_000 == 0 ? f.time(p) : "−\(f.duration(Int((opened - p) / 1000)))")
-              .font(.footnote).lineLimit(1).minimumScaleFactor(0.6)
-          }
-          .buttonStyle(.bordered)
+    let bills = w.own("bills", ["duration": f.duration(Int((picked - since) / 1000))])
+    // The crown picks; only the accessibility sizes, with the button in the
+    // content, scroll (D5).
+    let content = VStack(alignment: .leading, spacing: 2) {
+        Group {
+          Text(verbatim: index > 0 ? f.time(list[index - 1]) : " ")
+            .font(.title3).foregroundStyle(.tertiary)
+          Text(verbatim: f.time(picked))
+            .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
+            .lineLimit(1).minimumScaleFactor(0.6)
+          Text(verbatim: bills).font(.footnote).foregroundStyle(WatchPalette.running)
+            .fixedSize(horizontal: false, vertical: true)
+          Text(verbatim: index + 1 < list.count ? f.time(list[index + 1]) : " ")
+            .font(.title3).foregroundStyle(.tertiary)
         }
+        .monospacedDigit()
+        .accessibilityHidden(true)
+        if case .switchAt(let t, _) = mode {
+          Text(
+            verbatim: w.own("switch_summary", [
+              "from": t.title.isEmpty ? w.own("this_timer") : t.title, "time": f.time(picked), "to": w.own("the_new_task"),
+            ])
+          )
+          .wristName()
+          .font(.footnote).foregroundStyle(.secondary)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, 4)
+        }
+        if type.stacksCorners { commit(picked).padding(.top, 6) }
       }
-      VStack(spacing: 0) {
-        if index + 1 < list.count { row(list[index + 1], f: f).foregroundStyle(.secondary).font(.footnote) }
-        row(picked, f: f).font(.title3.weight(.semibold))
-          .padding(.horizontal, 6)
-          .overlay(RoundedRectangle(cornerRadius: 8).stroke(.white, lineWidth: 1.5))
-        if index > 0 { row(list[index - 1], f: f).foregroundStyle(.secondary).font(.footnote) }
-      }
+      .wristPage()
+      .frame(maxHeight: .infinity, alignment: .top)
       .focusable()
       .digitalCrownRotation(
         $crown, from: 0, through: Double(max(0, list.count - 1)), by: 1, sensitivity: .medium,
         isContinuous: false, isHapticFeedbackEnabled: true)
       .accessibilityElement(children: .ignore)
-      .accessibilityLabel(Text(verbatim: "\(f.time(picked)), \(w.own("bills", ["duration": f.duration(Int((picked - since) / 1000))]))"))
+      .accessibilityLabel(Text(verbatim: "\(f.time(picked)), \(bills)"))
       .accessibilityAdjustableAction { direction in
         switch direction {
         case .increment: crown = max(0, crown - 1)
@@ -82,28 +91,27 @@ struct TimePickerView: View {
         @unknown default: break
         }
       }
-      if case .switchAt(let t, _) = mode {
-        Text(verbatim: w.own("switch_summary", [
-          "from": t.title.isEmpty ? w.own("this_timer") : t.title, "time": f.time(picked), "to": w.own("the_new_task"),
-        ]))
-        .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
-      }
-      commit(picked)
+    Group {
+      if type.stacksCorners { ScrollView { content } } else { content }
     }
     .navigationTitle(Text(verbatim: title))
+    .toolbar {
+      if !type.stacksCorners {
+        ToolbarItem(placement: .bottomBar) { commit(picked) }
+      }
+    }
+    .onAppear {
+      guard opened == nil else { return }
+      let now = store.now
+      opened = now
+      crown = Double(start(choices(now)))
+    }
   }
 
   private var title: String {
     switch mode {
     case .switchAt: store.words.own("switched_at")
     default: store.words.own("stopped_at_title")
-    }
-  }
-
-  private func row(_ t: Int64, f: WatchFormat) -> some View {
-    HStack(spacing: 4) {
-      Text(verbatim: f.time(t)).monospacedDigit()
-      Text(verbatim: f.duration(Int((t - since) / 1000))).font(.footnote).foregroundStyle(.secondary)
     }
   }
 

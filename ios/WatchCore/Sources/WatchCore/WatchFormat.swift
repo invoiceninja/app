@@ -47,11 +47,54 @@ struct WatchFormat {
 
   /// "9:14 – 11:06 AM (1h 52m)": a span the watch names in a notice.
   func span(_ from: Int64, _ to: Int64) -> String {
+    "\(range(from, to)) (\(duration(Int((max(from, to) - from) / 1000))))"
+  }
+
+  /// "9:14 – 11:06 AM": the span's times alone (the stopped screen, the
+  /// notice's big line).
+  func range(_ from: Int64, _ to: Int64) -> String {
     let a = Date(ms: from)
     let b = Date(ms: max(from, to))
     var style = Date.IntervalFormatStyle(date: .omitted, time: .shortened).locale(locale)
     style.timeZone = timeZone
-    return "\((a..<b).formatted(style)) (\(duration(Int((max(from, to) - from) / 1000))))"
+    return (a..<b).formatted(style)
+  }
+
+  /// The top of [ms]'s hour, in the watch's calendar (a half-hour zone's
+  /// hour too).
+  func topOfHour(_ ms: Int64) -> Int64 {
+    calendar.dateInterval(of: .hour, for: Date(ms: ms))?.start.ms ?? ms / 3_600_000 * 3_600_000
+  }
+
+  /// Stopped earlier?'s choices (DECISIONS D31), latest first: 15 and 30
+  /// minutes ago, the top of the hour and an hour ago, each to the minute;
+  /// only those at least a minute after the session's start, and the top of
+  /// the hour only when it is more than 5 minutes from every other choice.
+  func stopChoices(since: Int64, now: Int64) -> [StopChoice] {
+    let minute: Int64 = 60_000
+    let at = now / minute * minute
+    var out = [15, 30, 60].map { StopChoice(at: at - Int64($0) * minute, top: false) }
+    let top = topOfHour(now) / minute * minute
+    if top < now, !out.contains(where: { abs($0.at - top) <= 5 * minute }) {
+      out.append(StopChoice(at: top, top: true))
+    }
+    return out.filter { $0.at >= since + minute }.sorted { $0.at > $1.at }
+  }
+
+  /// The time picker's choices (DECISIONS D55), latest first: [top], then
+  /// every 5 minutes on the clock (:00, :05 …) down to the session's start,
+  /// which is the last.
+  static func pickerChoices(since: Int64, top: Int64) -> [Int64] {
+    let step: Int64 = 5 * 60_000
+    var out: [Int64] = [top]
+    var t = top / step * step
+    if t == top { t -= step }
+    while t > since && out.count < 300 {
+      out.append(t)
+      t -= step
+    }
+    if out.last != since && since < top { out.append(since) }
+    return out
   }
 
   /// Whether [since] was before today's midnight: "Since yesterday 9:42 PM".
@@ -84,4 +127,11 @@ struct WatchFormat {
     }
     return out
   }
+}
+
+/// One of Stopped earlier?'s choices: ":duration ago", or the top of the
+/// hour, shown as its time.
+struct StopChoice: Equatable {
+  var at: Int64
+  var top: Bool
 }

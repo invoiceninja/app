@@ -1,24 +1,25 @@
 import SwiftUI
 
-/// Several timers (D6): a card each with the clock, the task (two lines) and
-/// what tells them apart (the company when they differ, else the client),
-/// and a 44 pt Stop. A stopped card stays in place in two rows: its name in
-/// full, then "Stopped · 12m" and Undo. Stop both / Stop all is the last
-/// thing the crown reaches; Double Tap does nothing here.
+/// Several timers (DECISIONS § L): a card each, newest first, with a 30 pt
+/// clock, the task (two lines) and what tells it apart (the company when the
+/// companies differ, else the client), and a 40 pt red Stop in a 44 pt
+/// target. A card stopped here stays in place with the seal and its own
+/// Undo. Then Stop both / Stop all, Today and the waiting line; the crown
+/// scrolls, there are no pages; Double Tap does nothing here.
 struct SeveralView: View {
   let model: SeveralModel
   @EnvironmentObject private var store: WatchStore
-  @Environment(\.isLuminanceReduced) private var dim
 
   var body: some View {
     let w = store.words
     let f = store.format
     let count = model.timers.count
+    let label = count == 1 ? w.own("one_timer") : w.own("timers_count", ["count": "\(count)"])
     ScrollView {
       VStack(alignment: .leading, spacing: 6) {
-        TodayText(today: model.today, now: store.now)
+        CornerLine(text: Text(verbatim: label))
         ForEach(model.timers) { t in
-          card(t)
+          SeveralCard(timer: t, showCompany: model.showCompany)
         }
         ForEach(model.stopped) { row in
           StoppedCard(row: row)
@@ -31,40 +32,62 @@ struct SeveralView: View {
             store.stopAll(model.timers)
           }
         }
+        Text(verbatim: "\(w.phone("today")) \(f.duration(model.today))")
+          .font(.footnote).foregroundStyle(.secondary)
         WaitingLine(count: model.waiting, words: w)
       }
+      .wristPage()
     }
-    .navigationTitle(
-      Text(verbatim: count == 1 ? w.own("one_timer") : w.own("timers_count", ["count": "\(count)"])))
+    .toolbar {
+      ToolbarItem(placement: .topBarLeading) {
+        CornerState(pose: .awake, texts: [(Text(verbatim: label), label)], spoken: label)
+      }
+    }
   }
+}
 
-  private func card(_ t: RunningTimer) -> some View {
+/// One running timer's card (D58, D59, D61).
+struct SeveralCard: View {
+  let timer: RunningTimer
+  let showCompany: Bool
+  @EnvironmentObject private var store: WatchStore
+  @Environment(\.wristDim) private var dim
+
+  var body: some View {
     let w = store.words
+    let t = timer
+    let still = t.stillOnItAt.map { $0 <= store.now } ?? false
     let name = t.title.isEmpty ? w.phone("timer_running") : t.title
-    let tell = model.showCompany ? t.company : t.client
     let since = WatchFormat.fill(w.phone("timer_since"), ["time": store.format.time(t.since)])
-    return HStack(alignment: .center, spacing: 6) {
-      VStack(alignment: .leading, spacing: 1) {
-        SessionClock(since: Date(ms: t.since), size: 26)
-        Text(verbatim: dim ? w.phone("timer_running") : name).font(.body.weight(.semibold)).lineLimit(2)
-        Text(verbatim: [tell, t.title.isEmpty ? since : ""].filter { !$0.isEmpty }.joined(separator: " · "))
-          .wristName()
-          .font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+    let tell = showCompany ? t.company : (dim || t.title.isEmpty ? since : t.client)
+    HStack(alignment: .center, spacing: 6) {
+      VStack(alignment: .leading, spacing: 0) {
+        SessionClock(since: Date(ms: t.since), color: still ? WatchPalette.amber : WatchPalette.running, size: 30)
+        Text(verbatim: dim ? w.phone("timer_running") : name).font(.headline).lineLimit(2)
+        if still {
+          Text(verbatim: w.phone("timer_still_on_it")).font(.footnote).foregroundStyle(WatchPalette.amber)
+        } else if !tell.isEmpty {
+          Text(verbatim: tell).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            .modifier(NameUnlessCompany(company: showCompany))
+        }
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(
-        Text(verbatim: [name, store.format.duration(Int((store.now - t.since) / 1000)), tell].filter { !$0.isEmpty }.joined(separator: ", ")))
+        Text(verbatim: [name, store.format.duration(Int((store.now - t.since) / 1000)), still ? w.phone("timer_still_on_it") : tell]
+          .filter { !$0.isEmpty }.joined(separator: ", ")))
       Spacer(minLength: 0)
       if t.canStop {
         Button {
           store.stop(t, fromSeveral: true)
         } label: {
-          Image(systemName: "stop.fill").frame(width: 44, height: 44)
+          ZStack {
+            Circle().fill(WatchPalette.stop).frame(width: 40, height: 40)
+            Image(systemName: "stop.fill").font(.system(size: 15, weight: .bold)).foregroundStyle(.white)
+          }
+          .frame(width: 44, height: 44)
+          .contentShape(Rectangle())
         }
-        .buttonStyle(.borderedProminent)
-        .tint(WatchPalette.stop)
-        .foregroundStyle(.white)
-        .frame(width: 48)
+        .buttonStyle(.plain)
         .opacity(dim ? 0.4 : 1)
         .accessibilityLabel(Text(verbatim: w.own("stop_task", ["task": name])))
       }
@@ -74,8 +97,18 @@ struct SeveralView: View {
   }
 }
 
-/// A timer stopped from the several-timers screen: its name in full, then
-/// "Stopped · 12m" and its own Undo (from 800 ms, for 15 minutes).
+/// A company name stays visible in Always-On (D10); a client is a name.
+private struct NameUnlessCompany: ViewModifier {
+  let company: Bool
+
+  func body(content: Content) -> some View {
+    if company { content } else { content.wristName() }
+  }
+}
+
+/// A timer stopped from the several-timers screen (D60): the seal, its name
+/// in full, then "Stopped · 12m" and its own Undo (from 800 ms, for 15
+/// minutes).
 struct StoppedCard: View {
   let row: StoppedRow
   @EnvironmentObject private var store: WatchStore
@@ -83,9 +116,8 @@ struct StoppedCard: View {
   var body: some View {
     let w = store.words
     VStack(alignment: .leading, spacing: 2) {
-      HStack(spacing: 4) {
-        Image(systemName: "checkmark.square.fill").foregroundStyle(WatchPalette.green)
-          .accessibilityHidden(true)
+      HStack(alignment: .firstTextBaseline, spacing: 6) {
+        WatchNinja(pose: .stamped, width: 20).accessibilityHidden(true)
         Text(verbatim: row.title.isEmpty ? w.phone("timer_running") : row.title).font(.headline)
           .fixedSize(horizontal: false, vertical: true)
           .wristName()
@@ -93,8 +125,9 @@ struct StoppedCard: View {
       HStack {
         Text(verbatim: w.own("stopped_row", ["duration": store.format.duration(row.seconds)]))
           .font(.footnote).foregroundStyle(.secondary)
-        Spacer()
-        UndoButton(title: w.phone("undo"), from: row.undoFrom, now: store.now) {
+          .fixedSize(horizontal: false, vertical: true)
+        Spacer(minLength: 4)
+        UndoButton(title: w.phone("timer_undo_stop"), from: row.undoFrom, now: store.now) {
           store.undoStop(group: row.stop.group)
         }
         .fixedSize()

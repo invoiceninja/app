@@ -14,8 +14,16 @@ struct InvoiceNinjaWatchApp: App {
 
   var body: some Scene {
     WindowGroup {
-      RootView()
-        .environmentObject(store)
+      #if DEBUG
+        if let state = WatchShots.state {
+          WatchShotView(state: state)
+        } else {
+          RootView().environmentObject(store)
+        }
+      #else
+        RootView()
+          .environmentObject(store)
+      #endif
     }
     .onChange(of: phase, initial: true) { _, now in
       if now == .active { store.wake() }
@@ -71,6 +79,7 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
           NSLog("INWatchFixture: \(error)")
         }
       }
+      if let dir = WatchShots.facesDir { WatchFaceBoards.write(to: dir) }
     #endif
   }
 
@@ -111,7 +120,7 @@ final class WatchAppDelegate: NSObject, WKApplicationDelegate {
 /// A Simulator run on a fixture (`-INWatchFixture`, Debug builds only).
 private var fixtureRun: Bool {
   #if DEBUG
-    ProcessInfo.processInfo.arguments.contains("-INWatchFixture")
+    ProcessInfo.processInfo.arguments.contains("-INWatchFixture") || WatchShots.active
   #else
     false
   #endif

@@ -19,3 +19,21 @@ enum WatchPalette {
 enum WidgetColor {
   static let brand = WatchPalette.running
 }
+
+extension EnvironmentValues {
+  /// Always-On (`isLuminanceReduced`). Every watch view reads it here: a
+  /// Debug build's `-INWatchDim` screenshot sets it everywhere, as the
+  /// system does, where an environment value set at the root doesn't reach
+  /// into a ScrollView's or a toolbar's hosted content.
+  var wristDim: Bool { isLuminanceReduced || WristDebug.dim }
+}
+
+enum WristDebug {
+  static let dim: Bool = {
+    #if DEBUG
+      ProcessInfo.processInfo.arguments.contains("-INWatchDim")
+    #else
+      false
+    #endif
+  }()
+}

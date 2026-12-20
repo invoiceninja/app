@@ -25,17 +25,17 @@
   // (Animate the Icon off, Reduce Motion, Always-On, or an update that isn't
   // a move's) every part takes the still path: a clean cut.
 
-  private typealias LogoPoints = [(CGFloat, CGFloat)]
+  typealias NinjaLogoPoints = [(CGFloat, CGFloat)]
 
-  private enum Logo {
+  enum NinjaLogo {
     /// The envelope's body in logo units.
     static let body = CGRect(x: 96, y: 205.7, width: 478, height: 247.7)
-    static let shut: LogoPoints = [
+    static let shut: NinjaLogoPoints = [
       (100, 205.7), (145, 238.5), (161, 251.3), (211, 283.7), (264.5, 317.5), (277, 325.3),
       (299, 338.3), (306, 339), (324, 335.5), (335, 335.3), (354, 338.5), (364, 338.5),
       (377, 332.4), (400, 317), (452, 284), (503, 251.3), (520, 238.2), (564, 205.7),
     ]
-    static let panels: [LogoPoints] = [
+    static let panels: [NinjaLogoPoints] = [
       [(96, 234), (253, 334.7), (271, 347.8), (273.5, 353), (96, 434)],
       [(574, 234), (412, 334.7), (395, 347.4), (391.3, 353), (574, 434)],
       [
@@ -45,11 +45,11 @@
     ]
     /// The flap's edge at the logo's brow, and the edge of the strip the eyes
     /// look out of: the dark line between them is the brow.
-    static let brow: LogoPoints = [
+    static let brow: NinjaLogoPoints = [
       (100, 205.7), (123, 214.1), (188, 232.3), (281, 256.3), (320, 265.6), (332, 267.4),
       (344, 265.6), (383, 256.3), (476, 232.3), (541, 214.1), (564, 205.7),
     ]
-    static let underBrow: LogoPoints = [
+    static let underBrow: NinjaLogoPoints = [
       (100, 205.7), (145, 238.5), (182, 248), (224.7, 262), (275, 275.7), (298, 283.6),
       (324, 286.6), (344, 286.4), (364, 283.6), (389, 275.7), (438.5, 262), (482, 248),
       (520, 238.2), (564, 205.7),
@@ -58,7 +58,7 @@
     /// pushed 6 units out into the dark line beside them, so that it never
     /// shares an edge with the face (two antialiased edges on one line leave
     /// a pale hairline).
-    static let underBrowInk: LogoPoints =
+    static let underBrowInk: NinjaLogoPoints =
       [(96, 205.7), (96, 212), (141.5, 243.3)] + underBrow.dropFirst().dropLast()
       + [(523.5, 243), (574, 212), (574, 205.7)]
     /// Shut flap → the logo's brow: its depth at the middle goes 132.6 → 61.7.
@@ -71,19 +71,19 @@
     static let eyeCentres: [CGFloat] = [244.0, 418.8]
     static let eyeY: CGFloat = 288
     static let eyeRadius: CGFloat = 32.4
-    static let tick: LogoPoints = [(250, 335), (310, 390), (430, 260)]
+    static let tick: NinjaLogoPoints = [(250, 335), (310, 390), (430, 260)]
   }
 
   /// A polygon in logo units, drawn into the body's rect.
-  private struct LogoShape: Shape {
-    let points: LogoPoints
+  struct NinjaLogoShape: Shape {
+    let points: NinjaLogoPoints
     var closed = true
 
     func path(in rect: CGRect) -> Path {
       var p = Path()
       for (i, pt) in points.enumerated() {
-        let x = rect.minX + (pt.0 - Logo.body.minX) / Logo.body.width * rect.width
-        let y = rect.minY + (pt.1 - Logo.body.minY) / Logo.body.height * rect.height
+        let x = rect.minX + (pt.0 - NinjaLogo.body.minX) / NinjaLogo.body.width * rect.width
+        let y = rect.minY + (pt.1 - NinjaLogo.body.minY) / NinjaLogo.body.height * rect.height
         if i == 0 { p.move(to: CGPoint(x: x, y: y)) } else { p.addLine(to: CGPoint(x: x, y: y)) }
       }
       if closed { p.closeSubpath() }
@@ -206,8 +206,8 @@
 
     var body: some View {
       let v = NinjaFrame(pose)
-      let h = width * Logo.body.height / Logo.body.width
-      let u = width / Logo.body.width
+      let h = width * NinjaLogo.body.height / NinjaLogo.body.width
+      let u = width / NinjaLogo.body.width
       let m = animated
       let key = Key(pose: pose, cue: cue)
       let base = cue.move?.base ?? NinjaBase()
@@ -265,7 +265,7 @@
     }
 
     private func front(_ v: NinjaFrame, u: CGFloat, base: NinjaBase, key: Key) -> some View {
-      let face = LogoShape(points: Logo.shut)
+      let face = NinjaLogoShape(points: NinjaLogo.shut)
       let tint = v.amber ? Self.amber : paper
       // The pieces of paper are the trace's own shapes, unstroked: the dark
       // lines of the logo are the ink showing between them.
@@ -274,36 +274,36 @@
       // k / browScale of the traced brow, and the dark line under it scaled
       // to keep the logo's weight at the middle. Every scale is positive (a
       // scale through zero cuts: spike 1e).
-      let k = 1 - (1 - Logo.browScale) * v.flap
-      let s = max(0.001, k) / Logo.browScale
+      let k = 1 - (1 - NinjaLogo.browScale) * v.flap
+      let s = max(0.001, k) / NinjaLogo.browScale
       // Capped: shut (s 2.15) the line would reach past the face into the side
       // panels at the corners; by 1.5 it is under the shut flap at the middle,
       // and in the dark lines beside the face at the flanks.
       let line = min(
-        1.5, (Logo.browDepth * s + Logo.browLine) / (Logo.browDepth + Logo.browLine))
+        1.5, (NinjaLogo.browDepth * s + NinjaLogo.browLine) / (NinjaLogo.browDepth + NinjaLogo.browLine))
       return ZStack {
         Rectangle().fill(ink)
         ForEach(0..<3, id: \.self) { i in
-          LogoShape(points: Logo.panels[i]).fill(tint)
+          NinjaLogoShape(points: NinjaLogo.panels[i]).fill(tint)
         }
         face.fill(tint)
         // The eyes look out of the strip under the flap: masked to the face
         // grown half a line into the dark lines round it, never to its own
         // edge, which would leave a pale hairline there.
         ZStack {
-          eye(v.left, x: Logo.eyeCentres[0], v, u: u, base: base, key: key)
-          eye(v.right, x: Logo.eyeCentres[1], v, u: u, base: base, key: key)
+          eye(v.left, x: NinjaLogo.eyeCentres[0], v, u: u, base: base, key: key)
+          eye(v.right, x: NinjaLogo.eyeCentres[1], v, u: u, base: base, key: key)
         }
         .mask {
           ZStack {
             face.fill()
-            face.stroke(lineWidth: Logo.browLine * u)
+            face.stroke(lineWidth: NinjaLogo.browLine * u)
           }
         }
-        LogoShape(points: Logo.underBrowInk).fill(ink)
+        NinjaLogoShape(points: NinjaLogo.underBrowInk).fill(ink)
           .scaleEffect(x: 1, y: line, anchor: .top)
           .ninjaMove(animated, base.flap.spring, value: key)
-        LogoShape(points: Logo.brow).fill(tint)
+        NinjaLogoShape(points: NinjaLogo.brow).fill(tint)
           .scaleEffect(x: 1, y: s, anchor: .top)
           .ninjaMove(animated, base.flap.spring, value: key)
       }
@@ -312,7 +312,7 @@
       // (the owner's option K, logo-match/COMPARISON.md). The Island is always
       // dark.
       .background(
-        Rectangle().fill(ink).padding(-Logo.browLine * u)
+        Rectangle().fill(ink).padding(-NinjaLogo.browLine * u)
           .opacity(scheme == .light ? 1 : 0)
           .ninjaStill(scheme))
     }
@@ -324,11 +324,11 @@
       _ open: CGFloat, x: CGFloat, _ v: NinjaFrame, u: CGFloat, base: NinjaBase, key: Key
     ) -> some View {
       let o = min(1, max(0, open))
-      let d = Logo.eyeRadius * 2 * u
-      let shut: CGFloat = 18 / (Logo.eyeRadius * 2)
+      let d = NinjaLogo.eyeRadius * 2 * u
+      let shut: CGFloat = 18 / (NinjaLogo.eyeRadius * 2)
       // Down in the pocket (rise 0) it is wholly below the face's mask.
-      let y = Logo.eyeY + 100 * (1 - v.rise) + 6 * (1 - o)
-      let at = CGPoint(x: (x - Logo.body.minX + v.look * 24) * u, y: (y - Logo.body.minY) * u)
+      let y = NinjaLogo.eyeY + 100 * (1 - v.rise) + 6 * (1 - o)
+      let at = CGPoint(x: (x - NinjaLogo.body.minX + v.look * 24) * u, y: (y - NinjaLogo.body.minY) * u)
       return Capsule()
         .fill(ink)
         .frame(width: d, height: d)
@@ -342,7 +342,7 @@
     private func back(u: CGFloat) -> some View {
       ZStack {
         RoundedRectangle(cornerRadius: 8 * u).fill(Self.green)
-        LogoShape(points: Logo.tick, closed: false)
+        NinjaLogoShape(points: NinjaLogo.tick, closed: false)
           .stroke(Color.white, style: StrokeStyle(lineWidth: 46 * u, lineCap: .round, lineJoin: .round))
       }
     }

@@ -519,21 +519,30 @@ struct WatchEngine {
     }
   }
 
-  /// The pinned timers (docs/pinned-timers.md): the active company's, in the
-  /// user's order, less any running. One taps a plain start naming the pin
-  /// while the phone offers it; otherwise only the iPhone can start it.
+  /// The most pins the watch lists (`kTimerSurfacePins`).
+  static let maxPins = 5
+
+  /// The pinned timers (docs/pinned-timers.md, DECISIONS D46): the active
+  /// company's, in the user's order, less any running, at most five, never
+  /// without names. A row is the pin's title, with the client from the same
+  /// task's recent entry when there is one. One taps a plain start naming the
+  /// pin while the phone offers it; otherwise only the iPhone can start it
+  /// (a pin never asks the booking question).
   func pinRows(now: Int64) -> [StartRow] {
     guard signedIn, let p = projection, now - p.writtenAt < Self.commandKeep, namesShown(now: now)
     else { return [] }
     let running = running(now: now)
-    return p.pins.compactMap { pin in
+    let rows: [StartRow] = p.pins.compactMap { pin in
       if !p.activeCompanyId.isEmpty && pin.companyId != p.activeCompanyId { return nil }
       if running.contains(where: { $0.ref.companyId == pin.companyId && $0.ref.taskId == pin.taskId }) {
         return nil
       }
       let quick = pin.wristUntil.map { $0 > now } ?? false
-      return StartRow(recent: pin.asRecent, kind: quick ? .quick : .phone, pin: pin.pin)
+      var recent = pin.asRecent
+      recent.client = p.recent.first { $0.companyId == pin.companyId && $0.taskId == pin.taskId }?.client ?? ""
+      return StartRow(recent: recent, kind: quick ? .quick : .phone, pin: pin.pin)
     }
+    return Array(rows.prefix(Self.maxPins))
   }
 
   /// The screen for [now].
@@ -572,7 +581,8 @@ struct WatchEngine {
     let startable = rows.contains { $0.kind != .phone }
     return .idle(
       IdleModel(
-        rows: rows, cards: several.map { stopCard($0, now: now) }, today: today, locked: !p.names,
+        rows: rows, pins: p.names ? pinRows(now: now) : [], cards: several.map { stopCard($0, now: now) },
+        today: today, locked: !p.names,
         heading: company ? words.own("starts_in", ["company": p.companyName(p.activeCompanyId)]) : nil,
         asOf: (!startable && now - p.writtenAt > 3_600_000) ? p.writtenAt : nil,
         waiting: waitingCount, stopped: stopped))
@@ -913,6 +923,20 @@ struct WatchEngine {
 
   // MARK: - Notices
 
+  /// The notice screen's lines (DECISIONS D64): the span "5:04 PM – 6:56
+  /// PM", "1h 52m on Logo refresh" ("a task" without names), and the
+  /// reason's sentence with what to do.
+  func noticeLines(_ n: Notice, names: Bool) -> (span: String, on: String, why: String) {
+    let w = words
+    let on = w.own(
+      "not_recorded_on",
+      [
+        "duration": format.duration(Int(max(0, n.to - n.from) / 1000)),
+        "task": names && !n.title.isEmpty ? n.title : w.own("a_task"),
+      ])
+    return (format.range(n.from, n.to), on, "\(w.own("not_recorded_why_\(n.reason)")) \(w.own("add_on_iphone"))")
+  }
+
   /// The notice's text: "Not recorded · 9:14 – 11:06 AM (1h 52m) on Logo
   /// revisions: the task changed on another device". [names] false: no name.
   func text(_ n: Notice, names: Bool) -> String {
@@ -974,6 +998,12 @@ struct StartRow: Equatable, Identifiable {
   /// A pinned timer's row: its pin's id, which its start names.
   var pin: String? = nil
 
+  /// A booked job under way: it offers From the booking.
+  var underWay: Bool {
+    if case .booked(let answers) = kind { return answers.contains { $0.answer == "booking" } }
+    return false
+  }
+
   var id: String { pin.map { "pin|\($0)" } ?? "\(recent.companyId)|\(recent.taskId)" }
 }
 
@@ -1020,6 +1050,8 @@ struct SeveralModel: Equatable {
 
 struct IdleModel: Equatable {
   var rows: [StartRow]
+  /// The pinned timers (none under App Lock).
+  var pins: [StartRow] = []
   /// Cards stopped one by one on the several-timers screen, each with its
   /// own Undo, kept in place once the last one stops.
   var cards: [StoppedRow] = []
@@ -1034,6 +1066,12 @@ struct IdleModel: Equatable {
   var waiting: Int
   /// The stop on top while its Undo lasts.
   var stopped: StoppedModel?
+
+  /// A booking under way now (it offers From the booking): first, with no
+  /// header (DECISIONS D43).
+  var underWay: [StartRow] { rows.filter(\.underWay) }
+  /// Every other start row, under "Recent" when there are pins.
+  var recent: [StartRow] { rows.filter { !$0.underWay } }
 }
 
 enum WatchScreen: Equatable {

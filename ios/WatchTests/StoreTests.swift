@@ -60,7 +60,7 @@ final class StoreTests: XCTestCase {
     s.stop(t)
     XCTAssertEqual(haptics, [.stop])
     XCTAssertEqual(transport.sent.map(\.kind), ["stop"])
-    XCTAssertEqual(s.stage.pose, .wink, "the stop's opening pose; the stamp follows")
+    XCTAssertEqual(s.move?.kind, .stop, "the seal's move plays on the stopped screen")
     // The relay's verdict.
     s.receive(replyJSON: "{\"v\":1,\"id\":\"\(transport.sent[0].id)\",\"status\":\"queued\"}")
     XCTAssertEqual(s.engine.local.queue[0].state, .onPhone)
@@ -86,6 +86,29 @@ final class StoreTests: XCTestCase {
     s.switchTo(from: t, row: row)
     XCTAssertEqual(haptics, [.switched])
     XCTAssertEqual(transport.sent.map(\.kind), ["switch"])
+  }
+
+  /// DECISIONS D80: Cancel goes down, Keep going clicks.
+  func testCancelAndKeepGoingBuzzTheirOwn() throws {
+    let s = store(Fixtures.engine { j in Fixtures.timer(&j) { $0["timers"] = [] } })
+    let row = try XCTUnwrap(s.engine.startRows(now: now).first { $0.recent.taskId == "t2" })
+    s.start(row)
+    let started = try XCTUnwrap(s.engine.running(now: now).first)
+    s.cancelStart(started)
+    XCTAssertEqual(haptics, [.start, .cancel])
+    let k = store()
+    k.receive(stateJSON: fixtureJSON)
+    k.keepGoing(try XCTUnwrap(k.engine.running(now: now).first))
+    XCTAssertEqual(haptics.last, .keepGoing)
+    XCTAssertEqual(k.move?.kind, .keepGoing)
+  }
+
+  func testAPinStartsFromTheStore() throws {
+    let s = store(Fixtures.engine { j in Fixtures.timer(&j) { $0["timers"] = [] } })
+    let pin = try XCTUnwrap(s.engine.pinRows(now: now).first)
+    s.start(pin)
+    XCTAssertEqual(haptics, [.start])
+    XCTAssertTrue(transport.sent.first?.json.contains("\"pin\":\"p5\"") == true)
   }
 
   func testWakeSendsWhatWaitsAndLooks() throws {

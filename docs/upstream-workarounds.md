@@ -479,6 +479,18 @@ When an upstream fix ships: follow the revert, verify, then **delete the entry**
 - Revert: `Label("Task Timer", image: value.mode == .running ? "ninja.awake" : "ninja.doze")`, then check Control Center and its edit mode on a device.
 - Recheck trigger: each iOS major, or once the cause is found.
 
+## 37. watchOS 26: a toolbar inside a vertical-page TabView's page draws every bottom-bar button as a circle
+
+- Issue / waiting on: not filed (Feedback Assistant, Hillel) • Found: 2026-12-20 (watchOS 26.4 Simulator, 41 and 45 mm) • Xcode 26 SDK
+- Symptom: on the watch's Still on it? and Just stopped pages, Keep going read "K…" and Undo "↶ …": each labelled bottom-bar button was squeezed to a circle. The same toolbar on a page outside a TabView, or on the TabView itself, sizes each button to its label.
+- Root cause: unknown (the toolbar's item sizing inside `TabView` `.verticalPage`).
+- Commit ref: (this change)
+- Change(s):
+  - `ios/InvoiceNinjaWatch/Views/RunningView.swift`, `IdleView.swift` — **MUST-REVERT**: `RunningPages` and `IdlePages` put page 0's bottom bar (`RunningCorner`, `StoppedCorner`) on the TabView, shown only while page 0 is selected; the page itself (`ownBar: false`) draws none.
+  - `ios/InvoiceNinjaWatch/Views/WatchUI.swift` `CornerFit` — **KEEP**: which label fits is measured against the room the screen leaves, whatever the toolbar proposes.
+- Revert: move the `ToolbarItemGroup(placement: .bottomBar)` back into `RunningPage` / `JustStoppedPage` (drop `ownBar`), then shoot `still` and `stopped` at 41 mm (`docs/watch-apps.md` § Every screen is rendered from the real views).
+- Recheck trigger: each watchOS major.
+
 ## Considered but NOT tracked (permanent adaptations — do not revert)
 
 These look workaround-shaped but are correct-forever (or inherent), not "waiting on an upstream fix". Listed so they aren't re-litigated:

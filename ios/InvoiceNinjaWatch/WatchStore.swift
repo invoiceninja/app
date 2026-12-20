@@ -4,18 +4,29 @@ import SwiftUI
 import WatchKit
 import WidgetKit
 
-/// The haptic each action plays at commit (DESIGN.md § Motion and haptics).
+/// The haptic each action plays at commit (DECISIONS D80).
 enum WatchHaptic {
-  case start, stop, switched, undo, refused
+  case start, stop, switched, undo, refused, cancel, keepGoing
 }
 
-/// What the ninja on the running app does: a pose, and a move to play into
-/// it (`NinjaView`'s cue). Moves play only on an event, with the screen fully
-/// on; the view checks Reduce Motion and Always-On itself.
-struct NinjaStage: Equatable {
-  var pose: NinjaBeat = .awake
-  var cue = NinjaCue.none
-  var moving = false
+/// The ninja's last move (DECISIONS D77, D78): which, and when. The corner
+/// glyph that shows the move's end pose plays it if it appears within a
+/// second of it; the view checks Reduce Motion and Always-On itself.
+struct WristMove: Equatable {
+  enum Kind: Equatable {
+    /// Doze, eyes open, brow up: a start, an Undo, a switch's new timer.
+    case start
+    /// The wink, the flap shut, the seal landing.
+    case stop
+    /// Still on it? answered: amber to blue.
+    case keepGoing
+    /// The ninja tapped: up out of a crouch.
+    case salute
+  }
+
+  var kind: Kind
+  var at: Date
+  var id: Int
 }
 
 /// The watch app's one store: the engine (WatchCore), its files, the link to
@@ -28,7 +39,8 @@ final class WatchStore: ObservableObject {
 
   @Published private(set) var engine: WatchEngine
   @Published private(set) var reachable = false
-  @Published var stage = NinjaStage()
+  /// The ninja's last move, for the glyph that shows its end.
+  @Published private(set) var move: WristMove?
   /// The one-time "Next time: Double Tap to stop." after a tapped Stop.
   @Published var hint: String?
   /// When the app first looked for a projection (the first run's "Still
@@ -44,8 +56,7 @@ final class WatchStore: ObservableObject {
   /// The watch supports Double Tap (Series 9 and later, Ultra 2).
   var doubleTapWatch = false
 
-  private var cast = NinjaCast()
-  private var cueId = 0
+  private var moveId = 0
   /// The bytes of `local.json` as this store last wrote or read them: a
   /// different file means another process (the Stop timer Control in the
   /// widget extension) changed it, and it is adopted before anything here
@@ -165,16 +176,15 @@ final class WatchStore: ObservableObject {
     adoptDisk()
     let q = engine.start(row, answer: answer, now: now)
     commit(q, haptic: .start)
-    if q != nil { play(.start(first: false), opening: .asleep, to: .awake) }
+    if q != nil { play(.start) }
   }
 
   func stop(_ t: RunningTimer, stopAt: Int64? = nil, fromSeveral: Bool = false) {
-    let ran = TimeInterval(max(0, now - t.since)) / 1000
     adoptDisk()
     let q = engine.stop(t, stopAt: stopAt, now: now, fromSeveral: fromSeveral)
     commit(q, haptic: .stop)
     if q != nil {
-      play(.stopped(after: ran), opening: .wink, to: .stamped)
+      play(.stop)
       if doubleTapWatch && !engine.local.doubleTapHinted {
         engine.local.doubleTapHinted = true
         hint = engine.words.own("double_tap_hint")
@@ -187,21 +197,21 @@ final class WatchStore: ObservableObject {
     adoptDisk()
     let q = engine.stopAll(timers, now: now)
     commit(q, haptic: .stop)
-    if q != nil { play(.stopped(after: 0), opening: .wink, to: .stamped) }
+    if q != nil { play(.stop) }
   }
 
   func switchTo(from t: RunningTimer, row: StartRow, answer: WatchProjection.Answer? = nil, switchAt: Int64? = nil) {
     adoptDisk()
     let q = engine.switchTo(from: t, row: row, answer: answer, switchAt: switchAt, now: now)
     commit(q, haptic: .switched)
-    if q != nil { play(.start(first: false), opening: .stamped, to: .awake) }
+    if q != nil { play(.start) }
   }
 
   func cancelStart(_ t: RunningTimer) {
     adoptDisk()
     let had = engine.local
     let q = engine.cancelStart(t, now: now)
-    commit(q, haptic: .stop, changed: had != engine.local)
+    commit(q, haptic: .cancel, changed: had != engine.local)
   }
 
   /// False when it is too late to swap (the phone takes a Cancel only in
@@ -220,25 +230,25 @@ final class WatchStore: ObservableObject {
     let had = engine.local
     let q = engine.undoStop(group: group, now: now)
     commit(q, haptic: .undo, changed: had != engine.local)
-    if had != engine.local { stage = NinjaStage(pose: .awake) }
+    if had != engine.local { play(.start) }
   }
 
   func changeEndTime(group: String, stopAt: Int64) {
     adoptDisk()
-    commit(engine.changeEndTime(group: group, stopAt: stopAt, now: now), haptic: .stop)
+    let q = engine.changeEndTime(group: group, stopAt: stopAt, now: now)
+    commit(q, haptic: .stop)
+    if q != nil { play(.stop) }
   }
 
   func keepGoing(_ t: RunningTimer) {
     adoptDisk()
     let q = engine.keepGoing(t, now: now)
-    commit(q, haptic: .start)
-    if q != nil { play(.start(first: false), opening: .crouch, to: .awake, move: .salute) }
+    commit(q, haptic: .keepGoing)
+    if q != nil { play(.keepGoing) }
   }
 
   /// The ninja tapped: the salute, play not an action (no haptic).
-  func salute() {
-    play(nil, opening: .crouch, to: stage.pose == .stamped ? .stamped : .awake, move: .salute)
-  }
+  func salute() { play(.salute) }
 
   func welcomeDone() {
     adoptDisk()
@@ -304,26 +314,9 @@ final class WatchStore: ObservableObject {
 
   // MARK: - Motion
 
-  private func play(_ event: NinjaCast.Event?, opening: NinjaBeat, to end: NinjaBeat, move: NinjaMove? = nil) {
-    var g = SystemRandomNumberGenerator()
-    let chosen = move ?? event.map { cast.next(for: $0, at: clock(), using: &g) }
-    stage = NinjaStage(pose: opening, cue: .none, moving: false)
-    cueId += 1
-    let id = cueId
-    // The opening pose is drawn, then the move plays from it in one change.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { [weak self] in
-      guard let self, self.cueId == id else { return }
-      if end == .stamped, let chosen {
-        // The stop's beat: the wink (or the breath out), then the turn.
-        self.stage = NinjaStage(pose: chosen.opening, cue: NinjaCue(move: chosen, id: id), moving: true)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
-          guard let self, self.cueId == id else { return }
-          self.stage = NinjaStage(pose: .stamped, cue: NinjaCue(move: chosen, id: id), moving: true)
-        }
-      } else {
-        self.stage = NinjaStage(pose: end, cue: NinjaCue(move: chosen, id: id), moving: chosen != nil)
-      }
-    }
+  private func play(_ kind: WristMove.Kind) {
+    moveId += 1
+    move = WristMove(kind: kind, at: clock(), id: moveId)
   }
 
   nonisolated static func play(_ kind: WatchHaptic) {
@@ -332,6 +325,8 @@ final class WatchStore: ObservableObject {
     case .start, .switched, .undo: device.play(.start)
     case .stop: device.play(.success)
     case .refused: device.play(.failure)
+    case .cancel: device.play(.directionDown)
+    case .keepGoing: device.play(.click)
     }
   }
 }

@@ -27,6 +27,7 @@ final class RenderTests: XCTestCase {
                                dynamic: DynamicTypeSize = .large, file: StaticString = #filePath, line: UInt = #line) -> CGImage? {
     let r = ImageRenderer(
       content: view.environmentObject(store).environment(\.dynamicTypeSize, dynamic).environment(\.colorScheme, .dark)
+        .environment(\.wristWidth, size.width)
         .frame(width: size.width, height: size.height).background(Color.black))
     r.scale = 2
     let image = r.cgImage
@@ -88,6 +89,13 @@ final class RenderTests: XCTestCase {
     let q = refused.local.queue[0]
     refused.receive(RelayReply(id: q.id, queued: false, reason: "expired"), now: now)
     out.append(("refused", refused))
+    var waiting = Fixtures.engine()
+    waiting.keepGoing(waiting.running(now: now)[0], now: now)
+    out.append(("waiting", waiting))
+    out.append(("pins and a stale projection", Fixtures.engine { j in
+      j["writtenAt"] = Fixtures.writtenAt - 7_200_000
+      Fixtures.timer(&j) { $0["timers"] = [] }
+    }))
     return out
   }
 
@@ -99,14 +107,40 @@ final class RenderTests: XCTestCase {
       // ScreenContent, not ScreenView or RootView: ImageRenderer cannot draw
       // a NavigationStack or a sheet (a SwiftUI fatal error on CI's runtime).
       // The whole app, stack and all, is launched by tools/watch_app_test.sh.
-      for size in [CGSize(width: 176, height: 215), CGSize(width: 198, height: 242), CGSize(width: 205, height: 251)] {
-        render(ScreenContent(screen: engine.screen(now: at)), s, size: size)
+      let screen = engine.screen(now: at)
+      for size in Self.sizes {
+        render(ScreenContent(screen: screen, paged: false), s, size: size)
+        // Always-On: the same layout, dimmed.
+        render(ScreenContent(screen: screen, paged: false).environment(\.isLuminanceReduced, true), s, size: size)
       }
-      render(ScreenContent(screen: engine.screen(now: at)), s, dynamic: .accessibility3)
-      // Always-On: the same layout, dimmed.
-      render(ScreenContent(screen: engine.screen(now: at)).environment(\.isLuminanceReduced, true), s)
+      render(ScreenContent(screen: screen, paged: false), s, size: Self.sizes[0], dynamic: .xxLarge)
+      render(ScreenContent(screen: screen, paged: false), s, dynamic: .accessibility3)
       _ = name
     }
+  }
+
+  /// 41, 45 and 49 mm.
+  static let sizes = [CGSize(width: 176, height: 215), CGSize(width: 198, height: 242), CGSize(width: 205, height: 251)]
+
+  /// The crown pages and Just stopped's page 1, each on its own (the
+  /// TabView that holds them is a platform view).
+  func testEveryPageRenders() throws {
+    let engine = Fixtures.engine()
+    let s = store(engine)
+    let t = try XCTUnwrap(engine.running(now: now).first)
+    var stopped = Fixtures.engine()
+    stopped.stop(stopped.running(now: now)[0], now: now)
+    guard case .idle(let idle) = stopped.screen(now: now), let seal = idle.stopped else { return XCTFail() }
+    for size in Self.sizes {
+      for dim in [false, true] {
+        render(StoppedEarlierPage(timer: t).environment(\.isLuminanceReduced, dim), s, size: size)
+        render(SwitchToList(from: t).environment(\.isLuminanceReduced, dim), s, size: size)
+        render(NothingRunningPage(model: idle).environment(\.isLuminanceReduced, dim), store(stopped), size: size)
+        render(JustStoppedPage(model: seal).environment(\.isLuminanceReduced, dim), store(stopped), size: size)
+      }
+    }
+    render(StoppedEarlierPage(timer: t), s, dynamic: .accessibility3)
+    render(JustStoppedPage(model: seal), store(stopped), dynamic: .accessibility3)
   }
 
   func testEveryPushedScreenRenders() throws {
@@ -118,19 +152,22 @@ final class RenderTests: XCTestCase {
     let binding = Binding(get: { chosen }, set: { chosen = $0 })
     render(TimePickerView(mode: .stopAt(t)), s)
     render(TimePickerView(mode: .switchAt(t, chosen: binding)), s)
-    render(TimePickerView(mode: .changeEnd(group: "g", since: t.since, stoppedAt: now)), s)
-    render(PickTaskView(purpose: .switchFrom(t), pickTime: true), s)
+    render(TimePickerView(mode: .changeEnd(group: "g", since: t.since, end: now - 60_000)), s)
+    render(PickTaskView(purpose: .switchFrom(t)), s)
     render(PickTaskView(purpose: .wrongTask(t)), s)
-    for row in rows {
+    for row in rows + engine.pinRows(now: now) {
       render(BookedQuestionView(row: row, purpose: .start), s)
       render(StartRowButton(row: row, purpose: .start), s)
       render(StartRowButton(row: row, purpose: .start, locked: true), s)
     }
-    render(NoticeView(notice: Notice(id: "n", from: now - 60_000, to: now, title: "Logo", reason: "changed")), s)
-    render(LookingView(launchedAt: Date(ms: now - 61_000)), s)
-    render(WelcomeView(), s)
+    for size in Self.sizes {
+      render(NoticeView(notice: Notice(id: "n", from: now - 6_720_000, to: now, title: "Logo", reason: "changed")), s, size: size)
+      render(LookingView(launchedAt: Date(ms: now - 61_000)), s, size: size)
+      render(WelcomeView(), s, size: size)
+    }
     for status in [TimeStatus.waiting, .opens, .onPhone, .saved, .notRecorded, .elsewhere] {
-      render(StatusBox(status: status, words: engine.words), s)
+      let w = StatusWords(status: status, words: engine.words)
+      render(CornerState(pose: .stamped, texts: [(Text(verbatim: w.short), w.short)], icon: w.icon, tint: w.tint, spoken: w.long), s)
     }
   }
 
@@ -154,7 +191,23 @@ final class RenderTests: XCTestCase {
         for dim in [false, true] {
           render(FaceView(state: state, family: family, dim: dim), s, size: sizes[family]!)
         }
+        // A tinted face (D71): the one-colour cut-out.
+        render(FaceView(state: state, family: family).environment(\.widgetRenderingMode, .accented), s, size: sizes[family]!)
       }
     }
+  }
+
+  /// The ninja in every pose and appearance (D70, D71): the outlined drawing,
+  /// the one-colour cut-out, the seal.
+  func testEveryNinjaRenders() {
+    let s = store(Fixtures.engine())
+    for pose in [NinjaBeat.doze, .awake, .wary, .stamped] {
+      for width in [17.0, 24, 28, 56] as [CGFloat] {
+        render(WatchNinja(pose: pose, width: width, badge: pose == .wary ? "?" : nil), s, size: CGSize(width: 70, height: 50))
+        render(WatchNinja(pose: pose, width: width).environment(\.isLuminanceReduced, true), s, size: CGSize(width: 70, height: 50))
+        render(WatchNinja(pose: pose, width: width).environment(\.widgetRenderingMode, .accented), s, size: CGSize(width: 70, height: 50))
+      }
+    }
+    render(SealedEnvelope(width: 44, landing: true), s, size: CGSize(width: 70, height: 50))
   }
 }

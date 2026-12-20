@@ -94,10 +94,15 @@ extension WatchEngine {
   /// The face at [now] (the state the complications draw).
   func face(now: Int64) -> FaceState {
     var f = FaceState(asOf: now)
+    // In the watch's language even with no projection ("Invoice Ninja").
+    f.labels["app_name"] = words.own("app_name")
     guard signedIn, let p = projection else { return f }
     let w = words
     for key in FaceState.labelKeys { f.labels[key] = w.phone(key) }
-    for key in ["nothing_running", "timer", "timers_count", "status_waiting", "more_timers", "stopped_duration"] {
+    for key in [
+      "nothing_running", "timer", "timers_count", "status_waiting", "more_timers", "stopped_duration",
+      "stopped_row", "tap_to_start", "app_name",
+    ] {
       f.labels[key] = w.own(key)
     }
     let running = running(now: now)
