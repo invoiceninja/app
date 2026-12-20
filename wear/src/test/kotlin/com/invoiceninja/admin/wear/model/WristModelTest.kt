@@ -71,6 +71,22 @@ class WristModelTest {
   }
 
   @Test
+  fun `a trimmed company list of two still reads as several companies`() {
+    // The phone trims companies nothing names from a projection over its
+    // size limit, but never a list of several below two: "Today (all)" is
+    // read from the list's length.
+    val trimmed = projectionWith {
+      put("companies", org.json.JSONArray().put(JSONObject().put("id", "co1").put("name", "Dev's Electric"))
+          .put(JSONObject().put("id", "c0").put("name", "Company 0")))
+    }
+    assertTrue(ready(projection = trimmed).severalCompanies)
+    val one = projectionWith {
+      put("companies", org.json.JSONArray().put(JSONObject().put("id", "co1").put("name", "Dev's Electric")))
+    }
+    assertFalse(ready(projection = one).severalCompanies)
+  }
+
+  @Test
   fun `the start list - booked answers, plain starts, and what needs the phone`() {
     val s = ready()
     assertEquals(3, s.starts.size)

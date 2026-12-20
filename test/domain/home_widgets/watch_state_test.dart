@@ -362,11 +362,35 @@ void main() {
       );
       final s = buildWatchState(snapshot: many, writtenAt: written);
       expect(utf8.encode(jsonEncode(s)).length, lessThan(kWatchStateMaxBytes));
+      // A list of several never goes below two: both watches read "more
+      // than one company" from its length (review round 3, F6).
       expect(
         [for (final c in s['companies']! as List) (c as Map)['id']],
-        ['co1'],
+        ['co1', 'c0'],
       );
       expect(((s['timer']! as Map)['pins']! as List), hasLength(2));
+      // A company a result names stays too.
+      final withResult = buildWatchState(
+        snapshot: many,
+        writtenAt: written,
+        results: [
+          WatchCommandResult(
+            id: 'cmd-c7',
+            kind: 'quickStart',
+            outcome: WatchOutcome.applied,
+            at: DateTime.utc(2026, 10, 14, 10),
+            companyId: 'c7',
+            taskId: 't7',
+            from: DateTime.utc(2026, 10, 14, 10),
+            runningSince: DateTime.utc(2026, 10, 14, 10),
+            handledAt: DateTime.utc(2026, 10, 14, 10, 1),
+          ),
+        ],
+      );
+      expect(
+        [for (final c in withResult['companies']! as List) (c as Map)['id']],
+        ['co1', 'c7'],
+      );
       // A small account keeps every company (the heading "Starts in …").
       final small = buildWatchState(
         snapshot: snapshot(block()),

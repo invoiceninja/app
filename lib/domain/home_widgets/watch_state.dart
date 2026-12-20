@@ -478,7 +478,7 @@ Map<String, Object?> buildWatchState({
 /// the publisher writes the real `writtenAt` (13 digits) after this, so the
 /// size counts one that long, with a little room. What goes first is what
 /// the watch can do without: the companies nothing in it names (the active
-/// one stays), then the pins, then the recent tasks from the end, then the
+/// one stays, and a list of several keeps two), then the pins, then the recent tasks from the end, then the
 /// oldest results. The running timers, the user and the words stay; if that
 /// is still too much, it says so in the log.
 Map<String, Object?> _fitted(Map<String, Object?> state) {
@@ -495,11 +495,24 @@ Map<String, Object?> _fitted(Map<String, Object?> state) {
         if (timer[key] case final List list)
           for (final e in list)
             if (e is Map) e['companyId'],
+      if (state['results'] case final List list)
+        for (final e in list)
+          if (e is Map) e['companyId'],
     };
-    state['companies'] = [
+    final kept = [
       for (final c in companies)
         if (c is Map && named.contains(c['id'])) c,
     ];
+    // Both watches read "more than one company" from the list's length (the
+    // iPhone's "Starts in …", Wear's "Today (all)"), so a trim never takes a
+    // list of several below two.
+    if (companies.length > 1 && kept.length < 2) {
+      for (final c in companies) {
+        if (kept.length >= 2) break;
+        if (c is Map && !kept.contains(c)) kept.add(c);
+      }
+    }
+    state['companies'] = kept;
   }
   if (over() && timer is Map<String, Object?>) {
     timer.remove('pins');

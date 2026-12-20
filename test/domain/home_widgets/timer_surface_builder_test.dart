@@ -527,15 +527,34 @@ void main() {
       const flag = '🇩🇪';
       for (final unit in [family, flag]) {
         final cut = surfaceTitle(unit * 300);
-        expect(cut.characters.length, kTimerSurfaceTitleMax);
         expect(cut.characters.last, '…');
-        expect(
-          cut.characters
-              .take(kTimerSurfaceTitleMax - 1)
-              .every((c) => c == unit),
-          isTrue,
-        );
+        final kept = cut.characters.skipLast(1);
+        expect(kept, isNotEmpty);
+        expect(kept.every((c) => c == unit), isTrue);
+        expect(cut.runes.length, lessThanOrEqualTo(kTimerSurfaceTitleMax));
       }
+      // A plain name of exactly the cap is left whole; one more is cut.
+      final whole = 'a' * kTimerSurfaceTitleMax;
+      expect(surfaceTitle(whole), whole);
+      expect(
+        surfaceTitle('${whole}b').characters.length,
+        kTimerSurfaceTitleMax,
+      );
+    });
+
+    test('a name of combining marks is cut by its size too, so one '
+        'cluster cannot grow the projection (review round 3, F7)', () {
+      // One cluster: a base letter carrying 5000 combining marks.
+      final zalgo = 'Z${'\u0301' * 5000} tail';
+      final cut = surfaceTitle(zalgo);
+      expect(cut.runes.length, lessThanOrEqualTo(kTimerSurfaceTitleMax));
+      expect(cut.endsWith('…'), isTrue);
+      expect(cut.startsWith('Z'), isTrue, reason: 'it keeps its start');
+      final many = List.filled(200, 'a${'\u0301' * 40}').join();
+      expect(
+        surfaceTitle(many).runes.length,
+        lessThanOrEqualTo(kTimerSurfaceTitleMax),
+      );
     });
 
     test('none under App Lock: a pin is known by its name', () {

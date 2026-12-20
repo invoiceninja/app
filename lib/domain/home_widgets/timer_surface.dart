@@ -38,11 +38,31 @@ const int kTimerSurfacePins = 5;
 const int kTimerSurfaceTitleMax = 120;
 
 /// [value] cut to [kTimerSurfaceTitleMax] characters as a reader counts
-/// them (grapheme clusters: a family emoji or a flag is one, never split).
+/// them (grapheme clusters: a family emoji or a flag is one, never split),
+/// and to as many code points, so a cluster carrying hundreds of combining
+/// marks can't grow the projection past its size (review round 3, F7).
 String surfaceTitle(String value) {
-  final chars = value.characters;
-  if (chars.length <= kTimerSurfaceTitleMax) return value;
-  return '${chars.take(kTimerSurfaceTitleMax - 1).string.trimRight()}…';
+  if (value.runes.length <= kTimerSurfaceTitleMax) return value;
+  final kept = StringBuffer();
+  var runes = 0;
+  var clusters = 0;
+  for (final g in value.characters) {
+    final n = g.runes.length;
+    if (clusters + 1 > kTimerSurfaceTitleMax - 1) break;
+    if (runes + n > kTimerSurfaceTitleMax - 1) {
+      // A cluster that alone outgrows the cap (Zalgo text) keeps its start.
+      if (n > kTimerSurfaceTitleMax - 1) {
+        kept.write(
+          String.fromCharCodes(g.runes.take(kTimerSurfaceTitleMax - 1 - runes)),
+        );
+      }
+      break;
+    }
+    kept.write(g);
+    runes += n;
+    clusters++;
+  }
+  return '${kept.toString().trimRight()}…';
 }
 
 /// The longest a quick start stays valid even with nothing in its way: the
