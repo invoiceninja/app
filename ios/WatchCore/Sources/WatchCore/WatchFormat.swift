@@ -18,6 +18,15 @@ struct WatchFormat {
     Duration.seconds(max(0, seconds)).formatted(Self.durationStyle)
   }
 
+  /// "1 hour, 27 minutes" in the watch's language, for VoiceOver: the
+  /// on-screen "1h 27m" is the phone's, and reads badly aloud in German or
+  /// Arabic (review round 3, F9).
+  func spoken(_ seconds: Int) -> String {
+    Duration.seconds(max(0, seconds) / 60 * 60).formatted(
+      Duration.UnitsFormatStyle(allowedUnits: [.hours, .minutes], width: .wide, fractionalPart: .hide(rounded: .down))
+        .locale(locale))
+  }
+
   /// "1h 27m" in every language, as the phone app's timer panel and menu bar
   /// write it (`timerHoursMinutes`), never "1 Std., 27 Min.".
   static let durationStyle = Duration.UnitsFormatStyle(

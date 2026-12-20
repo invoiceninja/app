@@ -69,13 +69,14 @@ struct SeveralCard: View {
         if still {
           Text(verbatim: w.phone("timer_still_on_it")).font(.footnote).foregroundStyle(WatchPalette.amber)
         } else if !tell.isEmpty {
-          Text(verbatim: tell).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+          Text(verbatim: tell).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+            .fixedSize(horizontal: false, vertical: true)
             .modifier(NameUnlessCompany(company: showCompany || dim || t.title.isEmpty))
         }
       }
       .accessibilityElement(children: .ignore)
       .accessibilityLabel(
-        Text(verbatim: [name, store.format.duration(Int((store.now - t.since) / 1000)), still ? w.phone("timer_still_on_it") : tell]
+        Text(verbatim: [name, store.format.spoken(Int((store.now - t.since) / 1000)), still ? w.phone("timer_still_on_it") : tell]
           .filter { !$0.isEmpty }.joined(separator: ", ")))
       Spacer(minLength: 0)
       if t.canStop {
@@ -144,6 +145,7 @@ struct StoppedCard: View {
         }
       }
     }
+    .frame(maxWidth: .infinity, alignment: .leading)
     .cardFill()
   }
 }

@@ -186,19 +186,11 @@ struct WelcomeView: View {
 struct FaceStepsView: View {
   @EnvironmentObject private var store: WatchStore
 
+  /// As the other message screens: the ninja, the larger title, the steps
+  /// in secondary (review round 3).
   var body: some View {
     let w = store.words
-    ScrollView {
-      VStack(alignment: .leading, spacing: 6) {
-        Text(verbatim: w.own("put_on_face")).font(.headline)
-          .fixedSize(horizontal: false, vertical: true)
-          .accessibilityAddTraits(.isHeader)
-        Text(verbatim: w.own("how_to_add_steps")).font(.body)
-          .fixedSize(horizontal: false, vertical: true)
-          .multilineTextAlignment(.leading)
-      }
-      .wristPage()
-    }
+    MessageView(title: w.own("put_on_face"), message: w.own("how_to_add_steps"), pose: .awake)
   }
 }
 

@@ -103,8 +103,11 @@ extension Array where Element == FaceEntry {
       }
     }
     let all = (out + stamped).sorted { $0.date < $1.date }
+    // Fixed text only where a later entry before the horizon takes over: the
+    // last minute before it ticks, so a reload WidgetKit defers never
+    // freezes the face (review round 3, F1).
     return all.enumerated().map { i, e in
-      FaceMoment(entry: e, fixed: i + 1 < all.count && e.date < horizon)
+      FaceMoment(entry: e, fixed: i + 1 < all.count && all[i + 1].date < horizon)
     }
   }
 

@@ -226,43 +226,126 @@ final class RedesignTests: XCTestCase {
     XCTAssertEqual(list.last?.fixed, false, "the last entry ticks")
     XCTAssertTrue(list.filter { $0.entry.date >= now + 3_600_000 }.allSatisfy { !$0.fixed })
     XCTAssertTrue(list.first?.fixed == true)
+    // Review round 3, F1: a later state change (Still on it?) lies past the
+    // hour, yet the last minute before the hour ticks.
+    XCTAssertTrue(running.contains { $0.date > now + 3_600_000 }, "a later entry, for the test to mean something")
+    let lastMinute = try XCTUnwrap(list.last { $0.entry.date < now + 3_600_000 })
+    XCTAssertFalse(lastMinute.fixed, "the last minute before the horizon ticks")
+    for (i, m) in list.enumerated() where m.fixed {
+      XCTAssertLessThan(list[i + 1].entry.date, now + 3_600_000, "a fixed entry hands over before the horizon")
+    }
     let idle = Fixtures.engine { j in Fixtures.timer(&j) { $0["timers"] = [] } }.faceTimeline(now: now)
     XCTAssertEqual(idle.minuteByMinute(from: now).count, idle.filter { $0.date >= now }.count)
   }
 
-  /// Review R1: the same session keeps its key through the phone's rounding
-  /// (and two minutes on, its start record kept); a new session of the same
-  /// task gets a new one.
-  func testTheKeyFollowsTheSessionNotTheTask() throws {
-    var e = Fixtures.engine { j in Fixtures.timer(&j) { $0["timers"] = [] } }
-    let tap = now + 123
-    let row = try XCTUnwrap(e.startRows(now: tap).first { $0.recent.taskId == "t2" })
-    let q = try XCTUnwrap(e.start(row, now: tap))
-    let before = e.screen(now: tap + 1_000).key
-    func phone(_ since: Int64, at: Int64, results: [[String: Any]] = []) -> WatchProjection {
-      Fixtures.projection { j in
-        j["writtenAt"] = at
-        j["results"] = results
-        Fixtures.timer(&j) { t in
-          t["timers"] = [["companyId": "co1", "taskId": "t2", "title": "Logo refresh", "runningSince": since,
-                          "workedSoFar": 0, "canStop": true]]
-        }
+  /// The phone's projection listing one timer of t2 from [since], written
+  /// at [at].
+  private func phone(_ since: Int64, at: Int64, results: [[String: Any]] = []) -> WatchProjection {
+    Fixtures.projection { j in
+      j["writtenAt"] = at
+      j["results"] = results
+      Fixtures.timer(&j) { t in
+        t["timers"] = [["companyId": "co1", "taskId": "t2", "title": "Logo refresh", "runningSince": since,
+                        "workedSoFar": 0, "canStop": true]]
       }
     }
+  }
+
+  /// A start of t2 made here at [tap].
+  private func wristStart(_ tap: Int64) throws -> (WatchEngine, QueuedCommand) {
+    var e = Fixtures.engine { j in Fixtures.timer(&j) { $0["timers"] = [] } }
+    let row = try XCTUnwrap(e.startRows(now: tap).first { $0.recent.taskId == "t2" })
+    let q = try XCTUnwrap(e.start(row, now: tap))
+    return (e, q)
+  }
+
+  /// Review round 3: the key follows the session, never a start record. The
+  /// phone rounding a start made here, listing a resume before its result,
+  /// then the result: one key throughout.
+  func testRoundingAndResumeKeepTheKey() throws {
+    let tap = now + 123
+    var (e, q) = try wristStart(tap)
+    let key = e.screen(now: tap + 1_000).key
     let rounded = tap / 1000 * 1000
-    e.receive(phone(rounded, at: tap + 2_000, results: [
-      ["id": q.id, "kind": "quickStart", "outcome": "applied", "at": tap, "runningSince": rounded, "handledAt": tap + 1_500],
-    ]), now: tap + 2_000)
-    XCTAssertEqual(e.screen(now: tap + 3_000).key, before)
-    e.receive(phone(rounded, at: tap + 120_000), now: tap + 120_000)
-    XCTAssertEqual(e.screen(now: tap + 121_000).key, before, "still the start made here, two minutes on")
-    // The phone stopped it and started the task again.
+    e.receive(phone(rounded, at: tap + 2_000), now: tap + 2_000)
+    XCTAssertEqual(e.screen(now: tap + 3_000).key, key, "rounded, before the result")
+    let resumed = tap - 3_600_000
+    e.receive(phone(resumed, at: tap + 4_000), now: tap + 4_000)
+    XCTAssertEqual(e.screen(now: tap + 5_000).key, key, "a resume listed before its result")
+    e.receive(phone(resumed, at: tap + 6_000, results: [
+      ["id": q.id, "kind": "quickStart", "outcome": "applied", "at": tap, "runningSince": resumed,
+       "handledAt": tap + 5_500],
+    ]), now: tap + 6_000)
+    XCTAssertEqual(e.screen(now: tap + 7_000).key, key, "and its result")
+    e.receive(phone(resumed, at: tap + 120_000), now: tap + 120_000)
+    XCTAssertEqual(e.screen(now: tap + 121_000).key, key, "two minutes on, the start record gone")
+  }
+
+  /// A restart the watch never saw stopped (two writes apart) is a new
+  /// session; then it keeps its key.
+  func testACoalescedRestartChangesTheKey() throws {
+    let tap = now + 123
+    var (e, _) = try wristStart(tap)
+    e.receive(phone(tap / 1000 * 1000, at: tap + 2_000), now: tap + 2_000)
+    let key = e.screen(now: tap + 3_000).key
     e.receive(phone(tap + 300_000, at: tap + 301_000), now: tap + 301_000)
-    XCTAssertNotEqual(e.screen(now: tap + 302_000).key, before)
-    // A phone session keeps its key through a later write.
     let again = e.screen(now: tap + 302_000).key
+    XCTAssertNotEqual(again, key)
     e.receive(phone(tap + 300_000, at: tap + 400_000), now: tap + 400_000)
     XCTAssertEqual(e.screen(now: tap + 401_000).key, again)
+  }
+
+  /// Stop and Undo before the phone has caught up with the start: the key
+  /// after the Undo is the start's, and stays as the phone catches up.
+  func testUndoBeforeThePhoneCatchesUpKeepsTheKey() throws {
+    let tap = now + 123
+    var (e, _) = try wristStart(tap)
+    let key = e.screen(now: tap + 1_000).key
+    guard case .running(let m) = e.screen(now: tap + 70_000) else { return XCTFail() }
+    e.stop(m.timer, now: tap + 70_000)
+    let group = try XCTUnwrap(e.local.stops.last?.group)
+    e.undoStop(group: group, now: tap + 72_000)
+    XCTAssertEqual(e.screen(now: tap + 73_000).key, key)
+    e.receive(phone(tap / 1000 * 1000, at: tap + 80_000), now: tap + 80_000)
+    XCTAssertEqual(e.screen(now: tap + 81_000).key, key, "the phone caught up")
+  }
+
+  /// Past the 36 hours a start record is kept, the key stays.
+  func testTheKeyOutlivesTheStartRecord() throws {
+    let tap = now + 123
+    var (e, _) = try wristStart(tap)
+    let key = e.screen(now: tap + 1_000).key
+    let later = tap + WatchEngine.startKeep + 3_600_000
+    e.receive(phone(tap / 1000 * 1000, at: later), now: later)
+    XCTAssertTrue(e.local.starts.isEmpty)
+    XCTAssertEqual(e.screen(now: later + 1_000).key, key)
+  }
+
+  /// A stop on Several keeps the screen (finding 2): it is one key.
+  func testAStopOnSeveralKeepsItsKey() throws {
+    var e = Fixtures.engine { j in
+      Fixtures.timer(&j) { t in t["timers"] = (t["timers"] as! [[String: Any]]) + [Fixtures.secondTimer()] }
+    }
+    let key = e.screen(now: now).key
+    guard case .several(let m) = e.screen(now: now) else { return XCTFail() }
+    e.stop(try XCTUnwrap(m.timers.first), now: now, fromSeveral: true)
+    XCTAssertEqual(e.screen(now: now + 1_000).key, key)
+  }
+
+  /// Review round 3, F6: the phone trims the companies nothing names, but
+  /// never a list of several below two, so "Starts in …" stays.
+  func testATrimmedCompanyListOfTwoKeepsTheHeading() {
+    func idle(_ companies: [[String: Any]]) -> IdleModel? {
+      let e = Fixtures.engine { j in
+        j["companies"] = companies
+        Fixtures.timer(&j) { $0["timers"] = [] }
+      }
+      if case .idle(let m) = e.screen(now: now) { return m }
+      return nil
+    }
+    let co1: [String: Any] = ["id": "co1", "name": "Dev's Electric"]
+    XCTAssertNotNil(idle([co1, ["id": "c0", "name": "Company 0"]])?.heading)
+    XCTAssertNil(idle([co1])?.heading)
   }
 
   /// Review R2: Change end time's list holds the stop itself, once in its
@@ -298,6 +381,12 @@ final class RedesignTests: XCTestCase {
     XCTAssertEqual(Fixtures.utc.clock(5_047), "1:24:07")
     let de = WatchFormat(locale: Locale(identifier: "de_DE"), timeZone: TimeZone(identifier: "UTC")!)
     XCTAssertEqual(de.duration(5_220), "1h 27m")
+    // VoiceOver hears it in words, in the watch's language (review round 3, F9).
+    let en = Fixtures.utc
+    XCTAssertTrue(en.spoken(5_220).contains("hour") && en.spoken(5_220).contains("27 minutes"), en.spoken(5_220))
+    XCTAssertTrue(de.spoken(5_220).contains("Stunde") && de.spoken(5_220).contains("27 Minuten"), de.spoken(5_220))
+    XCTAssertNotEqual(ar.spoken(5_220), "1h 27m")
+    XCTAssertEqual(en.spoken(1_499), "24 minutes", "floored, as the screen")
   }
 
   // MARK: D82, D83

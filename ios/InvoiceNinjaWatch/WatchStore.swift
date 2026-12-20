@@ -98,6 +98,7 @@ final class WatchStore: ObservableObject {
     savedLocal = data
     if let local = try? JSONDecoder().decode(WatchLocal.self, from: data), local != engine.local {
       engine.local = local
+      engine.trackSessions()
     }
   }
 

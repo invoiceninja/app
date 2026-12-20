@@ -35,9 +35,6 @@ struct LocalStart: Codable, Equatable {
   /// The `cancelStart` (or Wrong task?'s member) that cancelled it: a refusal
   /// of it shows the start running again, as the phone still runs it.
   var cancelCommandId: String? = nil
-  /// The write of the projection that last listed this very session: kept
-  /// until one written later no longer does.
-  var seenAt: Int64? = nil
 
   var ref: TimerRef {
     TimerRef(companyId: companyId, taskId: taskId, runningSince: confirmedSince ?? runningSince)
@@ -111,6 +108,22 @@ struct WatchLocal: Codable, Equatable {
   var welcomed = false
   /// The one-time "Double Tap to stop" hint has been shown.
   var doubleTapHinted = false
+  /// Which session each running task is in, for the screen's key.
+  var sessions: [SessionToken] = []
+}
+
+/// A running task's session, for the screen's key (review round 3): the
+/// same while the task runs from no later than a second after the latest
+/// start seen (the phone rounding a start, resuming an earlier entry,
+/// confirming one made here), new for a later start (stopped and started
+/// again, even unseen between two writes), forgotten whenever the task
+/// isn't running. It never depends on a start record's life.
+struct SessionToken: Codable, Equatable {
+  var companyId: String
+  var taskId: String
+  var token: String
+  /// The latest start seen in this session.
+  var since: Int64
 }
 
 /// Where a change is: the status box under a stop (DESIGN.md § Stopped).
@@ -166,6 +179,7 @@ struct WatchEngine {
     self.local = local
     self.projection = projection
     self.format = format
+    trackSessions()
   }
 
   var signedIn: Bool {
@@ -182,6 +196,7 @@ struct WatchEngine {
   /// A projection from the phone (the application context, a message, a
   /// look's answer). An older one than the last is ignored.
   mutating func receive(_ p: WatchProjection, now: Int64) {
+    defer { trackSessions() }
     if let old = projection, old.signedIn, p.signedIn, old.userId == p.userId,
       p.writtenAt < old.writtenAt, !p.tooNew
     {
@@ -213,6 +228,7 @@ struct WatchEngine {
 
   /// The relay's reply to one command.
   mutating func receive(_ reply: RelayReply, now: Int64) {
+    defer { trackSessions() }
     guard let i = local.queue.firstIndex(where: { $0.id == reply.id }) else { return }
     if reply.queued || reply.reason == "duplicate" {
       local.queue[i].state = .onPhone
@@ -330,15 +346,13 @@ struct WatchEngine {
 
   /// Drops what the projection has caught up with, and what is too old.
   mutating func prune(now: Int64) {
+    defer { trackSessions() }
     let p = projection
     let listed = { (ref: TimerRef) in p?.timers.contains { $0.ref.same(ref) } ?? false }
     let listedTask = { (company: String, task: String) in
       p?.timers.contains { $0.companyId == company && $0.taskId == task } ?? false
     }
     let written = p?.writtenAt ?? 0
-    for i in local.starts.indices where listed(local.starts[i].ref) {
-      local.starts[i].seenAt = max(local.starts[i].seenAt ?? 0, written)
-    }
     local.starts.removeAll { s in
       if now - s.at > Self.startKeep { return true }
       // Kept a minute at least: Wrong task? reads it.
@@ -346,12 +360,7 @@ struct WatchEngine {
       if s.refused { return true }
       // Until the phone, written since, no longer lists it.
       if s.cancelled { return written > s.at && !listed(s.ref) }
-      // Kept while the phone lists this very session (rounded or resumed):
-      // the screen's key follows it (review R1). Another session of the
-      // task, and it goes.
-      if written > s.at && listedTask(s.companyId, s.taskId) && !listed(s.ref) { return true }
-      // Seen on the phone, and gone from a later write: stopped.
-      if let seen = s.seenAt, written > seen, !listed(s.ref) { return true }
+      if written > s.at && listedTask(s.companyId, s.taskId) { return true }
       if s.applied, let h = s.handledAt, written > h, !listedTask(s.companyId, s.taskId) { return true }
       return false
     }
@@ -413,7 +422,7 @@ struct WatchEngine {
           company: p.companyName(t.companyId), workedSoFar: t.workedSoFar, estimate: t.estimate,
           canStop: t.canStop, stillOnItAt: stillOnItAt(t.ref, phone: t.stillOnItAt),
           startedHereAt: mine?.kind == "quickStart" ? mine?.at : nil,
-          waiting: hasUnsent(ref: t.ref), session: mine.map { "w:\($0.commandId)" } ?? Self.session(t.ref)))
+          waiting: hasUnsent(ref: t.ref), session: sessionToken(t.ref)))
     }
     for s in local.starts where !s.cancelled && !s.refused {
       if out.contains(where: { $0.ref.companyId == s.companyId && $0.ref.taskId == s.taskId }) { continue }
@@ -426,7 +435,7 @@ struct WatchEngine {
           company: p.companyName(s.companyId), workedSoFar: s.workedSoFar, estimate: s.estimate,
           canStop: true, stillOnItAt: stillOnItAt(s.ref, phone: ask),
           startedHereAt: s.kind == "quickStart" ? s.at : nil,
-          waiting: local.queue.contains { $0.id == s.envelopeId && $0.waiting }, session: "w:\(s.commandId)"))
+          waiting: local.queue.contains { $0.id == s.envelopeId && $0.waiting }, session: sessionToken(s.ref)))
     }
     for s in local.stops where s.undone && !s.bySwitch && !s.refused {
       if out.contains(where: { $0.ref.same(s.ref) }) { continue }
@@ -436,13 +445,36 @@ struct WatchEngine {
           company: p.companyName(s.ref.companyId), workedSoFar: s.workedSoFar,
           estimate: s.estimate, canStop: true,
           stillOnItAt: stillOnItAt(s.ref, phone: nil), startedHereAt: nil,
-          waiting: hasUnsent(ref: s.ref), session: Self.session(s.ref)))
+          waiting: hasUnsent(ref: s.ref), session: sessionToken(s.ref)))
     }
     return out.sorted { $0.ref.runningSince > $1.ref.runningSince }
   }
 
-  /// A session the phone started, by its start to the second.
-  static func session(_ ref: TimerRef) -> String { "p:\(ref.runningSince / 1000)" }
+  /// The task's session token; before the first track, its start to the
+  /// second.
+  private func sessionToken(_ ref: TimerRef) -> String {
+    local.sessions.first { $0.companyId == ref.companyId && $0.taskId == ref.taskId }?.token
+      ?? "\(ref.runningSince / 1000)"
+  }
+
+  /// Brings the session tokens up to what runs now: run after every change.
+  mutating func trackSessions() {
+    let refs = running(now: projection?.writtenAt ?? 0).map(\.ref)
+    var next: [SessionToken] = []
+    for ref in refs {
+      if var known = local.sessions.first(where: { $0.companyId == ref.companyId && $0.taskId == ref.taskId }),
+        ref.runningSince <= known.since + 1_000
+      {
+        known.since = max(known.since, ref.runningSince)
+        next.append(known)
+      } else {
+        next.append(SessionToken(
+          companyId: ref.companyId, taskId: ref.taskId, token: "\(ref.runningSince / 1000)",
+          since: ref.runningSince))
+      }
+    }
+    if next != local.sessions { local.sessions = next }
+  }
 
   private func startRecord(for ref: TimerRef) -> LocalStart? {
     local.starts.last { s in
@@ -664,6 +696,7 @@ struct WatchEngine {
   /// booked job's answers (before that answer's).
   @discardableResult
   mutating func start(_ row: StartRow, answer: WatchProjection.Answer? = nil, now: Int64) -> QueuedCommand? {
+    defer { trackSessions() }
     guard signedIn, let r = original(row) else { return nil }
     if let answer {
       guard answer.wristUntil > now, r.answers.contains(answer), let booking = r.booking else { return nil }
@@ -709,6 +742,7 @@ struct WatchEngine {
   /// Stop, Stop now, or "Stop at 12:25 PM" ([stopAt], clamped to the session).
   @discardableResult
   mutating func stop(_ t: RunningTimer, stopAt: Int64? = nil, now: Int64, fromSeveral: Bool = false) -> QueuedCommand? {
+    defer { trackSessions() }
     guard signedIn, t.canStop else { return nil }
     let end = stopAt.map { min(now, max(t.ref.runningSince, $0)) }
     let d = factory.stop(t.ref, at: now, stopAt: end)
@@ -734,6 +768,7 @@ struct WatchEngine {
   /// Stop both / Stop all: one command, one Undo.
   @discardableResult
   mutating func stopAll(_ all: [RunningTimer], now: Int64) -> QueuedCommand? {
+    defer { trackSessions() }
     let timers = all.filter(\.canStop)
     guard signedIn, !timers.isEmpty else { return nil }
     let d = factory.stopAll(timers.map(\.ref), at: now)
@@ -749,6 +784,7 @@ struct WatchEngine {
     from t: RunningTimer, row: StartRow, answer: WatchProjection.Answer? = nil, switchAt: Int64? = nil,
     now: Int64
   ) -> QueuedCommand? {
+    defer { trackSessions() }
     // A switch has no `pin` (DECISIONS D37): pins are never in Switch to.
     guard signedIn, row.pin == nil, let r = original(row) else { return nil }
     if let answer {
@@ -785,6 +821,7 @@ struct WatchEngine {
   /// watch is deleted and nothing is sent; else a `cancelStart`.
   @discardableResult
   mutating func cancelStart(_ t: RunningTimer, now: Int64) -> QueuedCommand? {
+    defer { trackSessions() }
     guard signedIn, let i = startIndex(for: t) else { return nil }
     let s = local.starts[i]
     if let q = unsentAlone(s.envelopeId) {
@@ -805,6 +842,7 @@ struct WatchEngine {
   mutating func wrongTask(
     _ t: RunningTimer, pick row: StartRow, answer: WatchProjection.Answer? = nil, now: Int64
   ) -> QueuedCommand? {
+    defer { trackSessions() }
     guard signedIn, let i = startIndex(for: t), let r = original(row) else { return nil }
     let s = local.starts[i]
     // Offered for the original tap.
@@ -835,6 +873,7 @@ struct WatchEngine {
   /// Undo Stop (or Undo Stop both): from 800 ms after the tap, for 15 minutes.
   @discardableResult
   mutating func undoStop(group: String, now: Int64) -> QueuedCommand? {
+    defer { trackSessions() }
     let idx = local.stops.indices.filter {
       local.stops[$0].group == group && !local.stops[$0].undone && !local.stops[$0].refused
     }
@@ -862,6 +901,7 @@ struct WatchEngine {
   /// Change end time: Undo the stop and stop again at [stopAt], one tap.
   @discardableResult
   mutating func changeEndTime(group: String, stopAt: Int64, now: Int64) -> QueuedCommand? {
+    defer { trackSessions() }
     let idx = local.stops.indices.filter { local.stops[$0].group == group && !local.stops[$0].undone }
     guard signedIn, idx.count == 1, let i = idx.first else { return nil }
     let s = local.stops[i]
@@ -887,6 +927,7 @@ struct WatchEngine {
   /// Keep going on Still on it?: asks again after the phone's setting.
   @discardableResult
   mutating func keepGoing(_ t: RunningTimer, now: Int64) -> QueuedCommand? {
+    defer { trackSessions() }
     guard signedIn else { return nil }
     let after = Int64(projection?.stillOnItAfter ?? Self.defaultStillOnItAfter) * 1000
     local.keepGoing.removeAll { $0.ref.same(t.ref) }
@@ -897,6 +938,7 @@ struct WatchEngine {
   /// [id] was handed to WatchConnectivity: from now on it is answered, never
   /// deleted.
   mutating func handedOff(_ id: String, now: Int64) {
+    defer { trackSessions() }
     for i in local.queue.indices where local.queue[i].id == id && local.queue[i].state == .unsent {
       local.queue[i].state = .handedOff
       local.queue[i].handedAt = now
@@ -906,6 +948,7 @@ struct WatchEngine {
   /// WatchConnectivity gave [id] up (a transfer that finished with an error):
   /// send it again.
   mutating func sendFailed(_ id: String) {
+    defer { trackSessions() }
     for i in local.queue.indices where local.queue[i].id == id && local.queue[i].state == .handedOff {
       local.queue[i].state = .unsent
     }
@@ -992,8 +1035,7 @@ struct RunningTimer: Equatable, Identifiable {
   var startedHereAt: Int64?
   /// A change about it hasn't reached the iPhone.
   var waiting: Bool
-  /// Which session this is, the same through the phone's rounding or resume
-  /// of a start made here (its start record), else its start to the second.
+  /// Which session of its task this is (`SessionToken`), for the key.
   var session: String = ""
 
   var id: String { "\(ref.companyId)|\(ref.taskId)|\(ref.runningSince)" }
@@ -1134,11 +1176,12 @@ enum WatchScreen: Equatable {
 extension WatchScreen {
   /// Which state this is, for the screen's cross-fade and its pages' reset
   /// (DECISIONS D12): a start, stop, switch, Undo or Keep going changes it.
-  /// A timer is known by its company, task and session (review R1): the
-  /// phone rounding a wrist start to the second, or resuming an earlier
-  /// entry, keeps it (the start record names the session); the phone
-  /// stopping the task and starting it again makes a new one, so a picker
-  /// open on the old session never acts on the new.
+  /// A timer is known by its company, task and session token
+  /// (`SessionToken`): the phone rounding a start, resuming an earlier
+  /// entry or confirming one made here keeps it; the phone stopping the
+  /// task and starting it again makes a new one, so a picker open on the
+  /// old session never acts on the new. Several is one screen whatever its
+  /// cards: a stop there never rebuilds it under the next finger.
   var key: String {
     func task(_ t: RunningTimer) -> String { "\(t.ref.companyId)|\(t.ref.taskId)|\(t.session)" }
     switch self {
@@ -1147,7 +1190,7 @@ extension WatchScreen {
     case .signedOut: return "signedOut"
     case .running(let m): return "running|\(task(m.timer))"
     case .stillOnIt(let m): return "still|\(task(m.timer))"
-    case .several(let m): return "several|\(m.timers.map(task).sorted().joined(separator: ","))"
+    case .several: return "several"
     case .idle(let m): return "idle|\(m.stopped?.group ?? "")"
     }
   }
@@ -1177,7 +1220,6 @@ extension LocalStart {
     refused = c.value(.refused, false)
     cancelled = c.value(.cancelled, false)
     cancelCommandId = c.value(.cancelCommandId, nil)
-    seenAt = c.value(.seenAt, nil)
   }
 }
 
@@ -1229,5 +1271,6 @@ extension WatchLocal {
     phoneTooOld = c.value(.phoneTooOld, false)
     welcomed = c.value(.welcomed, false)
     doubleTapHinted = c.value(.doubleTapHinted, false)
+    sessions = c.list(.sessions)
   }
 }

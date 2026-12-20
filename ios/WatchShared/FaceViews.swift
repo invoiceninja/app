@@ -338,7 +338,7 @@ struct FaceView: View {
     case .stopped:
       return WatchFormat.fill(state.label("timer_stopped_at"), ["time": f.time(state.stoppedAt ?? state.asOf)])
     case .idle:
-      return "\(state.label("nothing_running")), \(state.label("today")) \(f.duration(state.todaySeconds))"
+      return "\(state.label("nothing_running")), \(state.label("today")) \(f.spoken(state.todaySeconds))"
     case .none:
       return state.label("app_name")
     }

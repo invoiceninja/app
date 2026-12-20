@@ -684,16 +684,17 @@ struct EstimateCentre: View {
     .opacity(dim ? 0.5 : 1)
   }
 
-  private var spoken: String {
-    let w = store.words
-    let f = store.format
-    let worked = Int(max(0, store.now - timer.taskStart) / 1000)
-    guard let est = timer.estimate else { return "\(w.phone("task")) \(f.duration(worked))" }
+  private var spoken: String { Self.spoken(timer, words: store.words, format: store.format, now: store.now) }
+
+  /// The task's time for VoiceOver, its durations in words (F9).
+  static func spoken(_ timer: RunningTimer, words w: WatchWords, format f: WatchFormat, now: Int64) -> String {
+    let worked = Int(max(0, now - timer.taskStart) / 1000)
+    guard let est = timer.estimate else { return "\(w.phone("task")) \(f.spoken(worked))" }
     if worked > est {
-      return w.own("task_over", ["worked": f.duration(worked), "over": f.duration(worked - est)])
+      return w.own("task_over", ["worked": f.spoken(worked), "over": f.spoken(worked - est)])
     }
     return WatchFormat.fill(
-      w.phone("timer_task_of_estimate"), ["worked": f.duration(worked), "estimate": f.duration(est)])
+      w.phone("timer_task_of_estimate"), ["worked": f.spoken(worked), "estimate": f.spoken(est)])
   }
 }
 

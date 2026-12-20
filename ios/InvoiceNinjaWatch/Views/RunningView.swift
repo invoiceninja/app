@@ -91,7 +91,7 @@ struct RunningPage: View {
   private var hero: some View {
     let w = store.words
     let named = !t.title.isEmpty && !dim
-    let second = still || !named ? sinceText : t.client
+    let showsSince = still || !named
     // "Still on it?" where the corner can't hold it (German): in amber, in
     // place of the start time, which the amber clock already counts from.
     let stillInBody = still && !type.stacksCorners && !CornerState.holds(w.phone("timer_still_on_it"), width: width)
@@ -100,7 +100,10 @@ struct RunningPage: View {
         since: Date(ms: t.since), color: still ? WatchPalette.amber : WatchPalette.running,
         size: still ? WristMetrics.stillClock(width) : WristMetrics.clock(width)
       )
+      // The rounded digits' line box carries much more than they draw: a
+      // trimmed one keeps 41 mm to one screen, with its page dots (U17).
       .padding(.top, -6)
+      .padding(.bottom, -((still ? WristMetrics.stillClock(width) : WristMetrics.clock(width)) * 0.12).rounded())
       Text(verbatim: named ? t.title : w.phone("timer_running"))
         .font(.headline)
         .lineLimit(2)
@@ -108,8 +111,12 @@ struct RunningPage: View {
       if stillInBody {
         Text(verbatim: w.phone("timer_still_on_it")).font(.footnote.weight(.semibold))
           .foregroundStyle(WatchPalette.amber).lineLimit(1)
-      } else if !second.isEmpty {
-        Text(verbatim: second).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+      } else if showsSince {
+        sinceLine
+      } else if !t.client.isEmpty {
+        // Two lines before "…" (rule 4), but one in the 41 mm Always-On hero.
+        Text(verbatim: t.client).font(.footnote).foregroundStyle(.secondary)
+          .lineLimit(dim && width < 180 ? 1 : 2).fixedSize(horizontal: false, vertical: true)
       }
       // The task's time, when the bottom bar has no room for it (review U9).
       if !first10 && !still
@@ -122,6 +129,22 @@ struct RunningPage: View {
     .accessibilityLabel(Text(verbatim: spoken))
   }
 
+  /// "Since yesterday 10:33 PM", else "Since 10:33 PM", else the time
+  /// alone: never cut (review U18).
+  private var sinceLine: some View {
+    let f = store.format
+    let w = store.words
+    let time = f.time(t.since)
+    let plain = WatchFormat.fill(w.phone("timer_since"), ["time": time])
+    return ViewThatFits(in: .horizontal) {
+      Text(verbatim: sinceText).fixedSize()
+      Text(verbatim: plain).fixedSize()
+      Text(verbatim: time).lineLimit(1).minimumScaleFactor(0.8)
+    }
+    .font(.footnote).foregroundStyle(.secondary)
+    .frame(maxWidth: .infinity, alignment: .leading)
+  }
+
   private var sinceText: String {
     let f = store.format
     return WatchFormat.fill(
@@ -132,11 +155,27 @@ struct RunningPage: View {
   private var name: String { t.title.isEmpty ? store.words.phone("timer_running") : t.title }
 
   private var spoken: String {
-    let w = store.words
-    let session = store.format.duration(Int(max(0, store.now - t.since) / 1000))
-    var parts = [name, session, sinceText]
+    Self.spoken(t, still: still, first10: first10, words: store.words, format: store.format, now: store.now, width: width)
+  }
+
+  /// The hero, read once: the name, the session in words, the start, the
+  /// client, and the task's time when it is drawn here rather than under
+  /// the bar (review round 3, F8).
+  static func spoken(
+    _ t: RunningTimer, still: Bool, first10: Bool, words w: WatchWords, format f: WatchFormat, now: Int64,
+    width: CGFloat
+  ) -> String {
+    let name = t.title.isEmpty ? w.phone("timer_running") : t.title
+    let since = WatchFormat.fill(
+      w.phone(f.beforeToday(t.since, now: now) ? "timer_since_yesterday" : "timer_since"), ["time": f.time(t.since)])
+    var parts = [name, f.spoken(Int(max(0, now - t.since) / 1000)), since]
     if still { parts.insert(w.phone("timer_still_on_it"), at: 0) }
     if !t.client.isEmpty && !still { parts.append(t.client) }
+    if !first10 && !still && (t.estimate != nil || t.workedSoFar > 0)
+      && !EstimateCentre.wordsFit(t, words: w, format: f, now: now, width: width)
+    {
+      parts.append(EstimateCentre.spoken(t, words: w, format: f, now: now))
+    }
     return parts.joined(separator: ", ")
   }
 
@@ -165,7 +204,7 @@ struct RunningPage: View {
           ),
           (todayDuration(today: model.today, now: store.now, ticking: true, format: f), f.duration(model.today + 60)),
         ],
-        spoken: "\(w.phone("today")) \(f.duration(model.today))")
+        spoken: "\(w.phone("today")) \(f.spoken(model.today))")
     }
   }
 
@@ -183,6 +222,7 @@ struct RunningPage: View {
   }
 
   private var bills: String { store.format.duration(Int(max(0, store.now - t.since) / 1000)) }
+  private var spokenBills: String { store.format.spoken(Int(max(0, store.now - t.since) / 1000)) }
 
   /// The corner buttons in the content at the accessibility sizes (D5):
   /// primary or destructive first.
@@ -241,7 +281,7 @@ struct RunningCorner: View {
   private var t: RunningTimer { model.timer }
   private var first10: Bool { model.wrongTaskUntil != nil }
   private var name: String { t.title.isEmpty ? store.words.phone("timer_running") : t.title }
-  private var bills: String { store.format.duration(Int(max(0, store.now - t.since) / 1000)) }
+  private var spokenBills: String { store.format.spoken(Int(max(0, store.now - t.since) / 1000)) }
 
   var body: some View {
     switch side {
@@ -316,7 +356,7 @@ struct RunningCorner: View {
         }
         .buttonStyle(CornerPillStyle(fill: WatchPalette.stop))
         .handGestureShortcut(.primaryAction)
-        .accessibilityLabel(Text(verbatim: w.own("stop_now_bills", ["duration": bills])))
+        .accessibilityLabel(Text(verbatim: w.own("stop_now_bills", ["duration": spokenBills])))
         .opacity(dim ? 0.4 : 1)
       } else {
         Button {
@@ -327,7 +367,7 @@ struct RunningCorner: View {
         .tint(WatchPalette.stop)
         .handGestureShortcut(.primaryAction, isEnabled: still || store.now >= model.doubleTapFrom)
         .accessibilityLabel(
-          Text(verbatim: still ? w.own("stop_now_bills", ["duration": bills]) : w.own("stop_task", ["task": name])))
+          Text(verbatim: still ? w.own("stop_now_bills", ["duration": spokenBills]) : w.own("stop_task", ["task": name])))
         .opacity(dim ? 0.4 : 1)
       }
     }
@@ -444,7 +484,6 @@ struct StoppedEarlierPage: View {
     let f = store.format
     let label = label(c, now: now)
     let bills = billsText(c)
-    let billsWidth = CornerFit.width(bills, .footnote)
     return Button {
       // Worked out again at the tap: "15m ago" from now, not from when the
       // page last drew (review C2).
@@ -454,16 +493,22 @@ struct StoppedEarlierPage: View {
       VStack(alignment: .leading, spacing: 0) {
         Text(verbatim: label).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
         // One line, then a scaled line, then two lines.
-        Text(verbatim: bills).font(.footnote).foregroundStyle(.secondary)
-          .lineLimit(billsWidth * 0.8 <= inner ? 1 : 2)
-          .minimumScaleFactor(billsWidth <= inner ? 1 : 0.8)
-          .fixedSize(horizontal: false, vertical: true)
+        // As drawn, not predicted (U19): whole, then at 0.8, then scaled
+        // to fit; never cut, never broken.
+        ViewThatFits(in: .horizontal) {
+          Text(verbatim: bills).font(.footnote).fixedSize()
+          Text(verbatim: bills).font(.system(size: (UIFont.preferredFont(forTextStyle: .footnote).pointSize * 0.8).rounded()))
+            .fixedSize()
+          Text(verbatim: bills).font(.footnote).lineLimit(1).minimumScaleFactor(0.5)
+        }
+        .foregroundStyle(.secondary)
       }
       .multilineTextAlignment(.leading)
       .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
     .buttonStyle(ChipButtonStyle())
-    .accessibilityLabel(Text(verbatim: "\(w.own("stop_at", ["time": f.time(c.at)])), \(bills)"))
+    .accessibilityLabel(Text(verbatim:
+      "\(w.own("stop_at", ["time": f.time(c.at)])), \(w.own("bills", ["duration": f.spoken(Int((c.at - timer.since) / 1000))]))"))
   }
 }
 

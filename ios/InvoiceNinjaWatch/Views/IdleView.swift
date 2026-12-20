@@ -121,7 +121,7 @@ struct JustStoppedPage: View {
     let w = store.words
     let f = store.format
     let name = row.title.isEmpty ? w.own("stopped_title") : row.title
-    return [name, f.duration(row.seconds), f.range(row.stop.ref.runningSince, row.stop.stopAt)]
+    return [name, f.spoken(row.seconds), f.range(row.stop.ref.runningSince, row.stop.stopAt)]
       .joined(separator: ", ")
   }
 
@@ -158,12 +158,24 @@ struct StoppedCorner: View {
     }
   }
 
+  /// Undo's room: beside Change end time's circle it keeps 6 pt clear of
+  /// it at its full size (the toolbar doesn't scale a label down), else it
+  /// is its icon (review round 3: German "Rückgängig").
+  static func undoRoom(_ width: CGFloat) -> CGFloat {
+    CornerFit.bar(width) - CornerFit.circle - CornerFit.gap - 6
+  }
+
+  static func undoBudget(_ width: CGFloat, besideCircle: Bool) -> CGFloat {
+    // CornerLabel takes a label scaled to 0.85 as fitting: none here.
+    besideCircle ? undoRoom(width) * 0.85 : CornerFit.bar(width)
+  }
+
   /// Undo shows when the seal lands (300 ms; at once with Reduce Motion),
   /// at half strength until 800 ms, then takes taps (D52).
   private var undo: some View {
     UndoButton(
       title: undoTitle, from: model.undoFrom, now: store.now, stacked: stacked,
-      budget: CornerFit.bar(width) - (single == nil ? 0 : CornerFit.circle + CornerFit.gap)
+      budget: Self.undoBudget(width, besideCircle: single != nil)
     ) {
       store.undoStop(group: model.group)
     }
@@ -274,7 +286,7 @@ struct NothingRunningPage: View {
             ),
             (Text(verbatim: f.duration(model.today)), f.duration(model.today)),
           ],
-          spoken: "\(w.phone("today")) \(f.duration(model.today))")
+          spoken: "\(w.phone("today")) \(f.spoken(model.today))")
       }
     }
   }
@@ -414,7 +426,8 @@ struct RowLabel: View {
             .accessibilityLabel(Text(verbatim: w.phone("booked_from_to", ["start": f.time(b.start), "end": f.time(b.end)])))
           }
           if !row.recent.client.isEmpty {
-            Text(verbatim: row.recent.client).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+            Text(verbatim: row.recent.client).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+              .fixedSize(horizontal: false, vertical: true)
               .wristName()
           }
         }
