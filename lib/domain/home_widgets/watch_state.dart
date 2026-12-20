@@ -17,6 +17,7 @@ import 'dart:convert';
 import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/domain/home_widgets/widget_command.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
+import 'package:logging/logging.dart';
 
 const int kWatchContractVersion = 1;
 
@@ -473,19 +474,39 @@ Map<String, Object?> buildWatchState({
 }
 
 /// [state] under [kWatchStateMaxBytes]: a relay drops a larger projection
-/// whole and the watch would stay on the last one. What goes first is what
-/// the watch can do without: the pins, then the recent tasks from the end,
-/// then the oldest results. The running timers, the user and the words stay.
+/// whole and the watch would stay on the last one. Measured as it is sent:
+/// the publisher writes the real `writtenAt` (13 digits) after this, so the
+/// size counts one that long, with a little room. What goes first is what
+/// the watch can do without: the companies nothing in it names (the active
+/// one stays), then the pins, then the recent tasks from the end, then the
+/// oldest results. The running timers, the user and the words stay; if that
+/// is still too much, it says so in the log.
 Map<String, Object?> _fitted(Map<String, Object?> state) {
-  int size() => utf8.encode(jsonEncode(state)).length;
-  if (size() < kWatchStateMaxBytes) return state;
+  int size() =>
+      utf8.encode(jsonEncode({...state, 'writtenAt': _widestWrittenAt})).length;
+  bool over() => size() > kWatchStateMaxBytes - _sizeRoom;
+  if (!over()) return state;
   final timer = state['timer'];
-  if (timer is Map<String, Object?>) {
+  final companies = state['companies'];
+  if (companies is List && timer is Map<String, Object?>) {
+    final named = <Object?>{
+      state['activeCompanyId'],
+      for (final key in ['timers', 'recent', 'pins'])
+        if (timer[key] case final List list)
+          for (final e in list)
+            if (e is Map) e['companyId'],
+    };
+    state['companies'] = [
+      for (final c in companies)
+        if (c is Map && named.contains(c['id'])) c,
+    ];
+  }
+  if (over() && timer is Map<String, Object?>) {
     timer.remove('pins');
     final recent = timer['recent'];
     if (recent is List) {
       final kept = [...recent];
-      while (kept.isNotEmpty && size() >= kWatchStateMaxBytes) {
+      while (kept.isNotEmpty && over()) {
         kept.removeLast();
         timer['recent'] = kept;
       }
@@ -494,10 +515,24 @@ Map<String, Object?> _fitted(Map<String, Object?> state) {
   final results = state['results'];
   if (results is List) {
     final kept = [...results];
-    while (kept.isNotEmpty && size() >= kWatchStateMaxBytes) {
+    while (kept.isNotEmpty && over()) {
       kept.removeLast();
       state['results'] = kept;
     }
   }
+  if (over()) {
+    _log.warning(
+      'Watch projection is ${size()} bytes even trimmed, over '
+      '$kWatchStateMaxBytes: the relay will drop it.',
+    );
+  }
   return state;
 }
+
+/// The widest `writtenAt` a projection is sent with (13 digits, past 2286).
+const int _widestWrittenAt = 9999999999999;
+
+/// Room kept under [kWatchStateMaxBytes] for what a relay adds around it.
+const int _sizeRoom = 64;
+
+final Logger _log = Logger('WatchState');

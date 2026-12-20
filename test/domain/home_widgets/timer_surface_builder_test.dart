@@ -1,3 +1,4 @@
+import 'package:characters/characters.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/domain/task.dart';
@@ -518,6 +519,23 @@ void main() {
         expect(title, endsWith('…'));
       }
       expect(surfaceTitle('Short'), 'Short');
+    });
+
+    test('a name is cut by what a reader counts as one character: a family '
+        'emoji or a flag is never split (review R5)', () {
+      const family = '👨‍👩‍👧‍👦';
+      const flag = '🇩🇪';
+      for (final unit in [family, flag]) {
+        final cut = surfaceTitle(unit * 300);
+        expect(cut.characters.length, kTimerSurfaceTitleMax);
+        expect(cut.characters.last, '…');
+        expect(
+          cut.characters
+              .take(kTimerSurfaceTitleMax - 1)
+              .every((c) => c == unit),
+          isTrue,
+        );
+      }
     });
 
     test('none under App Lock: a pin is known by its name', () {

@@ -15,6 +15,8 @@ library;
 
 import 'dart:convert';
 
+import 'package:characters/characters.dart';
+
 const int kTimerContractVersion = 1;
 
 /// The most running timers the block lists; `runningCount` counts them all.
@@ -35,11 +37,12 @@ const int kTimerSurfacePins = 5;
 /// in "…"; every surface shows two lines of it at most.
 const int kTimerSurfaceTitleMax = 120;
 
-/// [value] cut to [kTimerSurfaceTitleMax] characters (whole code points).
+/// [value] cut to [kTimerSurfaceTitleMax] characters as a reader counts
+/// them (grapheme clusters: a family emoji or a flag is one, never split).
 String surfaceTitle(String value) {
-  final runes = value.runes;
-  if (runes.length <= kTimerSurfaceTitleMax) return value;
-  return '${String.fromCharCodes(runes.take(kTimerSurfaceTitleMax - 1)).trimRight()}…';
+  final chars = value.characters;
+  if (chars.length <= kTimerSurfaceTitleMax) return value;
+  return '${chars.take(kTimerSurfaceTitleMax - 1).string.trimRight()}…';
 }
 
 /// The longest a quick start stays valid even with nothing in its way: the

@@ -304,6 +304,77 @@ void main() {
       expect(((fits['timer']! as Map)['pins']! as List), hasLength(2));
     });
 
+    test('is measured as it is sent: with a 13-digit writtenAt it is '
+        'still under the limit, right at the boundary (review R3)', () {
+      WidgetSnapshot sized(int length) {
+        final b = block();
+        return snapshot(
+          TimerSurface(
+            enabled: true,
+            watch: true,
+            names: true,
+            day: b.day,
+            timers: b.timers,
+            runningCount: 1,
+            recent: [
+              TimerSurfaceTask(
+                companyId: 'co1',
+                taskId: 'big',
+                title: 'x' * length,
+              ),
+              ...b.recent,
+            ],
+          ),
+        );
+      }
+
+      final epoch = DateTime.fromMillisecondsSinceEpoch(0);
+      final base = utf8
+          .encode(
+            jsonEncode(buildWatchState(snapshot: sized(0), writtenAt: epoch)),
+          )
+          .length;
+      final edge = kWatchStateMaxBytes - base;
+      for (var length = edge - 80; length <= edge + 20; length++) {
+        final s = buildWatchState(snapshot: sized(length), writtenAt: epoch);
+        final sent = {...s, 'writtenAt': 1792000000000};
+        expect(
+          utf8.encode(jsonEncode(sent)).length,
+          lessThan(kWatchStateMaxBytes),
+          reason: 'title of $length',
+        );
+      }
+    });
+
+    test('trims the companies nothing in it names first, keeping the active '
+        'one (review R6)', () {
+      final many = WidgetSnapshot(
+        signedIn: true,
+        userId: 'u1',
+        activeCompanyId: 'co1',
+        strings: strings,
+        companies: [
+          const WidgetCompany(id: 'co1', name: "Dev's Electric"),
+          for (var i = 0; i < 400; i++)
+            WidgetCompany(id: 'c$i', name: 'Company $i ${'z' * 150}'),
+        ],
+        timer: block(),
+      );
+      final s = buildWatchState(snapshot: many, writtenAt: written);
+      expect(utf8.encode(jsonEncode(s)).length, lessThan(kWatchStateMaxBytes));
+      expect(
+        [for (final c in s['companies']! as List) (c as Map)['id']],
+        ['co1'],
+      );
+      expect(((s['timer']! as Map)['pins']! as List), hasLength(2));
+      // A small account keeps every company (the heading "Starts in …").
+      final small = buildWatchState(
+        snapshot: snapshot(block()),
+        writtenAt: written,
+      );
+      expect((small['companies']! as List), hasLength(2));
+    });
+
     test('names no figure and no money', () {
       final text = jsonEncode(
         buildWatchState(snapshot: snapshot(block()), writtenAt: written),
