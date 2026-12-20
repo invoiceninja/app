@@ -44,7 +44,27 @@ final class RedesignTests: XCTestCase {
     XCTAssertEqual(Fixtures.utc.stopChoices(since: at(11, 40), now: at(11, 47)), [])
   }
 
+  /// Review C2: a page left open stops "15m ago" from the tap, not from
+  /// when it appeared.
+  func testAChoiceIsWorkedOutAgainAtTheTap() throws {
+    let f = Fixtures.utc
+    let opened = at(11, 47, 30)
+    let c = try XCTUnwrap(f.stopChoices(since: at(9, 0), now: opened).first { $0.ago == 15 })
+    XCTAssertEqual(c.at, at(11, 32))
+    XCTAssertEqual(f.current(c, since: at(9, 0), now: at(12, 30, 10)), at(12, 15))
+    let top = try XCTUnwrap(f.stopChoices(since: at(9, 0), now: opened).first { $0.top })
+    XCTAssertEqual(f.current(top, since: at(9, 0), now: at(12, 30)), at(11, 0), "the time its chip names")
+    // Gone once the session hasn't run that long.
+    XCTAssertNil(f.current(c, since: at(12, 20), now: at(12, 30)))
+  }
+
   // MARK: D55
+
+  /// Review U5: never the same minute twice.
+  func testThePickerNeverShowsTheSameMinuteTwice() {
+    let list = WatchFormat.pickerChoices(since: at(10, 51), top: at(11, 25, 30))
+    XCTAssertEqual(Array(list.prefix(3)), [at(11, 25, 30), at(11, 20), at(11, 15)])
+  }
 
   func testThePickerStepsOnTheClockFromNowToTheStart() {
     let list = WatchFormat.pickerChoices(since: at(10, 51), top: at(11, 17, 20))
@@ -109,6 +129,49 @@ final class RedesignTests: XCTestCase {
     XCTAssertEqual(m.pins, [])
   }
 
+  /// Review C3: a pin the wrist can start is a start: no "as of" and no
+  /// "Open Invoice Ninja on your iPhone" above it.
+  func testAStartablePinIsAStart() {
+    func engine(pins: Bool) -> WatchEngine {
+      Fixtures.engine { j in
+        j["writtenAt"] = Fixtures.writtenAt - 7_200_000
+        Fixtures.timer(&j) { t in
+          t["timers"] = []
+          t["recent"] = (t["recent"] as! [[String: Any]]).filter { $0["taskId"] as? String == "t3" }
+          if !pins { t["pins"] = [] }
+        }
+      }
+    }
+    guard case .idle(let with) = engine(pins: true).screen(now: now),
+      case .idle(let without) = engine(pins: false).screen(now: now)
+    else { return XCTFail() }
+    XCTAssertNil(with.asOf)
+    XCTAssertNotNil(without.asOf)
+  }
+
+  /// Review C1: the phone rounding a wrist start to the second (or resuming
+  /// an earlier entry) keeps the screen's key, so nothing pushed is popped.
+  func testTheScreenKeyIgnoresWhereTheStartBegan() throws {
+    var e = Fixtures.engine { j in Fixtures.timer(&j) { $0["timers"] = [] } }
+    let tap = now + 123
+    let row = try XCTUnwrap(e.startRows(now: tap).first { $0.recent.taskId == "t2" })
+    let q = try XCTUnwrap(e.start(row, now: tap))
+    let before = e.screen(now: tap + 1_000).key
+    e.receive(
+      Fixtures.projection { j in
+        j["writtenAt"] = tap + 2_000
+        j["results"] = [["id": q.id, "kind": "quickStart", "outcome": "applied", "at": tap, "runningSince": tap - 123 - 600_000]]
+        Fixtures.timer(&j) { t in
+          t["timers"] = [[
+            "companyId": "co1", "taskId": "t2", "title": "Logo refresh", "runningSince": tap - 123 - 600_000,
+            "workedSoFar": 0, "canStop": true,
+          ]]
+        }
+      }, now: tap + 2_000)
+    XCTAssertEqual(e.screen(now: tap + 3_000).key, before)
+    XCTAssertTrue(before.hasPrefix("running|co1|t2"))
+  }
+
   // MARK: D64
 
   func testTheNoticeSaysTheSpanTheTaskAndWhy() {
@@ -135,6 +198,20 @@ final class RedesignTests: XCTestCase {
     let none = WatchEngine(format: Fixtures.utc).face(now: now)
     XCTAssertEqual(none.kind, .none)
     XCTAssertEqual(none.label("app_name"), "Invoice Ninja")
+  }
+
+  /// Review U8: a running face has an entry a minute for the next hour, so
+  /// its minutes are fixed text a face can fit; an idle one has none extra.
+  func testARunningFaceHasAnEntryAMinute() {
+    let running = Fixtures.engine().faceTimeline(now: now)
+    let list = running.minuteByMinute(from: now)
+    let minutes = list.filter { $0.date > now && $0.date < now + 3_600_000 }
+    XCTAssertGreaterThanOrEqual(minutes.count, 59)
+    XCTAssertEqual(list.first?.date, now)
+    XCTAssertEqual(list.map(\.date), list.map(\.date).sorted())
+    XCTAssertTrue(list.allSatisfy { $0.date % 60_000 == 0 || $0.date == now || running.contains($0) })
+    let idle = Fixtures.engine { j in Fixtures.timer(&j) { $0["timers"] = [] } }.faceTimeline(now: now)
+    XCTAssertEqual(idle.minuteByMinute(from: now).count, idle.filter { $0.date >= now }.count)
   }
 
   // MARK: D82, D83

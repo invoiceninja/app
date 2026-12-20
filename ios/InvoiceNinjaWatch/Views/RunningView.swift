@@ -247,7 +247,8 @@ struct RunningCorner: View {
     let w = store.words
     let stop = CornerFit.labelled(w.phone("stop"), icon: true)
     let keep = CornerFit.labelled(w.phone("timer_keep_going"), icon: false)
-    return stop + keep + CornerFit.gap <= bar ? stop : CornerFit.circle
+    // With room to spare: the toolbar's own spacing is more than it shows.
+    return stop + keep + 2 * CornerFit.gap + 8 <= bar ? stop : CornerFit.circle
   }
 
   private var leadingBudget: CGFloat {
@@ -262,6 +263,7 @@ struct RunningCorner: View {
       } label: {
         CornerLabel(title: w.own("wrong_task"), budget: leadingBudget)
       }
+      .buttonStyle(CornerPillStyle())
       .opacity(dim ? 0.4 : 1)
     } else if still {
       Button {
@@ -269,6 +271,7 @@ struct RunningCorner: View {
       } label: {
         CornerLabel(title: w.phone("timer_keep_going"), budget: leadingBudget)
       }
+      .buttonStyle(CornerPillStyle())
       .opacity(dim ? 0.4 : 1)
     } else {
       NavigationLink {
@@ -299,9 +302,7 @@ struct RunningCorner: View {
         } label: {
           CornerLabel(title: w.phone("stop"), icon: "stop.fill", budget: stopWidth)
         }
-        .buttonStyle(.borderedProminent)
-        .tint(WatchPalette.stop)
-        .foregroundStyle(.white)
+        .buttonStyle(CornerPillStyle(fill: WatchPalette.stop))
         .handGestureShortcut(.primaryAction)
         .accessibilityLabel(Text(verbatim: w.own("stop_now_bills", ["duration": bills])))
         .opacity(dim ? 0.4 : 1)
@@ -322,59 +323,68 @@ struct RunningCorner: View {
 }
 
 /// Crown page 1 (D30 to D33): four choices (15 and 30 minutes ago, the top of
-/// the hour, an hour ago), each one tap to stop there, then Pick a time.
+/// the hour, an hour ago), each one tap to stop there, then Pick a time. The
+/// choices are worked out every minute while the page shows, and again at
+/// the tap (review C2): a page left open never stops at a stale time.
 struct StoppedEarlierPage: View {
   let timer: RunningTimer
   @EnvironmentObject private var store: WatchStore
   @Environment(\.dynamicTypeSize) private var type
   @Environment(\.wristWidth) private var width
-  @State private var opened: Int64?
 
   var body: some View {
     let w = store.words
-    let now = opened ?? store.now
-    let choices = store.format.stopChoices(since: timer.since, now: now)
-    ScrollView {
-      VStack(alignment: .leading, spacing: 6) {
-        Text(verbatim: w.own("stopped_earlier")).font(.headline)
-          .fixedSize(horizontal: false, vertical: true)
-          .accessibilityAddTraits(.isHeader)
-        Text(verbatim: w.own("stop_at_finished")).font(.footnote).foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-        if !choices.isEmpty && timer.canStop {
-          if twoColumns(choices, now: now) {
-            grid(choices, now: now)
-          } else {
-            column(choices, now: now)
+    TimelineView(.everyMinute) { context in
+      let now = max(context.date.ms, store.now)
+      let choices = store.format.stopChoices(since: timer.since, now: now)
+      ScrollView {
+        VStack(alignment: .leading, spacing: 6) {
+          Text(verbatim: w.own("stopped_earlier")).font(.headline)
+            .fixedSize(horizontal: false, vertical: true)
+            .accessibilityAddTraits(.isHeader)
+          Text(verbatim: w.own("stop_at_finished")).font(.footnote).foregroundStyle(.secondary)
+            .fixedSize(horizontal: false, vertical: true)
+          if !choices.isEmpty && timer.canStop {
+            if twoColumns(choices, now: now) {
+              grid(choices, now: now)
+            } else {
+              VStack(spacing: 6) {
+                ForEach(choices, id: \.at) { cell($0, now: now, inner: cellInner(columns: 1)) }
+              }
+            }
+          }
+          if timer.canStop {
+            NavigationLink {
+              TimePickerView(mode: .stopAt(timer))
+            } label: {
+              Label(w.own("pick_a_time"), systemImage: "digitalcrown.arrow.clockwise")
+                .font(.body.weight(.semibold))
+                .multilineTextAlignment(.leading)
+                .frame(minHeight: 28)
+            }
+            .buttonStyle(CardButtonStyle(fill: WatchPalette.neutral))
           }
         }
-        if timer.canStop {
-          NavigationLink {
-            TimePickerView(mode: .stopAt(timer))
-          } label: {
-            Label(w.own("pick_a_time"), systemImage: "digitalcrown.arrow.clockwise")
-              .multilineTextAlignment(.leading)
-              .frame(maxWidth: .infinity, minHeight: 44)
-          }
-          .buttonStyle(.borderedProminent)
-          .tint(WatchPalette.neutral)
-        }
+        .wristPage()
       }
-      .wristPage()
     }
-    .onAppear { if opened == nil { opened = store.now } }
   }
 
-  /// Two columns while every label fits its cell (scaled to 0.8 at
-  /// most), else one (D33): "vor 15 Min." doesn't fit a 41 mm cell. Measured,
-  /// as a button proposes its label all the room there is.
+  /// The room inside a chip (10 pt each side), the chips within the page
+  /// margins.
+  private func cellInner(columns: Int) -> CGFloat {
+    let span = width - 2 * WristMetrics.margin(width)
+    return (span - CGFloat(columns - 1) * 6) / CGFloat(columns) - 20
+  }
+
+  /// Two columns while every chip's time fits on a line (scaled to 0.8 at
+  /// most) and what it bills fits on two lines with no word broken; else one
+  /// (D33, "vor 15 Min." at 41 mm). Measured: a button proposes its label all
+  /// the room there is.
   private func twoColumns(_ choices: [StopChoice], now: Int64) -> Bool {
     guard !type.stacksCorners else { return false }
-    let cell = (CornerFit.bar(width) - 6) / 2
-    let inner = cell - 14
+    let inner = cellInner(columns: 2)
     return choices.allSatisfy { c in
-      // The time, a little scaled at most; what it bills on two lines at
-      // most, no word of it broken ("Berech-net").
       let bills = billsText(c)
       let words = bills.split(separator: " ").map { CornerFit.width(String($0), .footnote) }
       return CornerFit.width(label(c, now: now), .body, weight: .semibold) * 0.8 <= inner
@@ -382,57 +392,78 @@ struct StoppedEarlierPage: View {
     }
   }
 
-  private func billsText(_ c: StopChoice) -> String {
-    store.words.own("bills", ["duration": store.format.duration(Int((c.at - timer.since) / 1000))])
-  }
-
   private func label(_ c: StopChoice, now: Int64) -> String {
     let f = store.format
     return c.top ? f.time(c.at) : store.words.own("ago", ["duration": f.duration(Int((now - c.at) / 1000))])
   }
 
+  private func billsText(_ c: StopChoice) -> String {
+    store.words.own("bills", ["duration": store.format.duration(Int((c.at - timer.since) / 1000))])
+  }
+
+  /// Rows of two, each row one height; an odd last chip spans both (U4).
   private func grid(_ choices: [StopChoice], now: Int64) -> some View {
-    VStack(spacing: 6) {
+    let inner = cellInner(columns: 2)
+    return VStack(spacing: 6) {
       ForEach(Array(stride(from: 0, to: choices.count, by: 2)), id: \.self) { i in
-        HStack(spacing: 6) {
-          cell(choices[i], now: now)
-          if i + 1 < choices.count { cell(choices[i + 1], now: now) } else { Color.clear.frame(maxWidth: .infinity) }
+        if i + 1 < choices.count {
+          HStack(spacing: 6) {
+            cell(choices[i], now: now, inner: inner)
+            cell(choices[i + 1], now: now, inner: inner)
+          }
+          .fixedSize(horizontal: false, vertical: true)
+        } else {
+          cell(choices[i], now: now, inner: cellInner(columns: 1))
         }
       }
     }
   }
 
-  private func column(_ choices: [StopChoice], now: Int64) -> some View {
-    VStack(spacing: 6) {
-      ForEach(choices, id: \.at) { cell($0, now: now) }
-    }
-  }
-
-  private func cell(_ c: StopChoice, now: Int64) -> some View {
+  private func cell(_ c: StopChoice, now: Int64, inner: CGFloat) -> some View {
     let w = store.words
     let f = store.format
     let label = label(c, now: now)
     let bills = billsText(c)
+    let billsWidth = CornerFit.width(bills, .footnote)
     return Button {
-      store.stop(timer, stopAt: c.at)
+      // Worked out again at the tap: "15m ago" from now, not from when the
+      // page last drew (review C2).
+      guard let at = f.current(c, since: timer.since, now: store.now) else { return }
+      store.stop(timer, stopAt: at)
     } label: {
       VStack(alignment: .leading, spacing: 0) {
         Text(verbatim: label).font(.body.weight(.semibold)).lineLimit(1).minimumScaleFactor(0.7)
-        Text(verbatim: bills).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+        // One line, then a scaled line, then two lines.
+        Text(verbatim: bills).font(.footnote).foregroundStyle(.secondary)
+          .lineLimit(billsWidth * 0.85 <= inner ? 1 : 2)
+          .minimumScaleFactor(billsWidth <= inner ? 1 : 0.85)
           .fixedSize(horizontal: false, vertical: true)
       }
       .multilineTextAlignment(.leading)
-      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     }
-    .rowButtonShape()
-    .frame(maxWidth: .infinity)
+    .buttonStyle(ChipButtonStyle())
     .accessibilityLabel(Text(verbatim: "\(w.own("stop_at", ["time": f.time(c.at)])), \(bills)"))
   }
 }
 
-/// Crown page 2, and the list Switch pushes (D34 to D37): "Then stops …",
-/// the active company's start rows with ⇄, and Switched at in the corner.
-/// Never the pins: a switch has no pin.
+/// A Stopped earlier? chip: 10 pt inside a 12 pt rounded fill, its cell's
+/// whole height.
+private struct ChipButtonStyle: ButtonStyle {
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .padding(10)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      .background(
+        RoundedRectangle(cornerRadius: 12).fill(WatchPalette.row.opacity(configuration.isPressed ? 0.7 : 1)))
+      .contentShape(RoundedRectangle(cornerRadius: 12))
+  }
+}
+
+/// Crown page 2, and the list Switch pushes (D34 to D37): "Switch to" as the
+/// page's own headline (a title bar cut "Wechseln zu" at 41 mm; review U1),
+/// "Then stops …", the active company's start rows with ⇄, and Switched at
+/// in the corner. Never the pins: a switch has no pin.
 struct SwitchToList: View {
   let from: RunningTimer
   @EnvironmentObject private var store: WatchStore
@@ -445,6 +476,9 @@ struct SwitchToList: View {
     let fromName = from.title.isEmpty ? w.own("this_timer") : from.title
     ScrollView {
       VStack(alignment: .leading, spacing: 6) {
+        Text(verbatim: w.own("switch_to")).font(.headline)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityAddTraits(.isHeader)
         Text(
           verbatim: switchAt.map {
             w.own("switch_summary", ["from": fromName, "time": f.time($0), "to": w.own("the_new_task")])
@@ -463,7 +497,6 @@ struct SwitchToList: View {
       }
       .wristPage()
     }
-    .navigationTitle(Text(verbatim: w.own("switch_to")))
     .toolbar {
       ToolbarItem(placement: .topBarTrailing) {
         NavigationLink {

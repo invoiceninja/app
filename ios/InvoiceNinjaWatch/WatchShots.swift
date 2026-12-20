@@ -30,7 +30,18 @@
     static let states = [
       "running", "crown1", "crown2", "first10", "offline", "still", "several", "stopped", "stoppedboth",
       "idle", "locked", "switch", "picker", "booked", "wrongtask", "notice", "signedout", "looking", "welcome",
+      "running-under", "running-noest", "running-10h", "locked-running", "several-mixed", "update",
+      "needsphone", "putonface", "idle-pins",
     ]
+
+    /// The fixture's running timer changed by [edit].
+    static func firstTimer(_ j: inout [String: Any], _ edit: (inout [String: Any]) -> Void) {
+      timer(&j) { t in
+        var ts = t["timers"] as? [[String: Any]] ?? []
+        if !ts.isEmpty { edit(&ts[0]) }
+        t["timers"] = ts
+      }
+    }
 
     /// The fixture's write: every time in it is moved by the same amount.
     static let base: Int64 = 1_791_977_400_000
@@ -194,32 +205,68 @@
       case "booked":
         let row = e.startRows(now: now).first { $0.underWay }
         view = AnyView(NavigationStack { if let row { BookedQuestionView(row: row, purpose: .start) } })
-      case "tb12":
-        view = AnyView(NavigationStack {
-          TabView {
-            Text("page 0").tag(0)
-            Text("page 1").tag(1)
+      case "running-under":
+        e = WatchShots.engine(now: now) { j in WatchShots.firstTimer(&j) { $0["workedSoFar"] = 1_800 } }
+        view = AnyView(RootScreen())
+      case "running-noest":
+        e = WatchShots.engine(now: now) { j in
+          WatchShots.firstTimer(&j) { t in
+            t.removeValue(forKey: "estimate")
+            t["workedSoFar"] = 3_600
           }
-          .tabViewStyle(.verticalPage)
-          .toolbar {
-            ToolbarItemGroup(placement: .bottomBar) {
-              Button {} label: { CornerLabel(title: "Keep going", budget: 102) }
-              Spacer()
-              Button {} label: { CornerLabel(title: "Stop", icon: "stop.fill", budget: 70) }
-                .tint(WatchPalette.stop).buttonStyle(.borderedProminent)
-            }
+        }
+        view = AnyView(RootScreen())
+      case "running-10h":
+        e = WatchShots.engine(now: now) { j in
+          WatchShots.firstTimer(&j) { t in
+            t["runningSince"] = NSNumber(value: now - 36_752_000)
+            t.removeValue(forKey: "stillOnItAt")
           }
-        })
-      case "tb13":
-        view = AnyView(NavigationStack {
-          TabView {
-            ToolbarProbe(variant: "tb8").tag(0)
-            Text("page 1").tag(1)
+        }
+        view = AnyView(RootScreen())
+      case "locked-running":
+        e = WatchShots.engine("v1_watch_locked.json", now: now)
+        view = AnyView(RootScreen())
+      case "several-mixed":
+        e = WatchShots.engine(now: now) { j in
+          WatchShots.timer(&j) { t in
+            t["timers"] = (t["timers"] as? [[String: Any]] ?? []) + [
+              [
+                "companyId": "co2", "taskId": "t9", "title": "Pantry app QA", "client": "Side projects",
+                "runningSince": NSNumber(value: now - 1_502_000), "workedSoFar": 0, "canStop": true,
+              ],
+              [
+                "companyId": "co1", "taskId": "t10", "title": "Quarterly report", "client": "Lumen Labs",
+                "runningSince": NSNumber(value: now - 23_000_000), "workedSoFar": 0, "canStop": true,
+                "stillOnItAt": NSNumber(value: now - 600_000),
+              ],
+            ]
           }
-          .tabViewStyle(.verticalPage)
-        })
-      case "tb1", "tb2", "tb3", "tb4", "tb5", "tb6", "tb7", "tb8", "tb9", "tb10", "tb11":
-        view = AnyView(NavigationStack { ToolbarProbe(variant: state) })
+        }
+        if let pantry = e.running(now: now - 3_000).first(where: { $0.ref.taskId == "t9" }) {
+          e.stop(pantry, now: now - 3_000, fromSeveral: true)
+          WatchShots.answered(&e, saved: true, now: now)
+        }
+        view = AnyView(RootScreen())
+      case "update":
+        e = WatchShots.engine(now: now) { $0["v"] = 2 }
+        view = AnyView(RootScreen())
+      case "needsphone":
+        view = AnyView(
+          NavigationStack {
+            NeedsPhoneShot()
+          })
+      case "putonface":
+        view = AnyView(NavigationStack { FaceStepsView() })
+      case "idle-pins":
+        e = WatchShots.engine(now: now) { j in
+          j["companies"] = [["id": "co1", "name": "Dev's Electric"]]
+          WatchShots.timer(&j) { t in
+            t["timers"] = []
+            t["recent"] = (t["recent"] as? [[String: Any]] ?? []).filter { $0["taskId"] as? String != "t4" }
+          }
+        }
+        view = AnyView(RootScreen())
       case "notice":
         view = AnyView(
           NavigationStack {
@@ -239,68 +286,10 @@
     }
   }
 
-  struct ToolbarProbe: View {
-    let variant: String
+  private struct NeedsPhoneShot: View {
+    @EnvironmentObject private var store: WatchStore
     var body: some View {
-      Text(verbatim: variant)
-        .toolbar {
-          ToolbarItemGroup(placement: .bottomBar) {
-            switch variant {
-            case "tb1":
-              Button {} label: { Text("Keep going").font(.footnote.weight(.semibold)).lineLimit(1) }
-              Spacer()
-              Button {} label: { Label("Stop", systemImage: "stop.fill").labelStyle(.titleAndIcon) }
-                .tint(WatchPalette.stop).buttonStyle(.borderedProminent)
-            case "tb2":
-              Button {} label: { CornerLabel(title: "Keep going") }
-              Spacer()
-              Button {} label: { CornerLabel(title: "Stop", icon: "stop.fill") }
-                .tint(WatchPalette.stop).buttonStyle(.borderedProminent)
-            case "tb3":
-              Button {} label: { Text("Keep going").font(.footnote.weight(.semibold)).lineLimit(1) }
-                .opacity(1).accessibilityLabel(Text("x"))
-              Spacer()
-              Button {} label: { Label("Stop", systemImage: "stop.fill").labelStyle(.titleAndIcon) }
-                .tint(WatchPalette.stop).buttonStyle(.borderedProminent).foregroundStyle(.white)
-                .opacity(1).accessibilityLabel(Text("y"))
-            case "tb5":
-              Button {} label: { Text("Falsche Aufgabe?").font(.footnote.weight(.semibold)).lineLimit(2).multilineTextAlignment(.leading) }
-              Spacer()
-              Button {} label: { Image(systemName: "xmark") }
-            case "tb6":
-              Button {} label: { Text("Falsche Aufgabe?").font(.footnote.weight(.semibold)).lineLimit(2).fixedSize(horizontal: false, vertical: true).frame(width: 80) }
-              Spacer()
-              Button {} label: { Image(systemName: "xmark") }
-            case "tb8", "tb9", "tb10":
-              Button {} label: { CornerLabel(title: "Keep going", budget: variant == "tb10" ? .infinity : 102) }
-                .opacity(1)
-              Spacer()
-              Spacer()
-              if variant == "tb9" {
-                Button {} label: { Image(systemName: "stop.fill").foregroundStyle(.white) }
-                  .tint(WatchPalette.stop).accessibilityLabel(Text("s")).opacity(1)
-              } else {
-                Button {} label: { Image(systemName: "stop.fill").foregroundStyle(.white) }
-                  .tint(WatchPalette.stop).handGestureShortcut(.primaryAction).accessibilityLabel(Text("s")).opacity(1)
-              }
-            case "tb11":
-              NavigationLink { Text("x") } label: { Image(systemName: "clock.arrow.circlepath") }
-                .buttonStyle(.borderedProminent).tint(WatchPalette.neutral)
-              Spacer()
-              UndoButton(title: "Undo Stop", from: Date().ms - 1000, now: Date().ms, budget: 102) {}
-            case "tb7":
-              Button {} label: { Text("Weitermachen").font(.footnote.weight(.semibold)).lineLimit(1) }
-              Spacer()
-              Button {} label: { Image(systemName: "stop.fill") }.tint(WatchPalette.stop)
-            default:
-              Button {} label: { Text("Keep going").font(.footnote.weight(.semibold)).lineLimit(1) }
-              Spacer()
-              Button {} label: { Label("Stop", systemImage: "stop.fill").labelStyle(.titleAndIcon) }
-                .tint(WatchPalette.stop).buttonStyle(.borderedProminent)
-                .handGestureShortcut(.primaryAction)
-            }
-          }
-        }
+      MessageView(title: "On-site install", message: store.words.own("needs_phone_body"), pose: .doze)
     }
   }
 
@@ -388,7 +377,7 @@
                 FaceFamily.circular: CGSize(width: 50, height: 50), .corner: CGSize(width: 44, height: 44),
                 .rectangular: CGSize(width: 184, height: 74), .inline: CGSize(width: 184, height: 22),
               ][family]!
-              let face = FaceView(state: state, family: family, dim: mode == "Always-On")
+              let face = FaceView(state: state, family: family, dim: mode == "Always-On", at: Date())
                 .environment(\.widgetRenderingMode, mode == "Tinted face" ? .accented : .fullColor)
                 .frame(width: size.width, height: size.height)
               Group {

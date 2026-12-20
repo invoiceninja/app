@@ -578,10 +578,12 @@ struct WatchEngine {
     let latest = groups.values.max { ($0.first?.stoppedAt ?? 0) < ($1.first?.stoppedAt ?? 0) }
     let stopped = latest.map { stops in stoppedModel(stops, now: now) }
     let rows = startRows(now: now)
-    let startable = rows.contains { $0.kind != .phone }
+    let pins = p.names ? pinRows(now: now) : []
+    // A pin the wrist can start is a start too: no "as of" above it.
+    let startable = (rows + pins).contains { $0.kind != .phone }
     return .idle(
       IdleModel(
-        rows: rows, pins: p.names ? pinRows(now: now) : [], cards: several.map { stopCard($0, now: now) },
+        rows: rows, pins: pins, cards: several.map { stopCard($0, now: now) },
         today: today, locked: !p.names,
         heading: company ? words.own("starts_in", ["company": p.companyName(p.activeCompanyId)]) : nil,
         asOf: (!startable && now - p.writtenAt > 3_600_000) ? p.writtenAt : nil,
@@ -1083,6 +1085,27 @@ enum WatchScreen: Equatable {
   case stillOnIt(RunningModel)
   case several(SeveralModel)
   case idle(IdleModel)
+}
+
+extension WatchScreen {
+  /// Which state this is, for the screen's cross-fade and its pages' reset
+  /// (DECISIONS D12): a start, stop, switch, Undo or Keep going changes it.
+  /// A timer is known by its company and task, never by its start: the
+  /// phone rounds a wrist start to the second, or resumes an earlier entry,
+  /// and a key that changed then would rebuild the screen under the user
+  /// (Wrong task? or Pick a time popped).
+  var key: String {
+    func task(_ t: RunningTimer) -> String { "\(t.ref.companyId)|\(t.ref.taskId)" }
+    switch self {
+    case .looking: return "looking"
+    case .updatePhone: return "update"
+    case .signedOut: return "signedOut"
+    case .running(let m): return "running|\(task(m.timer))"
+    case .stillOnIt(let m): return "still|\(task(m.timer))"
+    case .several(let m): return "several|\(m.timers.map(task).sorted().joined(separator: ","))"
+    case .idle(let m): return "idle|\(m.stopped?.group ?? "")"
+    }
+  }
 }
 
 // MARK: - Decoding that survives an update

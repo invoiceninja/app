@@ -9,24 +9,34 @@ import XCTest
 final class FitTests: XCTestCase {
   let small: CGFloat = 176
 
-  func testKeepGoingAndStopShareTheBarAt41mmInEnglish() {
-    let both = CornerFit.labelled("Keep going", icon: false) + CornerFit.labelled("Stop", icon: true) + CornerFit.gap
-    XCTAssertLessThanOrEqual(both, CornerFit.bar(small))
+  /// On one line beside Stop's circle, a little scaled at most (as
+  /// CornerLabel draws it).
+  func testKeepGoingStaysOnOneLineBesideStopsCircleAt41mm() {
+    let budget = CornerFit.bar(small) - CornerFit.circle - CornerFit.gap
+    for keep in ["Keep going", "Weitermachen", "Continuer"] {
+      XCTAssertTrue(CornerFit.fits(keep, icon: false, in: budget / 0.85), keep)
+    }
   }
 
-  func testGermanStopYieldsToItsIconAndKeepGoingStaysWhole() {
+  func testGermanStopYieldsToItsIcon() {
     let both = CornerFit.labelled("Weitermachen", icon: false) + CornerFit.labelled("Anhalten", icon: true) + CornerFit.gap
     XCTAssertGreaterThan(both, CornerFit.bar(small), "D84: Stop becomes an icon beside Weitermachen")
-    XCTAssertTrue(
-      CornerFit.fits("Weitermachen", icon: false, in: CornerFit.bar(small) - CornerFit.circle - CornerFit.gap),
-      "beside Stop's circle it fits on one line")
   }
 
+  /// Undo keeps its word beside Change end time, a little scaled at most.
   func testUndoKeepsItsWordBesideChangeEndTime() {
+    let budget = CornerFit.bar(small) - CornerFit.circle - CornerFit.gap
     for undo in ["Undo", "Rückgängig", "Annuler", "Deshacer"] {
-      XCTAssertTrue(
-        CornerFit.fits(undo, icon: true, in: CornerFit.bar(small) - CornerFit.circle - CornerFit.gap), undo)
+      XCTAssertTrue(CornerFit.fits(undo, icon: true, in: budget / 0.85), undo)
     }
+  }
+
+  /// "Falsche Aufgabe?" on two lines takes only the width it needs.
+  func testTwoLinesTakeOnlyTheirWidth() {
+    let budget = CornerFit.bar(small) - CornerFit.circle - CornerFit.gap
+    let two = CornerFit.twoLines("Falsche Aufgabe?", in: budget)
+    XCTAssertLessThan(two, budget - CornerFit.insets)
+    XCTAssertGreaterThanOrEqual(two, CornerFit.width("Aufgabe?", .footnote, weight: .semibold))
   }
 
   func testAWordThatCannotFitFallsBackInsteadOfBeingCut() {

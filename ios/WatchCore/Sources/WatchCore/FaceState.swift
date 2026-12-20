@@ -74,6 +74,35 @@ extension Array where Element == FaceEntry {
     return Swift.max(60, TimeInterval(self[i + 1].date - self[i].date) / 1000)
   }
 
+  /// The entries from [now], with one a minute for [minutes] while a timer
+  /// runs, so a face draws its minutes as fixed text it can fit (review U8:
+  /// ticking text can't be scaled or measured). The state of each is the
+  /// state in effect then; after the last minute, the state changes as
+  /// before.
+  func minuteByMinute(from now: Int64, for minutes: Int = 60) -> [FaceEntry] {
+    let minute: Int64 = 60_000
+    let first = now / minute * minute
+    let horizon = first + Int64(minutes) * minute
+    let start = last(where: { $0.date <= now })
+    var out: [FaceEntry] = []
+    if let start { out.append(FaceEntry(date: now, state: start.state)) }
+    for e in self where e.date > now { out.append(e) }
+    var times: Set<Int64> = Set(out.map(\.date))
+    var stamped: [FaceEntry] = []
+    var t = first + minute
+    while t < horizon {
+      if !times.contains(t), let current = out.last(where: { $0.date <= t }) {
+        let k = current.state.kind
+        if k == .running || k == .stillOnIt || k == .several {
+          stamped.append(FaceEntry(date: t, state: current.state))
+          times.insert(t)
+        }
+      }
+      t += minute
+    }
+    return (out + stamped).sorted { $0.date < $1.date }
+  }
+
   /// What the complications would draw, without the moment it was worked
   /// out (the first entry's date, `asOf`, a Today that ticks, to the
   /// minute): two timelines with the same `drawn` need no reload.

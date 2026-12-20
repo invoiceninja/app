@@ -28,6 +28,11 @@ enum WristMetrics {
   static func stillClock(_ width: CGFloat) -> CGFloat { (width * 0.26).rounded() }
   static func cornerNinja(_ width: CGFloat) -> CGFloat { width < 190 ? 24 : 28 }
   static func messageNinja(_ width: CGFloat) -> CGFloat { width < 190 ? 48 : 56 }
+  /// The page's side margin, as the system's (12 / 13 / 14 pt at 41 / 45 /
+  /// 49 mm).
+  static func margin(_ width: CGFloat) -> CGFloat { (width * 0.068).rounded() }
+  /// How far a card reaches past the margin: to 3 pt from the edge.
+  static func cardBleed(_ width: CGFloat) -> CGFloat { max(0, margin(width) - 3) }
 }
 
 extension DynamicTypeSize {
@@ -45,6 +50,9 @@ struct SessionClock: View {
   var color: Color = WatchPalette.running
   var size: CGFloat
   @Environment(\.wristDim) private var dim
+  /// The page's direction: the digits run left to right, but the clock sits
+  /// at the leading edge, the right in Arabic (D2).
+  @Environment(\.layoutDirection) private var direction
 
   var body: some View {
     Group {
@@ -59,8 +67,11 @@ struct SessionClock: View {
     .lineLimit(1)
     .minimumScaleFactor(0.5)
     .fixedSize(horizontal: false, vertical: true)
+    // Laid out left to right, so the leading edge in Arabic is the trailing
+    // one here: the clock sits at the right, its digits still in order.
+    .multilineTextAlignment(direction == .rightToLeft ? .trailing : .leading)
+    .frame(maxWidth: .infinity, alignment: direction == .rightToLeft ? .trailing : .leading)
     .environment(\.layoutDirection, .leftToRight)
-    .frame(maxWidth: .infinity, alignment: .leading)
     .accessibilityHidden(true)
   }
 }
@@ -71,6 +82,7 @@ struct FrozenClock: View {
   let seconds: Int
   var size: CGFloat
   @Environment(\.wristDim) private var dim
+  @Environment(\.layoutDirection) private var direction
   @EnvironmentObject private var store: WatchStore
 
   var body: some View {
@@ -80,8 +92,8 @@ struct FrozenClock: View {
       .lineLimit(1)
       .minimumScaleFactor(0.5)
       .fixedSize(horizontal: false, vertical: true)
+      .frame(maxWidth: .infinity, alignment: direction == .rightToLeft ? .trailing : .leading)
       .environment(\.layoutDirection, .leftToRight)
-      .frame(maxWidth: .infinity, alignment: .leading)
       .accessibilityHidden(true)
   }
 }
@@ -134,12 +146,19 @@ struct CornerState: View {
 
   var body: some View {
     let iconWidth: CGFloat = icon == nil ? 0 : CornerFit.width("M", .footnote, weight: .medium) + 3
-    let fit = texts.firstIndex { CornerFit.width($0.1, .footnote, weight: .medium) + iconWidth <= room }
+    let fits = { (text: String, withIcon: Bool) in
+      CornerFit.width(text, .footnote, weight: .medium) + (withIcon ? iconWidth : 0) <= room
+    }
+    // Each word with its icon, then the word alone, then the icon.
+    let withIcon = texts.firstIndex { fits($0.1, true) }
+    let alone = icon == nil ? nil : texts.firstIndex { fits($0.1, false) }
     HStack(spacing: 5) {
       CornerGlyph(pose: pose)
       if !type.stacksCorners {
-        if let fit {
-          line(texts[fit].0)
+        if let withIcon {
+          line(texts[withIcon].0, icon: icon)
+        } else if let alone {
+          line(texts[alone].0, icon: nil)
         } else if let icon {
           Image(systemName: icon).font(.footnote.weight(.medium)).foregroundStyle(tint)
         }
@@ -149,7 +168,7 @@ struct CornerState: View {
     .accessibilityLabel(Text(verbatim: spoken))
   }
 
-  private func line(_ text: Text) -> some View {
+  private func line(_ text: Text, icon: String?) -> some View {
     HStack(spacing: 3) {
       if let icon { Image(systemName: icon) }
       text
@@ -292,14 +311,14 @@ enum CornerFit {
   /// A round corner button (an icon alone) and the gap between two.
   /// Measured on the watchOS 26 Simulator at 41 and 45 mm: a round toolbar
   /// button draws about 34 pt wide (its hit region is the system's), a
-  /// labelled one its text plus about 16 pt, plus 12 for an icon.
+  /// labelled one (CornerPillStyle) its text plus 24 pt, plus 16 for an icon.
   static let circle: CGFloat = 36
-  /// The system time in the top corner ("10:09"), with its gap.
-  static let systemTime: CGFloat = 46
+  /// The system time in the top corner ("10:09", two-digit hours), with its gap.
+  static let systemTime: CGFloat = 56
   static let gap: CGFloat = 8
   /// A labelled button's insets, and an icon with its spacing.
-  static let insets: CGFloat = 16
-  static let icon: CGFloat = 12
+  static let insets: CGFloat = 24
+  static let icon: CGFloat = 16
 
   /// [text] in the labels' font (footnote, semibold, at the Dynamic Type
   /// size the app runs at).
@@ -320,15 +339,25 @@ enum CornerFit {
     textWidth(text) + insets + (icon ? Self.icon : 0)
   }
 
+  /// The width [text] takes on two balanced lines, at most [budget] less the
+  /// insets: never wider than it needs, so it leaves its neighbour room.
+  static func twoLines(_ text: String, in budget: CGFloat) -> CGFloat {
+    let font = UIFont.systemFont(ofSize: UIFont.preferredFont(forTextStyle: .footnote).pointSize, weight: .semibold)
+    func w(_ s: String) -> CGFloat { ceil((s as NSString).size(withAttributes: [.font: font]).width) }
+    let widest = text.split(separator: " ").map { w(String($0)) }.max() ?? 0
+    let half = ceil(w(text) / 2) + 8
+    return max(30, min(max(widest, half), budget - insets))
+  }
+
   /// Whether [text] fits on one line in [budget].
   static func fits(_ text: String, icon: Bool, in budget: CGFloat) -> Bool {
     labelled(text, icon: icon) <= budget
   }
 }
 
-/// A labelled corner button's text (D4): footnote semibold, never truncated.
-/// With an icon it falls back to the icon alone when the word won't fit in
-/// [budget]; without one it wraps to two lines.
+/// A labelled corner button's text (D4): footnote semibold, never cut. One
+/// line while it fits [budget], then one line a little scaled, then two
+/// lines; with an icon, the icon alone once the word won't fit on a line.
 struct CornerLabel: View {
   let title: String
   var icon: String? = nil
@@ -337,26 +366,72 @@ struct CornerLabel: View {
 
   var body: some View {
     let one = CornerFit.fits(title, icon: icon != nil, in: budget)
+    let scaled = CornerFit.fits(title, icon: icon != nil, in: budget / 0.85)
     Group {
-      // The toolbar sizes each button to its label's ideal size: never a
-      // fixed size here, or the label spills out of its button.
       if let icon {
-        if one {
-          Label(title, systemImage: icon).labelStyle(.titleAndIcon).lineLimit(1)
+        if one || scaled {
+          Label(title, systemImage: icon).labelStyle(.titleAndIcon).lineLimit(1).minimumScaleFactor(0.85)
         } else {
           Image(systemName: icon)
         }
-      } else if one {
-        Text(verbatim: title).lineLimit(1)
+      } else if one || scaled {
+        Text(verbatim: title).lineLimit(1).minimumScaleFactor(0.85)
       } else {
         Text(verbatim: title)
           .lineLimit(2)
-          .minimumScaleFactor(0.85)
           .multilineTextAlignment(.leading)
+          .frame(width: CornerFit.twoLines(title, in: budget), alignment: .leading)
+          .fixedSize(horizontal: false, vertical: true)
       }
     }
     .font(.footnote.weight(.semibold))
     .accessibilityLabel(Text(verbatim: title))
+  }
+}
+
+/// A labelled corner button (Wrong task?, Keep going, Undo, Stop with its
+/// word; review U2): a rounded rectangle that grows with its label, at least
+/// the height of the round corner buttons, its words never cut.
+struct CornerPillStyle: ButtonStyle {
+  var fill: Color = WatchPalette.neutral
+  var ink: Color = .white
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .foregroundStyle(ink)
+      .padding(.horizontal, 12)
+      .padding(.vertical, 6)
+      .frame(minHeight: CornerFit.circle)
+      .background(RoundedRectangle(cornerRadius: 12).fill(fill.opacity(configuration.isPressed ? 0.7 : 1)))
+      .contentShape(RoundedRectangle(cornerRadius: 12))
+  }
+}
+
+/// A card row (review U3): the whole card is the target, 10 pt by 8 pt
+/// inside a 12 pt rounded fill that reaches to 3 pt from the screen's edge,
+/// past the page's margin, so a name has the width the screen has.
+struct CardButtonStyle: ButtonStyle {
+  var fill: Color = WatchPalette.row
+
+  func makeBody(configuration: Configuration) -> some View {
+    configuration.label
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .cardFill(fill.opacity(configuration.isPressed ? 0.7 : 1))
+      .contentShape(RoundedRectangle(cornerRadius: 12))
+  }
+}
+
+/// The card's fill and its reach past the page margin.
+private struct CardFill: ViewModifier {
+  let fill: Color
+  @Environment(\.wristWidth) private var width
+
+  func body(content: Content) -> some View {
+    content
+      .padding(.horizontal, 10)
+      .padding(.vertical, 8)
+      .background(RoundedRectangle(cornerRadius: 12).fill(fill))
+      .padding(.horizontal, -WristMetrics.cardBleed(width))
   }
 }
 
@@ -398,29 +473,35 @@ struct WristButton: View {
   }
 }
 
-/// The draining ring of Cancel (D22): a white ring emptying over the window,
-/// `xmark` inside; drawn full and still in Always-On (D24).
+/// The draining ring of Cancel (D22): a thin white ring (2.5 pt) emptying
+/// over the window, `xmark` inside; drawn full and still in Always-On (D24).
+/// It draws its own frames, at 15 a second, for those 10 seconds only.
 struct CancelRing: View {
   let until: Int64
   let length: Int64
   @Environment(\.wristDim) private var dim
 
   var body: some View {
-    let end = Date(ms: until)
     ZStack {
       if dim {
-        Circle().stroke(Color.white, lineWidth: 2.5)
+        ring(1)
       } else {
-        ProgressView(
-          timerInterval: end.addingTimeInterval(-TimeInterval(max(1, length)) / 1000)...end, countsDown: true,
-          label: { EmptyView() }, currentValueLabel: { EmptyView() }
-        )
-        .progressViewStyle(.circular)
-        .tint(.white)
+        TimelineView(.animation(minimumInterval: 1.0 / 15, paused: false)) { context in
+          let left = Double(until - context.date.ms) / Double(max(1, length))
+          ring(min(1, max(0, left)))
+        }
       }
       Image(systemName: "xmark").font(.system(size: 13, weight: .bold))
     }
     .frame(width: 30, height: 30)
+  }
+
+  private func ring(_ fraction: Double) -> some View {
+    Circle()
+      .trim(from: 0, to: fraction)
+      .stroke(Color.white, style: StrokeStyle(lineWidth: 2.5, lineCap: .round))
+      .rotationEffect(.degrees(-90))
+      .frame(width: 28, height: 28)
   }
 }
 
@@ -497,9 +578,10 @@ struct EstimateCentre: View {
   let timer: RunningTimer
   @EnvironmentObject private var store: WatchStore
   @Environment(\.wristWidth) private var width
+  @Environment(\.wristDim) private var dim
 
   /// The room between the two corner circles.
-  private var room: CGFloat { CornerFit.bar(width) - 2 * (CornerFit.circle + CornerFit.gap) }
+  private var room: CGFloat { CornerFit.bar(width) - 2 * (CornerFit.circle + 2 * CornerFit.gap) }
 
   var body: some View {
     let w = store.words
@@ -536,6 +618,7 @@ struct EstimateCentre: View {
     .progressViewStyle(.linear)
     .tint(WatchPalette.running)
     .frame(width: 56)
+    .opacity(dim ? 0.5 : 1)
   }
 
   private var spoken: String {
@@ -564,14 +647,20 @@ struct WristName: ViewModifier {
 extension View {
   func wristName() -> some View { modifier(WristName()) }
 
-  /// A row of two lines or more: a rounded rectangle like watchOS's own list
-  /// rows (radius 12), never the bordered style's default capsule.
-  func rowButtonShape() -> some View { buttonBorderShape(.roundedRectangle(radius: 12)) }
+  /// A card's fill, 10 pt by 8 pt inside, reaching to 3 pt from the screen's
+  /// edge (CardButtonStyle).
+  func cardFill(_ fill: Color = WatchPalette.row) -> some View { modifier(CardFill(fill: fill)) }
 
-  /// Every app screen: leading-aligned and full width, with the system's
-  /// margins (D1, D8).
-  func wristPage() -> some View {
-    frame(maxWidth: .infinity, alignment: .leading).scenePadding(.horizontal)
+  /// Every app screen: leading-aligned and full width, with the page margin
+  /// (D1, D8), the system's own width, so a card can reach past it.
+  func wristPage() -> some View { modifier(WristPage()) }
+}
+
+private struct WristPage: ViewModifier {
+  @Environment(\.wristWidth) private var width
+
+  func body(content: Content) -> some View {
+    content.frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, WristMetrics.margin(width))
   }
 }
 

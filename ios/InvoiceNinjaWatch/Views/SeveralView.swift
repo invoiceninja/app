@@ -68,7 +68,7 @@ struct SeveralCard: View {
           Text(verbatim: w.phone("timer_still_on_it")).font(.footnote).foregroundStyle(WatchPalette.amber)
         } else if !tell.isEmpty {
           Text(verbatim: tell).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
-            .modifier(NameUnlessCompany(company: showCompany))
+            .modifier(NameUnlessCompany(company: showCompany || dim || t.title.isEmpty))
         }
       }
       .accessibilityElement(children: .ignore)
@@ -92,12 +92,12 @@ struct SeveralCard: View {
         .accessibilityLabel(Text(verbatim: w.own("stop_task", ["task": name])))
       }
     }
-    .padding(8)
-    .background(RoundedRectangle(cornerRadius: 12).fill(WatchPalette.card))
+    .cardFill()
   }
 }
 
-/// A company name stays visible in Always-On (D10); a client is a name.
+/// A company name stays visible in Always-On (D10), and so does "Since";
+/// a client is a name.
 private struct NameUnlessCompany: ViewModifier {
   let company: Bool
 
@@ -133,7 +133,6 @@ struct StoppedCard: View {
         .fixedSize()
       }
     }
-    .padding(8)
-    .background(RoundedRectangle(cornerRadius: 12).fill(WatchPalette.card))
+    .cardFill()
   }
 }

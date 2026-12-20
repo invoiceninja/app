@@ -20,6 +20,13 @@ struct WatchFormat {
         .locale(locale))
   }
 
+  /// "12h": hours only, floored, where "12h 5m" doesn't fit (a circular
+  /// complication).
+  func hours(_ seconds: Int) -> String {
+    Duration.seconds(max(0, seconds)).formatted(
+      .units(allowed: [.hours], width: .narrow, fractionalPart: .hide(rounded: .down)).locale(locale))
+  }
+
   /// "1:24:07": the session clock as drawn when it is not ticking (a stop's
   /// frozen time, a test, VoiceOver's text).
   func clock(_ seconds: Int) -> String {
@@ -73,12 +80,22 @@ struct WatchFormat {
   func stopChoices(since: Int64, now: Int64) -> [StopChoice] {
     let minute: Int64 = 60_000
     let at = now / minute * minute
-    var out = [15, 30, 60].map { StopChoice(at: at - Int64($0) * minute, top: false) }
+    var out = [15, 30, 60].map { StopChoice(at: at - Int64($0) * minute, top: false, ago: $0) }
     let top = topOfHour(now) / minute * minute
     if top < now, !out.contains(where: { abs($0.at - top) <= 5 * minute }) {
-      out.append(StopChoice(at: top, top: true))
+      out.append(StopChoice(at: top, top: true, ago: nil))
     }
     return out.filter { $0.at >= since + minute }.sorted { $0.at > $1.at }
+  }
+
+  /// [choice] as of [now]: "15m ago" is 15 minutes before now's minute
+  /// however long the page has shown; the top of the hour stays the time its
+  /// chip names; nil once it is no longer offered. A tap stops here, never at the time the
+  /// page worked out when it appeared.
+  func current(_ choice: StopChoice, since: Int64, now: Int64) -> Int64? {
+    // The top of the hour is a time on the clock, as its chip says.
+    if choice.top { return choice.at >= since + 60_000 && choice.at < now ? choice.at : nil }
+    return stopChoices(since: since, now: now).first { $0.ago == choice.ago }?.at
   }
 
   /// The time picker's choices (DECISIONS D55), latest first: [top], then
@@ -87,8 +104,10 @@ struct WatchFormat {
   static func pickerChoices(since: Int64, top: Int64) -> [Int64] {
     let step: Int64 = 5 * 60_000
     var out: [Int64] = [top]
+    // Compared by the minute: 9:25:30 is "9:25 PM" already, so the next
+    // choice is 9:20, never a second 9:25.
     var t = top / step * step
-    if t == top { t -= step }
+    if t >= top / 60_000 * 60_000 { t -= step }
     while t > since && out.count < 300 {
       out.append(t)
       t -= step
@@ -134,4 +153,6 @@ struct WatchFormat {
 struct StopChoice: Equatable {
   var at: Int64
   var top: Bool
+  /// Minutes before now's minute; nil for the top of the hour.
+  var ago: Int?
 }

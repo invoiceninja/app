@@ -38,19 +38,18 @@ struct FaceProvider: TimelineProvider {
   }
 
   func getTimeline(in context: Context, completion: @escaping (Timeline<FaceTimelineEntry>) -> Void) {
-    let list = entries(now: Date())
-    // The app reloads us at every change; past the last entry, ask again.
-    completion(Timeline(entries: list, policy: .atEnd))
+    let now = Date()
+    let list = entries(now: now)
+    // The app reloads us at every change; a running timer's minutes are an
+    // entry each for the next hour, then ask again.
+    let minuteByMinute = list.contains { [.running, .stillOnIt, .several].contains($0.state.kind) }
+    completion(Timeline(entries: list, policy: minuteByMinute ? .after(now.addingTimeInterval(3_600)) : .atEnd))
   }
 
   private func entries(now: Date) -> [FaceTimelineEntry] {
-    let all = WatchFiles.loadFace()
-    // The newest entry at or before now, then every later one.
-    let past = all.last { $0.date <= now.ms }
-    let future = all.filter { $0.date > now.ms }
-    var list: [FaceEntry] = []
-    if let past { list.append(FaceEntry(date: now.ms, state: past.state)) }
-    list += future
+    // The newest entry at or before now, then every later one, with one a
+    // minute while a timer runs (the faces' minutes as fixed text).
+    var list = WatchFiles.loadFace().minuteByMinute(from: now.ms)
     if list.isEmpty { list = [FaceEntry(date: now.ms, state: FaceState(asOf: now.ms))] }
     return list.enumerated().map { i, e in
       FaceTimelineEntry(
@@ -95,7 +94,7 @@ struct FaceEntryView: View {
   @Environment(\.isLuminanceReduced) private var dim
 
   var body: some View {
-    FaceView(state: entry.state, family: faceFamily, dim: dim)
+    FaceView(state: entry.state, family: faceFamily, dim: dim, at: entry.date)
       // A tap opens the app, which shows the screen for its state.
       .containerBackground(for: .widget) { Color.clear }
   }

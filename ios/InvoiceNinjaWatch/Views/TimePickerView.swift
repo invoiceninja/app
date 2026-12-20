@@ -49,32 +49,50 @@ struct TimePickerView: View {
     let bills = w.own("bills", ["duration": f.duration(Int((picked - since) / 1000))])
     // The crown picks; only the accessibility sizes, with the button in the
     // content, scroll (D5).
+    let above = Text(verbatim: index > 0 ? f.time(list[index - 1]) : " ")
+      .font(.title3).foregroundStyle(.tertiary).monospacedDigit()
+    let below = Text(verbatim: index + 1 < list.count ? f.time(list[index + 1]) : " ")
+      .font(.title3).foregroundStyle(.tertiary).monospacedDigit()
+    let chosen = VStack(alignment: .leading, spacing: 2) {
+      Text(verbatim: f.time(picked))
+        .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
+        .lineLimit(1).minimumScaleFactor(0.6)
+      Text(verbatim: bills).font(.footnote).foregroundStyle(WatchPalette.running)
+        .fixedSize(horizontal: false, vertical: true)
+    }
+    let summary = Group {
+      if case .switchAt(let t, _) = mode {
+        Text(
+          verbatim: w.own("switch_summary", [
+            "from": t.title.isEmpty ? w.own("this_timer") : t.title, "time": f.time(picked), "to": w.own("the_new_task"),
+          ])
+        )
+        .wristName()
+        .font(.footnote).foregroundStyle(.secondary)
+        .fixedSize(horizontal: false, vertical: true)
+        .padding(.top, 4)
+      }
+    }
+    // The crown picks; only the accessibility sizes, with the button in the
+    // content, scroll (D5). Otherwise the hints go, the later time first,
+    // before anything slides under the bottom bar (review U6: "Angehalten
+    // um" wraps at 41 mm).
     let content = VStack(alignment: .leading, spacing: 2) {
-        Group {
-          Text(verbatim: index > 0 ? f.time(list[index - 1]) : " ")
-            .font(.title3).foregroundStyle(.tertiary)
-          Text(verbatim: f.time(picked))
-            .font(.system(size: 34, weight: .semibold, design: .rounded).monospacedDigit())
-            .lineLimit(1).minimumScaleFactor(0.6)
-          Text(verbatim: bills).font(.footnote).foregroundStyle(WatchPalette.running)
-            .fixedSize(horizontal: false, vertical: true)
-          Text(verbatim: index + 1 < list.count ? f.time(list[index + 1]) : " ")
-            .font(.title3).foregroundStyle(.tertiary)
+        if type.stacksCorners {
+          above.accessibilityHidden(true)
+          chosen.accessibilityHidden(true)
+          below.accessibilityHidden(true)
+          summary
+          commit(picked).padding(.top, 6)
+        } else {
+          ViewThatFits(in: .vertical) {
+            VStack(alignment: .leading, spacing: 2) { above; chosen; below; summary }
+            VStack(alignment: .leading, spacing: 2) { chosen; below; summary }
+            VStack(alignment: .leading, spacing: 2) { chosen; summary }
+            chosen
+          }
+          .accessibilityHidden(true)
         }
-        .monospacedDigit()
-        .accessibilityHidden(true)
-        if case .switchAt(let t, _) = mode {
-          Text(
-            verbatim: w.own("switch_summary", [
-              "from": t.title.isEmpty ? w.own("this_timer") : t.title, "time": f.time(picked), "to": w.own("the_new_task"),
-            ])
-          )
-          .wristName()
-          .font(.footnote).foregroundStyle(.secondary)
-          .fixedSize(horizontal: false, vertical: true)
-          .padding(.top, 4)
-        }
-        if type.stacksCorners { commit(picked).padding(.top, 6) }
       }
       .wristPage()
       .frame(maxHeight: .infinity, alignment: .top)

@@ -78,7 +78,10 @@ struct JustStoppedPage: View {
             .padding(.bottom, 4)
           ForEach(model.rows) { row in
             HStack(alignment: .firstTextBaseline) {
-              Text(verbatim: row.title.isEmpty || dim ? w.phone("timer_running") : row.title).lineLimit(2)
+              // A stopped timer, by its name (redacted in Always-On), else
+              // "Stopped" (review U7).
+              Text(verbatim: row.title.isEmpty ? w.own("stopped_title") : row.title).lineLimit(2)
+                .wristName()
               Spacer(minLength: 4)
               Text(verbatim: store.format.duration(row.seconds)).monospacedDigit().fixedSize()
             }
@@ -211,8 +214,7 @@ struct UndoButton: View {
           Button(action: action) {
             CornerLabel(title: store.words.phone("undo"), icon: "arrow.uturn.backward", budget: budget)
           }
-          .buttonStyle(.borderedProminent)
-          .tint(WatchPalette.neutral)
+          .buttonStyle(CornerPillStyle())
           .disabled(!ready)
           .opacity(dim ? 0.4 : (ready ? 1 : 0.5))
         }
@@ -334,7 +336,7 @@ struct StartRowButton: View {
       } label: {
         RowLabel(row: row, locked: locked, cue: cue)
       }
-      .rowButtonShape()
+      .buttonStyle(CardButtonStyle())
       .accessibilityLabel(Text(verbatim: w.own("start_task", ["task": name])))
     case .booked:
       NavigationLink {
@@ -342,14 +344,14 @@ struct StartRowButton: View {
       } label: {
         RowLabel(row: row, locked: locked, cue: cue)
       }
-      .rowButtonShape()
+      .buttonStyle(CardButtonStyle())
     case .phone:
       NavigationLink {
         MessageView(title: name, message: w.own("needs_phone_body"), pose: .doze)
       } label: {
         RowLabel(row: row, locked: locked, cue: "iphone", phone: true)
       }
-      .rowButtonShape()
+      .buttonStyle(CardButtonStyle())
     }
   }
 
@@ -423,7 +425,6 @@ struct RowLabel: View {
     }
     .multilineTextAlignment(.leading)
     .frame(maxWidth: .infinity, alignment: .leading)
-    .padding(.vertical, 2)
     .contentShape(Rectangle())
   }
 }
@@ -490,7 +491,7 @@ struct BookedQuestionView: View {
             }
             .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
           }
-          .buttonBorderShape(.roundedRectangle(radius: 14))
+          .buttonStyle(CardButtonStyle())
           .accessibilityLabel(
             Text(verbatim: a.answer == "booking" ? w.own("start_task_from_booking", ["task": name]) : w.own("start_task", ["task": name])))
         }
@@ -522,7 +523,8 @@ struct BookedQuestionView: View {
       let start = a.startAt ?? row.recent.booking?.start ?? at
       let since = WatchFormat.fill(w.phone("timer_since"), ["time": f.time(start)])
       let bills = w.own("bills", ["duration": f.duration(Int(max(0, at - start) / 1000))])
-      return "\(since) · \(bills)"
+      // Two lines, never a break before the "·" (review).
+      return "\(since)\n\(bills)"
     }
     if alone, let b = row.recent.booking { return w.own("moves_booking", ["time": f.time(b.start)]) }
     return w.own("starts_at", ["time": f.time(at)])
@@ -599,6 +601,10 @@ struct PickTaskView: View {
       today: 0, locked: !(store.engine.projection?.names ?? false), heading: nil, asOf: nil, waiting: 0)
     return ScrollView {
       VStack(alignment: .leading, spacing: 6) {
+        // The page's own headline, as Switch to's (review U1).
+        Text(verbatim: w.own("wrong_task")).font(.headline)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityAddTraits(.isHeader)
         if model.rows.isEmpty && model.pins.isEmpty {
           Text(verbatim: w.own("open_phone_to_start")).font(.footnote).foregroundStyle(.secondary)
             .fixedSize(horizontal: false, vertical: true)
@@ -607,7 +613,6 @@ struct PickTaskView: View {
       }
       .wristPage()
     }
-    .navigationTitle(Text(verbatim: w.own("wrong_task")))
   }
 }
 

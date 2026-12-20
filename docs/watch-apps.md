@@ -51,7 +51,7 @@ The `timer` block for a watch adds (all additive; `timer.v` stays `1`):
 
 - **Under App Lock** `names` and `faceNames` are false, every name is `""`, and `recent` holds one entry: the watch shows **Resume last task** with its company and `lastWorked`.
 - **Booked jobs** come from the active company's bookings that haven't ended (`TaskRepository.watchBookedTasks`) as well as the recent list, so a job booked weeks ago is offered on its day.
-- **Size**: under `kWatchStateMaxBytes` (48 KB; the fixture is about 4 KB). A relay drops a larger one rather than truncate it.
+- **Size**: under `kWatchStateMaxBytes` (48 KB; the fixture is about 4 KB). A relay drops a larger one rather than truncate it, and the watch would stay on its last, so `buildWatchState` itself keeps it under: the pins go first, then the recent tasks from the end, then the oldest results; the running timers, the user and the words stay. Every name in the `timer` block is cut to `kTimerSurfaceTitleMax` (120) characters with "…" (`surfaceTitle`): a task's description has no cap of its own.
 
 ## A watch lists the pins and starts one with the existing quickStart
 
@@ -272,7 +272,11 @@ All three are added by `tools/add_watch_app_target.rb` (idempotent; rerun it aft
 - **Just stopped** (`IdlePages`): the seal in the corner with where the time is (Saved, Waiting, On iPhone, Syncs online, Not recorded), the frozen clock in white at the running clock's size and place, the task and its span; Change end time and Undo in the corners, Undo shown when the seal lands (300 ms) and taking taps from 800 ms. It is page 0 above Nothing running for the 15-minute Undo window; the app opens on it within a minute of the stop, later on Nothing running.
 - **Nothing running**: a booking under way first (no header), then **Pinned** (the pins, five at most), then **Recent** (headed only with pins); under App Lock the one Resume last task. Wrong task? lists the same, pins included; Switch to never does.
 - **Several timers**: a card each (an amber clock and "Still on it?" past its time), a 40 pt Stop in a 44 pt target, a stopped card sealed with its own Undo, then Stop both / Stop all and Today.
-- **The picker**: the later time above, the chosen one with what it bills, the earlier one below; the crown up goes earlier; it opens one step below now (Stopped at), on now (Switched at) or on the stop (Change end time).
+- **The picker**: the later time above, the chosen one with what it bills, the earlier one below; the crown up goes earlier; it opens one step below now (Stopped at), on now (Switched at) or on the stop (Change end time). Steps compare by the minute, so 9:25:30 is followed by 9:20, never a second 9:25; when the title wraps (German), the hints go before anything slides under the bar (`ViewThatFits(in: .vertical)`).
+- **Stopped earlier?'s choices are worked out every minute while the page shows, and again at the tap** (`WatchFormat.current`): "15m ago" is from the tap, however long the page was open; the top of the hour stays the time its chip names. Chips in a row share one height, an odd last one spans both columns, and what it bills stays on one line (then scaled, then two lines).
+- **Rows and cards reach to 3 pt from the screen's edge** (`CardButtonStyle`, `cardFill`: 10 pt by 8 pt inside a 12 pt rounded fill, past the page margin `WristMetrics.margin`), so a name has the screen's width; the bordered row style's own inset inside the margin cut names short. **Switch to and Wrong task? are in-content headlines**, never a title bar, which cut "Wechseln zu" at 41 mm.
+- **The screen's key** (`WatchScreen.key`, the cross-fade and the pages' reset) names a timer by its company and task, never its start: the phone's rounding of a wrist start would otherwise rebuild the screen under the user.
+- **A startable pin counts as a start**: Nothing running says neither "as of …" nor "Open Invoice Ninja on your iPhone" above one.
 - **Messages** (Signed out, Looking, Update phone, Welcome, Needs your iPhone, Not recorded): the ninja, a title, a body, the action last in the scroll.
 - **The accessibility sizes** (from xxLarge): the corner buttons move into the content, stacked full width, primary first, and the corner keeps only the ninja.
 - **Motion** (`MovingNinja`): the stop's wink at 80 ms, the flap shut by 220, the seal landing at 300 and settled by 520; the start's doze, eyes at 120 ms, brow at 300; with Reduce Motion a 150 to 200 ms cross-fade, in Always-On nothing. A screen change cross-fades in 200 ms. **Haptics at commit**: `.start` for a start, switch, Undo or Wrong task?, `.success` for every stop and Change end time, `.directionDown` for Cancel, `.click` for Keep going, `.failure` when a Not recorded is posted.
@@ -282,8 +286,8 @@ All three are added by `tools/add_watch_app_target.rb` (idempotent; rerun it aft
 
 **On a screen with crown pages, the bottom bar's buttons are the TabView's toolbar (`RunningCorner`, `StoppedCorner`), shown only on page 0: a `.toolbar` inside a page of a vertical-page TabView draws every bottom-bar button as a circle, so a word is cut ("K…" for Keep going, "↶ …" for Undo; watchOS 26.4 Simulator, 2026-12-20).** The same buttons outside a TabView (the first 10 s, a test's single page) are the page's own toolbar.
 
-- **A label is measured, not left to the toolbar** (`CornerFit`): the toolbar sizes a labelled button to its text, but which word fits is decided against the room the screen leaves (the bar's width less the other corner), in the label's own font at the app's Dynamic Type size. Stop keeps its word only while Keep going fits on one line beside it, else it is the icon alone (D84); a label without an icon wraps to two lines; one with an icon falls back to the icon. Never `.fixedSize()` a toolbar label: the button keeps the toolbar's size and the label spills out.
-- **A round toolbar button is the system's** (no `.borderedProminent`, which draws a tall rectangle there); a labelled one is `.borderedProminent`.
+- **A label is measured, not left to the toolbar** (`CornerFit`): which word fits is decided against the room the screen leaves (the bar's width less the other corner), in the label's own font at the app's Dynamic Type size. Stop keeps its word only while Keep going fits on one line beside it, else it is the icon alone (D84); a label without an icon goes one line, then one line scaled to 0.85, then two lines; one with an icon falls back to the icon.
+- **A labelled corner button is `CornerPillStyle`**: a rounded rectangle that grows with its label (two lines of "Falsche Aufgabe?" included), at least as tall as the round buttons; the system's bordered capsule keeps a fixed height and the label spilled out of it. **A round one is the system's** (no `.borderedProminent`, which draws a tall rectangle there).
 - Logged in `docs/upstream-workarounds.md` (KEEP until a watchOS release sizes a page's toolbar like the TabView's).
 
 ## The watch's ninja is outlined in full colour and one colour cut out elsewhere
@@ -292,6 +296,7 @@ All three are added by `tools/add_watch_app_target.rb` (idempotent; rerun it aft
 
 - doze when nothing runs or the watch can't work, awake running, amber wary with "?" for Still on it?, sealed stopped (D70). Not recorded has no ninja.
 - The logo's traced points are `NinjaLogo` (`HomeWidgets/NinjaView.swift`), shared with the iPhone; the marks are `ios/WatchShared/NinjaMarks.swift`.
+- **The complications' minutes are fixed text, an entry a minute** while a timer runs (`[FaceEntry].minuteByMinute`, an hour ahead, then the timeline asks again): ticking system text can be neither scaled nor measured, so the circular face's "1h 30m" ran into its ring and the inline one dropped "· Today". The circular minutes fit the ring's chord (0.62 of its diameter), else the hours.
 - **Complications** (`FaceView`): circular with the estimate ring and the minutes (a full amber ring for Still on it?, the seal and the frozen time when stopped, a blue ▶ when idle), corner with a gauge, rectangular (also the Smart Stack card) with a 44 pt ring, the clock and two lines ("Tap to start" when idle), inline with a symbol and minutes; names only on the rectangular card with Show names, never in Always-On; over the estimate the ring is full, nothing turns amber.
 
 ## Every screen is rendered from the real views
@@ -305,7 +310,7 @@ xcrun simctl launch --terminate-running-process <watch> com.invoiceninja.admin.w
 xcrun simctl io <watch> screenshot running.png
 ```
 
-States: `running crown1 crown2 first10 offline still several stopped stoppedboth idle locked switch picker booked wrongtask notice signedout looking welcome`. The render tests (`ios/WatchTests/RenderTests.swift`) draw every state, page and face with ImageRenderer to prove nothing crashes, but ImageRenderer draws neither a toolbar, a ScrollView's content nor a TabView, so only the Simulator shows the screens as they are. An Always-On shot sets `isLuminanceReduced` itself, which a TabView's pages don't inherit there, so it draws page 0 alone.
+States: `running crown1 crown2 first10 offline still several stopped stoppedboth idle locked switch picker booked wrongtask notice signedout looking welcome running-under running-noest running-10h locked-running several-mixed update needsphone putonface idle-pins`. `-INWatchStrings <json>` sets the phone's words (another language: with `-AppleLanguages (de)`); a system text size is `-UIPreferredContentSizeCategoryName UICTContentSizeCategoryXXL`. The render tests (`ios/WatchTests/RenderTests.swift`) draw every state, page and face with ImageRenderer to prove nothing crashes, but ImageRenderer draws neither a toolbar, a ScrollView's content nor a TabView, so only the Simulator shows the screens as they are. An Always-On shot sets `isLuminanceReduced` itself, which a TabView's pages don't inherit there, so it draws page 0 alone.
 
 ## What CI tests, and what needs a device
 

@@ -52,22 +52,6 @@ struct RootView: View {
   }
 }
 
-extension WatchScreen {
-  /// Which state this is, for the cross-fade and the pages' reset (D12): a
-  /// start, stop, switch, Undo or Keep going changes it.
-  var key: String {
-    switch self {
-    case .looking: "looking"
-    case .updatePhone: "update"
-    case .signedOut: "signedOut"
-    case .running(let m): "running|\(m.timer.id)"
-    case .stillOnIt(let m): "still|\(m.timer.id)"
-    case .several(let m): "several|\(m.timers.map(\.id).joined(separator: ","))"
-    case .idle(let m): "idle|\(m.stopped?.group ?? "")"
-    }
-  }
-}
-
 struct ScreenView: View {
   let screen: WatchScreen
 
@@ -167,18 +151,13 @@ extension MessageView where Action == EmptyView {
 /// the checkmark in the corner.
 struct WelcomeView: View {
   @EnvironmentObject private var store: WatchStore
+  @Environment(\.wristDim) private var dim
 
   var body: some View {
     let w = store.words
     MessageView(title: w.own("found_title"), message: w.own("welcome_body"), pose: .awake) {
       NavigationLink {
-        ScrollView {
-          Text(verbatim: w.own("how_to_add_steps")).font(.body)
-            .fixedSize(horizontal: false, vertical: true)
-            .multilineTextAlignment(.leading)
-            .wristPage()
-        }
-        .navigationTitle(Text(verbatim: w.own("put_on_face")))
+        FaceStepsView()
       } label: {
         Label(w.own("put_on_face"), systemImage: "applewatch.watchface")
           .multilineTextAlignment(.leading)
@@ -196,9 +175,30 @@ struct WelcomeView: View {
           Image(systemName: "checkmark")
         }
         .accessibilityLabel(Text(verbatim: w.own("done")))
+        .opacity(dim ? 0.4 : 1)
       }
     }
     .onAppear { store.salute() }
+  }
+}
+
+/// Put it on a face (D69): how, since no documented API adds a face.
+struct FaceStepsView: View {
+  @EnvironmentObject private var store: WatchStore
+
+  var body: some View {
+    let w = store.words
+    ScrollView {
+      VStack(alignment: .leading, spacing: 6) {
+        Text(verbatim: w.own("put_on_face")).font(.headline)
+          .fixedSize(horizontal: false, vertical: true)
+          .accessibilityAddTraits(.isHeader)
+        Text(verbatim: w.own("how_to_add_steps")).font(.body)
+          .fixedSize(horizontal: false, vertical: true)
+          .multilineTextAlignment(.leading)
+      }
+      .wristPage()
+    }
   }
 }
 
@@ -209,9 +209,11 @@ struct NoticeView: View {
   let notice: Notice
   @EnvironmentObject private var store: WatchStore
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.wristDim) private var dim
 
   var body: some View {
-    let lines = store.engine.noticeLines(notice, names: store.engine.namesShown(now: store.now))
+    // "1h 52m on a task" in Always-On: no name on a dimmed screen (D64).
+    let lines = store.engine.noticeLines(notice, names: store.engine.namesShown(now: store.now) && !dim)
     ScrollView {
       VStack(alignment: .leading, spacing: 4) {
         Label(store.words.own("not_recorded_title"), systemImage: "exclamationmark.triangle.fill")
@@ -222,7 +224,7 @@ struct NoticeView: View {
           .lineLimit(1).minimumScaleFactor(0.6)
           .environment(\.layoutDirection, .leftToRight)
           .frame(maxWidth: .infinity, alignment: .leading)
-        Text(verbatim: lines.on).font(.headline).wristName()
+        Text(verbatim: lines.on).font(.headline)
           .fixedSize(horizontal: false, vertical: true)
         Text(verbatim: lines.why).font(.footnote).foregroundStyle(.secondary)
           .fixedSize(horizontal: false, vertical: true)

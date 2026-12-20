@@ -19,6 +19,11 @@ struct FaceView: View {
   let family: FaceFamily
   /// Always-On: minutes only, no names, nothing that moves.
   var dim = false
+  /// The moment this face is drawn for: its timeline entry's date. The
+  /// minutes are then fixed text (the timeline has an entry a minute while a
+  /// timer runs, FaceProvider), which a face can fit: ticking text can't be
+  /// scaled or measured (review U8). Nil: ticking system text.
+  var at: Date? = nil
 
   var body: some View {
     Group {
@@ -63,18 +68,18 @@ struct FaceView: View {
       } else if still {
         Circle().stroke(WatchPalette.amber, lineWidth: 4).padding(2).widgetAccentable()
       }
+      GeometryReader { g in
       VStack(spacing: 0) {
         glyph(17)
         switch state.kind {
         case .running, .stillOnIt:
           if let since {
-            // Scaled to fit rather than cut to the hours: a ViewThatFits
-            // measures the minutes unscaled and gave up on "1h 30m" at once.
-            minutes(since)
-              .minimumScaleFactor(0.6)
-              .font(.system(size: 12, weight: .bold, design: .rounded))
-            .foregroundStyle(tint)
-            .widgetAccentable()
+            // Inside the ring where the minutes sit, below the middle: about
+            // 0.72 of the face's diameter (the 5 pt inset added back), "1h
+            // 30m", else the hours (D72).
+            circularMinutes(since, chord: (min(g.size.width, g.size.height) + 10) * 0.72)
+              .foregroundStyle(tint)
+              .widgetAccentable()
           }
         case .several:
           Text(verbatim: "×\(state.count)").font(.system(size: 12, weight: .bold, design: .rounded))
@@ -89,10 +94,29 @@ struct FaceView: View {
           EmptyView()
         }
       }
+      .frame(width: g.size.width, height: g.size.height)
+      }
       .padding(5)
     }
     .accessibilityElement(children: .ignore)
     .accessibilityLabel(Text(verbatim: spoken))
+  }
+
+  @ViewBuilder
+  private func circularMinutes(_ since: Date, chord: CGFloat) -> some View {
+    let font = Font.system(size: 11, weight: .bold, design: .rounded)
+    if let at {
+      let seconds = Int(max(0, at.timeIntervalSince(since)))
+      ViewThatFits(in: .horizontal) {
+        Text(verbatim: WatchFormat().duration(seconds)).font(font).fixedSize()
+        Text(verbatim: WatchFormat().hours(seconds)).font(font).fixedSize()
+      }
+      .monospacedDigit()
+      .frame(maxWidth: chord)
+    } else {
+      // Ticking text keeps its width whatever the scale: smaller, to fit.
+      minutes(since).font(.system(size: 10, weight: .bold, design: .rounded)).frame(maxWidth: chord)
+    }
   }
 
   // MARK: Corner (D73)
@@ -117,7 +141,7 @@ struct FaceView: View {
           }
         case .several:
           if let since {
-            Text("×\(state.count) · \(Self.ticking(since))")
+            Text("×\(state.count) · \(tick(since))")
           }
         case .stopped:
           Text(verbatim: WatchFormat().duration(state.stoppedSeconds ?? 0))
@@ -179,7 +203,7 @@ struct FaceView: View {
         if state.kind == .several, let other = state.otherSince {
           let parts = WatchFormat.fill(state.label("more_timers"), ["count": "\(max(1, state.count - 1))"])
             .components(separatedBy: ":duration")
-          Text("\(parts.first ?? "")\(Self.ticking(Date(ms: other)))\(parts.dropFirst().joined())")
+          Text("\(parts.first ?? "")\(tick(Date(ms: other)))\(parts.dropFirst().joined())")
         } else if state.waiting > 0 {
           Text(verbatim: state.label("status_waiting"))
         } else {
@@ -228,7 +252,7 @@ struct FaceView: View {
   /// "Today 2h 51m": counting up with exactly one timer, else as written.
   private var today: Text {
     if let from = state.todayFrom {
-      return Text("\(state.label("today")) \(Self.ticking(Date(ms: from)))")
+      return Text("\(state.label("today")) \(tick(Date(ms: from)))")
     }
     return Text(verbatim: "\(state.label("today")) \(WatchFormat().duration(state.todaySeconds))")
   }
@@ -242,17 +266,17 @@ struct FaceView: View {
         if let since {
           // Today goes before anything is cut.
           ViewThatFits(in: .horizontal) {
-            Text("\(Image(systemName: "timer")) \(Self.ticking(since)) · \(today)")
-            Text("\(Image(systemName: "timer")) \(Self.ticking(since))")
+            Text("\(Image(systemName: "timer")) \(tick(since)) · \(today)")
+            Text("\(Image(systemName: "timer")) \(tick(since))")
           }
         }
       case .stillOnIt:
         if let since {
-          Text("\(state.label("timer_still_on_it")) · \(Self.ticking(since))")
+          Text("\(state.label("timer_still_on_it")) · \(tick(since))")
         }
       case .several:
         if let since {
-          Text("\(WatchFormat.fill(state.label("timers_count"), ["count": "\(state.count)"])) · \(Self.ticking(since))")
+          Text("\(WatchFormat.fill(state.label("timers_count"), ["count": "\(state.count)"])) · \(tick(since))")
         }
       case .stopped:
         Text("\(Image(systemName: "checkmark")) \(WatchFormat.fill(state.label("stopped_row"), ["duration": WatchFormat().duration(state.stoppedSeconds ?? 0)]))")
@@ -275,9 +299,15 @@ struct FaceView: View {
     Text(.durationOffset(to: from), format: minutesFormat)
   }
 
-  /// "1h 24m" ticking by the minute (system text: no timeline entries).
+  /// "1h 24m" since [from]: fixed text as of the entry's moment, else ticking.
+  private func tick(_ from: Date) -> Text {
+    guard let at else { return Self.ticking(from) }
+    return Text(verbatim: WatchFormat().duration(Int(max(0, at.timeIntervalSince(from)))))
+  }
+
+  /// "1h 24m", as of the entry or ticking by the minute.
   private func minutes(_ since: Date) -> some View {
-    Text(.durationOffset(to: since), format: Self.minutesFormat)
+    tick(since)
       .monospacedDigit()
       .lineLimit(1)
       .minimumScaleFactor(0.7)

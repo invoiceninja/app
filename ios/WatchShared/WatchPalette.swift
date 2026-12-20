@@ -12,6 +12,8 @@ enum WatchPalette {
   static let stop = Color(red: 0.86, green: 0.21, blue: 0.18)
   static let neutral = Color(white: 0.2)
   static let card = Color(white: 0.12)
+  /// A start row's and a card's fill (the list rows of watchOS).
+  static let row = Color(white: 0.17)
 }
 
 /// What NinjaView.swift (shared with the iPhone's widgets) calls the brand:

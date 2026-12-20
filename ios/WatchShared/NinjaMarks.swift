@@ -42,22 +42,26 @@ struct WatchNinja: View {
         SealedEnvelope(width: width, landing: moving)
       }
     } else if mono {
-      NinjaMono(width: width, eyes: NinjaMono.eyes(for: pose))
-        .foregroundStyle(dimColour)
-        .overlay(alignment: .topTrailing) {
-          if let badge { MonoBadge(text: badge, width: width).foregroundStyle(dimColour) }
-        }
+      // One group, then its strength: the flap's line never shows through
+      // the "?" (review).
+      ZStack(alignment: .topTrailing) {
+        NinjaMono(width: width, eyes: NinjaMono.eyes(for: pose))
+        if let badge { MonoBadge(text: badge, width: width) }
+      }
+      .foregroundStyle(monoColour)
+      .compositingGroup()
+      .opacity(dim ? (pose == .wary ? 0.6 : 0.55) : 1)
     } else {
       NinjaView(pose: pose, width: width, badge: badge, moving: moving, cue: cue)
         .environment(\.colorScheme, .light)
     }
   }
 
-  /// Always-On: white at 0.55, amber at 0.6 when wary; on a tinted face, the
-  /// face's own colour (D71).
-  private var dimColour: AnyShapeStyle {
+  /// Always-On: white, amber when wary (at 0.55 / 0.6, D71); on a tinted
+  /// face, the face's own colour.
+  private var monoColour: AnyShapeStyle {
     guard dim else { return AnyShapeStyle(.foreground) }
-    return pose == .wary ? AnyShapeStyle(WatchPalette.amber.opacity(0.6)) : AnyShapeStyle(Color.white.opacity(0.55))
+    return pose == .wary ? AnyShapeStyle(WatchPalette.amber) : AnyShapeStyle(Color.white)
   }
 }
 
@@ -103,8 +107,8 @@ struct NinjaMono: View {
   }
 }
 
-/// The "?" (or a count) on the one-colour ninja: the badge's shape in the
-/// foreground colour, its text cut out.
+/// The "?" (or a count) on the one-colour ninja: what it covers cleared,
+/// then the badge's shape in the foreground colour with its text cut out.
 private struct MonoBadge: View {
   let text: String
   let width: CGFloat
@@ -112,15 +116,19 @@ private struct MonoBadge: View {
   var body: some View {
     let side = width * 0.42
     ZStack {
-      RoundedRectangle(cornerRadius: width * 0.1).fill(.foreground)
-      Text(verbatim: text)
-        .font(.system(size: max(7, width * 0.32), weight: .heavy).monospacedDigit())
-        .foregroundStyle(.black)
-        .blendMode(.destinationOut)
+      RoundedRectangle(cornerRadius: width * 0.1).fill(.black).blendMode(.destinationOut)
+        .padding(-max(1, width * 0.04))
+      ZStack {
+        RoundedRectangle(cornerRadius: width * 0.1).fill(.foreground)
+        Text(verbatim: text)
+          .font(.system(size: max(7, width * 0.32), weight: .heavy).monospacedDigit())
+          .foregroundStyle(.black)
+          .blendMode(.destinationOut)
+      }
+      .compositingGroup()
     }
     .frame(minWidth: side, minHeight: side)
     .fixedSize()
-    .compositingGroup()
     .offset(x: width * 0.16, y: -width * 0.12)
   }
 }
