@@ -62,6 +62,9 @@ struct WatchFormat {
   func range(_ from: Int64, _ to: Int64) -> String {
     let a = Date(ms: from)
     let b = Date(ms: max(from, to))
+    // Across midnight the interval style adds both dates ("12/20/2026, 10:13
+    // PM – 12:13 AM"); the times alone say it on a wrist.
+    if !calendar.isDate(a, inSameDayAs: b) { return "\(time(from)) – \(time(max(from, to)))" }
     var style = Date.IntervalFormatStyle(date: .omitted, time: .shortened).locale(locale)
     style.timeZone = timeZone
     return (a..<b).formatted(style)

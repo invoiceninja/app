@@ -75,9 +75,9 @@ struct FaceView: View {
         case .running, .stillOnIt:
           if let since {
             // Inside the ring where the minutes sit, below the middle: about
-            // 0.72 of the face's diameter (the 5 pt inset added back), "1h
+            // 0.74 of the face's diameter (the 5 pt inset added back), "1h
             // 30m", else the hours (D72).
-            circularMinutes(since, chord: (min(g.size.width, g.size.height) + 10) * 0.72)
+            circularMinutes(since, chord: (min(g.size.width, g.size.height) + 10) * 0.74)
               .foregroundStyle(tint)
               .widgetAccentable()
           }
@@ -104,7 +104,7 @@ struct FaceView: View {
 
   @ViewBuilder
   private func circularMinutes(_ since: Date, chord: CGFloat) -> some View {
-    let font = Font.system(size: 11, weight: .bold, design: .rounded)
+    let font = Font.system(size: 9.5, weight: .bold, design: .rounded)
     if let at {
       let seconds = Int(max(0, at.timeIntervalSince(since)))
       ViewThatFits(in: .horizontal) {

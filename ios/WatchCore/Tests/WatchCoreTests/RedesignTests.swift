@@ -73,6 +73,17 @@ final class RedesignTests: XCTestCase {
     XCTAssertEqual(WatchFormat.pickerChoices(since: at(11, 0), top: at(11, 10)), [at(11, 10), at(11, 5), at(11, 0)])
   }
 
+  /// A booking across midnight is its two times, never two dates.
+  func testARangeAcrossMidnightIsItsTimes() {
+    let f = Fixtures.utc
+    let late = at(23, 13) - 0
+    let range = f.range(late, late + 7_200_000)
+    XCTAssertFalse(range.contains("/"), range)
+    XCTAssertTrue(range.contains("11:13"), range)
+    XCTAssertTrue(range.contains("1:13"), range)
+    XCTAssertFalse(f.range(at(9, 14), at(11, 6)).contains("/"))
+  }
+
   // MARK: D9
 
   func testOneDurationFormatFlooredNotPadded() {
