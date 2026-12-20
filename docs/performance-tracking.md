@@ -694,7 +694,7 @@ the expense-heaviest staging account:
 
 **A check that skips work must cost less than the work it skips, and a scan of every row or
 character runs only when the input can need it — measure both sides with the benchmark that covers
-the path.** Alerts from December 2026 (run 50648149294, against the October runs), measured
+the path.** Three alerts in December 2026 (run 50648149294, against the October runs), measured
 again on an M2 Pro with the two sides run back to back. Each entry is what the code did, why it
 cost time, the numbers, and the rule.
 
@@ -716,3 +716,17 @@ stays). `storedColumnsAmong` now reads the row class, whose generated mapping re
 once by position, and takes its values from `toColumns(false)`: the read is 2.2 ms.
 `invoices.page_write` 8.2 → 6.3 ms (median of six runs each), and `page_write_watched` 8.5 → 5.8
 ms. `stored_columns_among_test` pins that both reads hold the same values.
+
+### The notes fold scanned every line for code it did not hold
+
+**Rule: before a regex looks through a whole text for something most texts lack, check for its
+literal with `contains`; and never search the rest of the text again for each match.** The format
+menu and code-block work (`9e4a8ecb6`..`fe21cabbb`, Dec 13–14) made `markdownFromLegacyHtml` take
+code out first. `_protectCode` searched for a fence with a multi-line `^` pattern, which tries
+every position, on every note — 0.48 ms on the 40 KB fixture, which has no fence — and searched
+both patterns again from the cursor after each block, so a note with many blocks read its tail once
+per block. `_inlineCodeSlotsFor` walked every character to pick two private-use characters even
+when the note held no inline code (0.12 ms). Now a note with no three backticks never runs the
+fence pattern, each pattern's next match is kept until the cursor passes it, and the slot search
+runs only when a `<code>` span matches. `rich_text.legacy_html_to_markdown` 3.4 → 2.9 ms (2.65 ms
+before the code work). `legacy_html_markdown_test` › several blocks and fences pins the order.

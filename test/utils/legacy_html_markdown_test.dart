@@ -572,6 +572,30 @@ void main() {
       expect(foldLeftRawHtmlBlock('$folded\n\n<div hidden>b</div>'), isTrue);
     });
 
+    test('several blocks and fences, interleaved, each come out in order', () {
+      // `_protectCode` keeps each pattern's next match until the cursor
+      // passes it, rather than searching the rest of the note again for every
+      // block (docs/performance-tracking.md § The notes fold scanned every
+      // line for code it did not hold).
+      expect(
+        markdownFromLegacyHtml(
+          '<pre>a</pre><p>x</p>\n```\nf1\n```\n<pre>b</pre><p>t</p>\n'
+          '```\nf2\n```\n<pre>c</pre>',
+        ),
+        '```\na\n```\n\nx\n\n```\nf1\n```\n\n```\nb\n```\n\nt\n\n'
+        '```\nf2\n```\n\n```\nc\n```',
+      );
+      // A <pre> left to the tag loop, a fence holding a <pre>, and one after.
+      expect(
+        markdownFromLegacyHtml(
+          '<pre><a href="https://x.test">x</a></pre><pre>```</pre>\n'
+          '```\n<pre>in fence</pre>\n```\n<pre>d</pre>',
+        ),
+        '[x](https://x.test)\n\n````\n```\n````\n\n'
+        '```\n<pre>in fence</pre>\n```\n\n```\nd\n```',
+      );
+    });
+
     test('a tag with a valueless attribute in a <pre> is dropped', () {
       // The strict tag pattern refused `<span nowrap>`, so it was kept as
       // the code's text.
@@ -605,6 +629,16 @@ void main() {
 
     test('a private-use character in the note does not switch it off', () {
       expect(markdownFromLegacyHtml(' <code>&lt;b&gt;</code>'), ' `<b>`');
+    });
+
+    test('a span with an entity is slotted beside one without', () {
+      // The slot search runs only when a span matches at all.
+      expect(
+        markdownFromLegacyHtml(
+          '<p><code>&lt;b&gt;</code> and <code>plain</code></p>',
+        ),
+        '`<b>` and `plain`',
+      );
     });
   });
 }

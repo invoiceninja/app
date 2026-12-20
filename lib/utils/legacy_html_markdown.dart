@@ -231,7 +231,11 @@ final _kRawBlockLine = RegExp(
 /// `<div>` written as code is not a block that is about to be deleted.
 bool foldLeftRawHtmlBlock(String markdown) =>
     markdown.contains('<') &&
-    _kRawBlockLine.hasMatch(markdown.replaceAll(_kFencePattern, ''));
+    _kRawBlockLine.hasMatch(
+      _mayHoldFence(markdown)
+          ? markdown.replaceAll(_kFencePattern, '')
+          : markdown,
+    );
 
 /// Rewrites legacy HTML in [input] into markdown super_editor can parse.
 ///
@@ -247,7 +251,12 @@ String markdownFromLegacyHtml(String input) {
   // Code comes out first, before any rule below can rewrite what is in it.
   final code = <String>[];
   var text = _protectCode(input, code);
-  final slots = _inlineCodeSlotsFor(text);
+  // Only a note holding inline code pays for the slot search, a walk of
+  // every character (docs/performance-tracking.md § The notes fold scanned
+  // every line for code it did not hold).
+  final slots = _kInlineCodePattern.hasMatch(text)
+      ? _inlineCodeSlotsFor(text)
+      : null;
   if (slots != null) text = _protectInlineCode(text, slots);
 
   text = text.replaceAllMapped(_kAnchorPattern, (match) {
@@ -635,6 +644,10 @@ final _kPrePattern = RegExp(
 /// of indent, three or more backticks and an info string, then the body up to
 /// a closing fence at least as long. The input is markdown here when the
 /// value is a legacy markdown note, or this fold's own output on its next run.
+/// Whether [text] can hold a fence at all: every fence has three backticks
+/// in a row, and a `contains` is far cheaper than [_kFencePattern]'s scan.
+bool _mayHoldFence(String text) => text.contains('```');
+
 final _kFencePattern = RegExp(
   r'^ {0,3}(`{3,})[^`\n]*\n([\s\S]*?)\n {0,3}\1`*[ \t]*$',
   multiLine: true,
@@ -664,11 +677,29 @@ final _kCodeSlot = RegExp(r'data-in-code="(\d+)"');
 String _protectCode(String input, List<String> code) {
   final out = StringBuffer();
   var cursor = 0;
+  // Each pattern's next match, searched again only once the cursor has passed
+  // its start: the first match from an earlier cursor that starts at or after
+  // this one is still the first from here, and no match from an earlier
+  // cursor means none at all. Searching both from every cursor read the rest
+  // of the note again for every block taken out. A note with no three
+  // backticks holds no fence, and the fence pattern's multi-line `^` is the
+  // dearest scan here, so it is not run at all (docs/performance-tracking.md
+  // § The notes fold scanned every line for code it did not hold).
+  Match? pre;
+  Match? fence;
+  var morePre = true;
+  var moreFence = _mayHoldFence(input);
   while (cursor < input.length) {
     // Searched from the cursor within the whole input, not a substring, so a
     // fence's `^` still means the start of a line.
-    final pre = _kPrePattern.allMatches(input, cursor).firstOrNull;
-    final fence = _kFencePattern.allMatches(input, cursor).firstOrNull;
+    if (morePre && (pre == null || pre.start < cursor)) {
+      pre = _kPrePattern.allMatches(input, cursor).firstOrNull;
+      morePre = pre != null;
+    }
+    if (moreFence && (fence == null || fence.start < cursor)) {
+      fence = _kFencePattern.allMatches(input, cursor).firstOrNull;
+      moreFence = fence != null;
+    }
     if (pre == null && fence == null) break;
     final usePre = fence == null || (pre != null && pre.start < fence.start);
     final match = usePre ? pre : fence;
