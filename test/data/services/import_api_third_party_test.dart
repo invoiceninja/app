@@ -68,5 +68,20 @@ void main() {
       expect(_multipartField(captured.bodyBytes, 'files[client]'), 'a,b\n1,2');
       expect(_multipartField(captured.bodyBytes, 'files[invoice]'), 'c,d\n3,4');
     });
+
+    test(
+      'importStatus: a 404 (the import is gone) is null, never an error',
+      () async {
+        final client = ApiClient(
+          credentials: _creds(),
+          passwordCache: PasswordCache(),
+          onUnauthorized: () async {},
+          httpClient: MockClient(
+            (req) async => http.Response('{"message":"Import not found"}', 404),
+          ),
+        );
+        expect(await ImportApi(client).importStatus('gone'), isNull);
+      },
+    );
   });
 }

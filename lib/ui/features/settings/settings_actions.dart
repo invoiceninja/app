@@ -127,9 +127,13 @@ class SettingsActions {
   /// it**; the navigator, router, toast queue and strings are all captured up
   /// front for exactly that reason (a snackbar would auto-dismiss before the
   /// POST + refresh + wipe finish, and is hidden by the company switch anyway).
+  ///
+  /// [landOn] is where the new company opens: Company Details by default, or
+  /// the step a flow was on ("Switch to Invoice Ninja" imports into it).
   static Future<void> addCompany(
     BuildContext context, {
     VoidCallback? onStart,
+    String landOn = '/settings/company_details',
   }) async {
     final services = context.read<Services>();
     final loc = Localization.of(context);
@@ -228,7 +232,7 @@ class SettingsActions {
       // Land on Company Details so the user can name and configure the
       // brand-new company instead of staring at an empty dashboard. The shell
       // already reflects the switch, so no success toast is needed.
-      router?.go('/settings/company_details');
+      router?.go(landOn);
       return;
     }
     toasts?.error(
@@ -238,7 +242,9 @@ class SettingsActions {
       // button that does nothing when pressed.
       action: retryable && context.mounted
           ? NotifyAction(tr('retry'), () {
-              if (context.mounted) addCompany(context, onStart: onStart);
+              if (context.mounted) {
+                addCompany(context, onStart: onStart, landOn: landOn);
+              }
             })
           : null,
     );

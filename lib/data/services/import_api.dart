@@ -5,6 +5,7 @@ import 'package:uuid/uuid.dart';
 
 import 'package:admin/data/models/domain/import_preview.dart';
 import 'package:admin/data/services/api_client.dart';
+import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/upload_source.dart';
 
 /// Entities the CSV importer supports. Wire keys match React's
@@ -144,10 +145,29 @@ class ImportApi {
   Future<String> runThirdPartyImport({
     required String importType,
     required List<({String key, Uint8List bytes, String fileName})> files,
+  }) async => (await startThirdPartyImport(
+    importType: importType,
+    files: files,
+  )).message;
+
+  /// [runThirdPartyImport], with the server's answer whole: its message and,
+  /// from a server that has `ServerFeatures.importStatusAndSkipReminders`,
+  /// the import's `hash` for [importStatus].
+  ///
+  /// [skipReminders] is sent only when given, so only to such a server
+  /// (`skip_reminders`, validated `sometimes|boolean`: a multipart field is a
+  /// string, and Laravel's boolean rule takes `1` / `0`, not `true`).
+  Future<({String message, String? hash})> startThirdPartyImport({
+    required String importType,
+    required List<({String key, Uint8List bytes, String fileName})> files,
+    bool? skipReminders,
   }) async {
     final raw = await client.uploadMultipart(
       path: '/api/v1/import',
-      fields: {'import_type': importType},
+      fields: {
+        'import_type': importType,
+        if (skipReminders != null) 'skip_reminders': skipReminders ? '1' : '0',
+      },
       files: [
         for (final f in files)
           http.MultipartFile.fromBytes(
@@ -158,10 +178,32 @@ class ImportApi {
       ],
       idempotencyKey: _uuid.v4(),
     );
-    if (raw is Map && raw['message'] is String) {
-      return raw['message'] as String;
+    final message = raw is Map && raw['message'] is String
+        ? raw['message'] as String
+        : '';
+    final hash = raw is Map && raw['hash'] is String
+        ? (raw['hash'] as String).trim()
+        : '';
+    return (message: message, hash: hash.isEmpty ? null : hash);
+  }
+
+  /// `GET /api/v1/import/{hash}`: how the import started with [hash] is
+  /// going. Only for a server with
+  /// `ServerFeatures.importStatusAndSkipReminders` — never a probe, since an
+  /// older server's missing route answers 404 as an unknown hash does. Null
+  /// when the server no longer has it (kept 24 hours, company-scoped).
+  Future<ImportStatus?> importStatus(String hash) async {
+    try {
+      final raw = await client.getOne(
+        '/api/v1/import/${Uri.encodeComponent(hash)}',
+      );
+      return raw is Map ? ImportStatus.fromJson(raw) : null;
+    } on NotFoundException {
+      return null;
+    } on ServerException catch (e) {
+      if (e.statusCode == 404) return null;
+      rethrow;
     }
-    return '';
   }
 
   /// Imports one e-invoice ([file], its part named `documents[]`): `PUT
@@ -179,4 +221,75 @@ class ImportApi {
       idempotencyKey: _uuid.v4(),
     );
   }
+}
+
+/// Where an import stands, as `GET /api/v1/import/{hash}` says.
+enum ImportState { queued, running, completed, failed, unknown }
+
+/// `GET /api/v1/import/{hash}`: the state, and once completed the records
+/// created per entity (`entity_count`, plural keys: `clients`), the rows
+/// refused per entity (`error_count`, singular keys: `client`) and the first
+/// 100 refusals' reasons (`errors.<entity>[].error`).
+class ImportStatus {
+  const ImportStatus({
+    required this.state,
+    this.created = const {},
+    this.errorCounts = const {},
+    this.errors = const {},
+  });
+
+  factory ImportStatus.fromJson(Map<dynamic, dynamic> json) {
+    final state = switch ('${json['status']}') {
+      'queued' => ImportState.queued,
+      'running' => ImportState.running,
+      'completed' => ImportState.completed,
+      'failed' => ImportState.failed,
+      _ => ImportState.unknown,
+    };
+    Map<String, int> counts(Object? raw) => {
+      if (raw is Map)
+        for (final e in raw.entries)
+          if (int.tryParse('${e.value}') case final n?) '${e.key}': n,
+    };
+    final errors = <String, List<String>>{};
+    final rawErrors = json['errors'];
+    if (rawErrors is Map) {
+      for (final e in rawErrors.entries) {
+        final list = e.value;
+        if (list is! List) continue;
+        errors['${e.key}'] = [
+          for (final item in list)
+            if (item is Map)
+              ...switch (item['error']) {
+                final String s when s.trim().isNotEmpty => [s.trim()],
+                final List<dynamic> l => [
+                  for (final m in l)
+                    if ('$m'.trim().isNotEmpty) '$m'.trim(),
+                ],
+                // A validator's bag: field → messages.
+                final Map<dynamic, dynamic> m => [
+                  for (final v in m.values)
+                    for (final x in (v is List ? v : [v]))
+                      if ('$x'.trim().isNotEmpty) '$x'.trim(),
+                ],
+                _ => const <String>[],
+              },
+        ];
+      }
+    }
+    return ImportStatus(
+      state: state,
+      created: counts(json['entity_count']),
+      errorCounts: counts(json['error_count']),
+      errors: errors,
+    );
+  }
+
+  final ImportState state;
+  final Map<String, int> created;
+  final Map<String, int> errorCounts;
+  final Map<String, List<String>> errors;
+
+  bool get isFinal =>
+      state == ImportState.completed || state == ImportState.failed;
 }

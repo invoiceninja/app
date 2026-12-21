@@ -435,7 +435,8 @@ Decimal? _number(String cell, FormattedNumberStyle? style) {
 /// [csv] as records of cells, by RFC 4180: a quoted cell may hold commas,
 /// line breaks and doubled quotes. Blank lines are kept (as a single empty
 /// cell) because here they mean something — they separate a file's parts.
-List<List<String>> parseCsvRecords(String csv) {
+/// [delimiter] is one character, a comma unless the file says otherwise.
+List<List<String>> parseCsvRecords(String csv, {String delimiter = ','}) {
   var text = csv;
   // A byte-order mark is not part of the first cell.
   if (text.startsWith('﻿')) text = text.substring(1);
@@ -474,7 +475,7 @@ List<List<String>> parseCsvRecords(String csv) {
     if (ch == '"' && cell.isEmpty && !wasQuoted) {
       quoted = true;
       wasQuoted = true;
-    } else if (ch == ',') {
+    } else if (ch == delimiter) {
       endCell();
     } else if (ch == '\n') {
       endRecord();

@@ -9,7 +9,7 @@ import 'package:admin/app/theme.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/ui/core/widgets/file_drop_zone.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
-import 'package:admin/ui/features/settings/views/basic/import_export_screen.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/third_party_import_section.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/utils/formatting.dart';
 
@@ -55,7 +55,9 @@ void main() {
         child: MaterialApp(
           theme: buildInTheme(InTheme.light),
           localizationsDelegates: kTestLocalizationsDelegates,
-          home: const ImportExportScreen(),
+          home: const Scaffold(
+            body: SingleChildScrollView(child: ThirdPartyImportSection()),
+          ),
         ),
       ),
     );
@@ -64,39 +66,32 @@ void main() {
 
   Finder inThirdParty(Finder f) => find.descendant(
     of: find
-        .ancestor(
-          of: find.text('FreshBooks'),
-          matching: find.byType(FormSection),
-        )
+        .ancestor(of: find.text('Zoho'), matching: find.byType(FormSection))
         .first,
     matching: f,
   );
 
   testWidgets(
-    'every importer is a card, and the picked one asks for its files',
+    'Another app: Zoho, Invoicely and Invoice2go are cards, and the picked '
+    'one asks for its files',
     (tester) async {
       await pump(tester);
 
-      for (final name in [
-        'FreshBooks',
-        'Invoice2go',
-        'Invoicely',
-        'Wave Accounting',
-        'Zoho',
-        'Quickbooks',
-      ]) {
+      for (final name in ['Zoho', 'Invoicely', 'Invoice2go']) {
         expect(find.text(name), findsOneWidget, reason: name);
       }
+      // FreshBooks and Wave have their own steps in the switch flow.
+      expect(find.text('FreshBooks'), findsNothing);
+      expect(find.text('Wave Accounting'), findsNothing);
 
-      // FreshBooks (the default) needs a clients and an invoices file.
-      expect(inThirdParty(find.text('Clients')), findsOneWidget);
+      // Zoho (the default) needs a contacts and an invoices file.
+      expect(inThirdParty(find.text('Contacts')), findsOneWidget);
       expect(inThirdParty(find.text('Invoices')), findsOneWidget);
 
-      // QuickBooks takes one backup file instead.
-      await tester.tap(find.text('Quickbooks'));
+      // Invoice2go takes one invoices file.
+      await tester.tap(find.text('Invoice2go'));
       await tester.pumpAndSettle();
-      expect(inThirdParty(find.text('Backup')), findsOneWidget);
-      expect(inThirdParty(find.text('Invoices')), findsNothing);
+      expect(inThirdParty(find.text('Contacts')), findsNothing);
       expect(inThirdParty(find.byType(FileDropZone)), findsOneWidget);
     },
   );

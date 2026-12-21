@@ -796,6 +796,7 @@ settings.import_export.import_data
 settings.import_export.import_e_invoices
 settings.import_export.import_settings
 settings.import_export.import_type
+settings.import_export.switch
 settings.invoice_design
 settings.invoice_design.client_details
 settings.invoice_design.client_details.client_details

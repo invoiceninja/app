@@ -17,6 +17,8 @@ import 'package:admin/ui/features/settings/views/basic/payment_types_screen.dart
 import 'package:admin/ui/features/settings/views/basic/device_settings_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/keyboard_shortcuts_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export_screen.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_routes.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_source_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/localization/localization_shell.dart';
 import 'package:admin/data/models/domain/payment_link.dart';
 import 'package:admin/data/models/domain/report_schedule_seed.dart';
@@ -463,7 +465,27 @@ final List<RouteBase> settingsRoutes = [
     tabSlugs: const ['restore'],
     shellBuilder: (initialTab) => BackupRestoreShell(initialTab: initialTab),
   ),
-  _leaf('import_export', () => const ImportExportScreen()),
+  // "Switch to Invoice Ninja" stacks on Import | Export: the source picker,
+  // then one product's upload / Check / Result (`switch/freshbooks`,
+  // `switch/wave`) or Another app (`switch/other`). One page for every
+  // `:source`, so a "Switch to FreshBooks?" fix keeps the files.
+  _settingsRoute(
+    path: 'import_export',
+    builder: (_, _) => const ImportExportScreen(),
+    routes: [
+      _settingsRoute(
+        path: 'switch',
+        builder: (_, _) => const SwitchSourceScreen(),
+        routes: [
+          _settingsRoute(
+            path: ':source',
+            builder: (_, state) =>
+                switchScreenFor(state.pathParameters['source']),
+          ),
+        ],
+      ),
+    ],
+  ),
   // Device Settings is one shell with five URL-driven tabs; the bare URL and
   // the per-tab URL share a page key (see `tabbedSettingsRoutePair`).
   ...tabbedSettingsRoutePair(

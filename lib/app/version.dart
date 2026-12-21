@@ -202,6 +202,30 @@ class ServerFeatures {
   /// tab keeps that gate there.
   static const String projectAnalyticsForEveryone = '5.13.28';
 
+  /// `POST /import` takes `skip_reminders` (imported invoices and quotes get
+  /// no `next_send_date`, once) and answers with its `hash`, and
+  /// `GET /import/{hash}` reports queued / running / completed / failed with
+  /// per-entity counts and errors; Wave reports an existing client as an
+  /// error instead of dropping it (`invoiceninja-backend-import-switch`,
+  /// `feat/import-switch-support`, not merged).
+  ///
+  /// TODO: set to the first release carrying that PR. Null keeps both off
+  /// everywhere, hosted included: "Switch to Invoice Ninja" then shows the
+  /// plain reminders note and the best-effort read-back. Never found by a 404
+  /// probe: an old server's missing route and a new server's unknown hash
+  /// answer the same.
+  ///
+  /// **Not exempt on hosted**, like [defaultTaskDescriptionOverride].
+  static const String? importStatusAndSkipReminders = null;
+
+  /// [supports] for a feature whose release may not be known yet: false while
+  /// [since] is null.
+  static bool supportsReleased(
+    String? serverVersion,
+    String? since, {
+    bool isHosted = false,
+  }) => since != null && supports(serverVersion, since, isHosted: isHosted);
+
   /// Whether the server has the feature that shipped in [since]: always on
   /// hosted ([isHosted] — see the class doc), else whether [serverVersion]
   /// (`Services.serverVersion`, the server's `x-app-version`) is at least

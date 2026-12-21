@@ -15,12 +15,13 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/file_drop_zone.dart';
-import 'package:admin/ui/core/widgets/form_field_pair.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/e_invoice_import_section.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_entry_card.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_widgets.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/settings_form_shell.dart';
 import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart';
@@ -101,25 +102,6 @@ const _kDateRanges = <(String, String)>[
   ('custom', 'custom'),
 ];
 
-/// Third-party importer → required upload groups. Ported from React `Import.tsx`.
-const _kThirdPartyImports = <String, List<String>>{
-  'freshbooks': ['clients', 'invoices'],
-  'invoice2go': ['invoices'],
-  'invoicely': ['clients', 'invoices'],
-  'waveaccounting': ['clients', 'accounting'],
-  'zoho': ['contacts', 'invoices'],
-  'quickbooks': ['backup'],
-};
-
-/// Upload group → the multipart `files[<key>]` name the server expects.
-const _kThirdPartyFileKey = <String, String>{
-  'clients': 'client',
-  'invoices': 'invoice',
-  'accounting': 'invoice',
-  'contacts': 'client',
-  'backup': 'backup',
-};
-
 /// `/settings/import_export` — CSV data import. Three-stage flow mirroring
 /// React/admin-portal: pick entity + file → `/api/v1/preimport` → map each
 /// CSV column to an entity field → `/api/v1/import`. The server runs the
@@ -192,12 +174,6 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
   // offered for document-bearing types (see `_kExportHasDocuments`).
   bool _exportDocuments = false;
   bool _exportIncludeDeleted = false;
-
-  // Third-party importer state (freshbooks / wave / zoho / …). Each required
-  // group holds the bytes + display name of one picked file.
-  String _thirdPartyType = 'freshbooks';
-  final Map<String, ({Uint8List bytes, String name})> _thirdPartyFiles = {};
-  bool _thirdPartyBusy = false;
 
   ImportApi get _api => ImportApi(context.read<Services>().apiClient);
 
@@ -649,160 +625,6 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
     );
   }
 
-  /// Direct third-party importers (FreshBooks / Wave / Zoho / …). Fixed-schema
-  /// formats → no preimport/column-map; a multipart POST straight to
-  /// `/api/v1/import`. Mirrors React `Import.tsx`.
-  ///
-  /// The apps are cards (one tap, every app visible), built from
-  /// [_kThirdPartyImports] so a new importer is one map entry; the picked
-  /// app's file slots come from the same map — each a labelled drop zone, two
-  /// to a row where the card has the width.
-  Widget _thirdPartySection(BuildContext context) {
-    final groups = _kThirdPartyImports[_thirdPartyType] ?? const <String>[];
-    final ready = groups.every(_thirdPartyFiles.containsKey);
-    return FormSection(
-      // Distinct from the CSV column-map import card above (also titled
-      // "Import") so the two stacked sections aren't indistinguishable.
-      title: context.tr('import_third_party'),
-      children: [
-        Padding(
-          padding: const EdgeInsetsDirectional.only(bottom: kLabelGap),
-          child: ExcludeSemantics(
-            child: Text(
-              context.tr('import_type'),
-              style: LabeledField.textStyle(context),
-            ),
-          ),
-        ),
-        Semantics(
-          label: context.tr('import_type'),
-          container: true,
-          child: Wrap(
-            spacing: InSpacing.sm,
-            runSpacing: InSpacing.sm,
-            children: [
-              for (final t in _kThirdPartyImports.keys)
-                _ImporterCard(
-                  label: context.tr(t),
-                  selected: t == _thirdPartyType,
-                  onTap: _thirdPartyBusy
-                      ? null
-                      : () => setState(() {
-                          if (t == _thirdPartyType) return;
-                          _thirdPartyType = t;
-                          _thirdPartyFiles.clear();
-                        }),
-                ),
-            ],
-          ),
-        ),
-        SizedBox(height: InSpacing.md(context)),
-        ...pairFields([
-          for (final group in groups) _thirdPartySlot(context, group),
-        ]),
-        SizedBox(height: InSpacing.md(context)),
-        Align(
-          alignment: AlignmentDirectional.centerEnd,
-          child: FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
-            onPressed: (!ready || _thirdPartyBusy) ? null : _runThirdParty,
-            child: _thirdPartyBusy
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : Text(context.tr('import')),
-          ),
-        ),
-      ],
-    );
-  }
-
-  /// One file the picked importer needs ("Clients", "Invoices", "Backup"):
-  /// its name over a drop zone, then the picked file's name.
-  Widget _thirdPartySlot(BuildContext context, String group) {
-    final picked = _thirdPartyFiles[group];
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: kFieldVerticalGap),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Padding(
-            padding: const EdgeInsetsDirectional.only(bottom: kLabelGap),
-            child: Text(
-              context.tr(group),
-              style: LabeledField.textStyle(context),
-            ),
-          ),
-          FileDropZone(
-            allowedExtensions: group == 'backup'
-                ? const ['zip']
-                : const ['csv'],
-            enabled: !_thirdPartyBusy,
-            onFiles: (sources) => _onThirdPartyFiles(group, sources),
-          ),
-          if (picked != null) ...[
-            const SizedBox(height: InSpacing.sm),
-            Text(
-              picked.name,
-              style: TextStyle(fontSize: 13, color: context.inTheme.ink2),
-              overflow: TextOverflow.ellipsis,
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-
-  Future<void> _onThirdPartyFiles(
-    String group,
-    List<UploadSource> sources,
-  ) async {
-    if (sources.isEmpty) return;
-    final source = sources.first;
-    final bytes = await source.readRange(0, await source.length());
-    if (!mounted) return;
-    if (bytes.isEmpty) {
-      Notify.warning(context, context.tr('dropzone_invalid_file_type'));
-      return;
-    }
-    setState(() {
-      _thirdPartyFiles[group] = (bytes: bytes, name: source.fileName);
-    });
-  }
-
-  Future<void> _runThirdParty() async {
-    if (_thirdPartyBusy) return;
-    final groups = _kThirdPartyImports[_thirdPartyType] ?? const <String>[];
-    setState(() => _thirdPartyBusy = true);
-    try {
-      await _api.runThirdPartyImport(
-        importType: _thirdPartyType,
-        files: [
-          for (final group in groups)
-            if (_thirdPartyFiles[group] != null)
-              (
-                key: _kThirdPartyFileKey[group] ?? group,
-                bytes: _thirdPartyFiles[group]!.bytes,
-                fileName: _thirdPartyFiles[group]!.name,
-              ),
-        ],
-      );
-      if (!mounted) return;
-      Notify.success(context, context.tr('import_started'));
-      setState(() => _thirdPartyFiles.clear());
-    } on Object catch (e) {
-      // The Free plan's client cap: Upgrade, not a dead-end toast.
-      if (mounted && !showImportClientLimit(context, e)) {
-        Notify.error(context, _msg(context, e));
-      }
-    } finally {
-      if (mounted) setState(() => _thirdPartyBusy = false);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     // Listened to, since this State outlives a company switch.
@@ -811,7 +633,10 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
       builder: (context, session, _) => _buildScreen(
         context,
         companyId: session?.currentCompanyId ?? '',
-        admin: session?.currentCompany?.isAdmin ?? false,
+        admin: maySwitchImport(
+          isAdmin: session?.currentCompany?.isAdmin ?? false,
+          isOwner: session?.currentCompany?.isOwner ?? false,
+        ),
       ),
     );
   }
@@ -826,6 +651,10 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
       body: SettingsFormShell(
         subtitle: context.tr('import_export_subtitle'),
         sections: [
+          // "Switch to Invoice Ninja" (FreshBooks, Wave and the other apps'
+          // importers live there now); owners and admins only, as the
+          // server's `ImportRequest` allows.
+          if (_step == _Step.pick && admin) const SwitchEntryCard(),
           switch (_step) {
             _Step.pick => _pickSection(context),
             _Step.map => _mapSection(context),
@@ -836,7 +665,6 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
               key: ValueKey('e-invoices-$companyId'),
               companyId: companyId,
             ),
-          if (_step == _Step.pick) _thirdPartySection(context),
           if (_step == _Step.pick) _migrationSection(context),
           if (_step == _Step.pick) _exportSection(context),
         ],
@@ -1070,66 +898,6 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
           ),
         ),
       ],
-    );
-  }
-}
-
-/// One app in the "Import from another app" chooser: a rounded card, the
-/// selected one outlined in the accent. A whole-card tap target, at least
-/// 44 px tall on every platform.
-class _ImporterCard extends StatelessWidget {
-  const _ImporterCard({
-    required this.label,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final String label;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = context.inTheme;
-    final radius = BorderRadius.circular(InRadii.r2);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Material(
-        color: selected ? tokens.accentSoft : tokens.surface,
-        shape: RoundedRectangleBorder(
-          borderRadius: radius,
-          side: BorderSide(
-            color: selected ? tokens.accent : tokens.border,
-            width: selected ? 1.5 : 1,
-          ),
-        ),
-        child: InkWell(
-          borderRadius: radius,
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 44, minWidth: 120),
-            child: Padding(
-              padding: EdgeInsets.symmetric(
-                horizontal: InSpacing.lg(context),
-                vertical: InSpacing.sm,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                widthFactor: 1,
-                heightFactor: 1,
-                child: Text(
-                  label,
-                  style: TextStyle(
-                    color: tokens.ink,
-                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
     );
   }
 }

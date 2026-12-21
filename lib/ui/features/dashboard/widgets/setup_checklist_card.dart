@@ -24,7 +24,9 @@ const String kChecklistLogoRoute = '/settings/company_details/logo';
 const String kChecklistInvoiceRoute = '/invoices/new';
 const String kChecklistGatewayRoute = '/settings/company_gateways/new';
 const String kChecklistClientRoute = '/clients/new';
-const String kChecklistImportRoute = '/settings/import_export';
+// "Switch to Invoice Ninja": the checklist shows only to owners and admins,
+// the ones who may import.
+const String kChecklistImportRoute = '/settings/import_export/switch';
 
 /// The terms step's two pages: the company's default payment terms (Payment
 /// Settings › Defaults, where the field is revealed) and the reminders.
