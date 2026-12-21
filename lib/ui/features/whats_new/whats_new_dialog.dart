@@ -108,8 +108,9 @@ bool whatsNewTargetReachable(
 }) {
   final company = session?.currentCompany;
   return switch (target) {
-    ReleaseHighlightRoute(:final module, :final permission) =>
+    ReleaseHighlightRoute(:final module, :final permission, :final adminOnly) =>
       company != null &&
+          (!adminOnly || company.isAdmin || company.isOwner) &&
           (module == null || company.moduleEnabled(module)) &&
           (permission == null || company.can(permission)),
     ReleaseHighlightMobileApp() =>

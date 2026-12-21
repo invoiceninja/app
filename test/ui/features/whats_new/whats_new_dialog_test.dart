@@ -224,6 +224,12 @@ void main() {
       expect(whatsNewTargetReachable(wordPress, _session()), isTrue);
     });
 
+    test('an admin-only screen is offered to an owner or admin alone', () {
+      const target = ReleaseHighlightRoute('/x', adminOnly: true);
+      expect(whatsNewTargetReachable(target, _session()), isTrue);
+      expect(whatsNewTargetReachable(target, _session(admin: false)), isFalse);
+    });
+
     testWidgets('an unreachable one is left out', (tester) async {
       await _Harness().open(
         tester,

@@ -650,6 +650,7 @@ Web is a supported target; native behavior stays **byte-identical** — every di
 When the user asks for "release notes" (or "releasenotes"), follow `docs/release-notes.md`: notes for the **next** (patch-bumped) version, printed in chat **and** written to `release-notes-vX.Y.Z.md` in the repo root. Never tag, release or bump version files unless asked separately.
 
 - **The release notes the app shows are bundled in `kReleaseNotes`, a bullet naming another platform or store is hidden on the App Store builds, and the dialog never links out.** → `docs/whats-new-dialog.md`
+- **A release note that applies to some platforms only sets `onlyOn` (and `inApp`, its text without the platform names), and the What's New dialog shows it on those alone.** → `docs/whats-new-dialog.md`
 - **The bump script refuses a version with no kReleaseNotes entry, so the notes are written before the bump.** → `docs/whats-new-dialog.md`
 - **Release notes never use an em dash (—) in any copy: GitHub, the root file, `kReleaseNotes`, the F-Droid changelog. A hyphen is fine.** → `docs/release-notes.md`
 

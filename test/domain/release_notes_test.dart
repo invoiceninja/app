@@ -45,7 +45,11 @@ void main() {
     test('no bullet, highlight or F-Droid changelog uses an em dash', () {
       for (final release in kReleaseNotes) {
         for (final item in release.items) {
-          expect(item.text, isNot(contains('—')), reason: release.version);
+          expect(
+            '${item.text} ${item.inApp}',
+            isNot(contains('—')),
+            reason: release.version,
+          );
         }
         for (final h in release.highlights) {
           expect(
@@ -79,6 +83,189 @@ void main() {
     });
   });
 
+  // docs/whats-new-dialog.md § A note says which platforms it applies to.
+  group('platforms', () {
+    final builds = {
+      ReleaseNoteSurface.ios: releaseNoteSurfaces(
+        isWeb: false,
+        platform: TargetPlatform.iOS,
+      ),
+      ReleaseNoteSurface.mac: releaseNoteSurfaces(
+        isWeb: false,
+        platform: TargetPlatform.macOS,
+      ),
+      ReleaseNoteSurface.android: releaseNoteSurfaces(
+        isWeb: false,
+        platform: TargetPlatform.android,
+      ),
+      ReleaseNoteSurface.fdroid: releaseNoteSurfaces(
+        isWeb: false,
+        platform: TargetPlatform.android,
+        storeBuild: false,
+      ),
+      ReleaseNoteSurface.windows: releaseNoteSurfaces(
+        isWeb: false,
+        platform: TargetPlatform.windows,
+      ),
+      ReleaseNoteSurface.linux: releaseNoteSurfaces(
+        isWeb: false,
+        platform: TargetPlatform.linux,
+      ),
+      ReleaseNoteSurface.web: releaseNoteSurfaces(
+        isWeb: true,
+        platform: TargetPlatform.windows,
+      ),
+    };
+
+    test('every build is exactly one platform', () {
+      expect(builds.keys.toSet(), kReleaseNotePlatforms);
+      builds.forEach((platform, surfaces) {
+        expect(surfaces.intersection(kReleaseNotePlatforms), {platform});
+      });
+      for (final platform in TargetPlatform.values) {
+        expect(
+          releaseNoteSurfaces(
+            isWeb: false,
+            platform: platform,
+          ).intersection(kReleaseNotePlatforms),
+          hasLength(1),
+          reason: platform.name,
+        );
+      }
+    });
+
+    test('onlyOn shows a note on those platforms alone, and hiddenOn still '
+        'wins', () {
+      builds.forEach((platform, surfaces) {
+        bool shown(
+          Set<ReleaseNoteSurface>? onlyOn, [
+          Set<ReleaseNoteSurface> hiddenOn = const {},
+        ]) => releaseNoteShownOn(surfaces, onlyOn: onlyOn, hiddenOn: hiddenOn);
+        expect(shown(null), isTrue);
+        expect(shown(kReleaseNotePlatforms), isTrue);
+        expect(shown(kOnAndroid), kOnAndroid.contains(platform));
+        expect(shown(kOnDesktop), kOnDesktop.contains(platform));
+        expect(shown({platform}, surfaces), isFalse);
+      });
+    });
+
+    test('the session\'s server alone never drops a platform\'s note', () {
+      const notes = [
+        ReleaseNotes(
+          version: '9.0.0',
+          items: [
+            ReleaseNoteItem('Added: x', onlyOn: {ReleaseNoteSurface.ios}),
+          ],
+        ),
+      ];
+      for (final hosted in [true, false, null]) {
+        expect(releasesForServer(notes, isHosted: hosted), hasLength(1));
+      }
+    });
+
+    // The rule that keeps the filter honest: a Windows user was told about
+    // Siri and the Apple Watch app in 5.1.48. Releases before 5.1.46 were
+    // tagged by hand where it mattered.
+    test('a note that names a platform says which platforms it is for', () {
+      const phones = {ReleaseNoteSurface.ios};
+      final names = {
+        RegExp(
+          r'\b(iPhone|iPad|iOS|Siri|Apple Watch|Dynamic Island|Live Activity|'
+          r'Lock Screen|Control Center)\b',
+        ): phones,
+        RegExp(r'\b(Spotlight|Focus filter)\b'): {
+          ReleaseNoteSurface.ios,
+          ReleaseNoteSurface.mac,
+        },
+        RegExp(r'\b(Mac|macOS)\b'): {ReleaseNoteSurface.mac},
+        RegExp(r'\bAndroid\b'): {ReleaseNoteSurface.android},
+        RegExp(r'\b(Quick Settings|Wear OS)\b'): {ReleaseNoteSurface.android},
+        RegExp(r'\bF-Droid\b'): {ReleaseNoteSurface.fdroid},
+        RegExp(r'\bWindows\b'): {ReleaseNoteSurface.windows},
+        RegExp(r'\b(Linux|Flatpak|Snap|AppImage)\b'): {
+          ReleaseNoteSurface.linux,
+        },
+        RegExp(r'\bdesktop\b', caseSensitive: false): kOnDesktop,
+        RegExp(r'\bon the web\b'): {ReleaseNoteSurface.web},
+      };
+      void check(String version, String text, Set<ReleaseNoteSurface>? onlyOn) {
+        names.forEach((name, platforms) {
+          if (!name.hasMatch(text)) return;
+          expect(
+            onlyOn,
+            isNotNull,
+            reason:
+                '$version: "$text" names a platform. Set onlyOn to the '
+                'platforms it applies to (kReleaseNotePlatforms if all).',
+          );
+          expect(
+            onlyOn,
+            containsAll(platforms),
+            reason: '$version: "$text" is hidden on a platform it names',
+          );
+        });
+      }
+
+      for (final release in kReleaseNotes) {
+        if (compareSemver(release.version, '5.1.46') < 0) continue;
+        for (final i in release.items) {
+          check(release.version, i.text, i.onlyOn);
+        }
+        for (final h in release.highlights) {
+          check(release.version, '${h.title}. ${h.body}', h.onlyOn);
+        }
+      }
+    });
+
+    test('onlyOn holds platforms, and inApp keeps the bullet\'s heading', () {
+      for (final release in kReleaseNotes) {
+        for (final onlyOn in [
+          for (final i in release.items) i.onlyOn,
+          for (final h in release.highlights) h.onlyOn,
+        ].nonNulls) {
+          expect(onlyOn, isNotEmpty);
+          expect(kReleaseNotePlatforms, containsAll(onlyOn));
+        }
+        for (final i in release.items) {
+          if (i.inApp case final inApp?) {
+            expect(ReleaseNoteItem(inApp).kind, i.kind, reason: i.text);
+          }
+        }
+      }
+    });
+
+    test('5.1.49: each platform is shown its own features', () {
+      final release = kReleaseNotes.firstWhere((r) => r.version == '5.1.49');
+      Map<ReleaseNoteSurface, List<String>> titles() => {
+        for (final MapEntry(key: platform, value: surfaces) in builds.entries)
+          platform: [
+            for (final h in release.visibleOn(surfaces).highlights) h.title,
+          ],
+      };
+      const check = 'Time check';
+      const card = 'Scan a business card';
+      const spotlight = 'Find records in Spotlight';
+      const tile = 'Your timer in Quick Settings';
+      const move = 'Switch to Invoice Ninja';
+      expect(titles(), {
+        ReleaseNoteSurface.ios: [check, card, spotlight, move],
+        ReleaseNoteSurface.mac: [check, spotlight, move],
+        ReleaseNoteSurface.android: [check, card, tile, move],
+        ReleaseNoteSurface.fdroid: [check, tile, move],
+        ReleaseNoteSurface.windows: [check, move],
+        ReleaseNoteSurface.linux: [check, move],
+        ReleaseNoteSurface.web: [check, move],
+      });
+      expect(
+        [
+          for (final surfaces in builds.values)
+            release.visibleOn(surfaces).items.length,
+        ],
+        [6, 5, 5, 4, 3, 3, 3],
+      );
+    });
+  });
+
   group('the App Store builds (Apple guideline 2.3.10)', () {
     // Names of other mobile platforms and app marketplaces — what reviewers
     // reject in a Mac or iPhone App Store build (docs/mobile-app-promo.md).
@@ -97,7 +284,13 @@ void main() {
         for (final release in kReleaseNotes) {
           final visible = release.visibleOn(surfaces);
           for (final item in visible.items) {
-            expect(item.text, isNot(matches(forbidden)), reason: item.text);
+            // What the dialog prints: a bullet may name Android on the
+            // release page and leave it out in the app (`inApp`).
+            expect(
+              item.displayText,
+              isNot(matches(forbidden)),
+              reason: item.text,
+            );
           }
           for (final h in visible.highlights) {
             expect('${h.title} ${h.body}', isNot(matches(forbidden)));
@@ -359,16 +552,18 @@ void main() {
   test('surfaces: the web is no App Store build, even on a Mac or iPhone', () {
     // No App Store, no phone — and no home-screen widgets.
     expect(releaseNoteSurfaces(isWeb: true, platform: TargetPlatform.iOS), {
+      ReleaseNoteSurface.web,
       ReleaseNoteSurface.withoutHomeWidgets,
       ReleaseNoteSurface.withoutCardPayments,
     });
     expect(releaseNoteSurfaces(isWeb: false, platform: TargetPlatform.linux), {
+      ReleaseNoteSurface.linux,
       ReleaseNoteSurface.withoutHomeWidgets,
       ReleaseNoteSurface.withoutCardPayments,
     });
     expect(
       releaseNoteSurfaces(isWeb: false, platform: TargetPlatform.android),
-      {ReleaseNoteSurface.nativePhone},
+      {ReleaseNoteSurface.android, ReleaseNoteSurface.nativePhone},
     );
   });
 

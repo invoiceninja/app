@@ -22,13 +22,26 @@ After an update, the app opens a dialog of that release's notes: a few highlight
 **The store filter.** The Mac and iPhone builds ship through the App Store, which forbids naming "other mobile platforms or alternative app marketplaces" (guideline 2.3.10; the evidence is in `docs/mobile-app-promo.md` § Store-policy review). The GitHub notes name F-Droid, Android and Google Play freely, so:
 
 - `releaseNoteSurfaces` puts native iOS and macOS in `ReleaseNoteSurface.appleStore`, and native iOS and Android in `nativePhone`. The web is neither, even on a Mac or an iPhone.
-- A bullet or highlight that names Android, Google Play, F-Droid or another store carries `hiddenOn: {ReleaseNoteSurface.appleStore}`. One about the phone-app promo, or about keyboard shortcuts, carries `{nativePhone}`.
+- A bullet or highlight whose printed text names Android, Google Play, F-Droid or another store carries `hiddenOn: {ReleaseNoteSurface.appleStore}`, or an `onlyOn` without the Apple platforms. One about the phone-app promo, or about keyboard shortcuts, carries `{nativePhone}`.
 - A bullet or highlight that names Chrome or its extension carries `{appleStore, nativePhone}`: the extension comes from the Chrome Web Store, and a phone has no Chrome extensions (docs/companion-apps.md). The test's forbidden pattern includes `chrome`.
 - A bullet or highlight about a feature only one kind of server has carries `hiddenOn: {ReleaseNoteSurface.selfHosted}` (hosted only: plans, purchases, a hosted integration) or `{ReleaseNoteSurface.hosted}` (self-hosted only). Unlike the other surfaces these come from the session, not the build, so `WhatsNewController` reads the session's server every time its notes are read (`isHosted:`, wired in `Services.build`), never at launch: `pending`, `autoOpens` and `onRequest` are filtered before the catch-up is capped, so an update whose notes are all for the other kind of server neither opens nor holds the promo and review prompt back, and About and the command palette skip to the newest release with something for this server instead of opening an empty card (which `WhatsNewDialog` asserts against). `showWhatsNewDialog` and the Welcome filter through `releasesForServer` / `releaseNoteServerSurfaces` too, and with no session a server-limited note is shown to neither. `test/app/whats_new_controller_test.dart` § a note limited to hosted or to self-hosted servers pins it.
 - A bullet or highlight about the home-screen widgets (or the quick actions, controls and Siri actions that came with them) carries `hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets}`: web, Windows and Linux have none (docs/home-screen-widgets.md). A widgets bullet that also names Android adds `appleStore`.
 - `test/domain/release_notes_test.dart` scans the whole catalog as the Mac and iPhone builds see it for those names, so a future bullet that forgets the tag fails the build.
 
 **Never a link out.** The GitHub release page lists the F-Droid build and the Android APKs, so linking to it from a Mac App Store build is the exposure the filter exists to prevent. Highlights lead only into the app.
+
+## A note says which platforms it applies to, and the dialog shows it on those alone
+
+Until 5.1.48 the only filter was `hiddenOn`, a set of traits (an App Store build, a phone, no home-screen widgets). Nothing could say "iPhone only", so the Siri and Apple Watch notes showed on Windows, Android and the web, and the calendar note, tagged `appleStore` because it named Android, was missing on the iPhones it worked on.
+
+- **A build is exactly one platform**: `ios`, `mac`, `android` (a store build), `fdroid`, `windows`, `linux` or `web` (`kReleaseNotePlatforms`, first in the set `releaseNoteSurfaces` returns). `kOnAndroid` and `kOnDesktop` are the two common groups.
+- **`onlyOn` names the platforms a bullet or highlight applies to**; null is every one. `hiddenOn` is still checked first, for the traits: hosted or self-hosted, card payments, another store's name.
+- **`inApp` is the bullet as the dialog prints it.** The GitHub text says "On iPhone, iPad and Android, scan a business card" because everyone reads it; in the app the reader is on one of them, so it prints "Scan a business card". It is also how an App Store build shows a feature it shares with Android without naming Android.
+- **The guard**: a bullet or highlight from 5.1.46 on whose text names a platform (iPhone, Siri, Mac, Android, Windows, desktop, ...) must set `onlyOn`, holding every platform it names. One that really is for everyone sets `onlyOn: kReleaseNotePlatforms`. `test/domain/release_notes_test.dart` § platforms.
+- **A bullet about two things, one of them for some platforms only, is two bullets.**
+- A highlight whose screen only an owner or admin can use sets `ReleaseHighlightRoute(adminOnly: true)`.
+
+What it can't tell apart: an iPad from an iPhone, and an old system version from a new one (the Focus filter needs iOS 17 or macOS 14). Word such a note so it is still true there.
 
 ## The bump script refuses a version with no kReleaseNotes entry, so the notes are written before the bump
 

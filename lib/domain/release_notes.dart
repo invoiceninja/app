@@ -12,7 +12,30 @@ import 'package:admin/domain/entity_type.dart';
 /// pass as the GitHub notes (docs/release-notes.md).
 
 /// Where a build runs, as far as which notes it may show is concerned.
+///
+/// Every build is exactly one *platform* ([ios] to [web], see
+/// [kReleaseNotePlatforms]), which a note names in `onlyOn`. The rest are
+/// traits several platforms share, which a note names in `hiddenOn`.
 enum ReleaseNoteSurface {
+  /// The iPhone and iPad app.
+  ios,
+
+  /// The Mac app.
+  mac,
+
+  /// The Android app from a store: it carries the store SDKs.
+  android,
+
+  /// The Android app without the store SDKs (F-Droid): no receipt, business
+  /// card or barcode reading, no in-person payments.
+  fdroid,
+
+  windows,
+  linux,
+
+  /// Any browser, whatever the device.
+  web,
+
   /// Native iOS or macOS — an App Store build, which may not name another
   /// mobile platform or app marketplace (Apple guideline 2.3.10,
   /// docs/mobile-app-promo.md § Store-policy review).
@@ -43,6 +66,47 @@ enum ReleaseNoteSurface {
   /// A note about a hosted-only feature (plans, purchases, a hosted
   /// integration) is `hiddenOn` this.
   selfHosted,
+}
+
+/// The platforms: a build has exactly one of these.
+const Set<ReleaseNoteSurface> kReleaseNotePlatforms = {
+  ReleaseNoteSurface.ios,
+  ReleaseNoteSurface.mac,
+  ReleaseNoteSurface.android,
+  ReleaseNoteSurface.fdroid,
+  ReleaseNoteSurface.windows,
+  ReleaseNoteSurface.linux,
+  ReleaseNoteSurface.web,
+};
+
+/// Both Android builds.
+const Set<ReleaseNoteSurface> kOnAndroid = {
+  ReleaseNoteSurface.android,
+  ReleaseNoteSurface.fdroid,
+};
+
+/// The desktop apps.
+const Set<ReleaseNoteSurface> kOnDesktop = {
+  ReleaseNoteSurface.mac,
+  ReleaseNoteSurface.windows,
+  ReleaseNoteSurface.linux,
+};
+
+/// Whether a note may be shown on [surfaces]: none of them is in [hiddenOn],
+/// and the build's platform is in [onlyOn], when the note has one.
+///
+/// Surfaces that name no platform (the session's server alone,
+/// [releasesForServer]) leave [onlyOn] to the pass that does know the build.
+bool releaseNoteShownOn(
+  Set<ReleaseNoteSurface> surfaces, {
+  required Set<ReleaseNoteSurface>? onlyOn,
+  required Set<ReleaseNoteSurface> hiddenOn,
+}) {
+  if (hiddenOn.any(surfaces.contains)) return false;
+  if (onlyOn == null || !surfaces.any(kReleaseNotePlatforms.contains)) {
+    return true;
+  }
+  return onlyOn.any(surfaces.contains);
 }
 
 /// The session's server surface — [ReleaseNoteSurface.hosted] or
@@ -79,24 +143,34 @@ Set<ReleaseNoteSurface> releaseNoteSurfaces({
 }) {
   if (isWeb) {
     return const {
+      ReleaseNoteSurface.web,
       ReleaseNoteSurface.withoutHomeWidgets,
       ReleaseNoteSurface.withoutCardPayments,
     };
   }
   return switch (platform) {
     TargetPlatform.iOS => const {
+      ReleaseNoteSurface.ios,
       ReleaseNoteSurface.appleStore,
       ReleaseNoteSurface.nativePhone,
     },
     TargetPlatform.macOS => const {
+      ReleaseNoteSurface.mac,
       ReleaseNoteSurface.appleStore,
       ReleaseNoteSurface.withoutCardPayments,
     },
     TargetPlatform.android => {
+      storeBuild ? ReleaseNoteSurface.android : ReleaseNoteSurface.fdroid,
       ReleaseNoteSurface.nativePhone,
       if (!storeBuild) ReleaseNoteSurface.withoutCardPayments,
     },
+    TargetPlatform.windows => const {
+      ReleaseNoteSurface.windows,
+      ReleaseNoteSurface.withoutHomeWidgets,
+      ReleaseNoteSurface.withoutCardPayments,
+    },
     _ => const {
+      ReleaseNoteSurface.linux,
       ReleaseNoteSurface.withoutHomeWidgets,
       ReleaseNoteSurface.withoutCardPayments,
     },
@@ -117,12 +191,31 @@ enum ReleaseNoteKind { added, updated, fixed }
 /// verbatim from the GitHub notes.
 @immutable
 class ReleaseNoteItem {
-  const ReleaseNoteItem(this.text, {this.hiddenOn = const {}});
+  const ReleaseNoteItem(
+    this.text, {
+    this.inApp,
+    this.onlyOn,
+    this.hiddenOn = const {},
+  });
 
+  /// The GitHub bullet, which every reader of the release page sees, so it
+  /// names its platforms ("On iPhone and iPad, ...").
   final String text;
 
+  /// The same bullet as the app prints it, without the platforms: whoever
+  /// reads it is on one of them. Null prints [text]. It also lets an App
+  /// Store build show a feature it shares with Android.
+  final String? inApp;
+
+  /// The platforms ([kReleaseNotePlatforms]) this applies to; null is every
+  /// one. A bullet whose text names a platform must set it
+  /// (`release_notes_test`), with [kReleaseNotePlatforms] when it really is
+  /// for everyone.
+  final Set<ReleaseNoteSurface>? onlyOn;
+
   /// Surfaces that must not show it — [ReleaseNoteSurface.appleStore] for
-  /// anything naming Android, Google Play, F-Droid or another store.
+  /// anything whose printed text names Android, Google Play, F-Droid or
+  /// another store.
   final Set<ReleaseNoteSurface> hiddenOn;
 
   static final _prefix = RegExp(r'^(Added|Updated|Fixed):\s*');
@@ -135,8 +228,9 @@ class ReleaseNoteItem {
     _ => null,
   };
 
-  /// What the dialog prints: [releaseNoteDisplayText] of the bullet.
-  String get displayText => releaseNoteDisplayText(text);
+  /// What the dialog prints: [releaseNoteDisplayText] of [inApp], else of
+  /// the bullet.
+  String get displayText => releaseNoteDisplayText(inApp ?? text);
 }
 
 /// A bullet as the dialog prints it: no `Added:` prefix, no issue links (a
@@ -164,9 +258,13 @@ final class ReleaseHighlightRoute extends ReleaseHighlightTarget {
     this.module,
     this.permission,
     this.setting,
+    this.adminOnly = false,
   });
 
   final String path;
+
+  /// Only an owner or admin can use the screen.
+  final bool adminOnly;
 
   /// On a settings page ([path] is the section's), the localization key of the
   /// setting's label: the page opens on that setting's tab, scrolled to it.
@@ -205,6 +303,7 @@ class ReleaseHighlight {
     required this.title,
     required this.body,
     this.target,
+    this.onlyOn,
     this.hiddenOn = const {},
     this.major = false,
   });
@@ -217,6 +316,9 @@ class ReleaseHighlight {
   /// One line.
   final String body;
   final ReleaseHighlightTarget? target;
+
+  /// The platforms it applies to, as [ReleaseNoteItem.onlyOn].
+  final Set<ReleaseNoteSurface>? onlyOn;
   final Set<ReleaseNoteSurface> hiddenOn;
 
   /// A key feature — a new screen or a rebuilt one — that someone catching up
@@ -246,11 +348,21 @@ class ReleaseNotes {
     version: version,
     highlights: [
       for (final h in highlights)
-        if (h.hiddenOn.intersection(surfaces).isEmpty) h,
+        if (releaseNoteShownOn(
+          surfaces,
+          onlyOn: h.onlyOn,
+          hiddenOn: h.hiddenOn,
+        ))
+          h,
     ],
     items: [
       for (final i in items)
-        if (i.hiddenOn.intersection(surfaces).isEmpty) i,
+        if (releaseNoteShownOn(
+          surfaces,
+          onlyOn: i.onlyOn,
+          hiddenOn: i.hiddenOn,
+        ))
+          i,
     ],
   );
 }
@@ -309,6 +421,108 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.49',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.rule_outlined,
+        title: 'Time check',
+        body:
+            'Finds overlapping, very long and empty time entries, each with a '
+            'one-tap fix.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+        major: true,
+      ),
+      ReleaseHighlight(
+        icon: Icons.badge_outlined,
+        title: 'Scan a business card',
+        body: 'New Client reads a card with your camera and fills the form.',
+        target: ReleaseHighlightRoute(
+          '/clients/new',
+          module: EntityType.client,
+          permission: 'create_client',
+        ),
+        onlyOn: {ReleaseNoteSurface.ios, ReleaseNoteSurface.android},
+      ),
+      ReleaseHighlight(
+        icon: Icons.search,
+        title: 'Find records in Spotlight',
+        body:
+            'Search your device for a client or an invoice number. Turn it on '
+            'here.',
+        target: ReleaseHighlightRoute(
+          '/settings/device_settings',
+          setting: 'show_records_in_spotlight',
+        ),
+        onlyOn: {ReleaseNoteSurface.ios, ReleaseNoteSurface.mac},
+      ),
+      ReleaseHighlight(
+        icon: Icons.timer_outlined,
+        title: 'Your timer in Quick Settings',
+        body: 'Stop your timer or resume your last task from the shade.',
+        target: ReleaseHighlightRoute(
+          '/settings/device_settings',
+          setting: 'quick_settings_tile',
+        ),
+        onlyOn: kOnAndroid,
+      ),
+      ReleaseHighlight(
+        icon: Icons.move_down_outlined,
+        title: 'Switch to Invoice Ninja',
+        body:
+            'A guided import brings your clients and invoices from '
+            'FreshBooks or Wave.',
+        target: ReleaseHighlightRoute(
+          '/settings/import_export/switch',
+          adminOnly: true,
+        ),
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: Time check finds overlapping, very long and empty time '
+        'entries, with a one-tap fix and Undo for each',
+      ),
+      ReleaseNoteItem(
+        'Added: Switch to Invoice Ninja, a guided import from FreshBooks or '
+        'Wave in Import | Export',
+      ),
+      ReleaseNoteItem(
+        'Added: On iPhone, iPad and Android, scan a business card to create a '
+        'client. The card is read on your device',
+        inApp:
+            'Added: Scan a business card to create a client. The card is read '
+            'on your device',
+        onlyOn: {ReleaseNoteSurface.ios, ReleaseNoteSurface.android},
+      ),
+      ReleaseNoteItem(
+        'Added: On iPhone, iPad and Mac, find clients, invoices and other '
+        'records with Spotlight. Turn it on in Device Settings > Data',
+        inApp:
+            'Added: Find clients, invoices and other records with Spotlight. '
+            'Turn it on in Device Settings > Data',
+        onlyOn: {ReleaseNoteSurface.ios, ReleaseNoteSurface.mac},
+      ),
+      ReleaseNoteItem(
+        'Added: On iPhone, iPad and Mac, a Focus filter picks which company '
+        'the app shows',
+        inApp: 'Added: A Focus filter picks which company the app shows',
+        onlyOn: {ReleaseNoteSurface.ios, ReleaseNoteSurface.mac},
+      ),
+      ReleaseNoteItem(
+        'Added: On Android, a Task timer tile in Quick Settings, and your '
+        'pinned timers when you long-press the app icon',
+        inApp:
+            'Added: A Task timer tile in Quick Settings, and your pinned '
+            'timers when you long-press the app icon',
+        onlyOn: kOnAndroid,
+      ),
+      ReleaseNoteItem(
+        'Fixed: Edit User on your own record now opens User Details, where '
+        'you can change your email',
+      ),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.48',
     highlights: [
       ReleaseHighlight(
@@ -330,7 +544,7 @@ const List<ReleaseNotes> kReleaseNotes = [
             'The Day and Week views offer the meetings from your calendar to '
             'log as time.',
         target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
-        hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
+        onlyOn: {ReleaseNoteSurface.ios, ReleaseNoteSurface.mac, ...kOnAndroid},
       ),
       ReleaseHighlight(
         icon: Icons.mic_none_outlined,
@@ -338,6 +552,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         body:
             'On iPhone, start and stop your timer by voice, or ask what is '
             'outstanding.',
+        onlyOn: {ReleaseNoteSurface.ios},
       ),
       ReleaseHighlight(
         icon: Icons.watch_outlined,
@@ -345,6 +560,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         body:
             'A bigger clock, Undo when you stop, and your pinned timers on '
             'your wrist.',
+        onlyOn: {ReleaseNoteSurface.ios},
       ),
     ],
     items: [
@@ -356,16 +572,21 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Added: The Day and Week views offer the meetings from your device\'s '
         'calendar to log as time, on iPhone, iPad, Mac and Android',
-        hiddenOn: {ReleaseNoteSurface.appleStore},
+        inApp:
+            'Added: The Day and Week views offer the meetings from your '
+            'device\'s calendar to log as time',
+        onlyOn: {ReleaseNoteSurface.ios, ReleaseNoteSurface.mac, ...kOnAndroid},
       ),
       ReleaseNoteItem(
         'Added: On iPhone, start and stop your timer with Siri, Shortcuts or '
         'the Task Timer control, and ask Siri what is outstanding, what you '
         'spent this month and how long you worked today',
+        onlyOn: {ReleaseNoteSurface.ios},
       ),
       ReleaseNoteItem(
         'Updated: The Apple Watch app is redesigned, with your pinned timers '
         'ready to start from the wrist',
+        onlyOn: {ReleaseNoteSurface.ios},
       ),
       ReleaseNoteItem(
         'Added: Resume on the timer panel\'s Just stopped card, so a break is '
@@ -418,7 +639,7 @@ const List<ReleaseNotes> kReleaseNotes = [
           '/settings/device_settings',
           setting: 'after_emailing_invoice',
         ),
-        hiddenOn: {ReleaseNoteSurface.nativePhone},
+        onlyOn: kOnDesktop,
       ),
     ],
     items: [
@@ -431,11 +652,15 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Added: Log time in plain words, such as "2h acme homepage", and pin '
         'the timers you start most, also in the Mac menu bar and the Windows '
         'and Linux tray',
+        inApp:
+            'Added: Log time in plain words, such as "2h acme homepage", and '
+            'pin the timers you start most',
+        onlyOn: kReleaseNotePlatforms,
       ),
       ReleaseNoteItem(
         'Added: Global shortcuts on the Mac and Windows start or stop the '
         'timer and log time from any app',
-        hiddenOn: {ReleaseNoteSurface.nativePhone},
+        onlyOn: {ReleaseNoteSurface.mac, ReleaseNoteSurface.windows},
       ),
       ReleaseNoteItem(
         'Added: Choose time entries in a task or across tasks on the Day view '
@@ -449,8 +674,11 @@ const List<ReleaseNotes> kReleaseNotes = [
       ),
       ReleaseNoteItem(
         'Added: After emailing an invoice, the desktop app can print it on a '
-        'chosen printer and save its PDF to a chosen folder, and the Payments '
-        'report can show the invoices each payment paid',
+        'chosen printer and save its PDF to a chosen folder',
+        onlyOn: kOnDesktop,
+      ),
+      ReleaseNoteItem(
+        'Added: The Payments report can show the invoices each payment paid',
       ),
       ReleaseNoteItem(
         'Fixed: The timer stays in reach on the task form '
@@ -472,6 +700,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         body:
             'The new Apple Watch app starts, stops and switches your timer, '
             'and shows how long it has run.',
+        onlyOn: {ReleaseNoteSurface.ios},
       ),
       ReleaseHighlight(
         icon: Icons.content_copy_outlined,
@@ -494,6 +723,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Added: An Apple Watch app: start, stop and switch your timer from '
         'your wrist',
+        onlyOn: {ReleaseNoteSurface.ios},
       ),
       ReleaseNoteItem(
         'Added: Copy last week on the weekly timesheet, add any task as a row, '
@@ -506,8 +736,12 @@ const List<ReleaseNotes> kReleaseNotes = [
       ),
       ReleaseNoteItem(
         'Updated: Starting a booked task asks whether to count from the '
-        'booking or from now, and on the desktop, coming back to a running '
-        'timer after time away asks what to do with that time',
+        'booking or from now',
+      ),
+      ReleaseNoteItem(
+        'Added: On the desktop, coming back to a running timer after time away '
+        'asks what to do with that time',
+        onlyOn: kOnDesktop,
       ),
       ReleaseNoteItem(
         'Added: New Expense spots likely duplicates and checks a scanned '
@@ -571,10 +805,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Fixed: The Linux Flatpak and Snap now open where the sandbox can\'t '
         'reach the keyring (such as Linux Mint 20), and the keyring screen '
         'offers Try again',
-        hiddenOn: {
-          ReleaseNoteSurface.nativePhone,
-          ReleaseNoteSurface.appleStore,
-        },
+        onlyOn: {ReleaseNoteSurface.linux},
       ),
       ReleaseNoteItem(
         'Fixed: A client\'s tabs keep the list\'s sort and open an invoice '
@@ -598,7 +829,7 @@ const List<ReleaseNotes> kReleaseNotes = [
         body:
             'See your running timer on your phone\'s Lock Screen and status '
             'bar, and in the Dynamic Island on iPhone, with Stop right there.',
-        hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
+        onlyOn: {ReleaseNoteSurface.ios, ...kOnAndroid},
       ),
       ReleaseHighlight(
         icon: Icons.timer_outlined,
@@ -614,13 +845,14 @@ const List<ReleaseNotes> kReleaseNotes = [
         body:
             'Scan a product\'s barcode with your phone\'s camera when adding '
             'items.',
+        onlyOn: {ReleaseNoteSurface.ios, ReleaseNoteSurface.android},
       ),
     ],
     items: [
       ReleaseNoteItem(
         'Added: Your running timer on your phone\'s Lock Screen and status '
         'bar, and in the Dynamic Island on iPhone, with Stop right there',
-        hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
+        onlyOn: {ReleaseNoteSurface.ios, ...kOnAndroid},
       ),
       ReleaseNoteItem(
         'Added: See all your running timers in one panel, and stop, switch or '
@@ -629,11 +861,12 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Added: Scan a product\'s barcode with your phone\'s camera when '
         'adding items',
+        onlyOn: {ReleaseNoteSurface.ios, ReleaseNoteSurface.android},
       ),
       ReleaseNoteItem(
         'Added: The timer icon in the Windows taskbar and Linux tray comes '
         'alive, like the Mac\'s',
-        hiddenOn: {ReleaseNoteSurface.nativePhone},
+        onlyOn: {ReleaseNoteSurface.windows, ReleaseNoteSurface.linux},
       ),
       ReleaseNoteItem(
         'Updated: The Tasks list on a phone is easier to read, and the Timer '
@@ -661,7 +894,7 @@ const List<ReleaseNotes> kReleaseNotes = [
             'Stop, switch or start a task from the Mac menu bar, the Windows '
             'taskbar or the Linux system tray.',
         target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
-        hiddenOn: {ReleaseNoteSurface.nativePhone},
+        onlyOn: kOnDesktop,
       ),
       ReleaseHighlight(
         icon: Icons.content_paste_outlined,
@@ -682,7 +915,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Added: See and control your running timer from the Mac menu bar, the '
         'Windows taskbar or the Linux system tray',
-        hiddenOn: {ReleaseNoteSurface.nativePhone},
+        onlyOn: kOnDesktop,
       ),
       ReleaseNoteItem(
         'Added: Paste a screenshot or copied files into a record\'s documents, '
@@ -709,6 +942,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Fixed: Crashes and freezes on Windows, and Windows now saves what you '
         'just typed before it closes',
+        onlyOn: {ReleaseNoteSurface.windows},
       ),
     ],
   ),
