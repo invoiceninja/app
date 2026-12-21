@@ -277,8 +277,15 @@ class NavHistoryController extends ChangeNotifier {
   // skips notifying — so without these, canGoBack/canGoForward consumers
   // (the sidebar arrow buttons) would render stale enabled state.
 
+  /// Whether leaving the current place is refused now, saying why to the user
+  /// (`UnsavedChangesGuard.refuseToLeave`). Asked before the cursor moves: a
+  /// route's `onExit` refusing afterwards would strand it on a place the app
+  /// never went to. Here rather than at each caller, so the arrows, the keys
+  /// and a mouse's buttons all have it, both ways.
+  bool Function()? refuses;
+
   void back() {
-    if (!canGoBack) return;
+    if (!canGoBack || (refuses?.call() ?? false)) return;
     final reopen = reopens?.call();
     _navigating = true;
     _index--;
@@ -288,7 +295,7 @@ class NavHistoryController extends ChangeNotifier {
   }
 
   void forward() {
-    if (!canGoForward) return;
+    if (!canGoForward || (refuses?.call() ?? false)) return;
     _navigating = true;
     _index++;
     _navigate(_stack[_index]);

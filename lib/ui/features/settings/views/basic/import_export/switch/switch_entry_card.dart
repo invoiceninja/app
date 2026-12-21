@@ -18,15 +18,20 @@ class SwitchEntryCard extends StatelessWidget {
     final marks = Wrap(
       spacing: InSpacing.xs,
       runSpacing: InSpacing.xs,
-      children: const [
-        SwitchBrandMark(SwitchSource.quickbooks, size: 36),
-        SwitchBrandMark(SwitchSource.freshbooks, size: 36),
-        SwitchBrandMark(SwitchSource.xero, size: 36),
-        SwitchBrandMark(SwitchSource.wave, size: 36),
+      children: [
+        for (final s in const [
+          SwitchSource.quickbooks,
+          SwitchSource.freshbooks,
+          SwitchSource.xero,
+          SwitchSource.wave,
+        ])
+          if (switchSourceLive(s)) SwitchBrandMark(s, size: 36),
       ],
     );
     final text = Text(
-      context.tr('switch_card_body'),
+      context.tr(
+        kSwitchXeroReady ? 'switch_card_body' : 'switch_card_body_no_xero',
+      ),
       style: TextStyle(fontSize: 14, color: tokens.ink2, height: 1.4),
     );
     final start = FilledButton(

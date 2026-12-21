@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
@@ -8,16 +9,23 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/data/models/domain/import_preview.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
+import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/import_api.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/switch_import/switch_import.dart';
 import 'package:admin/domain/upgrade/client_usage.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/domain/upgrade/store_build.dart';
+import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/settings/state/settings_level_controller.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/import_column_map_fields.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_entry_card.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_import_view_model.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_routes.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_source_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_upload_screen.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_widgets.dart';
@@ -67,6 +75,8 @@ class _FakeServices implements Services {
   _FakeServices(AuthSession s) : auth = _FakeAuth(s);
   @override
   final AuthRepository auth;
+  @override
+  final UnsavedChangesGuard unsavedChangesGuard = UnsavedChangesGuard();
   @override
   Formatter? formatterIfReady(String companyId) => null;
   @override
@@ -121,10 +131,38 @@ SwitchImportViewModel fakeVm(
   Map<SwitchCountEntity, int>? after,
   bool tracks = false,
   List<ImportStatus>? statuses,
+  List<String>? csvSent,
+  Map<String, List<String>> fields = kCsvFields,
+  Object? failCsv,
+  Future<void>? holdCsv,
 }) {
   var imported = false;
   return SwitchImportViewModel(
     source: source,
+    preImport: (files) async => {
+      for (final f in files)
+        f.entity: ImportPreview(
+          hash: 'h',
+          entity: f.entity,
+          columns: utf8.decode(f.bytes).split('\n').first.split(','),
+          sample: const [],
+          available: fields[f.entity]!,
+          hints: const [],
+        ),
+    },
+    runCsvImport:
+        ({
+          required hash,
+          required skipHeader,
+          required columnMaps,
+          skipReminders,
+        }) async {
+          csvSent?.add(columnMaps.keys.join(','));
+          await holdCsv;
+          if (failCsv != null) throw failCsv;
+          imported = true;
+          return 'Import started';
+        },
     runImport: ({required importType, required files, skipReminders}) async {
       sent?.add((
         importType: importType,
@@ -145,6 +183,20 @@ SwitchImportViewModel fakeVm(
     statusEvery: const Duration(milliseconds: 50),
   );
 }
+
+/// The fields preimport offers in these tests, per entity.
+const kCsvFields = {
+  'client': ['client.name', 'contact.email', 'contact.first_name'],
+  'invoice': [
+    'invoice.number',
+    'client.name',
+    'invoice.date',
+    'item.cost',
+    'payment.amount',
+  ],
+  'product': ['product.product_key', 'product.notes', 'product.price'],
+  'expense': ['expense.amount', 'expense.date'],
+};
 
 /// English with [overrides] laid over the app-local strings.
 class _OverrideDelegate extends LocalizationsDelegate<Localization> {
@@ -210,11 +262,50 @@ void main() {
   });
 
   group('picking a source', () {
-    testWidgets('limits in words, Xero left off, QuickBooks behind its '
-        'own gate', (tester) async {
+    testWidgets('Xero is hidden until it has run end to end: no tile, its '
+        'route opens the picker, its files go to Another app', (tester) async {
+      expect(kSwitchXeroReady, isFalse);
       await pump(
         tester,
         const SwitchSourceScreen(),
+        session: session(hosted: true),
+      );
+      expect(find.byKey(const ValueKey('switch_tile_xero')), findsNothing);
+      expect(find.text('Xero'), findsNothing);
+      await pump(tester, const SwitchEntryCard(), session: session());
+      expect(find.textContaining('Xero'), findsNothing);
+      expect(find.byType(SwitchBrandMark), findsNWidgets(3));
+      expect(switchScreenFor('xero'), isA<SwitchSourceScreen>());
+      expect(switchScreenFor('freshbooks'), isA<SwitchUploadScreen>());
+
+      late SwitchImportViewModel vm;
+      await pump(
+        tester,
+        SwitchUploadScreen(
+          source: SwitchSource.freshbooks,
+          createViewModel: (_, source) => vm = fakeVm(source),
+        ),
+        session: session(hosted: true),
+      );
+      await tester.runAsync(
+        () => vm.addSources([file('Contacts.csv', xeroContacts)]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('switch_to_xero')), findsNothing);
+      expect(
+        find.text(
+          'This looks like a Xero contacts export. Import it under Another '
+          'app.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('limits in words, Xero once it is ready, QuickBooks behind '
+        'its own gate', (tester) async {
+      await pump(
+        tester,
+        const SwitchSourceScreen(xeroReady: true),
         session: session(hosted: true),
       );
       expect(find.textContaining('No quotes: FreshBooks'), findsWidgets);
@@ -233,9 +324,17 @@ void main() {
         findsNothing,
       );
       expect(find.text('Coming soon'), findsNothing);
-      // Xero is left off until its import lands (kSwitchXeroReady).
-      expect(find.byKey(const ValueKey('switch_tile_xero')), findsNothing);
-      expect(find.text('Xero'), findsNothing);
+      // Xero comes in through the generic CSV, with its limits in words.
+      final xero = tester.widget<InkWell>(
+        find.byKey(const ValueKey('switch_tile_xero')),
+      );
+      expect(xero.onTap, isNotNull);
+      expect(
+        find.textContaining("Xero can't export quotes or repeating invoices"),
+        findsOneWidget,
+      );
+      // FreshBooks' products and expenses come in this flow now.
+      expect(find.textContaining('a later step'), findsNothing);
     });
 
     testWidgets('self-hosted (or paid hosted) shows the QuickBooks tile, '
@@ -602,5 +701,395 @@ void main() {
         expect(find.byKey(const ValueKey('switch_client_cap')), findsOneWidget);
       });
     }
+  });
+
+  group('Xero, and FreshBooks products and expenses, through the generic '
+      'CSV', () {
+    Future<SwitchImportViewModel> xeroToCheck(
+      WidgetTester tester, {
+      Size size = const Size(1400, 1600),
+      double textScale = 1,
+      TextDirection direction = TextDirection.ltr,
+      List<String>? csvSent,
+      Map<String, List<String>> fields = kCsvFields,
+      Object? failCsv,
+      Future<void>? holdCsv,
+    }) async {
+      late SwitchImportViewModel vm;
+      await pump(
+        tester,
+        SwitchUploadScreen(
+          source: SwitchSource.xero,
+          createViewModel: (_, source) => vm = fakeVm(
+            source,
+            csvSent: csvSent,
+            fields: fields,
+            failCsv: failCsv,
+            holdCsv: holdCsv,
+          ),
+        ),
+        session: session(hosted: true),
+        size: size,
+        textScale: textScale,
+        direction: direction,
+      );
+      expect(tester.takeException(), isNull);
+      // The export steps name the columns; contacts are said to bring
+      // suppliers as clients.
+      expect(
+        find.textContaining('It needs the ContactName column'),
+        findsOneWidget,
+      );
+      await tester.runAsync(
+        () => vm.addSources([
+          file('SalesInvoices.csv', xeroInvoices),
+          file('Contacts.csv', xeroContacts),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Xero contacts export · 3 clients'), findsOneWidget);
+      expect(
+        find.text(
+          'Xero invoices export · 4 invoices, 5 lines, 1 paid, '
+          '1 credit note',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Optional: Xero products and services export'),
+        findsOneWidget,
+      );
+      final next = find.byKey(const ValueKey('switch_continue'));
+      await tester.ensureVisible(next);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(next);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(find.text('Ready to import'), findsOneWidget);
+      return vm;
+    }
+
+    testWidgets('Check: each file\'s matched columns, the credit notes, '
+        'voided and taxed invoices; one request; what is not included; '
+        'Import sends clients, then invoices', (tester) async {
+      final csvSent = <String>[];
+      await xeroToCheck(tester, csvSent: csvSent);
+      expect(
+        find.byKey(const ValueKey('switch_matched_xeroContacts')),
+        findsOneWidget,
+      );
+      // Of the contacts export's 73 columns, three go to the fields offered.
+      expect(find.text('Matched 3 of 73 columns'), findsOneWidget);
+      expect(find.text('Matched 5 of 44 columns'), findsOneWidget);
+      expect(find.byKey(const ValueKey('switch_credit_notes')), findsOneWidget);
+      expect(
+        find.text(
+          'Voided invoices in the invoices file: 1. They would come over as '
+          'unpaid invoices and get reminders, so delete their rows from the '
+          'file first.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('Invoices with tax in the file: 1.'),
+        findsOneWidget,
+      );
+      expect(
+        find.textContaining('suppliers come over as clients'),
+        findsWidgets,
+      );
+      // One request: nothing waits on another.
+      expect(find.byKey(const ValueKey('switch_parts_order')), findsNothing);
+      // The client cap counts the contacts file.
+      expect(find.byKey(const ValueKey('switch_client_cap')), findsOneWidget);
+
+      // The mapping review opens on request, with React's field labels.
+      final review = find.byKey(const ValueKey('switch_review_xeroContacts'));
+      await tester.ensureVisible(review);
+      await tester.pumpAndSettle();
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('switch_map_xeroContacts')),
+        findsOneWidget,
+      );
+      expect(find.text('Client - Name'), findsOneWidget);
+
+      final import = find.byKey(const ValueKey('switch_import'));
+      await tester.ensureVisible(import);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(import);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(csvSent, ['client,invoice']);
+      expect(find.text('Import started'), findsOneWidget);
+      // One part: no list of parts.
+      expect(find.byKey(const ValueKey('switch_parts')), findsNothing);
+    });
+
+    testWidgets('leaving is blocked while the files are being sent', (
+      tester,
+    ) async {
+      final hold = Completer<void>();
+      await xeroToCheck(tester, holdCsv: hold.future);
+      bool canPop() => tester
+          .widget<PopScope<Object?>>(
+            find.byKey(const ValueKey('switch_pop_scope')),
+          )
+          .canPop;
+      final screen = tester.element(find.byType(SwitchUploadScreen));
+      final guard = screen.read<Services>().unsavedChangesGuard;
+      expect(canPop(), isTrue);
+      expect(guard.isBlocked, isFalse);
+      final review = find.byKey(const ValueKey('switch_review_xeroContacts'));
+      await tester.ensureVisible(review);
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      final import = find.byKey(const ValueKey('switch_import'));
+      await tester.ensureVisible(import);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(import);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pump();
+      expect(canPop(), isFalse);
+      // The column pickers read as disabled and take no input.
+      final fields = tester.widget<ImportColumnMapFields>(
+        find.byType(ImportColumnMapFields),
+      );
+      expect(fields.enabled, isFalse);
+      final dimmed = find.descendant(
+        of: find.byType(ImportColumnMapFields),
+        matching: find.byWidgetPredicate(
+          (w) => w is Opacity && w.opacity == 0.5,
+        ),
+      );
+      expect(dimmed, findsNWidgets(fields.columns.length));
+      // The side menu, the palette and a company switch ask the guard, which
+      // refuses with the reason and offers no Discard.
+      expect(guard.isBlocked, isTrue);
+      final leave = guard.confirmIfDirty(screen);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Your files are being sent.'), findsOneWidget);
+      expect(find.text('Discard'), findsNothing);
+      await tester.tap(find.byType(PrimaryDialogAction));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(await leave, isFalse);
+      // Back says so too, and stays.
+      await tester.binding.handlePopRoute();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.textContaining('Your files are being sent.'), findsOneWidget);
+      await tester.tap(find.byType(PrimaryDialogAction));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      hold.complete();
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Import started'), findsOneWidget);
+      expect(canPop(), isTrue);
+      expect(guard.isBlocked, isFalse);
+    });
+
+    testWidgets('an unmatched required field opens the review and keeps '
+        'Import off', (tester) async {
+      await xeroToCheck(
+        tester,
+        fields: {
+          ...kCsvFields,
+          'client': const ['contact.email'],
+        },
+      );
+      expect(
+        find.text(
+          'Nothing is matched to Client - Name. Choose the column that holds '
+          'it under Review columns.',
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('switch_map_xeroContacts')),
+        findsOneWidget,
+      );
+      final import = tester.widget<FilledButton>(
+        find.byKey(const ValueKey('switch_import')),
+      );
+      expect(import.onPressed, isNull);
+    });
+
+    testWidgets('FreshBooks: the generic files go after its importer, and a '
+        'failure there is shown on Result', (tester) async {
+      final csvSent = <String>[];
+      late SwitchImportViewModel vm;
+      await pump(
+        tester,
+        SwitchUploadScreen(
+          source: SwitchSource.freshbooks,
+          createViewModel: (_, source) => vm = fakeVm(
+            source,
+            csvSent: csvSent,
+            failCsv: const ServerException(504, 'Gateway Timeout'),
+          ),
+        ),
+        session: session(),
+      );
+      await tester.runAsync(
+        () => vm.addSources([
+          file('clients.csv', freshbooksClients),
+          file('invoices.csv', freshbooksInvoices),
+          file('items.csv', freshbooksItemsLike),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      vm.assign(vm.files.last, SwitchFileKind.freshbooksItems);
+      await tester.runAsync(vm.toCheck);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('switch_parts_order')), findsOneWidget);
+      final import = find.byKey(const ValueKey('switch_import'));
+      await tester.ensureVisible(import);
+      await tester.pumpAndSettle();
+      await tester.runAsync(() async {
+        await tester.tap(import);
+        await Future<void>.delayed(const Duration(milliseconds: 20));
+      });
+      await tester.pumpAndSettle();
+      expect(csvSent, ['product']);
+      expect(find.byKey(const ValueKey('switch_parts')), findsOneWidget);
+      expect(find.text('Import started.'), findsOneWidget);
+      expect(
+        find.text(
+          'It may have started. Wait for the email before importing this '
+          'file again.',
+        ),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('FreshBooks: Check says expenses come without their client, '
+        'until a column is matched to it', (tester) async {
+      late SwitchImportViewModel vm;
+      await pump(
+        tester,
+        SwitchUploadScreen(
+          source: SwitchSource.freshbooks,
+          createViewModel: (_, source) => vm = fakeVm(
+            source,
+            fields: {
+              ...kCsvFields,
+              'expense': const ['expense.amount', 'expense.client'],
+            },
+          ),
+        ),
+        session: session(),
+      );
+      await tester.runAsync(
+        () => vm.addSources([
+          file('clients.csv', freshbooksClients),
+          file('invoices.csv', freshbooksInvoices),
+          file('expenses.csv', freshbooksExpensesLike),
+        ]),
+      );
+      vm.assign(vm.files.last, SwitchFileKind.freshbooksExpenses);
+      await tester.runAsync(vm.toCheck);
+      await tester.pumpAndSettle();
+      expect(
+        find.textContaining(
+          'without their client unless you match a column to Expense - Client',
+        ),
+        findsOneWidget,
+      );
+      vm.setColumn(vm.csvFiles.single, 0, 'expense.client');
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('switch_expenses_no_client')),
+        findsNothing,
+      );
+    });
+
+    testWidgets('FreshBooks: a CSV it can\'t recognise may be imported as '
+        'products or expenses', (tester) async {
+      late SwitchImportViewModel vm;
+      await pump(
+        tester,
+        SwitchUploadScreen(
+          source: SwitchSource.freshbooks,
+          createViewModel: (_, source) => vm = fakeVm(source),
+        ),
+        session: session(),
+      );
+      expect(find.textContaining('a later step'), findsNothing);
+      await tester.runAsync(
+        () => vm.addSources([
+          file('clients.csv', freshbooksClients),
+          file('invoices.csv', freshbooksInvoices),
+          file('items.csv', freshbooksItemsLike),
+        ]),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Optional: FreshBooks items export'), findsOneWidget);
+      final asProducts = find.byKey(
+        const ValueKey('switch_assign_freshbooksItems'),
+      );
+      expect(asProducts, findsOneWidget);
+      await tester.ensureVisible(asProducts);
+      await tester.pumpAndSettle();
+      await tester.tap(asProducts);
+      await tester.pumpAndSettle();
+      expect(find.text('FreshBooks items export · 2 products'), findsOneWidget);
+      expect(find.text('Optional: FreshBooks items export'), findsNothing);
+      expect(find.text('Optional: FreshBooks expenses export'), findsOneWidget);
+    });
+
+    for (final (name, size, scale, dir) in [
+      ('desktop', const Size(1400, 1000), 1.0, TextDirection.ltr),
+      ('phone at 2x text', const Size(390, 844), 2.0, TextDirection.ltr),
+      ('phone, right to left', const Size(390, 844), 1.0, TextDirection.rtl),
+    ]) {
+      testWidgets('Xero lays out on $name, the review open', (tester) async {
+        await xeroToCheck(tester, size: size, textScale: scale, direction: dir);
+        expect(tester.takeException(), isNull);
+        final review = find.byKey(const ValueKey('switch_review_xeroInvoices'));
+        await tester.ensureVisible(review);
+        await tester.pumpAndSettle();
+        await tester.tap(review);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+        expect(
+          find.byKey(const ValueKey('switch_map_xeroInvoices')),
+          findsOneWidget,
+        );
+      });
+    }
+  });
+
+  testWidgets('a sample value reads left to right in a right-to-left '
+      'language', (tester) async {
+    await pump(
+      tester,
+      Material(
+        child: ImportColumnMapFields(
+          columns: const ['Total'],
+          sample: const ['-1,234.50 USD'],
+          available: const ['invoice.amount'],
+          map: const {},
+          onChanged: (_, _) {},
+        ),
+      ),
+      session: session(),
+      direction: TextDirection.rtl,
+    );
+    expect(
+      find.byWidgetPredicate((w) => w is LtrText && w.data == '-1,234.50 USD'),
+      findsOneWidget,
+    );
   });
 }

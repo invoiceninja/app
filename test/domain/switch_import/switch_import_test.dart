@@ -180,7 +180,9 @@ void main() {
     );
     expect(SwitchSource.freshbooks.importType, 'freshbooks');
     expect(SwitchSource.wave.importType, 'waveaccounting');
-    expect(SwitchSource.xero.isUpload, isFalse);
+    // Xero uploads too, through the generic CSV only.
+    expect(SwitchSource.xero.isUpload, isTrue);
+    expect(SwitchSource.xero.importType, isNull);
     expect(SwitchSource.quickbooks.isUpload, isFalse);
   });
 }

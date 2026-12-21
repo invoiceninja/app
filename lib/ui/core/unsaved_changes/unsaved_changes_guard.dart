@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/l10n/localization.dart';
@@ -27,6 +29,25 @@ class UnsavedChangesGuard extends ChangeNotifier {
 
   /// True when any registered editor reports dirty right now.
   bool get hasUnsaved => _entries.any((e) => e.isDirty());
+
+  /// True while an entry that can't be discarded ([register]'s
+  /// `blockedMessage`) is dirty: leaving is refused, whatever the route.
+  bool get isBlocked =>
+      _entries.any((e) => e.blockedMessage != null && e.isDirty());
+
+  bool _saying = false;
+
+  /// True, after saying why over [context], while leaving [isBlocked]. Once
+  /// at a time: the title bar's arrows sit above the dialog's barrier, and
+  /// each press would stack another.
+  bool refuseToLeave(BuildContext? context) {
+    if (!isBlocked) return false;
+    if (!_saying && context != null && context.mounted) {
+      _saying = true;
+      unawaited(confirmIfDirty(context).whenComplete(() => _saying = false));
+    }
+    return true;
+  }
 
   /// Register an editor. Returns the dispose callback — the caller must
   /// invoke it on unmount so the entry doesn't outlive the widget.
@@ -93,9 +114,7 @@ class UnsavedChangesGuard extends ChangeNotifier {
   /// (`GuideShotHooks.switchCompany`, `discard=true`). False, and nothing
   /// discarded, while an entry that can't be discarded is dirty.
   bool discardWithoutAsking() {
-    if (_entries.any((e) => e.blockedMessage != null && e.isDirty())) {
-      return false;
-    }
+    if (isBlocked) return false;
     _discardDirty();
     return !hasUnsaved;
   }

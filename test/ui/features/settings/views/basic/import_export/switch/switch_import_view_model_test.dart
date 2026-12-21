@@ -122,7 +122,7 @@ void main() {
       addTearDown(vm.dispose);
       await vm.addSources(files);
       expect(vm.canContinue, isTrue);
-      vm.toCheck();
+      await vm.toCheck();
       expect(vm.offersSkipReminders, tracks);
       check?.call(vm);
       expect(await vm.runImport(), isNull);
@@ -280,7 +280,7 @@ void main() {
         file('c.csv', freshbooksClients),
         file('i.csv', freshbooksInvoices),
       ]);
-      vm.toCheck();
+      await vm.toCheck();
       return vm;
     }
 
@@ -326,7 +326,7 @@ void main() {
         expect(vm.canImport, isFalse);
         expect(await vm.runImport(), isNull);
         vm.backToUpload();
-        vm.toCheck();
+        await vm.toCheck();
         expect(await vm.runImport(), isNull);
         expect(posts, 1);
       });
@@ -396,7 +396,7 @@ void main() {
         file('c.csv', freshbooksClients),
         file('i.csv', freshbooksInvoices),
       ]);
-      vm.toCheck();
+      await vm.toCheck();
       await vm.runImport();
     }
 

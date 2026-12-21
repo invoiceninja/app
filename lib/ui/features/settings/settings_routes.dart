@@ -157,9 +157,11 @@ GoRoute _settingsRoute({
   required String path,
   required Widget Function(BuildContext, GoRouterState) builder,
   List<RouteBase> routes = const [],
+  ExitCallback? onExit,
 }) {
   return GoRoute(
     path: path,
+    onExit: onExit,
     pageBuilder: (context, state) => _SettingsPage(
       key: state.pageKey,
       // `state.pageKey` is derived from the route *pattern*, not the location
@@ -479,6 +481,7 @@ final List<RouteBase> settingsRoutes = [
         routes: [
           _settingsRoute(
             path: ':source',
+            onExit: confirmLeaveSwitchImport,
             builder: (_, state) =>
                 switchScreenFor(state.pathParameters['source']),
           ),

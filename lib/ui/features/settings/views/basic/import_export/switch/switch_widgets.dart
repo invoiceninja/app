@@ -10,6 +10,26 @@ const String kSwitchRoute = '/settings/import_export/switch';
 /// The route of [source]'s own step.
 String switchSourceRoute(SwitchSource source) => '$kSwitchRoute/${source.slug}';
 
+/// Xero comes in through the server's generic CSV import with a proposed
+/// column map. Until that has been run end to end against a real server its
+/// tile is left off the picker, its route opens the picker, and a Xero file
+/// is pointed to Another app.
+const bool kSwitchXeroReady = false;
+
+/// Whether [source] is offered in this flow.
+bool switchSourceLive(SwitchSource source) =>
+    kSwitchXeroReady || source != SwitchSource.xero;
+
+/// The note saying how [source] comes over and what does not, on its tile
+/// and over its export steps.
+String switchSourceNoteKey(SwitchSource source) => switch (source) {
+  SwitchSource.quickbooks => 'switch_quickbooks_note',
+  SwitchSource.freshbooks => 'switch_freshbooks_tile_note',
+  SwitchSource.xero => 'switch_xero_tile_note',
+  SwitchSource.wave => 'switch_wave_note',
+  SwitchSource.other => 'switch_another_app_body',
+};
+
 /// Who may import: the server's `ImportRequest` authorizes admins only (an
 /// owner is one), so the flow is hidden from anyone else.
 bool maySwitchImport({required bool isAdmin, required bool isOwner}) =>

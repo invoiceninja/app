@@ -2,9 +2,11 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import 'package:admin/data/models/domain/import_preview.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/import_api.dart';
 import 'package:admin/data/services/upload_source.dart';
+import 'package:admin/domain/switch_import/switch_column_map.dart';
 import 'package:admin/domain/switch_import/switch_import.dart';
 
 /// The upload flow's steps after the source is picked.
@@ -16,7 +18,8 @@ enum SwitchCountEntity {
   invoices,
   payments,
   vendors,
-  expenses;
+  expenses,
+  products;
 
   /// The en.json label key.
   String get labelKey => name;
@@ -29,6 +32,26 @@ typedef SwitchImportRunner =
     Future<({String message, String? hash})> Function({
       required String importType,
       required List<({String key, Uint8List bytes, String fileName})> files,
+      bool? skipReminders,
+    });
+
+/// `ImportApi.preImportAll`: the generic CSV import's first call, which
+/// uploads every entity's file under one `hash` and answers, per entity, its
+/// columns and the server's fields. It imports nothing.
+typedef SwitchPreImporter =
+    Future<Map<String, ImportPreview>> Function(
+      List<({String entity, String fileName, Uint8List bytes})> files,
+    );
+
+/// `ImportApi.runImportAll`: the generic CSV import's second call, `hash`,
+/// `column_map` (every entity), `skip_header` and `import_type=csv`, in
+/// React's shape. The server imports the entities in one job, in its own
+/// order (`CSVIngest::handle`), so no part of it races another.
+typedef SwitchCsvImporter =
+    Future<String> Function({
+      required String hash,
+      required bool skipHeader,
+      required Map<String, Map<int, String>> columnMaps,
       bool? skipReminders,
     });
 
@@ -91,9 +114,12 @@ class SwitchUploadedFile {
   final String name;
   final int size;
 
-  /// Null for a file not read (too large).
+  /// Null for a file not read (too large), or not one to send.
   final Uint8List? bytes;
-  final SwitchFileReading reading;
+
+  /// What the file was read as; a kind the user gave an unrecognised file
+  /// ([SwitchImportViewModel.assign]) replaces it.
+  SwitchFileReading reading;
 }
 
 /// Why the import call failed.
@@ -123,16 +149,94 @@ class SwitchRefused extends SwitchImportFailure {
   final Object error;
 }
 
-/// The "Switch to Invoice Ninja" upload flow for one source (FreshBooks or
-/// Wave): the files and what each holds, the Check, the one import call, and
-/// the best-effort read-back of what arrived.
+/// A generic import call that failed after it was sent.
+class _Sent {
+  const _Sent(this.error);
+  final Object error;
+}
+
+/// After a preimport again, a required field is unmatched: not sent.
+class _Incomplete implements Exception {
+  const _Incomplete();
+}
+
+/// A file of a [SwitchFileKind.generic] kind, uploaded by preimport: the
+/// server's columns and fields, and the column map proposed for it, which
+/// the user may change on Check.
+class SwitchCsvPlan {
+  SwitchCsvPlan({
+    required this.entity,
+    required this.preview,
+    required this.map,
+    required this.at,
+  });
+
+  /// The generic import's entity (`client`, `invoice`, `product`,
+  /// `expense`).
+  final String entity;
+
+  /// What preimport answered: its `hash` names the uploaded files on the
+  /// server, which keeps them for 20 minutes.
+  ImportPreview preview;
+
+  /// Column index → server field, `''` for none.
+  final Map<int, String> map;
+
+  /// When [preview] was had: an older one is had again before Import.
+  DateTime at;
+
+  int get matched => switchMatchedColumns(map);
+  int get columns => preview.columns.length;
+
+  /// The required fields left unmatched: Import is off while any is.
+  List<List<String>> get unmatched => switchUnmatchedRequired(entity, map);
+}
+
+/// Where one part of an import ended up: the source's own importer call
+/// ([kinds] its files), or the one generic CSV import ([kinds] its files).
+enum SwitchPartState {
+  /// The server answered: the import of this part started.
+  started,
+
+  /// The server refused it ([SwitchPartOutcome.failure] says why), or it
+  /// could not be got ready: nothing of it was imported.
+  refused,
+
+  /// It may have reached the server: wait for the email.
+  unknown,
+
+  /// Not sent, as an earlier part failed or the device went offline.
+  notSent,
+}
+
+class SwitchPartOutcome {
+  const SwitchPartOutcome(this.kinds, this.state, [this.failure]);
+
+  final List<SwitchFileKind> kinds;
+  final SwitchPartState state;
+  final SwitchImportFailure? failure;
+}
+
+/// The order the generic files are listed and sent in: clients, invoices,
+/// products, expenses. The server imports them in its own order, in one job.
+const _kCsvEntityOrder = ['client', 'invoice', 'product', 'expense'];
+
+/// The "Switch to Invoice Ninja" upload flow for one source (FreshBooks,
+/// Wave or Xero): the files and what each holds, the Check, the import
+/// calls, and the best-effort read-back of what arrived.
 ///
 /// It never transforms a row. Recognising and counting are for display; the
-/// files go to the server byte for byte, as React's `Import.tsx` sends them.
+/// files go to the server byte for byte, as React's `Import.tsx` and
+/// `UploadImport.tsx` send them. For a generic CSV file the device only
+/// proposes the column map, which the user may change.
 class SwitchImportViewModel extends ChangeNotifier {
   SwitchImportViewModel({
     required SwitchSource source,
     required SwitchImportRunner runImport,
+    SwitchPreImporter? preImport,
+    SwitchCsvImporter? runCsvImport,
+    DateTime Function()? now,
+    this.previewMaxAge = const Duration(minutes: 5),
     required SwitchCounter count,
     required Future<bool> Function() isOnline,
     SwitchFileReader? read,
@@ -148,11 +252,22 @@ class SwitchImportViewModel extends ChangeNotifier {
        _readStatus = readStatus,
        _source = source,
        _runImport = runImport,
+       _preImport = preImport,
+       _runCsvImport = runCsvImport,
+       _now = now ?? DateTime.now,
        _count = count,
        _isOnline = isOnline,
        _readFile = read ?? _defaultReader;
 
   final SwitchImportRunner _runImport;
+  final SwitchPreImporter? _preImport;
+  final SwitchCsvImporter? _runCsvImport;
+  final DateTime Function() _now;
+
+  /// The server keeps preimported files for 20 minutes
+  /// (`ImportController::preimport`); older than this, they are uploaded
+  /// again, importing nothing, before the import goes.
+  final Duration previewMaxAge;
   final SwitchCounter _count;
   final Future<bool> Function() _isOnline;
   final SwitchFileReader _readFile;
@@ -206,7 +321,7 @@ class SwitchImportViewModel extends ChangeNotifier {
   /// The route changed the source in place (a "Switch to FreshBooks?" fix):
   /// the files stay and are judged again for the new one.
   set source(SwitchSource value) {
-    if (value == _source || _step == SwitchStep.result) return;
+    if (value == _source || _step == SwitchStep.result || sending) return;
     _source = value;
     _step = SwitchStep.upload;
     _failure = null;
@@ -235,8 +350,10 @@ class SwitchImportViewModel extends ChangeNotifier {
   /// flow, whatever the step.
   bool get locked => _locked;
 
-  /// Whether Import may be pressed now.
-  bool get canImport => _step == SwitchStep.check && !_busy && !_locked;
+  /// Whether Import may be pressed now: on Check, and every generic file's
+  /// map has its required fields.
+  bool get canImport =>
+      _step == SwitchStep.check && !_busy && !_locked && _plansComplete;
 
   bool _disposed = false;
 
@@ -275,8 +392,68 @@ class SwitchImportViewModel extends ChangeNotifier {
       if (fileForSlot(k.slot!) == null) k,
   ];
 
+  /// The optional exports not added yet.
+  List<SwitchFileKind> get missingOptionalKinds => [
+    for (final k in _source.optionalKinds)
+      if (fileForSlot(k.slot!) == null) k,
+  ];
+
   bool get canContinue =>
-      _source.isUpload && missingKinds.isEmpty && !_reading && !_busy;
+      _source.isUpload &&
+      missingKinds.isEmpty &&
+      _files.any((f) => statusOf(f) == SwitchFileStatus.ready) &&
+      !_reading &&
+      !_busy &&
+      !_preparing;
+
+  /// The ready files that go through the generic CSV import, in the order
+  /// they are imported: clients, invoices, products, expenses.
+  List<SwitchUploadedFile> get csvFiles {
+    final ready = [
+      for (final f in _files)
+        if ((f.reading.kind?.generic ?? false) &&
+            statusOf(f) == SwitchFileStatus.ready)
+          f,
+    ];
+    int rank(SwitchUploadedFile f) =>
+        _kCsvEntityOrder.indexOf(f.reading.kind!.slot!);
+    return ready..sort((a, b) => rank(a).compareTo(rank(b)));
+  }
+
+  /// Whether the source's own importer takes files in this import.
+  bool get sendsImporterPart =>
+      _source.importType != null && _source.requiredKinds.isNotEmpty;
+
+  /// The preimport answer and column map of a generic file, once Continue
+  /// has had it.
+  SwitchCsvPlan? planFor(SwitchUploadedFile file) => _plans[file.id];
+  final Map<int, SwitchCsvPlan> _plans = {};
+
+  /// Sends column [column] of [file] to [field] (`''` for none): the user's
+  /// review of the proposed map, on Check.
+  void setColumn(SwitchUploadedFile file, int column, String field) {
+    final plan = _plans[file.id];
+    if (plan == null || _busy || _locked || _step != SwitchStep.check) return;
+    if (plan.map[column] == field) return;
+    plan.map[column] = field;
+    _notify();
+  }
+
+  bool _preparing = false;
+
+  /// Continue is uploading the generic files for their columns.
+  bool get preparing => _preparing;
+
+  /// Files are going up (Continue's preimport, or Import): the page can't be
+  /// left until they have.
+  bool get sending => _busy || _preparing;
+
+  ({SwitchUploadedFile? file, SwitchImportFailure failure})? _prepareFailure;
+
+  /// Why Continue couldn't get a generic file's columns ([file] null: the
+  /// device is offline). Nothing was imported.
+  ({SwitchUploadedFile? file, SwitchImportFailure failure})?
+  get prepareFailure => _prepareFailure;
 
   /// Clients in the clients file, as the server would group them.
   int get clientsInFiles => fileForSlot('client')?.reading.clients ?? 0;
@@ -287,27 +464,41 @@ class SwitchImportViewModel extends ChangeNotifier {
   /// while one of them has not risen yet.
   Set<SwitchCountEntity> get promised {
     final inv = invoiceReading;
+    final products = fileForSlot('product')?.reading.products ?? 0;
+    final expenses =
+        (inv?.expenses ?? 0) + (fileForSlot('expense')?.reading.expenses ?? 0);
     return {
       if (clientsInFiles > 0) SwitchCountEntity.clients,
       if ((inv?.invoices ?? 0) > 0) SwitchCountEntity.invoices,
       if (_source == SwitchSource.freshbooks && (inv?.paid ?? 0) > 0)
         SwitchCountEntity.payments,
-      if ((inv?.expenses ?? 0) > 0) SwitchCountEntity.expenses,
+      if (expenses > 0) SwitchCountEntity.expenses,
+      if (products > 0) SwitchCountEntity.products,
     };
   }
 
-  /// What the server can count back for this source's importer.
+  /// What the server can count back for what this import sends.
   List<SwitchCountEntity> get countedEntities => switch (_source) {
-    SwitchSource.wave => SwitchCountEntity.values,
-    _ => const [
+    SwitchSource.wave => const [
       SwitchCountEntity.clients,
       SwitchCountEntity.invoices,
       SwitchCountEntity.payments,
+      SwitchCountEntity.vendors,
+      SwitchCountEntity.expenses,
+    ],
+    _ => [
+      SwitchCountEntity.clients,
+      SwitchCountEntity.invoices,
+      SwitchCountEntity.payments,
+      if (fileForSlot('product') != null) SwitchCountEntity.products,
+      if (fileForSlot('expense') != null) SwitchCountEntity.expenses,
     ],
   };
 
   Future<void> addSources(List<UploadSource> sources) async {
-    if (sources.isEmpty || _busy || _step != SwitchStep.upload) return;
+    if (sources.isEmpty || _busy || _preparing || _step != SwitchStep.upload) {
+      return;
+    }
     _reading = true;
     _notify();
     try {
@@ -339,7 +530,13 @@ class SwitchImportViewModel extends ChangeNotifier {
             id: _nextId++,
             name: s.fileName,
             size: size,
-            bytes: reading.kind == null ? null : bytes,
+            // Kept for a CSV not recognised, which the user may say is an
+            // export of an assignable kind.
+            bytes:
+                reading.kind != null ||
+                    reading.problem == SwitchFileProblem.unknownCsv
+                ? bytes
+                : null,
             reading: reading,
           ),
         );
@@ -350,9 +547,36 @@ class SwitchImportViewModel extends ChangeNotifier {
     }
   }
 
+  /// The kinds the user may give [file], a CSV the app could not recognise,
+  /// for this source (FreshBooks: items, expenses), leaving out a kind
+  /// already added.
+  List<SwitchFileKind> assignableTo(SwitchUploadedFile file) {
+    if (file.reading.problem != SwitchFileProblem.unknownCsv ||
+        file.bytes == null) {
+      return const [];
+    }
+    return [
+      for (final k in SwitchFileKind.assignable(_source))
+        if (fileForSlot(k.slot!) == null) k,
+    ];
+  }
+
+  /// The user says [file], a CSV the app could not recognise, is an export
+  /// of [kind]: it goes through the generic CSV import as one, with the map
+  /// the server's hints propose for review.
+  void assign(SwitchUploadedFile file, SwitchFileKind kind) {
+    if (_busy || _preparing || _step != SwitchStep.upload) return;
+    if (!assignableTo(file).contains(kind)) return;
+    file.reading = file.reading.as(kind);
+    _notify();
+  }
+
   void remove(SwitchUploadedFile file) {
-    if (_busy || _step != SwitchStep.upload) return;
+    if (_busy || _preparing || _step != SwitchStep.upload) return;
     _files.removeWhere((f) => f.id == file.id);
+    _plans.remove(file.id);
+    _preparedIds = const {};
+    if (_prepareFailure?.file?.id == file.id) _prepareFailure = null;
     _notify();
   }
 
@@ -367,15 +591,105 @@ class SwitchImportViewModel extends ChangeNotifier {
   /// counted.
   bool counts(SwitchCountEntity e) => _before[e] != null;
 
-  void toCheck() {
+  /// The file ids the last preimport uploaded, under one hash.
+  Set<int> _preparedIds = const {};
+
+  /// When that preimport was had.
+  DateTime? _preparedAt;
+
+  /// Continue: the generic files are first uploaded together by one
+  /// preimport (which imports nothing) for their columns and the server's
+  /// fields, and each map proposed; then Check. With no generic file, Check
+  /// at once.
+  Future<void> toCheck() async {
     if (!canContinue || _locked) return;
-    _step = SwitchStep.check;
     _failure = null;
+    _prepareFailure = null;
+    final ids = {for (final f in csvFiles) f.id};
+    if (ids.isEmpty || setEquals(ids, _preparedIds)) {
+      _step = SwitchStep.check;
+      _notify();
+      return;
+    }
+    _preparing = true;
     _notify();
+    try {
+      if (!await _isOnline()) {
+        _prepareFailure = (file: null, failure: const SwitchOffline());
+        return;
+      }
+      try {
+        await _prepare();
+      } on Object catch (e) {
+        if (_disposed) return;
+        _prepareFailure = (file: null, failure: _classifyPreImport(e));
+        return;
+      }
+      if (_disposed) return;
+      _step = SwitchStep.check;
+    } finally {
+      _preparing = false;
+      _notify();
+    }
   }
 
+  /// Preimports every generic file in one request and proposes each map,
+  /// keeping a map the user already had for the same columns (an upload
+  /// again for a stale hash).
+  Future<void> _prepare() async {
+    final pre = _preImport;
+    if (pre == null) throw StateError('No preimport');
+    final files = csvFiles;
+    final previews = await pre([
+      for (final f in files)
+        (entity: f.reading.kind!.slot!, fileName: f.name, bytes: f.bytes!),
+    ]);
+    final at = _now();
+    final next = <int, SwitchCsvPlan>{};
+    for (final f in files) {
+      final kind = f.reading.kind!;
+      final entity = kind.slot!;
+      final preview = previews[entity];
+      if (preview == null ||
+          preview.hash.trim().isEmpty ||
+          preview.columns.isEmpty) {
+        throw const UnexpectedResponseException(200);
+      }
+      final old = _plans[f.id];
+      if (old != null && listEquals(old.preview.columns, preview.columns)) {
+        next[f.id] = old
+          ..preview = preview
+          ..at = at;
+        continue;
+      }
+      next[f.id] = SwitchCsvPlan(
+        entity: entity,
+        preview: preview,
+        map: proposeSwitchColumnMap(
+          kind: kind,
+          columns: preview.columns,
+          available: preview.available,
+          hints: preview.hints,
+        ),
+        at: at,
+      );
+    }
+    _plans
+      ..clear()
+      ..addAll(next);
+    _preparedIds = {for (final f in files) f.id};
+    _preparedAt = at;
+  }
+
+  /// Preimport imports nothing, so its failure is never "may have started":
+  /// offline, or a refusal another try may follow.
+  static SwitchImportFailure _classifyPreImport(Object e) => switch (e) {
+    RequestNotSentException() => const SwitchOffline(),
+    _ => SwitchRefused(e),
+  };
+
   void backToUpload() {
-    if (_busy || _locked || _step != SwitchStep.check) return;
+    if (_busy || _preparing || _locked || _step != SwitchStep.check) return;
     _step = SwitchStep.upload;
     _failure = null;
     _notify();
@@ -409,11 +723,32 @@ class SwitchImportViewModel extends ChangeNotifier {
         (key: slot, bytes: f.bytes!, fileName: f.name),
   ];
 
-  /// Runs the import. Returns the failure, also held in [failure], or null
-  /// once the server has started it.
+  List<SwitchPartOutcome> _outcomes = const [];
+
+  /// Each part of the import and where it ended up, in the order sent:
+  /// the source's importer call, then the one generic CSV import.
+  List<SwitchPartOutcome> get outcomes => List.unmodifiable(_outcomes);
+
+  /// Runs the import: the source's own importer call (FreshBooks, Wave), then,
+  /// once that was answered, the one generic CSV import of every file in
+  /// [csvFiles]. Returns the failure, also held in
+  /// [failure], when the FIRST part failed (Check stays, and another try may
+  /// go only if nothing may have started); null once anything started (a
+  /// later part's failure is in [outcomes], on Result).
   Future<SwitchImportFailure?> runImport() async {
+    // Synchronous up to the first await: a second tap finds [busy] set.
+    if (!canImport) return null;
     final type = _source.importType;
-    if (!canImport || type == null) return null;
+    final csv = csvFiles;
+    final parts = <List<SwitchFileKind>>[
+      if (sendsImporterPart)
+        [
+          for (final slot in _source.requiredSlots)
+            if (fileForSlot(slot)?.reading.kind case final k?) k,
+        ],
+      if (csv.isNotEmpty) [for (final f in csv) f.reading.kind!],
+    ];
+    if (parts.isEmpty) return null;
     _busy = true;
     _failure = null;
     _notify();
@@ -421,28 +756,110 @@ class SwitchImportViewModel extends ChangeNotifier {
       if (!await _isOnline()) {
         return _failure = const SwitchOffline();
       }
+      // Files the server may no longer hold are uploaded again first, and
+      // what would be sent is checked again: nothing goes with a required
+      // field unmatched.
+      if (csv.isNotEmpty) {
+        try {
+          await _freshen();
+        } on Object catch (e) {
+          if (_disposed) return null;
+          return _failure = _classifyPreImport(e);
+        }
+        if (_disposed) return null;
+        if (!_plansComplete) {
+          _notify();
+          return null;
+        }
+      }
       await _readBaseline();
       if (_disposed) return null;
       final skip = _tracks ? _skipReminders : null;
-      final ({String message, String? hash}) started;
-      try {
-        started = await _runImport(
-          importType: type,
-          files: _payload,
-          skipReminders: skip,
+      final outcomes = <SwitchPartOutcome>[];
+      String? hash;
+      for (var i = 0; i < parts.length; i++) {
+        final importer = sendsImporterPart && i == 0;
+        SwitchImportFailure? failure;
+        // A preimport again that got no refusal: this part never went.
+        var neverSent = false;
+        if (i > 0 && !await _isOnline()) {
+          failure = const SwitchOffline();
+        } else {
+          try {
+            if (importer) {
+              final started = await _runImport(
+                importType: type!,
+                files: _payload,
+                skipReminders: skip,
+              );
+              hash = started.hash;
+            } else {
+              // The server reads the files when the job runs, which may be
+              // behind the importer's own, and says nothing of one it no
+              // longer has: after the importer's call they always go again,
+              // for the whole 20 minutes.
+              if (i > 0) await _prepare();
+              if (!_plansComplete) throw const _Incomplete();
+              final run = _runCsvImport;
+              if (run == null) throw StateError('No CSV import');
+              final plans = [for (final f in csvFiles) _plans[f.id]!];
+              final csvHash = plans.first.preview.hash;
+              try {
+                await run(
+                  hash: csvHash,
+                  skipHeader: true,
+                  columnMaps: {for (final p in plans) p.entity: Map.of(p.map)},
+                  skipReminders: skip,
+                );
+              } on Object catch (e) {
+                throw _Sent(e);
+              }
+              hash = csvHash;
+            }
+          } on _Sent catch (sent) {
+            failure = _classify(sent.error);
+          } on Object catch (e) {
+            // The importer's own call, or a preimport again, which imports
+            // nothing.
+            failure = importer ? _classify(e) : _classifyPreImport(e);
+            neverSent = !importer && _classify(e) is! SwitchRefused;
+          }
+        }
+        if (_disposed) return null;
+        if (failure == null) {
+          outcomes.add(SwitchPartOutcome(parts[i], SwitchPartState.started));
+          continue;
+        }
+        if (i == 0) {
+          // Nothing started: Check stays, as for a single import, and only
+          // a part that may have reached the server locks the flow.
+          if (failure is SwitchOutcomeUnknown) _locked = true;
+          _outcomes = [
+            SwitchPartOutcome(parts[0], _stateOf(failure), failure),
+            for (final p in parts.skip(1))
+              SwitchPartOutcome(p, SwitchPartState.notSent),
+          ];
+          return _failure = failure;
+        }
+        outcomes.add(
+          SwitchPartOutcome(
+            parts[i],
+            neverSent ? SwitchPartState.notSent : _stateOf(failure),
+            failure,
+          ),
         );
-      } on Object catch (e) {
-        final failure = _classify(e);
-        if (failure is SwitchOutcomeUnknown) _locked = true;
-        return _failure = failure;
+        for (final p in parts.skip(i + 1)) {
+          outcomes.add(SwitchPartOutcome(p, SwitchPartState.notSent));
+        }
+        break;
       }
       // Answered: whatever happens next, this flow imports no more.
       _locked = true;
-      if (_disposed) return null;
+      _outcomes = outcomes;
       _step = SwitchStep.result;
       _remindersSkipped = skip ?? false;
-      final hash = started.hash;
-      if (_tracks && hash != null) {
+      // The server's report follows one import only: a flow of one part.
+      if (_tracks && hash != null && parts.length == 1) {
         _hash = hash;
         _startStatus();
       } else {
@@ -454,6 +871,26 @@ class SwitchImportViewModel extends ChangeNotifier {
       _notify();
     }
   }
+
+  /// Every generic file has its plan, with its required fields matched.
+  bool get _plansComplete => csvFiles.every((f) {
+    final plan = _plans[f.id];
+    return plan != null && plan.unmatched.isEmpty;
+  });
+
+  /// Uploads the generic files again (importing nothing) when the server
+  /// may no longer hold them ([previewMaxAge]).
+  Future<void> _freshen() async {
+    final at = _preparedAt;
+    if (at != null && _now().difference(at) < previewMaxAge) return;
+    await _prepare();
+  }
+
+  static SwitchPartState _stateOf(SwitchImportFailure f) => switch (f) {
+    SwitchOutcomeUnknown() => SwitchPartState.unknown,
+    SwitchOffline() => SwitchPartState.notSent,
+    SwitchRefused() => SwitchPartState.refused,
+  };
 
   /// What a failed import call means. Only a 4xx the server answered (or a
   /// request that never left) leaves another try open; anything that may

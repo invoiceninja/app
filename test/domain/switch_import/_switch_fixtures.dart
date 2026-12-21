@@ -56,3 +56,117 @@ const waveAccounting =
     '2015-12-30,2022-02-10,Expense,Operating Expense,\n'
     '3,2015-12-30,Owner,-hjj,-hjj,96.00,,,96.00,Computer,,,,,,96.00,,,'
     '2015-12-30,2022-02-10,Equity,Business Owner Contribution and Drawing,\n';
+
+// Xero's exports: the header rows of real exports (contacts: the template
+// Xero says the export matches, `*ContactName` kept as a real capture keeps
+// it; invoices: real SalesInvoices_*.csv; items: real InventoryItems-*.csv).
+// The rows are made up. See docs/switching-from-another-app.md.
+
+const xeroContactsHeader =
+    '*ContactName,AccountNumber,EmailAddress,FirstName,LastName,'
+    'POAttentionTo,POAddressLine1,POAddressLine2,POAddressLine3,'
+    'POAddressLine4,POCity,PORegion,POPostalCode,POCountry,SAAttentionTo,'
+    'SAAddressLine1,SAAddressLine2,SAAddressLine3,SAAddressLine4,SACity,'
+    'SARegion,SAPostalCode,SACountry,PhoneNumber,FaxNumber,MobileNumber,'
+    'DDINumber,SkypeName,BankAccountName,BankAccountNumber,'
+    'BankAccountParticulars,TaxNumber,AccountsReceivableTaxCodeName,'
+    'AccountsPayableTaxCodeName,Website,LegalName,Discount,CompanyNumber,'
+    'DueDateBillDay,DueDateBillTerm,DueDateSalesDay,DueDateSalesTerm,'
+    'SalesAccount,PurchasesAccount,TrackingName1,SalesTrackingOption1,'
+    'PurchasesTrackingOption1,TrackingName2,SalesTrackingOption2,'
+    'PurchasesTrackingOption2,BrandingTheme,DefaultTaxBills,DefaultTaxSales,'
+    'Person1FirstName,Person1LastName,Person1Email,Person1IncludeInEmail,'
+    'Person2FirstName,Person2LastName,Person2Email,Person2IncludeInEmail,'
+    'Person3FirstName,Person3LastName,Person3Email,Person3IncludeInEmail,'
+    'Person4FirstName,Person4LastName,Person4Email,Person4IncludeInEmail,'
+    'Person5FirstName,Person5LastName,Person5Email,Person5IncludeInEmail\n';
+
+/// [cells] after the first, as a row of the contacts header's 73 columns.
+String _xeroContact(String name, String email, String first, String last) {
+  final cells = List.filled(73, '');
+  cells[0] = name;
+  cells[2] = email;
+  cells[3] = first;
+  cells[4] = last;
+  cells[6] = '1 Main St';
+  cells[10] = 'Wellington';
+  return '${cells.join(',')}\n';
+}
+
+final xeroContacts =
+    '$xeroContactsHeader'
+    '${_xeroContact('Ridgeway University', 'ap@ridgeway.example', 'Ann', 'Lee')}'
+    '${_xeroContact('Bayside Club', 'club@bayside.example', 'Bo', 'Ray')}'
+    '${_xeroContact('PowerDirect', 'bills@power.example', '', '')}';
+
+const xeroInvoicesHeader =
+    'ContactName,EmailAddress,POAddressLine1,POAddressLine2,POAddressLine3,'
+    'POAddressLine4,POCity,PORegion,POPostalCode,POCountry,SAAddressLine1,'
+    'SAAddressLine2,SAAddressLine3,SAAddressLine4,SACity,SARegion,'
+    'SAPostalCode,SACountry,InvoiceNumber,Reference,InvoiceDate,DueDate,'
+    'PlannedDate,Total,TaxTotal,InvoiceAmountPaid,InvoiceAmountDue,'
+    'InventoryItemCode,Description,Quantity,UnitAmount,Discount,LineAmount,'
+    'AccountCode,TaxType,TaxAmount,TrackingName1,TrackingOption1,'
+    'TrackingName2,TrackingOption2,Currency,Type,Sent,Status\n';
+
+String _xeroLine(
+  String contact,
+  String number,
+  String paid,
+  String item,
+  String type,
+  String status, {
+  String tax = '0.00',
+}) {
+  final cells = List.filled(44, '');
+  cells[0] = contact;
+  cells[18] = number;
+  cells[20] = '14/08/2026';
+  cells[21] = '28/08/2026';
+  cells[23] = '150.00';
+  cells[25] = paid;
+  cells[27] = item;
+  cells[28] = 'Consulting';
+  cells[29] = '1.00';
+  cells[30] = '75.00';
+  cells[35] = tax;
+  cells[40] = 'NZD';
+  cells[41] = type;
+  cells[42] = 'Unsent';
+  cells[43] = status;
+  return '${cells.join(',')}\n';
+}
+
+/// Four invoice numbers in five rows: INV-0001 (two lines, paid, one line
+/// taxed), INV-0002, a credit note and a voided invoice.
+final xeroInvoices =
+    '$xeroInvoicesHeader'
+    '${_xeroLine('Ridgeway University', 'INV-0001', '150.00', 'DEV', 'Sales invoice', 'Paid', tax: '11.25')}'
+    '${_xeroLine('Ridgeway University', 'INV-0001', '150.00', 'DES', 'Sales invoice', 'Paid')}'
+    '${_xeroLine('Bayside Club', 'INV-0002', '0.00', 'DEV', 'Sales invoice', 'Awaiting Payment')}'
+    '${_xeroLine('Bayside Club', 'CN-0001', '0.00', 'DEV', 'Sales credit note', 'Awaiting Payment')}'
+    '${_xeroLine('Bayside Club', 'INV-0003', '0.00', 'DEV', 'Sales invoice', 'Voided')}';
+
+const xeroItems =
+    'ItemCode,ItemName,Quantity,PurchasesDescription,PurchasesUnitPrice,'
+    'PurchasesAccount,PurchasesTaxRate,SalesDescription,SalesUnitPrice,'
+    'SalesAccount,SalesTaxRate,InventoryAssetAccount,CostOfGoodsSoldAccount,'
+    'Status,InventoryType\n'
+    'DEV,Development,,,,,,Development hour,75.00,200,15% GST on Income,,,'
+    'Active,Untracked\n'
+    'DES,Design,,,,,,Design hour,90.00,200,15% GST on Income,,,Active,'
+    'Untracked\n';
+
+/// A CSV the app can't recognise (FreshBooks' items export columns could
+/// not be verified, so the user says what it is): the columns FreshBooks'
+/// own items import names.
+const freshbooksItemsLike =
+    'Name,Description,Rate\n'
+    'Repair,Fix and polish,65.00\n'
+    'Painting,Per hour,98.00\n';
+
+/// The same for expenses: the columns a third-party guide gives FreshBooks'
+/// expenses import. Never recognised either.
+const freshbooksExpensesLike =
+    'Date,Merchant,Description,Category,Amount\n'
+    '2026-01-04,Office Depot,Paper,Office Supplies,24.10\n';

@@ -26,18 +26,20 @@ typedef SwitchAddCompany =
 Future<void> _addCompany(BuildContext context, String landOn) =>
     SettingsActions.addCompany(context, landOn: landOn);
 
-/// Xero comes in through the generic CSV with a proposed column map (slice 2).
-/// Until that lands its tile is left off the picker rather than shown as
-/// coming soon.
-const bool kSwitchXeroReady = false;
-
 /// `/settings/import_export/switch`: "Where are you coming from?" One tile per
 /// product, each saying how it comes over, what comes with it and what does
 /// not, in words. FreshBooks, Wave and Another app are live; QuickBooks opens
-/// today's QuickBooks screen, its tile shown only where the account may use it; Xero shows only
-/// once [kSwitchXeroReady].
+/// today's QuickBooks screen, its tile shown only where the account may use
+/// it; Xero shows only once [kSwitchXeroReady].
 class SwitchSourceScreen extends StatefulWidget {
-  const SwitchSourceScreen({super.key, this.addCompany = _addCompany});
+  const SwitchSourceScreen({
+    super.key,
+    this.addCompany = _addCompany,
+    this.xeroReady = kSwitchXeroReady,
+  });
+
+  /// [kSwitchXeroReady], a parameter only so a test can try both.
+  final bool xeroReady;
 
   final SwitchAddCompany addCompany;
 
@@ -95,24 +97,43 @@ class _SwitchSourceScreenState extends State<SwitchSourceScreen> {
         ),
       _SourceTile(
         source: SwitchSource.freshbooks,
-        effort: context.tr('switch_effort_upload', {'count': '2'}),
-        kinds: const ['clients', 'switch_invoices_with_lines', 'payments'],
-        note: context.tr('switch_freshbooks_note'),
+        effort: context.tr('switch_effort_upload_range', {
+          'min': '2',
+          'max': '4',
+        }),
+        kinds: const [
+          'clients',
+          'switch_invoices_with_lines',
+          'payments',
+          'products',
+          'expenses',
+        ],
+        note: context.tr(switchSourceNoteKey(SwitchSource.freshbooks)),
         onTap: () => _open(SwitchSource.freshbooks),
       ),
-      if (kSwitchXeroReady)
+      // Xero's exports go through the generic CSV, each with a proposed
+      // column map.
+      if (widget.xeroReady)
         _SourceTile(
           source: SwitchSource.xero,
-          effort: context.tr('switch_effort_upload_any'),
-          kinds: const ['clients', 'vendors', 'products', 'invoices'],
-          note: context.tr('switch_xero_note'),
+          effort: context.tr('switch_effort_upload_range', {
+            'min': '1',
+            'max': '3',
+          }),
+          kinds: const [
+            'clients',
+            'switch_invoices_with_lines',
+            'payments',
+            'products',
+          ],
+          note: context.tr(switchSourceNoteKey(SwitchSource.xero)),
           onTap: () => _open(SwitchSource.xero),
         ),
       _SourceTile(
         source: SwitchSource.wave,
         effort: context.tr('switch_effort_upload', {'count': '2'}),
         kinds: const ['clients', 'invoices', 'payments', 'vendors', 'expenses'],
-        note: context.tr('switch_wave_note'),
+        note: context.tr(switchSourceNoteKey(SwitchSource.wave)),
         onTap: () => _open(SwitchSource.wave),
       ),
     ];

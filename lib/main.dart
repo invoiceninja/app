@@ -1082,7 +1082,10 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     // initializers run now — each constructor attaches a router listener and
     // we never call methods on `_navPersister` directly.
     _navPersister;
-    _navHistory;
+    // Its arrows and keys can't leave a page that refuses (an import sending
+    // its files).
+    _navHistory.refuses = () => widget.services.unsavedChangesGuard
+        .refuseToLeave(_router.routerDelegate.navigatorKey.currentContext);
     _routeBreadcrumbs;
     // The user guide's screenshot hooks — capture builds only
     // (`GuideShotFlags.enabled` is constant-false in every other build, so

@@ -9,7 +9,19 @@ import 'package:admin/domain/reports/report_document.dart' show parseCsvRecords;
 /// The device only RECOGNISES files (by their header row) and COUNTS what is
 /// in them, for display. It never transforms a row: the server's own
 /// importers (`import_type=freshbooks` / `waveaccounting`, the same call
-/// React's `Import.tsx` makes) do the import. See docs/switching-from-another-app.md.
+/// React's `Import.tsx` makes) do the import, and the server's generic CSV
+/// import (`preimport`, then `import` with a `column_map`, as React's
+/// `UploadImport.tsx`) takes Xero's exports and FreshBooks' items and
+/// expenses, with a column map the device only PROPOSES
+/// (`switch_column_map.dart`). See docs/switching-from-another-app.md.
+
+/// A header as it is matched here: trimmed, with an import template's
+/// leading `*` (Xero marks its required columns `*ContactName`, and a Xero
+/// export may keep it) dropped.
+String switchHeaderKey(String header) {
+  final h = header.trim();
+  return h.startsWith('*') ? h.substring(1).trim() : h;
+}
 
 /// The largest CSV the flow accepts, as the server is set up to take it.
 const int kSwitchMaxFileBytes = 20 * 1024 * 1024;
@@ -44,9 +56,10 @@ enum SwitchSource {
     _ => null,
   };
 
-  /// Whether this source is imported through this flow's own upload steps
-  /// (slice 1: FreshBooks and Wave).
-  bool get isUpload => importType != null;
+  /// Whether this source is imported through this flow's own upload steps:
+  /// FreshBooks and Wave through their importers, Xero through the generic
+  /// CSV only.
+  bool get isUpload => importType != null || this == SwitchSource.xero;
 
   /// The files its importer needs, in the order they are asked for: the
   /// export asked for in each slot (another kind may fill the slot, as Wave's
@@ -64,6 +77,22 @@ enum SwitchSource {
     _ => const [],
   };
 
+  /// The exports this source may add, each through the server's generic CSV
+  /// import: none is needed, but at least one file must be ready for a
+  /// source with no [requiredKinds] (Xero).
+  List<SwitchFileKind> get optionalKinds => switch (this) {
+    SwitchSource.freshbooks => const [
+      SwitchFileKind.freshbooksItems,
+      SwitchFileKind.freshbooksExpenses,
+    ],
+    SwitchSource.xero => const [
+      SwitchFileKind.xeroContacts,
+      SwitchFileKind.xeroInvoices,
+      SwitchFileKind.xeroItems,
+    ],
+    _ => const [],
+  };
+
   /// The `files[<slot>]` keys its importer needs, in order.
   List<String> get requiredSlots => [for (final k in requiredKinds) k.slot!];
 
@@ -77,10 +106,32 @@ enum SwitchSource {
 
 /// What the app recognised a file as. [slot] is the multipart
 /// `files[<slot>]` key the server's importer reads it from (React's
-/// `FILE_KEY`); null for a file this flow does not send.
+/// `FILE_KEY`); null for a file this flow does not send. For a [generic]
+/// kind it is the entity of the generic CSV import instead: preimport's
+/// `files[<entity>]` and `import_type`, and the `column_map` key.
 enum SwitchFileKind {
   freshbooksClients(SwitchSource.freshbooks, 'client'),
   freshbooksInvoices(SwitchSource.freshbooks, 'invoice'),
+
+  /// FreshBooks' items export: products, through the generic CSV. Never
+  /// recognised by its header (FreshBooks' export columns could not be
+  /// verified): the user says a file is one ([SwitchFileKind.assignable]).
+  freshbooksItems(SwitchSource.freshbooks, 'product', generic: true),
+
+  /// FreshBooks' expenses export, through the generic CSV, picked by the
+  /// user as [freshbooksItems] is.
+  freshbooksExpenses(SwitchSource.freshbooks, 'expense', generic: true),
+
+  /// Xero's contacts export: clients, through the generic CSV. Suppliers are
+  /// in the same file, and the import can't tell them apart.
+  xeroContacts(SwitchSource.xero, 'client', generic: true),
+
+  /// Xero's sales invoices export, one row per line, through the generic
+  /// CSV (grouped by invoice number on the server).
+  xeroInvoices(SwitchSource.xero, 'invoice', generic: true),
+
+  /// Xero's products and services export, through the generic CSV.
+  xeroItems(SwitchSource.xero, 'product', generic: true),
   waveCustomers(SwitchSource.wave, 'client'),
 
   /// Wave's accounting transactions export: invoices, their payments, and
@@ -100,13 +151,29 @@ enum SwitchFileKind {
   zohoInvoices(SwitchSource.other, null),
   invoice2goInvoices(SwitchSource.other, null);
 
-  const SwitchFileKind(this.source, this.slot);
+  const SwitchFileKind(this.source, this.slot, {this.generic = false});
 
   final SwitchSource source;
   final String? slot;
 
+  /// Sent through the server's generic CSV import (`preimport`, then
+  /// `import` with a `column_map`), every such file in one request, rather
+  /// than in the source's own importer call.
+  final bool generic;
+
   /// Whether [this] is one of the files [s]'s importer takes.
   bool isUsedBy(SwitchSource s) => source == s && slot != null;
+
+  /// The kinds a user may give a CSV file the app could not recognise, for
+  /// [s]: FreshBooks' items and expenses exports, whose columns could not be
+  /// verified.
+  static List<SwitchFileKind> assignable(SwitchSource s) => switch (s) {
+    SwitchSource.freshbooks => const [
+      SwitchFileKind.freshbooksItems,
+      SwitchFileKind.freshbooksExpenses,
+    ],
+    _ => const [],
+  };
 }
 
 /// Why a file can't be used, when it can't.
@@ -135,6 +202,10 @@ class SwitchFileReading {
     this.lines = 0,
     this.paid = 0,
     this.expenses = 0,
+    this.products = 0,
+    this.creditNotes = 0,
+    this.voided = 0,
+    this.taxed = 0,
   }) : assert((kind == null) != (problem == null));
 
   const SwitchFileReading.problem(SwitchFileProblem this.problem)
@@ -144,7 +215,11 @@ class SwitchFileReading {
       invoices = 0,
       lines = 0,
       paid = 0,
-      expenses = 0;
+      expenses = 0,
+      products = 0,
+      creditNotes = 0,
+      voided = 0,
+      taxed = 0;
 
   final SwitchFileKind? kind;
   final SwitchFileProblem? problem;
@@ -165,8 +240,32 @@ class SwitchFileReading {
   /// for each).
   final int paid;
 
-  /// Wave expense transactions.
+  /// Wave expense transactions, or rows of an expenses export.
   final int expenses;
+
+  /// Rows of an items export.
+  final int products;
+
+  /// Xero credit notes (`Type` "Sales credit note") among the invoice
+  /// numbers: the generic import would make invoices of them.
+  final int creditNotes;
+
+  /// Xero invoices whose `Status` is Voided: the server takes any status but
+  /// paid or draft as sent, so they would arrive unpaid, and be reminded.
+  final int voided;
+
+  /// Xero invoices with a line whose `TaxAmount` is not zero: the export has
+  /// no tax rate, so they arrive without their tax.
+  final int taxed;
+
+  /// This reading as [kind], a kind the user gave a file the app could not
+  /// recognise ([SwitchFileKind.assignable]): its data rows are the records.
+  SwitchFileReading as(SwitchFileKind kind) => SwitchFileReading(
+    kind: kind,
+    rows: rows,
+    products: kind.slot == 'product' ? rows : 0,
+    expenses: kind.slot == 'expense' ? rows : 0,
+  );
 }
 
 /// Reads [bytes] (the whole file) named [fileName], of [size] bytes when it
@@ -195,7 +294,9 @@ SwitchFileReading readSwitchFile({
   if (records.isEmpty) {
     return const SwitchFileReading.problem(SwitchFileProblem.unreadable);
   }
-  final header = [for (final h in records.first) h.trim()];
+  // Trimmed, and an import template's leading `*` dropped (a Xero export
+  // may carry `*ContactName`).
+  final header = [for (final h in records.first) switchHeaderKey(h)];
   if (header.every((h) => h.isEmpty)) {
     return const SwitchFileReading.problem(SwitchFileProblem.unreadable);
   }
@@ -205,7 +306,11 @@ SwitchFileReading readSwitchFile({
   ];
   final kind = _kindOf(header.toSet());
   if (kind == null) {
-    return const SwitchFileReading.problem(SwitchFileProblem.unknownCsv);
+    // Its rows are counted for a kind the user may give it.
+    return SwitchFileReading(
+      problem: SwitchFileProblem.unknownCsv,
+      rows: rows.length,
+    );
   }
   String cell(List<String> row, String column) {
     final i = header.indexOf(column);
@@ -294,6 +399,66 @@ SwitchFileReading readSwitchFile({
         invoices: numbers.length,
         lines: numbers.length,
         paid: paid.length,
+      );
+    case SwitchFileKind.xeroContacts:
+      // The generic import groups rows by the column mapped to client.name
+      // (`groupClients`): ContactName, as proposed.
+      final named = <String>{};
+      var unnamed = 0;
+      for (final r in rows) {
+        final name = cell(r, 'ContactName');
+        if (name.isEmpty) {
+          unnamed++;
+        } else {
+          named.add(name);
+        }
+      }
+      return SwitchFileReading(
+        kind: kind,
+        rows: rows.length,
+        clients: named.length + unnamed,
+      );
+    case SwitchFileKind.xeroInvoices:
+      // One row per line, grouped by invoice.number (`groupInvoices`):
+      // InvoiceNumber, as proposed. Paid: InvoiceAmountPaid above zero.
+      final numbers = <String>{};
+      final paid = <String>{};
+      final credit = <String>{};
+      final voided = <String>{};
+      final taxed = <String>{};
+      for (final r in rows) {
+        final n = cell(r, 'InvoiceNumber');
+        numbers.add(n);
+        if ((double.tryParse(cell(r, 'InvoiceAmountPaid')) ?? 0) > 0) {
+          paid.add(n);
+        }
+        if (cell(r, 'Type').toLowerCase().contains('credit')) credit.add(n);
+        if (cell(r, 'Status').toLowerCase() == 'voided') voided.add(n);
+        final tax = double.tryParse(cell(r, 'TaxAmount').replaceAll(',', ''));
+        if (tax != null && tax != 0) taxed.add(n);
+      }
+      return SwitchFileReading(
+        kind: kind,
+        rows: rows.length,
+        invoices: numbers.length,
+        lines: rows.length,
+        paid: paid.length,
+        creditNotes: credit.length,
+        voided: voided.length,
+        taxed: taxed.length,
+      );
+    case SwitchFileKind.xeroItems:
+    case SwitchFileKind.freshbooksItems:
+      return SwitchFileReading(
+        kind: kind,
+        rows: rows.length,
+        products: rows.length,
+      );
+    case SwitchFileKind.freshbooksExpenses:
+      return SwitchFileReading(
+        kind: kind,
+        rows: rows.length,
+        expenses: rows.length,
       );
     case SwitchFileKind.waveVendors:
     case SwitchFileKind.zohoContacts:
@@ -393,6 +558,18 @@ SwitchFileKind? _kindOf(Set<String> h) {
   }
   if (all(['vendor_name', 'contact_first_name'])) {
     return SwitchFileKind.waveVendors;
+  }
+  // Xero's sales invoices export (no `*` in it; a template's is dropped).
+  if (all(['ContactName', 'InvoiceNumber', 'InvoiceDate', 'UnitAmount'])) {
+    return SwitchFileKind.xeroInvoices;
+  }
+  // Xero's contacts export, the same layout as its contacts template.
+  if (all(['ContactName', 'FirstName', 'LastName', 'POAddressLine1'])) {
+    return SwitchFileKind.xeroContacts;
+  }
+  // Xero's products and services export.
+  if (all(['ItemCode', 'ItemName', 'SalesUnitPrice'])) {
+    return SwitchFileKind.xeroItems;
   }
   if (all(['Invoice #', 'Client Name', 'Date Issued'])) {
     return SwitchFileKind.freshbooksInvoices;

@@ -15,9 +15,11 @@ import 'package:admin/domain/upgrade/client_limit.dart';
 import 'package:admin/domain/upgrade/client_usage.dart';
 import 'package:admin/domain/upgrade/upgrade_launcher.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/file_drop_zone.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/import_column_map_fields.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_import_view_model.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_widgets.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
@@ -47,6 +49,8 @@ SwitchImportViewModel _defaultViewModel(
   return SwitchImportViewModel(
     source: source,
     runImport: api.startThirdPartyImport,
+    preImport: api.preImportAll,
+    runCsvImport: api.runImportAll,
     tracksImports: switchTracksImports(services.serverVersion.value),
     readStatus: api.importStatus,
     count: (entity) => switch (entity) {
@@ -65,14 +69,18 @@ SwitchImportViewModel _defaultViewModel(
       SwitchCountEntity.expenses => services.expenses.api.count(
         filters: _kAllStates,
       ),
+      SwitchCountEntity.products => services.products.api.count(
+        filters: _kAllStates,
+      ),
     },
     isOnline: () => services.connectivity.isOnline,
   );
 }
 
-/// `/settings/import_export/switch/freshbooks` and `/wave`: the upload, the
-/// Check and the Result of "Switch to Invoice Ninja" for a product whose
-/// files the server's own importer takes. Bound to the company it opened
+/// `/settings/import_export/switch/freshbooks`, `/wave` and `/xero`: the
+/// upload, the Check and the Result of "Switch to Invoice Ninja" for a
+/// product whose files the server's own importer, or its generic CSV import,
+/// takes. Bound to the company it opened
 /// in: a company switch starts it over.
 class SwitchUploadScreen extends StatelessWidget {
   const SwitchUploadScreen({
@@ -145,6 +153,25 @@ class _SwitchFlowState extends State<_SwitchFlow> {
     widget.source,
   );
 
+  late final UnsavedChangesGuard _guard = context
+      .read<Services>()
+      .unsavedChangesGuard;
+  late final VoidCallback _unregisterGuard;
+
+  @override
+  void initState() {
+    super.initState();
+    // No leaving while files are going up: a part not yet sent would be
+    // dropped silently, and the lock with it. The guard refuses the side
+    // menu, the palette, the history arrows and a company switch; the
+    // PopScope below, back.
+    _unregisterGuard = _guard.register(
+      isDirty: () => _vm.sending,
+      source: _vm,
+      blockedMessage: (context) => context.tr('switch_sending_wait'),
+    );
+  }
+
   @override
   void didUpdateWidget(covariant _SwitchFlow oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -155,6 +182,7 @@ class _SwitchFlowState extends State<_SwitchFlow> {
 
   @override
   void dispose() {
+    _unregisterGuard();
     _vm.dispose();
     super.dispose();
   }
@@ -163,11 +191,18 @@ class _SwitchFlowState extends State<_SwitchFlow> {
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: _vm,
-      builder: (context, _) => switch (_vm.step) {
-        SwitchStep.upload => _UploadStep(vm: _vm),
-        SwitchStep.check => _CheckStep(vm: _vm, session: widget.session),
-        SwitchStep.result => _ResultStep(vm: _vm),
-      },
+      builder: (context, _) => PopScope(
+        key: const ValueKey('switch_pop_scope'),
+        canPop: !_vm.sending,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) unawaited(_guard.confirmIfDirty(context));
+        },
+        child: switch (_vm.step) {
+          SwitchStep.upload => _UploadStep(vm: _vm),
+          SwitchStep.check => _CheckStep(vm: _vm, session: widget.session),
+          SwitchStep.result => _ResultStep(vm: _vm),
+        },
+      ),
     );
   }
 }
@@ -194,7 +229,40 @@ String kindLabelKey(SwitchFileKind kind) => switch (kind) {
   SwitchFileKind.zohoContacts => 'switch_kind_zoho_contacts',
   SwitchFileKind.zohoInvoices => 'switch_kind_zoho_invoices',
   SwitchFileKind.invoice2goInvoices => 'switch_kind_invoice2go_invoices',
+  SwitchFileKind.freshbooksItems => 'switch_kind_freshbooks_items',
+  SwitchFileKind.freshbooksExpenses => 'switch_kind_freshbooks_expenses',
+  SwitchFileKind.xeroContacts => 'switch_kind_xero_contacts',
+  SwitchFileKind.xeroInvoices => 'switch_kind_xero_invoices',
+  SwitchFileKind.xeroItems => 'switch_kind_xero_items',
 };
+
+/// The records a generic CSV entity makes, as a plural label key.
+String _entityLabelKey(String entity) => switch (entity) {
+  'client' => 'clients',
+  'invoice' => 'invoices',
+  'product' => 'products',
+  'expense' => 'expenses',
+  _ => entity,
+};
+
+/// React's label for a server field (`formatImportMappingLabel`):
+/// "Client - Name", the entity and the field translated, with its aliases.
+String importFieldLabel(BuildContext context, String field) {
+  final dot = field.indexOf('.');
+  if (dot < 0) return context.tr(field);
+  final entity = field.substring(0, dot);
+  final property = field.substring(dot + 1);
+  final key = switch (property) {
+    'user_id' => 'user',
+    'shipping_country_id' => 'shipping_country',
+    'stock_notification' => 'stock_notifications',
+    'stock_notification_threshold' => 'notification_threshold',
+    'tax_id' => 'tax_category',
+    'type_id' => 'type',
+    _ => property,
+  };
+  return '${context.tr(entity)} - ${context.tr(key)}';
+}
 
 /// What a recognised file holds, in words: "214 clients", "1,032 invoices,
 /// 3,410 lines, 968 paid".
@@ -209,7 +277,13 @@ String _holds(BuildContext context, SwitchFileReading r) {
         context.tr('switch_count_paid', {'count': _n(context, r.paid)}),
       if (r.expenses > 0)
         _counted(context, 'switch_count_expenses', r.expenses),
+      if (r.creditNotes > 0)
+        _counted(context, 'switch_count_credit_notes', r.creditNotes),
     ],
+    if (r.kind?.slot == 'product')
+      _counted(context, 'switch_count_products', r.products),
+    if (r.kind?.slot == 'expense')
+      _counted(context, 'switch_count_expenses', r.expenses),
   ];
   return parts.join(', ');
 }
@@ -231,7 +305,7 @@ class _UploadStep extends StatelessWidget {
           key: const ValueKey('switch_drop_zone'),
           allowedExtensions: const ['csv'],
           allowMultiple: true,
-          enabled: !vm.busy,
+          enabled: !vm.sending,
           onFiles: vm.addSources,
         ),
         const SizedBox(height: InSpacing.sm),
@@ -272,13 +346,27 @@ class _UploadStep extends StatelessWidget {
             );
           },
         ),
+        if (vm.prepareFailure case final f?) ...[
+          SizedBox(height: InSpacing.md(context)),
+          SwitchNote(
+            key: const ValueKey('switch_prepare_failure'),
+            warning: true,
+            text: f.failure is SwitchOffline
+                ? context.tr('switch_prepare_offline')
+                : '${context.tr('switch_prepare_failed', {
+                        'name': [for (final c in vm.csvFiles) c.name].join(', '),
+                      })} '
+                      '${_reason(context, f.failure)}',
+          ),
+        ],
         SizedBox(height: InSpacing.lg(context)),
         _Actions(
           secondaryLabel: context.tr('cancel'),
-          onSecondary: () => context.go(kSwitchRoute),
+          onSecondary: vm.preparing ? null : () => context.go(kSwitchRoute),
           primaryKey: const ValueKey('switch_continue'),
           primaryLabel: context.tr('continue'),
-          onPrimary: vm.canContinue ? vm.toCheck : null,
+          busy: vm.preparing,
+          onPrimary: vm.canContinue ? () => unawaited(vm.toCheck()) : null,
         ),
       ],
     );
@@ -293,14 +381,22 @@ class _ExportSteps extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // (title, body, optional)
     final steps = switch (source) {
       SwitchSource.wave => const [
-        ('switch_wave_customers', 'switch_wave_step_customers'),
-        ('switch_wave_accounting', 'switch_wave_step_accounting'),
+        ('switch_wave_customers', 'switch_wave_step_customers', false),
+        ('switch_wave_accounting', 'switch_wave_step_accounting', false),
+      ],
+      SwitchSource.xero => const [
+        ('contacts', 'switch_xero_step_contacts', true),
+        ('invoices', 'switch_xero_step_invoices', true),
+        ('products', 'switch_xero_step_items', true),
       ],
       _ => const [
-        ('clients', 'switch_freshbooks_step_clients'),
-        ('invoices', 'switch_freshbooks_step_invoices'),
+        ('clients', 'switch_freshbooks_step_clients', false),
+        ('invoices', 'switch_freshbooks_step_invoices', false),
+        ('products', 'switch_freshbooks_step_items', true),
+        ('expenses', 'switch_freshbooks_step_expenses', true),
       ],
     };
     final tokens = context.inTheme;
@@ -342,7 +438,11 @@ class _ExportSteps extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          context.tr(steps[i].$1),
+                          // Xero's are each optional, so none is marked.
+                          steps[i].$3 && source != SwitchSource.xero
+                              ? '${context.tr(steps[i].$1)} · '
+                                    '${context.tr('optional')}'
+                              : context.tr(steps[i].$1),
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             color: tokens.ink,
@@ -363,13 +463,7 @@ class _ExportSteps extends StatelessWidget {
                 ],
               ),
             ),
-          SwitchNote(
-            text: context.tr(
-              source == SwitchSource.wave
-                  ? 'switch_wave_note'
-                  : 'switch_freshbooks_note',
-            ),
-          ),
+          SwitchNote(text: context.tr(switchSourceNoteKey(source))),
         ],
       ),
     );
@@ -431,6 +525,27 @@ class _FoundCard extends StatelessWidget {
               ),
             ),
           ],
+          for (final k in vm.missingOptionalKinds) ...[
+            Divider(height: 1, color: tokens.border),
+            Padding(
+              padding: EdgeInsets.all(InSpacing.lg(context)),
+              child: Row(
+                children: [
+                  Icon(Icons.add, size: 18, color: tokens.ink3),
+                  const SizedBox(width: InSpacing.sm),
+                  Expanded(
+                    child: Text(
+                      key: ValueKey('switch_optional_${k.name}'),
+                      context.tr('switch_optional_file', {
+                        'kind': context.tr(kindLabelKey(k)),
+                      }),
+                      style: TextStyle(fontSize: 13, color: tokens.ink2),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
           for (final k in vm.missingKinds) ...[
             Divider(height: 1, color: tokens.border),
             Padding(
@@ -478,11 +593,15 @@ class _FileRow extends StatelessWidget {
         );
       case SwitchFileStatus.wrongSource:
         final other = kind!.source;
-        if (other == SwitchSource.other) {
+        // Leaving for another page waits while the files are going up.
+        final sending = vm.sending;
+        if (other == SwitchSource.other || !switchSourceLive(other)) {
           detail = context.tr('switch_problem_other_app', {'kind': kindName});
           fix = TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
-            onPressed: () => context.go(switchSourceRoute(SwitchSource.other)),
+            onPressed: sending
+                ? null
+                : () => context.go(switchSourceRoute(SwitchSource.other)),
             child: Text(context.tr('switch_another_app')),
           );
         } else {
@@ -493,7 +612,9 @@ class _FileRow extends StatelessWidget {
           fix = TextButton(
             key: ValueKey('switch_to_${other.slug}'),
             style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
-            onPressed: () => context.go(switchSourceRoute(other)),
+            onPressed: sending
+                ? null
+                : () => context.go(switchSourceRoute(other)),
             child: Text(
               context.tr('switch_switch_to', {'name': other.brandName}),
             ),
@@ -518,6 +639,31 @@ class _FileRow extends StatelessWidget {
             'name': vm.source.brandName,
           }),
         };
+        // FreshBooks' items and expenses exports are never recognised by
+        // their columns (they could not be verified): the user says which.
+        final assignable = vm.assignableTo(file);
+        if (assignable.isNotEmpty) {
+          fix = Wrap(
+            spacing: InSpacing.sm,
+            children: [
+              for (final k in assignable)
+                TextButton(
+                  key: ValueKey('switch_assign_${k.name}'),
+                  style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
+                  onPressed: vm.busy || vm.preparing
+                      ? null
+                      : () => vm.assign(file, k),
+                  child: Text(
+                    context.tr(
+                      k.slot == 'product'
+                          ? 'switch_assign_products'
+                          : 'switch_assign_expenses',
+                    ),
+                  ),
+                ),
+            ],
+          );
+        }
     }
     final ok = status == SwitchFileStatus.ready;
     return Padding(
@@ -573,7 +719,7 @@ class _FileRow extends StatelessWidget {
             ),
           TextButton(
             style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
-            onPressed: vm.busy ? null : () => vm.remove(file),
+            onPressed: vm.busy || vm.preparing ? null : () => vm.remove(file),
             child: Text(context.tr('remove')),
           ),
         ],
@@ -594,33 +740,12 @@ class _CheckStep extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final invoices = vm.invoiceReading;
-    final clientFile = vm.files.firstWhere(
-      (f) =>
-          vm.statusOf(f) == SwitchFileStatus.ready &&
-          f.reading.kind?.slot == 'client',
-    );
-    final invoiceFile = vm.files.firstWhere(
-      (f) =>
-          vm.statusOf(f) == SwitchFileStatus.ready &&
-          f.reading.kind?.slot == 'invoice',
-    );
+    final importer = vm.sendsImporterPart;
+    final clientFile = importer ? vm.fileForSlot('client') : null;
+    final invoiceFile = importer ? vm.fileForSlot('invoice') : null;
+    final csv = vm.csvFiles;
     final company = session.currentCompany?.displayName.trim() ?? '';
-    Widget row(String label, String value, String fileName) => Padding(
-      padding: const EdgeInsets.symmetric(vertical: InSpacing.xs),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Counts read left to right; a label in Arabic or Hebrew keeps
-          // its own direction.
-          LtrText(
-            '$label: $value',
-            keepRtlScript: true,
-            style: TextStyle(fontWeight: FontWeight.w500, color: tokens.ink),
-          ),
-          Text(fileName, style: TextStyle(fontSize: 13, color: tokens.ink3)),
-        ],
-      ),
-    );
+    final credit = invoices?.creditNotes ?? 0;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -639,27 +764,55 @@ class _CheckStep extends StatelessWidget {
                 ),
               ],
               SizedBox(height: InSpacing.md(context)),
-              row(
-                context.tr('clients'),
-                _counted(context, 'switch_count_clients', vm.clientsInFiles),
-                clientFile.name,
-              ),
-              if (invoices != null)
-                row(
-                  context.tr('invoices'),
-                  _holds(context, invoices),
-                  invoiceFile.name,
+              if (clientFile != null)
+                _CountRow(
+                  label: context.tr('clients'),
+                  value: _counted(
+                    context,
+                    'switch_count_clients',
+                    vm.clientsInFiles,
+                  ),
+                  fileName: clientFile.name,
                 ),
+              if (invoiceFile != null)
+                _CountRow(
+                  label: context.tr('invoices'),
+                  value: _holds(context, invoiceFile.reading),
+                  fileName: invoiceFile.name,
+                ),
+              for (final f in csv) _CsvFileReview(vm: vm, file: f),
               SizedBox(height: InSpacing.md(context)),
               SwitchNote(text: context.tr('switch_numbers_kept')),
+              for (final (key, text, count) in [
+                ('switch_credit_notes', 'switch_xero_credit_notes', credit),
+                ('switch_voided', 'switch_xero_voided', invoices?.voided ?? 0),
+                ('switch_taxed', 'switch_xero_tax', invoices?.taxed ?? 0),
+              ])
+                if (count > 0) ...[
+                  const SizedBox(height: InSpacing.sm),
+                  SwitchNote(
+                    key: ValueKey(key),
+                    warning: true,
+                    text: context.tr(text, {'count': _n(context, count)}),
+                  ),
+                ],
               const SizedBox(height: InSpacing.sm),
               SwitchNote(
-                text: context.tr(
-                  vm.source == SwitchSource.wave
-                      ? 'switch_not_included_wave'
-                      : 'switch_not_included_freshbooks',
-                ),
+                text: context.tr(switch (vm.source) {
+                  SwitchSource.wave => 'switch_not_included_wave',
+                  SwitchSource.xero => 'switch_not_included_xero',
+                  _ => 'switch_not_included_freshbooks_quotes',
+                }),
               ),
+              // The generic files go in one request of their own, once the
+              // importer's has been accepted.
+              if (importer && csv.isNotEmpty) ...[
+                const SizedBox(height: InSpacing.sm),
+                SwitchNote(
+                  key: const ValueKey('switch_parts_order'),
+                  text: context.tr('switch_parts_order_freshbooks'),
+                ),
+              ],
             ],
           ),
         ),
@@ -671,7 +824,7 @@ class _CheckStep extends StatelessWidget {
           const _RemindersNote(key: ValueKey('switch_reminders_check')),
         if (vm.failure case final failure?) ...[
           SizedBox(height: InSpacing.md(context)),
-          _FailureNote(failure: failure),
+          _FailureNote(failure: failure, othersNotSent: vm.outcomes.length > 1),
         ],
         SizedBox(height: InSpacing.lg(context)),
         _Actions(
@@ -680,7 +833,8 @@ class _CheckStep extends StatelessWidget {
           primaryKey: const ValueKey('switch_import'),
           primaryLabel: context.tr('import'),
           busy: vm.busy,
-          // Off for good once an import may have reached the server.
+          // Off for good once an import may have reached the server, and
+          // while a required field is unmatched.
           onPrimary: vm.canImport ? () => unawaited(_import(context)) : null,
         ),
       ],
@@ -692,6 +846,156 @@ class _CheckStep extends StatelessWidget {
     if (!context.mounted) return;
     // The Free plan's client cap opens the Upgrade dialog, as everywhere.
     if (failure is SwitchRefused) showImportClientLimit(context, failure.error);
+  }
+}
+
+/// "Clients: 214 clients" over the file it is in. Counts read left to
+/// right; a label in Arabic or Hebrew keeps its own direction.
+class _CountRow extends StatelessWidget {
+  const _CountRow({
+    required this.label,
+    required this.value,
+    required this.fileName,
+  });
+
+  final String label;
+  final String value;
+  final String fileName;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: InSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          LtrText(
+            '$label: $value',
+            keepRtlScript: true,
+            style: TextStyle(fontWeight: FontWeight.w500, color: tokens.ink),
+          ),
+          Text(fileName, style: TextStyle(fontSize: 13, color: tokens.ink3)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A file going through the generic CSV import: what it holds, how many of
+/// its columns the proposed map matched, a required field left unmatched
+/// (Import stays off) with its fix, and the mapping review itself, open on
+/// request or while a required field is unmatched.
+class _CsvFileReview extends StatefulWidget {
+  const _CsvFileReview({required this.vm, required this.file});
+
+  final SwitchImportViewModel vm;
+  final SwitchUploadedFile file;
+
+  @override
+  State<_CsvFileReview> createState() => _CsvFileReviewState();
+}
+
+class _CsvFileReviewState extends State<_CsvFileReview> {
+  late bool _open =
+      widget.vm.planFor(widget.file)?.unmatched.isNotEmpty ?? false;
+
+  @override
+  Widget build(BuildContext context) {
+    final vm = widget.vm;
+    final file = widget.file;
+    final plan = vm.planFor(file);
+    if (plan == null) return const SizedBox.shrink();
+    final tokens = context.inTheme;
+    final kind = file.reading.kind!;
+    String label(String f) => importFieldLabel(context, f);
+    return Padding(
+      key: ValueKey('switch_csv_${kind.name}'),
+      padding: const EdgeInsets.symmetric(vertical: InSpacing.xs),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _CountRow(
+            label: context.tr(_entityLabelKey(plan.entity)),
+            value: _holds(context, file.reading),
+            fileName: file.name,
+          ),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: InSpacing.sm,
+            children: [
+              Text(
+                key: ValueKey('switch_matched_${kind.name}'),
+                context.tr('switch_matched_columns', {
+                  'count': _n(context, plan.matched),
+                  'total': _n(context, plan.columns),
+                }),
+                style: TextStyle(fontSize: 13, color: tokens.ink2),
+              ),
+              TextButton(
+                key: ValueKey('switch_review_${kind.name}'),
+                style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
+                onPressed: () => setState(() => _open = !_open),
+                child: Text(
+                  context.tr(
+                    _open ? 'switch_hide_columns' : 'switch_review_columns',
+                  ),
+                ),
+              ),
+            ],
+          ),
+          for (final group in plan.unmatched)
+            Padding(
+              padding: const EdgeInsets.only(bottom: InSpacing.sm),
+              child: SwitchNote(
+                key: ValueKey('switch_unmatched_${kind.name}_${group.first}'),
+                warning: true,
+                text: group.length > 1
+                    ? context.tr('switch_map_required_either', {
+                        'field': label(group[0]),
+                        'other': label(group[1]),
+                      })
+                    : context.tr('switch_map_required', {
+                        'field': label(group[0]),
+                      }),
+              ),
+            ),
+          if (kind == SwitchFileKind.freshbooksExpenses &&
+              plan.preview.available.contains('expense.client') &&
+              !plan.map.containsValue('expense.client'))
+            Padding(
+              padding: const EdgeInsets.only(bottom: InSpacing.sm),
+              child: SwitchNote(
+                key: const ValueKey('switch_expenses_no_client'),
+                text: context.tr('switch_expenses_no_client', {
+                  'field': label('expense.client'),
+                }),
+              ),
+            ),
+          if (_open)
+            Container(
+              padding: const EdgeInsetsDirectional.symmetric(
+                horizontal: InSpacing.sm,
+              ),
+              decoration: BoxDecoration(
+                border: Border.all(color: tokens.border),
+                borderRadius: BorderRadius.circular(InRadii.r2),
+              ),
+              child: ImportColumnMapFields(
+                key: ValueKey('switch_map_${kind.name}'),
+                columns: plan.preview.columns,
+                sample: plan.preview.sample,
+                available: plan.preview.available,
+                map: plan.map,
+                enabled: !vm.busy && !vm.locked,
+                fieldLabel: label,
+                hideFieldsMappedElsewhere: true,
+                onChanged: (column, field) => vm.setColumn(file, column, field),
+              ),
+            ),
+        ],
+      ),
+    );
   }
 }
 
@@ -801,9 +1105,12 @@ class _RemindersNote extends StatelessWidget {
 }
 
 class _FailureNote extends StatelessWidget {
-  const _FailureNote({required this.failure});
+  const _FailureNote({required this.failure, this.othersNotSent = false});
 
   final SwitchImportFailure failure;
+
+  /// Other files were waiting behind this one, and none was sent.
+  final bool othersNotSent;
 
   @override
   Widget build(BuildContext context) {
@@ -817,27 +1124,45 @@ class _FailureNote extends StatelessWidget {
     return SwitchNote(
       key: const ValueKey('switch_failure'),
       warning: true,
-      text: text,
+      text: othersNotSent
+          ? '$text ${context.tr('switch_others_not_sent')}'
+          : text,
     );
   }
 
   String _refusal(BuildContext context, Object e) {
-    final lead = context.tr('switch_error_refused');
-    if (e is ValidationException) {
-      final flat = e.fieldErrors.values
-          .expand((v) => v)
-          .map((s) => s.trim())
-          .where((s) => s.isNotEmpty)
-          .join(' · ');
-      if (flat.isNotEmpty) return '$lead $flat';
-    }
     if (e is DemoModeException) return context.tr('not_available');
-    if (e is ApiException && e.message.trim().isNotEmpty) {
-      return '$lead ${e.message.trim()}';
-    }
-    return lead;
+    final lead = context.tr('switch_error_refused');
+    final why = _serverWords(e);
+    return why.isEmpty ? lead : '$lead $why';
   }
 }
+
+/// The server's own words for a refusal, or ''.
+String _serverWords(Object e) {
+  if (e is ValidationException) {
+    final flat = e.fieldErrors.values
+        .expand((v) => v)
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .join(' · ');
+    if (flat.isNotEmpty) return flat;
+  }
+  if (e is ApiException && e.message.trim().isNotEmpty) {
+    return e.message.trim();
+  }
+  return '';
+}
+
+/// Why a preparation or a part failed, in a sentence or none.
+String _reason(BuildContext context, SwitchImportFailure f) => switch (f) {
+  SwitchOffline() => context.tr('switch_prepare_offline'),
+  SwitchOutcomeUnknown() => context.tr('switch_error_may_have_started'),
+  SwitchRefused(:final error) =>
+    error is DemoModeException
+        ? context.tr('not_available')
+        : _serverWords(error),
+};
 
 // ── Result ────────────────────────────────────────────────────────────────
 
@@ -888,6 +1213,10 @@ class _ResultStep extends StatelessWidget {
             ),
             body: context.tr('switch_status_body'),
           ),
+        if (vm.outcomes.length > 1) ...[
+          SizedBox(height: InSpacing.md(context)),
+          _PartsCard(outcomes: vm.outcomes),
+        ],
         SizedBox(height: InSpacing.md(context)),
         if (!following)
           _ArrivedCard(vm: vm)
@@ -947,6 +1276,86 @@ class _ResultStep extends StatelessWidget {
         ),
       ],
     );
+  }
+}
+
+/// Each part the import sent, or didn't, and where it ended up: the
+/// source's importer call, then each generic CSV file, in order.
+class _PartsCard extends StatelessWidget {
+  const _PartsCard({required this.outcomes});
+
+  final List<SwitchPartOutcome> outcomes;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return SwitchCard(
+      key: const ValueKey('switch_parts'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          SwitchHeading(context.tr('switch_parts_title')),
+          for (final (i, o) in outcomes.indexed) ...[
+            SizedBox(height: InSpacing.md(context)),
+            Row(
+              key: ValueKey('switch_part_$i'),
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Icon(
+                    o.state == SwitchPartState.started
+                        ? Icons.check_circle
+                        : Icons.warning_amber_rounded,
+                    size: 20,
+                    color: o.state == SwitchPartState.started
+                        ? tokens.paid
+                        : tokens.warning,
+                  ),
+                ),
+                const SizedBox(width: InSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        capitalizeFirstLetter(
+                          [for (final k in o.kinds) context.tr(kindLabelKey(k))]
+                              .join(', '),
+                        ),
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: tokens.ink,
+                        ),
+                      ),
+                      Text(
+                        _partText(context, o),
+                        style: TextStyle(fontSize: 13, color: tokens.ink2),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  static String _partText(BuildContext context, SwitchPartOutcome o) {
+    switch (o.state) {
+      case SwitchPartState.started:
+        return context.tr('switch_part_started');
+      case SwitchPartState.unknown:
+        return context.tr('switch_part_unknown');
+      case SwitchPartState.notSent:
+        return context.tr('switch_part_not_sent');
+      case SwitchPartState.refused:
+        final why = o.failure == null ? '' : _reason(context, o.failure!);
+        final lead = context.tr('switch_part_refused');
+        return why.isEmpty ? lead : '$lead $why';
+    }
   }
 }
 

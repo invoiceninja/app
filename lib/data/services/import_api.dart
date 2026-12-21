@@ -63,20 +63,70 @@ class ImportApi {
     return ImportPreview.fromJson(json, entity);
   }
 
+  /// [preImport] for several entities at once, under one `hash`: one
+  /// `files[<entity>]` part each, as the server's `preimport` loops over
+  /// them (at most 6). `import_type` is the first entity, as React sends a
+  /// single one (the server only requires it, and a non-`csv` value leaves
+  /// the client-cap check to the import, as React's preimport does). Answers
+  /// each entity's preview; they share the hash.
+  Future<Map<String, ImportPreview>> preImportAll(
+    List<({String entity, String fileName, Uint8List bytes})> files,
+  ) async {
+    final raw = await client.uploadMultipart(
+      path: '/api/v1/preimport',
+      fields: {'import_type': files.first.entity},
+      files: [
+        for (final f in files)
+          http.MultipartFile.fromBytes(
+            'files[${f.entity}]',
+            f.bytes,
+            filename: f.fileName,
+          ),
+      ],
+      idempotencyKey: _uuid.v4(),
+    );
+    final json = raw is Map<String, dynamic>
+        ? raw
+        : (raw is Map
+              ? raw.map((k, v) => MapEntry('$k', v))
+              : <String, dynamic>{});
+    return {
+      for (final f in files) f.entity: ImportPreview.fromJson(json, f.entity),
+    };
+  }
+
   /// Submit the finalized column map. [columnMap] is
   /// `{columnIndex: 'entity.field'}`; the server expects string keys nested
   /// under `column_map[<entity>].mapping`. Returns the server's message.
+  ///
+  /// A column mapped to nothing is left out, where React sends it as `''`:
+  /// the server skips a `''` destination (`BaseImport::preTransformCsv`),
+  /// so the two read the same.
   Future<String> runImport({
     required String hash,
     required String entity,
     required bool skipHeader,
     required Map<int, String> columnMap,
     String? bankIntegrationId,
+    bool? skipReminders,
+  }) => runImportAll(
+    hash: hash,
+    skipHeader: skipHeader,
+    columnMaps: {entity: columnMap},
+    bankIntegrationId: bankIntegrationId,
+    skipReminders: skipReminders,
+  );
+
+  /// [runImport] for every entity [preImportAll] uploaded under [hash]: one
+  /// `column_map` entry per entity, in React's shape. The server imports them
+  /// in one job, clients, products and invoices first (`CSVIngest::handle`).
+  Future<String> runImportAll({
+    required String hash,
+    required bool skipHeader,
+    required Map<String, Map<int, String>> columnMaps,
+    String? bankIntegrationId,
+    bool? skipReminders,
   }) async {
-    final mapping = <String, String>{
-      for (final e in columnMap.entries)
-        if (e.value.isNotEmpty) '${e.key}': e.value,
-    };
     final body = <String, dynamic>{
       'hash': hash,
       // Server `CSVIngest::bootEngine()` switches on `import_type` to choose
@@ -89,10 +139,19 @@ class ImportApi {
       'import_type': 'csv',
       'skip_header': skipHeader,
       'column_map': {
-        entity: {'mapping': mapping},
+        for (final m in columnMaps.entries)
+          m.key: {
+            'mapping': <String, String>{
+              for (final e in m.value.entries)
+                if (e.value.isNotEmpty) '${e.key}': e.value,
+            },
+          },
       },
       if (bankIntegrationId != null && bankIntegrationId.isNotEmpty)
         'bank_integration_id': bankIntegrationId,
+      // Only for a server with `ServerFeatures.importStatusAndSkipReminders`
+      // (the "Switch to Invoice Ninja" flow); a JSON boolean here.
+      'skip_reminders': ?skipReminders,
     };
     final raw = await client.postJson('/api/v1/import', body: body);
     if (raw is Map && raw['message'] is String) {

@@ -17,9 +17,9 @@ import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/file_drop_zone.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
-import 'package:admin/ui/core/widgets/searchable_dropdown_field.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/e_invoice_import_section.dart';
+import 'package:admin/ui/features/settings/views/basic/import_export/import_column_map_fields.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_entry_card.dart';
 import 'package:admin/ui/features/settings/views/basic/import_export/switch/switch_widgets.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
@@ -800,7 +800,6 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
 
   Widget _mapSection(BuildContext context) {
     final preview = _preview!;
-    final tokens = context.inTheme;
     return FormSection(
       title: context.tr('column_mapping'),
       children: [
@@ -812,42 +811,14 @@ class _ImportExportScreenState extends State<ImportExportScreen> {
           title: Text(context.tr('skip_header')),
         ),
         const Divider(height: 1),
-        // One full-width searchable field per CSV column — the column name is
-        // the field label, the first sample value a caption beneath it. `''`
-        // is a sentinel "skip" entry so the picker still reads "Skip" for an
-        // unmapped column while staying type-to-search (an entity's field list
-        // can run 50+ deep). Full-width (not a 2-column row) so it stacks
-        // cleanly on phones with no overflow.
-        for (var i = 0; i < preview.columns.length; i++)
-          Padding(
-            padding: EdgeInsets.symmetric(vertical: InSpacing.sm),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SearchableDropdownField<String>(
-                  label: preview.columns[i],
-                  items: ['', ...preview.available],
-                  initialValue: _map[i] ?? '',
-                  displayString: (f) => f.isEmpty ? context.tr('skip') : f,
-                  idOf: (f) => f,
-                  onChanged: (f) {
-                    if (_busy) return;
-                    setState(() => _map[i] = f ?? '');
-                  },
-                ),
-                if (i < preview.sample.length && preview.sample[i].isNotEmpty)
-                  Padding(
-                    padding: const EdgeInsetsDirectional.only(top: 4, start: 4),
-                    child: Text(
-                      preview.sample[i],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(fontSize: 12, color: tokens.ink3),
-                    ),
-                  ),
-              ],
-            ),
-          ),
+        ImportColumnMapFields(
+          columns: preview.columns,
+          sample: preview.sample,
+          available: preview.available,
+          map: _map,
+          enabled: !_busy,
+          onChanged: (i, f) => setState(() => _map[i] = f),
+        ),
         const Divider(height: 1),
         Row(
           children: [
