@@ -1,6 +1,6 @@
 # The time audit
 
-Companion to CLAUDE.md § Tasks layout view. The rules for what the time audit flags and how each fix is worked out (Tasks Release 3a). The rules are in `lib/domain/tasks/time_audit.dart`, with tests in `test/domain/tasks/time_audit_test.dart`. The design is `~/.claude/plans/tasks-expenses/tasks-r3-design/` (area `audit`). The screens, called **Time check**, are in `lib/ui/features/tasks/time_check/`, hidden behind `kTimeCheckShipped` until all of them are built and reviewed.
+Companion to CLAUDE.md § Tasks layout view. The rules for what the time audit flags and how each fix is worked out (Tasks Release 3a). The rules are in `lib/domain/tasks/time_audit.dart`, with tests in `test/domain/tasks/time_audit_test.dart`. The design is `~/.claude/plans/tasks-expenses/tasks-r3-design/` (area `audit`). The screens, called **Time check**, are in `lib/ui/features/tasks/time_check/`, shown since 5.1.49 behind the one switch `kTimeCheckShipped` (on).
 
 ## The audit judges only the user's own finished entries on this device
 

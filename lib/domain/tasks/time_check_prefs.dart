@@ -7,9 +7,8 @@ import 'package:admin/utils/date_ranges.dart';
 /// (docs/time-audit.md § The Time check settings are device preferences).
 
 /// Time check's screens (the panel, the marks, the phone's list and its
-/// settings card) stay hidden until all of them are built and reviewed; the
-/// one switch to lift.
-const bool kTimeCheckShipped = false;
+/// settings card). Shipped in 5.1.49; turning it off hides them all again.
+const bool kTimeCheckShipped = true;
 
 /// The "Flag entries longer than" choices, in hours.
 const kTimeCheckLongChoices = <int>[8, 10, 12, 16];

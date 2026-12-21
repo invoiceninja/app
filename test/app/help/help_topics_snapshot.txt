@@ -624,6 +624,8 @@ settings.device_settings.time_tracking.budget_alerts
 settings.device_settings.time_tracking.budget_alerts_alert_me
 settings.device_settings.time_tracking.budget_alerts_at
 settings.device_settings.time_tracking.budget_alerts_help
+settings.device_settings.time_tracking.check_my_time
+settings.device_settings.time_tracking.flag_entries_longer_than
 settings.device_settings.time_tracking.global_shortcuts
 settings.device_settings.time_tracking.hotkey_quick_entry
 settings.device_settings.time_tracking.hotkey_toggle_timer
@@ -632,6 +634,7 @@ settings.device_settings.time_tracking.meetings_access
 settings.device_settings.time_tracking.meetings_calendars
 settings.device_settings.time_tracking.meetings_settings_title
 settings.device_settings.time_tracking.meetings_show_switch
+settings.device_settings.time_tracking.time_check
 settings.device_settings.time_tracking.time_tracking
 settings.device_settings.unapplied
 settings.device_settings.uninvoiced
@@ -1141,6 +1144,7 @@ tasks.edit.@shift_times
 tasks.edit.@split_entry
 tasks.kanban
 tasks.new
+tasks.time_check
 tasks.view
 tasks.view.activity
 tasks.view.comments

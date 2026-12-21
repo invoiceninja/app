@@ -392,7 +392,7 @@ void main() {
     await _unmount(tester);
   });
 
-  testWidgets('hidden from Device Settings until it ships', (tester) async {
+  testWidgets('in Device Settings once shipped, hidden before', (tester) async {
     final fixture = await _fixture(tester);
     await tester.pumpWidget(
       wrapWithShell(fixture.services, const TimeCheckSection()),
