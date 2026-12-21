@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Νέο τιμολόγιο</string>
     <string name="shortcut_new_task">Νέα εργασία</string>
     <string name="shortcut_new_expense">Νέα δαπάνη</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Χρονόμετρο εργασίας</string>
+    <string name="tile_sign_in">Σύνδεση</string>
+    <string name="tile_open_app">Άνοιγμα Invoice Ninja</string>
+    <string name="tile_update_app">Ενημέρωση Invoice Ninja</string>
+    <string name="tile_state_stops">Τρέχει, σταματά το χρονόμετρο</string>
+    <string name="tile_state_resumes">Δεν τρέχει, συνεχίζει την τελευταία εργασία</string>
+    <string name="tile_state_opens">Ανοίγει το Invoice Ninja</string>
 </resources>

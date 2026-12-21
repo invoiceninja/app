@@ -4695,5 +4695,12 @@
   "pause_for_1_hour": "暂停 1 小时",
   "pause_until_tomorrow": "暂停至明天",
   "quit_stops_recording": "退出 Invoice Ninja（停止记录）",
-  "menu_bar_kept_while_recording": "自动工时表记录期间显示"
+  "menu_bar_kept_while_recording": "自动工时表记录期间显示",
+  "timer_running_short": ":count 个运行中",
+  "timer_resume_task": "继续 :task",
+  "tile_resume": "继续",
+  "quick_settings_tile": "快捷设置图块",
+  "quick_settings_tile_help": "在下拉面板中停止计时器或继续上一个任务。",
+  "quick_settings_tile_manual": "打开快捷设置，选择“修改”，然后将“任务计时器”拖到你的图块中。",
+  "quick_settings_tile_added": "已添加"
 }

@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Nová faktúra</string>
     <string name="shortcut_new_task">Nová úloha</string>
     <string name="shortcut_new_expense">Nový výdaj</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Časovač úlohy</string>
+    <string name="tile_sign_in">Prihlásiť sa</string>
+    <string name="tile_open_app">Otvoriť Invoice Ninja</string>
+    <string name="tile_update_app">Aktualizovať Invoice Ninja</string>
+    <string name="tile_state_stops">Beží, zastaví časovač</string>
+    <string name="tile_state_resumes">Nebeží, obnoví poslednú úlohu</string>
+    <string name="tile_state_opens">Otvorí Invoice Ninja</string>
 </resources>

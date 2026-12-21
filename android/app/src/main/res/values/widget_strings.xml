@@ -69,4 +69,13 @@
     <string name="pin_shortcut_hidden_label">Pinned timer</string>
     <string name="pin_shortcut_other_company">Switch to :company in Invoice Ninja to use this shortcut</string>
     <string name="pin_shortcut_removed">This pin was removed in Invoice Ninja. Long-press to remove.</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Task timer</string>
+    <string name="tile_sign_in">Sign in</string>
+    <string name="tile_open_app">Open Invoice Ninja</string>
+    <string name="tile_update_app">Update Invoice Ninja</string>
+    <string name="tile_state_stops">Running, stops the timer</string>
+    <string name="tile_state_resumes">Not running, resumes your last task</string>
+    <string name="tile_state_opens">Opens Invoice Ninja</string>
 </resources>

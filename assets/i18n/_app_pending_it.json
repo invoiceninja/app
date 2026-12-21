@@ -4685,5 +4685,12 @@
   "pause_for_1_hour": "Pausa di 1 ora",
   "pause_until_tomorrow": "Pausa fino a domani",
   "quit_stops_recording": "Esci da Invoice Ninja (interrompe la registrazione)",
-  "menu_bar_kept_while_recording": "Mostrato mentre i fogli ore automatici registrano"
+  "menu_bar_kept_while_recording": "Mostrato mentre i fogli ore automatici registrano",
+  "timer_running_short": ":count in corso",
+  "timer_resume_task": "Riprendi :task",
+  "tile_resume": "Riprendi",
+  "quick_settings_tile": "Riquadro delle Impostazioni rapide",
+  "quick_settings_tile_help": "Ferma il timer o riprendi l'ultima attività dal pannello che trascini verso il basso.",
+  "quick_settings_tile_manual": "Apri le Impostazioni rapide, scegli Modifica, poi trascina Timer attività tra i tuoi riquadri.",
+  "quick_settings_tile_added": "Aggiunto"
 }

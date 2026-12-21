@@ -378,6 +378,16 @@ class HomeWidgetCommands {
     } finally {
       // The watch hears what became of its commands: in the projection the
       // publisher writes next, and an Android drain's reply.
+      if (_tileResults.isNotEmpty) {
+        _drainResults.addAll(_tileResults);
+        _tileResults.clear();
+        if (_drainResults.length > kWatchResultsKept) {
+          _drainResults.removeRange(
+            0,
+            _drainResults.length - kWatchResultsKept,
+          );
+        }
+      }
       if (_passResults.isNotEmpty) {
         final results = [..._passResults];
         _passResults.clear();
@@ -450,6 +460,10 @@ class HomeWidgetCommands {
   /// The watch results of the pass running, recorded at its end.
   final List<WatchCommandResult> _passResults = [];
 
+  /// The Quick Settings tile's results of the pass running: given to the
+  /// next drain ([CommandsDrainResult.results]), never to the watch.
+  final List<WatchCommandResult> _tileResults = [];
+
   /// Why the command being applied was refused, and the start it wrote —
   /// set by [_applyOne] for the watch's result. Passes run one at a time.
   WatchRefusal? _reason;
@@ -515,6 +529,12 @@ class HomeWidgetCommands {
     if (command.fromWatch && !_repeat) {
       final result = _watchResult(command, outcome);
       if (result != null) _passResults.add(result);
+    }
+    // The tile's, for a drain's reply only (never the watch's projection):
+    // where its start really began, or that it didn't.
+    if (command.fromTile && !_repeat) {
+      final result = _watchResult(command, outcome);
+      if (result != null) _tileResults.add(result);
     }
     return outcome;
   }
@@ -662,7 +682,7 @@ class HomeWidgetCommands {
       WidgetCommandKind.quickStart when command.fromIntent =>
         kWidgetCommandMaxAge,
       WidgetCommandKind.quickStart || WidgetCommandKind.switchTo =>
-        command.fromWatch
+        command.fromWatch || command.fromTile
             ? kWristQuickStartMaxValidity
             : kQuickStartMaxValidity,
       _ => kWidgetCommandMaxAge,
@@ -868,8 +888,9 @@ class HomeWidgetCommands {
         return WidgetCommandOutcome.refused;
       }
     }
-    // The entry a start may resume, read first: a Cancel puts its stop back.
-    final before = command.fromWatch
+    // The entry a start may resume, read first: a Cancel puts its stop back,
+    // and the tile counts its length once.
+    final before = command.fromWatch || command.fromTile
         ? await lastEntry?.call(command.companyId, command.taskId)
         : null;
     final QuickStartResult result;
@@ -900,7 +921,7 @@ class HomeWidgetCommands {
     switch (result) {
       case QuickStartResult.started:
         _touch(command.companyId, command.taskId);
-        if (command.fromIntent) {
+        if (command.fromIntent || command.fromTile) {
           final began = (await lastEntry?.call(
             command.companyId,
             command.taskId,
@@ -918,7 +939,7 @@ class HomeWidgetCommands {
             }
           }
         }
-        if (command.fromWatch) {
+        if (command.fromWatch || command.fromTile) {
           final after = await lastEntry?.call(
             command.companyId,
             command.taskId,

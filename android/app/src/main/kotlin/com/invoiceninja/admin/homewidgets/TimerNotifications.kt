@@ -105,6 +105,7 @@ object TimerNotifications {
           localMidnight = HomeWidgets.localMidnight(),
           today = isoToday(),
           text = text(context),
+          queued = WidgetStore.queuedIds(context),
       )
 
   /** Re-renders both notifications from the files. On [HomeWidgets.worker]. */
@@ -398,7 +399,7 @@ object TimerNotifications {
     )
   }
 
-  private fun text(context: Context): TimerNotificationModel.TimerText {
+  internal fun text(context: Context): TimerNotificationModel.TimerText {
     val time = DateFormat.getTimeFormat(context)
     val locale = Locale.getDefault()
     val narrow = MeasureFormat.getInstance(locale, MeasureFormat.FormatWidth.NARROW)

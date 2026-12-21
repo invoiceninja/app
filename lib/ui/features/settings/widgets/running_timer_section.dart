@@ -32,6 +32,7 @@ const kRunningTimerIPhoneSearchKeys = <String>[
 const kRunningTimerAndroidSearchKeys = <String>[
   'timer_notification',
   'timer_notification_help',
+  'quick_settings_tile',
 ];
 
 /// Whether [RunningTimerSection] renders: only once this platform's timer
@@ -83,7 +84,7 @@ class RunningTimerSection extends StatelessWidget {
               }
             },
           ),
-          if (enabled.value) ...[
+          if (enabled.value)
             if (iPhone)
               _LockScreenNamesRow(showNames: names.value, onChanged: names.set)
             else
@@ -100,6 +101,10 @@ class RunningTimerSection extends StatelessWidget {
                   ],
                 ),
               ),
+          // The tile works with the notification off too: it fills the
+          // timer block itself.
+          if (!iPhone) const QuickSettingsTileRow(),
+          if (enabled.value)
             SettingRow(
               icon: const Icon(Icons.help_outline),
               title: context.tr('still_on_it_after'),
@@ -119,7 +124,6 @@ class RunningTimerSection extends StatelessWidget {
                 onChanged: (v) => stillOnIt.set(v.stored),
               ),
             ),
-          ],
         ]),
       ),
     );
@@ -288,6 +292,107 @@ class _AndroidTimerNotificationStatusState
           if (state.hidden) line(context.tr('timer_notification_hidden')),
         ],
       ],
+    );
+  }
+}
+
+/// Android's Quick Settings tile "Task timer" (docs/timer-everywhere.md § The
+/// Quick Settings tile): Add, which raises Android 13's dialog; Added once it
+/// is in the user's tiles; and the steps by hand below Android 13, or once
+/// the dialog answered anything but added, never a dead Add button. Read
+/// again whenever the app comes back to the front.
+class QuickSettingsTileRow extends StatefulWidget {
+  const QuickSettingsTileRow({super.key});
+
+  @override
+  State<QuickSettingsTileRow> createState() => _QuickSettingsTileRowState();
+}
+
+class _QuickSettingsTileRowState extends State<QuickSettingsTileRow>
+    with WidgetsBindingObserver {
+  late final TimerNotificationBridge _bridge = context
+      .read<Services>()
+      .timerNotifications;
+  TimerTileState? _state;
+
+  /// The system refused to ask: the steps by hand from here on.
+  bool _byHand = false;
+  bool _asking = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_load());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(_load());
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  Future<void> _load() async {
+    final state = await _bridge.tile();
+    if (mounted) setState(() => _state = state);
+  }
+
+  Future<void> _add() async {
+    setState(() => _asking = true);
+    final answer = await _bridge.requestAddTile();
+    if (!mounted) return;
+    setState(() {
+      _asking = false;
+      // A no, or a system that won't ask: after a few noes Android stops
+      // showing the dialog and answers no at once, so Add would go dead.
+      if (answer != TimerTileRequest.added) _byHand = true;
+    });
+    await _load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = _state;
+    if (state == null) return const SizedBox.shrink();
+    final tokens = context.inTheme;
+    final byHand = !state.added && (!state.canRequest || _byHand);
+    final Widget? control;
+    if (state.added) {
+      control = Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.check, size: 16, color: tokens.paid),
+          const SizedBox(width: InSpacing.xs),
+          Text(
+            context.tr('quick_settings_tile_added'),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: tokens.ink2),
+          ),
+        ],
+      );
+    } else if (byHand) {
+      control = null;
+    } else {
+      control = OutlinedButton(
+        style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+        onPressed: _asking ? null : () => unawaited(_add()),
+        child: Text(context.tr('add')),
+      );
+    }
+    return SettingRow(
+      icon: const Icon(Icons.dashboard_customize_outlined),
+      title: context.tr('quick_settings_tile'),
+      subtitle: byHand
+          ? context.tr('quick_settings_tile_manual')
+          : context.tr('quick_settings_tile_help'),
+      control: control,
+      stackWhenNarrow: false,
     );
   }
 }

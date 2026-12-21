@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Faktur Baru</string>
     <string name="shortcut_new_task">Tugas Baru</string>
     <string name="shortcut_new_expense">Pengeluaran Baru</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Timer tugas</string>
+    <string name="tile_sign_in">Masuk</string>
+    <string name="tile_open_app">Buka Invoice Ninja</string>
+    <string name="tile_update_app">Perbarui Invoice Ninja</string>
+    <string name="tile_state_stops">Berjalan, menghentikan timer</string>
+    <string name="tile_state_resumes">Tidak berjalan, melanjutkan tugas terakhir</string>
+    <string name="tile_state_opens">Membuka Invoice Ninja</string>
 </resources>

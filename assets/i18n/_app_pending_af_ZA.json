@@ -4609,5 +4609,12 @@
   "pause_for_1_hour": "Onderbreek vir 1 uur",
   "pause_until_tomorrow": "Onderbreek tot môre",
   "quit_stops_recording": "Sluit Invoice Ninja af (stop opname)",
-  "menu_bar_kept_while_recording": "Gewys terwyl Outomatiese tydstate opneem"
+  "menu_bar_kept_while_recording": "Gewys terwyl Outomatiese tydstate opneem",
+  "timer_running_short": ":count loop",
+  "timer_resume_task": "Hervat :task",
+  "tile_resume": "Hervat",
+  "quick_settings_tile": "Kitsinstellings-teël",
+  "quick_settings_tile_help": "Stop jou tydhouer of hervat jou laaste taak vanuit die paneel wat jy afvee.",
+  "quick_settings_tile_manual": "Maak Kitsinstellings oop, kies Wysig en sleep dan Taaktydhouer na jou teëls.",
+  "quick_settings_tile_added": "Bygevoeg"
 }

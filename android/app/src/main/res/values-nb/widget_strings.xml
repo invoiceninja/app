@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Ny faktura</string>
     <string name="shortcut_new_task">Ny oppgave</string>
     <string name="shortcut_new_expense">Ny utgift</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Oppgavetidtaker</string>
+    <string name="tile_sign_in">Logg på</string>
+    <string name="tile_open_app">Åpne Invoice Ninja</string>
+    <string name="tile_update_app">Oppdater Invoice Ninja</string>
+    <string name="tile_state_stops">Går, stopper tidtakeren</string>
+    <string name="tile_state_resumes">Går ikke, gjenopptar siste oppgave</string>
+    <string name="tile_state_opens">Åpner Invoice Ninja</string>
 </resources>

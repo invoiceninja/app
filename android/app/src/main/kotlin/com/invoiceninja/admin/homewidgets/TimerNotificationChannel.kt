@@ -2,12 +2,16 @@ package com.invoiceninja.admin.homewidgets
 
 import android.Manifest
 import android.app.Activity
+import android.app.StatusBarManager
+import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import com.invoiceninja.admin.R
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.MethodChannel
 
@@ -16,7 +20,8 @@ import io.flutter.plugin.common.MethodChannel
  * what Device Settings and the first timer start need to say about the timer
  * notification — whether Android lets it show, whether it is a Live Update,
  * whether the user swiped it away — and the system's permission prompt and
- * settings pages. Activity-scoped: the prompt needs one.
+ * settings pages; and whether the Quick Settings tile is added, with
+ * Android 13's dialog that adds it. Activity-scoped: the prompts need one.
  */
 class TimerNotificationChannel(private val activity: Activity, messenger: BinaryMessenger) {
   private val channel = MethodChannel(messenger, CHANNEL)
@@ -41,6 +46,16 @@ class TimerNotificationChannel(private val activity: Activity, messenger: Binary
             main.post { result.success(state) }
           }
         }
+        "tile" -> {
+          val app = activity.applicationContext
+          HomeWidgets.worker.execute {
+            val state =
+                runCatching { mapOf("added" to WidgetStore.tileAdded(app), "canRequest" to (Build.VERSION.SDK_INT >= 33)) }
+                    .getOrNull()
+            main.post { result.success(state) }
+          }
+        }
+        "requestAddTile" -> requestAddTile(result)
         "requestPermission" -> requestPermission(result)
         "openSettings" -> {
           result.success(openSettings(call.argument<String>("page") ?: ""))
@@ -59,6 +74,55 @@ class TimerNotificationChannel(private val activity: Activity, messenger: Binary
     pendingPermission?.success(false)
     pendingPermission = result
     activity.requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), REQUEST_CODE)
+  }
+
+  /**
+   * Android 13's "Add tile" dialog for the Quick Settings tile. Answers
+   * `added` (added now or already), `notAdded` (the user said no) or
+   * `refused` (the system wouldn't ask: too soon after a no, the app not in
+   * front, below Android 13), for Device Settings to show the steps by hand.
+   */
+  private fun requestAddTile(result: MethodChannel.Result) {
+    if (Build.VERSION.SDK_INT < 33) {
+      result.success("refused")
+      return
+    }
+    val manager = activity.getSystemService(StatusBarManager::class.java)
+    if (manager == null) {
+      result.success("refused")
+      return
+    }
+    val app = activity.applicationContext
+    var answered = false
+    fun answer(value: String) {
+      main.post {
+        if (answered) return@post
+        answered = true
+        result.success(value)
+      }
+    }
+    try {
+      manager.requestAddTileService(
+          ComponentName(app, TimerQuickSettingsTile::class.java),
+          app.getString(R.string.tile_task_timer),
+          Icon.createWithResource(app, R.drawable.ic_tile_ninja_doze),
+          { it.run() },
+      ) { code ->
+        when (code) {
+          StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ADDED,
+          StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_ALREADY_ADDED -> {
+            HomeWidgets.worker.execute {
+              runCatching { if (WidgetStore.setTileAdded(app, true)) HomeWidgetsChannel.active?.notifyWidgetsChanged() }
+            }
+            answer("added")
+          }
+          StatusBarManager.TILE_ADD_REQUEST_RESULT_TILE_NOT_ADDED -> answer("notAdded")
+          else -> answer("refused")
+        }
+      }
+    } catch (e: Exception) {
+      answer("refused")
+    }
   }
 
   /** From [Activity.onRequestPermissionsResult]; whether it was ours. */

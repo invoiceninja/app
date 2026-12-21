@@ -142,9 +142,16 @@ void main() {
 
       final link = activityNamed('.DeepLinkReceiverActivity');
       expect(link, isNotNull, reason: 'the link target must be declared');
-      final linkFilters = filters.where(link!.contains).toList();
+      // The Quick Settings tile's long-press (QS_TILE_PREFERENCES) carries no
+      // link; it opens Device Settings (docs/timer-everywhere.md).
+      const tilePrefs = 'QS_TILE_PREFERENCES"';
+      final linkFilters = filters
+          .where(link!.contains)
+          .where((f) => !f.contains(tilePrefs))
+          .toList();
       expect(linkFilters, hasLength(2), reason: 'custom scheme + App Links');
       expect(linkFilters.every((f) => f.contains(view)), isTrue);
+      expect(filters.where((f) => f.contains(tilePrefs)), hasLength(1));
       expect(link, contains('android:exported="true"'));
       expect(link, contains('android:noHistory="true"'));
       expect(link, contains('android:excludeFromRecents="true"'));

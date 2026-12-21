@@ -83,6 +83,15 @@ const String kWidgetCommandSourceControl = 'control';
 /// (docs/pinned-timers.md).
 const String kWidgetCommandSourceShortcut = 'shortcut';
 
+/// A quick start (Resume) or a stop from Android's Quick Settings tile
+/// "Task timer" (TimerQuickSettingsTile.kt). Its start is kept as long as the
+/// watch's ([kWristQuickStartMaxValidity]): the snapshot it read offered it
+/// past midnight, and the tile showed it running from the tap. Its results
+/// go back in a drain's reply, so the notification and the tile show where
+/// the session really began (docs/timer-everywhere.md § The Quick Settings
+/// tile).
+const String kWidgetCommandSourceTile = 'tile';
+
 /// Commands older than this are dropped rather than applied: a stop from a
 /// month ago would rewrite a month of someone's time log.
 const Duration kWidgetCommandMaxAge = Duration(days: 7);
@@ -204,6 +213,9 @@ class WidgetCommand {
 
   /// From a pinned timer's launcher shortcut.
   bool get fromShortcut => source == kWidgetCommandSourceShortcut;
+
+  /// From Android's Quick Settings tile.
+  bool get fromTile => source == kWidgetCommandSourceTile;
 
   /// From Siri, the Shortcuts app or the Task Timer Control.
   bool get fromIntent =>

@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">ใบแจ้งหนี้ใหม่</string>
     <string name="shortcut_new_task">งานใหม่</string>
     <string name="shortcut_new_expense">ค่าใช้จ่ายใหม่</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">ตัวจับเวลางาน</string>
+    <string name="tile_sign_in">ลงชื่อเข้าใช้</string>
+    <string name="tile_open_app">เปิด Invoice Ninja</string>
+    <string name="tile_update_app">อัปเดต Invoice Ninja</string>
+    <string name="tile_state_stops">กำลังทำงาน หยุดตัวจับเวลา</string>
+    <string name="tile_state_resumes">ไม่ได้ทำงาน ทำงานล่าสุดต่อ</string>
+    <string name="tile_state_opens">เปิด Invoice Ninja</string>
 </resources>

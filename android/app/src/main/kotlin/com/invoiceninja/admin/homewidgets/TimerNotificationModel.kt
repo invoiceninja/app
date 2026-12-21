@@ -22,6 +22,8 @@ class TimerNotificationModel(
     /** The device's day, `yyyy-MM-dd`. */
     private val today: String,
     private val text: TimerText,
+    /** The ids of every command still queued: a tile's Resume shows while its own is. */
+    private val queued: Set<String> = emptySet(),
 ) {
   /** The words and numbers the device formats: times, durations, clocks. */
   interface TimerText {
@@ -113,44 +115,16 @@ class TimerNotificationModel(
   private val names: Boolean
     get() = block?.names ?: false
 
-  /** Whether the snapshot was written after [at] — and so already knows of it. */
-  private fun writtenAfter(at: Long): Boolean = (snapshot?.writtenAt ?: 0L) > at
-
-  /** Sessions a Stop of ours still hides: until the app has written after it. */
-  private val stoppedHere: Map<String, TimerNotificationState.StopRecord> =
-      state.stops
-          .filter { it.undoneAt == null && !writtenAfter(it.stoppedAt) }
-          .associateBy { it.timer.sessionKey }
-
-  /** Sessions an Undo Stop of ours runs again, until the app writes after it. */
-  private val undoneHere: Set<String> =
-      state.stops
-          .filter { it.undoneAt != null && !writtenAfter(it.undoneAt) }
-          .map { it.timer.sessionKey }
-          .toSet()
-
-  /** Stopped already — unless undone since, its `stop` and `undoStop` both still queued. */
-  private fun hidden(t: TimerBlock.Timer): Boolean =
-      t.sessionKey !in undoneHere &&
-          (WidgetStore.stopKey(t.taskId, t.runningSince) in pendingStops || t.sessionKey in stoppedHere)
-
   fun running(): Running? {
     val block = block ?: return null
-    val listed = block.timers.filterNot(::hidden)
-    // An Undo Stop the app hasn't written a snapshot after: the timer runs
-    // again, as it was shown, until the snapshot says otherwise.
-    val restored =
-        state.stops
-            .filter { s ->
-              s.undoneAt != null &&
-                  !writtenAfter(s.undoneAt) &&
-                  block.timers.none { it.sessionKey == s.timer.sessionKey }
-            }
-            .map { it.timer }
-    val timers = (listed + restored).distinctBy { it.sessionKey }.sortedByDescending { it.runningSince }
+    // Stops, Undo Stops and the tile's Resumes tapped here that the snapshot
+    // doesn't know of yet (TimerOverlay).
+    val overlay = TimerOverlay(block, state, pendingStops, queued, snapshot?.writtenAt ?: 0L)
+    val timers = overlay.timers
     if (timers.isEmpty()) return null
-    val hiddenCount = block.timers.size - listed.size
-    val count = maxOf(timers.size, block.runningCount - hiddenCount + restored.size)
+    val restored = overlay.restored
+    val stoppedHere = overlay.stoppedHere
+    val count = overlay.count
     val newest = timers.first()
     val single = if (timers.size == 1 && count == 1) newest else null
 
@@ -289,6 +263,9 @@ class TimerNotificationModel(
   fun stopped(): Stopped? {
     if (block == null) return null
     val latest = state.stops.filter { it.undoneAt == null }.maxByOrNull { it.stoppedAt } ?: return null
+    // A Resume tapped on the tile since: the card (and its Undo, which would
+    // bring the old session back beside the new) has had its day.
+    if (state.starts.any { !it.refused && it.startedAt > latest.stoppedAt }) return null
     val batch = state.stops.filter { it.undoneAt == null && it.stoppedAt == latest.stoppedAt }
     val syncing = batch.any { it.phase == TimerNotificationState.Phase.SYNCING }
     val until = latest.stoppedAt + TimerNotificationState.UNDO_WINDOW_MS

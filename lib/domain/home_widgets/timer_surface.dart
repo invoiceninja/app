@@ -124,6 +124,7 @@ class TimerSurface {
     this.pins = const [],
     this.watch = false,
     this.siri = false,
+    this.tile = false,
   });
 
   /// Signed out, switched off, or nothing to say: the activity ends and the
@@ -143,7 +144,8 @@ class TimerSurface {
       recent = const [],
       pins = const [],
       watch = false,
-      siri = false;
+      siri = false,
+      tile = false;
 
   /// Device Settings → Running timer → Live Activity / Timer notification.
   final bool enabled;
@@ -212,14 +214,23 @@ class TimerSurface {
   /// too. As with [watch], `enabled: false` still ends the Live Activity.
   final bool siri;
 
+  /// Android's Quick Settings tile "Task timer" is added
+  /// (docs/timer-everywhere.md § The Quick Settings tile): it reads the
+  /// running timers and `recent[0]` with the notification off too, so the
+  /// block is filled for it, `recent` carrying `siriUntil`, `worked` and
+  /// `estimate`. As with [watch], `enabled: false` still ends the
+  /// notification.
+  final bool tile;
+
   /// Whether the block carries its content.
-  bool get filled => enabled || watch || siri;
+  bool get filled => enabled || watch || siri || tile;
 
   Map<String, Object?> toJson() => {
     'v': kTimerContractVersion,
     'enabled': enabled,
     if (watch) 'watch': true,
     if (siri) 'siri': true,
+    if (tile) 'tile': true,
     if (filled) ...{
       'names': names,
       'lockScreenNames': lockScreenNames && names,

@@ -4596,5 +4596,12 @@
   "pause_for_1_hour": "ផ្អាក 1 ម៉ោង",
   "pause_until_tomorrow": "ផ្អាករហូតដល់ថ្ងៃស្អែក",
   "quit_stops_recording": "ចាកចេញពី Invoice Ninja (បញ្ឈប់ការកត់ត្រា)",
-  "menu_bar_kept_while_recording": "បង្ហាញខណៈពេលតារាងម៉ោងស្វ័យប្រវត្តិកំពុងកត់ត្រា"
+  "menu_bar_kept_while_recording": "បង្ហាញខណៈពេលតារាងម៉ោងស្វ័យប្រវត្តិកំពុងកត់ត្រា",
+  "timer_running_short": ":count កំពុងដំណើរការ",
+  "timer_resume_task": "បន្ត :task",
+  "tile_resume": "បន្ត",
+  "quick_settings_tile": "ប្រអប់ការកំណត់រហ័ស",
+  "quick_settings_tile_help": "បញ្ឈប់កម្មវិធីកំណត់ម៉ោង ឬបន្តកិច្ចការចុងក្រោយពីផ្ទាំងដែលអ្នកអូសចុះ។",
+  "quick_settings_tile_manual": "បើកការកំណត់រហ័ស ជ្រើសរើស កែ រួចអូស កម្មវិធីកំណត់ម៉ោងកិច្ចការ ទៅក្នុងប្រអប់របស់អ្នក។",
+  "quick_settings_tile_added": "បានបន្ថែម"
 }

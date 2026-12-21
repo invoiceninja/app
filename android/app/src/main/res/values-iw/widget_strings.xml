@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">חשבונית חדשה</string>
     <string name="shortcut_new_task">משימה חדשה</string>
     <string name="shortcut_new_expense">הוצאה חדשה</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">טיימר משימה</string>
+    <string name="tile_sign_in">כניסה</string>
+    <string name="tile_open_app">פתיחת Invoice Ninja</string>
+    <string name="tile_update_app">עדכון Invoice Ninja</string>
+    <string name="tile_state_stops">פועל, עוצר את הטיימר</string>
+    <string name="tile_state_resumes">לא פועל, ממשיך את המשימה האחרונה</string>
+    <string name="tile_state_opens">פותח את Invoice Ninja</string>
 </resources>

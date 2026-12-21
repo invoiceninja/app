@@ -120,6 +120,9 @@ object HomeWidgets {
         // A Wear OS app on a connected watch (docs/watch-apps.md); only the
         // store build's Wear relay ever sets it.
         "watch" to WidgetStore.watchInstalled(context),
+        // The Quick Settings tile is in the user's tiles: the timer block is
+        // filled for it with the notification off too (docs/timer-everywhere.md).
+        "tile" to WidgetStore.tileAdded(context),
     )
   }
 
@@ -129,7 +132,16 @@ object HomeWidgets {
    * [requestCode] must be distinct per widget and region, or Android hands back
    * one PendingIntent for all of them.
    */
-  fun link(context: Context, route: String, companyId: String, requestCode: Int): PendingIntent {
+  fun link(context: Context, route: String, companyId: String, requestCode: Int): PendingIntent =
+      PendingIntent.getActivity(
+          context,
+          requestCode,
+          linkIntent(context, route, companyId),
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+
+  /** [link]'s intent, for a caller that starts it itself (the Quick Settings tile before Android 14). */
+  fun linkIntent(context: Context, route: String, companyId: String): Intent {
     // [route] may carry a list filter: "/invoices?filter=past_due".
     val path = route.substringBefore('?')
     val filter = route.substringAfter('?', "").removePrefix("filter=")
@@ -143,33 +155,25 @@ object HomeWidgets {
               if (companyId.isNotEmpty()) appendQueryParameter("company", companyId)
             }
             .build()
-    val intent =
-        Intent(context, DeepLinkReceiverActivity::class.java).apply {
-          action = Intent.ACTION_VIEW
-          data = uri
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-    return PendingIntent.getActivity(
-        context,
-        requestCode,
-        intent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
+    return Intent(context, DeepLinkReceiverActivity::class.java).apply {
+      action = Intent.ACTION_VIEW
+      data = uri
+      addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+    }
   }
 
   /** Opens the app on whatever it last showed (no route). */
-  fun openApp(context: Context, requestCode: Int): PendingIntent {
-    val intent =
-        Intent(context, DeepLinkReceiverActivity::class.java).apply {
-          addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        }
-    return PendingIntent.getActivity(
-        context,
-        requestCode,
-        intent,
-        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
-    )
-  }
+  fun openApp(context: Context, requestCode: Int): PendingIntent =
+      PendingIntent.getActivity(
+          context,
+          requestCode,
+          openAppIntent(context),
+          PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+      )
+
+  /** [openApp]'s intent. */
+  fun openAppIntent(context: Context): Intent =
+      Intent(context, DeepLinkReceiverActivity::class.java).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }
 
   /** Opens this widget's configuration again. */
   fun configure(context: Context, appWidgetId: Int): PendingIntent {

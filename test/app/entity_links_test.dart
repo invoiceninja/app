@@ -390,6 +390,19 @@ void main() {
       expect(target?.companyId, 'Xrtq1oa8Aq');
     });
 
+    test('parses the Running timer settings, with no company, and no other '
+        'settings page', () {
+      // DeepLinkReceiverActivity.RUNNING_TIMER_SETTINGS: the Quick Settings
+      // tile's long-press.
+      final target = parse(
+        'invoiceninja://app/settings/device_settings/phone?company=Xrtq1oa8Aq',
+      );
+      expect(target?.path, kRunningTimerSettingsPath);
+      expect(target?.companyId, isNull);
+      expect(parse('invoiceninja://app/settings/device_settings'), isNull);
+      expect(parse('invoiceninja://app/settings/account_management'), isNull);
+    });
+
     test('a create route is still never a record to build a link to', () {
       expect(
         buildEntityDeepLink(

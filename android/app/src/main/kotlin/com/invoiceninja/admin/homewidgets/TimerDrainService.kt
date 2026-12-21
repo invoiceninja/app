@@ -25,8 +25,10 @@ import com.invoiceninja.admin.AppEngine
  * inside the short service's three minutes, then the card says "Syncs when
  * online" and the outbox sends it later. `onTimeout` ends it the same way.
  *
- * Not exported. Started only by [TimerActionReceiver], from a notification
- * action — the exemption that lets a background app start one.
+ * Not exported. Started by [TimerActionReceiver], from a notification
+ * action — the exemption that lets a background app start one — and by the
+ * Quick Settings tile, which falls back to [WatchDrainJob] when Android
+ * refuses it (`fallback`).
  */
 class TimerDrainService : Service() {
   private val main = Handler(Looper.getMainLooper())
@@ -42,6 +44,9 @@ class TimerDrainService : Service() {
 
   /** Stops the app dropped unapplied this drain (the reply's `notApplied`). */
   private val notApplied = mutableSetOf<String>()
+
+  /** What the app said of each start (the reply's `results`): the tile's Resume. */
+  private val results = mutableListOf<Any?>()
 
   override fun onBind(intent: Intent?): IBinder? = null
 
@@ -71,6 +76,7 @@ class TimerDrainService : Service() {
       startedAt = System.currentTimeMillis()
       retries = 0
       notApplied.clear()
+      results.clear()
       main.postDelayed({ end(TimerNotificationState.Phase.OFFLINE) }, TOTAL_BUDGET_MS)
       ask()
     }
@@ -108,6 +114,7 @@ class TimerDrainService : Service() {
     if (reply["signedIn"] != true) return end(TimerNotificationState.Phase.LATER)
     // Told once by the app, so kept for whichever reply ends the drain.
     (reply["notApplied"] as? List<*>)?.forEach { if (it is String) notApplied += it }
+    (reply["results"] as? List<*>)?.let { results.addAll(it) }
     if (again) {
       again = false
       return ask()
@@ -146,8 +153,10 @@ class TimerDrainService : Service() {
     val app = applicationContext
     val startId = lastStartId
     val dropped = notApplied.toSet()
+    val answered = results.toList()
     HomeWidgets.worker.execute {
       TimerActions.settle(app, phase, dropped)
+      TimerActions.startsAnswered(app, answered)
       main.post {
         if (draining) return@post // a new tap started another drain meanwhile
         running = false
@@ -205,7 +214,12 @@ class TimerDrainService : Service() {
     private const val TOTAL_BUDGET_MS = 160_000L
     private const val END_MARGIN_MS = 10_000L
 
-    fun start(context: Context) {
+    /**
+     * Starts the drain. [fallback] (the Quick Settings tile): when Android
+     * refuses the foreground service, the expedited job the watch uses
+     * borrows the engine instead, so a tap still syncs soon.
+     */
+    fun start(context: Context, fallback: Boolean = false) {
       try {
         context.startForegroundService(Intent(context, TimerDrainService::class.java))
       } catch (e: Exception) {
@@ -217,6 +231,10 @@ class TimerDrainService : Service() {
           TimerNotifications.update(context)
         }
         HomeWidgetsChannel.active?.notifyCommandsQueued()
+        if (fallback) {
+          runCatching { WatchRelay.scheduleDrain(context) }
+              .onFailure { Log.w(TAG, "Drain job not scheduled", it) }
+        }
       }
     }
   }

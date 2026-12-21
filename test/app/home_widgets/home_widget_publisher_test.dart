@@ -453,6 +453,22 @@ void main() {
       expect(rig.bridge.writes.last.timer, isTrue);
     });
 
+    testWidgets('switched off on Android with the Quick Settings tile added, '
+        'the tile still gets the timers', (tester) async {
+      final prefs = _TimerPrefs()..enabled.value = false;
+      final rig = _Rig(session: _session(), timer: prefs.settings);
+      rig.bridge.installedValue = const InstalledWidgets(tile: true);
+      rig.start();
+      addTearDown(rig.dispose);
+      rig.reader.runningTaskIds = ['t1'];
+      await tester.pump(const Duration(seconds: 3));
+      final block = rig.bridge.writes.last.json['timer']! as Map;
+      expect(block['enabled'], isFalse);
+      expect(block['tile'], isTrue);
+      expect(block.containsKey('siri'), isFalse);
+      expect(((block['timers']! as List).single as Map)['taskId'], 't1');
+    });
+
     testWidgets('a sign-out tells the native side to end the timer', (
       tester,
     ) async {

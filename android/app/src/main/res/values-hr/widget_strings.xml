@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Novi račun</string>
     <string name="shortcut_new_task">Novi zadatak</string>
     <string name="shortcut_new_expense">Novi trošak</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Štoperica zadatka</string>
+    <string name="tile_sign_in">Prijava</string>
+    <string name="tile_open_app">Otvori Invoice Ninja</string>
+    <string name="tile_update_app">Ažuriraj Invoice Ninja</string>
+    <string name="tile_state_stops">Radi, zaustavlja štopericu</string>
+    <string name="tile_state_resumes">Ne radi, nastavlja zadnji zadatak</string>
+    <string name="tile_state_opens">Otvara Invoice Ninja</string>
 </resources>

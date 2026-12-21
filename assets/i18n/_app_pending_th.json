@@ -4692,5 +4692,12 @@
   "pause_for_1_hour": "หยุดชั่วคราว 1 ชั่วโมง",
   "pause_until_tomorrow": "หยุดชั่วคราวจนถึงพรุ่งนี้",
   "quit_stops_recording": "ออกจาก Invoice Ninja (หยุดการบันทึก)",
-  "menu_bar_kept_while_recording": "แสดงขณะที่ใบลงเวลาอัตโนมัติกำลังบันทึก"
+  "menu_bar_kept_while_recording": "แสดงขณะที่ใบลงเวลาอัตโนมัติกำลังบันทึก",
+  "timer_running_short": "กำลังทำงาน :count",
+  "timer_resume_task": "ทำต่อ :task",
+  "tile_resume": "ทำต่อ",
+  "quick_settings_tile": "ไทล์การตั้งค่าด่วน",
+  "quick_settings_tile_help": "หยุดตัวจับเวลาหรือทำงานล่าสุดต่อจากแผงที่คุณปัดลง",
+  "quick_settings_tile_manual": "เปิดการตั้งค่าด่วน เลือกแก้ไข แล้วลากตัวจับเวลางานไปไว้ในไทล์ของคุณ",
+  "quick_settings_tile_added": "เพิ่มแล้ว"
 }

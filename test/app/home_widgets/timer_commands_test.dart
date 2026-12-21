@@ -8,7 +8,7 @@ import 'package:admin/data/repositories/task_repository.dart'
     show TimerReopenResult, TimerStopResult;
 import 'package:admin/data/services/home_widget_bridge.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart'
-    show kQuickStartMaxValidity;
+    show kQuickStartMaxValidity, kWristQuickStartMaxValidity;
 import 'package:admin/domain/home_widgets/widget_command.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
     show emptyTask;
@@ -476,6 +476,85 @@ void main() {
       await rig.commands.run();
       expect(rig.starts, isEmpty);
       expect(rig.outcomes.single.$2, WidgetCommandOutcome.expired);
+    });
+  });
+
+  // docs/timer-everywhere.md § The Quick Settings tile.
+  group('from the Quick Settings tile', () {
+    WidgetCommand tileStart({required DateTime at}) => WidgetCommand(
+      id: 'q',
+      kind: WidgetCommandKind.quickStart,
+      userId: 'u1',
+      companyId: 'co1',
+      taskId: 't1',
+      at: at,
+      source: kWidgetCommandSourceTile,
+    );
+
+    test('a Resume waits for the app as long as the watch\'s, and starts at '
+        'its tap', () async {
+      final rig = _Rig();
+      final tap = _now.subtract(const Duration(hours: 20));
+      rig.bridge.files['f'] = _json(tileStart(at: tap));
+      await rig.commands.run();
+      expect(rig.starts.single.startAt, tap);
+
+      final stale = _Rig();
+      stale.bridge.files['f'] = _json(
+        tileStart(
+          at: _now.subtract(
+            kWristQuickStartMaxValidity + const Duration(minutes: 1),
+          ),
+        ),
+      );
+      await stale.commands.run();
+      expect(stale.starts, isEmpty);
+      expect(stale.outcomes.single.$2, WidgetCommandOutcome.expired);
+    });
+
+    test('a drain answers where a resumed start really began, for the '
+        'notification and the tile, and a Stop queued after it by its tap '
+        'still finds it', () async {
+      final rig = _Rig();
+      final tap = _now.subtract(const Duration(minutes: 30));
+      final resumedFrom = tap.subtract(const Duration(minutes: 40));
+      final priorStop = tap.subtract(const Duration(minutes: 20));
+      // Read before the start (the entry it resumes), then after it.
+      var calls = 0;
+      rig.lastEntry = (_) => calls++ == 0
+          ? (start: resumedFrom, stop: priorStop)
+          : (start: resumedFrom, stop: null);
+      rig.bridge.files['a'] = _json(tileStart(at: tap));
+      rig.bridge.files['b'] = _json(
+        WidgetCommand(
+          id: 's',
+          kind: WidgetCommandKind.stop,
+          userId: 'u1',
+          companyId: 'co1',
+          taskId: 't1',
+          runningSince: tap,
+          at: tap.add(const Duration(minutes: 10)),
+          source: kWidgetCommandSourceTile,
+        ),
+      );
+      final result = await rig.commands.drainCommandsOnly();
+      expect(rig.stops.single.runningSince, resumedFrom);
+      final results = result.toJson()['results']! as List;
+      final start = results.firstWhere((r) => (r as Map)['id'] == 'q') as Map;
+      expect(start['outcome'], 'applied');
+      expect(start['runningSince'], resumedFrom.millisecondsSinceEpoch);
+      expect(start['priorStop'], priorStop.millisecondsSinceEpoch);
+    });
+
+    test('a refused Resume says so in the drain\'s reply', () async {
+      final rig = _Rig()..startResult = QuickStartResult.refused;
+      rig.bridge.files['a'] = _json(
+        tileStart(at: _now.subtract(const Duration(minutes: 1))),
+      );
+      final result = await rig.commands.drainCommandsOnly();
+      final r = (result.toJson()['results']! as List).single as Map;
+      expect(r['id'], 'q');
+      expect(r['outcome'], 'refused');
     });
   });
 

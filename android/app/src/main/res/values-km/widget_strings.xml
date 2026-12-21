@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">វិក្កយបត្រថ្មី</string>
     <string name="shortcut_new_task">ភារកិច្ចថ្មី</string>
     <string name="shortcut_new_expense">ការចំណាយថ្មី</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">កម្មវិធីកំណត់ម៉ោងកិច្ចការ</string>
+    <string name="tile_sign_in">ចូល</string>
+    <string name="tile_open_app">បើក Invoice Ninja</string>
+    <string name="tile_update_app">ធ្វើបច្ចុប្បន្នភាព Invoice Ninja</string>
+    <string name="tile_state_stops">កំពុងដំណើរការ បញ្ឈប់កម្មវិធីកំណត់ម៉ោង</string>
+    <string name="tile_state_resumes">មិនដំណើរការ បន្តកិច្ចការចុងក្រោយ</string>
+    <string name="tile_state_opens">បើក Invoice Ninja</string>
 </resources>

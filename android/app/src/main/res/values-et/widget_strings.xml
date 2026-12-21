@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Uus arve</string>
     <string name="shortcut_new_task">Uus ülesanne</string>
     <string name="shortcut_new_expense">Uus kulu</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Ülesande taimer</string>
+    <string name="tile_sign_in">Logi sisse</string>
+    <string name="tile_open_app">Ava Invoice Ninja</string>
+    <string name="tile_update_app">Uuenda Invoice Ninjat</string>
+    <string name="tile_state_stops">Käib, peatab taimeri</string>
+    <string name="tile_state_resumes">Ei käi, jätkab viimast ülesannet</string>
+    <string name="tile_state_opens">Avab Invoice Ninja</string>
 </resources>

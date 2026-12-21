@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Faturë e re</string>
     <string name="shortcut_new_task">Detyrë e re</string>
     <string name="shortcut_new_expense">Shpenzim i ri</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Kohëmatësi i detyrës</string>
+    <string name="tile_sign_in">Identifikohu</string>
+    <string name="tile_open_app">Hap Invoice Ninja</string>
+    <string name="tile_update_app">Përditëso Invoice Ninja</string>
+    <string name="tile_state_stops">Në ecuri, ndalon kohëmatësin</string>
+    <string name="tile_state_resumes">Jo në ecuri, vazhdon detyrën e fundit</string>
+    <string name="tile_state_opens">Hap Invoice Ninja</string>
 </resources>

@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Jauns rēķins</string>
     <string name="shortcut_new_task">Jauns uzdevums</string>
     <string name="shortcut_new_expense">Jauns izdevums</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Uzdevuma taimeris</string>
+    <string name="tile_sign_in">Pierakstīties</string>
+    <string name="tile_open_app">Atvērt Invoice Ninja</string>
+    <string name="tile_update_app">Atjaunināt Invoice Ninja</string>
+    <string name="tile_state_stops">Darbojas, aptur taimeri</string>
+    <string name="tile_state_resumes">Nedarbojas, turpina pēdējo uzdevumu</string>
+    <string name="tile_state_opens">Atver Invoice Ninja</string>
 </resources>

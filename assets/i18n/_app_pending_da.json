@@ -4602,5 +4602,12 @@
   "pause_for_1_hour": "Sæt på pause i 1 time",
   "pause_until_tomorrow": "Sæt på pause til i morgen",
   "quit_stops_recording": "Afslut Invoice Ninja (stopper optagelsen)",
-  "menu_bar_kept_while_recording": "Vises, mens Automatiske timesedler optager"
+  "menu_bar_kept_while_recording": "Vises, mens Automatiske timesedler optager",
+  "timer_running_short": ":count kører",
+  "timer_resume_task": "Genoptag :task",
+  "tile_resume": "Genoptag",
+  "quick_settings_tile": "Felt i Kvikmenu",
+  "quick_settings_tile_help": "Stop din timer eller genoptag din seneste opgave fra panelet, du trækker ned.",
+  "quick_settings_tile_manual": "Åbn Kvikmenu, vælg Rediger, og træk Opgavetimer ind blandt dine felter.",
+  "quick_settings_tile_added": "Tilføjet"
 }

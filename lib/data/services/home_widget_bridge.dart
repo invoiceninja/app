@@ -17,6 +17,7 @@ class InstalledWidgets {
     this.companyIds = const {},
     this.periods = const {},
     this.watch = false,
+    this.tile = false,
   });
 
   static const InstalledWidgets none = InstalledWidgets();
@@ -32,6 +33,12 @@ class InstalledWidgets {
   /// (docs/watch-apps.md): iOS `WCSession.isWatchAppInstalled`, Android the
   /// Wear relay's capability check. Not a widget: [isEmpty] ignores it.
   final bool watch;
+
+  /// Android's Quick Settings tile "Task timer" is in the user's tiles
+  /// (docs/timer-everywhere.md § The Quick Settings tile): the timer block is
+  /// filled for it with the notification off too. Not a widget: [isEmpty]
+  /// ignores it.
+  final bool tile;
 
   bool get isEmpty => kinds.isEmpty;
 
@@ -54,6 +61,7 @@ class InstalledWidgets {
           if (WidgetPeriod.fromWire(p) case final period?) period,
       },
       watch: raw['watch'] == true,
+      tile: raw['tile'] == true,
     );
   }
 }

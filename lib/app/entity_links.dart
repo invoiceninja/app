@@ -46,6 +46,12 @@ bool entityTypeHasRecordRoute(EntityType type) =>
 /// entity route.
 const String kDashboardDeepLinkPath = '/dashboard';
 
+/// Device Settings' Phone tab, where the Running timer card is: a long-press
+/// on Android's Quick Settings tile opens it (`DeepLinkReceiverActivity`,
+/// docs/timer-everywhere.md). The one settings page a link may name; it
+/// follows no company.
+const String kRunningTimerSettingsPath = '/settings/device_settings/phone';
+
 /// The expense review inbox (docs/expense-review-inbox.md): a page under the
 /// Expenses list, not a record, routed before `/expenses/:id`.
 const String kExpenseReviewRoute = '/expenses/review';
@@ -364,6 +370,11 @@ DeepLinkTarget? parseAppDeepLink(Uri uri, EntityRegistry registry) {
   // snapshot widget opens it.
   if (route == kDashboardDeepLinkPath) {
     return (path: route, companyId: _companyIdFrom(uri), listFilter: null);
+  }
+
+  // The Quick Settings tile's long-press: Device Settings, no company.
+  if (route == kRunningTimerSettingsPath) {
+    return (path: route, companyId: null, listFilter: null);
   }
 
   // A page under a list (the review inbox): checked before the record

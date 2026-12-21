@@ -4597,5 +4597,12 @@
   "pause_for_1_hour": "Пауза за 1 час",
   "pause_until_tomorrow": "Пауза до утре",
   "quit_stops_recording": "Изход от Invoice Ninja (спира записа)",
-  "menu_bar_kept_while_recording": "Показва се, докато Автоматичните графици записват"
+  "menu_bar_kept_while_recording": "Показва се, докато Автоматичните графици записват",
+  "timer_running_short": "Работещи: :count",
+  "timer_resume_task": "Продължи :task",
+  "tile_resume": "Продължи",
+  "quick_settings_tile": "Плочка в Бързи настройки",
+  "quick_settings_tile_help": "Спрете таймера или продължете последната задача от панела, който плъзгате надолу.",
+  "quick_settings_tile_manual": "Отворете Бързи настройки, изберете Редактиране и плъзнете Таймер на задача сред плочките си.",
+  "quick_settings_tile_added": "Добавено"
 }

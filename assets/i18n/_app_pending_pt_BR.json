@@ -4686,5 +4686,12 @@
   "pause_for_1_hour": "Pausar por 1 hora",
   "pause_until_tomorrow": "Pausar até amanhã",
   "quit_stops_recording": "Sair do Invoice Ninja (para o registro)",
-  "menu_bar_kept_while_recording": "Exibido enquanto as planilhas de horas automáticas registram"
+  "menu_bar_kept_while_recording": "Exibido enquanto as planilhas de horas automáticas registram",
+  "timer_running_short": ":count em execução",
+  "timer_resume_task": "Retomar :task",
+  "tile_resume": "Retomar",
+  "quick_settings_tile": "Bloco das Configurações rápidas",
+  "quick_settings_tile_help": "Pare o cronômetro ou retome sua última tarefa no painel que você desliza para baixo.",
+  "quick_settings_tile_manual": "Abra as Configurações rápidas, escolha Editar e arraste Cronômetro de tarefa para seus blocos.",
+  "quick_settings_tile_added": "Adicionado"
 }

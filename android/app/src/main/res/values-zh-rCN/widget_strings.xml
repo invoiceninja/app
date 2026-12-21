@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">新建账单</string>
     <string name="shortcut_new_task">新建任务</string>
     <string name="shortcut_new_expense">新建支出</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">任务计时器</string>
+    <string name="tile_sign_in">登录</string>
+    <string name="tile_open_app">打开 Invoice Ninja</string>
+    <string name="tile_update_app">更新 Invoice Ninja</string>
+    <string name="tile_state_stops">运行中，点按停止计时器</string>
+    <string name="tile_state_resumes">未运行，点按继续上一个任务</string>
+    <string name="tile_state_opens">打开 Invoice Ninja</string>
 </resources>

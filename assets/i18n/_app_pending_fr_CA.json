@@ -4563,5 +4563,12 @@
   "pause_for_1_hour": "Pause de 1 heure",
   "pause_until_tomorrow": "Pause jusqu'à demain",
   "quit_stops_recording": "Quitter Invoice Ninja (arrête l'enregistrement)",
-  "menu_bar_kept_while_recording": "Affiché pendant que les feuilles de temps automatiques enregistrent"
+  "menu_bar_kept_while_recording": "Affiché pendant que les feuilles de temps automatiques enregistrent",
+  "timer_running_short": ":count en marche",
+  "timer_resume_task": "Reprendre :task",
+  "tile_resume": "Reprendre",
+  "quick_settings_tile": "Tuile des Paramètres rapides",
+  "quick_settings_tile_help": "Arrêtez votre minuterie ou reprenez votre dernière tâche depuis le volet que vous faites glisser vers le bas.",
+  "quick_settings_tile_manual": "Ouvrez les Paramètres rapides, choisissez Modifier, puis faites glisser Minuterie de tâche parmi vos tuiles.",
+  "quick_settings_tile_added": "Ajoutée"
 }

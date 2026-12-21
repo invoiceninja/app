@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Uusi lasku</string>
     <string name="shortcut_new_task">Uusi tehtävä</string>
     <string name="shortcut_new_expense">Uusi kulu</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Tehtäväajastin</string>
+    <string name="tile_sign_in">Kirjaudu sisään</string>
+    <string name="tile_open_app">Avaa Invoice Ninja</string>
+    <string name="tile_update_app">Päivitä Invoice Ninja</string>
+    <string name="tile_state_stops">Käynnissä, pysäyttää ajastimen</string>
+    <string name="tile_state_resumes">Ei käynnissä, jatkaa viimeisintä tehtävää</string>
+    <string name="tile_state_opens">Avaa Invoice Ninjan</string>
 </resources>

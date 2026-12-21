@@ -4559,5 +4559,12 @@
   "pause_for_1_hour": "Tạm dừng 1 giờ",
   "pause_until_tomorrow": "Tạm dừng đến ngày mai",
   "quit_stops_recording": "Thoát Invoice Ninja (dừng ghi)",
-  "menu_bar_kept_while_recording": "Hiển thị khi Bảng chấm công tự động đang ghi"
+  "menu_bar_kept_while_recording": "Hiển thị khi Bảng chấm công tự động đang ghi",
+  "timer_running_short": ":count đang chạy",
+  "timer_resume_task": "Tiếp tục :task",
+  "tile_resume": "Tiếp tục",
+  "quick_settings_tile": "Ô Cài đặt nhanh",
+  "quick_settings_tile_help": "Dừng bộ hẹn giờ hoặc tiếp tục nhiệm vụ gần nhất từ bảng bạn vuốt xuống.",
+  "quick_settings_tile_manual": "Mở Cài đặt nhanh, chọn Chỉnh sửa rồi kéo Hẹn giờ nhiệm vụ vào các ô của bạn.",
+  "quick_settings_tile_added": "Đã thêm"
 }

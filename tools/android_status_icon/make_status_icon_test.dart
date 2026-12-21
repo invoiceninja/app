@@ -7,7 +7,9 @@
 //
 //   flutter test tools/android_status_icon/make_status_icon_test.dart
 //
-// Writes android/app/src/main/res/drawable-*dpi/ic_stat_ninja.png; commit them.
+// Writes android/app/src/main/res/drawable-*dpi/ic_stat_ninja.png, and the
+// Quick Settings tile's idle icon ic_tile_ninja_doze.png (the same ninja with
+// its eyes shut to slits; running, the tile uses ic_stat_ninja); commit them.
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -49,7 +51,7 @@ ui.Path poly(List<Pt> p) {
 
 /// The 24 dp icon at [px] pixels: the envelope 22 dp wide, centred, a little
 /// taller than the logo's (as the tray draws it) so the eyes read at 24 px.
-Future<List<int>> draw(int px) async {
+Future<List<int>> draw(int px, {bool doze = false}) async {
   const stretch = 1.12, seam = 9.0, eye = 41.0;
   final recorder = ui.PictureRecorder();
   final canvas = ui.Canvas(recorder);
@@ -85,9 +87,10 @@ Future<List<int>> draw(int px) async {
   for (final x in [246.0, 424.0]) {
     canvas.drawOval(
       ui.Rect.fromCenter(
-        center: ui.Offset(x, 290),
+        // Dozing: each eye a slit low in its socket, as the tray's asleep.
+        center: ui.Offset(x, doze ? 300 : 290),
         width: 2 * eye,
-        height: 2 * eye / stretch,
+        height: (doze ? 0.55 : 2) * eye / stretch,
       ),
       cut,
     );
@@ -100,7 +103,7 @@ Future<List<int>> draw(int px) async {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
-  test('draws the timer notification icon', () async {
+  test('draws the timer notification and tile icons', () async {
     const densities = {
       'mdpi': 24,
       'hdpi': 36,
@@ -113,6 +116,9 @@ void main() {
         'android/app/src/main/res/drawable-$density/ic_stat_ninja.png',
       );
       await file.writeAsBytes(await draw(px));
+      await File(
+        'android/app/src/main/res/drawable-$density/ic_tile_ninja_doze.png',
+      ).writeAsBytes(await draw(px, doze: true));
     }
   });
 }

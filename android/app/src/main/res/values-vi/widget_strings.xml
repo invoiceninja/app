@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Hóa đơn mới</string>
     <string name="shortcut_new_task">Nhiệm vụ mới</string>
     <string name="shortcut_new_expense">Chi phí mới</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Hẹn giờ nhiệm vụ</string>
+    <string name="tile_sign_in">Đăng nhập</string>
+    <string name="tile_open_app">Mở Invoice Ninja</string>
+    <string name="tile_update_app">Cập nhật Invoice Ninja</string>
+    <string name="tile_state_stops">Đang chạy, dừng bộ hẹn giờ</string>
+    <string name="tile_state_resumes">Không chạy, tiếp tục nhiệm vụ gần nhất</string>
+    <string name="tile_state_opens">Mở Invoice Ninja</string>
 </resources>

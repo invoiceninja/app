@@ -37,9 +37,49 @@ class TimerNotificationState {
   }
 }
 
+/// Android's Quick Settings tile "Task timer", as Device Settings shows it
+/// (docs/timer-everywhere.md § The Quick Settings tile).
+@immutable
+class TimerTileState {
+  const TimerTileState({required this.added, required this.canRequest});
+
+  /// In the user's tiles.
+  final bool added;
+
+  /// Android 13+: the system's Add dialog can add it, so the row offers Add
+  /// rather than the steps by hand.
+  final bool canRequest;
+
+  static TimerTileState? fromChannel(Object? raw) {
+    if (raw is! Map) return null;
+    final added = raw['added'];
+    if (added is! bool) return null;
+    return TimerTileState(added: added, canRequest: raw['canRequest'] == true);
+  }
+}
+
+/// What Android's Add dialog for the tile answered.
+enum TimerTileRequest {
+  /// Added now, or it was already.
+  added,
+
+  /// The user said no.
+  notAdded,
+
+  /// The system wouldn't ask (too soon after a no, below Android 13, no
+  /// answer): the row shows the steps by hand instead of a dead Add.
+  refused;
+
+  static TimerTileRequest fromChannel(Object? raw) => switch (raw) {
+    'added' => added,
+    'notAdded' => notAdded,
+    _ => refused,
+  };
+}
+
 /// The app's half of `invoice_ninja/timer_notification` (Android's
 /// `TimerNotificationChannel`): the timer notification's state, the system's
-/// permission prompt and its settings pages. Every call survives a platform
+/// permission prompt and its settings pages, and the Quick Settings tile's. Every call survives a platform
 /// without the channel — a test, iOS — and answers null or false there.
 class TimerNotificationBridge {
   TimerNotificationBridge({MethodChannel? channel, bool? supported})
@@ -56,6 +96,15 @@ class TimerNotificationBridge {
   /// The state now, or null when the native side didn't say.
   Future<TimerNotificationState?> state() async =>
       TimerNotificationState.fromChannel(await _invoke<Object?>('state'));
+
+  /// Whether the Quick Settings tile is added, or null when the native side
+  /// didn't say.
+  Future<TimerTileState?> tile() async =>
+      TimerTileState.fromChannel(await _invoke<Object?>('tile'));
+
+  /// Android 13's dialog that adds the Quick Settings tile.
+  Future<TimerTileRequest> requestAddTile() async =>
+      TimerTileRequest.fromChannel(await _invoke<Object?>('requestAddTile'));
 
   /// Raises the system's notification prompt (Android 13+); whether
   /// notifications are allowed after it. Android answers at once, with no

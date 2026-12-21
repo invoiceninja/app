@@ -4685,5 +4685,12 @@
   "pause_for_1_hour": "1 uur pauzeren",
   "pause_until_tomorrow": "Pauzeren tot morgen",
   "quit_stops_recording": "Invoice Ninja stoppen (stopt het registreren)",
-  "menu_bar_kept_while_recording": "Getoond zolang Automatische urenstaten registreert"
+  "menu_bar_kept_while_recording": "Getoond zolang Automatische urenstaten registreert",
+  "timer_running_short": ":count lopen",
+  "timer_resume_task": "Hervat :task",
+  "tile_resume": "Hervatten",
+  "quick_settings_tile": "Tegel in Snelle instellingen",
+  "quick_settings_tile_help": "Stop je timer of hervat je laatste taak vanuit het paneel dat je omlaag veegt.",
+  "quick_settings_tile_manual": "Open Snelle instellingen, kies Bewerken en sleep Taaktimer naar je tegels.",
+  "quick_settings_tile_added": "Toegevoegd"
 }

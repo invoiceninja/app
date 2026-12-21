@@ -4668,5 +4668,12 @@
   "pause_for_1_hour": "Pausa i 1 timme",
   "pause_until_tomorrow": "Pausa till i morgon",
   "quit_stops_recording": "Avsluta Invoice Ninja (stoppar registreringen)",
-  "menu_bar_kept_while_recording": "Visas medan Automatiska tidrapporter registrerar"
+  "menu_bar_kept_while_recording": "Visas medan Automatiska tidrapporter registrerar",
+  "timer_running_short": ":count igång",
+  "timer_resume_task": "Återuppta :task",
+  "tile_resume": "Återuppta",
+  "quick_settings_tile": "Ruta i Snabbinställningar",
+  "quick_settings_tile_help": "Stoppa timern eller återuppta din senaste uppgift från panelen du drar ned.",
+  "quick_settings_tile_manual": "Öppna Snabbinställningar, välj Redigera och dra Uppgiftstimer till dina rutor.",
+  "quick_settings_tile_added": "Tillagd"
 }

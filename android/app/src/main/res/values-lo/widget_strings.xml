@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">ໃບແຈ້ງໜີ້ໃໝ່</string>
     <string name="shortcut_new_task">ໜ້າວຽກໃໝ່</string>
     <string name="shortcut_new_expense">ຄ່າໃຊ້ຈ່າຍໃໝ່</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">ໂມງຈັບເວລາວຽກ</string>
+    <string name="tile_sign_in">ເຂົ້າສູ່ລະບົບ</string>
+    <string name="tile_open_app">ເປີດ Invoice Ninja</string>
+    <string name="tile_update_app">ອັບເດດ Invoice Ninja</string>
+    <string name="tile_state_stops">ກຳລັງແລ່ນ, ຢຸດໂມງຈັບເວລາ</string>
+    <string name="tile_state_resumes">ບໍ່ໄດ້ແລ່ນ, ສືບຕໍ່ວຽກຫຼ້າສຸດ</string>
+    <string name="tile_state_opens">ເປີດ Invoice Ninja</string>
 </resources>

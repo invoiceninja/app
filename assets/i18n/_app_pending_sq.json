@@ -4692,5 +4692,12 @@
   "pause_for_1_hour": "Pauzë për 1 orë",
   "pause_until_tomorrow": "Pauzë deri nesër",
   "quit_stops_recording": "Dil nga Invoice Ninja (ndalon regjistrimin)",
-  "menu_bar_kept_while_recording": "Shfaqet ndërsa fletët e orëve automatike regjistrojnë"
+  "menu_bar_kept_while_recording": "Shfaqet ndërsa fletët e orëve automatike regjistrojnë",
+  "timer_running_short": ":count në ecuri",
+  "timer_resume_task": "Vazhdo :task",
+  "tile_resume": "Vazhdo",
+  "quick_settings_tile": "Pllakëza e Cilësimeve të shpejta",
+  "quick_settings_tile_help": "Ndalo kohëmatësin ose vazhdo detyrën e fundit nga paneli që e tërheq poshtë.",
+  "quick_settings_tile_manual": "Hap Cilësimet e shpejta, zgjidh Redakto, pastaj tërhiq Kohëmatësi i detyrës te pllakëzat e tua.",
+  "quick_settings_tile_added": "U shtua"
 }

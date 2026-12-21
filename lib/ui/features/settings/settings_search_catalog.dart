@@ -615,6 +615,7 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'hide_task_names': _runningTimerIPhoneShown,
   'timer_notification': _runningTimerAndroidShown,
   'timer_notification_help': _runningTimerAndroidShown,
+  'quick_settings_tile': _runningTimerAndroidShown,
   // kCardReaderSearchKeys
   'card_readers': _cardReaderShown,
   // One of the two: Apple's name on iOS, where the row has it, and only

@@ -4609,5 +4609,12 @@
   "pause_for_1_hour": "Jeda 1 jam",
   "pause_until_tomorrow": "Jeda sampai besok",
   "quit_stops_recording": "Keluar dari Invoice Ninja (menghentikan perekaman)",
-  "menu_bar_kept_while_recording": "Ditampilkan selama Lembar waktu otomatis merekam"
+  "menu_bar_kept_while_recording": "Ditampilkan selama Lembar waktu otomatis merekam",
+  "timer_running_short": ":count berjalan",
+  "timer_resume_task": "Lanjutkan :task",
+  "tile_resume": "Lanjutkan",
+  "quick_settings_tile": "Kotak Setelan Cepat",
+  "quick_settings_tile_help": "Hentikan timer atau lanjutkan tugas terakhir dari panel yang Anda geser ke bawah.",
+  "quick_settings_tile_manual": "Buka Setelan Cepat, pilih Edit, lalu seret Timer tugas ke kotak Anda.",
+  "quick_settings_tile_added": "Ditambahkan"
 }

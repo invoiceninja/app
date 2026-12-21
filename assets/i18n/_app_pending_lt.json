@@ -4638,5 +4638,12 @@
   "pause_for_1_hour": "Pristabdyti 1 valandai",
   "pause_until_tomorrow": "Pristabdyti iki rytojaus",
   "quit_stops_recording": "Išeiti iš Invoice Ninja (sustabdo įrašymą)",
-  "menu_bar_kept_while_recording": "Rodoma, kol automatiniai žiniaraščiai įrašo"
+  "menu_bar_kept_while_recording": "Rodoma, kol automatiniai žiniaraščiai įrašo",
+  "timer_running_short": "Veikia: :count",
+  "timer_resume_task": "Tęsti: :task",
+  "tile_resume": "Tęsti",
+  "quick_settings_tile": "Sparčiųjų nustatymų plytelė",
+  "quick_settings_tile_help": "Sustabdykite laikmatį arba tęskite paskutinę užduotį iš skydelio, kurį braukiate žemyn.",
+  "quick_settings_tile_manual": "Atidarykite sparčiuosius nustatymus, pasirinkite Redaguoti ir nuvilkite Užduoties laikmatį į savo plyteles.",
+  "quick_settings_tile_added": "Pridėta"
 }

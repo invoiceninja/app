@@ -27,6 +27,9 @@
 #   4b. Each widget provider's update, the rollover and the widget's Stop
 #      into a cold process, then the running timer notification posted from a
 #      snapshot alone, and its Stop (docs/native-tests.md).
+#   4c. The Quick Settings tile: added, drawn as the shade opens and tapped,
+#      each into a cold process; with no snapshot a tap opens the app; then
+#      its long-press (docs/timer-everywhere.md).
 # Every step fails on a crash (Java, native, ANR), an R8 symptom in the app's
 # own log lines, a dead process, or a screen the app never drew on. Steps whose
 # components a build doesn't have (main before the Android Live Update) are
@@ -749,6 +752,60 @@ PY
     sh_ "rm -rf $data /data/local/tmp/ninja-snapshot.json" >/dev/null
     sh_ cmd notification cancel_all "$pkg" >/dev/null 2>&1 || true
   fi
+fi
+
+# --- 4c. the Quick Settings tile ----------------------------------------------
+
+# docs/timer-everywhere.md § The Quick Settings tile. The system UI binds the
+# tile's service (exported, but only with BIND_QUICK_SETTINGS_TILE), so the
+# shell's `cmd statusbar` stands in for the user: add it, open the shade (its
+# onStartListening draws from the files) and tap it, each into a cold process.
+# With no snapshot (4b removed its own) the tile reads "Open Invoice Ninja" and
+# a tap opens the app, which must draw. Removed again after.
+tile="$pkg/.homewidgets.TimerQuickSettingsTile"
+if ! has TimerQuickSettingsTile; then
+  note "skipped the Quick Settings tile: this build has none"
+elif grep -qiE 'unknown|usage' <<<"$(sh_ cmd statusbar add-tile "$tile")"; then
+  warn "skipped the Quick Settings tile: this system's statusbar command can't add one"
+else
+  # Added into a cold process too: its onTileAdded records it.
+  sh_ cmd statusbar remove-tile "$tile" >/dev/null
+  stop_cold 'tile added'
+  sh_ cmd statusbar add-tile "$tile" >/dev/null
+  sleep 3
+  crashes 'tile added'
+  stop_cold 'tile'
+  mark="$(lines)"
+  sh_ cmd statusbar expand-settings >/dev/null
+  sleep 4
+  sh_ cmd statusbar collapse >/dev/null
+  crashes 'tile drawn'
+  logged_since "$mark" "Start proc [0-9]+:$pkg_re/" ||
+    note "the shade did not bind the tile (an emulator's System UI may draw tiles lazily)"
+  stop_cold 'tile tap'
+  mark="$(lines)"
+  sh_ cmd statusbar click-tile "$tile" >/dev/null
+  sleep "$settle"
+  crashes 'tile tap'
+  logged_since "$mark" 'TimerQuickSettingsTile: Tile tapped: OpenApp' ||
+    fail "tile tap: the tile never logged its tap (logcat.txt)"
+  alive 'tile tap' >/dev/null
+  drew 'tile tap' 07-tile-opened
+  sh_ cmd statusbar remove-tile "$tile" >/dev/null
+  sleep 2
+  crashes 'tile removed'
+  ok "the Quick Settings tile was added, drawn and tapped under R8, and its tap opened the app"
+
+  # Its long-press: QS_TILE_PREFERENCES into DeepLinkReceiverActivity, which
+  # hands Device Settings' link to the app (exported, so no root).
+  stop_cold 'tile long-press'
+  said="$(sh_ am start -W -a android.service.quicksettings.action.QS_TILE_PREFERENCES -n "$pkg/.DeepLinkReceiverActivity")"
+  if grep -qE '^Error' <<<"$said"; then fail "tile long-press: am start said: $said"; fi
+  sleep "$settle"
+  crashes 'tile long-press'
+  alive 'tile long-press' >/dev/null
+  drew 'tile long-press' 08-tile-settings
+  ok "the tile's long-press opened the app through the deep-link receiver"
 fi
 
 # --- 5. the system's own record of how the process ended ---------------------

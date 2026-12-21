@@ -4693,5 +4693,12 @@
   "pause_for_1_hour": "1 saat duraklat",
   "pause_until_tomorrow": "Yarına kadar duraklat",
   "quit_stops_recording": "Invoice Ninja'dan çık (kaydı durdurur)",
-  "menu_bar_kept_while_recording": "Otomatik zaman çizelgeleri kaydederken gösterilir"
+  "menu_bar_kept_while_recording": "Otomatik zaman çizelgeleri kaydederken gösterilir",
+  "timer_running_short": ":count çalışıyor",
+  "timer_resume_task": "Devam et: :task",
+  "tile_resume": "Devam et",
+  "quick_settings_tile": "Hızlı Ayarlar kutucuğu",
+  "quick_settings_tile_help": "Aşağı kaydırdığınız panelden zamanlayıcıyı durdurun veya son görevinize devam edin.",
+  "quick_settings_tile_manual": "Hızlı Ayarlar'ı açın, Düzenle'yi seçin ve Görev zamanlayıcısı'nı kutucuklarınızın arasına sürükleyin.",
+  "quick_settings_tile_added": "Eklendi"
 }

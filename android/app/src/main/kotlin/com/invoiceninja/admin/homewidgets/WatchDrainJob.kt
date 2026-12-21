@@ -17,6 +17,12 @@ import com.invoiceninja.admin.AppEngine
  * is how "Saved to Invoice Ninja" and a refused span reach the wrist even
  * though a drain launch writes no snapshot.
  *
+ * Also the Quick Settings tile's fallback when Android refuses it the drain's
+ * foreground service ([TimerDrainService.start]): what the reply says of the
+ * tile's starts and of the Stops left for later is recorded for the
+ * notification and the tile, and the reply
+ * goes to the watch as every drain's does (it reads only its own ids).
+ *
  * Not exported; `BIND_JOB_SERVICE` only. Scheduled by [WatchRelay.scheduleDrain].
  */
 class WatchDrainJob : JobService() {
@@ -81,6 +87,10 @@ class WatchDrainJob : JobService() {
     val out = WatchRelay.drainReply(reply)
     HomeWidgets.worker.execute {
       WatchRelay.sendReply(app, out, null)
+      runCatching {
+        TimerActions.startsAnswered(app, reply?.get("results") as? List<*>)
+        TimerActions.laterAnswered(app, reply)
+      }
       TimerNotifications.update(app)
     }
   }

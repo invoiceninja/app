@@ -4635,5 +4635,12 @@
   "pause_for_1_hour": "Szünet 1 órára",
   "pause_until_tomorrow": "Szünet holnapig",
   "quit_stops_recording": "Kilépés az Invoice Ninjából (leállítja a rögzítést)",
-  "menu_bar_kept_while_recording": "Látható, amíg az automatikus munkaidő-nyilvántartás rögzít"
+  "menu_bar_kept_while_recording": "Látható, amíg az automatikus munkaidő-nyilvántartás rögzít",
+  "timer_running_short": ":count fut",
+  "timer_resume_task": ":task folytatása",
+  "tile_resume": "Folytatás",
+  "quick_settings_tile": "Gyorsbeállítások csempe",
+  "quick_settings_tile_help": "Állítsa le az időmérőt, vagy folytassa a legutóbbi feladatot a lehúzható panelről.",
+  "quick_settings_tile_manual": "Nyissa meg a Gyorsbeállításokat, válassza a Szerkesztés lehetőséget, majd húzza a Feladat-időmérőt a csempék közé.",
+  "quick_settings_tile_added": "Hozzáadva"
 }

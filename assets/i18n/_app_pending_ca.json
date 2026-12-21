@@ -4606,5 +4606,12 @@
   "pause_for_1_hour": "Pausa d'1 hora",
   "pause_until_tomorrow": "Pausa fins demà",
   "quit_stops_recording": "Surt d'Invoice Ninja (atura l'enregistrament)",
-  "menu_bar_kept_while_recording": "Es mostra mentre els fulls d'hores automàtics enregistren"
+  "menu_bar_kept_while_recording": "Es mostra mentre els fulls d'hores automàtics enregistren",
+  "timer_running_short": ":count en marxa",
+  "timer_resume_task": "Reprèn :task",
+  "tile_resume": "Reprèn",
+  "quick_settings_tile": "Mosaic de Configuració ràpida",
+  "quick_settings_tile_help": "Atura el temporitzador o reprèn l'última tasca des del tauler que llisques cap avall.",
+  "quick_settings_tile_manual": "Obre Configuració ràpida, tria Edita i arrossega Temporitzador de tasca als teus mosaics.",
+  "quick_settings_tile_added": "Afegit"
 }

@@ -4670,5 +4670,12 @@
   "pause_for_1_hour": "Pauză 1 oră",
   "pause_until_tomorrow": "Pauză până mâine",
   "quit_stops_recording": "Închide Invoice Ninja (oprește înregistrarea)",
-  "menu_bar_kept_while_recording": "Afișat cât timp pontajele automate înregistrează"
+  "menu_bar_kept_while_recording": "Afișat cât timp pontajele automate înregistrează",
+  "timer_running_short": ":count active",
+  "timer_resume_task": "Reia :task",
+  "tile_resume": "Reia",
+  "quick_settings_tile": "Dală din Setări rapide",
+  "quick_settings_tile_help": "Opriți cronometrul sau reluați ultimul task din panoul pe care îl trageți în jos.",
+  "quick_settings_tile_manual": "Deschideți Setările rapide, alegeți Editați, apoi trageți Cronometru task printre dalele dvs.",
+  "quick_settings_tile_added": "Adăugat"
 }

@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">新しい請求書</string>
     <string name="shortcut_new_task">新しいタスク</string>
     <string name="shortcut_new_expense">新しい経費</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">タスクタイマー</string>
+    <string name="tile_sign_in">サインイン</string>
+    <string name="tile_open_app">Invoice Ninjaを開く</string>
+    <string name="tile_update_app">Invoice Ninjaを更新</string>
+    <string name="tile_state_stops">実行中、タイマーを停止します</string>
+    <string name="tile_state_resumes">停止中、前回のタスクを再開します</string>
+    <string name="tile_state_opens">Invoice Ninjaを開きます</string>
 </resources>

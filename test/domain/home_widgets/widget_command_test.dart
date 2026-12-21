@@ -42,6 +42,21 @@ void main() {
     );
   });
 
+  test('a Resume from the Quick Settings tile', () {
+    final c = WidgetCommand.tryParse(
+      base('quickStart', {
+        'companyId': 'co1',
+        'taskId': 't1',
+        'source': kWidgetCommandSourceTile,
+      }),
+    )!;
+    expect(c.kind, WidgetCommandKind.quickStart);
+    expect(c.fromTile, isTrue);
+    expect(c.fromIntent, isFalse);
+    expect(c.fromWatch, isFalse);
+    expect(c.toJson()['source'], 'tile');
+  });
+
   test('a stop at an earlier time', () {
     final c = WidgetCommand.tryParse(
       base('stop', {...timer, 'stopAt': at - 60000, 'source': 'watch'}),

@@ -4683,5 +4683,12 @@
   "pause_for_1_hour": "Pause for 1 hour",
   "pause_until_tomorrow": "Pause until tomorrow",
   "quit_stops_recording": "Quit Invoice Ninja (stops recording)",
-  "menu_bar_kept_while_recording": "Shown while Automatic timesheets is recording"
+  "menu_bar_kept_while_recording": "Shown while Automatic timesheets is recording",
+  "timer_running_short": ":count running",
+  "timer_resume_task": "Resume :task",
+  "tile_resume": "Resume",
+  "quick_settings_tile": "Quick Settings tile",
+  "quick_settings_tile_help": "Stop your timer or resume your last task from the shade you swipe down.",
+  "quick_settings_tile_manual": "Open Quick Settings, choose Edit, then drag Task timer into your tiles.",
+  "quick_settings_tile_added": "Added"
 }

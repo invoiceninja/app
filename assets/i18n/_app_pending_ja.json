@@ -4684,5 +4684,12 @@
   "pause_for_1_hour": "1時間一時停止",
   "pause_until_tomorrow": "明日まで一時停止",
   "quit_stops_recording": "Invoice Ninjaを終了（記録を停止）",
-  "menu_bar_kept_while_recording": "自動タイムシートの記録中は表示されます"
+  "menu_bar_kept_while_recording": "自動タイムシートの記録中は表示されます",
+  "timer_running_short": ":count件実行中",
+  "timer_resume_task": ":taskを再開",
+  "tile_resume": "再開",
+  "quick_settings_tile": "クイック設定タイル",
+  "quick_settings_tile_help": "下にスワイプするパネルから、タイマーを停止したり前回のタスクを再開したりできます。",
+  "quick_settings_tile_manual": "クイック設定を開いて[編集]を選び、「タスクタイマー」をタイルにドラッグしてください。",
+  "quick_settings_tile_added": "追加済み"
 }

@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Ny faktura</string>
     <string name="shortcut_new_task">Ny uppgift</string>
     <string name="shortcut_new_expense">Ny utgift</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Uppgiftstimer</string>
+    <string name="tile_sign_in">Logga in</string>
+    <string name="tile_open_app">Öppna Invoice Ninja</string>
+    <string name="tile_update_app">Uppdatera Invoice Ninja</string>
+    <string name="tile_state_stops">Igång, stoppar timern</string>
+    <string name="tile_state_resumes">Inte igång, återupptar din senaste uppgift</string>
+    <string name="tile_state_opens">Öppnar Invoice Ninja</string>
 </resources>

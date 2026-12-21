@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Új számla</string>
     <string name="shortcut_new_task">Új feladat</string>
     <string name="shortcut_new_expense">Új kiadás</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Feladat-időmérő</string>
+    <string name="tile_sign_in">Bejelentkezés</string>
+    <string name="tile_open_app">Invoice Ninja megnyitása</string>
+    <string name="tile_update_app">Invoice Ninja frissítése</string>
+    <string name="tile_state_stops">Fut, leállítja az időmérőt</string>
+    <string name="tile_state_resumes">Nem fut, folytatja a legutóbbi feladatot</string>
+    <string name="tile_state_opens">Megnyitja az Invoice Ninját</string>
 </resources>

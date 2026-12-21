@@ -21,6 +21,7 @@ object WidgetStore {
   private const val WATCH_STATE = "watch.json"
   private const val WATCH_RELAY = "watch_relay.json"
   private const val WATCH_INSTALLED = "watch_installed"
+  private const val TILE_ADDED = "tile_added"
 
   /** A command file name: a UUID and `.json`, nothing a caller can path out of. */
   private val COMMAND_NAME = Regex("^[A-Za-z0-9-]{1,64}\\.json$")
@@ -148,6 +149,27 @@ object WidgetStore {
   }
 
   fun stopKey(taskId: String, runningSince: Long) = "$taskId|$runningSince"
+
+  /** The `id` of every queued command: a tile's Resume shows while its own is queued. */
+  fun queuedIds(context: Context): Set<String> = queuedIds(commandsDir(context))
+
+  internal fun queuedIds(commandsDir: File): Set<String> =
+      commands(commandsDir)
+          .mapNotNull { entry ->
+            runCatching { JSONObject(entry["json"] ?: "").optString("id", "") }.getOrNull()?.takeIf { it.isNotEmpty() }
+          }
+          .toSet()
+
+  /** Whether the Quick Settings tile is in the user's tiles (`TimerQuickSettingsTile`). */
+  fun tileAdded(context: Context): Boolean = File(root(context), TILE_ADDED).exists()
+
+  /** Whether it changed. */
+  fun setTileAdded(context: Context, added: Boolean): Boolean {
+    val file = File(root(context).apply { mkdirs() }, TILE_ADDED)
+    if (file.exists() == added) return false
+    if (added) file.writeText("1") else file.delete()
+    return true
+  }
 
   /**
    * [pendingStops]' keys plus the sessions every queued Stop all names — what

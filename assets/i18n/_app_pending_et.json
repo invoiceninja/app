@@ -4597,5 +4597,12 @@
   "pause_for_1_hour": "Peata 1 tunniks",
   "pause_until_tomorrow": "Peata homseni",
   "quit_stops_recording": "Sulge Invoice Ninja (peatab salvestamise)",
-  "menu_bar_kept_while_recording": "Kuvatakse, kui automaatsed tööajatabelid salvestavad"
+  "menu_bar_kept_while_recording": "Kuvatakse, kui automaatsed tööajatabelid salvestavad",
+  "timer_running_short": ":count käib",
+  "timer_resume_task": "Jätka: :task",
+  "tile_resume": "Jätka",
+  "quick_settings_tile": "Kiirseadete paan",
+  "quick_settings_tile_help": "Peata taimer või jätka viimast ülesannet allatõmmatavalt paneelilt.",
+  "quick_settings_tile_manual": "Ava kiirseaded, vali Muuda ja lohista Ülesande taimer oma paanide hulka.",
+  "quick_settings_tile_added": "Lisatud"
 }

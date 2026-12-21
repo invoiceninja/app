@@ -967,6 +967,70 @@ void main() {
     });
   });
 
+  // docs/timer-everywhere.md § The Quick Settings tile.
+  group('for the Quick Settings tile', () {
+    final worked = [
+      _entry(DateTime(2026, 10, 14, 8), DateTime(2026, 10, 14, 9, 30)),
+    ];
+    TimerSurface forTile({
+      bool enabled = false,
+      bool appLock = false,
+      List<Task> recent = const [],
+      List<Task> running = const [],
+    }) => buildTimerSurface(
+      enabled: enabled,
+      tile: true,
+      appLock: appLock,
+      // Android ignores Show names; the tile names by App Lock alone.
+      lockScreenNames: false,
+      animate: true,
+      stillOnItAfter: StillOnItAfter.hours6,
+      activeCompanyId: 'co1',
+      companies: [
+        TimerSurfaceCompanyInput(
+          id: 'co1',
+          running: running,
+          recent: recent,
+          canEdit: _yes,
+        ),
+      ],
+      now: _now,
+    );
+
+    test('the block is filled with the notification off, names the tasks, '
+        'and carries the Resume\'s validity past midnight', () {
+      final j = forTile(
+        recent: [_task('t1', log: worked, estimate: 7200)],
+        running: [
+          _task('t2', log: [_entry(_since)]),
+        ],
+      ).toJson();
+      expect(j['enabled'], isFalse);
+      expect(j['tile'], isTrue);
+      expect(j.containsKey('siri'), isFalse);
+      expect(j['names'], isTrue);
+      expect(((j['timers']! as List).single as Map)['title'], 'Task t2');
+      final r = (j['recent']! as List).single as Map;
+      expect(r['title'], 'Task t1');
+      expect(r['quickStart'], isTrue);
+      expect(r['worked'], 90 * 60);
+      expect(r['estimate'], 7200);
+      expect(r['siriUntil'], DateTime(2026, 10, 15, 23).millisecondsSinceEpoch);
+      // No watch: the wrist's own fields stay out.
+      expect(r.containsKey('wristUntil'), isFalse);
+      expect(r.containsKey('booking'), isFalse);
+    });
+
+    test('under App Lock it names nothing', () {
+      final j = forTile(
+        appLock: true,
+        recent: [_task('t1', log: worked)],
+      ).toJson();
+      expect(j['names'], isFalse);
+      expect(((j['recent']! as List).single as Map)['title'], '');
+    });
+  });
+
   // docs/watch-apps.md: what the wrist may start, worked out in advance.
   group('for a watch', () {
     TimerSurface watched(

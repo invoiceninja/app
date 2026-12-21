@@ -286,6 +286,7 @@ unchanged. JUnit and `org.json` are `testImplementation` only.
 | `WidgetRolloverReceiver` | An inexact alarm at the next moment a widget's text changes on its own (local midnight, a 72 h stale threshold, a 12 h old timer snapshot), plus `TIME_SET` / `TIMEZONE_CHANGED`. There is no `updatePeriodMillis` polling. |
 | `WidgetConfigureActivity` | Plain Views, no engine. It is exported because the launcher starts it, so **it checks the widget id belongs to this package** before saving, or another app could turn a widget's masking off. `reconfigurable|configuration_optional`: a widget works with no setup. |
 | `xml/shortcuts.xml` | The app-icon quick actions (New Invoice / Task / Expense). They are declared on the launcher activity, but each intent targets `DeepLinkReceiverActivity`. |
+| `TimerQuickSettingsTile` | The shade's "Task timer" tile (docs/timer-everywhere.md § The Quick Settings tile). Exported, as a tile must be, but bindable only with `BIND_QUICK_SETTINGS_TILE` (the system UI); it writes only the notification's Stop or a `quickStart` (`source: "tile"`), never a URL, and its long-press (`QS_TILE_PREFERENCES`) is `DeepLinkReceiverActivity` opening Device Settings. `WidgetManifestTest` pins all three. |
 
 The traps:
 

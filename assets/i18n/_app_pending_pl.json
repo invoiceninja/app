@@ -4599,5 +4599,12 @@
   "pause_for_1_hour": "Wstrzymaj na 1 godzinę",
   "pause_until_tomorrow": "Wstrzymaj do jutra",
   "quit_stops_recording": "Zakończ Invoice Ninja (zatrzymuje rejestrowanie)",
-  "menu_bar_kept_while_recording": "Wyświetlane, gdy automatyczne karty czasu pracy rejestrują"
+  "menu_bar_kept_while_recording": "Wyświetlane, gdy automatyczne karty czasu pracy rejestrują",
+  "timer_running_short": "Działa: :count",
+  "timer_resume_task": "Wznów: :task",
+  "tile_resume": "Wznów",
+  "quick_settings_tile": "Kafelek Szybkich ustawień",
+  "quick_settings_tile_help": "Zatrzymaj licznik czasu lub wznów ostatnie zadanie z panelu, który przesuwasz w dół.",
+  "quick_settings_tile_manual": "Otwórz Szybkie ustawienia, wybierz Edytuj, a potem przeciągnij Licznik czasu zadania między swoje kafelki.",
+  "quick_settings_tile_added": "Dodano"
 }

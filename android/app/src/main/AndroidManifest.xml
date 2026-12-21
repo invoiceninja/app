@@ -164,6 +164,12 @@
                 <category android:name="android.intent.category.BROWSABLE"/>
                 <data android:scheme="https" android:host="invoicing.co" android:pathPrefix="/app/"/>
             </intent-filter>
+            <!-- A long-press on the Quick Settings tile "Task timer": Device
+                 Settings, where its card is (docs/timer-everywhere.md). It
+                 carries no link, so it can only open that page. -->
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE_PREFERENCES"/>
+            </intent-filter>
         </activity>
         <!-- The share target: "Share -> Invoice Ninja" opens New Expense with
              the files attached (invoiceninja/app#173). NEVER put a SEND
@@ -279,6 +285,23 @@
         <receiver
             android:name=".homewidgets.WatchCommandReceiver"
             android:exported="false" />
+        <!-- The Quick Settings tile "Task timer" (docs/timer-everywhere.md):
+             Stop or Resume from the shade, through the same queued commands
+             as the notification's Stop and Siri's Start. Exported as every
+             tile is, but only the system UI holds BIND_QUICK_SETTINGS_TILE.
+             Never ACTIVE_TILE: an active tile isn't bound when the shade
+             opens, so a name drawn unlocked would show on the Lock Screen.
+             Framework API only, so the F-Droid build has it too. -->
+        <service
+            android:name=".homewidgets.TimerQuickSettingsTile"
+            android:exported="true"
+            android:icon="@drawable/ic_tile_ninja_doze"
+            android:label="@string/tile_task_timer"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
         <!-- Sends a watch's command at once through the app's one engine
              (decision D2): an expedited job, since a Data Layer listener may
              not start a foreground service. NOT exported. -->

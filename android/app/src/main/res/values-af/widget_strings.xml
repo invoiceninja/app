@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Nuwe faktuur</string>
     <string name="shortcut_new_task">Nuwe taak</string>
     <string name="shortcut_new_expense">Nuwe uitgawe</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Taaktydhouer</string>
+    <string name="tile_sign_in">Meld aan</string>
+    <string name="tile_open_app">Maak Invoice Ninja oop</string>
+    <string name="tile_update_app">Dateer Invoice Ninja op</string>
+    <string name="tile_state_stops">Loop, stop die tydhouer</string>
+    <string name="tile_state_resumes">Loop nie, hervat jou laaste taak</string>
+    <string name="tile_state_opens">Maak Invoice Ninja oop</string>
 </resources>

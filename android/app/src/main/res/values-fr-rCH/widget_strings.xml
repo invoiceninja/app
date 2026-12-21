@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Nouvelle facture</string>
     <string name="shortcut_new_task">Nouvelle intervention</string>
     <string name="shortcut_new_expense">Nouvelle dépense</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Minuteur d\'intervention</string>
+    <string name="tile_sign_in">Se connecter</string>
+    <string name="tile_open_app">Ouvrir Invoice Ninja</string>
+    <string name="tile_update_app">Mettre à jour Invoice Ninja</string>
+    <string name="tile_state_stops">En cours, arrête le minuteur</string>
+    <string name="tile_state_resumes">Arrêté, reprend votre dernière intervention</string>
+    <string name="tile_state_opens">Ouvre Invoice Ninja</string>
 </resources>

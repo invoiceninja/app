@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Factură nouă</string>
     <string name="shortcut_new_task">Task nou</string>
     <string name="shortcut_new_expense">Cheltuială nouă</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Cronometru task</string>
+    <string name="tile_sign_in">Conectați-vă</string>
+    <string name="tile_open_app">Deschideți Invoice Ninja</string>
+    <string name="tile_update_app">Actualizați Invoice Ninja</string>
+    <string name="tile_state_stops">Activ, oprește cronometrul</string>
+    <string name="tile_state_resumes">Oprit, reia ultimul task</string>
+    <string name="tile_state_opens">Deschide Invoice Ninja</string>
 </resources>

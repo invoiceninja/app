@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">فاکتور جدید</string>
     <string name="shortcut_new_task">وظیفهٔ جدید</string>
     <string name="shortcut_new_expense">هزینهٔ جدید</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">تایمر وظیفه</string>
+    <string name="tile_sign_in">ورود</string>
+    <string name="tile_open_app">باز کردن Invoice Ninja</string>
+    <string name="tile_update_app">به‌روزرسانی Invoice Ninja</string>
+    <string name="tile_state_stops">در حال اجرا، تایمر را متوقف می‌کند</string>
+    <string name="tile_state_resumes">متوقف، آخرین وظیفه را ادامه می‌دهد</string>
+    <string name="tile_state_opens">Invoice Ninja را باز می‌کند</string>
 </resources>

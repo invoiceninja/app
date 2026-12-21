@@ -4597,5 +4597,12 @@
   "pause_for_1_hour": "Pozastaviť na 1 hodinu",
   "pause_until_tomorrow": "Pozastaviť do zajtra",
   "quit_stops_recording": "Ukončiť Invoice Ninja (zastaví záznam)",
-  "menu_bar_kept_while_recording": "Zobrazené, kým automatické výkazy zaznamenávajú"
+  "menu_bar_kept_while_recording": "Zobrazené, kým automatické výkazy zaznamenávajú",
+  "timer_running_short": "Beží: :count",
+  "timer_resume_task": "Obnoviť: :task",
+  "tile_resume": "Obnoviť",
+  "quick_settings_tile": "Dlaždica Rýchlych nastavení",
+  "quick_settings_tile_help": "Zastavte časovač alebo obnovte poslednú úlohu z panela, ktorý stiahnete nadol.",
+  "quick_settings_tile_manual": "Otvorte Rýchle nastavenia, zvoľte Upraviť a presuňte Časovač úlohy medzi svoje dlaždice.",
+  "quick_settings_tile_added": "Pridané"
 }

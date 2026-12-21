@@ -107,6 +107,10 @@ const List<String> kWidgetStringKeys = [
   'pin_shortcut_hidden_label',
   'pin_shortcut_other_company',
   'pin_shortcut_removed',
+  // Android's Quick Settings tile "Task timer" (TimerQuickSettingsTile.kt).
+  'timer_running_short',
+  'timer_resume_task',
+  'tile_resume',
   // Siri's replies and the Task Timer Control (TimerIntents.swift).
   'running',
   'siri_resumed',

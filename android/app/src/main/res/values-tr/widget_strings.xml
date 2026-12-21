@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Yeni Fatura</string>
     <string name="shortcut_new_task">Yeni Görev</string>
     <string name="shortcut_new_expense">Yeni Gider</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Görev zamanlayıcısı</string>
+    <string name="tile_sign_in">Oturum aç</string>
+    <string name="tile_open_app">Invoice Ninja\'yı aç</string>
+    <string name="tile_update_app">Invoice Ninja\'yı güncelle</string>
+    <string name="tile_state_stops">Çalışıyor, zamanlayıcıyı durdurur</string>
+    <string name="tile_state_resumes">Çalışmıyor, son göreve devam eder</string>
+    <string name="tile_state_opens">Invoice Ninja\'yı açar</string>
 </resources>

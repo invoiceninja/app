@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.content.pm.ShortcutManager
 import android.os.Bundle
+import android.service.quicksettings.TileService
 
 /**
  * Where Android delivers the app's deep links — `invoiceninja://app/…`,
@@ -22,7 +23,9 @@ import android.os.Bundle
  * exactly as before.
  *
  * Reads only the action, the data and the flags — never the extras, which a
- * sender controls (and which, before API 33, unparcel all at once).
+ * sender controls (and which, before API 33, unparcel all at once). The
+ * Quick Settings tile's long-press (`QS_TILE_PREFERENCES`) carries no link:
+ * it opens Device Settings.
  */
 class DeepLinkReceiverActivity : Activity() {
 
@@ -33,7 +36,15 @@ class DeepLinkReceiverActivity : Activity() {
     val replay =
         savedInstanceState != null ||
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-    val link = intent.dataString?.takeIf { !replay && intent.action == Intent.ACTION_VIEW }
+    val link =
+        when {
+          replay -> null
+          intent.action == Intent.ACTION_VIEW -> intent.dataString
+          // A long-press on the Quick Settings tile: Device Settings, where
+          // the Running timer card is (docs/timer-everywhere.md).
+          intent.action == TileService.ACTION_QS_TILE_PREFERENCES -> RUNNING_TIMER_SETTINGS
+          else -> null
+        }
     link?.let { reportShortcutUsed(it) }
     startActivity(Handoff.launchIntent(this, link?.let { Handoff.stageLink(it) }))
     finish()
@@ -48,6 +59,9 @@ class DeepLinkReceiverActivity : Activity() {
   }
 
   companion object {
+    /** Device Settings' Phone tab, where the Running timer card is (`kRunningTimerSettingsPath`). */
+    const val RUNNING_TIMER_SETTINGS = "invoiceninja://app/settings/device_settings/phone"
+
     /** Each manifest shortcut's link, to its id. */
     val MANIFEST_SHORTCUTS =
         mapOf(

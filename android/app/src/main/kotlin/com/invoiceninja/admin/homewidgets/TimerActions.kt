@@ -90,6 +90,125 @@ object TimerActions {
     return sendNow
   }
 
+  /** A queued command's `source` for the Quick Settings tile (`kWidgetCommandSourceTile`). */
+  const val SOURCE_TILE = "tile"
+
+  /**
+   * The Quick Settings tile's Resume of [recent], tapped at [at]: a
+   * `quickStart` (source `tile`), the kind Siri, the Control and the watch
+   * queue, and a record that shows the session running from the tap until
+   * the app writes a snapshot after it. Returns whether it can be sent now
+   * (a quick start is always the active company's).
+   */
+  fun quickStart(context: Context, recent: TimerBlock.Recent, at: Long): Boolean {
+    val snapshot = WidgetStore.readSnapshot(context) ?: return false
+    if (!snapshot.signedIn || snapshot.userId.isEmpty()) return false
+    val id = UUID.randomUUID().toString()
+    WidgetStore.queueCommand(
+        context,
+        WidgetStore.startCommand(
+            id = id,
+            userId = snapshot.userId,
+            companyId = recent.companyId,
+            taskId = recent.taskId,
+            at = at,
+            kind = "quickStart",
+            source = SOURCE_TILE,
+        ),
+    )
+    val after = snapshot.timer?.stillOnItAfterSeconds
+    val timer =
+        TimerBlock.Timer(
+            companyId = recent.companyId,
+            taskId = recent.taskId,
+            title = recent.title,
+            client = recent.client,
+            project = recent.project,
+            runningSince = at,
+            workedSoFar = recent.worked ?: 0,
+            estimate = recent.estimate,
+            // A quick start is only offered for a task the user may edit.
+            canStop = true,
+            inForm = false,
+            stillOnItAt = after?.let { at + it * 1000 },
+        )
+    val state = WidgetStore.readTimerState(context)
+    WidgetStore.writeTimerState(
+        context,
+        state.copy(starts = listOf(TimerNotificationState.StartRecord(id = id, timer = timer, startedAt = at)) + state.starts),
+    )
+    return recent.companyId == snapshot.activeCompanyId
+  }
+
+  /**
+   * What a drain said of the tile's starts (its reply's `results`, by
+   * command id): an applied one runs from where the app started it (a resumed
+   * entry runs from that entry's start, its time before the stop no longer
+   * counted twice); one refused, or skipped as running already, is shown no
+   * more, and the next snapshot is the truth.
+   */
+  fun startsAnswered(context: Context, results: List<*>?) {
+    if (results.isNullOrEmpty()) return
+    val state = WidgetStore.readTimerState(context)
+    if (state.starts.isEmpty()) return
+    val byId = results.mapNotNull { it as? Map<*, *> }.associateBy { it["id"] as? String }
+    var changed = false
+    val starts =
+        state.starts.map { s ->
+          val r = byId[s.id] ?: return@map s
+          when (r["outcome"]) {
+            "applied" -> {
+              val began = (r["runningSince"] as? Number)?.toLong()?.takeIf { it > 0 }
+              if (began == null || began == s.timer.runningSince) return@map s
+              changed = true
+              // The resumed entry's own length was in `worked` already.
+              val prior = (r["priorStop"] as? Number)?.toLong()?.takeIf { it > began }
+              val counted = prior?.let { (it - began) / 1000 } ?: 0L
+              val moved = began - s.timer.runningSince
+              s.copy(
+                  timer =
+                      s.timer.copy(
+                          runningSince = began,
+                          workedSoFar = maxOf(0L, s.timer.workedSoFar - counted),
+                          stillOnItAt = s.timer.stillOnItAt?.let { it + moved },
+                      ),
+              )
+            }
+            "refused", "skipped" -> {
+              changed = true
+              s.copy(refused = true)
+            }
+            else -> s
+          }
+        }
+    if (changed) WidgetStore.writeTimerState(context, state.copy(starts = starts))
+  }
+
+  /**
+   * What a drain run by the expedited job said (the tile's fallback when
+   * Android refused the drain's foreground service): the Stops then marked as
+   * waiting for the app ([TimerNotificationState.Phase.LATER]) for the active
+   * company reached the server, or were dropped unapplied.
+   */
+  fun laterAnswered(context: Context, reply: Map<*, *>?) {
+    if (reply == null || reply["signedIn"] != true) return
+    val snapshot = WidgetStore.readSnapshot(context) ?: return
+    val notApplied = (reply["notApplied"] as? List<*>)?.filterIsInstance<String>()?.toSet().orEmpty()
+    val synced = reply["synced"] == true
+    val state = WidgetStore.readTimerState(context)
+    var changed = false
+    val stops =
+        state.stops.map {
+          when {
+            it.phase != TimerNotificationState.Phase.LATER || it.timer.companyId != snapshot.activeCompanyId -> it
+            it.id in notApplied -> it.copy(phase = TimerNotificationState.Phase.NOT_APPLIED).also { changed = true }
+            synced -> it.copy(phase = TimerNotificationState.Phase.SYNCED).also { changed = true }
+            else -> it
+          }
+        }
+    if (changed) WidgetStore.writeTimerState(context, state.copy(stops = stops))
+  }
+
   /** Keep going: "Still on it?" goes now, and the app records it when it next runs. */
   fun keepGoing(context: Context, timer: TimerBlock.Timer, at: Long) {
     val snapshot = WidgetStore.readSnapshot(context) ?: return

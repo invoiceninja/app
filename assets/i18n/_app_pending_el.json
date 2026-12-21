@@ -4597,5 +4597,12 @@
   "pause_for_1_hour": "Παύση για 1 ώρα",
   "pause_until_tomorrow": "Παύση έως αύριο",
   "quit_stops_recording": "Έξοδος από το Invoice Ninja (σταματά την καταγραφή)",
-  "menu_bar_kept_while_recording": "Εμφανίζεται όσο καταγράφουν τα Αυτόματα φύλλα χρόνου"
+  "menu_bar_kept_while_recording": "Εμφανίζεται όσο καταγράφουν τα Αυτόματα φύλλα χρόνου",
+  "timer_running_short": ":count τρέχουν",
+  "timer_resume_task": "Συνέχεια: :task",
+  "tile_resume": "Συνέχεια",
+  "quick_settings_tile": "Πλακίδιο Γρήγορων ρυθμίσεων",
+  "quick_settings_tile_help": "Σταματήστε το χρονόμετρο ή συνεχίστε την τελευταία εργασία από το πλαίσιο που σύρετε προς τα κάτω.",
+  "quick_settings_tile_manual": "Ανοίξτε τις Γρήγορες ρυθμίσεις, επιλέξτε Επεξεργασία και σύρετε το Χρονόμετρο εργασίας στα πλακίδιά σας.",
+  "quick_settings_tile_added": "Προστέθηκε"
 }

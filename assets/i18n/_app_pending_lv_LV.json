@@ -4696,5 +4696,12 @@
   "pause_for_1_hour": "Pauzēt uz 1 stundu",
   "pause_until_tomorrow": "Pauzēt līdz rītdienai",
   "quit_stops_recording": "Iziet no Invoice Ninja (aptur ierakstīšanu)",
-  "menu_bar_kept_while_recording": "Redzams, kamēr automātiskās uzskaites ieraksta"
+  "menu_bar_kept_while_recording": "Redzams, kamēr automātiskās uzskaites ieraksta",
+  "timer_running_short": "Aktīvi: :count",
+  "timer_resume_task": "Turpināt: :task",
+  "tile_resume": "Turpināt",
+  "quick_settings_tile": "Ātro iestatījumu elements",
+  "quick_settings_tile_help": "Apturiet taimeri vai turpiniet pēdējo uzdevumu no paneļa, ko velkat uz leju.",
+  "quick_settings_tile_manual": "Atveriet ātros iestatījumus, izvēlieties Rediģēt un ievelciet Uzdevuma taimeri savos elementos.",
+  "quick_settings_tile_added": "Pievienots"
 }

@@ -4600,5 +4600,12 @@
   "pause_for_1_hour": "Tauko 1 tunniksi",
   "pause_until_tomorrow": "Tauko huomiseen",
   "quit_stops_recording": "Lopeta Invoice Ninja (lopettaa tallennuksen)",
-  "menu_bar_kept_while_recording": "Näkyy, kun automaattiset tuntilistat tallentavat"
+  "menu_bar_kept_while_recording": "Näkyy, kun automaattiset tuntilistat tallentavat",
+  "timer_running_short": ":count käynnissä",
+  "timer_resume_task": "Jatka: :task",
+  "tile_resume": "Jatka",
+  "quick_settings_tile": "Pika-asetusten ruutu",
+  "quick_settings_tile_help": "Pysäytä ajastin tai jatka viimeisintä tehtävää alas vedettävästä paneelista.",
+  "quick_settings_tile_manual": "Avaa pika-asetukset, valitse Muokkaa ja vedä Tehtäväajastin ruutujesi joukkoon.",
+  "quick_settings_tile_added": "Lisätty"
 }

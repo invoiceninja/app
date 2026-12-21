@@ -13,7 +13,10 @@ import org.json.JSONObject
  *   on a background launch writes none);
  * - [keepGoing]: each Keep going, so "Still on it?" goes at once;
  * - [dismissed]: the running set the user swiped away (Android 14+), hidden
- *   until it changes.
+ *   until it changes;
+ * - [starts]: each Resume tapped on the Quick Settings tile, shown running
+ *   from the tap until the app writes a snapshot after it (a drain on a
+ *   background launch writes none), as iOS shows Siri's (`pendingStarts`).
  *
  * Kept in `noBackupFilesDir` beside the snapshot (`WidgetStore`): it names
  * tasks, and a restored copy would belong to another device.
@@ -22,6 +25,7 @@ data class TimerNotificationState(
     val stops: List<StopRecord> = emptyList(),
     val keepGoing: Map<String, Long> = emptyMap(),
     val dismissed: String? = null,
+    val starts: List<StartRecord> = emptyList(),
 ) {
   /** Where a Stop tapped here has got to. */
   enum class Phase {
@@ -56,6 +60,21 @@ data class TimerNotificationState(
       val undoneAt: Long? = null,
   )
 
+  /** A start queued here (the tile's Resume), shown before the app applies it. */
+  data class StartRecord(
+      /** The queued `quickStart`'s id. */
+      val id: String,
+      /**
+       * The session as shown: from the tap, or from where the app started it
+       * (a resumed entry runs from its own start), once a drain has said.
+       */
+      val timer: TimerBlock.Timer,
+      /** The tap, epoch ms. */
+      val startedAt: Long,
+      /** The drain said it wasn't started: shown no more. */
+      val refused: Boolean = false,
+  )
+
   fun toJson(): JSONObject =
       JSONObject()
           .put(
@@ -75,6 +94,20 @@ data class TimerNotificationState(
           )
           .put("keepGoing", JSONObject().apply { keepGoing.forEach { (k, v) -> put(k, v) } })
           .apply { dismissed?.let { put("dismissed", it) } }
+          .put(
+              "starts",
+              JSONArray().apply {
+                for (s in starts) {
+                  put(
+                      JSONObject()
+                          .put("id", s.id)
+                          .put("timer", s.timer.toJson())
+                          .put("startedAt", s.startedAt)
+                          .put("refused", s.refused),
+                  )
+                }
+              },
+          )
 
   /**
    * Drops what no render needs any more: a stop past its Undo window that the
@@ -91,7 +124,15 @@ data class TimerNotificationState(
             .sortedByDescending { it.stoppedAt }
             .take(MAX_KEPT)
     val goings = keepGoing.entries.sortedByDescending { it.value }.take(MAX_KEPT).associate { it.toPair() }
-    return copy(stops = kept, keepGoing = goings)
+    val started =
+        starts
+            .filter { s ->
+              val settled = snapshotWrittenAt > s.startedAt
+              !(settled && now - s.startedAt > UNDO_WINDOW_MS) && now - s.startedAt < FORGET_AFTER_MS
+            }
+            .sortedByDescending { it.startedAt }
+            .take(MAX_KEPT)
+    return copy(stops = kept, keepGoing = goings, starts = started)
   }
 
   companion object {
@@ -123,10 +164,27 @@ data class TimerNotificationState(
       }
       val keepGoing = mutableMapOf<String, Long>()
       json.optJSONObject("keepGoing")?.let { k -> for (key in k.keys()) keepGoing[key] = k.optLong(key) }
+      val starts = mutableListOf<StartRecord>()
+      json.optJSONArray("starts")?.let { a ->
+        for (i in 0 until a.length()) {
+          val o = a.optJSONObject(i) ?: continue
+          val timer = o.optJSONObject("timer")?.let(TimerBlock::timer) ?: continue
+          val id = o.optString("id", "")
+          if (id.isEmpty()) continue
+          starts +=
+              StartRecord(
+                  id = id,
+                  timer = timer,
+                  startedAt = o.optLong("startedAt", 0),
+                  refused = o.optBoolean("refused", false),
+              )
+        }
+      }
       return TimerNotificationState(
           stops = stops,
           keepGoing = keepGoing,
           dismissed = json.optString("dismissed", "").ifEmpty { null },
+          starts = starts,
       )
     }
   }

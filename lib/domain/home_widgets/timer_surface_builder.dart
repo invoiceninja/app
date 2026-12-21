@@ -69,16 +69,18 @@ TimerSurface buildTimerSurface({
   String? inFormTaskId,
   bool watch = false,
   bool siri = false,
+  bool tile = false,
 }) {
   // A watch app fills the block even with the Live Activity or the
   // notification off (docs/watch-apps.md), and so do the iPhone's Siri and
-  // Task Timer Control (docs/timer-everywhere.md); `enabled` still says
-  // whether the Live Activity or the notification shows it.
+  // Task Timer Control and Android's Quick Settings tile
+  // (docs/timer-everywhere.md); `enabled` still says whether the Live
+  // Activity or the notification shows it.
   // While App Lock is on nothing is named outside the app: the Lock Screen,
   // the Island and the notification are readable by whoever holds the phone.
   final names = !appLock;
   final active = companies.where((c) => c.id == activeCompanyId).firstOrNull;
-  if (!enabled && !watch && !siri) {
+  if (!enabled && !watch && !siri && !tile) {
     // Only the pins, for the launcher, which needs no notification
     // (docs/pinned-timers.md).
     final pins = _pinsOf(
@@ -93,8 +95,9 @@ TimerSurface buildTimerSurface({
   }
   // Filled for Siri alone (no Live Activity, notification or watch): a task's
   // name is needed only for Siri to say, which it does only with Show names.
-  // Pins keep theirs: the Shortcuts app lists them by name.
-  final siriOnly = !enabled && !watch && siri;
+  // Pins keep theirs: the Shortcuts app lists them by name. The tile names a
+  // task by `names` alone (only while the phone is unlocked, its own rule).
+  final siriOnly = !enabled && !watch && !tile && siri;
   final showTitles = names && (!siriOnly || lockScreenNames);
   String named(String value) => showTitles ? surfaceTitle(value) : '';
   final after = stillOnItAfter.after;
@@ -175,9 +178,16 @@ TimerSurface buildTimerSurface({
           lastWorked: watch ? _lastWorked(t, now) : null,
           booking: booked?.booking,
           answers: watch ? booked?.answers ?? const [] : const [],
-          worked: siri ? t.workedTime(now).inSeconds : null,
-          estimate: siri && t.estimatedSeconds > 0 ? t.estimatedSeconds : null,
-          siriUntil: siri
+          // Siri's and the tile's start shows its session before the app
+          // runs, with Task's worked time and estimate.
+          worked: siri || tile ? t.workedTime(now).inSeconds : null,
+          estimate: (siri || tile) && t.estimatedSeconds > 0
+              ? t.estimatedSeconds
+              : null,
+          // Past midnight (the watch's rule, D15): the snapshot is written
+          // only when the app runs, so the first start of the morning works
+          // from last night's.
+          siriUntil: siri || tile
               ? wristQuickStartUntil(t, now: now, canEdit: canEdit)
               : null,
         ),
@@ -199,6 +209,7 @@ TimerSurface buildTimerSurface({
     enabled: enabled,
     watch: watch,
     siri: siri,
+    tile: tile,
     names: names,
     lockScreenNames: lockScreenNames && names,
     animate: animate,

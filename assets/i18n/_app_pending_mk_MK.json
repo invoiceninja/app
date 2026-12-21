@@ -4691,5 +4691,12 @@
   "pause_for_1_hour": "Паузирај 1 час",
   "pause_until_tomorrow": "Паузирај до утре",
   "quit_stops_recording": "Излези од Invoice Ninja (го запира снимањето)",
-  "menu_bar_kept_while_recording": "Се прикажува додека автоматските евиденции снимаат"
+  "menu_bar_kept_while_recording": "Се прикажува додека автоматските евиденции снимаат",
+  "timer_running_short": "Активни: :count",
+  "timer_resume_task": "Продолжи :task",
+  "tile_resume": "Продолжи",
+  "quick_settings_tile": "Плочка во Брзи поставки",
+  "quick_settings_tile_help": "Запрете го тајмерот или продолжете ја последната задача од панелот што го влечете надолу.",
+  "quick_settings_tile_manual": "Отворете ги Брзите поставки, изберете Уреди, па повлечете го Тајмер за задача меѓу вашите плочки.",
+  "quick_settings_tile_added": "Додадено"
 }

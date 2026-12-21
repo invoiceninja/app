@@ -4686,5 +4686,12 @@
   "pause_for_1_hour": "1 Stunde pausieren",
   "pause_until_tomorrow": "Bis morgen pausieren",
   "quit_stops_recording": "Invoice Ninja beenden (beendet die Aufzeichnung)",
-  "menu_bar_kept_while_recording": "Wird angezeigt, solange Automatische Stundenzettel aufzeichnet"
+  "menu_bar_kept_while_recording": "Wird angezeigt, solange Automatische Stundenzettel aufzeichnet",
+  "timer_running_short": ":count laufen",
+  "timer_resume_task": ":task fortsetzen",
+  "tile_resume": "Fortsetzen",
+  "quick_settings_tile": "Kachel in den Schnelleinstellungen",
+  "quick_settings_tile_help": "Stoppen Sie den Timer oder setzen Sie die letzte Aufgabe fort, direkt aus dem Bereich, den Sie herunterziehen.",
+  "quick_settings_tile_manual": "Öffnen Sie die Schnelleinstellungen, wählen Sie Bearbeiten und ziehen Sie Aufgaben-Timer zu Ihren Kacheln.",
+  "quick_settings_tile_added": "Hinzugefügt"
 }

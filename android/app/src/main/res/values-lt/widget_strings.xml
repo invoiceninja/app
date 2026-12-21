@@ -59,4 +59,13 @@
     <string name="shortcut_new_invoice">Nauja sąskaita</string>
     <string name="shortcut_new_task">Naujas darbas</string>
     <string name="shortcut_new_expense">Naujos išlaidos</string>
+
+    <!-- The Quick Settings tile "Task timer" (TimerQuickSettingsTile). -->
+    <string name="tile_task_timer">Užduoties laikmatis</string>
+    <string name="tile_sign_in">Prisijungti</string>
+    <string name="tile_open_app">Atidaryti Invoice Ninja</string>
+    <string name="tile_update_app">Atnaujinti Invoice Ninja</string>
+    <string name="tile_state_stops">Veikia, sustabdo laikmatį</string>
+    <string name="tile_state_resumes">Neveikia, tęsia paskutinę užduotį</string>
+    <string name="tile_state_opens">Atidaro Invoice Ninja</string>
 </resources>

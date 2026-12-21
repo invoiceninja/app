@@ -4599,5 +4599,12 @@
   "pause_for_1_hour": "השהה לשעה",
   "pause_until_tomorrow": "השהה עד מחר",
   "quit_stops_recording": "צא מ-Invoice Ninja (עוצר את ההקלטה)",
-  "menu_bar_kept_while_recording": "מוצג כל עוד דיווחי השעות האוטומטיים מקליטים"
+  "menu_bar_kept_while_recording": "מוצג כל עוד דיווחי השעות האוטומטיים מקליטים",
+  "timer_running_short": ":count פועלים",
+  "timer_resume_task": "המשך :task",
+  "tile_resume": "המשך",
+  "quick_settings_tile": "אריח בהגדרות המהירות",
+  "quick_settings_tile_help": "עצירת הטיימר או המשך המשימה האחרונה מהלוח שגוררים למטה.",
+  "quick_settings_tile_manual": "פותחים את ההגדרות המהירות, בוחרים עריכה וגוררים את טיימר משימה אל האריחים.",
+  "quick_settings_tile_added": "נוסף"
 }

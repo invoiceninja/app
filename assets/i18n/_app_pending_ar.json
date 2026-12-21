@@ -4596,5 +4596,12 @@
   "pause_for_1_hour": "إيقاف مؤقت لمدة ساعة",
   "pause_until_tomorrow": "إيقاف مؤقت حتى الغد",
   "quit_stops_recording": "إنهاء Invoice Ninja (يوقف التسجيل)",
-  "menu_bar_kept_while_recording": "يظهر أثناء تسجيل جداول الوقت التلقائية"
+  "menu_bar_kept_while_recording": "يظهر أثناء تسجيل جداول الوقت التلقائية",
+  "timer_running_short": ":count قيد التشغيل",
+  "timer_resume_task": "استئناف :task",
+  "tile_resume": "استئناف",
+  "quick_settings_tile": "مربع الإعدادات السريعة",
+  "quick_settings_tile_help": "أوقف المؤقت أو استأنف آخر مهمة من اللوحة التي تسحبها للأسفل.",
+  "quick_settings_tile_manual": "افتح الإعدادات السريعة، واختر تعديل، ثم اسحب مؤقت المهمة إلى مربعاتك.",
+  "quick_settings_tile_added": "تمت الإضافة"
 }

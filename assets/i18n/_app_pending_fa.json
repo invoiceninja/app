@@ -4698,5 +4698,12 @@
   "pause_for_1_hour": "توقف به مدت ۱ ساعت",
   "pause_until_tomorrow": "توقف تا فردا",
   "quit_stops_recording": "خروج از Invoice Ninja (ثبت را متوقف می‌کند)",
-  "menu_bar_kept_while_recording": "تا زمانی که برگه‌های زمان خودکار ثبت می‌کند نمایش داده می‌شود"
+  "menu_bar_kept_while_recording": "تا زمانی که برگه‌های زمان خودکار ثبت می‌کند نمایش داده می‌شود",
+  "timer_running_short": ":count در حال اجرا",
+  "timer_resume_task": "ادامهٔ :task",
+  "tile_resume": "ادامه",
+  "quick_settings_tile": "کاشی تنظیمات سریع",
+  "quick_settings_tile_help": "تایمر را متوقف کنید یا آخرین وظیفه را از پانلی که پایین می‌کشید ادامه دهید.",
+  "quick_settings_tile_manual": "تنظیمات سریع را باز کنید، ویرایش را بزنید و سپس تایمر وظیفه را به میان کاشی‌هایتان بکشید.",
+  "quick_settings_tile_added": "افزوده شد"
 }

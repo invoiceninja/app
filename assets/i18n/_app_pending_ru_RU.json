@@ -4684,5 +4684,12 @@
   "pause_for_1_hour": "Пауза на 1 час",
   "pause_until_tomorrow": "Пауза до завтра",
   "quit_stops_recording": "Выйти из Invoice Ninja (запись остановится)",
-  "menu_bar_kept_while_recording": "Показывается, пока идёт запись автоматических табелей"
+  "menu_bar_kept_while_recording": "Показывается, пока идёт запись автоматических табелей",
+  "timer_running_short": "Запущено: :count",
+  "timer_resume_task": "Продолжить: :task",
+  "tile_resume": "Продолжить",
+  "quick_settings_tile": "Плитка в Быстрых настройках",
+  "quick_settings_tile_help": "Останавливайте таймер или продолжайте последнюю задачу прямо из панели, которую опускаете свайпом.",
+  "quick_settings_tile_manual": "Откройте Быстрые настройки, нажмите Изменить и перетащите Таймер задачи к своим плиткам.",
+  "quick_settings_tile_added": "Добавлено"
 }

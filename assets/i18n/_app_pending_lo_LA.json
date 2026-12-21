@@ -4684,5 +4684,12 @@
   "pause_for_1_hour": "ຢຸດຊົ່ວຄາວ 1 ຊົ່ວໂມງ",
   "pause_until_tomorrow": "ຢຸດຊົ່ວຄາວຈົນຮອດມື້ອື່ນ",
   "quit_stops_recording": "ອອກຈາກ Invoice Ninja (ຢຸດການບັນທຶກ)",
-  "menu_bar_kept_while_recording": "ສະແດງໃນຂະນະທີ່ໃບບັນທຶກເວລາອັດຕະໂນມັດກຳລັງບັນທຶກ"
+  "menu_bar_kept_while_recording": "ສະແດງໃນຂະນະທີ່ໃບບັນທຶກເວລາອັດຕະໂນມັດກຳລັງບັນທຶກ",
+  "timer_running_short": ":count ກຳລັງແລ່ນ",
+  "timer_resume_task": "ສືບຕໍ່ :task",
+  "tile_resume": "ສືບຕໍ່",
+  "quick_settings_tile": "ແຜ່ນການຕັ້ງຄ່າດ່ວນ",
+  "quick_settings_tile_help": "ຢຸດໂມງຈັບເວລາ ຫຼື ສືບຕໍ່ວຽກຫຼ້າສຸດຈາກແຖບທີ່ທ່ານປັດລົງ.",
+  "quick_settings_tile_manual": "ເປີດການຕັ້ງຄ່າດ່ວນ, ເລືອກ ແກ້ໄຂ, ແລ້ວລາກ ໂມງຈັບເວລາວຽກ ໄປໃສ່ແຜ່ນຂອງທ່ານ.",
+  "quick_settings_tile_added": "ເພີ່ມແລ້ວ"
 }

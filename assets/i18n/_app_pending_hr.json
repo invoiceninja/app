@@ -4599,5 +4599,12 @@
   "pause_for_1_hour": "Pauziraj 1 sat",
   "pause_until_tomorrow": "Pauziraj do sutra",
   "quit_stops_recording": "Zatvori Invoice Ninja (zaustavlja snimanje)",
-  "menu_bar_kept_while_recording": "Prikazano dok automatske evidencije sati snimaju"
+  "menu_bar_kept_while_recording": "Prikazano dok automatske evidencije sati snimaju",
+  "timer_running_short": "Pokrenuto: :count",
+  "timer_resume_task": "Nastavi :task",
+  "tile_resume": "Nastavi",
+  "quick_settings_tile": "Pločica Brzih postavki",
+  "quick_settings_tile_help": "Zaustavite štopericu ili nastavite zadnji zadatak s ploče koju povlačite prema dolje.",
+  "quick_settings_tile_manual": "Otvorite Brze postavke, odaberite Uredi, a zatim povucite Štoperica zadatka među svoje pločice.",
+  "quick_settings_tile_added": "Dodano"
 }

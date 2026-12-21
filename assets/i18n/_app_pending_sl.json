@@ -4684,5 +4684,12 @@
   "pause_for_1_hour": "Zaustavi za 1 uro",
   "pause_until_tomorrow": "Zaustavi do jutri",
   "quit_stops_recording": "Zapri Invoice Ninja (ustavi beleženje)",
-  "menu_bar_kept_while_recording": "Prikazano, dokler samodejne evidence ur beležijo"
+  "menu_bar_kept_while_recording": "Prikazano, dokler samodejne evidence ur beležijo",
+  "timer_running_short": "Delujoči: :count",
+  "timer_resume_task": "Nadaljuj: :task",
+  "tile_resume": "Nadaljuj",
+  "quick_settings_tile": "Ploščica v Hitrih nastavitvah",
+  "quick_settings_tile_help": "Ustavite časovnik ali nadaljujte zadnje opravilo iz plošče, ki jo povlečete navzdol.",
+  "quick_settings_tile_manual": "Odprite Hitre nastavitve, izberite Uredi in povlecite Časovnik opravila med svoje ploščice.",
+  "quick_settings_tile_added": "Dodano"
 }

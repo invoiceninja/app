@@ -4598,5 +4598,12 @@
   "pause_for_1_hour": "Pausar 1 hora",
   "pause_until_tomorrow": "Pausar hasta mañana",
   "quit_stops_recording": "Salir de Invoice Ninja (detiene el registro)",
-  "menu_bar_kept_while_recording": "Se muestra mientras los partes de horas automáticos registran"
+  "menu_bar_kept_while_recording": "Se muestra mientras los partes de horas automáticos registran",
+  "timer_running_short": ":count en marcha",
+  "timer_resume_task": "Reanudar :task",
+  "tile_resume": "Reanudar",
+  "quick_settings_tile": "Icono de Ajustes rápidos",
+  "quick_settings_tile_help": "Detén el temporizador o reanuda tu última tarea desde el panel que deslizas hacia abajo.",
+  "quick_settings_tile_manual": "Abre Ajustes rápidos, elige Editar y arrastra Temporizador de tarea a tus iconos.",
+  "quick_settings_tile_added": "Añadido"
 }

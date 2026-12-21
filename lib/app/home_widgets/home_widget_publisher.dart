@@ -67,6 +67,7 @@ InstalledWidgets siriWidgets(InstalledWidgets installed) => InstalledWidgets(
       ? const {}
       : {...installed.periods, WidgetPeriod.thisMonth},
   watch: installed.watch,
+  tile: installed.tile,
 );
 
 /// What the watch projection needs besides the snapshot (docs/watch-apps.md).
@@ -144,6 +145,9 @@ class HomeWidgetPublisher {
 
   /// Whether a watch app was installed at the last rebuild.
   bool _watchInstalled = false;
+
+  /// Whether Android's Quick Settings tile was added at the last rebuild.
+  bool _tileAdded = false;
   String? _lastWatch;
 
   /// Whether this platform has a timer outside the app to feed
@@ -438,6 +442,7 @@ class HomeWidgetPublisher {
         final wanted = {s.currentCompanyId, ...installed.companyIds};
         final forSiri = _siriFigures(s);
         _watchInstalled = watch != null && installed.watch;
+        _tileAdded = installed.tile;
         final timerSurface = await _timerSurface(s);
         return buildWidgetSnapshot(
           userId: s.userId,
@@ -492,8 +497,9 @@ class HomeWidgetPublisher {
     final settings = timer;
     final wantsWatch = _watchInstalled;
     final wantsSiri = _siri;
+    final wantsTile = _tileAdded;
     if (settings == null || !_timerSupported) return const TimerSurface.off();
-    if (!settings.enabled.value && !wantsWatch && !wantsSiri) {
+    if (!settings.enabled.value && !wantsWatch && !wantsSiri && !wantsTile) {
       // Only the pins, for the launcher (docs/pinned-timers.md):
       // read for the active company alone, and only when it has some.
       final pinned = settings.pins?.value ?? '';
@@ -518,6 +524,7 @@ class HomeWidgetPublisher {
       enabled: settings.enabled.value,
       watch: wantsWatch,
       siri: wantsSiri,
+      tile: wantsTile,
       appLock: s.biometricEnabled,
       lockScreenNames: settings.lockScreenNames.value,
       animate: settings.animate.value,

@@ -4692,5 +4692,12 @@
   "pause_for_1_hour": "Pause i 1 time",
   "pause_until_tomorrow": "Pause til i morgen",
   "quit_stops_recording": "Avslutt Invoice Ninja (stopper registreringen)",
-  "menu_bar_kept_while_recording": "Vises mens Automatiske timelister registrerer"
+  "menu_bar_kept_while_recording": "Vises mens Automatiske timelister registrerer",
+  "timer_running_short": ":count går",
+  "timer_resume_task": "Gjenoppta :task",
+  "tile_resume": "Gjenoppta",
+  "quick_settings_tile": "Brikke i Hurtiginnstillinger",
+  "quick_settings_tile_help": "Stopp tidtakeren eller gjenoppta siste oppgave fra panelet du drar ned.",
+  "quick_settings_tile_manual": "Åpne Hurtiginnstillinger, velg Rediger, og dra Oppgavetidtaker inn blant brikkene dine.",
+  "quick_settings_tile_added": "Lagt til"
 }
