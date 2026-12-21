@@ -227,14 +227,24 @@ void main() {
         findsOneWidget,
       );
       // A free hosted account may not use QuickBooks (React's
-      // usePaidOrSelfhost): not live here.
-      final qb = tester.widget<InkWell>(
+      // isPaidOrSelfHost): no tile, and nothing reads coming soon.
+      expect(
         find.byKey(const ValueKey('switch_tile_quickbooks')),
+        findsNothing,
       );
-      expect(qb.onTap, isNull);
+      expect(find.text('Coming soon'), findsNothing);
       // Xero is left off until its import lands (kSwitchXeroReady).
       expect(find.byKey(const ValueKey('switch_tile_xero')), findsNothing);
       expect(find.text('Xero'), findsNothing);
+    });
+
+    testWidgets('self-hosted (or paid hosted) shows the QuickBooks tile, '
+        'live', (tester) async {
+      await pump(tester, const SwitchSourceScreen(), session: session());
+      final qb = tester.widget<InkWell>(
+        find.byKey(const ValueKey('switch_tile_quickbooks')),
+      );
+      expect(qb.onTap, isNotNull);
     });
 
     testWidgets('Import into a new company creates it, then opens the '

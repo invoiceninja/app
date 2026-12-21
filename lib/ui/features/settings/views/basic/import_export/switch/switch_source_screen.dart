@@ -34,7 +34,7 @@ const bool kSwitchXeroReady = false;
 /// `/settings/import_export/switch`: "Where are you coming from?" One tile per
 /// product, each saying how it comes over, what comes with it and what does
 /// not, in words. FreshBooks, Wave and Another app are live; QuickBooks opens
-/// today's QuickBooks screen where the account may use it; Xero shows only
+/// today's QuickBooks screen, its tile shown only where the account may use it; Xero shows only
 /// once [kSwitchXeroReady].
 class SwitchSourceScreen extends StatefulWidget {
   const SwitchSourceScreen({super.key, this.addCompany = _addCompany});
@@ -82,16 +82,17 @@ class _SwitchSourceScreenState extends State<SwitchSourceScreen> {
     final canAddCompany = session.canAddCompany == CanAddCompanyResult.ok;
     final tokens = context.inTheme;
     final tiles = <Widget>[
-      _SourceTile(
-        source: SwitchSource.quickbooks,
-        effort: quickbooks
-            ? context.tr('switch_effort_connect')
-            : context.tr('coming_soon'),
-        connect: true,
-        kinds: const ['clients', 'products', 'switch_invoices_with_lines'],
-        note: context.tr('switch_quickbooks_note'),
-        onTap: quickbooks ? () => _open(SwitchSource.quickbooks) : null,
-      ),
+      // Shown only where React shows its QuickBooks integration (paid hosted
+      // or self-hosted), never as coming soon.
+      if (quickbooks)
+        _SourceTile(
+          source: SwitchSource.quickbooks,
+          effort: context.tr('switch_effort_connect'),
+          connect: true,
+          kinds: const ['clients', 'products', 'switch_invoices_with_lines'],
+          note: context.tr('switch_quickbooks_note'),
+          onTap: () => _open(SwitchSource.quickbooks),
+        ),
       _SourceTile(
         source: SwitchSource.freshbooks,
         effort: context.tr('switch_effort_upload', {'count': '2'}),
