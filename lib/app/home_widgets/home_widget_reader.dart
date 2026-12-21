@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:logging/logging.dart';
 
+import 'package:admin/app/color_hex.dart';
 import 'package:admin/data/db/dao/dashboard_cache_dao.dart'
     show kDashboardListFilterHash;
 import 'package:admin/data/models/domain/task.dart';
@@ -21,6 +22,7 @@ import 'package:admin/domain/menu_bar/menu_bar_state.dart' show isOwnTimer;
 import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/tasks/timer_panel_rules.dart' show isPanelTimer;
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
+import 'package:admin/ui/core/utils/task_status_colors.dart' show isUnsetColor;
 import 'package:admin/utils/formatting.dart';
 
 final _log = Logger('HomeWidgetReader');
@@ -53,7 +55,13 @@ class HomeWidgetReader {
     this.projects,
     this.startedHere,
     this.readPins,
+    this.statusColors,
   });
+
+  /// Each task status's own raw colour by id, for the company: a pin's
+  /// launcher shortcut is tinted with it (docs/pinned-timers.md). Read only
+  /// when the company has pins.
+  final Future<Map<String, String>> Function(String companyId)? statusColors;
 
   /// The sessions started on this device (`timerStartKey`s): the timer block
   /// names such a timer even on a teammate's task, until it stops, as the
@@ -296,7 +304,12 @@ class HomeWidgetReader {
         : const <Task>[];
     final pins = await _pins(session, id, own);
     Set<String> ids(String Function(Task t) of) => {
-      for (final t in [...running, ...recent, ...booked])
+      for (final t in [
+        ...running,
+        ...recent,
+        ...booked,
+        ...pins.map((p) => p.task),
+      ])
         if (of(t).isNotEmpty) of(t),
     };
     final clientIds = ids((t) => t.clientId);
@@ -308,6 +321,9 @@ class HomeWidgetReader {
       recent: recent,
       booked: booked,
       pins: pins,
+      statusColors: pins.isEmpty || statusColors == null
+          ? const {}
+          : _ownColors(await statusColors!(id)),
       clientNames: clientIds.isEmpty
           ? const {}
           : {
@@ -340,6 +356,15 @@ class HomeWidgetReader {
                 task.assignedUserId == session.userId,
     );
   }
+
+  /// [raw] (status id → stored colour) without the statuses that have no
+  /// colour of their own (`isUnsetColor`, the `taskStatusColors` rule), each
+  /// as `#RRGGBB`.
+  static Map<String, String> _ownColors(Map<String, String> raw) => {
+    for (final e in raw.entries)
+      if (!isUnsetColor(e.value))
+        if (parseHexColor(e.value) case final c?) e.key: formatHexColor(c),
+  };
 
   /// Fetches what the installed widgets show for the active company, skipping
   /// anything fetched within [kWidgetFetchMaxAge] — usually by the dashboard

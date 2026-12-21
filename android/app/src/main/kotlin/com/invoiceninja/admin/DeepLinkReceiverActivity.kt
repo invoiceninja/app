@@ -2,6 +2,7 @@ package com.invoiceninja.admin
 
 import android.app.Activity
 import android.content.Intent
+import android.content.pm.ShortcutManager
 import android.os.Bundle
 
 /**
@@ -33,7 +34,26 @@ class DeepLinkReceiverActivity : Activity() {
         savedInstanceState != null ||
             intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
     val link = intent.dataString?.takeIf { !replay && intent.action == Intent.ACTION_VIEW }
+    link?.let { reportShortcutUsed(it) }
     startActivity(Handoff.launchIntent(this, link?.let { Handoff.stageLink(it) }))
     finish()
+  }
+
+  /** One of the app icon's create shortcuts (xml/shortcuts.xml), used: the
+   * launcher ranks what is used. Read from the link alone, so the same link
+   * from elsewhere counts too, which costs nothing. */
+  private fun reportShortcutUsed(link: String) {
+    val id = MANIFEST_SHORTCUTS[link] ?: return
+    runCatching { getSystemService(ShortcutManager::class.java)?.reportShortcutUsed(id) }
+  }
+
+  companion object {
+    /** Each manifest shortcut's link, to its id. */
+    val MANIFEST_SHORTCUTS =
+        mapOf(
+            "invoiceninja://app/tasks/new" to "new_task",
+            "invoiceninja://app/invoices/new" to "new_invoice",
+            "invoiceninja://app/expenses/new" to "new_expense",
+        )
   }
 }

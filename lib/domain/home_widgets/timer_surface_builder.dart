@@ -18,6 +18,7 @@ class TimerSurfaceCompanyInput {
     this.pins = const [],
     this.clientNames = const {},
     this.projectNames = const {},
+    this.statusColors = const {},
     this.canEdit,
   });
 
@@ -41,6 +42,10 @@ class TimerSurfaceCompanyInput {
   final List<({PinnedTimer pin, Task task})> pins;
   final Map<String, String> clientNames;
   final Map<String, String> projectNames;
+
+  /// Each task status's own colour (`#RRGGBB`), only for a status that has
+  /// one: a pin's launcher shortcut is tinted with it (docs/pinned-timers.md).
+  final Map<String, String> statusColors;
 
   /// The user's edit rule; null offers no Stop and no quick start.
   final bool Function(Task task)? canEdit;
@@ -76,7 +81,12 @@ TimerSurface buildTimerSurface({
   if (!enabled && !watch && !siri) {
     // Only the pins, for the launcher, which needs no notification
     // (docs/pinned-timers.md).
-    final pins = _pinsOf(active, names: names, now: now);
+    final pins = _pinsOf(
+      active,
+      names: names,
+      now: now,
+      inFormTaskId: inFormTaskId,
+    );
     return pins.isEmpty
         ? const TimerSurface.off()
         : TimerSurface(enabled: false, names: names, pins: pins);
@@ -182,6 +192,7 @@ TimerSurface buildTimerSurface({
     now: now,
     siri: siri,
     watch: watch,
+    inFormTaskId: inFormTaskId,
   );
 
   return TimerSurface(
@@ -214,9 +225,11 @@ List<TimerSurfacePin> _pinsOf(
   required DateTime now,
   bool siri = false,
   bool watch = false,
+  String? inFormTaskId,
 }) {
   final pins = <TimerSurfacePin>[];
   if (active == null || !names) return pins;
+  final listed = <({PinnedTimer pin, Task task})>[];
   for (final p in active.pins) {
     final t = p.task;
     if (t.isDeleted || t.isInvoiced) continue;
@@ -249,11 +262,63 @@ List<TimerSurfacePin> _pinsOf(
         wristUntil: watch && !t.isRunning
             ? wristQuickStartUntil(t, now: now, canEdit: canEdit)
             : null,
+        // A running one's launcher shortcut reads Stop and stops this session.
+        runningSince: t.isRunning && t.timeLog.isNotEmpty
+            ? t.timeLog.last.start
+            : null,
+        color: active.statusColors[t.statusId] ?? '',
+        inForm: t.isRunning && t.id == inFormTaskId,
       ),
     );
+    listed.add(p);
     if (pins.length == kTimerSurfacePins) break;
   }
-  return pins;
+  return _tellApart(pins, listed, active.clientNames);
+}
+
+/// [pins] with a `detail` on each whose title another pin shares (case and
+/// spacing aside): the client when theirs differ, else the pin's description
+/// — so two launcher shortcuts never read alike (docs/pinned-timers.md).
+List<TimerSurfacePin> _tellApart(
+  List<TimerSurfacePin> pins,
+  List<({PinnedTimer pin, Task task})> listed,
+  Map<String, String> clientNames,
+) {
+  String key(String title) =>
+      title.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+  final groups = <String, List<int>>{};
+  for (var i = 0; i < pins.length; i++) {
+    groups.putIfAbsent(key(pins[i].title), () => []).add(i);
+  }
+  final out = [...pins];
+  for (final group in groups.values.where((g) => g.length > 1)) {
+    String client(int i) => clientNames[listed[i].task.clientId]?.trim() ?? '';
+    final byClient = group.map(client).toSet().length > 1;
+    for (final i in group) {
+      final p = pins[i];
+      final c = client(i);
+      final detail = byClient && c.isNotEmpty
+          ? c
+          : listed[i].pin.description.trim();
+      out[i] = TimerSurfacePin(
+        companyId: p.companyId,
+        taskId: p.taskId,
+        pin: p.pin,
+        title: p.title,
+        quickStartUntil: p.quickStartUntil,
+        booking: p.booking,
+        worked: p.worked,
+        estimate: p.estimate,
+        siriUntil: p.siriUntil,
+        wristUntil: p.wristUntil,
+        runningSince: p.runningSince,
+        color: p.color,
+        inForm: p.inForm,
+        detail: surfaceTitle(detail),
+      );
+    }
+  }
+  return out;
 }
 
 /// Until when starting [task] from outside the app is a plain start with no

@@ -720,6 +720,8 @@ void main() {
               pin: 'pin1',
               title: 'Daily standup',
               quickStartUntil: DateTime.utc(2026, 10, 14, 21, 30),
+              // Its status's own colour: the launcher shortcut's tint.
+              color: '#7C3AED',
             ),
             TimerSurfacePin(
               companyId: 'co1',

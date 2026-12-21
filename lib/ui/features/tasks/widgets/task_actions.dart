@@ -35,6 +35,7 @@ import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/data/models/domain/task_status.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/menu_bar/menu_bar_state.dart' show isOwnTimer;
 import 'package:admin/domain/quick_create.dart';
 import 'package:admin/domain/run_template.dart';
 import 'package:admin/domain/tasks/task_day.dart';
@@ -197,12 +198,21 @@ class TaskActions {
   ///
   /// Quietly nothing for a task that is running already, gone, unsynced, or
   /// one this user may not time: the record is on screen and says so itself.
+  ///
+  /// [announce] is a pinned timer's Android launcher shortcut
+  /// (docs/pinned-timers.md): its start always says "Started (name)" with
+  /// Undo, even on a phone, since it was made from outside the app; and, as
+  /// a pin's ▶ in the timer panel, it switches from the one other timer of
+  /// the user's running in the company, saying "Stopped (that one), started
+  /// (name)". [label] is the pin's own name, else the task's is used.
   static Future<void> startFromWidget(
     BuildContext context, {
     required String companyId,
     required String taskId,
     String? description,
     bool? billable,
+    bool announce = false,
+    String? label,
   }) async {
     final services = context.read<Services>();
     if (services.auth.session.value?.currentCompanyId != companyId) return;
@@ -219,6 +229,11 @@ class TaskActions {
         .first;
     if (task == null || task.isRunning || !context.mounted) return;
     if (!canTimeTask(context, task)) return;
+    final switchFrom = announce
+        ? await shortcutSwitchFrom(services, companyId, task)
+        : null;
+    if (!context.mounted) return;
+    final name = label?.trim() ?? '';
     // A pin's description and Billable (docs/pinned-timers.md).
     await _beginTimer(
       context,
@@ -227,7 +242,38 @@ class TaskActions {
       task,
       description: description,
       billable: billable,
+      announceName: announce
+          ? (name.isNotEmpty ? name : _confirmSubject(task))
+          : null,
+      switchFrom: switchFrom,
     );
+  }
+
+  /// The timer a launcher shortcut's start switches from: the one other
+  /// running task of the user's own in [companyId] that they may stop — the
+  /// panel's Switch rule — or null when there is none, or more than one.
+  @visibleForTesting
+  static Future<Task?> shortcutSwitchFrom(
+    Services services,
+    String companyId,
+    Task starting,
+  ) async {
+    final session = services.auth.session.value;
+    if (session == null) return null;
+    final others =
+        (await services.tasks
+                .watchRunningList(companyId: companyId, limit: 3)
+                .first)
+            .where(
+              (t) =>
+                  t.id != starting.id &&
+                  t.isRunning &&
+                  isOwnTimer(t, session.userId),
+            )
+            .toList();
+    if (others.length != 1) return null;
+    final only = others.single;
+    return canToggleTimer(only) && canEditTask(session, only) ? only : null;
   }
 
   /// The menu bar's start (docs/menu-bar-timer.md): a plain start with nothing
@@ -1334,6 +1380,8 @@ class TaskActions {
     Task task, {
     String? description,
     bool? billable,
+    String? announceName,
+    Task? switchFrom,
   }) async {
     // Everything the feedback needs is resolved BEFORE the first await.
     //
@@ -1348,7 +1396,18 @@ class TaskActions {
     // (the row, the shell's timer pill), so a plain start says nothing more
     // in a toast; one that moved a booking or continued an entry still does
     // (beta feedback, 2026-12-10).
-    final quietStart = Breakpoints.isPhone(context);
+    // A start made from outside the app ([announceName], a launcher
+    // shortcut) always says so: nothing on screen was tapped.
+    final quietStart = announceName == null && Breakpoints.isPhone(context);
+    final announcedMsg = announceName == null
+        ? null
+        : context.tr('hotkey_started', {'task': announceName});
+    final switchedMsg = announceName == null || switchFrom == null
+        ? null
+        : context.tr('timer_switched_named', {
+            'stopped': _confirmSubject(switchFrom),
+            'name': announceName,
+          });
     // Outlives this widget, for the first start's notification offer.
     final rootNavigator = Navigator.maybeOf(context, rootNavigator: true);
     final startedMsg = context.tr('started_task');
@@ -1472,6 +1531,47 @@ class TaskActions {
       result = await start(confirmed: true);
     }
 
+    final ran = switch (result) {
+      TaskStartResult.started ||
+      TaskStartResult.claimed ||
+      TaskStartResult.resumed => true,
+      _ => false,
+    };
+    // A switch stops the other timer only once the start worked, so a
+    // failed one loses no time (the panel's rule); Undo puts both back.
+    var stopped = false;
+    if (ran && switchFrom != null) {
+      final since = switchFrom.timeLog.lastOrNull?.start;
+      stopped =
+          await services.tasks.stopRunningTimer(
+            companyId: companyId,
+            taskId: switchFrom.id,
+            runningSince: since,
+            only: (t) => canEditTask(services.auth.session.value, t),
+          ) ==
+          TimerStopResult.stopped;
+    }
+    void undo() {
+      unawaited(
+        services.tasks.restoreTimeLog(
+          companyId: companyId,
+          taskId: task.id,
+          timeLog: beforeLog,
+          statusId: beforeStatusId,
+        ),
+      );
+      if (stopped) {
+        unawaited(
+          services.tasks.restoreTimeLog(
+            companyId: companyId,
+            taskId: switchFrom!.id,
+            timeLog: switchFrom.timeLog,
+            statusId: switchFrom.statusId,
+          ),
+        );
+      }
+    }
+
     switch (result) {
       case TaskStartResult.blocked:
         toasts?.warning(blockedMsg);
@@ -1482,6 +1582,19 @@ class TaskActions {
         // has just been invoiced), and silence there is the honest answer —
         // the surface it came from is about to rebuild with the truth.
         break;
+      case TaskStartResult.started ||
+              TaskStartResult.claimed ||
+              TaskStartResult.resumed
+          when announcedMsg != null:
+        toasts?.success(
+          stopped ? switchedMsg! : announcedMsg,
+          detail: switch (result) {
+            TaskStartResult.claimed => fromBookingDetail ?? claimedDetail,
+            TaskStartResult.resumed => resumedMsg,
+            _ => null,
+          },
+          action: NotifyAction(undoLabel, undo),
+        );
       case TaskStartResult.started when quietStart:
         break;
       case TaskStartResult.started when startStatusId == null:
@@ -1502,27 +1615,11 @@ class TaskActions {
             ].nonNulls.join(' · ').ifNotEmpty,
             _ => movedDetail,
           },
-          action: NotifyAction(
-            undoLabel,
-            () => unawaited(
-              services.tasks.restoreTimeLog(
-                companyId: companyId,
-                taskId: task.id,
-                timeLog: beforeLog,
-                statusId: beforeStatusId,
-              ),
-            ),
-          ),
+          action: NotifyAction(undoLabel, undo),
         );
     }
     // The first timer on an Android phone that hasn't allowed notifications:
     // what the timer notification is, and the system's prompt (once).
-    final ran = switch (result) {
-      TaskStartResult.started ||
-      TaskStartResult.claimed ||
-      TaskStartResult.resumed => true,
-      _ => false,
-    };
     if (ran && rootNavigator != null && rootNavigator.mounted) {
       unawaited(
         offerTimerNotification(

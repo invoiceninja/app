@@ -76,6 +76,13 @@ const String kWidgetCommandSourceWatch = 'watch';
 const String kWidgetCommandSourceSiri = 'siri';
 const String kWidgetCommandSourceControl = 'control';
 
+/// A start from a pinned timer's Android launcher shortcut (PinShortcuts.kt).
+/// It may have been tapped signed out or under App Lock, where the shortcut
+/// could not check its pin, so it starts only while the pin is still that
+/// company's pin for that task, and says so in a toast with Undo
+/// (docs/pinned-timers.md).
+const String kWidgetCommandSourceShortcut = 'shortcut';
+
 /// Commands older than this are dropped rather than applied: a stop from a
 /// month ago would rewrite a month of someone's time log.
 const Duration kWidgetCommandMaxAge = Duration(days: 7);
@@ -194,6 +201,9 @@ class WidgetCommand {
   final String pin;
 
   bool get fromWatch => source == kWidgetCommandSourceWatch;
+
+  /// From a pinned timer's launcher shortcut.
+  bool get fromShortcut => source == kWidgetCommandSourceShortcut;
 
   /// From Siri, the Shortcuts app or the Task Timer Control.
   bool get fromIntent =>

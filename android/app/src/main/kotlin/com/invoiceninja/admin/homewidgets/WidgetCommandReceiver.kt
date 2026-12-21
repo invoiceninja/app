@@ -4,7 +4,6 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import java.util.UUID
-import org.json.JSONObject
 
 /**
  * The Timer widget's Stop: queues a command for the app and shows the timer as
@@ -27,15 +26,7 @@ class WidgetCommandReceiver : BroadcastReceiver() {
 
     val id = UUID.randomUUID().toString()
     val command =
-        JSONObject()
-            .put("v", 1)
-            .put("id", id)
-            .put("kind", "stop")
-            .put("userId", userId)
-            .put("companyId", companyId)
-            .put("taskId", taskId)
-            .put("runningSince", runningSince)
-            .put("at", System.currentTimeMillis())
+        WidgetStore.stopCommand(id, userId, companyId, taskId, runningSince, System.currentTimeMillis())
     val pending = goAsync()
     val app = context.applicationContext
     HomeWidgets.worker.execute {

@@ -38,7 +38,19 @@ data class TimerBlock(
       val title: String,
       val quickStart: Boolean,
       val validUntil: Long?,
-  )
+      /** When its running session began, for a pin whose task runs: its
+       * launcher shortcut then reads Stop and stops that session. */
+      val runningSince: Long? = null,
+      /** Its task status's own colour, `#RRGGBB`, or empty for none. */
+      val color: String = "",
+      /** What tells it apart from another pin of the same title, or empty. */
+      val detail: String = "",
+      /** Running and open in its edit form: no Stop from outside the app. */
+      val inForm: Boolean = false,
+  ) {
+    val running: Boolean
+      get() = runningSince != null
+  }
 
   data class Timer(
       val companyId: String,
@@ -77,6 +89,9 @@ data class TimerBlock(
     get() = enabled && !tooNew
 
   companion object {
+    /** A pin's `color`: `#RRGGBB` only, anything else is no colour. */
+    private val HEX_COLOR = Regex("^#[0-9A-Fa-f]{6}$")
+
     /** The newest `timer.v` this reader understands (`kTimerContractVersion`). */
     const val VERSION = 1
 
@@ -114,6 +129,11 @@ data class TimerBlock(
           title = p.optString("title", ""),
           quickStart = p.optBoolean("quickStart", false),
           validUntil = p.optEpochMs("validUntil"),
+          runningSince =
+              if (p.optBoolean("running", false)) p.optEpochMs("runningSince")?.takeIf { it > 0 } else null,
+          color = p.optString("color", "").takeIf { HEX_COLOR.matches(it) }.orEmpty(),
+          detail = p.optString("detail", ""),
+          inForm = p.optBoolean("inForm", false),
       )
     }
 

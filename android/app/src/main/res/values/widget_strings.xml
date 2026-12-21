@@ -65,9 +65,8 @@
     <string name="shortcut_new_expense">New Expense</string>
     <!-- Pinned timers as launcher shortcuts (PinShortcuts). -->
     <string name="pin_shortcut_start">Start :name</string>
+    <string name="pin_shortcut_stop">Stop :name</string>
     <string name="pin_shortcut_hidden_label">Pinned timer</string>
-    <string name="pin_shortcut_signed_out">Sign in to Invoice Ninja to use this shortcut</string>
     <string name="pin_shortcut_other_company">Switch to :company in Invoice Ninja to use this shortcut</string>
-    <string name="pin_shortcut_app_lock">Not available while App Lock is on</string>
-    <string name="pin_shortcut_removed">This pin was removed in Invoice Ninja</string>
+    <string name="pin_shortcut_removed">This pin was removed in Invoice Ninja. Long-press to remove.</string>
 </resources>

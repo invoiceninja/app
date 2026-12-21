@@ -3,19 +3,13 @@
      screen through the engine-free DeepLinkReceiverActivity - never
      MainActivity, which strips every extra and must only ever be started by a
      launcher-shaped intent (docs/deep-links.md). The router turns a create the
-     user may not make into the list (createForbiddenRedirect). -->
+     user may not make into the list (createForbiddenRedirect).
+     In the order a four-slot launcher should keep them: New Task first, since
+     a pinned timer's dynamic shortcuts (PinShortcuts) come after the manifest's
+     on Pixel's Launcher3, which then drops the last of these (New Expense)
+     for the second pin (docs/pinned-timers.md). DeepLinkReceiverActivity
+     reports each one used. -->
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
-    <shortcut
-        android:enabled="true"
-        android:icon="@drawable/ic_shortcut_invoice"
-        android:shortcutId="new_invoice"
-        android:shortcutShortLabel="@string/shortcut_new_invoice">
-        <intent
-            android:action="android.intent.action.VIEW"
-            android:data="invoiceninja://app/invoices/new"
-            android:targetClass="com.invoiceninja.admin.DeepLinkReceiverActivity"
-            android:targetPackage="com.invoiceninja.admin" />
-    </shortcut>
     <shortcut
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_task"
@@ -24,6 +18,17 @@
         <intent
             android:action="android.intent.action.VIEW"
             android:data="invoiceninja://app/tasks/new"
+            android:targetClass="com.invoiceninja.admin.DeepLinkReceiverActivity"
+            android:targetPackage="com.invoiceninja.admin" />
+    </shortcut>
+    <shortcut
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_invoice"
+        android:shortcutId="new_invoice"
+        android:shortcutShortLabel="@string/shortcut_new_invoice">
+        <intent
+            android:action="android.intent.action.VIEW"
+            android:data="invoiceninja://app/invoices/new"
             android:targetClass="com.invoiceninja.admin.DeepLinkReceiverActivity"
             android:targetPackage="com.invoiceninja.admin" />
     </shortcut>

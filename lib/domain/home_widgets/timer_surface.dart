@@ -469,10 +469,32 @@ class TimerSurfacePin {
     this.estimate,
     this.siriUntil,
     this.wristUntil,
+    this.runningSince,
+    this.color = '',
+    this.detail = '',
+    this.inForm = false,
   });
+
+  /// A running pin whose task is open in its edit form: as the widget and
+  /// the notification offer Open task there, not Stop, its launcher
+  /// shortcut is the plain pin and a tap only opens the app.
+  final bool inForm;
 
   final String companyId;
   final String taskId;
+
+  /// When its task's running session began, for a pin whose task runs: an
+  /// Android launcher shortcut then reads "Stop" and queues that
+  /// session's Stop (docs/pinned-timers.md).
+  final DateTime? runningSince;
+
+  /// Its task status's own colour as `#RRGGBB`, or empty when the status has
+  /// none (`isUnsetColor`): the launcher shortcut's tint, else its initial.
+  final String color;
+
+  /// What tells it apart from another pin of the same title: the client, or
+  /// failing that the pin's description. Empty when no other pin reads alike.
+  final String detail;
 
   /// As [TimerSurfaceTask.wristUntil]: only in a block filled for a watch,
   /// and only for a pin that isn't running. A watch starts the pin with a
@@ -510,5 +532,11 @@ class TimerSurfacePin {
     if (estimate != null) 'estimate': estimate,
     if (siriUntil != null) 'siriUntil': siriUntil!.millisecondsSinceEpoch,
     if (wristUntil != null) 'wristUntil': wristUntil!.millisecondsSinceEpoch,
+    if (runningSince != null) 'running': true,
+    if (runningSince != null)
+      'runningSince': runningSince!.millisecondsSinceEpoch,
+    if (color.isNotEmpty) 'color': color,
+    if (detail.isNotEmpty) 'detail': detail,
+    if (inForm) 'inForm': true,
   };
 }

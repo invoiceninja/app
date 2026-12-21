@@ -1115,6 +1115,10 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
             companyId: command.companyId,
             taskId: command.taskId,
           );
+      // A launcher shortcut's start may have been tapped signed out or under
+      // App Lock, where it could not check its pin: one removed since starts
+      // nothing, and the app just stays open.
+      if (command.fromShortcut && pin == null) return Future.value();
       return widget.services.deepLinks.open(
         Uri(
           scheme: kAppLinkScheme,
@@ -1128,6 +1132,10 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
           taskId: command.taskId,
           description: pin?.description,
           billable: pin?.billable,
+          // A launcher shortcut's start is told in a toast with Undo, and
+          // switches from the one timer running, as a pin's ▶ in the panel.
+          announce: command.fromShortcut,
+          label: pin?.label,
         ),
       );
     };

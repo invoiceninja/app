@@ -3410,6 +3410,13 @@ class Services implements SidebarBadgeContext {
           startedHere: () =>
               parseTimerStarts(services.timerStartedHere.value).toSet(),
           readPins: () => PinnedTimers.decode(services.pinnedTimersPref.value),
+          statusColors: (companyId) async => {
+            for (final s
+                in await entities.taskStatuses
+                    .watchAll(companyId: companyId)
+                    .first)
+              s.id: s.color,
+          },
         ),
         dataChanges: db
             .tableUpdates(

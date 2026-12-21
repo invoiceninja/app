@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/app/home_widgets/home_widget_reader.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/api/task_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
@@ -29,6 +30,7 @@ import 'package:admin/data/services/home_widget_bridge.dart';
 import 'package:admin/data/services/password_cache.dart';
 import 'package:admin/data/services/tasks_api.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// [HomeWidgetReader] against a real Drift store: what a widget is told
@@ -264,6 +266,32 @@ void main() {
       );
     },
   );
+
+  test('a pin carries its task status\'s own colour, never a blank or a '
+      'white one (the taskStatusColors rule)', () async {
+    for (final (id, status) in [('t1', 's1'), ('t2', 's2'), ('t3', 's3')]) {
+      await tasks.applyUpdateResponse(
+        companyId: 'co',
+        serverResponse: TaskApi(id: id, description: id, statusId: status),
+      );
+    }
+    final pinned = HomeWidgetReader(
+      dashboard: DashboardRepository(db: db, api: DashboardApi(_dummyClient)),
+      tasks: tasks,
+      clients: ClientRepository(db: db, api: _NoClientsApi()),
+      navFilters: () async => null,
+      formatterFor: (_) async => _formatter(),
+      readPins: () => PinnedTimers([
+        for (final t in ['t1', 't2', 't3'])
+          PinnedTimer(id: 'p$t', companyId: 'co', taskId: t),
+      ]),
+      statusColors: (_) async => {'s1': '#7c3aed', 's2': '#ffffff', 's3': ''},
+    );
+    final company = _company(admin: true);
+    final input = await pinned.readTimer(_session(company), company);
+    expect(input.pins, hasLength(3));
+    expect(input.statusColors, {'s1': '#7C3AED'});
+  });
 
   test('no task is read without a Timer widget', () async {
     await tasks.create(

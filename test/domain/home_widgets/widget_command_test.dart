@@ -21,6 +21,27 @@ void main() {
     'runningSince': 1791972000000,
   };
 
+  test('a pinned timer\'s launcher shortcut start says where it came from', () {
+    final c = WidgetCommand.tryParse(
+      base('start', {
+        'companyId': 'co1',
+        'taskId': 't1',
+        'pin': 'p1',
+        'source': 'shortcut',
+      }),
+    )!;
+    expect(c.kind, WidgetCommandKind.start);
+    expect(c.pin, 'p1');
+    expect(c.fromShortcut, isTrue);
+    expect(c.fromIntent, isFalse);
+    expect(
+      WidgetCommand.tryParse(
+        base('start', {'companyId': 'co1', 'taskId': 't1', 'pin': 'p1'}),
+      )!.fromShortcut,
+      isFalse,
+    );
+  });
+
   test('a stop at an earlier time', () {
     final c = WidgetCommand.tryParse(
       base('stop', {...timer, 'stopAt': at - 60000, 'source': 'watch'}),

@@ -239,6 +239,7 @@ object WidgetStore {
       at: Long,
       kind: String = "start",
       pin: String = "",
+      source: String = "",
   ): JSONObject =
       JSONObject()
           .put("v", 1)
@@ -249,6 +250,27 @@ object WidgetStore {
           .put("taskId", taskId)
           .put("at", at)
           .apply { if (pin.isNotEmpty()) put("pin", pin) }
+          .apply { if (source.isNotEmpty()) put("source", source) }
+
+  /** A Stop of the session that began at [runningSince]: the Timer widget's
+   * and a running pin's launcher shortcut. */
+  fun stopCommand(
+      id: String,
+      userId: String,
+      companyId: String,
+      taskId: String,
+      runningSince: Long,
+      at: Long,
+  ): JSONObject =
+      JSONObject()
+          .put("v", 1)
+          .put("id", id)
+          .put("kind", "stop")
+          .put("userId", userId)
+          .put("companyId", companyId)
+          .put("taskId", taskId)
+          .put("runningSince", runningSince)
+          .put("at", at)
 
   fun deleteCommand(context: Context, fileId: String) = deleteCommand(commandsDir(context), fileId)
 

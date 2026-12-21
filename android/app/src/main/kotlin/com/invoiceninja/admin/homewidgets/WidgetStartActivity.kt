@@ -1,6 +1,7 @@
 package com.invoiceninja.admin.homewidgets
 
 import android.app.Activity
+import android.content.pm.ShortcutManager
 import android.os.Bundle
 import com.invoiceninja.admin.Handoff
 import java.util.UUID
@@ -29,9 +30,22 @@ class WidgetStartActivity : Activity() {
     val replay =
         savedInstanceState != null ||
             intent.flags and android.content.Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0
-    if (!replay) queue()
+    if (!replay) {
+      queue()
+      reportUsed()
+    }
     startActivity(Handoff.launchIntent(this, null))
     finish()
+  }
+
+  /** A pin's launcher shortcut, used: the launcher ranks what is used. */
+  private fun reportUsed() {
+    val pinId = intent.getStringExtra(EXTRA_PIN).orEmpty()
+    val companyId = intent.getStringExtra(EXTRA_COMPANY).orEmpty()
+    if (pinId.isEmpty() || companyId.isEmpty()) return
+    runCatching {
+      getSystemService(ShortcutManager::class.java)?.reportShortcutUsed(PinShortcuts.id(companyId, pinId))
+    }
   }
 
   private fun queue() {
@@ -40,6 +54,11 @@ class WidgetStartActivity : Activity() {
       val companyId = intent.getStringExtra(EXTRA_COMPANY).orEmpty()
       val drawnFor = intent.getStringExtra(EXTRA_USER).orEmpty()
       if (taskId.isEmpty() || taskId.startsWith("tmp_") || companyId.isEmpty()) return
+      val pinId = intent.getStringExtra(EXTRA_PIN).orEmpty()
+      if (pinId.isNotEmpty()) {
+        queuePin(taskId, companyId, drawnFor, pinId)
+        return
+      }
       // The user is the snapshot's now, not the one the row was drawn for —
       // and when those differ (signed out, or someone else signed in since
       // the widget last redrew) nothing is queued: the app just opens.
@@ -47,17 +66,6 @@ class WidgetStartActivity : Activity() {
       if (!snapshot.signedIn || snapshot.userId.isEmpty() || snapshot.userId != drawnFor) return
       if (snapshot.companies.none { it.id == companyId }) return
       val now = System.currentTimeMillis()
-      // A pinned timer's launcher shortcut (PinShortcuts): only a pin the
-      // snapshot still lists for this task; one since removed just opens the
-      // app. Always a Start the app opens on, never a quick start: the app is
-      // brought forward anyway, and there it can ask about a booking.
-      val pinId = intent.getStringExtra(EXTRA_PIN).orEmpty()
-      if (pinId.isNotEmpty() &&
-          snapshot.timer?.pins?.none {
-            it.pin == pinId && it.taskId == taskId && it.companyId == companyId
-          } != false) {
-        return
-      }
       // Small enough to write here, before the app is brought forward: the
       // command must be on disk before a cold start reads the folder.
       WidgetStore.queueCommand(
@@ -68,7 +76,6 @@ class WidgetStartActivity : Activity() {
               companyId = companyId,
               taskId = taskId,
               at = now,
-              pin = pinId,
           ),
       )
       HomeWidgetsChannel.active?.notifyCommandsQueued()
@@ -79,10 +86,89 @@ class WidgetStartActivity : Activity() {
     }
   }
 
+  /**
+   * A pinned timer's launcher shortcut ([PinShortcuts]): a start of the pin,
+   * or, from a running pin's "Stop", a stop of the session it showed. The app
+   * opens either way (the toast with Undo is there).
+   *
+   * Signed out or under App Lock the shortcut reads "Pinned timer" and the
+   * pin can't be checked here: the start is queued for the user it was drawn
+   * for, and the app applies it after sign-in (that user, a company of
+   * theirs, within `kWidgetStartMaxAge`) or unlock, starting nothing for a
+   * pin since removed. Signed in and unlocked, only a pin the snapshot still
+   * lists for this task: one removed, or someone else signed in, just opens
+   * the app. Always a Start the app opens on, never a quick start: the app
+   * comes forward anyway, and there it can ask about a booking.
+   */
+  private fun queuePin(taskId: String, companyId: String, drawnFor: String, pinId: String) {
+    val snapshot = WidgetStore.readSnapshot(this) ?: return
+    val now = System.currentTimeMillis()
+    fun start(userId: String) {
+      WidgetStore.queueCommand(
+          this,
+          WidgetStore.startCommand(
+              id = UUID.randomUUID().toString(),
+              userId = userId,
+              companyId = companyId,
+              taskId = taskId,
+              at = now,
+              pin = pinId,
+              source = SOURCE_SHORTCUT,
+          ),
+      )
+      HomeWidgetsChannel.active?.notifyCommandsQueued()
+    }
+    if (!snapshot.signedIn) {
+      if (drawnFor.isNotEmpty()) start(drawnFor)
+      return
+    }
+    if (snapshot.userId.isEmpty() || snapshot.userId != drawnFor) return
+    if (snapshot.appLock || snapshot.tooNew) {
+      start(snapshot.userId)
+      return
+    }
+    if (snapshot.companies.none { it.id == companyId }) return
+    val pin =
+        snapshot.timer?.pins?.firstOrNull { it.pin == pinId && it.taskId == taskId && it.companyId == companyId }
+            ?: return
+    val stopSince = intent.getLongExtra(EXTRA_STOP_SINCE, 0)
+    if (stopSince > 0) {
+      // Only the session the shortcut showed: one since stopped, or another
+      // since started, just opens the app.
+      if (pin.runningSince != stopSince) return
+      // Open in its form, or not the user's to stop: the app opens on it.
+      if (!PinShortcuts.stoppable(snapshot, pin)) return
+      WidgetStore.queueCommand(
+          this,
+          WidgetStore.stopCommand(UUID.randomUUID().toString(), snapshot.userId, companyId, taskId, stopSince, now),
+      )
+      val app = applicationContext
+      // The widget and the timer notification show it stopped at once, as
+      // after the widget's own Stop.
+      HomeWidgets.worker.execute {
+        runCatching {
+          HomeWidgets.update(app, setOf(HomeWidgets.KIND_TIMER))
+          TimerNotifications.update(app)
+        }
+      }
+      HomeWidgetsChannel.active?.notifyCommandsQueued()
+      return
+    }
+    // Running already (its shortcut not yet redrawn as Stop): just opens.
+    if (pin.running) return
+    start(snapshot.userId)
+  }
+
   companion object {
     const val EXTRA_TASK = "taskId"
     const val EXTRA_COMPANY = "companyId"
     const val EXTRA_USER = "userId"
     const val EXTRA_PIN = "pin"
+
+    /** A running pin's shortcut: the session start its Stop names. */
+    const val EXTRA_STOP_SINCE = "stopSince"
+
+    /** The queued command's `source` (`kWidgetCommandSourceShortcut`). */
+    const val SOURCE_SHORTCUT = "shortcut"
   }
 }

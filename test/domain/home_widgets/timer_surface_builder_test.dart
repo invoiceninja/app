@@ -426,6 +426,135 @@ void main() {
       label: label,
     );
 
+    test('a running pin carries its session start, for the launcher\'s '
+        'Stop; one with a status colour carries it', () {
+      final since = DateTime(2026, 10, 14, 9, 30);
+      final a = _task(
+        'a',
+        log: [...worked, _entry(since)],
+      ).copyWith(statusId: 's1');
+      final b = _task('b', log: worked).copyWith(statusId: 's2');
+      final s = _build(
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            pins: [
+              (pin: pin('p1', 'a'), task: a),
+              (pin: pin('p2', 'b'), task: b),
+            ],
+            statusColors: const {'s1': '#7C3AED'},
+            canEdit: _yes,
+          ),
+        ],
+      );
+      final pins = (s.toJson()['pins']! as List).cast<Map<String, Object?>>();
+      expect(pins[0]['running'], isTrue);
+      expect(pins[0]['runningSince'], since.millisecondsSinceEpoch);
+      expect(pins[0]['color'], '#7C3AED');
+      expect(pins[1].containsKey('running'), isFalse);
+      expect(pins[1].containsKey('runningSince'), isFalse);
+      expect(
+        pins[1].containsKey('color'),
+        isFalse,
+        reason: 'no colour of its own',
+      );
+    });
+
+    test('a running pin open in its edit form says so, for the launcher '
+        'shortcut to offer no Stop', () {
+      final a = _task(
+        'a',
+        log: [...worked, _entry(DateTime(2026, 10, 14, 9, 30))],
+      );
+      final b = _task('b', log: worked);
+      Map<String, Object?> first(String? inForm) =>
+          ((_build(
+                        inForm: inForm,
+                        companies: [
+                          TimerSurfaceCompanyInput(
+                            id: 'co1',
+                            pins: [
+                              (pin: pin('p1', 'a'), task: a),
+                              (pin: pin('p2', 'b'), task: b),
+                            ],
+                            canEdit: _yes,
+                          ),
+                        ],
+                      ).toJson()['pins']!
+                      as List)
+                  .first
+              as Map<String, Object?>);
+      expect(first('a')['inForm'], isTrue);
+      expect(first(null).containsKey('inForm'), isFalse);
+      // Not running: never in form, whatever is open.
+      expect(
+        (_build(
+                  inForm: 'b',
+                  companies: [
+                    TimerSurfaceCompanyInput(
+                      id: 'co1',
+                      pins: [(pin: pin('p2', 'b'), task: b)],
+                      canEdit: _yes,
+                    ),
+                  ],
+                ).toJson()['pins']!
+                as List)
+            .cast<Map<String, Object?>>()
+            .single
+            .containsKey('inForm'),
+        isFalse,
+      );
+    });
+
+    test('pins that read alike carry what tells them apart: the client, '
+        'else the description', () {
+      final a = _task('a', description: 'Standup', clientId: 'c1', log: worked);
+      final b = _task('b', description: 'Standup', clientId: 'c2', log: worked);
+      final c = _task('c', description: 'Review', log: worked);
+      PinnedTimer described(String id, String task, String description) =>
+          PinnedTimer(
+            id: id,
+            companyId: 'co1',
+            taskId: task,
+            description: description,
+          );
+      Map<String, Object?> at(TimerSurface s, int i) =>
+          (s.toJson()['pins']! as List)[i] as Map<String, Object?>;
+      final byClient = _build(
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            pins: [
+              (pin: pin('p1', 'a'), task: a),
+              (pin: pin('p2', 'b'), task: b),
+              (pin: pin('p3', 'c'), task: c),
+            ],
+            clientNames: const {'c1': 'Acme', 'c2': 'Globex'},
+            canEdit: _yes,
+          ),
+        ],
+      );
+      expect(at(byClient, 0)['detail'], 'Acme');
+      expect(at(byClient, 1)['detail'], 'Globex');
+      expect(at(byClient, 2).containsKey('detail'), isFalse);
+      // The same task twice: told apart by each pin's description.
+      final sameTask = _build(
+        companies: [
+          TimerSurfaceCompanyInput(
+            id: 'co1',
+            pins: [
+              (pin: described('p1', 'a', 'Morning'), task: a),
+              (pin: described('p2', 'a', 'Evening'), task: a),
+            ],
+            clientNames: const {'c1': 'Acme'},
+            canEdit: _yes,
+          ),
+        ],
+      );
+      expect(at(sameTask, 0)['detail'], 'Morning');
+      expect(at(sameTask, 1)['detail'], 'Evening');
+    });
+
     test('the active company\'s, in order, named by the label else the task, '
         'with the quick-start rule; none the user may not edit', () {
       final a = _task('a', description: 'Client calls', log: worked);
