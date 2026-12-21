@@ -4415,6 +4415,8 @@
   "time_check_longs": ":count lunghe",
   "time_check_checked": "Controllate :count voci su questo dispositivo, :range. Parte di questo intervallo potrebbe non essere ancora su questo dispositivo.",
   "time_check_checked_loaded": "Controllate :count voci su questo dispositivo, :range. L'intervallo è caricato.",
+  "time_check_checked_one": "Controllata :count voce su questo dispositivo, :range. Parte di questo intervallo potrebbe non essere ancora su questo dispositivo.",
+  "time_check_checked_loaded_one": "Controllata :count voce su questo dispositivo, :range. L'intervallo è caricato.",
   "time_check_load_range": "Carica :range e controlla di nuovo",
   "time_check_loading": "Caricamento di :range",
   "time_check_load_failed": "Non è stato possibile caricare tutto l'intervallo.",

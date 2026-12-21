@@ -4330,6 +4330,8 @@
   "time_check_longs": ":count pitkää",
   "time_check_checked": "Tarkistettu :count merkintää tällä laitteella, :range. Osa aikavälistä ei ehkä ole vielä tällä laitteella.",
   "time_check_checked_loaded": "Tarkistettu :count merkintää tällä laitteella, :range. Aikaväli on ladattu.",
+  "time_check_checked_one": "Tarkistettu :count merkintä tällä laitteella, :range. Osa aikavälistä ei ehkä ole vielä tällä laitteella.",
+  "time_check_checked_loaded_one": "Tarkistettu :count merkintä tällä laitteella, :range. Aikaväli on ladattu.",
   "time_check_load_range": "Lataa :range ja tarkista uudelleen",
   "time_check_loading": "Ladataan :range",
   "time_check_load_failed": "Koko aikaväliä ei voitu ladata.",

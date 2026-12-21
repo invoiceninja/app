@@ -4442,6 +4442,8 @@
   "time_check_longs": ":count долги",
   "time_check_checked": "Проверени :count записи на овој уред, :range. Дел од тој период можеби сè уште не е на овој уред.",
   "time_check_checked_loaded": "Проверени :count записи на овој уред, :range. Периодот е вчитан.",
+  "time_check_checked_one": "Проверен :count запис на овој уред, :range. Дел од тој период можеби сè уште не е на овој уред.",
+  "time_check_checked_loaded_one": "Проверен :count запис на овој уред, :range. Периодот е вчитан.",
   "time_check_load_range": "Вчитај :range и провери повторно",
   "time_check_loading": "Се вчитува :range",
   "time_check_load_failed": "Не можеше да се вчита целиот период.",

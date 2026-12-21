@@ -4339,6 +4339,8 @@
   "time_check_longs": ":count lank",
   "time_check_checked": ":count inskrywings op hierdie toestel nagegaan, :range. Van daardie reeks is dalk nog nie op hierdie toestel nie.",
   "time_check_checked_loaded": ":count inskrywings op hierdie toestel nagegaan, :range. Die reeks is gelaai.",
+  "time_check_checked_one": ":count inskrywing op hierdie toestel nagegaan, :range. Van daardie reeks is dalk nog nie op hierdie toestel nie.",
+  "time_check_checked_loaded_one": ":count inskrywing op hierdie toestel nagegaan, :range. Die reeks is gelaai.",
   "time_check_load_range": "Laai :range en gaan weer na",
   "time_check_loading": "Laai tans :range",
   "time_check_load_failed": "Nie die hele reeks kon gelaai word nie.",

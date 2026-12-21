@@ -4416,6 +4416,8 @@
   "time_check_longs": ":count lang",
   "time_check_checked": ":count Einträge auf diesem Gerät geprüft, :range. Ein Teil dieses Zeitraums ist eventuell noch nicht auf diesem Gerät.",
   "time_check_checked_loaded": ":count Einträge auf diesem Gerät geprüft, :range. Der Zeitraum ist geladen.",
+  "time_check_checked_one": ":count Eintrag auf diesem Gerät geprüft, :range. Ein Teil dieses Zeitraums ist eventuell noch nicht auf diesem Gerät.",
+  "time_check_checked_loaded_one": ":count Eintrag auf diesem Gerät geprüft, :range. Der Zeitraum ist geladen.",
   "time_check_load_range": ":range laden und erneut prüfen",
   "time_check_loading": ":range wird geladen",
   "time_check_load_failed": "Nicht der gesamte Zeitraum konnte geladen werden.",

@@ -4449,6 +4449,8 @@
   "time_check_longs": ":count طولانی",
   "time_check_checked": ":count ثبت روی این دستگاه بررسی شد، :range. ممکن است بخشی از این بازه هنوز روی این دستگاه نباشد.",
   "time_check_checked_loaded": ":count ثبت روی این دستگاه بررسی شد، :range. این بازه بارگذاری شده است.",
+  "time_check_checked_one": ":count ثبت روی این دستگاه بررسی شد، :range. ممکن است بخشی از این بازه هنوز روی این دستگاه نباشد.",
+  "time_check_checked_loaded_one": ":count ثبت روی این دستگاه بررسی شد، :range. این بازه بارگذاری شده است.",
   "time_check_load_range": "بارگذاری :range و بررسی دوباره",
   "time_check_loading": "در حال بارگذاری :range",
   "time_check_load_failed": "همه بازه بارگذاری نشد.",

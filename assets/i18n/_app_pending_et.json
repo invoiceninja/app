@@ -4327,6 +4327,8 @@
   "time_check_longs": ":count pikka",
   "time_check_checked": "Selles seadmes kontrolliti :count kannet, :range. Osa sellest vahemikust ei pruugi veel selles seadmes olla.",
   "time_check_checked_loaded": "Selles seadmes kontrolliti :count kannet, :range. Vahemik on laaditud.",
+  "time_check_checked_one": "Selles seadmes kontrolliti :count kanne, :range. Osa sellest vahemikust ei pruugi veel selles seadmes olla.",
+  "time_check_checked_loaded_one": "Selles seadmes kontrolliti :count kanne, :range. Vahemik on laaditud.",
   "time_check_load_range": "Laadi :range ja kontrolli uuesti",
   "time_check_loading": "Laadimine: :range",
   "time_check_load_failed": "Kogu vahemikku ei õnnestunud laadida.",

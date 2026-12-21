@@ -4329,6 +4329,8 @@
   "time_check_longs": "Długie: :count",
   "time_check_checked": "Sprawdzono wpisy na tym urządzeniu (:count), :range. Część tego zakresu może jeszcze nie być na tym urządzeniu.",
   "time_check_checked_loaded": "Sprawdzono wpisy na tym urządzeniu (:count), :range. Zakres jest wczytany.",
+  "time_check_checked_one": "Sprawdzono wpisy na tym urządzeniu (:count), :range. Część tego zakresu może jeszcze nie być na tym urządzeniu.",
+  "time_check_checked_loaded_one": "Sprawdzono wpisy na tym urządzeniu (:count), :range. Zakres jest wczytany.",
   "time_check_load_range": "Wczytaj :range i sprawdź ponownie",
   "time_check_loading": "Wczytywanie: :range",
   "time_check_load_failed": "Nie udało się wczytać całego zakresu.",

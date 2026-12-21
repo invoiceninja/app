@@ -4336,6 +4336,8 @@
   "time_check_longs": ":count llargues",
   "time_check_checked": "S'han revisat :count entrades en aquest dispositiu, :range. És possible que part d'aquest interval encara no sigui en aquest dispositiu.",
   "time_check_checked_loaded": "S'han revisat :count entrades en aquest dispositiu, :range. L'interval està carregat.",
+  "time_check_checked_one": "S'ha revisat :count entrada en aquest dispositiu, :range. És possible que part d'aquest interval encara no sigui en aquest dispositiu.",
+  "time_check_checked_loaded_one": "S'ha revisat :count entrada en aquest dispositiu, :range. L'interval està carregat.",
   "time_check_load_range": "Carrega :range i torna a revisar",
   "time_check_loading": "S'està carregant :range",
   "time_check_load_failed": "No s'ha pogut carregar tot l'interval.",

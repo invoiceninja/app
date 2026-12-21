@@ -4435,6 +4435,8 @@
   "time_check_longs": "Длинных: :count",
   "time_check_checked": "Проверено записей на этом устройстве: :count, :range. Часть этого периода, возможно, ещё не загружена на устройство.",
   "time_check_checked_loaded": "Проверено записей на этом устройстве: :count, :range. Период загружен.",
+  "time_check_checked_one": "Проверено записей на этом устройстве: :count, :range. Часть этого периода, возможно, ещё не загружена на устройство.",
+  "time_check_checked_loaded_one": "Проверено записей на этом устройстве: :count, :range. Период загружен.",
   "time_check_load_range": "Загрузить :range и проверить снова",
   "time_check_loading": "Загрузка: :range",
   "time_check_load_failed": "Не удалось загрузить весь период.",

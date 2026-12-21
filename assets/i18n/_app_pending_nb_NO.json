@@ -4422,6 +4422,8 @@
   "time_check_longs": ":count lange",
   "time_check_checked": "Sjekket :count registreringer på denne enheten, :range. Noe av perioden er kanskje ikke på denne enheten ennå.",
   "time_check_checked_loaded": "Sjekket :count registreringer på denne enheten, :range. Hele perioden er lastet inn.",
+  "time_check_checked_one": "Sjekket :count registrering på denne enheten, :range. Noe av perioden er kanskje ikke på denne enheten ennå.",
+  "time_check_checked_loaded_one": "Sjekket :count registrering på denne enheten, :range. Hele perioden er lastet inn.",
   "time_check_load_range": "Last inn :range og sjekk igjen",
   "time_check_loading": "Laster inn :range",
   "time_check_load_failed": "Ikke hele perioden kunne lastes inn.",

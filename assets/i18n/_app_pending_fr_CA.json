@@ -4293,6 +4293,8 @@
   "time_check_longs": ":count longues",
   "time_check_checked": ":count entrées vérifiées sur cet appareil, :range. Une partie de cette période n'est peut-être pas encore sur cet appareil.",
   "time_check_checked_loaded": ":count entrées vérifiées sur cet appareil, :range. La période est chargée.",
+  "time_check_checked_one": ":count entrée vérifiée sur cet appareil, :range. Une partie de cette période n'est peut-être pas encore sur cet appareil.",
+  "time_check_checked_loaded_one": ":count entrée vérifiée sur cet appareil, :range. La période est chargée.",
   "time_check_load_range": "Charger :range et vérifier à nouveau",
   "time_check_loading": "Chargement de :range",
   "time_check_load_failed": "La période n'a pas pu être chargée en entier.",

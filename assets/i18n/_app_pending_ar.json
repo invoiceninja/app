@@ -4347,6 +4347,8 @@
   "time_check_longs": ":count طويلة",
   "time_check_checked": "تم فحص :count إدخالات على هذا الجهاز، :range. قد لا يكون جزء من هذا النطاق على هذا الجهاز بعد.",
   "time_check_checked_loaded": "تم فحص :count إدخالات على هذا الجهاز، :range. تم تحميل النطاق.",
+  "time_check_checked_one": "تم فحص :count إدخال على هذا الجهاز، :range. قد لا يكون جزء من هذا النطاق على هذا الجهاز بعد.",
+  "time_check_checked_loaded_one": "تم فحص :count إدخال على هذا الجهاز، :range. تم تحميل النطاق.",
   "time_check_load_range": "تحميل :range والفحص مرة أخرى",
   "time_check_loading": "جارٍ تحميل :range",
   "time_check_load_failed": "تعذّر تحميل النطاق بالكامل.",

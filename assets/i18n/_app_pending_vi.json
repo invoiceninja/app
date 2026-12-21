@@ -4289,6 +4289,8 @@
   "time_check_longs": ":count quá dài",
   "time_check_checked": "Đã kiểm tra :count mục trên thiết bị này, :range. Một phần khoảng thời gian đó có thể chưa có trên thiết bị này.",
   "time_check_checked_loaded": "Đã kiểm tra :count mục trên thiết bị này, :range. Khoảng thời gian đã được tải đầy đủ.",
+  "time_check_checked_one": "Đã kiểm tra :count mục trên thiết bị này, :range. Một phần khoảng thời gian đó có thể chưa có trên thiết bị này.",
+  "time_check_checked_loaded_one": "Đã kiểm tra :count mục trên thiết bị này, :range. Khoảng thời gian đã được tải đầy đủ.",
   "time_check_load_range": "Tải :range và kiểm tra lại",
   "time_check_loading": "Đang tải :range",
   "time_check_load_failed": "Không thể tải toàn bộ khoảng thời gian.",

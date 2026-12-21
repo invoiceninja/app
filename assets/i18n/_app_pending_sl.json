@@ -4414,6 +4414,8 @@
   "time_check_longs": "Dolgi: :count",
   "time_check_checked": "Preverjeni vnosi v tej napravi: :count, :range. Del tega obdobja morda še ni v tej napravi.",
   "time_check_checked_loaded": "Preverjeni vnosi v tej napravi: :count, :range. Obdobje je naloženo.",
+  "time_check_checked_one": "Preverjeni vnosi v tej napravi: :count, :range. Del tega obdobja morda še ni v tej napravi.",
+  "time_check_checked_loaded_one": "Preverjeni vnosi v tej napravi: :count, :range. Obdobje je naloženo.",
   "time_check_load_range": "Naloži :range in preveri znova",
   "time_check_loading": "Nalaganje: :range",
   "time_check_load_failed": "Celotnega obdobja ni bilo mogoče naložiti.",

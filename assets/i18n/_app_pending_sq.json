@@ -4422,6 +4422,8 @@
   "time_check_longs": ":count të gjata",
   "time_check_checked": "U kontrolluan :count hyrje në këtë pajisje, :range. Një pjesë e këtij intervali mund të mos jetë ende në këtë pajisje.",
   "time_check_checked_loaded": "U kontrolluan :count hyrje në këtë pajisje, :range. Intervali është ngarkuar.",
+  "time_check_checked_one": "U kontrollua :count hyrje në këtë pajisje, :range. Një pjesë e këtij intervali mund të mos jetë ende në këtë pajisje.",
+  "time_check_checked_loaded_one": "U kontrollua :count hyrje në këtë pajisje, :range. Intervali është ngarkuar.",
   "time_check_load_range": "Ngarko :range dhe kontrollo përsëri",
   "time_check_loading": "Po ngarkohet :range",
   "time_check_load_failed": "Nuk u ngarkua dot i gjithë intervali.",

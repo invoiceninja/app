@@ -4326,6 +4326,8 @@
   "time_check_longs": "Dugih: :count",
   "time_check_checked": "Provereno unosa na ovom uređaju: :count, :range. Deo tog perioda možda još nije na ovom uređaju.",
   "time_check_checked_loaded": "Provereno unosa na ovom uređaju: :count, :range. Period je učitan.",
+  "time_check_checked_one": "Provereno unosa na ovom uređaju: :count, :range. Deo tog perioda možda još nije na ovom uređaju.",
+  "time_check_checked_loaded_one": "Provereno unosa na ovom uređaju: :count, :range. Period je učitan.",
   "time_check_load_range": "Učitaj :range i proveri ponovo",
   "time_check_loading": "Učitavanje: :range",
   "time_check_load_failed": "Nije mogao da se učita ceo period.",

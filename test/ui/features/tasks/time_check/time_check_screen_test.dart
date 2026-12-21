@@ -13,6 +13,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/domain/tasks/time_check_prefs.dart';
 import 'package:admin/ui/features/settings/widgets/time_tracking_section.dart';
+import 'package:admin/ui/core/list/entity_create_fab.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_screen.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_views.dart';
 import 'package:admin/ui/features/tasks/views/task_calendar_screen.dart';
@@ -276,6 +277,11 @@ void main() {
     expect(find.text('Overlap · 1h'), findsOneWidget);
     expect(find.text('OTHER DAYS'), findsOneWidget);
     expect(find.byKey(const Key('time_check_banner')), findsNothing);
+    // The panel ends above the New Task button, never under it.
+    expect(
+      tester.getRect(find.byKey(const Key('time_check_panel'))).bottom,
+      lessThanOrEqualTo(tester.getRect(find.byType(EntityCreateFab)).top),
+    );
     final lane = tester.state(find.byType(TimelineLane));
 
     tester.view.physicalSize = const Size(1000, 900);
@@ -284,6 +290,29 @@ void main() {
     expect(find.byKey(const Key('time_check_banner')), findsOneWidget);
     expect(find.text('1 in the last 14 days'), findsOneWidget);
     expect(tester.state(find.byType(TimelineLane)), same(lane));
+    await _unmount(tester);
+  });
+
+  testWidgets('one entry checked is "1 entry"', (tester) async {
+    tester.view.physicalSize = const Size(1500, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fixture = await _fixture(tester);
+    await tester.runAsync(() async {
+      await fixture.services.devicePrefs.write(
+        DevicePrefKeys.timeViewLayouts,
+        'daily:timeline',
+      );
+      await _seed(fixture, 't1', 'Design', [(_at(10), _at(12))]);
+    });
+    await tester.pumpWidget(
+      wrapWithShell(fixture.services, const TaskDailyScreen()),
+    );
+    await _settle(tester);
+    expect(
+      find.textContaining('Checked 1 entry on this device'),
+      findsOneWidget,
+    );
     await _unmount(tester);
   });
 

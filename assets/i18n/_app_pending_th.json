@@ -4422,6 +4422,8 @@
   "time_check_longs": "ยาว :count รายการ",
   "time_check_checked": "ตรวจสอบ :count รายการบนอุปกรณ์นี้แล้ว :range บางส่วนของช่วงนี้อาจยังไม่มีบนอุปกรณ์นี้",
   "time_check_checked_loaded": "ตรวจสอบ :count รายการบนอุปกรณ์นี้แล้ว :range โหลดช่วงนี้ครบแล้ว",
+  "time_check_checked_one": "ตรวจสอบ :count รายการบนอุปกรณ์นี้แล้ว :range บางส่วนของช่วงนี้อาจยังไม่มีบนอุปกรณ์นี้",
+  "time_check_checked_loaded_one": "ตรวจสอบ :count รายการบนอุปกรณ์นี้แล้ว :range โหลดช่วงนี้ครบแล้ว",
   "time_check_load_range": "โหลด :range แล้วตรวจสอบอีกครั้ง",
   "time_check_loading": "กำลังโหลด :range",
   "time_check_load_failed": "โหลดช่วงนี้ได้ไม่ครบ",

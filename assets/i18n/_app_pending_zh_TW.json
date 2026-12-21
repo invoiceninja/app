@@ -4327,6 +4327,8 @@
   "time_check_longs": ":count 個過長",
   "time_check_checked": "已檢查此裝置上 :range 的 :count 個項目。該範圍內的部分項目可能尚未同步到此裝置。",
   "time_check_checked_loaded": "已檢查此裝置上 :range 的 :count 個項目。該範圍已全部載入。",
+  "time_check_checked_one": "已檢查此裝置上 :range 的 :count 個項目。該範圍內的部分項目可能尚未同步到此裝置。",
+  "time_check_checked_loaded_one": "已檢查此裝置上 :range 的 :count 個項目。該範圍已全部載入。",
   "time_check_load_range": "載入 :range 並重新檢查",
   "time_check_loading": "正在載入 :range",
   "time_check_load_failed": "無法載入整個範圍。",

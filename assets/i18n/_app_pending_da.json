@@ -4332,6 +4332,8 @@
   "time_check_longs": ":count lange",
   "time_check_checked": "Tjekkede :count registreringer på denne enhed, :range. Noget af perioden er måske ikke på denne enhed endnu.",
   "time_check_checked_loaded": "Tjekkede :count registreringer på denne enhed, :range. Perioden er indlæst.",
+  "time_check_checked_one": "Tjekkede :count registrering på denne enhed, :range. Noget af perioden er måske ikke på denne enhed endnu.",
+  "time_check_checked_loaded_one": "Tjekkede :count registrering på denne enhed, :range. Perioden er indlæst.",
   "time_check_load_range": "Indlæs :range, og tjek igen",
   "time_check_loading": "Indlæser :range",
   "time_check_load_failed": "Ikke hele perioden kunne indlæses.",

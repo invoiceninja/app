@@ -4425,6 +4425,8 @@
   "time_check_longs": ":count 个过长",
   "time_check_checked": "已检查此设备上 :range 的 :count 个条目。该范围内的部分条目可能尚未同步到此设备。",
   "time_check_checked_loaded": "已检查此设备上 :range 的 :count 个条目。该范围已全部加载。",
+  "time_check_checked_one": "已检查此设备上 :range 的 :count 个条目。该范围内的部分条目可能尚未同步到此设备。",
+  "time_check_checked_loaded_one": "已检查此设备上 :range 的 :count 个条目。该范围已全部加载。",
   "time_check_load_range": "加载 :range 并重新检查",
   "time_check_loading": "正在加载 :range",
   "time_check_load_failed": "未能加载整个范围。",

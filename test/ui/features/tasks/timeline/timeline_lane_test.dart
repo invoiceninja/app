@@ -53,6 +53,7 @@ void main() {
     WidgetTester tester,
     List<Task> tasks, {
     TextDirection direction = TextDirection.ltr,
+    List<Date> days = const [day],
   }) async {
     commits = [];
     creates = [];
@@ -77,7 +78,7 @@ void main() {
             child: SizedBox(
               width: 760,
               child: TimelineLane(
-                days: const [day],
+                days: days,
                 tasks: tasks,
                 canEdit: (_) => true,
                 now: () => at(14, 40),
@@ -248,6 +249,44 @@ void main() {
     final one = tester.getRect(find.text('One'));
     final two = tester.getRect(find.text('Two'));
     expect(two.left, greaterThan(one.left + 200));
+  });
+
+  testWidgets('a week lane draws an entry past midnight on both days', (
+    tester,
+  ) async {
+    // Every day is one Stack: the two halves once shared a key and threw.
+    await pumpLane(
+      tester,
+      [
+        task('Late', [TimeEntry(start: at(18), stop: at(33, 40))]),
+      ],
+      days: const [
+        day,
+        Date(2026, 3, 18),
+        Date(2026, 3, 19),
+        Date(2026, 3, 20),
+      ],
+    );
+    expect(tester.takeException(), isNull);
+    expect(find.text('Late'), findsNWidgets(2));
+  });
+
+  testWidgets('a 45 minute block in a narrow week column clips, never '
+      'overflows', (tester) async {
+    await pumpLane(
+      tester,
+      [
+        task('Inbox and admin', [TimeEntry(start: at(8), stop: at(8, 45))]),
+      ],
+      days: const [
+        day,
+        Date(2026, 3, 18),
+        Date(2026, 3, 19),
+        Date(2026, 3, 20),
+        Date(2026, 3, 21),
+      ],
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('right to left: the hours sit at the start (right) edge and a '

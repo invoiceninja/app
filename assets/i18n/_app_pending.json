@@ -4423,6 +4423,8 @@
   "time_check_longs": ":count long",
   "time_check_checked": "Checked :count entries on this device, :range. Some of that range may not be on this device yet.",
   "time_check_checked_loaded": "Checked :count entries on this device, :range. The range is loaded.",
+  "time_check_checked_one": "Checked :count entry on this device, :range. Some of that range may not be on this device yet.",
+  "time_check_checked_loaded_one": "Checked :count entry on this device, :range. The range is loaded.",
   "time_check_load_range": "Load :range and check again",
   "time_check_loading": "Loading :range",
   "time_check_load_failed": "Not all of the range could be loaded.",

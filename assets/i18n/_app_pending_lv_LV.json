@@ -4447,6 +4447,8 @@
   "time_check_longs": "Gari: :count",
   "time_check_checked": "Pārbaudīti :count ieraksti šajā ierīcē, :range. Daļa šī perioda, iespējams, vēl nav šajā ierīcē.",
   "time_check_checked_loaded": "Pārbaudīti :count ieraksti šajā ierīcē, :range. Periods ir ielādēts.",
+  "time_check_checked_one": "Pārbaudīts :count ieraksts šajā ierīcē, :range. Daļa šī perioda, iespējams, vēl nav šajā ierīcē.",
+  "time_check_checked_loaded_one": "Pārbaudīts :count ieraksts šajā ierīcē, :range. Periods ir ielādēts.",
   "time_check_load_range": "Ielādēt :range un pārbaudīt vēlreiz",
   "time_check_loading": "Ielādē :range",
   "time_check_load_failed": "Visu periodu neizdevās ielādēt.",

@@ -4398,6 +4398,8 @@
   "time_check_longs": ":count långa",
   "time_check_checked": "Kontrollerade :count poster på den här enheten, :range. En del av intervallet kanske inte finns på enheten än.",
   "time_check_checked_loaded": "Kontrollerade :count poster på den här enheten, :range. Intervallet är inläst.",
+  "time_check_checked_one": "Kontrollerade :count post på den här enheten, :range. En del av intervallet kanske inte finns på enheten än.",
+  "time_check_checked_loaded_one": "Kontrollerade :count post på den här enheten, :range. Intervallet är inläst.",
   "time_check_load_range": "Läs in :range och kontrollera igen",
   "time_check_loading": "Läser in :range",
   "time_check_load_failed": "Hela intervallet kunde inte läsas in.",

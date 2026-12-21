@@ -1087,7 +1087,9 @@ class TimelineLaneState extends State<TimelineLane> {
       final dragging = _drag?.block?.key == b.key;
       out.add(
         PositionedDirectional(
-          key: ValueKey('lane-${b.key}'),
+          // One Stack holds every day, and an entry past midnight is a
+          // block on each day it touches, under the same key.
+          key: ValueKey('lane-${day.toIso()}-${b.key}'),
           start: left + p.column * w,
           top: top + 1,
           width: w - 4,
@@ -2123,8 +2125,14 @@ class _BlockFace extends StatelessWidget {
               ?mark,
             ],
           ),
-          if (h >= 36) Row(children: [Flexible(child: clock)]),
-          if (h >= 54) names,
+          // Flexible, so a block a pixel short clips its last line, as the
+          // ClipRect around it already does in a release build, instead of
+          // overflowing the Column.
+          if (h >= 36)
+            Flexible(
+              child: Row(children: [Flexible(child: clock)]),
+            ),
+          if (h >= 54) Flexible(child: names),
         ],
       );
     } else if (h < 40) {

@@ -191,9 +191,10 @@ class TimeCheckFooter extends StatelessWidget {
       children: [
         Text(
           context.tr(
-            load == TimeCheckLoad.loaded
-                ? 'time_check_checked_loaded'
-                : 'time_check_checked',
+            (load == TimeCheckLoad.loaded
+                    ? 'time_check_checked_loaded'
+                    : 'time_check_checked') +
+                (checked == 1 ? '_one' : ''),
             {'count': count, 'range': range},
           ),
           style: style,

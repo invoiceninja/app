@@ -4350,6 +4350,8 @@
   "time_check_longs": ":count ארוכים",
   "time_check_checked": "נבדקו :count רישומים במכשיר הזה, :range. ייתכן שחלק מהטווח עדיין לא נמצא במכשיר הזה.",
   "time_check_checked_loaded": "נבדקו :count רישומים במכשיר הזה, :range. הטווח נטען.",
+  "time_check_checked_one": "נבדק :count רישום במכשיר הזה, :range. ייתכן שחלק מהטווח עדיין לא נמצא במכשיר הזה.",
+  "time_check_checked_loaded_one": "נבדק :count רישום במכשיר הזה, :range. הטווח נטען.",
   "time_check_load_range": "טען את :range ובדוק שוב",
   "time_check_loading": "טוען את :range",
   "time_check_load_failed": "לא ניתן היה לטעון את כל הטווח.",

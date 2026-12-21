@@ -4416,6 +4416,8 @@
   "time_check_longs": ":count longos",
   "time_check_checked": ":count registros verificados neste dispositivo, :range. Parte desse período pode ainda não estar neste dispositivo.",
   "time_check_checked_loaded": ":count registros verificados neste dispositivo, :range. O período está carregado.",
+  "time_check_checked_one": ":count registro verificado neste dispositivo, :range. Parte desse período pode ainda não estar neste dispositivo.",
+  "time_check_checked_loaded_one": ":count registro verificado neste dispositivo, :range. O período está carregado.",
   "time_check_load_range": "Carregar :range e verificar de novo",
   "time_check_loading": "Carregando :range",
   "time_check_load_failed": "Não foi possível carregar todo o período.",

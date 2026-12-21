@@ -539,10 +539,12 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                 Expanded(child: content),
                 if (panel)
                   Padding(
-                    padding: const EdgeInsetsDirectional.only(
+                    // The panel ends above the New Task button, which
+                    // floats over this corner and would cover its footer.
+                    padding: EdgeInsetsDirectional.only(
                       top: 12,
                       end: 16,
-                      bottom: 12,
+                      bottom: _mayCreateTask ? fabScrollClearance(context) : 12,
                     ),
                     child: SizedBox(
                       width: kTimeCheckPanelWidth,

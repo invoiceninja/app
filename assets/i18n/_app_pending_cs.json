@@ -4423,6 +4423,8 @@
   "time_check_longs": "Dlouhé: :count",
   "time_check_checked": "Zkontrolováno záznamů na tomto zařízení: :count, :range. Část tohoto rozsahu ještě nemusí být na tomto zařízení.",
   "time_check_checked_loaded": "Zkontrolováno záznamů na tomto zařízení: :count, :range. Rozsah je načten.",
+  "time_check_checked_one": "Zkontrolováno záznamů na tomto zařízení: :count, :range. Část tohoto rozsahu ještě nemusí být na tomto zařízení.",
+  "time_check_checked_loaded_one": "Zkontrolováno záznamů na tomto zařízení: :count, :range. Rozsah je načten.",
   "time_check_load_range": "Načíst :range a zkontrolovat znovu",
   "time_check_loading": "Načítání :range",
   "time_check_load_failed": "Celý rozsah se nepodařilo načíst.",

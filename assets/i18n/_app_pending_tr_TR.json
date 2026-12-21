@@ -4423,6 +4423,8 @@
   "time_check_longs": ":count uzun",
   "time_check_checked": "Bu cihazda :count kayıt kontrol edildi, :range. Bu aralığın bir kısmı henüz bu cihazda olmayabilir.",
   "time_check_checked_loaded": "Bu cihazda :count kayıt kontrol edildi, :range. Aralık yüklendi.",
+  "time_check_checked_one": "Bu cihazda :count kayıt kontrol edildi, :range. Bu aralığın bir kısmı henüz bu cihazda olmayabilir.",
+  "time_check_checked_loaded_one": "Bu cihazda :count kayıt kontrol edildi, :range. Aralık yüklendi.",
   "time_check_load_range": ":range aralığını yükle ve tekrar kontrol et",
   "time_check_loading": ":range yükleniyor",
   "time_check_load_failed": "Aralığın tamamı yüklenemedi.",

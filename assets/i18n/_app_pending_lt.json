@@ -4389,6 +4389,8 @@
   "time_check_longs": "Ilgų: :count",
   "time_check_checked": "Patikrinta įrašų šiame įrenginyje: :count, :range. Dalies šio laikotarpio šiame įrenginyje gali dar nebūti.",
   "time_check_checked_loaded": "Patikrinta įrašų šiame įrenginyje: :count, :range. Laikotarpis įkeltas.",
+  "time_check_checked_one": "Patikrinta įrašų šiame įrenginyje: :count, :range. Dalies šio laikotarpio šiame įrenginyje gali dar nebūti.",
+  "time_check_checked_loaded_one": "Patikrinta įrašų šiame įrenginyje: :count, :range. Laikotarpis įkeltas.",
   "time_check_load_range": "Įkelti :range ir patikrinti dar kartą",
   "time_check_loading": "Įkeliama: :range",
   "time_check_load_failed": "Nepavyko įkelti viso laikotarpio.",

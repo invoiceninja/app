@@ -4365,6 +4365,8 @@
   "time_check_longs": ":count hosszú",
   "time_check_checked": ":count bejegyzés ellenőrizve ezen az eszközön, :range. A tartomány egy része még nem biztos, hogy ezen az eszközön van.",
   "time_check_checked_loaded": ":count bejegyzés ellenőrizve ezen az eszközön, :range. A tartomány be van töltve.",
+  "time_check_checked_one": ":count bejegyzés ellenőrizve ezen az eszközön, :range. A tartomány egy része még nem biztos, hogy ezen az eszközön van.",
+  "time_check_checked_loaded_one": ":count bejegyzés ellenőrizve ezen az eszközön, :range. A tartomány be van töltve.",
   "time_check_load_range": ":range betöltése és újbóli ellenőrzés",
   "time_check_loading": ":range betöltése",
   "time_check_load_failed": "Nem sikerült a teljes tartományt betölteni.",

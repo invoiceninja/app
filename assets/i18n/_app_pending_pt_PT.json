@@ -4328,6 +4328,8 @@
   "time_check_longs": ":count longos",
   "time_check_checked": ":count registos verificados neste dispositivo, :range. Parte desse intervalo pode ainda não estar neste dispositivo.",
   "time_check_checked_loaded": ":count registos verificados neste dispositivo, :range. O intervalo está carregado.",
+  "time_check_checked_one": ":count registo verificado neste dispositivo, :range. Parte desse intervalo pode ainda não estar neste dispositivo.",
+  "time_check_checked_loaded_one": ":count registo verificado neste dispositivo, :range. O intervalo está carregado.",
   "time_check_load_range": "Carregar :range e verificar novamente",
   "time_check_loading": "A carregar :range",
   "time_check_load_failed": "Não foi possível carregar todo o intervalo.",

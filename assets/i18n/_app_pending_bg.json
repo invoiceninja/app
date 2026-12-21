@@ -4348,6 +4348,8 @@
   "time_check_longs": ":count дълги",
   "time_check_checked": "Проверени са :count записа на това устройство, :range. Част от този период може още да не е на това устройство.",
   "time_check_checked_loaded": "Проверени са :count записа на това устройство, :range. Периодът е зареден.",
+  "time_check_checked_one": "Проверен е :count запис на това устройство, :range. Част от този период може още да не е на това устройство.",
+  "time_check_checked_loaded_one": "Проверен е :count запис на това устройство, :range. Периодът е зареден.",
   "time_check_load_range": "Зареди :range и провери отново",
   "time_check_loading": "Зареждане на :range",
   "time_check_load_failed": "Не целият период можа да бъде зареден.",

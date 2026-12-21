@@ -4339,6 +4339,8 @@
   "time_check_longs": ":count terlalu lama",
   "time_check_checked": ":count entri di perangkat ini diperiksa, :range. Sebagian rentang itu mungkin belum ada di perangkat ini.",
   "time_check_checked_loaded": ":count entri di perangkat ini diperiksa, :range. Rentang ini sudah dimuat.",
+  "time_check_checked_one": ":count entri di perangkat ini diperiksa, :range. Sebagian rentang itu mungkin belum ada di perangkat ini.",
+  "time_check_checked_loaded_one": ":count entri di perangkat ini diperiksa, :range. Rentang ini sudah dimuat.",
   "time_check_load_range": "Muat :range dan periksa lagi",
   "time_check_loading": "Memuat :range",
   "time_check_load_failed": "Tidak semua rentang dapat dimuat.",

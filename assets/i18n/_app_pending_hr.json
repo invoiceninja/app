@@ -4329,6 +4329,8 @@
   "time_check_longs": "Dugih: :count",
   "time_check_checked": "Provjereno unosa na ovom uređaju: :count, :range. Dio tog raspona možda još nije na ovom uređaju.",
   "time_check_checked_loaded": "Provjereno unosa na ovom uređaju: :count, :range. Raspon je učitan.",
+  "time_check_checked_one": "Provjereno unosa na ovom uređaju: :count, :range. Dio tog raspona možda još nije na ovom uređaju.",
+  "time_check_checked_loaded_one": "Provjereno unosa na ovom uređaju: :count, :range. Raspon je učitan.",
   "time_check_load_range": "Učitaj :range i ponovno provjeri",
   "time_check_loading": "Učitavanje: :range",
   "time_check_load_failed": "Nije bilo moguće učitati cijeli raspon.",

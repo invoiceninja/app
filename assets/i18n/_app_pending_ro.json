@@ -4400,6 +4400,8 @@
   "time_check_longs": ":count lungi",
   "time_check_checked": "S-au verificat :count înregistrări pe acest dispozitiv, :range. Este posibil ca o parte din acest interval să nu fie încă pe acest dispozitiv.",
   "time_check_checked_loaded": "S-au verificat :count înregistrări pe acest dispozitiv, :range. Intervalul este încărcat.",
+  "time_check_checked_one": "S-a verificat :count înregistrare pe acest dispozitiv, :range. Este posibil ca o parte din acest interval să nu fie încă pe acest dispozitiv.",
+  "time_check_checked_loaded_one": "S-a verificat :count înregistrare pe acest dispozitiv, :range. Intervalul este încărcat.",
   "time_check_load_range": "Încarcă :range și verifică din nou",
   "time_check_loading": "Se încarcă :range",
   "time_check_load_failed": "Nu s-a putut încărca tot intervalul.",

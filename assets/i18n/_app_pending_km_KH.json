@@ -4326,6 +4326,8 @@
   "time_check_longs": "វែង :count",
   "time_check_checked": "បានពិនិត្យធាតុ :count នៅលើឧបករណ៍នេះ :range។ ផ្នែកខ្លះនៃចន្លោះនោះប្រហែលជាមិនទាន់មាននៅលើឧបករណ៍នេះនៅឡើយទេ។",
   "time_check_checked_loaded": "បានពិនិត្យធាតុ :count នៅលើឧបករណ៍នេះ :range។ ចន្លោះនេះត្រូវបានផ្ទុករួចហើយ។",
+  "time_check_checked_one": "បានពិនិត្យធាតុ :count នៅលើឧបករណ៍នេះ :range។ ផ្នែកខ្លះនៃចន្លោះនោះប្រហែលជាមិនទាន់មាននៅលើឧបករណ៍នេះនៅឡើយទេ។",
+  "time_check_checked_loaded_one": "បានពិនិត្យធាតុ :count នៅលើឧបករណ៍នេះ :range។ ចន្លោះនេះត្រូវបានផ្ទុករួចហើយ។",
   "time_check_load_range": "ផ្ទុក :range ហើយពិនិត្យម្តងទៀត",
   "time_check_loading": "កំពុងផ្ទុក :range",
   "time_check_load_failed": "មិនអាចផ្ទុកចន្លោះទាំងមូលបានទេ។",

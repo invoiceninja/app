@@ -4414,6 +4414,8 @@
   "time_check_longs": "ຍາວ :count ລາຍການ",
   "time_check_checked": "ກວດສອບ :count ລາຍການໃນອຸປະກອນນີ້ແລ້ວ, :range. ບາງສ່ວນຂອງຊ່ວງນີ້ອາດຍັງບໍ່ມີໃນອຸປະກອນນີ້.",
   "time_check_checked_loaded": "ກວດສອບ :count ລາຍການໃນອຸປະກອນນີ້ແລ້ວ, :range. ໂຫຼດຊ່ວງນີ້ຄົບແລ້ວ.",
+  "time_check_checked_one": "ກວດສອບ :count ລາຍການໃນອຸປະກອນນີ້ແລ້ວ, :range. ບາງສ່ວນຂອງຊ່ວງນີ້ອາດຍັງບໍ່ມີໃນອຸປະກອນນີ້.",
+  "time_check_checked_loaded_one": "ກວດສອບ :count ລາຍການໃນອຸປະກອນນີ້ແລ້ວ, :range. ໂຫຼດຊ່ວງນີ້ຄົບແລ້ວ.",
   "time_check_load_range": "ໂຫຼດ :range ແລ້ວກວດສອບອີກຄັ້ງ",
   "time_check_loading": "ກຳລັງໂຫຼດ :range",
   "time_check_load_failed": "ໂຫຼດຊ່ວງນີ້ໄດ້ບໍ່ຄົບ.",

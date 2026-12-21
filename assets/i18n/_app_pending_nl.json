@@ -4415,6 +4415,8 @@
   "time_check_longs": ":count lang",
   "time_check_checked": ":count registraties op dit apparaat gecontroleerd, :range. Een deel van die periode staat misschien nog niet op dit apparaat.",
   "time_check_checked_loaded": ":count registraties op dit apparaat gecontroleerd, :range. De periode is geladen.",
+  "time_check_checked_one": ":count registratie op dit apparaat gecontroleerd, :range. Een deel van die periode staat misschien nog niet op dit apparaat.",
+  "time_check_checked_loaded_one": ":count registratie op dit apparaat gecontroleerd, :range. De periode is geladen.",
   "time_check_load_range": ":range laden en opnieuw controleren",
   "time_check_loading": ":range laden",
   "time_check_load_failed": "Niet de hele periode kon worden geladen.",
