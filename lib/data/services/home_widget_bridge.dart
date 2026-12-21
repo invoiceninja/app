@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 
+import 'package:admin/domain/focus_filter.dart';
 import 'package:admin/domain/home_widgets/widget_command.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 
@@ -110,6 +111,8 @@ class HomeWidgetBridge {
       StreamController<void>.broadcast();
   final StreamController<void> _widgetsChanged =
       StreamController<void>.broadcast();
+  final StreamController<void> _focusChanged =
+      StreamController<void>.broadcast();
 
   /// How long a native call may take. `signOut` is awaited inside the logout
   /// hooks, and a handler that never replied would hang the sign-out.
@@ -156,6 +159,13 @@ class HomeWidgetBridge {
     return _widgetsChanged.stream;
   }
 
+  /// Fires when the Focus filter's intent wrote a change while the app was
+  /// running (docs/focus-filter.md): read it with [focusFilter].
+  Stream<void> get focusChanged {
+    _listen();
+    return _focusChanged.stream;
+  }
+
   void _listen() {
     if (supported && !_listening) {
       _listening = true;
@@ -179,6 +189,8 @@ class HomeWidgetBridge {
         _commandsQueued.add(null);
       case 'widgetsChanged':
         _widgetsChanged.add(null);
+      case 'focusChanged':
+        _focusChanged.add(null);
       case 'drainCommands':
         return await _onDrainCommands?.call();
       case 'watchLook':
@@ -289,6 +301,25 @@ class HomeWidgetBridge {
     );
   }
 
+  /// What the Focus filter names now (docs/focus-filter.md), after the
+  /// native side reconciled its file with the system's record. Null where
+  /// there is no Focus filter (below iOS 17 / macOS 14, Android) or the
+  /// native side didn't answer: unknown, never "off".
+  ///
+  /// [reconcile] false skips the native side's heal from the system's record:
+  /// a read the intent's own notification asked for reads the file as the
+  /// intent just wrote it.
+  Future<FocusFilter?> focusFilter({bool reconcile = true}) async {
+    if (!supported || defaultTargetPlatform == TargetPlatform.android) {
+      return null;
+    }
+    final (:ok, :value) = await _call<Object?>('focusFilter', {
+      'reconcile': reconcile,
+    });
+    if (!ok || value is! Map || value['supported'] != true) return null;
+    return FocusFilter.fromChannel(value);
+  }
+
   Future<void> deleteCommand(String fileId) =>
       _invoke<void>('deleteCommand', {'fileId': fileId});
 
@@ -324,5 +355,6 @@ class HomeWidgetBridge {
     if (_listening) _channel.setMethodCallHandler(null);
     unawaited(_commandsQueued.close());
     unawaited(_widgetsChanged.close());
+    unawaited(_focusChanged.close());
   }
 }

@@ -590,6 +590,15 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.systemSearchEnabled.set(true),
     (s) => !s.systemSearchEnabled.value,
   ),
+  // The Focus filter's record names one of the account's companies
+  // (docs/focus-filter.md).
+  DevicePrefKeys.focusFilterHandled: _Probe(
+    (s) => s.devicePrefs.write(
+      DevicePrefKeys.focusFilterHandled,
+      '{"seq":1,"companyId":"co","paused":false}',
+    ),
+    (s) => s.devicePrefs.read(DevicePrefKeys.focusFilterHandled) == null,
+  ),
   DevicePrefKeys.productPickerSort: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.productPickerSort, 'custom2'),
     (s) => s.devicePrefs.read(DevicePrefKeys.productPickerSort) == null,

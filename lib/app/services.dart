@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:http/http.dart' as http;
 
+import 'package:admin/app/focus_filter_controller.dart';
 import 'package:admin/app/portal_links_notice_controller.dart';
 import 'package:admin/app/background_launch.dart';
 import 'package:admin/data/services/activity_recorder_bridge.dart';
@@ -490,6 +491,7 @@ class Services implements SidebarBadgeContext {
     required this.realtime,
     this.homeWidgets,
     this.homeWidgetCommands,
+    this.focusFilter,
     required this.foregroundGate,
     required this.timerNotifications,
     this.purchases,
@@ -872,6 +874,11 @@ class Services implements SidebarBadgeContext {
 
   /// Applies what the widgets queued (Stop timer) — null with [homeWidgets].
   final HomeWidgetCommands? homeWidgetCommands;
+
+  /// The Focus filter (docs/focus-filter.md) — null where there is none
+  /// (anything but iPhone, iPad from iOS 17 and the Mac from macOS 14, or a
+  /// build without the widgets' channel).
+  final FocusFilterController? focusFilter;
 
   /// Open from the start, except on a launch for the timer notification's
   /// drain, where it opens when the app is opened (`Services.build
@@ -4522,6 +4529,16 @@ class Services implements SidebarBadgeContext {
       realtime: realtime,
       homeWidgets: homeWidgetPublisher,
       homeWidgetCommands: homeWidgetCommands,
+      focusFilter:
+          widgetBridge != null &&
+              widgetBridge.supported &&
+              focusFilterSupported()
+          ? FocusFilterController(
+              bridge: widgetBridge,
+              prefs: devicePrefs,
+              session: auth.session,
+            )
+          : null,
       foregroundGate: foregroundGate,
       // Off unless the app asked for the widgets, as their own bridge: a
       // harness must never reach a channel `flutter_test` hasn't registered.

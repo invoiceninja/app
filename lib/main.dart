@@ -10,6 +10,7 @@ import 'package:store_services/store_services.dart';
 
 import 'package:admin/ui/features/tasks/widgets/running_timer_pill.dart'
     show taskIdBeingEdited;
+import 'package:admin/app/focus_filter_controller.dart';
 import 'package:admin/app/serving_server.dart';
 import 'package:admin/app/android_edge_to_edge.dart';
 import 'package:admin/app/app_reload.dart';
@@ -1356,6 +1357,12 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
         ChangeNotifierProvider<MobileAppPromoController>.value(
           value: widget.services.mobileAppPromo,
         ),
+        // For the shell's Focus filter banner, the company switcher and
+        // Device Settings (docs/focus-filter.md), read as
+        // `context.read<FocusFilterController?>()`: null off iPhone, iPad
+        // and the Mac, and in widget tests.
+        if (widget.services.focusFilter case final focus?)
+          ChangeNotifierProvider<FocusFilterController>.value(value: focus),
         // For the shell's What's New host, About and the command palette,
         // read as `context.read<WhatsNewController?>()` for the same reason.
         ChangeNotifierProvider<WhatsNewController>.value(

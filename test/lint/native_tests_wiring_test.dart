@@ -101,6 +101,17 @@ void main() {
     );
   });
 
+  test('the Foundation-only half of the Focus filter is compiled by the '
+      'package', () {
+    expect(links('$apple/FocusFilter'), {
+      'FocusFilterCore.swift': '../../../../ios/Runner/FocusFilterCore.swift',
+    });
+    expect(
+      File('$apple/FocusFilter/FocusFilterCore.swift').existsSync(),
+      isTrue,
+    );
+  });
+
   test('CI runs every native suite', () {
     final ci = File('.github/workflows/ci.yaml').readAsStringSync();
     String job(String name) {

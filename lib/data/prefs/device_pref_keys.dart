@@ -931,6 +931,19 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// What the app did with the Focus filter's current activation
+  /// (`FocusFilterController`, docs/focus-filter.md): `{seq, companyId,
+  /// paused, offered}`, `FocusFilterHandled.encode`. Applied or paused, it is
+  /// never switched again, so a restart under the same Focus restores where
+  /// the user left off; offered, it is only ever offered. Account scope: it
+  /// names one of the account's companies; kept for a returning user, who
+  /// already decided about this Focus.
+  static const focusFilterHandled = PrefKey<String>(
+    'focus_filter_handled_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -1029,6 +1042,7 @@ abstract final class DevicePrefKeys {
     autoTimesheetsRecording,
     autoTimesheetsPausedUntil,
     systemSearch,
+    focusFilterHandled,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -1065,6 +1079,7 @@ abstract final class DevicePrefKeys {
     timeCheckDismissed.name,
     deviceMeetingsRecord.name,
     autoTimesheetsLearning.name,
+    focusFilterHandled.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the

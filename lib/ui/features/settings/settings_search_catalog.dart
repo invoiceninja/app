@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 export 'package:admin/domain/plan_gate.dart'
     show kProGatedSettings, kEnterpriseGatedSettings;
 
+import 'package:admin/app/focus_filter_controller.dart';
 import 'package:admin/app/docs_links.dart';
 import 'package:admin/app/menu_bar/menu_bar_timer_host.dart';
 import 'package:admin/data/models/domain/company.dart';
@@ -602,6 +603,8 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'meetings_access': _meetingsRowsShown,
   // kSiriShortcutsSearchKeys
   'siri_shortcuts_title': _siriShortcutsShown,
+  // kFocusFilterSearchKeys
+  'focus_filter': _focusFilterShown,
   // kGlobalHotkeysSearchKeys
   'global_shortcuts': _globalHotkeysShown,
   'hotkey_toggle_timer': _globalHotkeysShown,
@@ -679,6 +682,8 @@ bool _contactsSyncShown(SettingsSearchScope? _) => contactsSyncSectionShown();
 
 bool _homeWidgetsShown(SettingsSearchScope? _) => homeWidgetsSectionShown();
 bool _siriShortcutsShown(SettingsSearchScope? _) => siriShortcutsSectionShown();
+bool _focusFilterShown(SettingsSearchScope? scope) =>
+    focusFilterSupported() && (scope?.showsFocusFilter ?? true);
 
 bool _runningTimerShown(SettingsSearchScope? _) => runningTimerSectionShown();
 
@@ -1521,6 +1526,7 @@ class SettingsSearchScope {
     required this.isCascade,
     required this.isHosted,
     this.showsMobileApp = true,
+    this.showsFocusFilter = true,
     this.showsDesktopApp = true,
     this.sendsPeppol = true,
     this.showsWordPressPlugin = true,
@@ -1561,6 +1567,7 @@ class SettingsSearchScope {
       isCascade: level.isClient || level.isGroup,
       isHosted: session?.isHosted ?? true,
       showsMobileApp: mobileAppSectionShown(session),
+      showsFocusFilter: (session?.companies.length ?? 0) > 1,
       showsDesktopApp: desktopAppSectionShown(session),
       sendsPeppol: company == null || peppolStatusSectionShown(company),
       showsWordPressPlugin: wordPressPluginOffered(session),
@@ -1646,6 +1653,10 @@ class SettingsSearchScope {
   /// Whether Device Settings shows its Mobile App card here
   /// (`mobileAppSectionShown`).
   final bool showsMobileApp;
+
+  /// Whether the session has two or more companies, the Focus filter card's
+  /// own condition beside its platform (`focusFilterSectionShown`).
+  final bool showsFocusFilter;
 
   /// Whether Device Settings shows its Desktop App card here — a phone's
   /// (`desktopAppSectionShown`).

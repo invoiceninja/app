@@ -73,6 +73,19 @@ enum HomeWidgetsBridge {
         #else
           result(nil)
         #endif
+      case "focusFilter":
+        // docs/focus-filter.md: what the Focus filter names, reconciled with
+        // the system's own record first. Unsupported below iOS 17 / macOS 14.
+        if #available(iOS 17.0, macOS 14.0, *) {
+          Task {
+            let state = await FocusFilterHost.current(
+              reconcile: args["reconcile"] as? Bool ?? true)
+            let answer = state.channel.merging(["supported": true]) { _, new in new }
+            DispatchQueue.main.async { result(answer) }
+          }
+        } else {
+          result(["supported": false])
+        }
       case "deleteAllCommands":
         queue.async {
           WidgetFiles.deleteAllCommands()
@@ -84,6 +97,7 @@ enum HomeWidgetsBridge {
     }
     self.channel = channel
     observeQueuedCommands()
+    observeFocusFilter()
     #if os(iOS)
       // A watch app opened (decision D3), or one was installed or removed.
       WatchRelay.shared.onLook = {
@@ -113,6 +127,23 @@ enum HomeWidgetsBridge {
         }
       },
       WidgetFiles.commandsQueuedNotification as CFString, nil, .deliverImmediately)
+  }
+
+  /// The Focus filter's intent wrote a change (docs/focus-filter.md): Dart
+  /// reads it now, and applies it when the app is next in front.
+  private static var observingFocus = false
+
+  private static func observeFocusFilter() {
+    guard !observingFocus else { return }
+    observingFocus = true
+    CFNotificationCenterAddObserver(
+      CFNotificationCenterGetDarwinNotifyCenter(), nil,
+      { _, _, _, _, _ in
+        DispatchQueue.main.async {
+          HomeWidgetsBridge.channel?.invokeMethod("focusChanged", arguments: nil)
+        }
+      },
+      FocusFilterCore.changedNotification as CFString, nil, .deliverImmediately)
   }
 
   #if os(iOS)

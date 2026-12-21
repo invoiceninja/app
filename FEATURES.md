@@ -99,6 +99,7 @@ the honest default.
 | A dead token (403 "Invalid token", e.g. rotated by the server after a sign-in elsewhere) ends the session like a 401, keeping local data, and the sign-in screen says so | ❌ | ❌ | ✅ | | |
 | Minimum-client-version gate | ✅ | ✅ | ✅ | ✅ | |
 | Multi-company switching within session | ✅ | ✅ | ✅ | ✅ | |
+| Focus filter (iPhone, iPad from iOS 17, Mac from macOS 14): a Focus such as Work picks the company; the app switches to it the next time it is in front (silently only with nothing unsynced or unsaved, with Undo; else a banner), the switcher lists only it with Show all, and a restart under the same Focus never switches again | — | — | ✅ | | `docs/focus-filter.md`; Device Settings → Focus filter. Notification filtering by company is later |
 | Password confirmation modal for destructive actions | ✅ | ✅ | ✅ | ✅ | |
 | Password cache TTL (5 min) for chained destructive ops | ✅ | ✅ | ✅ | ✅ | |
 | GDPR data export / account closure flow | ✅ | ❌ | ✅ | ✅ | |

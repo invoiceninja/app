@@ -570,6 +570,7 @@ settings.device_settings.phone.contacts
 settings.device_settings.phone.desktop_app_promo_entry
 settings.device_settings.phone.desktop_app_promo_section
 settings.device_settings.phone.desktop_app_promo_settings_body
+settings.device_settings.phone.focus_filter
 settings.device_settings.phone.hide_task_names
 settings.device_settings.phone.live_activity
 settings.device_settings.phone.live_activity_help

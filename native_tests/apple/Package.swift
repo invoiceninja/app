@@ -5,7 +5,7 @@
 // macos/Runner, compiled here as they are there, so a test runs the shipping
 // code without building the Flutter app or opening a window:
 //
-//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer, mileage distance, folder access, the activity recorder, system search
+//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer, mileage distance, folder access, the activity recorder, system search, the Focus filter
 //   tools/native_tests_apple.sh ios     # the same widget tests and the Live Activity, on a Simulator
 import PackageDescription
 
@@ -22,6 +22,7 @@ let package = Package(
     .library(name: "FolderAccess", targets: ["FolderAccess"]),
     .library(name: "Activity", targets: ["Activity"]),
     .library(name: "SystemSearch", targets: ["SystemSearch"]),
+    .library(name: "FocusFilter", targets: ["FocusFilter"]),
   ],
   targets: [
     // ios/HomeWidgets, every file. NATIVE_TESTS drops HomeWidgetsBundle's
@@ -51,6 +52,10 @@ let package = Package(
     // Dart, the Core Spotlight item and the ledger. The half that writes the
     // index needs Flutter and the app's own index, so it can't run here.
     .target(name: "SystemSearch", path: "Sources/SystemSearch"),
+    // The Foundation-only half of the Focus filter (ios/Runner/FocusFilterCore.swift,
+    // which both Runners compile): its file and the companies it offers. The
+    // intent itself needs the system's Focus settings and can't run here.
+    .target(name: "FocusFilter", path: "Sources/FocusFilter"),
     .testTarget(name: "HomeWidgetsTests", dependencies: ["HomeWidgets"]),
     .testTarget(name: "MenuBarTests", dependencies: ["MenuBar"]),
     .testTarget(name: "MileageDistanceTests", dependencies: ["MileageDistance"]),
@@ -58,5 +63,6 @@ let package = Package(
     .testTarget(name: "FolderAccessTests", dependencies: ["FolderAccess"]),
     .testTarget(name: "ActivityTests", dependencies: ["Activity"]),
     .testTarget(name: "SystemSearchTests", dependencies: ["SystemSearch"]),
+    .testTarget(name: "FocusFilterTests", dependencies: ["FocusFilter"]),
   ]
 )

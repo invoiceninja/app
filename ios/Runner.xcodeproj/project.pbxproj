@@ -21,6 +21,8 @@
 		1917EFC0DFF772905F252AC5 /* TimerIntentsCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E72887812A573F7DFB0F4FC /* TimerIntentsCore.swift */; };
 		1D3457AA0CCC688C6C170BF5 /* WatchEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4ACFB2340254F65C205A177 /* WatchEngine.swift */; };
 		1D699CA1755E8A673FA15B89 /* MileageDistanceCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 68FB239119E4A992018817B9 /* MileageDistanceCore.swift */; };
+		CEAEE209B4E3B0BE969376F5 /* FocusFilterCore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1955202266527B82549FEE4C /* FocusFilterCore.swift */; };
+		ECA67B32D547D89B1CD63DD3 /* FocusFilter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D5E39559591DFCB6643C73D /* FocusFilter.swift */; };
 		1D76917076FC8381E7747EB5 /* NinjaMarks.swift in Sources */ = {isa = PBXBuildFile; fileRef = 48DE1CFA0E42E103FCD1DB17 /* NinjaMarks.swift */; };
 		209240CC6A2CD1129F5396F5 /* WatchWidgets.appex in Embed App Extensions */ = {isa = PBXBuildFile; fileRef = 8103769AF15D86935DFEF274 /* WatchWidgets.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		215BB8D8934BE8D8805599C8 /* FaceViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 129304492B909C79C219BBE0 /* FaceViews.swift */; };
@@ -294,6 +296,8 @@
 		65AF7840BE80FFE24C65FB0A /* it */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = it; path = it.lproj/AppShortcuts.strings; sourceTree = "<group>"; };
 		664F276F5F79D100495B3801 /* es-419 */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.strings; name = "es-419"; path = "es-419.lproj/Watch.strings"; sourceTree = "<group>"; };
 		68FB239119E4A992018817B9 /* MileageDistanceCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = MileageDistanceCore.swift; sourceTree = "<group>"; };
+		1955202266527B82549FEE4C /* FocusFilterCore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FocusFilterCore.swift; sourceTree = "<group>"; };
+		1D5E39559591DFCB6643C73D /* FocusFilter.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = FocusFilter.swift; sourceTree = "<group>"; };
 		6A1552C65A51AC327D0D8FF6 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; includeInIndex = 1; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		6A750AFDBE870DA2558524E0 /* WatchRelay.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WatchRelay.swift; sourceTree = "<group>"; };
 		6AA78ABDF841E8745477E19C /* Fixtures.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; name = Fixtures.swift; path = Tests/WatchCoreTests/Fixtures.swift; sourceTree = "<group>"; };
@@ -669,6 +673,8 @@
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				8523DB43B65DEB9641FCB403 /* HomeWidgetsBridge.swift */,
 				68FB239119E4A992018817B9 /* MileageDistanceCore.swift */,
+				1955202266527B82549FEE4C /* FocusFilterCore.swift */,
+				1D5E39559591DFCB6643C73D /* FocusFilter.swift */,
 				EB2CBFB8BB25D6D5FB451D34 /* MileageDistance.swift */,
 				63A4572B155293929A5415E8 /* SystemSearch.swift */,
 				1B68C7242B1DC6629DFF4E12 /* SystemSearchCore.swift */,
@@ -1207,6 +1213,8 @@
 				5514A5729D916F115BFA4D5A /* WidgetIntents.swift in Sources */,
 				DB96A26462024590DA85E9E5 /* HomeWidgetsBridge.swift in Sources */,
 				1D699CA1755E8A673FA15B89 /* MileageDistanceCore.swift in Sources */,
+				CEAEE209B4E3B0BE969376F5 /* FocusFilterCore.swift in Sources */,
+				ECA67B32D547D89B1CD63DD3 /* FocusFilter.swift in Sources */,
 				E06B9937506E595AD262FC94 /* MileageDistance.swift in Sources */,
 				7CA50390AF492469E00EC5A9 /* SystemSearch.swift in Sources */,
 				BD33675A4CAA9CCB3FAE7F8D /* SystemSearchCore.swift in Sources */,

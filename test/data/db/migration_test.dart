@@ -374,6 +374,7 @@ void main() {
         'auto_timesheets_recording',
         'auto_timesheets_paused_until',
         'system_search',
+        'focus_filter_handled_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

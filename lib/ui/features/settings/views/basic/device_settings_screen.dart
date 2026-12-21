@@ -52,6 +52,7 @@ import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/home_widgets_section.dart';
 import 'package:admin/ui/features/settings/widgets/siri_shortcuts_section.dart';
 import 'package:admin/ui/features/settings/widgets/system_search_section.dart';
+import 'package:admin/ui/features/settings/widgets/focus_filter_section.dart';
 import 'package:admin/ui/features/settings/widgets/list_status_tabs_section.dart';
 import 'package:admin/ui/features/settings/widgets/lock_after_inactivity_tile.dart';
 import 'package:admin/ui/features/settings/widgets/local_data_copies.dart';
@@ -140,6 +141,7 @@ const kDeviceSettingsPhoneSearchKeys = <String>[
   ...kRunningTimerAndroidSearchKeys,
   ...kHomeWidgetsSearchKeys,
   ...kSiriShortcutsSearchKeys,
+  ...kFocusFilterSearchKeys,
   ...kCardReaderSearchKeys,
   ...kMobileAppSearchKeys,
   ...kDesktopAppSearchKeys,
@@ -492,6 +494,9 @@ class _PhoneTab extends StatelessWidget {
         HomeWidgetsSection(),
         // The iPhone from iOS 17: a few things to say to Siri.
         SiriShortcutsSection(),
+        // iPhone, iPad from iOS 17 and the Mac from macOS 14, with two or
+        // more companies: the Focus filter (docs/focus-filter.md).
+        FocusFilterSection(),
         // The store build of the mobile app: Tap to Pay and card readers for
         // in-person card payments.
         CardReaderSection(),

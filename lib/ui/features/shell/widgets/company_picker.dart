@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/app/focus_filter_controller.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/auth_repository.dart';
@@ -168,11 +169,25 @@ class _CompanyPickerState extends State<CompanyPicker> {
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final auth = context.read<Services>().auth;
-    return ValueListenableBuilder<AuthSession?>(
-      valueListenable: auth.session,
-      builder: (context, session, _) {
+    // The Focus filter (docs/focus-filter.md): null off iPhone, iPad and Mac.
+    final focus = context.read<FocusFilterController?>();
+    return ListenableBuilder(
+      listenable: Listenable.merge([auth.session, if (focus != null) focus]),
+      builder: (context, _) {
+        final session = auth.session.value;
         if (session == null) return const SizedBox.shrink();
-        final companies = session.companies;
+        final focusTarget = (focus?.applies ?? false) ? focus!.target : null;
+        final limited = focusTarget != null && focus!.limitsSwitcher;
+        // While the filter is on, only its company, plus the active one
+        // while a switch to it waits.
+        final companies = limited
+            ? [
+                for (final c in session.companies)
+                  if (c.id == focusTarget.id ||
+                      c.id == session.currentCompanyId)
+                    c,
+              ]
+            : session.companies;
         final width = widget.fillWidth ? double.infinity : 320.0;
         return Material(
           color: Colors.transparent,
@@ -189,6 +204,21 @@ class _CompanyPickerState extends State<CompanyPicker> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (focusTarget != null) ...[
+                  _FocusFilterRow(
+                    companyName: focusTarget.displayName,
+                    paused: !limited,
+                    onShowAll: _switching
+                        ? null
+                        : () => unawaited(focus!.pause()),
+                    onTurnBackOn: _switching
+                        ? null
+                        : () => unawaited(focus!.turnBackOn()),
+                  ),
+                  const SizedBox(height: 6),
+                  Divider(height: 1, color: tokens.border),
+                  const SizedBox(height: 6),
+                ],
                 Flexible(
                   child: companies.isEmpty
                       ? const _EmptyState()
@@ -205,7 +235,11 @@ class _CompanyPickerState extends State<CompanyPicker> {
                               isActive: isActive,
                               // With nothing to switch to, the selection
                               // signals are noise — see [_CompanyRow.isOnly].
-                              isOnly: companies.length == 1,
+                              isOnly: session.companies.length == 1,
+                              setByFocus:
+                                  limited &&
+                                  c.id == focusTarget.id &&
+                                  !isActive,
                               isSwitching: _switchingId == c.id,
                               onTap: _switching
                                   ? null
@@ -278,11 +312,16 @@ class _CompanyRow extends StatelessWidget {
     required this.onTap,
     this.isOnly = false,
     this.isSwitching = false,
+    this.setByFocus = false,
     super.key,
   });
 
   final AuthCompany company;
   final bool isActive;
+
+  /// The Focus filter's company while its switch waits: captioned "Set by
+  /// your Focus" (docs/focus-filter.md).
+  final bool setByFocus;
 
   /// This is the account's *only* company, so the row is identity, not a
   /// choice: the tinted fill, the "Active" caption and the trailing check are
@@ -348,6 +387,11 @@ class _CompanyRow extends StatelessWidget {
                     if (isActive && !isOnly)
                       Text(
                         context.tr('active'),
+                        style: TextStyle(fontSize: 11, color: tokens.ink3),
+                      )
+                    else if (setByFocus)
+                      Text(
+                        context.tr('focus_filter_set_by_focus'),
                         style: TextStyle(fontSize: 11, color: tokens.ink3),
                       ),
                   ],
@@ -480,6 +524,74 @@ class _EmptyState extends StatelessWidget {
       child: Text(
         context.tr('no_companies'),
         style: TextStyle(fontSize: 12.5, color: tokens.ink3),
+      ),
+    );
+  }
+}
+
+/// The Focus filter's row on top of the switcher (docs/focus-filter.md):
+/// "Focus filter on · Showing only Acme LLC" with Show all, or, paused until
+/// the Focus changes, "Focus filter paused" with Turn back on.
+class _FocusFilterRow extends StatelessWidget {
+  const _FocusFilterRow({
+    required this.companyName,
+    required this.paused,
+    required this.onShowAll,
+    required this.onTurnBackOn,
+  });
+
+  final String companyName;
+  final bool paused;
+  final VoidCallback? onShowAll;
+  final VoidCallback? onTurnBackOn;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Padding(
+      key: const ValueKey('focus_filter_row'),
+      padding: const EdgeInsetsDirectional.only(start: 10, end: 2),
+      child: Row(
+        children: [
+          Icon(Icons.filter_alt_outlined, size: 18, color: tokens.ink2),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  context.tr(
+                    paused ? 'focus_filter_paused' : 'focus_filter_on',
+                  ),
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: tokens.ink,
+                  ),
+                ),
+                if (!paused)
+                  Text(
+                    context.tr('focus_filter_showing_only', {
+                      'company': companyName,
+                    }),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontSize: 11, color: tokens.ink3),
+                  ),
+              ],
+            ),
+          ),
+          TextButton(
+            key: ValueKey(
+              paused ? 'focus_filter_turn_back_on' : 'focus_filter_show_all',
+            ),
+            style: TextButton.styleFrom(foregroundColor: tokens.accentInk),
+            onPressed: paused ? onTurnBackOn : onShowAll,
+            child: Text(
+              context.tr(paused ? 'focus_filter_turn_back_on' : 'show_all'),
+            ),
+          ),
+        ],
       ),
     );
   }

@@ -45,6 +45,7 @@ import 'package:admin/ui/core/widgets/session_expiry_banner.dart';
 import 'package:admin/ui/core/widgets/web_app_banner.dart';
 import 'package:admin/ui/features/settings/views/advanced/debug_panel_section.dart';
 import 'package:admin/ui/features/shell/branch_company_gate.dart';
+import 'package:admin/ui/features/shell/widgets/focus_filter_banner.dart';
 import 'package:admin/ui/features/shell/widgets/in_sidebar.dart';
 import 'package:admin/ui/features/shell/widgets/shell_banners.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
@@ -874,6 +875,10 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                     const CloudflareBanner(),
                                     const SessionExpiryBanner(),
                                     const WebAppBanner(),
+                                    // The Focus filter's offer
+                                    // (docs/focus-filter.md); iPhone, iPad
+                                    // and the Mac only.
+                                    const FocusFilterBanner(),
                                   ],
                                   child: Stack(
                                     children: [
@@ -1202,6 +1207,9 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
                                 const CloudflareBanner(),
                                 const SessionExpiryBanner(),
                                 const WebAppBanner(),
+                                // The Focus filter's offer
+                                // (docs/focus-filter.md).
+                                const FocusFilterBanner(),
                               ],
                               // Narrow: the running timer DOCKS under the content
                               // as a full-width bar rather than floating over it —
