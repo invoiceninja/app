@@ -4670,5 +4670,20 @@
   "switch_reminders_after": "Herinneringen: de import e-mailt niemand, maar als dit bedrijf herinneringen verstuurt, krijgen onbetaalde geïmporteerde facturen die volgens schema. Bekijk Sjablonen en herinneringen om te kiezen wanneer.",
   "switch_next_reminders_review": "Bekijk uw herinneringen",
   "switch_next_reminders_review_body": "Kies wanneer onbetaalde facturen een herinnering krijgen en wat de e-mail zegt.",
-  "switch_effort_upload_any": "Bestanden uploaden"
+  "switch_effort_upload_any": "Bestanden uploaden",
+  "automatic_timesheets": "Automatische urenstaten",
+  "recording": "Registreert",
+  "recording_titles_off": "titels uit",
+  "recording_until": "tot :time",
+  "recording_until_tomorrow": "tot morgen",
+  "recording_on_this_mac": "Registreert op deze Mac",
+  "recording_since": "sinds :time",
+  "recording_apps_only": "Registreert (alleen apps)",
+  "recording_paused_until": "Gepauzeerd tot :time",
+  "recording_paused_until_tomorrow": "Gepauzeerd tot morgen",
+  "pause_for_15_minutes": "15 minuten pauzeren",
+  "pause_for_1_hour": "1 uur pauzeren",
+  "pause_until_tomorrow": "Pauzeren tot morgen",
+  "quit_stops_recording": "Invoice Ninja stoppen (stopt het registreren)",
+  "menu_bar_kept_while_recording": "Getoond zolang Automatische urenstaten registreert"
 }

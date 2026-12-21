@@ -4668,5 +4668,20 @@
   "switch_not_counted": "Not counted here: :kinds. Their totals couldn't be read before the import.",
   "switch_counts_unavailable": "The totals couldn't be read here. The email lists what arrived.",
   "switch_arrived_none_yet": "Nothing has shown up in your totals yet. The email will say when the import is done.",
-  "switch_arrived_readback_note": "Counted from your totals here, so records added by anyone in the meantime count too. The email has the import's own summary."
+  "switch_arrived_readback_note": "Counted from your totals here, so records added by anyone in the meantime count too. The email has the import's own summary.",
+  "automatic_timesheets": "Automatic timesheets",
+  "recording": "Recording",
+  "recording_titles_off": "titles off",
+  "recording_until": "until :time",
+  "recording_until_tomorrow": "until tomorrow",
+  "recording_on_this_mac": "Recording on this Mac",
+  "recording_since": "since :time",
+  "recording_apps_only": "Recording (apps only)",
+  "recording_paused_until": "Paused until :time",
+  "recording_paused_until_tomorrow": "Paused until tomorrow",
+  "pause_for_15_minutes": "Pause for 15 minutes",
+  "pause_for_1_hour": "Pause for 1 hour",
+  "pause_until_tomorrow": "Pause until tomorrow",
+  "quit_stops_recording": "Quit Invoice Ninja (stops recording)",
+  "menu_bar_kept_while_recording": "Shown while Automatic timesheets is recording"
 }

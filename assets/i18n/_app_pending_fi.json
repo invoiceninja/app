@@ -4585,5 +4585,20 @@
   "switch_reminders_after": "Muistutukset: tuonti ei lähetä sähköpostia kenellekään, mutta jos tämä yritys lähettää muistutuksia, maksamattomat tuodut laskut saavat ne aikataulun mukaan. Valitse ajankohta kohdassa Mallit ja muistutukset.",
   "switch_next_reminders_review": "Tarkista muistutuksesi",
   "switch_next_reminders_review_body": "Valitse, milloin maksamattomista laskuista muistutetaan ja mitä sähköposti sanoo.",
-  "switch_effort_upload_any": "Lataa tiedostoja"
+  "switch_effort_upload_any": "Lataa tiedostoja",
+  "automatic_timesheets": "Automaattiset tuntilistat",
+  "recording": "Tallentaa",
+  "recording_titles_off": "otsikot pois",
+  "recording_until": "klo :time asti",
+  "recording_until_tomorrow": "huomiseen",
+  "recording_on_this_mac": "Tallentaa tällä Macilla",
+  "recording_since": "klo :time alkaen",
+  "recording_apps_only": "Tallentaa (vain apit)",
+  "recording_paused_until": "Tauolla klo :time asti",
+  "recording_paused_until_tomorrow": "Tauolla huomiseen",
+  "pause_for_15_minutes": "Tauko 15 minuutiksi",
+  "pause_for_1_hour": "Tauko 1 tunniksi",
+  "pause_until_tomorrow": "Tauko huomiseen",
+  "quit_stops_recording": "Lopeta Invoice Ninja (lopettaa tallennuksen)",
+  "menu_bar_kept_while_recording": "Näkyy, kun automaattiset tuntilistat tallentavat"
 }

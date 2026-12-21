@@ -27,6 +27,7 @@ import 'package:admin/ui/features/shell/widgets/cached_stream.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
 import 'package:admin/ui/features/shell/widgets/comments_inbox_entry.dart';
+import 'package:admin/ui/features/shell/widgets/recording_sidebar_row.dart';
 import 'package:admin/ui/features/shell/widgets/nav_history_buttons.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_footer_actions.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_menu_entries.dart';
@@ -984,6 +985,10 @@ class _InSidebarState extends State<InSidebar> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            // Automatic timesheets' recording, with its Pause
+            // (docs/automatic-timesheets.md § The recording indicator):
+            // absent while off, and on all day while on, so it heads the block.
+            RecordingSidebarRow(compact: compact, touch: touch),
             // Teammates' new comments (docs/comments-and-activity.md): absent
             // at zero like Outbox, and above it for the same reason Outbox is
             // above Settings — a row that comes and goes must not move the

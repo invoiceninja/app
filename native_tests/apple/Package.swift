@@ -5,7 +5,7 @@
 // macos/Runner, compiled here as they are there, so a test runs the shipping
 // code without building the Flutter app or opening a window:
 //
-//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer, mileage distance, folder access
+//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer, mileage distance, folder access, the activity recorder
 //   tools/native_tests_apple.sh ios     # the same widget tests and the Live Activity, on a Simulator
 import PackageDescription
 
@@ -20,6 +20,7 @@ let package = Package(
     .library(name: "MileageDistance", targets: ["MileageDistance"]),
     .library(name: "DeviceCalendar", targets: ["DeviceCalendar"]),
     .library(name: "FolderAccess", targets: ["FolderAccess"]),
+    .library(name: "Activity", targets: ["Activity"]),
   ],
   targets: [
     // ios/HomeWidgets, every file. NATIVE_TESTS drops HomeWidgetsBundle's
@@ -40,10 +41,15 @@ let package = Package(
     // The folder bookmark behind After Emailing an Invoice's save
     // (macos/Runner/NinjaFolderAccess.swift, Foundation only).
     .target(name: "FolderAccess", path: "Sources/FolderAccess"),
+    // Automatic timesheets' recorder (macos/Runner/NinjaActivityCore.swift,
+    // Foundation only: spans, idle, away, browsers; and
+    // NinjaActivityRecorder.swift, its AppKit half, for what runs headless).
+    .target(name: "Activity", path: "Sources/Activity"),
     .testTarget(name: "HomeWidgetsTests", dependencies: ["HomeWidgets"]),
     .testTarget(name: "MenuBarTests", dependencies: ["MenuBar"]),
     .testTarget(name: "MileageDistanceTests", dependencies: ["MileageDistance"]),
     .testTarget(name: "DeviceCalendarTests", dependencies: ["DeviceCalendar"]),
     .testTarget(name: "FolderAccessTests", dependencies: ["FolderAccess"]),
+    .testTarget(name: "ActivityTests", dependencies: ["Activity"]),
   ]
 )

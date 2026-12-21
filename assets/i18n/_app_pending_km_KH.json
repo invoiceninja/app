@@ -4581,5 +4581,20 @@
   "switch_reminders_after": "ការរំលឹក៖ ការនាំចូលមិនផ្ញើអ៊ីមែលទៅនរណាទេ ប៉ុន្តែប្រសិនបើក្រុមហ៊ុននេះផ្ញើការរំលឹក វិក្កយបត្រដែលបាននាំចូលហើយមិនទាន់បង់នឹងទទួលបានវាតាមកាលវិភាគ។ ពិនិត្យ គំរូ និងការរំលឹក ដើម្បីជ្រើសរើសពេលវេលា។",
   "switch_next_reminders_review": "ពិនិត្យការរំលឹករបស់អ្នក",
   "switch_next_reminders_review_body": "ជ្រើសរើសពេលដែលវិក្កយបត្រមិនទាន់បង់ត្រូវបានរំលឹក និងអ្វីដែលអ៊ីមែលនិយាយ។",
-  "switch_effort_upload_any": "ផ្ទុកឯកសារឡើង"
+  "switch_effort_upload_any": "ផ្ទុកឯកសារឡើង",
+  "automatic_timesheets": "តារាងម៉ោងស្វ័យប្រវត្តិ",
+  "recording": "កំពុងកត់ត្រា",
+  "recording_titles_off": "គ្មានចំណងជើង",
+  "recording_until": "រហូតដល់ :time",
+  "recording_until_tomorrow": "រហូតដល់ថ្ងៃស្អែក",
+  "recording_on_this_mac": "កំពុងកត់ត្រានៅលើ Mac នេះ",
+  "recording_since": "តាំងពី :time",
+  "recording_apps_only": "កំពុងកត់ត្រា (តែកម្មវិធី)",
+  "recording_paused_until": "បានផ្អាករហូតដល់ :time",
+  "recording_paused_until_tomorrow": "បានផ្អាករហូតដល់ថ្ងៃស្អែក",
+  "pause_for_15_minutes": "ផ្អាក 15 នាទី",
+  "pause_for_1_hour": "ផ្អាក 1 ម៉ោង",
+  "pause_until_tomorrow": "ផ្អាករហូតដល់ថ្ងៃស្អែក",
+  "quit_stops_recording": "ចាកចេញពី Invoice Ninja (បញ្ឈប់ការកត់ត្រា)",
+  "menu_bar_kept_while_recording": "បង្ហាញខណៈពេលតារាងម៉ោងស្វ័យប្រវត្តិកំពុងកត់ត្រា"
 }

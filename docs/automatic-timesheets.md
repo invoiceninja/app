@@ -1,10 +1,11 @@
 # Automatic timesheets
 
-Companion to CLAUDE.md § Tasks layout view. These are the rules for automatic timesheets: what the desktop app records of the user's day, how long it keeps it, and how the day's drafts are made from it. Slice S1 is the domain layer only; there are no screens and no recorder yet.
+Companion to CLAUDE.md § Tasks layout view. These are the rules for automatic timesheets: what the desktop app records of the user's day, how long it keeps it, and how the day's drafts are made from it. Slice S1 is the domain layer; S2 the Mac recorder and its indicator; the consent and the drafts screens come in S3 and S4.
 - The design is `~/Desktop/automatic-timesheets/` (DESIGN.md, option C; UX-REVIEW.md) and the plan `~/.claude/plans/automatic-timesheets.md`.
 - The record and its retention: `lib/domain/tasks/auto_timesheets.dart`. The table: `lib/data/db/tables/activity_records_table.dart` and `ActivityRecordsDao`.
 - The suggestion engine: `lib/domain/tasks/timesheet_drafts.dart` (`draftTimesheet`). Rules and learned choices: `lib/domain/tasks/timesheet_learning.dart`.
-- Tests: `test/domain/tasks/auto_timesheets_test.dart`, `timesheet_drafts_test.dart`, `timesheet_learning_test.dart`, `test/data/db/dao/activity_records_dao_test.dart`, and `migration_test` (v26 → v27).
+- The Mac recorder: `macos/Runner/NinjaActivityRecorder.swift` and `NinjaActivityCore.swift`; Dart's side `lib/app/activity_recorder.dart` and `lib/domain/tasks/activity_recording.dart`; the indicator in `NinjaMenuBarTimer.swift` and `lib/ui/features/shell/widgets/recording_sidebar_row.dart`.
+- Tests: `test/app/activity_recorder_test.dart`, `native_tests/apple/Tests/ActivityTests`, `MenuBarTests/MenuBarRecordingTests.swift`, `test/domain/tasks/auto_timesheets_test.dart`, `timesheet_drafts_test.dart`, `timesheet_learning_test.dart`, `test/data/db/dao/activity_records_dao_test.dart`, and `migration_test` (v26 → v27).
 
 ## Nothing shows until kAutoTimesheetsShipped
 
@@ -77,3 +78,36 @@ Records can overlap (a meeting over the app in front). `draftTimesheet` hands ou
 ## Adjacent spans to one place merge across a five-minute gap
 
 Two spans with the same destination merge when the gap is `kDraftMergeGap` (5 minutes) or less and no logged time lies in it. A run of unmatched time under `kDraftAbsorbMax` between two spans to the same place joins them (a glance at Finder mid-design), so the evidence sums to the draft. A draft under `kDraftMinLength` (5 minutes) is not offered. `draftedElsewhere` (another company's drafts) is taken out of this company's unassigned time only. The same inputs in any order give the same drafts.
+
+## The Mac recorder reads only the app in front, its window title with Screen Recording, and idle
+
+Slice S2. `macos/Runner/NinjaActivityRecorder.swift` runs only while Dart has started it (`ActivityRecorder`, `lib/app/activity_recorder.dart`), over the `invoice_ninja/activity` channel the idle prompt already uses (`recorderStart` / `recorderStop` / `recorderStatus` / `requestScreenRecording`, and `recorderSpans` back). It records only when the build ships it (`kAutoTimesheetsShipped`), on a Mac, signed in, with tracking on (`DevicePrefKeys.autoTimesheetsRecording`, account-scoped, off by default and not kept across a sign-out: the consent was that person's).
+- **The app in front** comes from NSWorkspace's activation notifications, not polling.
+- **The window title** comes only from `CGWindowListCopyWindowInfo`'s `kCGWindowName`, which macOS fills only with Screen Recording granted. Never ScreenCaptureKit, never an image (the titles spike: that is what raises the monthly re-ask). Titles are read again every 15 seconds while the user works, since a document change in the same app sends no notification. Whether titles can be read is what the list shows (another app's window came back named), else `CGPreflightScreenCaptureAccess`.
+- **A browser's title is never read or kept**: `NinjaActivityCore.browserBundleIds` (an id and every id under it, so Chrome's and Safari's web apps too). The recorder does not even look at a browser's window; the span builder drops a browser title whatever it is given; Dart drops it again (`kBrowserBundleIds`, kept equal to the Swift list by `activity_recorder_test`).
+- **Idle** is `CGEventSource`'s seconds since the last input, read every 15 seconds (the same reading as the idle prompt, `NinjaActivityRecorder.secondsSinceInput`). Five minutes without input opens an idle gap back at the last input.
+- **Away**: sleep, the display sleeping, a locked screen (`com.apple.screenIsLocked`, observed only) and another user's session (fast user switching) are an away gap until every one of them has ended. Idle that runs into away is away from where the idle began. A switch still settling (2 seconds) when the user goes away is dropped, nothing comes forward while away, and the lock screen and screen saver (`NinjaActivityCore.awayApps`) are never a span: a lock is never stored as work.
+- **App Nap**: while recording it holds a `userInitiatedAllowingIdleSystemSleep` activity, so a hidden window's ticker keeps time; the Mac can still sleep. A pause or stop ends it.
+- **It never asks for a permission on its own.** `requestScreenRecording` exists for S3's consent button; nothing calls it yet.
+
+The pure part (`NinjaActivityCore.swift`, Foundation only, tested in `native_tests/apple/Tests/ActivityTests`): a switch counts once the new app or title has stayed 2 seconds (⌘Tab passing through is folded into the span it interrupted); the span so far is handed over every 10 minutes while the user works, and at the start of an away, so a crash or a Mac that never wakes loses little; nothing is handed over while idle or away.
+
+Dart stores each span as an `ActivityRecord` (`recordFromSpan`): company `''`, device `mac`, gaps clipped to the span. A span with no active time and no idle or away of `kAwayMinLength` is not written. **A pause stops the runner's recorder** (`RecordingPause`: 15 minutes, 1 hour, until the next local midnight; `DevicePrefKeys.autoTimesheetsPausedUntil`), so nothing is recorded while paused, and a span handed over after a stop is dropped (writes go through the same queue as the stops, and a run that has ended stores nothing). **Quit stops recording**: the open span is kept in the app's defaults on `NSApplication.willTerminateNotification`, with the user it was recorded for, and stored at the next start only for that user. Any stop, a sign-out and a wipe forget it (`recorderDiscard`). **A sign-out stores nothing more**, even what arrives late, and `onBeforeDataWipe` stops it before the table goes. The seven-unreviewed-days pause (`recordingPausedForReview`) waits for S4, which brings the review that lifts it.
+
+## The recording indicator can't be hidden while recording
+
+Design 2a/2b. Guideline 2.5.14 wants a visible indicator and a pause.
+- **The menu bar item** (`NinjaMenuBarTimer`): a red dot cut into the ninja's corner while recording, two bars while paused (`marked`). Its menu opens with Automatic timesheets: the status line ("Recording on this Mac · since 8:02 AM", "Recording (apps only)" without titles, "Paused until 3:40 PM"), then Pause for 15 minutes / 1 hour / until tomorrow, or Resume. Quit reads "Quit Invoice Ninja (stops recording)". `menuBarRecording` words every line in Dart.
+- **It can't be hidden**: while recording, the item shows whatever Show Timer in Menu Bar says and with no company (`MenuBarTimer` sends a recording-only state: the section, Open, Quit), its `behavior` drops `.removalAllowed` so ⌘-drag can't take it off, and the setting's line says "Shown while Automatic timesheets is recording". Closing the window then hides it, as with a timer.
+- **In the app**: `RecordingSidebarRow` heads the sidebar's pinned rows: the dot, Recording (and "titles off"), Pause with the same three choices; Paused, until when, and Resume. Nothing while off. On the collapsed rail, the dot alone, with the same menu.
+- **Not detected**: macOS hiding the item itself (behind the notch, or macOS 26's menu bar settings). The design's "if the system hides it, recording pauses" needs a reliable signal; the window's occlusion state also reads hidden for a full-screen app, which would pause a day's work. To check on a real Mac.
+
+## The Mac needs no new entitlement, and the privacy manifest no new reason
+
+Screen Recording is a TCC permission, not an entitlement. `NSWorkspace`, `CGWindowListCopyWindowInfo`, `CGPreflightScreenCaptureAccess` / `CGRequestScreenCaptureAccess`, `CGEventSource.secondsSinceLastEventType` and the distributed lock notifications are not required-reason APIs; the defaults the quit uses are already declared (`CA92.1`). Nothing is collected (nothing leaves the device), so the privacy label does not change.
+
+## App Review note (Mac App Store)
+
+Paste into the review notes when the feature ships:
+
+> Automatic timesheets (Settings → Device Settings → Time Tracking) is off by default. When the user turns it on, after a screen that explains exactly what is recorded, the app notes which app is in front and, only if the user grants Screen Recording, the title of its front window, plus when the Mac is idle or locked, so it can suggest time entries at the end of the day. Window titles are read with CGWindowListCopyWindowInfo only; the app never captures the screen, never uses ScreenCaptureKit and never reads a browser's window title. Everything stays on the device, in the app's encrypted database, and is deleted after 30 days or a week after the day is reviewed; nothing is sent to us or anyone else. While it records, a red dot shows on the app's menu bar item, which cannot be removed while recording, and in the app's sidebar, with Pause next to it; quitting the app stops recording. To try it: turn it on, grant or decline Screen Recording, use a few apps, then open Tasks → Day.

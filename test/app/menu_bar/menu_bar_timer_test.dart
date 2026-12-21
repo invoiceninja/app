@@ -23,6 +23,7 @@ import 'package:admin/data/services/projects_api.dart';
 import 'package:admin/data/services/tasks_api.dart';
 import 'package:admin/domain/menu_bar/menu_bar_state.dart';
 import 'package:admin/domain/menu_bar/time_totals.dart';
+import 'package:admin/domain/tasks/activity_recording.dart';
 
 /// The menu bar timer against a real Drift store: what is drawn, whose timers
 /// count, and that a choice made from an out-of-date menu changes nothing.
@@ -172,6 +173,7 @@ void main() {
   late ChangeNotifier pinsChanged;
   late bool startSucceeds;
   late bool autoStarts;
+  late ValueNotifier<RecordingStatus> recording;
   Future<void> Function()? opened;
 
   setUp(() {
@@ -191,7 +193,11 @@ void main() {
     pinsChanged = ChangeNotifier();
     startSucceeds = true;
     autoStarts = false;
+    recording = ValueNotifier(RecordingStatus.off);
     timer = MenuBarTimer(
+      recording: recording,
+      onRecording: (pause) async =>
+          calls.add('recording ${pause?.name ?? 'resume'}'),
       bridge: bridge,
       tasks: tasks,
       clients: ClientRepository(db: db, api: _NoClientsApi()),
@@ -278,6 +284,30 @@ void main() {
     await begin([_task('a')]);
     expect(bridge.visible, isFalse);
     expect(usedOn.value, isEmpty);
+  });
+
+  test('recording keeps the icon with its pause, the timer setting off and '
+      'no timer ever run, and Quit says it stops recording', () async {
+    enabled.value = false;
+    recording.value = RecordingStatus(
+      RecordingMode.recording,
+      since: _now.subtract(const Duration(hours: 1)),
+    );
+    await begin([_task('a')]);
+    expect(bridge.visible, isTrue);
+    final rec = bridge.state['recording']! as Map<String, Object?>;
+    expect(rec['paused'], isFalse);
+    final strings = rec['strings']! as Map<String, Object?>;
+    expect(strings['status'], startsWith('recording_on_this_mac · '));
+    expect(strings['quit'], 'quit_stops_recording');
+
+    await bridge.choose!('recordingPause', {'minutes': 60});
+    await bridge.choose!('recordingResume', {});
+    expect(calls, ['recording hour', 'recording resume']);
+
+    recording.value = RecordingStatus.off;
+    await settle();
+    expect(bridge.visible, isFalse, reason: 'the setting is off again');
   });
 
   test('a running timer shows it, and it stays once stopped', () async {

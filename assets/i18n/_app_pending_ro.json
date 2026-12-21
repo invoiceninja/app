@@ -4655,5 +4655,20 @@
   "switch_reminders_after": "Mementouri: importul nu trimite e-mail nimănui, dar dacă această companie trimite mementouri, facturile importate neplătite le vor primi conform programului. Revizuiți Șabloane și mementouri pentru a alege când.",
   "switch_next_reminders_review": "Revizuiți mementourile",
   "switch_next_reminders_review_body": "Alegeți când sunt reamintite facturile neplătite și ce spune e-mailul.",
-  "switch_effort_upload_any": "Încărcați fișiere"
+  "switch_effort_upload_any": "Încărcați fișiere",
+  "automatic_timesheets": "Pontaje automate",
+  "recording": "Se înregistrează",
+  "recording_titles_off": "fără titluri",
+  "recording_until": "până la :time",
+  "recording_until_tomorrow": "până mâine",
+  "recording_on_this_mac": "Se înregistrează pe acest Mac",
+  "recording_since": "din :time",
+  "recording_apps_only": "Se înregistrează (doar aplicații)",
+  "recording_paused_until": "În pauză până la :time",
+  "recording_paused_until_tomorrow": "În pauză până mâine",
+  "pause_for_15_minutes": "Pauză 15 minute",
+  "pause_for_1_hour": "Pauză 1 oră",
+  "pause_until_tomorrow": "Pauză până mâine",
+  "quit_stops_recording": "Închide Invoice Ninja (oprește înregistrarea)",
+  "menu_bar_kept_while_recording": "Afișat cât timp pontajele automate înregistrează"
 }

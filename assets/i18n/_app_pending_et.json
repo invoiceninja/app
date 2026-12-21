@@ -4582,5 +4582,20 @@
   "switch_reminders_after": "Meeldetuletused: import ei saada kellelegi e-kirja, kuid kui see ettevõte saadab meeldetuletusi, saavad tasumata imporditud arved need ajakava järgi. Vaata üle Mallid ja meeldetuletused, et valida, millal.",
   "switch_next_reminders_review": "Vaata oma meeldetuletused üle",
   "switch_next_reminders_review_body": "Vali, millal tasumata arvete kohta meeldetuletus saadetakse ja mida e-kiri ütleb.",
-  "switch_effort_upload_any": "Lae failid üles"
+  "switch_effort_upload_any": "Lae failid üles",
+  "automatic_timesheets": "Automaatsed tööajatabelid",
+  "recording": "Salvestab",
+  "recording_titles_off": "pealkirjad väljas",
+  "recording_until": "kuni :time",
+  "recording_until_tomorrow": "homseni",
+  "recording_on_this_mac": "Salvestab selles Macis",
+  "recording_since": "alates :time",
+  "recording_apps_only": "Salvestab (ainult rakendused)",
+  "recording_paused_until": "Peatatud kuni :time",
+  "recording_paused_until_tomorrow": "Peatatud homseni",
+  "pause_for_15_minutes": "Peata 15 minutiks",
+  "pause_for_1_hour": "Peata 1 tunniks",
+  "pause_until_tomorrow": "Peata homseni",
+  "quit_stops_recording": "Sulge Invoice Ninja (peatab salvestamise)",
+  "menu_bar_kept_while_recording": "Kuvatakse, kui automaatsed tööajatabelid salvestavad"
 }

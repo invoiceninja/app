@@ -902,6 +902,23 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Automatic timesheets' tracking on this device (docs/automatic-timesheets.md
+  /// § The Mac recorder); off when unset. Account-scoped and not kept for a
+  /// returning user: the consent was this person's, so a sign-out ends it and
+  /// nobody else ever inherits it.
+  static const autoTimesheetsRecording = PrefKey<bool>(
+    'auto_timesheets_recording',
+    PrefCodec.boolean,
+    PrefScope.account,
+  );
+
+  /// When automatic timesheets' pause ends, ms since the epoch, or blank.
+  static const autoTimesheetsPausedUntil = PrefKey<String>(
+    'auto_timesheets_paused_until',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -997,6 +1014,8 @@ abstract final class DevicePrefKeys {
     afterEmailing,
     reviewDismissals,
     autoTimesheetsLearning,
+    autoTimesheetsRecording,
+    autoTimesheetsPausedUntil,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

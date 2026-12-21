@@ -371,6 +371,8 @@ void main() {
         'device_meetings_json',
         'device_meetings_record_json',
         'auto_timesheets_learning_json',
+        'auto_timesheets_recording',
+        'auto_timesheets_paused_until',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

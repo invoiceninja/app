@@ -4583,5 +4583,20 @@
   "switch_reminders_after": "Avisos: a importação não envia e-mails a ninguém, mas se esta empresa enviar avisos, as faturas importadas por pagar recebê-los-ão conforme o calendário. Reveja Modelos e Avisos para escolher quando.",
   "switch_next_reminders_review": "Reveja os seus avisos",
   "switch_next_reminders_review_body": "Escolha quando as faturas por pagar recebem aviso e o que diz o e-mail.",
-  "switch_effort_upload_any": "Carregar ficheiros"
+  "switch_effort_upload_any": "Carregar ficheiros",
+  "automatic_timesheets": "Folhas de horas automáticas",
+  "recording": "A registar",
+  "recording_titles_off": "sem títulos",
+  "recording_until": "até às :time",
+  "recording_until_tomorrow": "até amanhã",
+  "recording_on_this_mac": "A registar neste Mac",
+  "recording_since": "desde as :time",
+  "recording_apps_only": "A registar (só apps)",
+  "recording_paused_until": "Em pausa até às :time",
+  "recording_paused_until_tomorrow": "Em pausa até amanhã",
+  "pause_for_15_minutes": "Pausar 15 minutos",
+  "pause_for_1_hour": "Pausar 1 hora",
+  "pause_until_tomorrow": "Pausar até amanhã",
+  "quit_stops_recording": "Sair do Invoice Ninja (para o registo)",
+  "menu_bar_kept_while_recording": "Mostrado enquanto as folhas de horas automáticas registam"
 }

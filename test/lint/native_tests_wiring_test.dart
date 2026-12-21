@@ -77,6 +77,19 @@ void main() {
     },
   );
 
+  test("automatic timesheets' span builder is compiled by the package", () {
+    expect(links('$apple/Activity'), {
+      'NinjaActivityCore.swift':
+          '../../../../macos/Runner/NinjaActivityCore.swift',
+      'NinjaActivityRecorder.swift':
+          '../../../../macos/Runner/NinjaActivityRecorder.swift',
+    });
+    expect(
+      File('$apple/Activity/NinjaActivityCore.swift').existsSync(),
+      isTrue,
+    );
+  });
+
   test('CI runs every native suite', () {
     final ci = File('.github/workflows/ci.yaml').readAsStringSync();
     String job(String name) {

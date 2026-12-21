@@ -4681,5 +4681,20 @@
   "switch_reminders_after": "Atgādinājumi: imports nevienam nesūta e-pastus, taču, ja šis uzņēmums sūta atgādinājumus, neapmaksātie importētie rēķini tos saņems pēc grafika. Pārskatiet Veidnes un atgādinājumus, lai izvēlētos, kad.",
   "switch_next_reminders_review": "Pārskatiet savus atgādinājumus",
   "switch_next_reminders_review_body": "Izvēlieties, kad atgādināt par neapmaksātiem rēķiniem un ko saka e-pasts.",
-  "switch_effort_upload_any": "Augšupielādēt failus"
+  "switch_effort_upload_any": "Augšupielādēt failus",
+  "automatic_timesheets": "Automātiskās darba laika uzskaites",
+  "recording": "Ieraksta",
+  "recording_titles_off": "bez virsrakstiem",
+  "recording_until": "līdz :time",
+  "recording_until_tomorrow": "līdz rītdienai",
+  "recording_on_this_mac": "Ieraksta šajā Mac",
+  "recording_since": "kopš :time",
+  "recording_apps_only": "Ieraksta (tikai lietotnes)",
+  "recording_paused_until": "Pauzēts līdz :time",
+  "recording_paused_until_tomorrow": "Pauzēts līdz rītdienai",
+  "pause_for_15_minutes": "Pauzēt uz 15 minūtēm",
+  "pause_for_1_hour": "Pauzēt uz 1 stundu",
+  "pause_until_tomorrow": "Pauzēt līdz rītdienai",
+  "quit_stops_recording": "Iziet no Invoice Ninja (aptur ierakstīšanu)",
+  "menu_bar_kept_while_recording": "Redzams, kamēr automātiskās uzskaites ieraksta"
 }

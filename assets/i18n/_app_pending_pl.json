@@ -4584,5 +4584,20 @@
   "switch_reminders_after": "Przypomnienia: import nikomu nie wysyła e-maili, ale jeśli ta firma wysyła przypomnienia, niezapłacone zaimportowane faktury dostaną je zgodnie z harmonogramem. Przejrzyj Szablony i przypomnienia, aby wybrać, kiedy.",
   "switch_next_reminders_review": "Sprawdź swoje przypomnienia",
   "switch_next_reminders_review_body": "Wybierz, kiedy przypominać o niezapłaconych fakturach i co mówi e-mail.",
-  "switch_effort_upload_any": "Prześlij pliki"
+  "switch_effort_upload_any": "Prześlij pliki",
+  "automatic_timesheets": "Automatyczne karty czasu pracy",
+  "recording": "Rejestrowanie",
+  "recording_titles_off": "bez tytułów",
+  "recording_until": "do :time",
+  "recording_until_tomorrow": "do jutra",
+  "recording_on_this_mac": "Rejestrowanie na tym Macu",
+  "recording_since": "od :time",
+  "recording_apps_only": "Rejestrowanie (tylko aplikacje)",
+  "recording_paused_until": "Wstrzymano do :time",
+  "recording_paused_until_tomorrow": "Wstrzymano do jutra",
+  "pause_for_15_minutes": "Wstrzymaj na 15 minut",
+  "pause_for_1_hour": "Wstrzymaj na 1 godzinę",
+  "pause_until_tomorrow": "Wstrzymaj do jutra",
+  "quit_stops_recording": "Zakończ Invoice Ninja (zatrzymuje rejestrowanie)",
+  "menu_bar_kept_while_recording": "Wyświetlane, gdy automatyczne karty czasu pracy rejestrują"
 }

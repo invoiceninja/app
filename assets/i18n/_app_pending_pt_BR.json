@@ -4671,5 +4671,20 @@
   "switch_reminders_after": "Lembretes: a importação não envia e-mails a ninguém, mas se esta empresa enviar lembretes, as faturas importadas não pagas os receberão conforme o cronograma. Revise Modelos e Lembretes para escolher quando.",
   "switch_next_reminders_review": "Revise seus lembretes",
   "switch_next_reminders_review_body": "Escolha quando as faturas não pagas são lembradas e o que o e-mail diz.",
-  "switch_effort_upload_any": "Enviar arquivos"
+  "switch_effort_upload_any": "Enviar arquivos",
+  "automatic_timesheets": "Planilhas de horas automáticas",
+  "recording": "Registrando",
+  "recording_titles_off": "sem títulos",
+  "recording_until": "até :time",
+  "recording_until_tomorrow": "até amanhã",
+  "recording_on_this_mac": "Registrando neste Mac",
+  "recording_since": "desde :time",
+  "recording_apps_only": "Registrando (só apps)",
+  "recording_paused_until": "Pausado até :time",
+  "recording_paused_until_tomorrow": "Pausado até amanhã",
+  "pause_for_15_minutes": "Pausar por 15 minutos",
+  "pause_for_1_hour": "Pausar por 1 hora",
+  "pause_until_tomorrow": "Pausar até amanhã",
+  "quit_stops_recording": "Sair do Invoice Ninja (para o registro)",
+  "menu_bar_kept_while_recording": "Exibido enquanto as planilhas de horas automáticas registram"
 }

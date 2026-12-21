@@ -4582,5 +4582,20 @@
   "switch_reminders_after": "Напомняния: импортирането не изпраща имейл на никого, но ако тази фирма изпраща напомняния, неплатените импортирани фактури ще ги получат по график. Прегледайте Шаблони и напомняния, за да изберете кога.",
   "switch_next_reminders_review": "Прегледайте напомнянията си",
   "switch_next_reminders_review_body": "Изберете кога да се напомня за неплатените фактури и какво да пише в имейла.",
-  "switch_effort_upload_any": "Качване на файлове"
+  "switch_effort_upload_any": "Качване на файлове",
+  "automatic_timesheets": "Автоматични графици",
+  "recording": "Записва",
+  "recording_titles_off": "без заглавия",
+  "recording_until": "до :time",
+  "recording_until_tomorrow": "до утре",
+  "recording_on_this_mac": "Записва на този Mac",
+  "recording_since": "от :time",
+  "recording_apps_only": "Записва (само приложения)",
+  "recording_paused_until": "На пауза до :time",
+  "recording_paused_until_tomorrow": "На пауза до утре",
+  "pause_for_15_minutes": "Пауза за 15 минути",
+  "pause_for_1_hour": "Пауза за 1 час",
+  "pause_until_tomorrow": "Пауза до утре",
+  "quit_stops_recording": "Изход от Invoice Ninja (спира записа)",
+  "menu_bar_kept_while_recording": "Показва се, докато Автоматичните графици записват"
 }

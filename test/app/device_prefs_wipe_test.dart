@@ -561,6 +561,16 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.autoTimesheetsLearning.value.isEmpty,
   ),
+  // Automatic timesheets' tracking was this person's consent; nobody after
+  // them inherits it, or its pause.
+  DevicePrefKeys.autoTimesheetsRecording: _Probe(
+    (s) => s.autoTimesheetsRecording.set(true),
+    (s) => !s.autoTimesheetsRecording.value,
+  ),
+  DevicePrefKeys.autoTimesheetsPausedUntil: _Probe(
+    (s) => s.autoTimesheetsPausedUntil.set('1800000000000'),
+    (s) => s.autoTimesheetsPausedUntil.value.isEmpty,
+  ),
   // The watch apps' offers and results name the account's tasks
   // (docs/watch-apps.md).
   DevicePrefKeys.timerWatchOffers: _Probe(

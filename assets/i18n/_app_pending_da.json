@@ -4587,5 +4587,20 @@
   "switch_reminders_after": "Påmindelser: importen sender e-mail til ingen, men hvis dette selskab sender påmindelser, får ubetalte importerede fakturaer dem efter planen. Gennemgå Skabeloner og påmindelser for at vælge hvornår.",
   "switch_next_reminders_review": "Gennemgå dine påmindelser",
   "switch_next_reminders_review_body": "Vælg hvornår ubetalte fakturaer påmindes, og hvad e-mailen siger.",
-  "switch_effort_upload_any": "Upload filer"
+  "switch_effort_upload_any": "Upload filer",
+  "automatic_timesheets": "Automatiske timesedler",
+  "recording": "Optager",
+  "recording_titles_off": "titler fra",
+  "recording_until": "til :time",
+  "recording_until_tomorrow": "til i morgen",
+  "recording_on_this_mac": "Optager på denne Mac",
+  "recording_since": "siden :time",
+  "recording_apps_only": "Optager (kun apps)",
+  "recording_paused_until": "Sat på pause til :time",
+  "recording_paused_until_tomorrow": "Sat på pause til i morgen",
+  "pause_for_15_minutes": "Sæt på pause i 15 minutter",
+  "pause_for_1_hour": "Sæt på pause i 1 time",
+  "pause_until_tomorrow": "Sæt på pause til i morgen",
+  "quit_stops_recording": "Afslut Invoice Ninja (stopper optagelsen)",
+  "menu_bar_kept_while_recording": "Vises, mens Automatiske timesedler optager"
 }

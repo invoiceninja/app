@@ -51,6 +51,7 @@ import 'package:admin/app/downloads_folder_controller.dart';
 import 'package:admin/app/after_emailing_controller.dart';
 import 'package:admin/app/after_emailing_runner.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/app/activity_recorder.dart';
 import 'package:admin/app/idle_timeout_controller.dart';
 import 'package:admin/app/lock_after_inactivity_controller.dart';
 import 'package:admin/app/logging.dart';
@@ -1171,8 +1172,12 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     final prior = _priorBeforeDataWipe = auth.onBeforeDataWipe;
     auth.onBeforeDataWipe = () async {
       _localDataNotice.forgetKeptChanges();
+      // Automatic timesheets stops before its table goes, keeping nothing.
+      await widget.services.activityRecorder.stopForWipe();
       await prior?.call();
     };
+    // Records only once tracking is on (docs/automatic-timesheets.md).
+    widget.services.activityRecorder.attach();
     ScriptFonts.attach();
     WidgetsBinding.instance.addObserver(_passwordCacheObserver);
     WidgetsBinding.instance.addObserver(_syncObserver);
@@ -1354,6 +1359,11 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
         // `context.read<CommentsInboxController?>()` for the same reason.
         ChangeNotifierProvider<CommentsInboxController>.value(
           value: widget.services.commentsInbox,
+        ),
+        // For the sidebar's recording row, read as
+        // `context.read<ActivityRecorder?>()` for the same reason.
+        ChangeNotifierProvider<ActivityRecorder>.value(
+          value: widget.services.activityRecorder,
         ),
         // For the Expenses list's Review button and the review inbox, read
         // as `context.read<ReviewInboxController?>()` for the same reason —

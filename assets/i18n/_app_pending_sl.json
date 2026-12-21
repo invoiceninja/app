@@ -4669,5 +4669,20 @@
   "switch_reminders_after": "Opomniki: uvoz nikomur ne pošlje e-pošte, vendar če to podjetje pošilja opomnike, jih neplačani uvoženi računi dobijo po urniku. Preglejte Predloge in opomniki, da izberete, kdaj.",
   "switch_next_reminders_review": "Preglejte svoje opomnike",
   "switch_next_reminders_review_body": "Izberite, kdaj se neplačani računi opomnijo in kaj pove e-pošta.",
-  "switch_effort_upload_any": "Nalaganje datotek"
+  "switch_effort_upload_any": "Nalaganje datotek",
+  "automatic_timesheets": "Samodejne evidence ur",
+  "recording": "Beleženje",
+  "recording_titles_off": "brez naslovov",
+  "recording_until": "do :time",
+  "recording_until_tomorrow": "do jutri",
+  "recording_on_this_mac": "Beleženje na tem Macu",
+  "recording_since": "od :time",
+  "recording_apps_only": "Beleženje (samo aplikacije)",
+  "recording_paused_until": "Zaustavljeno do :time",
+  "recording_paused_until_tomorrow": "Zaustavljeno do jutri",
+  "pause_for_15_minutes": "Zaustavi za 15 minut",
+  "pause_for_1_hour": "Zaustavi za 1 uro",
+  "pause_until_tomorrow": "Zaustavi do jutri",
+  "quit_stops_recording": "Zapri Invoice Ninja (ustavi beleženje)",
+  "menu_bar_kept_while_recording": "Prikazano, dokler samodejne evidence ur beležijo"
 }

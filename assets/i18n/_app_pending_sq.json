@@ -4677,5 +4677,20 @@
   "switch_reminders_after": "Kujtesat: importimi nuk i dërgon email askujt, por nëse kjo kompani dërgon kujtesa, faturat e importuara të papaguara i marrin sipas orarit. Shqyrtoni Modelet dhe kujtesat për të zgjedhur kur.",
   "switch_next_reminders_review": "Shqyrtoni kujtesat tuaja",
   "switch_next_reminders_review_body": "Zgjidhni kur u kujtohen faturat e papaguara dhe çfarë thotë emaili.",
-  "switch_effort_upload_any": "Ngarkoni skedarë"
+  "switch_effort_upload_any": "Ngarkoni skedarë",
+  "automatic_timesheets": "Fletë orësh automatike",
+  "recording": "Po regjistron",
+  "recording_titles_off": "pa tituj",
+  "recording_until": "deri në :time",
+  "recording_until_tomorrow": "deri nesër",
+  "recording_on_this_mac": "Po regjistron në këtë Mac",
+  "recording_since": "që nga :time",
+  "recording_apps_only": "Po regjistron (vetëm aplikacionet)",
+  "recording_paused_until": "Në pauzë deri në :time",
+  "recording_paused_until_tomorrow": "Në pauzë deri nesër",
+  "pause_for_15_minutes": "Pauzë për 15 minuta",
+  "pause_for_1_hour": "Pauzë për 1 orë",
+  "pause_until_tomorrow": "Pauzë deri nesër",
+  "quit_stops_recording": "Dil nga Invoice Ninja (ndalon regjistrimin)",
+  "menu_bar_kept_while_recording": "Shfaqet ndërsa fletët e orëve automatike regjistrojnë"
 }

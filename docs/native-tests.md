@@ -48,7 +48,7 @@ and `Sources/MileageDistance` links `ios/Runner/MileageDistanceCore.swift`, the 
 half of Get distance (`docs/mileage-distance.md`; the half that calls Apple Maps needs Flutter
 and a network, so it is type-checked, not run), and `Sources/FolderAccess` links
 `macos/Runner/NinjaFolderAccess.swift`, the folder bookmark behind After Emailing an Invoice's
-save (`docs/after-emailing.md`). The package builds them as modules, as the extension and the Runner do, so a test reaches
+save (`docs/after-emailing.md`). `Sources/Activity` links `macos/Runner/NinjaActivityCore.swift`, automatic timesheets' span builder and browser list (`docs/automatic-timesheets.md`). The package builds them as modules, as the extension and the Runner do, so a test reaches
 `internal` with `@testable import` and runs exactly what ships; nothing is copied. A new Swift
 file in the extension gets its link in the same commit (`ln -s ../../../../ios/HomeWidgets/X.swift`);
 the wiring lint fails until it has one.

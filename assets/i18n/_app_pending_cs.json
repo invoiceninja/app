@@ -4678,5 +4678,20 @@
   "switch_reminders_after": "Připomínky: import nikomu nepošle e-mail, ale pokud tato firma odesílá připomínky, nezaplacené importované faktury je dostanou podle plánu. V části Šablony a připomínky si zvolte, kdy.",
   "switch_next_reminders_review": "Zkontrolujte své připomínky",
   "switch_next_reminders_review_body": "Zvolte, kdy se nezaplacené faktury připomínají a co e-mail říká.",
-  "switch_effort_upload_any": "Nahrát soubory"
+  "switch_effort_upload_any": "Nahrát soubory",
+  "automatic_timesheets": "Automatické výkazy",
+  "recording": "Zaznamenává se",
+  "recording_titles_off": "bez titulků",
+  "recording_until": "do :time",
+  "recording_until_tomorrow": "do zítřka",
+  "recording_on_this_mac": "Zaznamenává se na tomto Macu",
+  "recording_since": "od :time",
+  "recording_apps_only": "Zaznamenává se (jen aplikace)",
+  "recording_paused_until": "Pozastaveno do :time",
+  "recording_paused_until_tomorrow": "Pozastaveno do zítřka",
+  "pause_for_15_minutes": "Pozastavit na 15 minut",
+  "pause_for_1_hour": "Pozastavit na 1 hodinu",
+  "pause_until_tomorrow": "Pozastavit do zítřka",
+  "quit_stops_recording": "Ukončit Invoice Ninja (zastaví záznam)",
+  "menu_bar_kept_while_recording": "Zobrazeno, dokud automatické výkazy zaznamenávají"
 }

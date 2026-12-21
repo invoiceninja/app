@@ -4581,5 +4581,20 @@
   "switch_reminders_after": "التذكيرات: لا يرسل الاستيراد بريداً إلكترونياً لأحد، لكن إذا كانت هذه الشركة ترسل تذكيرات، فستتلقاها الفواتير المستوردة غير المدفوعة حسب الجدول. راجع القوالب والتذكيرات لاختيار التوقيت.",
   "switch_next_reminders_review": "راجع تذكيراتك",
   "switch_next_reminders_review_body": "اختر متى يتم تذكير الفواتير غير المدفوعة، وما يقوله البريد الإلكتروني.",
-  "switch_effort_upload_any": "رفع الملفات"
+  "switch_effort_upload_any": "رفع الملفات",
+  "automatic_timesheets": "جداول الوقت التلقائية",
+  "recording": "يسجّل",
+  "recording_titles_off": "العناوين متوقفة",
+  "recording_until": "حتى :time",
+  "recording_until_tomorrow": "حتى الغد",
+  "recording_on_this_mac": "يسجّل على هذا الـ Mac",
+  "recording_since": "منذ :time",
+  "recording_apps_only": "يسجّل (التطبيقات فقط)",
+  "recording_paused_until": "متوقف مؤقتًا حتى :time",
+  "recording_paused_until_tomorrow": "متوقف مؤقتًا حتى الغد",
+  "pause_for_15_minutes": "إيقاف مؤقت لمدة 15 دقيقة",
+  "pause_for_1_hour": "إيقاف مؤقت لمدة ساعة",
+  "pause_until_tomorrow": "إيقاف مؤقت حتى الغد",
+  "quit_stops_recording": "إنهاء Invoice Ninja (يوقف التسجيل)",
+  "menu_bar_kept_while_recording": "يظهر أثناء تسجيل جداول الوقت التلقائية"
 }

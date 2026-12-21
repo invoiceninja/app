@@ -4583,5 +4583,20 @@
   "switch_reminders_after": "Recordatorios: la importación no envía correos a nadie, pero si esta empresa envía recordatorios, las facturas importadas sin pagar los recibirán según lo programado. Revisa Plantillas & Recordatorios para elegir cuándo.",
   "switch_next_reminders_review": "Revisa tus recordatorios",
   "switch_next_reminders_review_body": "Elige cuándo se recuerdan las facturas sin pagar y qué dice el correo.",
-  "switch_effort_upload_any": "Subir archivos"
+  "switch_effort_upload_any": "Subir archivos",
+  "automatic_timesheets": "Partes de horas automáticos",
+  "recording": "Registrando",
+  "recording_titles_off": "sin títulos",
+  "recording_until": "hasta las :time",
+  "recording_until_tomorrow": "hasta mañana",
+  "recording_on_this_mac": "Registrando en este Mac",
+  "recording_since": "desde las :time",
+  "recording_apps_only": "Registrando (solo apps)",
+  "recording_paused_until": "En pausa hasta las :time",
+  "recording_paused_until_tomorrow": "En pausa hasta mañana",
+  "pause_for_15_minutes": "Pausar 15 minutos",
+  "pause_for_1_hour": "Pausar 1 hora",
+  "pause_until_tomorrow": "Pausar hasta mañana",
+  "quit_stops_recording": "Salir de Invoice Ninja (detiene el registro)",
+  "menu_bar_kept_while_recording": "Se muestra mientras los partes de horas automáticos registran"
 }

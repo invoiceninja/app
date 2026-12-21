@@ -1012,8 +1012,11 @@ class _MenuBarSection extends StatelessWidget {
         context.tr('menu_bar_timer_help'),
       ),
     };
+    // Automatic timesheets keeps the icon while it records, whatever this
+    // says (docs/automatic-timesheets.md § The recording indicator).
+    final recording = services.activityRecorder;
     return ListenableBuilder(
-      listenable: Listenable.merge([shown, animated]),
+      listenable: Listenable.merge([shown, animated, recording]),
       builder: (context, _) => FormSection(
         title: title,
         flush: true,
@@ -1021,7 +1024,9 @@ class _MenuBarSection extends StatelessWidget {
           SettingRow.toggle(
             icon: const Icon(Icons.more_time),
             title: label,
-            subtitle: help,
+            subtitle: menuBarIsMac && recording.value.isOn
+                ? context.tr('menu_bar_kept_while_recording')
+                : help,
             value: shown.value,
             onChanged: shown.set,
           ),

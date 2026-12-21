@@ -4671,5 +4671,20 @@
   "switch_reminders_after": "Mahnungen: Der Import sendet niemandem eine E-Mail, aber wenn diese Firma Mahnungen versendet, erhalten unbezahlte importierte Rechnungen diese planmäßig. Prüfen Sie Vorlagen & Mahnungen, um festzulegen, wann.",
   "switch_next_reminders_review": "Mahnungen prüfen",
   "switch_next_reminders_review_body": "Legen Sie fest, wann für unbezahlte Rechnungen gemahnt wird und was die E-Mail enthält.",
-  "switch_effort_upload_any": "Dateien hochladen"
+  "switch_effort_upload_any": "Dateien hochladen",
+  "automatic_timesheets": "Automatische Stundenzettel",
+  "recording": "Aufzeichnung",
+  "recording_titles_off": "Titel aus",
+  "recording_until": "bis :time",
+  "recording_until_tomorrow": "bis morgen",
+  "recording_on_this_mac": "Aufzeichnung auf diesem Mac",
+  "recording_since": "seit :time",
+  "recording_apps_only": "Aufzeichnung (nur Apps)",
+  "recording_paused_until": "Pausiert bis :time",
+  "recording_paused_until_tomorrow": "Pausiert bis morgen",
+  "pause_for_15_minutes": "15 Minuten pausieren",
+  "pause_for_1_hour": "1 Stunde pausieren",
+  "pause_until_tomorrow": "Bis morgen pausieren",
+  "quit_stops_recording": "Invoice Ninja beenden (beendet die Aufzeichnung)",
+  "menu_bar_kept_while_recording": "Wird angezeigt, solange Automatische Stundenzettel aufzeichnet"
 }

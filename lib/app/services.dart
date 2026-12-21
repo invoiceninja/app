@@ -10,6 +10,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:admin/app/portal_links_notice_controller.dart';
 import 'package:admin/app/background_launch.dart';
+import 'package:admin/data/services/activity_recorder_bridge.dart';
 import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/data/services/timer_notification_bridge.dart';
 import 'package:admin/data/services/gallery/gallery_client.dart';
@@ -55,6 +56,7 @@ import 'package:admin/domain/assistant/assistant_write_runner.dart';
 import 'package:admin/domain/assistant/assistant_writes.dart';
 import 'package:admin/domain/assistant/result_projector.dart';
 import 'package:admin/domain/payment_types.dart';
+import 'package:admin/app/activity_recorder.dart';
 import 'package:admin/app/comments_inbox_controller.dart';
 import 'package:admin/app/review_inbox_controller.dart';
 import 'package:admin/app/review_inbox_source.dart';
@@ -1185,6 +1187,32 @@ class Services implements SidebarBadgeContext {
     devicePrefs,
     DevicePrefKeys.autoTimesheetsLearning,
     fallback: '',
+  );
+
+  /// Automatic timesheets' tracking, on or off, and the end of a pause
+  /// (docs/automatic-timesheets.md § The Mac recorder).
+  late final DevicePref<bool> autoTimesheetsRecording = DevicePref<bool>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsRecording,
+    fallback: false,
+  );
+  late final DevicePref<String> autoTimesheetsPausedUntil = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsPausedUntil,
+    fallback: '',
+  );
+
+  /// Automatic timesheets' recorder: records nothing until tracking is on,
+  /// in a build that ships it, on a Mac. `main.dart` attaches it.
+  late final ActivityRecorder activityRecorder = ActivityRecorder(
+    bridge: ChannelActivityRecorderBridge(),
+    write: db.activityRecordsDao.insertAll,
+    tracking: autoTimesheetsRecording,
+    pausedUntil: autoTimesheetsPausedUntil,
+    setPausedUntil: autoTimesheetsPausedUntil.set,
+    session: auth.session,
+    owner: () => auth.session.value?.userId ?? '',
+    supported: !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS,
   );
 
   /// The timer panel's Stops for companies that aren't active

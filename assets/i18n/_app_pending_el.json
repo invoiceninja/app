@@ -4582,5 +4582,20 @@
   "switch_reminders_after": "Υπενθυμίσεις: η εισαγωγή δεν στέλνει email σε κανέναν, αλλά αν αυτή η εταιρεία στέλνει υπενθυμίσεις, τα απλήρωτα εισαγόμενα τιμολόγια θα τις λάβουν σύμφωνα με το πρόγραμμα. Δείτε τα Πρότυπα & Υπενθυμίσεις για να επιλέξετε πότε.",
   "switch_next_reminders_review": "Ελέγξτε τις υπενθυμίσεις σας",
   "switch_next_reminders_review_body": "Επιλέξτε πότε θα υπενθυμίζονται τα απλήρωτα τιμολόγια και τι θα λέει το email.",
-  "switch_effort_upload_any": "Ανέβασμα αρχείων"
+  "switch_effort_upload_any": "Ανέβασμα αρχείων",
+  "automatic_timesheets": "Αυτόματα φύλλα χρόνου",
+  "recording": "Καταγραφή",
+  "recording_titles_off": "χωρίς τίτλους",
+  "recording_until": "έως :time",
+  "recording_until_tomorrow": "έως αύριο",
+  "recording_on_this_mac": "Καταγραφή σε αυτό το Mac",
+  "recording_since": "από :time",
+  "recording_apps_only": "Καταγραφή (μόνο εφαρμογές)",
+  "recording_paused_until": "Σε παύση έως :time",
+  "recording_paused_until_tomorrow": "Σε παύση έως αύριο",
+  "pause_for_15_minutes": "Παύση για 15 λεπτά",
+  "pause_for_1_hour": "Παύση για 1 ώρα",
+  "pause_until_tomorrow": "Παύση έως αύριο",
+  "quit_stops_recording": "Έξοδος από το Invoice Ninja (σταματά την καταγραφή)",
+  "menu_bar_kept_while_recording": "Εμφανίζεται όσο καταγράφουν τα Αυτόματα φύλλα χρόνου"
 }

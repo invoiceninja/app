@@ -4680,5 +4680,20 @@
   "switch_reminders_after": "提醒：导入不会给任何人发送邮件，但如果此公司会发送提醒，已导入的未付账单将按计划收到提醒。请查看“模板和提醒”以选择发送时间。",
   "switch_next_reminders_review": "查看你的提醒",
   "switch_next_reminders_review_body": "选择何时提醒未付账单，以及邮件的内容。",
-  "switch_effort_upload_any": "上传文件"
+  "switch_effort_upload_any": "上传文件",
+  "automatic_timesheets": "自动工时表",
+  "recording": "正在记录",
+  "recording_titles_off": "标题已关闭",
+  "recording_until": "直到 :time",
+  "recording_until_tomorrow": "直到明天",
+  "recording_on_this_mac": "正在此 Mac 上记录",
+  "recording_since": "自 :time 起",
+  "recording_apps_only": "正在记录（仅应用）",
+  "recording_paused_until": "已暂停至 :time",
+  "recording_paused_until_tomorrow": "已暂停至明天",
+  "pause_for_15_minutes": "暂停 15 分钟",
+  "pause_for_1_hour": "暂停 1 小时",
+  "pause_until_tomorrow": "暂停至明天",
+  "quit_stops_recording": "退出 Invoice Ninja（停止记录）",
+  "menu_bar_kept_while_recording": "自动工时表记录期间显示"
 }

@@ -4548,5 +4548,20 @@
   "switch_reminders_after": "Rappels : l'import n'envoie d'courriel à personne, mais si cette entreprise envoie des rappels, les factures importées impayées en recevront selon le calendrier. Consultez Modèles et rappels pour choisir quand.",
   "switch_next_reminders_review": "Vérifiez vos rappels",
   "switch_next_reminders_review_body": "Choisissez quand relancer les factures impayées et ce que dit le courriel.",
-  "switch_effort_upload_any": "Téléverser des fichiers"
+  "switch_effort_upload_any": "Téléverser des fichiers",
+  "automatic_timesheets": "Feuilles de temps automatiques",
+  "recording": "Enregistrement",
+  "recording_titles_off": "sans titres",
+  "recording_until": "jusqu'à :time",
+  "recording_until_tomorrow": "jusqu'à demain",
+  "recording_on_this_mac": "Enregistrement sur ce Mac",
+  "recording_since": "depuis :time",
+  "recording_apps_only": "Enregistrement (applications seulement)",
+  "recording_paused_until": "En pause jusqu'à :time",
+  "recording_paused_until_tomorrow": "En pause jusqu'à demain",
+  "pause_for_15_minutes": "Pause de 15 minutes",
+  "pause_for_1_hour": "Pause de 1 heure",
+  "pause_until_tomorrow": "Pause jusqu'à demain",
+  "quit_stops_recording": "Quitter Invoice Ninja (arrête l'enregistrement)",
+  "menu_bar_kept_while_recording": "Affiché pendant que les feuilles de temps automatiques enregistrent"
 }

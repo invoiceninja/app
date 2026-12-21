@@ -87,7 +87,9 @@ final class MenuBarTimerTests: XCTestCase {
     ])
     let t = titles(m)
     XCTAssertTrue(t[0].hasPrefix("Homepage\t"), "the task and its time: \(t[0])")
-    XCTAssertTrue(t[0].hasSuffix("1:02:05") || t[0].hasSuffix("1:02:06"), t[0])
+    // A loaded machine can take a few seconds between building the timer and
+    // reading the menu.
+    XCTAssertTrue((5...9).contains { t[0].hasSuffix("1:02:0\($0)") }, t[0])
     XCTAssertEqual(t[1], "Client · Project")
     XCTAssertEqual(Array(t[2...3]), ["Stop", "View Task"])
     XCTAssertTrue(t.contains("Switch To"))

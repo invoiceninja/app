@@ -4678,5 +4678,20 @@
   "switch_reminders_after": "Hatırlatıcılar: içe aktarma kimseye e-posta göndermez, ancak bu şirket hatırlatıcı gönderiyorsa ödenmemiş içe aktarılan faturalar bunları zamanlanmış şekilde alır. Ne zaman olacağını seçmek için Şablonlar ve Hatırlatıcılar bölümüne göz atın.",
   "switch_next_reminders_review": "Hatırlatıcılarınızı gözden geçirin",
   "switch_next_reminders_review_body": "Ödenmemiş faturaların ne zaman hatırlatılacağını ve e-postanın ne diyeceğini seçin.",
-  "switch_effort_upload_any": "Dosya yükle"
+  "switch_effort_upload_any": "Dosya yükle",
+  "automatic_timesheets": "Otomatik zaman çizelgeleri",
+  "recording": "Kaydediliyor",
+  "recording_titles_off": "başlıklar kapalı",
+  "recording_until": ":time saatine kadar",
+  "recording_until_tomorrow": "yarına kadar",
+  "recording_on_this_mac": "Bu Mac'te kaydediliyor",
+  "recording_since": ":time saatinden beri",
+  "recording_apps_only": "Kaydediliyor (yalnızca uygulamalar)",
+  "recording_paused_until": ":time saatine kadar duraklatıldı",
+  "recording_paused_until_tomorrow": "Yarına kadar duraklatıldı",
+  "pause_for_15_minutes": "15 dakika duraklat",
+  "pause_for_1_hour": "1 saat duraklat",
+  "pause_until_tomorrow": "Yarına kadar duraklat",
+  "quit_stops_recording": "Invoice Ninja'dan çık (kaydı durdurur)",
+  "menu_bar_kept_while_recording": "Otomatik zaman çizelgeleri kaydederken gösterilir"
 }

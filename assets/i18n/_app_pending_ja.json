@@ -4669,5 +4669,20 @@
   "switch_reminders_after": "リマインダー：インポートで誰にもメールは送られませんが、この会社がリマインダーを送信する設定の場合、未払いのインポート済み請求書にはスケジュールどおりリマインダーが送られます。送信時期はテンプレートとリマインダーで確認して選択してください。",
   "switch_next_reminders_review": "リマインダーを確認",
   "switch_next_reminders_review_body": "未払いの請求書にいつリマインダーを送るか、メールの文面をどうするかを選択します。",
-  "switch_effort_upload_any": "ファイルをアップロード"
+  "switch_effort_upload_any": "ファイルをアップロード",
+  "automatic_timesheets": "自動タイムシート",
+  "recording": "記録中",
+  "recording_titles_off": "タイトルなし",
+  "recording_until": ":timeまで",
+  "recording_until_tomorrow": "明日まで",
+  "recording_on_this_mac": "このMacで記録中",
+  "recording_since": ":timeから",
+  "recording_apps_only": "記録中（アプリのみ）",
+  "recording_paused_until": ":timeまで一時停止中",
+  "recording_paused_until_tomorrow": "明日まで一時停止中",
+  "pause_for_15_minutes": "15分間一時停止",
+  "pause_for_1_hour": "1時間一時停止",
+  "pause_until_tomorrow": "明日まで一時停止",
+  "quit_stops_recording": "Invoice Ninjaを終了（記録を停止）",
+  "menu_bar_kept_while_recording": "自動タイムシートの記録中は表示されます"
 }

@@ -4582,5 +4582,20 @@
   "switch_reminders_after": "提醒通知：匯入不會寄電子郵件給任何人，但如果此公司會發送提醒通知，已匯入的未付發票將依排程收到提醒通知。請查看「範本與提醒通知」以選擇發送時間。",
   "switch_next_reminders_review": "查看你的提醒通知",
   "switch_next_reminders_review_body": "選擇何時對未付發票發送提醒通知，以及電子郵件的內容。",
-  "switch_effort_upload_any": "上傳檔案"
+  "switch_effort_upload_any": "上傳檔案",
+  "automatic_timesheets": "自動工時表",
+  "recording": "正在記錄",
+  "recording_titles_off": "標題已關閉",
+  "recording_until": "直到 :time",
+  "recording_until_tomorrow": "直到明天",
+  "recording_on_this_mac": "正在此 Mac 上記錄",
+  "recording_since": "自 :time 起",
+  "recording_apps_only": "正在記錄（僅 App）",
+  "recording_paused_until": "已暫停至 :time",
+  "recording_paused_until_tomorrow": "已暫停至明天",
+  "pause_for_15_minutes": "暫停 15 分鐘",
+  "pause_for_1_hour": "暫停 1 小時",
+  "pause_until_tomorrow": "暫停至明天",
+  "quit_stops_recording": "結束 Invoice Ninja（停止記錄）",
+  "menu_bar_kept_while_recording": "自動工時表記錄期間顯示"
 }

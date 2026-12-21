@@ -115,6 +115,12 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
         ) ??
         0,
     setEnabled: _services.menuBarTimer.set,
+    // Automatic timesheets' indicator, on the Mac only (it records nowhere
+    // else yet).
+    recording: menuBarIsMac ? _services.activityRecorder : null,
+    onRecording: (pause) => pause == null
+        ? _services.activityRecorder.resume()
+        : _services.activityRecorder.pause(pause),
     setUsedOn: _usedOn.set,
     military: (companyId) =>
         _services.formatterIfReady(companyId)?.settings.enableMilitaryTime ??

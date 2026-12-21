@@ -4620,5 +4620,20 @@
   "switch_reminders_after": "Emlékeztetők: az import senkinek nem küld e-mailt, de ha ez a cég küld emlékeztetőket, a ki nem fizetett importált számlák az ütemezés szerint megkapják azokat. A Sablonok és emlékeztetők részben választhatja ki, mikor.",
   "switch_next_reminders_review": "Tekintse át az emlékeztetőit",
   "switch_next_reminders_review_body": "Válassza ki, mikor kapjanak emlékeztetőt a ki nem fizetett számlák, és mit mondjon az e-mail.",
-  "switch_effort_upload_any": "Fájlok feltöltése"
+  "switch_effort_upload_any": "Fájlok feltöltése",
+  "automatic_timesheets": "Automatikus munkaidő-nyilvántartás",
+  "recording": "Rögzítés",
+  "recording_titles_off": "címek nélkül",
+  "recording_until": ":time-ig",
+  "recording_until_tomorrow": "holnapig",
+  "recording_on_this_mac": "Rögzítés ezen a Macen",
+  "recording_since": ":time óta",
+  "recording_apps_only": "Rögzítés (csak appok)",
+  "recording_paused_until": "Szüneteltetve :time-ig",
+  "recording_paused_until_tomorrow": "Szüneteltetve holnapig",
+  "pause_for_15_minutes": "Szünet 15 percre",
+  "pause_for_1_hour": "Szünet 1 órára",
+  "pause_until_tomorrow": "Szünet holnapig",
+  "quit_stops_recording": "Kilépés az Invoice Ninjából (leállítja a rögzítést)",
+  "menu_bar_kept_while_recording": "Látható, amíg az automatikus munkaidő-nyilvántartás rögzít"
 }

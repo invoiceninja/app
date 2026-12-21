@@ -4594,5 +4594,20 @@
   "switch_reminders_after": "Herinneringe: die invoer stuur aan niemand e-pos nie, maar as hierdie maatskappy herinneringe stuur, kry onbetaalde ingevoerde fakture dit volgens skedule. Hersien Sjablone en herinneringe om te kies wanneer.",
   "switch_next_reminders_review": "Hersien jou herinneringe",
   "switch_next_reminders_review_body": "Kies wanneer onbetaalde fakture herinner word, en wat die e-pos sê.",
-  "switch_effort_upload_any": "Laai lêers op"
+  "switch_effort_upload_any": "Laai lêers op",
+  "automatic_timesheets": "Outomatiese tydstate",
+  "recording": "Neem op",
+  "recording_titles_off": "titels af",
+  "recording_until": "tot :time",
+  "recording_until_tomorrow": "tot môre",
+  "recording_on_this_mac": "Neem op op hierdie Mac",
+  "recording_since": "sedert :time",
+  "recording_apps_only": "Neem op (slegs programme)",
+  "recording_paused_until": "Onderbreek tot :time",
+  "recording_paused_until_tomorrow": "Onderbreek tot môre",
+  "pause_for_15_minutes": "Onderbreek vir 15 minute",
+  "pause_for_1_hour": "Onderbreek vir 1 uur",
+  "pause_until_tomorrow": "Onderbreek tot môre",
+  "quit_stops_recording": "Sluit Invoice Ninja af (stop opname)",
+  "menu_bar_kept_while_recording": "Gewys terwyl Outomatiese tydstate opneem"
 }

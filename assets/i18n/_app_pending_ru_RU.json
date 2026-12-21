@@ -4669,5 +4669,20 @@
   "switch_reminders_after": "Напоминания: импорт никому не отправляет писем, но если эта компания рассылает напоминания, по неоплаченным импортированным счетам они будут уходить по расписанию. Откройте «Шаблоны и напоминания», чтобы выбрать, когда.",
   "switch_next_reminders_review": "Проверьте свои напоминания",
   "switch_next_reminders_review_body": "Выберите, когда напоминать о неоплаченных счетах и что будет в письме.",
-  "switch_effort_upload_any": "Загрузка файлов"
+  "switch_effort_upload_any": "Загрузка файлов",
+  "automatic_timesheets": "Автоматические табели",
+  "recording": "Запись",
+  "recording_titles_off": "без заголовков",
+  "recording_until": "до :time",
+  "recording_until_tomorrow": "до завтра",
+  "recording_on_this_mac": "Запись на этом Mac",
+  "recording_since": "с :time",
+  "recording_apps_only": "Запись (только приложения)",
+  "recording_paused_until": "Пауза до :time",
+  "recording_paused_until_tomorrow": "Пауза до завтра",
+  "pause_for_15_minutes": "Пауза на 15 минут",
+  "pause_for_1_hour": "Пауза на 1 час",
+  "pause_until_tomorrow": "Пауза до завтра",
+  "quit_stops_recording": "Выйти из Invoice Ninja (запись остановится)",
+  "menu_bar_kept_while_recording": "Показывается, пока идёт запись автоматических табелей"
 }

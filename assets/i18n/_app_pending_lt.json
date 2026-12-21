@@ -4623,5 +4623,20 @@
   "switch_reminders_after": "Priminimai: importas niekam nesiunčia el. laiškų, bet jei ši įmonė siunčia priminimus, neapmokėtos importuotos sąskaitos juos gaus pagal tvarkaraštį. Peržiūrėkite Šablonus ir priminimus, kad pasirinktumėte, kada.",
   "switch_next_reminders_review": "Peržiūrėkite savo priminimus",
   "switch_next_reminders_review_body": "Pasirinkite, kada primenama apie neapmokėtas sąskaitas ir ką sako el. laiškas.",
-  "switch_effort_upload_any": "Įkelti failus"
+  "switch_effort_upload_any": "Įkelti failus",
+  "automatic_timesheets": "Automatiniai darbo laiko žiniaraščiai",
+  "recording": "Įrašoma",
+  "recording_titles_off": "be pavadinimų",
+  "recording_until": "iki :time",
+  "recording_until_tomorrow": "iki rytojaus",
+  "recording_on_this_mac": "Įrašoma šiame Mac",
+  "recording_since": "nuo :time",
+  "recording_apps_only": "Įrašoma (tik programos)",
+  "recording_paused_until": "Pristabdyta iki :time",
+  "recording_paused_until_tomorrow": "Pristabdyta iki rytojaus",
+  "pause_for_15_minutes": "Pristabdyti 15 minučių",
+  "pause_for_1_hour": "Pristabdyti 1 valandai",
+  "pause_until_tomorrow": "Pristabdyti iki rytojaus",
+  "quit_stops_recording": "Išeiti iš Invoice Ninja (sustabdo įrašymą)",
+  "menu_bar_kept_while_recording": "Rodoma, kol automatiniai žiniaraščiai įrašo"
 }

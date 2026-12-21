@@ -4653,5 +4653,20 @@
   "switch_reminders_after": "Påminnelser: importen mejlar ingen, men om det här företaget skickar påminnelser får obetalda importerade fakturor dem enligt schema. Gå igenom Mallar och påminnelser för att välja när.",
   "switch_next_reminders_review": "Gå igenom dina påminnelser",
   "switch_next_reminders_review_body": "Välj när obetalda fakturor får en påminnelse och vad e-postmeddelandet säger.",
-  "switch_effort_upload_any": "Ladda upp filer"
+  "switch_effort_upload_any": "Ladda upp filer",
+  "automatic_timesheets": "Automatiska tidrapporter",
+  "recording": "Registrerar",
+  "recording_titles_off": "utan titlar",
+  "recording_until": "till :time",
+  "recording_until_tomorrow": "till i morgon",
+  "recording_on_this_mac": "Registrerar på den här Macen",
+  "recording_since": "sedan :time",
+  "recording_apps_only": "Registrerar (bara appar)",
+  "recording_paused_until": "Pausad till :time",
+  "recording_paused_until_tomorrow": "Pausad till i morgon",
+  "pause_for_15_minutes": "Pausa i 15 minuter",
+  "pause_for_1_hour": "Pausa i 1 timme",
+  "pause_until_tomorrow": "Pausa till i morgon",
+  "quit_stops_recording": "Avsluta Invoice Ninja (stoppar registreringen)",
+  "menu_bar_kept_while_recording": "Visas medan Automatiska tidrapporter registrerar"
 }

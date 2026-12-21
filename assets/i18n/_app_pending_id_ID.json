@@ -4594,5 +4594,20 @@
   "switch_reminders_after": "Pengingat: impor tidak mengirim surel ke siapa pun, tetapi jika perusahaan ini mengirim pengingat, faktur impor yang belum dibayar akan menerimanya sesuai jadwal. Tinjau Templat & Pengingat untuk memilih kapan.",
   "switch_next_reminders_review": "Tinjau pengingat Anda",
   "switch_next_reminders_review_body": "Pilih kapan faktur yang belum dibayar diingatkan, dan apa isi surelnya.",
-  "switch_effort_upload_any": "Unggah file"
+  "switch_effort_upload_any": "Unggah file",
+  "automatic_timesheets": "Lembar waktu otomatis",
+  "recording": "Merekam",
+  "recording_titles_off": "tanpa judul",
+  "recording_until": "sampai :time",
+  "recording_until_tomorrow": "sampai besok",
+  "recording_on_this_mac": "Merekam di Mac ini",
+  "recording_since": "sejak :time",
+  "recording_apps_only": "Merekam (hanya aplikasi)",
+  "recording_paused_until": "Dijeda sampai :time",
+  "recording_paused_until_tomorrow": "Dijeda sampai besok",
+  "pause_for_15_minutes": "Jeda 15 menit",
+  "pause_for_1_hour": "Jeda 1 jam",
+  "pause_until_tomorrow": "Jeda sampai besok",
+  "quit_stops_recording": "Keluar dari Invoice Ninja (menghentikan perekaman)",
+  "menu_bar_kept_while_recording": "Ditampilkan selama Lembar waktu otomatis merekam"
 }

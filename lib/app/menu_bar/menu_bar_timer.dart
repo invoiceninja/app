@@ -15,6 +15,7 @@ import 'package:admin/data/services/menu_bar_bridge.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/menu_bar/menu_bar_state.dart';
 import 'package:admin/domain/menu_bar/time_totals.dart';
+import 'package:admin/domain/tasks/activity_recording.dart';
 
 final _log = Logger('MenuBarTimer');
 
@@ -59,6 +60,8 @@ class MenuBarTimer {
     this.pins,
     this.readPins,
     this.resumeShortcut,
+    this.recording,
+    this.onRecording,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -66,6 +69,14 @@ class MenuBarTimer {
   /// (docs/pinned-timers.md).
   final Listenable? pins;
   final PinnedTimers Function()? readPins;
+
+  /// Automatic timesheets' recording (docs/automatic-timesheets.md § The
+  /// recording indicator): while it is on, the icon shows, whatever the timer
+  /// setting says, and can't be dragged off.
+  final ValueListenable<RecordingStatus>? recording;
+
+  /// A pause chosen in the menu, or null for Resume.
+  final Future<void> Function(RecordingPause? pause)? onRecording;
 
   /// The Start or stop the timer shortcut while it is registered, else blank.
   final ValueListenable<String>? resumeShortcut;
@@ -194,6 +205,7 @@ class MenuBarTimer {
     totals,
     if (pins != null) pins!,
     if (resumeShortcut != null) resumeShortcut!,
+    if (recording != null) recording!,
   ];
 
   /// The task Resume names (the most recently worked of the user's own,
@@ -474,9 +486,33 @@ class MenuBarTimer {
   Future<Map<String, Object?>?> _state() async {
     final companyId = _companyId;
     final tr = _tr;
-    if (companyId == null) return const {'visible': false};
+    final rec = recording == null || tr == null
+        ? null
+        : menuBarRecording(
+            recording!.value,
+            tr: tr,
+            military: companyId != null && military(companyId),
+          );
+    // Recording alone keeps the icon: no company, or the timer's setting off.
+    final hidden = rec == null
+        ? const <String, Object?>{'visible': false}
+        : <String, Object?>{
+            'visible': true,
+            'companyId': '',
+            'locked': locked.value,
+            'animated': animated.value,
+            'rtl': _rtl,
+            'locale': _localeTag,
+            'recording': rec,
+            'strings': {
+              'open': tr!('open_invoice_ninja'),
+              'unlock': tr('unlock_invoice_ninja'),
+              'quit': tr('quit_invoice_ninja'),
+            },
+          };
+    if (companyId == null) return hidden;
     if (tr == null || _running == null) return null;
-    if (!_shown) return const {'visible': false};
+    if (!_shown) return hidden;
 
     final running = _running!;
     final recent = [
@@ -519,7 +555,7 @@ class MenuBarTimer {
     }
     final choice = TimeTotalsChoice.parse(totals.value);
     final now = _now().toLocal();
-    return buildMenuBarState(
+    final drawn = buildMenuBarState(
       companyId: companyId,
       running: running,
       recent: recent,
@@ -547,6 +583,7 @@ class MenuBarTimer {
       totalsChoice: choice,
       tr: tr,
     );
+    return rec == null ? drawn : {...drawn, 'recording': rec};
   }
 
   Future<Object?> _onChoice(String method, Map<String, Object?> args) async {
@@ -558,6 +595,14 @@ class MenuBarTimer {
         case 'removed':
           // Dragged off the menu bar: the Mac's own way to say no.
           await setEnabled(false);
+          return null;
+        // Automatic timesheets' pause: any company's menu, or none.
+        case 'recordingPause':
+          final pause = RecordingPause.fromMinutes(args['minutes']);
+          if (pause != null) await onRecording?.call(pause);
+          return null;
+        case 'recordingResume':
+          await onRecording?.call(null);
           return null;
       }
       final companyId = args['companyId'] as String? ?? '';

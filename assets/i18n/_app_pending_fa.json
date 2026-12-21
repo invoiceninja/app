@@ -4683,5 +4683,20 @@
   "switch_reminders_after": "یادآورها: وارد کردن برای هیچ‌کس ایمیل نمی‌فرستد، اما اگر این شرکت یادآور می‌فرستد، فاکتورهای واردشده‌ی پرداخت‌نشده طبق زمان‌بندی آن‌ها را دریافت می‌کنند. برای انتخاب زمان، قالب‌ها و یادآورها را مرور کنید.",
   "switch_next_reminders_review": "یادآورهای خود را مرور کنید",
   "switch_next_reminders_review_body": "انتخاب کنید فاکتورهای پرداخت‌نشده چه زمانی یادآوری شوند و ایمیل چه بگوید.",
-  "switch_effort_upload_any": "بارگذاری فایل‌ها"
+  "switch_effort_upload_any": "بارگذاری فایل‌ها",
+  "automatic_timesheets": "برگه‌های زمان خودکار",
+  "recording": "در حال ثبت",
+  "recording_titles_off": "بدون عنوان",
+  "recording_until": "تا :time",
+  "recording_until_tomorrow": "تا فردا",
+  "recording_on_this_mac": "در حال ثبت روی این Mac",
+  "recording_since": "از :time",
+  "recording_apps_only": "در حال ثبت (فقط برنامه‌ها)",
+  "recording_paused_until": "متوقف تا :time",
+  "recording_paused_until_tomorrow": "متوقف تا فردا",
+  "pause_for_15_minutes": "توقف به مدت ۱۵ دقیقه",
+  "pause_for_1_hour": "توقف به مدت ۱ ساعت",
+  "pause_until_tomorrow": "توقف تا فردا",
+  "quit_stops_recording": "خروج از Invoice Ninja (ثبت را متوقف می‌کند)",
+  "menu_bar_kept_while_recording": "تا زمانی که برگه‌های زمان خودکار ثبت می‌کند نمایش داده می‌شود"
 }

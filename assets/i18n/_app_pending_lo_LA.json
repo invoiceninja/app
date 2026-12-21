@@ -4669,5 +4669,20 @@
   "switch_reminders_after": "ການເຕືອນ: ການນໍາເຂົ້າບໍ່ສົ່ງອີເມລ໌ຫາໃຜ, ແຕ່ຖ້າບໍລິສັດນີ້ສົ່ງການເຕືອນ, ໃບແຈ້ງໜີ້ທີ່ນໍາເຂົ້າແລ້ວທີ່ຍັງບໍ່ຈ່າຍຈະໄດ້ຮັບການເຕືອນຕາມກຳນົດ. ກວດເບິ່ງ ແມ່ແບບ ແລະ ການເຕືອນ ເພື່ອເລືອກເວລາ.",
   "switch_next_reminders_review": "ກວດເບິ່ງການເຕືອນຂອງທ່ານ",
   "switch_next_reminders_review_body": "ເລືອກເວລາທີ່ຈະເຕືອນໃບແຈ້ງໜີ້ທີ່ຍັງບໍ່ຈ່າຍ ແລະ ອີເມລ໌ຈະບອກຫຍັງ.",
-  "switch_effort_upload_any": "ອັບໂຫລດໄຟລ໌"
+  "switch_effort_upload_any": "ອັບໂຫລດໄຟລ໌",
+  "automatic_timesheets": "ໃບບັນທຶກເວລາອັດຕະໂນມັດ",
+  "recording": "ກຳລັງບັນທຶກ",
+  "recording_titles_off": "ບໍ່ມີຫົວຂໍ້",
+  "recording_until": "ຈົນຮອດ :time",
+  "recording_until_tomorrow": "ຈົນຮອດມື້ອື່ນ",
+  "recording_on_this_mac": "ກຳລັງບັນທຶກໃນ Mac ນີ້",
+  "recording_since": "ຕັ້ງແຕ່ :time",
+  "recording_apps_only": "ກຳລັງບັນທຶກ (ແອັບເທົ່ານັ້ນ)",
+  "recording_paused_until": "ຢຸດຊົ່ວຄາວຈົນຮອດ :time",
+  "recording_paused_until_tomorrow": "ຢຸດຊົ່ວຄາວຈົນຮອດມື້ອື່ນ",
+  "pause_for_15_minutes": "ຢຸດຊົ່ວຄາວ 15 ນາທີ",
+  "pause_for_1_hour": "ຢຸດຊົ່ວຄາວ 1 ຊົ່ວໂມງ",
+  "pause_until_tomorrow": "ຢຸດຊົ່ວຄາວຈົນຮອດມື້ອື່ນ",
+  "quit_stops_recording": "ອອກຈາກ Invoice Ninja (ຢຸດການບັນທຶກ)",
+  "menu_bar_kept_while_recording": "ສະແດງໃນຂະນະທີ່ໃບບັນທຶກເວລາອັດຕະໂນມັດກຳລັງບັນທຶກ"
 }

@@ -4584,5 +4584,20 @@
   "switch_reminders_after": "תזכורות: הייבוא לא שולח דואר אלקטרוני לאיש, אך אם החברה הזו שולחת תזכורות, חשבוניות מיובאות שלא שולמו יקבלו אותן לפי לוח הזמנים. עברו על תבניות ותזכורות כדי לבחור מתי.",
   "switch_next_reminders_review": "עברו על התזכורות שלכם",
   "switch_next_reminders_review_body": "בחרו מתי תישלח תזכורת על חשבוניות שלא שולמו, ומה כתוב בהודעת הדואר האלקטרוני.",
-  "switch_effort_upload_any": "העלאת קבצים"
+  "switch_effort_upload_any": "העלאת קבצים",
+  "automatic_timesheets": "דיווחי שעות אוטומטיים",
+  "recording": "מקליט",
+  "recording_titles_off": "ללא כותרות",
+  "recording_until": "עד :time",
+  "recording_until_tomorrow": "עד מחר",
+  "recording_on_this_mac": "מקליט ב-Mac הזה",
+  "recording_since": "מאז :time",
+  "recording_apps_only": "מקליט (יישומים בלבד)",
+  "recording_paused_until": "מושהה עד :time",
+  "recording_paused_until_tomorrow": "מושהה עד מחר",
+  "pause_for_15_minutes": "השהה ל-15 דקות",
+  "pause_for_1_hour": "השהה לשעה",
+  "pause_until_tomorrow": "השהה עד מחר",
+  "quit_stops_recording": "צא מ-Invoice Ninja (עוצר את ההקלטה)",
+  "menu_bar_kept_while_recording": "מוצג כל עוד דיווחי השעות האוטומטיים מקליטים"
 }

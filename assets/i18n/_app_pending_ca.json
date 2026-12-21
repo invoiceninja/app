@@ -4591,5 +4591,20 @@
   "switch_reminders_after": "Recordatoris: la importació no envia correus a ningú, però si aquesta empresa envia recordatoris, les factures importades sense pagar els rebran segons la programació. Revisa Plantilles i recordatoris per triar quan.",
   "switch_next_reminders_review": "Revisa els teus recordatoris",
   "switch_next_reminders_review_body": "Tria quan es recorda les factures sense pagar i què diu el correu.",
-  "switch_effort_upload_any": "Penja fitxers"
+  "switch_effort_upload_any": "Penja fitxers",
+  "automatic_timesheets": "Fulls d'hores automàtics",
+  "recording": "Enregistrant",
+  "recording_titles_off": "títols desactivats",
+  "recording_until": "fins a les :time",
+  "recording_until_tomorrow": "fins demà",
+  "recording_on_this_mac": "Enregistrant en aquest Mac",
+  "recording_since": "des de les :time",
+  "recording_apps_only": "Enregistrant (només apps)",
+  "recording_paused_until": "En pausa fins a les :time",
+  "recording_paused_until_tomorrow": "En pausa fins demà",
+  "pause_for_15_minutes": "Pausa de 15 minuts",
+  "pause_for_1_hour": "Pausa d'1 hora",
+  "pause_until_tomorrow": "Pausa fins demà",
+  "quit_stops_recording": "Surt d'Invoice Ninja (atura l'enregistrament)",
+  "menu_bar_kept_while_recording": "Es mostra mentre els fulls d'hores automàtics enregistren"
 }

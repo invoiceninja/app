@@ -1,0 +1,177 @@
+import 'package:admin/domain/tasks/auto_timesheets.dart';
+
+/// Automatic timesheets' recorder, the part that is pure
+/// (docs/automatic-timesheets.md § The Mac recorder): what is kept of a span
+/// the Mac hands over, and when a pause ends.
+
+/// Apps whose window title is never kept: a browser's title is the page. The
+/// same list as the Mac's `NinjaActivityCore.browserBundleIds`, which
+/// `activity_recording_test` keeps equal to this one; an entry covers itself
+/// and every id under it (`com.google.Chrome.app.…`, Safari's web apps).
+const kBrowserBundleIds = <String>[
+  'com.apple.Safari',
+  'com.apple.SafariTechnologyPreview',
+  'com.google.Chrome',
+  'org.chromium.Chromium',
+  'org.mozilla.firefox',
+  'org.mozilla.firefoxdeveloperedition',
+  'org.mozilla.nightly',
+  'com.microsoft.edgemac',
+  'com.brave.Browser',
+  'com.operasoftware.Opera',
+  'com.operasoftware.OperaGX',
+  'com.vivaldi.Vivaldi',
+  'company.thebrowser.Browser',
+  'company.thebrowser.dia',
+  'app.zen-browser.zen',
+  'org.torproject.torbrowser',
+  'com.kagi.kagimacOS',
+  'com.duckduckgo.macos.browser',
+  'ru.yandex.desktop.yandex-browser',
+  'net.waterfox.waterfox',
+  'io.gitlab.librewolf-community',
+  'com.openai.atlas',
+];
+
+bool isBrowserApp(String appId) {
+  final id = appId.toLowerCase();
+  for (final entry in kBrowserBundleIds) {
+    final e = entry.toLowerCase();
+    if (id == e || id.startsWith('$e.')) return true;
+  }
+  return false;
+}
+
+/// The recorder that wrote a record on this Mac (`ActivityRecord.device`).
+const kMacRecorderDevice = 'mac';
+
+/// A span the Mac handed over as a record to store, or null when it is not
+/// one: malformed, or empty. Read leniently, as anything from a channel is.
+/// A browser's title is dropped here too, whatever the Mac sent, and a span is
+/// cut to [notBefore] / [notAfter] — recording's start and its pause — so
+/// nothing from a paused stretch is ever stored.
+ActivityRecord? recordFromSpan(
+  Object? raw, {
+  DateTime? notBefore,
+  DateTime? notAfter,
+}) {
+  if (raw is! Map) return null;
+  final appId = raw['appId'];
+  final s = raw['start'];
+  final e = raw['end'];
+  if (appId is! String || s is! int || e is! int) return null;
+  var start = DateTime.fromMillisecondsSinceEpoch(s, isUtc: true);
+  var end = DateTime.fromMillisecondsSinceEpoch(e, isUtc: true);
+  if (notBefore != null && start.isBefore(notBefore)) start = notBefore;
+  if (notAfter != null && end.isAfter(notAfter)) end = notAfter;
+  if (!end.isAfter(start)) return null;
+  final name = raw['appName'];
+  final title = raw['title'];
+  final gaps = <ActivityGap>[
+    if (raw['gaps'] case final List<Object?> list)
+      for (final g in list)
+        if (ActivityGap.fromJson(g) case final gap?)
+          if (_clip(gap, start, end) case final clipped?) clipped,
+  ];
+  return ActivityRecord(
+    appId: appId,
+    appName: name is String && name.isNotEmpty ? name : appId,
+    title: title is String && title.trim().isNotEmpty && !isBrowserApp(appId)
+        ? title.trim()
+        : null,
+    start: start,
+    end: end,
+    gaps: gaps,
+    device: kMacRecorderDevice,
+  );
+}
+
+ActivityGap? _clip(ActivityGap gap, DateTime start, DateTime end) {
+  final s = gap.start.isBefore(start) ? start : gap.start;
+  final e = gap.end.isAfter(end) ? end : gap.end;
+  if (!e.isAfter(s)) return null;
+  return ActivityGap(start: s, end: e, kind: gap.kind);
+}
+
+/// Whether a record is worth storing: some time worked, or idle or away long
+/// enough to show in the day's Away group. Otherwise nothing is written.
+bool worthStoring(ActivityRecord record) {
+  if (record.active > Duration.zero) return true;
+  return record.gaps.any((g) => g.length >= kAwayMinLength);
+}
+
+/// The pause choices, everywhere they are offered.
+enum RecordingPause {
+  minutes15,
+  hour,
+  tomorrow;
+
+  /// The minutes the menu bar sends back for it (0: until tomorrow).
+  int get minutes => switch (this) {
+    minutes15 => 15,
+    hour => 60,
+    tomorrow => 0,
+  };
+
+  static RecordingPause? fromMinutes(Object? value) => switch (value) {
+    15 => minutes15,
+    60 => hour,
+    0 => tomorrow,
+    _ => null,
+  };
+
+  String get labelKey => switch (this) {
+    minutes15 => 'pause_for_15_minutes',
+    hour => 'pause_for_1_hour',
+    tomorrow => 'pause_until_tomorrow',
+  };
+
+  /// When a pause chosen at [now] ends: tomorrow is the next local midnight.
+  DateTime until(DateTime now) => switch (this) {
+    minutes15 => now.add(const Duration(minutes: 15)),
+    hour => now.add(const Duration(hours: 1)),
+    tomorrow => DateTime(now.year, now.month, now.day + 1),
+  };
+}
+
+/// What the recording indicator shows.
+enum RecordingMode {
+  /// Not turned on (or not this build, platform or session): no indicator.
+  off,
+
+  /// Recording everything it may.
+  recording,
+
+  /// Recording the apps in front, without window titles: Screen Recording
+  /// is not granted. The dot stays red; the line says "titles off".
+  titlesOff,
+
+  /// Paused by the user, until [RecordingStatus.pausedUntil].
+  paused,
+}
+
+class RecordingStatus {
+  const RecordingStatus(this.mode, {this.since, this.pausedUntil});
+
+  static const off = RecordingStatus(RecordingMode.off);
+
+  final RecordingMode mode;
+
+  /// When this run of recording began.
+  final DateTime? since;
+  final DateTime? pausedUntil;
+
+  bool get isOn => mode != RecordingMode.off;
+  bool get isRecording =>
+      mode == RecordingMode.recording || mode == RecordingMode.titlesOff;
+
+  @override
+  bool operator ==(Object other) =>
+      other is RecordingStatus &&
+      other.mode == mode &&
+      other.since == since &&
+      other.pausedUntil == pausedUntil;
+
+  @override
+  int get hashCode => Object.hash(mode, since, pausedUntil);
+}

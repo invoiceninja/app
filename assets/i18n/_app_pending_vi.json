@@ -4544,5 +4544,20 @@
   "switch_reminders_after": "Nhắc nhở: lần nhập không gửi email cho ai, nhưng nếu công ty này có gửi nhắc nhở, các hóa đơn đã nhập chưa thanh toán sẽ nhận chúng theo lịch. Xem lại Bản mẫu và nhắc nhở để chọn thời điểm.",
   "switch_next_reminders_review": "Xem lại nhắc nhở của bạn",
   "switch_next_reminders_review_body": "Chọn thời điểm nhắc các hóa đơn chưa thanh toán và nội dung email.",
-  "switch_effort_upload_any": "Tải tệp lên"
+  "switch_effort_upload_any": "Tải tệp lên",
+  "automatic_timesheets": "Bảng chấm công tự động",
+  "recording": "Đang ghi",
+  "recording_titles_off": "tắt tiêu đề",
+  "recording_until": "đến :time",
+  "recording_until_tomorrow": "đến ngày mai",
+  "recording_on_this_mac": "Đang ghi trên máy Mac này",
+  "recording_since": "từ :time",
+  "recording_apps_only": "Đang ghi (chỉ ứng dụng)",
+  "recording_paused_until": "Tạm dừng đến :time",
+  "recording_paused_until_tomorrow": "Tạm dừng đến ngày mai",
+  "pause_for_15_minutes": "Tạm dừng 15 phút",
+  "pause_for_1_hour": "Tạm dừng 1 giờ",
+  "pause_until_tomorrow": "Tạm dừng đến ngày mai",
+  "quit_stops_recording": "Thoát Invoice Ninja (dừng ghi)",
+  "menu_bar_kept_while_recording": "Hiển thị khi Bảng chấm công tự động đang ghi"
 }

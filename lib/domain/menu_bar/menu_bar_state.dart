@@ -5,6 +5,8 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart'
     show widgetTaskTitle;
 import 'package:admin/domain/menu_bar/time_totals.dart';
+import 'package:admin/domain/tasks/activity_recording.dart';
+import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
 
 /// How many tasks the menu offers to start.
 const int kMenuBarRecentTasks = 5;
@@ -208,4 +210,47 @@ DateTime lastWorked(Task task, {required DateTime now}) {
     if (end.isAfter(latest)) latest = end;
   }
   return latest;
+}
+
+/// Automatic timesheets' recording in the menu bar
+/// (docs/automatic-timesheets.md § The recording indicator): every line
+/// worded here, the mark and rows drawn by the Mac. Null while it is off,
+/// when the menu bar shows nothing of it.
+Map<String, Object?>? menuBarRecording(
+  RecordingStatus status, {
+  required String Function(String key, [Map<String, String>? params]) tr,
+  required bool military,
+}) {
+  if (!status.isOn) return null;
+  String clock(DateTime at) {
+    final l = at.toLocal();
+    return formatTimeOfDay(l.hour, l.minute, military: military);
+  }
+
+  final until = status.pausedUntil?.toLocal();
+  final line = switch (status.mode) {
+    RecordingMode.paused when until != null =>
+      until.hour == 0 && until.minute == 0
+          ? tr('recording_paused_until_tomorrow')
+          : tr('recording_paused_until', {'time': clock(until)}),
+    RecordingMode.paused => tr('paused'),
+    RecordingMode.titlesOff => tr('recording_apps_only'),
+    _ => [
+      tr('recording_on_this_mac'),
+      if (status.since case final since?)
+        tr('recording_since', {'time': clock(since)}),
+    ].join(' · '),
+  };
+  return {
+    'paused': status.mode == RecordingMode.paused,
+    'strings': {
+      'header': tr('automatic_timesheets'),
+      'status': line,
+      'pause15': tr(RecordingPause.minutes15.labelKey),
+      'pause60': tr(RecordingPause.hour.labelKey),
+      'pauseTomorrow': tr(RecordingPause.tomorrow.labelKey),
+      'resume': tr('resume'),
+      'quit': tr('quit_stops_recording'),
+    },
+  };
 }

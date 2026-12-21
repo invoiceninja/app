@@ -1,0 +1,189 @@
+import AppKit
+import CoreGraphics
+
+/// Automatic timesheets' recorder on the Mac (docs/automatic-timesheets.md
+/// § The Mac recorder). Runs only while Dart has started it: the app in front
+/// from NSWorkspace's activation notifications, its window title from
+/// `CGWindowListCopyWindowInfo` only (never ScreenCaptureKit, never an image,
+/// never a browser's), idle from `CGEventSource`, and sleep, a locked screen
+/// and another user's session as away. It never asks for a permission on its
+/// own: `requestScreenRecording` is for the consent step's button.
+final class NinjaActivityRecorder {
+  /// Finished spans for Dart, and whether titles can be read now.
+  var send: (_ spans: [[String: Any]], _ titles: Bool) -> Void = { _, _ in }
+
+  private var builder = NinjaActivitySpanBuilder()
+  private var running = false
+  private var titlesWanted = false
+  private var titlesSeen: Bool?
+  private var observers: [(NotificationCenter, NSObjectProtocol)] = []
+  private var ticker: Timer?
+  /// Who is recording: the quit's span is kept for them alone.
+  private var owner = ""
+  /// Holds off App Nap while recording, or a hidden window's ticker slows to
+  /// a crawl. It lets the Mac sleep.
+  private var awake: NSObjectProtocol?
+  var holdsActivity: Bool { awake != nil }
+
+  /// The span a quit was in the middle of, handed to Dart at the next start.
+  private static let pendingKey = "ninja.activity.pendingSpans"
+
+  /// How often idle and the front window's title are read.
+  private static let tickSeconds: TimeInterval = 15
+
+  /// Seconds since the last keyboard, mouse or trackpad input:
+  /// `CGEventSource`'s combined session state, readable from the sandbox with
+  /// no Accessibility permission, and never what the input was. The "You were
+  /// away" prompt reads the same (docs/idle-detection.md).
+  static func secondsSinceInput() -> TimeInterval? {
+    guard let any = CGEventType(rawValue: ~0) else { return nil }
+    return CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any)
+  }
+
+  var isRunning: Bool { running }
+
+  /// Quitting stops recording, the span it was in kept for the next launch.
+  /// A notification, not `applicationWillTerminate`, which `FlutterAppDelegate`
+  /// forwards to the plugins and a Swift override would take from them.
+  private var quitObserver: NSObjectProtocol?
+
+  init() {
+    quitObserver = NotificationCenter.default.addObserver(
+      forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+    ) { [weak self] _ in self?.stopForQuit() }
+  }
+
+  func start(titles: Bool, owner: String) {
+    titlesWanted = titles
+    self.owner = owner
+    guard !running else { return }
+    running = true
+    awake = ProcessInfo.processInfo.beginActivity(
+      options: .userInitiatedAllowingIdleSystemSleep, reason: "Recording automatic timesheets")
+    builder = NinjaActivitySpanBuilder()
+    observe()
+    readFront()
+    let timer = Timer(timeInterval: Self.tickSeconds, repeats: true) { [weak self] _ in self?.tick() }
+    timer.tolerance = 2
+    RunLoop.main.add(timer, forMode: .common)
+    ticker = timer
+  }
+
+  /// Stops recording and returns what was still open. A quit's kept span goes
+  /// too: whatever stops recording here (a pause, a sign-out, a wipe) has
+  /// already been handed what it needs.
+  func stop() -> [[String: Any]] {
+    discardPending()
+    guard running else { return [] }
+    running = false
+    if let awake = awake { ProcessInfo.processInfo.endActivity(awake) }
+    awake = nil
+    ticker?.invalidate()
+    ticker = nil
+    for (center, token) in observers { center.removeObserver(token) }
+    observers = []
+    return builder.finish(at: Date()).map(\.map)
+  }
+
+  /// Quitting stops recording: the open span is kept for the next launch,
+  /// since Dart may not get to store it before the process ends.
+  func stopForQuit() {
+    let spans = stop()
+    guard let data = NinjaActivityCore.encodePending(spans, owner: owner) else { return }
+    UserDefaults.standard.set(data, forKey: Self.pendingKey)
+  }
+
+  /// The spans the last quit kept, once, if [owner] recorded them.
+  func takePending(owner: String) -> [[String: Any]] {
+    let data = UserDefaults.standard.data(forKey: Self.pendingKey)
+    discardPending()
+    return NinjaActivityCore.decodePending(data, owner: owner)
+  }
+
+  /// Forgets a quit's kept span: a sign-out or a wipe of the local data.
+  func discardPending() {
+    UserDefaults.standard.removeObject(forKey: Self.pendingKey)
+  }
+
+  /// Whether window titles can be read: what the window list shows when it
+  /// can tell, else the preflight (the titles spike).
+  func status() -> [String: Any] {
+    let preflight = CGPreflightScreenCaptureAccess()
+    let seen = NinjaActivityCore.titlesReadable(windows(), ownPid: getpid())
+    if seen != nil { titlesSeen = seen }
+    return ["preflight": preflight, "titles": seen ?? preflight]
+  }
+
+  /// The consent step's button only: asks macOS once, and answers whether
+  /// access is granted now.
+  func requestScreenRecording() -> Bool { CGRequestScreenCaptureAccess() }
+
+  // MARK: -
+
+  private func observe() {
+    let workspace = NSWorkspace.shared.notificationCenter
+    func on(_ center: NotificationCenter, _ name: Notification.Name, _ run: @escaping () -> Void) {
+      let token = center.addObserver(forName: name, object: nil, queue: .main) { _ in run() }
+      observers.append((center, token))
+    }
+    on(workspace, NSWorkspace.didActivateApplicationNotification) { [weak self] in self?.readFront() }
+    on(workspace, NSWorkspace.willSleepNotification) { [weak self] in self?.away(.sleep) }
+    on(workspace, NSWorkspace.didWakeNotification) { [weak self] in self?.back(.sleep) }
+    on(workspace, NSWorkspace.screensDidSleepNotification) { [weak self] in self?.away(.display) }
+    on(workspace, NSWorkspace.screensDidWakeNotification) { [weak self] in self?.back(.display) }
+    on(workspace, NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.away(.session) }
+    on(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { [weak self] in self?.back(.session) }
+    // Observed only (a sandboxed app may listen; it posts nothing).
+    let distributed = DistributedNotificationCenter.default()
+    on(distributed, Notification.Name("com.apple.screenIsLocked")) { [weak self] in self?.away(.locked) }
+    on(distributed, Notification.Name("com.apple.screenIsUnlocked")) { [weak self] in self?.back(.locked) }
+  }
+
+  private func away(_ reason: NinjaActivitySpanBuilder.AwayReason) {
+    deliver(builder.away(reason, at: Date()))
+  }
+
+  private func back(_ reason: NinjaActivitySpanBuilder.AwayReason) {
+    deliver(builder.back(reason, at: Date()))
+    readFront()
+  }
+
+  private func tick() {
+    guard running else { return }
+    let now = Date()
+    if let idle = Self.secondsSinceInput() {
+      deliver(builder.tick(secondsSinceInput: idle, at: now))
+    }
+    // A title changes with no notification (another document in the same
+    // app): read again, unless the user is not there to change it.
+    if !builder.isIdle && !builder.isAway { readFront() }
+  }
+
+  private func readFront() {
+    guard running, !builder.isAway,
+          let app = NSWorkspace.shared.frontmostApplication
+    else { return }
+    let appId = app.bundleIdentifier ?? app.executableURL?.lastPathComponent ?? ""
+    let name = app.localizedName ?? appId
+    var title: String?
+    // A browser's window is never looked at, its title never read.
+    if titlesWanted && !NinjaActivityCore.isBrowser(appId) {
+      let list = windows()
+      if let seen = NinjaActivityCore.titlesReadable(list, ownPid: getpid()) { titlesSeen = seen }
+      title = NinjaActivityCore.frontWindowTitle(list, pid: app.processIdentifier)
+    }
+    deliver(builder.front(appId: appId, appName: name, title: title, at: Date()))
+  }
+
+  /// The on-screen windows, front to back: owner, layer and, only with Screen
+  /// Recording granted, the name. No pixels are read.
+  private func windows() -> [[String: Any]] {
+    CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+      as? [[String: Any]] ?? []
+  }
+
+  private func deliver(_ spans: [NinjaActivitySpan]) {
+    guard !spans.isEmpty else { return }
+    send(spans.map(\.map), titlesSeen ?? CGPreflightScreenCaptureAccess())
+  }
+}

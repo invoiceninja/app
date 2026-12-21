@@ -14,7 +14,7 @@ They talk over `invoice_ninja/menu_bar_timer`: Dart sends one whole state (`upda
 
 ## The icon appears with the first timer and leaves after a fortnight without one
 
-`DevicePrefKeys.menuBarTimerUsedOn` holds the last day a timer ran. Someone who never tracks time never sees the icon; someone who does finds it there on Monday to start from. It goes on a sign-out, without `view_task` or the Tasks module, and when Device Settings → Appearance → Show Timer in Menu Bar is off. Dragging it off the menu bar with ⌘ turns that switch off.
+`DevicePrefKeys.menuBarTimerUsedOn` holds the last day a timer ran. Someone who never tracks time never sees the icon; someone who does finds it there on Monday to start from. It goes on a sign-out, without `view_task` or the Tasks module, and when Device Settings → Appearance → Show Timer in Menu Bar is off. Dragging it off the menu bar with ⌘ turns that switch off. While automatic timesheets records, the icon stays whatever the switch says, and can't be dragged off (`docs/automatic-timesheets.md` § The recording indicator can't be hidden while recording).
 
 ## A menu bar choice is checked against the data, because the menu can be older
 

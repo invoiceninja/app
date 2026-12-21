@@ -4584,5 +4584,20 @@
   "switch_reminders_after": "Podsjetnici: uvoz nikome ne šalje e-poštu, ali ako ovo poduzeće šalje podsjetnike, neplaćeni uvezeni računi dobit će ih prema rasporedu. Pregledajte Predloške i podsjetnike da odaberete kada.",
   "switch_next_reminders_review": "Pregledajte svoje podsjetnike",
   "switch_next_reminders_review_body": "Odaberite kada se podsjeća na neplaćene račune i što piše u e-poruci.",
-  "switch_effort_upload_any": "Otpremi datoteke"
+  "switch_effort_upload_any": "Otpremi datoteke",
+  "automatic_timesheets": "Automatske evidencije sati",
+  "recording": "Snimanje",
+  "recording_titles_off": "bez naslova",
+  "recording_until": "do :time",
+  "recording_until_tomorrow": "do sutra",
+  "recording_on_this_mac": "Snimanje na ovom Macu",
+  "recording_since": "od :time",
+  "recording_apps_only": "Snimanje (samo aplikacije)",
+  "recording_paused_until": "Pauzirano do :time",
+  "recording_paused_until_tomorrow": "Pauzirano do sutra",
+  "pause_for_15_minutes": "Pauziraj 15 minuta",
+  "pause_for_1_hour": "Pauziraj 1 sat",
+  "pause_until_tomorrow": "Pauziraj do sutra",
+  "quit_stops_recording": "Zatvori Invoice Ninja (zaustavlja snimanje)",
+  "menu_bar_kept_while_recording": "Prikazano dok automatske evidencije sati snimaju"
 }

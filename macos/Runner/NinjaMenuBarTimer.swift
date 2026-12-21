@@ -36,8 +36,30 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     let earlier: [(Date, Date)]?
   }
 
+  /// Automatic timesheets' recording (docs/automatic-timesheets.md § The
+  /// recording indicator): Dart words every line, the Mac draws the mark and
+  /// the rows. While it is here the item can't be dragged off the menu bar.
+  struct Recording: Equatable {
+    var paused = false
+    var strings: [String: String] = [:]
+
+    init(paused: Bool = false, strings: [String: String] = [:]) {
+      self.paused = paused
+      self.strings = strings
+    }
+
+    init?(_ value: Any?) {
+      guard let m = value as? [String: Any] else { return nil }
+      paused = m["paused"] as? Bool ?? false
+      strings = (m["strings"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
+    }
+
+    func text(_ key: String) -> String { strings[key] ?? "" }
+  }
+
   struct State {
     var visible = false
+    var recording: Recording?
     var locked = false
     var animated = true
     var rtl = false
@@ -81,6 +103,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
         return Row(id: id, title: m["title"] as? String ?? "")
       }
       visible = map["visible"] as? Bool ?? false
+      recording = Recording(map["recording"])
       locked = map["locked"] as? Bool ?? false
       notice = map["notice"] as? String ?? ""
       animated = map["animated"] as? Bool ?? true
@@ -176,6 +199,10 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   /// Whether closing the window should hide it rather than quit.
   var keepsAppRunning: Bool { item?.isVisible ?? false }
 
+  /// Whether ⌘-dragging the icon off the bar would remove it: never while
+  /// recording.
+  var removable: Bool { item?.behavior.contains(.removalAllowed) ?? false }
+
   // MARK: State
 
   func apply(_ map: [String: Any]) {
@@ -184,6 +211,9 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     if state.locked || !state.visible || state.companyId != old.companyId { prompt.close() }
     guard state.visible else { remove(); return }
     installIfNeeded()
+    // Recording can't be hidden: no ⌘-drag off the bar while it runs.
+    item?.behavior = state.recording == nil ? .removalAllowed : []
+    if state.recording != old.recording { drawIcon() }
     if let slept = sleptAt, !state.timers.contains(where: { $0.since < slept }) {
       sleptAt = nil
     }
@@ -339,12 +369,14 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     let timer = newest(of: state.timers)
     let name = state.locked ? "" : timer?.title ?? ""
     let minutes = timer.map { Int(Date().timeIntervalSince($0.since) / 60) } ?? -1
-    let spoken = "\(minutes) \(state.locale) \(name)"
+    let recording = state.recording?.text("status") ?? ""
+    let spoken = "\(minutes) \(state.locale) \(name) \(recording)"
     guard spoken != lastSpoken else { return }
     lastSpoken = spoken
-    button.toolTip = name.isEmpty ? nil : name
+    button.toolTip = name.isEmpty ? recording.isEmpty ? nil : recording : name
     button.setAccessibilityTitle(
-      [text("timer"), spokenDuration(), name].filter { !$0.isEmpty }.joined(separator: ", "))
+      [text("timer"), spokenDuration(), name, recording].filter { !$0.isEmpty }
+        .joined(separator: ", "))
   }
 
   private var lastSpoken = ""
@@ -437,7 +469,38 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     guard let button = item?.button else { return }
     let dark = darkBar
     drawnDark = dark
-    button.image = NinjaMenuBarIcon.image(timeFirst ? pose.mirrored : pose, darkBar: dark)
+    button.image = Self.marked(
+      NinjaMenuBarIcon.image(timeFirst ? pose.mirrored : pose, darkBar: dark),
+      recording: state.recording, darkBar: dark)
+  }
+
+  /// The icon with recording's mark in its corner: a red dot while recording,
+  /// two bars while paused, each cut out of the ninja so it reads apart from
+  /// it. No longer a template, so it is inked here as the bar inks one.
+  static func marked(_ icon: NSImage, recording: Recording?, darkBar: Bool) -> NSImage {
+    guard let recording = recording else { return icon }
+    let size = icon.size
+    return NSImage(size: size, flipped: true) { rect in
+      guard let context = NSGraphicsContext.current else { return false }
+      let ink = darkBar ? NSColor.white : NSColor.black.withAlphaComponent(0.85)
+      icon.draw(in: rect)
+      ink.set()
+      rect.fill(using: .sourceAtop)
+      let d: CGFloat = 7
+      let mark = NSRect(x: size.width - d - 0.5, y: size.height - d - 0.5, width: d, height: d)
+      context.compositingOperation = .clear
+      NSBezierPath(ovalIn: mark.insetBy(dx: -1.5, dy: -1.5)).fill()
+      context.compositingOperation = .sourceOver
+      if recording.paused {
+        ink.set()
+        NSBezierPath(rect: NSRect(x: mark.minX + 1, y: mark.minY, width: 2, height: d)).fill()
+        NSBezierPath(rect: NSRect(x: mark.maxX - 3, y: mark.minY, width: 2, height: d)).fill()
+      } else {
+        NSColor.systemRed.set()
+        NSBezierPath(ovalIn: mark).fill()
+      }
+      return true
+    }
   }
 
   private func stopFrames() {
@@ -510,6 +573,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   }
 
   private func buildLocked(_ menu: NSMenu) {
+    addRecording(to: menu)
     let stoppable = state.timers.filter { $0.canStop && !$0.editing }
     if !stoppable.isEmpty {
       menu.addItem(stoppable.count == 1 ? stopRow(stoppable[0]) : stopAllRow(stoppable.count))
@@ -532,6 +596,14 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   }
 
   private func buildUnlocked(_ menu: NSMenu) {
+    addRecording(to: menu)
+    // Kept by recording alone (no company, or the timer's setting off): the
+    // way into the app, and out.
+    if state.companyId.isEmpty {
+      menu.addItem(row(text("open")) { [weak self] in self?.showWindow() })
+      addQuit(menu)
+      return
+    }
     if !state.notice.isEmpty {
       let item = NSMenuItem(title: state.notice, action: nil, keyEquivalent: "")
       item.isEnabled = false
@@ -758,9 +830,37 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     }
   }
 
+  /// Automatic timesheets first, ahead of the timer: what is being recorded,
+  /// and the pause, a click away on every menu, the locked one included.
+  private func addRecording(to menu: NSMenu) {
+    guard let rec = state.recording else { return }
+    menu.addItem(header(rec.text("header")))
+    let status = NSMenuItem(title: rec.text("status"), action: nil, keyEquivalent: "")
+    status.isEnabled = false
+    status.image = Self.marked(
+      NSImage(size: NSSize(width: 9, height: 9)), recording: rec, darkBar: darkBar)
+    menu.addItem(status)
+    if rec.paused {
+      menu.addItem(row(rec.text("resume")) { [weak self] in
+        self?.send("recordingResume", [:], nil)
+      })
+    } else {
+      for (key, minutes) in [("pause15", 15), ("pause60", 60), ("pauseTomorrow", 0)] {
+        menu.addItem(row(rec.text(key)) { [weak self] in
+          self?.send("recordingPause", ["minutes": minutes], nil)
+        })
+      }
+    }
+    menu.addItem(.separator())
+  }
+
   private func addQuit(_ menu: NSMenu) {
     menu.addItem(.separator())
-    let quit = row(text(state.timers.isEmpty ? "quit" : "quitKeepRunning")) {
+    // Quitting stops recording, and the menu says so.
+    let title =
+      state.recording.map { $0.text("quit") }
+      ?? text(state.timers.isEmpty ? "quit" : "quitKeepRunning")
+    let quit = row(title) {
       NSApp.terminate(nil)
     }
     quit.keyEquivalent = "q"

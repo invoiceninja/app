@@ -1016,26 +1016,42 @@ final class NinjaReceiptOcr {
 }
 
 /// How long the keyboard and mouse have been idle, for the timer's "You were
-/// away" prompt (docs/idle-detection.md). `CGEventSource`'s combined session
-/// state: readable from the sandbox, with no Accessibility permission, and
-/// it says only how long ago the last input was, never what it was. The
-/// channel every desktop answers; automatic timesheets will add to it.
+/// away" prompt (docs/idle-detection.md), and automatic timesheets' recorder
+/// (docs/automatic-timesheets.md § The Mac recorder). The idle reading is
+/// `CGEventSource`'s combined session state: readable from the sandbox, with
+/// no Accessibility permission, and it says only how long ago the last input
+/// was, never what it was. The channel every desktop answers.
 extension MainFlutterWindow {
   static var activityChannel: FlutterMethodChannel?
+  static let activityRecorder = NinjaActivityRecorder()
 
   static func connectActivity(_ messenger: FlutterBinaryMessenger) {
     let channel = FlutterMethodChannel(
       name: "invoice_ninja/activity", binaryMessenger: messenger)
     activityChannel = channel
+    let recorder = activityRecorder
+    recorder.send = { spans, titles in
+      channel.invokeMethod("recorderSpans", arguments: ["spans": spans, "titles": titles])
+    }
     channel.setMethodCallHandler { call, result in
+      let args = call.arguments as? [String: Any] ?? [:]
       switch call.method {
       case "idleSeconds":
-        // kCGAnyInputEventType: any keyboard, mouse or trackpad event.
-        guard let any = CGEventType(rawValue: ~0) else {
-          result(nil)
-          return
-        }
-        result(CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: any))
+        result(NinjaActivityRecorder.secondsSinceInput())
+      case "recorderStart":
+        let owner = args["owner"] as? String ?? ""
+        let pending = recorder.takePending(owner: owner)
+        recorder.start(titles: args["titles"] as? Bool ?? false, owner: owner)
+        result(pending)
+      case "recorderDiscard":
+        recorder.discardPending()
+        result(nil)
+      case "recorderStop":
+        result(recorder.stop())
+      case "recorderStatus":
+        result(recorder.status())
+      case "requestScreenRecording":
+        result(recorder.requestScreenRecording())
       default:
         result(FlutterMethodNotImplemented)
       }

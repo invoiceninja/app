@@ -4677,5 +4677,20 @@
   "switch_reminders_after": "การแจ้งเตือน: การนำเข้าจะไม่ส่งอีเมลถึงใคร แต่หากบริษัทนี้ส่งการแจ้งเตือน ใบแจ้งหนี้ที่นำเข้าและยังไม่ชำระจะได้รับการแจ้งเตือนตามกำหนด ดู เทมเพลตและการแจ้งเตือน เพื่อเลือกเวลา",
   "switch_next_reminders_review": "ตรวจสอบการแจ้งเตือนของคุณ",
   "switch_next_reminders_review_body": "เลือกว่าจะแจ้งเตือนใบแจ้งหนี้ที่ยังไม่ชำระเมื่อใด และอีเมลจะเขียนว่าอะไร",
-  "switch_effort_upload_any": "อัพโหลดไฟล์"
+  "switch_effort_upload_any": "อัพโหลดไฟล์",
+  "automatic_timesheets": "ใบลงเวลาอัตโนมัติ",
+  "recording": "กำลังบันทึก",
+  "recording_titles_off": "ไม่มีชื่อหน้าต่าง",
+  "recording_until": "จนถึง :time",
+  "recording_until_tomorrow": "จนถึงพรุ่งนี้",
+  "recording_on_this_mac": "กำลังบันทึกบน Mac เครื่องนี้",
+  "recording_since": "ตั้งแต่ :time",
+  "recording_apps_only": "กำลังบันทึก (เฉพาะแอป)",
+  "recording_paused_until": "หยุดชั่วคราวจนถึง :time",
+  "recording_paused_until_tomorrow": "หยุดชั่วคราวจนถึงพรุ่งนี้",
+  "pause_for_15_minutes": "หยุดชั่วคราว 15 นาที",
+  "pause_for_1_hour": "หยุดชั่วคราว 1 ชั่วโมง",
+  "pause_until_tomorrow": "หยุดชั่วคราวจนถึงพรุ่งนี้",
+  "quit_stops_recording": "ออกจาก Invoice Ninja (หยุดการบันทึก)",
+  "menu_bar_kept_while_recording": "แสดงขณะที่ใบลงเวลาอัตโนมัติกำลังบันทึก"
 }

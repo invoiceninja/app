@@ -4670,5 +4670,20 @@
   "switch_reminders_after": "Promemoria: l'importazione non invia e-mail a nessuno, ma se questa azienda invia promemoria, le fatture importate non pagate li riceveranno secondo la pianificazione. Rivedi Modelli e promemoria per scegliere quando.",
   "switch_next_reminders_review": "Rivedi i tuoi promemoria",
   "switch_next_reminders_review_body": "Scegli quando ricordare le fatture non pagate e cosa dice l'e-mail.",
-  "switch_effort_upload_any": "Carica file"
+  "switch_effort_upload_any": "Carica file",
+  "automatic_timesheets": "Fogli ore automatici",
+  "recording": "Registrazione",
+  "recording_titles_off": "titoli disattivati",
+  "recording_until": "fino alle :time",
+  "recording_until_tomorrow": "fino a domani",
+  "recording_on_this_mac": "Registrazione su questo Mac",
+  "recording_since": "dalle :time",
+  "recording_apps_only": "Registrazione (solo app)",
+  "recording_paused_until": "In pausa fino alle :time",
+  "recording_paused_until_tomorrow": "In pausa fino a domani",
+  "pause_for_15_minutes": "Pausa di 15 minuti",
+  "pause_for_1_hour": "Pausa di 1 ora",
+  "pause_until_tomorrow": "Pausa fino a domani",
+  "quit_stops_recording": "Esci da Invoice Ninja (interrompe la registrazione)",
+  "menu_bar_kept_while_recording": "Mostrato mentre i fogli ore automatici registrano"
 }

@@ -4676,5 +4676,20 @@
   "switch_reminders_after": "Потсетници: увозот не испраќа е-пошта на никого, но ако оваа компанија испраќа потсетници, неплатените увезени фактури ќе ги добијат по распоред. Прегледајте Шаблони и потсетници за да изберете кога.",
   "switch_next_reminders_review": "Прегледајте ги вашите потсетници",
   "switch_next_reminders_review_body": "Изберете кога се потсетуваат неплатените фактури и што пишува во е-поштата.",
-  "switch_effort_upload_any": "Прикачи датотеки"
+  "switch_effort_upload_any": "Прикачи датотеки",
+  "automatic_timesheets": "Автоматски евиденции на часови",
+  "recording": "Снима",
+  "recording_titles_off": "без наслови",
+  "recording_until": "до :time",
+  "recording_until_tomorrow": "до утре",
+  "recording_on_this_mac": "Снима на овој Mac",
+  "recording_since": "од :time",
+  "recording_apps_only": "Снима (само апликации)",
+  "recording_paused_until": "Паузирано до :time",
+  "recording_paused_until_tomorrow": "Паузирано до утре",
+  "pause_for_15_minutes": "Паузирај 15 минути",
+  "pause_for_1_hour": "Паузирај 1 час",
+  "pause_until_tomorrow": "Паузирај до утре",
+  "quit_stops_recording": "Излези од Invoice Ninja (го запира снимањето)",
+  "menu_bar_kept_while_recording": "Се прикажува додека автоматските евиденции снимаат"
 }
