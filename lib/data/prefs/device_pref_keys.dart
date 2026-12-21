@@ -989,6 +989,15 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The time already approved or marked "Not work" on a day's drafts
+  /// (`HandledTime`): times only, by day. It goes with the record it is about, so a
+  /// sign-out and Delete everything recorded forget it.
+  static const autoTimesheetsHandled = PrefKey<String>(
+    'auto_timesheets_handled_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -1093,6 +1102,7 @@ abstract final class DevicePrefKeys {
     autoTimesheetsExcludedApps,
     autoTimesheetsRetentionDays,
     autoTimesheetsDiscoveryHidden,
+    autoTimesheetsHandled,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

@@ -67,11 +67,11 @@ void main() {
     ]);
     expect(
       await db.activityRecordsDao.claim(companyId: 'other', ids: [ids.first]),
-      1,
+      [ids.first],
     );
     expect(
       await db.activityRecordsDao.claim(companyId: 'co', ids: [ids.first]),
-      0,
+      isEmpty,
       reason: 'already claimed',
     );
     final co = await db.activityRecordsDao.recordsOn(day, companyId: 'co');
@@ -81,6 +81,17 @@ void main() {
       companyId: 'other',
     );
     expect(other, hasLength(2));
+    // An Undo gives a row back, and only by the company that has it.
+    await db.activityRecordsDao.release(companyId: 'co', ids: [ids.first]);
+    expect(
+      await db.activityRecordsDao.recordsOn(day, companyId: 'co'),
+      hasLength(1),
+    );
+    await db.activityRecordsDao.release(companyId: 'other', ids: [ids.first]);
+    expect(
+      await db.activityRecordsDao.recordsOn(day, companyId: 'co'),
+      hasLength(2),
+    );
   });
 
   test("a review is the company's own: another company's summaries, and "

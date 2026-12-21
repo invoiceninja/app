@@ -36,6 +36,10 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
         return ids;
       });
 
+  /// Fires on every change to the record, for a screen that drafts from it.
+  Stream<void> changes() =>
+      db.tableUpdates(TableUpdateQuery.onTable(activityRecords));
+
   /// [day]'s rows that [companyId] may draft: unclaimed, or its own. Earliest
   /// first.
   Future<List<ActivityRecord>> recordsOn(
@@ -67,12 +71,30 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
   }
 
   /// Mark the rows [ids] as claimed by [companyId]'s approved draft. Only
-  /// unclaimed rows are taken.
-  Future<int> claim({required String companyId, required List<int> ids}) {
+  /// unclaimed rows are taken. The ids that were, for an Undo to [release].
+  Future<List<int>> claim({
+    required String companyId,
+    required List<int> ids,
+  }) => transaction(() async {
+    if (ids.isEmpty) return const [];
+    final free =
+        await (select(activityRecords)
+              ..where((r) => r.id.isIn(ids) & r.companyId.equals('')))
+            .map((r) => r.id)
+            .get();
+    await (update(activityRecords)..where((r) => r.id.isIn(free))).write(
+      ActivityRecordsCompanion(companyId: Value(companyId)),
+    );
+    return free;
+  });
+
+  /// Give back the rows [ids] that [companyId] claimed: its approval was
+  /// undone.
+  Future<int> release({required String companyId, required List<int> ids}) {
     if (ids.isEmpty) return Future.value(0);
     return (update(activityRecords)
-          ..where((r) => r.id.isIn(ids) & r.companyId.equals('')))
-        .write(ActivityRecordsCompanion(companyId: Value(companyId)));
+          ..where((r) => r.id.isIn(ids) & r.companyId.equals(companyId)))
+        .write(const ActivityRecordsCompanion(companyId: Value('')));
   }
 
   /// Mark [day] reviewed by [companyId] at [at]. Only that company's view

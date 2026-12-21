@@ -555,6 +555,10 @@ final Map<PrefKey<Object>, _Probe> _probes = {
   ),
   // Automatic timesheets' rules and learned choices name the account's
   // tasks and clients (docs/automatic-timesheets.md).
+  DevicePrefKeys.autoTimesheetsHandled: _Probe(
+    (s) => s.autoTimesheetsHandled.set('{"2027-03-16":[[1,2]]}'),
+    (s) => s.autoTimesheetsHandled.value.isEmpty,
+  ),
   DevicePrefKeys.autoTimesheetsLearning: _Probe(
     (s) => s.autoTimesheetsLearning.set(
       '{"co":{"rules":[],"learned":[{"app":"a","key":"k","to":{"t":"t1"}}]}}',

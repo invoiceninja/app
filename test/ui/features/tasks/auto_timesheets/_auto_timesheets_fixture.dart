@@ -101,6 +101,7 @@ class AutoTimesheetsFixture {
   late final excluded = _pref(DevicePrefKeys.autoTimesheetsExcludedApps, '');
   late final retention = _pref(DevicePrefKeys.autoTimesheetsRetentionDays, '');
   late final hidden = _pref(DevicePrefKeys.autoTimesheetsDiscoveryHidden, '');
+  late final handled = _pref(DevicePrefKeys.autoTimesheetsHandled, '');
   late final learning = _pref(DevicePrefKeys.autoTimesheetsLearning, '');
 
   late final recorder = ActivityRecorder(
@@ -129,6 +130,7 @@ class AutoTimesheetsFixture {
     retentionDays: retention,
     discoveryHidden: hidden,
     learning: learning,
+    handled: handled,
     recorder: recorder,
     bridge: bridge,
     disposer: () => disposer,

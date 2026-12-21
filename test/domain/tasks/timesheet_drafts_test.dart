@@ -91,6 +91,7 @@ TimesheetDay draft(
   Set<String> ownDomains = const {},
   List<TimeSpan> loggedElsewhere = const [],
   List<TimeSpan> draftedElsewhere = const [],
+  List<DateTime> cuts = const [],
   String companyId = 'co',
 }) => draftTimesheet(
   day: day,
@@ -105,6 +106,7 @@ TimesheetDay draft(
   ownDomains: ownDomains,
   loggedElsewhere: loggedElsewhere,
   draftedElsewhere: draftedElsewhere,
+  cuts: cuts,
 );
 
 void main() {
@@ -675,6 +677,31 @@ void main() {
         (at(9), at(10), DraftConfidence.sure),
       ]);
     });
+  });
+
+  test('no draft crosses a cut, inside a record or between two', () {
+    final records = [
+      rec('com.figma.Desktop', 'Acme logo', at(9), at(10)),
+      rec('com.figma.Desktop', 'Acme logo', at(10), at(12)),
+    ];
+    expect(draft(records).drafts, hasLength(1));
+    for (final cut in [at(9, 30), at(10), at(11)]) {
+      expect(draft(records, cuts: [cut]).drafts.map((d) => (d.start, d.end)), [
+        (at(9), cut),
+        (cut, at(12)),
+      ]);
+    }
+  });
+
+  test('a new task is named by what matched, never by a glance absorbed into '
+      'its time', () {
+    final out = draft([
+      rec('com.figma.Desktop', 'Acme logo', at(9), at(9, 3)),
+      rec('com.apple.Preview', 'Divorce papers', at(9, 3), at(9, 7)),
+      rec('com.figma.Desktop', 'Acme poster', at(9, 7), at(9, 10)),
+    ]);
+    final to = out.drafts.single.destination! as NewTaskDestination;
+    expect(to.name, startsWith('Acme'));
   });
 
   test('the same inputs in any order give the same drafts', () {

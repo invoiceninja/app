@@ -108,12 +108,16 @@ class DraftEvidence {
     required this.title,
     required this.eventTitle,
     required this.length,
+    this.eventKey = '',
   });
 
   final String appId;
   final String appName;
   final String title;
   final String eventTitle;
+
+  /// The meeting's `ActivityEvent.key`, blank for an app.
+  final String eventKey;
   final Duration length;
 }
 
@@ -128,6 +132,7 @@ class TimesheetDraft {
     required this.confidence,
     required this.evidence,
     this.destination,
+    this.suggestedName = '',
   });
 
   /// The worked time, earliest first; idle and away inside are left out.
@@ -140,6 +145,11 @@ class TimesheetDraft {
   final List<DraftCandidate> candidates;
   final DraftConfidence confidence;
   final List<DraftEvidence> evidence;
+
+  /// What a new task for it would be called: its longest document or meeting
+  /// that matched, never a glance absorbed into it, since a name reaches the
+  /// server. Blank when what matched has no title.
+  final String suggestedName;
 
   DateTime get start => spans.first.start;
   DateTime get end => spans.last.end;
@@ -252,6 +262,8 @@ String? websiteDomain(String website) {
 /// - [draftedElsewhere]: time another company's drafts take. Left out of
 ///   this company's unassigned drafts only.
 /// - [ownDomains]: the user's own email domains, which point to no client.
+/// - [cuts]: moments no draft crosses, so time the user said something about
+///   stays apart from what comes after it.
 TimesheetDay draftTimesheet({
   required Date day,
   required DateTime now,
@@ -265,6 +277,7 @@ TimesheetDay draftTimesheet({
   Set<String> ownDomains = const {},
   List<TimeSpan> loggedElsewhere = const [],
   List<TimeSpan> draftedElsewhere = const [],
+  List<DateTime> cuts = const [],
 }) {
   final records = [
     for (final r in activity)
@@ -275,11 +288,7 @@ TimesheetDay draftTimesheet({
   ]..sort((a, b) => a.start.compareTo(b.start));
 
   final covered = _union([
-    for (final t in tasks)
-      for (final e in t.timeLog)
-        if (e.start case final start?
-            when !isTimeEntryBooking(e, now: now, dueDate: t.dueDate))
-          (start: start, end: e.stop ?? (now.isAfter(start) ? now : start)),
+    ...loggedSpansOf(tasks, now: now),
     ...loggedElsewhere,
   ]);
 
@@ -313,12 +322,14 @@ TimesheetDay draftTimesheet({
   var taken = <TimeSpan>[];
   for (final (:record, :match) in matched) {
     final end = record.end.isAfter(now) ? now : record.end;
-    final pieces = _subtract(
+    final pieces = subtractSpans(
       [(start: record.start, end: end)],
       [...workedGapsOf(record), ...covered, ...taken],
     );
     for (final piece in pieces) {
-      segments.add(_Segment(record, piece.start, piece.end, match));
+      for (final part in _cutAt(piece, cuts)) {
+        segments.add(_Segment(record, part.start, part.end, match));
+      }
     }
     taken = _union([...taken, ...pieces]);
   }
@@ -331,17 +342,23 @@ TimesheetDay draftTimesheet({
       kept.add(s);
       continue;
     }
-    for (final piece in _subtract([(start: s.start, end: s.end)], elsewhere)) {
+    for (final piece in subtractSpans([
+      (start: s.start, end: s.end),
+    ], elsewhere)) {
       kept.add(_Segment(s.record, piece.start, piece.end, s.match));
     }
   }
   kept.sort((a, b) => a.start.compareTo(b.start));
 
-  _absorbShortUnmatched(kept, covered);
+  // A cut stands between two spans as logged time does.
+  bool apart(DateTime from, DateTime to) =>
+      _anyWithin(covered, from, to) ||
+      cuts.any((c) => !c.isBefore(from) && !c.isAfter(to));
+  _absorbShortUnmatched(kept, apart);
 
   final drafts = <TimesheetDraft>[];
   final notWork = <TimesheetDraft>[];
-  for (final group in _mergeRuns(kept, covered)) {
+  for (final group in _mergeRuns(kept, apart)) {
     final draft = _draftOf(group);
     if (draft.length < kDraftMinLength) continue;
     (group.first.match.notWork ? notWork : drafts).add(draft);
@@ -406,7 +423,10 @@ class _Segment {
   Duration get length => end.difference(start);
 }
 
-void _absorbShortUnmatched(List<_Segment> segs, List<TimeSpan> covered) {
+void _absorbShortUnmatched(
+  List<_Segment> segs,
+  bool Function(DateTime from, DateTime to) apart,
+) {
   var i = 0;
   while (i < segs.length) {
     if (segs[i].key != _kUnassigned) {
@@ -424,14 +444,12 @@ void _absorbShortUnmatched(List<_Segment> segs, List<TimeSpan> covered) {
       final after = segs[j];
       var close = true;
       for (var k = i; k <= j; k++) {
-        if (segs[k].start.difference(segs[k - 1].end) > kDraftMergeGap) {
+        if (segs[k].start.difference(segs[k - 1].end) > kDraftMergeGap ||
+            apart(segs[k - 1].end, segs[k].start)) {
           close = false;
         }
       }
-      if (before.key == after.key &&
-          !before.match.notWork &&
-          close &&
-          !_anyWithin(covered, before.end, after.start)) {
+      if (before.key == after.key && !before.match.notWork && close) {
         for (var k = i; k < j; k++) {
           segs[k].key = before.key;
         }
@@ -441,14 +459,17 @@ void _absorbShortUnmatched(List<_Segment> segs, List<TimeSpan> covered) {
   }
 }
 
-List<List<_Segment>> _mergeRuns(List<_Segment> segs, List<TimeSpan> covered) {
+List<List<_Segment>> _mergeRuns(
+  List<_Segment> segs,
+  bool Function(DateTime from, DateTime to) apart,
+) {
   final out = <List<_Segment>>[];
   for (final s in segs) {
     final last = out.isEmpty ? null : out.last;
     if (last != null &&
         last.first.key == s.key &&
         !s.start.isAfter(last.last.end.add(kDraftMergeGap)) &&
-        !_anyWithin(covered, last.last.end, s.start)) {
+        !apart(last.last.end, s.start)) {
       last.add(s);
     } else {
       out.add([s]);
@@ -456,6 +477,10 @@ List<List<_Segment>> _mergeRuns(List<_Segment> segs, List<TimeSpan> covered) {
   }
   return out;
 }
+
+/// What [e] was about: its meeting, or its document.
+String _evidenceLabel(DraftEvidence e) =>
+    e.eventTitle.isNotEmpty ? e.eventTitle : activityTitleLabel(e.title);
 
 TimesheetDraft _draftOf(List<_Segment> group) {
   final spans = _union([for (final s in group) (start: s.start, end: s.end)]);
@@ -479,6 +504,7 @@ TimesheetDraft _draftOf(List<_Segment> group) {
             appName: e.first.record.appName,
             title: e.first.record.title ?? '',
             eventTitle: e.first.record.event?.title ?? '',
+            eventKey: e.first.record.event?.key ?? '',
             length: Duration(milliseconds: e.ms),
           ),
       ]..sort((a, b) {
@@ -496,6 +522,7 @@ TimesheetDraft _draftOf(List<_Segment> group) {
       candidates: const [],
       confidence: DraftConfidence.unassigned,
       evidence: evidence,
+      suggestedName: _evidenceLabel(evidence.first),
     );
   }
 
@@ -509,14 +536,18 @@ TimesheetDraft _draftOf(List<_Segment> group) {
     if (c.destination.key == key) continue;
     rest.putIfAbsent(c.destination.key, () => c);
   }
+  final fits = {
+    for (final s in group)
+      if (s.match.candidates.isNotEmpty)
+        (s.record.appId, s.record.title ?? '', s.record.event?.key ?? ''),
+  };
+  final name = [
+    for (final e in evidence)
+      if (fits.contains((e.appId, e.title, e.eventKey))) _evidenceLabel(e),
+  ].firstWhere((n) => n.isNotEmpty, orElse: () => '');
   var destination = chosen.destination;
   if (destination is NewTaskDestination && destination.name.isEmpty) {
-    final top = evidence.first;
-    destination = destination.named(
-      top.eventTitle.isNotEmpty
-          ? top.eventTitle
-          : activityTitleLabel(top.title),
-    );
+    destination = destination.named(name);
   }
   // Sure when every matched part is: one destination, or the user's own rule
   // or choice, which outranks any alternative.
@@ -530,6 +561,7 @@ TimesheetDraft _draftOf(List<_Segment> group) {
     ],
     confidence: sure ? DraftConfidence.sure : DraftConfidence.check,
     evidence: evidence,
+    suggestedName: name,
   );
 }
 
@@ -973,7 +1005,7 @@ List<AwaySpan> _awayOf(
   }
   return [
     for (final g in merged)
-      for (final piece in _subtract([g.span], covered))
+      for (final piece in subtractSpans([g.span], covered))
         if (piece.end.difference(piece.start) >= kAwayMinLength)
           AwaySpan(
             start: piece.start,
@@ -1016,7 +1048,7 @@ List<TimeSpan> _union(List<TimeSpan> spans) {
 }
 
 /// [from] less every span in [cut].
-List<TimeSpan> _subtract(List<TimeSpan> from, List<TimeSpan> cut) {
+List<TimeSpan> subtractSpans(List<TimeSpan> from, List<TimeSpan> cut) {
   var out = from;
   for (final c in cut) {
     final next = <TimeSpan>[];
@@ -1031,6 +1063,36 @@ List<TimeSpan> _subtract(List<TimeSpan> from, List<TimeSpan> cut) {
     out = next;
   }
   return out;
+}
+
+/// [span] in parts, none crossing one of [cuts].
+List<TimeSpan> _cutAt(TimeSpan span, List<DateTime> cuts) {
+  final inside = [
+    for (final c in cuts)
+      if (c.isAfter(span.start) && c.isBefore(span.end)) c,
+  ]..sort();
+  var from = span.start;
+  return [
+    for (final c in inside) (start: from, end: from = c),
+    (start: from, end: span.end),
+  ];
+}
+
+/// The time [tasks] hold, a running timer to [now]; bookings left out.
+List<TimeSpan> loggedSpansOf(Iterable<Task> tasks, {required DateTime now}) => [
+  for (final t in tasks)
+    for (final e in t.timeLog)
+      if (e.start case final start?
+          when !isTimeEntryBooking(e, now: now, dueDate: t.dueDate))
+        (start: start, end: e.stop ?? (now.isAfter(start) ? now : start)),
+];
+
+/// Whether [a] and [b] share a second or more: times are kept to the second,
+/// so less is rounding.
+bool spansOverlap(TimeSpan a, TimeSpan b) {
+  final from = a.start.isAfter(b.start) ? a.start : b.start;
+  final to = a.end.isBefore(b.end) ? a.end : b.end;
+  return to.difference(from) >= const Duration(seconds: 1);
 }
 
 /// Whether any of [spans] lies between [from] and [to].

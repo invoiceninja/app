@@ -106,6 +106,7 @@ import 'package:admin/domain/home_widgets/watch_state.dart'
         recordWatchResults;
 import 'package:admin/domain/home_widgets/widget_command.dart'
     show WidgetCommandKind;
+import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 import 'package:admin/app/auto_timesheets_controls.dart';
 import 'package:admin/domain/tasks/pinned_timers.dart';
@@ -1208,6 +1209,13 @@ class Services implements SidebarBadgeContext {
     fallback: '',
   );
 
+  /// The time already approved or marked "Not work" (`HandledTime`).
+  late final DevicePref<String> autoTimesheetsHandled = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsHandled,
+    fallback: '',
+  );
+
   /// Automatic timesheets' tracking, on or off, and the end of a pause
   /// (docs/automatic-timesheets.md § The Mac recorder).
   late final DevicePref<bool> autoTimesheetsRecording = DevicePref<bool>(
@@ -1267,6 +1275,12 @@ class Services implements SidebarBadgeContext {
       },
       retentionDays: retentionDaysOf(autoTimesheetsRetentionDays.value),
     );
+    // The times dealt with on days whose record can no longer exist.
+    final handled = autoTimesheetsHandled.value;
+    final kept = HandledTime.decode(
+      handled,
+    ).since(Date.today().addDays(-kHandledTimeKeptDays)).encode();
+    if (kept != handled) await autoTimesheetsHandled.set(kept);
   }
 
   /// Automatic timesheets' recorder: records nothing until tracking is on,
@@ -1298,6 +1312,7 @@ class Services implements SidebarBadgeContext {
     retentionDays: autoTimesheetsRetentionDays,
     discoveryHidden: autoTimesheetsDiscoveryHidden,
     learning: autoTimesheetsLearning,
+    handled: autoTimesheetsHandled,
     recorder: activityRecorder,
     bridge: activityRecorder.bridge,
     disposer: () => auth.localData,

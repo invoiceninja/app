@@ -80,6 +80,40 @@ Records can overlap (a meeting over the app in front). `draftTimesheet` hands ou
 
 Two spans with the same destination merge when the gap is `kDraftMergeGap` (5 minutes) or less and no logged time lies in it. A run of unmatched time under `kDraftAbsorbMax` between two spans to the same place joins them (a glance at Finder mid-design), so the evidence sums to the draft. A draft under `kDraftMinLength` (5 minutes) is not offered. `draftedElsewhere` (another company's drafts) is taken out of this company's unassigned time only. The same inputs in any order give the same drafts.
 
+## The day's drafts are worked out, never stored
+
+`TimesheetDraftsModel` drafts one day for one company from what is on the device: the record, the user's own tasks, the clients and projects, the rules and choices, and the calendar. It drafts again whenever one of them changes, once for a burst, and at most every 15 seconds for the recorder's own writes; the clients and projects are read once per company shown. Until the first pass `loaded` is false, which is not "no drafts"; `failed` then means Retry. A company or day change drops a pass under way, or one company's drafts would be approved into another.
+
+Where the user sent a draft and how they resized it are held in memory by its start, the one thing that stays while time is still being recorded onto its end. **What the user says about a draft holds for the time they saw:** its end becomes a cut (`draftTimesheet(cuts:)`), and what is recorded after it is a draft of its own (under five minutes, none, as anywhere). A row carries its company and day, and one held past a change of either is refused.
+
+**Meetings are read from the calendar each time and never stored**, only while Show meetings to log is on, with attendees' email domains only, and only on a day this device recorded. Declined, all-day, free and cancelled ones and those over 12 hours are left out; one past midnight is cut there. Time the recorder saw the user away or idle in one is Away, offered with the meeting's name, not counted.
+
+Pinned by `timesheet_drafts_model_test`.
+
+## Time dealt with once is never drafted again
+
+`HandledTime` (`DevicePrefKeys.autoTimesheetsHandled`) keeps the times approved or marked "Not work", by day: no app, title, task or company. Every company's drafts leave them out. The entries alone would not do:
+
+- With task rounding on, the server can store an approved 9:00 to 9:50 as 9:00 to 9:45, and the last five minutes would be drafted again.
+- An entry on a colleague's task is not among the user's own tasks.
+- Meetings have no record row to claim, so another company would draft them again.
+
+"Not work" is that day's only, and in every company: it is the time that wasn't work. **It marks only the time shown, so nothing unseen is ever hidden**: a meeting still on is left out from then on in memory alone, and other work recorded during it is still drafted. A rule is what makes it last. A record row goes to a company only once nothing of it is left to draft, and is given back when an Undo leaves some; until then every company is offered the rest. The times go when a day's record can no longer exist (`pruneRecordedActivity`), on a sign-out, and with Delete everything recorded. Time logged in other companies is left out too (`loadLoggedElsewhere`).
+
+## Approving writes only what the user saw
+
+`TimesheetDraftsModel.approve` takes the rows as they were on screen, and that time, place and name is what is saved, whatever has been recorded since. The user's tasks are read again first: time logged meanwhile, by a sync, a timer or another approval, is refused and stays a draft. `TimesheetApprovals` then makes one save per place, through `replaceTimeLog` or `create`, so through the outbox and offline too; an invoiced or missing task is refused, and one place failing never loses what the others did.
+
+- **What reaches the server is the times and a new task's name.** No app name, window title or evidence. The suggested name can come from a window title or a meeting (only one that matched, never a glance absorbed into the draft), so **the row and the Approve tooltip must always show it**. A blank name is refused.
+- **Approve, Undo and Not work run one after another** (`_inTurn`): each reads a log or the time dealt with and writes it back whole, so two at once would lose one. Their rows leave the screen at the press.
+- **Undo is one step and takes off only what it added**: the same start, and an end no further off than the company's task rounding. An entry described, stretched or made non-billable since stays, as does other time on the task. A task made for it is archived once empty, if it is still as made. What could not be taken back is said.
+- **Only a place the user picked is learned**, for the document or meeting series most of the draft was about.
+- **A meeting that is all of a new task, and no other task's, carries `meta.calendar_event_id`**, and is marked logged on the device, as the Log meeting form does.
+
+Pinned by `timesheet_approvals_test`.
+
+Before the flag turns on: the server rounds each entry on its own, so with task rounding a short stretch can be stored as nothing, and two rounded up can overlap and block later saves of that task; the row has to say so or a draft's stretches be joined. Also a benchmark for a day drafted against thousands of clients and tasks (before the flag turns on), since each pass matches every distinct title against all of them.
+
 ## The Mac recorder reads only the app in front, its window title with Screen Recording, and idle
 
 Slice S2. `macos/Runner/NinjaActivityRecorder.swift` runs only while Dart has started it (`ActivityRecorder`, `lib/app/activity_recorder.dart`), over the `invoice_ninja/activity` channel the idle prompt already uses (`recorderStart` / `recorderStop` / `recorderStatus` / `requestScreenRecording`, and `recorderSpans` back). It records only when the build ships it (`kAutoTimesheetsShipped`), on a Mac, signed in, with tracking on (`DevicePrefKeys.autoTimesheetsRecording`, account-scoped, off by default and not kept across a sign-out: the consent was that person's).

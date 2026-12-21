@@ -1,0 +1,679 @@
+import 'dart:async';
+
+import 'package:drift/native.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/db/dao/activity_records_dao.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/data/services/tasks_api.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
+import 'package:admin/domain/tasks/device_meetings.dart';
+import 'package:admin/domain/tasks/handled_time.dart';
+import 'package:admin/domain/tasks/timesheet_drafts.dart';
+import 'package:admin/domain/tasks/timesheet_learning.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
+import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
+    show emptyTask;
+
+class _NoApi implements TasksApi {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+const _day = Date(2027, 3, 16);
+
+/// Local times: a draft belongs to a local day.
+DateTime _at(int h, [int m = 0]) => DateTime(2027, 3, 16, h, m).toUtc();
+
+ActivityRecord _rec(DateTime a, DateTime b, String title, [String? app]) =>
+    ActivityRecord(
+      appId: app ?? 'com.figma.Desktop',
+      appName: 'Figma',
+      title: title,
+      start: a,
+      end: b,
+      gaps: const [],
+    );
+
+/// Holds the reading of the past.
+class _Records extends ActivityRecordsDao {
+  _Records(super.db, this.onRetained);
+  final Future<void> Function() onRetained;
+
+  @override
+  Future<List<ActivityRecord>> retained({required String companyId}) async {
+    final rows = await super.retained(companyId: companyId);
+    await onRetained();
+    return rows;
+  }
+}
+
+/// docs/automatic-timesheets.md § The day's drafts are worked out, never
+/// stored.
+void main() {
+  late AppDatabase db;
+  late TaskRepository tasks;
+  late ValueNotifier<String> learning;
+  late ValueNotifier<String> handled;
+  late DateTime clock;
+  late List<TimeSpan> elsewhere;
+  late ValueNotifier<int> calendar;
+  late List<DeviceEvent> events;
+  late TimesheetDraftsModel model;
+
+  /// Held, a drafting pass or an approval waits in its reads.
+  Completer<void>? gate;
+
+  /// Held, the past is still being read.
+  Completer<void>? past;
+
+  /// The tasks of a company still loading.
+  StreamController<List<Task>>? late;
+
+  setUp(() {
+    db = AppDatabase(NativeDatabase.memory());
+    tasks = TaskRepository(db: db, api: _NoApi());
+    learning = ValueNotifier('');
+    handled = ValueNotifier('');
+    clock = _at(18);
+    elsewhere = [];
+    calendar = ValueNotifier(0);
+    events = [];
+    gate = null;
+    late = null;
+    past = null;
+    model = TimesheetDraftsModel(
+      records: _Records(db, () async => past?.future),
+      approvals: TimesheetApprovals(
+        tasks: tasks,
+        firstStatusId: (_) async => 's1',
+      ),
+      learning: learning,
+      setLearning: (v) async => learning.value = v,
+      handled: handled,
+      setHandled: (v) async => handled.value = v,
+      watchTasks: (companyId, since) =>
+          late?.stream ?? tasks.watchAllActive(companyId: companyId),
+      loadClients: (_) async => const [
+        TimesheetClient(id: 'acme', name: 'Acme Corp', domains: {'acme.com'}),
+      ],
+      loadProjects: (_) async => const [],
+      meetings: calendar,
+      meetingEvents: (_) => events,
+      resolveTaskId: tasks.resolveId,
+      loadLoggedElsewhere: (_, _) async {
+        await gate?.future;
+        return elsewhere;
+      },
+      recordEvery: Duration.zero,
+      now: () => clock,
+    );
+  });
+  tearDown(() async {
+    model.dispose();
+    await db.close();
+  });
+
+  Future<void> settle() async {
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 1));
+    }
+  }
+
+  Future<Task> homepage() async => (await tasks.create(
+    companyId: 'co',
+    draft: emptyTask().copyWith(
+      description: 'Homepage redesign',
+      clientId: 'acme',
+      timeLog: [TimeEntry(start: _at(12), stop: _at(13))],
+    ),
+  )).entity;
+
+  Future<void> show() async {
+    model.show(companyId: 'co', day: _day);
+    await settle();
+  }
+
+  test('the record becomes drafts, live, and logged time never one', () async {
+    final task = await homepage();
+    await show();
+    expect(model.loaded, isTrue);
+    expect(model.rows, isEmpty);
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'Homepage redesign v3'),
+      _rec(_at(12), _at(13), 'Homepage redesign v3'),
+    ]);
+    await settle();
+    final row = model.rows.single;
+    expect(row.destination, ExistingTaskDestination(task.id));
+    expect((row.spans.single.start, row.length.inMinutes), (_at(9), 60));
+  });
+
+  test('approving empties the list; Undo brings the draft back', () async {
+    final task = await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'Homepage redesign v3'),
+    ]);
+    await show();
+    final done = await model.approve(model.rows);
+    await settle();
+    expect(done!.outcome.approved, hasLength(1));
+    expect(model.rows, isEmpty);
+    expect(await model.undo(done), isTrue);
+    await settle();
+    expect(model.rows.single.destination, ExistingTaskDestination(task.id));
+  });
+
+  test('a resized draft is approved as resized, and a break inside it '
+      'stays', () async {
+    await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(9, 30), 'Homepage redesign v3'),
+      _rec(_at(9, 34), _at(10), 'Homepage redesign v3'),
+    ]);
+    await show();
+    model.resize(model.rows.single, (start: _at(9, 15), end: _at(10, 30)));
+    const minutes = 15 + 56;
+    expect(model.rows.single.length.inMinutes, minutes);
+    model.resize(model.rows.single, (start: _at(10), end: _at(9)));
+    expect(model.rows.single.length.inMinutes, minutes, reason: 'backwards');
+    final done = await model.approve(model.rows);
+    expect(
+      [for (final e in done!.outcome.changes.single.entries) (e.start, e.stop)],
+      [(_at(9, 15), _at(9, 30)), (_at(9, 34), _at(10, 30))],
+    );
+  });
+
+  test('a resize whose time has since been logged gives way to what is '
+      'left', () async {
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'logo_v4.ai'),
+    ]);
+    await show();
+    model.resize(model.rows.single, (start: _at(9, 30), end: _at(10, 30)));
+    elsewhere = [(start: _at(9, 30), end: _at(10, 30))];
+    calendar.value++;
+    await settle();
+    final left = model.rows.single.spans.single;
+    expect((left.start, left.end), (_at(9), _at(9, 30)));
+  });
+
+  test('a picked place makes a draft ready, is learned on approval, and is '
+      'unlearned by its Undo', () async {
+    final task = await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'logo_v4.ai'),
+    ]);
+    await show();
+    expect(model.sureRows, isEmpty);
+    expect(await model.approve(model.rows), isNull);
+    model.assign(model.rows.single, ExistingTaskDestination(task.id));
+    expect(model.sureRows, hasLength(1));
+    final done = await model.approve(model.rows);
+    final learned = TimesheetLearningStore.decode(learning.value).of('co');
+    expect(
+      learned.learned.single.destination,
+      ExistingTaskDestination(task.id),
+    );
+    expect(await model.undo(done!), isTrue);
+    expect(
+      TimesheetLearningStore.decode(learning.value).of('co').learned,
+      isEmpty,
+    );
+  });
+
+  test(
+    'Not work leaves the day, keeps times only, and can be taken back',
+    () async {
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Holiday photos'),
+      ]);
+      await show();
+      final undo = await model.markNotWork(model.rows);
+      await settle();
+      expect(model.rows, isEmpty);
+      expect(handled.value, isNot(contains('Holiday')));
+      expect(handled.value, isNot(contains('igma')));
+      await undo();
+      await settle();
+      expect(model.rows, hasLength(1));
+      expect(handled.value, '');
+    },
+  );
+
+  test('a meeting is drafted for its client on a recorded day only, and is '
+      'never stored', () async {
+    events = [
+      DeviceEvent(
+        externalId: 'e1',
+        calendarId: 'work',
+        title: 'Kickoff call',
+        start: _at(14),
+        end: _at(15),
+        attendeeEmails: const ['ann@acme.com'],
+      ),
+    ];
+    await show();
+    expect(model.rows, isEmpty, reason: 'nothing was recorded');
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(9, 30), 'Notes')]);
+    await settle();
+    final row = model.rows.singleWhere((r) => r.draft.start == _at(14));
+    expect((row.destination! as NewTaskDestination).clientId, 'acme');
+    final stored = await db.activityRecordsDao.retained(companyId: 'co');
+    expect(stored.map((r) => r.event), [null]);
+    events = [];
+    calendar.value++;
+    await settle();
+    expect(model.rows, hasLength(1), reason: 'the switch went off');
+  });
+
+  test('a pass under way when the company changes is dropped, with what it '
+      'read', () async {
+    await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'Homepage redesign v3'),
+    ]);
+    await show();
+    final held = model.rows;
+    gate = Completer();
+    calendar.value++;
+    await settle();
+    late = StreamController();
+    model.show(companyId: 'other', day: _day);
+    gate!.complete();
+    await settle();
+    // The old pass has finished; the new company's tasks are not here yet.
+    expect((model.loaded, model.rows.length), (false, 0));
+    late!.add(const []);
+    await settle();
+    expect(model.loaded, isTrue);
+    expect(model.rows.single.destination, isNull);
+    // A row a dialog held across the switch does nothing here.
+    expect(await model.approve(held), isNull);
+    await model.markNotWork(held);
+    expect(handled.value, '');
+    await late!.close();
+  });
+
+  test("the past read for one company is never another's: what its own record "
+      'says about a document is found', () async {
+    // On another day this document went to other's task, and is its record.
+    final before = _at(9).subtract(const Duration(days: 4));
+    final task = (await tasks.create(
+      companyId: 'other',
+      draft: emptyTask().copyWith(
+        description: 'Zed',
+        timeLog: [
+          TimeEntry(start: before, stop: before.add(const Duration(hours: 1))),
+        ],
+      ),
+    )).entity;
+    final ids = await db.activityRecordsDao.insertAll([
+      _rec(before, before.add(const Duration(hours: 1)), 'logo_v4.ai'),
+    ]);
+    await db.activityRecordsDao.claim(companyId: 'other', ids: ids);
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'logo_v4.ai'),
+    ]);
+    // co's first pass is reading the past when the company changes, and
+    // other's tasks come only once that read is done.
+    final held = past = Completer();
+    await show();
+    expect(model.loaded, isFalse);
+    late = StreamController();
+    past = null;
+    model.show(companyId: 'other', day: _day);
+    held.complete();
+    await settle();
+    late!.add([task]);
+    await settle();
+    expect(model.rows.single.destination, ExistingTaskDestination(task.id));
+    await late!.close();
+  });
+
+  test('tasks that cannot be read are said, and Retry reads again', () async {
+    late = StreamController()..addError(StateError('no'));
+    await show();
+    expect((model.loaded, model.failed), (false, true));
+    unawaited(late!.close());
+    late = null;
+    model.retry();
+    await settle();
+    expect((model.loaded, model.failed), (true, false));
+  });
+
+  test('two at once: a second Approve is one approval, an Undo meanwhile takes '
+      'off only its own, and Not work twice is undone once', () async {
+    final task = await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'Homepage redesign v3'),
+      _rec(_at(12), _at(13), 'Homepage redesign v3'),
+      _rec(_at(14), _at(15), 'Homepage redesign v3'),
+      _rec(_at(16), _at(17), 'Holiday photos'),
+    ]);
+    await show();
+    final [a, b, c] = model.rows;
+    final first = await model.approve([a]);
+    await settle();
+    final both = await Future.wait([
+      model.approve([b]),
+      model.approve([b]),
+      model.undo(first!).then((_) => null),
+    ]);
+    expect(both.nonNulls, hasLength(1));
+    final now = (await tasks.getByIds(companyId: 'co', ids: [task.id])).single;
+    expect(now.timeLog.map((e) => e.start), [_at(12), _at(14)]);
+    await settle();
+    final undos = await Future.wait([
+      model.markNotWork([c]),
+      model.markNotWork([c]),
+    ]);
+    await settle();
+    expect(model.rows, hasLength(1));
+    await undos.first();
+    await settle();
+    expect(model.rows, hasLength(2));
+  });
+
+  test('a row being approved is off the screen, so it cannot be marked Not '
+      'work meanwhile; refused, it comes back', () async {
+    await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'Homepage redesign v3'),
+    ]);
+    await show();
+    final row = model.rows.single;
+    gate = Completer();
+    final approving = model.approve([row]);
+    expect((model.approving, model.rows.length), (true, 0));
+    await model.markNotWork([row]);
+    expect(handled.value, '');
+    // Logged in another company meanwhile.
+    elsewhere = [(start: _at(9, 30), end: _at(9, 40))];
+    gate!.complete();
+    final done = await approving;
+    expect(done!.outcome.refused, hasLength(1));
+    await settle();
+    expect(model.approving, isFalse);
+    expect(model.rows, isNotEmpty);
+  });
+
+  test('the record goes to a company once nothing of it is left, and comes '
+      'back with an Undo', () async {
+    await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(11), 'Homepage redesign v3'),
+    ]);
+    Future<int> others() async =>
+        (await db.activityRecordsDao.retained(companyId: 'x')).length;
+    await show();
+    model.resize(model.rows.single, (start: _at(9), end: _at(10)));
+    final first = await model.approve(model.rows);
+    expect(await others(), 1, reason: 'an hour of it is left');
+    await settle();
+    final second = await model.approve(model.rows);
+    expect(await others(), 0);
+    await model.undo(first!);
+    expect(await others(), 1);
+    await model.undo(second!);
+    expect(await others(), 1);
+  });
+
+  test('a second Approve finds nothing, and what a resize left out comes back '
+      'as it was recorded, unpicked', () async {
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'logo_v4.ai'),
+    ]);
+    await show();
+    model
+      ..resize(model.rows.single, (start: _at(9, 15), end: _at(10, 30)))
+      ..assign(
+        model.rows.single,
+        const NewTaskDestination(clientId: 'acme', name: 'Logo'),
+      );
+    final shown = model.rows;
+    final done = await model.approve(shown);
+    expect(done!.outcome.changes, hasLength(1));
+    // At once, before the next pass, and from the rows still on screen.
+    expect(model.sureRows, isEmpty);
+    final again = await model.approve(shown);
+    expect(again!.outcome.changes, isEmpty);
+    await settle();
+    final left = model.rows.single;
+    expect(
+      (left.spans.single.start, left.spans.single.end),
+      (_at(9), _at(9, 15)),
+    );
+    expect(left.chosen, isFalse);
+    expect(await tasks.watchAllActive(companyId: 'co').first, hasLength(1));
+  });
+
+  test('a pick is for the time the user saw: what is recorded after is a draft '
+      'of its own', () async {
+    clock = _at(10);
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'logo_v4.ai'),
+    ]);
+    await show();
+    model.assign(
+      model.rows.single,
+      const NewTaskDestination(clientId: 'acme', name: 'Logo'),
+    );
+    clock = _at(12);
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(10), _at(12), 'Holiday photos'),
+    ]);
+    await settle();
+    expect(model.rows.map((r) => (r.chosen, r.length.inMinutes)), [
+      (true, 60),
+      (false, 120),
+    ]);
+    expect(model.sureRows, hasLength(1));
+  });
+
+  test('approved as shown: the name on screen is the one saved, and time '
+      'logged meanwhile is refused, not logged twice', () async {
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'logo_v4.ai'),
+    ]);
+    await show();
+    model.assign(model.rows.single, const NewTaskDestination(clientId: 'acme'));
+    final shown = model.rows.single;
+    final name = (shown.destination! as NewTaskDestination).name;
+    expect(name, isNotEmpty);
+    final task = await homepage();
+    await tasks.save(
+      companyId: 'co',
+      task: task.copyWith(
+        timeLog: [TimeEntry(start: _at(9, 30), stop: _at(9, 40))],
+      ),
+    );
+    final late = await model.approve([shown]);
+    expect(late!.outcome.changes, isEmpty);
+    expect(late.outcome.refused, hasLength(1));
+    await tasks.save(
+      companyId: 'co',
+      task: task.copyWith(timeLog: []),
+    );
+    final done = await model.approve([shown]);
+    final made = (await tasks.getByIds(
+      companyId: 'co',
+      ids: [done!.outcome.changes.single.taskId],
+    )).single;
+    expect(made.description, contains(name));
+  });
+
+  test('approved time stays dealt with when the server rounds it, in every '
+      'company', () async {
+    final task = await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(9, 50), 'Homepage redesign v3'),
+    ]);
+    await show();
+    await model.approve(model.rows);
+    final now = (await tasks.getByIds(companyId: 'co', ids: [task.id])).single;
+    await tasks.save(
+      companyId: 'co',
+      task: now.copyWith(
+        timeLog: [
+          TimeEntry(start: _at(9), stop: _at(9, 30)),
+          TimeEntry(start: _at(12), stop: _at(13)),
+        ],
+      ),
+    );
+    await settle();
+    expect(model.rows, isEmpty);
+    model.show(companyId: 'other', day: _day);
+    await settle();
+    expect(model.rows, isEmpty);
+  });
+
+  test('time logged in another company is not drafted', () async {
+    elsewhere = [(start: _at(9), end: _at(9, 30))];
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'x.ai')]);
+    await show();
+    expect(model.rows.single.spans.single.start, _at(9, 30));
+  });
+
+  test('meetings: declined and day-long ones are left out, one past midnight '
+      'is cut there, and time away in one is Away with its name', () async {
+    DeviceEvent event(
+      String id,
+      DateTime a,
+      DateTime b, [
+      MeetingResponse r = MeetingResponse.accepted,
+    ]) => DeviceEvent(
+      externalId: id,
+      calendarId: 'work',
+      title: 'Meeting $id',
+      start: a,
+      end: b,
+      response: r,
+      attendeeEmails: const ['ann@acme.com'],
+    );
+    clock = _at(23, 59).add(const Duration(days: 3));
+    events = [
+      event('no', _at(6), _at(7), MeetingResponse.declined),
+      event('long', _at(7), _at(7).add(const Duration(days: 2))),
+      event('late', _at(23), _at(23).add(const Duration(hours: 2))),
+      event('lunch', _at(12), _at(13)),
+    ];
+    await db.activityRecordsDao.insertAll([
+      ActivityRecord(
+        appId: 'com.figma.Desktop',
+        appName: 'Figma',
+        title: 'x.ai',
+        start: _at(11, 50),
+        end: _at(13),
+        gaps: [
+          ActivityGap(start: _at(12), end: _at(13), kind: ActivityGapKind.away),
+        ],
+      ),
+    ]);
+    await show();
+    final keys = {
+      for (final r in model.rows) r.draft.evidence.first.eventTitle,
+    };
+    expect(keys, {'', 'Meeting late'});
+    final late = model.rows.last;
+    expect(late.length.inMinutes, 60);
+    expect(model.away.single.event?.title, 'Meeting lunch');
+  });
+
+  test('a meeting: its pick is learned for the series, and Not work while it '
+      'is still on holds for the rest of it and can be taken back', () async {
+    final task = await homepage();
+    clock = _at(14, 30).add(const Duration(microseconds: 7));
+    events = [
+      DeviceEvent(
+        externalId: 'e1',
+        calendarId: 'work',
+        title: 'Standup',
+        start: _at(14),
+        end: _at(15),
+      ),
+    ];
+    await db.activityRecordsDao.insertAll([_rec(_at(8), _at(8, 2), 'n')]);
+    await show();
+    final undo = await model.markNotWork(model.rows);
+    clock = _at(15, 30);
+    calendar.value++;
+    await settle();
+    expect(model.rows, isEmpty);
+    await undo();
+    await settle();
+    expect(model.rows.single.length.inMinutes, 60);
+    expect(handled.value, '');
+    model.assign(model.rows.single, ExistingTaskDestination(task.id));
+    await model.approve(model.rows);
+    final choice = TimesheetLearningStore.decode(
+      learning.value,
+    ).of('co').learned.single;
+    expect((choice.appId, choice.titleKey), (kCalendarAppId, 'device:e1'));
+  });
+
+  test('Not work marks only the time shown: not another draft during the '
+      'meeting, nor what a resize left out', () async {
+    clock = _at(9, 40);
+    events = [
+      DeviceEvent(
+        externalId: 'sync',
+        calendarId: 'work',
+        title: 'Team sync',
+        start: _at(9),
+        end: _at(10),
+      ),
+    ];
+    await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9, 20), _at(9, 40), 'Homepage redesign v3'),
+    ]);
+    await show();
+    final [sync, work] = model.rows;
+    expect(sync.length.inMinutes, 20);
+    await model.markNotWork([sync]);
+    await settle();
+    expect(model.rows.single.key, work.key);
+    clock = _at(18);
+    model.resize(model.rows.single, (start: _at(9, 20), end: _at(9, 30)));
+    await model.markNotWork(model.rows);
+    expect(HandledTime.decode(handled.value).on(_day).last.end, _at(9, 30));
+  });
+
+  test('a glance never names a new task, even at another client', () async {
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(9, 3), 'Acme Corp logo'),
+      _rec(_at(9, 3), _at(9, 7), 'Divorce papers'),
+      _rec(_at(9, 7), _at(9, 10), 'Acme Corp poster'),
+    ]);
+    await show();
+    final row = model.rows.single;
+    expect(row.draft.evidence.first.title, 'Divorce papers');
+    model.assign(row, const NewTaskDestination(clientId: 'other'));
+    final to = model.rows.single.destination! as NewTaskDestination;
+    expect(to.name, startsWith('Acme'));
+  });
+
+  test('time dealt with: junk reads as none, old days go, minus takes exactly '
+      'what plus added', () {
+    expect(HandledTime.decode('nope').encode(), '');
+    expect(
+      HandledTime.decode('{"x":[[1,2]],"2027-03-16":[["a",1],7]}').on(_day),
+      isEmpty,
+    );
+    final spans = [
+      (start: _at(9), end: _at(10).add(const Duration(microseconds: 9))),
+    ];
+    final h = const HandledTime().plus(_day, spans);
+    expect(HandledTime.decode(h.encode()).on(_day), hasLength(1));
+    expect(h.near(_day.addDays(1)), hasLength(1), reason: 'past midnight');
+    expect(h.since(_day.addDays(1)).encode(), '');
+    expect(HandledTime.decode(h.encode()).minus(_day, spans).encode(), '');
+  });
+}

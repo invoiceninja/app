@@ -120,6 +120,7 @@ void main() {
       () => f.db.activityRecordsDao.insertAll([_record('com.figma.Desktop')]),
     );
     await pump(tester);
+    await f.handled.set('{"2027-03-16":[[1,2]]}');
     await tester.ensureVisible(key('auto_timesheets_delete'));
     await tester.tap(key('auto_timesheets_delete'));
     await tester.pumpAndSettle();
@@ -127,6 +128,7 @@ void main() {
     await tester.runAsync(() => Future<void>.delayed(Duration.zero));
     await tester.pumpAndSettle();
     expect(f.disposer.calls, ['forgetRecordedActivity']);
+    expect(f.handled.value, '', reason: 'its times go with the record');
     final apps = await tester.runAsync(f.db.activityRecordsDao.recordedApps);
     expect(apps, isEmpty);
     final left = TimesheetLearningStore.decode(f.learning.value).of('co');

@@ -24,6 +24,7 @@ class AutoTimesheetsControls {
     required this.retentionDays,
     required this.discoveryHidden,
     required this.learning,
+    required this.handled,
     required this.recorder,
     required this.bridge,
     required this.disposer,
@@ -42,6 +43,9 @@ class AutoTimesheetsControls {
   final DevicePref<String> retentionDays;
   final DevicePref<String> discoveryHidden;
   final DevicePref<String> learning;
+
+  /// The time already dealt with, which goes with the record.
+  final DevicePref<String> handled;
   final ActivityRecorder recorder;
   final ActivityRecorderBridge bridge;
   final LocalDataDisposer Function() disposer;
@@ -200,7 +204,9 @@ class AutoTimesheetsControls {
   /// choices go through `LocalDataDisposer`. The user's rules stay.
   Future<int> deleteEverything() async {
     await recorder.forgetOpenSpan();
-    return disposer().forgetRecordedActivity(learning: learning);
+    final n = await disposer().forgetRecordedActivity(learning: learning);
+    await handled.set('');
+    return n;
   }
 }
 
