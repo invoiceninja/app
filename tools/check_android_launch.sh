@@ -89,6 +89,15 @@ trap cleanup EXIT
 sh_() { { adb shell "$@" 2>&1 || true; } | tr -d '\r'; }
 pid_now() { { adb shell pidof "$pkg" 2>/dev/null || true; } | tr -d '\r' | awk '{print $1}'; }
 lines() { wc -l <"$log" | tr -d ' '; }
+# Waits up to $1 seconds for the app to have a process, however it started.
+wait_running() {
+  local i
+  for ((i = 0; i < $1; i++)); do
+    if [ -n "$(pid_now)" ]; then return 0; fi
+    sleep 1
+  done
+  [ -n "$(pid_now)" ]
+}
 # Force-stops the app so the next step meets a cold process. A job the system
 # had already dispatched (Google's datatransport JobInfoSchedulerService, seen
 # on API 36 at 0.2 s) can start the package again just after a force-stop, so
@@ -771,8 +780,9 @@ fi
 # onStartListening draws from the files) and tap it, each into a cold process.
 # The tap needs the shade open, as a user's does: the system drops a click on a
 # tile that isn't listening ("Managed to get click on non-listening state").
-# After a force-stop it binds the tile again only 5 s later, so both steps wait
-# for the process rather than a fixed time.
+# After a force-stop it binds the tile again by itself, at once or 5 s later, so
+# both steps wait for the process rather than a fixed time, and never for its
+# "Start proc" line, which can come before the step starts reading.
 # With no snapshot (4b removed its own) the tile reads "Open Invoice Ninja" and
 # a tap opens the app, which must draw. Removed again after.
 tile="$pkg/.homewidgets.TimerQuickSettingsTile"
@@ -788,9 +798,8 @@ else
   sleep 3
   crashes 'tile added'
   stop_cold 'tile'
-  mark="$(lines)"
   sh_ cmd statusbar expand-settings >/dev/null
-  wait_logged "$mark" "Start proc [0-9]+:$pkg_re/" 20 ||
+  wait_running 20 ||
     fail "tile drawn: the open shade never bound the tile (logcat.txt)"
   sleep 3
   crashes 'tile drawn'
@@ -799,7 +808,7 @@ else
   stop_cold 'tile tap'
   mark="$(lines)"
   sh_ cmd statusbar expand-settings >/dev/null
-  wait_logged "$mark" "Start proc [0-9]+:$pkg_re/" 20 ||
+  wait_running 20 ||
     fail "tile tap: the open shade never bound the tile (logcat.txt)"
   # Three taps at most, and only while none has arrived: the process has
   # started, but the tile may not be listening yet on a slow emulator.
