@@ -47996,6 +47996,931 @@ class HelpBundlesCompanion extends UpdateCompanion<HelpBundleRow> {
   }
 }
 
+class $ActivityRecordsTable extends ActivityRecords
+    with TableInfo<$ActivityRecordsTable, ActivityLogRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ActivityRecordsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _idMeta = const VerificationMeta('id');
+  @override
+  late final GeneratedColumn<int> id = GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    hasAutoIncrement: true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    defaultConstraints: GeneratedColumn.constraintIsAlways(
+      'PRIMARY KEY AUTOINCREMENT',
+    ),
+  );
+  static const VerificationMeta _deviceMeta = const VerificationMeta('device');
+  @override
+  late final GeneratedColumn<String> device = GeneratedColumn<String>(
+    'device',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _companyIdMeta = const VerificationMeta(
+    'companyId',
+  );
+  @override
+  late final GeneratedColumn<String> companyId = GeneratedColumn<String>(
+    'company_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant(''),
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _startedAtMeta = const VerificationMeta(
+    'startedAt',
+  );
+  @override
+  late final GeneratedColumn<int> startedAt = GeneratedColumn<int>(
+    'started_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _endedAtMeta = const VerificationMeta(
+    'endedAt',
+  );
+  @override
+  late final GeneratedColumn<int> endedAt = GeneratedColumn<int>(
+    'ended_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _appIdMeta = const VerificationMeta('appId');
+  @override
+  late final GeneratedColumn<String> appId = GeneratedColumn<String>(
+    'app_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _appNameMeta = const VerificationMeta(
+    'appName',
+  );
+  @override
+  late final GeneratedColumn<String> appName = GeneratedColumn<String>(
+    'app_name',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _titleMeta = const VerificationMeta('title');
+  @override
+  late final GeneratedColumn<String> title = GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _eventJsonMeta = const VerificationMeta(
+    'eventJson',
+  );
+  @override
+  late final GeneratedColumn<String> eventJson = GeneratedColumn<String>(
+    'event_json',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  static const VerificationMeta _gapsJsonMeta = const VerificationMeta(
+    'gapsJson',
+  );
+  @override
+  late final GeneratedColumn<String> gapsJson = GeneratedColumn<String>(
+    'gaps_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    id,
+    device,
+    companyId,
+    day,
+    startedAt,
+    endedAt,
+    appId,
+    appName,
+    title,
+    eventJson,
+    gapsJson,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'activity_records';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ActivityLogRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('device')) {
+      context.handle(
+        _deviceMeta,
+        device.isAcceptableOrUnknown(data['device']!, _deviceMeta),
+      );
+    }
+    if (data.containsKey('company_id')) {
+      context.handle(
+        _companyIdMeta,
+        companyId.isAcceptableOrUnknown(data['company_id']!, _companyIdMeta),
+      );
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('started_at')) {
+      context.handle(
+        _startedAtMeta,
+        startedAt.isAcceptableOrUnknown(data['started_at']!, _startedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_startedAtMeta);
+    }
+    if (data.containsKey('ended_at')) {
+      context.handle(
+        _endedAtMeta,
+        endedAt.isAcceptableOrUnknown(data['ended_at']!, _endedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_endedAtMeta);
+    }
+    if (data.containsKey('app_id')) {
+      context.handle(
+        _appIdMeta,
+        appId.isAcceptableOrUnknown(data['app_id']!, _appIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appIdMeta);
+    }
+    if (data.containsKey('app_name')) {
+      context.handle(
+        _appNameMeta,
+        appName.isAcceptableOrUnknown(data['app_name']!, _appNameMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_appNameMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    }
+    if (data.containsKey('event_json')) {
+      context.handle(
+        _eventJsonMeta,
+        eventJson.isAcceptableOrUnknown(data['event_json']!, _eventJsonMeta),
+      );
+    }
+    if (data.containsKey('gaps_json')) {
+      context.handle(
+        _gapsJsonMeta,
+        gapsJson.isAcceptableOrUnknown(data['gaps_json']!, _gapsJsonMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {id};
+  @override
+  ActivityLogRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ActivityLogRow(
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      device: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}device'],
+      )!,
+      companyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}company_id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      startedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}started_at'],
+      )!,
+      endedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}ended_at'],
+      )!,
+      appId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_id'],
+      )!,
+      appName: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}app_name'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      ),
+      eventJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}event_json'],
+      ),
+      gapsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}gaps_json'],
+      )!,
+    );
+  }
+
+  @override
+  $ActivityRecordsTable createAlias(String alias) {
+    return $ActivityRecordsTable(attachedDatabase, alias);
+  }
+}
+
+class ActivityLogRow extends DataClass implements Insertable<ActivityLogRow> {
+  final int id;
+
+  /// The recorder that wrote it (`ActivityRecord.device`).
+  final String device;
+
+  /// The company whose approved draft claimed the row; `''` until then, when
+  /// every company is offered it.
+  final String companyId;
+
+  /// The local day of [startedAt] (`yyyy-MM-dd`) where and when it was
+  /// recorded: what the drafts, review and retention go by. Never
+  /// recomputed, so a time-zone change moves no row to another day.
+  final String day;
+
+  /// The stretch, ms since the epoch (UTC).
+  final int startedAt;
+  final int endedAt;
+
+  /// Bundle id (Mac) or process name; `''` when nothing was in front.
+  final String appId;
+  final String appName;
+  final String? title;
+
+  /// `ActivityEvent.toJson`: the meeting's key, title and attendee domains.
+  final String? eventJson;
+
+  /// `ActivityGap.toJson` list: idle and away inside the stretch.
+  final String gapsJson;
+  const ActivityLogRow({
+    required this.id,
+    required this.device,
+    required this.companyId,
+    required this.day,
+    required this.startedAt,
+    required this.endedAt,
+    required this.appId,
+    required this.appName,
+    this.title,
+    this.eventJson,
+    required this.gapsJson,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['id'] = Variable<int>(id);
+    map['device'] = Variable<String>(device);
+    map['company_id'] = Variable<String>(companyId);
+    map['day'] = Variable<String>(day);
+    map['started_at'] = Variable<int>(startedAt);
+    map['ended_at'] = Variable<int>(endedAt);
+    map['app_id'] = Variable<String>(appId);
+    map['app_name'] = Variable<String>(appName);
+    if (!nullToAbsent || title != null) {
+      map['title'] = Variable<String>(title);
+    }
+    if (!nullToAbsent || eventJson != null) {
+      map['event_json'] = Variable<String>(eventJson);
+    }
+    map['gaps_json'] = Variable<String>(gapsJson);
+    return map;
+  }
+
+  ActivityRecordsCompanion toCompanion(bool nullToAbsent) {
+    return ActivityRecordsCompanion(
+      id: Value(id),
+      device: Value(device),
+      companyId: Value(companyId),
+      day: Value(day),
+      startedAt: Value(startedAt),
+      endedAt: Value(endedAt),
+      appId: Value(appId),
+      appName: Value(appName),
+      title: title == null && nullToAbsent
+          ? const Value.absent()
+          : Value(title),
+      eventJson: eventJson == null && nullToAbsent
+          ? const Value.absent()
+          : Value(eventJson),
+      gapsJson: Value(gapsJson),
+    );
+  }
+
+  factory ActivityLogRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ActivityLogRow(
+      id: serializer.fromJson<int>(json['id']),
+      device: serializer.fromJson<String>(json['device']),
+      companyId: serializer.fromJson<String>(json['companyId']),
+      day: serializer.fromJson<String>(json['day']),
+      startedAt: serializer.fromJson<int>(json['startedAt']),
+      endedAt: serializer.fromJson<int>(json['endedAt']),
+      appId: serializer.fromJson<String>(json['appId']),
+      appName: serializer.fromJson<String>(json['appName']),
+      title: serializer.fromJson<String?>(json['title']),
+      eventJson: serializer.fromJson<String?>(json['eventJson']),
+      gapsJson: serializer.fromJson<String>(json['gapsJson']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'device': serializer.toJson<String>(device),
+      'companyId': serializer.toJson<String>(companyId),
+      'day': serializer.toJson<String>(day),
+      'startedAt': serializer.toJson<int>(startedAt),
+      'endedAt': serializer.toJson<int>(endedAt),
+      'appId': serializer.toJson<String>(appId),
+      'appName': serializer.toJson<String>(appName),
+      'title': serializer.toJson<String?>(title),
+      'eventJson': serializer.toJson<String?>(eventJson),
+      'gapsJson': serializer.toJson<String>(gapsJson),
+    };
+  }
+
+  ActivityLogRow copyWith({
+    int? id,
+    String? device,
+    String? companyId,
+    String? day,
+    int? startedAt,
+    int? endedAt,
+    String? appId,
+    String? appName,
+    Value<String?> title = const Value.absent(),
+    Value<String?> eventJson = const Value.absent(),
+    String? gapsJson,
+  }) => ActivityLogRow(
+    id: id ?? this.id,
+    device: device ?? this.device,
+    companyId: companyId ?? this.companyId,
+    day: day ?? this.day,
+    startedAt: startedAt ?? this.startedAt,
+    endedAt: endedAt ?? this.endedAt,
+    appId: appId ?? this.appId,
+    appName: appName ?? this.appName,
+    title: title.present ? title.value : this.title,
+    eventJson: eventJson.present ? eventJson.value : this.eventJson,
+    gapsJson: gapsJson ?? this.gapsJson,
+  );
+  ActivityLogRow copyWithCompanion(ActivityRecordsCompanion data) {
+    return ActivityLogRow(
+      id: data.id.present ? data.id.value : this.id,
+      device: data.device.present ? data.device.value : this.device,
+      companyId: data.companyId.present ? data.companyId.value : this.companyId,
+      day: data.day.present ? data.day.value : this.day,
+      startedAt: data.startedAt.present ? data.startedAt.value : this.startedAt,
+      endedAt: data.endedAt.present ? data.endedAt.value : this.endedAt,
+      appId: data.appId.present ? data.appId.value : this.appId,
+      appName: data.appName.present ? data.appName.value : this.appName,
+      title: data.title.present ? data.title.value : this.title,
+      eventJson: data.eventJson.present ? data.eventJson.value : this.eventJson,
+      gapsJson: data.gapsJson.present ? data.gapsJson.value : this.gapsJson,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityLogRow(')
+          ..write('id: $id, ')
+          ..write('device: $device, ')
+          ..write('companyId: $companyId, ')
+          ..write('day: $day, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('appId: $appId, ')
+          ..write('appName: $appName, ')
+          ..write('title: $title, ')
+          ..write('eventJson: $eventJson, ')
+          ..write('gapsJson: $gapsJson')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    device,
+    companyId,
+    day,
+    startedAt,
+    endedAt,
+    appId,
+    appName,
+    title,
+    eventJson,
+    gapsJson,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ActivityLogRow &&
+          other.id == this.id &&
+          other.device == this.device &&
+          other.companyId == this.companyId &&
+          other.day == this.day &&
+          other.startedAt == this.startedAt &&
+          other.endedAt == this.endedAt &&
+          other.appId == this.appId &&
+          other.appName == this.appName &&
+          other.title == this.title &&
+          other.eventJson == this.eventJson &&
+          other.gapsJson == this.gapsJson);
+}
+
+class ActivityRecordsCompanion extends UpdateCompanion<ActivityLogRow> {
+  final Value<int> id;
+  final Value<String> device;
+  final Value<String> companyId;
+  final Value<String> day;
+  final Value<int> startedAt;
+  final Value<int> endedAt;
+  final Value<String> appId;
+  final Value<String> appName;
+  final Value<String?> title;
+  final Value<String?> eventJson;
+  final Value<String> gapsJson;
+  const ActivityRecordsCompanion({
+    this.id = const Value.absent(),
+    this.device = const Value.absent(),
+    this.companyId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.startedAt = const Value.absent(),
+    this.endedAt = const Value.absent(),
+    this.appId = const Value.absent(),
+    this.appName = const Value.absent(),
+    this.title = const Value.absent(),
+    this.eventJson = const Value.absent(),
+    this.gapsJson = const Value.absent(),
+  });
+  ActivityRecordsCompanion.insert({
+    this.id = const Value.absent(),
+    this.device = const Value.absent(),
+    this.companyId = const Value.absent(),
+    required String day,
+    required int startedAt,
+    required int endedAt,
+    required String appId,
+    required String appName,
+    this.title = const Value.absent(),
+    this.eventJson = const Value.absent(),
+    this.gapsJson = const Value.absent(),
+  }) : day = Value(day),
+       startedAt = Value(startedAt),
+       endedAt = Value(endedAt),
+       appId = Value(appId),
+       appName = Value(appName);
+  static Insertable<ActivityLogRow> custom({
+    Expression<int>? id,
+    Expression<String>? device,
+    Expression<String>? companyId,
+    Expression<String>? day,
+    Expression<int>? startedAt,
+    Expression<int>? endedAt,
+    Expression<String>? appId,
+    Expression<String>? appName,
+    Expression<String>? title,
+    Expression<String>? eventJson,
+    Expression<String>? gapsJson,
+  }) {
+    return RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (device != null) 'device': device,
+      if (companyId != null) 'company_id': companyId,
+      if (day != null) 'day': day,
+      if (startedAt != null) 'started_at': startedAt,
+      if (endedAt != null) 'ended_at': endedAt,
+      if (appId != null) 'app_id': appId,
+      if (appName != null) 'app_name': appName,
+      if (title != null) 'title': title,
+      if (eventJson != null) 'event_json': eventJson,
+      if (gapsJson != null) 'gaps_json': gapsJson,
+    });
+  }
+
+  ActivityRecordsCompanion copyWith({
+    Value<int>? id,
+    Value<String>? device,
+    Value<String>? companyId,
+    Value<String>? day,
+    Value<int>? startedAt,
+    Value<int>? endedAt,
+    Value<String>? appId,
+    Value<String>? appName,
+    Value<String?>? title,
+    Value<String?>? eventJson,
+    Value<String>? gapsJson,
+  }) {
+    return ActivityRecordsCompanion(
+      id: id ?? this.id,
+      device: device ?? this.device,
+      companyId: companyId ?? this.companyId,
+      day: day ?? this.day,
+      startedAt: startedAt ?? this.startedAt,
+      endedAt: endedAt ?? this.endedAt,
+      appId: appId ?? this.appId,
+      appName: appName ?? this.appName,
+      title: title ?? this.title,
+      eventJson: eventJson ?? this.eventJson,
+      gapsJson: gapsJson ?? this.gapsJson,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (device.present) {
+      map['device'] = Variable<String>(device.value);
+    }
+    if (companyId.present) {
+      map['company_id'] = Variable<String>(companyId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (startedAt.present) {
+      map['started_at'] = Variable<int>(startedAt.value);
+    }
+    if (endedAt.present) {
+      map['ended_at'] = Variable<int>(endedAt.value);
+    }
+    if (appId.present) {
+      map['app_id'] = Variable<String>(appId.value);
+    }
+    if (appName.present) {
+      map['app_name'] = Variable<String>(appName.value);
+    }
+    if (title.present) {
+      map['title'] = Variable<String>(title.value);
+    }
+    if (eventJson.present) {
+      map['event_json'] = Variable<String>(eventJson.value);
+    }
+    if (gapsJson.present) {
+      map['gaps_json'] = Variable<String>(gapsJson.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityRecordsCompanion(')
+          ..write('id: $id, ')
+          ..write('device: $device, ')
+          ..write('companyId: $companyId, ')
+          ..write('day: $day, ')
+          ..write('startedAt: $startedAt, ')
+          ..write('endedAt: $endedAt, ')
+          ..write('appId: $appId, ')
+          ..write('appName: $appName, ')
+          ..write('title: $title, ')
+          ..write('eventJson: $eventJson, ')
+          ..write('gapsJson: $gapsJson')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class $ActivityReviewsTable extends ActivityReviews
+    with TableInfo<$ActivityReviewsTable, ActivityReviewRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $ActivityReviewsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _companyIdMeta = const VerificationMeta(
+    'companyId',
+  );
+  @override
+  late final GeneratedColumn<String> companyId = GeneratedColumn<String>(
+    'company_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _dayMeta = const VerificationMeta('day');
+  @override
+  late final GeneratedColumn<String> day = GeneratedColumn<String>(
+    'day',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _reviewedAtMeta = const VerificationMeta(
+    'reviewedAt',
+  );
+  @override
+  late final GeneratedColumn<int> reviewedAt = GeneratedColumn<int>(
+    'reviewed_at',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [companyId, day, reviewedAt];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'activity_reviews';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<ActivityReviewRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('company_id')) {
+      context.handle(
+        _companyIdMeta,
+        companyId.isAcceptableOrUnknown(data['company_id']!, _companyIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_companyIdMeta);
+    }
+    if (data.containsKey('day')) {
+      context.handle(
+        _dayMeta,
+        day.isAcceptableOrUnknown(data['day']!, _dayMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_dayMeta);
+    }
+    if (data.containsKey('reviewed_at')) {
+      context.handle(
+        _reviewedAtMeta,
+        reviewedAt.isAcceptableOrUnknown(data['reviewed_at']!, _reviewedAtMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_reviewedAtMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {companyId, day};
+  @override
+  ActivityReviewRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ActivityReviewRow(
+      companyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}company_id'],
+      )!,
+      day: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}day'],
+      )!,
+      reviewedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reviewed_at'],
+      )!,
+    );
+  }
+
+  @override
+  $ActivityReviewsTable createAlias(String alias) {
+    return $ActivityReviewsTable(attachedDatabase, alias);
+  }
+}
+
+class ActivityReviewRow extends DataClass
+    implements Insertable<ActivityReviewRow> {
+  final String companyId;
+
+  /// `yyyy-MM-dd`, as [ActivityRecords.day].
+  final String day;
+
+  /// ms since the epoch (UTC).
+  final int reviewedAt;
+  const ActivityReviewRow({
+    required this.companyId,
+    required this.day,
+    required this.reviewedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['company_id'] = Variable<String>(companyId);
+    map['day'] = Variable<String>(day);
+    map['reviewed_at'] = Variable<int>(reviewedAt);
+    return map;
+  }
+
+  ActivityReviewsCompanion toCompanion(bool nullToAbsent) {
+    return ActivityReviewsCompanion(
+      companyId: Value(companyId),
+      day: Value(day),
+      reviewedAt: Value(reviewedAt),
+    );
+  }
+
+  factory ActivityReviewRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ActivityReviewRow(
+      companyId: serializer.fromJson<String>(json['companyId']),
+      day: serializer.fromJson<String>(json['day']),
+      reviewedAt: serializer.fromJson<int>(json['reviewedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'companyId': serializer.toJson<String>(companyId),
+      'day': serializer.toJson<String>(day),
+      'reviewedAt': serializer.toJson<int>(reviewedAt),
+    };
+  }
+
+  ActivityReviewRow copyWith({
+    String? companyId,
+    String? day,
+    int? reviewedAt,
+  }) => ActivityReviewRow(
+    companyId: companyId ?? this.companyId,
+    day: day ?? this.day,
+    reviewedAt: reviewedAt ?? this.reviewedAt,
+  );
+  ActivityReviewRow copyWithCompanion(ActivityReviewsCompanion data) {
+    return ActivityReviewRow(
+      companyId: data.companyId.present ? data.companyId.value : this.companyId,
+      day: data.day.present ? data.day.value : this.day,
+      reviewedAt: data.reviewedAt.present
+          ? data.reviewedAt.value
+          : this.reviewedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityReviewRow(')
+          ..write('companyId: $companyId, ')
+          ..write('day: $day, ')
+          ..write('reviewedAt: $reviewedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(companyId, day, reviewedAt);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ActivityReviewRow &&
+          other.companyId == this.companyId &&
+          other.day == this.day &&
+          other.reviewedAt == this.reviewedAt);
+}
+
+class ActivityReviewsCompanion extends UpdateCompanion<ActivityReviewRow> {
+  final Value<String> companyId;
+  final Value<String> day;
+  final Value<int> reviewedAt;
+  final Value<int> rowid;
+  const ActivityReviewsCompanion({
+    this.companyId = const Value.absent(),
+    this.day = const Value.absent(),
+    this.reviewedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ActivityReviewsCompanion.insert({
+    required String companyId,
+    required String day,
+    required int reviewedAt,
+    this.rowid = const Value.absent(),
+  }) : companyId = Value(companyId),
+       day = Value(day),
+       reviewedAt = Value(reviewedAt);
+  static Insertable<ActivityReviewRow> custom({
+    Expression<String>? companyId,
+    Expression<String>? day,
+    Expression<int>? reviewedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (companyId != null) 'company_id': companyId,
+      if (day != null) 'day': day,
+      if (reviewedAt != null) 'reviewed_at': reviewedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ActivityReviewsCompanion copyWith({
+    Value<String>? companyId,
+    Value<String>? day,
+    Value<int>? reviewedAt,
+    Value<int>? rowid,
+  }) {
+    return ActivityReviewsCompanion(
+      companyId: companyId ?? this.companyId,
+      day: day ?? this.day,
+      reviewedAt: reviewedAt ?? this.reviewedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (companyId.present) {
+      map['company_id'] = Variable<String>(companyId.value);
+    }
+    if (day.present) {
+      map['day'] = Variable<String>(day.value);
+    }
+    if (reviewedAt.present) {
+      map['reviewed_at'] = Variable<int>(reviewedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ActivityReviewsCompanion(')
+          ..write('companyId: $companyId, ')
+          ..write('day: $day, ')
+          ..write('reviewedAt: $reviewedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$AppDatabase extends GeneratedDatabase {
   _$AppDatabase(QueryExecutor e) : super(e);
   $AppDatabaseManager get managers => $AppDatabaseManager(this);
@@ -48058,6 +48983,12 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     this,
   );
   late final $HelpBundlesTable helpBundles = $HelpBundlesTable(this);
+  late final $ActivityRecordsTable activityRecords = $ActivityRecordsTable(
+    this,
+  );
+  late final $ActivityReviewsTable activityReviews = $ActivityReviewsTable(
+    this,
+  );
   late final ClientDao clientDao = ClientDao(this as AppDatabase);
   late final ProductDao productDao = ProductDao(this as AppDatabase);
   late final CompanyGatewayDao companyGatewayDao = CompanyGatewayDao(
@@ -48069,6 +49000,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final StaticsDao staticsDao = StaticsDao(this as AppDatabase);
   late final EditDraftsDao editDraftsDao = EditDraftsDao(this as AppDatabase);
   late final HelpBundlesDao helpBundlesDao = HelpBundlesDao(
+    this as AppDatabase,
+  );
+  late final ActivityRecordsDao activityRecordsDao = ActivityRecordsDao(
     this as AppDatabase,
   );
   late final NavStateDao navStateDao = NavStateDao(this as AppDatabase);
@@ -48186,6 +49120,8 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     devicePrefs,
     documentRecords,
     helpBundles,
+    activityRecords,
+    activityReviews,
   ];
 }
 
@@ -70246,6 +71182,508 @@ typedef $$HelpBundlesTableProcessedTableManager =
       HelpBundleRow,
       PrefetchHooks Function()
     >;
+typedef $$ActivityRecordsTableCreateCompanionBuilder =
+    ActivityRecordsCompanion Function({
+      Value<int> id,
+      Value<String> device,
+      Value<String> companyId,
+      required String day,
+      required int startedAt,
+      required int endedAt,
+      required String appId,
+      required String appName,
+      Value<String?> title,
+      Value<String?> eventJson,
+      Value<String> gapsJson,
+    });
+typedef $$ActivityRecordsTableUpdateCompanionBuilder =
+    ActivityRecordsCompanion Function({
+      Value<int> id,
+      Value<String> device,
+      Value<String> companyId,
+      Value<String> day,
+      Value<int> startedAt,
+      Value<int> endedAt,
+      Value<String> appId,
+      Value<String> appName,
+      Value<String?> title,
+      Value<String?> eventJson,
+      Value<String> gapsJson,
+    });
+
+class $$ActivityRecordsTableFilterComposer
+    extends Composer<_$AppDatabase, $ActivityRecordsTable> {
+  $$ActivityRecordsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get device => $composableBuilder(
+    column: $table.device,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get companyId => $composableBuilder(
+    column: $table.companyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get appId => $composableBuilder(
+    column: $table.appId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get appName => $composableBuilder(
+    column: $table.appName,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get eventJson => $composableBuilder(
+    column: $table.eventJson,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get gapsJson => $composableBuilder(
+    column: $table.gapsJson,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ActivityRecordsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ActivityRecordsTable> {
+  $$ActivityRecordsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get device => $composableBuilder(
+    column: $table.device,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get companyId => $composableBuilder(
+    column: $table.companyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get startedAt => $composableBuilder(
+    column: $table.startedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get endedAt => $composableBuilder(
+    column: $table.endedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get appId => $composableBuilder(
+    column: $table.appId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get appName => $composableBuilder(
+    column: $table.appName,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get eventJson => $composableBuilder(
+    column: $table.eventJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get gapsJson => $composableBuilder(
+    column: $table.gapsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ActivityRecordsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ActivityRecordsTable> {
+  $$ActivityRecordsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  GeneratedColumn<String> get device =>
+      $composableBuilder(column: $table.device, builder: (column) => column);
+
+  GeneratedColumn<String> get companyId =>
+      $composableBuilder(column: $table.companyId, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get startedAt =>
+      $composableBuilder(column: $table.startedAt, builder: (column) => column);
+
+  GeneratedColumn<int> get endedAt =>
+      $composableBuilder(column: $table.endedAt, builder: (column) => column);
+
+  GeneratedColumn<String> get appId =>
+      $composableBuilder(column: $table.appId, builder: (column) => column);
+
+  GeneratedColumn<String> get appName =>
+      $composableBuilder(column: $table.appName, builder: (column) => column);
+
+  GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  GeneratedColumn<String> get eventJson =>
+      $composableBuilder(column: $table.eventJson, builder: (column) => column);
+
+  GeneratedColumn<String> get gapsJson =>
+      $composableBuilder(column: $table.gapsJson, builder: (column) => column);
+}
+
+class $$ActivityRecordsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ActivityRecordsTable,
+          ActivityLogRow,
+          $$ActivityRecordsTableFilterComposer,
+          $$ActivityRecordsTableOrderingComposer,
+          $$ActivityRecordsTableAnnotationComposer,
+          $$ActivityRecordsTableCreateCompanionBuilder,
+          $$ActivityRecordsTableUpdateCompanionBuilder,
+          (
+            ActivityLogRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ActivityRecordsTable,
+              ActivityLogRow
+            >,
+          ),
+          ActivityLogRow,
+          PrefetchHooks Function()
+        > {
+  $$ActivityRecordsTableTableManager(
+    _$AppDatabase db,
+    $ActivityRecordsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ActivityRecordsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ActivityRecordsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ActivityRecordsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> device = const Value.absent(),
+                Value<String> companyId = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<int> startedAt = const Value.absent(),
+                Value<int> endedAt = const Value.absent(),
+                Value<String> appId = const Value.absent(),
+                Value<String> appName = const Value.absent(),
+                Value<String?> title = const Value.absent(),
+                Value<String?> eventJson = const Value.absent(),
+                Value<String> gapsJson = const Value.absent(),
+              }) => ActivityRecordsCompanion(
+                id: id,
+                device: device,
+                companyId: companyId,
+                day: day,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                appId: appId,
+                appName: appName,
+                title: title,
+                eventJson: eventJson,
+                gapsJson: gapsJson,
+              ),
+          createCompanionCallback:
+              ({
+                Value<int> id = const Value.absent(),
+                Value<String> device = const Value.absent(),
+                Value<String> companyId = const Value.absent(),
+                required String day,
+                required int startedAt,
+                required int endedAt,
+                required String appId,
+                required String appName,
+                Value<String?> title = const Value.absent(),
+                Value<String?> eventJson = const Value.absent(),
+                Value<String> gapsJson = const Value.absent(),
+              }) => ActivityRecordsCompanion.insert(
+                id: id,
+                device: device,
+                companyId: companyId,
+                day: day,
+                startedAt: startedAt,
+                endedAt: endedAt,
+                appId: appId,
+                appName: appName,
+                title: title,
+                eventJson: eventJson,
+                gapsJson: gapsJson,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ActivityRecordsTable, ActivityLogRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ActivityRecordsTable,
+                    ActivityLogRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ActivityRecordsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ActivityRecordsTable,
+      ActivityLogRow,
+      $$ActivityRecordsTableFilterComposer,
+      $$ActivityRecordsTableOrderingComposer,
+      $$ActivityRecordsTableAnnotationComposer,
+      $$ActivityRecordsTableCreateCompanionBuilder,
+      $$ActivityRecordsTableUpdateCompanionBuilder,
+      (
+        ActivityLogRow,
+        BaseReferences<_$AppDatabase, $ActivityRecordsTable, ActivityLogRow>,
+      ),
+      ActivityLogRow,
+      PrefetchHooks Function()
+    >;
+typedef $$ActivityReviewsTableCreateCompanionBuilder =
+    ActivityReviewsCompanion Function({
+      required String companyId,
+      required String day,
+      required int reviewedAt,
+      Value<int> rowid,
+    });
+typedef $$ActivityReviewsTableUpdateCompanionBuilder =
+    ActivityReviewsCompanion Function({
+      Value<String> companyId,
+      Value<String> day,
+      Value<int> reviewedAt,
+      Value<int> rowid,
+    });
+
+class $$ActivityReviewsTableFilterComposer
+    extends Composer<_$AppDatabase, $ActivityReviewsTable> {
+  $$ActivityReviewsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get companyId => $composableBuilder(
+    column: $table.companyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get reviewedAt => $composableBuilder(
+    column: $table.reviewedAt,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$ActivityReviewsTableOrderingComposer
+    extends Composer<_$AppDatabase, $ActivityReviewsTable> {
+  $$ActivityReviewsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get companyId => $composableBuilder(
+    column: $table.companyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get day => $composableBuilder(
+    column: $table.day,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get reviewedAt => $composableBuilder(
+    column: $table.reviewedAt,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$ActivityReviewsTableAnnotationComposer
+    extends Composer<_$AppDatabase, $ActivityReviewsTable> {
+  $$ActivityReviewsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get companyId =>
+      $composableBuilder(column: $table.companyId, builder: (column) => column);
+
+  GeneratedColumn<String> get day =>
+      $composableBuilder(column: $table.day, builder: (column) => column);
+
+  GeneratedColumn<int> get reviewedAt => $composableBuilder(
+    column: $table.reviewedAt,
+    builder: (column) => column,
+  );
+}
+
+class $$ActivityReviewsTableTableManager
+    extends
+        RootTableManager<
+          _$AppDatabase,
+          $ActivityReviewsTable,
+          ActivityReviewRow,
+          $$ActivityReviewsTableFilterComposer,
+          $$ActivityReviewsTableOrderingComposer,
+          $$ActivityReviewsTableAnnotationComposer,
+          $$ActivityReviewsTableCreateCompanionBuilder,
+          $$ActivityReviewsTableUpdateCompanionBuilder,
+          (
+            ActivityReviewRow,
+            BaseReferences<
+              _$AppDatabase,
+              $ActivityReviewsTable,
+              ActivityReviewRow
+            >,
+          ),
+          ActivityReviewRow,
+          PrefetchHooks Function()
+        > {
+  $$ActivityReviewsTableTableManager(
+    _$AppDatabase db,
+    $ActivityReviewsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$ActivityReviewsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$ActivityReviewsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$ActivityReviewsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> companyId = const Value.absent(),
+                Value<String> day = const Value.absent(),
+                Value<int> reviewedAt = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => ActivityReviewsCompanion(
+                companyId: companyId,
+                day: day,
+                reviewedAt: reviewedAt,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String companyId,
+                required String day,
+                required int reviewedAt,
+                Value<int> rowid = const Value.absent(),
+              }) => ActivityReviewsCompanion.insert(
+                companyId: companyId,
+                day: day,
+                reviewedAt: reviewedAt,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<$ActivityReviewsTable, ActivityReviewRow>(table),
+                  BaseReferences<
+                    _$AppDatabase,
+                    $ActivityReviewsTable,
+                    ActivityReviewRow
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$ActivityReviewsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$AppDatabase,
+      $ActivityReviewsTable,
+      ActivityReviewRow,
+      $$ActivityReviewsTableFilterComposer,
+      $$ActivityReviewsTableOrderingComposer,
+      $$ActivityReviewsTableAnnotationComposer,
+      $$ActivityReviewsTableCreateCompanionBuilder,
+      $$ActivityReviewsTableUpdateCompanionBuilder,
+      (
+        ActivityReviewRow,
+        BaseReferences<_$AppDatabase, $ActivityReviewsTable, ActivityReviewRow>,
+      ),
+      ActivityReviewRow,
+      PrefetchHooks Function()
+    >;
 
 class $AppDatabaseManager {
   final _$AppDatabase _db;
@@ -70343,4 +71781,8 @@ class $AppDatabaseManager {
       $$DocumentRecordsTableTableManager(_db, _db.documentRecords);
   $$HelpBundlesTableTableManager get helpBundles =>
       $$HelpBundlesTableTableManager(_db, _db.helpBundles);
+  $$ActivityRecordsTableTableManager get activityRecords =>
+      $$ActivityRecordsTableTableManager(_db, _db.activityRecords);
+  $$ActivityReviewsTableTableManager get activityReviews =>
+      $$ActivityReviewsTableTableManager(_db, _db.activityReviews);
 }

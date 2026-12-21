@@ -12,6 +12,7 @@ import 'package:admin/data/db/schema_repair.dart';
 import 'package:admin/data/db/store_corruption.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 
+import 'package:admin/data/db/dao/activity_records_dao.dart';
 import 'package:admin/data/db/dao/bank_account_dao.dart';
 import 'package:admin/data/db/dao/bank_transaction_dao.dart';
 import 'package:admin/data/db/dao/client_dao.dart';
@@ -92,6 +93,7 @@ import 'package:admin/data/db/tables/schedules_table.dart';
 import 'package:admin/data/db/tables/statics_table.dart';
 import 'package:admin/data/db/tables/sync_state_table.dart';
 import 'package:admin/data/db/tables/system_logs_table.dart';
+import 'package:admin/data/db/tables/activity_records_table.dart';
 import 'package:admin/data/db/tables/tags_table.dart';
 import 'package:admin/data/db/tables/task_statuses_table.dart';
 import 'package:admin/data/db/tables/tasks_table.dart';
@@ -156,6 +158,8 @@ final _log = Logger('AppDatabase');
     DevicePrefs,
     DocumentRecords,
     HelpBundles,
+    ActivityRecords,
+    ActivityReviews,
   ],
   daos: [
     ClientDao,
@@ -167,6 +171,7 @@ final _log = Logger('AppDatabase');
     StaticsDao,
     EditDraftsDao,
     HelpBundlesDao,
+    ActivityRecordsDao,
     NavStateDao,
     CompaniesDao,
     UserSettingsDao,
@@ -268,7 +273,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 26;
+  int get schemaVersion => 27;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -433,6 +438,12 @@ class AppDatabase extends _$AppDatabase {
     // order the payments of one day were entered in (`PaymentDao`'s
     // `_enteredOrder`), so its sort and parent-record indexes were rebuilt
     // the same way (`kPaymentSortKey`).
+    //
+    // v26 → v27: the `activity_records` table — automatic timesheets' record
+    // of what the user worked in, on this device only — and
+    // `activity_reviews`, which company reviewed which of its days
+    // (docs/automatic-timesheets.md). Brand new and a cache, so nothing to
+    // backfill: it fills only once the user turns recording on.
     onUpgrade: (m, from, to) async {
       // One transaction, and every step safe to run twice. drift calls
       // `onUpgrade` outside any transaction and bumps `user_version` only after
@@ -585,6 +596,12 @@ class AppDatabase extends _$AppDatabase {
               "AND name = 'help_bundles'",
             ).get();
             if (exists.isEmpty) await m.createTable(helpBundles);
+          }
+          if (from < 27) {
+            // drift's `createTable` is `CREATE TABLE IF NOT EXISTS`, so a
+            // re-run after commit-then-kill is a no-op without a guard.
+            await m.createTable(activityRecords);
+            await m.createTable(activityReviews);
           }
           // Create any declared table this database is missing, before the
           // index pass below touches it.

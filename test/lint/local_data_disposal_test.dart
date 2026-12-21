@@ -20,7 +20,9 @@ import 'package:flutter_test/flutter_test.dart';
 ///     uploads behind itself (`requeueUnsentDocumentUploads`), or a create
 ///     form's Save replacing its record's never-sent uploads with the files the
 ///     form holds now (`replaceUnsentDocumentUploads`);
-///   * the table statements themselves — the outbox DAO.
+///   * the table statements themselves — the outbox DAO;
+///   * everything automatic timesheets recorded ("Delete everything
+///     recorded") — `LocalDataDisposer.forgetRecordedActivity`.
 ///
 /// Adding an owner is a decision: add it here with the reason.
 void main() {
@@ -56,6 +58,17 @@ void main() {
         r'delete\(\s*(\w+\.)?outbox\s*\)|DELETE\s+FROM\s+"?outbox',
       ),
       owners: {'lib/data/db/dao/outbox_dao.dart'},
+    ),
+    (
+      what: 'deleting everything automatic timesheets recorded',
+      pattern: RegExp(
+        r'\.deleteAllActivity\s*\(|'
+        r'delete\(\s*(\w+\.)?activityRecords\s*\)\.go\(\)',
+      ),
+      owners: {
+        'lib/data/repositories/local_data_disposer.dart',
+        'lib/data/db/dao/activity_records_dao.dart',
+      },
     ),
   ];
 

@@ -1,0 +1,79 @@
+# Automatic timesheets
+
+Companion to CLAUDE.md § Tasks layout view. These are the rules for automatic timesheets: what the desktop app records of the user's day, how long it keeps it, and how the day's drafts are made from it. Slice S1 is the domain layer only; there are no screens and no recorder yet.
+- The design is `~/Desktop/automatic-timesheets/` (DESIGN.md, option C; UX-REVIEW.md) and the plan `~/.claude/plans/automatic-timesheets.md`.
+- The record and its retention: `lib/domain/tasks/auto_timesheets.dart`. The table: `lib/data/db/tables/activity_records_table.dart` and `ActivityRecordsDao`.
+- The suggestion engine: `lib/domain/tasks/timesheet_drafts.dart` (`draftTimesheet`). Rules and learned choices: `lib/domain/tasks/timesheet_learning.dart`.
+- Tests: `test/domain/tasks/auto_timesheets_test.dart`, `timesheet_drafts_test.dart`, `timesheet_learning_test.dart`, `test/data/db/dao/activity_records_dao_test.dart`, and `migration_test` (v26 → v27).
+
+## Nothing shows until kAutoTimesheetsShipped
+
+`kAutoTimesheetsShipped` is `false` until the last slice is reviewed. Every screen, setting and recorder hook checks it; the domain code and the table exist meanwhile and record nothing, because nothing writes to them.
+
+## The activity record never leaves the device
+
+One `activity_records` row is one stretch of the day: the app in front (bundle id or process, and its name), the window title when titles are recorded, the calendar meeting it overlapped, the idle and away inside it, the start and end, the recorder (`device`) and the company that claimed it. It sits in the encrypted store (SQLCipher on native; the recorder runs only on desktops). No code sends it anywhere; the assistant opt-in, when built, is a separate path with its own consent.
+
+A meeting is kept as its occurrence key, its title and the attendees' email **domains**, never their addresses: the client match only needs domains, and this matches the assistant's "only @domain is sent" promise.
+
+## A record never crosses local midnight, and its stored day is the only day
+
+`ActivityRecordsDao.insertAll` cuts every record at each local midnight (`splitAtMidnights`), so each row has one `day`, and a day can be reviewed and deleted on its own. That stored `day` is the one source of truth: the DAO filters on it and hands it to `ActivityRecord.day`, which the engine filters on too. It is never recomputed from the start instant, because after a time-zone change a row near midnight would then fall out of both days. Pinned by `activity_records_dao_test` › a row stays on the day it was stored on, and the engine's twin test.
+
+## An unclaimed record is offered in every company; a claimed one only in its own
+
+`company_id` is `''` until an approved draft claims the row (`ActivityRecordsDao.claim`, unclaimed rows only). A company reads unclaimed rows and its own (`recordsOn`), never another's. So Unassigned and Away show in every company until one claims them. A company purge (`wipeForCompany`) takes the rows it claimed and leaves the unclaimed ones, which are the device's.
+
+## The table is a cache, and its retention is its own
+
+`activity_records` and `activity_reviews` are `TableRetention.cache`: nothing in them is unsynced work, so a repair may drop them and a reset does not carry them, which only deletes the record sooner than retention would. Retention, as pure functions over `ActivityDaySummary` (`ActivityRecordsDao.daySummaries(companyId:)`):
+- An unreviewed day goes `retentionDays` after it (`kActivityRetentionChoices` 7 / 30 / 90, default 30).
+- A reviewed day goes `kActivityKeptAfterReview` (7) days after its review, or at its expiry when sooner (`activityDeleteOn`). `ActivityRecordsDao.prune` applies it row group by row group (next section).
+- An unreviewed day is reminded the three days before it goes (`activityDaysToRemind`).
+- Seven unreviewed **work days** before today pause recording (`recordingPausedForReview`). A work day has at least `kWorkDayMinActive` (30 minutes) active. Active time is **wall time** (`activeWallTime`): overlapping rows count each minute once, so a meeting over an app cannot double a day.
+
+## A review is per company, and an unclaimed row is reviewed once every company has reviewed its day
+
+`markReviewed(companyId:, day:, at:)` writes one `activity_reviews` row; it touches no record. A company's summaries (its reminders and pause) read only its own review, over the rows it can draft (unclaimed and its own). So reviewing in one company never changes another's reminders or pause. For deletion (`prune`):
+- A claimed row follows its company's review of the day.
+- An unclaimed row follows `unclaimedReviewedAt`: reviewed only once **every** company signed in on the device has reviewed the day, at the latest of those reviews; until then it lasts the full retention, because a company that has not looked may still claim it. With one company this is simply that company's review.
+- A review left with no rows goes with them.
+
+## Delete everything recorded goes through LocalDataDisposer
+
+`LocalDataDisposer.forgetRecordedActivity(learning:)` deletes every record and review, in every company, and the learned choices in the preference (through its owner, `Services.autoTimesheetsLearning`), because those hold title keys and meeting series taken from the record. The user's own rules stay: they wrote them. `test/lint/local_data_disposal_test.dart` pins `deleteAllActivity()` and a bare `delete(activityRecords).go()` to the disposer and the DAO. A sign-out that wipes local data takes the tables with the rest (`AppDatabase.wipe` walks `allTables`).
+
+## Rules and learned choices are a device preference, not the activity table
+
+`DevicePrefKeys.autoTimesheetsLearning` (`TimesheetLearningStore`, JSON by company) holds the user's rules ("Next time…" ticked) and learned choices (what they picked for an app and title key). Not the activity table, because a choice must outlive the 30-day record it came from, and a cache table may be dropped by a repair. Account-scoped, because it names the account's tasks and clients: a sign-out keeps it for the same identity's return, like the meetings record, and another identity signing in wipes it. At most 200 learned choices per company, the least recently used out, and a choice unused for `kLearnedChoiceExpiry` (90 days) no longer counts and goes at the next write.
+
+**S3's consent copy must say "Corrections you make are remembered until you delete them."** Learned choices outlive the 30-day record by design, so the retention line alone would not be true of them.
+
+## The matching order is rules, learned, names, domains, history
+
+`draftTimesheet` tries, for each record (title and meeting title together):
+1. **Rules**: the first rule that fits decides alone. A not-work rule keeps the time out of the drafts (`TimesheetDay.notWork`).
+2. **Learned** (only choices used within 90 days): the user's past choice for this app and title key (`activityTitleKey`: the document before the app's decoration), and a meeting whose series (`ActivityEvent.seriesKey`) a task's `meta.calendar_event_id` names.
+3. **Names and numbers**: `#<number>` (or a number with letters) of an open task, a task's name (4+ characters), a project's name (3+), a client's name (3+), as whole words. A bare all-digit number never matches: it is in too many file names.
+4. **Domains**: the meeting's attendee domains and any domain or address in the title, against each client's contact and website domains; public providers and `ownDomains` never count (the meetings' `isPublicEmailDomain`).
+5. **History**: tasks whose entries covered this app and title key in the retained record, today included, 5 minutes or more, top three.
+
+A rule or learned choice naming a task that can no longer take time never makes a sure draft: a task that is deleted, archived or invoiced becomes a new task under its client and project, and the draft is `check`; a task this device does not hold is skipped, and the next rule or tier decides.
+
+A broad candidate that a more specific one agrees with is dropped (a client under its project or task), and the specific one keeps the better tier. A task that is invoiced (or archived, from history) becomes a new task under its client and project.
+
+## A draft is sure only when one destination fits
+
+`sure`: one destination, or the top one comes from a rule or a learned choice. `check`: more than one fits; every candidate is listed with its reason (`DraftReason`: the tier and what matched). `unassigned`: nothing matched. A merged draft is sure only if every matched part is. An existing task's time is appended to it; anything else is a `NewTaskDestination` per client + project, named from the draft's top evidence (the meeting's title, else the title key in its own case).
+
+## Never draft time already logged, a running timer, or idle and away
+
+Every non-booking entry of the user's own tasks covers its time, the running one up to `now`; so does `loggedElsewhere` (another company's logged time). Idle and away inside a record are never counted. Idle or away of `kAwayMinLength` (10 minutes) or more, less covered time, is the Away group, with the meeting it overlapped for Add as…; shorter is dropped. A booking (today's, not started) covers nothing.
+
+## Each minute is drafted once: where records overlap, the stronger match takes it
+
+Records can overlap (a meeting over the app in front). `draftTimesheet` hands out each minute once, in `_strength` order: the user's own word first (a rule, a learned choice, not work); then a meeting that matched anything, because the meeting is what the time was booked for and an app in front during it is usually the screen being shared; then any other match, by tier; then an unmatched meeting; then the rest. Ties go to the earlier start, then the row id. The weaker record keeps what is left. Idle in one record that another record worked is not Away.
+
+## Adjacent spans to one place merge across a five-minute gap
+
+Two spans with the same destination merge when the gap is `kDraftMergeGap` (5 minutes) or less and no logged time lies in it. A run of unmatched time under `kDraftAbsorbMax` between two spans to the same place joins them (a glance at Finder mid-design), so the evidence sums to the draft. A draft under `kDraftMinLength` (5 minutes) is not offered. `draftedElsewhere` (another company's drafts) is taken out of this company's unassigned time only. The same inputs in any order give the same drafts.

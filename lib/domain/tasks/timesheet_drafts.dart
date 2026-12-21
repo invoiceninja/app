@@ -1,0 +1,1038 @@
+import 'package:admin/data/models/domain/client.dart';
+import 'package:admin/data/models/domain/project.dart';
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
+import 'package:admin/domain/tasks/device_meetings.dart';
+import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/domain/tasks/task_schedule.dart';
+import 'package:admin/domain/tasks/timesheet_learning.dart';
+
+/// Automatic timesheets' suggestion engine (docs/automatic-timesheets.md):
+/// a day's activity record, plus the user's tasks, projects, clients, time
+/// log, rules and learned choices, in; the day's drafts out. Pure and
+/// deterministic: the same inputs give the same drafts, on the device, with
+/// nothing sent anywhere.
+
+/// Two spans going to the same place merge across a gap up to this long.
+const kDraftMergeGap = Duration(minutes: 5);
+
+/// A run of unmatched time shorter than this, between two spans going to the
+/// same place, is part of that work (a glance at Mail mid-design).
+const kDraftAbsorbMax = Duration(minutes: 5);
+
+/// A draft shorter than this is not offered.
+const kDraftMinLength = Duration(minutes: 5);
+
+/// History counts a task only once it holds this much of a title's time.
+const kHistoryMinOverlap = Duration(minutes: 5);
+
+/// The app id learned choices about a meeting are kept under, keyed by the
+/// meeting's series.
+const kCalendarAppId = 'calendar';
+
+/// How sure a draft is of where its time goes.
+enum DraftConfidence {
+  /// One destination, or one the user's rules or past choices name: a ✓
+  /// approves it without opening it.
+  sure,
+
+  /// More than one destination fits: the user picks.
+  check,
+
+  /// Nothing matched.
+  unassigned,
+}
+
+/// Which rule found a candidate, in the order they are tried.
+enum MatchTier {
+  /// One of the user's rules.
+  rule,
+
+  /// A choice the user made before, or a meeting of a series they logged to
+  /// a task.
+  learned,
+
+  /// A task number, or a task, project or client name, in the title or the
+  /// meeting.
+  name,
+
+  /// A client's email or web domain among the meeting's attendees or in the
+  /// title.
+  domain,
+
+  /// The same document's time logged to a task before.
+  history,
+}
+
+/// Why a candidate was suggested: the [tier], and what matched — the rule's
+/// id, the learned title key or meeting series, the name or number, the
+/// domain, or the title key history found.
+class DraftReason {
+  const DraftReason(this.tier, this.matched);
+
+  final MatchTier tier;
+  final String matched;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DraftReason && other.tier == tier && other.matched == matched;
+
+  @override
+  int get hashCode => Object.hash(tier, matched);
+
+  @override
+  String toString() => '${tier.name}($matched)';
+}
+
+/// One place a draft's time could go, and why.
+class DraftCandidate {
+  const DraftCandidate(this.destination, this.reason, {this.score = 0});
+
+  final TimesheetDestination destination;
+  final DraftReason reason;
+
+  /// Within a tier, the higher first: attendees matched, seconds of history.
+  final int score;
+
+  @override
+  String toString() => '$destination <- $reason';
+}
+
+/// What a draft is made of: one app with one title or meeting, and its time.
+/// A draft's evidence always sums to the draft.
+class DraftEvidence {
+  const DraftEvidence({
+    required this.appId,
+    required this.appName,
+    required this.title,
+    required this.eventTitle,
+    required this.length,
+  });
+
+  final String appId;
+  final String appName;
+  final String title;
+  final String eventTitle;
+  final Duration length;
+}
+
+typedef TimeSpan = ({DateTime start, DateTime end});
+
+/// A suggested time entry: its time, where it would go, how sure that is, and
+/// what it is made of.
+class TimesheetDraft {
+  const TimesheetDraft({
+    required this.spans,
+    required this.candidates,
+    required this.confidence,
+    required this.evidence,
+    this.destination,
+  });
+
+  /// The worked time, earliest first; idle and away inside are left out.
+  final List<TimeSpan> spans;
+
+  /// Where Approve sends it; null when unassigned.
+  final TimesheetDestination? destination;
+
+  /// Every place it could go, the chosen one first.
+  final List<DraftCandidate> candidates;
+  final DraftConfidence confidence;
+  final List<DraftEvidence> evidence;
+
+  DateTime get start => spans.first.start;
+  DateTime get end => spans.last.end;
+
+  Duration get length =>
+      spans.fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start));
+
+  /// Why [destination] was chosen.
+  DraftReason? get reason =>
+      candidates.isEmpty ? null : candidates.first.reason;
+}
+
+/// Time the user was idle or away, ten minutes or more: shown collapsed,
+/// never counted, offered to Add as… — with the meeting it overlapped, if any.
+class AwaySpan {
+  const AwaySpan({required this.start, required this.end, this.event});
+
+  final DateTime start;
+  final DateTime end;
+  final ActivityEvent? event;
+
+  Duration get length => end.difference(start);
+}
+
+/// A day's drafts for one company.
+class TimesheetDay {
+  const TimesheetDay({
+    required this.drafts,
+    required this.away,
+    required this.notWork,
+  });
+
+  /// Earliest first.
+  final List<TimesheetDraft> drafts;
+  final List<AwaySpan> away;
+
+  /// Time a rule marks as not work: never drafted, listed so it can be
+  /// undone.
+  final List<TimesheetDraft> notWork;
+}
+
+/// A client as the engine sees it: its names, and the email and web domains
+/// that point to it.
+class TimesheetClient {
+  const TimesheetClient({
+    required this.id,
+    required this.name,
+    this.domains = const {},
+  });
+
+  /// [c]'s name and its contacts' and website's domains, public email
+  /// providers left out.
+  factory TimesheetClient.of(Client c) => TimesheetClient(
+    id: c.id,
+    name: c.displayName.isNotEmpty ? c.displayName : c.name,
+    domains: {
+      for (final contact in c.contacts)
+        if (emailDomain(contact.email) case final d?
+            when !isPublicEmailDomain(d))
+          d,
+      if (websiteDomain(c.website) case final d?) d,
+    },
+  );
+
+  final String id;
+  final String name;
+  final Set<String> domains;
+}
+
+/// A project as the engine sees it.
+class TimesheetProject {
+  const TimesheetProject({
+    required this.id,
+    required this.name,
+    required this.clientId,
+    this.number = '',
+  });
+
+  factory TimesheetProject.of(Project p) => TimesheetProject(
+    id: p.id,
+    name: p.name,
+    number: p.number,
+    clientId: p.clientId,
+  );
+
+  final String id;
+  final String name;
+  final String number;
+  final String clientId;
+}
+
+/// The host of [website] without `www.`, lowercased, or null.
+String? websiteDomain(String website) {
+  final w = website.trim().toLowerCase();
+  if (w.isEmpty) return null;
+  final uri = Uri.tryParse(w.contains('://') ? w : 'https://$w');
+  final host = uri?.host ?? '';
+  if (!host.contains('.')) return null;
+  return host.startsWith('www.') ? host.substring(4) : host;
+}
+
+/// The drafts for [day] in company [companyId].
+///
+/// - [activity]: the recorded activity; only [day]'s, unclaimed or claimed by
+///   [companyId], is drafted. [history]: the rest of the retained record, for
+///   the history rule (today's own record is always looked at too).
+/// - [tasks]: the user's own tasks in the company, with their time logs.
+///   Time any entry covers (a running timer to [now]) is never drafted; nor
+///   is [loggedElsewhere], another company's logged time.
+/// - [draftedElsewhere]: time another company's drafts take. Left out of
+///   this company's unassigned drafts only.
+/// - [ownDomains]: the user's own email domains, which point to no client.
+TimesheetDay draftTimesheet({
+  required Date day,
+  required DateTime now,
+  required String companyId,
+  required List<ActivityRecord> activity,
+  required List<Task> tasks,
+  List<ActivityRecord> history = const [],
+  List<TimesheetProject> projects = const [],
+  List<TimesheetClient> clients = const [],
+  TimesheetLearning learning = const TimesheetLearning(),
+  Set<String> ownDomains = const {},
+  List<TimeSpan> loggedElsewhere = const [],
+  List<TimeSpan> draftedElsewhere = const [],
+}) {
+  final records = [
+    for (final r in activity)
+      if (r.day == day &&
+          (r.companyId.isEmpty || r.companyId == companyId) &&
+          r.start.isBefore(now))
+        r,
+  ]..sort((a, b) => a.start.compareTo(b.start));
+
+  final covered = _union([
+    for (final t in tasks)
+      for (final e in t.timeLog)
+        if (e.start case final start?
+            when !isTimeEntryBooking(e, now: now, dueDate: t.dueDate))
+          (start: start, end: e.stop ?? (now.isAfter(start) ? now : start)),
+    ...loggedElsewhere,
+  ]);
+
+  final matcher = _Matcher(
+    tasks: tasks,
+    projects: projects,
+    clients: clients,
+    learning: learning,
+    ownDomains: ownDomains,
+    // Today's records count once, whether or not [history] holds them too.
+    history: _historyIndex(
+      [
+        for (final h in history)
+          if (h.id == null || !records.any((r) => r.id == h.id)) h,
+        ...records,
+      ],
+      tasks,
+      now,
+    ),
+    now: now,
+  );
+
+  // The worked pieces of each record: less its idle and away, less covered
+  // time, never past now — and each minute only once. Where records overlap
+  // (a meeting over an app), the stronger match takes the minute
+  // ([_strength]); the other keeps what is left.
+  final matched = [
+    for (final r in records) (record: r, match: matcher.match(r)),
+  ]..sort((a, b) => _strength(a.record, a.match, b.record, b.match));
+  final segments = <_Segment>[];
+  var taken = <TimeSpan>[];
+  for (final (:record, :match) in matched) {
+    final end = record.end.isAfter(now) ? now : record.end;
+    final pieces = _subtract(
+      [(start: record.start, end: end)],
+      [...workedGapsOf(record), ...covered, ...taken],
+    );
+    for (final piece in pieces) {
+      segments.add(_Segment(record, piece.start, piece.end, match));
+    }
+    taken = _union([...taken, ...pieces]);
+  }
+
+  // Unmatched time another company drafts is theirs.
+  final elsewhere = _union(draftedElsewhere);
+  final kept = <_Segment>[];
+  for (final s in segments) {
+    if (s.match.candidates.isNotEmpty || s.match.notWork) {
+      kept.add(s);
+      continue;
+    }
+    for (final piece in _subtract([(start: s.start, end: s.end)], elsewhere)) {
+      kept.add(_Segment(s.record, piece.start, piece.end, s.match));
+    }
+  }
+  kept.sort((a, b) => a.start.compareTo(b.start));
+
+  _absorbShortUnmatched(kept, covered);
+
+  final drafts = <TimesheetDraft>[];
+  final notWork = <TimesheetDraft>[];
+  for (final group in _mergeRuns(kept, covered)) {
+    final draft = _draftOf(group);
+    if (draft.length < kDraftMinLength) continue;
+    (group.first.match.notWork ? notWork : drafts).add(draft);
+  }
+
+  return TimesheetDay(
+    drafts: drafts,
+    away: _awayOf(records, [...covered, ...taken], now),
+    notWork: notWork,
+  );
+}
+
+/// Which of two overlapping records takes the minutes they share, first
+/// first: the user's own word (a rule, a learned choice, not work); then a
+/// meeting that matched anything, because the meeting is what the time was
+/// booked for and an app in front during it is usually the screen being
+/// shared; then any other match, by tier; then an unmatched meeting; then
+/// the rest. Ties go to the earlier start, then the row id, so the result
+/// never depends on input order.
+int _strength(ActivityRecord a, _Match ma, ActivityRecord b, _Match mb) {
+  int group(ActivityRecord r, _Match m) {
+    if (m.notWork) return 0;
+    if (m.candidates.isNotEmpty) {
+      final tier = m.candidates.first.reason.tier;
+      if (!m.forceCheck &&
+          (tier == MatchTier.rule || tier == MatchTier.learned)) {
+        return 0;
+      }
+      return r.event != null ? 1 : 2;
+    }
+    return r.event != null ? 3 : 4;
+  }
+
+  int tier(_Match m) => m.candidates.isEmpty
+      ? MatchTier.values.length
+      : m.candidates.first.reason.tier.index;
+
+  var c = group(a, ma).compareTo(group(b, mb));
+  if (c != 0) return c;
+  c = tier(ma).compareTo(tier(mb));
+  if (c != 0) return c;
+  c = a.start.compareTo(b.start);
+  if (c != 0) return c;
+  c = (a.id ?? 0).compareTo(b.id ?? 0);
+  if (c != 0) return c;
+  c = a.appId.compareTo(b.appId);
+  return c != 0 ? c : (a.title ?? '').compareTo(b.title ?? '');
+}
+
+class _Segment {
+  _Segment(this.record, this.start, this.end, this.match) : key = match.key;
+
+  final ActivityRecord record;
+  final DateTime start;
+  final DateTime end;
+  final _Match match;
+
+  /// What it merges by: the top destination, `unassigned` or `not_work`;
+  /// rewritten when a short unmatched run is absorbed.
+  String key;
+
+  Duration get length => end.difference(start);
+}
+
+void _absorbShortUnmatched(List<_Segment> segs, List<TimeSpan> covered) {
+  var i = 0;
+  while (i < segs.length) {
+    if (segs[i].key != _kUnassigned) {
+      i++;
+      continue;
+    }
+    var j = i;
+    var total = Duration.zero;
+    while (j < segs.length && segs[j].key == _kUnassigned) {
+      total += segs[j].length;
+      j++;
+    }
+    if (i > 0 && j < segs.length && total < kDraftAbsorbMax) {
+      final before = segs[i - 1];
+      final after = segs[j];
+      var close = true;
+      for (var k = i; k <= j; k++) {
+        if (segs[k].start.difference(segs[k - 1].end) > kDraftMergeGap) {
+          close = false;
+        }
+      }
+      if (before.key == after.key &&
+          !before.match.notWork &&
+          close &&
+          !_anyWithin(covered, before.end, after.start)) {
+        for (var k = i; k < j; k++) {
+          segs[k].key = before.key;
+        }
+      }
+    }
+    i = j;
+  }
+}
+
+List<List<_Segment>> _mergeRuns(List<_Segment> segs, List<TimeSpan> covered) {
+  final out = <List<_Segment>>[];
+  for (final s in segs) {
+    final last = out.isEmpty ? null : out.last;
+    if (last != null &&
+        last.first.key == s.key &&
+        !s.start.isAfter(last.last.end.add(kDraftMergeGap)) &&
+        !_anyWithin(covered, last.last.end, s.start)) {
+      last.add(s);
+    } else {
+      out.add([s]);
+    }
+  }
+  return out;
+}
+
+TimesheetDraft _draftOf(List<_Segment> group) {
+  final spans = _union([for (final s in group) (start: s.start, end: s.end)]);
+
+  // Evidence: per app + title + meeting, longest first.
+  final byKey = <String, ({_Segment first, int ms})>{};
+  for (final s in group) {
+    final r = s.record;
+    final k = '${r.appId}\u0000${r.title ?? ''}\u0000${r.event?.key ?? ''}';
+    final prev = byKey[k];
+    byKey[k] = (
+      first: prev?.first ?? s,
+      ms: (prev?.ms ?? 0) + s.length.inMilliseconds,
+    );
+  }
+  final evidence =
+      [
+        for (final e in byKey.values)
+          DraftEvidence(
+            appId: e.first.record.appId,
+            appName: e.first.record.appName,
+            title: e.first.record.title ?? '',
+            eventTitle: e.first.record.event?.title ?? '',
+            length: Duration(milliseconds: e.ms),
+          ),
+      ]..sort((a, b) {
+        final c = b.length.compareTo(a.length);
+        return c != 0 ? c : a.appId.compareTo(b.appId);
+      });
+
+  final matched = [
+    for (final s in group)
+      if (s.match.candidates.isNotEmpty) s.match,
+  ];
+  if (matched.isEmpty) {
+    return TimesheetDraft(
+      spans: spans,
+      candidates: const [],
+      confidence: DraftConfidence.unassigned,
+      evidence: evidence,
+    );
+  }
+
+  // Candidates: the merge key's first, at its best tier; then the others.
+  final key = group.first.key;
+  final all = <DraftCandidate>[for (final m in matched) ...m.candidates]
+    ..sort(_byTier);
+  final chosen = all.firstWhere((c) => c.destination.key == key);
+  final rest = <String, DraftCandidate>{};
+  for (final c in all) {
+    if (c.destination.key == key) continue;
+    rest.putIfAbsent(c.destination.key, () => c);
+  }
+  var destination = chosen.destination;
+  if (destination is NewTaskDestination && destination.name.isEmpty) {
+    final top = evidence.first;
+    destination = destination.named(
+      top.eventTitle.isNotEmpty
+          ? top.eventTitle
+          : activityTitleLabel(top.title),
+    );
+  }
+  // Sure when every matched part is: one destination, or the user's own rule
+  // or choice, which outranks any alternative.
+  final sure = matched.every((m) => m.confidence == DraftConfidence.sure);
+  return TimesheetDraft(
+    spans: spans,
+    destination: destination,
+    candidates: [
+      DraftCandidate(destination, chosen.reason, score: chosen.score),
+      ...rest.values,
+    ],
+    confidence: sure ? DraftConfidence.sure : DraftConfidence.check,
+    evidence: evidence,
+  );
+}
+
+/// [activityTitleKey]'s part of [title], in its own case: a new task's name.
+String activityTitleLabel(String title) {
+  final key = activityTitleKey(title);
+  if (key.isEmpty) return '';
+  final i = title.toLowerCase().indexOf(key);
+  return i < 0 ? key : title.substring(i, i + key.length);
+}
+
+int _byTier(DraftCandidate a, DraftCandidate b) {
+  final t = a.reason.tier.index.compareTo(b.reason.tier.index);
+  if (t != 0) return t;
+  final s = b.score.compareTo(a.score);
+  if (s != 0) return s;
+  return a.destination.key.compareTo(b.destination.key);
+}
+
+const _kUnassigned = 'unassigned';
+const _kNotWork = 'not_work';
+
+class _Match {
+  _Match(this.candidates, {this.notWork = false, this.forceCheck = false});
+
+  final List<DraftCandidate> candidates;
+  final bool notWork;
+
+  /// A rule or learned choice named a task that is gone, archived or
+  /// invoiced: its client or project still counts, but the user checks.
+  final bool forceCheck;
+
+  String get key => notWork
+      ? _kNotWork
+      : candidates.isEmpty
+      ? _kUnassigned
+      : candidates.first.destination.key;
+
+  DraftConfidence get confidence {
+    if (notWork) return DraftConfidence.sure;
+    if (candidates.isEmpty) return DraftConfidence.unassigned;
+    if (forceCheck) return DraftConfidence.check;
+    final top = candidates.first.reason.tier;
+    if (top == MatchTier.rule || top == MatchTier.learned) {
+      return DraftConfidence.sure;
+    }
+    final keys = {for (final c in candidates) c.destination.key};
+    return keys.length == 1 ? DraftConfidence.sure : DraftConfidence.check;
+  }
+}
+
+/// History: for each app + title key, the seconds of it each task's
+/// entries covered.
+Map<String, Map<String, int>> _historyIndex(
+  List<ActivityRecord> records,
+  List<Task> tasks,
+  DateTime now,
+) {
+  final out = <String, Map<String, int>>{};
+  final entries = <({String taskId, TimeSpan span})>[
+    for (final t in tasks)
+      for (final e in t.timeLog)
+        if (e.start case final start?
+            when !isTimeEntryBooking(e, now: now, dueDate: t.dueDate))
+          (taskId: t.id, span: (start: start, end: e.stop ?? now)),
+  ];
+  if (entries.isEmpty) return out;
+  for (final r in records) {
+    final titleKey = activityTitleKey(r.title);
+    if (titleKey.isEmpty || r.appId.isEmpty) continue;
+    final k = '${r.appId}\u0000$titleKey';
+    for (final e in entries) {
+      final from = e.span.start.isAfter(r.start) ? e.span.start : r.start;
+      final to = e.span.end.isBefore(r.end) ? e.span.end : r.end;
+      if (!to.isAfter(from)) continue;
+      final byTask = out.putIfAbsent(k, () => {});
+      byTask[e.taskId] =
+          (byTask[e.taskId] ?? 0) + to.difference(from).inSeconds;
+    }
+  }
+  return out;
+}
+
+class _Matcher {
+  _Matcher({
+    required List<Task> tasks,
+    required List<TimesheetProject> projects,
+    required List<TimesheetClient> clients,
+    required this.learning,
+    required this.ownDomains,
+    required this.history,
+    required this.now,
+  }) : _tasks = {for (final t in tasks) t.id: t},
+       _projects = {for (final p in projects) p.id: p},
+       _clients = clients;
+
+  final Map<String, Task> _tasks;
+  final Map<String, TimesheetProject> _projects;
+  final List<TimesheetClient> _clients;
+  final TimesheetLearning learning;
+  final Set<String> ownDomains;
+  final Map<String, Map<String, int>> history;
+  final DateTime now;
+  final _cache = <String, _Match>{};
+
+  static bool _open(Task t) => !t.isDeleted && t.archivedAt == null;
+
+  _Match match(ActivityRecord r) {
+    final k = '${r.appId}\u0000${r.title ?? ''}\u0000${r.event?.key ?? ''}';
+    return _cache[k] ??= _match(r);
+  }
+
+  _Match _match(ActivityRecord r) {
+    final texts = [
+      if (r.title case final t? when t.trim().isNotEmpty) t,
+      if (r.event case final e? when e.title.trim().isNotEmpty) e.title,
+    ];
+
+    final found = <DraftCandidate>[];
+    var forceCheck = false;
+
+    /// [d] if it can take time now; else, for a task that is gone,
+    /// archived or invoiced, a new task under its client or project, marked
+    /// stale; else null (a task this device does not hold).
+    ({TimesheetDestination? to, bool stale}) usable(TimesheetDestination d) {
+      if (d is! ExistingTaskDestination) return (to: d, stale: false);
+      final t = _tasks[d.taskId];
+      if (t == null) return (to: null, stale: true);
+      if (_open(t) && !t.isInvoiced) return (to: d, stale: false);
+      final next = _newTaskFor(t);
+      return (
+        to: next.clientId.isEmpty && next.projectId.isEmpty ? null : next,
+        stale: true,
+      );
+    }
+
+    // 1. The user's rules: the first that fits decides alone — unless the
+    // task it names can no longer take time.
+    for (final rule in learning.rules) {
+      if (!rule.matches(r.appId, texts)) continue;
+      if (rule.notWork) return _Match(const [], notWork: true);
+      final (:to, :stale) = usable(rule.destination!);
+      final reason = DraftReason(MatchTier.rule, rule.id);
+      if (!stale) return _Match([DraftCandidate(to!, reason)]);
+      if (to != null) {
+        found.add(DraftCandidate(to, reason));
+        forceCheck = true;
+      }
+      break;
+    }
+
+    void addLearned(LearnedChoice c, String matched) {
+      final (:to, :stale) = usable(c.destination);
+      if (to == null) return;
+      found.add(
+        DraftCandidate(
+          to,
+          DraftReason(MatchTier.learned, matched),
+          score: c.count,
+        ),
+      );
+      if (stale) forceCheck = true;
+    }
+
+    // 2. Learned: the user's past choice for this document, and a meeting of
+    // a series they logged to a task.
+    final titleKey = activityTitleKey(r.title);
+    if (r.appId.isNotEmpty) {
+      if (learning.choiceFor(r.appId, titleKey, now: now) case final c?) {
+        addLearned(c, titleKey);
+      }
+    }
+    if (r.event case final e?) {
+      if (learning.choiceFor(kCalendarAppId, e.seriesKey, now: now)
+          case final c?) {
+        addLearned(c, e.seriesKey);
+      }
+      for (final t in _tasks.values) {
+        final meta = unscopedEventId(t.meta?.calendarEventId ?? '');
+        if (meta.isEmpty || !_open(t) || t.isInvoiced) continue;
+        final at = meta.lastIndexOf('@');
+        if ((at > 0 ? meta.substring(0, at) : meta) == e.seriesKey) {
+          found.add(
+            DraftCandidate(
+              ExistingTaskDestination(t.id),
+              DraftReason(MatchTier.learned, e.seriesKey),
+            ),
+          );
+        }
+      }
+    }
+
+    // 3. Numbers and names in the title or the meeting.
+    if (texts.isNotEmpty) {
+      final hay = texts.map((t) => t.toLowerCase()).toList();
+      for (final t in _tasks.values) {
+        if (!_open(t)) continue;
+        final number = t.number.trim();
+        final name = taskNameOf(t);
+        String? hit;
+        if (number.isNotEmpty &&
+            (hay.any((h) => _hasWord(h, '#${number.toLowerCase()}')) ||
+                (number.contains(RegExp('[A-Za-z]')) &&
+                    hay.any((h) => _hasWord(h, number.toLowerCase()))))) {
+          hit = '#$number';
+        } else if (name.length >= 4 &&
+            hay.any((h) => _hasWord(h, name.toLowerCase()))) {
+          hit = name;
+        }
+        if (hit == null) continue;
+        found.add(
+          DraftCandidate(
+            t.isInvoiced ? _newTaskFor(t) : ExistingTaskDestination(t.id),
+            DraftReason(MatchTier.name, hit),
+            score: hit.length,
+          ),
+        );
+      }
+      for (final p in _projects.values) {
+        final number = p.number.trim();
+        String? hit;
+        if (p.name.trim().length >= 3 &&
+            hay.any((h) => _hasWord(h, p.name.trim().toLowerCase()))) {
+          hit = p.name.trim();
+        } else if (number.contains(RegExp('[A-Za-z]')) &&
+            hay.any((h) => _hasWord(h, number.toLowerCase()))) {
+          hit = number;
+        }
+        if (hit == null) continue;
+        found.add(
+          DraftCandidate(
+            NewTaskDestination(clientId: p.clientId, projectId: p.id),
+            DraftReason(MatchTier.name, hit),
+            score: hit.length,
+          ),
+        );
+      }
+      for (final c in _clients) {
+        final name = c.name.trim();
+        if (name.length < 3 ||
+            !hay.any((h) => _hasWord(h, name.toLowerCase()))) {
+          continue;
+        }
+        found.add(
+          DraftCandidate(
+            NewTaskDestination(clientId: c.id),
+            DraftReason(MatchTier.name, name),
+            score: name.length,
+          ),
+        );
+      }
+    }
+
+    // 4. Client domains: the meeting's attendees, and any domain or address
+    // in the title.
+    final domains = <String, int>{};
+    for (final d in r.event?.attendeeDomains ?? const <String>[]) {
+      domains[d] = (domains[d] ?? 0) + 1;
+    }
+    for (final t in texts) {
+      for (final m in _domainRe.allMatches(t.toLowerCase())) {
+        final d = m.group(1)!;
+        domains.putIfAbsent(d, () => 1);
+      }
+    }
+    domains.removeWhere(
+      (d, _) => isPublicEmailDomain(d) || ownDomains.contains(d),
+    );
+    if (domains.isNotEmpty) {
+      for (final c in _clients) {
+        String? best;
+        var n = 0;
+        for (final MapEntry(key: d, value: count) in domains.entries) {
+          if (!c.domains.any((cd) => d == cd || d.endsWith('.$cd'))) continue;
+          if (count > n ||
+              (count == n && best != null && d.compareTo(best) < 0)) {
+            best = d;
+            n = count;
+          }
+        }
+        if (best == null) continue;
+        found.add(
+          DraftCandidate(
+            NewTaskDestination(clientId: c.id),
+            DraftReason(MatchTier.domain, best),
+            score: n,
+          ),
+        );
+      }
+    }
+
+    // 5. History: this document's time logged to a task before.
+    if (titleKey.isNotEmpty && r.appId.isNotEmpty) {
+      final byTask = history['${r.appId}\u0000$titleKey'] ?? const {};
+      final ranked =
+          byTask.entries
+              .where((e) => e.value >= kHistoryMinOverlap.inSeconds)
+              .toList()
+            ..sort((a, b) {
+              final c = b.value.compareTo(a.value);
+              return c != 0 ? c : a.key.compareTo(b.key);
+            });
+      for (final e in ranked.take(3)) {
+        final t = _tasks[e.key];
+        if (t == null || t.isDeleted) continue;
+        found.add(
+          DraftCandidate(
+            t.isInvoiced || t.archivedAt != null
+                ? _newTaskFor(t)
+                : ExistingTaskDestination(t.id),
+            DraftReason(MatchTier.history, titleKey),
+            score: e.value,
+          ),
+        );
+      }
+    }
+
+    return _Match(_collapse(found), forceCheck: forceCheck);
+  }
+
+  NewTaskDestination _newTaskFor(Task t) =>
+      NewTaskDestination(clientId: _clientOfTask(t), projectId: t.projectId);
+
+  String _clientOfTask(Task t) => t.clientId.isNotEmpty
+      ? t.clientId
+      : _projects[t.projectId]?.clientId ?? '';
+
+  ({String client, String project, String task}) _scope(
+    TimesheetDestination d,
+  ) => switch (d) {
+    ExistingTaskDestination(:final taskId) => (
+      client: _tasks[taskId] == null ? '' : _clientOfTask(_tasks[taskId]!),
+      project: _tasks[taskId]?.projectId ?? '',
+      task: taskId,
+    ),
+    NewTaskDestination(:final clientId, :final projectId) => (
+      client: clientId.isNotEmpty
+          ? clientId
+          : _projects[projectId]?.clientId ?? '',
+      project: projectId,
+      task: '',
+    ),
+  };
+
+  /// Ordered by tier, each destination once at its best tier, and a broad
+  /// candidate dropped where a more specific one agrees with it: a client
+  /// under one of its projects or tasks, a project under one of its tasks.
+  /// The specific one keeps the better tier of the two.
+  List<DraftCandidate> _collapse(List<DraftCandidate> found) {
+    found.sort(_byTier);
+    final byKey = <String, DraftCandidate>{};
+    for (final c in found) {
+      byKey.putIfAbsent(c.destination.key, () => c);
+    }
+    final list = byKey.values.toList();
+    bool covers(TimesheetDestination broad, TimesheetDestination narrow) {
+      if (broad.key == narrow.key) return false;
+      final b = _scope(broad);
+      final n = _scope(narrow);
+      if (b.task.isNotEmpty || b.client.isEmpty || b.client != n.client) {
+        return false;
+      }
+      if (b.project.isEmpty) return n.project.isNotEmpty || n.task.isNotEmpty;
+      return b.project == n.project && n.task.isNotEmpty;
+    }
+
+    final out = <DraftCandidate>[];
+    for (final c in list) {
+      final narrower = list
+          .where((o) => covers(c.destination, o.destination))
+          .toList();
+      if (narrower.isNotEmpty) continue;
+      // The best tier among this one and every broader one it stands for.
+      var best = c;
+      for (final o in list) {
+        if (covers(o.destination, c.destination) &&
+            o.reason.tier.index < best.reason.tier.index) {
+          best = DraftCandidate(c.destination, o.reason, score: c.score);
+        }
+      }
+      out.add(best);
+    }
+    return out..sort(_byTier);
+  }
+}
+
+final _domainRe = RegExp(
+  r'(?:^|[\s@(<"/])((?:[a-z0-9-]+\.)+[a-z]{2,})(?=$|[\s>)",:;/])',
+);
+
+bool _hasWord(String hay, String needle) {
+  if (needle.isEmpty) return false;
+  var from = 0;
+  while (true) {
+    final i = hay.indexOf(needle, from);
+    if (i < 0) return false;
+    final end = i + needle.length;
+    final beforeOk = i == 0 || !_isWordChar(hay.codeUnitAt(i - 1));
+    final afterOk = end == hay.length || !_isWordChar(hay.codeUnitAt(end));
+    if (beforeOk && afterOk) return true;
+    from = i + 1;
+  }
+}
+
+bool _isWordChar(int c) =>
+    (c >= 0x30 && c <= 0x39) ||
+    (c >= 0x41 && c <= 0x5a) ||
+    (c >= 0x61 && c <= 0x7a) ||
+    c == 0x5f ||
+    c > 0x7f;
+
+/// Idle and away of ten minutes or more, across records, less covered time.
+List<AwaySpan> _awayOf(
+  List<ActivityRecord> records,
+  List<TimeSpan> covered,
+  DateTime now,
+) {
+  final gaps = <({TimeSpan span, ActivityEvent? event})>[];
+  for (final r in records) {
+    for (final g in workedGapsOf(r)) {
+      final end = g.end.isAfter(now) ? now : g.end;
+      if (end.isAfter(g.start)) {
+        gaps.add((span: (start: g.start, end: end), event: r.event));
+      }
+    }
+  }
+  final merged = <({TimeSpan span, ActivityEvent? event})>[];
+  for (final g in gaps..sort((a, b) => a.span.start.compareTo(b.span.start))) {
+    if (merged.isNotEmpty && !g.span.start.isAfter(merged.last.span.end)) {
+      final last = merged.removeLast();
+      merged.add((
+        span: (
+          start: last.span.start,
+          end: g.span.end.isAfter(last.span.end) ? g.span.end : last.span.end,
+        ),
+        event: last.event ?? g.event,
+      ));
+    } else {
+      merged.add(g);
+    }
+  }
+  return [
+    for (final g in merged)
+      for (final piece in _subtract([g.span], covered))
+        if (piece.end.difference(piece.start) >= kAwayMinLength)
+          AwaySpan(
+            start: piece.start,
+            end: piece.end,
+            event: g.event ?? _eventDuring(records, piece),
+          ),
+  ];
+}
+
+ActivityEvent? _eventDuring(List<ActivityRecord> records, TimeSpan span) {
+  for (final r in records) {
+    if (r.event != null &&
+        r.start.isBefore(span.end) &&
+        r.end.isAfter(span.start)) {
+      return r.event;
+    }
+  }
+  return null;
+}
+
+/// [spans] sorted and merged where they overlap or touch.
+List<TimeSpan> _union(List<TimeSpan> spans) {
+  final sorted = [
+    for (final s in spans)
+      if (s.end.isAfter(s.start)) s,
+  ]..sort((a, b) => a.start.compareTo(b.start));
+  final out = <TimeSpan>[];
+  for (final s in sorted) {
+    if (out.isNotEmpty && !s.start.isAfter(out.last.end)) {
+      final last = out.removeLast();
+      out.add((
+        start: last.start,
+        end: s.end.isAfter(last.end) ? s.end : last.end,
+      ));
+    } else {
+      out.add(s);
+    }
+  }
+  return out;
+}
+
+/// [from] less every span in [cut].
+List<TimeSpan> _subtract(List<TimeSpan> from, List<TimeSpan> cut) {
+  var out = from;
+  for (final c in cut) {
+    final next = <TimeSpan>[];
+    for (final s in out) {
+      if (!c.end.isAfter(s.start) || !c.start.isBefore(s.end)) {
+        next.add(s);
+        continue;
+      }
+      if (c.start.isAfter(s.start)) next.add((start: s.start, end: c.start));
+      if (c.end.isBefore(s.end)) next.add((start: c.end, end: s.end));
+    }
+    out = next;
+  }
+  return out;
+}
+
+/// Whether any of [spans] lies between [from] and [to].
+bool _anyWithin(List<TimeSpan> spans, DateTime from, DateTime to) =>
+    spans.any((s) => s.start.isBefore(to) && s.end.isAfter(from));

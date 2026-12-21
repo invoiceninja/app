@@ -892,6 +892,16 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Automatic timesheets' rules and learned choices, by company
+  /// (`TimesheetLearningStore`, docs/automatic-timesheets.md). They name the
+  /// account's tasks, projects and clients, so account-scoped, and kept for a
+  /// returning user: what they taught the drafts is how they work.
+  static const autoTimesheetsLearning = PrefKey<String>(
+    'auto_timesheets_learning_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -986,6 +996,7 @@ abstract final class DevicePrefKeys {
     globalHotkeys,
     afterEmailing,
     reviewDismissals,
+    autoTimesheetsLearning,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -1021,6 +1032,7 @@ abstract final class DevicePrefKeys {
     reviewDismissals.name,
     timeCheckDismissed.name,
     deviceMeetingsRecord.name,
+    autoTimesheetsLearning.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the

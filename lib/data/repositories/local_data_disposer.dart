@@ -1,7 +1,9 @@
 import 'package:logging/logging.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/domain/tasks/timesheet_learning.dart';
 
 final _log = Logger('LocalDataDisposer');
 
@@ -111,6 +113,24 @@ class LocalDataDisposer {
   Future<void> wipeCompany(String companyId, DisposalReason reason) async {
     await _logWhatGoes(reason, companyId: companyId);
     await _db.wipeForCompany(companyId);
+  }
+
+  /// Automatic timesheets' "Delete everything recorded": every row of the
+  /// activity record and every review, in every company, and the learned
+  /// choices in [learning] (its owner, `Services.autoTimesheetsLearning`),
+  /// which hold title keys and meeting series taken from that record. The
+  /// user's own rules stay: they wrote them (docs/automatic-timesheets.md).
+  /// Never unsynced work, so there is nothing to count first. How many rows
+  /// went.
+  Future<int> forgetRecordedActivity({DevicePref<String>? learning}) async {
+    final n = await _db.activityRecordsDao.deleteAllActivity();
+    if (learning != null) {
+      await learning.set(
+        TimesheetLearningStore.decode(learning.value).withoutLearned().encode(),
+      );
+    }
+    _log.info('Deleted everything recorded for automatic timesheets: $n rows');
+    return n;
   }
 
   /// WARNING, so it reaches the diagnostics log: a wipe that took unsynced

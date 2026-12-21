@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/last_sent_date_backfill.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
@@ -24,6 +26,7 @@ import '../../generated/schema_v16.dart' as v16;
 import '../../generated/schema_v17.dart' as v17;
 import '../../generated/schema_v21.dart' as v21;
 import '../../generated/schema_v25.dart' as v25;
+import '../../generated/schema_v26.dart' as v26;
 
 /// Drift schema guard tests — the CI enforcement behind the post-beta
 /// forward-migration policy (see `docs/migrations.md`).
@@ -92,6 +95,9 @@ void main() {
     25: '27e3dad5490290619f6fc8eef55da4a7b8ea0ec61a5f1a702bad7d8bf19cee00',
     // v26 adds `help_bundles` (the user guide's offline copy).
     26: '22212d712d4216a8047466c5ccdcf7c656a5b30338ae7f964184962135032c68',
+    // v27 adds `activity_records` and `activity_reviews` (automatic
+    // timesheets' activity record and its per-company reviews).
+    27: '2b46dc0d7b3e14273df1c8a77d78f94710ddea60cfcc27d2653ea98e4732704e',
   };
 
   // The live schema version the Dart code declares. (Building one throwaway DB
@@ -364,6 +370,7 @@ void main() {
         'time_check_dismissed_json',
         'device_meetings_json',
         'device_meetings_record_json',
+        'auto_timesheets_learning_json',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {
@@ -787,6 +794,60 @@ void main() {
       final rerun = AppDatabase(schema.newConnection());
       await verifier.migrateAndValidate(rerun, schemaVersion);
       expect((await rerun.helpBundlesDao.read('desktop'))?.body, '{}');
+      await rerun.close();
+    });
+
+    // Pins the outcome, not the step: the missing-table pass below the steps
+    // would create both tables too, and drift's `createTable` is
+    // `IF NOT EXISTS`, so the step needs no guard of its own.
+    test('v26 → v27 adds activity_records and activity_reviews, keeping the '
+        'outbox — and re-runs cleanly', () async {
+      final schema = await verifier.schemaAt(26);
+      final old = v26.DatabaseAtV26(schema.newConnection());
+      await old.customStatement(
+        'INSERT INTO outbox (company_id, entity_type, entity_id, '
+        'mutation_kind, payload, idempotency_key, next_attempt_at, '
+        "created_at) VALUES ('co', 'invoice', 'i1', 'update', '{}', "
+        "'k26', 0, 0)",
+      );
+      await old.close();
+
+      final db = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(db, schemaVersion);
+      final queued = await db.outboxDao.nextReady(companyId: 'co', now: 1);
+      expect(queued.single.idempotencyKey, 'k26');
+      // The table takes a record at once.
+      final start = DateTime.utc(2026, 3, 17, 12);
+      await db.activityRecordsDao.insertAll([
+        ActivityRecord(
+          appId: 'com.figma.Desktop',
+          appName: 'Figma',
+          title: 'Homepage redesign',
+          start: start,
+          end: start.add(const Duration(minutes: 30)),
+        ),
+      ]);
+      await db.activityRecordsDao.markReviewed(
+        companyId: 'co',
+        day: const Date(2026, 3, 17),
+        at: start,
+      );
+      await db.close();
+
+      // A kill between the step's commit and drift's `user_version` write
+      // re-runs the whole upgrade: the step must be a no-op, the record kept.
+      final again = AppDatabase(schema.newConnection());
+      await again.customStatement('PRAGMA user_version = 26');
+      await again.close();
+      final rerun = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(rerun, schemaVersion);
+      final kept = await rerun.activityRecordsDao.recordsOn(
+        const Date(2026, 3, 17),
+        companyId: 'co',
+      );
+      expect(kept.single.title, 'Homepage redesign');
+      final days = await rerun.activityRecordsDao.daySummaries(companyId: 'co');
+      expect(days.single.reviewed, isTrue);
       await rerun.close();
     });
 

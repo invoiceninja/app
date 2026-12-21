@@ -71,6 +71,10 @@ const Map<String, TableRetention> kTableRetention = {
   // The user guide's offline copy (docs/in-app-help.md): public text the
   // guide sends again on the next check.
   'help_bundles': TableRetention.cache,
+  // Automatic timesheets' activity record: device-only, never unsynced work,
+  // and deleted by its own retention rules anyway.
+  'activity_records': TableRetention.cache,
+  'activity_reviews': TableRetention.cache,
   'sync_state_rows': TableRetention.cache,
   'system_logs': TableRetention.cache,
   'tags': TableRetention.cache,

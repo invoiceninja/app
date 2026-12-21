@@ -553,6 +553,14 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.reviewDismissals.set('{"co":["pair:t|e"]}'),
     (s) => s.reviewDismissals.value.isEmpty,
   ),
+  // Automatic timesheets' rules and learned choices name the account's
+  // tasks and clients (docs/automatic-timesheets.md).
+  DevicePrefKeys.autoTimesheetsLearning: _Probe(
+    (s) => s.autoTimesheetsLearning.set(
+      '{"co":{"rules":[],"learned":[{"app":"a","key":"k","to":{"t":"t1"}}]}}',
+    ),
+    (s) => s.autoTimesheetsLearning.value.isEmpty,
+  ),
   // The watch apps' offers and results name the account's tasks
   // (docs/watch-apps.md).
   DevicePrefKeys.timerWatchOffers: _Probe(

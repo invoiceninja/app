@@ -1,0 +1,221 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart';
+
+import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/db/company_scoped_dao.dart';
+import 'package:admin/data/db/tables/activity_records_table.dart';
+import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
+
+part 'activity_records_dao.g.dart';
+
+/// Automatic timesheets' activity record ([ActivityRecords],
+/// docs/automatic-timesheets.md) and the reviews of its days
+/// ([ActivityReviews]). The drafts read a day for one company: rows nobody
+/// has claimed and rows that company claimed. Reviews are per company;
+/// retention ([prune]) deletes across companies, each row by the review
+/// that governs it. Deleting all of it is
+/// `LocalDataDisposer.forgetRecordedActivity`'s alone
+/// (`local_data_disposal_test`).
+@DriftAccessor(tables: [ActivityRecords, ActivityReviews])
+class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
+    with _$ActivityRecordsDaoMixin, CompanyScopedDao {
+  ActivityRecordsDao(super.db);
+
+  /// Store [records], each cut at local midnight first. Their ids.
+  Future<List<int>> insertAll(Iterable<ActivityRecord> records) =>
+      transaction(() async {
+        final ids = <int>[];
+        for (final r in records) {
+          for (final piece in splitAtMidnights(r)) {
+            ids.add(await into(activityRecords).insert(_companion(piece)));
+          }
+        }
+        return ids;
+      });
+
+  /// [day]'s rows that [companyId] may draft: unclaimed, or its own. Earliest
+  /// first.
+  Future<List<ActivityRecord>> recordsOn(
+    Date day, {
+    required String companyId,
+  }) => _read((r) => r.day.equals(day.toIso()), companyId);
+
+  /// Every retained row [companyId] may draft, for the history rule.
+  Future<List<ActivityRecord>> retained({required String companyId}) =>
+      _read((r) => const Constant(true), companyId);
+
+  Future<List<ActivityRecord>> _read(
+    Expression<bool> Function($ActivityRecordsTable r) where,
+    String companyId,
+  ) async {
+    final rows =
+        await (select(activityRecords)
+              ..where(
+                (r) =>
+                    where(r) &
+                    (r.companyId.equals('') | r.companyId.equals(companyId)),
+              )
+              ..orderBy([
+                (r) => OrderingTerm.asc(r.startedAt),
+                (r) => OrderingTerm.asc(r.id),
+              ]))
+            .get();
+    return [for (final row in rows) _decode(row)];
+  }
+
+  /// Mark the rows [ids] as claimed by [companyId]'s approved draft. Only
+  /// unclaimed rows are taken.
+  Future<int> claim({required String companyId, required List<int> ids}) {
+    if (ids.isEmpty) return Future.value(0);
+    return (update(activityRecords)
+          ..where((r) => r.id.isIn(ids) & r.companyId.equals('')))
+        .write(ActivityRecordsCompanion(companyId: Value(companyId)));
+  }
+
+  /// Mark [day] reviewed by [companyId] at [at]. Only that company's view
+  /// of the day: another company's reminders, pause and retention go by its
+  /// own review.
+  Future<void> markReviewed({
+    required String companyId,
+    required Date day,
+    required DateTime at,
+  }) => into(activityReviews).insertOnConflictUpdate(
+    ActivityReviewsCompanion.insert(
+      companyId: companyId,
+      day: day.toIso(),
+      reviewedAt: at.millisecondsSinceEpoch,
+    ),
+  );
+
+  /// One summary per day [companyId] has rows on (unclaimed or its own):
+  /// their active wall time, each minute once however many rows overlap it,
+  /// and the company's own review. What its reminders and pause go by.
+  Future<List<ActivityDaySummary>> daySummaries({
+    required String companyId,
+  }) async {
+    final byDay = <String, List<ActivityRecord>>{};
+    for (final r in await retained(companyId: companyId)) {
+      byDay.putIfAbsent(r.day.toIso(), () => []).add(r);
+    }
+    final reviews = {
+      for (final r in await (select(
+        activityReviews,
+      )..where((r) => r.companyId.equals(companyId))).get())
+        r.day: DateTime.fromMillisecondsSinceEpoch(r.reviewedAt, isUtc: true),
+    };
+    final days = byDay.keys.toList()..sort();
+    return [
+      for (final d in days)
+        if (Date.tryParse(d) case final day?)
+          ActivityDaySummary(
+            day: day,
+            active: activeWallTime(byDay[d]!),
+            reviewedAt: reviews[d],
+          ),
+    ];
+  }
+
+  /// Delete what retention says is due on [today]. A company's claimed rows
+  /// go by its own review of the day; unclaimed rows by
+  /// [unclaimedReviewedAt] over [companyIds], the companies signed in on
+  /// this device. A review left with no rows goes too. How many rows went.
+  Future<int> prune({
+    required Date today,
+    required Set<String> companyIds,
+    int retentionDays = kActivityRetentionDefault,
+  }) => transaction(() async {
+    final groups = await (selectOnly(
+      activityRecords,
+      distinct: true,
+    )..addColumns([activityRecords.day, activityRecords.companyId])).get();
+    final reviews = <String, Map<String, DateTime>>{};
+    for (final r in await select(activityReviews).get()) {
+      reviews.putIfAbsent(r.day, () => {})[r.companyId] =
+          DateTime.fromMillisecondsSinceEpoch(r.reviewedAt, isUtc: true);
+    }
+    var deleted = 0;
+    for (final g in groups) {
+      final iso = g.read(activityRecords.day)!;
+      final company = g.read(activityRecords.companyId)!;
+      final day = Date.tryParse(iso);
+      if (day == null) continue;
+      final onDay = reviews[iso] ?? const <String, DateTime>{};
+      final reviewedAt = company.isEmpty
+          ? unclaimedReviewedAt(onDay, companyIds)
+          : onDay[company];
+      final on = activityDeleteOn(
+        ActivityDaySummary(
+          day: day,
+          active: Duration.zero,
+          reviewedAt: reviewedAt,
+        ),
+        retentionDays: retentionDays,
+      );
+      if (on.compareTo(today) > 0) continue;
+      deleted += await (delete(
+        activityRecords,
+      )..where((r) => r.day.equals(iso) & r.companyId.equals(company))).go();
+    }
+    await customStatement(
+      'DELETE FROM activity_reviews WHERE day NOT IN '
+      '(SELECT DISTINCT day FROM activity_records)',
+    );
+    return deleted;
+  });
+
+  /// Delete everything recorded, reviews included. Only `LocalDataDisposer`
+  /// calls this.
+  Future<int> deleteAllActivity() => transaction(() async {
+    await delete(activityReviews).go();
+    return delete(activityRecords).go();
+  });
+
+  static ActivityRecordsCompanion _companion(ActivityRecord r) =>
+      ActivityRecordsCompanion.insert(
+        device: Value(r.device),
+        companyId: Value(r.companyId),
+        day: r.day.toIso(),
+        startedAt: r.start.millisecondsSinceEpoch,
+        endedAt: r.end.millisecondsSinceEpoch,
+        appId: r.appId,
+        appName: r.appName,
+        title: Value(r.title),
+        eventJson: Value(
+          r.event == null ? null : jsonEncode(r.event!.toJson()),
+        ),
+        gapsJson: Value(jsonEncode([for (final g in r.gaps) g.toJson()])),
+      );
+
+  static ActivityRecord _decode(ActivityLogRow row) {
+    Object? json(String? raw) {
+      if (raw == null || raw.isEmpty) return null;
+      try {
+        return jsonDecode(raw);
+      } catch (_) {
+        return null;
+      }
+    }
+
+    final gaps = json(row.gapsJson);
+    return ActivityRecord(
+      id: row.id,
+      device: row.device,
+      companyId: row.companyId,
+      appId: row.appId,
+      appName: row.appName,
+      title: row.title,
+      event: ActivityEvent.fromJson(json(row.eventJson)),
+      start: DateTime.fromMillisecondsSinceEpoch(row.startedAt, isUtc: true),
+      end: DateTime.fromMillisecondsSinceEpoch(row.endedAt, isUtc: true),
+      gaps: [
+        if (gaps is List)
+          for (final g in gaps)
+            if (ActivityGap.fromJson(g) case final gap?) gap,
+      ],
+      // The stored day, never recomputed (a time-zone change since).
+      day: Date.tryParse(row.day),
+    );
+  }
+}

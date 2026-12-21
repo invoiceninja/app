@@ -1179,6 +1179,14 @@ class Services implements SidebarBadgeContext {
     fallback: '',
   );
 
+  /// Automatic timesheets' rules and learned choices
+  /// (`TimesheetLearningStore`, docs/automatic-timesheets.md).
+  late final DevicePref<String> autoTimesheetsLearning = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsLearning,
+    fallback: '',
+  );
+
   /// The timer panel's Stops for companies that aren't active
   /// (`QueuedTimerStop`), waiting for their company to be opened.
   late final DevicePref<String> timerQueuedStops = DevicePref<String>(
