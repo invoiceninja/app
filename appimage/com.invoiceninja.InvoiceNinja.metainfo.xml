@@ -89,6 +89,17 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.48" date="2026-12-21">
+      <description>
+        <ul>
+          <li>Review expenses: receipts matched to bank payments</li>
+          <li>Log meetings from your calendar as time</li>
+          <li>Resume after a break on the timer panel</li>
+          <li>New Clients list columns and an Is Viewed column</li>
+          <li>Translations refreshed</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.47" date="2026-12-17">
       <description>
         <ul>
