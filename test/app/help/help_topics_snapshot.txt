@@ -581,6 +581,7 @@ settings.device_settings.phone.offer_to_log_calls
 settings.device_settings.phone.offer_to_log_calls_help
 settings.device_settings.phone.phone_numbers
 settings.device_settings.phone.phone_numbers_help
+settings.device_settings.phone.quick_settings_tile
 settings.device_settings.phone.remove_synced_contacts
 settings.device_settings.phone.running_timer
 settings.device_settings.phone.show_task_names
