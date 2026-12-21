@@ -108,6 +108,15 @@ since() { tail -n "+$(($1 + 1))" "$log"; }
 # Whether the log since line $1 has a line matching $2. No grep -q on a pipe:
 # under pipefail its early exit fails the writer, and the answer with it.
 logged_since() { since "$1" | grep -E -- "$2" >/dev/null; }
+# The same, waiting up to $3 seconds for it.
+wait_logged() {
+  local i
+  for ((i = 0; i < $3; i++)); do
+    if logged_since "$1" "$2"; then return 0; fi
+    sleep 1
+  done
+  logged_since "$1" "$2"
+}
 
 # Every pid the app has had: the system's "Start proc" lines, and the live one.
 app_pids() {
@@ -760,6 +769,10 @@ fi
 # tile's service (exported, but only with BIND_QUICK_SETTINGS_TILE), so the
 # shell's `cmd statusbar` stands in for the user: add it, open the shade (its
 # onStartListening draws from the files) and tap it, each into a cold process.
+# The tap needs the shade open, as a user's does: the system drops a click on a
+# tile that isn't listening ("Managed to get click on non-listening state").
+# After a force-stop it binds the tile again only 5 s later, so both steps wait
+# for the process rather than a fixed time.
 # With no snapshot (4b removed its own) the tile reads "Open Invoice Ninja" and
 # a tap opens the app, which must draw. Removed again after.
 tile="$pkg/.homewidgets.TimerQuickSettingsTile"
@@ -777,18 +790,34 @@ else
   stop_cold 'tile'
   mark="$(lines)"
   sh_ cmd statusbar expand-settings >/dev/null
-  sleep 4
-  sh_ cmd statusbar collapse >/dev/null
+  wait_logged "$mark" "Start proc [0-9]+:$pkg_re/" 20 ||
+    fail "tile drawn: the open shade never bound the tile (logcat.txt)"
+  sleep 3
   crashes 'tile drawn'
-  logged_since "$mark" "Start proc [0-9]+:$pkg_re/" ||
-    note "the shade did not bind the tile (an emulator's System UI may draw tiles lazily)"
+  sh_ cmd statusbar collapse >/dev/null
+  sleep 2
   stop_cold 'tile tap'
   mark="$(lines)"
-  sh_ cmd statusbar click-tile "$tile" >/dev/null
+  sh_ cmd statusbar expand-settings >/dev/null
+  wait_logged "$mark" "Start proc [0-9]+:$pkg_re/" 20 ||
+    fail "tile tap: the open shade never bound the tile (logcat.txt)"
+  # Three taps at most, and only while none has arrived: the process has
+  # started, but the tile may not be listening yet on a slow emulator.
+  tapped=
+  for try in 1 2 3; do
+    sleep 2
+    sh_ cmd statusbar click-tile "$tile" >/dev/null
+    if wait_logged "$mark" 'TimerQuickSettingsTile: Tile tapped: ' 8; then
+      tapped=yes
+      break
+    fi
+    warn "tile tap: try $try did not reach the tile"
+  done
+  [ -n "$tapped" ] || fail "tile tap: the tile never logged its tap (logcat.txt)"
+  logged_since "$mark" 'TimerQuickSettingsTile: Tile tapped: OpenApp' ||
+    fail "tile tap: with no snapshot the tap must open the app (logcat.txt)"
   sleep "$settle"
   crashes 'tile tap'
-  logged_since "$mark" 'TimerQuickSettingsTile: Tile tapped: OpenApp' ||
-    fail "tile tap: the tile never logged its tap (logcat.txt)"
   alive 'tile tap' >/dev/null
   drew 'tile tap' 07-tile-opened
   sh_ cmd statusbar remove-tile "$tile" >/dev/null
