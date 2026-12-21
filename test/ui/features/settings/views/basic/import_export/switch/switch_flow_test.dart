@@ -210,7 +210,7 @@ void main() {
   });
 
   group('picking a source', () {
-    testWidgets('limits in words, Xero not yet live, QuickBooks behind its '
+    testWidgets('limits in words, Xero left off, QuickBooks behind its '
         'own gate', (tester) async {
       await pump(
         tester,
@@ -232,10 +232,9 @@ void main() {
         find.byKey(const ValueKey('switch_tile_quickbooks')),
       );
       expect(qb.onTap, isNull);
-      final xero = tester.widget<InkWell>(
-        find.byKey(const ValueKey('switch_tile_xero')),
-      );
-      expect(xero.onTap, isNull);
+      // Xero is left off until its import lands (kSwitchXeroReady).
+      expect(find.byKey(const ValueKey('switch_tile_xero')), findsNothing);
+      expect(find.text('Xero'), findsNothing);
     });
 
     testWidgets('Import into a new company creates it, then opens the '

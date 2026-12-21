@@ -1397,7 +1397,7 @@ Field-level breakdown of every option under each settings panel. Source of truth
 |---|---|---|---|---|---|
 | Import — CSV (per-entity column mapping) | ✅ | 🟡 | ✅ | ✅ | |
 | Import — third-party (FreshBooks / Invoice2Go / Invoicely / Wave / Zoho / QuickBooks backup) | ✅ | ✅ | 🟡 | ✅ | FreshBooks and Wave moved into Switch to Invoice Ninja; Zoho, Invoicely and Invoice2go under its Another app; the QuickBooks backup type (no producer) is not offered |
-| Switch to Invoice Ninja (slice 1): pick a source, FreshBooks and Wave uploaded through the server's importers (files recognised and counted on the device), Check with the client cap and the reminders note, Import into a new company, Result with next steps and what arrived read back | — | — | ✅ | | Skip reminders and the import's live status wait on a server release (`ServerFeatures.importStatusAndSkipReminders` is null); QuickBooks opens today's screen, Xero is Coming soon (slice 2); docs/switching-from-another-app.md |
+| Switch to Invoice Ninja (slice 1): pick a source, FreshBooks and Wave uploaded through the server's importers (files recognised and counted on the device), Check with the client cap and the reminders note, Import into a new company, Result with next steps and what arrived read back | — | — | ✅ | | Skip reminders and the import's live status wait on a server release (`ServerFeatures.importStatusAndSkipReminders` is null); QuickBooks opens today's screen, Xero is left off the picker until slice 2; docs/switching-from-another-app.md |
 | Import — company migration (.zip) | ✅ | ✅ | ✅ | ✅ | |
 | Export — CSV (per-entity, date-range filter) | ✅ | ✅ | ✅ | ✅ | |
 | Export — `All time` date range, the default once a date column is chosen | ✅ | — | ✅ | | |

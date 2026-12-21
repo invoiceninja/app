@@ -26,10 +26,16 @@ typedef SwitchAddCompany =
 Future<void> _addCompany(BuildContext context, String landOn) =>
     SettingsActions.addCompany(context, landOn: landOn);
 
+/// Xero comes in through the generic CSV with a proposed column map (slice 2).
+/// Until that lands its tile is left off the picker rather than shown as
+/// coming soon.
+const bool kSwitchXeroReady = false;
+
 /// `/settings/import_export/switch`: "Where are you coming from?" One tile per
 /// product, each saying how it comes over, what comes with it and what does
 /// not, in words. FreshBooks, Wave and Another app are live; QuickBooks opens
-/// today's QuickBooks screen where the account may use it; Xero is coming.
+/// today's QuickBooks screen where the account may use it; Xero shows only
+/// once [kSwitchXeroReady].
 class SwitchSourceScreen extends StatefulWidget {
   const SwitchSourceScreen({super.key, this.addCompany = _addCompany});
 
@@ -93,13 +99,14 @@ class _SwitchSourceScreenState extends State<SwitchSourceScreen> {
         note: context.tr('switch_freshbooks_note'),
         onTap: () => _open(SwitchSource.freshbooks),
       ),
-      _SourceTile(
-        source: SwitchSource.xero,
-        effort: context.tr('coming_soon'),
-        kinds: const ['clients', 'vendors', 'products', 'invoices'],
-        note: context.tr('switch_xero_note'),
-        onTap: null,
-      ),
+      if (kSwitchXeroReady)
+        _SourceTile(
+          source: SwitchSource.xero,
+          effort: context.tr('switch_effort_upload_any'),
+          kinds: const ['clients', 'vendors', 'products', 'invoices'],
+          note: context.tr('switch_xero_note'),
+          onTap: () => _open(SwitchSource.xero),
+        ),
       _SourceTile(
         source: SwitchSource.wave,
         effort: context.tr('switch_effort_upload', {'count': '2'}),
@@ -145,7 +152,11 @@ class _SwitchSourceScreenState extends State<SwitchSourceScreen> {
                     children: [
                       Expanded(child: tiles[i]),
                       SizedBox(width: gap),
-                      Expanded(child: tiles[i + 1]),
+                      Expanded(
+                        child: i + 1 < tiles.length
+                            ? tiles[i + 1]
+                            : const SizedBox.shrink(),
+                      ),
                     ],
                   ),
                   SizedBox(height: gap),

@@ -70,6 +70,6 @@ For a hosted Free plan (`freePlanClientLimit`), Check says the cap against the c
 ## Who sees it, and the rest of the gates
 
 - Owners and admins only (`maySwitchImport`, the server's `ImportRequest::authorize`): the entry card is hidden for anyone else, and each route says "Only owners and admins can import." The setup checklist's Import goes straight to the source screen; the checklist itself shows only to owners and admins.
-- QuickBooks opens today's QuickBooks screen where the account may use it (self-hosted, or a Pro / Enterprise plan or trial, React's `usePaidOrSelfhost`); otherwise it reads Coming soon. Xero is Coming soon. Both come into this flow in slice 2.
+- QuickBooks opens today's QuickBooks screen where the account may use it (self-hosted, or a Pro / Enterprise plan or trial, React's `usePaidOrSelfhost`); otherwise it reads Coming soon. Xero is left off the picker (`kSwitchXeroReady`) until its import lands in slice 2, which also brings QuickBooks into this flow.
 - Offline is checked at Import (nothing is sent). A dropped connection after the files went out is "may have started: wait for the email", never a retry, since the server ignores `Idempotency-Key`.
 - The old "Import from another platform" card is gone from Import \| Export. Zoho, Invoicely and Invoice2go are under Another app; the QuickBooks backup type is not offered (no product produces it).
