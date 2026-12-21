@@ -4611,7 +4611,7 @@
   "show_records_in_spotlight_help_mac": "在 Spotlight 中輸入客戶名稱或發票、報價單編號，即可在此開啟。任何能解鎖此 Mac 的人都能看到搜尋結果。",
   "spotlight_records_count": "Spotlight 中的記錄：:count",
   "spotlight_companies_count": "公司：:count",
-  "spotlight_adding": "正在加入 Spotlight：:done/:total",
+  "spotlight_adding": "正在加入 Spotlight：:done / :total",
   "spotlight_what_goes_in": "客戶、供應商、發票、報價單、信用、採購訂單與專案：僅限名稱、編號與日期。絕不包含金額、備註、電子郵件地址或電話號碼。",
   "spotlight_keep_all_data_iphone": "Spotlight 會找到此 iPhone 已下載的內容。開啟「在此裝置上保留所有資料」即可找到更多記錄。",
   "spotlight_keep_all_data_ipad": "Spotlight 會找到此 iPad 已下載的內容。開啟「在此裝置上保留所有資料」即可找到更多記錄。",

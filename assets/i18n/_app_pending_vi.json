@@ -4573,7 +4573,7 @@
   "show_records_in_spotlight_help_mac": "Nhập tên khách hàng hoặc số hóa đơn hay báo giá vào Spotlight để mở tại đây. Bất kỳ ai mở khóa được Mac này đều có thể xem kết quả.",
   "spotlight_records_count": "Bản ghi trong Spotlight: :count",
   "spotlight_companies_count": "Các công ty: :count",
-  "spotlight_adding": "Đang thêm vào Spotlight: :done/:total",
+  "spotlight_adding": "Đang thêm vào Spotlight: :done / :total",
   "spotlight_what_goes_in": "Khách hàng, nhà cung cấp, hóa đơn, báo giá, tín dụng, đơn đặt hàng và dự án: chỉ tên, số và ngày. Không bao giờ có số tiền, ghi chú, địa chỉ email hay số điện thoại.",
   "spotlight_keep_all_data_iphone": "Spotlight tìm thấy những gì iPhone này đã tải xuống. Bật “Giữ toàn bộ dữ liệu trên thiết bị này” để tìm được nhiều bản ghi hơn.",
   "spotlight_keep_all_data_ipad": "Spotlight tìm thấy những gì iPad này đã tải xuống. Bật “Giữ toàn bộ dữ liệu trên thiết bị này” để tìm được nhiều bản ghi hơn.",

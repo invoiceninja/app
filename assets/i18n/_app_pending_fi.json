@@ -4614,7 +4614,7 @@
   "show_records_in_spotlight_help_mac": "Kirjoita Spotlightiin asiakkaan nimi tai laskun tai tarjouksen numero, niin se avautuu täällä. Kuka tahansa, joka voi avata tämän Macin lukituksen, näkee tulokset.",
   "spotlight_records_count": "Tietueet Spotlightissa: :count",
   "spotlight_companies_count": "Yritykset: :count",
-  "spotlight_adding": "Lisätään Spotlightiin: :done/:total",
+  "spotlight_adding": "Lisätään Spotlightiin: :done / :total",
   "spotlight_what_goes_in": "Asiakkaat, kauppiaat, laskut, tarjoukset, luotot, ostotilaukset ja projektit: vain nimet, numerot ja päivämäärät. Ei koskaan summia, muistiinpanoja, sähköpostiosoitteita tai puhelinnumeroita.",
   "spotlight_keep_all_data_iphone": "Spotlight löytää sen, minkä tämä iPhone on ladannut. Ota Säilytä kaikki tiedot tässä laitteessa käyttöön, niin löydät enemmän tietueita.",
   "spotlight_keep_all_data_ipad": "Spotlight löytää sen, minkä tämä iPad on ladannut. Ota Säilytä kaikki tiedot tässä laitteessa käyttöön, niin löydät enemmän tietueita.",
