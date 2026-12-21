@@ -469,8 +469,8 @@ const List<ReleaseNotes> kReleaseNotes = [
         icon: Icons.move_down_outlined,
         title: 'Switch to Invoice Ninja',
         body:
-            'A guided import brings your clients and invoices from '
-            'FreshBooks or Wave.',
+            'A guided import brings your clients, invoices and payments from '
+            'FreshBooks or Wave, and products and expenses from FreshBooks.',
         target: ReleaseHighlightRoute(
           '/settings/import_export/switch',
           adminOnly: true,
@@ -484,7 +484,8 @@ const List<ReleaseNotes> kReleaseNotes = [
       ),
       ReleaseNoteItem(
         'Added: Switch to Invoice Ninja, a guided import from FreshBooks or '
-        'Wave in Import | Export',
+        'Wave in Import | Export. From FreshBooks, products and expenses can '
+        'come over too, from their own exports',
       ),
       ReleaseNoteItem(
         'Added: On iPhone, iPad and Android, scan a business card to create a '
