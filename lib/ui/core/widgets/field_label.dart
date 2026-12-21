@@ -97,7 +97,19 @@ class LabeledField extends StatelessWidget {
     final color = tokens == null
         ? theme.colorScheme.onSurfaceVariant
         : Color.lerp(tokens.ink2, tokens.ink3, 0.4)!;
-    return TextStyle(fontSize: 12, color: color, fontWeight: FontWeight.w500);
+    // The theme's family, named here: the label above a field is drawn with
+    // a bare `RichText`, which (unlike `Text`) takes nothing from the
+    // `DefaultTextStyle`, so a style without one rendered in the platform's
+    // default font (San Francisco, Roboto) instead of Inter Tight, and
+    // without the script fallbacks an Arabic or Thai label needs.
+    final body = theme.textTheme.bodyMedium;
+    return TextStyle(
+      fontSize: 12,
+      color: color,
+      fontWeight: FontWeight.w500,
+      fontFamily: body?.fontFamily,
+      fontFamilyFallback: body?.fontFamilyFallback,
+    );
   }
 
   /// Whether fields under [context] draw their label above — i.e. not

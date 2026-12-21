@@ -94,4 +94,23 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.byType(InputDecorationTheme), findsOneWidget);
   });
+
+  testWidgets(
+    'the label above is drawn in the theme font, with its fallbacks',
+    (tester) async {
+      await pump(tester, field());
+      // A bare `RichText` takes nothing from `DefaultTextStyle`: without the
+      // family named in its style it fell back to the platform's own font.
+      final above = tester.widget<RichText>(
+        find.byWidgetPredicate(
+          (w) =>
+              w is RichText &&
+              w.text.toPlainText() == 'Name' &&
+              w.maxLines == 1,
+        ),
+      );
+      expect(above.text.style?.fontFamily, kSansFontFamily);
+      expect(above.text.style?.fontFamilyFallback, kScriptFallbackFonts);
+    },
+  );
 }
