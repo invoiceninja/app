@@ -310,6 +310,10 @@ Single dates and times go through `InDateField` / `InTimeField` (`lib/ui/core/wi
 - **Receipt OCR fills only fields that are unedited and blank, never creates or guesses a vendor, and writes the receipt's number to private notes — never Number or transaction reference.** → `docs/receipt-ocr.md`
 - **A receipt value that fails its arithmetic is flagged, and a tax that fails is offered with Use, never filled.** → `docs/receipt-ocr.md`
 
+### Business card OCR
+
+- **Business card OCR fills only blank fields unless the user ticks a row to replace a value, never guesses the company or the person, and shows every line it read; F-Droid, Linux, web and desktop show nothing.** → `docs/business-card-ocr.md`
+
 ### Mileage
 
 - **Distance by road asks Apple Maps only on Apple devices, only on a tap, with no location permission, entitlement or key: `CLGeocoder` + `MKDirections` behind `invoice_ninja/mileage_distance`, and only the two addresses go to Apple.** → `docs/mileage-distance.md`

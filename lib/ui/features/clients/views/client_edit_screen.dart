@@ -12,6 +12,7 @@ import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/features/clients/view_models/client_edit_view_model.dart';
 import 'package:admin/ui/features/clients/widgets/client_actions.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
+import 'package:admin/ui/features/clients/widgets/edit/business_card_strip.dart';
 import 'package:admin/ui/features/clients/widgets/edit/client_edit_layout.dart';
 
 /// Edit + Create form for a Client. The outer scaffold owns VM lifecycle,
@@ -43,6 +44,29 @@ class ClientEditScreen extends StatelessWidget {
     Services services,
     String companyId,
     Client? existing,
+  ) => _newVm(ctx, services, companyId, existing);
+
+  /// [_buildVm], handing a new client's form to the hook the dashboard's
+  /// Scan Business Card staged (`docs/business-card-ocr.md`): it opens the
+  /// review over the form with the photo just taken.
+  ClientEditViewModel _buildVmOnOpen(
+    BuildContext ctx,
+    Services services,
+    String companyId,
+    Client? existing,
+  ) {
+    final vm = _newVm(ctx, services, companyId, existing);
+    if (existing == null) {
+      services.takeCreateEditorHook('/clients')?.call(vm, ctx);
+    }
+    return vm;
+  }
+
+  ClientEditViewModel _newVm(
+    BuildContext ctx,
+    Services services,
+    String companyId,
+    Client? existing,
   ) => ClientEditViewModel(
     repo: services.clients,
     companyId: companyId,
@@ -67,7 +91,7 @@ class ClientEditScreen extends StatelessWidget {
       fetchExisting: (ctx, services, companyId, id) =>
           services.clients.watch(companyId: companyId, id: id).first,
       buildVm: (ctx, services, companyId, existing) => _withRequestedContact(
-        _buildVm(ctx, services, companyId, existing),
+        _buildVmOnOpen(ctx, services, companyId, existing),
         existing,
       ),
       // A stay-in-editor Save reloads without the requested blank contact,
@@ -87,7 +111,16 @@ class ClientEditScreen extends StatelessWidget {
       bodyBuilder: (ctx, vm) => ClientEditLayout(vm: vm),
       // The hosted Free plan's client cap: at it on a create, or a save the
       // server refused for it (docs/free-plan-limits.md).
-      bannerBuilder: (ctx, vm) => ClientLimitFormBanner(vm: vm),
+      // ...and the strip a business card fill leaves
+      // (docs/business-card-ocr.md).
+      bannerBuilder: (ctx, vm) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClientLimitFormBanner(vm: vm),
+          BusinessCardStrip(vm: vm),
+        ],
+      ),
       // Where a store build sells nothing, the server's Free plan refusal is
       // never shown in its own words (they may say "upgrade").
       presentFieldErrors: presentClientFieldErrors,

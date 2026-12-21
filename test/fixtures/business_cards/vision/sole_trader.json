@@ -1,0 +1,71 @@
+{
+  "card" : [
+    "Emily Carter",
+    "Wedding Photography",
+    "88 Elm Ave, Portland, OR 97205",
+    "(503) 555-0144",
+    "emily@emilycarterphoto.com",
+    "emilycarterphoto.com"
+  ],
+  "engine" : "vision-macos",
+  "expected" : {
+    "address1" : "88 Elm Ave",
+    "city" : "Portland",
+    "contactPhone" : "(503) 555-0144",
+    "country" : "US",
+    "countryConf" : "check",
+    "email" : "emily@emilycarterphoto.com",
+    "firstName" : "Emily",
+    "lastName" : "Carter",
+    "leftovers" : [
+      "Wedding Photography"
+    ],
+    "postalCode" : "97205",
+    "state" : "OR",
+    "website" : "emilycarterphoto.com"
+  },
+  "fragments" : [
+    {
+      "h" : 0.071877657572428255,
+      "text" : "Emily Carter",
+      "w" : 0.22114410400390627,
+      "x" : 0.39038032813549894,
+      "y" : 0.21239450404018489
+    },
+    {
+      "h" : 0.059063259760538722,
+      "text" : "Wedding Photography",
+      "w" : 0.23749999999999999,
+      "x" : 0.37916666904166668,
+      "y" : 0.29927007365208391
+    },
+    {
+      "h" : 0.043333333333333335,
+      "text" : "88 Elm Ave, Portland, OR 97205",
+      "w" : 0.30476190476190473,
+      "x" : 0.34666666590476197,
+      "y" : 0.55666666710000001
+    },
+    {
+      "h" : 0.051666666666666639,
+      "text" : "(503) 555-0144",
+      "w" : 0.15833333333333338,
+      "x" : 0.41666666824999993,
+      "y" : 0.63500000009911162
+    },
+    {
+      "h" : 0.040000000000000036,
+      "text" : "emily@emilycarterphoto.com",
+      "w" : 0.27047619047619043,
+      "x" : 0.3638095257414965,
+      "y" : 0.70666666652380949
+    },
+    {
+      "h" : 0.036666666666666736,
+      "text" : "emilycarterphoto.com",
+      "w" : 0.20380952380952377,
+      "x" : 0.39809524064285706,
+      "y" : 0.77666666662499995
+    }
+  ]
+}

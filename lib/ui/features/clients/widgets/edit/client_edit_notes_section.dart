@@ -39,6 +39,9 @@ class ClientEditNotesSection extends StatelessWidget {
               label: context.tr('private_notes'),
               caption: context.tr('private_notes_hint'),
               value: draft.privateNotes,
+              // A business card line added to the notes, or its Undo
+              // (docs/business-card-ocr.md): the editor reloads on a new key.
+              externalValueKey: vm.notesRevision,
               onChanged: vm.setPrivateNotes,
               registerBeforeSaveHook: vm.addBeforeSaveHook,
               height: 120,

@@ -1,0 +1,82 @@
+{
+  "card" : [
+    "Van Dijk Architecten B.V.",
+    "Pieter de Vries",
+    "Architect",
+    "Keizersgracht 123",
+    "1015 CJ Amsterdam",
+    "T +31 20 123 4567",
+    "pieter@vandijk-architecten.nl",
+    "www.vandijk-architecten.nl"
+  ],
+  "engine" : "vision-macos",
+  "expected" : {
+    "address1" : "Keizersgracht 123",
+    "city" : "Amsterdam",
+    "email" : "pieter@vandijk-architecten.nl",
+    "firstName" : "Pieter",
+    "lastName" : "de Vries",
+    "name" : "Van Dijk Architecten B.V.",
+    "phone" : "+31 20 123 4567",
+    "postalCode" : "1015 CJ",
+    "website" : "www.vandijk-architecten.nl"
+  },
+  "fragments" : [
+    {
+      "h" : 0.073442821502685551,
+      "text" : "Van Dijk Architecten B.V.",
+      "w" : 0.41249999999999998,
+      "x" : 0.054166664427083386,
+      "y" : 0.094890512255777715
+    },
+    {
+      "h" : 0.043333333333333446,
+      "text" : "Pieter de Vries",
+      "w" : 0.18476190476190474,
+      "x" : 0.055238093390476244,
+      "y" : 0.25666666676666661
+    },
+    {
+      "h" : 0.037323099772135437,
+      "text" : "Architect",
+      "w" : 0.087707991827101928,
+      "x" : 0.055193622404391983,
+      "y" : 0.32300511698051459
+    },
+    {
+      "h" : 0.043333333333333335,
+      "text" : "Keizersgracht 123",
+      "w" : 0.17333333333333334,
+      "x" : 0.055238095190476177,
+      "y" : 0.53666666702777777
+    },
+    {
+      "h" : 0.036666666666666736,
+      "text" : "1015 CJ Amsterdam",
+      "w" : 0.19047619047619047,
+      "x" : 0.057142858201058182,
+      "y" : 0.58999999987037033
+    },
+    {
+      "h" : 0.036666666666666736,
+      "text" : "T +31 20 123 4567",
+      "w" : 0.17904761904761907,
+      "x" : 0.055238094057142868,
+      "y" : 0.72333333369999997
+    },
+    {
+      "h" : 0.046356242497762046,
+      "text" : "pieter@vandijk-architecten.nl",
+      "w" : 0.27473975771949405,
+      "x" : 0.054989477311555943,
+      "y" : 0.77061623476475671
+    },
+    {
+      "h" : 0.043333333333333335,
+      "text" : "www.vandijk-architecten.nl",
+      "w" : 0.2533333333333333,
+      "x" : 0.055238094936507935,
+      "y" : 0.82333333369444439
+    }
+  ]
+}

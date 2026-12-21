@@ -6,9 +6,11 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/contact.dart';
 import 'package:admin/data/services/device_contacts_service.dart';
+import 'package:admin/domain/clients/business_card_parser.dart';
 import 'package:admin/domain/contact_email_mode.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/clients/view_models/client_edit_view_model.dart';
+import 'package:admin/ui/features/clients/widgets/edit/business_card_button.dart';
 import 'package:admin/ui/core/edit/entity_custom_fields_section.dart';
 import 'package:admin/ui/core/edit/entity_edit_field.dart';
 import 'package:admin/ui/core/widgets/contact_edit_rows.dart';
@@ -220,30 +222,54 @@ class _ContactList extends StatelessWidget {
       // included — stacked below that.
       FormFieldPair(
         minPairWidth: kSidebarPairWidth,
-        left: EntityEditField(
-          label: context.tr('first_name'),
-          initial: c.firstName,
-          onChanged: (v) => vm.setContactFirstNameAt(i, v),
-          textCapitalization: TextCapitalization.words,
+        left: CardFieldFocus(
+          vm: vm,
+          field: CardField.firstName,
+          contactIndex: i,
+          child: EntityEditField(
+            label: context.tr('first_name'),
+            initial: c.firstName,
+            onChanged: (v) => vm.setContactFirstNameAt(i, v),
+            textCapitalization: TextCapitalization.words,
+            helper: cardFieldMarker(vm, CardField.firstName, contactIndex: i),
+          ),
         ),
-        right: EntityEditField(
-          label: context.tr('last_name'),
-          initial: c.lastName,
-          onChanged: (v) => vm.setContactLastNameAt(i, v),
-          textCapitalization: TextCapitalization.words,
+        right: CardFieldFocus(
+          vm: vm,
+          field: CardField.lastName,
+          contactIndex: i,
+          child: EntityEditField(
+            label: context.tr('last_name'),
+            initial: c.lastName,
+            onChanged: (v) => vm.setContactLastNameAt(i, v),
+            textCapitalization: TextCapitalization.words,
+            helper: cardFieldMarker(vm, CardField.lastName, contactIndex: i),
+          ),
         ),
       ),
-      EntityEditField(
-        label: context.tr('email'),
-        initial: c.email,
-        onChanged: (v) => vm.setContactEmailAt(i, v),
-        keyboardType: TextInputType.emailAddress,
+      CardFieldFocus(
+        vm: vm,
+        field: CardField.email,
+        contactIndex: i,
+        child: EntityEditField(
+          label: context.tr('email'),
+          initial: c.email,
+          onChanged: (v) => vm.setContactEmailAt(i, v),
+          keyboardType: TextInputType.emailAddress,
+          helper: cardFieldMarker(vm, CardField.email, contactIndex: i),
+        ),
       ),
-      EntityEditField(
-        label: context.tr('phone'),
-        initial: c.phone,
-        onChanged: (v) => vm.setContactPhoneAt(i, v),
-        keyboardType: TextInputType.phone,
+      CardFieldFocus(
+        vm: vm,
+        field: CardField.contactPhone,
+        contactIndex: i,
+        child: EntityEditField(
+          label: context.tr('phone'),
+          initial: c.phone,
+          onChanged: (v) => vm.setContactPhoneAt(i, v),
+          keyboardType: TextInputType.phone,
+          helper: cardFieldMarker(vm, CardField.contactPhone, contactIndex: i),
+        ),
       ),
       // Portal password is only meaningful when the company enables portal
       // passwords — React + admin-portal both gate this field on

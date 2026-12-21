@@ -20,6 +20,7 @@ import 'package:admin/data/models/value/dashboard_filter.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/dashboard_repository.dart';
 import 'package:admin/data/services/shared_intake_files.dart';
+import 'package:admin/domain/clients/business_card_scanner.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart' show kBadgeModeFilterKey;
 import 'package:admin/domain/quick_create.dart';
@@ -35,6 +36,9 @@ import 'package:admin/ui/core/widgets/document_capture.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/party_call_button.dart';
 import 'package:admin/ui/features/activity/activity_deep_link.dart';
+import 'package:admin/ui/features/clients/view_models/client_edit_view_model.dart';
+import 'package:admin/ui/features/clients/widgets/client_limit.dart';
+import 'package:admin/ui/features/clients/widgets/edit/business_card_review.dart';
 import 'package:admin/ui/features/dashboard/helpers/attention_record_verdict.dart';
 import 'package:admin/ui/features/dashboard/helpers/card_deep_link.dart';
 import 'package:admin/ui/features/dashboard/helpers/enabled_panel_kinds.dart';
@@ -126,6 +130,23 @@ class _DashboardScreenState extends State<DashboardScreen> {
     _vm = _buildVm();
     _services.auth.session.addListener(_onSessionChanged);
     _loadFormatter();
+    _askCardEngine();
+  }
+
+  /// Whether this device reads business cards (docs/business-card-ocr.md):
+  /// a phone or tablet whose engine answers — never F-Droid, where none
+  /// does. Asked once; the create sheet reads the answer.
+  bool _readsCards = false;
+
+  void _askCardEngine() {
+    if (!Env.isMobile) return;
+    final scanner = context.read<BusinessCardScanner?>();
+    if (scanner == null) return;
+    unawaited(
+      scanner.isSupported().then((ok) {
+        if (ok && mounted) setState(() => _readsCards = true);
+      }),
+    );
   }
 
   static String _rawNameFor(dynamic company) {
@@ -291,6 +312,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
         ),
         if (type == EntityType.expense && scanReceipt)
           const QuickCreateOption.scanReceipt(),
+        // New Client is in [creatable] only for a user who may create one
+        // in a company with Clients on, so this follows its gate.
+        if (type == EntityType.client && _readsCards && !wide)
+          const QuickCreateOption.scanBusinessCard(),
         if (type == EntityType.task && startTimer)
           const QuickCreateOption.startTimer(),
       ],
@@ -301,6 +326,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   Future<void> _onCreateOption(QuickCreateOption option) =>
       switch (option.action) {
         QuickCreateAction.scanReceipt => _scanReceipt(),
+        QuickCreateAction.scanBusinessCard => _scanBusinessCard(),
         QuickCreateAction.startTimer => showTimerPanel(context),
         null => _create(option.type),
       };
@@ -333,6 +359,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
     // Not gated on `mounted`: the intake works from the root navigator, and a
     // dashboard rebuilt while the camera was up must not strand the photo.
     await _services.sharedFiles.receive(files, joinOpenForm: false);
+  }
+
+  /// Scan Business Card: the camera first, then a fresh New Client with the
+  /// review over it (docs/business-card-ocr.md). The unsaved-changes prompt
+  /// and the Free plan's client cap come before the camera, so nobody
+  /// photographs a card for a client they cannot keep. The photo rides to
+  /// the form on a staged hook (the jump is cross-branch, so a route `extra`
+  /// would be dropped); the review releases it unless it is attached.
+  Future<void> _scanBusinessCard() async {
+    if (!await _services.unsavedChangesGuard.confirmIfDirty(context)) return;
+    if (!mounted || interceptNewClientAtLimit(context)) return;
+    final photo = await pickBusinessCardPhoto(context, CardPhotoSource.camera);
+    if (photo == null) return;
+    if (!mounted) {
+      unawaited(releaseCapturedPhotos(_services.sharedIntakeFiles, [photo]));
+      return;
+    }
+    _services
+      ..stageCreateDraft('/clients', null)
+      ..stageCreateEditorHook('/clients', (editor, editorContext) {
+        if (editor is! ClientEditViewModel) {
+          unawaited(
+            releaseCapturedPhotos(_services.sharedIntakeFiles, [photo]),
+          );
+          return;
+        }
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!editorContext.mounted || editor.isDisposed) {
+            unawaited(
+              releaseCapturedPhotos(_services.sharedIntakeFiles, [photo]),
+            );
+            return;
+          }
+          unawaited(
+            showBusinessCardReview(editorContext, vm: editor, photo: photo),
+          );
+        });
+      });
+    GoRouter.of(context).go(kNewClientRoute);
   }
 
   /// Opens a blank create screen for [type]. Both the `+` sheet and the wide

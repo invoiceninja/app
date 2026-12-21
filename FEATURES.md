@@ -187,6 +187,7 @@ the honest default.
 | Client — group assignment | ✅ | ✅ | ✅ | ✅ | |
 | Client — multiple contacts | ✅ | ✅ | ✅ | ✅ | |
 | Client — import contact from device address book (iOS + Android) | ❌ | ✅ | ✅ | | |
+| Client — scan a business card into New Client on iPhone, iPad and Android (read on the device; a review of every value with Use as, blank fields only unless a row is ticked to replace; From card markers and Undo; Scan Business Card in the phone create sheet); not on desktop, web or F-Droid | — | — | ✅ | | `docs/business-card-ocr.md` |
 | Client contacts — sync out to the device address book (caller ID) | ❌ | ❌ | ✅ | | |
 | Client — call from the list row on a phone: one tap for a single number, a contact picker when there are several | ❌ | ❌ | ✅ | | |
 | Log a phone call against a record — direction, time, contact (pre-filled from the record's client or vendor contacts, including those with no stored number), duration and a summary, written into the activity feed | ❌ | ❌ | ✅ | | |

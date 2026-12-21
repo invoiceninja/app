@@ -1,0 +1,77 @@
+{
+  "card" : [
+    "Southern Cross Plumbing Pty Ltd",
+    "Jack Wilson",
+    "Owner",
+    "Unit 3, 45 George Street",
+    "Sydney NSW 2000",
+    "0412 345 678",
+    "jack@southerncrossplumbing.com.au"
+  ],
+  "engine" : "vision-macos",
+  "expected" : {
+    "address1" : "45 George Street",
+    "address2" : "Unit 3",
+    "city" : "Sydney",
+    "contactPhone" : "0412 345 678",
+    "country" : "AU",
+    "countryConf" : "check",
+    "email" : "jack@southerncrossplumbing.com.au",
+    "firstName" : "Jack",
+    "lastName" : "Wilson",
+    "name" : "Southern Cross Plumbing Pty Ltd",
+    "postalCode" : "2000",
+    "state" : "NSW"
+  },
+  "fragments" : [
+    {
+      "h" : 0.080742092132568333,
+      "text" : "Southern Cross Plumbing Pty Ltd",
+      "w" : 0.53333333333333333,
+      "x" : 0.049999993333333458,
+      "y" : 0.087591241265653874
+    },
+    {
+      "h" : 0.04843809127807619,
+      "text" : "Jack Wilson",
+      "w" : 0.15445744105747769,
+      "x" : 0.055152230887323413,
+      "y" : 0.25578095292709002
+    },
+    {
+      "h" : 0.038425836563110494,
+      "text" : "Owner",
+      "w" : 0.066975737072172636,
+      "x" : 0.055083559611359689,
+      "y" : 0.32245374813439254
+    },
+    {
+      "h" : 0.046666666666666634,
+      "text" : "Unit 3, 45 George Street",
+      "w" : 0.2304761904761905,
+      "x" : 0.057142856873015888,
+      "y" : 0.5333333329444444
+    },
+    {
+      "h" : 0.046666666666666634,
+      "text" : "Sydney NSW 2000",
+      "w" : 0.18095238095238095,
+      "x" : 0.055238094365079364,
+      "y" : 0.58666666627777775
+    },
+    {
+      "h" : 0.043333333333333335,
+      "text" : "0412 345 678",
+      "w" : 0.13142857142857142,
+      "x" : 0.055238093880952431,
+      "y" : 0.71666666720833327
+    },
+    {
+      "h" : 0.040000000000000036,
+      "text" : "jack@southerncrossplumbing.com.au",
+      "w" : 0.35809523809523808,
+      "x" : 0.051428575009523726,
+      "y" : 0.77666666653333327
+    }
+  ]
+}

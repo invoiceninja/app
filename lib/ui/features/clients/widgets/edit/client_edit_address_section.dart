@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/domain/clients/business_card_parser.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/clients/view_models/client_edit_view_model.dart';
+import 'package:admin/ui/features/clients/widgets/edit/business_card_button.dart';
 import 'package:admin/ui/features/clients/widgets/edit/client_edit_country_field.dart';
 import 'package:admin/ui/core/edit/entity_edit_field.dart';
 import 'package:admin/ui/features/clients/widgets/edit/client_edit_field_pair.dart';
@@ -48,44 +50,74 @@ class ClientEditAddressSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         mainAxisSize: MainAxisSize.min,
         children: [
-          EntityEditField(
-            label: context.tr('address1'),
-            initial: draft.address1,
-            onChanged: vm.setAddress1,
-            textCapitalization: TextCapitalization.words,
-          ),
-          EntityEditField(
-            label: context.tr('address2'),
-            initial: draft.address2,
-            onChanged: vm.setAddress2,
-            textCapitalization: TextCapitalization.words,
-          ),
-          ClientEditFieldPair(
-            minPairWidth: kAddressPairWidth,
-            left: EntityEditField(
-              label: context.tr('city'),
-              initial: draft.city,
-              onChanged: vm.setCity,
+          CardFieldFocus(
+            vm: vm,
+            field: CardField.address1,
+            child: EntityEditField(
+              label: context.tr('address1'),
+              initial: draft.address1,
+              onChanged: vm.setAddress1,
               textCapitalization: TextCapitalization.words,
+              helper: cardFieldMarker(vm, CardField.address1),
             ),
-            right: EntityEditField(
-              label: context.tr('state'),
-              initial: draft.state,
-              onChanged: vm.setState,
+          ),
+          CardFieldFocus(
+            vm: vm,
+            field: CardField.address2,
+            child: EntityEditField(
+              label: context.tr('address2'),
+              initial: draft.address2,
+              onChanged: vm.setAddress2,
+              textCapitalization: TextCapitalization.words,
+              helper: cardFieldMarker(vm, CardField.address2),
             ),
           ),
           ClientEditFieldPair(
             minPairWidth: kAddressPairWidth,
-            left: EntityEditField(
-              label: context.tr('postal_code'),
-              initial: draft.postalCode,
-              onChanged: vm.setPostalCode,
-              textCapitalization: TextCapitalization.characters,
-              autocorrect: false,
+            left: CardFieldFocus(
+              vm: vm,
+              field: CardField.city,
+              child: EntityEditField(
+                label: context.tr('city'),
+                initial: draft.city,
+                onChanged: vm.setCity,
+                textCapitalization: TextCapitalization.words,
+                helper: cardFieldMarker(vm, CardField.city),
+              ),
             ),
-            right: ClientEditCountryField(
-              initial: draft.countryId,
-              onChanged: vm.setCountryId,
+            right: CardFieldFocus(
+              vm: vm,
+              field: CardField.state,
+              child: EntityEditField(
+                label: context.tr('state'),
+                initial: draft.state,
+                onChanged: vm.setState,
+                helper: cardFieldMarker(vm, CardField.state),
+              ),
+            ),
+          ),
+          ClientEditFieldPair(
+            minPairWidth: kAddressPairWidth,
+            left: CardFieldFocus(
+              vm: vm,
+              field: CardField.postalCode,
+              child: EntityEditField(
+                label: context.tr('postal_code'),
+                initial: draft.postalCode,
+                onChanged: vm.setPostalCode,
+                textCapitalization: TextCapitalization.characters,
+                autocorrect: false,
+                helper: cardFieldMarker(vm, CardField.postalCode),
+              ),
+            ),
+            right: CardFieldFocus(
+              vm: vm,
+              field: CardField.country,
+              child: ClientEditCountryField(
+                initial: draft.countryId,
+                onChanged: vm.setCountryId,
+                helper: cardFieldMarker(vm, CardField.country),
+              ),
             ),
           ),
         ],

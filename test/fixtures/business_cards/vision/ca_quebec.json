@@ -1,0 +1,89 @@
+{
+  "card" : [
+    "Érable Conseil Inc.",
+    "Sophie Tremblay",
+    "Associée principale",
+    "450, rue Sherbrooke Ouest, bureau 800",
+    "Montréal, QC H3A 0B1",
+    "Tél. 514 555 0142",
+    "sophie.tremblay@erableconseil.ca",
+    "www.erableconseil.ca"
+  ],
+  "engine" : "vision-macos",
+  "expected" : {
+    "address1" : "450, rue Sherbrooke Ouest",
+    "address2" : "bureau 800",
+    "city" : "Montréal",
+    "country" : "CA",
+    "countryConf" : "check",
+    "email" : "sophie.tremblay@erableconseil.ca",
+    "firstName" : "Sophie",
+    "lastName" : "Tremblay",
+    "leftovers" : [
+      "Associée principale"
+    ],
+    "name" : "Érable Conseil Inc.",
+    "phone" : "514 555 0142",
+    "postalCode" : "H3A 0B1",
+    "state" : "QC",
+    "website" : "www.erableconseil.ca"
+  },
+  "fragments" : [
+    {
+      "h" : 0.095340633392334007,
+      "text" : "Érable Conseil Inc.",
+      "w" : 0.34166666666666662,
+      "x" : 0.32916666633333341,
+      "y" : 0.072992701237960755
+    },
+    {
+      "h" : 0.066666666666666652,
+      "text" : "Sophie Tremblay",
+      "w" : 0.22916666666666669,
+      "x" : 0.3833333314236112,
+      "y" : 0.25500000055937755
+    },
+    {
+      "h" : 0.0439294385910034,
+      "text" : "Associée principale",
+      "w" : 0.1916666666666666,
+      "x" : 0.40416666347222224,
+      "y" : 0.32833333386668928
+    },
+    {
+      "h" : 0.043819952011108443,
+      "text" : "450, rue Sherbrooke Ouest, bureau 800",
+      "w" : 0.375,
+      "x" : 0.31250000374999998,
+      "y" : 0.53284671495528324
+    },
+    {
+      "h" : 0.043333333333333335,
+      "text" : "Montréal, QC H3A 0B1",
+      "w" : 0.21333333333333332,
+      "x" : 0.39238095135238099,
+      "y" : 0.59666666623333342
+    },
+    {
+      "h" : 0.043333333333333335,
+      "text" : "Tél. 514 555 0142",
+      "w" : 0.16952380952380952,
+      "x" : 0.41523809629761899,
+      "y" : 0.71666666652083333
+    },
+    {
+      "h" : 0.051094888051350873,
+      "text" : "sophie.tremblay@erableconseil.ca",
+      "w" : 0.32916666666666661,
+      "x" : 0.33333332923611125,
+      "y" : 0.78102189989159954
+    },
+    {
+      "h" : 0.043795617421468092,
+      "text" : "www.erableconseil.ca",
+      "w" : 0.20833333333333331,
+      "x" : 0.39583332986111125,
+      "y" : 0.83941606038902272
+    }
+  ]
+}

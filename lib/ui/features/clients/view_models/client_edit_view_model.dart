@@ -5,6 +5,8 @@ import 'package:admin/data/models/domain/contact.dart';
 import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/client_repository.dart';
 import 'package:admin/data/services/device_contacts_service.dart';
+import 'package:admin/domain/clients/business_card_fill.dart';
+import 'package:admin/domain/clients/business_card_parser.dart';
 import 'package:admin/domain/contact_email_mode.dart';
 import 'package:admin/ui/core/edit/add_contact_request.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
@@ -505,7 +507,14 @@ class ClientEditViewModel extends GenericEditViewModel<Client> {
     var contactWasDuplicate = false;
     if (hasPerson) {
       final contacts = [...next.contacts];
-      if (_findDuplicateContact(contacts, email, phone, first, last) >= 0) {
+      if (findDuplicateContact(
+            contacts,
+            email: email,
+            phone: phone,
+            first: first,
+            last: last,
+          ) >=
+          0) {
         contactWasDuplicate = true;
       } else {
         final blankIdx = contacts.indexWhere((c) => c.isBlank);
@@ -533,6 +542,137 @@ class ClientEditViewModel extends GenericEditViewModel<Client> {
     );
     if (result.appliedChanges) updateDraft(next);
     return result;
+  }
+
+  // ─────────────────────────── business card ────────────────────────────
+  //
+  // docs/business-card-ocr.md. The review sheet hands over what the user
+  // ticked; the fill is one draft update, every filled field carries a
+  // "From card" marker until it is left changed, and the strip's Undo takes
+  // back each field that still holds the card's value.
+
+  CardFill? _cardFill;
+
+  /// Each field a card filled → the value it left, the contact it is on and
+  /// its note. Kept across fills, so reading the back of a card after the
+  /// front leaves both reads' fields marked; Undo takes back the newest.
+  final Map<CardField, ({String value, int? contact, CardNote? note})>
+  _cardMarks = {};
+  final Set<CardField> _cardFocused = {};
+  bool _cardStripHidden = false;
+  int _cardReadId = 0;
+  int _notesRevision = 0;
+
+  /// The newest fill from a card, while it can still be undone.
+  CardFill? get lastCardFill => _cardFill;
+
+  /// Bumped by every fill: the strip announces each one once.
+  int get cardReadId => _cardReadId;
+
+  /// Bumped whenever a card fill or its Undo changes the private notes: the
+  /// notes editor reloads only when its key changes.
+  int get notesRevision => _notesRevision;
+
+  /// Whether the "Filled from business card" strip shows.
+  bool get showsCardStrip => _cardFill != null && !_cardStripHidden;
+
+  /// Fill the draft with the values the review hands over ([chosen]: the
+  /// ticked rows; [notes]: why a value carries a note; [countryId]: the
+  /// card's country resolved to an id, empty when none; [target]: the
+  /// contact the review showed). False when nothing changed.
+  bool applyBusinessCard(
+    Map<CardField, String> chosen, {
+    Map<CardField, CardNote> notes = const {},
+    String countryId = '',
+    CardContactTarget? target,
+  }) {
+    final fill = fillClientFromCard(
+      draft,
+      chosen,
+      countryId: countryId,
+      target: target,
+    );
+    if (fill.isEmpty) return false;
+    _cardFill = fill;
+    for (final MapEntry(:key, :value) in fill.filled.entries) {
+      _cardMarks[key] = (
+        value: value,
+        contact: key.isContact ? fill.contactIndex : null,
+        note: notes[key],
+      );
+    }
+    if (fill.filled.containsKey(CardField.privateNotes)) _notesRevision++;
+    _cardStripHidden = false;
+    _cardReadId++;
+    updateDraft(fill.next);
+    return true;
+  }
+
+  /// The marker under [field] — for a contact field, the contact at
+  /// [contactIndex] — or null. It stays while the field holds the card's
+  /// value or the user is in it, and goes once they leave it changed.
+  CardMarker? cardMarker(CardField field, {int? contactIndex}) {
+    final mark = _cardMarks[field];
+    if (mark == null) return null;
+    if (field.isContact && contactIndex != mark.contact) return null;
+    final holds =
+        cardFieldValue(draft, field, field.isContact ? contactIndex : null) ==
+        mark.value;
+    if (!holds && !_cardFocused.contains(field)) return null;
+    return CardMarker(mark.note);
+  }
+
+  /// The user went into or left [field] ([CardFieldFocus]). Leaving it
+  /// changed drops its marker for good.
+  void noteCardFieldFocus(CardField field, bool focused, {int? contactIndex}) {
+    final mark = _cardMarks[field];
+    if (mark == null) return;
+    if (field.isContact && contactIndex != mark.contact) return;
+    if (focused) {
+      _cardFocused.add(field);
+      return;
+    }
+    _cardFocused.remove(field);
+    if (cardFieldValue(draft, field, field.isContact ? contactIndex : null) !=
+        mark.value) {
+      _cardMarks.remove(field);
+      notifyListeners();
+    }
+  }
+
+  /// Take the newest card fill back, field by field.
+  void undoBusinessCard() {
+    final fill = _cardFill;
+    if (fill == null) return;
+    _cardFill = null;
+    final next = undoCardFill(draft, fill);
+    for (final f in fill.filled.keys) {
+      if (cardFieldValue(next, f, f.isContact ? fill.contactIndex : null) !=
+          fill.filled[f]) {
+        _cardMarks.remove(f);
+      }
+    }
+    if (fill.filled.containsKey(CardField.privateNotes)) _notesRevision++;
+    updateDraft(next);
+  }
+
+  /// Hide the strip; the markers stay.
+  void dismissCardStrip() {
+    if (_cardStripHidden) return;
+    _cardStripHidden = true;
+    notifyListeners();
+  }
+
+  void _clearCard() {
+    _cardFill = null;
+    _cardMarks.clear();
+    _cardFocused.clear();
+  }
+
+  @override
+  void reset({required Client emptyDraft}) {
+    _clearCard();
+    super.reset(emptyDraft: emptyDraft);
   }
 
   // ───────────────────────── primary contact (legacy) ───────────────────
@@ -642,6 +782,16 @@ class ContactImportResult {
   bool get changedNothing => !appliedChanges && !contactWasDuplicate;
 }
 
+/// A "From card" marker: [note] says why, when it has to.
+class CardMarker {
+  const CardMarker(this.note);
+
+  final CardNote? note;
+
+  /// A guess to check: the warning colour, "From card: check".
+  bool get needsCheck => note == CardNote.nameSplit;
+}
+
 /// Client name for an imported contact: the company, else the person's full
 /// name (so importing an individual doesn't leave the client nameless), else
 /// the OS display name, else the email.
@@ -662,37 +812,3 @@ String _clientNameFrom(DeviceContactImport c) {
   if (parts.length == 1) return (parts.first, '');
   return (parts.first, parts.sublist(1).join(' '));
 }
-
-/// Index of an existing contact that duplicates the import — by email, then by
-/// phone (digits only), then by a **full** first+last match. Returns -1 when
-/// none matches. The name pass requires both parts so that re-importing a
-/// single-name card (e.g. "Cher") never silently skips a *different* person who
-/// happens to share that first name — it appends instead.
-int _findDuplicateContact(
-  List<Contact> contacts,
-  String email,
-  String phone,
-  String first,
-  String last,
-) {
-  final e = email.trim().toLowerCase();
-  if (e.isNotEmpty) {
-    final i = contacts.indexWhere((c) => c.email.trim().toLowerCase() == e);
-    if (i >= 0) return i;
-  }
-  final p = _digitsOnly(phone);
-  if (p.isNotEmpty) {
-    final i = contacts.indexWhere((c) => _digitsOnly(c.phone) == p);
-    if (i >= 0) return i;
-  }
-  final f = first.trim().toLowerCase();
-  final l = last.trim().toLowerCase();
-  if (f.isEmpty || l.isEmpty) return -1;
-  return contacts.indexWhere(
-    (c) =>
-        c.firstName.trim().toLowerCase() == f &&
-        c.lastName.trim().toLowerCase() == l,
-  );
-}
-
-String _digitsOnly(String s) => s.replaceAll(RegExp(r'\D'), '');

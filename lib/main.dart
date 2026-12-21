@@ -98,6 +98,7 @@ import 'package:admin/data/services/tls/certificate_trust_seam.dart';
 import 'package:admin/data/services/tls/certificate_trust_store.dart';
 import 'package:admin/data/services/web_oauth.dart';
 import 'package:admin/data/services/web_sign_in.dart';
+import 'package:admin/domain/clients/business_card_scanner.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
 import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/signup_attribution.dart';
@@ -1451,6 +1452,11 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
         // New Expense reads receipts with it, as `ReceiptScanner?`: a screen
         // and its tests work without one (docs/receipt-ocr.md).
         Provider<ReceiptScanner>.value(value: widget.services.receiptScanner),
+        // New Client reads business cards with it, as `BusinessCardScanner?`
+        // (docs/business-card-ocr.md).
+        Provider<BusinessCardScanner>.value(
+          value: widget.services.businessCardScanner,
+        ),
         // The line-item picker's scan button, read as `BarcodeScanner?`
         // (docs/barcode-scanning.md).
         Provider<BarcodeScanner>.value(value: widget.services.barcodeScanner),

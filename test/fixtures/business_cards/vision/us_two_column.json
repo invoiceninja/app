@@ -1,0 +1,82 @@
+{
+  "card" : [
+    "NORTHWIND DESIGN CO.",
+    "Maria van der Berg",
+    "Creative Director",
+    "1200 Market Street, Suite 400",
+    "San Francisco, CA 94103",
+    "T 415 555 0132     M 415 555 0187",
+    "maria@northwind.design · www.northwind.design"
+  ],
+  "engine" : "vision-macos",
+  "expected" : {
+    "address1" : "1200 Market Street",
+    "address2" : "Suite 400",
+    "city" : "San Francisco",
+    "contactPhone" : "415 555 0187",
+    "country" : "US",
+    "countryConf" : "check",
+    "email" : "maria@northwind.design",
+    "firstName" : "Maria",
+    "lastName" : "van der Berg",
+    "leftovers" : [
+      "Creative Director"
+    ],
+    "name" : "Northwind Design Co.",
+    "phone" : "415 555 0132",
+    "postalCode" : "94103",
+    "state" : "CA",
+    "website" : "www.northwind.design"
+  },
+  "fragments" : [
+    {
+      "h" : 0.073333333333333361,
+      "text" : "NORTHWIND DESIGN CO.",
+      "w" : 0.50285714285714278,
+      "x" : 0.057142860680272037,
+      "y" : 0.11666666719047614
+    },
+    {
+      "h" : 0.056502943038940434,
+      "text" : "Maria van der Berg",
+      "w" : 0.26547345842633929,
+      "x" : 0.056842485232125289,
+      "y" : 0.507305620079055
+    },
+    {
+      "h" : 0.036666666666666625,
+      "text" : "Creative Director",
+      "w" : 0.17333333333333334,
+      "x" : 0.057142857023809536,
+      "y" : 0.59333333379166664
+    },
+    {
+      "h" : 0.043333333333333335,
+      "text" : "1200 Market Street, Suite 400",
+      "w" : 0.28380952380952384,
+      "x" : 0.66095237858730171,
+      "y" : 0.50333333341666675
+    },
+    {
+      "h" : 0.046666666666666634,
+      "text" : "San Francisco, CA 94103",
+      "w" : 0.24190476190476196,
+      "x" : 0.70285714084126993,
+      "y" : 0.56000000011111106
+    },
+    {
+      "h" : 0.040000000000000036,
+      "text" : "T 415 555 0132 M 415 555 0187",
+      "w" : 0.32952380952380955,
+      "x" : 0.61333333127380951,
+      "y" : 0.70333333349999994
+    },
+    {
+      "h" : 0.040000000000000036,
+      "text" : "maria@northwind.design • www.northwind.design",
+      "w" : 0.45904761904761904,
+      "x" : 0.48380952360000007,
+      "y" : 0.79000000039999996
+    }
+  ]
+}

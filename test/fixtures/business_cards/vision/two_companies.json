@@ -1,0 +1,66 @@
+{
+  "card" : [
+    "Blue Harbor LLC",
+    "A member of Oceanic Group Inc.",
+    "Tom Reyes",
+    "Sales Manager",
+    "tom.reyes@gmail.com",
+    "+1 312 555 0199"
+  ],
+  "engine" : "vision-macos",
+  "expected" : {
+    "contactPhone" : "+1 312 555 0199",
+    "email" : "tom.reyes@gmail.com",
+    "firstName" : "Tom",
+    "lastName" : "Reyes",
+    "leftovers" : [
+      "Blue Harbor LLC",
+      "A member of Oceanic Group Inc.",
+      "Sales Manager"
+    ]
+  },
+  "fragments" : [
+    {
+      "h" : 0.056666666666666643,
+      "text" : "Blue Harbor LLC",
+      "w" : 0.27619047619047621,
+      "x" : 0.053333331031746062,
+      "y" : 0.096666666805555579
+    },
+    {
+      "h" : 0.036666666666666736,
+      "text" : "A member of Oceanic Group Inc.",
+      "w" : 0.28190476190476188,
+      "x" : 0.055238098761904664,
+      "y" : 0.18000000004166661
+    },
+    {
+      "h" : 0.049491248130798304,
+      "text" : "Tom Reyes",
+      "w" : 0.13744753882998512,
+      "x" : 0.055085754940955453,
+      "y" : 0.37525437705141806
+    },
+    {
+      "h" : 0.040000000000000036,
+      "text" : "Sales Manager",
+      "w" : 0.14476190476190476,
+      "x" : 0.055238093428571458,
+      "y" : 0.4433333334166667
+    },
+    {
+      "h" : 0.040000000000000036,
+      "text" : "tom.reyes@gmail.com",
+      "w" : 0.21333333333333332,
+      "x" : 0.053333331200000042,
+      "y" : 0.7066666667999999
+    },
+    {
+      "h" : 0.036666666666666625,
+      "text" : "+1 312 555 0199",
+      "w" : 0.16,
+      "x" : 0.05523809431292518,
+      "y" : 0.76666666692857144
+    }
+  ]
+}

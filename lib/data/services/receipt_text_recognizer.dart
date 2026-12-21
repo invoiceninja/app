@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:logging/logging.dart';
 
-import 'package:admin/domain/expenses/receipt_parser.dart';
+import 'package:admin/domain/ocr/ocr_rows.dart';
 
 /// Reads the text on a receipt image, on the device (`docs/receipt-ocr.md`).
 ///

@@ -177,6 +177,8 @@ the read finished — and with no `liveRegion`, which would speak it again on ev
 
 ## Engines, per platform
 
+The same channel and engines read business cards on New Client (`docs/business-card-ocr.md`); `ReceiptTextRecognizer` is the app's one on-device recognizer, and the rows are rebuilt by the shared `lib/domain/ocr/ocr_rows.dart`.
+
 One channel, `invoice_ninja/receipt_ocr`: `isAvailable` → bool; `recognize {path?, bytes?}` →
 `[{text, x, y, w, h}]`, normalised, top-left origin; errors carry a code only (`no_language`,
 `unsupported_image`, `failed`) — **never recognised text, which is personal data, and nothing

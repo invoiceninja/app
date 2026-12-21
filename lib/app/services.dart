@@ -261,7 +261,10 @@ import 'package:admin/domain/entity_registry.dart';
 import 'package:admin/domain/welcome.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/expenses/receipt_parser.dart';
+import 'package:admin/domain/clients/business_card_parser.dart';
+import 'package:admin/domain/clients/business_card_scanner.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
+import 'package:admin/utils/search_fold.dart';
 import 'package:admin/domain/quick_create.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/domain/signup_attribution.dart';
@@ -1620,7 +1623,7 @@ class Services implements SidebarBadgeContext {
   /// read it that way, never through `Services`, so a screen's tests run
   /// without one.
   late final ReceiptScanner receiptScanner = ReceiptScanner(
-    recognizer: ChannelReceiptTextRecognizer(),
+    recognizer: _textRecognizer,
     contextFor: (companyId) async {
       final f = await formatterFor(companyId);
       return ReceiptParseContext(
@@ -1636,6 +1639,58 @@ class Services implements SidebarBadgeContext {
         (await vendors.watch(companyId: companyId, id: vendorId).first)
             ?.currencyId,
     rasterizePdf: rasterizeReceiptPdf,
+  );
+
+  /// The one on-device text engine: receipts and business cards read
+  /// through it (`docs/receipt-ocr.md`, `docs/business-card-ocr.md`).
+  late final ReceiptTextRecognizer _textRecognizer =
+      ChannelReceiptTextRecognizer();
+
+  /// Reads a business card photo or PDF into New Client's fields, on the
+  /// device (`docs/business-card-ocr.md`). Provided at the root as
+  /// `BusinessCardScanner?` — read it that way, never through `Services`,
+  /// so a screen's tests run without one.
+  late final BusinessCardScanner businessCardScanner = BusinessCardScanner(
+    recognizer: _textRecognizer,
+    contextFor: () async => BusinessCardParseContext(
+      countries: {
+        for (final c in statics.countries.values) ...{
+          if (c.name.trim().isNotEmpty) foldSearchText(c.name.trim()): c.iso2,
+          if (c.iso2.trim().isNotEmpty)
+            foldSearchText(c.iso2.trim()): c.iso2.trim().toUpperCase(),
+          if (c.iso3.trim().isNotEmpty)
+            foldSearchText(c.iso3.trim()): c.iso2.trim().toUpperCase(),
+        },
+      },
+    ),
+    rasterizePdf: (pdf) => rasterizeReceiptPdf(pdf, maxPages: 1),
+    findExisting: (companyId, {required email, required name}) async {
+      final names = await clients.watchActiveNames(companyId: companyId).first;
+      String nameOf(String id) => names
+          .firstWhere((n) => n.id == id, orElse: () => (id: id, name: ''))
+          .name;
+      final wanted = email.trim().toLowerCase();
+      final at = wanted.lastIndexOf('@');
+      if (at > 0) {
+        final byDomain = await clients.contactEmailsAtDomains(
+          companyId: companyId,
+          domains: [wanted.substring(at + 1)],
+        );
+        for (final MapEntry(:key, :value) in byDomain.entries) {
+          if (value.contains(wanted)) {
+            return (id: key, name: nameOf(key), email: email.trim());
+          }
+        }
+      }
+      final folded = foldSearchText(name.trim());
+      if (folded.isEmpty) return null;
+      for (final n in names) {
+        if (foldSearchText(n.name.trim()) == folded) {
+          return (id: n.id, name: n.name, email: null);
+        }
+      }
+      return null;
+    },
   );
 
   /// The per-currency totals line on every money list (docs/entity-lists.md

@@ -15,6 +15,7 @@ class ClientEditCountryField extends StatelessWidget {
     super.key,
     required this.initial,
     required this.onChanged,
+    this.helper,
   });
 
   /// Country id (server id, e.g. `"840"` for US).
@@ -22,6 +23,9 @@ class ClientEditCountryField extends StatelessWidget {
 
   /// Fired with the selected country id (or `''` when cleared).
   final ValueChanged<String> onChanged;
+
+  /// Under the field: a "From card" marker.
+  final Widget? helper;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +41,7 @@ class ClientEditCountryField extends StatelessWidget {
       displayString: (c) => c.name,
       idOf: (c) => c.id,
       onChanged: (c) => onChanged(c?.id ?? ''),
+      helper: helper,
     );
   }
 }

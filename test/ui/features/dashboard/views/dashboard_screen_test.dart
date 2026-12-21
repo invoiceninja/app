@@ -23,10 +23,14 @@ import 'package:admin/data/repositories/dashboard_repository.dart';
 import 'package:admin/data/repositories/statics_repository.dart';
 import 'package:admin/data/repositories/user_settings_repository.dart';
 import 'package:admin/data/services/realtime/realtime_service.dart';
+import 'package:admin/data/services/receipt_text_recognizer.dart';
 import 'package:admin/data/services/shared_intake_files.dart';
 import 'package:admin/data/services/statics_service.dart';
 import 'package:admin/data/services/upload_source.dart';
+import 'package:admin/domain/clients/business_card_parser.dart';
+import 'package:admin/domain/clients/business_card_scanner.dart';
 import 'package:admin/domain/entity_registry.dart';
+import 'package:admin/domain/ocr/ocr_rows.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/document_capture.dart';
@@ -291,13 +295,24 @@ void main() {
     required double window,
     double? pane,
     double height = 900,
+    bool readsCards = false,
   }) async {
     await tester.binding.setSurfaceSize(Size(window, height));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
     await tester.pumpWidget(
-      Provider<Services>.value(
-        value: services,
+      MultiProvider(
+        providers: [
+          Provider<Services>.value(value: services),
+          // The card engine: answers on a store build, missing on F-Droid.
+          Provider<BusinessCardScanner>.value(
+            value: BusinessCardScanner(
+              recognizer: _CardEngine(readsCards),
+              contextFor: () async => const BusinessCardParseContext(),
+              rasterizePdf: (_) async => const [],
+            ),
+          ),
+        ],
         child: MaterialApp(
           localizationsDelegates: kTestLocalizationsDelegates,
           supportedLocales: kTestSupportedLocales,
@@ -585,6 +600,54 @@ void main() {
       expect(scanReceiptOffered(tester), isFalse);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 
+    // The business card flow (docs/business-card-ocr.md): a photo, then New
+    // Client with the review over it — right after New Client, only on a
+    // phone or tablet whose engine answers.
+    bool scanCardOffered(WidgetTester tester) => tester
+        .widget<DashboardCreateFab>(find.byType(DashboardCreateFab))
+        .options
+        .any((o) => o.action == QuickCreateAction.scanBusinessCard);
+
+    testWidgets(
+      'a phone that reads cards offers Scan Business Card after New Client',
+      (tester) async {
+        session.value = _session(
+          enabledModules: EnabledModule.invoices.bitmask,
+        );
+        await pumpScreen(tester, window: 400, readsCards: true);
+        await tester.pump();
+
+        final fab = tester.widget<DashboardCreateFab>(
+          find.byType(DashboardCreateFab),
+        );
+        expect(fab.options.map((o) => (o.type, o.action)), const [
+          (EntityType.invoice, null),
+          (EntityType.client, null),
+          (EntityType.client, QuickCreateAction.scanBusinessCard),
+        ]);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.iOS,
+        TargetPlatform.android,
+      }),
+    );
+
+    testWidgets('no Scan Business Card where no engine answers (F-Droid)', (
+      tester,
+    ) async {
+      session.value = _session();
+      await pumpScreen(tester, window: 400);
+      await tester.pump();
+      expect(scanCardOffered(tester), isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('no Scan Business Card on a desktop', (tester) async {
+      session.value = _session();
+      await pumpScreen(tester, window: 400, readsCards: true);
+      await tester.pump();
+      expect(scanCardOffered(tester), isFalse);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
     // Asked after the camera, "Keep editing" threw away the photo just taken.
     testWidgets(
       'Scan Receipt asks about unsaved changes before the camera opens',
@@ -855,4 +918,20 @@ class _OnePhotoPicker extends Fake implements ImagePicker {
     calls++;
     return source == ImageSource.camera ? photo : null;
   }
+}
+
+/// The on-device text engine, answering or not.
+class _CardEngine implements ReceiptTextRecognizer {
+  _CardEngine(this.available);
+
+  final bool available;
+
+  @override
+  Future<bool> isSupported() async => available;
+
+  @override
+  Future<List<OcrFragment>?> recognize({
+    String? path,
+    Uint8List? bytes,
+  }) async => null;
 }

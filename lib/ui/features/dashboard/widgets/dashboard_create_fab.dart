@@ -17,6 +17,11 @@ enum QuickCreateAction {
   /// on a phone only (`DashboardScreen._createOptions`).
   scanReceipt,
 
+  /// Take a photo of a business card, then open New Client with the review
+  /// over it (docs/business-card-ocr.md): a phone or tablet whose engine
+  /// reads cards, right after New Client.
+  scanBusinessCard,
+
   /// Open the timer panel (docs/mobile-timer-panel.md): with nothing running
   /// it is the panel's door — start a recent task, or Undo Stop. The narrow
   /// sheet only, right after New Task.
@@ -38,6 +43,12 @@ class QuickCreateOption {
       icon = Icons.receipt_long_outlined,
       action = QuickCreateAction.scanReceipt;
 
+  /// Scan Business Card: the entity it creates is a client.
+  const QuickCreateOption.scanBusinessCard()
+    : type = EntityType.client,
+      icon = Icons.contact_mail_outlined,
+      action = QuickCreateAction.scanBusinessCard;
+
   /// Start a Timer: the entity it starts is a task.
   const QuickCreateOption.startTimer()
     : type = EntityType.task,
@@ -55,6 +66,7 @@ class QuickCreateOption {
   /// Invoice", "Enter Payment", "Scan Receipt".
   String get labelKey => switch (action) {
     QuickCreateAction.scanReceipt => 'scan_receipt',
+    QuickCreateAction.scanBusinessCard => 'scan_business_card_action',
     QuickCreateAction.startTimer => 'start_a_timer',
     null => quickCreateLabelKey(type),
   };

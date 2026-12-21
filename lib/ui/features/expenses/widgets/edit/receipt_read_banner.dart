@@ -7,6 +7,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/filled_from_marker.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_checks_view.dart';
@@ -411,21 +412,11 @@ class ReceiptFieldMarker extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tokens = context.inTheme;
     final check = confidence == ReceiptConfidence.check;
-    final color = check ? tokens.warning : tokens.ink3;
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Icon(Icons.document_scanner_outlined, size: 13, color: color),
-        const SizedBox(width: 4),
-        Flexible(
-          child: Text(
-            context.tr(check ? 'from_receipt_check' : 'from_receipt'),
-            style: TextStyle(color: color, fontSize: 12),
-          ),
-        ),
-      ],
+    return FilledFromMarker(
+      text: context.tr(check ? 'from_receipt_check' : 'from_receipt'),
+      icon: Icons.document_scanner_outlined,
+      check: check,
     );
   }
 }
