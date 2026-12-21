@@ -3,11 +3,13 @@ import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
 
 import 'package:admin/app/activity_recorder.dart';
 import 'package:admin/data/services/activity_recorder_bridge.dart';
 import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
+import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 
 /// Automatic timesheets' recorder, the Dart side
 /// (docs/automatic-timesheets.md § The Mac recorder).
@@ -16,6 +18,7 @@ class _FakeBridge implements ActivityRecorderBridge {
   List<Object?> pending = const [];
   List<Object?> open = const [];
   bool? titles = true;
+  List<String> lastExcluded = const [];
   void Function(List<Object?> spans, bool? titles)? push;
 
   /// Holds a stop until completed: the runner answering late.
@@ -24,8 +27,10 @@ class _FakeBridge implements ActivityRecorderBridge {
   @override
   Future<List<Object?>> start({
     required bool titles,
+    required List<String> excluded,
     required String owner,
   }) async {
+    lastExcluded = excluded;
     calls.add('start titles=$titles owner=$owner');
     final p = pending;
     pending = const [];
@@ -40,6 +45,9 @@ class _FakeBridge implements ActivityRecorderBridge {
     open = const [];
     return o;
   }
+
+  @override
+  Future<List<Object?>> runningApps() async => const [];
 
   @override
   Future<void> discardPending() async => calls.add('discard');
@@ -87,6 +95,7 @@ void main() {
   late _FakeBridge bridge;
   late List<ActivityRecord> written;
   late ValueNotifier<bool> tracking;
+  late ValueNotifier<String> consent;
   late ValueNotifier<String> pausedUntil;
   late ValueNotifier<Object?> session;
   late DateTime now;
@@ -97,6 +106,7 @@ void main() {
         bridge: bridge,
         write: (records) async => written.addAll(records),
         tracking: tracking,
+        consent: consent,
         pausedUntil: pausedUntil,
         setPausedUntil: (v) async => pausedUntil.value = v,
         session: session,
@@ -116,6 +126,12 @@ void main() {
     bridge = _FakeBridge();
     written = [];
     tracking = ValueNotifier(false);
+    consent = ValueNotifier(
+      AutoTimesheetsConsent(
+        version: kAutoTimesheetsConsentVersion,
+        at: _t0,
+      ).encode(),
+    );
     pausedUntil = ValueNotifier('');
     session = ValueNotifier('signed in');
     now = _t0.add(const Duration(minutes: 30));
@@ -127,7 +143,9 @@ void main() {
   test('off by default: nothing starts, nothing shows', () async {
     recorder.attach();
     await settle();
-    expect(bridge.calls, isEmpty);
+    expect(bridge.calls, [
+      'discard',
+    ], reason: 'a span an earlier quit kept is forgotten while off');
     expect(recorder.value, RecordingStatus.off);
   });
 
@@ -173,6 +191,196 @@ void main() {
           'signed out: no start, and '
           "a quit's span is forgotten",
     );
+  });
+
+  test('no consent record, no recording: tracking alone starts nothing '
+      '(docs/automatic-timesheets.md § Recording starts only after '
+      'consent)', () async {
+    for (final raw in [
+      '',
+      'junk',
+      // A consent to an older version of the screen is no consent.
+      AutoTimesheetsConsent(
+        version: kAutoTimesheetsConsentVersion - 1,
+        at: _t0,
+      ).encode(),
+    ]) {
+      consent.value = raw;
+      tracking.value = true;
+      final r = build();
+      r.attach();
+      await settle();
+      // A span a quit kept is forgotten, and nothing starts.
+      expect(bridge.calls.toSet(), {'discard'}, reason: raw);
+      bridge.calls.clear();
+      expect(r.value.isOn, isFalse, reason: raw);
+      r.dispose();
+    }
+    consent.value = AutoTimesheetsConsent(
+      version: kAutoTimesheetsConsentVersion,
+      at: _t0,
+    ).encode();
+    recorder.attach();
+    await settle();
+    expect(bridge.calls, ['start titles=true owner=u1']);
+    // Withdrawn (a sign-out forgets it): recording stops.
+    consent.value = '';
+    await settle();
+    expect(bridge.calls.last, 'stop');
+    expect(recorder.value, RecordingStatus.off);
+  });
+
+  test('an excluded app reaches the runner, and is never stored: by its id, '
+      'an id under it, or the marker the runner sends for it', () async {
+    final excluded = ValueNotifier('[{"id":"com.apple.MobileSMS"}]');
+    final titles = ValueNotifier(true);
+    final r = ActivityRecorder(
+      bridge: bridge,
+      write: (records) async => written.addAll(records),
+      tracking: tracking,
+      consent: consent,
+      titlesWanted: titles,
+      excludedApps: excluded,
+      pausedUntil: pausedUntil,
+      setPausedUntil: (v) async => pausedUntil.value = v,
+      session: session,
+      owner: () => 'u1',
+      supported: true,
+      shipped: true,
+      now: () => now,
+    );
+    addTearDown(r.dispose);
+    tracking.value = true;
+    r.attach();
+    await settle();
+    expect(bridge.lastExcluded, ['com.apple.MobileSMS']);
+    bridge.push!([
+      _span(0, 10, app: 'com.apple.MobileSMS', title: 'Mum'),
+      _span(10, 20, app: 'com.apple.MobileSMS.helper'),
+      _span(20, 30, app: kExcludedAppMarker, title: null),
+      _span(30, 40),
+    ], true);
+    await settle();
+    expect(written.map((w) => w.appId), ['com.figma.Desktop']);
+
+    // A change while recording goes to the runner without a stop.
+    excluded.value = '';
+    titles.value = false;
+    await settle();
+    expect(bridge.calls, [
+      'start titles=true owner=u1',
+      'start titles=false owner=u1',
+    ]);
+    expect(bridge.lastExcluded, [for (final a in kDefaultExcludedApps) a.id]);
+    expect(r.value.mode, RecordingMode.titlesOff);
+  });
+
+  test(
+    'Delete everything recorded drops the open span and starts afresh',
+    () async {
+      tracking.value = true;
+      recorder.attach();
+      await settle();
+      bridge.open = [_span(0, 20)];
+      await recorder.forgetOpenSpan();
+      await settle();
+      expect(written, isEmpty, reason: 'the open span held what was deleted');
+      expect(bridge.calls, [
+        'start titles=true owner=u1',
+        'stop',
+        'discard',
+        'start titles=true owner=u1',
+      ]);
+      expect(recorder.value.isRecording, isTrue);
+    },
+  );
+
+  test('what retention says is due goes at attach and at each start, recording '
+      'or not, and never in a build without the feature', () async {
+    var pruned = 0;
+    ActivityRecorder make({bool shipped = true}) => ActivityRecorder(
+      bridge: bridge,
+      write: (records) async => written.addAll(records),
+      tracking: tracking,
+      consent: consent,
+      prune: () async => pruned++,
+      pausedUntil: pausedUntil,
+      setPausedUntil: (v) async => pausedUntil.value = v,
+      session: session,
+      owner: () => 'u1',
+      supported: true,
+      shipped: shipped,
+      now: () => now,
+    );
+    final hidden = make(shipped: false)..attach();
+    addTearDown(hidden.dispose);
+    await settle();
+    expect(pruned, 0);
+    final r = make()..attach();
+    addTearDown(r.dispose);
+    await settle();
+    expect(pruned, 1, reason: 'attached, tracking off');
+    tracking.value = true;
+    await settle();
+    expect(pruned, 2, reason: 'started');
+  });
+
+  test("a quit's span outlives a launch whose preferences are not read yet: "
+      'off may only mean not read', () async {
+    var read = false;
+    ActivityRecorder make() => ActivityRecorder(
+      bridge: bridge,
+      write: (records) async => written.addAll(records),
+      tracking: tracking,
+      consent: consent,
+      prefsRead: () => read,
+      pausedUntil: pausedUntil,
+      setPausedUntil: (v) async => pausedUntil.value = v,
+      session: session,
+      owner: () => 'u1',
+      supported: true,
+      shipped: true,
+      now: () => now,
+    );
+    final early = make()..attach();
+    addTearDown(early.dispose);
+    await settle();
+    expect(bridge.calls, isEmpty);
+    read = true;
+    final later = make()..attach();
+    addTearDown(later.dispose);
+    await settle();
+    expect(bridge.calls, ['discard']);
+  });
+
+  test('a write that fails logs no window title', () async {
+    final messages = <String>[];
+    final sub = Logger.root.onRecord.listen(
+      (r) => messages.add('${r.message} ${r.error}'),
+    );
+    addTearDown(sub.cancel);
+    final r = ActivityRecorder(
+      bridge: bridge,
+      write: (records) async =>
+          throw StateError('INSERT failed, parameters: ${records.first.title}'),
+      tracking: tracking,
+      consent: consent,
+      pausedUntil: pausedUntil,
+      setPausedUntil: (v) async => pausedUntil.value = v,
+      session: session,
+      owner: () => 'u1',
+      supported: true,
+      shipped: true,
+      now: () => now,
+    );
+    addTearDown(r.dispose);
+    tracking.value = true;
+    r.attach();
+    await settle();
+    bridge.push!([_span(0, 10, title: 'Secret plan')], true);
+    await settle();
+    expect(messages.join(), contains('StateError'));
+    expect(messages.join(), isNot(contains('Secret plan')));
   });
 
   test('a browser title is never stored, whatever the Mac sends', () async {

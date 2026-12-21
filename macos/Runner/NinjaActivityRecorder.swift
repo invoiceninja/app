@@ -1,5 +1,45 @@
 import AppKit
 import CoreGraphics
+import Security
+
+/// Where the span a quit was in the middle of waits for the next launch.
+protocol NinjaPendingStore {
+  func read() -> Data?
+  func write(_ data: Data)
+  func delete()
+}
+
+/// The Keychain, on this Mac only: the span names an app and a window, and the
+/// user was told what is recorded is stored encrypted, so never the app's
+/// defaults, a plain file. A write that fails keeps nothing.
+struct NinjaPendingKeychain: NinjaPendingStore {
+  private var query: [String: Any] {
+    [
+      kSecClass as String: kSecClassGenericPassword,
+      kSecAttrService as String: "com.invoiceninja.admin.activity",
+      kSecAttrAccount as String: "pendingSpans",
+      kSecUseDataProtectionKeychain as String: true,
+    ]
+  }
+
+  func read() -> Data? {
+    var item: CFTypeRef?
+    let q = query.merging([kSecReturnData as String: true]) { _, new in new }
+    guard SecItemCopyMatching(q as CFDictionary, &item) == errSecSuccess else { return nil }
+    return item as? Data
+  }
+
+  func write(_ data: Data) {
+    delete()
+    let q = query.merging([
+      kSecValueData as String: data,
+      kSecAttrAccessible as String: kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly,
+    ]) { _, new in new }
+    SecItemAdd(q as CFDictionary, nil)
+  }
+
+  func delete() { SecItemDelete(query as CFDictionary) }
+}
 
 /// Automatic timesheets' recorder on the Mac (docs/automatic-timesheets.md
 /// § The Mac recorder). Runs only while Dart has started it: the app in front
@@ -15,6 +55,8 @@ final class NinjaActivityRecorder {
   private var builder = NinjaActivitySpanBuilder()
   private var running = false
   private var titlesWanted = false
+  /// The apps the user never wants recorded: never looked at.
+  private var excluded: [String] = []
   private var titlesSeen: Bool?
   private var observers: [(NotificationCenter, NSObjectProtocol)] = []
   private var ticker: Timer?
@@ -26,7 +68,12 @@ final class NinjaActivityRecorder {
   var holdsActivity: Bool { awake != nil }
 
   /// The span a quit was in the middle of, handed to Dart at the next start.
-  private static let pendingKey = "ninja.activity.pendingSpans"
+  private let pending: NinjaPendingStore
+
+  /// The apps macOS offers for opening web links, by id and by path: browsers,
+  /// whatever their name. Read again when an app not seen before comes forward.
+  private var webApps: Set<String> = []
+  private var seenApps: Set<String> = []
 
   /// How often idle and the front window's title are read.
   private static let tickSeconds: TimeInterval = 15
@@ -47,14 +94,17 @@ final class NinjaActivityRecorder {
   /// forwards to the plugins and a Swift override would take from them.
   private var quitObserver: NSObjectProtocol?
 
-  init() {
+  init(pending: NinjaPendingStore = NinjaPendingKeychain()) {
+    self.pending = pending
     quitObserver = NotificationCenter.default.addObserver(
       forName: NSApplication.willTerminateNotification, object: nil, queue: .main
     ) { [weak self] _ in self?.stopForQuit() }
   }
 
-  func start(titles: Bool, owner: String) {
+  /// Starts recording, or while it records takes the new settings.
+  func start(titles: Bool, excluded: [String] = [], owner: String) {
     titlesWanted = titles
+    self.excluded = excluded
     self.owner = owner
     guard !running else { return }
     running = true
@@ -88,21 +138,24 @@ final class NinjaActivityRecorder {
   /// Quitting stops recording: the open span is kept for the next launch,
   /// since Dart may not get to store it before the process ends.
   func stopForQuit() {
+    // Not recording, a quit does nothing, the Keychain included: this runs
+    // for every user of the Mac app.
+    guard running else { return }
     let spans = stop()
     guard let data = NinjaActivityCore.encodePending(spans, owner: owner) else { return }
-    UserDefaults.standard.set(data, forKey: Self.pendingKey)
+    pending.write(data)
   }
 
   /// The spans the last quit kept, once, if [owner] recorded them.
   func takePending(owner: String) -> [[String: Any]] {
-    let data = UserDefaults.standard.data(forKey: Self.pendingKey)
+    let data = pending.read()
     discardPending()
     return NinjaActivityCore.decodePending(data, owner: owner)
   }
 
   /// Forgets a quit's kept span: a sign-out or a wipe of the local data.
   func discardPending() {
-    UserDefaults.standard.removeObject(forKey: Self.pendingKey)
+    pending.delete()
   }
 
   /// Whether window titles can be read: what the window list shows when it
@@ -163,16 +216,45 @@ final class NinjaActivityRecorder {
     guard running, !builder.isAway,
           let app = NSWorkspace.shared.frontmostApplication
     else { return }
-    let appId = app.bundleIdentifier ?? app.executableURL?.lastPathComponent ?? ""
-    let name = app.localizedName ?? appId
+    let rawId = app.bundleIdentifier ?? app.executableURL?.lastPathComponent ?? ""
+    // An excluded app is noted only as the marker; a browser's window and an
+    // excluded app's are never looked at, their titles never read.
+    let shown = NinjaActivityCore.shown(
+      appId: rawId, appName: app.localizedName ?? rawId, excluded: excluded,
+      opensWebLinks: titlesWanted && opensWebLinks(app, id: rawId))
     var title: String?
-    // A browser's window is never looked at, its title never read.
-    if titlesWanted && !NinjaActivityCore.isBrowser(appId) {
+    if titlesWanted && shown.readTitle {
       let list = windows()
       if let seen = NinjaActivityCore.titlesReadable(list, ownPid: getpid()) { titlesSeen = seen }
       title = NinjaActivityCore.frontWindowTitle(list, pid: app.processIdentifier)
     }
-    deliver(builder.front(appId: appId, appName: name, title: title, at: Date()))
+    deliver(builder.front(appId: shown.id, appName: shown.name, title: title, at: Date()))
+  }
+
+  /// Whether macOS offers [app] for opening web links (Launch Services; no
+  /// permission needed).
+  private func opensWebLinks(_ app: NSRunningApplication, id: String) -> Bool {
+    if seenApps.insert(id).inserted, let link = URL(string: "https://example.com") {
+      webApps = []
+      for url in NSWorkspace.shared.urlsForApplications(toOpen: link) {
+        webApps.insert(url.standardizedFileURL.path)
+        if let handler = Bundle(url: url)?.bundleIdentifier { webApps.insert(handler.lowercased()) }
+      }
+    }
+    if NinjaActivityCore.covered(id, by: webApps) { return true }
+    guard let path = app.bundleURL?.standardizedFileURL.path else { return false }
+    return webApps.contains(path)
+  }
+
+  /// The apps open now, for Never recorded's Add app: an app can be excluded
+  /// before anything of it is recorded. Never this app.
+  static func runningApps() -> [[String: String]] {
+    NSWorkspace.shared.runningApplications.compactMap { app in
+      guard app.activationPolicy == .regular, app.processIdentifier != getpid(),
+            let id = app.bundleIdentifier
+      else { return nil }
+      return ["id": id, "name": app.localizedName ?? id]
+    }
   }
 
   /// The on-screen windows, front to back: owner, layer and, only with Screen

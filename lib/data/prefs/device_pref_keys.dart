@@ -944,6 +944,51 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Automatic timesheets' consent record (`AutoTimesheetsConsent`): what
+  /// the user agreed to, and when. Recording never starts without it
+  /// (docs/automatic-timesheets.md § Recording starts only after consent).
+  /// The consent was this person's, so a sign-out forgets it, like tracking.
+  static const autoTimesheetsConsent = PrefKey<String>(
+    'auto_timesheets_consent_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
+  /// Whether automatic timesheets reads window titles (and macOS allows it
+  /// with Screen Recording); off until the user says so. Part of what was
+  /// consented to, so forgotten with it.
+  static const autoTimesheetsTitles = PrefKey<bool>(
+    'auto_timesheets_titles',
+    PrefCodec.boolean,
+    PrefScope.account,
+  );
+
+  /// The apps automatic timesheets never records, as JSON `[{id, name}]`
+  /// (`decodeExcludedApps`); blank is the password managers. The user's own
+  /// privacy choice, so kept for their return.
+  static const autoTimesheetsExcludedApps = PrefKey<String>(
+    'auto_timesheets_excluded_apps_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
+  /// How many days an unreviewed day's record is kept (7 / 30 / 90); blank
+  /// is 30 (`retentionDaysOf`). Kept for the user's return.
+  static const autoTimesheetsRetentionDays = PrefKey<String>(
+    'auto_timesheets_retention_days',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
+  /// The Day view's "Draft your timesheet automatically" card: `dismissed`
+  /// (×), or until when Not now hides it, ms since the epoch
+  /// (`discoveryCardHidden`). Kept for the user's return: they said no.
+  static const autoTimesheetsDiscoveryHidden = PrefKey<String>(
+    'auto_timesheets_discovery_hidden',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -1043,6 +1088,11 @@ abstract final class DevicePrefKeys {
     autoTimesheetsPausedUntil,
     systemSearch,
     focusFilterHandled,
+    autoTimesheetsConsent,
+    autoTimesheetsTitles,
+    autoTimesheetsExcludedApps,
+    autoTimesheetsRetentionDays,
+    autoTimesheetsDiscoveryHidden,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's
@@ -1080,6 +1130,9 @@ abstract final class DevicePrefKeys {
     deviceMeetingsRecord.name,
     autoTimesheetsLearning.name,
     focusFilterHandled.name,
+    autoTimesheetsExcludedApps.name,
+    autoTimesheetsRetentionDays.name,
+    autoTimesheetsDiscoveryHidden.name,
   };
 
   /// The rows a data wipe leaves in place: the [PrefScope.device] keys and the

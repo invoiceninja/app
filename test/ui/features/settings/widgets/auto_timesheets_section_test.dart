@@ -1,0 +1,217 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/theme.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
+import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
+import 'package:admin/domain/tasks/timesheet_learning.dart';
+import 'package:admin/ui/features/settings/widgets/auto_timesheets_section.dart';
+
+import '../../../../_localization_helper.dart';
+import '../../tasks/auto_timesheets/_auto_timesheets_fixture.dart';
+
+/// Automatic timesheets in Device Settings → Time Tracking (design 1d, 4a,
+/// 4b; docs/automatic-timesheets.md § Recording starts only after consent).
+void main() {
+  late AutoTimesheetsFixture f;
+  setUp(() => f = AutoTimesheetsFixture.create());
+  tearDown(() => f.dispose());
+
+  Future<void> pump(WidgetTester tester) async {
+    tester.view.physicalSize = const Size(1000, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: AutoTimesheetsSection(controls: f.controls),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  Future<void> consent() => f.consent.set(
+    AutoTimesheetsConsent(
+      version: kAutoTimesheetsConsentVersion,
+      at: DateTime.utc(2027, 3, 16, 12),
+    ).encode(),
+  );
+
+  Finder key(String k) => find.byKey(Key(k));
+
+  testWidgets('never consented: one row and Set up…, no switch', (
+    tester,
+  ) async {
+    await pump(tester);
+    expect(key('auto_timesheets_settings_set_up'), findsOneWidget);
+    expect(key('auto_timesheets_switch'), findsNothing);
+    expect(key('auto_timesheets_delete'), findsNothing);
+  });
+
+  testWidgets('a switch on with no consent record stays off', (tester) async {
+    await f.controls.setTracking(true);
+    expect(f.tracking.value, isFalse);
+  });
+
+  testWidgets('consented: the switch, the excluded apps (password managers '
+      'by default) and retention', (tester) async {
+    await consent();
+    await pump(tester);
+    expect(key('auto_timesheets_switch'), findsOneWidget);
+    expect(find.text('1Password'), findsOneWidget);
+    expect(find.text('Keychain Access'), findsOneWidget);
+    await tester.tap(find.text('7 Days'));
+    await tester.pump();
+    expect(f.retention.value, '7');
+    expect(f.pruned, 1, reason: 'a shorter keep applies at once');
+  });
+
+  testWidgets('Delete everything recorded: the confirm dialog opens on '
+      'Cancel; Enter keeps everything', (tester) async {
+    await consent();
+    await tester.runAsync(
+      () => f.db.activityRecordsDao.insertAll([_record('com.figma.Desktop')]),
+    );
+    await pump(tester);
+    await tester.ensureVisible(key('auto_timesheets_delete'));
+    await tester.tap(key('auto_timesheets_delete'));
+    await tester.pumpAndSettle();
+    final cancel = find.widgetWithText(OutlinedButton, 'Cancel');
+    expect(cancel, findsOneWidget);
+    final focus = FocusManager.instance.primaryFocus!.context!;
+    var onCancel = false;
+    focus.visitAncestorElements((a) {
+      onCancel = identical(a, cancel.evaluate().single);
+      return !onCancel;
+    });
+    expect(onCancel, isTrue, reason: 'Cancel has the focus');
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(f.disposer.calls, isEmpty);
+  });
+
+  testWidgets('Delete everything recorded goes through LocalDataDisposer: '
+      'the record and the learned choices go, the rules stay', (tester) async {
+    await consent();
+    await f.learning.set(
+      const TimesheetLearningStore()
+          .withCompany(
+            'co',
+            const TimesheetLearning(
+              rules: [TimesheetRule(id: 'r', appId: 'm', notWork: true)],
+            ).learn(
+              appId: 'a',
+              titleKey: 'secret plan.key',
+              destination: const ExistingTaskDestination('t'),
+              at: DateTime.utc(2027, 3, 16, 9),
+            ),
+          )
+          .encode(),
+    );
+    await tester.runAsync(
+      () => f.db.activityRecordsDao.insertAll([_record('com.figma.Desktop')]),
+    );
+    await pump(tester);
+    await tester.ensureVisible(key('auto_timesheets_delete'));
+    await tester.tap(key('auto_timesheets_delete'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    await tester.pumpAndSettle();
+    expect(f.disposer.calls, ['forgetRecordedActivity']);
+    final apps = await tester.runAsync(f.db.activityRecordsDao.recordedApps);
+    expect(apps, isEmpty);
+    final left = TimesheetLearningStore.decode(f.learning.value).of('co');
+    expect(left.learned, isEmpty);
+    expect(left.rules.single.id, 'r');
+  });
+
+  test('Delete everything recorded drops the span open now: it holds what is '
+      'being deleted', () async {
+    await consent();
+    await f.tracking.set(true);
+    f.recorder.attach();
+    await pumpEventQueue();
+    f.bridge.calls.clear();
+    await f.controls.deleteEverything();
+    await pumpEventQueue();
+    expect(f.bridge.calls, ['stop', 'discard', 'start']);
+  });
+
+  test('excluding an app forgets the choices learned from it, and an app open '
+      'now can be excluded before it is recorded', () async {
+    TimesheetLearning learn(TimesheetLearning l, String app) => l.learn(
+      appId: app,
+      titleKey: 'k',
+      destination: const ExistingTaskDestination('t'),
+      at: DateTime.utc(2027, 3, 16, 9),
+    );
+    await f.learning.set(
+      const TimesheetLearningStore()
+          .withCompany(
+            'co',
+            learn(
+              learn(const TimesheetLearning(), 'com.apple.MobileSMS'),
+              'com.figma.Desktop',
+            ),
+          )
+          .encode(),
+    );
+    f.bridge.running = [
+      {'id': 'com.apple.MobileSMS', 'name': 'Messages'},
+      {'id': 'com.1password.1password', 'name': '1Password'},
+      'junk',
+    ];
+    final offered = await f.controls.appsToExclude();
+    expect(offered.map((a) => a.name), ['Messages']);
+    await f.controls.exclude(offered.single);
+    final left = TimesheetLearningStore.decode(f.learning.value).of('co');
+    expect(left.learned.map((c) => c.appId), ['com.figma.Desktop']);
+  });
+
+  test('excluding an app forgets what was recorded of it, through the '
+      'disposer, and Add app offers what was recorded', () async {
+    await f.db.activityRecordsDao.insertAll([
+      _record('com.apple.MobileSMS', name: 'Messages'),
+      _record('com.figma.Desktop'),
+    ]);
+    final offered = await f.controls.appsToExclude();
+    expect(offered.map((a) => a.name), containsAll(['Messages', 'Figma']));
+    expect(offered.map((a) => a.name), isNot(contains('1Password')));
+    await f.controls.exclude(const ExcludedApp('com.apple.MobileSMS', 'X'));
+    expect(f.disposer.calls, ['forgetRecordedApp com.apple.MobileSMS']);
+    expect((await f.db.activityRecordsDao.recordedApps()).map((a) => a.id), [
+      'com.figma.Desktop',
+    ]);
+    expect(
+      f.controls.excluded.map((a) => a.id),
+      contains('com.apple.MobileSMS'),
+    );
+    await f.controls.include(kDefaultExcludedApps.first);
+    expect(f.controls.excluded, isNot(contains(kDefaultExcludedApps.first)));
+    expect(
+      (await f.controls.appsToExclude()).map((a) => a.id),
+      contains(kDefaultExcludedApps.first.id),
+    );
+  });
+}
+
+ActivityRecord _record(String appId, {String name = 'Figma'}) {
+  final start = DateTime.utc(2027, 3, 16, 12);
+  return ActivityRecord(
+    appId: appId,
+    appName: name,
+    title: 'Doc',
+    start: start,
+    end: start.add(const Duration(minutes: 30)),
+    gaps: const [],
+  );
+}

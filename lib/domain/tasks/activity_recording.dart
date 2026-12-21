@@ -20,6 +20,8 @@ const kBrowserBundleIds = <String>[
   'com.brave.Browser',
   'com.operasoftware.Opera',
   'com.operasoftware.OperaGX',
+  'com.operasoftware.OperaNext',
+  'com.operasoftware.OperaDeveloper',
   'com.vivaldi.Vivaldi',
   'company.thebrowser.Browser',
   'company.thebrowser.dia',
@@ -31,6 +33,8 @@ const kBrowserBundleIds = <String>[
   'net.waterfox.waterfox',
   'io.gitlab.librewolf-community',
   'com.openai.atlas',
+  'ai.perplexity.comet',
+  'com.sigmaos.sigmaos',
 ];
 
 bool isBrowserApp(String appId) {

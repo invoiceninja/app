@@ -6,6 +6,7 @@ import 'package:logging/logging.dart';
 import 'package:admin/data/services/activity_recorder_bridge.dart';
 import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
+import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 
 final _log = Logger('ActivityRecorder');
 
@@ -17,15 +18,23 @@ final _log = Logger('ActivityRecorder');
 ///
 /// It records only when all hold: the build ships the feature
 /// ([kAutoTimesheetsShipped]), the platform has a recorder, someone is
-/// signed in, and tracking is on (a device preference, off by default). A
-/// pause stops the runner's recorder, so nothing is recorded while paused,
-/// and anything it hands over after a stop is dropped.
+/// signed in, the consent record is there ([AutoTimesheetsConsent], written
+/// only by the consent screen's Turn on) and tracking is on (a device
+/// preference, off by default). A pause stops the runner's recorder, so
+/// nothing is recorded while paused, and anything it hands over after a stop
+/// is dropped. An excluded app is never looked at by the runner and never
+/// stored here.
 class ActivityRecorder extends ChangeNotifier
     implements ValueListenable<RecordingStatus> {
   ActivityRecorder({
     required this.bridge,
     required this.write,
     required this.tracking,
+    required this.consent,
+    this.titlesWanted,
+    this.excludedApps,
+    this.prune,
+    this.prefsRead,
     required this.pausedUntil,
     required this.setPausedUntil,
     required this.session,
@@ -40,6 +49,26 @@ class ActivityRecorder extends ChangeNotifier
 
   /// Tracking on or off (`DevicePrefKeys.autoTimesheetsRecording`).
   final ValueListenable<bool> tracking;
+
+  /// The consent record (`DevicePrefKeys.autoTimesheetsConsent`): without a
+  /// current one nothing records, whatever [tracking] says.
+  final ValueListenable<String> consent;
+
+  /// Whether window titles are read (`DevicePrefKeys.autoTimesheetsTitles`);
+  /// null reads them.
+  final ValueListenable<bool>? titlesWanted;
+
+  /// The apps never recorded (`DevicePrefKeys.autoTimesheetsExcludedApps`);
+  /// null is the defaults.
+  final ValueListenable<String>? excludedApps;
+
+  /// Deletes what retention says is due (`ActivityRecordsDao.prune`): run at
+  /// attach, at each start and every few hours, recording or not, since a
+  /// record outlives turning it off.
+  final Future<void> Function()? prune;
+
+  /// Whether the stored preferences have been read; null is yes.
+  final bool Function()? prefsRead;
 
   /// When the pause ends, ms since the epoch, or blank
   /// (`DevicePrefKeys.autoTimesheetsPausedUntil`).
@@ -68,7 +97,27 @@ class ActivityRecorder extends ChangeNotifier
   bool? _titles;
   DateTime? _since;
   Timer? _resumeTimer;
+  Timer? _pruneTimer;
   Future<void> _queue = Future.value();
+
+  /// What the runner was last started with: a change while it records starts
+  /// it again with the new settings.
+  String? _config;
+
+  List<String> get _excluded => [
+    for (final a in decodeExcludedApps(excludedApps?.value)) a.id,
+  ];
+
+  bool get _titles0 => titlesWanted?.value ?? true;
+
+  List<Listenable> get _inputs => [
+    tracking,
+    consent,
+    pausedUntil,
+    session,
+    ?titlesWanted,
+    ?excludedApps,
+  ];
 
   @override
   RecordingStatus get value => _status;
@@ -77,15 +126,28 @@ class ActivityRecorder extends ChangeNotifier
     if (_attached) return;
     _attached = true;
     bridge.listen(_onSpans);
-    for (final l in [tracking, pausedUntil, session]) {
+    for (final l in _inputs) {
       l.addListener(_sync);
     }
+    if (shipped && supported && prune != null) {
+      _prune();
+      _pruneTimer = Timer.periodic(const Duration(hours: 6), (_) => _prune());
+    }
     _sync();
+  }
+
+  void _prune() {
+    final run = prune;
+    if (run == null || _disposed) return;
+    run().catchError((Object e, StackTrace st) {
+      _log.warning('pruning the activity record failed', e, st);
+    });
   }
 
   bool get _wanted =>
       shipped &&
       supported &&
+      AutoTimesheetsConsent.given(consent.value) &&
       tracking.value &&
       session.value != null &&
       !_disposed;
@@ -120,6 +182,19 @@ class ActivityRecorder extends ChangeNotifier
         _log.warning('recorder stop for a wipe failed', e, st);
       });
 
+  /// "Delete everything recorded" is about to run: the span open now holds
+  /// what is being deleted, so it is dropped, and recording (if on) starts
+  /// afresh.
+  Future<void> forgetOpenSpan() => _queue = _queue
+      .then((_) async {
+        await _stop(store: false);
+        await bridge.discardPending();
+        await _syncNow();
+      })
+      .catchError((Object e, StackTrace st) {
+        _log.warning('recorder restart for a delete failed', e, st);
+      });
+
   /// Settles the runner's recorder with the inputs, one change at a time.
   Future<void> _sync() => _queue = _queue.then((_) => _syncNow()).catchError((
     Object e,
@@ -133,10 +208,18 @@ class ActivityRecorder extends ChangeNotifier
     _resumeTimer = null;
     if (!_wanted) {
       // A sign-out drops the open span, and the one a quit kept: its data
-      // may be wiped under it, and the next user is not its owner.
+      // may be wiped under it, and the next user is not its owner. One a quit
+      // kept goes whenever recording is off, or no retention would reach it.
+      // (A stop here already forgets it on the runner.)
       final signedOut = session.value == null;
+      final wasRunning = _running;
       await _stop(store: !signedOut);
-      if (signedOut) await bridge.discardPending();
+      // Before the preferences are read, off may only mean "not read yet".
+      if (shipped &&
+          supported &&
+          (signedOut || (!wasRunning && (prefsRead?.call() ?? true)))) {
+        await bridge.discardPending();
+      }
       _set(RecordingStatus.off);
       return;
     }
@@ -147,13 +230,25 @@ class ActivityRecorder extends ChangeNotifier
       _set(RecordingStatus(RecordingMode.paused, pausedUntil: until));
       return;
     }
+    final titles = _titles0;
+    final excluded = _excluded;
+    final config = '$titles|${excluded.join(',')}';
     if (!_running) {
       _running = true;
       _run++;
       _since = _now();
+      _config = config;
       // What a quit was in the middle of, recorded for this user.
-      await _store(await bridge.start(titles: true, owner: owner()));
-      _titles = await bridge.titlesReadable();
+      await _store(
+        await bridge.start(titles: titles, excluded: excluded, owner: owner()),
+      );
+      _titles = titles ? await bridge.titlesReadable() : false;
+      _prune();
+    } else if (config != _config) {
+      // Recording: the runner only takes the new settings.
+      _config = config;
+      await bridge.start(titles: titles, excluded: excluded, owner: owner());
+      _titles = titles ? await bridge.titlesReadable() : false;
     }
     _set(
       RecordingStatus(
@@ -181,7 +276,7 @@ class ActivityRecorder extends ChangeNotifier
     _queue = _queue.then((_) async {
       if (_running && run == _run) await _store(spans);
     });
-    if (titles != null && titles != _titles) {
+    if (titles != null && titles != _titles && _titles0) {
       _titles = titles;
       _set(
         RecordingStatus(
@@ -193,17 +288,24 @@ class ActivityRecorder extends ChangeNotifier
   }
 
   Future<void> _store(List<Object?> spans, {DateTime? notAfter}) async {
+    final excluded = _excluded;
     final records = [
       for (final s in spans)
         if (recordFromSpan(s, notAfter: notAfter?.toUtc()) case final r?
-            when worthStoring(r))
+            when worthStoring(r) && !isExcludedApp(r.appId, excluded))
           r,
     ];
     if (records.isEmpty) return;
     try {
       await write(records);
     } catch (e, st) {
-      _log.warning('storing ${records.length} activity records failed', e, st);
+      // The type only: a database error's text can carry the row, a window
+      // title included, and the logs outlive the record.
+      _log.warning(
+        'storing ${records.length} activity records failed: ${e.runtimeType}',
+        null,
+        st,
+      );
     }
   }
 
@@ -217,7 +319,8 @@ class ActivityRecorder extends ChangeNotifier
   void dispose() {
     _disposed = true;
     _resumeTimer?.cancel();
-    for (final l in [tracking, pausedUntil, session]) {
+    _pruneTimer?.cancel();
+    for (final l in _inputs) {
       l.removeListener(_sync);
     }
     super.dispose();

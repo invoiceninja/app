@@ -1,5 +1,8 @@
 import 'dart:convert';
 
+import 'package:admin/domain/tasks/auto_timesheets_privacy.dart'
+    show isExcludedApp;
+
 /// Automatic timesheets: where a draft's time goes, and what the user has
 /// taught the drafts — the rules they set and the choices they made
 /// (docs/automatic-timesheets.md § Rules and learned choices are a device
@@ -346,6 +349,19 @@ class TimesheetLearningStore {
     for (final e in byCompany.entries)
       if (e.value.rules.isNotEmpty)
         e.key: TimesheetLearning(rules: e.value.rules),
+  });
+
+  /// Every company's learned choices less those made for the app [appId] (or
+  /// an id under it): the user excluded it.
+  TimesheetLearningStore withoutApp(String appId) => TimesheetLearningStore({
+    for (final e in byCompany.entries)
+      e.key: TimesheetLearning(
+        rules: e.value.rules,
+        learned: [
+          for (final c in e.value.learned)
+            if (!isExcludedApp(c.appId, [appId])) c,
+        ],
+      ),
   });
 
   /// Every company's learned choices less those unused since

@@ -21,6 +21,8 @@ import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/tasks/time_check_prefs.dart'
     show kTimeCheckShipped;
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart'
+    show kAutoTimesheetsShipped;
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/app/show_seconds_controller.dart';
@@ -41,6 +43,7 @@ import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_co
 import 'package:admin/ui/features/settings/widgets/meetings_settings_section.dart';
 import 'package:admin/ui/features/settings/widgets/after_emailing_section.dart';
 import 'package:admin/ui/features/settings/widgets/assigned_users_section.dart';
+import 'package:admin/ui/features/settings/widgets/auto_timesheets_section.dart';
 import 'package:admin/ui/features/settings/widgets/biometric_toggle_tile.dart';
 import 'package:admin/ui/features/settings/widgets/confirm_actions_tile.dart';
 import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
@@ -180,6 +183,7 @@ const kDeviceSettingsDataSearchKeys = <String>[
 /// Time Tracking tab: budget alerts.
 const kDeviceSettingsTimeTrackingSearchKeys = <String>[
   'time_tracking',
+  if (kAutoTimesheetsShipped) ...kAutoTimesheetsSearchKeys,
   ...kMeetingsSettingsSearchKeys,
   ...kBudgetAlertsSearchKeys,
   if (kTimeCheckShipped) ...kTimeCheckSearchKeys,
@@ -581,8 +585,9 @@ class _AfterSavingSection extends StatelessWidget {
   }
 }
 
-/// How this device helps keep time: budget alerts (and, on the desktop, idle
-/// time; reminders where the device can notify). Its first card renders on
+/// How this device helps keep time: automatic timesheets (on the Mac, once
+/// shipped), budget alerts (and, on the desktop, idle time; reminders where
+/// the device can notify). Its first card renders on
 /// every platform, so the tab is never empty.
 class _TimeTrackingTab extends StatelessWidget {
   const _TimeTrackingTab();
@@ -591,6 +596,7 @@ class _TimeTrackingTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return const SettingsFormShell(
       sections: [
+        AutoTimesheetsSection(),
         MeetingsSettingsSection(),
         IdleTimeSection(),
         GlobalHotkeysSection(),

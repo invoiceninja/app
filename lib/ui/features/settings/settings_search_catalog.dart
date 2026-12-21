@@ -87,6 +87,8 @@ import 'package:admin/ui/features/settings/views/basic/device_settings_screen.da
 import 'package:admin/ui/features/settings/widgets/running_timer_section.dart';
 import 'package:admin/ui/features/settings/widgets/meetings_settings_section.dart'
     show meetingsSettingsRowsShown, meetingsSettingsShown;
+import 'package:admin/ui/features/settings/widgets/auto_timesheets_section.dart'
+    show autoTimesheetsSectionShown;
 import 'package:admin/ui/features/settings/widgets/global_hotkeys_section.dart'
     show globalHotkeysSectionShown;
 import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
@@ -605,6 +607,8 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'siri_shortcuts_title': _siriShortcutsShown,
   // kFocusFilterSearchKeys
   'focus_filter': _focusFilterShown,
+  // kAutoTimesheetsSearchKeys
+  'automatic_timesheets': _autoTimesheetsShown,
   // kGlobalHotkeysSearchKeys
   'global_shortcuts': _globalHotkeysShown,
   'hotkey_toggle_timer': _globalHotkeysShown,
@@ -688,6 +692,9 @@ bool _focusFilterShown(SettingsSearchScope? scope) =>
 bool _runningTimerShown(SettingsSearchScope? _) => runningTimerSectionShown();
 
 bool _globalHotkeysShown(SettingsSearchScope? _) => globalHotkeysSectionShown();
+
+bool _autoTimesheetsShown(SettingsSearchScope? _) =>
+    autoTimesheetsSectionShown();
 
 bool _meetingsShown(SettingsSearchScope? _) => meetingsSettingsShown();
 

@@ -510,6 +510,7 @@ Five layouts (list / daily / weekly / calendar / kanban). **`?view=` on the URL 
 - **A global shortcut is registered only through the system's documented API (Carbon `RegisterEventHotKey`, `RegisterHotKey`), and on Linux it is a command the user binds.** → `docs/global-hotkeys.md`
 - **The task form's timer comes first on the narrow form and is pinned while its card is scrolled away — the bar renders the card's own button, never a second one.** → `docs/tasks-views.md`
 - **Automatic timesheets' activity record never leaves the device, is deleted by its own retention or only through `LocalDataDisposer`, and its drafts never cover time a logged entry or running timer already holds.** → `docs/automatic-timesheets.md`
+- **Automatic timesheets records only over the consent record, which only the consent screen's Turn on writes; that screen has no default button and focus starts on Cancel, so Enter never consents.** → `docs/automatic-timesheets.md`
 - **The timer bar and pill open the timer panel, never a task; they and the panel show only your own timers plus any started on this device, and a running clock is the fixed brand blue (`runningOnInverse`), never the accent.** → `docs/mobile-timer-panel.md`
 
 ## Dashboard panels

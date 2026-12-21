@@ -375,6 +375,11 @@ void main() {
         'auto_timesheets_paused_until',
         'system_search',
         'focus_filter_handled_json',
+        'auto_timesheets_consent_json',
+        'auto_timesheets_titles',
+        'auto_timesheets_excluded_apps_json',
+        'auto_timesheets_retention_days',
+        'auto_timesheets_discovery_hidden',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

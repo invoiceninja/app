@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/auto_timesheets_controls.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/services.dart';
@@ -23,9 +24,11 @@ import 'package:admin/ui/core/list/master_detail_layout.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/task_day.dart' show entriesOnDay;
 import 'package:admin/domain/tasks/time_audit.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_discovery_card.dart';
 import 'package:admin/ui/features/tasks/meetings/device_meetings_model.dart';
 import 'package:admin/ui/features/tasks/meetings/meetings_views.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_card.dart';
@@ -514,8 +517,17 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     );
   }
 
+  /// Automatic timesheets' controls, only where the feature ships: a
+  /// `Services` fake never sees the call.
+  AutoTimesheetsControls? get _autoTimesheets =>
+      kAutoTimesheetsShipped && autoTimesheetsPlatformSupported
+      ? _services.autoTimesheets
+      : null;
+
   /// Time check beside [content] where the pane has room for its panel,
   /// else its banner above it (docs/time-audit.md § Where Time check shows).
+  /// The side column also offers automatic timesheets (design 1a) until it is
+  /// turned on, declined or closed.
   ///
   /// One shape in every case, so [content] keeps its place in the tree and
   /// the lane its scroll and drag across the 1080 px line or the setting.
@@ -525,9 +537,12 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     required Widget content,
   }) {
     final model = _timeCheck;
+    final auto = _autoTimesheets;
     Widget layout() {
       final on = model != null && model.enabled;
-      final panel = on && paneWidth >= kTimeCheckPanelMinPane;
+      final roomy = paneWidth >= kTimeCheckPanelMinPane;
+      final panel = on && roomy;
+      final discovery = roomy && (auto?.offerDiscovery ?? false);
       final military = _formatter?.settings.enableMilitaryTime ?? false;
       return Column(
         children: [
@@ -537,7 +552,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: content),
-                if (panel)
+                if (panel || discovery)
                   Padding(
                     // The panel ends above the New Task button, which
                     // floats over this corner and would cover its footer.
@@ -550,20 +565,27 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                       width: kTimeCheckPanelWidth,
                       child: Align(
                         alignment: Alignment.topCenter,
-                        child: TimeCheckPanel(
-                          model: model,
-                          actions: TimeCheckActions(
-                            edits: _edits,
-                            model: model,
-                          ),
-                          day: _vm.day,
-                          military: military,
-                          formatter: _formatter,
-                          touch: Env.isTouchPrimary,
-                          onOpenDay: _vm.goTo,
-                          onFocus: (i) => _checkFocus.value = i,
-                          onHoverFix: (i, fix) => _checkPreview.value =
-                              fix == null ? null : (issue: i, fix: fix),
+                        child: DaySideColumn(
+                          offer: discovery
+                              ? AutoTimesheetsDiscoveryCard(controls: auto!)
+                              : null,
+                          panel: panel
+                              ? TimeCheckPanel(
+                                  model: model,
+                                  actions: TimeCheckActions(
+                                    edits: _edits,
+                                    model: model,
+                                  ),
+                                  day: _vm.day,
+                                  military: military,
+                                  formatter: _formatter,
+                                  touch: Env.isTouchPrimary,
+                                  onOpenDay: _vm.goTo,
+                                  onFocus: (i) => _checkFocus.value = i,
+                                  onHoverFix: (i, fix) => _checkPreview.value =
+                                      fix == null ? null : (issue: i, fix: fix),
+                                )
+                              : null,
                         ),
                       ),
                     ),
@@ -575,9 +597,17 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       );
     }
 
-    if (model == null) return layout();
+    if (model == null && auto == null) return layout();
     return ListenableBuilder(
-      listenable: Listenable.merge([model, _vm]),
+      listenable: Listenable.merge([
+        ?model,
+        _vm,
+        if (auto != null) ...[
+          auto.discoveryHidden,
+          auto.tracking,
+          auto.consent,
+        ],
+      ]),
       builder: (context, _) => layout(),
     );
   }

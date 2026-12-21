@@ -1045,7 +1045,10 @@ extension MainFlutterWindow {
       case "recorderStart":
         let owner = args["owner"] as? String ?? ""
         let pending = recorder.takePending(owner: owner)
-        recorder.start(titles: args["titles"] as? Bool ?? false, owner: owner)
+        recorder.start(
+          titles: args["titles"] as? Bool ?? false,
+          excluded: args["excluded"] as? [String] ?? [],
+          owner: owner)
         result(pending)
       case "recorderDiscard":
         recorder.discardPending()
@@ -1054,6 +1057,8 @@ extension MainFlutterWindow {
         result(recorder.stop())
       case "recorderStatus":
         result(recorder.status())
+      case "runningApps":
+        result(NinjaActivityRecorder.runningApps())
       case "requestScreenRecording":
         result(recorder.requestScreenRecording())
       default:

@@ -145,6 +145,26 @@ class LocalDataDisposer {
     return n;
   }
 
+  /// Automatic timesheets' Never recorded gained [appId]: everything
+  /// already recorded of it goes, in every company ("not even the name is
+  /// kept"), with the choices learned from it in [learning]. Never unsynced
+  /// work. How many rows went.
+  Future<int> forgetRecordedApp(
+    String appId, {
+    DevicePref<String>? learning,
+  }) async {
+    final n = await _db.activityRecordsDao.deleteAllOfApp(appId);
+    if (learning != null && learning.value.isNotEmpty) {
+      await learning.set(
+        TimesheetLearningStore.decode(
+          learning.value,
+        ).withoutApp(appId).encode(),
+      );
+    }
+    _log.info('Deleted what automatic timesheets recorded of an app: $n rows');
+    return n;
+  }
+
   /// WARNING, so it reaches the diagnostics log: a wipe that took unsynced
   /// work is the first thing to look for when a user says their changes
   /// vanished. Best-effort — counting must never block the wipe.

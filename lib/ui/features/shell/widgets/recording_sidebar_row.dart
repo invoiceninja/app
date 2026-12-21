@@ -113,7 +113,7 @@ class _Row extends StatelessWidget {
     if (compact) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 4),
-        child: _PauseMenu(
+        child: RecordingPauseMenu(
           recorder: recorder,
           paused: _paused,
           builder: (open) => Semantics(
@@ -168,7 +168,7 @@ class _Row extends StatelessWidget {
                 ],
               ),
             ),
-            _PauseMenu(
+            RecordingPauseMenu(
               recorder: recorder,
               paused: _paused,
               builder: (open) => TextButton.icon(
@@ -189,8 +189,9 @@ class _Row extends StatelessWidget {
 }
 
 /// Pause offers the menu bar's three choices; Resume resumes at once.
-class _PauseMenu extends StatelessWidget {
-  const _PauseMenu({
+class RecordingPauseMenu extends StatelessWidget {
+  const RecordingPauseMenu({
+    super.key,
     required this.recorder,
     required this.paused,
     required this.builder,

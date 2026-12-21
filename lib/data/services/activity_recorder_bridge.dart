@@ -5,8 +5,15 @@ import 'package:flutter/services.dart';
 /// reading already uses. Only the Mac answers today.
 abstract class ActivityRecorderBridge {
   /// Starts recording for [owner] (the user id); returns the spans the last
-  /// quit kept, only when [owner] recorded them.
-  Future<List<Object?>> start({required bool titles, required String owner});
+  /// quit kept, only when [owner] recorded them. While it records, a second
+  /// start only changes what it reads: titles, and the apps it never looks
+  /// at ([excluded], each id and every id under it), whose stretches come
+  /// back as `kExcludedAppMarker` with no name or title.
+  Future<List<Object?>> start({
+    required bool titles,
+    required List<String> excluded,
+    required String owner,
+  });
 
   /// Forgets the spans a quit kept: a sign-out, a wipe.
   Future<void> discardPending();
@@ -18,9 +25,14 @@ abstract class ActivityRecorderBridge {
   /// the recorder can't say.
   Future<bool?> titlesReadable();
 
-  /// Asks macOS for Screen Recording: only ever from the consent step's
-  /// button (S3), never on its own. True when granted now.
+  /// Asks macOS for Screen Recording: only ever from a button the user
+  /// pressed (the consent's second step, the Window titles row), never on
+  /// its own. True when granted now.
   Future<bool> requestScreenRecording();
+
+  /// The apps open now, as `{id, name}`, without this one: what Never
+  /// recorded's Add app offers beside the recorded ones.
+  Future<List<Object?>> runningApps();
 
   /// Spans as they finish, with whether titles came back.
   void listen(void Function(List<Object?> spans, bool? titles) onSpans);
@@ -35,10 +47,12 @@ class ChannelActivityRecorderBridge implements ActivityRecorderBridge {
   @override
   Future<List<Object?>> start({
     required bool titles,
+    required List<String> excluded,
     required String owner,
   }) async =>
       await _channel.invokeMethod<List<Object?>>('recorderStart', {
         'titles': titles,
+        'excluded': excluded,
         'owner': owner,
       }) ??
       const [];
@@ -63,6 +77,10 @@ class ChannelActivityRecorderBridge implements ActivityRecorderBridge {
   @override
   Future<bool> requestScreenRecording() async =>
       await _channel.invokeMethod<bool>('requestScreenRecording') ?? false;
+
+  @override
+  Future<List<Object?>> runningApps() async =>
+      await _channel.invokeMethod<List<Object?>>('runningApps') ?? const [];
 
   @override
   void listen(void Function(List<Object?> spans, bool? titles) onSpans) {

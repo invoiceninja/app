@@ -11,7 +11,9 @@ enum NinjaActivityCore {
   /// every id under it, so `com.google.Chrome` takes Chrome's betas and the web
   /// apps it installs (`com.google.Chrome.app.…`), and `com.apple.Safari`
   /// takes Safari's web apps. Dart holds the same list
-  /// (`kBrowserBundleIds`), which a test keeps equal to this one.
+  /// (`kBrowserBundleIds`), which a test keeps equal to this one. It is the
+  /// floor: an app macOS offers for opening web links is a browser too, listed
+  /// or not (`shown`'s `opensWebLinks`).
   static let browserBundleIds: [String] = [
     "com.apple.Safari",
     "com.apple.SafariTechnologyPreview",
@@ -24,6 +26,8 @@ enum NinjaActivityCore {
     "com.brave.Browser",
     "com.operasoftware.Opera",
     "com.operasoftware.OperaGX",
+    "com.operasoftware.OperaNext",
+    "com.operasoftware.OperaDeveloper",
     "com.vivaldi.Vivaldi",
     "company.thebrowser.Browser",
     "company.thebrowser.dia",
@@ -35,6 +39,8 @@ enum NinjaActivityCore {
     "net.waterfox.waterfox",
     "io.gitlab.librewolf-community",
     "com.openai.atlas",
+    "ai.perplexity.comet",
+    "com.sigmaos.sigmaos",
   ]
 
   /// What macOS puts in front while nobody is at the Mac: the lock and login
@@ -66,12 +72,38 @@ enum NinjaActivityCore {
     return m["spans"] as? [[String: Any]] ?? []
   }
 
-  static func isBrowser(_ bundleId: String) -> Bool {
+  static func isBrowser(_ bundleId: String) -> Bool { covered(bundleId, by: browserBundleIds) }
+
+  /// Whether one of [entries] is [bundleId] or an id it is under: a browser's
+  /// installed web apps are `<its id>.app.<hash>`, and their titles are pages.
+  static func covered<S: Sequence>(_ bundleId: String, by entries: S) -> Bool
+  where S.Element == String {
     let id = bundleId.lowercased()
-    return browserBundleIds.contains { entry in
+    return entries.contains { entry in
       let e = entry.lowercased()
-      return id == e || id.hasPrefix(e + ".")
+      return !e.isEmpty && (id == e || id.hasPrefix(e + "."))
     }
+  }
+
+  /// What stands in for an app the user excluded: its stretch ends the span
+  /// before it, with neither its id, its name nor its title. Dart never
+  /// stores it (`kExcludedAppMarker`).
+  static let excludedAppId = "excluded"
+
+  /// Whether [bundleId] is one of the apps the user never wants recorded:
+  /// an entry covers itself and every id under it, as a browser entry does.
+  static func isExcluded(_ bundleId: String, _ excluded: [String]) -> Bool {
+    covered(bundleId, by: excluded)
+  }
+
+  /// What the recorder may note of the app in front: the app itself, or for
+  /// an excluded one only the marker, never its name, and never a title. No
+  /// title either for an app that [opensWebLinks]: its title may be a page.
+  static func shown(
+    appId: String, appName: String, excluded: [String], opensWebLinks: Bool
+  ) -> (id: String, name: String, readTitle: Bool) {
+    if isExcluded(appId, excluded) { return (excludedAppId, "", false) }
+    return (appId, appName, !isBrowser(appId) && !opensWebLinks)
   }
 
   /// The longest title kept; a longer one is cut, never at a character's middle.

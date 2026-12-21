@@ -119,6 +119,23 @@ void main() {
     );
   });
 
+  test("automatic timesheets' consent is never handed back", () {
+    // docs/automatic-timesheets.md § Recording starts only after consent: a
+    // sign-out ends it, and the same user signing back in is asked again.
+    for (final key in <PrefKey<Object>>[
+      DevicePrefKeys.autoTimesheetsConsent,
+      DevicePrefKeys.autoTimesheetsRecording,
+      DevicePrefKeys.autoTimesheetsTitles,
+    ]) {
+      expect(key.scope, PrefScope.account, reason: key.name);
+      expect(
+        DevicePrefKeys.keptForReturningUser,
+        isNot(contains(key.name)),
+        reason: key.name,
+      );
+    }
+  });
+
   test('every nav_state column v12 carries lands on a key of that name', () {
     expect(names, containsAll(kNavStatePrefColumns));
   });

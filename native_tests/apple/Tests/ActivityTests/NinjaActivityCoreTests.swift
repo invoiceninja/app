@@ -32,6 +32,37 @@ final class NinjaActivityCoreTests: XCTestCase {
     }
   }
 
+  // MARK: Excluded apps
+
+  /// An app the user excluded is noted only as the marker: no id, no name,
+  /// and its window is never looked at. An entry covers the ids under it.
+  func testAnExcludedAppIsOnlyTheMarker() {
+    let excluded = ["com.apple.MobileSMS", "com.1password.1password"]
+    for id in ["com.apple.MobileSMS", "COM.APPLE.MOBILESMS", "com.1password.1password.helper"] {
+      let shown = NinjaActivityCore.shown(appId: id, appName: "Messages", excluded: excluded, opensWebLinks: false)
+      XCTAssertEqual(shown.id, NinjaActivityCore.excludedAppId, id)
+      XCTAssertEqual(shown.name, "", id)
+      XCTAssertFalse(shown.readTitle, id)
+    }
+    let figma = NinjaActivityCore.shown(appId: "com.figma.Desktop", appName: "Figma", excluded: excluded, opensWebLinks: false)
+    XCTAssertEqual(figma.id, "com.figma.Desktop")
+    XCTAssertEqual(figma.name, "Figma")
+    XCTAssertTrue(figma.readTitle)
+    XCTAssertFalse(
+      NinjaActivityCore.shown(appId: "com.apple.Safari", appName: "Safari", excluded: excluded, opensWebLinks: false).readTitle)
+    // A browser the list has never heard of: macOS offers it for web links.
+    let unknown = NinjaActivityCore.shown(
+      appId: "com.example.newbrowser", appName: "New", excluded: excluded, opensWebLinks: true)
+    XCTAssertEqual(unknown.id, "com.example.newbrowser")
+    XCTAssertFalse(unknown.readTitle)
+    // Its installed web apps go with it; a namesake does not.
+    let found: Set<String> = ["com.example.newbrowser", "/applications/new.app"]
+    XCTAssertTrue(NinjaActivityCore.covered("com.Example.newbrowser.app.abc", by: found))
+    XCTAssertFalse(NinjaActivityCore.covered("com.example.newbrowserish", by: found))
+    XCTAssertFalse(NinjaActivityCore.isExcluded("com.apple.MobileSMSX", excluded))
+    XCTAssertFalse(NinjaActivityCore.isExcluded("com.apple.mail", [""]))
+  }
+
   func testABrowsersTitleIsNeverKept() {
     XCTAssertNil(NinjaActivityCore.keptTitle("My bank — Statement", appId: "com.google.Chrome"))
     var b = builder()

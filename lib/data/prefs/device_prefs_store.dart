@@ -100,7 +100,14 @@ class DevicePrefsStore extends ChangeNotifier {
         );
       }
     } catch (e, st) {
-      _log.warning('Failed to persist the $name preference', e, st);
+      // What automatic timesheets learned holds words from window titles, and
+      // a database error can carry the value: its type only.
+      final private = name == DevicePrefKeys.autoTimesheetsLearning.name;
+      _log.warning(
+        'Failed to persist the $name preference',
+        private ? e.runtimeType : e,
+        st,
+      );
     }
   }
 

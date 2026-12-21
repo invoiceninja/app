@@ -571,6 +571,29 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.autoTimesheetsPausedUntil.set('1800000000000'),
     (s) => s.autoTimesheetsPausedUntil.value.isEmpty,
   ),
+  // The consent, like tracking, was this person's; what it covered (titles)
+  // goes with it. The exclusions, retention and the discovery card's "no"
+  // are the user's own choices, kept for their return only.
+  DevicePrefKeys.autoTimesheetsConsent: _Probe(
+    (s) => s.autoTimesheetsConsent.set('{"v":1,"at":1800000000000}'),
+    (s) => s.autoTimesheetsConsent.value.isEmpty,
+  ),
+  DevicePrefKeys.autoTimesheetsTitles: _Probe(
+    (s) => s.autoTimesheetsTitles.set(true),
+    (s) => !s.autoTimesheetsTitles.value,
+  ),
+  DevicePrefKeys.autoTimesheetsExcludedApps: _Probe(
+    (s) => s.autoTimesheetsExcludedApps.set('[{"id":"com.apple.MobileSMS"}]'),
+    (s) => s.autoTimesheetsExcludedApps.value.isEmpty,
+  ),
+  DevicePrefKeys.autoTimesheetsRetentionDays: _Probe(
+    (s) => s.autoTimesheetsRetentionDays.set('90'),
+    (s) => s.autoTimesheetsRetentionDays.value.isEmpty,
+  ),
+  DevicePrefKeys.autoTimesheetsDiscoveryHidden: _Probe(
+    (s) => s.autoTimesheetsDiscoveryHidden.set('dismissed'),
+    (s) => s.autoTimesheetsDiscoveryHidden.value.isEmpty,
+  ),
   // The watch apps' offers and results name the account's tasks
   // (docs/watch-apps.md).
   DevicePrefKeys.timerWatchOffers: _Probe(

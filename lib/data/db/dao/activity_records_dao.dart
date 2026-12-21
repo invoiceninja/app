@@ -7,6 +7,7 @@ import 'package:admin/data/db/company_scoped_dao.dart';
 import 'package:admin/data/db/tables/activity_records_table.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
+import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 
 part 'activity_records_dao.g.dart';
 
@@ -163,6 +164,40 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
       '(SELECT DISTINCT day FROM activity_records)',
     );
     return deleted;
+  });
+
+  /// The apps recorded so far, in every company, each once with its latest
+  /// name, the most recently used first: what Never recorded's Add app
+  /// offers.
+  Future<List<({String id, String name})>> recordedApps() async {
+    final rows =
+        await (select(activityRecords)..orderBy([
+              (r) => OrderingTerm.desc(r.startedAt),
+              (r) => OrderingTerm.desc(r.id),
+            ]))
+            .get();
+    final seen = <String>{};
+    return [
+      for (final r in rows)
+        if (seen.add(r.appId.toLowerCase())) (id: r.appId, name: r.appName),
+    ];
+  }
+
+  /// Delete everything recorded of the app [appId] (and the ids under it),
+  /// in every company: the user excluded it. Only `LocalDataDisposer` calls
+  /// this. How many rows went.
+  Future<int> deleteAllOfApp(String appId) => transaction(() async {
+    final ids =
+        await (selectOnly(activityRecords, distinct: true)
+              ..addColumns([activityRecords.appId]))
+            .map((r) => r.read(activityRecords.appId)!)
+            .get();
+    final matching = [
+      for (final id in ids)
+        if (isExcludedApp(id, [appId])) id,
+    ];
+    if (matching.isEmpty) return 0;
+    return (delete(activityRecords)..where((r) => r.appId.isIn(matching))).go();
   });
 
   /// Delete everything recorded, reviews included. Only `LocalDataDisposer`

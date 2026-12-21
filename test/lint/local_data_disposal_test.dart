@@ -22,7 +22,9 @@ import 'package:flutter_test/flutter_test.dart';
 ///     form holds now (`replaceUnsentDocumentUploads`);
 ///   * the table statements themselves — the outbox DAO;
 ///   * everything automatic timesheets recorded ("Delete everything
-///     recorded") — `LocalDataDisposer.forgetRecordedActivity`.
+///     recorded") — `LocalDataDisposer.forgetRecordedActivity`; and
+///     everything it recorded of an app the user then excluded —
+///     `LocalDataDisposer.forgetRecordedApp`.
 ///
 /// Adding an owner is a decision: add it here with the reason.
 void main() {
@@ -62,7 +64,7 @@ void main() {
     (
       what: 'deleting everything automatic timesheets recorded',
       pattern: RegExp(
-        r'\.deleteAllActivity\s*\(|'
+        r'\.(deleteAllActivity|deleteAllOfApp)\s*\(|'
         r'delete\(\s*(\w+\.)?activityRecords\s*\)\.go\(\)',
       ),
       owners: {

@@ -106,6 +106,8 @@ import 'package:admin/domain/home_widgets/watch_state.dart'
         recordWatchResults;
 import 'package:admin/domain/home_widgets/widget_command.dart'
     show WidgetCommandKind;
+import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
+import 'package:admin/app/auto_timesheets_controls.dart';
 import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/tasks/task_schedule.dart'
     show TaskClaimFrom, sortTimeLog;
@@ -1219,17 +1221,89 @@ class Services implements SidebarBadgeContext {
     fallback: '',
   );
 
+  /// Automatic timesheets' consent record (`AutoTimesheetsConsent`), whether
+  /// it reads window titles, the apps it never records, how long it keeps the
+  /// record, and the Day view card's "no" (docs/automatic-timesheets.md
+  /// § Recording starts only after consent).
+  late final DevicePref<String> autoTimesheetsConsent = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsConsent,
+    fallback: '',
+  );
+  late final DevicePref<bool> autoTimesheetsTitles = DevicePref<bool>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsTitles,
+    fallback: false,
+  );
+  late final DevicePref<String> autoTimesheetsExcludedApps = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsExcludedApps,
+    fallback: '',
+  );
+  late final DevicePref<String> autoTimesheetsRetentionDays =
+      DevicePref<String>(
+        devicePrefs,
+        DevicePrefKeys.autoTimesheetsRetentionDays,
+        fallback: '',
+      );
+  late final DevicePref<String> autoTimesheetsDiscoveryHidden =
+      DevicePref<String>(
+        devicePrefs,
+        DevicePrefKeys.autoTimesheetsDiscoveryHidden,
+        fallback: '',
+      );
+
+  /// Deletes what automatic timesheets' retention says is due today, by the
+  /// reviews of the companies signed in on this device. Nothing while the
+  /// preferences could not be read: the choice would read as 30 days, and a
+  /// user who keeps 90 would lose the difference.
+  Future<void> pruneRecordedActivity() async {
+    if (!devicePrefs.loadSucceeded) return;
+    await db.activityRecordsDao.prune(
+      today: Date.today(),
+      companyIds: {
+        for (final c in auth.session.value?.companies ?? const <AuthCompany>[])
+          c.id,
+      },
+      retentionDays: retentionDaysOf(autoTimesheetsRetentionDays.value),
+    );
+  }
+
   /// Automatic timesheets' recorder: records nothing until tracking is on,
   /// in a build that ships it, on a Mac. `main.dart` attaches it.
   late final ActivityRecorder activityRecorder = ActivityRecorder(
     bridge: ChannelActivityRecorderBridge(),
     write: db.activityRecordsDao.insertAll,
     tracking: autoTimesheetsRecording,
+    consent: autoTimesheetsConsent,
+    titlesWanted: autoTimesheetsTitles,
+    excludedApps: autoTimesheetsExcludedApps,
+    prune: pruneRecordedActivity,
+    prefsRead: () => devicePrefs.loadSucceeded,
     pausedUntil: autoTimesheetsPausedUntil,
     setPausedUntil: autoTimesheetsPausedUntil.set,
     session: auth.session,
     owner: () => auth.session.value?.userId ?? '',
-    supported: !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS,
+    supported: autoTimesheetsPlatformSupported,
+  );
+
+  /// Automatic timesheets' consent and privacy controls: the consent
+  /// screen, the Day view's card and Device Settings → Time Tracking.
+  late final AutoTimesheetsControls autoTimesheets = AutoTimesheetsControls(
+    consent: autoTimesheetsConsent,
+    tracking: autoTimesheetsRecording,
+    pausedUntil: autoTimesheetsPausedUntil,
+    titles: autoTimesheetsTitles,
+    excludedApps: autoTimesheetsExcludedApps,
+    retentionDays: autoTimesheetsRetentionDays,
+    discoveryHidden: autoTimesheetsDiscoveryHidden,
+    learning: autoTimesheetsLearning,
+    recorder: activityRecorder,
+    bridge: activityRecorder.bridge,
+    disposer: () => auth.localData,
+    dao: db.activityRecordsDao,
+    prune: pruneRecordedActivity,
+    supported: autoTimesheetsPlatformSupported,
   );
 
   /// The timer panel's Stops for companies that aren't active
