@@ -448,6 +448,14 @@ void main() {
       await tester.pumpAndSettle();
       expect((services.user as _FakeUserRepo).resent, [('co', 'admin')]);
 
+      // Your own Edit opens User Details instead of greying out.
+      expect(
+        tester
+            .widget<ListTile>(find.widgetWithText(ListTile, 'Edit User'))
+            .enabled,
+        isTrue,
+      );
+
       // The gate itself must still hold for everything that can 401.
       expect(
         tester

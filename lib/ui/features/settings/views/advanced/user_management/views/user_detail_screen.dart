@@ -34,7 +34,8 @@ import 'package:admin/ui/core/fold_geometry.dart';
 /// not be a full page-scroll away. Both routes call `_resendEmail`.
 ///
 /// Owner-protection: `canModify = !isOwner && !isSelf` greys out every action
-/// when the target is the account owner or you. This screen is now reachable
+/// when the target is the account owner or you — except Edit on your own
+/// record, which opens User Details, where you edit yourself. This screen is now reachable
 /// for those users — the list stopped hiding them in invoiceninja/app#46 —
 /// so the tiles carry `enabled: canModify` and not just a null `onTap`, which
 /// would still paint them as tappable.
@@ -222,8 +223,13 @@ class _UserDetailScreenState extends State<UserDetailScreen> {
                   ListTile(
                     leading: const Icon(MdiIcons.circleEditOutline),
                     title: Text(context.tr('edit_user')),
-                    enabled: canModify,
-                    onTap: canModify
+                    // Your own record edits in User Details (name, email,
+                    // password), so the tile goes there rather than greying
+                    // out: users read a dead Edit as "can't change my email".
+                    enabled: canModify || isSelf,
+                    onTap: isSelf
+                        ? () => context.go('/settings/user_details')
+                        : canModify
                         ? () => context.go('/settings/users/${user.id}/edit')
                         : null,
                   ),
