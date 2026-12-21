@@ -1,0 +1,5 @@
+- Review expenses: receipts matched to bank payments
+- Log meetings from your calendar as time
+- Resume after a break on the timer panel
+- New Clients list columns and an Is Viewed column
+- Translations refreshed

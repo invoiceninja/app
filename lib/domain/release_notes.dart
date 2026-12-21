@@ -309,6 +309,78 @@ List<ReleaseNotes> releasesToShow({
 
 const List<ReleaseNotes> kReleaseNotes = [
   ReleaseNotes(
+    version: '5.1.48',
+    highlights: [
+      ReleaseHighlight(
+        icon: Icons.fact_check_outlined,
+        title: 'Review expenses',
+        body:
+            'One list pairs receipts with the bank payments they match and '
+            'shows what still needs you.',
+        target: ReleaseHighlightRoute(
+          '/expenses/review',
+          module: EntityType.expense,
+        ),
+        major: true,
+      ),
+      ReleaseHighlight(
+        icon: Icons.event_available_outlined,
+        title: 'Log your meetings',
+        body:
+            'The Day and Week views offer the meetings from your calendar to '
+            'log as time.',
+        target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
+        hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
+      ),
+      ReleaseHighlight(
+        icon: Icons.mic_none_outlined,
+        title: 'Siri and Shortcuts',
+        body:
+            'On iPhone, start and stop your timer by voice, or ask what is '
+            'outstanding.',
+      ),
+      ReleaseHighlight(
+        icon: Icons.watch_outlined,
+        title: 'A new Apple Watch app',
+        body:
+            'A bigger clock, Undo when you stop, and your pinned timers on '
+            'your wrist.',
+      ),
+    ],
+    items: [
+      ReleaseNoteItem(
+        'Added: Review expenses: receipts paired with the bank payments they '
+        'match, and the payments and receipts that still need you, with a '
+        'count in the menu and a dashboard panel',
+      ),
+      ReleaseNoteItem(
+        'Added: The Day and Week views offer the meetings from your device\'s '
+        'calendar to log as time, on iPhone, iPad, Mac and Android',
+        hiddenOn: {ReleaseNoteSurface.appleStore},
+      ),
+      ReleaseNoteItem(
+        'Added: On iPhone, start and stop your timer with Siri, Shortcuts or '
+        'the Task Timer control, and ask Siri what is outstanding, what you '
+        'spent this month and how long you worked today',
+      ),
+      ReleaseNoteItem(
+        'Updated: The Apple Watch app is redesigned, with your pinned timers '
+        'ready to start from the wrist',
+      ),
+      ReleaseNoteItem(
+        'Added: Resume on the timer panel\'s Just stopped card, so a break is '
+        'not billed',
+      ),
+      ReleaseNoteItem(
+        'Added: Country, Currency, Language, Group and Classification columns '
+        'on the Clients list '
+        '([#254](https://github.com/invoiceninja/app/issues/254)), and an Is '
+        'Viewed column on invoices, quotes, credits and purchase orders',
+      ),
+      ReleaseNoteItem('Updated: Translations refreshed in every language'),
+    ],
+  ),
+  ReleaseNotes(
     version: '5.1.47',
     highlights: [
       ReleaseHighlight(
