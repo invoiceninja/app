@@ -919,6 +919,18 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// Device Settings → Data → "Show records in Spotlight" (iPhone, iPad and
+  /// Mac; docs/system-search.md): off when unset. Account-scoped, so a sign-out
+  /// that wipes forgets it and the next person to sign in starts off, and left
+  /// out of [keptForReturningUser], as contacts sync is: the sign-out emptied
+  /// the index, and switching it back on unasked would put the user's client
+  /// names back in the device's search.
+  static const systemSearch = PrefKey<bool>(
+    'system_search',
+    PrefCodec.boolean,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -1016,6 +1028,7 @@ abstract final class DevicePrefKeys {
     autoTimesheetsLearning,
     autoTimesheetsRecording,
     autoTimesheetsPausedUntil,
+    systemSearch,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

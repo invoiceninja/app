@@ -511,6 +511,7 @@ settings.device_settings.data.downloads_folder
 settings.device_settings.data.force_full_sync
 settings.device_settings.data.keep_all_data
 settings.device_settings.data.local_data_copies
+settings.device_settings.data.show_records_in_spotlight
 settings.device_settings.data.sync
 settings.device_settings.display_density
 settings.device_settings.font_size

@@ -584,6 +584,12 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     ),
     (s) => s.timerWatchResults.value.isEmpty,
   ),
+  // It puts the account's client names into the device's search; the next
+  // person to sign in starts with it off (docs/system-search.md).
+  DevicePrefKeys.systemSearch: _Probe(
+    (s) => s.systemSearchEnabled.set(true),
+    (s) => !s.systemSearchEnabled.value,
+  ),
   DevicePrefKeys.productPickerSort: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.productPickerSort, 'custom2'),
     (s) => s.devicePrefs.read(DevicePrefKeys.productPickerSort) == null,

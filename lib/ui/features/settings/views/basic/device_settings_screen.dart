@@ -51,6 +51,7 @@ import 'package:admin/ui/features/settings/widgets/downloads_folder_section.dart
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
 import 'package:admin/ui/features/settings/widgets/home_widgets_section.dart';
 import 'package:admin/ui/features/settings/widgets/siri_shortcuts_section.dart';
+import 'package:admin/ui/features/settings/widgets/system_search_section.dart';
 import 'package:admin/ui/features/settings/widgets/list_status_tabs_section.dart';
 import 'package:admin/ui/features/settings/widgets/lock_after_inactivity_tile.dart';
 import 'package:admin/ui/features/settings/widgets/local_data_copies.dart';
@@ -170,6 +171,7 @@ const kDeviceSettingsDataSearchKeys = <String>[
   'force_full_sync',
   'keep_all_data',
   ...kLocalDataCopiesSearchKeys,
+  ...kSystemSearchSearchKeys,
   ...kDownloadsFolderSearchKeys,
 ];
 
@@ -604,6 +606,9 @@ class _DataTab extends StatelessWidget {
     return const SettingsFormShell(
       sections: [
         _DataSection(),
+        // iPhone, iPad and Mac: the device's search (docs/system-search.md),
+        // beside Keep all data, which decides how much it can find.
+        SystemSearchSection(),
         // Desktop only: where a download is written.
         DownloadsFolderSection(),
       ],

@@ -90,6 +90,17 @@ void main() {
     );
   });
 
+  test('the pure half of records in Spotlight is compiled by the package', () {
+    final linked = links('$apple/SystemSearch');
+    expect(linked, {
+      'SystemSearchCore.swift': '../../../../ios/Runner/SystemSearchCore.swift',
+    });
+    expect(
+      File('$apple/SystemSearch/SystemSearchCore.swift').existsSync(),
+      isTrue,
+    );
+  });
+
   test('CI runs every native suite', () {
     final ci = File('.github/workflows/ci.yaml').readAsStringSync();
     String job(String name) {

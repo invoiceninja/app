@@ -6,6 +6,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:admin/data/services/home_widget_bridge.dart';
+import 'package:admin/data/services/system_search_bridge.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/services/biometric_service.dart';
@@ -183,6 +184,9 @@ Future<ShellFixture> buildFixture({
   // A stand-in for the home-widget platform bridge: home widgets on, as on a
   // phone (`Services.build(homeWidgetBridge:)`).
   HomeWidgetBridge? homeWidgetBridge,
+  // A stand-in for the device-search bridge: the indexer on, as on an iPhone
+  // or a Mac (`Services.build(systemSearchBridge:)`).
+  SystemSearchBridge? systemSearchBridge,
 }) async {
   final db = AppDatabase(
     closeStreamsSynchronously
@@ -260,6 +264,7 @@ Future<ShellFixture> buildFixture({
     deviceContactsService: deviceContactsService,
     biometricService: biometricService,
     homeWidgetBridge: homeWidgetBridge,
+    systemSearchBridge: systemSearchBridge,
   );
   await services.auth.restore();
   // `restore()` starts the Services-owned RefreshScheduler's periodic 5-min

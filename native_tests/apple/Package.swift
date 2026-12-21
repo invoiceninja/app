@@ -5,7 +5,7 @@
 // macos/Runner, compiled here as they are there, so a test runs the shipping
 // code without building the Flutter app or opening a window:
 //
-//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer, mileage distance, folder access, the activity recorder
+//   tools/native_tests_apple.sh macos   # swift test: the widgets, the menu bar timer, mileage distance, folder access, the activity recorder, system search
 //   tools/native_tests_apple.sh ios     # the same widget tests and the Live Activity, on a Simulator
 import PackageDescription
 
@@ -21,6 +21,7 @@ let package = Package(
     .library(name: "DeviceCalendar", targets: ["DeviceCalendar"]),
     .library(name: "FolderAccess", targets: ["FolderAccess"]),
     .library(name: "Activity", targets: ["Activity"]),
+    .library(name: "SystemSearch", targets: ["SystemSearch"]),
   ],
   targets: [
     // ios/HomeWidgets, every file. NATIVE_TESTS drops HomeWidgetsBundle's
@@ -45,11 +46,17 @@ let package = Package(
     // Foundation only: spans, idle, away, browsers; and
     // NinjaActivityRecorder.swift, its AppKit half, for what runs headless).
     .target(name: "Activity", path: "Sources/Activity"),
+    // The pure half of records in Spotlight (ios/Runner/SystemSearchCore.swift,
+    // which both Runners compile): the links a result may open, items from
+    // Dart, the Core Spotlight item and the ledger. The half that writes the
+    // index needs Flutter and the app's own index, so it can't run here.
+    .target(name: "SystemSearch", path: "Sources/SystemSearch"),
     .testTarget(name: "HomeWidgetsTests", dependencies: ["HomeWidgets"]),
     .testTarget(name: "MenuBarTests", dependencies: ["MenuBar"]),
     .testTarget(name: "MileageDistanceTests", dependencies: ["MileageDistance"]),
     .testTarget(name: "DeviceCalendarTests", dependencies: ["DeviceCalendar"]),
     .testTarget(name: "FolderAccessTests", dependencies: ["FolderAccess"]),
     .testTarget(name: "ActivityTests", dependencies: ["Activity"]),
+    .testTarget(name: "SystemSearchTests", dependencies: ["SystemSearch"]),
   ]
 )

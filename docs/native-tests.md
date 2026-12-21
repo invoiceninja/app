@@ -48,7 +48,9 @@ and `Sources/MileageDistance` links `ios/Runner/MileageDistanceCore.swift`, the 
 half of Get distance (`docs/mileage-distance.md`; the half that calls Apple Maps needs Flutter
 and a network, so it is type-checked, not run), and `Sources/FolderAccess` links
 `macos/Runner/NinjaFolderAccess.swift`, the folder bookmark behind After Emailing an Invoice's
-save (`docs/after-emailing.md`). `Sources/Activity` links `macos/Runner/NinjaActivityCore.swift`, automatic timesheets' span builder and browser list (`docs/automatic-timesheets.md`). The package builds them as modules, as the extension and the Runner do, so a test reaches
+save (`docs/after-emailing.md`). `Sources/Activity` links `macos/Runner/NinjaActivityCore.swift`, automatic timesheets' span builder and browser list (`docs/automatic-timesheets.md`), and `Sources/SystemSearch` links
+`ios/Runner/SystemSearchCore.swift`, the pure half of records in Spotlight
+(`docs/system-search.md`). The package builds them as modules, as the extension and the Runner do, so a test reaches
 `internal` with `@testable import` and runs exactly what ships; nothing is copied. A new Swift
 file in the extension gets its link in the same commit (`ln -s ../../../../ios/HomeWidgets/X.swift`);
 the wiring lint fails until it has one.
@@ -86,6 +88,11 @@ the same code on both platforms), with its error constants pinned to Apple's.
 And a picked folder's bookmark: it resolves to the folder and holds access until stopped,
 follows a rename, and refuses a folder that is gone or a bookmark that is not one
 (`NinjaFolderAccessTests`).
+And records in Spotlight: only the app's own record link opens a result, an item from Dart is
+bounded (title, keywords, a stamp that is no date) or dropped (another company's domain, no
+link), the Core Spotlight item carries only what Dart sent with its 30-day expiry, and the
+ledger agrees with an index only when it carries its client state and never holds a title
+(`SystemSearchCoreTests`).
 
 ## A widget view reads its family through drawnFamily, never widgetFamily alone
 

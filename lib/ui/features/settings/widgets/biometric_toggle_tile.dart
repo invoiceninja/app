@@ -6,6 +6,7 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
+import 'package:admin/ui/features/settings/widgets/system_search_section.dart';
 
 /// Settings → Device Settings → Security → Biometric Authentication toggle.
 ///
@@ -29,6 +30,7 @@ class _BiometricToggleTileState extends State<BiometricToggleTile> {
     final services = context.read<Services>();
     final messenger = ScaffoldMessenger.maybeOf(context);
     setState(() => _busy = true);
+    final spotlightWasOn = value && spotlightShowingRecords(services);
     try {
       if (value) {
         final ok = await services.biometric.authenticate(
@@ -37,6 +39,8 @@ class _BiometricToggleTileState extends State<BiometricToggleTile> {
         if (!ok) return; // toggle stays off — session value still false
       }
       await services.auth.setBiometricEnabled(value);
+      // The indexer has emptied Spotlight already; say so.
+      if (spotlightWasOn && mounted) notifyRecordsRemovedFromSpotlight(context);
     } catch (e) {
       if (mounted) {
         Notify.error(

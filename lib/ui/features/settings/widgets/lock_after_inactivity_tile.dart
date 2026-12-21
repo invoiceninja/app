@@ -7,6 +7,7 @@ import 'package:admin/app/lock_after_inactivity_controller.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
+import 'package:admin/ui/features/settings/widgets/system_search_section.dart';
 
 /// Settings → Device Settings → Security → "Lock after inactivity"
 /// (docs/soft-lock.md): Never, or 1 / 5 / 15 / 30 / 60 minutes.
@@ -33,6 +34,8 @@ class _LockAfterInactivityTileState extends State<LockAfterInactivityTile> {
     int minutes,
   ) async {
     if (_busy || minutes == controller.minutes) return;
+    final spotlightWasOn =
+        minutes > 0 && spotlightShowingRecords(context.read<Services>());
     if (controller.minutes == 0 && minutes > 0) {
       final biometric = context.read<Services>().biometric;
       final reason = context.tr('please_authenticate');
@@ -44,6 +47,8 @@ class _LockAfterInactivityTileState extends State<LockAfterInactivityTile> {
       }
     }
     await controller.setMinutes(minutes);
+    // The indexer has emptied Spotlight already; say so.
+    if (spotlightWasOn && mounted) notifyRecordsRemovedFromSpotlight(context);
   }
 
   String _label(BuildContext context, int minutes) => switch (minutes) {

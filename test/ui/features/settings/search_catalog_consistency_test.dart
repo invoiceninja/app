@@ -231,6 +231,7 @@ final List<_TabUnderTest> _tabsUnderTest = [
       'lib/ui/features/settings/views/basic/device_settings_screen.dart',
       'lib/ui/features/settings/widgets/local_data_copies.dart',
       'lib/ui/features/settings/widgets/downloads_folder_section.dart',
+      'lib/ui/features/settings/widgets/system_search_section.dart',
     ],
     keys: kDeviceSettingsDataSearchKeys,
   ),

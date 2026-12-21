@@ -373,6 +373,7 @@ void main() {
         'auto_timesheets_learning_json',
         'auto_timesheets_recording',
         'auto_timesheets_paused_until',
+        'system_search',
       };
       for (final key in DevicePrefKeys.all) {
         if (addedAfterV12.contains(key.name)) {

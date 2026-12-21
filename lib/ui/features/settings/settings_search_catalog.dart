@@ -92,6 +92,7 @@ import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
 import 'package:admin/ui/features/settings/widgets/contacts_sync_section.dart';
 import 'package:admin/ui/features/settings/widgets/after_emailing_section.dart';
 import 'package:admin/ui/features/settings/widgets/downloads_folder_section.dart';
+import 'package:admin/ui/features/settings/widgets/system_search_section.dart';
 import 'package:admin/ui/features/settings/widgets/desktop_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/mobile_app_section.dart';
 import 'package:admin/ui/features/settings/widgets/home_widgets_section.dart';
@@ -625,6 +626,8 @@ const _kDeviceSettingsKeyGates = <String, bool Function(SettingsSearchScope?)>{
   'bluetooth_card_reader': _cardReaderShown,
   // kDownloadsFolderSearchKeys
   'downloads_folder': _downloadsFolderShown,
+  // kSystemSearchSearchKeys
+  'show_records_in_spotlight': _systemSearchShown,
   // kAfterEmailingSearchKeys
   'after_emailing_invoice': _afterEmailingShown,
   'after_emailing_invoice_help': _afterEmailingShown,
@@ -705,6 +708,8 @@ bool _tapToPayIPhoneShown(SettingsSearchScope? scope) =>
 
 bool _downloadsFolderShown(SettingsSearchScope? _) =>
     downloadsFolderSectionShown();
+
+bool _systemSearchShown(SettingsSearchScope? _) => systemSearchSectionShown();
 
 bool _afterEmailingShown(SettingsSearchScope? _) => afterEmailingSectionShown();
 

@@ -103,6 +103,22 @@ void main() {
     });
   });
 
+  test('Spotlight is forgotten at a sign-out and never handed back', () {
+    // docs/system-search.md: the next person to sign in starts with it off,
+    // and the same person signing back in is not put back into the device's
+    // search without asking.
+    expect(DevicePrefKeys.systemSearch.name, 'system_search');
+    expect(DevicePrefKeys.systemSearch.scope, PrefScope.account);
+    expect(
+      DevicePrefKeys.keptForReturningUser,
+      isNot(contains(DevicePrefKeys.systemSearch.name)),
+    );
+    expect(
+      DevicePrefKeys.keptOnWipe,
+      isNot(contains(DevicePrefKeys.systemSearch.name)),
+    );
+  });
+
   test('every nav_state column v12 carries lands on a key of that name', () {
     expect(names, containsAll(kNavStatePrefColumns));
   });

@@ -48,6 +48,9 @@ class AppDelegate: FlutterAppDelegate {
     continue userActivity: NSUserActivity,
     restorationHandler: @escaping ([any NSUserActivityRestoring]) -> Void
   ) -> Bool {
+    // A Spotlight result: its identifier is the record's own link, handed to
+    // app_links like any other (ios/Runner/SystemSearch.swift).
+    if SystemSearch.open(userActivity) { return true }
     guard userActivity.activityType == NSUserActivityTypeBrowsingWeb,
           let url = userActivity.webpageURL
     else {

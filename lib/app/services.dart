@@ -109,6 +109,8 @@ import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/domain/tasks/task_schedule.dart'
     show TaskClaimFrom, sortTimeLog;
 import 'package:admin/app/home_widgets/home_widget_publisher.dart';
+import 'package:admin/app/system_search/system_search_indexer.dart';
+import 'package:admin/app/entity_links.dart' show buildEntityDeepLink;
 import 'package:admin/app/home_widgets/home_widget_reader.dart';
 import 'package:admin/app/home_widgets/timer_surface_settings.dart';
 import 'package:admin/data/models/domain/task.dart' show TaskDerived;
@@ -218,6 +220,9 @@ import 'package:admin/data/services/connectivity_watcher.dart';
 import 'package:admin/data/services/dashboard_api.dart';
 import 'package:admin/data/services/entity_totals_api.dart';
 import 'package:admin/data/services/home_widget_bridge.dart';
+import 'package:admin/data/services/system_search_bridge.dart';
+import 'package:admin/data/db/system_search_reads.dart';
+import 'package:admin/domain/system_search/system_search_item.dart';
 import 'package:admin/data/services/device_calendar.dart';
 import 'package:admin/data/services/device_contacts_service.dart';
 import 'package:admin/data/services/device_contacts_service_factory.dart';
@@ -531,6 +536,8 @@ class Services implements SidebarBadgeContext {
     required this.webAppBanner,
     required this.showSeconds,
     required this.lockAfterInactivity,
+    required this.systemSearchEnabled,
+    this.systemSearch,
     required this.alwaysShowScrollbars,
     required this.privateNotesTone,
     required this.documentThumbnails,
@@ -1352,6 +1359,16 @@ class Services implements SidebarBadgeContext {
   /// Read by `SoftLockController`; the Security tab reads it through its root
   /// provider, as `LockAfterInactivityController?`.
   final LockAfterInactivityController lockAfterInactivity;
+
+  /// Device Settings → Data → "Show records in Spotlight"
+  /// (`DevicePrefKeys.systemSearch`, off when unset; docs/system-search.md).
+  final DevicePref<bool> systemSearchEnabled;
+
+  /// Keeps the device's search (Spotlight on iPhone, iPad and Mac) holding the
+  /// user's records while that is on, and empties it at every session end,
+  /// wipe and App Lock. Null unless the app asked for it
+  /// (`Services.build(systemSearch:)`) on a platform that has one.
+  final SystemSearchIndexer? systemSearch;
 
   /// Whether scroll bars stay drawn instead of fading (docs/scrollbars.md).
   /// Read through its root provider by every `InScrollbar`.
@@ -2450,6 +2467,10 @@ class Services implements SidebarBadgeContext {
     // A test's stand-in for the platform bridge: home widgets on, with a
     // bridge that answers like a phone's (docs/home-screen-widgets.md).
     @visibleForTesting HomeWidgetBridge? homeWidgetBridge,
+    // Off unless the app asks: a harness must never write the device's
+    // search index on the machine it runs on (docs/system-search.md).
+    bool systemSearch = false,
+    @visibleForTesting SystemSearchBridge? systemSearchBridge,
   }) {
     final foregroundGate = ForegroundGate(background: backgroundLaunch);
     final passwordCache = PasswordCache();
@@ -2503,7 +2524,12 @@ class Services implements SidebarBadgeContext {
           // The widgets' copy of the figures goes with the data it came from,
           // and so do the Stops queued against it.
           await services.homeWidgets?.signOut(dropCommands: true);
+          // And the device's search index (docs/system-search.md).
+          await services.systemSearch?.purge();
         },
+        // A company purged from this device leaves the device's search now.
+        onWipeCompany: (companyId) async =>
+            services.systemSearch?.forgetCompany(companyId),
       ),
     );
     // Read at the moment a credential is needed, so a company switch or a
@@ -3298,6 +3324,12 @@ class Services implements SidebarBadgeContext {
       // waits on the native side (bounded), and nothing above should wait
       // behind it.
       await services.homeWidgets?.signOut();
+      // Every session end empties the device's search index, the 401 path
+      // included: while the app waits for the user to sign back in, their
+      // records must not stay searchable outside it. A pass in flight is
+      // stopped first, and nothing is indexed until a session starts
+      // (docs/system-search.md § Privacy).
+      await services.systemSearch?.endSession();
       // The card reader's session belongs to the outgoing user's company.
       // Waits (bounded) for a card charge in flight to be answered first.
       await terminal.reset();
@@ -3413,6 +3445,44 @@ class Services implements SidebarBadgeContext {
     final purchases = storePurchases
         ? (PurchaseDelivery(apiClient: apiClient, auth: auth)..start())
         : null;
+    // The device's search (Spotlight), opt-in (docs/system-search.md). The
+    // switch exists everywhere, so a sign-out forgets it on every platform;
+    // the indexer only where there is a device search and the app asked.
+    final systemSearchEnabled = DevicePref<bool>(
+      devicePrefs,
+      DevicePrefKeys.systemSearch,
+      fallback: false,
+    );
+    final searchBridge =
+        systemSearchBridge ?? (systemSearch ? SystemSearchBridge() : null);
+    SystemSearchIndexer? systemSearchIndexer;
+    if (searchBridge != null && searchBridge.supported) {
+      final reads = SystemSearchReads(db);
+      systemSearchIndexer = SystemSearchIndexer(
+        bridge: searchBridge,
+        enabled: systemSearchEnabled,
+        session: auth.session,
+        lockMinutes: lockAfterInactivity,
+        readPage: reads.page,
+        // The custom-scheme record link: what the item is called and what a
+        // tap opens, through `DeepLinkRouter` like any other link.
+        linkFor: (kind, companyId, id) => buildEntityDeepLink(
+          handlers: registry[_systemSearchEntityType(kind)],
+          entityId: id,
+          companyId: companyId,
+        ),
+        dateFormatterFor: (companyId) async {
+          final formatter = await services.formatterFor(companyId);
+          return (String iso) => formatter.date(iso);
+        },
+        syncProgress: resync,
+        syncRunning: () => resync.isRunning,
+        syncFinished: resync.lastCompletion,
+        dataChanges: db
+            .tableUpdates(TableUpdateQuery.onAllTables(reads.tables))
+            .map((_) {}),
+      );
+    }
     // Home-screen widgets: built before `Services` so the closures above can
     // reach them through it.
     final widgetBridge =
@@ -4452,6 +4522,8 @@ class Services implements SidebarBadgeContext {
       webAppBanner: webAppBanner,
       showSeconds: showSeconds,
       lockAfterInactivity: lockAfterInactivity,
+      systemSearchEnabled: systemSearchEnabled,
+      systemSearch: systemSearchIndexer,
       alwaysShowScrollbars: alwaysShowScrollbars,
       privateNotesTone: privateNotesTone,
       documentThumbnails: documentThumbnails,
@@ -4568,3 +4640,14 @@ class _LateListenable<T> implements ValueListenable<T> {
   void removeListener(VoidCallback listener) =>
       _source.removeListener(listener);
 }
+
+/// The registry entity behind each indexed type, for its record link.
+EntityType _systemSearchEntityType(SystemSearchKind kind) => switch (kind) {
+  SystemSearchKind.client => EntityType.client,
+  SystemSearchKind.vendor => EntityType.vendor,
+  SystemSearchKind.invoice => EntityType.invoice,
+  SystemSearchKind.quote => EntityType.quote,
+  SystemSearchKind.credit => EntityType.credit,
+  SystemSearchKind.purchaseOrder => EntityType.purchaseOrder,
+  SystemSearchKind.project => EntityType.project,
+};

@@ -77,6 +77,7 @@ import 'package:admin/app/always_show_scrollbars_controller.dart';
 import 'package:admin/app/document_thumbnails_controller.dart';
 import 'package:admin/app/spell_check_controller.dart';
 import 'package:admin/app/terminal_lifecycle_observer.dart';
+import 'package:admin/app/system_search/system_search_host.dart';
 import 'package:admin/app/assistant_lifecycle_observer.dart';
 import 'package:admin/app/text_scale_controller.dart';
 import 'package:admin/app/theme.dart';
@@ -412,6 +413,7 @@ Future<void> _bootstrap({bool forDrain = false}) async {
     mobileAppPromote: true,
     reviewPromptAutoAsk: true,
     homeWidgets: true,
+    systemSearch: true,
     storePurchases: isStoreBillingBuild,
     signupAttribution: signupAttribution,
     backgroundLaunch: forDrain,
@@ -584,6 +586,10 @@ Future<void> _bootstrap({bool forDrain = false}) async {
   gate.whenOpen(
     () => services.homeWidgets?.start(sessionKnown: sessionRestored),
   );
+  // The device's search index (Spotlight), after the restore too, and only
+  // once the app is open: a launch that is signed out, switched off or locked
+  // empties it at once (docs/system-search.md § Privacy).
+  gate.whenOpen(() => services.systemSearch?.start());
   // The native side's commands-only drain (a Stop from the timer notification
   // or the wrist, docs/timer-everywhere.md): answered from here, before any
   // frame, since a launch for it may never draw one.
@@ -1678,6 +1684,11 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
                               HomeWidgetsHost(
                                 publisher: widget.services.homeWidgets,
                                 commands: widget.services.homeWidgetCommands,
+                              ),
+                              // Hands the device-search indexer the app's
+                              // words and lifecycle; draws nothing.
+                              SystemSearchHost(
+                                indexer: widget.services.systemSearch,
                               ),
                               // The running timer in the Mac's menu bar,
                               // Windows' taskbar or Linux's system tray; draws

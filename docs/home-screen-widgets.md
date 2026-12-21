@@ -399,6 +399,9 @@ registers it in `MainFlutterWindow.awakeFromNib`.
   Expense), each carrying an `invoiceninja://app/…` link that `SceneDelegate.open` opens
   through the system. It arrives through app_links like any link, so DeepLinkRouter validates
   it, holds it while locked, and switches company.
+- **Records in Spotlight** (clients, invoices and the rest found by name or number, opt-in,
+  iPhone, iPad and Mac) are a separate Core Spotlight index, not App Shortcuts:
+  `docs/system-search.md`.
 - **Siri / Shortcuts / Spotlight:** `ios/Runner/AppShortcuts.swift`. Create (and the older New
   Invoice, New Task, New Expense and Unpaid Invoices, kept as Shortcuts actions) are
   `openAppWhenRun` intents that open the same links and write nothing. What's Outstanding and

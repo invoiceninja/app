@@ -59,16 +59,22 @@ class LocalDataDisposer {
   /// copies of files shared into the app (`SharedIntakeFiles.purgeAll`), which
   /// are receipts and invoices of the user being wiped. Not a database wipe,
   /// so `local_data_disposal_test` has nothing to say about it.
+  ///
+  /// [onWipeCompany] does the same for one company's rows: its records leave
+  /// the device's search index (docs/system-search.md).
   LocalDataDisposer(
     this._db, {
     DevicePrefsStore? prefs,
     Future<void> Function()? onWipeAll,
+    Future<void> Function(String companyId)? onWipeCompany,
   }) : _prefs = prefs,
-       _onWipeAll = onWipeAll;
+       _onWipeAll = onWipeAll,
+       _onWipeCompany = onWipeCompany;
 
   final AppDatabase _db;
   final DevicePrefsStore? _prefs;
   final Future<void> Function()? _onWipeAll;
+  final Future<void> Function(String companyId)? _onWipeCompany;
 
   /// Everything but the device's own preferences: `AppDatabase.wipe` keeps
   /// the device keys (theme, language, …) and forgets the account ones, and
@@ -113,6 +119,12 @@ class LocalDataDisposer {
   Future<void> wipeCompany(String companyId, DisposalReason reason) async {
     await _logWhatGoes(reason, companyId: companyId);
     await _db.wipeForCompany(companyId);
+    // Best-effort, as for a whole wipe: never fails the wipe.
+    try {
+      await _onWipeCompany?.call(companyId);
+    } catch (e, st) {
+      _log.warning('wipeCompany: removing what it kept outside failed', e, st);
+    }
   }
 
   /// Automatic timesheets' "Delete everything recorded": every row of the

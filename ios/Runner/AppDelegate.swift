@@ -60,6 +60,13 @@ import VisionKit
     if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "DeviceCalendar") {
       DeviceCalendar.register(messenger: registrar.messenger())
     }
+    // Records in Spotlight, and opening a result (SystemSearch.swift, shared
+    // with macOS; docs/system-search.md). Its scene delegate comes after
+    // app_links's, which takes only web links.
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "SystemSearch") {
+      SystemSearch.register(messenger: registrar.messenger())
+      registrar.addSceneDelegate(SystemSearch.sceneDelegate)
+    }
   }
 }
 
