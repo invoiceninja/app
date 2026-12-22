@@ -4,6 +4,7 @@ import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 import 'package:logging/logging.dart';
 
+import 'package:admin/data/db/dao/_page_rows.dart';
 import 'package:admin/data/db/dao/_search_fold.dart';
 import 'package:admin/data/db/dao/_distinct_stream.dart';
 import 'package:admin/data/db/dao/_payload_search.dart';
@@ -346,8 +347,7 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
       (e) => OrderingTerm(expression: e.id),
     ]);
 
-    q.limit(limit, offset: offset);
-    return q.watch().distinctRows();
+    return pageRows(q, limit: limit, offset: offset);
   }
 
   Expression _sortExpression(Expenses e, String field) {

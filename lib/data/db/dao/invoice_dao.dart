@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:drift/drift.dart';
 
+import 'package:admin/data/db/dao/_page_rows.dart';
 import 'package:admin/data/db/dao/_search_fold.dart';
 import 'package:admin/data/db/dao/_distinct_stream.dart';
 import 'package:admin/data/db/dao/_payload_search.dart';
@@ -313,8 +314,7 @@ class InvoiceDao extends BaseEntityDao<$InvoicesTable, InvoiceRow>
       (e) => OrderingTerm(expression: e.id),
     ]);
 
-    q.limit(limit, offset: offset);
-    return q.watch().distinctRows();
+    return pageRows(q, limit: limit, offset: offset);
   }
 
   /// [tieBreakField] resolved to an expression, with one correction.

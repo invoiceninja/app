@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import 'package:admin/data/db/dao/_page_rows.dart';
 import 'package:admin/data/db/dao/_search_fold.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 
@@ -114,8 +115,7 @@ class BankTransactionDao extends DatabaseAccessor<AppDatabase>
       (t) => OrderingTerm(expression: t.id),
     ]);
 
-    q.limit(limit, offset: offset);
-    return q.watch().distinctRows();
+    return pageRows(q, limit: limit, offset: offset);
   }
 
   /// The review inbox's transactions (docs/expense-review-inbox.md § The

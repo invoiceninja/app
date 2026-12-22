@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:drift/drift.dart';
 import 'package:logging/logging.dart';
 
+import 'package:admin/data/db/dao/_page_rows.dart';
 import 'package:admin/data/db/dao/_search_fold.dart';
 import 'package:admin/data/db/dao/_distinct_stream.dart';
 import 'package:admin/data/db/dao/_payload_search.dart';
@@ -395,8 +396,7 @@ class PaymentDao extends BaseEntityDao<$PaymentsTable, PaymentRow>
       (p) => OrderingTerm(expression: p.id),
     ]);
 
-    q.limit(limit, offset: offset);
-    return q.watch().distinctRows();
+    return pageRows(q, limit: limit, offset: offset);
   }
 
   /// The tie-break for rows the sort column can't tell apart, in the order

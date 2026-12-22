@@ -8,6 +8,7 @@ import 'package:logging/logging.dart';
 import 'package:admin/app/resync_controller.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/nav_state_dao.dart';
+import 'package:admin/data/db/page_count.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/saved_views_repository.dart';
@@ -18,6 +19,7 @@ import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart';
 import 'package:admin/domain/server_list_sort.dart';
+import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/core/list/entity_list_constants.dart';
 import 'package:admin/ui/core/list/list_entry_signal.dart';
@@ -676,6 +678,66 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     serverKey: kBadgeModeFilterKey,
     values: modeId == null ? const {} : {modeId},
   );
+
+  // ── Status-tab counts under a search or filter ─────────────────────
+
+  /// Whether something besides the tab narrows the list: the tabs then count
+  /// what is left ([watchTabCount]) rather than the whole company.
+  bool get narrowedBeyondTab =>
+      _search.isNotEmpty ||
+      _customFilters.values.any((v) => v.isNotEmpty) ||
+      _extraFilters.entries.any(
+        (e) => e.key != kBadgeModeFilterKey && e.value.isNotEmpty,
+      );
+
+  /// False while a filter the rows apply after decoding (other than tags)
+  /// narrows the list: no query can count it, so the tabs show no number.
+  bool get canCountTabs => true;
+
+  /// What [watchTabCount]'s answer depends on, bar the tab: new streams are
+  /// wanted when it changes, and only then.
+  String get tabCountKey {
+    if (!narrowedBeyondTab) return '';
+    String part(Object key, Set<String> values) =>
+        '$key=${(values.toList()..sort()).join(',')}';
+    return [
+      _search,
+      for (final e in _extraFilters.entries)
+        if (e.key != kBadgeModeFilterKey) part(e.key, e.value),
+      for (final e in _customFilters.entries) part(e.key, e.value),
+    ].join('|');
+  }
+
+  /// How many rows the tab [modeId] would show if it were picked now, under
+  /// the search and filters that would still apply — counted by [watchPage]'s
+  /// own query, so the number and the rows can't disagree.
+  Stream<int>? watchTabCount(String modeId) {
+    final kept = _extraFilters;
+    final others = {
+      for (final e in kept.entries)
+        if (e.key != kBadgeModeFilterKey) e.key: e.value,
+    };
+    // [watchPage] reads the filters off this view model, so it is asked with
+    // the tab's in place. Nothing is notified and nothing awaits in between.
+    _extraFilters = modeId == kBadgeModeTotal
+        ? others
+        : exclusiveStatusFilters(
+            entityType,
+            previous: others,
+            next: {
+              ...others,
+              kBadgeModeFilterKey: {modeId},
+            },
+          );
+    try {
+      return watchPageCount(
+        watchPage,
+        tagIds: _extraFilters['tag_ids'] ?? const {},
+      );
+    } finally {
+      _extraFilters = kept;
+    }
+  }
 
   /// Optional grouping dimension for the list body — an entity-defined id
   /// (Products uses `custom1`..`custom4` / `tags`). Null means "no grouping",

@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import 'package:admin/data/db/dao/_page_rows.dart';
 import 'package:admin/data/db/dao/_search_fold.dart';
 import 'package:admin/data/db/dao/_distinct_stream.dart';
 
@@ -454,8 +455,7 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
       (t) => OrderingTerm(expression: t.id),
     ]);
 
-    q.limit(limit, offset: offset);
-    return q.watch().distinctRows();
+    return pageRows(q, limit: limit, offset: offset);
   }
 
   $TaskStatusesTable get taskStatuses => attachedDatabase.taskStatuses;

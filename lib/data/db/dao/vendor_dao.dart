@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import 'package:admin/data/db/dao/_page_rows.dart';
 import 'package:admin/data/db/dao/_search_fold.dart';
 import 'package:admin/data/db/dao/_distinct_stream.dart';
 
@@ -206,8 +207,7 @@ class VendorDao extends BaseEntityDao<$VendorsTable, VendorRow>
       // sort has duplicates (common for balance=0 or empty number).
       (v) => OrderingTerm(expression: v.id, mode: mode),
     ]);
-    q.limit(limit, offset: offset);
-    return q.watch().distinctRows();
+    return pageRows(q, limit: limit, offset: offset);
   }
 
   /// Wire-id → Drift ordering expression. Mirrors `ClientDao._sortExpression`.

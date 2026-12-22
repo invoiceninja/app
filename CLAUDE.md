@@ -486,6 +486,7 @@ A one-tap status strip above every entity list (invoiceninja/app#98) — a **vie
 - **Don't map a mode whose only superset is nearly the whole table.**
 - **An embedded list gets count-free segments, not the strip; the strip shows while a tab is active, even with the setting off** (`DevicePrefKeys.statusTabs`, default on).
 - **Counts are active-only, and a zero renders in the neutral palette.**
+- **A searched or filtered list's tabs count through its own page query (`watchPageCount`), so every `watchPage` ends in `pageRows` and is built synchronously.** → `docs/entity-lists.md`
 - **The strip has a second, wrapped layout, used only by the dashboard's Invoices and Quotes panels — and selection there is a fill, not the underline.** → `docs/dashboard-panels.md`
 
 ## List state filter

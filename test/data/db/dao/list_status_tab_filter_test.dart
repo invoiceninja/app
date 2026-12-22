@@ -5,6 +5,7 @@ import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/db/page_count.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
@@ -575,6 +576,20 @@ void main() {
     count: (m) => db.productDao.watchBadgeCount(companyId: co, modeId: m).first,
   );
 
+  Future<int> counted(
+    ({
+      Future<void> Function() seed,
+      Future<List<String>> Function(String? mode) rows,
+      Future<int> Function(String mode) count,
+    })
+    entity,
+    String mode,
+  ) => watchPageCount(() {
+    // `rows` ends in `.first`, and a counted page query emits no rows.
+    entity.rows(mode).ignore();
+    return const Stream<Object?>.empty();
+  })!.first;
+
   for (final type in kListStatusTabs.keys) {
     final entity = entities[type];
 
@@ -614,6 +629,14 @@ void main() {
           reason:
               '${type.name}/${spec.modeId} surfaced a row the unfiltered list '
               'does not contain',
+        );
+        // A searched or filtered list counts through the page query itself.
+        expect(
+          await counted(entity, spec.modeId),
+          count,
+          reason:
+              '${type.name}/${spec.modeId}: the filtered count is the page '
+              "query's own",
         );
         if (rows.length < all.length) sawProperSubset = true;
       }

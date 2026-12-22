@@ -341,6 +341,10 @@ class ProductListViewModel extends GenericListViewModel<Product> {
   bool get localOnlyFilterActive =>
       _stockFilter != StockFilter.none || super.localOnlyFilterActive;
 
+  /// The stock filter reads the company's threshold after decoding.
+  @override
+  bool get canCountTabs => _stockFilter == StockFilter.none;
+
   @override
   int get pageSize => repo.pageSize;
 

@@ -292,6 +292,17 @@ The Invoices strip's last tab is **Paid** (`status_id = 4` in `InvoiceDao.badgeM
 
 Counts are **active-only**, so the badges stand down (tabs keep filtering) when the list is showing archived / deleted rows, and they carry the same local-cache under-reporting caveat as the rail. A zero renders in the neutral palette whatever the bucket's tone — a red `0` would claim urgency about the one outcome that means there's nothing to do. Device-toggleable, default **on**: Settings → Device Settings → Appearance → Lists & dashboard → Status tabs (`DevicePrefKeys.statusTabs`, `StatusTabsController`).
 
+### A tab's count follows the search and the filters
+
+**While a search or a filter narrows the list, each tab counts what is left, with the list's own page query; without one it keeps the sidebar's indexed count** (invoiceninja/app#263: a Tasks list filtered to one client still read "All 788").
+
+- **One query, not two.** `GenericListViewModel.watchTabCount(mode)` runs the list's own `watchPage()` with that tab's filters in place, inside `watchPageCount` (`lib/data/db/page_count.dart`). Every page query ends in `pageRows` (`lib/data/db/dao/_page_rows.dart`), which then hands back `COUNT(*)` over the statement it was given instead of its first window. Fourteen DAOs with up to thirty filters each have no second set of clauses to fall behind.
+- **It has to be synchronous.** The request is open only while `watchPage()` is on the stack, so a page built in an `async*` would count nothing. `tab_counts_follow_filters_test` scans for one.
+- **The number is what a tap would show.** The tab replaces the Status chip (`exclusiveStatusFilters`), so its count leaves the chip out; `All` keeps the chip, because picking it does.
+- **Tags** are applied to the rows after decoding, so the count adds them in SQL (`_hasAnyTag`). Products' stock filter reads the company's threshold after decoding and has no SQL form: the badges stand down (`canCountTabs`).
+- **Streams are rebuilt only when `tabCountKey` changes** (the search, the filters), never on a tab switch.
+- It counts the rows on this device, like the rows below it, so it grows as pages arrive.
+
 ### A server mapping must return a superset of the local predicate
 
 **A server mapping must return a SUPERSET of the local predicate.** Over-fetching is free (the local predicate discards the extras); under-fetching silently hides rows — the tab reads "Expired 12" over eight rows and the missing four never arrive. Where the obvious value is a subset, *widen* it (quotes send `client_status=expired,draft` because the app also counts a past-due draft as expired) rather than dropping to local-only. The unmapped modes each say why in `list_status_tabs.dart`, and `list_status_tabs_test` pins the exact set so mapping one later is a deliberate edit. The cleanest case is an **exact** mapping — clients send `balance=gt:0`, which is `ClientFilters::balance` clause-for-clause, so `widened` stays false and the chain stays off; note the operator lives in the *value* and the server parses it off the PREFIX, so a suffix `0:gt` silently runs `where('balance','=','gt')` (≈ "balance is zero"), the exact inverse of that tab.

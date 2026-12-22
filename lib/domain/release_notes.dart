@@ -526,6 +526,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Tap it to bring them back',
       ),
       ReleaseNoteItem(
+        'Updated: The tabs above a list now count only what matches your '
+        'search and filters',
+      ),
+      ReleaseNoteItem(
         'Updated: An expense with no public notes now says what it was on the '
         'invoice, such as Parking (City Parking, Dec 12, 2026). Add To Invoice '
         'shows each description, so you can change it first',

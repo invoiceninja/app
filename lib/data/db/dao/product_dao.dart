@@ -1,5 +1,6 @@
 import 'package:drift/drift.dart';
 
+import 'package:admin/data/db/dao/_page_rows.dart';
 import 'package:admin/data/db/dao/_search_fold.dart';
 import 'package:admin/data/db/dao/_distinct_stream.dart';
 
@@ -259,8 +260,7 @@ class ProductDao extends BaseEntityDao<$ProductsTable, ProductRow>
       (p) => OrderingTerm(expression: p.id),
     ]);
 
-    q.limit(limit, offset: offset);
-    return q.watch().distinctRows();
+    return pageRows(q, limit: limit, offset: offset);
   }
 
   /// Stream distinct active `product_key` values for this company as

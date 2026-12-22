@@ -2137,13 +2137,19 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
             // filter; only the badges stand down.
             showCounts:
                 _vm.states.length == 1 &&
-                _vm.states.contains(EntityState.active),
-            streamKey: '${_vm.entityType.name}:$_companyId',
-            countStream: (modeId) => _services.watchEntityCount(
-              _vm.entityType,
-              _companyId,
-              modeId: modeId,
-            ),
+                _vm.states.contains(EntityState.active) &&
+                _vm.canCountTabs,
+            streamKey: '${_vm.entityType.name}:$_companyId:${_vm.tabCountKey}',
+            // A searched or filtered list counts what is left in each tab
+            // (invoiceninja/app#263); otherwise the sidebar's own count, which
+            // its index answers without reading a row.
+            countStream: (modeId) => _vm.narrowedBeyondTab
+                ? _vm.watchTabCount(modeId) ?? const Stream.empty()
+                : _services.watchEntityCount(
+                    _vm.entityType,
+                    _companyId,
+                    modeId: modeId,
+                  ),
             // Laid out but inert during multi-select: unmounting would jump the
             // body on every enter/exit, and a live tap would reload the list and
             // silently discard the user's selection.
