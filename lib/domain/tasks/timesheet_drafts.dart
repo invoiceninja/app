@@ -402,6 +402,8 @@ TimesheetDay draftTimesheet({
 /// never depends on input order.
 int _strength(ActivityRecord a, _Match ma, ActivityRecord b, _Match mb) {
   int group(ActivityRecord r, _Match m) {
+    // Nor does one answered Maybe take time from anything that matched.
+    if (r.event?.maybe ?? false) return 3;
     if (m.notWork) return 0;
     if (m.candidates.isNotEmpty) {
       final tier = m.candidates.first.reason.tier;
@@ -971,7 +973,10 @@ class _Matcher {
       }
     }
 
-    return _Match(_collapse(found), forceCheck: forceCheck);
+    return _Match(
+      _collapse(found),
+      forceCheck: forceCheck || (r.event?.maybe ?? false),
+    );
   }
 
   NewTaskDestination _newTaskFor(Task t) =>

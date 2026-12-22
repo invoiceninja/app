@@ -225,8 +225,14 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     );
   }
 
-  List<DeviceEvent> _meetingsToDraft(Date day) =>
-      day == _vm.day ? _meetings?.toDraft(day, _suggestions()) ?? [] : const [];
+  List<DeviceEvent> _meetingsToDraft(Date day) => day != _vm.day
+      ? const []
+      : _meetings?.toDraft(
+              day,
+              _suggestions(),
+              handled: (e) => _drafts?.handledPartOf(e, day) ?? false,
+            ) ??
+            const [];
 
   /// The meetings the drafts were last told of.
   final ValueNotifier<List<Object>> _fed = ValueNotifier(const []);
@@ -242,7 +248,10 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
 
   /// [_suggestions] less those the day's drafts speak for.
   List<MeetingSuggestion> _offered() {
-    final drafted = _drafts?.meetingKeys ?? const <String>{};
+    final drafted =
+        _shownDrafts()?.meetingKeys ??
+        _drafts?.meetingsHandled ??
+        const <String>{};
     return [
       for (final s in _suggestions())
         if (s.state == MeetingState.logged || !drafted.contains(s.event.logKey))

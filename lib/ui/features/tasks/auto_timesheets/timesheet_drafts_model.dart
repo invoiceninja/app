@@ -479,6 +479,35 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// not offered to log a second time beside them.
   Set<String> get meetingKeys => _failed || !_loaded ? const {} : _meetingKeys;
   Set<String> _meetingKeys = const {};
+
+  /// Those of [meetingKeys] whose time was approved or marked Not work: not to
+  /// be offered again where the drafts aren't shown either.
+  Set<String> get meetingsHandled =>
+      _failed || !_loaded ? const {} : _meetingsHandled;
+  Set<String> _meetingsHandled = const {};
+
+  /// The meetings with half of their time so far or more in [spans]. One in
+  /// neither the drafts nor Away (a short one, away from the Mac) is for the
+  /// Day view's own Meetings to log.
+  Set<String> _meetingsIn(Date day, List<TimeSpan> spans) => {
+    for (final e in _events)
+      if (_meeting(e, day, const []) case final m?)
+        if ((
+              start: m.start,
+              end: m.end.isAfter(_draftedAt) ? _draftedAt : m.end,
+            )
+            case final s when s.start.isBefore(s.end))
+          if (_lengthOf(subtractSpans([s], spans)) * 2 <= _lengthOf([s]))
+            e.logKey,
+  };
+
+  /// Whether some of [e]'s time was approved or marked Not work in the drafts.
+  /// Logged from part of it, the rest is still to be drafted.
+  bool handledPartOf(DeviceEvent e, Date day) {
+    final s = (start: e.start, end: e.end);
+    return _lengthOf(subtractSpans([s], _handledNear(day))) < _lengthOf([s]);
+  }
+
   TimesheetDay _result = _none;
   bool _loaded = false;
   bool _approving = false;
@@ -1089,6 +1118,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _result = _none;
     _events = const [];
     _meetingKeys = const {};
+    _meetingsHandled = const {};
     _history = null;
     _destinations.clear();
     _ends.clear();
@@ -1229,11 +1259,6 @@ class TimesheetDraftsModel extends ChangeNotifier {
       _history = history;
       _elsewhere = elsewhere;
       _events = meetingEvents?.call(day) ?? const [];
-      _meetingKeys = {
-        if (rows.isNotEmpty)
-          for (final e in _events)
-            if (_meeting(e, day, rows) != null) e.logKey,
-      };
       final now = _draftedAt = _now();
       _result = draftTimesheet(
         day: day,
@@ -1268,6 +1293,14 @@ class TimesheetDraftsModel extends ChangeNotifier {
       return;
     }
     _drafted = epoch;
+    final handledNow = _handledNear(day);
+    _meetingsHandled = _meetingsIn(day, handledNow);
+    _meetingKeys = _meetingsIn(day, [
+      ...handledNow,
+      for (final d in [..._result.drafts, ..._result.notWork]) ...d.spans,
+      for (final a in _result.away) (start: a.start, end: a.end),
+      for (final o in _theirs) ...o.spans,
+    ]);
     final drafted = {for (final d in _result.drafts) _keyOf(d)};
     _putBack.removeAll(drafted);
     // Not one still logged as this pass saw it: it is on its way back yet.
@@ -1519,6 +1552,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
         attendeeDomains: {
           for (final a in e.attendeeEmails) ?emailDomain(a),
         }.toList(),
+        maybe: e.response == MeetingResponse.tentative,
       ),
       start: start,
       end: end,

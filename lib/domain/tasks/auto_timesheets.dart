@@ -89,11 +89,16 @@ class ActivityEvent {
     required this.key,
     required this.title,
     this.attendeeDomains = const [],
+    this.maybe = false,
   });
 
   final String key;
   final String title;
   final List<String> attendeeDomains;
+
+  /// Answered Maybe: the user may not have been there. Known only from the
+  /// calendar, never stored.
+  final bool maybe;
 
   /// The event's id without the occurrence (`device:<externalId>`), shared by
   /// every occurrence of a recurring meeting.

@@ -320,6 +320,38 @@ void main() {
       );
     });
 
+    test('a meeting answered Maybe is to be checked, and takes no time from an '
+        'app that matched', () {
+      ActivityRecord meeting({required bool maybe}) => rec(
+        kCalendarAppId,
+        '',
+        at(10),
+        at(11),
+        event: ActivityEvent(
+          key: 'device:k@1',
+          title: 'Kickoff call',
+          attendeeDomains: const ['acme.com'],
+          maybe: maybe,
+        ),
+      );
+      const globex = TimesheetClient(id: 'globex', name: 'Globex');
+      final worked = rec('com.figma.Desktop', 'Globex deck', at(10), at(11));
+      List<(String?, DraftConfidence)> drafted(
+        List<ActivityRecord> records,
+      ) => [
+        for (final d in draft(records, clients: const [acme, globex]).drafts)
+          ((d.destination as NewTaskDestination?)?.clientId, d.confidence),
+      ];
+      expect(drafted([meeting(maybe: false)]), [
+        ('acme', DraftConfidence.sure),
+      ]);
+      expect(drafted([meeting(maybe: true)]), [
+        ('acme', DraftConfidence.check),
+      ]);
+      expect(drafted([meeting(maybe: false), worked]).single.$1, 'acme');
+      expect(drafted([meeting(maybe: true), worked]).single.$1, 'globex');
+    });
+
     test('a client domain in the title counts', () {
       const globex = TimesheetClient(
         id: 'globex',

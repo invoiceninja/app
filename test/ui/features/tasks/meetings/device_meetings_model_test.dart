@@ -134,6 +134,18 @@ void main() {
         e.title,
     ];
     expect(drafted(_day), ['past', 'still on']);
+    expect(
+      [
+        for (final e in m.toDraft(
+          _day,
+          m.suggestions(tasks: const [], userId: 'u', companyId: 'co'),
+          handled: (e) => e.title != 'still on',
+        ))
+          e.title,
+      ],
+      ['past', 'logged', 'still on'],
+      reason: 'logged by approving a draft of it, which may be only a part',
+    );
     expect(drafted(_day.addDays(-1)), isEmpty);
     await m.setShown(false);
     expect(drafted(_day), isEmpty);

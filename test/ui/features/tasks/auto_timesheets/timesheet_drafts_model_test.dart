@@ -1779,6 +1779,82 @@ void main() {
     expect(model.meetingKeys, isEmpty);
   });
 
+  test('a meeting approved while it is still on: the rest of it is drafted '
+      'too', () async {
+    events = [
+      DeviceEvent(
+        externalId: 'e1',
+        calendarId: 'work',
+        title: 'Kickoff call',
+        start: _at(14),
+        end: _at(15),
+        attendeeEmails: const ['ann@acme.com'],
+      ),
+    ];
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(9, 30), 'Notes')]);
+    clock = _at(14, 30);
+    await show();
+    final e = events.single;
+    expect(model.handledPartOf(e, _day), isFalse);
+    await model.approve([
+      model.rows.singleWhere((r) => r.draft.start == _at(14)),
+    ]);
+    await settle();
+    expect(model.handledPartOf(e, _day), isTrue);
+    clock = _at(15, 30);
+    calendar.value++;
+    await settle();
+    final rest = model.rows.singleWhere(
+      (r) => !r.draft.start.isBefore(_at(14)),
+    );
+    expect((rest.draft.start, rest.draft.end), (_at(14, 30), _at(15)));
+    expect((rest.destination! as NewTaskDestination).clientId, 'acme');
+  });
+
+  test('a meeting too short for a draft or Away, away from the Mac, is left to '
+      'Meetings to log; one marked Not work is not, the drafts shown or '
+      'not', () async {
+    DeviceEvent event(String id, DateTime from, DateTime to) => DeviceEvent(
+      externalId: id,
+      calendarId: 'work',
+      title: id,
+      start: from,
+      end: to,
+      attendeeEmails: const ['ann@acme.com'],
+    );
+    final short = event('short', _at(12), _at(12, 9));
+    final lunch = event('lunch', _at(13), _at(14));
+    final call = event('call', _at(15), _at(16));
+    events = [short, lunch, call];
+    await db.activityRecordsDao.insertAll([
+      ActivityRecord(
+        appId: 'com.figma.Desktop',
+        appName: 'Figma',
+        title: 'x.ai',
+        start: _at(11),
+        end: _at(14, 30),
+        gaps: [
+          ActivityGap(
+            start: _at(12),
+            end: _at(12, 9),
+            kind: ActivityGapKind.away,
+          ),
+          ActivityGap(start: _at(13), end: _at(14), kind: ActivityGapKind.away),
+        ],
+      ),
+    ]);
+    clock = _at(17);
+    await show();
+    expect(model.meetingKeys, {lunch.logKey, call.logKey});
+    expect(model.meetingsHandled, isEmpty);
+    await model.markNotWork([
+      model.rows.singleWhere((r) => r.draft.start == _at(15)),
+    ]);
+    await settle();
+    expect(model.meetingKeys, {lunch.logKey, call.logKey});
+    expect(model.meetingsHandled, {call.logKey});
+  });
+
   test('a pass under way when the company changes is dropped, with what it '
       'read', () async {
     await homepage();

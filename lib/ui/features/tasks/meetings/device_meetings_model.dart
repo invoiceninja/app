@@ -149,8 +149,13 @@ class DeviceMeetingsModel extends ChangeNotifier {
   }
 
   /// Those of [day] for its drafts (docs/automatic-timesheets.md), one still
-  /// on too: not hidden, nor logged, as [suggestions] has it.
-  List<DeviceEvent> toDraft(Date day, List<MeetingSuggestion> suggestions) {
+  /// on too: not hidden, nor logged, as [suggestions] has it, unless it was
+  /// logged by approving a draft ([handled]), which may be only part of it.
+  List<DeviceEvent> toDraft(
+    Date day,
+    List<MeetingSuggestion> suggestions, {
+    bool Function(DeviceEvent event)? handled,
+  }) {
     if (phase != MeetingsPhase.meetings || _day != day) return const [];
     final hidden = meetingsRecord.hiddenSet;
     final logged = {
@@ -159,7 +164,9 @@ class DeviceMeetingsModel extends ChangeNotifier {
     };
     return [
       for (final e in events)
-        if (!hidden.contains(e.logKey) && !logged.contains(e.logKey)) e,
+        if (!hidden.contains(e.logKey) &&
+            (!logged.contains(e.logKey) || (handled?.call(e) ?? false)))
+          e,
     ];
   }
 

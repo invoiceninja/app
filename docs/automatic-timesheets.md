@@ -105,7 +105,9 @@ Where the user sent a draft and how they resized it are held in memory by its st
 **Meetings are read from the calendar each time and never stored**, only while Show meetings to log is on, with attendees' email domains only, and only on a day this device recorded. Declined, all-day, free and cancelled ones and those over 12 hours are left out; one past midnight is cut there. Time the recorder saw the user away or idle in one is Away, offered with the meeting's name, not counted.
 
 - **The Day view's own calendar model is what is read** (`DeviceMeetingsModel.toDraft`), so there is one switch, one list of calendars and one record of what was logged or hidden. A meeting hidden or logged there is no draft; an approval marks it logged there and an Undo takes that back.
-- **A meeting the drafts speak for is not also offered under Meetings to log** (`TimesheetDraftsModel.meetingKeys`): not in the card, the lane or the header's count, drafted or marked Not work. On a day with nothing recorded, or whose drafts failed, it is offered there as before.
+- **A meeting the drafts speak for is not also offered under Meetings to log** (`TimesheetDraftsModel.meetingKeys`): not in the card, the lane or the header's count, where half of its time so far is in a draft, in Away, in another company's line, approved or marked Not work. One too short for a draft or Away is offered there, as on a day with nothing recorded or whose drafts failed. Where the drafts aren't shown (recording off, nothing left), only what was approved or marked Not work is kept out.
+- **Logged by approving part of it, the rest of a meeting is still drafted** (`handledPartOf`): the other half of a split, or what came after an approval while it was on. One logged from Meetings to log is not drafted.
+- **One answered Maybe is never sure**, so Approve all leaves it, and takes no time from an app that matched something.
 - **The switch is in the setup's second step and in What it records** (`MeetingsSource`), and is Show meetings to log itself. The first time, it says what is read before macOS asks.
 
 Pinned by `timesheet_drafts_model_test`.
@@ -225,6 +227,12 @@ Slice S2. `macos/Runner/NinjaActivityRecorder.swift` runs only while Dart has st
 The pure part (`NinjaActivityCore.swift`, Foundation only, tested in `native_tests/apple/Tests/ActivityTests`): a switch counts once the new app or title has stayed 2 seconds (⌘Tab passing through is folded into the span it interrupted); the span so far is handed over every 10 minutes while the user works, and at the start of an away, so a crash or a Mac that never wakes loses little; nothing is handed over while idle or away.
 
 Dart stores each span as an `ActivityRecord` (`recordFromSpan`): company `''`, device `mac`, gaps clipped to the span. A span with no active time and no idle or away of `kAwayMinLength` is not written. **A pause stops the runner's recorder** (`RecordingPause`: 15 minutes, 1 hour, until the next local midnight; `DevicePrefKeys.autoTimesheetsPausedUntil`), so nothing is recorded while paused, and a span handed over after a stop is dropped (writes go through the same queue as the stops, and a run that has ended stores nothing). **Quit stops recording**: the open span is kept on `NSApplication.willTerminateNotification`, with the user it was recorded for, and stored at the next start only for that user. It waits in the Keychain (`NinjaPendingKeychain`, this Mac only), never the app's defaults: the user is told everything is stored encrypted, and those are a plain file. Any stop, a sign-out, a wipe and a launch with recording off forget it (`recorderDiscard`). A failed write logs the error's type only, since a database error can carry the title. **A sign-out stores nothing more**, even what arrives late, and `onBeforeDataWipe` stops it before the table goes.
+
+## Nothing recorded reaches a log or a crash report
+
+The diagnostics log is kept and shared with support, and Sentry gets an uncaught error's text and the log's last lines. So the feature logs an error's type only (`${e.runtimeType}`), never the error: SQLite's quotes the row it was writing, a window title included. Where one would leave the feature it is replaced before it does (`ActivityRecordsDao.insertAll`), and a preference that failed to save is logged by its name (`DevicePrefsStore`). The Mac's recorder logs nothing.
+
+Pinned by `timesheets_not_logged_test`, which reads every file of the feature and makes each of the writes fail.
 
 ## The recording indicator can't be hidden while recording
 
