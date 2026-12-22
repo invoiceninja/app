@@ -592,6 +592,12 @@ void main() {
         (at(14), at(14, 30)),
       ]);
       expect(out.away.last.event?.title, 'Lunch with Acme');
+      expect(out.away.first.destination, isNull, reason: 'no meeting');
+      expect(
+        (out.away.last.destination! as NewTaskDestination).clientId,
+        'acme',
+        reason: 'where the meeting would go',
+      );
     });
 
     test('a draft under five minutes', () {

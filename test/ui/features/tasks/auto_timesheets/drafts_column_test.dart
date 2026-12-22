@@ -109,6 +109,7 @@ class _Rig {
   final TimesheetDraftsModel model;
   final toasts = ToastController();
   TimesheetDestination? asked;
+  final logs = <String?>[];
   DateTime? splitAt;
 
   Future<void> pump(
@@ -144,7 +145,10 @@ class _Rig {
                     model: model,
                     controls: fx.controls,
                     toasts: toasts,
-                    askDestination: (_, _) async => asked,
+                    askDestination: (_, row, {logs}) async {
+                      this.logs.add(logs);
+                      return asked;
+                    },
                     askSplit: (_, _) async => splitAt,
                   ),
                 ),
@@ -522,6 +526,28 @@ void main() {
       expect(rig.model.rows, isEmpty);
     });
 
+    testWidgets('and to the one beside it, not the first', (tester) async {
+      final rig = await day(tester);
+      await tester.runAsync(
+        () => rig.fx.db.activityRecordsDao.insertAll([
+          _rec(_at(14), _at(15), 'budget.xlsx', app: 'Excel'),
+        ]),
+      );
+      await rig.settle(tester);
+      expect(rig.model.rows, hasLength(3));
+      rig.model.refocus(_at(12).millisecondsSinceEpoch);
+      await tester.pump();
+      await tester.pump();
+      InkWell row(int h) => tester.widget<InkWell>(
+        key2('drafts_row_${_at(h).millisecondsSinceEpoch}'),
+      );
+      expect(row(14).focusNode!.hasPrimaryFocus, isTrue);
+      rig.model.refocus(_at(16).millisecondsSinceEpoch);
+      await tester.pump();
+      await tester.pump();
+      expect(row(14).focusNode!.hasPrimaryFocus, isTrue);
+    });
+
     testWidgets('an entry logged inside a draft stays in reach while it is '
         'open', (tester) async {
       final rig = await day(tester);
@@ -713,6 +739,80 @@ void main() {
     await tester.tap(key('drafts_away'));
     await tester.pump();
     expect(text('10:00 – 10:30 AM'), findsOneWidget);
+  });
+
+  testWidgets('Add as… logs time away at once, to the place named; its toast '
+      'takes it back, and the keys stay in the column', (tester) async {
+    final rig = await _Rig.open(tester);
+    final task = await rig.task(tester, 'Homepage redesign', 'acme');
+    await rig.pump(tester, [
+      _rec(
+        _at(9),
+        _at(12),
+        'Homepage redesign v3',
+        gaps: [
+          for (final h in [10, 11])
+            ActivityGap(
+              start: _at(h),
+              end: _at(h, 30),
+              kind: ActivityGapKind.away,
+            ),
+        ],
+      ),
+    ]);
+    await tester.tap(key('drafts_away'));
+    await tester.pump();
+    final add = find.text('Add as…');
+    expect(add, findsNWidgets(2));
+    // Named with its time for a screen reader.
+    expect(
+      tester.getSemantics(add.first).label,
+      'Add as… 10:00 – 10:30 AM · 30m',
+    );
+    await tester.tap(add.first);
+    await rig.settle(tester);
+    expect(rig.logs, ['10:00 – 10:30 AM · 30m']);
+    expect(rig.toasts.toasts, isEmpty, reason: 'cancelled');
+
+    rig.asked = ExistingTaskDestination(task.id);
+    Future<void> enter() async {
+      Focus.of(tester.element(add.first)).requestFocus();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await rig.settle(tester);
+    }
+
+    await enter();
+    final [entry] = (await rig.all(tester)).single.timeLog;
+    expect((entry.start, entry.stop), (_at(10), _at(10, 30)));
+    expect(add, findsOneWidget);
+    expect(
+      tester.widget<InkWell>(key('drafts_away')).focusNode!.hasPrimaryFocus,
+      isTrue,
+    );
+    rig.toasts.toasts.single.action!.onPressed();
+    await rig.settle(tester);
+    expect(add, findsNWidgets(2));
+    await enter();
+    await enter();
+    expect(key('drafts_away'), findsNothing);
+    expect(
+      tester
+          .widget<InkWell>(key2('drafts_row_${rig.model.rows.last.key}'))
+          .focusNode!
+          .hasPrimaryFocus,
+      isTrue,
+    );
+    // Not while drafts are ticked, as a row's own buttons.
+    rig.toasts.toasts.last.action!.onPressed();
+    await rig.settle(tester);
+    expect(add, findsOneWidget);
+    rig.model.tick(rig.model.rows.first);
+    await tester.pump();
+    rig.logs.clear();
+    await tester.tap(add, warnIfMissed: false);
+    await rig.settle(tester);
+    expect(rig.logs, isEmpty);
   });
 
   /// Opens the draft titled [title].
@@ -1056,9 +1156,54 @@ void main() {
       await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      final all = tester.widget<ButtonStyleButton>(key('drafts_approve_all'));
+      expect(all.onPressed, isNull);
+      rig.logs.clear();
+      final rowsOwn = find.descendant(
+        of: key2('draft_${rig.model.rows.last.key}'),
+        matching: find.text('Assign…'),
+      );
+      await tester.tap(rowsOwn, warnIfMissed: false);
       await rig.settle(tester);
+      expect(rig.logs, isEmpty);
       expect(rig.model.rows, hasLength(3));
       expect(rig.model.receipt, isNull);
+    });
+
+    testWidgets('a box ticked takes the keys', (tester) async {
+      final rig = await three(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(row(11)));
+      await tester.pump();
+      await tester.pump();
+      await tester.tap(key2('drafts_tick_${_at(11).millisecondsSinceEpoch}'));
+      await tester.pump();
+      expect(focused(tester, 11), isTrue);
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(rig.model.tickedRows, isEmpty);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('on an Apple device it is Command that ticks, not Control', (
+      tester,
+    ) async {
+      final rig = await three(tester);
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      try {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+        await tester.tap(row(11));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+        await tester.pump(const Duration(seconds: 1));
+        expect(rig.model.tickedRows, isEmpty);
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+        await tester.tap(row(13));
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+        await tester.pump(const Duration(seconds: 1));
+        expect(rig.model.tickedRows, hasLength(1));
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
     });
 
     testWidgets('a place picked by key on a closed draft moves on to the '

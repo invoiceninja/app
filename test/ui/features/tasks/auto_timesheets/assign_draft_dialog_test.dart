@@ -98,6 +98,33 @@ void main() {
     await tester.pump(const Duration(milliseconds: 1));
   });
 
+  testWidgets('for time away it says the time, and Add', (tester) async {
+    final fixture = await fixtureOf(tester);
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showAssignDraftDialog(
+              context,
+              services: fixture.services,
+              row: row(null),
+              logs: '1:15 – 1:45 PM · 30m',
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await settle(tester);
+    expect(find.text('1:15 – 1:45 PM · 30m'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Add'), findsOneWidget);
+    expect(find.widgetWithText(FilledButton, 'Assign'), findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await tester.pump(const Duration(milliseconds: 1));
+  });
+
   testWidgets('a draft on a task opens on that task, and can go to a new one '
       'instead', (tester) async {
     final fixture = await fixtureOf(tester);

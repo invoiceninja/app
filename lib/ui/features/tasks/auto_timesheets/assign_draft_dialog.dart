@@ -11,6 +11,7 @@ import 'package:admin/ui/core/widgets/client_picker_field.dart';
 import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/projects/widgets/project_picker_field.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
@@ -19,22 +20,29 @@ import 'package:admin/ui/features/tasks/widgets/quick_log_time_sheet.dart'
 
 /// Where a draft's time goes when no candidate is right: one of the tasks, or
 /// a new one, named, with a client and a project if it has them. It only says
-/// where; Approve is what logs it.
+/// where; Approve is what logs it, except where [logs] names the time that
+/// answering logs at once (time away).
 Future<TimesheetDestination?> showAssignDraftDialog(
   BuildContext context, {
   required Services services,
   required DraftRow row,
+  String? logs,
 }) => showDialog<TimesheetDestination>(
   context: context,
   anchorPoint: foldAnchorPoint(context),
-  builder: (_) => _AssignDraftDialog(services: services, row: row),
+  builder: (_) => _AssignDraftDialog(services: services, row: row, logs: logs),
 );
 
 class _AssignDraftDialog extends StatefulWidget {
-  const _AssignDraftDialog({required this.services, required this.row});
+  const _AssignDraftDialog({
+    required this.services,
+    required this.row,
+    this.logs,
+  });
 
   final Services services;
   final DraftRow row;
+  final String? logs;
 
   @override
   State<_AssignDraftDialog> createState() => _AssignDraftDialogState();
@@ -130,6 +138,16 @@ class _AssignDraftDialogState extends State<_AssignDraftDialog> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (widget.logs case final time?) ...[
+                  LtrText(
+                    time,
+                    key: const Key('drafts_assign_time'),
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: context.inTheme.ink2,
+                    ),
+                  ),
+                  gap,
+                ],
                 if (_canCreate) ...[
                   SegmentedButton<bool>(
                     key: const Key('drafts_assign_kind'),
@@ -214,7 +232,7 @@ class _AssignDraftDialogState extends State<_AssignDraftDialog> {
             child: Text(context.tr('cancel')),
           ),
           PrimaryDialogAction(
-            label: context.tr('assign'),
+            label: context.tr(widget.logs == null ? 'assign' : 'add'),
             autofocus: false,
             showEnterHint: false,
             onPressed: _canSave ? _save : null,

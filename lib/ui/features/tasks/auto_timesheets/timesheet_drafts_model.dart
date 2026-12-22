@@ -83,6 +83,19 @@ class DraftRow {
 
   Duration get length =>
       spans.fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start));
+
+  /// It with the place the user named for it.
+  DraftRow on(TimesheetDestination to) => DraftRow(
+    companyId: companyId,
+    day: day,
+    key: key,
+    draft: draft,
+    spans: spans,
+    destination: to,
+    chosen: true,
+    remember: remember,
+    mayCreate: mayCreate,
+  );
 }
 
 /// Where a draft's time goes, in words. A name not on this device is blank.
@@ -274,14 +287,22 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   bool _reveal = false;
 
-  /// The keys go back to the column: a draft went while its end was dragged.
-  void refocus() {
+  /// What to show then: the draft opened, or the one beside a draft that went.
+  int? get revealed => _opened ?? _beside;
+  int? _beside;
+
+  /// The keys go back to the column, to the draft beside [gone]: it went while
+  /// its end was dragged.
+  void refocus(int gone) {
+    final keys = [for (final r in rows) r.key];
+    _beside = keys.firstWhereOrNull((k) => k > gone) ?? keys.lastOrNull;
     _reveal = true;
     notifyListeners();
   }
 
   void open(int? key, {bool reveal = false}) {
     _opened = key;
+    _beside = null;
     if (key != null) _ticked.clear();
     _reveal = reveal && key != null;
     notifyListeners();
@@ -350,7 +371,43 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// The day could not be drafted, so [loaded] stays false: offer [retry].
   bool get failed => _failed;
   bool _failed = false;
-  List<AwaySpan> get away => _result.away;
+  List<AwaySpan> get away => [
+    for (final a in _result.away)
+      if (!_leaving.contains(_awayKeyOf(a))) a,
+  ];
+
+  /// No draft's, which are times.
+  static int _awayKeyOf(AwaySpan a) => -a.start.millisecondsSinceEpoch;
+
+  /// [a] as a draft, to say where it goes and [approve]: with the meeting it
+  /// overlapped as its name. It teaches nothing: being away is no document,
+  /// and the dialog doesn't ask about next time.
+  DraftRow awayRow(AwaySpan a) => DraftRow(
+    companyId: _companyId,
+    day: _day!,
+    key: _awayKeyOf(a),
+    draft: TimesheetDraft(
+      spans: [(start: a.start, end: a.end)],
+      candidates: const [],
+      confidence: DraftConfidence.unassigned,
+      evidence: [
+        DraftEvidence(
+          appId: '',
+          appName: '',
+          title: '',
+          eventTitle: a.event?.title ?? '',
+          eventKey: a.event?.key ?? '',
+          length: a.length,
+        ),
+      ],
+      suggestedName: a.event?.title.trim() ?? '',
+    ),
+    spans: [(start: a.start, end: a.end)],
+    destination: a.destination,
+    chosen: false,
+    remember: false,
+    mayCreate: mayCreate(_companyId),
+  );
 
   List<DraftRow> get rows => [
     for (final d in _result.drafts)
@@ -568,6 +625,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final day = _day;
     if (day == null) return;
     _failed = false;
+    _tries = 0;
     _listen(_companyId, day);
     _schedule();
     notifyListeners();
@@ -581,8 +639,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (_changing.isNotEmpty && _tries < 3) {
       _tries++;
       _againTimer = Timer(const Duration(seconds: 1), _schedule);
+      return;
     }
-    if (_loaded) return;
+    // Then those rows take no key or button: only Try again gets them back.
+    if (_loaded && _changing.isEmpty) return;
     _failed = true;
     notifyListeners();
   }
@@ -957,6 +1017,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     ];
     final taken = [
       ..._dealtWith(_day!),
+      // A rule's, drafted again once the rule goes.
+      for (final d in _result.notWork) ...d.spans,
       // Being approved or marked.
       for (final d in _result.drafts)
         if (_leaving.contains(_keyOf(d))) ...d.spans,
@@ -1109,7 +1171,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
         for (final d in _result.drafts)
           if (!gone.contains(_keyOf(d))) d,
       ],
-      away: _result.away,
+      away: [
+        for (final a in _result.away)
+          if (!gone.contains(_awayKeyOf(a))) a,
+      ],
       notWork: _result.notWork,
     );
     _destinations.removeWhere((k, _) => gone.contains(k));

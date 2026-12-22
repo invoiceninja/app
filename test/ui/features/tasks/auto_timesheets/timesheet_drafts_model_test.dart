@@ -531,6 +531,45 @@ void main() {
       expect(model.accepts(model.rows[1]), isTrue);
     });
 
+    test('that no pass can finish offers Try again', () async {
+      await four();
+      final [_, b, c, _] = model.rows;
+      gate = Completer()..completeError(StateError('disk'));
+      gate!.future.ignore();
+      expect(model.merge([b, c]), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 3300));
+      expect(model.failed, isTrue);
+      gate = null;
+      model.retry();
+      await settle();
+      expect(model.failed, isFalse);
+      expect(model.rows, hasLength(3));
+      expect(model.accepts(model.rows[1]), isTrue);
+    });
+
+    test('takes in no time a rule leaves out', () async {
+      learning.value = const TimesheetLearningStore({})
+          .withCompany(
+            'co',
+            const TimesheetLearning(
+              rules: [
+                TimesheetRule(id: 'r', appId: 'com.spotify', notWork: true),
+              ],
+            ),
+          )
+          .encode();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 30), 'a.ai'),
+        _rec(_at(9, 30), _at(9, 50), 'Jazz', 'com.spotify'),
+        _rec(_at(9, 50), _at(10, 30), 'b.ai'),
+        _rec(_at(11), _at(11, 30), 'c.ai'),
+      ]);
+      await show();
+      expect(model.rows, hasLength(3));
+      expect(model.mayMerge(model.rows.sublist(0, 2)), isFalse);
+      expect(model.mayMerge(model.rows.sublist(1)), isTrue);
+    });
+
     test('of drafts sure of one place stays sure of a stretch', () async {
       await homepage();
       await db.activityRecordsDao.insertAll([
@@ -1479,6 +1518,97 @@ void main() {
     final late = model.rows.last;
     expect(late.length.inMinutes, 60);
     expect(model.away.single.event?.title, 'Meeting lunch');
+  });
+
+  group('time away', () {
+    /// Away 12 to 1, in a meeting with Acme.
+    Future<void> lunch() async {
+      events = [
+        DeviceEvent(
+          externalId: 'lunch',
+          calendarId: 'work',
+          title: 'Lunch with Ann',
+          start: _at(12),
+          end: _at(13),
+          response: MeetingResponse.accepted,
+          attendeeEmails: const ['ann@acme.com'],
+        ),
+      ];
+      await db.activityRecordsDao.insertAll([
+        ActivityRecord(
+          appId: 'com.figma.Desktop',
+          appName: 'Figma',
+          title: 'x.ai',
+          start: _at(11),
+          end: _at(14),
+          gaps: [
+            ActivityGap(
+              start: _at(12),
+              end: _at(13),
+              kind: ActivityGapKind.away,
+            ),
+          ],
+        ),
+      ]);
+      await show();
+    }
+
+    test('is logged where the user says, starting from its meeting, and Undo '
+        'offers it again', () async {
+      await lunch();
+      final before = [for (final r in model.rows) r.spans.single];
+      expect(before, hasLength(2));
+      final row = model.awayRow(model.away.single);
+      expect(row.draft.suggestedName, 'Lunch with Ann');
+      expect((row.destination! as NewTaskDestination).clientId, 'acme');
+      final adding = model.approve([
+        row.on(
+          const NewTaskDestination(clientId: 'acme', name: 'Lunch with Ann'),
+        ),
+      ]);
+      expect(model.away, isEmpty, reason: 'not to be added twice');
+      // Nor back before the next pass, however long that takes.
+      void hold() => gate ??= Completer();
+      handled.addListener(hold);
+      final done = (await adding)!;
+      await settle();
+      handled.removeListener(hold);
+      expect(gate, isNotNull);
+      expect(model.away, isEmpty);
+      gate!.complete();
+      gate = null;
+      expect(done.outcome.refused, isEmpty);
+      final [task] = await tasks.watchAllActive(companyId: 'co').first;
+      final [entry] = task.timeLog;
+      expect((entry.start, entry.stop), (_at(12), _at(13)));
+      expect(task.clientId, 'acme');
+      expect(task.meta?.calendarEventId, events.single.logKey);
+      expect(learning.value, isEmpty, reason: 'it teaches nothing');
+      await settle();
+      expect(model.away, isEmpty);
+      expect([for (final r in model.rows) r.spans.single], before);
+      // In every company.
+      expect(HandledTime.decode(handled.value).near(_day), hasLength(1));
+
+      expect(await model.undo(done), isTrue);
+      await settle();
+      expect(model.away.single.start, _at(12));
+      expect(await tasks.watchAllActive(companyId: 'co').first, isEmpty);
+    });
+
+    test('logged meanwhile is refused, and one of another day does '
+        'nothing', () async {
+      await lunch();
+      final to = ExistingTaskDestination((await homepage()).id);
+      // Its entry is 12 to 1.
+      final row = model.awayRow(model.away.single).on(to);
+      final late = (await model.approve([row]))!;
+      expect(late.outcome.changes, isEmpty);
+      expect(late.outcome.refused, hasLength(1));
+      model.show(companyId: 'co', day: const Date(2027, 3, 17));
+      await settle();
+      expect(await model.approve([row]), isNull);
+    });
   });
 
   test('a meeting: its pick is learned for the series, and Not work while it '

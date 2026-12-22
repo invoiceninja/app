@@ -36,9 +36,14 @@ import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
 typedef AskSplit =
     Future<DateTime?> Function(BuildContext context, DraftRow row);
 
-/// Asks where [row]'s time goes; null when cancelled.
+/// Asks where [row]'s time goes; null when cancelled. With [logs], the time in
+/// words, answering logs it at once.
 typedef AskDestination =
-    Future<TimesheetDestination?> Function(BuildContext context, DraftRow row);
+    Future<TimesheetDestination?> Function(
+      BuildContext context,
+      DraftRow row, {
+      String? logs,
+    });
 
 /// The Day view's Drafts (design C1, C3): the day's suggested entries by
 /// client, Check and Unassigned under them, Away last, the recording state and
@@ -119,7 +124,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
     if (!_model.takeReveal()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _model.opened == null ? _move(null, 1) : _focusRow(_model.opened);
+      final key = _model.revealed;
+      key == null ? _move(null, 1) : _focusRow(key);
     });
   }
 
@@ -179,6 +185,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
     for (final node in _nodes.values) {
       node.dispose();
     }
+    _awayNode.dispose();
     super.dispose();
   }
 
@@ -256,7 +263,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
 
   /// Puts [row] on one of its places: it moves to that client's drafts.
   void _pick(DraftRow row, TimesheetDestination to, {bool byKey = false}) {
-    if (!byKey && !_settled()) return;
+    if (!_model.accepts(row) || (!byKey && !_settled())) return;
     // From one Check draft to the next, not after it to its client's drafts.
     if (byKey && _model.opened != row.key) _leave([row], scroll: true);
     _model.assign(row, to);
@@ -280,6 +287,26 @@ class _DraftsColumnState extends State<DraftsColumn> {
     final to = await widget.askDestination(context, row);
     if (to != null) _model.assign(row, to);
   }
+
+  /// Logs time away: nothing else is left to say once its place is named.
+  Future<void> _addAway(AwaySpan away) async {
+    final byKeys = _awayFocused;
+    final row = _model.awayRow(away);
+    final to = await widget.askDestination(context, row, logs: _when(away));
+    if (to == null || !mounted) return;
+    await _approve([row.on(to)], byKey: true);
+    // Its button is gone, and the keys with it.
+    if (!byKeys || !mounted) return;
+    _model.away.isEmpty ? _move(null, -1) : _awayNode.requestFocus();
+  }
+
+  final FocusNode _awayNode = FocusNode(debugLabel: 'drafts away');
+
+  /// The focus is in the Away group.
+  bool _awayFocused = false;
+
+  String _when(AwaySpan a) =>
+      '${_range(a.start, a.end)} · ${laneDurationLabel(a.length.inMinutes)}';
 
   /// Puts the ticked drafts on one place.
   Future<void> _assignTicked() async {
@@ -471,7 +498,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
                   // Its edge where the accent is the surface's own colour.
                   side: BorderSide(color: t.borderStrong),
                 ),
-                onPressed: _model.approving
+                // Not with some ticked: it would log others than those.
+                onPressed: _model.approving || _model.tickedRows.isNotEmpty
                     ? null
                     : () => unawaited(_approve(sure)),
                 icon: const Icon(Icons.check, size: 18),
@@ -793,7 +821,16 @@ class _DraftsColumnState extends State<DraftsColumn> {
           unassigned,
           _unassignedRow,
         ),
-      if (_model.away.isNotEmpty) ..._away(context, _model.away),
+      if (_model.away.isNotEmpty)
+        Focus(
+          canRequestFocus: false,
+          skipTraversal: true,
+          onFocusChange: (on) => _awayFocused = on,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: _away(context, _model.away),
+          ),
+        ),
     ];
   }
 
@@ -910,7 +947,11 @@ class _DraftsColumnState extends State<DraftsColumn> {
                         key: ValueKey('drafts_tick_${r.key}'),
                         semanticLabel: context.tr('select'),
                         value: ticked,
-                        onChanged: (_) => _tick(r),
+                        onChanged: (_) {
+                          _tick(r);
+                          // For N, Space and Esc, as a click on the row.
+                          _nodes[r.key]?.requestFocus();
+                        },
                         activeColor: t.accentInk,
                         checkColor: t.surface,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1442,14 +1483,15 @@ class _DraftsColumnState extends State<DraftsColumn> {
   Widget _action(
     BuildContext context,
     String key,
-    Future<void> Function() onPressed,
-  ) => TextButton(
+    Future<void> Function() onPressed, {
+    String? spoken,
+  }) => TextButton(
     style: TextButton.styleFrom(
       minimumSize: const Size(48, 34),
       foregroundColor: context.inTheme.accentInk,
     ),
     onPressed: () => unawaited(onPressed()),
-    child: Text(context.tr(key)),
+    child: Text(context.tr(key), semanticsLabel: spoken),
   );
 
   List<Widget> _away(BuildContext context, List<AwaySpan> away) {
@@ -1468,6 +1510,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
           expanded: _awayOpen,
           child: InkWell(
             key: const Key('drafts_away'),
+            focusNode: _awayNode,
             onTap: () => setState(() => _awayOpen = !_awayOpen),
             child: Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(16, 10, 12, 10),
@@ -1500,14 +1543,32 @@ class _DraftsColumnState extends State<DraftsColumn> {
       if (_awayOpen)
         for (final a in away)
           Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(40, 2, 16, 8),
-            child: Text(
-              [
-                ltrValue(context, _range(a.start, a.end)),
-                laneDurationLabel(a.length.inMinutes),
-                if (a.event case final e? when e.title.isNotEmpty) e.title,
-              ].join(' · '),
-              style: text.bodySmall?.copyWith(color: t.ink2),
+            key: ValueKey('away_${a.start.millisecondsSinceEpoch}'),
+            padding: const EdgeInsetsDirectional.fromSTEB(40, 0, 8, 4),
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    [
+                      ltrValue(context, _range(a.start, a.end)),
+                      laneDurationLabel(a.length.inMinutes),
+                      if (a.event case final e? when e.title.isNotEmpty)
+                        e.title,
+                    ].join(' · '),
+                    style: text.bodySmall?.copyWith(color: t.ink2),
+                  ),
+                ),
+                _quiet(
+                  _model.tickedRows.isNotEmpty || _model.approving,
+                  _action(
+                    context,
+                    'drafts_add_as',
+                    () => _addAway(a),
+                    // There is one for each time.
+                    spoken: '${context.tr('drafts_add_as')} ${_when(a)}',
+                  ),
+                ),
+              ],
             ),
           ),
     ];

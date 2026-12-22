@@ -169,11 +169,20 @@ class TimesheetDraft {
 /// Time the user was idle or away, ten minutes or more: shown collapsed,
 /// never counted, offered to Add as… — with the meeting it overlapped, if any.
 class AwaySpan {
-  const AwaySpan({required this.start, required this.end, this.event});
+  const AwaySpan({
+    required this.start,
+    required this.end,
+    this.event,
+    this.destination,
+  });
 
   final DateTime start;
   final DateTime end;
   final ActivityEvent? event;
+
+  /// Where [event] would go, to start Add as… from; null when it matches
+  /// nothing.
+  final TimesheetDestination? destination;
 
   Duration get length => end.difference(start);
 }
@@ -374,7 +383,7 @@ TimesheetDay draftTimesheet({
 
   return TimesheetDay(
     drafts: drafts,
-    away: _awayOf(records, [...covered, ...taken], now),
+    away: _awayOf(records, [...covered, ...taken], now, matcher),
     notWork: notWork,
   );
 }
@@ -1048,7 +1057,28 @@ List<AwaySpan> _awayOf(
   List<ActivityRecord> records,
   List<TimeSpan> covered,
   DateTime now,
+  _Matcher matcher,
 ) {
+  AwaySpan awayOf(TimeSpan span, ActivityEvent? event) => AwaySpan(
+    start: span.start,
+    end: span.end,
+    event: event,
+    destination: event == null
+        ? null
+        : matcher
+              .match(
+                ActivityRecord(
+                  appId: kCalendarAppId,
+                  appName: '',
+                  event: event,
+                  start: span.start,
+                  end: span.end,
+                ),
+              )
+              .candidates
+              .firstOrNull
+              ?.destination,
+  );
   final gaps = <({TimeSpan span, ActivityEvent? event})>[];
   for (final r in records) {
     for (final g in workedGapsOf(r)) {
@@ -1077,11 +1107,7 @@ List<AwaySpan> _awayOf(
     for (final g in merged)
       for (final piece in subtractSpans([g.span], covered))
         if (piece.end.difference(piece.start) >= kAwayMinLength)
-          AwaySpan(
-            start: piece.start,
-            end: piece.end,
-            event: g.event ?? _eventDuring(records, piece),
-          ),
+          awayOf(piece, g.event ?? _eventDuring(records, piece)),
   ];
 }
 

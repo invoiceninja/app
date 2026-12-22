@@ -643,11 +643,12 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                                   controls: auto,
                                   toasts: _services.toasts,
                                   military: military,
-                                  askDestination: (context, row) =>
+                                  askDestination: (context, row, {logs}) =>
                                       showAssignDraftDialog(
                                         context,
                                         services: _services,
                                         row: row,
+                                        logs: logs,
                                       ),
                                   askSplit: (context, row) async {
                                     final halves = await showSplitEntryDialog(
