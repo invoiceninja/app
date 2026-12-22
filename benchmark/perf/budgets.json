@@ -253,6 +253,10 @@
       "budgetMs": 49,
       "since": "2026-12-18"
     },
+    "tasks.timesheet_drafts": {
+      "budgetMs": 100,
+      "since": "2026-12-22"
+    },
     "tasks.week_lane_blocks": {
       "budgetMs": 4.4,
       "since": "2026-12-16"

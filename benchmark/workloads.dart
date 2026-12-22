@@ -23,6 +23,8 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/billing/totals_calculator.dart';
 import 'package:admin/domain/expenses/review_inbox.dart';
 import 'package:admin/domain/reports/report_column_types.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
+import 'package:admin/domain/tasks/timesheet_drafts.dart';
 
 /// A tiny deterministic generator, so both compilers get the same inputs.
 /// Park–Miller, whose products stay far below 2^53: dart2js integers are JS
@@ -673,4 +675,115 @@ Map<String, dynamic> bankTransactionJson(int n) {
     'updated_at': 1710000000 + n * 60,
     'archived_at': 0,
   };
+}
+
+/// A day drafted by automatic timesheets on a large account
+/// (docs/automatic-timesheets.md): 200 stretches of work under 150 titles and
+/// the 30 days before it (6,000), against 5,000 clients, 2,000 projects and
+/// the user's own 1,500 tasks (4,500 entries) of those days. One title in
+/// three names a client or a project; the rest match nothing, which costs
+/// the most.
+({
+  Date day,
+  DateTime now,
+  List<ActivityRecord> activity,
+  List<ActivityRecord> history,
+  List<Task> tasks,
+  List<TimesheetProject> projects,
+  List<TimesheetClient> clients,
+})
+timesheetDayInputs() {
+  final r = Lcg(53);
+  final epoch = DateTime.fromMillisecondsSinceEpoch(0, isUtc: true);
+  final now = DateTime(
+    taskItemsNow.year,
+    taskItemsNow.month,
+    taskItemsNow.day,
+    20,
+  );
+  String title(int n) => switch (n % 6) {
+    0 => 'Customer ${n * 31 % 5000} Holdings proposal - Google Docs',
+    1 => 'Rollout ${n * 17 % 2000} board | Figma',
+    _ => '${_word(n)} ${_word(n * 7)} notes $n - Visual Studio Code',
+  };
+  var id = 0;
+  List<ActivityRecord> worked(DateTime day) {
+    var at = DateTime(day.year, day.month, day.day, 8);
+    return [
+      for (var i = 0; i < 200; i++)
+        () {
+          final start = at;
+          at = at.add(Duration(seconds: 90 + r.next(180)));
+          return ActivityRecord(
+            id: ++id,
+            appId: 'com.example.app${i % 9}',
+            appName: 'App ${i % 9}',
+            title: title(r.next(150)),
+            start: start,
+            end: at,
+          );
+        }(),
+    ];
+  }
+
+  return (
+    day: Date(now.year, now.month, now.day),
+    now: now,
+    history: [
+      for (var d = 30; d > 0; d--) ...worked(now.subtract(Duration(days: d))),
+    ],
+    activity: worked(now),
+    clients: [
+      for (var i = 0; i < 5000; i++)
+        TimesheetClient(
+          id: 'c$i',
+          name: 'Customer $i Holdings',
+          domains: {'customer$i.example.com'},
+        ),
+    ],
+    projects: [
+      for (var i = 0; i < 2000; i++)
+        TimesheetProject(
+          id: 'p$i',
+          name: 'Rollout $i',
+          number: '${2000 + i}',
+          clientId: 'c$i',
+        ),
+    ],
+    tasks: [
+      for (var i = 0; i < 1500; i++)
+        Task(
+          id: 't$i',
+          number: '${1000 + i}',
+          description: '<p>Sprint item $i for the team</p>',
+          rate: Decimal.zero,
+          invoiceId: r.next(4) == 0 ? 'inv$i' : '',
+          clientId: 'c${r.next(5000)}',
+          projectId: 'p${r.next(2000)}',
+          statusId: 's1',
+          statusOrder: 0,
+          assignedUserId: 'u0',
+          timeLog: [
+            for (var e = 0; e < 3; e++)
+              () {
+                final start = now.subtract(
+                  Duration(days: 1 + r.next(30), minutes: r.next(600)),
+                );
+                return TimeEntry(
+                  start: start,
+                  stop: start.add(Duration(minutes: 5 + r.next(60))),
+                );
+              }(),
+          ],
+          customValue1: '',
+          customValue2: '',
+          customValue3: '',
+          customValue4: '',
+          updatedAt: epoch,
+          createdAt: epoch,
+          archivedAt: null,
+          isDeleted: false,
+        ),
+    ],
+  );
 }

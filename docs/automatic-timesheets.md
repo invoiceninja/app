@@ -136,7 +136,7 @@ Pinned by `timesheet_approvals_test`.
 
 **With task rounding on, a draft is fitted to it before it is saved** (`entriesForRounding`, the client's own rounding over the company's). The server rounds each entry alone, after it checked the log, so pieces saved as they were would be rounded up one by one, be stored as nothing, or overlap and have every later save of the task refused (422). Pieces less than a step apart become one entry, as long as they add up to; one that would reach the next entry on the task starts earlier by less than a step, or is cut to the steps that fit. Rounding down stores one step or less as nothing and rounds again on every save, so a draft under two steps is refused and says why. Pinned by `entries_for_rounding_test`, 4,000 random logs included.
 
-Before the flag turns on: a benchmark for a day drafted against thousands of clients and tasks, since each pass matches every distinct title against all of them.
+**Names are looked up by word, never tried one by one** (`_WordIndex`, by the rarest word of each name; history by day). A pass runs again on every change to the day while it is on screen, and trying every title against every client, project and task took over two seconds on a large account (5,000 clients, 2,000 projects, 1,500 tasks); it takes about 30 ms. The clients' and projects' indexes stay with the list they were made from, so a caller replaces that list and never changes it. Benchmark: `tasks.timesheet_drafts`.
 
 ## The Drafts column logs nothing but by Approve
 

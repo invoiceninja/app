@@ -13,6 +13,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/login_response_api_model.dart';
 import 'package:admin/data/models/domain/search_result.dart';
+import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/services/assistant/assistant_api.dart';
 import 'package:admin/data/services/assistant/assistant_turn_stream.dart';
@@ -26,8 +27,10 @@ import 'package:admin/domain/reports/local_report_source.dart';
 import 'package:admin/domain/reports/report_engine.dart';
 import 'package:admin/domain/reports/task_items_source.dart';
 import 'package:admin/domain/tasks/quick_entry.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/time_audit.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart';
+import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/ui/features/shell/widgets/search_palette_results.dart';
 import 'package:admin/utils/legacy_html_markdown.dart';
 import 'package:admin/utils/notes_html.dart';
@@ -121,6 +124,18 @@ void main() {
       userId: 'u0',
       now: taskItemsNow,
     ).issues.length,
+  );
+
+  // One pass of automatic timesheets' drafts (docs/automatic-timesheets.md),
+  // run again on every change to the day while the Day view shows it.
+  final sheet = timesheetDayInputs();
+  benchmark(
+    'tasks.timesheet_drafts',
+    title:
+        'Automatic timesheets - a day of 200 records drafted against 5,000 '
+        'clients, 2,000 projects and 1,500 tasks, 30 days of history',
+    setUp: () => expect(_drafted(sheet), greaterThan(20)),
+    run: () => _drafted(sheet),
   );
 
   // The expense review inbox's matcher (docs/expense-review-inbox.md § The
@@ -670,3 +685,25 @@ String _hashId(int n) {
       alphabet.codeUnitAt((x = (x * 1103515245 + 12345) & 0x7fffffff) % 62),
   ]);
 }
+
+int _drafted(
+  ({
+    Date day,
+    DateTime now,
+    List<ActivityRecord> activity,
+    List<ActivityRecord> history,
+    List<Task> tasks,
+    List<TimesheetProject> projects,
+    List<TimesheetClient> clients,
+  })
+  s,
+) => draftTimesheet(
+  day: s.day,
+  now: s.now,
+  companyId: 'co',
+  activity: s.activity,
+  history: s.history,
+  tasks: s.tasks,
+  projects: s.projects,
+  clients: s.clients,
+).drafts.length;

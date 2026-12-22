@@ -307,11 +307,14 @@ TimesheetDay draftTimesheet({
         r,
   ]..sort((a, b) => a.start.compareTo(b.start));
 
+  // Only what can lie over the day's records: [tasks] go weeks back.
+  final from = records.firstOrNull?.start;
   final covered = unionSpans([
-    ...loggedSpansOf(tasks, now: now),
-    ...loggedElsewhere,
+    for (final s in [...loggedSpansOf(tasks, now: now), ...loggedElsewhere])
+      if (from != null && s.end.isAfter(from)) s,
   ]);
 
+  final here = {for (final r in records) r.id};
   final matcher = _Matcher(
     tasks: tasks,
     projects: projects,
@@ -322,7 +325,7 @@ TimesheetDay draftTimesheet({
     history: _historyIndex(
       [
         for (final h in history)
-          if (h.id == null || !records.any((r) => r.id == h.id)) h,
+          if (h.id == null || !here.contains(h.id)) h,
         ...records,
       ],
       tasks,
@@ -716,15 +719,41 @@ Map<String, Map<String, int>> _historyIndex(
           (taskId: t.id, span: (start: start, end: e.stop ?? now)),
   ];
   if (entries.isEmpty) return out;
+  // By the days they touch: a month of records against a month of entries is
+  // too many pairs to try for every pass.
+  int dayOf(DateTime t) => t.millisecondsSinceEpoch ~/ (24 * 3600 * 1000);
+  final byDay = <int, List<int>>{};
+  final long = <int>[];
+  for (final (i, e) in entries.indexed) {
+    final from = dayOf(e.span.start), to = dayOf(e.span.end);
+    if (to - from > 3) {
+      long.add(i);
+      continue;
+    }
+    for (var d = from; d <= to; d++) {
+      (byDay[d] ??= []).add(i);
+    }
+  }
+  final starts = [for (final e in entries) e.span.start.microsecondsSinceEpoch];
+  final ends = [for (final e in entries) e.span.end.microsecondsSinceEpoch];
+  final titleKeys = <String?, String>{};
   for (final r in records) {
-    final titleKey = activityTitleKey(r.title);
+    final titleKey = titleKeys[r.title] ??= activityTitleKey(r.title);
     if (titleKey.isEmpty || r.appId.isEmpty) continue;
     final k = '${r.appId}\u0000$titleKey';
     List<TimeSpan>? worked;
-    for (final e in entries) {
-      if (!e.span.start.isBefore(r.end) || !e.span.end.isAfter(r.start)) {
-        continue;
-      }
+    final from = r.start.microsecondsSinceEpoch;
+    final to = r.end.microsecondsSinceEpoch;
+    final near = <int>{
+      for (final at in [
+        long,
+        for (var d = dayOf(r.start); d <= dayOf(r.end); d++) ?byDay[d],
+      ])
+        for (final i in at)
+          if (starts[i] < to && ends[i] > from) i,
+    };
+    for (final i in near) {
+      final e = entries[i];
       worked ??= subtractSpans([(start: r.start, end: r.end)], workedGapsOf(r));
       for (final w in worked) {
         final from = e.span.start.isAfter(w.start) ? e.span.start : w.start;
@@ -750,16 +779,78 @@ class _Matcher {
     required this.now,
   }) : _tasks = {for (final t in tasks) t.id: t},
        _projects = {for (final p in projects) p.id: p},
+       _projectList = projects,
        _clients = clients;
 
   final Map<String, Task> _tasks;
   final Map<String, TimesheetProject> _projects;
+  final List<TimesheetProject> _projectList;
   final List<TimesheetClient> _clients;
   final TimesheetLearning learning;
   final Set<String> ownDomains;
   final Map<String, Map<String, int>> history;
   final DateTime now;
   final _cache = <String, _Match>{};
+
+  /// What tasks, projects and clients are called, looked up by the words of a
+  /// title rather than tried one by one: an account can have thousands.
+  late final _WordIndex<({Task task, String number, bool plain, String name})>
+  _taskWords = _WordIndex([
+    for (final t in _tasks.values)
+      if (_open(t))
+        if ((
+              task: t,
+              number: t.number.trim(),
+              // Letters in it, so it needs no # before it.
+              plain: t.number.contains(RegExp('[A-Za-z]')),
+              name: _nameOf(t),
+            )
+            case final e)
+          (
+            e,
+            [
+              if (e.number.isNotEmpty) '#${e.number}',
+              if (e.plain) e.number,
+              if (e.name.length >= 4) e.name,
+            ],
+          ),
+  ]);
+  // Kept with the list they are of, which the caller replaces and never
+  // changes: drafting runs again on every change to the day.
+  _WordIndex<TimesheetProject> get _projectWords =>
+      _projectIndex[_projectList] ??= _WordIndex([
+        for (final p in _projectList)
+          (
+            p,
+            [
+              if (p.name.trim().length >= 3) p.name.trim(),
+              if (p.number.contains(RegExp('[A-Za-z]'))) p.number.trim(),
+            ],
+          ),
+      ]);
+  static final Expando<_WordIndex<TimesheetProject>> _projectIndex = Expando();
+
+  _WordIndex<TimesheetClient> get _clientWords =>
+      _clientIndex[_clients] ??= _WordIndex([
+        for (final c in _clients)
+          (c, [if (c.name.trim().length >= 3) c.name.trim()]),
+      ]);
+  static final Expando<_WordIndex<TimesheetClient>> _clientIndex = Expando();
+
+  Map<String, List<int>> get _clientsByDomain => _domainIndex[_clients] ??= () {
+    final out = <String, List<int>>{};
+    for (final (i, c) in _clients.indexed) {
+      for (final d in c.domains) {
+        (out[d] ??= []).add(i);
+      }
+    }
+    return out;
+  }();
+  static final Expando<Map<String, List<int>>> _domainIndex = Expando();
+
+  /// [taskNameOf], once per task: it reads HTML.
+  static final Expando<String> _names = Expando();
+  static String _nameOf(Task t) => _names[t] ??= taskNameOf(t);
 
   static bool _open(Task t) => !t.isDeleted && t.archivedAt == null;
 
@@ -851,15 +942,13 @@ class _Matcher {
     // 3. Numbers and names in the title or the meeting.
     if (texts.isNotEmpty) {
       final hay = texts.map((t) => t.toLowerCase()).toList();
-      for (final t in _tasks.values) {
-        if (!_open(t)) continue;
-        final number = t.number.trim();
-        final name = taskNameOf(t);
+      final words = {for (final h in hay) ..._wordsOf(h)};
+      for (final (:task, :number, :plain, :name) in _taskWords.near(words)) {
+        final t = task;
         String? hit;
         if (number.isNotEmpty &&
             (hay.any((h) => _hasWord(h, '#${number.toLowerCase()}')) ||
-                (number.contains(RegExp('[A-Za-z]')) &&
-                    hay.any((h) => _hasWord(h, number.toLowerCase()))))) {
+                (plain && hay.any((h) => _hasWord(h, number.toLowerCase()))))) {
           hit = '#$number';
         } else if (name.length >= 4 &&
             hay.any((h) => _hasWord(h, name.toLowerCase()))) {
@@ -874,7 +963,7 @@ class _Matcher {
           ),
         );
       }
-      for (final p in _projects.values) {
+      for (final p in _projectWords.near(words)) {
         final number = p.number.trim();
         String? hit;
         if (p.name.trim().length >= 3 &&
@@ -893,7 +982,7 @@ class _Matcher {
           ),
         );
       }
-      for (final c in _clients) {
+      for (final c in _clientWords.near(words)) {
         final name = c.name.trim();
         if (name.length < 3 ||
             !hay.any((h) => _hasWord(h, name.toLowerCase()))) {
@@ -925,7 +1014,13 @@ class _Matcher {
       (d, _) => isPublicEmailDomain(d) || ownDomains.contains(d),
     );
     if (domains.isNotEmpty) {
-      for (final c in _clients) {
+      // Those of the domain, or of one it is under.
+      final near = <int>{
+        for (final d in domains.keys)
+          for (var at = 0; at >= 0; at = _nextLabel(d, at))
+            ...?_clientsByDomain[d.substring(at)],
+      }.toList()..sort();
+      for (final c in near.map((i) => _clients[i])) {
         String? best;
         var n = 0;
         for (final MapEntry(key: d, value: count) in domains.entries) {
@@ -1048,6 +1143,68 @@ class _Matcher {
 final _domainRe = RegExp(
   r'(?:^|[\s@(<"/])((?:[a-z0-9-]+\.)+[a-z]{2,})(?=$|[\s>)",:;/])',
 );
+
+/// Where the part of [domain] after its next dot starts, or -1.
+int _nextLabel(String domain, int from) {
+  final dot = domain.indexOf('.', from);
+  return dot < 0 ? -1 : dot + 1;
+}
+
+/// The runs of word characters in [text], as [_hasWord] sees them.
+Iterable<String> _wordsOf(String text) sync* {
+  var from = -1;
+  for (var i = 0; i <= text.length; i++) {
+    final word = i < text.length && _isWordChar(text.codeUnitAt(i));
+    if (word && from < 0) from = i;
+    if (!word && from >= 0) {
+      yield text.substring(from, i);
+      from = -1;
+    }
+  }
+}
+
+/// Things by the rarest word of each of their names: a text that holds a name
+/// ([_hasWord]) has every word of it, and a word all of them share ("Project
+/// 12", "Project 13") would tell nothing apart. Only which to try; the caller
+/// still asks.
+class _WordIndex<T> {
+  _WordIndex(Iterable<(T, List<String>)> named) {
+    final words = [
+      for (final (item, names) in named)
+        if (names.isNotEmpty)
+          (item, [for (final n in names) _wordsOf(n.toLowerCase()).toSet()]),
+    ];
+    final uses = <String, int>{};
+    for (final (_, names) in words) {
+      for (final w in names.expand((n) => n)) {
+        uses[w] = (uses[w] ?? 0) + 1;
+      }
+    }
+    for (final (i, (item, names)) in words.indexed) {
+      _items.add(item);
+      for (final name in names) {
+        if (name.isEmpty) {
+          _always.add(i);
+          continue;
+        }
+        final rarest = name.reduce((a, b) => uses[b]! < uses[a]! ? b : a);
+        (_byWord[rarest] ??= []).add(i);
+      }
+    }
+  }
+
+  final _items = <T>[];
+  final _byWord = <String, List<int>>{};
+
+  /// Named without a word character.
+  final _always = <int>[];
+
+  /// Those that may be named in a text of [words], in their own order.
+  Iterable<T> near(Set<String> words) => ({
+    ..._always,
+    for (final w in words) ...?_byWord[w],
+  }.toList()..sort()).map((i) => _items[i]);
+}
 
 bool _hasWord(String hay, String needle) {
   if (needle.isEmpty) return false;

@@ -320,6 +320,34 @@ void main() {
       );
     });
 
+    test('every name a title holds is found, whatever words it shares with '
+        'others or is made of', () {
+      const names = [
+        'Project 12',
+        'Project 13',
+        'Project',
+        'A&B',
+        "O'Neil Sons",
+        '***',
+        'Müller',
+      ];
+      Set<String> found(String title) => {
+        for (final c in draft(
+          [rec('app', title, at(9), at(10))],
+          clients: [
+            for (final (i, n) in names.indexed)
+              TimesheetClient(id: '$i', name: n),
+          ],
+        ).drafts.single.candidates)
+          names[int.parse((c.destination as NewTaskDestination).clientId)],
+      };
+      expect(found('Plan for PROJECT 13 (draft)'), {'Project 13', 'Project'});
+      expect(found('project 123'), {'Project'});
+      expect(found("a&b with o'neil sons"), {'A&B', "O'Neil Sons"});
+      expect(found('*** urgent ***'), {'***'});
+      expect(found('müllerei'), isEmpty);
+    });
+
     test('a meeting answered Maybe is to be checked, and takes no time from an '
         'app that matched', () {
       ActivityRecord meeting({required bool maybe}) => rec(
