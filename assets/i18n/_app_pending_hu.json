@@ -4859,5 +4859,10 @@
   "drafts_next_time": "Legközelebb „:name” ide kerüljön: :place",
   "drafts_split_short": "Mindkét résznek legalább 5 percesnek kell lennie.",
   "drafts_pick": "Választás",
-  "drafts_merge_beside": "Csak időben egymást követő piszkozatok vonhatók össze, amelyek között nincs semmi rögzítve, és ott egyik véget sem mozgatták el."
+  "drafts_merge_beside": "Csak időben egymást követő piszkozatok vonhatók össze, amelyek között nincs semmi rögzítve, és ott egyik véget sem mozgatták el.",
+  "expense_line_hint": "A számla sorában jelenik meg",
+  "expense_line_suggested_from": "Javaslat e kiadás alapján",
+  "expense_line_use": "Használat",
+  "expense_line_suggested": "Javasolt",
+  "expense_line_descriptions": "Sorok leírása"
 }

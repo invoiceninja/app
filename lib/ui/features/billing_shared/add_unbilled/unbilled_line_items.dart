@@ -16,6 +16,7 @@ import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/billing/invoice_line_grouping.dart';
 import 'package:admin/domain/expense_invoice_line_item.dart';
+import 'package:admin/domain/expenses/expense_line_text.dart';
 import 'package:admin/domain/product_tax_categories.dart';
 import 'package:admin/domain/tasks/task_invoice_notes.dart';
 import 'package:admin/domain/tasks/task_rate.dart';
@@ -546,19 +547,27 @@ int? _projectLabelledTaskFieldSlot(Company? company, String projectLabel) {
 }
 
 /// One expense as an invoice line; see [expenseInvoiceLineItem] for the
-/// money ([markupPercent], [precision]). The notes are the public notes, else
-/// the expense's `#number`; a [heading] goes above them, as a task line's
-/// does ([expensesToLineItems]).
+/// money ([markupPercent], [precision]). The notes are [description] as it is
+/// when there is one, blank included (the user typed it, or cleared it), else
+/// the public notes, else [suggested] ([suggestedExpenseLine]), else the
+/// expense's `#number`; a [heading] goes above them, as a task line's does
+/// ([expensesToLineItems]).
 LineItem expenseToLineItem(
   Expense expense, {
   required bool invoiceInclusive,
   Decimal? markupPercent,
   int precision = 2,
   String? heading,
+  String? description,
+  String suggested = '',
 }) {
-  final own = expense.publicNotes.trim().isNotEmpty
-      ? expense.publicNotes.trim()
-      : (expense.number.isNotEmpty ? '#${expense.number}' : '');
+  final own =
+      description?.trim() ??
+      [
+        expense.publicNotes.trim(),
+        suggested,
+        if (expense.number.isNotEmpty) '#${expense.number}',
+      ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
   final notes = heading != null && heading.trim().isNotEmpty
       ? [_lineHeading(heading), own].join('\n').trim()
       : own;
@@ -576,6 +585,37 @@ LineItem expenseToLineItem(
     markupPercent: markupPercent,
     precision: precision,
   ).copyWith(notes: notes);
+}
+
+/// What [expense]'s line says when it has no public notes
+/// ([suggestedExpenseLineText]), less what a [grouping]'s heading above it
+/// already says: under "Parking", "City Parking, Dec 12, 2026", and the date
+/// alone when there is no vendor, since the heading says what it was.
+String suggestedExpenseLine(
+  Expense expense, {
+  ExpenseLineGrouping grouping = ExpenseLineGrouping.perExpense,
+  Map<String, String> categoryNames = const {},
+  Map<String, String> vendorNames = const {},
+  Formatter? formatter,
+}) {
+  final category = (categoryNames[expense.categoryId] ?? '').trim();
+  final vendor = (vendorNames[expense.vendorId] ?? '').trim();
+  final date = expense.date == null
+      ? ''
+      : formatter?.date(expense.date!.toIso()) ?? '';
+  final heading = switch (grouping) {
+    ExpenseLineGrouping.byCategory => category,
+    ExpenseLineGrouping.byVendor => vendor,
+    ExpenseLineGrouping.byDate || ExpenseLineGrouping.perExpense => '',
+  };
+  bool said(String name) =>
+      heading.isNotEmpty && name.toLowerCase() == heading.toLowerCase();
+  final text = suggestedExpenseLineText(
+    category: said(category) ? '' : category,
+    vendor: said(vendor) ? '' : vendor,
+    date: grouping == ExpenseLineGrouping.byDate ? '' : date,
+  );
+  return text.isEmpty && heading.isNotEmpty ? date : text;
 }
 
 /// How a run's heading opens its first line's notes, for tasks and expenses.
@@ -629,6 +669,9 @@ List<LineItem> expensesToLineItems(
   String unnamedCategoryLabel = 'Unnamed category',
   String unnamedVendorLabel = 'Unnamed vendor',
   String noDateLabel = 'No date',
+
+  /// expense id → the line text the user typed, blank included.
+  Map<String, String> descriptions = const {},
 }) {
   LineItem line(Expense e, String? heading) => expenseToLineItem(
     e,
@@ -636,6 +679,14 @@ List<LineItem> expensesToLineItems(
     markupPercent: markupPercent,
     precision: precision,
     heading: heading,
+    description: descriptions[e.id],
+    suggested: suggestedExpenseLine(
+      e,
+      grouping: grouping,
+      categoryNames: categoryNames,
+      vendorNames: vendorNames,
+      formatter: formatter,
+    ),
   );
   if (grouping == ExpenseLineGrouping.perExpense) {
     return [for (final e in expenses) line(e, null)];

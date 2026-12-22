@@ -4910,5 +4910,10 @@
   "drafts_next_time": "Nächstes Mal „:name“ zuordnen zu: :place",
   "drafts_split_short": "Jeder Teil muss mindestens 5 Minuten lang sein.",
   "drafts_pick": "Auswählen",
-  "drafts_merge_beside": "Nur zeitlich aufeinanderfolgende Entwürfe, zwischen denen nichts erfasst und kein Ende verschoben wurde, können zusammengeführt werden."
+  "drafts_merge_beside": "Nur zeitlich aufeinanderfolgende Entwürfe, zwischen denen nichts erfasst und kein Ende verschoben wurde, können zusammengeführt werden.",
+  "expense_line_hint": "Erscheint in der Rechnungszeile",
+  "expense_line_suggested_from": "Vorschlag aus dieser Ausgabe",
+  "expense_line_use": "Übernehmen",
+  "expense_line_suggested": "Vorschlag",
+  "expense_line_descriptions": "Zeilenbeschreibungen"
 }

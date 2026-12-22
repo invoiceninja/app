@@ -56,7 +56,7 @@ Invoice task (a task's actions, the list's bulk action) builds its lines with th
 
 **Expenses become lines one per expense, each with its own `expense_id`; a grouping (by category, vendor or date) only orders the lines into runs and heads the first line of each, and never merges two expenses.** The server links an expense the same way it links a task (§ An invoice line never stands for two tasks), so a line standing for three expenses would leave two of them unbilled and billable again.
 
-- **One per expense:** what the app always did. The one-tap actions keep building it with `expenseInvoiceLineItem`, so an expense with no public notes still makes a line with empty notes; the Add items sheet's line is `expenseToLineItem`, whose notes fall back to the expense's `#number`, as it always did.
+- **One per expense:** what the app always did. The one-tap actions keep building it with `expenseInvoiceLineItem`, with the notes of the section below; the Add items sheet's line is `expenseToLineItem`, whose notes also fall back to the expense's `#number`.
 - **Every run is headed, so every line sits under its own run's heading.** An unheaded run reads as part of the run above it: an archived category once printed its lines under the previous category's name.
 - **Grouped by category / vendor:** runs by name (folded as search folds it, `foldSearchText`, so "Étude" sorts with the e's; then the id after a `\u0000`, which sorts below every character, so "Travel" comes before "Travel Air" whatever their ids); then one run of every category or vendor that can't be named, under "Unnamed category" / "Unnamed vendor"; then the run with none, under "Uncategorized" / "No vendor". The names come from archived-inclusive reads (`ExpenseCategoryRepository.namesOf`, `VendorRepository.headingNames`), never the pickers' active-only ones, and a blank name stays blank: the vendor pickers' maps put an id in place of a blank name, which would print on the invoice.
 - **Grouped by date:** a run per expense date, in date order, headed by the date in the company's format; the undated last, under "No date".
@@ -74,6 +74,21 @@ Invoice task (a task's actions, the list's bulk action) builds its lines with th
 - **The Add To Invoice dialog counts only what will be added:** its count, total and headings leave out an expense the picked invoice already holds (`expensesNotOnInvoice`, as `tasksNotOnInvoice` does for tasks), and the action leaves it out too. When every expense is already on the picked invoice, Add is disabled and a line says so ("This expense is / These expenses are already on this invoice."). Expenses in more than one currency show their count and lines with no total, as the markup toast does: two currencies don't add up to one amount.
 
 Tests: `test/ui/features/billing_shared/expense_line_grouping_test.dart`, `line_item_picker_expense_lines_test.dart`, `test/ui/core/widgets/add_to_invoice_expense_lines_test.dart`, `test/ui/features/expenses/widgets/expense_invoice_markup_test.dart`.
+
+## An expense with no public notes says what it was
+
+**A line's notes are what the user typed for it, else the expense's public notes, else a suggestion from the expense's own facts (`suggestedExpenseLineText`): "Parking (City Parking, Dec 12, 2026)".** Before, Invoice expense and Add To Invoice sent a line with no text at all, and the Add items sheet, the project actions and any grouped bill sent `#0042`, which means nothing to a client.
+
+- **What it is made of:** the category, then the vendor and the date in the company's format. What is missing is left out; a vendor named like the category is said once; a date alone is no description, so there is no suggestion and the line is what it was, blank or the number as above.
+- **Never the cost or the tax:** beside a marked-up price they would show the client the markup.
+- **Under a heading** the suggestion leaves out what the heading says (`suggestedExpenseLine`): under "Parking", "City Parking, Dec 12, 2026", and the date alone when there is no vendor, since the heading says what it was.
+- **A vendor is named only by its own name** (`VendorRepository.headingNames`), never the contact's name or email a list shows for a vendor without one: this prints on the client's invoice.
+- **Plain text, not isolated for right to left:** it is saved on the invoice.
+- **Names come from the device** (`loadExpenseLineNames`), so a vendor never loaded here is left out. The bill never waits for the network.
+- **Where it can be changed:** the expense form offers it under blank public notes with Use, only while the expense is to be invoiced and isn't yet (nothing is written until Use); an expense's Add To Invoice, single or bulk, has a field per expense (a project's has none). The dialog returns only what was typed, by expense id, so an untouched line follows a change of grouping; a cleared one is sent blank.
+- **Not the AI assistant**, whose lines carry no names.
+
+Tests: `test/domain/expenses/expense_line_text_test.dart`, `test/ui/features/billing_shared/expense_line_grouping_test.dart`, `test/ui/core/widgets/add_to_invoice_expense_lines_test.dart`, `test/ui/features/expenses/expense_edit_notes_suggestion_test.dart`, `test/ui/features/expenses/widgets/expense_invoice_markup_test.dart`.
 
 ## An expense's markup is built into its price, from the user's own default
 

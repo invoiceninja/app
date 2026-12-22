@@ -4830,5 +4830,10 @@
   "drafts_next_time": "La propera vegada, posa «:name» a :place",
   "drafts_split_short": "Cada part ha de tenir almenys 5 minuts.",
   "drafts_pick": "Tria",
-  "drafts_merge_beside": "Només es poden combinar esborranys consecutius en el temps, sense res registrat entre ells ni cap extrem mogut allà."
+  "drafts_merge_beside": "Només es poden combinar esborranys consecutius en el temps, sense res registrat entre ells ni cap extrem mogut allà.",
+  "expense_line_hint": "Es mostra a la línia de la factura",
+  "expense_line_suggested_from": "Suggerit a partir d'aquesta despesa",
+  "expense_line_use": "Utilitza",
+  "expense_line_suggested": "Suggerit",
+  "expense_line_descriptions": "Descripcions de les línies"
 }

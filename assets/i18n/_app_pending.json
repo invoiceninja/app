@@ -4908,5 +4908,10 @@
   "drafts_next_time": "Next time, put “:name” on :place",
   "drafts_split_short": "Each part needs at least 5 minutes.",
   "drafts_pick": "Pick",
-  "drafts_merge_beside": "Only drafts one after the other in time, with nothing logged between them and no end moved there, can be merged."
+  "drafts_merge_beside": "Only drafts one after the other in time, with nothing logged between them and no end moved there, can be merged.",
+  "expense_line_hint": "Shown on the invoice line",
+  "expense_line_suggested_from": "Suggested from this expense",
+  "expense_line_use": "Use",
+  "expense_line_suggested": "Suggested",
+  "expense_line_descriptions": "Line descriptions"
 }

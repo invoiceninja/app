@@ -4833,5 +4833,10 @@
   "drafts_next_time": "Lain kali, masukkan “:name” ke :place",
   "drafts_split_short": "Setiap bagian minimal 5 menit.",
   "drafts_pick": "Pilih",
-  "drafts_merge_beside": "Hanya draf yang berurutan waktunya, tanpa apa pun tercatat di antaranya dan tanpa ujung yang digeser di sana, yang dapat digabungkan."
+  "drafts_merge_beside": "Hanya draf yang berurutan waktunya, tanpa apa pun tercatat di antaranya dan tanpa ujung yang digeser di sana, yang dapat digabungkan.",
+  "expense_line_hint": "Ditampilkan di baris faktur",
+  "expense_line_suggested_from": "Disarankan dari pengeluaran ini",
+  "expense_line_use": "Gunakan",
+  "expense_line_suggested": "Disarankan",
+  "expense_line_descriptions": "Deskripsi baris"
 }

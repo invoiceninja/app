@@ -4783,5 +4783,10 @@
   "drafts_next_time": "Lần sau, đặt “:name” vào :place",
   "drafts_split_short": "Mỗi phần cần ít nhất 5 phút.",
   "drafts_pick": "Chọn",
-  "drafts_merge_beside": "Chỉ có thể gộp các bản nháp nối tiếp nhau về thời gian, không có gì được ghi ở giữa và không có đầu nào bị dời ở đó."
+  "drafts_merge_beside": "Chỉ có thể gộp các bản nháp nối tiếp nhau về thời gian, không có gì được ghi ở giữa và không có đầu nào bị dời ở đó.",
+  "expense_line_hint": "Hiển thị trên dòng hóa đơn",
+  "expense_line_suggested_from": "Đề xuất từ chi phí này",
+  "expense_line_use": "Dùng",
+  "expense_line_suggested": "Đề xuất",
+  "expense_line_descriptions": "Mô tả các dòng"
 }

@@ -10,6 +10,8 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/expense_api_model.dart';
+import 'package:admin/data/models/api/expense_category_api_model.dart';
+import 'package:admin/data/models/api/vendor_api_model.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/api/project_api_model.dart';
 import 'package:admin/data/models/domain/invoice.dart';
@@ -211,6 +213,41 @@ void main() {
     expect(draft.lineItems.single.cost, Decimal.parse('453.2'));
     expect(find.textContaining('Added with your 10% markup'), findsOneWidget);
     expect(find.text('REMOVE'), findsOneWidget);
+    await _dispose(tester);
+  });
+
+  testWidgets('an expense with no public notes says what it was', (
+    tester,
+  ) async {
+    final fixture = await pump(
+      tester,
+      (context, services) => ExpenseActions.dispatch(
+        context,
+        services,
+        'co1',
+        Expense.fromApi(
+          const ExpenseApi(
+            id: 'e1',
+            amount: '412',
+            vendorId: 'v1',
+            categoryId: 'cat1',
+            shouldBeInvoiced: true,
+          ),
+        ),
+        ExpenseAction.invoiceExpense,
+      ),
+      seed: (f) async {
+        await f.services.vendors.applyUpdateResponse(
+          companyId: 'co1',
+          serverResponse: const VendorApi(id: 'v1', name: 'City Parking'),
+        );
+        await f.services.expenseCategories.applyUpdateResponse(
+          companyId: 'co1',
+          serverResponse: const ExpenseCategoryApi(id: 'cat1', name: 'Parking'),
+        );
+      },
+    );
+    expect(takeDraft(fixture).lineItems.single.notes, 'Parking (City Parking)');
     await _dispose(tester);
   });
 
@@ -433,6 +470,54 @@ void main() {
     expect(_shows('Expense e1'), isTrue);
     await _dispose(tester);
   });
+
+  for (final lines in ['per_expense', 'by_category']) {
+    for (final (typed, bulk) in [
+      ('Parking at the site', false),
+      ('Parking at the site', true),
+      ('', false),
+    ]) {
+      testWidgets('Add to invoice, $lines, ${bulk ? 'bulk' : 'one'}: '
+          '${typed.isEmpty ? 'a cleared description' : 'a typed one'} is what '
+          'the line says', (tester) async {
+        final expense = _expense('e1', '412', '2026-12-03', clientId: 'c1');
+        await pump(
+          tester,
+          (context, services) => bulk
+              ? ExpenseActions.addExpensesToInvoice(context, services, 'co1', [
+                  expense,
+                ])
+              : ExpenseActions.dispatch(
+                  context,
+                  services,
+                  'co1',
+                  expense,
+                  ExpenseAction.addToInvoice,
+                ),
+          rememberedLines: lines,
+          seed: _seedInvoice,
+          size: const Size(1400, 1600),
+        );
+        await tester.enterText(
+          find.byKey(const ValueKey('expense_line_e1')),
+          typed,
+        );
+        await _settle(tester);
+        await tester.tap(find.byType(TextField).first);
+        await _settle(tester);
+        await tester.tap(find.textContaining('INV-0143').last);
+        await _settle(tester);
+        await tester.tap(find.text('Add To Invoice').last);
+        await _settle(tester);
+
+        expect(find.byType(InvoiceEditScreen), findsOneWidget);
+        expect(_shows('412'), isTrue, reason: 'the line is there');
+        expect(_shows('Expense e1'), isFalse, reason: 'its own notes');
+        if (typed.isNotEmpty) expect(_shows(typed), isTrue);
+        await _dispose(tester);
+      });
+    }
+  }
 
   testWidgets('Add to invoice with the expense already on it holds Add back '
       'and says so', (tester) async {

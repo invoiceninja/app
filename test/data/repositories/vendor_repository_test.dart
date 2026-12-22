@@ -538,6 +538,31 @@ void main() {
       },
     );
 
+    test('headingNames never names a vendor by its contact: it prints on a '
+        'client\'s invoice', () async {
+      final repo = VendorRepository(db: db, api: _FakeVendorsApi());
+      for (final (id, name) in [('v_none', ''), ('v_named', ' Acme Co ')]) {
+        await repo.applyUpdateResponse(
+          companyId: 'co',
+          serverResponse: VendorApi.fromJson({
+            'id': id,
+            'name': name,
+            'updated_at': 1700000000,
+            'contacts': [
+              {'id': 'c_$id', 'email': 'bob@supplier.com'},
+            ],
+          }),
+        );
+      }
+      // A list does show the contact.
+      final listed = await repo.watchActiveNames(companyId: 'co').first;
+      expect(listed.map((r) => r.name), contains('bob@supplier.com'));
+      expect(await repo.headingNames(companyId: 'co'), {
+        'v_none': '',
+        'v_named': 'Acme Co',
+      });
+    });
+
     // The list search matches a contact through `contact_search` — first
     // name, last name and email (`VendorFilters`), folded, one per line.
     test('a server copy and a local save write contact_search', () async {

@@ -4833,5 +4833,10 @@
   "drafts_next_time": "Plaas “:name” volgende keer op :place",
   "drafts_split_short": "Elke deel moet minstens 5 minute wees.",
   "drafts_pick": "Kies",
-  "drafts_merge_beside": "Net konsepte wat in tyd op mekaar volg, met niks tussen hulle aangeteken nie en geen einde daar geskuif nie, kan saamgevoeg word."
+  "drafts_merge_beside": "Net konsepte wat in tyd op mekaar volg, met niks tussen hulle aangeteken nie en geen einde daar geskuif nie, kan saamgevoeg word.",
+  "expense_line_hint": "Word op die faktuurreël gewys",
+  "expense_line_suggested_from": "Voorgestel uit hierdie uitgawe",
+  "expense_line_use": "Gebruik",
+  "expense_line_suggested": "Voorgestel",
+  "expense_line_descriptions": "Reëlbeskrywings"
 }

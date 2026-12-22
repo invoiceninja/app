@@ -15,6 +15,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/api/expense_api_model.dart';
 import 'package:admin/data/models/api/invoice_api_model.dart';
 import 'package:admin/data/models/api/line_item_api_model.dart';
+import 'package:admin/data/models/api/vendor_api_model.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
@@ -99,6 +100,10 @@ void main() {
         ),
         tableColumnsJson: const Value('{}'),
       ),
+    );
+    await fixture.services.vendors.applyUpdateResponse(
+      companyId: 'co1',
+      serverResponse: const VendorApi(id: 'v1', name: 'City Parking'),
     );
     await fixture.db.invoiceDao.upsert(
       InvoicesCompanion.insert(
@@ -233,6 +238,143 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('each line says what it will read: typed text comes back, a '
+      'cleared one blank, an untouched one not at all', (tester) async {
+    Expense e(String id, String notes) => Expense.fromApi(
+      ExpenseApi(
+        id: id,
+        amount: '100',
+        clientId: 'c1',
+        vendorId: 'v1',
+        publicNotes: notes,
+        shouldBeInvoiced: true,
+      ),
+    );
+    final opened = await open(
+      tester,
+      size: const Size(1200, 1600),
+      expenses: [e('e1', ''), e('e2', 'Courier'), e('e3', '')],
+    );
+    TextField field(String id) => tester.widget<TextField>(
+      find.descendant(
+        of: find.byKey(ValueKey('expense_line_$id')),
+        matching: find.byType(TextField),
+      ),
+    );
+    expect(field('e1').controller!.text, 'City Parking');
+    expect(field('e2').controller!.text, 'Courier');
+    expect(find.text('Suggested'), findsNWidgets(2));
+
+    await tester.enterText(
+      find.byKey(const ValueKey('expense_line_e1')),
+      'Parking at the site',
+    );
+    await tester.enterText(find.byKey(const ValueKey('expense_line_e3')), '');
+    await _settle(tester);
+    expect(find.text('Suggested'), findsNothing);
+
+    await tester.tap(find.byType(TextField).first);
+    await _settle(tester);
+    await tester.tap(find.textContaining('INV-0143').last);
+    await _settle(tester);
+    await tester.tap(find.text('Add To Invoice').last);
+    await _settle(tester);
+    expect((await opened.result())!.descriptions, {
+      'e1': 'Parking at the site',
+      'e3': '',
+    });
+    await _dispose(tester);
+  });
+
+  testWidgets('text typed and put back is untouched again: it follows the '
+      'grouping and is not sent', (tester) async {
+    final opened = await open(
+      tester,
+      size: const Size(1200, 1600),
+      expenses: [
+        Expense.fromApi(
+          const ExpenseApi(
+            id: 'e1',
+            number: '0042',
+            amount: '100',
+            clientId: 'c1',
+            vendorId: 'v1',
+            shouldBeInvoiced: true,
+          ),
+        ),
+      ],
+    );
+    final field = find.byKey(const ValueKey('expense_line_e1'));
+    await tester.enterText(field, 'City Parkingx');
+    await _settle(tester);
+    expect(find.text('Suggested'), findsNothing);
+    await tester.enterText(field, 'City Parking');
+    await _settle(tester);
+    expect(find.text('Suggested'), findsOneWidget);
+    // Under the vendor's own heading, only the number is left to say.
+    await tester.tap(find.byKey(const Key('expense_lines_radio_by_vendor')));
+    await _settle(tester);
+    expect(find.text('City Parking'), findsNothing);
+
+    await tester.tap(find.byType(TextField).first);
+    await _settle(tester);
+    await tester.tap(find.textContaining('INV-0143').last);
+    await _settle(tester);
+    await tester.tap(find.text('Add To Invoice').last);
+    await _settle(tester);
+    expect((await opened.result())!.descriptions, isEmpty);
+    await _dispose(tester);
+  });
+
+  testWidgets('nothing to suggest: blank on its own, its number under a '
+      'heading, as the line will read', (tester) async {
+    await open(
+      tester,
+      size: const Size(1200, 1600),
+      expenses: [
+        Expense.fromApi(
+          const ExpenseApi(
+            id: 'e1',
+            number: '0042',
+            amount: '100',
+            clientId: 'c1',
+            shouldBeInvoiced: true,
+          ),
+        ),
+      ],
+    );
+    String text() => tester
+        .widget<TextField>(
+          find.descendant(
+            of: find.byKey(const ValueKey('expense_line_e1')),
+            matching: find.byType(TextField),
+          ),
+        )
+        .controller!
+        .text;
+    expect(text(), '');
+    await tester.tap(find.byKey(const Key('expense_lines_radio_by_date')));
+    await _settle(tester);
+    expect(text(), '#0042');
+    await _dispose(tester);
+  });
+
+  testWidgets('many expenses: five lines, the rest behind Show all', (
+    tester,
+  ) async {
+    await open(
+      tester,
+      size: const Size(1200, 3000),
+      expenses: [for (var i = 0; i < 9; i++) _expense('m$i', '2026-12-03')],
+    );
+    expect(find.byKey(const ValueKey('expense_line_m4')), findsOneWidget);
+    expect(find.byKey(const ValueKey('expense_line_m5')), findsNothing);
+    await tester.tap(find.text('Show all 9'));
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('expense_line_m8')), findsOneWidget);
+    await _dispose(tester);
+  });
+
   test('expensesNotOnInvoice leaves out what the invoice already holds', () {
     final e1 = _expense('e1', '2026-12-03');
     final e2 = _expense('e2', '2026-12-04');
@@ -255,7 +397,8 @@ void main() {
     await _settle(tester);
     // e2 alone: one expense, one date heading under By date.
     expect(find.textContaining('1 expense → 1 line'), findsOneWidget);
-    expect(find.textContaining('110.00'), findsOneWidget);
+    // On e2's own line, and as the total.
+    expect(find.textContaining('110.00'), findsNWidgets(2));
     expect(find.text('1 heading'), findsNWidgets(3));
     expect(find.text('2 headings'), findsNothing);
     await _dispose(tester);

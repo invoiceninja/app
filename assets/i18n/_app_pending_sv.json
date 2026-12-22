@@ -4892,5 +4892,10 @@
   "drafts_next_time": "Lägg ”:name” på :place nästa gång",
   "drafts_split_short": "Varje del måste vara minst 5 minuter.",
   "drafts_pick": "Välj",
-  "drafts_merge_beside": "Bara utkast som följer på varandra i tid, utan något loggat emellan och utan en flyttad ände där, kan slås ihop."
+  "drafts_merge_beside": "Bara utkast som följer på varandra i tid, utan något loggat emellan och utan en flyttad ände där, kan slås ihop.",
+  "expense_line_hint": "Visas på fakturaraden",
+  "expense_line_suggested_from": "Föreslaget utifrån den här utgiften",
+  "expense_line_use": "Använd",
+  "expense_line_suggested": "Föreslaget",
+  "expense_line_descriptions": "Radbeskrivningar"
 }

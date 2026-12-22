@@ -441,6 +441,7 @@ class ExpenseActions {
           [expense],
           clientId: expense.clientId,
           markup: choice.markup,
+          descriptions: choice.descriptions,
           labels: labels,
           selected: 1,
         );
@@ -642,6 +643,7 @@ class ExpenseActions {
       billable,
       clientId: clientId,
       markup: choice.markup,
+      descriptions: choice.descriptions,
       labels: labels,
       selected: expenses.length,
     );
@@ -660,6 +662,7 @@ class ExpenseActions {
     List<Expense> expenses, {
     required String clientId,
     required Decimal markup,
+    required Map<String, String> descriptions,
     required ExpenseLineLabels labels,
     required int selected,
   }) async {
@@ -691,6 +694,7 @@ class ExpenseActions {
       inclusive: target.usesInclusiveTaxes,
       markup: markup,
       labels: labels,
+      descriptions: descriptions,
     );
     // The notices are the navigation's `announce`: queued after `go` they
     // are lost, and before the unsaved-edits question they may be untrue

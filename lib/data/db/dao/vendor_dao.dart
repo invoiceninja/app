@@ -298,6 +298,20 @@ class VendorDao extends BaseEntityDao<$VendorsTable, VendorRow>
     required String companyId,
   }) => _watchNames(companyId: companyId, activeOnly: true);
 
+  /// Every cached vendor's `name` by id, archived and deleted included. Not
+  /// `display_name`, which falls back to a contact's name or email.
+  Future<Map<String, String>> ownNames({required String companyId}) async {
+    final rows =
+        await (selectOnly(vendors)
+              ..addColumns([vendors.id, vendors.name])
+              ..where(vendors.companyId.equals(companyId)))
+            .get();
+    return {
+      for (final r in rows)
+        r.read<String>(vendors.id) ?? '': r.read<String>(vendors.name) ?? '',
+    };
+  }
+
   /// [watchActiveNames] over every cached vendor, archived and deleted
   /// included — the names a `vendor:` filter CHIP resolves through, so a saved
   /// view naming one archived since still reads as a name. Suggestions stay

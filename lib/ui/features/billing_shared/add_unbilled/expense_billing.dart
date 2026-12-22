@@ -47,7 +47,8 @@ class ExpenseLineLabels {
 /// What billing a client's expenses needs from the device: the formatter, the
 /// client's currency through the same cascade the Add items sheet uses
 /// (client, then its group, then the company), the remembered expense lines
-/// and, when they are grouped by name, the names.
+/// and the category and vendor names, for the headings and for the line of an
+/// expense with no public notes.
 class ExpenseBillingContext {
   const ExpenseBillingContext({
     required this.formatter,
@@ -80,18 +81,14 @@ class ExpenseBillingContext {
       } catch (_) {}
     }
     final grouping = ExpenseLinesPref.read(services);
-    final names =
-        grouping == ExpenseLineGrouping.byCategory ||
-            grouping == ExpenseLineGrouping.byVendor
-        ? await loadExpenseLineNames(services, companyId)
-        : null;
+    final names = await loadExpenseLineNames(services, companyId);
     return ExpenseBillingContext(
       formatter: formatter,
       grouping: grouping,
       clientCurrencyId: client?.currencyId,
       groupCurrencyId: group?.currencyId,
-      categoryNames: names?.categories ?? const {},
-      vendorNames: names?.vendors ?? const {},
+      categoryNames: names.categories,
+      vendorNames: names.vendors,
     );
   }
 
@@ -110,12 +107,15 @@ class ExpenseBillingContext {
 
   /// [expenses] as lines at [markup]: one per expense, laid out by
   /// [grouping]. One line per expense, ungrouped, is exactly
-  /// `expenseInvoiceLineItem`, as it always was.
+  /// `expenseInvoiceLineItem`, but for its notes: what the user typed
+  /// ([descriptions], by expense id), or a suggestion where the public notes
+  /// are blank.
   List<LineItem> lines(
     List<Expense> expenses, {
     required bool inclusive,
     required Decimal? markup,
     required ExpenseLineLabels labels,
+    Map<String, String> descriptions = const {},
   }) => grouping == ExpenseLineGrouping.perExpense
       ? [
           for (final e in expenses)
@@ -124,7 +124,7 @@ class ExpenseBillingContext {
               invoiceInclusive: inclusive,
               markupPercent: markup,
               precision: precision,
-            ),
+            ).copyWith(notes: _notes(e, descriptions[e.id])),
         ]
       : expensesToLineItems(
           expenses,
@@ -140,7 +140,19 @@ class ExpenseBillingContext {
           unnamedCategoryLabel: labels.unnamedCategory,
           unnamedVendorLabel: labels.unnamedVendor,
           noDateLabel: labels.noDate,
+          descriptions: descriptions,
         );
+
+  String _notes(Expense e, String? typed) {
+    if (typed != null) return typed.trim();
+    if (e.publicNotes.trim().isNotEmpty) return e.publicNotes;
+    return suggestedExpenseLine(
+      e,
+      categoryNames: categoryNames,
+      vendorNames: vendorNames,
+      formatter: formatter,
+    );
+  }
 
   /// What the expense lines among [items] come to, in the client's currency.
   String money(List<LineItem> items) => formatter.money(

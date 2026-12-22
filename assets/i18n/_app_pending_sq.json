@@ -4916,5 +4916,10 @@
   "drafts_next_time": "Herën tjetër, vendos “:name” te :place",
   "drafts_split_short": "Çdo pjesë duhet të ketë të paktën 5 minuta.",
   "drafts_pick": "Zgjidh",
-  "drafts_merge_beside": "Mund të bashkohen vetëm draftet që ndjekin njëri-tjetrin në kohë, pa asgjë të regjistruar mes tyre dhe pa asnjë skaj të lëvizur aty."
+  "drafts_merge_beside": "Mund të bashkohen vetëm draftet që ndjekin njëri-tjetrin në kohë, pa asgjë të regjistruar mes tyre dhe pa asnjë skaj të lëvizur aty.",
+  "expense_line_hint": "Shfaqet në rreshtin e faturës",
+  "expense_line_suggested_from": "Sugjeruar nga ky shpenzim",
+  "expense_line_use": "Përdor",
+  "expense_line_suggested": "Sugjeruar",
+  "expense_line_descriptions": "Përshkrimet e rreshtave"
 }

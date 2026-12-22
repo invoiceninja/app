@@ -22,6 +22,7 @@ import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_billing.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/expense_line_descriptions.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
@@ -63,9 +64,15 @@ Future<Invoice?> showAddToInvoiceDialog(
 }
 
 /// What the Add To Invoice dialog answers when expenses are being added: the
-/// invoice, and the markup to bill them at. How they become lines is
-/// remembered on the device (`ExpenseLinesPref`), written on Add.
-typedef AddExpensesToInvoiceChoice = ({Invoice invoice, Decimal markup});
+/// invoice, the markup to bill them at, and the line text typed for an
+/// expense, by its id (a blank one was cleared; one not there is untouched).
+/// How they become lines is remembered on the device (`ExpenseLinesPref`),
+/// written on Add.
+typedef AddExpensesToInvoiceChoice = ({
+  Invoice invoice,
+  Decimal markup,
+  Map<String, String> descriptions,
+});
 
 /// [showAddToInvoiceDialog] for [expenses]: the dialog also asks how they
 /// become lines and at what markup, seeded from the user's default
@@ -94,13 +101,18 @@ Future<AddExpensesToInvoiceChoice?> showAddExpensesToInvoiceDialog(
     ),
   );
   if (choice == null) return null;
-  return (invoice: choice.invoice, markup: choice.markup);
+  return (
+    invoice: choice.invoice,
+    markup: choice.markup,
+    descriptions: choice.descriptions,
+  );
 }
 
 class _AddToInvoiceChoice {
-  const _AddToInvoiceChoice(this.invoice, this.markup);
+  const _AddToInvoiceChoice(this.invoice, this.markup, this.descriptions);
   final Invoice invoice;
   final Decimal markup;
+  final Map<String, String> descriptions;
 }
 
 /// [tasks] less those already on [invoice]: adding leaves those out, so the
@@ -174,6 +186,9 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
     widget.formatter,
   );
 
+  /// What the user typed for a line, by expense id.
+  final Map<String, String> _descriptions = {};
+
   /// For the headings each grouping prints; null until loaded.
   ({Map<String, String> categories, Map<String, String> vendors})?
   _expenseNames;
@@ -205,7 +220,11 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
     }
     if (_hasExpenses) ExpenseLinesPref.write(widget.services, _expenseLines);
     Navigator.of(context).pop(
-      _AddToInvoiceChoice(selected, _hasExpenses ? _markup! : Decimal.zero),
+      _AddToInvoiceChoice(
+        selected,
+        _hasExpenses ? _markup! : Decimal.zero,
+        Map.of(_descriptions),
+      ),
     );
   }
 
@@ -273,20 +292,7 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
     if (expensesInMixedCurrencies(expenses)) {
       return context.tr('expense_lines_summary_sentence', {'summary': summary});
     }
-    final lines = expensesToLineItems(
-      expenses,
-      invoiceInclusive: _selected?.usesInclusiveTaxes ?? false,
-      markupPercent: _markup ?? Decimal.zero,
-      precision: widget.formatter.precisionFor(
-        clientCurrencyId: _client?.currencyId,
-        groupCurrencyId: _group?.currencyId,
-      ),
-    );
-    final total = widget.formatter.money(
-      lines.fold<Decimal>(Decimal.zero, (sum, li) => sum + li.gross),
-      clientCurrencyId: _client?.currencyId,
-      groupCurrencyId: _group?.currencyId,
-    );
+    final total = _expenseTotal(expenses);
     // No currency to show it in (the statics not loaded yet): no total.
     if (total.isEmpty) {
       return context.tr('expense_lines_summary_sentence', {'summary': summary});
@@ -296,6 +302,39 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
       'total': ltrValue(context, total),
     });
   }
+
+  /// What [e]'s line says when it has no public notes and none are typed. A
+  /// grouped line with nothing to suggest falls back to the expense's number
+  /// (`expenseToLineItem`), so that is what its field shows.
+  String _suggestedLine(Expense e) {
+    final text = suggestedExpenseLine(
+      e,
+      grouping: _expenseLines,
+      categoryNames: _expenseNames?.categories ?? const {},
+      vendorNames: _expenseNames?.vendors ?? const {},
+      formatter: widget.formatter,
+    );
+    final grouped = _expenseLines != ExpenseLineGrouping.perExpense;
+    return text.isEmpty && grouped && e.number.isNotEmpty
+        ? '#${e.number}'
+        : text;
+  }
+
+  /// What [expenses]' lines come to at the markup typed, in the client's
+  /// currency; empty with no currency to show it in.
+  String _expenseTotal(List<Expense> expenses) => widget.formatter.money(
+    expensesToLineItems(
+      expenses,
+      invoiceInclusive: _selected?.usesInclusiveTaxes ?? false,
+      markupPercent: _markup ?? Decimal.zero,
+      precision: widget.formatter.precisionFor(
+        clientCurrencyId: _client?.currencyId,
+        groupCurrencyId: _group?.currencyId,
+      ),
+    ).fold<Decimal>(Decimal.zero, (sum, li) => sum + li.gross),
+    clientCurrencyId: _client?.currencyId,
+    groupCurrencyId: _group?.currencyId,
+  );
 
   Future<void> _loadLockSettings() async {
     try {
@@ -485,6 +524,25 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
                           formatter: widget.formatter,
                           defaultMarkup: widget.defaultMarkup,
                           onChanged: (t) => setState(() => _markupText = t),
+                        ),
+                        const SizedBox(height: 16),
+                        ExpenseLineDescriptions(
+                          expenses: expenses,
+                          suggestionFor: _suggestedLine,
+                          // In two currencies the client's own would be the
+                          // wrong one for some of them.
+                          amountFor: (e) =>
+                              _markup == null || expensesInMixedCurrencies(all)
+                              ? ''
+                              : _expenseTotal([e]),
+                          edited: _descriptions,
+                          // Put back as it was: untouched again, so it
+                          // follows a change of grouping.
+                          onChanged: (e, text) => setState(
+                            () => text == expenseLineSeed(e, _suggestedLine(e))
+                                ? _descriptions.remove(e.id)
+                                : _descriptions[e.id] = text,
+                          ),
                         ),
                         const SizedBox(height: 8),
                         ExpenseLinesNote(

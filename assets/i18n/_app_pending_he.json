@@ -4823,5 +4823,10 @@
   "drafts_next_time": "בפעם הבאה, לשייך את „:name” אל :place",
   "drafts_split_short": "כל חלק צריך להיות לפחות 5 דקות.",
   "drafts_pick": "בחירה",
-  "drafts_merge_beside": "אפשר למזג רק טיוטות עוקבות בזמן, שלא נרשם ביניהן דבר ולא הוזז שם אף קצה."
+  "drafts_merge_beside": "אפשר למזג רק טיוטות עוקבות בזמן, שלא נרשם ביניהן דבר ולא הוזז שם אף קצה.",
+  "expense_line_hint": "מוצג בשורת החשבונית",
+  "expense_line_suggested_from": "הצעה לפי הוצאה זו",
+  "expense_line_use": "שימוש",
+  "expense_line_suggested": "הצעה",
+  "expense_line_descriptions": "תיאורי השורות"
 }

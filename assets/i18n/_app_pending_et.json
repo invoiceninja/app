@@ -4821,5 +4821,10 @@
   "drafts_next_time": "Järgmine kord pane „:name“ siia: :place",
   "drafts_split_short": "Kumbki osa peab olema vähemalt 5 minutit.",
   "drafts_pick": "Vali",
-  "drafts_merge_beside": "Ühendada saab ainult ajaliselt järjestikuseid mustandeid, mille vahele pole midagi logitud ja kus ühtegi otsa pole nihutatud."
+  "drafts_merge_beside": "Ühendada saab ainult ajaliselt järjestikuseid mustandeid, mille vahele pole midagi logitud ja kus ühtegi otsa pole nihutatud.",
+  "expense_line_hint": "Kuvatakse arve real",
+  "expense_line_suggested_from": "Soovitatud selle kulu põhjal",
+  "expense_line_use": "Kasuta",
+  "expense_line_suggested": "Soovitatud",
+  "expense_line_descriptions": "Ridade kirjeldused"
 }

@@ -4820,5 +4820,10 @@
   "drafts_next_time": "في المرة القادمة، ضع «:name» في :place",
   "drafts_split_short": "يجب ألا يقل كل جزء عن 5 دقائق.",
   "drafts_pick": "اختيار",
-  "drafts_merge_beside": "لا يمكن دمج إلا المسودات المتتالية زمنيًا التي لم يُسجَّل بينها شيء ولم يُنقل أي طرف هناك."
+  "drafts_merge_beside": "لا يمكن دمج إلا المسودات المتتالية زمنيًا التي لم يُسجَّل بينها شيء ولم يُنقل أي طرف هناك.",
+  "expense_line_hint": "يظهر في بند الفاتورة",
+  "expense_line_suggested_from": "مقترح من هذا المصروف",
+  "expense_line_use": "استخدام",
+  "expense_line_suggested": "مقترح",
+  "expense_line_descriptions": "أوصاف البنود"
 }

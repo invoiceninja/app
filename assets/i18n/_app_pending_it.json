@@ -4909,5 +4909,10 @@
   "drafts_next_time": "La prossima volta, metti “:name” su :place",
   "drafts_split_short": "Ogni parte deve durare almeno 5 minuti.",
   "drafts_pick": "Scegli",
-  "drafts_merge_beside": "Si possono unire solo bozze consecutive nel tempo, senza nulla di registrato tra loro e senza estremi spostati in quel punto."
+  "drafts_merge_beside": "Si possono unire solo bozze consecutive nel tempo, senza nulla di registrato tra loro e senza estremi spostati in quel punto.",
+  "expense_line_hint": "Mostrato nella riga della fattura",
+  "expense_line_suggested_from": "Suggerito da questa spesa",
+  "expense_line_use": "Usa",
+  "expense_line_suggested": "Suggerito",
+  "expense_line_descriptions": "Descrizioni delle righe"
 }

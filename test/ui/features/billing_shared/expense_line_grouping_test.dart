@@ -99,6 +99,84 @@ void main() {
     const categories = {'c_travel': 'Travel', 'c_meals': 'meals'};
     const vendors = {'v_zed': 'Zed Cabs', 'v_acme': 'Acme'};
 
+    test('an expense with no public notes says what it was, less what the '
+        'heading above it says', () {
+      String notesOf(ExpenseLineGrouping grouping) => expensesToLineItems(
+        mixed,
+        invoiceInclusive: false,
+        grouping: grouping,
+        categoryNames: categories,
+        vendorNames: vendors,
+        formatter: _formatter,
+      ).firstWhere((l) => l.expenseId == 'e2').notes;
+      expect(
+        notesOf(ExpenseLineGrouping.perExpense),
+        'meals (Acme, 01/03/2026)',
+      );
+      expect(notesOf(ExpenseLineGrouping.byCategory), 'Acme, 01/03/2026');
+      expect(
+        notesOf(ExpenseLineGrouping.byVendor),
+        '${_h}Acme</div>\nmeals (01/03/2026)',
+      );
+      expect(
+        notesOf(ExpenseLineGrouping.byDate),
+        '${_h}01/03/2026</div>\nmeals (Acme)',
+      );
+    });
+
+    test('the heading is never said again, and where it names the expense '
+        'the date is enough', () {
+      String notesOf(
+        ExpenseLineGrouping grouping, {
+        String categoryId = '',
+        String vendorId = '',
+      }) => expensesToLineItems(
+        [
+          _expense(
+            'e1',
+            number: '0042',
+            categoryId: categoryId,
+            vendorId: vendorId,
+            date: '2026-03-01',
+          ),
+        ],
+        invoiceInclusive: false,
+        grouping: grouping,
+        categoryNames: const {'c_uber': 'Uber', 'c_meals': 'Meals'},
+        vendorNames: const {'v_uber': 'UBER', 'v_acme': 'Acme', 'v_none': ''},
+        formatter: _formatter,
+      ).single.notes.split('\n').last;
+      const byCategory = ExpenseLineGrouping.byCategory;
+      const byVendor = ExpenseLineGrouping.byVendor;
+      expect(
+        notesOf(byCategory, categoryId: 'c_uber', vendorId: 'v_uber'),
+        '01/03/2026',
+      );
+      expect(
+        notesOf(byVendor, categoryId: 'c_uber', vendorId: 'v_uber'),
+        '01/03/2026',
+      );
+      expect(notesOf(byCategory, categoryId: 'c_meals'), '01/03/2026');
+      expect(notesOf(byVendor, vendorId: 'v_acme'), '01/03/2026');
+      // No heading names these.
+      expect(notesOf(byCategory), '#0042');
+      expect(notesOf(byVendor, vendorId: 'v_none'), '#0042');
+    });
+
+    test('text typed for a line is used as it is, a cleared one is blank', () {
+      final lines = expensesToLineItems(
+        mixed,
+        invoiceInclusive: false,
+        categoryNames: categories,
+        vendorNames: vendors,
+        formatter: _formatter,
+        descriptions: const {'e1': 'Taxi to the site', 'e2': ''},
+      );
+      expect(lines[0].notes, 'Taxi to the site');
+      expect(lines[1].notes, '');
+      expect(lines[2].notes, 'Stamps');
+    });
+
     test('one line per expense equals expenseToLineItem over the list', () {
       for (final inclusive in [false, true]) {
         expect(expensesToLineItems(mixed, invoiceInclusive: inclusive), [
@@ -132,7 +210,8 @@ void main() {
       expect(lines.map((l) => l.expenseId), ['e4', 'e2', 'e1', 'e5', 'e3']);
       expect(lines.map((l) => l.notes), [
         '${_h}meals</div>\nLunch',
-        '#0042',
+        // No public notes and no vendor's name: its date.
+        '01/03/2026',
         '${_h}Travel</div>\nTaxi',
         // Undated, after the dated one.
         'Hotel',

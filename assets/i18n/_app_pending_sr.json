@@ -4820,5 +4820,10 @@
   "drafts_next_time": "Sledeći put stavi „:name“ na :place",
   "drafts_split_short": "Svaki deo mora imati najmanje 5 minuta.",
   "drafts_pick": "Izaberi",
-  "drafts_merge_beside": "Mogu se spojiti samo nacrti koji vremenski slede jedan za drugim, bez ičega zabeleženog između njih i bez pomerenog kraja tamo."
+  "drafts_merge_beside": "Mogu se spojiti samo nacrti koji vremenski slede jedan za drugim, bez ičega zabeleženog između njih i bez pomerenog kraja tamo.",
+  "expense_line_hint": "Prikazuje se na stavci računa",
+  "expense_line_suggested_from": "Predloženo na osnovu ovog troška",
+  "expense_line_use": "Upotrebi",
+  "expense_line_suggested": "Predloženo",
+  "expense_line_descriptions": "Opisi stavki"
 }

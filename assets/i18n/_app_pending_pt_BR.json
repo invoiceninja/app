@@ -4910,5 +4910,10 @@
   "drafts_next_time": "Da próxima vez, colocar “:name” em :place",
   "drafts_split_short": "Cada parte precisa de pelo menos 5 minutos.",
   "drafts_pick": "Escolher",
-  "drafts_merge_beside": "Só é possível mesclar rascunhos consecutivos no tempo, sem nada registrado entre eles e sem nenhuma extremidade movida ali."
+  "drafts_merge_beside": "Só é possível mesclar rascunhos consecutivos no tempo, sem nada registrado entre eles e sem nenhuma extremidade movida ali.",
+  "expense_line_hint": "Exibido na linha da fatura",
+  "expense_line_suggested_from": "Sugerido a partir desta despesa",
+  "expense_line_use": "Usar",
+  "expense_line_suggested": "Sugerido",
+  "expense_line_descriptions": "Descrições das linhas"
 }

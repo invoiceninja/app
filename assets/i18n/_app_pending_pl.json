@@ -4823,5 +4823,10 @@
   "drafts_next_time": "Następnym razem przypisz „:name” do :place",
   "drafts_split_short": "Każda część musi mieć co najmniej 5 minut.",
   "drafts_pick": "Wybierz",
-  "drafts_merge_beside": "Scalić można tylko szkice następujące po sobie w czasie, między którymi nic nie zarejestrowano i nie przesunięto żadnego końca."
+  "drafts_merge_beside": "Scalić można tylko szkice następujące po sobie w czasie, między którymi nic nie zarejestrowano i nie przesunięto żadnego końca.",
+  "expense_line_hint": "Widoczne w pozycji faktury",
+  "expense_line_suggested_from": "Propozycja na podstawie tego wydatku",
+  "expense_line_use": "Użyj",
+  "expense_line_suggested": "Propozycja",
+  "expense_line_descriptions": "Opisy pozycji"
 }

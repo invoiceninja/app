@@ -4917,5 +4917,10 @@
   "drafts_next_time": "Příště zařadit „:name“ do :place",
   "drafts_split_short": "Každá část musí mít alespoň 5 minut.",
   "drafts_pick": "Vybrat",
-  "drafts_merge_beside": "Sloučit lze jen koncepty, které na sebe časově navazují, není mezi nimi nic zaznamenáno a žádný konec tam nebyl posunut."
+  "drafts_merge_beside": "Sloučit lze jen koncepty, které na sebe časově navazují, není mezi nimi nic zaznamenáno a žádný konec tam nebyl posunut.",
+  "expense_line_hint": "Zobrazí se na řádku faktury",
+  "expense_line_suggested_from": "Navrženo podle tohoto nákladu",
+  "expense_line_use": "Použít",
+  "expense_line_suggested": "Navrženo",
+  "expense_line_descriptions": "Popisy řádků"
 }
