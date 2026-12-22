@@ -529,6 +529,18 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Fixed: A line could be missing from view when editing a long invoice '
         'on a wide screen',
       ),
+      ReleaseNoteItem(
+        'Fixed: Splitting a time entry, or undoing a change on the timeline, '
+        'now works on tasks whose time is rounded',
+      ),
+      ReleaseNoteItem(
+        'Fixed: A bank transaction already converted elsewhere now says so, and '
+        'linking one finds older expenses too',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Expense and import screens are easier to read at large text '
+        'sizes and in Arabic and Hebrew, and work better with a screen reader',
+      ),
     ],
   ),
   ReleaseNotes(
