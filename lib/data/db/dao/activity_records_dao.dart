@@ -218,8 +218,12 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
 
   /// What nobody has claimed of the days before [today] that no company has
   /// reviewed. Recording is the device's, so one company's review is enough
-  /// here: that it is waited for by [prune] in each is another matter.
-  Future<Map<Date, List<ActivityRecord>>> unreviewedBefore(Date today) async {
+  /// here: that it is waited for by [prune] in each is another matter. [from]
+  /// on only, where given.
+  Future<Map<Date, List<ActivityRecord>>> unreviewedBefore(
+    Date today, {
+    Date? from,
+  }) async {
     final reviewed = <String>{};
     final last = activityRecords.endedAt.max();
     final ends = {
@@ -245,6 +249,7 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
                 (r) =>
                     r.companyId.equals('') &
                     r.day.isSmallerThanValue(today.toIso()) &
+                    r.day.isBiggerOrEqualValue(from?.toIso() ?? '') &
                     r.day.isNotIn(reviewed),
               )
               ..orderBy([(r) => OrderingTerm.asc(r.startedAt)]))

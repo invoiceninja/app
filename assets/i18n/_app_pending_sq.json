@@ -4929,6 +4929,7 @@
   "auto_timesheets_reminder": "Më kujto të shqyrtoj",
   "auto_timesheets_reminder_help": "Një herë në ditë, nëse ka ende kohë të pashqyrtuar. Vetëm kur aplikacioni është i hapur.",
   "auto_timesheets_reminder_title": "Dita jote është gati për shqyrtim",
+  "review_today": "Rishiko ditën e sotme",
   "recording_review_to_resume": "Rishiko për të vazhduar",
   "recording_paused_review_help": "Shumë ditë presin shqyrtimin. Rishikoji për të vazhduar regjistrimin.",
   "drafts_day_goes": "Regjistrimi i kësaj dite fshihet më :date.",

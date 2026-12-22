@@ -855,6 +855,12 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
         })
       }
     }
+    if !rec.text("reviewToday").isEmpty {
+      menu.addItem(row(rec.text("reviewToday")) { [weak self] in
+        self?.showWindow()
+        self?.send("recordingReview", [:], nil)
+      })
+    }
     menu.addItem(.separator())
   }
 

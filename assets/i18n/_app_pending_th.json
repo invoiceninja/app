@@ -4929,6 +4929,7 @@
   "auto_timesheets_reminder": "เตือนให้ฉันตรวจทาน",
   "auto_timesheets_reminder_help": "วันละครั้ง หากยังมีเวลาที่ยังไม่ได้ตรวจทาน เฉพาะขณะที่เปิดแอปอยู่",
   "auto_timesheets_reminder_title": "วันของคุณพร้อมให้ตรวจทานแล้ว",
+  "review_today": "ตรวจทานวันนี้",
   "recording_review_to_resume": "ตรวจทานเพื่อทำต่อ",
   "recording_paused_review_help": "มีหลายวันเกินไปที่รอการตรวจทาน ตรวจทานวันเหล่านั้นเพื่อบันทึกต่อ",
   "drafts_day_goes": "บันทึกของวันนี้จะถูกลบในวันที่ :date",

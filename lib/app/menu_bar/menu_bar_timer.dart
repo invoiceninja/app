@@ -62,6 +62,8 @@ class MenuBarTimer {
     this.resumeShortcut,
     this.recording,
     this.onRecording,
+    this.leftToday,
+    this.onReviewToday,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -77,6 +79,10 @@ class MenuBarTimer {
 
   /// A pause chosen in the menu, or null for Resume.
   final Future<void> Function(RecordingPause? pause)? onRecording;
+
+  /// What today has left to review, and showing it.
+  final ValueListenable<Duration>? leftToday;
+  final VoidCallback? onReviewToday;
 
   /// The Start or stop the timer shortcut while it is registered, else blank.
   final ValueListenable<String>? resumeShortcut;
@@ -206,6 +212,7 @@ class MenuBarTimer {
     if (pins != null) pins!,
     if (resumeShortcut != null) resumeShortcut!,
     if (recording != null) recording!,
+    if (leftToday != null) leftToday!,
   ];
 
   /// The task Resume names (the most recently worked of the user's own,
@@ -492,6 +499,8 @@ class MenuBarTimer {
             recording!.value,
             tr: tr,
             military: companyId != null && military(companyId),
+            today: leftToday?.value ?? Duration.zero,
+            locked: locked.value,
           );
     // Recording alone keeps the icon: no company, or the timer's setting off.
     final hidden = rec == null
@@ -603,6 +612,9 @@ class MenuBarTimer {
           return null;
         case 'recordingResume':
           await onRecording?.call(null);
+          return null;
+        case 'recordingReview':
+          onReviewToday?.call();
           return null;
       }
       final companyId = args['companyId'] as String? ?? '';

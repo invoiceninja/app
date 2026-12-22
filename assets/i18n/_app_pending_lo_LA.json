@@ -4921,6 +4921,7 @@
   "auto_timesheets_reminder": "ເຕືອນຂ້ອຍໃຫ້ກວດ",
   "auto_timesheets_reminder_help": "ມື້ລະເທື່ອ, ຖ້າຍັງມີເວລາທີ່ບໍ່ທັນໄດ້ກວດ. ສະເພາະຕອນທີ່ແອັບເປີດຢູ່.",
   "auto_timesheets_reminder_title": "ມື້ຂອງທ່ານພ້ອມໃຫ້ກວດແລ້ວ",
+  "review_today": "ກວດມື້ນີ້",
   "recording_review_to_resume": "ກວດເພື່ອສືບຕໍ່",
   "recording_paused_review_help": "ມີຫຼາຍມື້ເກີນໄປທີ່ລໍຖ້າການກວດ. ກວດມື້ເຫຼົ່ານັ້ນເພື່ອສືບຕໍ່ການບັນທຶກ.",
   "drafts_day_goes": "ບັນທຶກຂອງມື້ນີ້ຈະຖືກລົບໃນ :date.",

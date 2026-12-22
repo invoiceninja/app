@@ -4922,6 +4922,7 @@
   "auto_timesheets_reminder": "Ricordami di controllare",
   "auto_timesheets_reminder_help": "Una volta al giorno, se resta del tempo da controllare. Solo mentre l'app è aperta.",
   "auto_timesheets_reminder_title": "La tua giornata è pronta da controllare",
+  "review_today": "Controlla oggi",
   "recording_review_to_resume": "Controlla per riprendere",
   "recording_paused_review_help": "Troppi giorni sono da controllare. Controllali per continuare la registrazione.",
   "drafts_day_goes": "La registrazione di questo giorno viene eliminata il :date.",

@@ -6,6 +6,8 @@ import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart'
     show widgetTaskTitle;
 import 'package:admin/domain/menu_bar/time_totals.dart';
 import 'package:admin/domain/tasks/activity_recording.dart';
+import 'package:admin/domain/tasks/timer_panel_rules.dart'
+    show timerHoursMinutes;
 import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
 
 /// How many tasks the menu offers to start.
@@ -215,11 +217,14 @@ DateTime lastWorked(Task task, {required DateTime now}) {
 /// Automatic timesheets' recording in the menu bar
 /// (docs/automatic-timesheets.md § The recording indicator): every line
 /// worded here, the mark and rows drawn by the Mac. Null while it is off,
-/// when the menu bar shows nothing of it.
+/// when the menu bar shows nothing of it. [today] is what is left to review,
+/// said while not [locked].
 Map<String, Object?>? menuBarRecording(
   RecordingStatus status, {
   required String Function(String key, [Map<String, String>? params]) tr,
   required bool military,
+  Duration today = Duration.zero,
+  bool locked = false,
 }) {
   if (!status.isOn) return null;
   String clock(DateTime at) {
@@ -256,6 +261,12 @@ Map<String, Object?>? menuBarRecording(
       'pause60': tr(RecordingPause.hour.labelKey),
       'pauseTomorrow': tr(RecordingPause.tomorrow.labelKey),
       'resume': tr(status.forReview ? 'review' : 'resume'),
+      // Paused for review it has a day to review already, and an older one.
+      if (today > Duration.zero && !status.forReview)
+        'reviewToday': [
+          tr('review_today'),
+          if (!locked) timerHoursMinutes(today),
+        ].join(' · '),
       'quit': tr('quit_stops_recording'),
     },
   };

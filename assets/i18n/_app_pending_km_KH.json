@@ -4833,6 +4833,7 @@
   "auto_timesheets_reminder": "រំលឹកខ្ញុំឱ្យពិនិត្យ",
   "auto_timesheets_reminder_help": "ម្ដងក្នុងមួយថ្ងៃ បើនៅមានម៉ោងដែលមិនទាន់ពិនិត្យ។ តែពេលកម្មវិធីកំពុងបើកប៉ុណ្ណោះ។",
   "auto_timesheets_reminder_title": "ថ្ងៃរបស់អ្នករួចរាល់សម្រាប់ពិនិត្យ",
+  "review_today": "ពិនិត្យថ្ងៃនេះ",
   "recording_review_to_resume": "ពិនិត្យដើម្បីបន្ត",
   "recording_paused_review_help": "មានថ្ងៃច្រើនពេកកំពុងរង់ចាំការពិនិត្យ។ ពិនិត្យថ្ងៃទាំងនោះដើម្បីបន្តការថត។",
   "drafts_day_goes": "កំណត់ត្រានៃថ្ងៃនេះនឹងត្រូវលុបនៅ :date។",

@@ -86,6 +86,23 @@ final class MenuBarRecordingTests: XCTestCase {
     XCTAssertEqual(shown, 1, "the day to review shows in the window")
   }
 
+  func testReviewTodayShowsTheWindow() {
+    XCTAssertFalse(titles(menu(paused: false)).contains { $0.hasPrefix("Review today") })
+    var strings = Self.strings
+    strings["reviewToday"] = "Review today · 3h 20m"
+    timer.apply([
+      "visible": true, "companyId": "", "animated": false,
+      "recording": ["paused": false, "strings": strings],
+    ])
+    let m = NSMenu()
+    timer.menuNeedsUpdate(m)
+    var shown = 0
+    timer.showWindow = { shown += 1 }
+    choose(m, "Review today · 3h 20m")
+    XCTAssertEqual(shown, 1)
+    XCTAssertEqual(sent.last?.method, "recordingReview")
+  }
+
   func testTheIconCantBeDraggedOffWhileRecording() {
     _ = menu(paused: false)
     XCTAssertFalse(timer.removable)

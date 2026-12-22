@@ -4907,6 +4907,7 @@
   "auto_timesheets_reminder": "Amintește-mi să verific",
   "auto_timesheets_reminder_help": "O dată pe zi, dacă a mai rămas timp de verificat. Doar cât timp aplicația este deschisă.",
   "auto_timesheets_reminder_title": "Ziua dvs. este gata de verificat",
+  "review_today": "Verifică ziua de azi",
   "recording_review_to_resume": "Verificați pentru a relua",
   "recording_paused_review_help": "Prea multe zile așteaptă verificarea. Verificați-le pentru a continua înregistrarea.",
   "drafts_day_goes": "Înregistrarea acestei zile se șterge pe :date.",

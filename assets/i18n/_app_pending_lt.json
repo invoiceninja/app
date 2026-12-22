@@ -4875,6 +4875,7 @@
   "auto_timesheets_reminder": "Priminti peržiūrėti",
   "auto_timesheets_reminder_help": "Kartą per dieną, jei dar liko neperžiūrėto laiko. Tik tada, kai programa atidaryta.",
   "auto_timesheets_reminder_title": "Jūsų diena paruošta peržiūrai",
+  "review_today": "Peržiūrėti šiandieną",
   "recording_review_to_resume": "Peržiūrėkite, kad tęstumėte",
   "recording_paused_review_help": "Per daug dienų laukia peržiūros. Peržiūrėkite jas, kad įrašymas tęstųsi.",
   "drafts_day_goes": "Šios dienos įrašas ištrinamas :date.",

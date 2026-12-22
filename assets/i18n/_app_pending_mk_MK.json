@@ -4928,6 +4928,7 @@
   "auto_timesheets_reminder": "Потсети ме да прегледам",
   "auto_timesheets_reminder_help": "Еднаш дневно, ако има уште непрегледано време. Само додека апликацијата е отворена.",
   "auto_timesheets_reminder_title": "Вашиот ден е подготвен за преглед",
+  "review_today": "Прегледај го денешниот ден",
   "recording_review_to_resume": "Прегледајте за да продолжи",
   "recording_paused_review_help": "Премногу денови чекаат преглед. Прегледајте ги за да продолжи снимањето.",
   "drafts_day_goes": "Записот за овој ден се брише на :date.",

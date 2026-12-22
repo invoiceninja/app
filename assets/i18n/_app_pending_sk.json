@@ -4834,6 +4834,7 @@
   "auto_timesheets_reminder": "Pripomenúť kontrolu",
   "auto_timesheets_reminder_help": "Raz denne, ak zostáva neskontrolovaný čas. Len pri otvorenej aplikácii.",
   "auto_timesheets_reminder_title": "Váš deň je pripravený na kontrolu",
+  "review_today": "Skontrolovať dnešok",
   "recording_review_to_resume": "Pokračujte kontrolou dňa",
   "recording_paused_review_help": "Na kontrolu čaká príliš veľa dní. Skontrolujte ich a záznam bude pokračovať.",
   "drafts_day_goes": "Záznam tohto dňa sa odstráni :date.",

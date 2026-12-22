@@ -4921,6 +4921,7 @@
   "auto_timesheets_reminder": "Напоминать о проверке",
   "auto_timesheets_reminder_help": "Раз в день, если осталось непроверенное время. Только пока приложение открыто.",
   "auto_timesheets_reminder_title": "Ваш день готов к проверке",
+  "review_today": "Проверить сегодня",
   "recording_review_to_resume": "Проверьте, чтобы продолжить",
   "recording_paused_review_help": "Слишком много дней ждут проверки. Проверьте их, чтобы запись продолжилась.",
   "drafts_day_goes": "Запись этого дня будет удалена :date.",

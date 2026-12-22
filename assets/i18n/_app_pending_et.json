@@ -4834,6 +4834,7 @@
   "auto_timesheets_reminder": "Tuleta mulle ülevaatamist meelde",
   "auto_timesheets_reminder_help": "Kord päevas, kui on veel üle vaatamata aega. Ainult siis, kui rakendus on avatud.",
   "auto_timesheets_reminder_title": "Teie päev on ülevaatamiseks valmis",
+  "review_today": "Vaata tänane üle",
   "recording_review_to_resume": "Jätkamiseks vaadake üle",
   "recording_paused_review_help": "Liiga palju päevi ootab ülevaatamist. Salvestamise jätkamiseks vaadake need üle.",
   "drafts_day_goes": "Selle päeva salvestis kustutatakse :date.",

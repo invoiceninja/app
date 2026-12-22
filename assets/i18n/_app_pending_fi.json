@@ -4837,6 +4837,7 @@
   "auto_timesheets_reminder": "Muistuta tarkistamisesta",
   "auto_timesheets_reminder_help": "Kerran päivässä, jos aikaa on vielä tarkistamatta. Vain, kun sovellus on auki.",
   "auto_timesheets_reminder_title": "Päiväsi on valmis tarkistettavaksi",
+  "review_today": "Tarkista tämä päivä",
   "recording_review_to_resume": "Jatka tarkistamalla",
   "recording_paused_review_help": "Liian monta päivää odottaa tarkistusta. Tarkista ne, niin tallennus jatkuu.",
   "drafts_day_goes": "Tämän päivän tallenne poistetaan :date.",

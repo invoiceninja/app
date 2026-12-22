@@ -121,6 +121,8 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
     onRecording: (pause) => pause == null
         ? _services.activityRecorder.resume()
         : _services.activityRecorder.pause(pause),
+    leftToday: menuBarIsMac ? _services.timesheetsBacklog.today : null,
+    onReviewToday: _services.timesheetsBacklog.reviewToday,
     setUsedOn: _usedOn.set,
     military: (companyId) =>
         _services.formatterIfReady(companyId)?.settings.enableMilitaryTime ??

@@ -4930,6 +4930,7 @@
   "auto_timesheets_reminder": "Připomenout kontrolu",
   "auto_timesheets_reminder_help": "Jednou denně, pokud zbývá nezkontrolovaný čas. Jen při otevřené aplikaci.",
   "auto_timesheets_reminder_title": "Váš den je připraven ke kontrole",
+  "review_today": "Zkontrolovat dnešek",
   "recording_review_to_resume": "Pokračujte kontrolou dne",
   "recording_paused_review_help": "Na kontrolu čeká příliš mnoho dnů. Zkontrolujte je a záznam bude pokračovat.",
   "drafts_day_goes": "Záznam tohoto dne se smaže :date.",

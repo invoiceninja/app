@@ -4923,6 +4923,7 @@
   "auto_timesheets_reminder": "Lembrar-me de revisar",
   "auto_timesheets_reminder_help": "Uma vez por dia, se ainda houver tempo não revisado. Somente enquanto o app está aberto.",
   "auto_timesheets_reminder_title": "Seu dia está pronto para revisão",
+  "review_today": "Revisar o dia de hoje",
   "recording_review_to_resume": "Revise para retomar",
   "recording_paused_review_help": "Há dias demais aguardando revisão. Revise-os para continuar gravando.",
   "drafts_day_goes": "O registro deste dia será excluído em :date.",

@@ -4922,6 +4922,7 @@
   "auto_timesheets_reminder": "Herinner mij aan het nakijken",
   "auto_timesheets_reminder_help": "Eén keer per dag, als er nog tijd is die niet is nagekeken. Alleen terwijl de app open is.",
   "auto_timesheets_reminder_title": "Uw dag staat klaar om na te kijken",
+  "review_today": "Vandaag nakijken",
   "recording_review_to_resume": "Kijk na om te hervatten",
   "recording_paused_review_help": "Er wachten te veel dagen op nakijken. Kijk ze na om verder op te nemen.",
   "drafts_day_goes": "De opname van deze dag wordt op :date verwijderd.",

@@ -4905,6 +4905,7 @@
   "auto_timesheets_reminder": "Påminn mig om att granska",
   "auto_timesheets_reminder_help": "En gång om dagen, om det finns tid kvar att granska. Bara när appen är öppen.",
   "auto_timesheets_reminder_title": "Din dag är klar att granska",
+  "review_today": "Granska i dag",
   "recording_review_to_resume": "Granska för att återuppta",
   "recording_paused_review_help": "För många dagar väntar på granskning. Granska dem för att fortsätta spela in.",
   "drafts_day_goes": "Den här dagens inspelning tas bort :date.",

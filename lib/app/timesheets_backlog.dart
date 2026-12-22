@@ -106,6 +106,7 @@ class TimesheetsBacklog extends ChangeNotifier {
     if (last != null &&
         last.day == now.day &&
         now.difference(last).abs() < const Duration(hours: 1)) {
+      unawaited(_readToday());
       return;
     }
     unawaited(check());
@@ -114,6 +115,46 @@ class TimesheetsBacklog extends ChangeNotifier {
   void _checkSoon() {
     _soon?.cancel();
     _soon = Timer(const Duration(seconds: 1), check);
+  }
+
+  /// What today has left to review, as of the last five minutes: the menu
+  /// bar's Review today. None while nothing records.
+  ValueListenable<Duration> get today => _today;
+  final ValueNotifier<Duration> _today = ValueNotifier(Duration.zero);
+
+  /// Asks for today to be shown.
+  void reviewToday() {
+    final now = _now().toLocal();
+    onReview?.call(Date(now.year, now.month, now.day));
+  }
+
+  Future<void> _readToday() async {
+    final who = user();
+    if (who.isEmpty) {
+      _today.value = Duration.zero;
+      return;
+    }
+    var left = Duration.zero;
+    try {
+      if (recording()) {
+        final now = _now().toLocal();
+        final day = Date(now.year, now.month, now.day);
+        final rows = (await records.unreviewedBefore(
+          day.addDays(1),
+          from: day,
+        ))[day];
+        // Without the tasks first, which take longest to read.
+        if (rows != null &&
+            timeLeftToReview(rows, const []) >= kReviewReopensAfter) {
+          left = timeLeftToReview(rows, await dealtWith(day, fetch: false));
+        }
+      }
+    } catch (e) {
+      _log.fine('reading what today has left failed: ${e.runtimeType}');
+      return;
+    }
+    if (_disposed || user() != who) return;
+    _today.value = left < kReviewReopensAfter ? Duration.zero : left;
   }
 
   Future<void>? _checking;
@@ -129,6 +170,7 @@ class TimesheetsBacklog extends ChangeNotifier {
     while (_again && !_disposed) {
       _again = false;
       try {
+        await _readToday();
         await _checkOnce();
       } catch (e, st) {
         _workDays = null;
@@ -247,6 +289,7 @@ class TimesheetsBacklog extends ChangeNotifier {
     session.removeListener(_onSession);
     records.deletions.removeListener(_checkSoon);
     changes.removeListener(_checkSoon);
+    _today.dispose();
     super.dispose();
   }
 }

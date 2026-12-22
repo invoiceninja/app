@@ -174,6 +174,7 @@ void main() {
   late bool startSucceeds;
   late bool autoStarts;
   late ValueNotifier<RecordingStatus> recording;
+  late ValueNotifier<Duration> leftToday;
   Future<void> Function()? opened;
 
   setUp(() {
@@ -194,8 +195,11 @@ void main() {
     startSucceeds = true;
     autoStarts = false;
     recording = ValueNotifier(RecordingStatus.off);
+    leftToday = ValueNotifier(Duration.zero);
     timer = MenuBarTimer(
       recording: recording,
+      leftToday: leftToday,
+      onReviewToday: () => calls.add('review today'),
       onRecording: (pause) async =>
           calls.add('recording ${pause?.name ?? 'resume'}'),
       bridge: bridge,
@@ -304,6 +308,14 @@ void main() {
     await bridge.choose!('recordingPause', {'minutes': 60});
     await bridge.choose!('recordingResume', {});
     expect(calls, ['recording hour', 'recording resume']);
+    leftToday.value = const Duration(minutes: 50);
+    await pumpEventQueue();
+    expect(
+      ((bridge.state['recording']! as Map)['strings']! as Map)['reviewToday'],
+      'review_today · 50m',
+    );
+    await bridge.choose!('recordingReview', {});
+    expect(calls.last, 'review today');
 
     recording.value = RecordingStatus.off;
     await settle();

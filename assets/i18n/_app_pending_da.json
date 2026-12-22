@@ -4839,6 +4839,7 @@
   "auto_timesheets_reminder": "Mind mig om at gennemgå",
   "auto_timesheets_reminder_help": "Én gang om dagen, hvis der stadig er tid at gennemgå. Kun mens appen er åben.",
   "auto_timesheets_reminder_title": "Din dag er klar til gennemgang",
+  "review_today": "Gennemgå i dag",
   "recording_review_to_resume": "Gennemgå for at genoptage",
   "recording_paused_review_help": "For mange dage venter på gennemgang. Gennemgå dem for at fortsætte optagelsen.",
   "drafts_day_goes": "Denne dags registrering slettes :date.",

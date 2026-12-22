@@ -58,6 +58,28 @@ void main() {
     expect(menuBarRecording(s, tr: tr, military: false)!['review'], isTrue);
   });
 
+  test('Review today says how much is left, not under the lock, nor where a '
+      'day is to be reviewed already', () {
+    Object? row(RecordingStatus s, Duration today, {bool locked = false}) =>
+        (menuBarRecording(
+              s,
+              tr: tr,
+              military: false,
+              today: today,
+              locked: locked,
+            )!['strings']!
+            as Map)['reviewToday'];
+    const on = RecordingStatus(RecordingMode.recording);
+    const left = Duration(hours: 3, minutes: 20);
+    expect(row(on, left), 'review_today · 3h 20m');
+    expect(row(on, left, locked: true), 'review_today');
+    expect(row(on, Duration.zero), isNull);
+    expect(
+      row(const RecordingStatus(RecordingMode.paused, forReview: true), left),
+      isNull,
+    );
+  });
+
   group('the pause for review', () {
     final days = [for (var i = 1; i <= 7; i++) Date(2027, 3, i)];
 

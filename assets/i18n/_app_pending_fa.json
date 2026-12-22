@@ -4935,6 +4935,7 @@
   "auto_timesheets_reminder": "یادآوری برای بررسی",
   "auto_timesheets_reminder_help": "روزی یک بار، اگر هنوز زمان بررسی‌نشده‌ای مانده باشد. فقط وقتی برنامه باز است.",
   "auto_timesheets_reminder_title": "روز شما آمادهٔ بررسی است",
+  "review_today": "بررسی امروز",
   "recording_review_to_resume": "برای ادامه بررسی کنید",
   "recording_paused_review_help": "روزهای زیادی منتظر بررسی‌اند. برای ادامهٔ ضبط آن‌ها را بررسی کنید.",
   "drafts_day_goes": "سابقهٔ این روز در :date حذف می‌شود.",

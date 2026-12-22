@@ -4923,6 +4923,7 @@
   "auto_timesheets_reminder": "An das Prüfen erinnern",
   "auto_timesheets_reminder_help": "Einmal am Tag, wenn noch Zeiten zu prüfen sind. Nur solange die App geöffnet ist.",
   "auto_timesheets_reminder_title": "Ihr Tag ist bereit zum Prüfen",
+  "review_today": "Heute prüfen",
   "recording_review_to_resume": "Zum Fortsetzen prüfen",
   "recording_paused_review_help": "Zu viele Tage warten auf die Prüfung. Prüfen Sie sie, um weiter aufzuzeichnen.",
   "drafts_day_goes": "Die Aufzeichnung dieses Tages wird am :date gelöscht.",

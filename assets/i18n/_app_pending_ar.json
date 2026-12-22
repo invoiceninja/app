@@ -4833,6 +4833,7 @@
   "auto_timesheets_reminder": "ذكّرني بالمراجعة",
   "auto_timesheets_reminder_help": "مرة واحدة في اليوم، إذا بقي وقت لم تراجعه. فقط أثناء فتح التطبيق.",
   "auto_timesheets_reminder_title": "يومك جاهز للمراجعة",
+  "review_today": "مراجعة اليوم",
   "recording_review_to_resume": "راجِع للاستئناف",
   "recording_paused_review_help": "أيام كثيرة تنتظر المراجعة. راجِعها لمتابعة التسجيل.",
   "drafts_day_goes": "يُحذف سجل هذا اليوم في :date.",

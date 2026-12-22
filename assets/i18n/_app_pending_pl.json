@@ -4836,6 +4836,7 @@
   "auto_timesheets_reminder": "Przypomnij o sprawdzeniu",
   "auto_timesheets_reminder_help": "Raz dziennie, jeśli został jeszcze czas do sprawdzenia. Tylko gdy aplikacja jest otwarta.",
   "auto_timesheets_reminder_title": "Twój dzień jest gotowy do sprawdzenia",
+  "review_today": "Sprawdź dzisiejszy dzień",
   "recording_review_to_resume": "Sprawdź, aby wznowić",
   "recording_paused_review_help": "Zbyt wiele dni czeka na sprawdzenie. Sprawdź je, aby wznowić nagrywanie.",
   "drafts_day_goes": "Zapis tego dnia zostanie usunięty :date.",

@@ -233,14 +233,39 @@ void main() {
     }
 
     await tester.pump();
-    expect(await after(at(today, 23, 55)), 0);
-    expect(await after(at(today.addDays(1), 0, 1)), 1);
-    expect(await after(at(today.addDays(1), 0, 30)), 0);
-    expect(await after(at(today.addDays(1), 1, 2)), 1);
+    // Once for what today has left, and again for the days before it.
+    expect(await after(at(today, 23, 55)), 1);
+    expect(await after(at(today.addDays(1), 0, 1)), 2);
+    expect(await after(at(today.addDays(1), 0, 30)), 1);
+    expect(await after(at(today.addDays(1), 1, 2)), 2);
     looks = 0;
     session.value++;
     await tester.pump(const Duration(seconds: 2));
     expect(looks, 1, reason: 'asked who it is, no more');
+  });
+
+  test('what today has left, for the menu bar, and showing it', () async {
+    await work(1, from: 0);
+    await backlog.check();
+    expect(backlog.today.value, const Duration(hours: 1));
+    final shown = <Date>[];
+    backlog
+      ..reviewToday()
+      ..onReview = shown.add
+      ..reviewToday();
+    expect(shown, [today]);
+    dealtWith = [(start: at(today, 9), end: at(today, 9, 30))];
+    await backlog.check();
+    expect(backlog.today.value, const Duration(minutes: 30));
+    dealtWith = [(start: at(today, 9), end: at(today, 9, 57))];
+    await backlog.check();
+    expect(backlog.today.value, Duration.zero, reason: 'too little');
+    dealtWith = [];
+    await backlog.check();
+    expect(backlog.today.value, isNot(Duration.zero));
+    recording = false;
+    await backlog.check();
+    expect(backlog.today.value, Duration.zero);
   });
 
   test('names the days deleted within three days', () async {

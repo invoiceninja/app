@@ -4930,6 +4930,7 @@
   "auto_timesheets_reminder": "Gözden geçirmemi hatırlat",
   "auto_timesheets_reminder_help": "Günde bir kez, gözden geçirilecek süre kaldıysa. Yalnızca uygulama açıkken.",
   "auto_timesheets_reminder_title": "Gününüz gözden geçirilmeye hazır",
+  "review_today": "Bugünü gözden geçir",
   "recording_review_to_resume": "Sürdürmek için gözden geçirin",
   "recording_paused_review_help": "Çok fazla gün gözden geçirilmeyi bekliyor. Kayda devam etmek için onları gözden geçirin.",
   "drafts_day_goes": "Bu günün kaydı :date tarihinde silinir.",

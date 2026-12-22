@@ -4921,6 +4921,7 @@
   "auto_timesheets_reminder": "Opomni me na pregled",
   "auto_timesheets_reminder_help": "Enkrat na dan, če je ostalo še kaj nepregledanega časa. Le ko je aplikacija odprta.",
   "auto_timesheets_reminder_title": "Vaš dan je pripravljen za pregled",
+  "review_today": "Preglej današnji dan",
   "recording_review_to_resume": "Preglejte za nadaljevanje",
   "recording_paused_review_help": "Preveč dni čaka na pregled. Preglejte jih za nadaljevanje snemanja.",
   "drafts_day_goes": "Zapis tega dne se izbriše :date.",

@@ -4846,6 +4846,7 @@
   "auto_timesheets_reminder": "Herinner my om na te gaan",
   "auto_timesheets_reminder_help": "Een keer per dag, as daar nog tyd is wat nie nagegaan is nie. Net terwyl die toepassing oop is.",
   "auto_timesheets_reminder_title": "Jou dag is gereed om na te gaan",
+  "review_today": "Gaan vandag na",
   "recording_review_to_resume": "Hersien om te hervat",
   "recording_paused_review_help": "Te veel dae wag om nagegaan te word. Gaan hulle na om verder op te neem.",
   "drafts_day_goes": "Hierdie dag se rekord word op :date uitgevee.",

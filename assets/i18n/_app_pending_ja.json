@@ -4921,6 +4921,7 @@
   "auto_timesheets_reminder": "確認のリマインダー",
   "auto_timesheets_reminder_help": "1日1回、未確認の時間が残っている場合に表示します。アプリを開いている間のみです。",
   "auto_timesheets_reminder_title": "今日の時間を確認できます",
+  "review_today": "今日を確認",
   "recording_review_to_resume": "確認すると再開します",
   "recording_paused_review_help": "未確認の日が多すぎます。確認すると記録を再開します。",
   "drafts_day_goes": "この日の記録は:dateに削除されます。",

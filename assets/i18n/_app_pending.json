@@ -4921,6 +4921,7 @@
   "auto_timesheets_reminder": "Remind me to review",
   "auto_timesheets_reminder_help": "Once a day, if any of your time is not reviewed yet. Only while the app is open.",
   "auto_timesheets_reminder_title": "Your day is ready to review",
+  "review_today": "Review today",
   "recording_review_to_resume": "Review to resume",
   "recording_paused_review_help": "Too many days are waiting for review. Review them to go on recording.",
   "drafts_day_goes": "This day's record is deleted on :date.",
