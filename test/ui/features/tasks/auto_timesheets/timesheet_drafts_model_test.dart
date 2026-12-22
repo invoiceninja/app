@@ -1030,6 +1030,34 @@ void main() {
       expect(handled.value, isEmpty);
     });
 
+    test('an approved entry the user then stretches is as long as they say, '
+        'and its mark goes', () async {
+      final task = await beside();
+      await model.approve([model.rows.first]);
+      await sync(task.id);
+      expect(model.rows, hasLength(1));
+      final now = (await tasks.getByIds(
+        companyId: 'co',
+        ids: [task.id],
+      )).single;
+      await tasks.save(
+        companyId: 'co',
+        task: now.copyWith(
+          timeLog: [
+            for (final e in now.timeLog)
+              e.start!.isAtSameMomentAs(_at(9))
+                  ? e.copyWith(stop: _at(10, 5))
+                  : e,
+          ],
+        ),
+      );
+      await settle();
+      expect(model.rows, isEmpty);
+      final kept = HandledTime.decode(handled.value);
+      expect(kept.roundedUp, isEmpty);
+      expect(kept.on(_day), [(start: _at(9), end: _at(9, 50))]);
+    });
+
     test('two drafts are not joined over a third the user has yet to see, '
         'though the user left the day while the approval waited', () async {
       final task = await homepage();

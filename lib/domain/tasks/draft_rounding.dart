@@ -116,7 +116,7 @@ FittedDrafts fitDrafts(
 
   final entries = <TimeEntry>[];
   final kept = <int>{}, away = <int>{}, noRoom = <int>{};
-  var counted = Duration.zero;
+  final counted = <(Set<int>, Duration)>[];
   if (!rounding.on) {
     for (final p in pieces) {
       entries.add(p.entry);
@@ -190,7 +190,10 @@ FittedDrafts fitDrafts(
     // What the entry before it is rounded up over is that entry's.
     final from = p.start;
     if (before != null && before.isAfter(from)) p.start = before;
-    final pushed = p.start.difference(from);
+    if (p.start.isAfter(from)) {
+      final to = p.start.isBefore(p.stop) ? p.start : p.stop;
+      counted.add((p.drafts, to.difference(from)));
+    }
     if (!p.stop.isAfter(p.start) || gone(p)) continue;
     final stored = rounding.stored(p.entry).stop!;
     if (next != null && stored.isAfter(next)) {
@@ -217,13 +220,14 @@ FittedDrafts fitDrafts(
     }
     entries.add(p.entry);
     kept.addAll(p.drafts);
-    counted += pushed;
   }
   return FittedDrafts(
     entries: entries,
     existing: stays,
     kept: kept,
-    counted: counted,
+    counted: counted
+        .where((c) => c.$1.any(kept.contains))
+        .fold(Duration.zero, (sum, c) => sum + c.$2),
     // A draft some of which is stored is approved: the rounding takes the
     // rest, as it would of a timer.
     away: away.difference(kept),

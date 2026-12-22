@@ -189,7 +189,11 @@ class HandledTime {
   String encode() => _byDay.isEmpty && _rounded.isEmpty
       ? ''
       : jsonEncode({
-          for (final day in {..._byDay.keys, ..._rounded.keys})
+          for (final day in {
+            for (final e in _byDay.entries)
+              if (e.value.isNotEmpty) e.key,
+            ..._rounded.keys,
+          })
             day: [
               for (final s in _byDay[day] ?? const <TimeSpan>[])
                 [s.start.millisecondsSinceEpoch, s.end.millisecondsSinceEpoch],

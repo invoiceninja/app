@@ -266,6 +266,16 @@ void main() {
       ], on: on).entries,
       isEmpty,
     );
+    // A stretch wholly in it is counted there too, when the rest is kept.
+    final both = fit(
+      [
+        [(50, 58), (80, 120)],
+      ],
+      on: on,
+      rounded: rounded,
+    );
+    expect(minutes(both), [(80, 120)]);
+    expect(both.counted, const Duration(minutes: 8));
     // All of it is in the entry already.
     final inside = fit(
       [
