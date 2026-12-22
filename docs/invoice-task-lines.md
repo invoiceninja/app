@@ -17,6 +17,12 @@ Splitting is safe: several lines may carry the same `task_id`, and the task link
 
 Expenses have the same limit (`expense_id`), so expense grouping (Release 2) has to work the same way.
 
+## A task bills the time it logged, zero included
+
+**Once a task has time logged, its line's hours are that time, even when it comes to 0; only a task with nothing logged falls back to its estimate, then to 1** (`taskBillableHours`, invoiceninja/app#265).
+
+A visit logged 10:00–10:00, or a task whose entries are all marked not billable, used to fall through to the estimate, or to one hour, and was charged at the task's rate for work nobody billed. React (`calculateTaskHours`) and v1 (`calculateDuration(onlyBillable: true)`) both write 0. The fallback stays for a task with no entries, or with bookings alone, where the line is an editable default: a booking from a quote line has to read the hours it was quoted at (`line_item_task_seed.dart`).
+
 ## What each choice makes
 
 - **One per task:** what the app always did (`TaskLineGrouping.perTask` leaves `tasksToLineItems` exactly as it was).

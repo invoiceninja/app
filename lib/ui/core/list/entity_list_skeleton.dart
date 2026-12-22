@@ -22,6 +22,7 @@ class EntityListSkeleton extends StatelessWidget {
     this.rows = 12,
     this.shrinkWrap = false,
     this.columns,
+    this.trailingSlot = kColWPillSlot,
   });
 
   /// The wide table's columns: each placeholder row then takes the table
@@ -30,6 +31,9 @@ class EntityListSkeleton extends StatelessWidget {
   /// the rows land under bars already in their places. Null: the narrow
   /// row's avatar and two bars.
   final List<ColumnDefinition<dynamic>>? columns;
+
+  /// The rows' trailing slot, as `GenericListViewModel.trailingSlotWidth`.
+  final double trailingSlot;
 
   /// A standalone wide table's taller Comfortable floor, as
   /// [EntityListRowFloor.wideTable].
@@ -90,7 +94,7 @@ class EntityListSkeleton extends StatelessWidget {
           }(),
           const SizedBox(width: kColCellGap),
         ],
-        const SizedBox(width: kColWPillSlot),
+        SizedBox(width: trailingSlot),
       ],
     );
     Widget row(int i) => DecoratedBox(

@@ -19,6 +19,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/list_status_tabs.dart';
 import 'package:admin/domain/server_list_sort.dart';
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
+import 'package:admin/ui/core/list/entity_list_constants.dart';
 import 'package:admin/ui/core/list/list_entry_signal.dart';
 import 'package:admin/ui/core/widgets/notify.dart' show formatNotifyError;
 import 'package:admin/utils/pause_while_offstage.dart';
@@ -787,6 +788,10 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
     }
     return null;
   }
+
+  /// Width of the slot after the wide table's last column, in the rows, the
+  /// headers and the table's minimum width alike: a status pill's by default.
+  double get trailingSlotWidth => kColWPillSlot;
 
   late List<String> _columnIds;
 

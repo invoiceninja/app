@@ -137,7 +137,34 @@ void main() {
       final li = taskToLineItem(
         _task(timeLog: '[[1700000000,1700003600,"",false]]'),
       );
-      expect(li.quantity, Decimal.one); // 0 billable → fallback 1
+      expect(li.quantity, Decimal.zero);
+    });
+
+    test('time logged at no hours bills none, estimate or not '
+        '(invoiceninja/app#265)', () {
+      const zeroLength = '[[1700000000,1700000000,"",true]]';
+      expect(
+        taskToLineItem(_task(rate: '90', timeLog: zeroLength)).quantity,
+        Decimal.zero,
+      );
+      expect(
+        taskToLineItem(
+          _task(
+            timeLog: zeroLength,
+            estimatedDuration: const Duration(hours: 2).inSeconds,
+          ),
+        ).quantity,
+        Decimal.zero,
+      );
+      expect(
+        taskToLineItem(
+          _task(
+            timeLog: '[[1700000000,1700003600,"",false]]',
+            estimatedDuration: const Duration(hours: 2).inSeconds,
+          ),
+        ).quantity,
+        Decimal.zero,
+      );
     });
 
     test('description falls back to #number then empty', () {

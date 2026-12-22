@@ -216,6 +216,23 @@ void main() {
       expect(_heading(lines.last.notes), isNull);
     });
 
+    test('a task whose logged time is all non-billable stays one line, at no '
+        'hours (invoiceninja/app#265)', () {
+      final task = _task(
+        't',
+        estimatedDuration: 7200,
+        entries: [_entry(_noon(2), 1, billable: false)],
+      );
+      final lines = tasksToLineItems(
+        [task],
+        company: _company(),
+        now: _now,
+        grouping: TaskLineGrouping.perDay,
+      );
+      expect(lines.single.taskId, 't');
+      expect(lines.single.quantity, Decimal.zero);
+    });
+
     test('the project moves to the item column, since a day heads the run', () {
       final task = _task('t', projectId: 'p', entries: [_entry(_noon(2), 1)]);
       final lines = tasksToLineItems(

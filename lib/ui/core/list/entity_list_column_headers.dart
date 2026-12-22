@@ -70,8 +70,8 @@ class EntityListColumnHeaders<T> extends StatelessWidget {
               labelStyle: labelStyle,
               vm: vm,
             ),
-          // Pill column: reserved, unlabeled.
-          const SizedBox(width: kColWPillSlot),
+          // The rows' trailing slot (a pill, or Tasks' timer): unlabeled.
+          SizedBox(width: vm.trailingSlotWidth),
         ],
       ),
     );

@@ -50,6 +50,23 @@ void main() {
     final columns = [_status, _client, _notes, _amount, _date];
     final fits = computeTableMinWidth(columns);
 
+    test('a list ending in one icon button needs 52 px less than one with a '
+        'pill, and gives them to its columns (invoiceninja/app#262)', () {
+      final slim = computeTableMinWidth(columns, trailingSlot: kColWIconSlot);
+      expect(fits - slim, kColWPillSlot - kColWIconSlot);
+      final w = resolveColumnWidths(
+        columns: columns,
+        dragged: {},
+        available: fits,
+        trailingSlot: kColWIconSlot,
+      );
+      expect(w['client']! + w['notes']!, greaterThan(200 + 240));
+      expect(
+        computeTableMinWidth(columns, widths: w, trailingSlot: kColWIconSlot),
+        lessThanOrEqualTo(fits),
+      );
+    });
+
     test('a table that only just fits keeps the declared widths', () {
       expect(
         resolveColumnWidths(columns: columns, dragged: {}, available: fits),

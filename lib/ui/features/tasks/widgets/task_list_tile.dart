@@ -131,12 +131,12 @@ class _TaskListTileState extends State<TaskListTile> {
           ),
           const SizedBox(width: kColCellGap),
         ],
-        // Reserved trailing slot: an icon-only 1-tap start/stop toggle. The
-        // live duration now ticks in the duration column, so nothing here
-        // can overflow the fixed 96px. Hidden in multi-select;
+        // Reserved trailing slot: an icon-only 1-tap start/stop toggle, so the
+        // slot is one button wide (`TaskListViewModel.trailingSlotWidth`). The
+        // live duration ticks in the duration column. Hidden in multi-select;
         // `InlineTimerToggleButton` self-gates on eligibility.
         SizedBox(
-          width: kColWPillSlot,
+          width: kColWIconSlot,
           child: Align(
             alignment: AlignmentDirectional.centerEnd,
             child: w.selecting

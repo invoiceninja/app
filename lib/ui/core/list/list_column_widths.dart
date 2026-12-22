@@ -134,6 +134,7 @@ Map<String, double> resolveColumnWidths<T>({
   required List<ColumnDefinition<T>> columns,
   required Map<String, double> dragged,
   required double available,
+  double trailingSlot = kColWPillSlot,
 }) {
   final out = <String, double>{};
   for (final c in columns) {
@@ -147,7 +148,10 @@ Map<String, double> resolveColumnWidths<T>({
   if (columns.any((c) => !out.containsKey(c.id))) return out;
   // One pixel of slack: the rows' own chrome is measured, not derived, and a
   // sum that lands a hair past the row's width is an overflow.
-  final spare = available - computeTableMinWidth(columns, widths: out) - 1;
+  final spare =
+      available -
+      computeTableMinWidth(columns, widths: out, trailingSlot: trailingSlot) -
+      1;
   if (spare < 1) return out;
   final grow = [
     for (final c in columns)

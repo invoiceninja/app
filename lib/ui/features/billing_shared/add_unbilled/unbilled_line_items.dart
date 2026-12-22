@@ -74,7 +74,13 @@ class TaskNoteLabels {
 
 /// Billable hours for an invoice line, 3-decimal `Decimal`.
 ///
-/// Falls back through **the estimate** before the historical `1`, because
+/// Once a task has time logged, that is what it bills, `0` included: a visit
+/// logged 10:00–10:00, or a task whose time is all non-billable, is a line at
+/// no hours, as React and v1 write it — not an hour nobody worked
+/// (invoiceninja/app#265).
+///
+/// With nothing logged (no entry, or bookings alone) it falls back through
+/// **the estimate** before the historical `1`, because
 /// `billableDuration` counts only time *worked*: a task booked from a quote
 /// line and invoiced before anyone turns up has zero worked seconds, and the
 /// bare `1` silently billed one hour for a two-hour booking — quietly breaking
@@ -85,8 +91,14 @@ class TaskNoteLabels {
 /// remains for a task with neither, where the appended row is a sane editable
 /// default rather than a zero-quantity ghost.
 Decimal taskBillableHours(Task task, {DateTime? now}) {
-  final seconds = task.billableDuration(now).inSeconds;
-  if (seconds > 0) return _hours(seconds);
+  final at = now ?? DateTime.now();
+  final seconds = task.billableDuration(at).inSeconds;
+  final logged = task.timeLog.any(
+    (e) =>
+        e.start != null &&
+        !isTimeEntryBooking(e, now: at, dueDate: task.dueDate),
+  );
+  if (logged || seconds > 0) return _hours(seconds);
   if (task.estimatedSeconds > 0) return _hours(task.estimatedSeconds);
   return Decimal.one;
 }
@@ -500,8 +512,8 @@ class _TaskSlice {
 
 /// [task] split by the local day each worked entry starts on, keeping the
 /// days with billable time. A booking is no day's work (it bills nothing),
-/// and a task with no billable worked time stays whole, so it is still billed
-/// on its estimate as one line, as [taskBillableHours] has it.
+/// and a task with no billable worked time stays whole: one line, at the hours
+/// [taskBillableHours] gives it (its estimate, or none once time is logged).
 List<_TaskSlice> _daySlices(Task task, DateTime now) {
   final byDay = <Date, List<TimeEntry>>{};
   for (final entry in task.timeLog) {

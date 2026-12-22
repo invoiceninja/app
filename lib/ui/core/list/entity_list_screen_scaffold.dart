@@ -2178,6 +2178,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
         shrinkWrap: widget.embedded,
         // Under the wide table's headers: the table row's own slots.
         columns: wide ? _vm.columns : null,
+        trailingSlot: _vm.trailingSlotWidth,
       );
       if (!wide) {
         return widget.embedded
@@ -2593,13 +2594,16 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
               columns: columns,
               dragged: dragged,
               available: 0,
+              trailingSlot: _vm.trailingSlotWidth,
             ),
+            trailingSlot: _vm.trailingSlotWidth,
           );
           final tableWidth = math.max(c.maxWidth, minWidth);
           final widths = resolveColumnWidths(
             columns: columns,
             dragged: dragged,
             available: tableWidth,
+            trailingSlot: _vm.trailingSlotWidth,
           );
           // A table wider than its pane says so: an edge fade on whichever side
           // has columns scrolled out of view, gated on the horizontal position

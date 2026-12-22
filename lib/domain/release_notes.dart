@@ -539,6 +539,14 @@ const List<ReleaseNotes> kReleaseNotes = [
         'are sure, no longer for your password',
       ),
       ReleaseNoteItem(
+        'Fixed: A task whose logged time is zero or not billable is no longer '
+        'billed as one hour',
+      ),
+      ReleaseNoteItem(
+        'Fixed: The Start button in the Tasks table is less often cut off by '
+        'the edge of the table',
+      ),
+      ReleaseNoteItem(
         'Fixed: Edit User on your own record now opens User Details, where '
         'you can change your email',
       ),

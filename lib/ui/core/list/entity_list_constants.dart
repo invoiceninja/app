@@ -20,6 +20,12 @@ import 'package:admin/ui/core/list/list_density_scope.dart';
 /// width so the header columns line up with the row cells.
 const double kColWPillSlot = 96;
 
+/// The trailing slot of a list whose rows end in one icon button instead of a
+/// pill (Tasks' Start / Stop): the button's own width. At the pill's 96 the
+/// table was wider than its pane sooner than its columns asked for, and the
+/// button was what sat under the edge fade (invoiceninja/app#262).
+const double kColWIconSlot = 44;
+
 /// Rendered side length of one row-action icon button in the wide table's
 /// leading slot: [InSizes.touchTarget] on a touch device, 32 with a pointer.
 /// Same split `NavHistoryButtons._HistoryButton` uses.
@@ -212,9 +218,11 @@ const double kColumnFlexMinWidth = 220;
 ///
 /// [widths] overrides a column's declared width — a width the user dragged
 /// (`resolveColumnWidths`); a column missing from it counts its own.
+/// [trailingSlot] is the list's `GenericListViewModel.trailingSlotWidth`.
 double computeTableMinWidth(
   List<ColumnDefinition<dynamic>> columns, {
   Map<String, double> widths = const {},
+  double trailingSlot = kColWPillSlot,
 }) {
   var total = colWMoreMenu() + kColActionsLeadingGap; // actions + tight gap
   total += kColLeadingWidth + kColCellGap; // avatar/checkbox + gap
@@ -222,7 +230,7 @@ double computeTableMinWidth(
     total += widths[c.id] ?? (c.isFlex ? kColumnFlexMinWidth : c.width!);
     total += kColCellGap;
   }
-  total += kColWPillSlot;
+  total += trailingSlot;
   // Mirror the row's horizontal padding (`EdgeInsetsDirectional.fromSTEB(16, _, 16, _)`).
   return total + 32;
 }

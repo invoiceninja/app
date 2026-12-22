@@ -14,6 +14,7 @@ import 'package:admin/domain/columns/column_definition.dart';
 import 'package:admin/domain/columns/task_columns.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/ui/core/list/entity_list_constants.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/core/list/standard_crud_bulk_actions.dart';
 import 'package:admin/ui/features/bulk_update/bulk_update_dialog.dart';
@@ -73,6 +74,10 @@ class TaskListViewModel extends GenericListViewModel<Task> {
 
   @override
   List<ColumnDefinition<Task>> get allColumns => kAllTaskColumns;
+
+  /// The rows end in the Start / Stop button, not a pill.
+  @override
+  double get trailingSlotWidth => kColWIconSlot;
 
   @override
   List<String> get defaultColumnIds => kDefaultTaskColumns;
