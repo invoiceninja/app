@@ -4823,6 +4823,8 @@
   "drafts_none": "Tidak ada draf untuk hari ini.",
   "drafts_failed": "Draf tidak dapat disusun.",
   "drafts_may_be_stale": "Waktu yang dicatat di perangkat lain mungkin belum ada di sini.",
+  "drafts_day_done": "Selesai dengan hari tersebut",
+  "drafts_day_reviewed": "Hari sudah ditinjau",
   "drafts_existing_task": "Tugas yang ada",
   "drafts_another": "Klien atau tugas lain…",
   "drafts_why": "Mengapa draf ini",

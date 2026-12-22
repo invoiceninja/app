@@ -4906,6 +4906,8 @@
   "drafts_none": "Ingen kladder for denne dagen.",
   "drafts_failed": "Kladdene kunne ikke utarbeides.",
   "drafts_may_be_stale": "Tid registrert på en annen enhet er kanskje ikke her ennå.",
+  "drafts_day_done": "Ferdig med denne dagen",
+  "drafts_day_reviewed": "Dagen er gjennomgått",
   "drafts_existing_task": "Eksisterende oppgave",
   "drafts_another": "En annen kunde eller oppgave…",
   "drafts_why": "Hvorfor denne kladden",

@@ -698,6 +698,37 @@ void main() {
     expect(find.text('logo_v4.ai'), findsOneWidget);
   });
 
+  testWidgets('Done with this day says it is reviewed and offers Undo in its '
+      'place, the keys with it', (tester) async {
+    final rig = await twoKinds(tester);
+    Finder button(String label) => find.descendant(
+      of: key('drafts_day_done'),
+      matching: find.widgetWithText(TextButton, label),
+    );
+    // A double click does not press the Undo that takes its place.
+    await tester.tap(button('Done with this day'));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 15)),
+      );
+      await tester.pump(const Duration(milliseconds: 5));
+    }
+    await tester.tap(button('Undo'));
+    await rig.settle(tester);
+    expect(find.text('Day reviewed'), findsOneWidget);
+    expect(find.text('logo_v4.ai'), findsOneWidget);
+    expect(button('Done with this day'), findsNothing);
+    Focus.of(tester.element(find.text('Undo'))).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await rig.settle(tester);
+    expect(find.text('Day reviewed'), findsNothing);
+    expect(
+      Focus.of(tester.element(find.text('Done with this day'))).hasFocus,
+      isTrue,
+    );
+  });
+
   testWidgets('Assign logs nothing until Approve, and a cancel changes '
       'nothing', (tester) async {
     final rig = await twoKinds(tester);

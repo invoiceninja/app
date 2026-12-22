@@ -25,17 +25,46 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
     with _$ActivityRecordsDaoMixin, CompanyScopedDao {
   ActivityRecordsDao(super.db);
 
-  /// Store [records], each cut at local midnight first. Their ids.
+  /// Store [records], each cut at local midnight first. Their ids. A review
+  /// they are from before, the clock set back since, never saw them: it goes.
   Future<List<int>> insertAll(Iterable<ActivityRecord> records) =>
       transaction(() async {
         final ids = <int>[];
         for (final r in records) {
           for (final piece in splitAtMidnights(r)) {
             ids.add(await into(activityRecords).insert(_companion(piece)));
+            await _doubtReviews(piece);
           }
         }
         return ids;
       });
+
+  /// Time stored from before a review since it was made, by company and day:
+  /// the recorder hands over a few minutes at once.
+  final Map<(String, String), Duration> _unseen = {};
+
+  /// Takes back each review that [stored] and what came before it would let
+  /// cover time it never saw.
+  Future<void> _doubtReviews(ActivityRecord stored) async {
+    final day = stored.day.toIso();
+    final reviews = await (select(
+      activityReviews,
+    )..where((r) => r.day.equals(day))).get();
+    for (final review in reviews) {
+      final at = _instant(review.reviewedAt);
+      if (!stored.start.isBefore(at)) continue;
+      final key = (review.companyId, day);
+      final unseen =
+          (_unseen[key] ?? Duration.zero) +
+          timeToReview([recordBefore(stored, at)]);
+      if (unseen < kReviewReopensAfter) {
+        _unseen[key] = unseen;
+        continue;
+      }
+      _unseen.remove(key);
+      await delete(activityReviews).delete(review);
+    }
+  }
 
   /// How often some of the record was deleted. Whoever keeps any of it in
   /// memory drops that when this moves, or a deleted title would still match
@@ -111,18 +140,71 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
 
   /// Mark [day] reviewed by [companyId] at [at]. Only that company's view
   /// of the day: another company's reminders, pause and retention go by its
-  /// own review.
+  /// own review. Nothing where nothing is recorded: deleted meanwhile.
+  ///
+  /// [readTo] is up to when the user was shown the record: where it goes on
+  /// well past that, the review is of no more than that.
   Future<void> markReviewed({
     required String companyId,
     required Date day,
     required DateTime at,
-  }) => into(activityReviews).insertOnConflictUpdate(
-    ActivityReviewsCompanion.insert(
-      companyId: companyId,
-      day: day.toIso(),
-      reviewedAt: at.millisecondsSinceEpoch,
-    ),
-  );
+    DateTime? readTo,
+  }) => transaction(() async {
+    final rows = await recordsOn(day, companyId: companyId);
+    if (rows.isEmpty) return;
+    _unseen.remove((companyId, day.toIso()));
+    final seen = readTo == null || reviewStands(readTo, rows) ? at : readTo;
+    await into(activityReviews).insertOnConflictUpdate(
+      ActivityReviewsCompanion.insert(
+        companyId: companyId,
+        day: day.toIso(),
+        reviewedAt: seen.millisecondsSinceEpoch,
+      ),
+    );
+  });
+
+  /// Mark [day] reviewed at [at] for each of [others] too, companies with
+  /// nothing waiting on it, while [companyId]'s own review of it stands. One
+  /// that has reviewed it keeps its own.
+  Future<void> markReviewedAlong({
+    required String companyId,
+    required Set<String> others,
+    required Date day,
+    required DateTime at,
+    DateTime? readTo,
+  }) => transaction(() async {
+    if (await reviewedAt(companyId: companyId, day: day) == null) return;
+    for (final other in others) {
+      if (other == companyId) continue;
+      if (await reviewedAt(companyId: other, day: day) != null) continue;
+      await markReviewed(companyId: other, day: day, at: at, readTo: readTo);
+    }
+  });
+
+  /// When [companyId] reviewed [day], null once that no longer stands
+  /// ([reviewStands]).
+  Future<DateTime?> reviewedAt({
+    required String companyId,
+    required Date day,
+  }) async {
+    final row =
+        await (select(activityReviews)..where(
+              (r) => r.companyId.equals(companyId) & r.day.equals(day.toIso()),
+            ))
+            .getSingleOrNull();
+    if (row == null) return null;
+    final at = _instant(row.reviewedAt);
+    final rows = await recordsOn(day, companyId: companyId);
+    return reviewStands(at, rows) ? at : null;
+  }
+
+  /// Take back every company's review of [day]: time given back on it is
+  /// offered to each of them again.
+  Future<void> takeBackReviews(Date day) =>
+      (delete(activityReviews)..where((r) => r.day.equals(day.toIso()))).go();
+
+  static DateTime _instant(int ms) =>
+      DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
 
   /// One summary per day [companyId] has rows on (unclaimed or its own):
   /// their active wall time, each minute once however many rows overlap it,
@@ -138,7 +220,9 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
       for (final r in await (select(
         activityReviews,
       )..where((r) => r.companyId.equals(companyId))).get())
-        r.day: DateTime.fromMillisecondsSinceEpoch(r.reviewedAt, isUtc: true),
+        if (_instant(r.reviewedAt) case final at
+            when reviewStands(at, byDay[r.day] ?? const []))
+          r.day: at,
     };
     final days = byDay.keys.toList()..sort();
     return [
@@ -167,8 +251,10 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
     )..addColumns([activityRecords.day, activityRecords.companyId])).get();
     final reviews = <String, Map<String, DateTime>>{};
     for (final r in await select(activityReviews).get()) {
-      reviews.putIfAbsent(r.day, () => {})[r.companyId] =
-          DateTime.fromMillisecondsSinceEpoch(r.reviewedAt, isUtc: true);
+      final day = Date.tryParse(r.day);
+      if (day == null) continue;
+      final at = await reviewedAt(companyId: r.companyId, day: day);
+      if (at != null) reviews.putIfAbsent(r.day, () => {})[r.companyId] = at;
     }
     var deleted = 0;
     for (final g in groups) {

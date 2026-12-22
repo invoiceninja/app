@@ -41,6 +41,16 @@ A meeting is kept as its occurrence key, its title and the attendees' email **do
 - An unclaimed row follows `unclaimedReviewedAt`: reviewed only once **every** company signed in on the device has reviewed the day, at the latest of those reviews; until then it lasts the full retention, because a company that has not looked may still claim it. With one company this is simply that company's review.
 - A review left with no rows goes with them.
 
+A review stands only while less than `kReviewReopensAfter` (15 minutes) was recorded after it, worked or away with work after it but not the night that follows (`reviewStands`; a claimed row is dealt with and leaves nothing to review, so a day two companies share can be reviewed in both. Read by `reviewedAt`, `daySummaries` and `prune` alike), or an early review of today would delete the evening's record a week later unseen.
+
+## A day is reviewed once its last draft is dealt with, or with "Done with this day"
+
+`TimesheetDraftsModel` marks it, in the approvals' turn: when a pass finds no draft left after one was approved or marked Not work, never merely because the day was looked at, or logged by hand; or when the user presses **Done with this day**, whatever drafts are left, which stay until the record goes. On the day itself the review is dated to where the record read by the last pass ended, so what is recorded but not drafted yet counts as after it. An Undo of an approval, of a Not work or of the review takes back **every** company's review of the day: time given back is offered to each of them again.
+
+With several companies an unclaimed row waits for each of them, and most users only look at one. So a review also counts for every other company that the last look found with nothing surely drafted on that day (`markReviewedAlong`), only while the reviewing company's own review stands. A company sure of time not dealt with keeps its own review, also where this company is sure of it too and left it. A look that failed, was never made, or is from before an Undo marks nobody, nor does one speak for a company never opened on this device (`openedHere`): nothing can match there, which is not nothing waiting. The record is only kept longer.
+
+Nothing may be deleted that nobody was shown, so a review never reaches past what was read: where the record goes on 15 minutes or more past the pass's `readTo`, the review is dated to that, and `insertAll` takes back a review once that much was stored from before it since (the clock set back), added up over what the recorder hands over. The companies waited for are `Services.autoTimesheetsCompanies`, those with Tasks on: another could never review, and would hold every record for the full retention.
+
 ## Delete everything recorded goes through LocalDataDisposer
 
 `LocalDataDisposer.forgetRecordedActivity(learning:)` deletes every record and review, in every company, and the learned choices in the preference (through its owner, `Services.autoTimesheetsLearning`), because those hold title keys and meeting series taken from the record. The user's own rules stay: they wrote them. `test/lint/local_data_disposal_test.dart` pins `deleteAllActivity()` and a bare `delete(activityRecords).go()` to the disposer and the DAO. A sign-out that wipes local data takes the tables with the rest (`AppDatabase.wipe` walks `allTables`).

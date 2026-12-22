@@ -4811,6 +4811,8 @@
   "drafts_none": "Na tento deň nie sú žiadne návrhy.",
   "drafts_failed": "Návrhy sa nepodarilo pripraviť.",
   "drafts_may_be_stale": "Čas zaznamenaný na inom zariadení tu ešte nemusí byť.",
+  "drafts_day_done": "S týmto dňom hotovo",
+  "drafts_day_reviewed": "Deň skontrolovaný",
   "drafts_existing_task": "Existujúca úloha",
   "drafts_another": "Iný zákazník alebo úloha…",
   "drafts_why": "Prečo tento návrh",

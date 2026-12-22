@@ -4907,6 +4907,8 @@
   "drafts_none": "Bu gün için taslak yok.",
   "drafts_failed": "Taslaklar hazırlanamadı.",
   "drafts_may_be_stale": "Başka bir cihazda kaydedilen süre henüz burada olmayabilir.",
+  "drafts_day_done": "Bu günü bitirdim",
+  "drafts_day_reviewed": "Gün gözden geçirildi",
   "drafts_existing_task": "Mevcut görev",
   "drafts_another": "Başka bir müşteri veya görev…",
   "drafts_why": "Neden bu taslak",

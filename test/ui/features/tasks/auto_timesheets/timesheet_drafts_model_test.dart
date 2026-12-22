@@ -969,6 +969,116 @@ void main() {
     );
   });
 
+  group('a day is reviewed', () {
+    Future<DateTime?> review([Date day = _day]) =>
+        db.activityRecordsDao.reviewedAt(companyId: 'co', day: day);
+
+    test('once its last draft is approved or marked, not before, and an Undo '
+        'of either takes it back', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+        _rec(_at(14), _at(15), 'logo.ai'),
+      ]);
+      await show();
+      expect(model.mayFinish, isTrue);
+      final done = await model.approve([model.rows.first]);
+      await settle();
+      expect((model.rows.length, model.reviewed), (1, false));
+      expect(await review(), isNull);
+      final undo = await model.markNotWork(model.rows);
+      await settle();
+      expect((model.reviewed, model.mayFinish), (true, false));
+      // Today's is of what was read.
+      expect(await review(), _at(15));
+      await undo();
+      await settle();
+      expect((model.rows.length, model.reviewed), (1, false));
+      expect(await review(), isNull);
+      await model.markNotWork(model.rows);
+      await settle();
+      expect(await review(), isNotNull);
+      await model.undo(done!);
+      await settle();
+      expect(await review(), isNull);
+      expect(model.reviewed, isFalse);
+    });
+
+    test('not while a part of the approved draft is left', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+      ]);
+      await show();
+      model.resize(model.rows.single, end: _at(9, 30));
+      await model.approve(model.rows);
+      await settle();
+      expect(model.rows, hasLength(1));
+      expect((await review(), model.reviewed), (null, false));
+    });
+
+    test('not for a moment while a pass is still to find that part', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+        _rec(_at(14), _at(15), 'Homepage redesign v2'),
+      ]);
+      await show();
+      var said = false;
+      model.addListener(() => said |= model.reviewed);
+      final [first, second] = model.rows;
+      model.resize(second, end: _at(14, 30));
+      await settle();
+      await model.approve([first]);
+      // Its pass ends while this one is being approved.
+      await model.approve([model.rows.single]);
+      await settle();
+      expect(model.rows, hasLength(1));
+      expect((said, await review()), (false, null));
+    });
+
+    test('never by being looked at, nor by being logged by hand', () async {
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(12), _at(13), 'Homepage redesign v2'),
+      ]);
+      await homepage();
+      await show();
+      expect(model.rows, isEmpty);
+      expect((await review(), model.reviewed), (null, false));
+      // Today says nothing yet; a past day can be done with.
+      expect(model.mayFinish, isFalse);
+      clock = clock.add(const Duration(days: 1));
+      expect((model.mayFinish, model.hasSomething), (true, true));
+    });
+
+    test('by hand, its drafts staying; no longer once more is '
+        'recorded', () async {
+      await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+      await show();
+      await model.finishDay();
+      await settle();
+      expect((model.reviewed, model.rows.length), (true, 1));
+      await model.takeBackReview('co', _day);
+      await settle();
+      expect((await review(), model.reviewed), (null, false));
+      expect(model.mayFinish, isTrue);
+      await model.finishDay();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(16), _at(17), 'notes.txt'),
+      ]);
+      await settle();
+      expect((model.reviewed, model.mayFinish), (false, true));
+    });
+
+    test('a past one when it is said, so its record lasts the week', () async {
+      await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+      clock = clock.add(const Duration(days: 3));
+      await show();
+      await model.finishDay();
+      expect(await review(), clock);
+    });
+  });
+
   group('an approval waits for the latest tasks', () {
     /// Logged on the web while another company was open here.
     Future<void> loggedOnTheWeb() => tasks.create(

@@ -43,6 +43,7 @@ class OtherCompanyDrafts {
     required this.tasksSince,
     required this.loadClients,
     required this.loadProjects,
+    this.openedHere,
   });
 
   /// All of them, the one shown included.
@@ -56,6 +57,16 @@ class OtherCompanyDrafts {
   tasksSince;
   final Future<List<TimesheetClient>> Function(String companyId) loadClients;
   final Future<List<TimesheetProject>> Function(String companyId) loadProjects;
+
+  /// Whether a company's records were ever read on this device. Null: all.
+  final Future<bool> Function(String companyId)? openedHere;
+
+  /// The companies [on] can say something of. In one never opened here
+  /// nothing matches, which is not the same as nothing waiting.
+  Future<Set<String>> known() async => {
+    for (final c in companies())
+      if (await openedHere?.call(c.id) ?? true) c.id,
+  };
 
   /// Names change rarely and there can be thousands: read again only after a
   /// while, or once a company is switched ([forget]).

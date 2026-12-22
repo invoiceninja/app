@@ -4900,6 +4900,8 @@
   "drafts_none": "Nenhum rascunho para este dia.",
   "drafts_failed": "Não foi possível preparar os rascunhos.",
   "drafts_may_be_stale": "O tempo registrado em outro dispositivo talvez ainda não esteja aqui.",
+  "drafts_day_done": "Concluir este dia",
+  "drafts_day_reviewed": "Dia revisado",
   "drafts_existing_task": "Tarefa existente",
   "drafts_another": "Outro cliente ou tarefa…",
   "drafts_why": "Por que este rascunho",

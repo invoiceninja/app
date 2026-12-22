@@ -840,7 +840,7 @@ void main() {
       await db.activityRecordsDao.markReviewed(
         companyId: 'co',
         day: const Date(2026, 3, 17),
-        at: start,
+        at: start.add(const Duration(hours: 1)),
       );
       await db.close();
 

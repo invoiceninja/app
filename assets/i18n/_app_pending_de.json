@@ -4900,6 +4900,8 @@
   "drafts_none": "Keine Entwürfe für diesen Tag.",
   "drafts_failed": "Die Entwürfe konnten nicht erstellt werden.",
   "drafts_may_be_stale": "Auf einem anderen Gerät erfasste Zeit fehlt hier möglicherweise noch.",
+  "drafts_day_done": "Mit diesem Tag fertig",
+  "drafts_day_reviewed": "Tag geprüft",
   "drafts_existing_task": "Vorhandene Aufgabe",
   "drafts_another": "Anderer Kunde oder andere Aufgabe…",
   "drafts_why": "Warum dieser Entwurf",

@@ -912,7 +912,76 @@ class _DraftsColumnState extends State<DraftsColumn> {
             children: _away(context, _model.away),
           ),
         ),
+      if (_model.reviewed || _model.mayFinish) _dayDone(context),
     ];
+  }
+
+  /// "Done with this day", then what became of it, with its Undo: one button,
+  /// so the keys stay where they were pressed.
+  Widget _dayDone(BuildContext context) {
+    final t = context.inTheme;
+    final done = _model.reviewed;
+    return Container(
+      key: const Key('drafts_day_done'),
+      decoration: BoxDecoration(
+        border: Border(top: BorderSide(color: t.border)),
+      ),
+      padding: const EdgeInsetsDirectional.fromSTEB(8, 4, 8, 4),
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: !done
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsetsDirectional.only(start: 8),
+                    child: Text(
+                      context.tr('drafts_day_reviewed'),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodySmall?.copyWith(color: t.ink2),
+                    ),
+                  ),
+          ),
+          _action(
+            context,
+            done ? 'undo' : 'drafts_day_done',
+            done ? _notDone : _finishDay,
+            spoken: done
+                ? '${context.tr('undo')} ${context.tr('drafts_day_reviewed')}'
+                : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _finishDay() async {
+    // The second click of a double one, the row above gone: or on the Undo.
+    if (!_settled()) return;
+    final toasts = widget.toasts;
+    final notSaved =
+        Localization.of(context)?.lookup('timeline_not_saved') ??
+        'timeline_not_saved';
+    try {
+      await _model.finishDay();
+    } catch (_) {
+      toasts.error(notSaved);
+    }
+  }
+
+  Future<void> _notDone() async {
+    final day = _model.day;
+    if (day == null || !_settled()) return;
+    final toasts = widget.toasts;
+    final notSaved =
+        Localization.of(context)?.lookup('timeline_not_saved') ??
+        'timeline_not_saved';
+    if (!await _model.takeBackReview(_model.companyId, day)) {
+      toasts.error(notSaved);
+    }
   }
 
   Widget _note(BuildContext context, String key) => Padding(

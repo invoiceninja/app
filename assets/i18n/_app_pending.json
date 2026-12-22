@@ -4898,6 +4898,8 @@
   "drafts_none": "No drafts for this day.",
   "drafts_failed": "The drafts could not be worked out.",
   "drafts_may_be_stale": "Time logged on another device may not be here yet.",
+  "drafts_day_done": "Done with this day",
+  "drafts_day_reviewed": "Day reviewed",
   "drafts_existing_task": "Existing task",
   "drafts_another": "Another client or task…",
   "drafts_why": "Why this draft",

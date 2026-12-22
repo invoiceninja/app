@@ -4912,6 +4912,8 @@
   "drafts_none": "برای این روز پیش‌نویسی نیست.",
   "drafts_failed": "تهیهٔ پیش‌نویس‌ها ممکن نشد.",
   "drafts_may_be_stale": "زمان ثبت‌شده در دستگاهی دیگر ممکن است هنوز اینجا نباشد.",
+  "drafts_day_done": "کار این روز تمام شد",
+  "drafts_day_reviewed": "روز بررسی شد",
   "drafts_existing_task": "کار موجود",
   "drafts_another": "مشتری یا کار دیگر…",
   "drafts_why": "چرا این پیش‌نویس",

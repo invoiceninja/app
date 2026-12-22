@@ -4813,6 +4813,8 @@
   "drafts_none": "Nema skica za ovaj dan.",
   "drafts_failed": "Skice se nisu mogle pripremiti.",
   "drafts_may_be_stale": "Vrijeme zabilježeno na drugom uređaju možda još nije ovdje.",
+  "drafts_day_done": "Gotovo s ovim danom",
+  "drafts_day_reviewed": "Dan je pregledan",
   "drafts_existing_task": "Postojeći zadatak",
   "drafts_another": "Drugi klijent ili zadatak…",
   "drafts_why": "Zašto ova skica",

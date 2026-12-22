@@ -4777,6 +4777,8 @@
   "drafts_none": "Aucun brouillon pour ce jour.",
   "drafts_failed": "Les brouillons n’ont pas pu être préparés.",
   "drafts_may_be_stale": "Le temps enregistré sur un autre appareil n’apparaît peut-être pas encore ici.",
+  "drafts_day_done": "Terminé pour ce jour",
+  "drafts_day_reviewed": "Journée vérifiée",
   "drafts_existing_task": "Tâche existante",
   "drafts_another": "Un autre client ou une autre tâche…",
   "drafts_why": "Pourquoi ce brouillon",

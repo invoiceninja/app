@@ -18,6 +18,10 @@ const kActivityRetentionDefault = 30;
 /// expiry when that is sooner.
 const kActivityKeptAfterReview = 7;
 
+/// A review no longer stands once this much was recorded after it: a day
+/// reviewed at noon still has its afternoon to review.
+const kReviewReopensAfter = Duration(minutes: 15);
+
 /// An unreviewed day is reminded this many days before it is deleted.
 const kActivityReminderLead = 3;
 
@@ -229,6 +233,44 @@ Duration activeWallTime(Iterable<ActivityRecord> records) {
   return Duration(milliseconds: ms);
 }
 
+/// Whether a review of a day made at [at] still stands over [records], all of
+/// that day: less than [kReviewReopensAfter] of them is from after it. A row
+/// a company claimed is dealt with, so it leaves nothing to review.
+bool reviewStands(DateTime at, Iterable<ActivityRecord> records) =>
+    timeToReview([
+      for (final r in records)
+        if (r.end.isAfter(at)) r.start.isBefore(at) ? _clip(r, at, r.end) : r,
+    ]) <
+    kReviewReopensAfter;
+
+/// The time in [records] a user has something to say about: what was worked,
+/// and time away long enough to be offered. Not time away nothing follows: the
+/// night after the last review of a day is not more of it.
+Duration timeToReview(List<ActivityRecord> records) {
+  DateTime? worked;
+  for (final r in records) {
+    final gaps = workedGapsOf(r);
+    final end = gaps.isNotEmpty && !gaps.last.end.isBefore(r.end)
+        ? gaps.last.start
+        : r.end;
+    if (end.isAfter(r.start) && (worked == null || end.isAfter(worked))) {
+      worked = end;
+    }
+  }
+  if (worked == null) return Duration.zero;
+  final last = worked;
+  return activeWallTime([
+    for (final r in records)
+      if (r.companyId.isEmpty)
+        r.copyWith(
+          gaps: [
+            for (final g in r.gaps)
+              if (g.length < kAwayMinLength || g.end.isAfter(last)) g,
+          ],
+        ),
+  ]);
+}
+
 /// When the unclaimed rows of a day count as reviewed: once every company in
 /// [companyIds] has reviewed it ([reviews], by company), at the latest of
 /// those reviews; never while one has not. An unclaimed row may still be
@@ -289,6 +331,10 @@ List<ActivityRecord> splitAtMidnights(ActivityRecord r) {
     from = next;
   }
 }
+
+/// What of [r] is from before [at].
+ActivityRecord recordBefore(ActivityRecord r, DateTime at) =>
+    r.end.isAfter(at) ? _clip(r, r.start, at) : r;
 
 ActivityRecord _clip(ActivityRecord r, DateTime start, DateTime end) =>
     r.copyWith(

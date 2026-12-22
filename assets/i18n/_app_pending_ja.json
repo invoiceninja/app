@@ -4898,6 +4898,8 @@
   "drafts_none": "この日の下書きはありません。",
   "drafts_failed": "下書きを作成できませんでした。",
   "drafts_may_be_stale": "別のデバイスで記録した時間は、まだここに表示されていない可能性があります。",
+  "drafts_day_done": "この日は完了",
+  "drafts_day_reviewed": "この日を確認済み",
   "drafts_existing_task": "既存のタスク",
   "drafts_another": "別の顧客またはタスク…",
   "drafts_why": "この下書きの理由",

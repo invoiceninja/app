@@ -4898,6 +4898,8 @@
   "drafts_none": "Za ta dan ni osnutkov.",
   "drafts_failed": "Osnutkov ni bilo mogoče pripraviti.",
   "drafts_may_be_stale": "Časa, zabeleženega v drugi napravi, tukaj morda še ni.",
+  "drafts_day_done": "Ta dan je končan",
+  "drafts_day_reviewed": "Dan je pregledan",
   "drafts_existing_task": "Obstoječe opravilo",
   "drafts_another": "Druga stranka ali opravilo…",
   "drafts_why": "Zakaj ta osnutek",

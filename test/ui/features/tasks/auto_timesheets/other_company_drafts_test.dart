@@ -55,6 +55,9 @@ void main() {
   /// Held, the shown company's tasks reach the model late.
   Completer<void>? slow;
 
+  /// Companies never opened on this device.
+  late Set<String> unopened;
+
   /// Held, the look at the other companies waits; failed, it fails.
   Completer<void>? gate;
   late TimesheetDraftsModel model;
@@ -102,6 +105,7 @@ void main() {
         ];
       },
       loadProjects: (_) async => const [],
+      openedHere: (id) async => !unopened.contains(id),
     ),
     othersEvery: every,
     recordEvery: Duration.zero,
@@ -116,6 +120,7 @@ void main() {
     mayCreate = true;
     more = const [];
     looks = 0;
+    unopened = {};
     every = const Duration(milliseconds: 30);
     gate = null;
     slow = null;
@@ -204,6 +209,81 @@ void main() {
       expect(starts(), isEmpty);
     },
   );
+
+  test('a review counts for a company with nothing waiting, not for one with '
+      'a draft, nor where the look failed', () async {
+    more = const [(id: 'c1', name: 'One', mayCreate: true)];
+    Future<List<bool>> reviewed() async => [
+      for (final c in ['co', 'nw', 'c1'])
+        await db.activityRecordsDao.reviewedAt(companyId: c, day: _day) != null,
+    ];
+    await task('nw', 'Billing portal');
+    await show([
+      _rec(_at(9), _at(10), 'Billing portal v2'),
+      _rec(_at(13), _at(14), 'logo.ai'),
+    ]);
+    expect(line(), [('Northwind Studio', 60)]);
+    expect(await reviewed(), [false, false, false]);
+    await model.finishDay();
+    await settle();
+    expect(await reviewed(), [true, false, true]);
+    // Never opened here: nothing could match. Known to the look that follows.
+    unopened = {'c1'};
+    await model.takeBackReview('co', _day);
+    await settle();
+    expect(await reviewed(), [false, false, false]);
+    await model.finishDay();
+    await settle();
+    expect(await reviewed(), [true, false, false]);
+    unopened = {};
+    await model.takeBackReview('co', _day);
+
+    // Not looked at yet: said once it has been.
+    model.dispose();
+    gate = Completer();
+    model = build()..show(companyId: 'co', day: _day);
+    await settle();
+    await model.finishDay();
+    await settle();
+    expect(await reviewed(), [true, false, false]);
+    gate!.complete();
+    gate = null;
+    await settle();
+    expect(await reviewed(), [true, false, true]);
+  });
+
+  test('a review does not count where the same time waits too, left here, nor '
+      'by a look from before an Undo', () async {
+    Future<bool> theirs() async =>
+        await db.activityRecordsDao.reviewedAt(companyId: 'nw', day: _day) !=
+        null;
+    await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    // Sure here too, so it has no line.
+    expect(model.rows, hasLength(1));
+    expect(line(), isEmpty);
+    await model.finishDay();
+    await settle();
+    expect((model.reviewed, await theirs()), (true, false));
+    await model.takeBackReview('co', _day);
+
+    final done = await model.approve(model.rows);
+    await settle();
+    // The time is this company's now: nothing of the day is left there.
+    expect((model.reviewed, await theirs()), (true, false));
+    // The next look is a long way off.
+    every = const Duration(minutes: 5);
+    model.dispose();
+    model = build()..show(companyId: 'co', day: _day);
+    await settle();
+    await model.undo(done!);
+    await settle();
+    expect(model.rows, hasLength(1));
+    await model.finishDay();
+    await settle();
+    expect((model.reviewed, await theirs()), (true, false));
+  });
 
   test('of more companies than there are lines for, the time of the rest '
       'stays unassigned here', () async {

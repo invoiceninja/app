@@ -65,11 +65,17 @@ TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
     loadProjects: loadProjects,
     others: OtherCompanyDrafts(
       companies: () => [
-        for (final c
-            in services.auth.session.value?.companies ?? const <AuthCompany>[])
-          if (c.moduleEnabled(EntityType.task))
-            (id: c.id, name: c.displayName, mayCreate: c.can('create_task')),
+        for (final c in services.autoTimesheetsCompanies)
+          (id: c.id, name: c.displayName, mayCreate: c.can('create_task')),
       ],
+      // Opening a company reads the first page of each kind of record.
+      openedHere: (companyId) async {
+        final clients = await services.db.syncStateDao.read(
+          companyId: companyId,
+          entityType: EntityType.client.name,
+        );
+        return !clients.isEmpty || clients.lastFullAt != null;
+      },
       records: services.db.activityRecordsDao,
       learning: services.autoTimesheetsLearning,
       handled: services.autoTimesheetsHandled,

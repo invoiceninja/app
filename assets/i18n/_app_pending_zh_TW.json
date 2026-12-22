@@ -4811,6 +4811,8 @@
   "drafts_none": "這一天沒有草稿。",
   "drafts_failed": "無法產生草稿。",
   "drafts_may_be_stale": "在其他裝置上記錄的時間可能尚未顯示在此處。",
+  "drafts_day_done": "完成這一天",
+  "drafts_day_reviewed": "當天已核對",
   "drafts_existing_task": "現有任務",
   "drafts_another": "其他客戶或任務…",
   "drafts_why": "為什麼有此草稿",

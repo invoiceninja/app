@@ -4906,6 +4906,8 @@
   "drafts_none": "ไม่มีดราฟสำหรับวันนี้",
   "drafts_failed": "จัดทำดราฟไม่ได้",
   "drafts_may_be_stale": "เวลาที่บันทึกในอุปกรณ์อื่นอาจยังไม่แสดงที่นี่",
+  "drafts_day_done": "เสร็จสิ้นสำหรับวันนั้น",
+  "drafts_day_reviewed": "ตรวจทานวันนั้นแล้ว",
   "drafts_existing_task": "งานที่มีอยู่",
   "drafts_another": "ลูกค้าหรืองานอื่น…",
   "drafts_why": "เหตุผลของดราฟนี้",

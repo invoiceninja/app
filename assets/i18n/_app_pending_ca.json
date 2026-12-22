@@ -4820,6 +4820,8 @@
   "drafts_none": "No hi ha esborranys per a aquest dia.",
   "drafts_failed": "No s’han pogut preparar els esborranys.",
   "drafts_may_be_stale": "És possible que el temps registrat en un altre dispositiu encara no hi sigui.",
+  "drafts_day_done": "Dia enllestit",
+  "drafts_day_reviewed": "Dia revisat",
   "drafts_existing_task": "Tasca existent",
   "drafts_another": "Un altre client o tasca…",
   "drafts_why": "Per què aquest esborrany",

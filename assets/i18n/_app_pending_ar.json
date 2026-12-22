@@ -4810,6 +4810,8 @@
   "drafts_none": "لا توجد مسودات لهذا اليوم.",
   "drafts_failed": "تعذّر إعداد المسودات.",
   "drafts_may_be_stale": "قد لا يظهر هنا بعد الوقت المسجل على جهاز آخر.",
+  "drafts_day_done": "انتهيت من هذا اليوم",
+  "drafts_day_reviewed": "تمت مراجعة اليوم",
   "drafts_existing_task": "مهمة موجودة",
   "drafts_another": "عميل آخر أو مهمة أخرى…",
   "drafts_why": "سبب هذه المسودة",

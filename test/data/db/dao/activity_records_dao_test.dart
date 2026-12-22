@@ -141,6 +141,126 @@ void main() {
     );
   });
 
+  test('a review stands until a quarter of an hour is recorded after it, for '
+      'the summaries and for what is deleted', () async {
+    final dao = db.activityRecordsDao;
+    await dao.markReviewed(companyId: 'co', day: day, at: at(12));
+    expect(
+      await db.select(db.activityReviews).get(),
+      isEmpty,
+      reason: 'nothing is recorded',
+    );
+    ActivityRecord plain(DateTime a, DateTime b) =>
+        ActivityRecord(appId: 'a', appName: 'A', start: a, end: b);
+    await dao.insertAll([plain(at(9), at(12))]);
+    await dao.markReviewed(companyId: 'co', day: day, at: at(12));
+    // Reaching over the review: only what is after it counts.
+    await dao.insertAll([plain(at(11, 50), at(12, 14))]);
+    expect(await dao.reviewedAt(companyId: 'co', day: day), at(12));
+    expect((await dao.daySummaries(companyId: 'co')).single.reviewedAt, at(12));
+    await dao.insertAll([plain(at(13), at(13, 1))]);
+    expect(await dao.reviewedAt(companyId: 'co', day: day), isNull);
+    expect((await dao.daySummaries(companyId: 'co')).single.reviewed, isFalse);
+    expect(await dao.prune(today: day.addDays(7), companyIds: {'co'}), 0);
+    await dao.markReviewed(companyId: 'co', day: day, at: at(14));
+    expect(await dao.prune(today: day.addDays(7), companyIds: {'co'}), 3);
+  });
+
+  test('time away after a review reopens the day once work follows it, the '
+      'night does not', () async {
+    final dao = db.activityRecordsDao;
+    ActivityRecord away(DateTime a, DateTime b) => ActivityRecord(
+      appId: 'a',
+      appName: 'A',
+      start: a,
+      end: b,
+      gaps: [ActivityGap(start: a, end: b, kind: ActivityGapKind.away)],
+    );
+    await dao.insertAll([rec(at(9), at(12))]);
+    await dao.markReviewed(companyId: 'co', day: day, at: at(12));
+    await dao.insertAll([away(at(12), at(17))]);
+    expect(await dao.reviewedAt(companyId: 'co', day: day), at(12));
+    await dao.insertAll([
+      ActivityRecord(appId: 'a', appName: 'A', start: at(17), end: at(17, 5)),
+    ]);
+    expect(await dao.reviewedAt(companyId: 'co', day: day), isNull);
+  });
+
+  test('a review is of no more than was read, and one that would cover what '
+      'is stored later goes', () async {
+    final dao = db.activityRecordsDao;
+    final next = day.addDays(1);
+    await dao.insertAll([rec(at(9), at(10)), rec(at(20), at(21))]);
+    // Shown up to ten only.
+    await dao.markReviewed(
+      companyId: 'co',
+      day: day,
+      at: at(8, 0, next),
+      readTo: at(10),
+    );
+    expect(await dao.reviewedAt(companyId: 'co', day: day), isNull);
+    await dao.markReviewed(
+      companyId: 'co',
+      day: day,
+      at: at(8, 0, next),
+      readTo: at(21),
+    );
+    // The rest of a span handed over late, then an hour nobody saw.
+    await dao.insertAll([
+      ActivityRecord(appId: 'a', appName: 'A', start: at(21), end: at(21, 10)),
+    ]);
+    expect(await dao.reviewedAt(companyId: 'co', day: day), at(8, 0, next));
+    // As the recorder hands it over.
+    for (var m = 0; m < 60; m += 10) {
+      await dao.insertAll([
+        ActivityRecord(
+          appId: 'a',
+          appName: 'A',
+          start: at(22, m),
+          end: at(22, m).add(const Duration(minutes: 10)),
+        ),
+      ]);
+    }
+    expect(await dao.reviewedAt(companyId: 'co', day: day), isNull);
+  });
+
+  test('a review counts for the others named with it, only while it stands, '
+      'and is taken back for all', () async {
+    final dao = db.activityRecordsDao;
+    await dao.insertAll([rec(at(9), at(10))]);
+    Future<void> along() => dao.markReviewedAlong(
+      companyId: 'a',
+      others: {'a', 'b', 'c'},
+      day: day,
+      at: at(16),
+    );
+    await along();
+    expect(await db.select(db.activityReviews).get(), isEmpty);
+    await dao.markReviewed(companyId: 'b', day: day, at: at(11));
+    await dao.markReviewed(companyId: 'a', day: day, at: at(15));
+    await along();
+    Future<List<DateTime?>> all() async => [
+      for (final c in ['a', 'b', 'c'])
+        await dao.reviewedAt(companyId: c, day: day),
+    ];
+    expect(await all(), [at(15), at(11), at(16)]);
+    await dao.takeBackReviews(day);
+    expect(await all(), [null, null, null]);
+
+    // b approved an afternoon a never saw: there is nothing in it to review.
+    final ids = await dao.insertAll([rec(at(14), at(17))]);
+    await dao.claim(companyId: 'b', ids: ids);
+    await dao.markReviewed(companyId: 'a', day: day, at: at(10));
+    await dao.markReviewedAlong(
+      companyId: 'a',
+      others: {'b'},
+      day: day,
+      at: at(10),
+      readTo: at(10),
+    );
+    expect(await all(), [at(10), at(10), null]);
+  });
+
   test('overlapping rows count their wall time once', () async {
     await db.activityRecordsDao.insertAll([
       rec(at(9), at(10)),

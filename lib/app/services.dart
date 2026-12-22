@@ -1265,6 +1265,13 @@ class Services implements SidebarBadgeContext {
         fallback: '',
       );
 
+  /// The companies automatic timesheets draft for. One without Tasks could
+  /// never review a day, so it is not waited for either.
+  List<AuthCompany> get autoTimesheetsCompanies => [
+    for (final c in auth.session.value?.companies ?? const <AuthCompany>[])
+      if (c.moduleEnabled(EntityType.task)) c,
+  ];
+
   /// Deletes what automatic timesheets' retention says is due today, by the
   /// reviews of the companies signed in on this device. Nothing while the
   /// preferences could not be read: the choice would read as 30 days, and a
@@ -1273,10 +1280,7 @@ class Services implements SidebarBadgeContext {
     if (!devicePrefs.loadSucceeded) return;
     await db.activityRecordsDao.prune(
       today: Date.today(),
-      companyIds: {
-        for (final c in auth.session.value?.companies ?? const <AuthCompany>[])
-          c.id,
-      },
+      companyIds: {for (final c in autoTimesheetsCompanies) c.id},
       retentionDays: retentionDaysOf(autoTimesheetsRetentionDays.value),
     );
     // The times dealt with on days whose record can no longer exist.

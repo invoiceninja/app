@@ -4899,6 +4899,8 @@
   "drafts_none": "Geen concepten voor deze dag.",
   "drafts_failed": "De concepten konden niet worden opgesteld.",
   "drafts_may_be_stale": "Tijd die op een ander apparaat is geregistreerd, staat hier mogelijk nog niet.",
+  "drafts_day_done": "Klaar met deze dag",
+  "drafts_day_reviewed": "Dag nagekeken",
   "drafts_existing_task": "Bestaande taak",
   "drafts_another": "Een andere klant of taak…",
   "drafts_why": "Waarom dit concept",

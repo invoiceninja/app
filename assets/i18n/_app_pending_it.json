@@ -4899,6 +4899,8 @@
   "drafts_none": "Nessuna bozza per questo giorno.",
   "drafts_failed": "Impossibile preparare le bozze.",
   "drafts_may_be_stale": "Il tempo registrato su un altro dispositivo potrebbe non essere ancora qui.",
+  "drafts_day_done": "Ho finito con questo giorno",
+  "drafts_day_reviewed": "Giorno controllato",
   "drafts_existing_task": "Attività esistente",
   "drafts_another": "Un altro cliente o attività…",
   "drafts_why": "Perché questa bozza",

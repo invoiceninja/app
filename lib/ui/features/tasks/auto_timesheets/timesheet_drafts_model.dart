@@ -376,7 +376,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _epoch++;
     _history = null;
     others?.forgetRecords();
-    _deletions++;
+    _lookedFor++;
+    _looked = null;
     _lookTimer?.cancel();
     _lookTimer = null;
     if (_theirs.isNotEmpty) {
@@ -386,8 +387,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _schedule();
   }
 
-  /// How often [_onDeleted] ran: a look from before says nothing any more.
-  int _deletions = 0;
+  /// Moved by a deletion or an Undo: a look from before says nothing any more.
+  int _lookedFor = 0;
 
   final ActivityRecordsDao records;
   final TimesheetApprovals approvals;
@@ -560,6 +561,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// What an Undo is bringing back, until the next pass drafts it here.
   final List<TimeSpan> _returning = [];
   bool _looking = false;
+
+  /// The last look at the other companies: which it can speak for, what they
+  /// are sure of, and up to when the record was read. None since an Undo,
+  /// whose time it took for dealt with.
+  ({Set<String> companies, List<DraftedElsewhere> found, DateTime readTo})?
+  _looked;
   Timer? _lookTimer;
 
   /// What waits in the user's other companies, the most time first: less what
@@ -614,12 +621,13 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final day = _day;
     final companyId = _companyId;
     if (day == null) return;
-    final deletions = _deletions;
+    final since = _lookedFor;
     bool wanted() =>
-        !_disposed && _shows(companyId, day) && deletions == _deletions;
+        !_disposed && _shows(companyId, day) && since == _lookedFor;
     _looking = true;
     try {
       final rows = await records.recordsOn(day, companyId: companyId);
+      final companies = await others!.known();
       final found = await others!.on(
         day,
         except: companyId,
@@ -630,6 +638,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
         wanted: wanted,
       );
       if (!wanted()) return;
+      if (_endOf(rows) case final readTo?) {
+        _looked = (companies: companies, found: found, readTo: readTo);
+        unawaited(_reviewOthers(companyId, day));
+      }
       final said = _withLines(found, day);
       final same = const ListEquality<Object?>().equals(
         [
@@ -699,6 +711,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
       _failed ||
       _approving ||
       _receipt != null ||
+      (_reviewed && _reviewedNow) ||
+      mayFinish ||
       rows.isNotEmpty ||
       draftedElsewhere.isNotEmpty;
 
@@ -999,6 +1013,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
     light();
     _elsewhere = const [];
     _theirs = const [];
+    _looked = null;
+    _readTo = null;
+    _reviewed = false;
+    _dealt = false;
+    _takenBack = _reviewedNow = false;
     _returning.clear();
     _lookTimer?.cancel();
     _lookTimer = null;
@@ -1107,7 +1126,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
       final elsewhere =
           await loadLoggedElsewhere?.call(companyId, day) ?? const <TimeSpan>[];
       final learned = await _resolvedLearning(companyId);
+      final reviewed = await records.reviewedAt(companyId: companyId, day: day);
       if (_disposed || epoch != _epoch) return;
+      _readTo = _endOf(rows);
+      _worthReview = timeToReview(rows) >= kDraftMinLength;
+      _reviewed = reviewed != null;
       _history = history;
       _elsewhere = elsewhere;
       _events = meetingEvents?.call(day) ?? const [];
@@ -1144,6 +1167,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       if (epoch == _epoch) _fail('drafting the day', e, st);
       return;
     }
+    _drafted = epoch;
     final drafted = {for (final d in _result.drafts) _keyOf(d)};
     _putBack.removeAll(drafted);
     // Not one still logged as this pass saw it: it is on its way back yet.
@@ -1176,6 +1200,160 @@ class TimesheetDraftsModel extends ChangeNotifier {
     notifyListeners();
     _lookAgain = _looking || _lookTimer != null;
     _look();
+    if (_dealt) unawaited(_reviewDealt());
+  }
+
+  /// The last pass that ended.
+  int _drafted = -1;
+
+  /// Up to when the record of the day was read by the last pass.
+  DateTime? _readTo;
+
+  static DateTime? _endOf(List<ActivityRecord> rows) =>
+      rows.map((r) => r.end).maxOrNull;
+
+  /// Whether the user has reviewed the day shown: its record goes a week
+  /// later. No longer once enough was recorded since.
+  bool get reviewed => _reviewed;
+  bool _reviewed = false;
+
+  /// Whether a draft's worth of the day has nobody's name on it yet.
+  bool _worthReview = false;
+
+  /// Reviewed since the day was shown: an earlier one brings no column back.
+  bool _reviewedNow = false;
+
+  /// The review was taken back, so it can be said again.
+  bool _takenBack = false;
+
+  /// Whether to offer [finishDay]: something is recorded, and there is more to
+  /// say than what approving the last draft says by itself.
+  bool get mayFinish {
+    final day = _day;
+    if (day == null || !_loaded || _reviewed || _readTo == null) return false;
+    return _result.drafts.isNotEmpty ||
+        _takenBack ||
+        (_worthReview && day != _today());
+  }
+
+  Date _today() {
+    final now = _now().toLocal();
+    return Date(now.year, now.month, now.day);
+  }
+
+  /// Drafts of the day were approved or marked: once none is left it is
+  /// reviewed.
+  bool _dealt = false;
+
+  /// A review of [day], of the record read up to [readTo]: while the day goes
+  /// on, not of what is recorded but not drafted yet.
+  DateTime _reviewAt(Date day, DateTime readTo) =>
+      day == _today() ? readTo : _now();
+
+  /// The last draft is dealt with. In turn, as an Undo would bring one back.
+  Future<void> _reviewDealt() {
+    final companyId = _companyId;
+    final day = _day!;
+    return _inTurn(() async {
+      final readTo = _readTo;
+      if (!_dealt ||
+          readTo == null ||
+          !_shows(companyId, day) ||
+          // Emptied by an approval, not found empty: the next pass knows.
+          _drafted != _epoch ||
+          _result.drafts.isNotEmpty) {
+        return;
+      }
+      try {
+        if (!_reviewed) await _review(companyId, day, readTo);
+        if (_shows(companyId, day)) _dealt = false;
+      } catch (e, st) {
+        // The record is only kept longer.
+        _log.warning('reviewing the day failed: ${e.runtimeType}', null, st);
+      }
+    });
+  }
+
+  Future<void> _review(String companyId, Date day, DateTime readTo) async {
+    await records.markReviewed(
+      companyId: companyId,
+      day: day,
+      at: _reviewAt(day, readTo),
+      readTo: readTo,
+    );
+    if (_shows(companyId, day)) {
+      _reviewed = _reviewedNow = true;
+      if (!_disposed) notifyListeners();
+      await _reviewOthers(companyId, day);
+    }
+    // A pass under way read it as it was.
+    _schedule();
+  }
+
+  /// A record nobody claimed goes once every company has reviewed its day:
+  /// one with nothing waiting on it has nothing to say.
+  Future<void> _reviewOthers(String companyId, Date day) async {
+    final looked = _looked;
+    if (looked == null) return;
+    // Not less what this company is sure of, as the line is: left here, it
+    // waits there too.
+    final dealtWith = _dealtWith(day);
+    final waiting = {
+      for (final o in looked.found)
+        if (_lengthOf(subtractSpans(o.spans, dealtWith)) >= kDraftMinLength)
+          o.companyId,
+    };
+    try {
+      await records.markReviewedAlong(
+        companyId: companyId,
+        others: looked.companies.difference(waiting),
+        day: day,
+        at: _reviewAt(day, looked.readTo),
+        readTo: looked.readTo,
+      );
+    } catch (e, st) {
+      _log.warning(
+        'reviewing for the other companies failed: ${e.runtimeType}',
+        null,
+        st,
+      );
+    }
+  }
+
+  /// "Done with this day": it is reviewed, whatever drafts are left, which
+  /// stay until the record goes. [takeBackReview] undoes it. Throws when it was
+  /// not saved.
+  Future<void> finishDay() {
+    final day = _day;
+    final readTo = _readTo;
+    if (day == null || readTo == null || !mayFinish) return Future.value();
+    final companyId = _companyId;
+    return _inTurn(() => _review(companyId, day, readTo));
+  }
+
+  /// Takes the review of [day] back. False when that was not saved.
+  Future<bool> takeBackReview(String companyId, Date day) =>
+      _inTurn(() => _unreview(companyId, day));
+
+  Future<bool> _unreview(String companyId, Date day) async {
+    // A look from before took the time for dealt with, one under way too.
+    _looked = null;
+    _lookedFor++;
+    if (_shows(companyId, day)) {
+      _dealt = false;
+      _reviewed = false;
+      _takenBack = true;
+      if (!_disposed) notifyListeners();
+    }
+    var done = true;
+    try {
+      await records.takeBackReviews(day);
+    } catch (e, st) {
+      _log.warning('taking a review back failed: ${e.runtimeType}', null, st);
+      done = false;
+    }
+    _schedule();
+    return done;
   }
 
   /// The day's meetings as the engine takes them, beside the [rows] recorded.
@@ -1649,7 +1827,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
       ], _handledNear(day));
       await _setHandled((h) => h.plus(day, spans));
       _leaving.removeAll(keys);
-      if (_shows(companyId, day)) _drop(keys);
+      if (_shows(companyId, day)) {
+        _dealt = true;
+        _drop(keys);
+      }
       if (!_disposed) notifyListeners();
       return () => _inTurn(() async {
         _notWorkMeetings.removeAll(meetings);
@@ -1657,7 +1838,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
         if (_shows(companyId, day)) _returning.addAll(spans);
         await _setHandled((h) => h.minus(day, spans));
         await _release(companyId, day);
-        _schedule();
+        await _unreview(companyId, day);
       });
     });
   }
@@ -1753,6 +1934,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final before = learning.value;
     final after = await _learn(companyId, outcome, byDraft);
     if (_shows(companyId, day)) {
+      if (outcome.approved.isNotEmpty) _dealt = true;
       _drop([for (final d in outcome.approved) byDraft[d]!.key]);
     }
     final approval = DraftsApproved(
@@ -1883,6 +2065,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (_shows(approval.companyId, approval.day)) _returning.addAll(back);
     await _setHandled((h) => h.minus(approval.day, back));
     await _release(approval.companyId, approval.day);
+    if (undone.isNotEmpty) await _unreview(approval.companyId, approval.day);
     if (identical(_receipt, approval)) {
       _receipt = null;
       if (!_disposed) notifyListeners();

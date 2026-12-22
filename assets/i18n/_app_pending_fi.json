@@ -4814,6 +4814,8 @@
   "drafts_none": "Tälle päivälle ei ole luonnoksia.",
   "drafts_failed": "Luonnoksia ei voitu laatia.",
   "drafts_may_be_stale": "Toisella laitteella kirjattu aika ei ehkä näy täällä vielä.",
+  "drafts_day_done": "Tämä päivä on valmis",
+  "drafts_day_reviewed": "Päivä tarkistettu",
   "drafts_existing_task": "Olemassa oleva tehtävä",
   "drafts_another": "Toinen asiakas tai tehtävä…",
   "drafts_why": "Miksi tämä luonnos",

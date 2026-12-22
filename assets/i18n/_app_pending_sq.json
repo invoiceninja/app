@@ -4906,6 +4906,8 @@
   "drafts_none": "Nuk ka drafte për këtë ditë.",
   "drafts_failed": "Draftet nuk u përgatitën dot.",
   "drafts_may_be_stale": "Koha e regjistruar në një pajisje tjetër mund të mos jetë ende këtu.",
+  "drafts_day_done": "Mbarova me këtë ditë",
+  "drafts_day_reviewed": "Dita u shqyrtua",
   "drafts_existing_task": "Detyrë ekzistuese",
   "drafts_another": "Klient ose detyrë tjetër…",
   "drafts_why": "Pse ky draft",
