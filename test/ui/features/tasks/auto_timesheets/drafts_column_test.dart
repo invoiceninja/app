@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart'
     show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
@@ -23,6 +25,7 @@ import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_discovery_card.dart'
     show DaySideColumn;
 import 'package:admin/ui/features/tasks/auto_timesheets/drafts_column.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
@@ -65,9 +68,11 @@ class _Rig {
     double width = 360,
     bool ownTasks = true,
     bool mayCreate = true,
+    List<DraftsCompany> companies = const [],
   }) async {
     final fx = AutoTimesheetsFixture.create();
     final tasks = TaskRepository(db: fx.db, api: _NoApi());
+    late final _Rig rig;
     final model = TimesheetDraftsModel(
       records: fx.db.activityRecordsDao,
       approvals: TimesheetApprovals(
@@ -89,10 +94,25 @@ class _Rig {
       resolveTaskId: tasks.resolveId,
       mayCreate: (_) => mayCreate,
       clientName: (_, id) async => id == 'old' ? 'Old Client' : '',
+      others: OtherCompanyDrafts(
+        companies: () => companies,
+        records: fx.db.activityRecordsDao,
+        learning: fx.learning,
+        handled: fx.handled,
+        tasksSince: (companyId, _) =>
+            tasks.watchAllActive(companyId: companyId).first,
+        loadClients: (id) async => [
+          TimesheetClient(id: 'c-$id', name: 'Client of $id'),
+        ],
+        loadProjects: (_) async => const [],
+      ),
+      othersEvery: const Duration(hours: 1),
       recordEvery: Duration.zero,
+      loadLoggedElsewhere: (_, _) async =>
+          rig.failing ? throw StateError('disk') : const [],
       now: () => _at(18),
     );
-    final rig = _Rig._(fx, tasks, model)..asked = asked;
+    rig = _Rig._(fx, tasks, model)..asked = asked;
     addTearDown(() async {
       model.dispose();
       rig.toasts.dispose();
@@ -110,6 +130,10 @@ class _Rig {
   final toasts = ToastController();
   TimesheetDestination? asked;
   final logs = <String?>[];
+  final switched = <(String, String)>[];
+  Completer<void>? switching;
+  VoidCallback? whileAsked;
+  bool failing = false;
   DateTime? splitAt;
 
   Future<void> pump(
@@ -147,9 +171,14 @@ class _Rig {
                     toasts: toasts,
                     askDestination: (_, row, {logs}) async {
                       this.logs.add(logs);
+                      whileAsked?.call();
                       return asked;
                     },
                     askSplit: (_, _) async => splitAt,
+                    onSwitchCompany: (id, name) async {
+                      switched.add((id, name));
+                      await switching?.future;
+                    },
                   ),
                 ),
               ],
@@ -535,8 +564,20 @@ void main() {
       );
       await rig.settle(tester);
       expect(rig.model.rows, hasLength(3));
-      rig.model.refocus(_at(12).millisecondsSinceEpoch);
+      await tester.tap(draft(12));
+      await rig.settle(tester);
+      final g = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('draft_grip_start'))),
+        kind: PointerDeviceKind.mouse,
+      );
+      await g.moveBy(const Offset(0, 12));
       await tester.pump();
+      await rig.task(tester, 'Logo', 'acme', [
+        TimeEntry(start: _at(12), stop: _at(13)),
+      ]);
+      await rig.settle(tester);
+      expect(rig.model.rows, hasLength(2));
+      await g.up();
       await tester.pump();
       InkWell row(int h) => tester.widget<InkWell>(
         key2('drafts_row_${_at(h).millisecondsSinceEpoch}'),
@@ -693,6 +734,78 @@ void main() {
     expect(find.text('Approve 1 · 1h'), findsOneWidget);
   });
 
+  testWidgets('a place picked by key on a draft being dealt with does '
+      'nothing', (tester) async {
+    final rig = await _Rig.open(tester);
+    await rig.task(tester, 'Kickoff call', 'acme');
+    await rig.task(tester, 'Kickoff call', 'initech');
+    await rig.pump(tester, [
+      _rec(_at(9), _at(10), 'Kickoff call'),
+      _rec(_at(11), _at(12), 'logo.ai'),
+    ]);
+    final row = rig.model.rows.first;
+    final node =
+        tester.widget<InkWell>(key2('drafts_row_${row.key}')).focusNode!
+          ..requestFocus();
+    await tester.pump();
+    final marked = rig.model.markNotWork([row]);
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    expect(node.hasPrimaryFocus, isTrue, reason: 'it did not move on');
+    await rig.settle(tester);
+    await marked;
+    expect(rig.model.rows, hasLength(1));
+  });
+
+  testWidgets('Add says so when the day changed under its dialog', (
+    tester,
+  ) async {
+    final rig = await _Rig.open(
+      tester,
+      asked: const NewTaskDestination(clientId: '', name: 'Coffee'),
+    );
+    await rig.pump(tester, [
+      _rec(
+        _at(9),
+        _at(12),
+        'x.ai',
+        gaps: [
+          ActivityGap(
+            start: _at(10),
+            end: _at(10, 30),
+            kind: ActivityGapKind.away,
+          ),
+        ],
+      ),
+    ]);
+    await tester.tap(key('drafts_away'));
+    await tester.pump();
+    rig.whileAsked = () =>
+        rig.model.show(companyId: 'co', day: const Date(2027, 3, 17));
+    await tester.tap(find.text('Add as…'));
+    await rig.settle(tester);
+    expect(rig.toasts.toasts.single.isUndo, isFalse);
+    expect(await rig.all(tester), isEmpty);
+  });
+
+  testWidgets('drafts shown before a failure stay, under Try again', (
+    tester,
+  ) async {
+    final rig = await twoKinds(tester);
+    rig.failing = true;
+    await tester.runAsync(() async {
+      expect(rig.model.split(rig.model.rows.first, _at(9, 30)), isTrue);
+      await Future<void>.delayed(const Duration(milliseconds: 3400));
+    });
+    await rig.settle(tester);
+    expect(key('drafts_retry'), findsOneWidget);
+    expect(find.text('logo_v4.ai'), findsOneWidget);
+    rig.failing = false;
+    await tester.tap(key('drafts_retry'));
+    await rig.settle(tester);
+    expect(key('drafts_retry'), findsNothing);
+    expect(rig.model.rows, hasLength(3));
+  });
+
   testWidgets('Approve-all leaves a draft under Check, though it has a first '
       'guess', (tester) async {
     final rig = await _Rig.open(tester);
@@ -739,6 +852,51 @@ void main() {
     await tester.tap(key('drafts_away'));
     await tester.pump();
     expect(text('10:00 – 10:30 AM'), findsOneWidget);
+  });
+
+  testWidgets('time drafted in other companies is a line for each, that '
+      'switches there once', (tester) async {
+    final rig = await _Rig.open(
+      tester,
+      companies: const [
+        (id: 'co', name: 'Mine', mayCreate: true),
+        (id: 'nw', name: 'Northwind Studio', mayCreate: true),
+        (id: 'gx', name: 'Globex', mayCreate: true),
+      ],
+    );
+    await rig.pump(tester, [
+      _rec(_at(9), _at(10, 20), 'Client of nw plan'),
+      _rec(_at(11), _at(13), 'Client of gx plan'),
+    ]);
+    await rig.settle(tester);
+    final lines = [
+      find.text('2h drafted for Globex'),
+      find.text('1h 20m drafted for Northwind Studio'),
+    ];
+    for (final l in lines) {
+      expect(l, findsOneWidget);
+    }
+    expect(
+      tester.getTopLeft(lines.first).dy,
+      lessThan(tester.getTopLeft(lines.last).dy),
+      reason: 'the most time first',
+    );
+    final go = find.text('Switch');
+    expect(tester.getSemantics(go.last).label, 'Switch Northwind Studio');
+    rig.switching = Completer();
+    await tester.tap(go.last);
+    await tester.pump();
+    await tester.tap(go.last, warnIfMissed: false);
+    await tester.pump();
+    expect(rig.switched, [('nw', 'Northwind Studio')]);
+    // Refused or cancelled, it can be tried again.
+    rig.switching!.complete();
+    rig.switching = null;
+    await rig.settle(tester);
+    await tester.tap(go.last);
+    await rig.settle(tester);
+    expect(rig.switched, hasLength(2));
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('Add as… logs time away at once, to the place named; its toast '

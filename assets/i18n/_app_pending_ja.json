@@ -4882,6 +4882,7 @@
   "drafts_away": "離席",
   "drafts_away_not_counted": ":duration · 集計対象外",
   "drafts_add_as": "次の内容で追加…",
+  "drafts_elsewhere": ":company の下書き：:duration",
   "drafts_no_match": "一致する顧客なし",
   "drafts_other": "その他…",
   "drafts_assign": "割り当て…",

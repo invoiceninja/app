@@ -30,6 +30,7 @@ import 'package:admin/domain/tasks/task_day.dart' show entriesOnDay;
 import 'package:admin/domain/tasks/time_audit.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart'
     show TimeSpan, subtractSpans;
+import 'package:admin/ui/features/shell/widgets/switch_company_guarded.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/assign_draft_dialog.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_discovery_card.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/drafts_column.dart';
@@ -228,6 +229,19 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     ),
   );
 
+  /// The day to stay on through a switch of company, which otherwise starts
+  /// at today.
+  Date? _keepDay;
+
+  Future<void> _switchFromDrafts(String companyId, String name) async {
+    _keepDay = _vm.day;
+    try {
+      await switchCompanyGuarded(context, companyId, companyName: name);
+    } finally {
+      _keepDay = null;
+    }
+  }
+
   void _onSessionChanged() {
     final s = _services.auth.session.value;
     if (s == null) return;
@@ -248,7 +262,11 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     old.removeListener(_onDayForMeetings);
     _meetingsDay = null;
     setState(() {
-      _vm = TaskDailyViewModel(repo: _services.tasks, companyId: _companyId);
+      _vm = TaskDailyViewModel(
+        repo: _services.tasks,
+        companyId: _companyId,
+        focusDay: _keepDay,
+      );
       _vm.addListener(_onDayForMeetings);
       _timeCheck = buildTimeCheckModel(
         _services,
@@ -643,6 +661,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                                   controls: auto,
                                   toasts: _services.toasts,
                                   military: military,
+                                  onSwitchCompany: _switchFromDrafts,
                                   askDestination: (context, row, {logs}) =>
                                       showAssignDraftDialog(
                                         context,

@@ -4796,6 +4796,7 @@
   "drafts_away": "Ausente",
   "drafts_away_not_counted": ":duration · não conta",
   "drafts_add_as": "Adicionar como…",
+  "drafts_elsewhere": ":duration em rascunhos para :company",
   "drafts_no_match": "Nenhum cliente corresponde",
   "drafts_other": "Outro…",
   "drafts_assign": "Atribuir…",

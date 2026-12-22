@@ -904,6 +904,32 @@ void main() {
     });
   });
 
+  test('a stretch made before an Undo is drafted again gives way to what it '
+      'brings back', () async {
+    final task = await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'Homepage redesign v3'),
+      _rec(_at(10), _at(11), 'x.ai'),
+    ]);
+    await show();
+    model.resize(model.rows.last, end: _at(10, 57));
+    final done = await model.approve([
+      model.rows.last.on(ExistingTaskDestination(task.id)),
+    ]);
+    await settle();
+    expect(model.rows.single.spans.single.end, _at(10));
+    gate = Completer();
+    expect(await model.undo(done!), isTrue);
+    model.resize(model.rows.first, end: _at(10, 20));
+    gate!.complete();
+    gate = null;
+    await settle();
+    expect(
+      [for (final r in model.rows) (r.spans.first.start, r.spans.last.end)],
+      [(_at(9), _at(10)), (_at(10), _at(10, 57))],
+    );
+  });
+
   test('an Undo does not take back what was said since about time that came '
       'back', () async {
     const first = NewTaskDestination(clientId: 'acme', name: 'First');
@@ -1556,7 +1582,11 @@ void main() {
     test('is logged where the user says, starting from its meeting, and Undo '
         'offers it again', () async {
       await lunch();
-      final before = [for (final r in model.rows) r.spans.single];
+      List<Object?> shown() => [
+        for (final r in model.rows)
+          (r.spans.single, r.destination, r.draft.confidence),
+      ];
+      final before = shown();
       expect(before, hasLength(2));
       final row = model.awayRow(model.away.single);
       expect(row.draft.suggestedName, 'Lunch with Ann');
@@ -1586,7 +1616,7 @@ void main() {
       expect(learning.value, isEmpty, reason: 'it teaches nothing');
       await settle();
       expect(model.away, isEmpty);
-      expect([for (final r in model.rows) r.spans.single], before);
+      expect(shown(), before, reason: 'nor by what was open around it');
       // In every company.
       expect(HandledTime.decode(handled.value).near(_day), hasLength(1));
 
@@ -1594,6 +1624,91 @@ void main() {
       await settle();
       expect(model.away.single.start, _at(12));
       expect(await tasks.watchAllActive(companyId: 'co').first, isEmpty);
+    });
+
+    test('of a meeting partly worked is not the meeting', () async {
+      await lunch();
+      await db.activityRecordsDao.deleteAllActivity();
+      await db.activityRecordsDao.insertAll([
+        ActivityRecord(
+          appId: 'com.figma.Desktop',
+          appName: 'Figma',
+          title: 'x.ai',
+          start: _at(12),
+          end: _at(13),
+          gaps: [
+            ActivityGap(
+              start: _at(12, 30),
+              end: _at(13),
+              kind: ActivityGapKind.away,
+            ),
+          ],
+        ),
+      ]);
+      await settle();
+      final row = model.awayRow(model.away.single);
+      expect(row.draft.suggestedName, 'Lunch with Ann');
+      final done = await model.approve([
+        row.on(const NewTaskDestination(clientId: '', name: 'Coffee')),
+      ]);
+      expect(done!.outcome.changes, hasLength(1));
+      await settle();
+      final [coffee] = await tasks.watchAllActive(companyId: 'co').first;
+      expect(coffee.meta?.calendarEventId, isNull);
+      expect(
+        (model.rows.single.destination! as NewTaskDestination).clientId,
+        'acme',
+        reason: 'the worked half stays where the meeting goes',
+      );
+    });
+
+    test('that a draft was stretched over is that draft\'s', () async {
+      await lunch();
+      model.resize(model.rows.first, end: _at(12, 20));
+      expect(
+        [for (final a in model.away) (a.start, a.end)],
+        [(_at(12, 20), _at(13))],
+      );
+      final left = model.awayRow(model.away.single);
+      expect(left.draft.evidence.single.eventKey, isEmpty);
+      void hold() => gate ??= Completer();
+      handled.addListener(hold);
+      await model.approve([
+        left.on(const NewTaskDestination(clientId: '', name: 'Coffee')),
+      ]);
+      handled.removeListener(hold);
+      expect(model.away, isEmpty);
+      gate!.complete();
+      gate = null;
+      await settle();
+      expect(model.rows.first.spans.last.end, _at(12, 20));
+      model.resize(model.rows.first, end: _at(12));
+      await settle();
+      expect(model.away.single.end, _at(12, 20));
+    });
+
+    test('is still offered in every company once the work around it is '
+        'logged', () async {
+      await lunch();
+      await model.approve([
+        for (final r in model.rows)
+          r.on(const NewTaskDestination(clientId: 'acme', name: 'Design')),
+      ]);
+      await settle();
+      expect(model.rows, isEmpty);
+      model.show(companyId: 'nw', day: _day);
+      await settle();
+      expect(model.rows, isEmpty);
+      final done = await model.approve([
+        model
+            .awayRow(model.away.single)
+            .on(const NewTaskDestination(clientId: '', name: 'Lunch')),
+      ]);
+      expect(done!.outcome.changes, hasLength(1));
+      await settle();
+      model.show(companyId: 'co', day: _day);
+      await settle();
+      expect(model.away, isEmpty);
     });
 
     test('logged meanwhile is refused, and one of another day does '

@@ -15,6 +15,7 @@ import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/task_day.dart' show taskPrimaryLabel;
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
 
 final _log = Logger('TimesheetDrafts');
@@ -172,6 +173,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     this.meetings,
     this.meetingEvents,
     this.ownDomains = const {},
+    this.others,
+    this.othersEvery = const Duration(minutes: 1),
     this.recordEvery = const Duration(seconds: 15),
     DateTime Function() now = DateTime.now,
   }) : _now = now {
@@ -217,6 +220,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
   final Listenable? meetings;
   final List<DeviceEvent> Function(Date day)? meetingEvents;
   final Set<String> ownDomains;
+
+  /// The day's drafts in the user's other companies, and how often, at most,
+  /// they are worked out: each is as much work as this company's.
+  final OtherCompanyDrafts? others;
+  final Duration othersEvery;
 
   /// How often, at most, the recorder's writes draft again.
   final Duration recordEvery;
@@ -340,6 +348,97 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// Time logged in other companies or on tasks not here, at the last pass.
   List<TimeSpan> _elsewhere = const [];
 
+  /// Time other companies are sure of, at the last look.
+  List<DraftedElsewhere> _theirs = const [];
+  bool _looking = false;
+  Timer? _lookTimer;
+
+  /// What waits in the user's other companies, the most time first: less what
+  /// has been dealt with since, and what this company is sure of too, which
+  /// is here to be approved. Too little to be a draft is not said.
+  List<DraftedElsewhere> get draftedElsewhere {
+    final day = _day;
+    if (day == null || _theirs.isEmpty) return const [];
+    final out = [
+      for (final o in _theirs)
+        if (subtractSpans(o.spans, [
+              ..._dealtWith(day),
+              for (final r in rows)
+                if (r.sure) ...r.spans,
+            ])
+            case final spans when _lengthOf(spans) >= kDraftMinLength)
+          DraftedElsewhere(
+            companyId: o.companyId,
+            company: o.company,
+            spans: spans,
+          ),
+    ];
+    return out
+      ..sort((a, b) => _lengthOf(b.spans).compareTo(_lengthOf(a.spans)));
+  }
+
+  /// Looks at the other companies once the day's own drafts are shown, which
+  /// never wait for it.
+  void _look() {
+    if (others == null || _disposed || _looking || _lookTimer != null) return;
+    unawaited(_lookNow());
+  }
+
+  Future<void> _lookNow() async {
+    final day = _day;
+    final companyId = _companyId;
+    if (day == null) return;
+    _looking = true;
+    try {
+      final rows = await records.recordsOn(day, companyId: companyId);
+      final found = await others!.on(
+        day,
+        except: companyId,
+        now: _now(),
+        historyDays: _historyDays,
+        ownDomains: ownDomains,
+        meetings: _meetingsAmong(rows, day),
+      );
+      if (_disposed || !_shows(companyId, day)) return;
+      final same = const ListEquality<Object?>().equals(
+        [
+          for (final o in found) ...[o.companyId, o.company, ...o.spans],
+        ],
+        [
+          for (final o in _theirs) ...[o.companyId, o.company, ...o.spans],
+        ],
+      );
+      if (same) return;
+      _theirs = found;
+      notifyListeners();
+      // What is theirs is not unassigned here.
+      _schedule();
+    } catch (e, st) {
+      // The day's own drafts stand without it.
+      _log.warning(
+        'drafting the other companies failed: ${e.runtimeType}',
+        null,
+        st,
+      );
+    } finally {
+      _looking = false;
+      if (!_disposed) {
+        if (_shows(companyId, day)) {
+          // Changes meanwhile, and until then, are for the next look.
+          _lookTimer = Timer(othersEvery, () {
+            _lookTimer = null;
+            if (_lookAgain) _look();
+            _lookAgain = false;
+          });
+        } else {
+          _look();
+        }
+      }
+    }
+  }
+
+  bool _lookAgain = false;
+
   /// Rows being approved or marked: off the screen until that is done.
   final Set<int> _leaving = {};
 
@@ -366,15 +465,42 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// Whether there is anything to show, recording or not.
   bool get hasSomething =>
-      _failed || _approving || _receipt != null || rows.isNotEmpty;
+      _failed ||
+      _approving ||
+      _receipt != null ||
+      rows.isNotEmpty ||
+      draftedElsewhere.isNotEmpty;
 
   /// The day could not be drafted, so [loaded] stays false: offer [retry].
   bool get failed => _failed;
   bool _failed = false;
-  List<AwaySpan> get away => [
-    for (final a in _result.away)
-      if (!_leaving.contains(_awayKeyOf(a))) a,
-  ];
+
+  /// Not what a draft was stretched over: that has a place already.
+  List<AwaySpan> get away {
+    if (_result.away.isEmpty) return const [];
+    final drafted = _ends.isEmpty
+        ? const <TimeSpan>[]
+        : [for (final d in _result.drafts) ..._row(d).spans];
+    return [
+      for (final a in _result.away)
+        for (final piece in subtractSpans([
+          (start: a.start, end: a.end),
+        ], drafted))
+          if (piece.end.difference(piece.start) >= kAwayMinLength)
+            if (AwaySpan(
+                  start: piece.start,
+                  end: piece.end,
+                  event: a.event,
+                  wholeEvent:
+                      a.wholeEvent &&
+                      piece.start == a.start &&
+                      piece.end == a.end,
+                  destination: a.destination,
+                )
+                case final left when !_leaving.contains(_awayKeyOf(left)))
+              left,
+    ];
+  }
 
   /// No draft's, which are times.
   static int _awayKeyOf(AwaySpan a) => -a.start.millisecondsSinceEpoch;
@@ -396,7 +522,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
           appName: '',
           title: '',
           eventTitle: a.event?.title ?? '',
-          eventKey: a.event?.key ?? '',
+          eventKey: a.wholeEvent ? a.event!.key : '',
           length: a.length,
         ),
       ],
@@ -517,7 +643,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// What [d] would log with its [ends] moved: what was drafted between them,
   /// and all of a stretch past the time it was first said about. An end moved
   /// into a break leaves the break one: another draft can have come back
-  /// there. Never time that is logged or dealt with.
+  /// there. Never time that is logged or dealt with, nor what another draft
+  /// shows: an Undo can bring one back under a stretch made meanwhile.
   List<TimeSpan> _resized(TimesheetDraft d, DraftEnds? ends) {
     final from = ends?.start;
     final to = ends?.end;
@@ -526,18 +653,53 @@ class TimesheetDraftsModel extends ChangeNotifier {
       start: from != null && from.isAfter(a) ? from : a,
       end: to != null && to.isBefore(b) ? to : b,
     );
-    final own = _held[_keyOf(d)] ?? d.spans;
+    final key = _keyOf(d);
+    final own = _held[key] ?? d.spans;
+    final stretch = [
+      if (from != null && from.isBefore(own.first.start))
+        within(from, own.first.start),
+      if (to != null && to.isAfter(own.last.end)) within(own.last.end, to),
+    ];
     final left = subtractSpans(
       unionSpans([
         for (final s in d.spans) within(s.start, s.end),
-        if (from != null && from.isBefore(own.first.start))
-          within(from, own.first.start),
-        if (to != null && to.isAfter(own.last.end)) within(own.last.end, to),
+        ...stretch.isEmpty
+            ? stretch
+            : subtractSpans(stretch, _shownByOthers(key)),
       ]),
       _dealtWith(_day!),
     );
     return left.isEmpty ? d.spans : left;
   }
+
+  /// What the held drafts other than [key] show of their own time: not what
+  /// was cut off one, which the one beside it can take. Of two stretched over
+  /// the same time, the earlier has it.
+  List<TimeSpan> _shownByOthers(int key) => [
+    for (final MapEntry(key: other, value: spans) in _held.entries)
+      if (other != key && spans.isNotEmpty)
+        ...subtractSpans(
+          [
+            ...spans,
+            if (other < key) ...[
+              if (_ends[other]?.start case final start?
+                  when start.isBefore(spans.first.start))
+                (start: start, end: spans.first.start),
+              if (_ends[other]?.end case final end?
+                  when end.isAfter(spans.last.end))
+                (start: spans.last.end, end: end),
+            ],
+          ],
+          [
+            if (_ends[other]?.start case final start?
+                when start.isAfter(spans.first.start))
+              (start: spans.first.start, end: start),
+            if (_ends[other]?.end case final end?
+                when end.isBefore(spans.last.end))
+              (start: end, end: spans.last.end),
+          ],
+        ),
+  ];
 
   /// Time no draft may cover: logged, here or elsewhere, or marked Not work.
   List<TimeSpan> _dealtWith(Date day) => [
@@ -601,6 +763,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _reveal = false;
     light();
     _elsewhere = const [];
+    _theirs = const [];
+    _lookTimer?.cancel();
+    _lookTimer = null;
+    _lookAgain = false;
+    others?.forget();
     _tasks = null;
     if (company) {
       _clients = const [];
@@ -715,9 +882,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
           ...rows,
           // Meetings count only on a day this device recorded: the calendar
           // alone is the Day view's own meetings to log.
-          if (rows.isNotEmpty)
-            for (final e in _events)
-              if (!_notWorkMeetings.contains(e.logKey)) ?_meeting(e, day, rows),
+          ..._meetingsAmong(rows, day),
         ],
         history: history,
         tasks: tasks,
@@ -726,6 +891,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
         learning: learned,
         ownDomains: ownDomains,
         loggedElsewhere: [...elsewhere, ..._handledNear(day)],
+        // Not what the user said something about here.
+        draftedElsewhere: subtractSpans([
+          for (final o in _theirs) ...o.spans,
+        ], _heldWithEnds().values.expand((spans) => spans).toList()),
         held: _heldWithEnds(),
       );
     } catch (e, st) {
@@ -752,7 +921,16 @@ class TimesheetDraftsModel extends ChangeNotifier {
       unawaited(_readOther(companyId, id));
     }
     notifyListeners();
+    _lookAgain = _looking || _lookTimer != null;
+    _look();
   }
+
+  /// The day's meetings as the engine takes them, beside the [rows] recorded.
+  List<ActivityRecord> _meetingsAmong(List<ActivityRecord> rows, Date day) => [
+    if (rows.isNotEmpty)
+      for (final e in _events)
+        if (!_notWorkMeetings.contains(e.logKey)) ?_meeting(e, day, rows),
+  ];
 
   /// [companyId]'s rules and choices, a task made offline by its real id.
   Future<TimesheetLearning> _resolvedLearning(String companyId) async {
@@ -1173,7 +1351,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
       ],
       away: [
         for (final a in _result.away)
-          if (!gone.contains(_awayKeyOf(a))) a,
+          // A part of it can have been what was offered.
+          if (!gone.any(
+            (k) => k <= _awayKeyOf(a) && -k < a.end.millisecondsSinceEpoch,
+          ))
+            a,
       ],
       notWork: _result.notWork,
     );
@@ -1332,13 +1514,19 @@ class TimesheetDraftsModel extends ChangeNotifier {
     return approval;
   }
 
-  /// Whether nothing is left of [r] to draft, so it can be one company's.
-  /// Until then every company is offered the rest.
-  static bool _finished(ActivityRecord r, List<TimeSpan> dealtWith) =>
-      subtractSpans(
-        [(start: r.start, end: r.end)],
-        [for (final g in r.gaps) (start: g.start, end: g.end), ...dealtWith],
-      ).every((s) => s.end.difference(s.start) < kDraftMinLength);
+  /// Whether nothing is left of [r] to draft or to add as time away, so it can
+  /// be one company's. Until then every company is offered the rest.
+  static bool _finished(ActivityRecord r, List<TimeSpan> dealtWith) {
+    final gaps = unionSpans(workedGapsOf(r));
+    return subtractSpans(
+          [(start: r.start, end: r.end)],
+          [...gaps, ...dealtWith],
+        ).every((s) => s.end.difference(s.start) < kDraftMinLength) &&
+        subtractSpans(
+          gaps,
+          dealtWith,
+        ).every((s) => s.end.difference(s.start) < kAwayMinLength);
+  }
 
   /// The record rows [approved] finished are [companyId]'s from now on.
   Future<void> _claim(
@@ -1459,6 +1647,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     }
     _recordTimer?.cancel();
     _againTimer?.cancel();
+    _lookTimer?.cancel();
     unawaited(_recordSub?.cancel());
     unawaited(_taskSub?.cancel());
     super.dispose();

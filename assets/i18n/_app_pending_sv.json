@@ -4866,6 +4866,7 @@
   "drafts_away": "Borta",
   "drafts_away_not_counted": ":duration · räknas inte",
   "drafts_add_as": "Lägg till som…",
+  "drafts_elsewhere": ":duration i utkast för :company",
   "drafts_no_match": "Ingen kund matchar",
   "drafts_other": "Annat…",
   "drafts_assign": "Tilldela…",

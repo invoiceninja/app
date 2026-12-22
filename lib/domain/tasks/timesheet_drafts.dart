@@ -173,12 +173,17 @@ class AwaySpan {
     required this.start,
     required this.end,
     this.event,
+    this.wholeEvent = false,
     this.destination,
   });
 
   final DateTime start;
   final DateTime end;
   final ActivityEvent? event;
+
+  /// It is all of [event], so what it is logged as is the meeting: of one
+  /// partly worked, that part says what the meeting was.
+  final bool wholeEvent;
 
   /// Where [event] would go, to start Add as… from; null when it matches
   /// nothing.
@@ -692,8 +697,9 @@ class _Match {
   }
 }
 
-/// History: for each app + title key, the seconds of it each task's
-/// entries covered.
+/// History: for each app + title key, the seconds of work in it each task's
+/// entries covered. Not the breaks in it: lunch logged from Add as… says
+/// nothing about the document left open, nor does a timer left running.
 Map<String, Map<String, int>> _historyIndex(
   List<ActivityRecord> records,
   List<Task> tasks,
@@ -712,13 +718,20 @@ Map<String, Map<String, int>> _historyIndex(
     final titleKey = activityTitleKey(r.title);
     if (titleKey.isEmpty || r.appId.isEmpty) continue;
     final k = '${r.appId}\u0000$titleKey';
+    List<TimeSpan>? worked;
     for (final e in entries) {
-      final from = e.span.start.isAfter(r.start) ? e.span.start : r.start;
-      final to = e.span.end.isBefore(r.end) ? e.span.end : r.end;
-      if (!to.isAfter(from)) continue;
-      final byTask = out.putIfAbsent(k, () => {});
-      byTask[e.taskId] =
-          (byTask[e.taskId] ?? 0) + to.difference(from).inSeconds;
+      if (!e.span.start.isBefore(r.end) || !e.span.end.isAfter(r.start)) {
+        continue;
+      }
+      worked ??= subtractSpans([(start: r.start, end: r.end)], workedGapsOf(r));
+      for (final w in worked) {
+        final from = e.span.start.isAfter(w.start) ? e.span.start : w.start;
+        final to = e.span.end.isBefore(w.end) ? e.span.end : w.end;
+        if (!to.isAfter(from)) continue;
+        final byTask = out.putIfAbsent(k, () => {});
+        byTask[e.taskId] =
+            (byTask[e.taskId] ?? 0) + to.difference(from).inSeconds;
+      }
     }
   }
   return out;
@@ -1063,6 +1076,14 @@ List<AwaySpan> _awayOf(
     start: span.start,
     end: span.end,
     event: event,
+    wholeEvent:
+        event != null &&
+        records.any(
+          (r) =>
+              r.event?.key == event.key &&
+              !span.start.isAfter(r.start) &&
+              !span.end.isBefore(r.end),
+        ),
     destination: event == null
         ? null
         : matcher

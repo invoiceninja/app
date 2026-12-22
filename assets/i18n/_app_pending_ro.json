@@ -4868,6 +4868,7 @@
   "drafts_away": "Absent",
   "drafts_away_not_counted": ":duration · nu se numără",
   "drafts_add_as": "Adaugă ca…",
+  "drafts_elsewhere": ":duration în schițe pentru :company",
   "drafts_no_match": "Niciun client nu corespunde",
   "drafts_other": "Altele…",
   "drafts_assign": "Atribuie…",

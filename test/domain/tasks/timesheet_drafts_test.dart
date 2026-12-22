@@ -598,6 +598,40 @@ void main() {
         'acme',
         reason: 'where the meeting would go',
       );
+      expect(out.away.last.wholeEvent, isTrue);
+    });
+
+    test('a break logged to a task says nothing about the document open '
+        'around it, work in it does', () {
+      TimesheetDay on(TimeEntry entry) => draft(
+        [
+          rec(
+            'com.figma.Desktop',
+            'x.ai',
+            at(11),
+            at(14),
+            gaps: [
+              ActivityGap(
+                start: at(12),
+                end: at(13),
+                kind: ActivityGapKind.away,
+              ),
+            ],
+          ),
+        ],
+        tasks: [
+          task('lunch', description: 'Lunch', log: [entry]),
+        ],
+      );
+      final lunch = on(TimeEntry(start: at(12), stop: at(13)));
+      expect(lunch.drafts, hasLength(2));
+      expect(lunch.drafts.map((d) => d.confidence).toSet(), {
+        DraftConfidence.unassigned,
+      });
+      final worked = on(TimeEntry(start: at(11), stop: at(11, 30)));
+      expect(worked.drafts.map((d) => d.confidence).toSet(), {
+        DraftConfidence.sure,
+      });
     });
 
     test('a draft under five minutes', () {

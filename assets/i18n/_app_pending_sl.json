@@ -4882,6 +4882,7 @@
   "drafts_away": "Odsotnost",
   "drafts_away_not_counted": ":duration · se ne šteje",
   "drafts_add_as": "Dodaj kot…",
+  "drafts_elsewhere": ":duration v osnutkih za :company",
   "drafts_no_match": "Nobena stranka ne ustreza",
   "drafts_other": "Drugo…",
   "drafts_assign": "Dodeli…",

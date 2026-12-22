@@ -4833,6 +4833,7 @@
   "drafts_away": "Távollét",
   "drafts_away_not_counted": ":duration · nem számít bele",
   "drafts_add_as": "Hozzáadás mint…",
+  "drafts_elsewhere": ":duration vázlatokban: :company",
   "drafts_no_match": "Nincs egyező ügyfél",
   "drafts_other": "Egyéb…",
   "drafts_assign": "Hozzárendelés…",

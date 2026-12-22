@@ -27,6 +27,7 @@ import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choi
 import 'package:admin/ui/features/shell/widgets/recording_sidebar_row.dart'
     show RecordingPauseMenu;
 import 'package:admin/ui/features/tasks/auto_timesheets/lane_drafts.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
     show laneDurationLabel;
@@ -59,6 +60,7 @@ class DraftsColumn extends StatefulWidget {
     required this.toasts,
     required this.askDestination,
     required this.askSplit,
+    this.onSwitchCompany,
     this.military = false,
   });
 
@@ -67,6 +69,9 @@ class DraftsColumn extends StatefulWidget {
   final ToastController toasts;
   final AskDestination askDestination;
   final AskSplit askSplit;
+
+  /// Shows the same day in another company, done once it is or was refused.
+  final Future<void> Function(String companyId, String name)? onSwitchCompany;
   final bool military;
 
   @override
@@ -292,8 +297,17 @@ class _DraftsColumnState extends State<DraftsColumn> {
   Future<void> _addAway(AwaySpan away) async {
     final byKeys = _awayFocused;
     final row = _model.awayRow(away);
+    final toasts = widget.toasts;
+    final notSaved =
+        Localization.of(context)?.lookup('timeline_not_saved') ??
+        'timeline_not_saved';
     final to = await widget.askDestination(context, row, logs: _when(away));
-    if (to == null || !mounted) return;
+    if (to == null) return;
+    // The dialog said Add: the column gone, or another day shown since.
+    if (!mounted || !_model.accepts(row)) {
+      toasts.error(notSaved);
+      return;
+    }
     await _approve([row.on(to)], byKey: true);
     // Its button is gone, and the keys with it.
     if (!byKeys || !mounted) return;
@@ -415,13 +429,14 @@ class _DraftsColumnState extends State<DraftsColumn> {
         builder: (context, c) {
           final top = _top(context);
           final list = _list(context);
+          final elsewhere = _elsewhere(context);
           final foot = _foot(context);
           // Too short to keep the top in place: it all scrolls.
           if (c.maxHeight < MediaQuery.textScalerOf(context).scale(1) * 400) {
             return SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [top, ...list, ?foot],
+                children: [top, ...list, ...elsewhere, ?foot],
               ),
             );
           }
@@ -438,6 +453,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                   ),
                 ),
               ),
+              ...elsewhere,
               ?foot,
             ],
           );
@@ -648,6 +664,62 @@ class _DraftsColumnState extends State<DraftsColumn> {
     );
   }
 
+  bool _switching = false;
+
+  Future<void> _switchTo(DraftedElsewhere other) async {
+    if (_switching) return;
+    setState(() => _switching = true);
+    try {
+      await widget.onSwitchCompany?.call(other.companyId, other.company);
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
+  }
+
+  /// What waits in the user's other companies, a line each: its drafts are
+  /// never in this list.
+  List<Widget> _elsewhere(BuildContext context) {
+    final t = context.inTheme;
+    final all = _model.loaded && widget.onSwitchCompany != null
+        ? _model.draftedElsewhere
+        : const <DraftedElsewhere>[];
+    return [
+      for (final o in all.take(3))
+        Container(
+          key: ValueKey('drafts_elsewhere_${o.companyId}'),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.border)),
+          ),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 4, 8, 4),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  context.tr('drafts_elsewhere', {
+                    'duration': _length(o.spans),
+                    'company': o.company,
+                  }),
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: t.ink2),
+                ),
+              ),
+              _quiet(
+                _switching,
+                _action(
+                  context,
+                  'switch',
+                  () => _switchTo(o),
+                  // There can be one for each company.
+                  spoken: '${context.tr('switch')} ${o.company}',
+                ),
+              ),
+            ],
+          ),
+        ),
+    ];
+  }
+
   /// What can be done with the ticked drafts; with none ticked, the keys.
   Widget? _foot(BuildContext context) {
     if (!_model.loaded || _model.rows.isEmpty) return null;
@@ -757,8 +829,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
   List<Widget> _list(BuildContext context) {
     _order = const [];
     _prune();
-    if (_model.failed) {
-      return [
+    final failed = [
+      if (_model.failed) ...[
         _note(context, 'drafts_failed'),
         Padding(
           padding: const EdgeInsetsDirectional.fromSTEB(12, 0, 16, 12),
@@ -771,9 +843,9 @@ class _DraftsColumnState extends State<DraftsColumn> {
             ),
           ),
         ),
-      ];
-    }
-    if (!_model.loaded) return const [];
+      ],
+    ];
+    if (!_model.loaded) return failed;
     final rows = _model.rows;
     final clients = <String, List<DraftRow>>{};
     final check = <DraftRow>[];
@@ -793,6 +865,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
         r.key,
     ];
     return [
+      // Drafted before, those stand.
+      ...failed,
       if (rows.isEmpty) _note(context, 'drafts_none'),
       for (final group in clients.values)
         ..._section(

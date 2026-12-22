@@ -4884,6 +4884,7 @@
   "drafts_away": "Ausente",
   "drafts_away_not_counted": ":duration · no se cuenta",
   "drafts_add_as": "Agregar como…",
+  "drafts_elsewhere": ":duration en borradores para :company",
   "drafts_no_match": "Ningún cliente coincide",
   "drafts_other": "Otro…",
   "drafts_assign": "Asignar…",

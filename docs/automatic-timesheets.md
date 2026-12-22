@@ -119,7 +119,7 @@ Before the flag turns on: the server rounds each entry on its own, so with task 
 `DraftsColumn` sits beside the Day view where the pane has room for Time check's panel (1080 px), above that panel, once the user has consented; `timesheet_drafts_builder.dart` feeds it from the device alone, and nothing is read for a user who has not consented. The day's drafts come by client, then **Check** (more than one place fits), **Unassigned**, and **Away**, closed and not counted.
 
 - **Approve-all takes only the sure ones** and the ones the user placed, and its tooltip lists where each goes first. Assign, a picked candidate and Split change the draft and log nothing.
-- **Add as… logs time away at once** (`awayRow`): being away is never work by itself, so it is no draft, and naming its place is the user's whole word. The dialog says the time and its button says Add. It starts from the meeting the time overlapped, under its name and where the engine would send it, and goes through the same approval as a draft: refused if logged meanwhile, dealt with in every company, one Undo. It teaches nothing.
+- **Add as… logs time away at once** (`awayRow`): being away is never work by itself, so it is no draft, and naming its place is the user's whole word. The dialog says the time and its button says Add. It starts from the meeting the time overlapped, under its name and where the engine would send it, and goes through the same approval as a draft: refused if logged meanwhile, dealt with in every company, one Undo. It teaches nothing, by the history rule neither: that counts only the work in a record, or lunch logged to a task would take the document left open around it there too (`_historyIndex`). It is the meeting itself only when it is all of it (`AwaySpan.wholeEvent`): of one partly worked, the worked part says what the meeting was. What a draft was stretched over is that draft's, and not offered. A record row with ten minutes away left is not claimed (`_finished`), so every company is offered them.
 - **Every approval and every Not work has one Undo**, in its toast (⌘Z). The receipt above the list says what was added and where.
 - **One draft is open at a time.** It shows every place with the reason it was suggested, what the draft is made of (the parts sum to it), and Split, Not work and Approve.
 - **"Next time, put … on …" shows only for a place the user picked**, on by default. Unticked, the approval teaches nothing (`TimesheetDraftsModel.setRemember`).
@@ -129,15 +129,27 @@ Before the flag turns on: the server rounds each entry on its own, so with task 
 - **Keys**: ↑ and ↓ go from draft to draft in the order listed, Enter opens a draft and approves an open one, Shift+Enter approves the sure ones, Space ticks, Esc lets go of the ticks or closes the open one, and for the draft with the focus 1 to 3 pick a place (on a closed one only where it shows its places) and N is Not work. A click on a row takes the focus, and a draft that is dealt with hands it to the next one, or the keys would stop there. The keys are listed at the column's foot on a desktop. They stand aside for the G leader (`_Keys`, `GuardedShortcutAction`), and a held key counts once: a held Enter would open a draft and log it.
 - **Several at once** (`tick`, `tickedRows`): Space, ⌘ (Ctrl off Apple) and a click, or the box a row shows under the pointer. While any is ticked none is open, a click on a row ticks, the rows' own buttons, Add as…, Approve-all and Shift+Enter are out of use, N is for all of them, and a bar offers Merge, Assign… and Not work. The buttons keep their place, so nothing moves from under the next click; where an open draft closed, a second click within a double-click's time is let go. Assigning several to one new task makes one task.
 - **Merge is for drafts one after the other in time, with nothing drafted, logged or left out by a rule between them and no end moved there** (`mayMerge`): an entry deleted later would leave a draft inside the merged one, whose end could then not go past it, and one draft has two ends, so a cut or a stretch in its middle would be lost. It goes where the user put the longest of those they placed, for this once unless all were put there, stays sure where all were sure of one place, and is otherwise matched as a whole. Splitting it takes it apart again.
-- **A draft just split or merged takes nothing more until the next pass** (`_changing`): the old rows are still on the screen, and what was said about one then put its time in two drafts, or in none. A pass that fails is tried three times more, a second apart; after that the column offers Try again (`_fail`), since nothing else would bring them back.
+- **A draft just split or merged takes nothing more until the next pass** (`_changing`): the old rows are still on the screen, and what was said about one then put its time in two drafts, or in none. A pass that fails is tried three times more, a second apart; after that the column offers Try again above the drafts it has (`_fail`), since nothing else would bring them back.
 - **The second click of a double-click is ignored** (`_settling`, `_opening`): a row that left moves the next one under the pointer, and a row just opened would close.
 - **A client or task this device did not load is read by id for its name**, so a draft for an archived client never reads "No client".
 
 The header adds what is left, "4h 35m in drafts", after the day's totals.
 
-Not built yet: anything below 1080 px (the narrow sheet), the calendar's meetings (the builder feeds none, though the model takes them) and the line for time drafted in another company.
+Not built yet: anything below 1080 px (the narrow sheet), the calendar's meetings (the builder feeds none, though the model takes them).
 
 Pinned by `drafts_column_test`, `assign_draft_dialog_test`.
+
+## Another company's drafts are a line, never rows
+
+"1h 20m drafted for Northwind Studio · Switch", one line for each of the user's other companies with Tasks on, at most three, the most time first (`OtherCompanyDrafts`, `TimesheetDraftsModel.draftedElsewhere`).
+
+- **Only what that company would be sure of**, and a new task only where the user may make one. A guess there is no reason to take the time from here.
+- **That time is not Unassigned here** (`draftTimesheet(draftedElsewhere:)`), so it is not said twice. A draft that matches something here stays, and so does one the user placed, resized or split (`_heldWithEnds`).
+- **What both companies are sure of is a draft here and is not in the line**, and neither is what was logged or dealt with since the look: the line is worked out against the day as shown.
+- **The day's own drafts never wait for it or fail with it.** It is as much work again for every company, so it runs after a pass and at most every `othersEvery` (a minute). Names are read once for each day shown.
+- **Switch keeps the day** (`_keepDay`): a switch of company otherwise starts the Day view at today. It goes through `switchCompanyGuarded`.
+
+Pinned by `other_company_drafts_test`, `drafts_column_test`. The kept day is not: the screen shows no drafts while the flag is off.
 
 ## Drafts show in their gaps on the timeline
 

@@ -4890,6 +4890,7 @@
   "drafts_away": "Larguar",
   "drafts_away_not_counted": ":duration · nuk llogaritet",
   "drafts_add_as": "Shto si…",
+  "drafts_elsewhere": ":duration në drafte për :company",
   "drafts_no_match": "Asnjë klient nuk përputhet",
   "drafts_other": "Tjetër…",
   "drafts_assign": "Cakto…",

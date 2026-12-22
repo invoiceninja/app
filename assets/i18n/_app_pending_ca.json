@@ -4804,6 +4804,7 @@
   "drafts_away": "Absent",
   "drafts_away_not_counted": ":duration · no es compta",
   "drafts_add_as": "Afegeix com a…",
+  "drafts_elsewhere": ":duration en esborranys per a :company",
   "drafts_no_match": "Cap client coincident",
   "drafts_other": "Altres…",
   "drafts_assign": "Assigna…",

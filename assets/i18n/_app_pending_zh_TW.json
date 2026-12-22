@@ -4795,6 +4795,7 @@
   "drafts_away": "離開",
   "drafts_away_not_counted": ":duration · 不計入",
   "drafts_add_as": "新增為…",
+  "drafts_elsewhere": ":company 的草稿：:duration",
   "drafts_no_match": "沒有相符的客戶",
   "drafts_other": "其他…",
   "drafts_assign": "分配…",

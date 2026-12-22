@@ -4795,6 +4795,7 @@
   "drafts_away": "Απουσία",
   "drafts_away_not_counted": ":duration · δεν μετράει",
   "drafts_add_as": "Προσθήκη ως…",
+  "drafts_elsewhere": ":duration σε πρόχειρα για :company",
   "drafts_no_match": "Δεν ταιριάζει κανένας πελάτης",
   "drafts_other": "Άλλο…",
   "drafts_assign": "Ανάθεση…",

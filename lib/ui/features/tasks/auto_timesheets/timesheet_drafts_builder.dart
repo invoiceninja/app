@@ -1,6 +1,8 @@
 import 'package:admin/app/services.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
+import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
 
@@ -12,6 +14,20 @@ const _namePages = 200;
 /// (docs/automatic-timesheets.md). The calendar's meetings are not fed yet.
 TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
   String userId() => services.auth.session.value?.userId ?? '';
+  Future<List<TimesheetClient>> loadClients(String companyId) async => [
+    for (final c
+        in await services.clients
+            .watchPage(companyId: companyId, loadedPages: _namePages)
+            .first)
+      TimesheetClient.of(c),
+  ];
+  Future<List<TimesheetProject>> loadProjects(String companyId) async => [
+    for (final p
+        in await services.projects
+            .watchPage(companyId: companyId, loadedPages: _namePages)
+            .first)
+      TimesheetProject.of(p),
+  ];
   return TimesheetDraftsModel(
     records: services.db.activityRecordsDao,
     approvals: TimesheetApprovals(
@@ -37,20 +53,28 @@ TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
       since: since,
       userId: userId(),
     ),
-    loadClients: (companyId) async => [
-      for (final c
-          in await services.clients
-              .watchPage(companyId: companyId, loadedPages: _namePages)
-              .first)
-        TimesheetClient.of(c),
-    ],
-    loadProjects: (companyId) async => [
-      for (final p
-          in await services.projects
-              .watchPage(companyId: companyId, loadedPages: _namePages)
-              .first)
-        TimesheetProject.of(p),
-    ],
+    loadClients: loadClients,
+    loadProjects: loadProjects,
+    others: OtherCompanyDrafts(
+      companies: () => [
+        for (final c
+            in services.auth.session.value?.companies ?? const <AuthCompany>[])
+          if (c.moduleEnabled(EntityType.task))
+            (id: c.id, name: c.displayName, mayCreate: c.can('create_task')),
+      ],
+      records: services.db.activityRecordsDao,
+      learning: services.autoTimesheetsLearning,
+      handled: services.autoTimesheetsHandled,
+      tasksSince: (companyId, since) => services.tasks
+          .watchWorkedSince(
+            companyId: companyId,
+            since: since,
+            userId: userId(),
+          )
+          .first,
+      loadClients: loadClients,
+      loadProjects: loadProjects,
+    ),
     resolveTaskId: services.tasks.resolveId,
     mayCreate: (companyId) {
       final session = services.auth.session.value;

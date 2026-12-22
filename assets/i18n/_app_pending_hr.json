@@ -4797,6 +4797,7 @@
   "drafts_away": "Odsutnost",
   "drafts_away_not_counted": ":duration · ne broji se",
   "drafts_add_as": "Dodaj kao…",
+  "drafts_elsewhere": ":duration u skicama za :company",
   "drafts_no_match": "Nijedan klijent ne odgovara",
   "drafts_other": "Drugo…",
   "drafts_assign": "Dodijeli…",
