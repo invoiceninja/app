@@ -114,7 +114,7 @@ Pinned by `timesheet_drafts_model_test`.
 
 ## Time dealt with once is never drafted again
 
-`HandledTime` (`DevicePrefKeys.autoTimesheetsHandled`) keeps the times approved or marked "Not work", by day: no app, title, task or company. Every company's drafts leave them out. The entries alone would not do:
+`HandledTime` (`DevicePrefKeys.autoTimesheetsHandled`) keeps the times approved or marked "Not work", by day: no app, title or company, and a task's id only where the server rounded its entry up. Every company's drafts leave them out. The entries alone would not do:
 
 - With task rounding on, the server can store an approved 9:00 to 9:50 as 9:00 to 9:45, and the last five minutes would be drafted again.
 - An entry on a colleague's task is not among the user's own tasks.
@@ -140,7 +140,7 @@ Pinned by `timesheet_approvals_test`.
 
 - Pieces less than a step apart become one entry, as long as they add up to; one that would reach the next entry on the task starts less than a step earlier, or is cut to the steps that fit.
 - **No entry comes to cover time still to be reviewed** (`busy`): it would read as logged and its draft would vanish. What is to be reviewed is taken as the button is pressed, as the user can leave the day while the approval waits.
-- **What the server then rounds an entry up over stays to be reviewed**: `HandledTime` keeps the approved end beside the stored one, and `loggedSpansOf` reads the entry as long as was approved. The next draft for the same task starts after the stored end, as its entries can't overlap.
+- **What the server then rounds an entry up over stays to be reviewed**: `HandledTime` keeps the approved end beside the stored one (`RoundedMark`), and `loggedSpansOf` and the history read the entry as long as was approved, or the time after it would be sure for the wrong client. The mark is its task's alone and goes once the entry is gone or the user gives it another end (`settled`), as the user's own times are as long as they say. The next draft for the same task starts after the stored end, as its entries can't overlap.
 - **A draft over time the task already holds is refused, never moved** (rounding on or off): a booking, a running timer, a colleague's entry. An entry rounded down to nothing that has no description is taken off instead, as it would split the draft.
 - Rounding down stores one step or less as nothing and rounds again on every save, so a draft none of which lasts is refused and says why. One refused never holds back the others for its task.
 - The toast and the receipt say the time as saved, and five minutes or more left out by the rounding is said. A draft with no room for one step says that, not that it is logged.

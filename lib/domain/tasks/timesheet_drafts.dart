@@ -336,6 +336,7 @@ TimesheetDay draftTimesheet({
       ],
       tasks,
       now,
+      rounded,
     ),
     now: now,
   );
@@ -710,11 +711,13 @@ class _Match {
 
 /// History: for each app + title key, the seconds of work in it each task's
 /// entries covered. Not the breaks in it: lunch logged from Add as… says
-/// nothing about the document left open, nor does a timer left running.
+/// nothing about the document left open, nor does a timer left running, nor
+/// what the server rounded an entry up over.
 Map<String, Map<String, int>> _historyIndex(
   List<ActivityRecord> records,
   List<Task> tasks,
   DateTime now,
+  RoundedUp rounded,
 ) {
   final out = <String, Map<String, int>>{};
   final entries = <({String taskId, TimeSpan span})>[
@@ -722,7 +725,10 @@ Map<String, Map<String, int>> _historyIndex(
       for (final e in t.timeLog)
         if (e.start case final start?
             when !isTimeEntryBooking(e, now: now, dueDate: t.dueDate))
-          (taskId: t.id, span: (start: start, end: e.stop ?? now)),
+          (
+            taskId: t.id,
+            span: (start: start, end: approvedStopOf(t.id, e, rounded) ?? now),
+          ),
   ];
   if (entries.isEmpty) return out;
   // By the days they touch: a month of records against a month of entries is
@@ -1363,16 +1369,17 @@ List<TimeSpan> _cutAt(TimeSpan span, List<DateTime> cuts) {
   ];
 }
 
-/// Approved entries the server's rounding made longer: by start and stored end,
-/// in milliseconds, the end that was approved.
-typedef RoundedUp = Map<(int, int), DateTime>;
+/// Approved entries the server's rounding made longer: by task (blank: any),
+/// start and stored end, in milliseconds, the end that was approved.
+typedef RoundedUp = Map<(String, int, int), DateTime>;
 
-/// Where [e] ends, less what the server rounded it up over ([RoundedUp]).
-DateTime? approvedStopOf(TimeEntry e, RoundedUp rounded) {
+/// Where [taskId]'s [e] ends, less what the server rounded it up over
+/// ([RoundedUp]).
+DateTime? approvedStopOf(String taskId, TimeEntry e, RoundedUp rounded) {
   final start = e.start, stop = e.stop;
   if (start == null || stop == null || rounded.isEmpty) return stop;
-  return rounded[(start.millisecondsSinceEpoch, stop.millisecondsSinceEpoch)] ??
-      stop;
+  final from = start.millisecondsSinceEpoch, to = stop.millisecondsSinceEpoch;
+  return rounded[(taskId, from, to)] ?? rounded[('', from, to)] ?? stop;
 }
 
 /// The time [tasks] hold, a running timer to [now]; bookings left out. An
@@ -1388,7 +1395,9 @@ List<TimeSpan> loggedSpansOf(
           when !isTimeEntryBooking(e, now: now, dueDate: t.dueDate))
         (
           start: start,
-          end: approvedStopOf(e, rounded) ?? (now.isAfter(start) ? now : start),
+          end:
+              approvedStopOf(t.id, e, rounded) ??
+              (now.isAfter(start) ? now : start),
         ),
 ];
 

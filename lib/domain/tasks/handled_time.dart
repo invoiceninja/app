@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 
@@ -7,10 +8,33 @@ import 'package:admin/domain/tasks/timesheet_drafts.dart';
 /// can matter.
 const int kHandledTimeKeptDays = 91;
 
+/// An entry an approval made that the server stores longer than was approved
+/// (`TaskRounding.stored`), its times in milliseconds.
+typedef RoundedMark = ({
+  String taskId,
+  int start,
+  int end,
+  int stored,
+  RoundedSeen seen,
+});
+
+/// How a drafting pass last saw a [RoundedMark]'s entry.
+enum RoundedSeen {
+  /// Not yet: the tasks it had can be from before the approval.
+  not,
+
+  /// As it was approved, on its way to the server.
+  approved,
+
+  /// As the server stored it. From then on an unsynced task that has it so is
+  /// one the user changed something else of.
+  stored,
+}
+
 /// The time this device has already dealt with, by day: approved into an
 /// entry, or marked "Not work" for that day (docs/automatic-timesheets.md
-/// § Time dealt with once is never drafted again). Times only: no app, title,
-/// task or company.
+/// § Time dealt with once is never drafted again). Times only: no app, title
+/// or company, and a task's id only where the server rounded its entry up.
 ///
 /// Every company's drafts leave it out. The entries alone would not do: the
 /// server may round one shorter, and another company's are not looked at.
@@ -19,16 +43,71 @@ class HandledTime {
 
   final Map<String, List<TimeSpan>> _byDay;
 
-  /// The entries approvals made that the server stores longer than was
-  /// approved, by day: start, approved end, stored end, in milliseconds.
-  final Map<String, List<(int, int, int)>> _rounded;
+  /// By day.
+  final Map<String, List<RoundedMark>> _rounded;
 
   /// For [loggedSpansOf], so what the server rounded an approved entry up over
   /// is still there to review.
   RoundedUp get roundedUp => {
     for (final day in _rounded.values)
-      for (final (start, end, stored) in day) (start, stored): _at(end),
+      for (final m in day)
+        // Until the task made offline is known by its real id, any will do.
+        (_unsynced(m.taskId) ? '' : m.taskId, m.start, m.stored): _at(m.end),
   };
+
+  static bool _unsynced(String taskId) => taskId.startsWith('tmp_');
+
+  /// The tasks made offline whose real ids [settled] asks for.
+  Set<String> get unsyncedTasks => {
+    for (final day in _rounded.values)
+      for (final m in day)
+        if (_unsynced(m.taskId)) m.taskId,
+  };
+
+  /// With each [RoundedMark] as [tasks] show its entry now, and dropped once
+  /// that is gone or the user gave it another end: from then on it is as long
+  /// as it says. Seen by the user's own unsynced change to exactly the stored
+  /// end too, before the server had it. [ids]: real ids by [unsyncedTasks].
+  HandledTime settled(
+    Iterable<Task> tasks, {
+    Map<String, String> ids = const {},
+  }) {
+    if (_rounded.isEmpty) return this;
+    final byId = {for (final t in tasks) t.id: t};
+    RoundedMark? now(RoundedMark m) {
+      final id = ids[m.taskId] ?? m.taskId;
+      RoundedMark as(RoundedSeen seen) => (
+        taskId: id,
+        start: m.start,
+        end: m.end,
+        stored: m.stored,
+        seen: seen,
+      );
+      final task = byId[id];
+      // Another company's, or not here yet.
+      if (task == null) return as(m.seen);
+      final stops = [
+        for (final e in task.timeLog)
+          if (e.start?.millisecondsSinceEpoch == m.start)
+            e.stop?.millisecondsSinceEpoch,
+      ];
+      if (stops.contains(m.stored)) {
+        return task.isDirty && m.seen != RoundedSeen.stored
+            ? null
+            : as(RoundedSeen.stored);
+      }
+      if (stops.contains(m.end)) {
+        return as(m.seen == RoundedSeen.not ? RoundedSeen.approved : m.seen);
+      }
+      return stops.isEmpty && m.seen == RoundedSeen.not ? as(m.seen) : null;
+    }
+
+    final kept = {
+      for (final MapEntry(key: day, value: marks) in _rounded.entries)
+        day: [for (final m in marks) ?now(m)],
+    }..removeWhere((_, marks) => marks.isEmpty);
+    return HandledTime(_byDay, kept);
+  }
 
   List<TimeSpan> on(Date day) => _byDay[day.toIso()] ?? const [];
 
@@ -46,7 +125,7 @@ class HandledTime {
   HandledTime plus(
     Date day,
     Iterable<TimeSpan> spans, {
-    Iterable<(int, int, int)> rounded = const [],
+    Iterable<RoundedMark> rounded = const [],
   }) => _with(
     day,
     [...on(day), for (final s in spans) handledSpan(s)],
@@ -57,21 +136,31 @@ class HandledTime {
   HandledTime minus(
     Date day,
     Iterable<TimeSpan> spans, {
-    Iterable<(int, int, int)> rounded = const [],
+    Iterable<RoundedMark> rounded = const [],
   }) {
     final left = [...on(day)];
     for (final s in spans) {
       left.remove(handledSpan(s));
     }
     final up = [...?_rounded[day.toIso()]];
-    rounded.forEach(up.remove);
+    for (final r in rounded) {
+      // Its task may have synced since, and it may have been seen.
+      final i = up.indexWhere(
+        (m) =>
+            m.start == r.start &&
+            m.end == r.end &&
+            m.stored == r.stored &&
+            (m.taskId == r.taskId || _unsynced(r.taskId)),
+      );
+      if (i >= 0) up.removeAt(i);
+    }
     return _with(day, left, up);
   }
 
   HandledTime _with(
     Date day,
     List<TimeSpan> spans,
-    List<(int, int, int)> rounded,
+    List<RoundedMark> rounded,
   ) => HandledTime(
     {
       for (final e in _byDay.entries)
@@ -96,7 +185,7 @@ class HandledTime {
     },
   );
 
-  /// A day's pairs are time dealt with, its threes entries rounded up.
+  /// A day's pairs are time dealt with, its fives entries rounded up.
   String encode() => _byDay.isEmpty && _rounded.isEmpty
       ? ''
       : jsonEncode({
@@ -104,9 +193,8 @@ class HandledTime {
             day: [
               for (final s in _byDay[day] ?? const <TimeSpan>[])
                 [s.start.millisecondsSinceEpoch, s.end.millisecondsSinceEpoch],
-              for (final (start, end, stored)
-                  in _rounded[day] ?? const <(int, int, int)>[])
-                [start, end, stored],
+              for (final m in _rounded[day] ?? const <RoundedMark>[])
+                [m.start, m.end, m.stored, m.taskId, m.seen.index],
             ],
         });
 
@@ -131,15 +219,25 @@ class HandledTime {
         },
         {
           for (final MapEntry(key: day, value: spans) in days.entries)
-            if (spans.any((s) => s is List && s.length == 3))
+            if (spans.any((s) => s is List && s.length == 5))
               day: [
                 for (final s in spans)
                   if (s case [
                     final int a,
                     final int b,
                     final int c,
+                    final String task,
+                    final int seen,
                   ] when a < b && b < c)
-                    (a, b, c),
+                    (
+                      taskId: task,
+                      start: a,
+                      end: b,
+                      stored: c,
+                      seen:
+                          RoundedSeen.values.elementAtOrNull(seen) ??
+                          RoundedSeen.not,
+                    ),
               ],
         },
       );

@@ -532,31 +532,24 @@ class TimesheetDraftsModel extends ChangeNotifier {
     String companyId,
     Date day,
     List<Task> tasks,
+    List<TimeSpan> elsewhere,
   ) async {
     final out = <TimeSpan>[];
-    for (final a in _unsure) {
+    // A copy: one can be dismissed or undone meanwhile.
+    for (final a in [..._unsure]) {
       if (a.companyId != companyId || a.day != day) continue;
       for (final c in a.outcome.changes) {
         // Made offline, it may have synced since.
         final id = await resolveTaskId(c.taskId);
-        final still = {
-          for (final t in tasks)
-            if (t.id == id)
-              for (final e in t.timeLog) ?e.start,
-        };
-        final ours = [
-          for (final e in c.entries)
-            if (still.any((s) => s.isAtSameMomentAs(e.start!)))
-              (start: e.start!, end: e.stop!),
-        ];
-        final others = loggedSpansOf(
-          [
-            for (final t in tasks)
-              if (t.id != id) t,
-          ],
-          now: _now(),
-          rounded: _roundedUp,
+        List<TimeSpan> logged(bool Function(Task) which) =>
+            loggedSpansOf(tasks.where(which), now: _now(), rounded: _roundedUp);
+        // What was approved, as far as the task still holds it.
+        final spans = [...c.spans];
+        final ours = subtractSpans(
+          spans,
+          subtractSpans(spans, logged((t) => t.id == id)),
         );
+        final others = [...logged((t) => t.id != id), ...elsewhere];
         out.addAll(subtractSpans(ours, subtractSpans(ours, others)));
       }
     }
@@ -566,11 +559,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
     ];
   }
 
+  /// The meetings of an approval under way: one can be marked logged a moment
+  /// before its time is kept.
+  Set<String> _loggingMeetings = const {};
+
   /// Whether some of [e]'s time was approved or marked Not work in the drafts.
   /// Logged from part of it, the rest is still to be drafted.
-  /// One being approved can be marked logged a moment before its time is
-  /// kept.
-  Set<String> _loggingMeetings = const {};
   bool handledPartOf(DeviceEvent e, Date day) {
     if (_loggingMeetings.contains(e.logKey)) return true;
     final s = [(start: e.start, end: e.end)];
@@ -1325,7 +1319,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
           await loadLoggedElsewhere?.call(companyId, day) ?? const <TimeSpan>[];
       final learned = await _resolvedLearning(companyId);
       final reviewed = await records.reviewedAt(companyId: companyId, day: day);
-      twice = await _twiceOn(companyId, day, tasks);
+      twice = await _twiceOn(companyId, day, tasks, elsewhere);
+      _settleRounded(tasks);
       if (_disposed || epoch != _epoch) return;
       _readTo = _endOf(rows);
       _worthReview = timeToReview(rows) >= kDraftMinLength;
@@ -1936,6 +1931,28 @@ class TimesheetDraftsModel extends ChangeNotifier {
     } catch (e, st) {
       _log.warning('keeping handled time failed: ${e.runtimeType}', null, st);
     }
+  }
+
+  /// What the server rounded up, by how [tasks] have it now
+  /// ([HandledTime.settled]). In its turn, as an approval writes it too.
+  void _settleRounded(List<Task> tasks) {
+    final now = HandledTime.decode(handled.value);
+    if (now.roundedUp.isEmpty) return;
+    unawaited(
+      _inTurn(() async {
+        final kept = HandledTime.decode(handled.value);
+        final ids = {
+          for (final id in kept.unsyncedTasks) id: await resolveTaskId(id),
+        };
+        if (_disposed ||
+            kept.settled(tasks, ids: ids).encode() == handled.value) {
+          return;
+        }
+        await _setHandled((h) => h.settled(tasks, ids: ids));
+      }).catchError((Object e) {
+        _log.warning('settling rounded time failed: ${e.runtimeType}');
+      }),
+    );
   }
 
   /// Approve, Undo and Not work one after another: each reads a log or the

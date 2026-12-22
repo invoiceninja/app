@@ -6,6 +6,7 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/tasks_api.dart';
+import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
@@ -285,9 +286,11 @@ void main() {
       expect(asked, isEmpty);
       expect(done.changes.single.rounded, [
         (
-          _at(9).millisecondsSinceEpoch,
-          _at(9, 50).millisecondsSinceEpoch,
-          _at(10).millisecondsSinceEpoch,
+          taskId: done.changes.single.taskId,
+          start: _at(9).millisecondsSinceEpoch,
+          end: _at(9, 50).millisecondsSinceEpoch,
+          stored: _at(10).millisecondsSinceEpoch,
+          seen: RoundedSeen.not,
         ),
       ]);
     },

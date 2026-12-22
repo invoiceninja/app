@@ -993,12 +993,18 @@ void main() {
     /// As it comes back from the server.
     Future<void> sync(String id) async {
       final task = (await tasks.getByIds(companyId: 'co', ids: [id])).single;
-      await tasks.save(
-        companyId: 'co',
-        task: task.copyWith(
-          timeLog: [for (final e in task.timeLog) rounding.stored(e)],
-        ),
-      );
+      await db.transaction(() async {
+        await tasks.save(
+          companyId: 'co',
+          task: task.copyWith(
+            timeLog: [for (final e in task.timeLog) rounding.stored(e)],
+          ),
+        );
+        await db.customUpdate(
+          'UPDATE tasks SET is_dirty = 0',
+          updates: {db.tasks},
+        );
+      });
       await settle();
     }
 
@@ -1010,6 +1016,9 @@ void main() {
       await sync(task.id);
       final left = model.rows.single;
       expect(left.spans.single, (start: _at(9, 50), end: _at(10)));
+      // Nor does that teach that it is the entry's.
+      expect(left.settled, isFalse);
+      expect(left.draft.candidates, isEmpty);
       expect(HandledTime.decode(handled.value).roundedUp, hasLength(1));
       // It can be approved too, to another task.
       const other = NewTaskDestination(clientId: 'acme', name: 'Logo');

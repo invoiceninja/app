@@ -9,6 +9,7 @@ import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
     show emptyTask;
 import 'package:admin/domain/tasks/draft_rounding.dart';
+import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart' show laneLog;
 import 'package:admin/utils/notes_html.dart';
@@ -39,6 +40,7 @@ class ApprovedChange {
     required this.entries,
     required this.drafts,
     this.rounded = const [],
+    this.counted = Duration.zero,
   });
 
   final String taskId;
@@ -49,9 +51,11 @@ class ApprovedChange {
   final List<TimeEntry> entries;
   final List<DraftApproval> drafts;
 
-  /// Those of [entries] the server stores longer: start, end and stored end in
-  /// milliseconds (`HandledTime.plus`).
-  final List<(int, int, int)> rounded;
+  /// Those of [entries] the server stores longer.
+  final List<RoundedMark> rounded;
+
+  /// Not in [entries], as the task counts it already (`FittedDrafts.counted`).
+  final Duration counted;
 
   Iterable<TimeSpan> get spans => drafts.expand((d) => d.spans);
 }
@@ -146,6 +150,7 @@ class TimesheetApprovals {
       var group = all;
       var entries = const <TimeEntry>[];
       var by = TaskRounding.none;
+      var counted = Duration.zero;
       TimeLogReplaceResult? why;
       ({String taskId, bool created, String name})? saved;
       try {
@@ -168,6 +173,7 @@ class TimesheetApprovals {
           task == null ? const [] : laneLog(task),
           by,
           rounded: rounded,
+          taskId: task?.id ?? '',
           busy: [
             ...busy,
             for (final MapEntry(:key, :value) in groups.entries)
@@ -194,6 +200,7 @@ class TimesheetApprovals {
         }
         if (group.isEmpty) continue;
         entries = fitted.entries;
+        counted = fitted.counted;
         (why, saved) = switch (to) {
           ExistingTaskDestination() => await _append(
             companyId,
@@ -225,14 +232,17 @@ class TimesheetApprovals {
           name: saved.name,
           entries: entries,
           drafts: group,
+          counted: counted,
           rounded: [
             for (final e in entries)
               if (by.stored(e).stop case final stored?
                   when stored.isAfter(e.stop!))
                 (
-                  e.start!.millisecondsSinceEpoch,
-                  e.stop!.millisecondsSinceEpoch,
-                  stored.millisecondsSinceEpoch,
+                  taskId: saved.taskId,
+                  start: e.start!.millisecondsSinceEpoch,
+                  end: e.stop!.millisecondsSinceEpoch,
+                  stored: stored.millisecondsSinceEpoch,
+                  seen: RoundedSeen.not,
                 ),
           ],
         ),

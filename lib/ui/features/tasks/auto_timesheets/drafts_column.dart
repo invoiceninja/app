@@ -337,7 +337,12 @@ class _DraftsColumnState extends State<DraftsColumn> {
     if (full.isNotEmpty) toasts.info(tr('drafts_no_room'));
     // Rounding can take a few minutes of anything; more is said.
     final lost =
-        _sum(approved.expand((d) => d.spans)) - _sum(approval.outcome.saved);
+        _sum(approved.expand((d) => d.spans)) -
+        _sum(approval.outcome.saved) -
+        approval.outcome.changes.fold(
+          Duration.zero,
+          (sum, c) => sum + c.counted,
+        );
     if (lost >= const Duration(minutes: 5)) {
       toasts.info(
         tr('drafts_rounding_left_out', {

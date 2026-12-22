@@ -12,6 +12,7 @@ class FittedDrafts {
     required this.kept,
     required this.away,
     this.noRoom = const {},
+    this.counted = Duration.zero,
   });
 
   /// The new entries, earliest first.
@@ -29,6 +30,9 @@ class FittedDrafts {
   /// Which, rounded, have no room between the task's other entries. The rest,
   /// in none of the three, are time the task holds already.
   final Set<int> noRoom;
+
+  /// What of [kept] the entry before it is rounded up over: the task counts it.
+  final Duration counted;
 }
 
 class _Piece {
@@ -59,6 +63,7 @@ FittedDrafts fitDrafts(
   TaskRounding rounding, {
   List<TimeSpan> busy = const [],
   RoundedUp rounded = const {},
+  String taskId = '',
 }) {
   bool overlaps(TimeSpan s, DateTime from, DateTime? to) =>
       s.end.isAfter(from) && (to == null || s.start.isBefore(to));
@@ -68,7 +73,7 @@ FittedDrafts fitDrafts(
   final holds = [
     for (final e in existing)
       if (e.start case final start? when e.stop != start)
-        (start, approvedStopOf(e, rounded)),
+        (start, approvedStopOf(taskId, e, rounded)),
   ];
   final open = {
     for (final (i, spans) in drafts.indexed)
@@ -111,6 +116,7 @@ FittedDrafts fitDrafts(
 
   final entries = <TimeEntry>[];
   final kept = <int>{}, away = <int>{}, noRoom = <int>{};
+  var counted = Duration.zero;
   if (!rounding.on) {
     for (final p in pieces) {
       entries.add(p.entry);
@@ -182,7 +188,9 @@ FittedDrafts fitDrafts(
       }
     }
     // What the entry before it is rounded up over is that entry's.
-    if (before != null && before.isAfter(p.start)) p.start = before;
+    final from = p.start;
+    if (before != null && before.isAfter(from)) p.start = before;
+    final pushed = p.start.difference(from);
     if (!p.stop.isAfter(p.start) || gone(p)) continue;
     final stored = rounding.stored(p.entry).stop!;
     if (next != null && stored.isAfter(next)) {
@@ -209,11 +217,13 @@ FittedDrafts fitDrafts(
     }
     entries.add(p.entry);
     kept.addAll(p.drafts);
+    counted += pushed;
   }
   return FittedDrafts(
     entries: entries,
     existing: stays,
     kept: kept,
+    counted: counted,
     // A draft some of which is stored is approved: the rounding takes the
     // rest, as it would of a timer.
     away: away.difference(kept),

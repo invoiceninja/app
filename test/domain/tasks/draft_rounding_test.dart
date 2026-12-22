@@ -246,21 +246,20 @@ void main() {
   test('more for the task after an approved entry the server rounded up starts '
       'after it; without that it reads as logged', () {
     final RoundedUp rounded = {
-      (_at(0).millisecondsSinceEpoch, _at(60).millisecondsSinceEpoch): _at(50),
+      ('', _at(0).millisecondsSinceEpoch, _at(60).millisecondsSinceEpoch): _at(
+        50,
+      ),
     };
     final on = [_e(0, 60)];
-    expect(
-      minutes(
-        fit(
-          [
-            [(50, 120)],
-          ],
-          on: on,
-          rounded: rounded,
-        ),
-      ),
-      [(60, 120)],
+    final after = fit(
+      [
+        [(50, 120)],
+      ],
+      on: on,
+      rounded: rounded,
     );
+    expect(minutes(after), [(60, 120)]);
+    expect(after.counted, const Duration(minutes: 10));
     expect(
       fit([
         [(50, 120)],

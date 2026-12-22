@@ -990,7 +990,8 @@ abstract final class DevicePrefKeys {
   );
 
   /// The time already approved or marked "Not work" on a day's drafts
-  /// (`HandledTime`): times only, by day. It goes with the record it is about, so a
+  /// (`HandledTime`): times only, by day, and a task's id where the
+  /// server rounded its entry up. It goes with the record it is about, so a
   /// sign-out and Delete everything recorded forget it.
   static const autoTimesheetsHandled = PrefKey<String>(
     'auto_timesheets_handled_json',
