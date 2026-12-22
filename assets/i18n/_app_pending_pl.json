@@ -4831,5 +4831,8 @@
   "expense_line_suggested_from": "Propozycja na podstawie tego wydatku",
   "expense_line_use": "Użyj",
   "expense_line_suggested": "Propozycja",
-  "expense_line_descriptions": "Opisy pozycji"
+  "expense_line_descriptions": "Opisy pozycji",
+  "auto_timesheets_reminder": "Przypomnij o sprawdzeniu",
+  "auto_timesheets_reminder_help": "Raz dziennie, jeśli został jeszcze czas do sprawdzenia. Tylko gdy aplikacja jest otwarta.",
+  "auto_timesheets_reminder_title": "Twój dzień jest gotowy do sprawdzenia"
 }

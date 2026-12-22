@@ -559,6 +559,15 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.autoTimesheetsHandled.set('{"2027-03-16":[[1,2]]}'),
     (s) => s.autoTimesheetsHandled.value.isEmpty,
   ),
+  // It goes with the consent it reminds under.
+  DevicePrefKeys.autoTimesheetsReminder: _Probe(
+    (s) => s.autoTimesheetsReminder.set('1050'),
+    (s) => s.autoTimesheetsReminder.value.isEmpty,
+  ),
+  DevicePrefKeys.autoTimesheetsReminded: _Probe(
+    (s) => s.autoTimesheetsReminded.set('2027-03-16'),
+    (s) => s.autoTimesheetsReminded.value.isEmpty,
+  ),
   DevicePrefKeys.autoTimesheetsLearning: _Probe(
     (s) => s.autoTimesheetsLearning.set(
       '{"co":{"rules":[],"learned":[{"app":"a","key":"k","to":{"t":"t1"}}]}}',

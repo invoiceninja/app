@@ -4900,5 +4900,8 @@
   "expense_line_suggested_from": "Föreslaget utifrån den här utgiften",
   "expense_line_use": "Använd",
   "expense_line_suggested": "Föreslaget",
-  "expense_line_descriptions": "Radbeskrivningar"
+  "expense_line_descriptions": "Radbeskrivningar",
+  "auto_timesheets_reminder": "Påminn mig om att granska",
+  "auto_timesheets_reminder_help": "En gång om dagen, om det finns tid kvar att granska. Bara när appen är öppen.",
+  "auto_timesheets_reminder_title": "Din dag är klar att granska"
 }

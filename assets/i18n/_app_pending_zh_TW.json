@@ -4829,5 +4829,8 @@
   "expense_line_suggested_from": "根據此支出建議",
   "expense_line_use": "使用",
   "expense_line_suggested": "建議",
-  "expense_line_descriptions": "明細行描述"
+  "expense_line_descriptions": "明細行描述",
+  "auto_timesheets_reminder": "提醒我核對",
+  "auto_timesheets_reminder_help": "每天一次，僅在仍有時間待核對時提醒。僅在應用程式開啟時顯示。",
+  "auto_timesheets_reminder_title": "今天的工時可以核對了"
 }

@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' show Icons;
 import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:http/http.dart' as http;
 
+import 'package:admin/app/drafts_review_request.dart';
 import 'package:admin/app/focus_filter_controller.dart';
 import 'package:admin/app/portal_links_notice_controller.dart';
 import 'package:admin/app/background_launch.dart';
@@ -1265,6 +1266,20 @@ class Services implements SidebarBadgeContext {
         fallback: '',
       );
 
+  /// The evening reminder's time and the day it last showed
+  /// (`TimesheetsReminder`), and what a click on it asks of the Day view.
+  late final DevicePref<String> autoTimesheetsReminder = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsReminder,
+    fallback: '',
+  );
+  late final DevicePref<String> autoTimesheetsReminded = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsReminded,
+    fallback: '',
+  );
+  late final DraftsReviewRequest draftsReview = DraftsReviewRequest();
+
   /// The companies automatic timesheets draft for. One without Tasks could
   /// never review a day, so it is not waited for either.
   List<AuthCompany> get autoTimesheetsCompanies => [
@@ -1321,6 +1336,8 @@ class Services implements SidebarBadgeContext {
     discoveryHidden: autoTimesheetsDiscoveryHidden,
     learning: autoTimesheetsLearning,
     handled: autoTimesheetsHandled,
+    reminder: autoTimesheetsReminder,
+    notifications: localNotifications,
     recorder: activityRecorder,
     bridge: activityRecorder.bridge,
     disposer: () => auth.localData,

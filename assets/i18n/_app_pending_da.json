@@ -4834,5 +4834,8 @@
   "expense_line_suggested_from": "Foreslået ud fra denne udgift",
   "expense_line_use": "Brug",
   "expense_line_suggested": "Foreslået",
-  "expense_line_descriptions": "Linjebeskrivelser"
+  "expense_line_descriptions": "Linjebeskrivelser",
+  "auto_timesheets_reminder": "Mind mig om at gennemgå",
+  "auto_timesheets_reminder_help": "Én gang om dagen, hvis der stadig er tid at gennemgå. Kun mens appen er åben.",
+  "auto_timesheets_reminder_title": "Din dag er klar til gennemgang"
 }

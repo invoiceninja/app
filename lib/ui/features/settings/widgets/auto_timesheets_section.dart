@@ -8,15 +8,20 @@ import 'package:admin/app/services.dart';
 import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
+import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/in_segmented.dart';
+import 'package:admin/ui/core/widgets/in_time_field.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
+import 'package:admin/ui/features/settings/widgets/notification_permission.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 import 'package:admin/ui/features/shell/widgets/recording_sidebar_row.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_consent.dart';
+import 'package:admin/ui/features/tasks/widgets/reminder_host.dart'
+    show startTrackingNotifications;
 import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
 
 /// Whether Device Settings → Time Tracking shows automatic timesheets: a
@@ -53,6 +58,7 @@ class AutoTimesheetsSection extends StatelessWidget {
         c.titles,
         c.excludedApps,
         c.retentionDays,
+        c.reminder,
         c.recorder,
       ]),
       builder: (context, _) {
@@ -61,6 +67,7 @@ class AutoTimesheetsSection extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _RecordingCard(controls: c),
+            _ReminderCard(controls: c),
             _SourcesCard(controls: c),
             _NeverRecordedCard(controls: c),
             _RecordingsCard(controls: c),
@@ -184,6 +191,113 @@ class _RecordingCard extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// The evening reminder: off until turned on, which is when the system is
+/// asked for notifications.
+class _ReminderCard extends StatefulWidget {
+  const _ReminderCard({required this.controls});
+
+  final AutoTimesheetsControls controls;
+
+  @override
+  State<_ReminderCard> createState() => _ReminderCardState();
+}
+
+class _ReminderCardState extends State<_ReminderCard> {
+  /// Null until known; false once notifications have been refused.
+  bool? _permitted;
+
+  /// Back from the system's settings, where they may just have been allowed.
+  late final AppLifecycleListener _lifecycle;
+
+  AutoTimesheetsControls get _c => widget.controls;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycle = AppLifecycleListener(onResume: _check);
+    if (reviewReminderOf(_c.reminder.value) == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) => _check());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
+  }
+
+  /// Nothing is started for a user who asked for no reminder.
+  Future<void> _check() async {
+    if (!mounted || reviewReminderOf(_c.reminder.value) == null) return;
+    await startTrackingNotifications(context, _c.notifications);
+    final ok = await _c.notifications.permitted();
+    if (mounted) setState(() => _permitted = ok);
+  }
+
+  Future<void> _turnOn() async {
+    final help = context.tr('auto_timesheets_reminder_help');
+    await startTrackingNotifications(context, _c.notifications);
+    await _c.reminder.set('$kReviewReminderDefault');
+    if (!mounted) return;
+    var ok = await _c.notifications.permitted();
+    if (!mounted) return;
+    if (!ok) {
+      ok = await askForNotifications(context, _c.notifications, help: help);
+    }
+    if (mounted) setState(() => _permitted = ok);
+  }
+
+  Future<void> _openSettings() async {
+    final ok = await openNotificationSettings(_c.notifications);
+    if (ok && mounted) setState(() => _permitted = true);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final at = reviewReminderOf(_c.reminder.value);
+    return FormSection(
+      title: context.tr('reminders'),
+      flush: true,
+      children: withSettingDividers([
+        if (at != null && _permitted == false)
+          SettingRow(
+            icon: Icon(
+              Icons.notifications_off_outlined,
+              color: context.inTheme.warning,
+            ),
+            title: context.tr('reminders_notifications_off'),
+            control: OutlinedButton(
+              key: const Key('auto_timesheets_reminder_settings'),
+              style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
+              onPressed: _openSettings,
+              child: Text(context.tr('open_settings')),
+            ),
+          ),
+        SettingRow.toggle(
+          icon: const Icon(Icons.notifications_none),
+          title: context.tr('auto_timesheets_reminder'),
+          subtitle: context.tr('auto_timesheets_reminder_help'),
+          value: at != null,
+          onChanged: (on) => on ? _turnOn() : _c.reminder.set(''),
+        ),
+        if (at != null)
+          SettingRow(
+            icon: const Icon(Icons.schedule),
+            title: context.tr('remind_at'),
+            control: SizedBox(
+              width: 130,
+              child: InTimeField(
+                value: TimeOfDay(hour: at ~/ 60, minute: at % 60),
+                onChanged: (t) {
+                  if (t != null) _c.reminder.set('${t.hour * 60 + t.minute}');
+                },
+              ),
+            ),
+          ),
+      ]),
     );
   }
 }

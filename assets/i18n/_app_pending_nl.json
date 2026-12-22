@@ -4917,5 +4917,8 @@
   "expense_line_suggested_from": "Voorgesteld op basis van deze uitgave",
   "expense_line_use": "Gebruiken",
   "expense_line_suggested": "Voorgesteld",
-  "expense_line_descriptions": "Regelomschrijvingen"
+  "expense_line_descriptions": "Regelomschrijvingen",
+  "auto_timesheets_reminder": "Herinner mij aan het nakijken",
+  "auto_timesheets_reminder_help": "Eén keer per dag, als er nog tijd is die niet is nagekeken. Alleen terwijl de app open is.",
+  "auto_timesheets_reminder_title": "Uw dag staat klaar om na te kijken"
 }

@@ -4841,5 +4841,8 @@
   "expense_line_suggested_from": "Disarankan dari pengeluaran ini",
   "expense_line_use": "Gunakan",
   "expense_line_suggested": "Disarankan",
-  "expense_line_descriptions": "Deskripsi baris"
+  "expense_line_descriptions": "Deskripsi baris",
+  "auto_timesheets_reminder": "Ingatkan saya untuk meninjau",
+  "auto_timesheets_reminder_help": "Sekali sehari, jika masih ada catatan waktu yang belum ditinjau. Hanya saat aplikasi terbuka.",
+  "auto_timesheets_reminder_title": "Hari Anda siap ditinjau"
 }

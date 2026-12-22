@@ -4902,5 +4902,8 @@
   "expense_line_suggested_from": "Sugerat din această cheltuială",
   "expense_line_use": "Folosește",
   "expense_line_suggested": "Sugerat",
-  "expense_line_descriptions": "Descrierile rândurilor"
+  "expense_line_descriptions": "Descrierile rândurilor",
+  "auto_timesheets_reminder": "Amintește-mi să verific",
+  "auto_timesheets_reminder_help": "O dată pe zi, dacă a mai rămas timp de verificat. Doar cât timp aplicația este deschisă.",
+  "auto_timesheets_reminder_title": "Ziua dvs. este gata de verificat"
 }

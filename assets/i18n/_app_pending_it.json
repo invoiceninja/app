@@ -4917,5 +4917,8 @@
   "expense_line_suggested_from": "Suggerito da questa spesa",
   "expense_line_use": "Usa",
   "expense_line_suggested": "Suggerito",
-  "expense_line_descriptions": "Descrizioni delle righe"
+  "expense_line_descriptions": "Descrizioni delle righe",
+  "auto_timesheets_reminder": "Ricordami di controllare",
+  "auto_timesheets_reminder_help": "Una volta al giorno, se resta del tempo da controllare. Solo mentre l'app è aperta.",
+  "auto_timesheets_reminder_title": "La tua giornata è pronta da controllare"
 }

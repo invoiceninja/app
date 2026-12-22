@@ -4930,5 +4930,8 @@
   "expense_line_suggested_from": "پیشنهاد بر اساس این هزینه",
   "expense_line_use": "استفاده",
   "expense_line_suggested": "پیشنهادی",
-  "expense_line_descriptions": "توضیحات ردیف‌ها"
+  "expense_line_descriptions": "توضیحات ردیف‌ها",
+  "auto_timesheets_reminder": "یادآوری برای بررسی",
+  "auto_timesheets_reminder_help": "روزی یک بار، اگر هنوز زمان بررسی‌نشده‌ای مانده باشد. فقط وقتی برنامه باز است.",
+  "auto_timesheets_reminder_title": "روز شما آمادهٔ بررسی است"
 }

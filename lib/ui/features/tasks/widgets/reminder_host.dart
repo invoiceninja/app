@@ -11,6 +11,7 @@ import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/menu_bar/menu_bar_state.dart';
+import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
 import 'package:admin/domain/tasks/tracking_reminders.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
@@ -349,6 +350,9 @@ class _ReminderHostState extends State<ReminderHost>
         return;
       default:
         switch (r.payload) {
+          // `TimesheetsReminderHost`'s.
+          case final p when p.startsWith(kReviewReminderPayload):
+            break;
           case 'log':
             _openDaily();
           case 'away':

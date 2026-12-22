@@ -4924,5 +4924,8 @@
   "expense_line_suggested_from": "แนะนำจากค่าใช้จ่ายนี้",
   "expense_line_use": "ใช้",
   "expense_line_suggested": "แนะนำ",
-  "expense_line_descriptions": "คำอธิบายรายการ"
+  "expense_line_descriptions": "คำอธิบายรายการ",
+  "auto_timesheets_reminder": "เตือนให้ฉันตรวจทาน",
+  "auto_timesheets_reminder_help": "วันละครั้ง หากยังมีเวลาที่ยังไม่ได้ตรวจทาน เฉพาะขณะที่เปิดแอปอยู่",
+  "auto_timesheets_reminder_title": "วันของคุณพร้อมให้ตรวจทานแล้ว"
 }

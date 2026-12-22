@@ -4925,5 +4925,8 @@
   "expense_line_suggested_from": "Navrženo podle tohoto nákladu",
   "expense_line_use": "Použít",
   "expense_line_suggested": "Navrženo",
-  "expense_line_descriptions": "Popisy řádků"
+  "expense_line_descriptions": "Popisy řádků",
+  "auto_timesheets_reminder": "Připomenout kontrolu",
+  "auto_timesheets_reminder_help": "Jednou denně, pokud zbývá nezkontrolovaný čas. Jen při otevřené aplikaci.",
+  "auto_timesheets_reminder_title": "Váš den je připraven ke kontrole"
 }

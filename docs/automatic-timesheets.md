@@ -153,9 +153,20 @@ Before the flag turns on: the server rounds each entry on its own, so with task 
 
 The header adds what is left, "4h 35m in drafts", after the day's totals.
 
-Not built yet: anything below 1080 px (the narrow sheet), the calendar's meetings (the builder feeds none, though the model takes them).
+Not built yet: the calendar's meetings (the builder feeds none, though the model takes them).
 
 Pinned by `drafts_column_test`, `assign_draft_dialog_test`.
+
+## The evening reminder shows only when time is left to review
+
+"Remind me to review" (Device Settings → Time Tracking, after consent) is off until turned on; 5:30 PM is where it starts (`DevicePrefKeys.autoTimesheetsReminder`, minutes of the day, forgotten with the consent).
+
+- **It has a gate of its own.** `TimesheetsReminderHost` is mounted where automatic timesheets are, not behind `kRemindersShipped`, which waits on an Android check; it switches none of the other reminders on (a budget alert's notification is behind `kRemindersShipped` too, as this reminder makes `LocalNotifications` ready).
+- **The clock on the wall is read once a minute** (`TimesheetsReminder`), so a new time zone moves it. Nothing is handed to the system ahead: only at the time is it known whether anything is left, and nothing is recorded while the app is closed. One long timer would stand still while the Mac sleeps and ring hours late. Asleep at the time, it shows on waking, the same day only; once a day (`autoTimesheetsReminded`), and never for a time already past when the app starts. A session refresh is no change: only signing in or out, consent or another time starts it over.
+- **What is left** (`timesheetsLeftToReview`) is the time worked, unclaimed, not handled and not logged in any company by hand or by draft; none once every company opened here has reviewed the day. Under a quarter hour it says nothing. The open company's tasks are fetched first (8 s at most); time logged elsewhere in another company, and pieces too short to draft on their own, can still make it a little more than the drafts say.
+- **It names nothing:** no app, title, client or length. A notification shows on a locked screen.
+- **Permission is asked when it is turned on,** after a dialog saying what will show (`askForNotifications`, shared with the other reminders), never by consenting to recording.
+- **A click opens the Day view on the day it was about** with the keys on the first draft, in the column or the sheet (`DraftsReviewRequest`, taken once and within a minute, so none moves a Day view opened by hand later). Only by a Day view in front: one behind a dialog, or in a tab at the back, would give the keys to a draft nobody sees. From a company without Tasks it offers the switch to the one the day waits in, which the payload carries. A sign-out takes the notification out of the list.
 
 ## Another company's drafts are a line, never rows
 

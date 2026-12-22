@@ -4924,5 +4924,8 @@
   "expense_line_suggested_from": "Sugjeruar nga ky shpenzim",
   "expense_line_use": "Përdor",
   "expense_line_suggested": "Sugjeruar",
-  "expense_line_descriptions": "Përshkrimet e rreshtave"
+  "expense_line_descriptions": "Përshkrimet e rreshtave",
+  "auto_timesheets_reminder": "Më kujto të shqyrtoj",
+  "auto_timesheets_reminder_help": "Një herë në ditë, nëse ka ende kohë të pashqyrtuar. Vetëm kur aplikacioni është i hapur.",
+  "auto_timesheets_reminder_title": "Dita jote është gati për shqyrtim"
 }

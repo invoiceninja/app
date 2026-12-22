@@ -1,5 +1,6 @@
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart' show Fake;
 
 import 'package:admin/app/activity_recorder.dart';
 import 'package:admin/app/auto_timesheets_controls.dart';
@@ -9,6 +10,7 @@ import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/local_data_disposer.dart';
 import 'package:admin/data/services/activity_recorder_bridge.dart';
+import 'package:admin/data/services/local_notifications.dart';
 
 /// A runner that answers and records what it was asked.
 class FakeActivityBridge implements ActivityRecorderBridge {
@@ -71,6 +73,31 @@ class SpyDisposer extends LocalDataDisposer {
   }
 }
 
+/// The system's notifications: [allowed] is what the user answers its prompt,
+/// or has set.
+class FakeNotifications extends Fake implements LocalNotifications {
+  bool started = false;
+  bool allowed = false;
+  bool answer = true;
+  int prompts = 0;
+
+  @override
+  Future<void> start({
+    required String channelName,
+    required String channelDescription,
+    required Map<String, List<LocalNotificationAction>> categories,
+  }) async => started = true;
+
+  @override
+  Future<bool> permitted() async => started && allowed;
+
+  @override
+  Future<bool> requestPermission() async {
+    prompts++;
+    return allowed = answer;
+  }
+}
+
 /// Automatic timesheets' controls over an in-memory store and a fake runner.
 class AutoTimesheetsFixture {
   AutoTimesheetsFixture._(this.db, this.prefs, this.bridge, this.disposer);
@@ -103,6 +130,8 @@ class AutoTimesheetsFixture {
   late final hidden = _pref(DevicePrefKeys.autoTimesheetsDiscoveryHidden, '');
   late final handled = _pref(DevicePrefKeys.autoTimesheetsHandled, '');
   late final learning = _pref(DevicePrefKeys.autoTimesheetsLearning, '');
+  late final reminder = _pref(DevicePrefKeys.autoTimesheetsReminder, '');
+  final notifications = FakeNotifications();
 
   late final recorder = ActivityRecorder(
     bridge: bridge,
@@ -131,6 +160,8 @@ class AutoTimesheetsFixture {
     discoveryHidden: hidden,
     learning: learning,
     handled: handled,
+    reminder: reminder,
+    notifications: notifications,
     recorder: recorder,
     bridge: bridge,
     disposer: () => disposer,

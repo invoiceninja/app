@@ -494,6 +494,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// Opened on the timeline: the column shows it and takes the focus, once.
   bool takeReveal() {
+    // Not before there is a draft to go to.
+    if (!_loaded) return false;
     final reveal = _reveal;
     _reveal = false;
     return reveal;
@@ -510,6 +512,13 @@ class TimesheetDraftsModel extends ChangeNotifier {
   void refocus(int gone) {
     final keys = [for (final r in rows) r.key];
     _beside = keys.firstWhereOrNull((k) => k > gone) ?? keys.lastOrNull;
+    _reveal = true;
+    notifyListeners();
+  }
+
+  /// The column takes the keys, on the day's first draft.
+  void focusColumn() {
+    _opened = _beside = null;
     _reveal = true;
     notifyListeners();
   }

@@ -998,6 +998,22 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// When automatic timesheets reminds of a day left to review
+  /// (`reviewReminderOf`): minutes of the day, blank while off. It goes with
+  /// the consent, so a sign-out forgets it.
+  static const autoTimesheetsReminder = PrefKey<String>(
+    'auto_timesheets_reminder',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
+  /// The day that reminder was last shown on, as `yyyy-mm-dd`.
+  static const autoTimesheetsReminded = PrefKey<String>(
+    'auto_timesheets_reminded',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// In the order they were added; append new keys at the end.
   static const List<PrefKey<Object>> all = [
     locale,
@@ -1103,6 +1119,8 @@ abstract final class DevicePrefKeys {
     autoTimesheetsRetentionDays,
     autoTimesheetsDiscoveryHidden,
     autoTimesheetsHandled,
+    autoTimesheetsReminder,
+    autoTimesheetsReminded,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

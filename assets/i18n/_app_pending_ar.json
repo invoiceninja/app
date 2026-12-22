@@ -4828,5 +4828,8 @@
   "expense_line_suggested_from": "مقترح من هذا المصروف",
   "expense_line_use": "استخدام",
   "expense_line_suggested": "مقترح",
-  "expense_line_descriptions": "أوصاف البنود"
+  "expense_line_descriptions": "أوصاف البنود",
+  "auto_timesheets_reminder": "ذكّرني بالمراجعة",
+  "auto_timesheets_reminder_help": "مرة واحدة في اليوم، إذا بقي وقت لم تراجعه. فقط أثناء فتح التطبيق.",
+  "auto_timesheets_reminder_title": "يومك جاهز للمراجعة"
 }

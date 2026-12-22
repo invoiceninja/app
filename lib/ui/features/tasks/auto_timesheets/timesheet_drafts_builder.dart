@@ -1,7 +1,10 @@
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
+import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
@@ -69,13 +72,7 @@ TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
           (id: c.id, name: c.displayName, mayCreate: c.can('create_task')),
       ],
       // Opening a company reads the first page of each kind of record.
-      openedHere: (companyId) async {
-        final clients = await services.db.syncStateDao.read(
-          companyId: companyId,
-          entityType: EntityType.client.name,
-        );
-        return !clients.isEmpty || clients.lastFullAt != null;
-      },
+      openedHere: (companyId) => _openedHere(services, companyId),
       records: services.db.activityRecordsDao,
       learning: services.autoTimesheetsLearning,
       handled: services.autoTimesheetsHandled,
@@ -120,4 +117,64 @@ TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
       ];
     },
   );
+}
+
+Future<bool> _openedHere(Services services, String companyId) async {
+  final clients = await services.db.syncStateDao.read(
+    companyId: companyId,
+    entityType: EntityType.client.name,
+  );
+  return !clients.isEmpty || clients.lastFullAt != null;
+}
+
+/// How much of what was recorded on [day] is still to be reviewed, and where:
+/// the open company while it waits there, else the first that has not reviewed
+/// it. Null once every company the user can review it in has. What counts is
+/// the time worked that is neither dealt with nor logged, by hand or by draft,
+/// in any company.
+Future<TimeToReview?> timesheetsLeftToReview(
+  Services services,
+  Date day,
+) async {
+  final records = services.db.activityRecordsDao;
+  final open = services.auth.session.value?.currentCompanyId ?? '';
+  final since = DateTime(day.year, day.month, day.day);
+  final ids = [for (final c in services.autoTimesheetsCompanies) c.id]
+    ..sort((a, b) => (a == open ? 0 : 1) - (b == open ? 0 : 1));
+  String? waiting;
+  for (final id in ids) {
+    if (await records.reviewedAt(companyId: id, day: day) == null &&
+        await _openedHere(services, id)) {
+      waiting = id;
+      break;
+    }
+  }
+  if (waiting == null) return null;
+  final rows = await records.recordsOn(day, companyId: waiting);
+  if (rows.isEmpty) return null;
+  // Logged on the phone, perhaps. Offline it goes by what is here.
+  try {
+    if (open.isNotEmpty) {
+      await services.tasks
+          .fetchWorkedSince(companyId: open, since: since)
+          .timeout(const Duration(seconds: 8));
+    }
+  } catch (_) {}
+  final now = DateTime.now();
+  final left = timeLeftToReview(rows, [
+    ...HandledTime.decode(services.autoTimesheetsHandled.value).near(day),
+    for (final c
+        in services.auth.session.value?.companies ?? const <AuthCompany>[])
+      ...loggedSpansOf(
+        await services.tasks
+            .watchWorkedSince(
+              companyId: c.id,
+              since: since,
+              userId: services.auth.session.value?.userId ?? '',
+            )
+            .first,
+        now: now,
+      ),
+  ]);
+  return (time: left, companyId: waiting);
 }

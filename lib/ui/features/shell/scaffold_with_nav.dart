@@ -6,6 +6,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/auto_timesheets_controls.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/ui/core/widgets/last_frame_boundary.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/entity_modules.dart';
@@ -65,6 +67,7 @@ import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/toast_host.dart';
 import 'package:admin/ui/features/clients/widgets/client_limit.dart';
 import 'package:admin/ui/core/guide_keys.dart';
+import 'package:admin/ui/features/tasks/widgets/timesheets_reminder_host.dart';
 
 /// Persistent shell for the authenticated app.
 ///
@@ -646,13 +649,18 @@ class _ScaffoldWithNavState extends State<ScaffoldWithNav> {
         // Budget alerts as their thresholds are crossed, on every branch.
         child: AssistantReturnScope(
           child: BudgetAlertHost(
-            child: kRemindersShipped
-                ? ReminderHost(child: IdleHost(child: _buildShell(context)))
-                : IdleHost(child: _buildShell(context)),
+            child: _reminders(IdleHost(child: _buildShell(context))),
           ),
         ),
       ),
     );
+  }
+
+  Widget _reminders(Widget child) {
+    final shell = kRemindersShipped ? ReminderHost(child: child) : child;
+    return kAutoTimesheetsShipped && autoTimesheetsPlatformSupported
+        ? TimesheetsReminderHost(child: shell)
+        : shell;
   }
 
   Widget _buildShell(BuildContext context) {

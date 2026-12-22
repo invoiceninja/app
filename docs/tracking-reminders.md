@@ -64,10 +64,14 @@ The receivers, the plugin and the code all ship, so lifting it is the one consta
 
 ## Permission is asked when a reminder is turned on, never at launch
 
-**Turning a reminder on starts the notifications (`startTrackingNotifications`), and if they aren't allowed yet, a dialog first says what will show; Continue raises the system's prompt.** Refused, the card shows "Notifications are off for Invoice Ninja" with **Open settings**: it raises the system's prompt while the system still asks ("Not now" in the explainer never asked it, and iOS and macOS show no switch until it has), and once refused for good goes where it is undone (Android: the app's notification page, else its app page; iOS `app-settings:`; macOS System Settings → Notifications; Windows `ms-settings:notifications`), and the card asks again when the app comes back to the front (`AppLifecycleListener.onResume`). Nothing touches notifications for a user who never turns a reminder on. That is also what keeps App Review's "ask when needed, with a reason" rule.
+**Turning a reminder on starts the notifications (`startTrackingNotifications`), and if they aren't allowed yet, a dialog first says what will show; Continue raises the system's prompt.** Continue is its only button: App Review refuses an explainer with a way round the prompt. Refused, the card shows "Notifications are off for Invoice Ninja" with **Open settings**: it raises the system's prompt while the system still asks (Esc in the explainer never asked it, and iOS and macOS show no switch until it has), and once refused for good goes where it is undone (Android: the app's notification page, else its app page; iOS `app-settings:`; macOS System Settings → Notifications; Windows `ms-settings:notifications`), and the card asks again when the app comes back to the front (`AppLifecycleListener.onResume`). Nothing touches notifications for a user who never turns a reminder on. That is also what keeps App Review's "ask when needed, with a reason" rule.
 
 ## Budget alerts in the background
 
 **A running timer that crosses a budget threshold while the app isn't in front also goes out as a notification** (`kBudgetAlertNotificationId`, from `BudgetAlertHost`), where notifications are allowed. The plugin asks nothing then. A tap opens the timer panel (docs/budget-alerts.md).
 
 Tests: `test/domain/tasks/tracking_reminders_test.dart` (the rules), `test/ui/features/settings/time_tracking_reminders_test.dart` (the card and the ask). The plugin itself is not under test: a widget test has no notification platform, so `LocalNotifications` starts unready and everything it does is a no-op there.
+
+## On iOS and macOS `initialize` answers false, and that is not a refusal
+
+The plugin's `initialize` returns whether the permission asked for with it was given. We ask for none then, so its Darwin code answers `false` at once (`requestPermissionsImpl`, 22.3.3). Taken for a refusal, `LocalNotifications` was never ready there: no prompt, no notification, no click read. Only Windows' `false` means it can't. Pinned by `test/data/services/local_notifications_test.dart`.

@@ -4916,5 +4916,8 @@
   "expense_line_suggested_from": "Suggéré à partir de cette dépense",
   "expense_line_use": "Utiliser",
   "expense_line_suggested": "Suggéré",
-  "expense_line_descriptions": "Descriptions des lignes"
+  "expense_line_descriptions": "Descriptions des lignes",
+  "auto_timesheets_reminder": "Me rappeler de vérifier",
+  "auto_timesheets_reminder_help": "Une fois par jour, s'il reste du temps à vérifier. Uniquement lorsque l'application est ouverte.",
+  "auto_timesheets_reminder_title": "Votre journée est prête à être vérifiée"
 }

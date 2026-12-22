@@ -4923,5 +4923,8 @@
   "expense_line_suggested_from": "Предложено од овој трошок",
   "expense_line_use": "Користи",
   "expense_line_suggested": "Предложено",
-  "expense_line_descriptions": "Описи на ставките"
+  "expense_line_descriptions": "Описи на ставките",
+  "auto_timesheets_reminder": "Потсети ме да прегледам",
+  "auto_timesheets_reminder_help": "Еднаш дневно, ако има уште непрегледано време. Само додека апликацијата е отворена.",
+  "auto_timesheets_reminder_title": "Вашиот ден е подготвен за преглед"
 }

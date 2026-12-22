@@ -4916,5 +4916,8 @@
   "expense_line_suggested_from": "Предложено по этому расходу",
   "expense_line_use": "Использовать",
   "expense_line_suggested": "Предложено",
-  "expense_line_descriptions": "Описания строк"
+  "expense_line_descriptions": "Описания строк",
+  "auto_timesheets_reminder": "Напоминать о проверке",
+  "auto_timesheets_reminder_help": "Раз в день, если осталось непроверенное время. Только пока приложение открыто.",
+  "auto_timesheets_reminder_title": "Ваш день готов к проверке"
 }

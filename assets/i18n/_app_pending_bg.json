@@ -4829,5 +4829,8 @@
   "expense_line_suggested_from": "Предложено от този разход",
   "expense_line_use": "Използване",
   "expense_line_suggested": "Предложено",
-  "expense_line_descriptions": "Описания на редовете"
+  "expense_line_descriptions": "Описания на редовете",
+  "auto_timesheets_reminder": "Напомняй ми да преглеждам",
+  "auto_timesheets_reminder_help": "Веднъж на ден, ако има още непрегледано време. Само докато приложението е отворено.",
+  "auto_timesheets_reminder_title": "Денят ви е готов за преглед"
 }

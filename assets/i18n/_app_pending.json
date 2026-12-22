@@ -4916,5 +4916,8 @@
   "expense_line_suggested_from": "Suggested from this expense",
   "expense_line_use": "Use",
   "expense_line_suggested": "Suggested",
-  "expense_line_descriptions": "Line descriptions"
+  "expense_line_descriptions": "Line descriptions",
+  "auto_timesheets_reminder": "Remind me to review",
+  "auto_timesheets_reminder_help": "Once a day, if any of your time is not reviewed yet. Only while the app is open.",
+  "auto_timesheets_reminder_title": "Your day is ready to review"
 }

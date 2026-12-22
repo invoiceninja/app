@@ -4829,5 +4829,8 @@
   "expense_line_suggested_from": "Soovitatud selle kulu põhjal",
   "expense_line_use": "Kasuta",
   "expense_line_suggested": "Soovitatud",
-  "expense_line_descriptions": "Ridade kirjeldused"
+  "expense_line_descriptions": "Ridade kirjeldused",
+  "auto_timesheets_reminder": "Tuleta mulle ülevaatamist meelde",
+  "auto_timesheets_reminder_help": "Kord päevas, kui on veel üle vaatamata aega. Ainult siis, kui rakendus on avatud.",
+  "auto_timesheets_reminder_title": "Teie päev on ülevaatamiseks valmis"
 }

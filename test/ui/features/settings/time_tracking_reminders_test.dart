@@ -7,6 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/tasks/tracking_reminders.dart';
+import 'package:admin/ui/features/settings/widgets/notification_permission.dart';
 import 'package:admin/ui/features/settings/widgets/time_tracking_section.dart';
 
 import '../shell/_shell_test_helpers.dart';
@@ -46,7 +47,7 @@ void main() {
     // No notifications plugin under test, so not yet permitted: the line
     // before the prompt.
     expect(find.text('Reminders come as notifications'), findsOneWidget);
-    await tester.tap(find.text('Not now'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
 
     final p = ReminderPrefs.decode(
@@ -65,7 +66,7 @@ void main() {
 
     await tester.tap(find.byType(Switch).last);
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Not now'));
+    await tester.tap(find.text('Continue'));
     await tester.pumpAndSettle();
     expect(find.text('Remind at'), findsOneWidget);
     expect(find.text('6 h'), findsOneWidget);

@@ -4829,5 +4829,8 @@
   "expense_line_suggested_from": "Navrhnuté podľa tohto výdavku",
   "expense_line_use": "Použiť",
   "expense_line_suggested": "Navrhnuté",
-  "expense_line_descriptions": "Popisy riadkov"
+  "expense_line_descriptions": "Popisy riadkov",
+  "auto_timesheets_reminder": "Pripomenúť kontrolu",
+  "auto_timesheets_reminder_help": "Raz denne, ak zostáva neskontrolovaný čas. Len pri otvorenej aplikácii.",
+  "auto_timesheets_reminder_title": "Váš deň je pripravený na kontrolu"
 }

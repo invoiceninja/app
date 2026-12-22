@@ -19,6 +19,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/list/entity_create_fab.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/utils/calendar_week_start.dart';
+import 'package:admin/ui/core/utils/in_front.dart';
 import 'package:admin/ui/features/shell/widgets/app_drawer.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
@@ -157,7 +158,11 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _listenForHoverReset();
     _builtMayCreateTask = _mayCreateTask;
     _meetings = buildDeviceMeetingsModel(_services);
-    _autoTimesheets?.consent.addListener(_showDrafts);
+    if (_autoTimesheets case final auto?) {
+      auto.consent.addListener(_showDrafts);
+      _services.draftsReview.addListener(_onReview);
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onReview());
+    }
     _vm.addListener(_onDayForMeetings);
     _onDayForMeetings();
     _resolveFormatter();
@@ -174,6 +179,29 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     // Listened to from here on.
     if (made) setState(() {});
   }
+
+  /// The evening reminder was clicked: its day, and the keys on its drafts.
+  void _onReview() {
+    // Not behind a dialog or in a tab at the back: the keys would act on a
+    // draft nobody sees. It is asked again once this is in front.
+    if (!mounted || _drafts == null || !_inFront) return;
+    final day = _services.draftsReview.take();
+    if (day == null) return;
+    _vm.goTo(day);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_inFront) return;
+      _roomy && _draftsSheet == null
+          ? _drafts?.focusColumn()
+          : unawaited(_openDrafts());
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
+  /// Whether this is what the user sees, but for its own drafts sheet.
+  bool get _inFront => (_draftsSheet?.isCurrent ?? false) || isInFront(context);
+
+  /// Whether the drafts have a column beside the day, as last laid out.
+  bool _roomy = false;
 
   /// Reads the device calendar for the day in view, when it changes.
   void _onDayForMeetings() {
@@ -292,6 +320,10 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _weekStart = calendarFirstDayOfWeek(context, _formatter);
+    // Back in front, perhaps ([_inFront] is told by both).
+    if (_autoTimesheets != null && TickerMode.valuesOf(context).enabled) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _onReview());
+    }
   }
 
   @override
@@ -305,7 +337,10 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _vm.dispose();
     _timeCheck?.dispose();
     _meetings?.dispose();
-    _autoTimesheets?.consent.removeListener(_showDrafts);
+    if (_autoTimesheets case final auto?) {
+      auto.consent.removeListener(_showDrafts);
+      _services.draftsReview.removeListener(_onReview);
+    }
     _drafts?.dispose();
     // It is on the root navigator, which may outlive this screen.
     if (_draftsSheet case final sheet?) {
@@ -704,7 +739,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     final auto = _autoTimesheets;
     Widget layout() {
       final on = model != null && model.enabled;
-      final roomy = paneWidth >= kTimeCheckPanelMinPane;
+      final roomy = _roomy = paneWidth >= kTimeCheckPanelMinPane;
       final panel = on && roomy;
       final discovery = roomy && (auto?.offerDiscovery ?? false);
       final shown = _shownDrafts();

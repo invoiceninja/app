@@ -4918,5 +4918,8 @@
   "expense_line_suggested_from": "Sugerido a partir de este gasto",
   "expense_line_use": "Usar",
   "expense_line_suggested": "Sugerido",
-  "expense_line_descriptions": "Descripciones de las líneas"
+  "expense_line_descriptions": "Descripciones de las líneas",
+  "auto_timesheets_reminder": "Recordarme que revise",
+  "auto_timesheets_reminder_help": "Una vez al día, si aún queda tiempo por revisar. Solo mientras la aplicación está abierta.",
+  "auto_timesheets_reminder_title": "Su día está listo para revisar"
 }

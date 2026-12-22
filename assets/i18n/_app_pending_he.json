@@ -4831,5 +4831,8 @@
   "expense_line_suggested_from": "הצעה לפי הוצאה זו",
   "expense_line_use": "שימוש",
   "expense_line_suggested": "הצעה",
-  "expense_line_descriptions": "תיאורי השורות"
+  "expense_line_descriptions": "תיאורי השורות",
+  "auto_timesheets_reminder": "תזכורת לבדיקה",
+  "auto_timesheets_reminder_help": "פעם ביום, אם יש עוד זמן רשום שלא נבדק. רק כשהאפליקציה פתוחה.",
+  "auto_timesheets_reminder_title": "היום שלך מוכן לבדיקה"
 }

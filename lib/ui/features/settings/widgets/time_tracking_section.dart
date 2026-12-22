@@ -1,7 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
@@ -12,11 +11,9 @@ import 'package:admin/domain/tasks/budget_standing.dart';
 import 'package:admin/domain/tasks/time_check_prefs.dart';
 import 'package:admin/domain/tasks/tracking_reminders.dart';
 import 'package:admin/l10n/localization.dart';
-import 'package:admin/ui/core/fold_geometry.dart';
-import 'package:admin/ui/core/widgets/document_capture.dart'
-    show openAppSettingsPage;
 import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
+import 'package:admin/ui/features/settings/widgets/notification_permission.dart';
 import 'package:admin/ui/features/tasks/widgets/reminder_host.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
     show laneDurationLabel;
@@ -199,19 +196,6 @@ class TrackingRemindersSection extends StatefulWidget {
       _TrackingRemindersSectionState();
 }
 
-/// Where a refused notification permission is switched back on, for the
-/// platforms a URL reaches; Android goes through the timer notification's
-/// channel ([TimerNotificationBridge.openSettings]), the others ask nothing.
-@visibleForTesting
-Uri? notificationSettingsUrl(TargetPlatform platform) => switch (platform) {
-  TargetPlatform.iOS => Uri.parse('app-settings:'),
-  TargetPlatform.macOS => Uri.parse(
-    'x-apple.systempreferences:com.apple.preference.notifications',
-  ),
-  TargetPlatform.windows => Uri.parse('ms-settings:notifications'),
-  _ => null,
-};
-
 class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
   /// Null until known; false once notifications have been refused.
   bool? _permitted;
@@ -246,24 +230,11 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
   /// for good, its settings, where it is undone.
   Future<void> _openSettings() async {
     final services = context.read<Services>();
-    if (await services.localNotifications.requestPermission()) {
-      if (mounted) setState(() => _permitted = true);
-      return;
-    }
-    if (defaultTargetPlatform == TargetPlatform.android) {
-      // The notification page; else the app's own, one tap from it.
-      if (!await services.timerNotifications.openSettings()) {
-        await openAppSettingsPage();
-      }
-      return;
-    }
-    final url = notificationSettingsUrl(defaultTargetPlatform);
-    if (url == null) return;
-    try {
-      await launchUrl(url);
-    } catch (_) {
-      // Nowhere better to send them: the line says what is off.
-    }
+    final ok = await openNotificationSettings(
+      services.localNotifications,
+      androidPage: services.timerNotifications.openSettings,
+    );
+    if (ok && mounted) setState(() => _permitted = true);
   }
 
   Future<void> _save(ReminderPrefs next) =>
@@ -283,28 +254,11 @@ class _TrackingRemindersSectionState extends State<TrackingRemindersSection> {
       return;
     }
     if (!mounted) return;
-    final go = await showDialog<bool>(
-      context: context,
-      anchorPoint: foldAnchorPoint(context),
-      builder: (dialog) => AlertDialog(
-        title: Text(dialog.tr('reminders_as_notifications')),
-        content: Text(dialog.tr('reminders_as_notifications_help')),
-        actions: [
-          OutlinedButton(
-            style: OutlinedButton.styleFrom(minimumSize: const Size(64, 40)),
-            onPressed: () => Navigator.of(dialog).pop(false),
-            child: Text(dialog.tr('not_now')),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
-            autofocus: true,
-            onPressed: () => Navigator.of(dialog).pop(true),
-            child: Text(dialog.tr('continue')),
-          ),
-        ],
-      ),
+    final ok = await askForNotifications(
+      context,
+      notifications,
+      help: context.tr('reminders_as_notifications_help'),
     );
-    final ok = go == true && await notifications.requestPermission();
     if (mounted) setState(() => _permitted = ok);
   }
 

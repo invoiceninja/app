@@ -4916,5 +4916,8 @@
   "expense_line_suggested_from": "Predlagano iz tega stroška",
   "expense_line_use": "Uporabi",
   "expense_line_suggested": "Predlagano",
-  "expense_line_descriptions": "Opisi vrstic"
+  "expense_line_descriptions": "Opisi vrstic",
+  "auto_timesheets_reminder": "Opomni me na pregled",
+  "auto_timesheets_reminder_help": "Enkrat na dan, če je ostalo še kaj nepregledanega časa. Le ko je aplikacija odprta.",
+  "auto_timesheets_reminder_title": "Vaš dan je pripravljen za pregled"
 }

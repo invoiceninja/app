@@ -4916,5 +4916,8 @@
   "expense_line_suggested_from": "ແນະນຳຈາກຄ່າໃຊ້ຈ່າຍນີ້",
   "expense_line_use": "ໃຊ້",
   "expense_line_suggested": "ແນະນຳ",
-  "expense_line_descriptions": "ລາຍລະອຽດຂອງແຖວ"
+  "expense_line_descriptions": "ລາຍລະອຽດຂອງແຖວ",
+  "auto_timesheets_reminder": "ເຕືອນຂ້ອຍໃຫ້ກວດ",
+  "auto_timesheets_reminder_help": "ມື້ລະເທື່ອ, ຖ້າຍັງມີເວລາທີ່ບໍ່ທັນໄດ້ກວດ. ສະເພາະຕອນທີ່ແອັບເປີດຢູ່.",
+  "auto_timesheets_reminder_title": "ມື້ຂອງທ່ານພ້ອມໃຫ້ກວດແລ້ວ"
 }

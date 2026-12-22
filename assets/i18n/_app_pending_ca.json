@@ -4838,5 +4838,8 @@
   "expense_line_suggested_from": "Suggerit a partir d'aquesta despesa",
   "expense_line_use": "Utilitza",
   "expense_line_suggested": "Suggerit",
-  "expense_line_descriptions": "Descripcions de les línies"
+  "expense_line_descriptions": "Descripcions de les línies",
+  "auto_timesheets_reminder": "Recorda'm que ho revisi",
+  "auto_timesheets_reminder_help": "Un cop al dia, si encara hi ha temps sense revisar. Només mentre l'aplicació està oberta.",
+  "auto_timesheets_reminder_title": "El vostre dia està a punt per revisar"
 }

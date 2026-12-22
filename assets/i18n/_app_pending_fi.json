@@ -4832,5 +4832,8 @@
   "expense_line_suggested_from": "Ehdotus tämän kulun perusteella",
   "expense_line_use": "Käytä",
   "expense_line_suggested": "Ehdotus",
-  "expense_line_descriptions": "Rivien kuvaukset"
+  "expense_line_descriptions": "Rivien kuvaukset",
+  "auto_timesheets_reminder": "Muistuta tarkistamisesta",
+  "auto_timesheets_reminder_help": "Kerran päivässä, jos aikaa on vielä tarkistamatta. Vain, kun sovellus on auki.",
+  "auto_timesheets_reminder_title": "Päiväsi on valmis tarkistettavaksi"
 }

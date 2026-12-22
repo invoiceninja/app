@@ -6,6 +6,7 @@ import 'package:admin/data/db/dao/activity_records_dao.dart';
 import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/repositories/local_data_disposer.dart';
 import 'package:admin/data/services/activity_recorder_bridge.dart';
+import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 
@@ -25,6 +26,8 @@ class AutoTimesheetsControls {
     required this.discoveryHidden,
     required this.learning,
     required this.handled,
+    required this.reminder,
+    required this.notifications,
     required this.recorder,
     required this.bridge,
     required this.disposer,
@@ -46,6 +49,10 @@ class AutoTimesheetsControls {
 
   /// The time already dealt with, which goes with the record.
   final DevicePref<String> handled;
+
+  /// The evening reminder's time (`reviewReminderOf`), blank while off.
+  final DevicePref<String> reminder;
+  final LocalNotifications notifications;
   final ActivityRecorder recorder;
   final ActivityRecorderBridge bridge;
   final LocalDataDisposer Function() disposer;

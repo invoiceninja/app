@@ -7,7 +7,9 @@ import 'package:admin/app/theme.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
+import 'package:admin/ui/core/widgets/in_time_field.dart';
 import 'package:admin/ui/features/settings/widgets/auto_timesheets_section.dart';
+import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 
 import '../../../../_localization_helper.dart';
 import '../../tasks/auto_timesheets/_auto_timesheets_fixture.dart';
@@ -72,6 +74,76 @@ void main() {
     await tester.pump();
     expect(f.retention.value, '7');
     expect(f.pruned, 1, reason: 'a shorter keep applies at once');
+  });
+
+  group('Remind me to review', () {
+    Finder toggle() => find.descendant(
+      of: find.ancestor(
+        of: find.text('Remind me to review'),
+        matching: find.byType(SettingRow),
+      ),
+      matching: find.byType(Switch),
+    );
+
+    testWidgets('off at first, asking for nothing', (tester) async {
+      await consent();
+      await pump(tester);
+      expect(tester.widget<Switch>(toggle()).value, isFalse);
+      expect(find.byType(InTimeField), findsNothing);
+      expect((f.notifications.started, f.notifications.prompts), (false, 0));
+    });
+
+    testWidgets('turned on, it says what will show, then the system asks; '
+        '5:30 PM, and another time', (tester) async {
+      await consent();
+      await pump(tester);
+      await tester.tap(toggle());
+      await tester.pumpAndSettle();
+      expect(f.notifications.prompts, 0);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(f.notifications.prompts, 1);
+      expect(f.reminder.value, '1050');
+      expect(key('auto_timesheets_reminder_settings'), findsNothing);
+      await tester.enterText(find.byType(InTimeField), '6:15 PM');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(f.reminder.value, '1095');
+      await tester.tap(toggle());
+      await tester.pumpAndSettle();
+      expect(f.reminder.value, isEmpty);
+    });
+
+    testWidgets('refused, it says so with a way back; allowed there, the '
+        'line goes', (tester) async {
+      await consent();
+      await pump(tester);
+      await tester.tap(toggle());
+      await tester.pumpAndSettle();
+      f.notifications.answer = false;
+      // No way round the system's question but the switch.
+      expect(find.text('Not now'), findsNothing);
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+      expect(f.notifications.prompts, 1);
+      expect(f.reminder.value, '1050');
+      expect(key('auto_timesheets_reminder_settings'), findsOneWidget);
+      f.notifications.answer = true;
+      await tester.tap(key('auto_timesheets_reminder_settings'));
+      await tester.pumpAndSettle();
+      expect(f.notifications.prompts, 2);
+      expect(key('auto_timesheets_reminder_settings'), findsNothing);
+    });
+
+    testWidgets('allowed already, it asks nothing', (tester) async {
+      f.notifications.allowed = true;
+      await consent();
+      await pump(tester);
+      await tester.tap(toggle());
+      await tester.pumpAndSettle();
+      expect(find.text('Continue'), findsNothing);
+      expect(f.reminder.value, '1050');
+    });
   });
 
   testWidgets('Delete everything recorded: the confirm dialog opens on '

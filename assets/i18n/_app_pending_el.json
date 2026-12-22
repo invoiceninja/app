@@ -4829,5 +4829,8 @@
   "expense_line_suggested_from": "Πρόταση από αυτή τη δαπάνη",
   "expense_line_use": "Χρήση",
   "expense_line_suggested": "Πρόταση",
-  "expense_line_descriptions": "Περιγραφές γραμμών"
+  "expense_line_descriptions": "Περιγραφές γραμμών",
+  "auto_timesheets_reminder": "Υπενθύμιση για έλεγχο",
+  "auto_timesheets_reminder_help": "Μία φορά την ημέρα, αν υπάρχει ακόμη χρόνος που δεν έχει ελεγχθεί. Μόνο όσο η εφαρμογή είναι ανοιχτή.",
+  "auto_timesheets_reminder_title": "Η ημέρα σας είναι έτοιμη για έλεγχο"
 }

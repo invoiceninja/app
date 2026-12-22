@@ -8,6 +8,7 @@ import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/tasks/budget_alerts.dart';
 import 'package:admin/domain/tasks/budget_standing.dart';
@@ -302,7 +303,8 @@ class _BudgetAlertHostState extends State<BudgetAlertHost> {
     final hidden =
         state == AppLifecycleState.hidden || state == AppLifecycleState.paused;
     final notifications = _services.localNotifications;
-    if (fromTimers && hidden && notifications.isReady) {
+    // Not where automatic timesheets' reminder alone started them.
+    if (kRemindersShipped && fromTimers && hidden && notifications.isReady) {
       unawaited(
         notifications.show(
           id: kBudgetAlertNotificationId,

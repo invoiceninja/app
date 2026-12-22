@@ -126,8 +126,13 @@ class LocalNotifications {
         ),
         onDidReceiveNotificationResponse: _onResponse,
       );
-      // False where the platform refused (Windows' registration, say).
-      _ready = ok ?? true;
+      // False where the platform refused (Windows' registration, say). On iOS
+      // and macOS it is the permission asked for with the start, and none is:
+      // they always say false, and are ready.
+      _ready =
+          (ok ?? true) ||
+          defaultTargetPlatform == TargetPlatform.iOS ||
+          defaultTargetPlatform == TargetPlatform.macOS;
       if (!_ready) return;
       final launch = await _plugin.getNotificationAppLaunchDetails();
       final response = launch?.notificationResponse;
@@ -236,15 +241,15 @@ class LocalNotifications {
     );
   }
 
-  /// Shows now.
-  Future<void> show({
+  /// Shows now. False when the platform would not.
+  Future<bool> show({
     required int id,
     required String title,
     required String body,
     required String payload,
     String? category,
   }) async {
-    if (!_ready) return;
+    if (!_ready) return false;
     try {
       await _plugin.show(
         id: id,
@@ -253,10 +258,12 @@ class LocalNotifications {
         notificationDetails: _details(category),
         payload: payload,
       );
+      return true;
     } catch (e) {
       // Refused by the platform (permission withdrawn, a bus not allowed):
       // nothing to show, and nothing to crash over.
       debugPrint('Notification not shown: $e');
+      return false;
     }
   }
 

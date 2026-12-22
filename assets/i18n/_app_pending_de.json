@@ -4918,5 +4918,8 @@
   "expense_line_suggested_from": "Vorschlag aus dieser Ausgabe",
   "expense_line_use": "Übernehmen",
   "expense_line_suggested": "Vorschlag",
-  "expense_line_descriptions": "Zeilenbeschreibungen"
+  "expense_line_descriptions": "Zeilenbeschreibungen",
+  "auto_timesheets_reminder": "An das Prüfen erinnern",
+  "auto_timesheets_reminder_help": "Einmal am Tag, wenn noch Zeiten zu prüfen sind. Nur solange die App geöffnet ist.",
+  "auto_timesheets_reminder_title": "Ihr Tag ist bereit zum Prüfen"
 }

@@ -4791,5 +4791,8 @@
   "expense_line_suggested_from": "Đề xuất từ chi phí này",
   "expense_line_use": "Dùng",
   "expense_line_suggested": "Đề xuất",
-  "expense_line_descriptions": "Mô tả các dòng"
+  "expense_line_descriptions": "Mô tả các dòng",
+  "auto_timesheets_reminder": "Nhắc tôi xem lại",
+  "auto_timesheets_reminder_help": "Mỗi ngày một lần, nếu còn thời gian chưa được xem lại. Chỉ khi ứng dụng đang mở.",
+  "auto_timesheets_reminder_title": "Ngày của bạn đã sẵn sàng để xem lại"
 }

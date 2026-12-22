@@ -4828,5 +4828,8 @@
   "expense_line_suggested_from": "ណែនាំពីចំណាយនេះ",
   "expense_line_use": "ប្រើ",
   "expense_line_suggested": "បានណែនាំ",
-  "expense_line_descriptions": "ការពិពណ៌នាបន្ទាត់"
+  "expense_line_descriptions": "ការពិពណ៌នាបន្ទាត់",
+  "auto_timesheets_reminder": "រំលឹកខ្ញុំឱ្យពិនិត្យ",
+  "auto_timesheets_reminder_help": "ម្ដងក្នុងមួយថ្ងៃ បើនៅមានម៉ោងដែលមិនទាន់ពិនិត្យ។ តែពេលកម្មវិធីកំពុងបើកប៉ុណ្ណោះ។",
+  "auto_timesheets_reminder_title": "ថ្ងៃរបស់អ្នករួចរាល់សម្រាប់ពិនិត្យ"
 }

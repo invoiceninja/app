@@ -4870,5 +4870,8 @@
   "expense_line_suggested_from": "Pasiūlyta pagal šias išlaidas",
   "expense_line_use": "Naudoti",
   "expense_line_suggested": "Pasiūlyta",
-  "expense_line_descriptions": "Eilučių aprašymai"
+  "expense_line_descriptions": "Eilučių aprašymai",
+  "auto_timesheets_reminder": "Priminti peržiūrėti",
+  "auto_timesheets_reminder_help": "Kartą per dieną, jei dar liko neperžiūrėto laiko. Tik tada, kai programa atidaryta.",
+  "auto_timesheets_reminder_title": "Jūsų diena paruošta peržiūrai"
 }

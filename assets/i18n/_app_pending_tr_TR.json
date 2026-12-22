@@ -4925,5 +4925,8 @@
   "expense_line_suggested_from": "Bu giderden önerildi",
   "expense_line_use": "Kullan",
   "expense_line_suggested": "Önerilen",
-  "expense_line_descriptions": "Satır açıklamaları"
+  "expense_line_descriptions": "Satır açıklamaları",
+  "auto_timesheets_reminder": "Gözden geçirmemi hatırlat",
+  "auto_timesheets_reminder_help": "Günde bir kez, gözden geçirilecek süre kaldıysa. Yalnızca uygulama açıkken.",
+  "auto_timesheets_reminder_title": "Gününüz gözden geçirilmeye hazır"
 }

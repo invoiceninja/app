@@ -4916,5 +4916,8 @@
   "expense_line_suggested_from": "この経費からの提案",
   "expense_line_use": "使用",
   "expense_line_suggested": "提案",
-  "expense_line_descriptions": "明細行の説明"
+  "expense_line_descriptions": "明細行の説明",
+  "auto_timesheets_reminder": "確認のリマインダー",
+  "auto_timesheets_reminder_help": "1日1回、未確認の時間が残っている場合に表示します。アプリを開いている間のみです。",
+  "auto_timesheets_reminder_title": "今日の時間を確認できます"
 }

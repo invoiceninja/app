@@ -4867,5 +4867,8 @@
   "expense_line_suggested_from": "Javaslat e kiadás alapján",
   "expense_line_use": "Használat",
   "expense_line_suggested": "Javasolt",
-  "expense_line_descriptions": "Sorok leírása"
+  "expense_line_descriptions": "Sorok leírása",
+  "auto_timesheets_reminder": "Emlékeztessen az átnézésre",
+  "auto_timesheets_reminder_help": "Naponta egyszer, ha még van átnézendő idő. Csak amikor az alkalmazás nyitva van.",
+  "auto_timesheets_reminder_title": "A napja készen áll az átnézésre"
 }
