@@ -518,6 +518,8 @@ class HomeWidgetPublisher {
         activeCompanyId: s.currentCompanyId,
         companies: [if (active != null) await reader.readTimer(s, active)],
         now: _now(),
+        // Open in its form, a pin offers no Stop: saving the form would undo it.
+        inFormTaskId: settings.inForm.value,
       );
     }
     final block = buildTimerSurface(

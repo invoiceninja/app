@@ -22,6 +22,7 @@ import 'package:admin/data/services/home_widget_bridge.dart';
 import 'package:admin/domain/home_widgets/widget_command.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart';
+import 'package:admin/domain/tasks/pinned_timers.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// The publisher's timing and lifecycle: when the widgets' snapshot is
@@ -84,6 +85,9 @@ class _FakeReader implements HomeWidgetReader {
   /// What [read] answers for the timers; change it to make the snapshot
   /// differ.
   List<String> runningTaskIds = const [];
+
+  /// The active company's pins, for [readTimer].
+  List<({PinnedTimer pin, Task task})> pins = const [];
   int fetches = 0;
 
   /// The current company's Outstanding totals; null = not loaded yet.
@@ -152,6 +156,7 @@ class _FakeReader implements HomeWidgetReader {
       if (company.id == session.currentCompanyId)
         for (final id in runningTaskIds) _running(id),
     ],
+    pins: pins,
     canEdit: (_) => true,
   );
 
@@ -303,6 +308,7 @@ class _TimerPrefs {
   final stillOnIt = ValueNotifier('6');
   final keepGoing = ValueNotifier('');
   final inForm = ValueNotifier<String?>(null);
+  final pins = ValueNotifier('');
 
   TimerSurfaceSettings get settings => TimerSurfaceSettings(
     enabled: enabled,
@@ -311,6 +317,7 @@ class _TimerPrefs {
     stillOnItAfter: stillOnIt,
     keepGoing: keepGoing,
     inForm: inForm,
+    pins: pins,
   );
 }
 
@@ -467,6 +474,23 @@ void main() {
       expect(block['tile'], isTrue);
       expect(block.containsKey('siri'), isFalse);
       expect(((block['timers']! as List).single as Map)['taskId'], 't1');
+    });
+
+    testWidgets('switched off, a pin whose task is open in its form still says '
+        'so: its shortcut must offer no Stop', (tester) async {
+      const pin = PinnedTimer(id: 'p1', companyId: 'co1', taskId: 't1');
+      final prefs = _TimerPrefs()
+        ..enabled.value = false
+        ..pins.value = PinnedTimers(const [pin]).encode()
+        ..inForm.value = 't1';
+      final rig = _Rig(session: _session(), timer: prefs.settings)..start();
+      addTearDown(rig.dispose);
+      rig.reader
+        ..runningTaskIds = ['t1']
+        ..pins = [(pin: pin, task: _running('t1'))];
+      await tester.pump(const Duration(seconds: 3));
+      final block = rig.bridge.writes.last.json['timer']! as Map;
+      expect(((block['pins']! as List).single as Map)['inForm'], isTrue);
     });
 
     testWidgets('a sign-out tells the native side to end the timer', (

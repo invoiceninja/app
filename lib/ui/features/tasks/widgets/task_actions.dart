@@ -262,7 +262,9 @@ class TaskActions {
     if (session == null) return null;
     final others =
         (await services.tasks
-                .watchRunningList(companyId: companyId, limit: 3)
+                // The list is the whole company's: enough of it that a team's
+                // timers don't push the user's own out, as the panel reads.
+                .watchRunningList(companyId: companyId, limit: 50)
                 .first)
             .where(
               (t) =>

@@ -171,4 +171,34 @@ void main() {
     expect(other.timeLog, before.timeLog);
     await done(tester);
   });
+
+  testWidgets("teammates' newer timers never hide the user's own from the "
+      'switch', (tester) async {
+    final fixture = await setUp(tester, otherRunning: true);
+    addTearDown(fixture.dispose);
+    final began =
+        DateTime.now()
+            .subtract(const Duration(minutes: 5))
+            .millisecondsSinceEpoch ~/
+        1000;
+    for (final id in ['x1', 'x2', 'x3']) {
+      await tester.runAsync(
+        () => fixture.services.tasks.applyUpdateResponse(
+          companyId: 'co1',
+          serverResponse: TaskApi(
+            id: id,
+            description: 'Theirs',
+            statusId: 'st3',
+            assignedUserId: 'someone',
+            updatedAt: 2000000000,
+            timeLog: '[[$began,0,"",true]]',
+          ),
+        ),
+      );
+    }
+    await start(tester, fixture, announce: true);
+    expect((await stored(tester, fixture, 't0')).isRunning, isFalse);
+    expect((await stored(tester, fixture, 'x1')).isRunning, isTrue);
+    await done(tester);
+  });
 }
