@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -28,6 +29,30 @@ Formatter _formatter(String country) => Formatter(
 /// The published-rate menu on a phone at twice the text size: every row
 /// fits the screen, its rate whole.
 void main() {
+  testWidgets('the picker shows that the keyboard is on it', (tester) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(
+          body: MileageRatePicker(
+            formatter: _formatter('840'),
+            label: 'Rate',
+            selected: null,
+            onChanged: (_) {},
+          ),
+        ),
+      ),
+    );
+    bool focused() =>
+        tester.widget<InputDecorator>(find.byType(InputDecorator)).isFocused;
+    expect(focused(), isFalse);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(focused(), isTrue);
+  });
+
   for (final country in ['826', '840', '124']) {
     testWidgets('each row fits a 390 px phone at twice the text size '
         '($country)', (tester) async {

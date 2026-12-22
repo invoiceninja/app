@@ -416,19 +416,25 @@ class _ExportSteps extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // A floor, not a fixed size: large text cut the digit.
                   Container(
-                    width: 26,
-                    height: 26,
-                    alignment: Alignment.center,
+                    constraints: const BoxConstraints(
+                      minWidth: 26,
+                      minHeight: 26,
+                    ),
                     decoration: BoxDecoration(
                       color: tokens.accentSoft,
                       borderRadius: BorderRadius.circular(InRadii.r1),
                     ),
-                    child: Text(
-                      '${i + 1}',
-                      style: TextStyle(
-                        color: tokens.accentInk,
-                        fontWeight: FontWeight.w600,
+                    child: Center(
+                      widthFactor: 1,
+                      heightFactor: 1,
+                      child: Text(
+                        '${i + 1}',
+                        style: TextStyle(
+                          color: tokens.accentInk,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                   ),
@@ -666,6 +672,13 @@ class _FileRow extends StatelessWidget {
         }
     }
     final ok = status == SwitchFileStatus.ready;
+    // Beside the name at a large text size it broke the name inside a word.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final remove = TextButton(
+      style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
+      onPressed: vm.busy || vm.preparing ? null : () => vm.remove(file),
+      child: Text(context.tr('remove')),
+    );
     return Padding(
       padding: EdgeInsetsDirectional.only(
         start: InSpacing.lg(context),
@@ -704,6 +717,7 @@ class _FileRow extends StatelessWidget {
                   ),
                 ),
                 ?fix,
+                if (stacked) remove,
               ],
             ),
           ),
@@ -717,11 +731,7 @@ class _FileRow extends StatelessWidget {
                 semanticLabel: context.tr('switch_ready'),
               ),
             ),
-          TextButton(
-            style: TextButton.styleFrom(minimumSize: const Size(64, 44)),
-            onPressed: vm.busy || vm.preparing ? null : () => vm.remove(file),
-            child: Text(context.tr('remove')),
-          ),
+          if (!stacked) remove,
         ],
       ),
     );
@@ -1132,15 +1142,19 @@ class _FailureNote extends StatelessWidget {
       ),
       SwitchRefused(:final error) => _refusal(context, error),
     };
-    return SwitchNote(
-      key: const ValueKey('switch_failure'),
-      warning: true,
-      text: [
-        text,
-        if (failure is SwitchOutcomeUnknown && !isOwner)
-          context.tr('switch_email_to_owner'),
-        if (othersNotSent) context.tr('switch_others_not_sent'),
-      ].join(' '),
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: SwitchNote(
+        key: const ValueKey('switch_failure'),
+        warning: true,
+        text: [
+          text,
+          if (failure is SwitchOutcomeUnknown && !isOwner)
+            context.tr('switch_email_to_owner'),
+          if (othersNotSent) context.tr('switch_others_not_sent'),
+        ].join(' '),
+      ),
     );
   }
 
@@ -1411,28 +1425,32 @@ class _Banner extends StatelessWidget {
         Icons.warning_amber_rounded,
       ),
     };
-    return Container(
-      padding: EdgeInsets.all(InSpacing.lg(context)),
-      decoration: BoxDecoration(
-        color: bg,
-        borderRadius: BorderRadius.circular(InRadii.r3),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, color: fg),
-          const SizedBox(width: InSpacing.sm + InSpacing.xs),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SwitchHeading(title),
-                const SizedBox(height: InSpacing.xs),
-                Text(body, style: TextStyle(color: tokens.ink2, height: 1.4)),
-              ],
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      child: Container(
+        padding: EdgeInsets.all(InSpacing.lg(context)),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(InRadii.r3),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(icon, color: fg),
+            const SizedBox(width: InSpacing.sm + InSpacing.xs),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  SwitchHeading(title),
+                  const SizedBox(height: InSpacing.xs),
+                  Text(body, style: TextStyle(color: tokens.ink2, height: 1.4)),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1745,7 +1763,12 @@ class _Actions extends StatelessWidget {
             key: primaryKey,
             style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
             onPressed: onPrimary,
-            child: busy ? const SwitchButtonSpinner() : Text(primaryLabel),
+            child: busy
+                ? Semantics(
+                    label: primaryLabel,
+                    child: const SwitchButtonSpinner(),
+                  )
+                : Text(primaryLabel),
           ),
         ),
       ],

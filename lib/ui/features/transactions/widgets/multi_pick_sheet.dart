@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
-import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/utils/search_fold.dart';
 
 /// Modal sheet with a search field + scrollable checkbox list. Returns
@@ -187,9 +187,13 @@ class _MultiPickSheetState<T> extends State<_MultiPickSheet<T>> {
           children: [
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
-              child: Text(
-                widget.title,
-                style: Theme.of(context).textTheme.titleMedium,
+              child: Semantics(
+                header: true,
+                headingLevel: 1,
+                child: Text(
+                  widget.title,
+                  style: Theme.of(context).textTheme.titleMedium,
+                ),
               ),
             ),
             TextField(
@@ -274,7 +278,11 @@ class _MultiPickSheetState<T> extends State<_MultiPickSheet<T>> {
               const Divider(height: 1),
               Padding(
                 padding: const EdgeInsets.symmetric(vertical: 8),
-                child: Row(
+                // The total goes under the count where both don't fit.
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 12,
+                  runSpacing: 4,
                   children: [
                     Text(
                       context.tr('n_selected', {
@@ -282,9 +290,9 @@ class _MultiPickSheetState<T> extends State<_MultiPickSheet<T>> {
                       }),
                       style: TextStyle(color: tokens.ink2),
                     ),
-                    const Spacer(),
-                    LtrText(
-                      '${context.tr('total')}: $_selectedTotalText',
+                    Text(
+                      '${context.tr('total')}: '
+                      '${Directionality.of(context) == TextDirection.rtl ? ltrIsolate(_selectedTotalText) : _selectedTotalText}',
                       style: moneyTextStyle(
                         color: tokens.ink,
                         fontWeight: FontWeight.w600,

@@ -390,7 +390,11 @@ Future<void> showMileageVehiclesDialog(
   context: context,
   anchorPoint: foldAnchorPoint(context),
   builder: (context) => AlertDialog(
-    title: Text(context.tr('vehicles')),
+    title: Semantics(
+      header: true,
+      headingLevel: 1,
+      child: Text(context.tr('vehicles')),
+    ),
     content: SizedBox(
       width: 520,
       child: SingleChildScrollView(
@@ -804,7 +808,7 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
       );
     }
     return AlertDialog(
-      title: Text(title),
+      title: Semantics(header: true, headingLevel: 1, child: Text(title)),
       content: SizedBox(width: 440, child: body),
       actions: [
         Row(

@@ -757,7 +757,11 @@ class _MileageDialogState extends State<MileageDialog> {
       );
     }
     return AlertDialog(
-      title: Text(context.tr('mileage')),
+      title: Semantics(
+        header: true,
+        headingLevel: 1,
+        child: Text(context.tr('mileage')),
+      ),
       content: SizedBox(width: 560, child: SingleChildScrollView(child: form)),
       actions: [
         Row(
@@ -1156,6 +1160,7 @@ class _MileageDialogState extends State<MileageDialog> {
         _ownCurrencyId = _expenseCurrencyId;
       },
     );
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
     final picker = MileageRatePicker(
       formatter: widget.formatter,
       label: context.tr('published_rate'),
@@ -1173,13 +1178,33 @@ class _MileageDialogState extends State<MileageDialog> {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Side by side on a phone too: the picker's text ellipsizes.
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        // Side by side on a phone too: the picker's text ellipsizes. At a
+        // large text size it was cut to a few letters, so it goes under the
+        // rate. One Flex, so the field being typed in keeps its place.
+        Flex(
+          direction: stacked ? Axis.vertical : Axis.horizontal,
+          crossAxisAlignment: stacked
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.start,
+          mainAxisSize: stacked ? MainAxisSize.min : MainAxisSize.max,
           children: [
-            Expanded(flex: 5, child: rateField),
-            SizedBox(width: InSpacing.md(context)),
-            Expanded(flex: 7, child: picker),
+            Flexible(
+              flex: stacked ? 0 : 5,
+              fit: FlexFit.tight,
+              child: rateField,
+            ),
+            SizedBox(width: stacked ? 0 : InSpacing.md(context)),
+            // The gap the rate's own field keeps, so the two boxes are level.
+            Flexible(
+              flex: stacked ? 0 : 7,
+              fit: FlexFit.tight,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  vertical: kFieldVerticalGap,
+                ),
+                child: picker,
+              ),
+            ),
           ],
         ),
         if (bands.length > 1)
@@ -1252,10 +1277,12 @@ class _FieldFoot extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: InSpacing.xs),
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          // With no note the action has the whole line.
           Expanded(
-            flex: 3,
+            flex: note == null ? 0 : 3,
             child: note == null
                 ? const SizedBox.shrink()
                 : Padding(

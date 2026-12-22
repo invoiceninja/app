@@ -200,27 +200,12 @@ class MileageRatePicker extends StatelessWidget {
           ),
         ),
       ],
-      builder: (context, controller, _) => LabeledField(
+      builder: (context, controller, _) => _PickerField(
         label: label,
-        child: InkWell(
-          key: const ValueKey('mileage-rate-picker'),
-          borderRadius: BorderRadius.circular(InRadii.r2),
-          onTap: () =>
-              controller.isOpen ? controller.close() : controller.open(),
-          child: InputDecorator(
-            decoration: InputDecoration(
-              labelText: label,
-              suffixIcon: const Icon(Icons.arrow_drop_down),
-            ),
-            child: Text(
-              selected == null
-                  ? context.tr('mileage_custom_rate')
-                  : mileagePresetLabel(context, formatter, selected),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ),
+        text: selected == null
+            ? context.tr('mileage_custom_rate')
+            : mileagePresetLabel(context, formatter, selected),
+        onTap: () => controller.isOpen ? controller.close() : controller.open(),
       ),
     );
   }
@@ -261,6 +246,46 @@ class MileageRatePicker extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The closed picker. It draws its own focus: the field's fill covers the
+/// highlight of the [InkWell] around it.
+class _PickerField extends StatefulWidget {
+  const _PickerField({
+    required this.label,
+    required this.text,
+    required this.onTap,
+  });
+
+  final String label;
+  final String text;
+  final VoidCallback onTap;
+
+  @override
+  State<_PickerField> createState() => _PickerFieldState();
+}
+
+class _PickerFieldState extends State<_PickerField> {
+  bool _focused = false;
+
+  @override
+  Widget build(BuildContext context) => LabeledField(
+    label: widget.label,
+    child: InkWell(
+      key: const ValueKey('mileage-rate-picker'),
+      borderRadius: BorderRadius.circular(InRadii.r2),
+      onTap: widget.onTap,
+      onFocusChange: (on) => setState(() => _focused = on),
+      child: InputDecorator(
+        isFocused: _focused,
+        decoration: InputDecoration(
+          labelText: widget.label,
+          suffixIcon: const Icon(Icons.arrow_drop_down),
+        ),
+        child: Text(widget.text, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+    ),
+  );
 }
 
 class _MenuHeading extends StatelessWidget {

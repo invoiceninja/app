@@ -446,7 +446,7 @@ class ReviewCardView extends StatelessWidget {
     final (icon, color) = switch (card.kind) {
       ReviewCardKind.pair when card.pairKind == PairKind.exact => (
         Icons.check_circle_outline,
-        tokens.paid,
+        tokens.paidInk,
       ),
       ReviewCardKind.pair when card.pairKind == PairKind.tip => (
         Icons.warning_amber_outlined,
@@ -481,13 +481,17 @@ class ReviewCardView extends StatelessWidget {
     final filled = FilledButton(
       onPressed: primary.onPressed,
       style: FilledButton.styleFrom(minimumSize: Size(64, height)),
-      child: Text(primary.label),
+      child: Text(primary.label, textAlign: TextAlign.center),
     );
     if (compact) {
       return Row(
         children: [
-          Flexible(child: filled),
-          const Spacer(),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: filled,
+            ),
+          ),
           if (secondary.isNotEmpty)
             BackDismissibleMenuAnchor(
               menuChildren: [
@@ -660,6 +664,16 @@ class _Tile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
+    // Beside a name at a large text size the amount left it a few letters.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final total = LtrText(
+      amount,
+      style: TextStyle(
+        color: tokens.ink,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+      ),
+    );
     return DecoratedBox(
       decoration: BoxDecoration(
         color: tokens.surfaceAlt,
@@ -705,18 +719,11 @@ class _Tile extends StatelessWidget {
                       style: TextStyle(color: tokens.ink3, fontSize: 12.5),
                     ),
                   ],
+                  if (stacked) ...[const SizedBox(height: 2), total],
                 ],
               ),
             ),
-            const SizedBox(width: InSpacing.sm),
-            LtrText(
-              amount,
-              style: TextStyle(
-                color: tokens.ink,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
+            if (!stacked) ...[const SizedBox(width: InSpacing.sm), total],
           ],
         ),
       ),

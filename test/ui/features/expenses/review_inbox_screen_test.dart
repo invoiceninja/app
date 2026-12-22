@@ -25,6 +25,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/expenses/review_inbox.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/expenses/review/review_card_view.dart';
 import 'package:admin/ui/features/expenses/review/review_inbox_actions.dart';
@@ -345,6 +346,24 @@ void main() {
     await tester.pumpAndSettle();
     expect(actions.calls, ['dismiss ${pairKey('t_exact', 'e_exact')}']);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('on a narrow phone at 2x text the main button takes the row up '
+      'to the ⋮, and the amount goes under the name', (tester) async {
+    seedEveryKind();
+    final c = controller();
+    await pump(tester, c, _Recorded(), width: 320, height: 8000, textScale: 2);
+    expect(tester.takeException(), isNull);
+    final pair = card(pairKey('t_exact', 'e_exact'));
+    Rect rectOf(Finder f) =>
+        tester.getRect(find.descendant(of: pair, matching: f).first);
+    final button = rectOf(find.byType(FilledButton));
+    final more = rectOf(find.byType(IconButton));
+    expect(more.left - button.right, lessThan(24));
+    final side = tester.getRect(
+      find.descendant(of: pair, matching: find.byType(LtrText)).first,
+    );
+    expect(side.left, lessThan(160), reason: 'under the name, not beside it');
   });
 
   testWidgets('right to left: amounts in a sentence keep their sign and '
@@ -832,6 +851,14 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(BottomSheet), findsOneWidget);
       expect(find.text('Last 365 days'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.text('Filters'),
+        ),
+        findsOneWidget,
+        reason: 'the sheet says what it is',
+      );
       debugDefaultTargetPlatformOverride = null;
     });
 

@@ -19,6 +19,10 @@ import 'package:admin/ui/features/settings/widgets/settings_screen_scaffold.dart
 const String kSwitchQuickbooksRoute =
     '/settings/account_management/integrations/quickbooks';
 
+/// The QuickBooks screen's own gate (React's `usePaidOrSelfhost`).
+bool switchQuickbooksOffered(AuthSession session) =>
+    session.isSelfHosted || session.hasProAccess;
+
 /// Creates a company and opens [landOn] in it. The default is
 /// [SettingsActions.addCompany]; a test passes its own.
 typedef SwitchAddCompany =
@@ -117,8 +121,7 @@ class _SwitchSourceScreenState extends State<SwitchSourceScreen> {
         text: context.tr('switch_admins_only'),
       );
     }
-    // The QuickBooks screen's own gate (React's `usePaidOrSelfhost`).
-    final quickbooks = session!.isSelfHosted || session.hasProAccess;
+    final quickbooks = switchQuickbooksOffered(session!);
     final canAddCompany = session.canAddCompany == CanAddCompanyResult.ok;
     final tokens = context.inTheme;
     final tiles = <Widget>[

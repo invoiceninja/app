@@ -9,6 +9,8 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/expenses/review/review_card_view.dart'
+    show isolatedValue;
 
 /// The review inbox's Filters (docs/expense-review-inbox.md § Filters): the
 /// bank account, the window (the last 60 days, or Show older's 365), and the
@@ -29,7 +31,22 @@ Future<void> showReviewFilters(
       backgroundColor: context.inTheme.surface,
       builder: (_) => SingleChildScrollView(
         padding: EdgeInsets.all(InSpacing.lg(context)),
-        child: body,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Semantics(
+              header: true,
+              headingLevel: 1,
+              child: Text(
+                context.tr('filters'),
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            SizedBox(height: InSpacing.md(context)),
+            body,
+          ],
+        ),
       ),
     );
   }
@@ -188,7 +205,9 @@ class _DismissedRow extends StatelessWidget {
       if (e != null)
         (vendorNames[e.vendorId] ?? '').isNotEmpty
             ? vendorNames[e.vendorId]!
-            : (e.number.isEmpty ? tr('expense') : '#${e.number}'),
+            : (e.number.isEmpty
+                  ? tr('expense')
+                  : isolatedValue(context, '#${e.number}')),
       if (t != null) t.description.isEmpty ? tr('transaction') : t.description,
     ].join(' · ');
     return Padding(

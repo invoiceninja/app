@@ -16,6 +16,8 @@ import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/features/expenses/review/review_card_view.dart'
+    show isolatedValue;
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/vendor_name_label.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_status_pill.dart';
@@ -148,8 +150,8 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
     // What [other] already holds stays where it is: with nothing left to
     // add, Move is the delete alone.
     final toMove = receiptsToMove(e, other);
-    final otherLabel = _label(other);
-    final thisLabel = _label(e);
+    final otherLabel = _isolatedLabel(context, other, _label(other));
+    final thisLabel = _isolatedLabel(context, e, _label(e));
     final ok = await showConfirmActionDialog(
       context,
       title: toMove.isEmpty
@@ -251,14 +253,15 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
             (_services.auth.session.value?.canAttachDocuments ?? false));
     final moveEnabled = (_online || deleteOnly) && !_moving;
     final days = match.daysApart ?? 0;
+    final shownLabel = _isolatedLabel(context, other, otherLabel);
     final reason = match.reason == DuplicateReason.sameFile
-        ? context.tr('expense_duplicate_same_file', {'number': otherLabel})
+        ? context.tr('expense_duplicate_same_file', {'number': shownLabel})
         : days == 0
-        ? context.tr('expense_duplicate_same_day', {'number': otherLabel})
+        ? context.tr('expense_duplicate_same_day', {'number': shownLabel})
         : days == 1
-        ? context.tr('expense_duplicate_one_day', {'number': otherLabel})
+        ? context.tr('expense_duplicate_one_day', {'number': shownLabel})
         : context.tr('expense_duplicate_days', {
-            'number': otherLabel,
+            'number': shownLabel,
             'count': '$days',
           });
     final subline = [
@@ -343,7 +346,7 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
                         icon: const Icon(Icons.open_in_new, size: 16),
                         label: Text(
                           context.tr('expense_duplicate_open', {
-                            'number': otherLabel,
+                            'number': shownLabel,
                           }),
                         ),
                       ),
@@ -373,7 +376,7 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
                             deleteOnly
                                 ? context.tr('expense_delete_duplicate')
                                 : context.tr('expense_move_receipt_to', {
-                                    'number': otherLabel,
+                                    'number': shownLabel,
                                   }),
                           ),
                         ),
@@ -393,7 +396,7 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
                     const SizedBox(height: InSpacing.sm),
                     Text(
                       context.tr('expense_move_needs_connection'),
-                      style: TextStyle(color: tokens.ink3, fontSize: 12),
+                      style: TextStyle(color: tokens.ink2, fontSize: 12),
                     ),
                   ],
                 ],
@@ -405,6 +408,11 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
     );
   }
 }
+
+/// [label] of [e], its number held left to right; the word "Expense" is the
+/// language's own.
+String _isolatedLabel(BuildContext context, Expense e, String label) =>
+    e.number.isEmpty ? label : isolatedValue(context, label);
 
 /// The other expense: who, its number, date and receipt, and what it came
 /// to. Tapping it opens it.
@@ -427,13 +435,18 @@ class _MatchCard extends StatelessWidget {
     final receipts = receiptDocumentsOf(other);
     final date = other.date;
     final details = [
-      label,
-      if (date != null && formatter != null) formatter!.date(date.toIso()),
+      _isolatedLabel(context, other, label),
+      if (date != null && formatter != null)
+        isolatedValue(context, formatter!.date(date.toIso())),
       if (receipts.isNotEmpty) receipts.first.name,
     ].join(' · ');
     final amount =
         formatter?.money(other.grossAmount, currencyId: other.currencyId) ?? '';
     final muted = TextStyle(color: tokens.ink3, fontSize: 12);
+    // Beside a name at a large text size the amount left it a few letters.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final total = LtrText(amount, style: moneyTextStyle(color: tokens.ink));
+    final status = ExpenseStatusPill(statusId: other.calculatedStatusId);
     return Material(
       color: tokens.surface,
       shape: RoundedRectangleBorder(
@@ -490,19 +503,26 @@ class _MatchCard extends StatelessWidget {
                       overflow: TextOverflow.ellipsis,
                       style: muted,
                     ),
+                    if (stacked) ...[
+                      const SizedBox(height: 4),
+                      Wrap(
+                        spacing: InSpacing.sm,
+                        runSpacing: 4,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [total, status],
+                      ),
+                    ],
                   ],
                 ),
               ),
-              const SizedBox(width: InSpacing.sm),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.end,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  LtrText(amount, style: moneyTextStyle(color: tokens.ink)),
-                  const SizedBox(height: 4),
-                  ExpenseStatusPill(statusId: other.calculatedStatusId),
-                ],
-              ),
+              if (!stacked) ...[
+                const SizedBox(width: InSpacing.sm),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [total, const SizedBox(height: 4), status],
+                ),
+              ],
               const SizedBox(width: 4),
               Icon(Icons.chevron_right, size: 18, color: tokens.ink3),
             ],

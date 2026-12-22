@@ -285,6 +285,27 @@ void main() {
   });
 
   group('picking a source', () {
+    testWidgets('the entry card names QuickBooks only to those who get its '
+        'tile, and follows a change of plan', (tester) async {
+      await pump(tester, const SwitchEntryCard(), session: session());
+      final auth =
+          tester.element(find.byType(SwitchEntryCard)).read<Services>().auth
+              as _FakeAuth;
+      for (final (s, named) in [
+        (session(), true),
+        (session(hosted: true), false),
+        (session(hosted: true, plan: 'pro'), true),
+      ]) {
+        auth.session.value = s;
+        await tester.pumpAndSettle();
+        expect(
+          find.textContaining('QuickBooks'),
+          named ? findsOneWidget : findsNothing,
+        );
+        expect(find.byType(SwitchBrandMark), findsNWidgets(named ? 3 : 2));
+      }
+    });
+
     testWidgets('Xero is hidden until it has run end to end: no tile, its '
         'route opens the picker, its files go to Another app', (tester) async {
       expect(kSwitchXeroReady, isFalse);
@@ -622,6 +643,16 @@ void main() {
         }
         await tester.pumpAndSettle();
         expect(find.text('Import started'), findsOneWidget);
+        expect(
+          find.ancestor(
+            of: find.text('Import started'),
+            matching: find.byWidgetPredicate(
+              (w) => w is Semantics && w.properties.liveRegion == true,
+            ),
+          ),
+          findsOneWidget,
+          reason: 'a screen reader is told',
+        );
         expect(find.text(note), owner ? findsNothing : findsOneWidget);
         expect(
           find.textContaining("We'll email you"),

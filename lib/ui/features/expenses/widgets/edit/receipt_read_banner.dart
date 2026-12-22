@@ -254,7 +254,7 @@ class _ReceiptReadBannerState extends State<ReceiptReadBanner>
                   ),
                   child: Text(
                     context.tr('receipt_save_to_keep'),
-                    style: TextStyle(color: tokens.ink3, fontSize: 12.5),
+                    style: TextStyle(color: tokens.ink2, fontSize: 12.5),
                   ),
                 ),
               // The bar holds the place the values line takes once the read
@@ -280,7 +280,7 @@ class _ReceiptReadBannerState extends State<ReceiptReadBanner>
     final line = receiptArithmeticLine(context, vm);
     if (line == null) return null;
     final tokens = context.inTheme;
-    final color = line.ok ? tokens.ink2 : tokens.warning;
+    final color = line.ok ? tokens.ink2 : tokens.warningInk;
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 26, bottom: 2),
       child: Row(

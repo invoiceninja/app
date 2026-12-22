@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart' show Bidi;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -19,6 +20,7 @@ import 'package:admin/ui/core/widgets/file_drop_zone.dart';
 import 'package:admin/ui/core/widgets/icon_label_tile.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/clients/view_models/client_edit_view_model.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/file_type.dart';
 
 /// Where a card photo comes from.
@@ -700,6 +702,9 @@ class _BusinessCardReviewState extends State<BusinessCardReview> {
             : context.tr('form_has_replace', {
                 'value': f == CardField.country
                     ? _countryNameForId(current)
+                    : _isValueText(f) &&
+                          Directionality.of(context) == TextDirection.rtl
+                    ? ltrIsolate(current.trim())
                     : current.trim(),
               }),
         menu: f == CardField.country
@@ -811,7 +816,13 @@ class _BusinessCardReviewState extends State<BusinessCardReview> {
           _CardRow(
             key: const ValueKey(CardField.privateNotes),
             label: context.tr('private_notes'),
-            value: _noteLines.join('\n'),
+            // Isolated for the eye only: `_noteLines` is what is saved.
+            value: Directionality.of(context) == TextDirection.rtl
+                ? [
+                    for (final l in _noteLines)
+                      Bidi.hasAnyRtl(l) ? l : ltrIsolate(l),
+                  ].join('\n')
+                : _noteLines.join('\n'),
             ticked: _noteTicked,
             onTicked: (v) => setState(() => _noteTicked = v),
           ),
@@ -830,7 +841,8 @@ class _BusinessCardReviewState extends State<BusinessCardReview> {
             child: Row(
               children: [
                 const SizedBox(width: 48),
-                Expanded(child: Text(line)),
+                // Often a second phone or a fax.
+                Expanded(child: LtrText(line, keepRtlScript: true)),
                 _UseAsMenu(
                   tooltip: context.tr('use_as'),
                   onSelected: (to) => _move(line, to, leftover: i),

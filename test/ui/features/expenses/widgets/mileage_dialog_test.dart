@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:decimal/decimal.dart';
 import 'package:flutter/services.dart';
@@ -15,6 +16,7 @@ import 'package:admin/data/services/road_distance.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/ui/features/expenses/view_models/mileage_vehicles_controller.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/mileage_dialog.dart';
+import 'package:admin/ui/features/expenses/widgets/mileage/mileage_rate_picker.dart';
 import 'package:admin/utils/formatting.dart';
 
 import '../../../../_localization_helper.dart';
@@ -1076,5 +1078,54 @@ void main() {
     await tester.pumpAndSettle();
     expect(text('mileage-vehicle'), 'My vehicle');
     expect(text('rate'), '0.3');
+  });
+
+  testWidgets('on a narrow phone at twice the text size Vehicles stays on one '
+      'line and the published rate goes under the rate', (tester) async {
+    // The app's own fonts: the test font's letters are about twice as wide.
+    // Last in the file, as a loaded font stays for the tests after it.
+    await tester.runAsync(() async {
+      for (final (family, path) in const [
+        ('Inter Tight', 'assets/fonts/InterTight.ttf'),
+        ('JetBrains Mono', 'assets/fonts/JetBrainsMono.ttf'),
+      ]) {
+        final bytes = File(path).readAsBytes();
+        await (FontLoader(
+          family,
+        )..addFont(bytes.then((b) => ByteData.view(b.buffer)))).load();
+      }
+    });
+    await pump(
+      tester,
+      formatter: _formatter(country: '840'),
+      settings: _twoVehicles(),
+      size: const Size(320, 1700),
+    );
+    // Side by side at the usual size, the two boxes level.
+    expect(
+      tester.getRect(find.byKey(const ValueKey('mileage-rate-picker'))).top,
+      moreOrLessEquals(
+        tester
+            .getRect(
+              find.descendant(
+                of: find.byKey(const ValueKey('rate')),
+                matching: find.byType(InputDecorator),
+              ),
+            )
+            .top,
+        epsilon: 1,
+      ),
+    );
+    final oneLine = tester.getSize(find.text('Vehicles')).height;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getSize(find.text('Vehicles')).height,
+      lessThan(oneLine * 2.5),
+    );
+    final picker = tester.getRect(find.byType(MileageRatePicker));
+    expect(picker.width, greaterThan(270));
   });
 }
