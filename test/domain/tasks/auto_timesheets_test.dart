@@ -8,11 +8,11 @@ const day = Date(2026, 3, 17);
 DateTime at(int h, [int m = 0, Date d = day]) =>
     DateTime(d.year, d.month, d.day, h, m).toUtc();
 
-ActivityDaySummary summary(
-  Date d, {
-  DateTime? reviewedAt,
-  Duration active = const Duration(hours: 6),
-}) => ActivityDaySummary(day: d, active: active, reviewedAt: reviewedAt);
+ActivityDaySummary summary(Date d, {DateTime? reviewedAt}) =>
+    ActivityDaySummary(day: d, reviewedAt: reviewedAt);
+
+UnreviewedDay left(Date d, [Duration left = const Duration(hours: 6)]) =>
+    (day: d, left: left);
 
 void main() {
   test('the feature is off until the last slice is reviewed', () {
@@ -52,40 +52,29 @@ void main() {
     });
 
     test('an unreviewed day is reminded the three days before it goes', () {
-      final days = [summary(day)];
-      expect(activityDaysToRemind(days, today: day.addDays(26)), isEmpty);
-      expect(activityDaysToRemind(days, today: day.addDays(27)), [day]);
-      expect(activityDaysToRemind(days, today: day.addDays(29)), [day]);
+      List<UnreviewedDay> going(int after, {int retentionDays = 30}) =>
+          unreviewedDaysGoing(
+            [left(day.addDays(1)), left(day)],
+            today: day.addDays(after),
+            retentionDays: retentionDays,
+          );
+      expect(going(26), isEmpty);
+      expect(going(27), [left(day)]);
+      expect(going(28), [left(day), left(day.addDays(1))]);
+      expect(going(30), [left(day.addDays(1))], reason: 'the other is gone');
+      expect(going(4, retentionDays: 7), [left(day)]);
+    });
+
+    test('a work day before today with half an hour left is to review', () {
       expect(
-        activityDaysToRemind(days, today: day.addDays(30)),
-        isEmpty,
-        reason: 'gone by then',
+        workDaysToReview([
+          left(day.addDays(2), const Duration(minutes: 30)),
+          left(day),
+          left(day.addDays(1), const Duration(minutes: 29)),
+          left(day.addDays(3)),
+        ], today: day.addDays(3)),
+        [day, day.addDays(2)],
       );
-    });
-
-    test('a reviewed day is never reminded', () {
-      final days = [summary(day, reviewedAt: at(18))];
-      expect(activityDaysToRemind(days, today: day.addDays(5)), isEmpty);
-    });
-
-    test('seven unreviewed work days before today pause recording', () {
-      final today = day.addDays(10);
-      final six = [for (var i = 1; i <= 6; i++) summary(today.addDays(-i))];
-      expect(recordingPausedForReview(six, today: today), isFalse);
-      final seven = [...six, summary(today.addDays(-7))];
-      expect(recordingPausedForReview(seven, today: today), isTrue);
-    });
-
-    test('today, reviewed days and days with little recorded never count '
-        'toward the pause', () {
-      final today = day.addDays(10);
-      final days = [
-        for (var i = 1; i <= 6; i++) summary(today.addDays(-i)),
-        summary(today),
-        summary(today.addDays(-8), reviewedAt: at(18, 0, today.addDays(-8))),
-        summary(today.addDays(-9), active: const Duration(minutes: 29)),
-      ];
-      expect(recordingPausedForReview(days, today: today), isFalse);
     });
   });
 

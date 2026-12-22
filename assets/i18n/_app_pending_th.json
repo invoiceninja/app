@@ -4927,5 +4927,10 @@
   "expense_line_descriptions": "คำอธิบายรายการ",
   "auto_timesheets_reminder": "เตือนให้ฉันตรวจทาน",
   "auto_timesheets_reminder_help": "วันละครั้ง หากยังมีเวลาที่ยังไม่ได้ตรวจทาน เฉพาะขณะที่เปิดแอปอยู่",
-  "auto_timesheets_reminder_title": "วันของคุณพร้อมให้ตรวจทานแล้ว"
+  "auto_timesheets_reminder_title": "วันของคุณพร้อมให้ตรวจทานแล้ว",
+  "recording_review_to_resume": "ตรวจทานเพื่อทำต่อ",
+  "recording_paused_review_help": "มีหลายวันเกินไปที่รอการตรวจทาน ตรวจทานวันเหล่านั้นเพื่อบันทึกต่อ",
+  "drafts_day_goes": "บันทึกของวันนี้จะถูกลบในวันที่ :date",
+  "drafts_other_day_goes": "ยังไม่ได้ตรวจทาน: :day บันทึกของวันนั้นจะถูกลบในวันที่ :date",
+  "auto_timesheets_deleted_soon_title": "เวลาที่ยังไม่ได้ตรวจทานจะถูกลบเร็วๆ นี้"
 }

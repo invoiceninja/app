@@ -107,16 +107,11 @@ void main() {
       day: day,
       at: at(18),
     );
-    final a = await db.activityRecordsDao.daySummaries(companyId: 'a');
-    expect(a.map((d) => (d.day, d.active.inMinutes, d.reviewed)), [
-      (day, 100, true),
-      (day.addDays(1), 20, false),
-    ]);
-    final b = await db.activityRecordsDao.daySummaries(companyId: 'b');
-    expect(b.map((d) => (d.day, d.active.inMinutes, d.reviewed)), [
-      (day, 50, false),
-      (day.addDays(1), 20, false),
-    ], reason: "a's claimed row is not b's; a's review is not b's");
+    Future<DateTime?> reviewed(String company, Date on) =>
+        db.activityRecordsDao.reviewedAt(companyId: company, day: on);
+    expect(await reviewed('a', day), at(18));
+    expect(await reviewed('a', day.addDays(1)), isNull);
+    expect(await reviewed('b', day), isNull, reason: "a's review is not b's");
 
     // A week after a's review: a's claimed row goes; the unclaimed one waits
     // for b, signed in too.
@@ -157,10 +152,8 @@ void main() {
     // Reaching over the review: only what is after it counts.
     await dao.insertAll([plain(at(11, 50), at(12, 14))]);
     expect(await dao.reviewedAt(companyId: 'co', day: day), at(12));
-    expect((await dao.daySummaries(companyId: 'co')).single.reviewedAt, at(12));
     await dao.insertAll([plain(at(13), at(13, 1))]);
     expect(await dao.reviewedAt(companyId: 'co', day: day), isNull);
-    expect((await dao.daySummaries(companyId: 'co')).single.reviewed, isFalse);
     expect(await dao.prune(today: day.addDays(7), companyIds: {'co'}), 0);
     await dao.markReviewed(companyId: 'co', day: day, at: at(14));
     expect(await dao.prune(today: day.addDays(7), companyIds: {'co'}), 3);
@@ -261,15 +254,29 @@ void main() {
     expect(await all(), [at(10), at(10), null]);
   });
 
-  test('overlapping rows count their wall time once', () async {
-    await db.activityRecordsDao.insertAll([
+  test('what is unreviewed: unclaimed, before today, in no company', () async {
+    final dao = db.activityRecordsDao;
+    final next = day.addDays(1);
+    final ids = await dao.insertAll([
       rec(at(9), at(10)),
-      rec(at(9, 30), at(10, 30)),
+      rec(at(11), at(12)),
+      rec(at(9, 0, next), at(10, 0, next)),
+      rec(at(9, 0, next.addDays(1)), at(10, 0, next.addDays(1))),
     ]);
-    final days = await db.activityRecordsDao.daySummaries(companyId: 'co');
-    // 9:00-10:30 less the away 9:10-9:20 (the 9:40-9:50 one is covered by
-    // the first row's work).
-    expect(days.single.active, const Duration(minutes: 80));
+    await dao.claim(companyId: 'a', ids: [ids.first]);
+    Future<Map<Date, int>> unreviewed() async => {
+      for (final MapEntry(:key, :value) in (await dao.unreviewedBefore(
+        next.addDays(1),
+      )).entries)
+        key: value.length,
+    };
+    expect(await unreviewed(), {day: 1, next: 1});
+    // One company's is enough, while it stands.
+    await dao.markReviewed(companyId: 'b', day: next, at: at(18, 0, next));
+    expect(await unreviewed(), {day: 1});
+    expect(await dao.recordedDays(), {day, next, next.addDays(1)});
+    await dao.insertAll([rec(at(19, 0, next), at(20, 0, next))]);
+    expect(await unreviewed(), {day: 1, next: 2});
   });
 
   test('a row stays on the day it was stored on, whatever the time zone '
@@ -330,7 +337,7 @@ void main() {
       await LocalDataDisposer(db).forgetRecordedActivity(learning: learning),
       2,
     );
-    expect(await db.activityRecordsDao.daySummaries(companyId: 'co'), isEmpty);
+    expect(await db.activityRecordsDao.recordedDays(), isEmpty);
     expect(await db.select(db.activityReviews).get(), isEmpty);
     final left = TimesheetLearningStore.decode(learning.value).of('co');
     expect(left.learned, isEmpty, reason: 'title keys from the record');
@@ -340,6 +347,6 @@ void main() {
   test('a sign-out wipe takes the record with it', () async {
     await db.activityRecordsDao.insertAll([rec(at(9), at(10))]);
     await LocalDataDisposer(db).wipeAll(DisposalReason.sessionEnded);
-    expect(await db.activityRecordsDao.daySummaries(companyId: 'co'), isEmpty);
+    expect(await db.activityRecordsDao.recordedDays(), isEmpty);
   });
 }

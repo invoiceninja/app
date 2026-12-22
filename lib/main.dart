@@ -1189,6 +1189,9 @@ class _InvoiceNinjaAppState extends State<InvoiceNinjaApp> {
     };
     // Records only once tracking is on (docs/automatic-timesheets.md).
     widget.services.activityRecorder.attach();
+    if (widget.services.autoTimesheets.available) {
+      widget.services.timesheetsBacklog.attach();
+    }
     ScriptFonts.attach();
     WidgetsBinding.instance.addObserver(_passwordCacheObserver);
     WidgetsBinding.instance.addObserver(_syncObserver);

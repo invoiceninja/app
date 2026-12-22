@@ -28,20 +28,18 @@ A meeting is kept as its occurrence key, its title and the attendees' email **do
 
 ## The table is a cache, and its retention is its own
 
-`activity_records` and `activity_reviews` are `TableRetention.cache`: nothing in them is unsynced work, so a repair may drop them and a reset does not carry them, which only deletes the record sooner than retention would. A row with ten minutes away or more left in it is never claimed (`_finished`), so it goes by the reviews of every company. Retention, as pure functions over `ActivityDaySummary` (`ActivityRecordsDao.daySummaries(companyId:)`):
+`activity_records` and `activity_reviews` are `TableRetention.cache`: nothing in them is unsynced work, so a repair may drop them and a reset does not carry them, which only deletes the record sooner than retention would. A row with ten minutes away or more left in it is never claimed (`_finished`), so it goes by the reviews of every company. Retention, as pure functions over `ActivityDaySummary`:
 - An unreviewed day goes `retentionDays` after it (`kActivityRetentionChoices` 7 / 30 / 90, default 30).
 - A reviewed day goes `kActivityKeptAfterReview` (7) days after its review, or at its expiry when sooner (`activityDeleteOn`). `ActivityRecordsDao.prune` applies it row group by row group (next section).
-- An unreviewed day is reminded the three days before it goes (`activityDaysToRemind`).
-- Seven unreviewed **work days** before today pause recording (`recordingPausedForReview`). A work day has at least `kWorkDayMinActive` (30 minutes) active. Active time is **wall time** (`activeWallTime`): overlapping rows count each minute once, so a meeting over an app cannot double a day.
 
 ## A review is per company, and an unclaimed row is reviewed once every company has reviewed its day
 
-`markReviewed(companyId:, day:, at:)` writes one `activity_reviews` row; it touches no record. A company's summaries (its reminders and pause) read only its own review, over the rows it can draft (unclaimed and its own). So reviewing in one company never changes another's reminders or pause. For deletion (`prune`):
+`markReviewed(companyId:, day:, at:)` writes one `activity_reviews` row; it touches no record. `reviewedAt` reads only that company's, over the rows it can draft (unclaimed and its own). For deletion (`prune`):
 - A claimed row follows its company's review of the day.
 - An unclaimed row follows `unclaimedReviewedAt`: reviewed only once **every** company signed in on the device has reviewed the day, at the latest of those reviews; until then it lasts the full retention, because a company that has not looked may still claim it. With one company this is simply that company's review.
 - A review left with no rows goes with them.
 
-A review stands only while less than `kReviewReopensAfter` (15 minutes) was recorded after it, worked or away with work after it but not the night that follows (`reviewStands`; a claimed row is dealt with and leaves nothing to review, so a day two companies share can be reviewed in both. Read by `reviewedAt`, `daySummaries` and `prune` alike), or an early review of today would delete the evening's record a week later unseen.
+A review stands only while less than `kReviewReopensAfter` (15 minutes) was recorded after it, worked or away with work after it but not the night that follows (`reviewStands`; a claimed row is dealt with and leaves nothing to review, so a day two companies share can be reviewed in both. Read by `reviewedAt` and `prune` alike), or an early review of today would delete the evening's record a week later unseen.
 
 ## In a narrow window the column is a sheet
 
@@ -166,7 +164,21 @@ Pinned by `drafts_column_test`, `assign_draft_dialog_test`.
 - **What is left** (`timesheetsLeftToReview`) is the time worked, unclaimed, not handled and not logged in any company by hand or by draft; none once every company opened here has reviewed the day. Under a quarter hour it says nothing. The open company's tasks are fetched first (8 s at most); time logged elsewhere in another company, and pieces too short to draft on their own, can still make it a little more than the drafts say.
 - **It names nothing:** no app, title, client or length. A notification shows on a locked screen.
 - **Permission is asked when it is turned on,** after a dialog saying what will show (`askForNotifications`, shared with the other reminders), never by consenting to recording.
-- **A click opens the Day view on the day it was about** with the keys on the first draft, in the column or the sheet (`DraftsReviewRequest`, taken once and within a minute, so none moves a Day view opened by hand later). Only by a Day view in front: one behind a dialog, or in a tab at the back, would give the keys to a draft nobody sees. From a company without Tasks it offers the switch to the one the day waits in, which the payload carries. A sign-out takes the notification out of the list.
+- **A click opens the Day view on the day it was about** with the keys on the first draft, in the column or the sheet (`DraftsReviewRequest`, taken once and within a minute, so none moves a Day view opened by hand later). Only by a Day view in front: one behind a dialog, or in a tab at the back, would give the keys to a draft nobody sees. It is asked again when what lay over the Day view closes, which the Day view itself is not told of. Under a lock the click waits (`ArrivalGate`). From a company without Tasks it switches to the one the day waits in, which the payload carries, and says so. A sign-out takes the notification out of the list.
+
+## Recording pauses when seven work days wait for review
+
+Recording a user nobody reviews is the weakest place to be, so `TimesheetsBacklog` pauses it at `kUnreviewedDaysToPause` (7) work days: past days with `kWorkDayMinActive` (30 minutes) left that nobody claimed, logged or marked Not work, and that no company has reviewed. The recording is the device's, so one company's review is enough here, though the record waits for every company's.
+
+- **"Paused · Review to resume"**, in the sidebar, the menu bar, Settings and the column. Resume reads Review there and opens the oldest of the days (`ActivityRecorder.review`); it lifts once fewer than seven are left. Only with none left does Resume resume: not while nothing can show the day (the shell is not up behind the lock) or a look failed.
+- **The pause is stored, with its days** (`autoTimesheetsPausedUntil`, `review:<chosen end>:<days>`), and ends when one of them is dealt with (`pausedUntilAfter`). A pause the user chose goes on underneath and has its own end. A day that was only deleted lifts nothing: counted afresh, the pause would end by itself a month later and record on, a day at a time, for nobody.
+- **The server is asked before it pauses**, for the open company's tasks, as a day logged on the phone is no day to review.
+- **Kept a week, it never comes:** no more than six past days are there, and one due for deletion does not count while it waits for `prune`. That is the user's choice of a short record.
+- It is worked out at the start, a second after a review or an approval, hourly, and within five minutes of midnight. A session refresh is no reason to. The tasks take longest to read and only make it less, so they are read only where the record alone would pause it or names a day.
+
+**An unreviewed day is named for three days before it is deleted** (`kActivityReminderLead`): a line in the column with the date, which opens that day, and the evening reminder says so where today itself has nothing left.
+
+Pinned by `timesheets_backlog_test`, `activity_recorder_test`, `drafts_column_test`, `MenuBarRecordingTests`.
 
 ## Another company's drafts are a line, never rows
 
@@ -209,7 +221,7 @@ Slice S2. `macos/Runner/NinjaActivityRecorder.swift` runs only while Dart has st
 
 The pure part (`NinjaActivityCore.swift`, Foundation only, tested in `native_tests/apple/Tests/ActivityTests`): a switch counts once the new app or title has stayed 2 seconds (⌘Tab passing through is folded into the span it interrupted); the span so far is handed over every 10 minutes while the user works, and at the start of an away, so a crash or a Mac that never wakes loses little; nothing is handed over while idle or away.
 
-Dart stores each span as an `ActivityRecord` (`recordFromSpan`): company `''`, device `mac`, gaps clipped to the span. A span with no active time and no idle or away of `kAwayMinLength` is not written. **A pause stops the runner's recorder** (`RecordingPause`: 15 minutes, 1 hour, until the next local midnight; `DevicePrefKeys.autoTimesheetsPausedUntil`), so nothing is recorded while paused, and a span handed over after a stop is dropped (writes go through the same queue as the stops, and a run that has ended stores nothing). **Quit stops recording**: the open span is kept on `NSApplication.willTerminateNotification`, with the user it was recorded for, and stored at the next start only for that user. It waits in the Keychain (`NinjaPendingKeychain`, this Mac only), never the app's defaults: the user is told everything is stored encrypted, and those are a plain file. Any stop, a sign-out, a wipe and a launch with recording off forget it (`recorderDiscard`). A failed write logs the error's type only, since a database error can carry the title. **A sign-out stores nothing more**, even what arrives late, and `onBeforeDataWipe` stops it before the table goes. The seven-unreviewed-days pause (`recordingPausedForReview`) waits for S4, which brings the review that lifts it.
+Dart stores each span as an `ActivityRecord` (`recordFromSpan`): company `''`, device `mac`, gaps clipped to the span. A span with no active time and no idle or away of `kAwayMinLength` is not written. **A pause stops the runner's recorder** (`RecordingPause`: 15 minutes, 1 hour, until the next local midnight; `DevicePrefKeys.autoTimesheetsPausedUntil`), so nothing is recorded while paused, and a span handed over after a stop is dropped (writes go through the same queue as the stops, and a run that has ended stores nothing). **Quit stops recording**: the open span is kept on `NSApplication.willTerminateNotification`, with the user it was recorded for, and stored at the next start only for that user. It waits in the Keychain (`NinjaPendingKeychain`, this Mac only), never the app's defaults: the user is told everything is stored encrypted, and those are a plain file. Any stop, a sign-out, a wipe and a launch with recording off forget it (`recorderDiscard`). A failed write logs the error's type only, since a database error can carry the title. **A sign-out stores nothing more**, even what arrives late, and `onBeforeDataWipe` stops it before the table goes.
 
 ## The recording indicator can't be hidden while recording
 

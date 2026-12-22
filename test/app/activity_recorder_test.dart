@@ -100,6 +100,8 @@ void main() {
   late ValueNotifier<Object?> session;
   late DateTime now;
   late ActivityRecorder recorder;
+  var reviews = 0;
+  var toReview = true;
 
   ActivityRecorder build({bool shipped = true, bool supported = true}) =>
       ActivityRecorder(
@@ -109,6 +111,10 @@ void main() {
         consent: consent,
         pausedUntil: pausedUntil,
         setPausedUntil: (v) async => pausedUntil.value = v,
+        review: () async {
+          reviews++;
+          return !toReview;
+        },
         session: session,
         owner: () => 'u1',
         supported: supported,
@@ -139,6 +145,44 @@ void main() {
   });
 
   tearDown(() => recorder.dispose());
+
+  test('paused for review it records nothing, and Resume opens the day '
+      'instead, while there is one', () async {
+    recorder.attach();
+    tracking.value = true;
+    await settle();
+    pausedUntil.value = 'review::2027-03-01';
+    await settle();
+    expect(bridge.calls.last, 'stop');
+    expect(
+      recorder.value,
+      const RecordingStatus(RecordingMode.paused, forReview: true),
+    );
+    bridge.push!([_span(0, 20)], true);
+    await settle();
+    expect(written, isEmpty);
+
+    reviews = 0;
+    await recorder.resume();
+    expect((reviews, recorder.value.forReview), (1, true));
+    // None left: nothing else could lift it.
+    toReview = false;
+    await recorder.resume();
+    await settle();
+    expect(recorder.value.isRecording, isTrue);
+    // Any other pause asks nothing.
+    await recorder.pause(RecordingPause.hour);
+    await recorder.resume();
+    expect((reviews, recorder.value.isRecording), (2, true));
+
+    // One chosen goes on under the one for review.
+    await recorder.pause(RecordingPause.hour);
+    final chosen = pausedUntil.value;
+    pausedUntil.value = 'review:$chosen:2027-03-01';
+    await recorder.resume();
+    expect(pausedUntil.value, chosen);
+    expect(recorder.value.mode, RecordingMode.paused);
+  });
 
   test('off by default: nothing starts, nothing shows', () async {
     recorder.attach();

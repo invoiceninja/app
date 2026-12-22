@@ -4930,5 +4930,10 @@
   "expense_line_descriptions": "明细行描述",
   "auto_timesheets_reminder": "提醒我核对",
   "auto_timesheets_reminder_help": "每天一次，仅在仍有时间待核对时提醒。仅在应用打开时显示。",
-  "auto_timesheets_reminder_title": "今天的工时可以核对了"
+  "auto_timesheets_reminder_title": "今天的工时可以核对了",
+  "recording_review_to_resume": "核对后继续",
+  "recording_paused_review_help": "待核对的天数过多。核对后即可继续记录。",
+  "drafts_day_goes": "这一天的记录将于 :date 删除。",
+  "drafts_other_day_goes": "未核对：:day。其记录将于 :date 删除。",
+  "auto_timesheets_deleted_soon_title": "未核对的工时即将删除"
 }

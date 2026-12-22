@@ -5,10 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/arrival_gate.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/timesheets_reminder.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/services/local_notifications.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/shell/widgets/switch_company_guarded.dart';
@@ -44,15 +46,36 @@ class _TimesheetsReminderHostState extends State<TimesheetsReminderHost> {
       _services.autoTimesheetsConsent,
       _services.auth.session,
     ]),
-    leftOn: (day) => timesheetsLeftToReview(_services, day),
+    leftOn: _left,
     show: _show,
     withdraw: () => _services.localNotifications.cancel(kReviewReminderId),
   );
   StreamSubscription<LocalNotificationResponse>? _responses;
 
+  /// The shell is mounted under the lock too, and moving it there would move
+  /// the app the user left.
+  late final ArrivalGate _gate = ArrivalGate(
+    session: _services.auth.session,
+    credentials: _services.auth.credentials,
+    requiresBiometricUnlock: _services.auth.appLocked,
+  );
+
+  /// What today has left, else the first day about to be deleted unseen.
+  Future<TimeToReview?> _left(Date day) async {
+    final left = await timesheetsLeftToReview(_services, day);
+    if (left != null && left.time >= kReviewReopensAfter) return left;
+    final backlog = _services.timesheetsBacklog;
+    await backlog.check();
+    final going = backlog.going.firstOrNull;
+    return going == null
+        ? null
+        : (day: going.day, time: going.left, companyId: '', goes: true);
+  }
+
   @override
   void initState() {
     super.initState();
+    _services.timesheetsBacklog.onReview = _onReview;
     _responses = _services.localNotifications.responses.listen(_onResponse);
     // After the first frame: starting reads the localized strings.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -68,16 +91,36 @@ class _TimesheetsReminderHostState extends State<TimesheetsReminderHost> {
     });
   }
 
+  /// The Day view under a dialog is not told when that closes, and this is: a
+  /// day asked for meanwhile is asked for again.
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (ModalRoute.of(context)?.isCurrent ?? false) {
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _services.draftsReview.again(),
+      );
+    }
+  }
+
   @override
   void dispose() {
+    _gate.cancel();
     _responses?.cancel();
+    if (_services.timesheetsBacklog.onReview == _onReview) {
+      _services.timesheetsBacklog.onReview = null;
+    }
     _reminder.dispose();
     super.dispose();
   }
 
-  Future<bool> _show(Date day, String companyId) async {
+  Future<bool> _show(TimeToReview left) async {
     if (!mounted) return false;
-    final title = context.tr('auto_timesheets_reminder_title');
+    final title = context.tr(
+      left.goes
+          ? 'auto_timesheets_deleted_soon_title'
+          : 'auto_timesheets_reminder_title',
+    );
     final body = context.tr('auto_timesheets_nothing_logged');
     final notifications = _services.localNotifications;
     await startTrackingNotifications(context, notifications);
@@ -88,7 +131,7 @@ class _TimesheetsReminderHostState extends State<TimesheetsReminderHost> {
       id: kReviewReminderId,
       title: title,
       body: body,
-      payload: '$kReviewReminderPayload${day.toIso()}:$companyId',
+      payload: '$kReviewReminderPayload${left.day.toIso()}:${left.companyId}',
     );
   }
 
@@ -96,18 +139,34 @@ class _TimesheetsReminderHostState extends State<TimesheetsReminderHost> {
     if (!r.payload.startsWith(kReviewReminderPayload) || !mounted) return;
     // Its own day: it may be clicked the next morning.
     final said = r.payload.substring(kReviewReminderPayload.length).split(':');
-    final day = Date.tryParse(said.first) ?? Date.today();
+    await _open(Date.tryParse(said.first) ?? Date.today(), said.last);
+  }
+
+  /// Resume, where recording is paused for review.
+  void _onReview(Date day) => unawaited(_open(day, ''));
+
+  Future<void> _open(Date day, String companyId) async {
+    if (!mounted) return;
+    if (!_gate.isOpen) {
+      return _gate.notifyWhenOpen(() => unawaited(_open(day, companyId)));
+    }
     // The day is the same in every company that has Tasks; from one without,
     // only the one it waits in can show it.
     final companies = _services.autoTimesheetsCompanies;
     final open = _services.auth.session.value?.currentCompanyId;
     if (companies.every((c) => c.id != open)) {
-      final to = companies.firstWhereOrNull((c) => c.id == said.last);
+      final to =
+          companies.firstWhereOrNull((c) => c.id == companyId) ??
+          companies.firstOrNull;
       if (to == null) return;
       await switchCompanyGuarded(context, to.id, companyName: to.displayName);
       if (!mounted || _services.auth.session.value?.currentCompanyId != to.id) {
         return;
       }
+      // The next record would be made in it.
+      _services.toasts.success(
+        context.tr('switched_to_company', {'company': to.displayName}),
+      );
     }
     GoRouter.of(context).go('/tasks?view=daily');
     // Once the Day view is there, or in front again.

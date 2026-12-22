@@ -4834,5 +4834,10 @@
   "expense_line_descriptions": "תיאורי השורות",
   "auto_timesheets_reminder": "תזכורת לבדיקה",
   "auto_timesheets_reminder_help": "פעם ביום, אם יש עוד זמן רשום שלא נבדק. רק כשהאפליקציה פתוחה.",
-  "auto_timesheets_reminder_title": "היום שלך מוכן לבדיקה"
+  "auto_timesheets_reminder_title": "היום שלך מוכן לבדיקה",
+  "recording_review_to_resume": "בדוק כדי להמשיך",
+  "recording_paused_review_help": "יותר מדי ימים ממתינים לבדיקה. בדוק אותם כדי להמשיך בהקלטה.",
+  "drafts_day_goes": "הרישום של יום זה יימחק ב-:date.",
+  "drafts_other_day_goes": "לא נבדק: :day. הרישום שלו יימחק ב-:date.",
+  "auto_timesheets_deleted_soon_title": "זמן שלא נבדק יימחק בקרוב"
 }

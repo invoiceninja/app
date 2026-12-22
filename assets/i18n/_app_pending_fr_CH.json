@@ -4836,5 +4836,10 @@
   "expense_line_descriptions": "Descriptions des lignes",
   "auto_timesheets_reminder": "Me rappeler de vérifier",
   "auto_timesheets_reminder_help": "Une fois par jour, s'il reste du temps à vérifier. Uniquement lorsque l'application est ouverte.",
-  "auto_timesheets_reminder_title": "Votre journée est prête à être vérifiée"
+  "auto_timesheets_reminder_title": "Votre journée est prête à être vérifiée",
+  "recording_review_to_resume": "Vérifier pour reprendre",
+  "recording_paused_review_help": "Trop de journées attendent d'être vérifiées. Vérifiez-les pour reprendre l'enregistrement.",
+  "drafts_day_goes": "L'enregistrement de cette journée est supprimé le :date.",
+  "drafts_other_day_goes": "Non vérifiée : :day. Son enregistrement est supprimé le :date.",
+  "auto_timesheets_deleted_soon_title": "Du temps non vérifié sera bientôt supprimé"
 }

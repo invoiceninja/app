@@ -37,6 +37,7 @@ class ActivityRecorder extends ChangeNotifier
     this.prefsRead,
     required this.pausedUntil,
     required this.setPausedUntil,
+    this.review,
     required this.session,
     required this.owner,
     required this.supported,
@@ -74,6 +75,10 @@ class ActivityRecorder extends ChangeNotifier
   /// (`DevicePrefKeys.autoTimesheetsPausedUntil`).
   final ValueListenable<String> pausedUntil;
   final Future<void> Function(String value) setPausedUntil;
+
+  /// Opens the day to review first, where recording is paused for review
+  /// (`TimesheetsBacklog.review`). True only when none is left.
+  final Future<bool> Function()? review;
 
   /// The signed-in session; null when signed out.
   final ValueListenable<Object?> session;
@@ -166,8 +171,13 @@ class ActivityRecorder extends ChangeNotifier
     await _sync();
   }
 
+  /// Paused for review, it opens the day to review instead: that is what lifts
+  /// the pause.
   Future<void> resume() async {
-    await setPausedUntil('');
+    final forReview = isReviewPause(pausedUntil.value);
+    if (forReview && !(await review?.call() ?? true)) return;
+    // One the user chose goes on under it: the button said Review.
+    await setPausedUntil(forReview ? chosenPause(pausedUntil.value) : '');
     await _sync();
   }
 
@@ -221,6 +231,11 @@ class ActivityRecorder extends ChangeNotifier
         await bridge.discardPending();
       }
       _set(RecordingStatus.off);
+      return;
+    }
+    if (isReviewPause(pausedUntil.value)) {
+      await _stop(store: true);
+      _set(const RecordingStatus(RecordingMode.paused, forReview: true));
       return;
     }
     final until = _pauseEnd;

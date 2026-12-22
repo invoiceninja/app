@@ -4926,5 +4926,10 @@
   "expense_line_descriptions": "Описи на ставките",
   "auto_timesheets_reminder": "Потсети ме да прегледам",
   "auto_timesheets_reminder_help": "Еднаш дневно, ако има уште непрегледано време. Само додека апликацијата е отворена.",
-  "auto_timesheets_reminder_title": "Вашиот ден е подготвен за преглед"
+  "auto_timesheets_reminder_title": "Вашиот ден е подготвен за преглед",
+  "recording_review_to_resume": "Прегледајте за да продолжи",
+  "recording_paused_review_help": "Премногу денови чекаат преглед. Прегледајте ги за да продолжи снимањето.",
+  "drafts_day_goes": "Записот за овој ден се брише на :date.",
+  "drafts_other_day_goes": "Непрегледан: :day. Неговиот запис се брише на :date.",
+  "auto_timesheets_deleted_soon_title": "Непрегледано време наскоро ќе се избрише"
 }

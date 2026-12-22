@@ -644,6 +644,8 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     toasts: _services.toasts,
     military: _formatter?.settings.enableMilitaryTime ?? false,
     onSwitchCompany: _switchFromDrafts,
+    backlog: _services.timesheetsBacklog,
+    onShowDay: _vm.goTo,
     askDestination: (context, row, {logs}) => showAssignDraftDialog(
       context,
       services: _services,

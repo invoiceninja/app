@@ -4835,5 +4835,10 @@
   "expense_line_descriptions": "Rivien kuvaukset",
   "auto_timesheets_reminder": "Muistuta tarkistamisesta",
   "auto_timesheets_reminder_help": "Kerran päivässä, jos aikaa on vielä tarkistamatta. Vain, kun sovellus on auki.",
-  "auto_timesheets_reminder_title": "Päiväsi on valmis tarkistettavaksi"
+  "auto_timesheets_reminder_title": "Päiväsi on valmis tarkistettavaksi",
+  "recording_review_to_resume": "Jatka tarkistamalla",
+  "recording_paused_review_help": "Liian monta päivää odottaa tarkistusta. Tarkista ne, niin tallennus jatkuu.",
+  "drafts_day_goes": "Tämän päivän tallenne poistetaan :date.",
+  "drafts_other_day_goes": "Tarkistamatta: :day. Tallenne poistetaan :date.",
+  "auto_timesheets_deleted_soon_title": "Tarkistamatonta aikaa poistetaan pian"
 }

@@ -7,6 +7,7 @@ import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/repositories/local_data_disposer.dart';
 import 'package:admin/data/services/activity_recorder_bridge.dart';
 import 'package:admin/data/services/local_notifications.dart';
+import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 
@@ -213,6 +214,9 @@ class AutoTimesheetsControls {
     await recorder.forgetOpenSpan();
     final n = await disposer().forgetRecordedActivity(learning: learning);
     await handled.set('');
+    if (isReviewPause(pausedUntil.value)) {
+      await pausedUntil.set(chosenPause(pausedUntil.value));
+    }
     return n;
   }
 }

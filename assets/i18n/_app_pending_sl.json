@@ -4919,5 +4919,10 @@
   "expense_line_descriptions": "Opisi vrstic",
   "auto_timesheets_reminder": "Opomni me na pregled",
   "auto_timesheets_reminder_help": "Enkrat na dan, če je ostalo še kaj nepregledanega časa. Le ko je aplikacija odprta.",
-  "auto_timesheets_reminder_title": "Vaš dan je pripravljen za pregled"
+  "auto_timesheets_reminder_title": "Vaš dan je pripravljen za pregled",
+  "recording_review_to_resume": "Preglejte za nadaljevanje",
+  "recording_paused_review_help": "Preveč dni čaka na pregled. Preglejte jih za nadaljevanje snemanja.",
+  "drafts_day_goes": "Zapis tega dne se izbriše :date.",
+  "drafts_other_day_goes": "Ni pregledano: :day. Zapis se izbriše :date.",
+  "auto_timesheets_deleted_soon_title": "Nepregledan čas bo kmalu izbrisan"
 }

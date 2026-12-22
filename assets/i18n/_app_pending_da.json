@@ -4837,5 +4837,10 @@
   "expense_line_descriptions": "Linjebeskrivelser",
   "auto_timesheets_reminder": "Mind mig om at gennemgå",
   "auto_timesheets_reminder_help": "Én gang om dagen, hvis der stadig er tid at gennemgå. Kun mens appen er åben.",
-  "auto_timesheets_reminder_title": "Din dag er klar til gennemgang"
+  "auto_timesheets_reminder_title": "Din dag er klar til gennemgang",
+  "recording_review_to_resume": "Gennemgå for at genoptage",
+  "recording_paused_review_help": "For mange dage venter på gennemgang. Gennemgå dem for at fortsætte optagelsen.",
+  "drafts_day_goes": "Denne dags registrering slettes :date.",
+  "drafts_other_day_goes": "Ikke gennemgået: :day. Registreringen slettes :date.",
+  "auto_timesheets_deleted_soon_title": "Tid, der ikke er gennemgået, slettes snart"
 }

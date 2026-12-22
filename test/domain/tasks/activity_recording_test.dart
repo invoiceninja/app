@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/menu_bar/menu_bar_state.dart';
 import 'package:admin/domain/tasks/activity_recording.dart';
 
@@ -48,6 +49,79 @@ void main() {
       )['status'],
       'recording_paused_until_tomorrow',
     );
+  });
+
+  test('paused for review it says so, and Resume is Review', () {
+    const s = RecordingStatus(RecordingMode.paused, forReview: true);
+    expect(strings(s)['status'], 'paused · recording_review_to_resume');
+    expect(strings(s)['resume'], 'review');
+    expect(menuBarRecording(s, tr: tr, military: false)!['review'], isTrue);
+  });
+
+  group('the pause for review', () {
+    final days = [for (var i = 1; i <= 7; i++) Date(2027, 3, i)];
+
+    test('begins at seven work days, whatever pause there was', () {
+      String after(String stored, int count) => pausedUntilAfter(
+        stored,
+        workDays: days.take(count).toList(),
+        recorded: days.toSet(),
+      );
+      expect(after('', 6), '');
+      expect(after('1700000000000', 6), '1700000000000');
+      for (final stored in ['', '1700000000000']) {
+        expect(isReviewPause(stored), isFalse);
+        expect(isReviewPause(after(stored, 7)), isTrue);
+      }
+    });
+
+    test('ends once one of them is dealt with, not when one is deleted', () {
+      final stored = pausedUntilAfter(
+        '',
+        workDays: days,
+        recorded: days.toSet(),
+      );
+      final six = days.skip(1).toList();
+      expect(
+        pausedUntilAfter(stored, workDays: days, recorded: days.toSet()),
+        stored,
+      );
+      expect(
+        pausedUntilAfter(stored, workDays: six, recorded: six.toSet()),
+        stored,
+      );
+      expect(
+        pausedUntilAfter(stored, workDays: const [], recorded: const {}),
+        stored,
+      );
+      expect(
+        pausedUntilAfter(stored, workDays: six, recorded: days.toSet()),
+        '',
+      );
+    });
+  });
+
+  test('a pause the user chose goes on after the one for review', () {
+    final days = [for (var i = 1; i <= 7; i++) Date(2027, 3, i)];
+    final both = pausedUntilAfter(
+      '1700000000000',
+      workDays: days,
+      recorded: days.toSet(),
+    );
+    expect(
+      pausedUntilAfter(
+        both,
+        workDays: days.skip(1).toList(),
+        recorded: days.toSet(),
+      ),
+      '1700000000000',
+    );
+  });
+
+  test('what is under a pause for review', () {
+    expect(chosenPause('review:1700:2027-03-01'), '1700');
+    expect(chosenPause('review::2027-03-01'), '');
+    expect(chosenPause('1700'), '1700');
   });
 
   test('a malformed or empty span is no record', () {

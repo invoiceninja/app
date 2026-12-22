@@ -4921,5 +4921,10 @@
   "expense_line_descriptions": "Descripciones de las líneas",
   "auto_timesheets_reminder": "Recordarme que revise",
   "auto_timesheets_reminder_help": "Una vez al día, si aún queda tiempo por revisar. Solo mientras la aplicación está abierta.",
-  "auto_timesheets_reminder_title": "Su día está listo para revisar"
+  "auto_timesheets_reminder_title": "Su día está listo para revisar",
+  "recording_review_to_resume": "Revise para reanudar",
+  "recording_paused_review_help": "Hay demasiados días por revisar. Revíselos para seguir grabando.",
+  "drafts_day_goes": "El registro de este día se elimina el :date.",
+  "drafts_other_day_goes": "Sin revisar: :day. Su registro se elimina el :date.",
+  "auto_timesheets_deleted_soon_title": "Pronto se eliminará tiempo sin revisar"
 }

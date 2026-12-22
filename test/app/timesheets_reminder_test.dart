@@ -40,10 +40,10 @@ void main() {
     leftOn: (day) async {
       asked.add(day);
       await reading?.future;
-      return (time: left, companyId: 'co');
+      return (day: day, time: left, companyId: 'co', goes: false);
     },
-    show: (day, companyId) async {
-      if (allowed) rung.add((day, companyId));
+    show: (left) async {
+      if (allowed) rung.add((left.day, left.companyId));
       return allowed;
     },
     withdraw: () async => withdrawn++,

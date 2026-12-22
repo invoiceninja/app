@@ -4833,5 +4833,10 @@
   "expense_line_descriptions": "Descrições das linhas",
   "auto_timesheets_reminder": "Lembrar-me de rever",
   "auto_timesheets_reminder_help": "Uma vez por dia, se ainda houver tempo por rever. Apenas enquanto a aplicação está aberta.",
-  "auto_timesheets_reminder_title": "O seu dia está pronto para rever"
+  "auto_timesheets_reminder_title": "O seu dia está pronto para rever",
+  "recording_review_to_resume": "Reveja para retomar",
+  "recording_paused_review_help": "Há demasiados dias por rever. Reveja-os para continuar a gravar.",
+  "drafts_day_goes": "O registo deste dia é apagado em :date.",
+  "drafts_other_day_goes": "Por rever: :day. O registo é apagado em :date.",
+  "auto_timesheets_deleted_soon_title": "Tempo por rever será apagado em breve"
 }

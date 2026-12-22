@@ -12,6 +12,7 @@ import 'package:admin/app/drafts_review_request.dart';
 import 'package:admin/app/focus_filter_controller.dart';
 import 'package:admin/app/portal_links_notice_controller.dart';
 import 'package:admin/app/background_launch.dart';
+import 'package:admin/app/timesheets_backlog.dart';
 import 'package:admin/data/services/activity_recorder_bridge.dart';
 import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/data/services/timer_notification_bridge.dart';
@@ -213,6 +214,7 @@ import 'package:admin/data/repositories/webhook_repository.dart';
 import 'package:admin/data/services/activities_api.dart';
 import 'package:admin/data/services/api_client.dart';
 import 'package:admin/data/services/assistant/assistant_device_records.dart';
+import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/ui/core/utils/phone_actions.dart' show contactClock;
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart'
     show TaskActions;
@@ -1319,10 +1321,73 @@ class Services implements SidebarBadgeContext {
     prefsRead: () => devicePrefs.loadSucceeded,
     pausedUntil: autoTimesheetsPausedUntil,
     setPausedUntil: autoTimesheetsPausedUntil.set,
+    review: () => timesheetsBacklog.review(),
     session: auth.session,
     owner: () => auth.session.value?.userId ?? '',
     supported: autoTimesheetsPlatformSupported,
   );
+
+  /// Automatic timesheets' unreviewed days, and the pause they bring.
+  /// `main.dart` attaches it.
+  late final TimesheetsBacklog timesheetsBacklog = TimesheetsBacklog(
+    records: db.activityRecordsDao,
+    user: () => switch (auth.session.value) {
+      final s? when autoTimesheets.consented => [
+        s.userId,
+        for (final c in s.companies) c.id,
+      ].join(','),
+      _ => '',
+    },
+    recording: () => autoTimesheets.consented && autoTimesheetsRecording.value,
+    pausedUntil: autoTimesheetsPausedUntil,
+    setPausedUntil: autoTimesheetsPausedUntil.set,
+    retentionDays: () => autoTimesheets.retention,
+    dealtWith: autoTimesheetsDealtWith,
+    changes: Listenable.merge([
+      autoTimesheetsConsent,
+      autoTimesheetsRecording,
+      autoTimesheetsHandled,
+      autoTimesheetsRetentionDays,
+    ]),
+    session: auth.session,
+  );
+
+  /// The time since [since] that was marked Not work or approved, or logged by
+  /// hand in any company. With [fetch] the open company's tasks are read from
+  /// the server first, for eight seconds at most: offline it goes by what is
+  /// here.
+  Future<List<TimeSpan>> autoTimesheetsDealtWith(
+    Date since, {
+    required bool fetch,
+  }) async {
+    final session = auth.session.value;
+    if (session == null) return const [];
+    final from = DateTime(since.year, since.month, since.day);
+    if (fetch) {
+      try {
+        await tasks
+            .fetchWorkedSince(companyId: session.currentCompanyId, since: from)
+            .timeout(const Duration(seconds: 8));
+      } catch (_) {}
+    }
+    final now = DateTime.now();
+    return [
+      ...HandledTime.decode(
+        autoTimesheetsHandled.value,
+      ).from(since.addDays(-1)),
+      for (final c in session.companies)
+        ...loggedSpansOf(
+          await tasks
+              .watchWorkedSince(
+                companyId: c.id,
+                since: from,
+                userId: session.userId,
+              )
+              .first,
+          now: now,
+        ),
+    ];
+  }
 
   /// Automatic timesheets' consent and privacy controls: the consent
   /// screen, the Day view's card and Device Settings → Time Tracking.

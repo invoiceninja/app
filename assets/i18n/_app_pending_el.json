@@ -4832,5 +4832,10 @@
   "expense_line_descriptions": "Περιγραφές γραμμών",
   "auto_timesheets_reminder": "Υπενθύμιση για έλεγχο",
   "auto_timesheets_reminder_help": "Μία φορά την ημέρα, αν υπάρχει ακόμη χρόνος που δεν έχει ελεγχθεί. Μόνο όσο η εφαρμογή είναι ανοιχτή.",
-  "auto_timesheets_reminder_title": "Η ημέρα σας είναι έτοιμη για έλεγχο"
+  "auto_timesheets_reminder_title": "Η ημέρα σας είναι έτοιμη για έλεγχο",
+  "recording_review_to_resume": "Ελέγξτε για συνέχεια",
+  "recording_paused_review_help": "Πάρα πολλές ημέρες περιμένουν έλεγχο. Ελέγξτε τες για να συνεχιστεί η καταγραφή.",
+  "drafts_day_goes": "Η καταγραφή αυτής της ημέρας διαγράφεται στις :date.",
+  "drafts_other_day_goes": "Δεν ελέγχθηκε: :day. Η καταγραφή της διαγράφεται στις :date.",
+  "auto_timesheets_deleted_soon_title": "Χρόνος που δεν έχει ελεγχθεί διαγράφεται σύντομα"
 }

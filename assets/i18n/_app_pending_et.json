@@ -4832,5 +4832,10 @@
   "expense_line_descriptions": "Ridade kirjeldused",
   "auto_timesheets_reminder": "Tuleta mulle ülevaatamist meelde",
   "auto_timesheets_reminder_help": "Kord päevas, kui on veel üle vaatamata aega. Ainult siis, kui rakendus on avatud.",
-  "auto_timesheets_reminder_title": "Teie päev on ülevaatamiseks valmis"
+  "auto_timesheets_reminder_title": "Teie päev on ülevaatamiseks valmis",
+  "recording_review_to_resume": "Jätkamiseks vaadake üle",
+  "recording_paused_review_help": "Liiga palju päevi ootab ülevaatamist. Salvestamise jätkamiseks vaadake need üle.",
+  "drafts_day_goes": "Selle päeva salvestis kustutatakse :date.",
+  "drafts_other_day_goes": "Üle vaatamata: :day. Salvestis kustutatakse :date.",
+  "auto_timesheets_deleted_soon_title": "Üle vaatamata aeg kustutatakse varsti"
 }

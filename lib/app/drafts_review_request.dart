@@ -19,6 +19,11 @@ class DraftsReviewRequest extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Says it once more, while one waits: what lay over the Day view is gone.
+  void again() {
+    if (_day != null) notifyListeners();
+  }
+
   Date? take() {
     final day = _day;
     final asked = _asked;

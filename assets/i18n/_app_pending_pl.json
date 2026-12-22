@@ -4834,5 +4834,10 @@
   "expense_line_descriptions": "Opisy pozycji",
   "auto_timesheets_reminder": "Przypomnij o sprawdzeniu",
   "auto_timesheets_reminder_help": "Raz dziennie, jeśli został jeszcze czas do sprawdzenia. Tylko gdy aplikacja jest otwarta.",
-  "auto_timesheets_reminder_title": "Twój dzień jest gotowy do sprawdzenia"
+  "auto_timesheets_reminder_title": "Twój dzień jest gotowy do sprawdzenia",
+  "recording_review_to_resume": "Sprawdź, aby wznowić",
+  "recording_paused_review_help": "Zbyt wiele dni czeka na sprawdzenie. Sprawdź je, aby wznowić nagrywanie.",
+  "drafts_day_goes": "Zapis tego dnia zostanie usunięty :date.",
+  "drafts_other_day_goes": "Niesprawdzony: :day. Jego zapis zostanie usunięty :date.",
+  "auto_timesheets_deleted_soon_title": "Niesprawdzony czas zostanie wkrótce usunięty"
 }

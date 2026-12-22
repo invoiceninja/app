@@ -1,3 +1,4 @@
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 
 /// Automatic timesheets' recorder, the part that is pure
@@ -150,12 +151,18 @@ enum RecordingMode {
   /// is not granted. The dot stays red; the line says "titles off".
   titlesOff,
 
-  /// Paused by the user, until [RecordingStatus.pausedUntil].
+  /// Paused by the user, until [RecordingStatus.pausedUntil], or for review
+  /// ([RecordingStatus.forReview]).
   paused,
 }
 
 class RecordingStatus {
-  const RecordingStatus(this.mode, {this.since, this.pausedUntil});
+  const RecordingStatus(
+    this.mode, {
+    this.since,
+    this.pausedUntil,
+    this.forReview = false,
+  });
 
   static const off = RecordingStatus(RecordingMode.off);
 
@@ -164,6 +171,9 @@ class RecordingStatus {
   /// When this run of recording began.
   final DateTime? since;
   final DateTime? pausedUntil;
+
+  /// Paused until one of too many unreviewed days is reviewed.
+  final bool forReview;
 
   bool get isOn => mode != RecordingMode.off;
   bool get isRecording =>
@@ -174,8 +184,47 @@ class RecordingStatus {
       other is RecordingStatus &&
       other.mode == mode &&
       other.since == since &&
-      other.pausedUntil == pausedUntil;
+      other.pausedUntil == pausedUntil &&
+      other.forReview == forReview;
 
   @override
-  int get hashCode => Object.hash(mode, since, pausedUntil);
+  int get hashCode => Object.hash(mode, since, pausedUntil, forReview);
+}
+
+const _reviewPause = 'review:';
+
+/// Whether the stored end of a pause ([RecordingStatus.pausedUntil]) says
+/// instead that it lasts until days are reviewed.
+bool isReviewPause(String pausedUntil) => pausedUntil.startsWith(_reviewPause);
+
+/// [stored] without the pause for review: what the user chose under it, or
+/// [stored] itself.
+String chosenPause(String stored) => isReviewPause(stored)
+    ? stored.substring(_reviewPause.length).split(':').first
+    : stored;
+
+/// What [stored], the end of the pause, becomes with [workDays] left to review
+/// (`workDaysToReview`): the pause for review begins at
+/// [kUnreviewedDaysToPause] of them, which it names, and ends below that once
+/// one of those was dealt with. One whose record is gone from [recorded] was
+/// not: ending with it, recording nobody looks at would go on, a day at a
+/// time. A pause the user chose is kept in it, and goes on where it ends.
+String pausedUntilAfter(
+  String stored, {
+  required List<Date> workDays,
+  required Set<Date> recorded,
+}) {
+  if (workDays.length >= kUnreviewedDaysToPause) {
+    return isReviewPause(stored)
+        ? stored
+        : '$_reviewPause$stored:${workDays.map((d) => d.toIso()).join(',')}';
+  }
+  if (!isReviewPause(stored)) return stored;
+  final dealtWith = stored
+      .split(':')
+      .last
+      .split(',')
+      .map(Date.tryParse)
+      .any((d) => d != null && recorded.contains(d) && !workDays.contains(d));
+  return dealtWith ? chosenPause(stored) : stored;
 }

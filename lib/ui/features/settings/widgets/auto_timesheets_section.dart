@@ -132,6 +132,8 @@ class _RecordingCard extends StatelessWidget {
     final String subtitle;
     if (!on) {
       subtitle = context.tr('auto_timesheets_off_help');
+    } else if (status.forReview) {
+      subtitle = context.tr('recording_paused_review_help');
     } else if (status.mode == RecordingMode.paused) {
       final until = status.pausedUntil?.toLocal();
       subtitle = until == null || (until.hour == 0 && until.minute == 0)
@@ -175,7 +177,7 @@ class _RecordingCard extends StatelessWidget {
                       paused ? Icons.play_arrow : Icons.pause,
                       size: 16,
                     ),
-                    label: Text(context.tr(paused ? 'resume' : 'pause')),
+                    label: Text(context.tr(recordingActionKey(status))),
                   ),
                 ),
               const SizedBox(width: 8),

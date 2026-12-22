@@ -233,6 +233,10 @@ Map<String, Object?>? menuBarRecording(
       until.hour == 0 && until.minute == 0
           ? tr('recording_paused_until_tomorrow')
           : tr('recording_paused_until', {'time': clock(until)}),
+    RecordingMode.paused when status.forReview => [
+      tr('paused'),
+      tr('recording_review_to_resume'),
+    ].join(' · '),
     RecordingMode.paused => tr('paused'),
     RecordingMode.titlesOff => tr('recording_apps_only'),
     _ => [
@@ -243,13 +247,15 @@ Map<String, Object?>? menuBarRecording(
   };
   return {
     'paused': status.mode == RecordingMode.paused,
+    // Its Resume opens the app, on the day to review.
+    'review': status.forReview,
     'strings': {
       'header': tr('automatic_timesheets'),
       'status': line,
       'pause15': tr(RecordingPause.minutes15.labelKey),
       'pause60': tr(RecordingPause.hour.labelKey),
       'pauseTomorrow': tr(RecordingPause.tomorrow.labelKey),
-      'resume': tr('resume'),
+      'resume': tr(status.forReview ? 'review' : 'resume'),
       'quit': tr('quit_stops_recording'),
     },
   };

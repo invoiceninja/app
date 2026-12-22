@@ -858,8 +858,13 @@ void main() {
         companyId: 'co',
       );
       expect(kept.single.title, 'Homepage redesign');
-      final days = await rerun.activityRecordsDao.daySummaries(companyId: 'co');
-      expect(days.single.reviewed, isTrue);
+      expect(
+        await rerun.activityRecordsDao.reviewedAt(
+          companyId: 'co',
+          day: const Date(2026, 3, 17),
+        ),
+        isNotNull,
+      );
       await rerun.close();
     });
 

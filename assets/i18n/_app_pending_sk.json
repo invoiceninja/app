@@ -4832,5 +4832,10 @@
   "expense_line_descriptions": "Popisy riadkov",
   "auto_timesheets_reminder": "Pripomenúť kontrolu",
   "auto_timesheets_reminder_help": "Raz denne, ak zostáva neskontrolovaný čas. Len pri otvorenej aplikácii.",
-  "auto_timesheets_reminder_title": "Váš deň je pripravený na kontrolu"
+  "auto_timesheets_reminder_title": "Váš deň je pripravený na kontrolu",
+  "recording_review_to_resume": "Pokračujte kontrolou dňa",
+  "recording_paused_review_help": "Na kontrolu čaká príliš veľa dní. Skontrolujte ich a záznam bude pokračovať.",
+  "drafts_day_goes": "Záznam tohto dňa sa odstráni :date.",
+  "drafts_other_day_goes": "Neskontrolované: :day. Záznam sa odstráni :date.",
+  "auto_timesheets_deleted_soon_title": "Neskontrolovaný čas sa čoskoro odstráni"
 }

@@ -4841,5 +4841,10 @@
   "expense_line_descriptions": "Descripcions de les línies",
   "auto_timesheets_reminder": "Recorda'm que ho revisi",
   "auto_timesheets_reminder_help": "Un cop al dia, si encara hi ha temps sense revisar. Només mentre l'aplicació està oberta.",
-  "auto_timesheets_reminder_title": "El vostre dia està a punt per revisar"
+  "auto_timesheets_reminder_title": "El vostre dia està a punt per revisar",
+  "recording_review_to_resume": "Reviseu per reprendre",
+  "recording_paused_review_help": "Hi ha massa dies pendents de revisar. Reviseu-los per continuar enregistrant.",
+  "drafts_day_goes": "El registre d'aquest dia s'elimina el :date.",
+  "drafts_other_day_goes": "Sense revisar: :day. El seu registre s'elimina el :date.",
+  "auto_timesheets_deleted_soon_title": "Aviat s'eliminarà temps sense revisar"
 }

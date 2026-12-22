@@ -29,11 +29,11 @@ final class MenuBarRecordingTests: XCTestCase {
     timer = nil
   }
 
-  func menu(paused: Bool) -> NSMenu {
+  func menu(paused: Bool, review: Bool = false) -> NSMenu {
     timer.apply([
       "visible": true, "companyId": "", "animated": false,
       "strings": ["quit": "Quit", "open": "Open Invoice Ninja"],
-      "recording": ["paused": paused, "strings": Self.strings],
+      "recording": ["paused": paused, "review": review, "strings": Self.strings],
     ])
     let menu = NSMenu()
     timer.menuNeedsUpdate(menu)
@@ -74,6 +74,16 @@ final class MenuBarRecordingTests: XCTestCase {
     XCTAssertFalse(titles(m).contains("Pause for 1 hour"))
     choose(m, "Resume")
     XCTAssertEqual(sent.last?.method, "recordingResume")
+  }
+
+  func testPausedForReviewResumesThroughTheApp() {
+    var shown = 0
+    timer.showWindow = { shown += 1 }
+    choose(menu(paused: true), "Resume")
+    XCTAssertEqual(shown, 0)
+    choose(menu(paused: true, review: true), "Resume")
+    XCTAssertEqual(sent.last?.method, "recordingResume")
+    XCTAssertEqual(shown, 1, "the day to review shows in the window")
   }
 
   func testTheIconCantBeDraggedOffWhileRecording() {

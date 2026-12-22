@@ -26,6 +26,12 @@ class HandledTime {
     for (final d in [day.addDays(-1), day, day.addDays(1)]) ...on(d),
   ];
 
+  /// All of it on [day] and after.
+  List<TimeSpan> from(Date day) => [
+    for (final MapEntry(:key, :value) in _byDay.entries)
+      if (key.compareTo(day.toIso()) >= 0) ...value,
+  ];
+
   HandledTime plus(Date day, Iterable<TimeSpan> spans) =>
       _with(day, [...on(day), for (final s in spans) handledSpan(s)]);
 

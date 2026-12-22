@@ -353,22 +353,16 @@ ActivityRecord _clip(ActivityRecord r, DateTime start, DateTime end) =>
 
 /// What retention needs to know about one recorded day.
 class ActivityDaySummary {
-  const ActivityDaySummary({
-    required this.day,
-    required this.active,
-    this.reviewedAt,
-  });
+  const ActivityDaySummary({required this.day, this.reviewedAt});
 
   final Date day;
 
-  /// The time recorded as worked that day.
-  final Duration active;
-
   /// When the day was last reviewed; null when it never was.
   final DateTime? reviewedAt;
-
-  bool get reviewed => reviewedAt != null;
 }
+
+/// A past day no company has reviewed, and how much of it is left to.
+typedef UnreviewedDay = ({Date day, Duration left});
 
 Date _localDay(DateTime t) {
   final l = t.toLocal();
@@ -400,34 +394,31 @@ List<Date> activityDaysToDelete(
       d.day,
 ];
 
-/// The unreviewed days to remind the user of on [today]: those deleted within
-/// [kActivityReminderLead] days. A reviewed day is never reminded.
-List<Date> activityDaysToRemind(
-  Iterable<ActivityDaySummary> days, {
+/// Those of [days] to remind the user of on [today]: deleted within
+/// [kActivityReminderLead] days. The first to go first.
+List<UnreviewedDay> unreviewedDaysGoing(
+  Iterable<UnreviewedDay> days, {
   required Date today,
   int retentionDays = kActivityRetentionDefault,
 }) => [
   for (final d in days)
-    if (!d.reviewed)
-      if (activityDeleteOn(d, retentionDays: retentionDays) case final on
-          when today.compareTo(on) < 0 &&
-              on.differenceInDays(today) <= kActivityReminderLead)
-        d.day,
-]..sort((a, b) => a.compareTo(b));
-
-/// Whether recording pauses for review: [kUnreviewedDaysToPause] work days
-/// before [today] are still unreviewed. Today never counts, nor a day with
-/// less than [kWorkDayMinActive] recorded.
-bool recordingPausedForReview(
-  Iterable<ActivityDaySummary> days, {
-  required Date today,
-}) =>
-    days
-        .where(
-          (d) =>
-              !d.reviewed &&
-              d.day.compareTo(today) < 0 &&
-              d.active >= kWorkDayMinActive,
+    if (activityDeleteOn(
+          ActivityDaySummary(day: d.day),
+          retentionDays: retentionDays,
         )
-        .length >=
-    kUnreviewedDaysToPause;
+        case final on
+        when today.compareTo(on) < 0 &&
+            on.differenceInDays(today) <= kActivityReminderLead)
+      d,
+]..sort((a, b) => a.day.compareTo(b.day));
+
+/// The work days among [days] before [today], oldest first: a day with less
+/// than [kWorkDayMinActive] left is not one, nor is today. Recording pauses
+/// at [kUnreviewedDaysToPause] of them.
+List<Date> workDaysToReview(
+  Iterable<UnreviewedDay> days, {
+  required Date today,
+}) => [
+  for (final d in days)
+    if (d.day.compareTo(today) < 0 && d.left >= kWorkDayMinActive) d.day,
+]..sort((a, b) => a.compareTo(b));

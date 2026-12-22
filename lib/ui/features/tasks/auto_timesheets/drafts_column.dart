@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/auto_timesheets_controls.dart';
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/timesheets_backlog.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart'
     show TimeLogReplaceResult;
@@ -27,7 +28,7 @@ import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart'
     show pointArrows;
 import 'package:admin/ui/features/shell/widgets/recording_sidebar_row.dart'
-    show RecordingPauseMenu;
+    show RecordingPauseMenu, recordingActionKey;
 import 'package:admin/ui/features/tasks/auto_timesheets/lane_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
@@ -77,6 +78,8 @@ class DraftsColumn extends StatefulWidget {
     this.military = false,
     this.onClose,
     this.dayLabel,
+    this.backlog,
+    this.onShowDay,
   });
 
   final TimesheetDraftsModel model;
@@ -95,6 +98,10 @@ class DraftsColumn extends StatefulWidget {
 
   /// How the sheet names the day it is over.
   final String Function(Date day)? dayLabel;
+
+  /// The past days about to be deleted unreviewed.
+  final TimesheetsBacklog? backlog;
+  final ValueChanged<Date>? onShowDay;
 
   @override
   State<DraftsColumn> createState() => _DraftsColumnState();
@@ -411,7 +418,11 @@ class _DraftsColumnState extends State<DraftsColumn> {
 
   @override
   Widget build(BuildContext context) => ListenableBuilder(
-    listenable: Listenable.merge([_model, widget.controls.recorder]),
+    listenable: Listenable.merge([
+      _model,
+      widget.controls.recorder,
+      ?widget.backlog,
+    ]),
     builder: (context, _) => _keyed(context),
   );
 
@@ -596,6 +607,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
             ],
           ),
           _recording(context),
+          ?_going(context),
           if (receipt != null) _receiptLine(context, receipt),
           if (sure.isNotEmpty) ...[
             const SizedBox(height: 8),
@@ -670,7 +682,12 @@ class _DraftsColumnState extends State<DraftsColumn> {
     final paused = status.mode == RecordingMode.paused;
     final until = status.pausedUntil?.toLocal();
     final since = status.since;
-    final label = paused
+    final label = status.forReview
+        ? [
+            context.tr('paused'),
+            context.tr('recording_review_to_resume'),
+          ].join(' · ')
+        : paused
         ? until == null
               ? context.tr('paused')
               : until.hour == 0 && until.minute == 0
@@ -711,10 +728,51 @@ class _DraftsColumnState extends State<DraftsColumn> {
               paused ? Icons.play_circle_outlined : Icons.pause,
               size: 16,
             ),
-            label: Text(context.tr(paused ? 'resume' : 'pause')),
+            label: Text(context.tr(recordingActionKey(status))),
           ),
         ),
       ],
+    );
+  }
+
+  /// That this day's record is about to be deleted, else the first day's whose
+  /// is.
+  Widget? _going(BuildContext context) {
+    final backlog = widget.backlog;
+    final going = backlog?.going ?? const [];
+    if (backlog == null || going.isEmpty || !_model.loaded) return null;
+    String date(Date d) =>
+        ownDirection(context, widget.dayLabel?.call(d) ?? d.toIso());
+    final here = going.any((d) => d.day == _model.day);
+    final day = here ? _model.day! : going.first.day;
+    final t = context.inTheme;
+    return Padding(
+      key: const Key('drafts_going'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        children: [
+          Icon(Icons.auto_delete_outlined, size: 18, color: t.warning),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              context.tr(here ? 'drafts_day_goes' : 'drafts_other_day_goes', {
+                if (!here) 'day': date(day),
+                'date': date(backlog.deletedOn(day)),
+              }),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          if (!here && widget.onShowDay != null)
+            TextButton(
+              key: const Key('drafts_going_review'),
+              style: TextButton.styleFrom(minimumSize: const Size(64, 36)),
+              onPressed: () {
+                if (_settled()) widget.onShowDay!(day);
+              },
+              child: Text(context.tr('review')),
+            ),
+        ],
+      ),
     );
   }
 

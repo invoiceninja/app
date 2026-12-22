@@ -206,35 +206,61 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
   static DateTime _instant(int ms) =>
       DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);
 
-  /// One summary per day [companyId] has rows on (unclaimed or its own):
-  /// their active wall time, each minute once however many rows overlap it,
-  /// and the company's own review. What its reminders and pause go by.
-  Future<List<ActivityDaySummary>> daySummaries({
-    required String companyId,
-  }) async {
-    final byDay = <String, List<ActivityRecord>>{};
-    for (final r in await retained(companyId: companyId)) {
-      byDay.putIfAbsent(r.day.toIso(), () => []).add(r);
-    }
-    final reviews = {
-      for (final r in await (select(
-        activityReviews,
-      )..where((r) => r.companyId.equals(companyId))).get())
-        if (_instant(r.reviewedAt) case final at
-            when reviewStands(at, byDay[r.day] ?? const []))
-          r.day: at,
+  /// The days anything is recorded on.
+  Future<Set<Date>> recordedDays() async => {
+    for (final day
+        in await (selectOnly(activityRecords, distinct: true)
+              ..addColumns([activityRecords.day]))
+            .map((r) => r.read(activityRecords.day)!)
+            .get())
+      ?Date.tryParse(day),
+  };
+
+  /// What nobody has claimed of the days before [today] that no company has
+  /// reviewed. Recording is the device's, so one company's review is enough
+  /// here: that it is waited for by [prune] in each is another matter.
+  Future<Map<Date, List<ActivityRecord>>> unreviewedBefore(Date today) async {
+    final reviewed = <String>{};
+    final last = activityRecords.endedAt.max();
+    final ends = {
+      for (final r
+          in await (selectOnly(activityRecords)
+                ..addColumns([activityRecords.day, last])
+                ..groupBy([activityRecords.day]))
+              .get())
+        r.read(activityRecords.day)!: r.read(last) ?? 0,
     };
-    final days = byDay.keys.toList()..sort();
-    return [
-      for (final d in days)
-        if (Date.tryParse(d) case final day?)
-          ActivityDaySummary(
-            day: day,
-            active: activeWallTime(byDay[d]!),
-            reviewedAt: reviews[d],
-          ),
-    ];
+    for (final r in await select(activityReviews).get()) {
+      final day = Date.tryParse(r.day);
+      if (day == null || reviewed.contains(r.day)) continue;
+      // Only a day that went on after its review has to be read.
+      if ((ends[r.day] ?? 0) <= r.reviewedAt ||
+          await reviewedAt(companyId: r.companyId, day: day) != null) {
+        reviewed.add(r.day);
+      }
+    }
+    final rows =
+        await (select(activityRecords)
+              ..where(
+                (r) =>
+                    r.companyId.equals('') &
+                    r.day.isSmallerThanValue(today.toIso()) &
+                    r.day.isNotIn(reviewed),
+              )
+              ..orderBy([(r) => OrderingTerm.asc(r.startedAt)]))
+            .get();
+    final out = <Date, List<ActivityRecord>>{};
+    for (final row in rows) {
+      if (Date.tryParse(row.day) case final day?) {
+        out.putIfAbsent(day, () => []).add(_decode(row));
+      }
+    }
+    return out;
   }
+
+  /// Fires on every change to the reviews.
+  Stream<void> reviewChanges() =>
+      db.tableUpdates(TableUpdateQuery.onTable(activityReviews));
 
   /// Delete what retention says is due on [today]. A company's claimed rows
   /// go by its own review of the day; unclaimed rows by
@@ -267,11 +293,7 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
           ? unclaimedReviewedAt(onDay, companyIds)
           : onDay[company];
       final on = activityDeleteOn(
-        ActivityDaySummary(
-          day: day,
-          active: Duration.zero,
-          reviewedAt: reviewedAt,
-        ),
+        ActivityDaySummary(day: day, reviewedAt: reviewedAt),
         retentionDays: retentionDays,
       );
       if (on.compareTo(today) > 0) continue;

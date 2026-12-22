@@ -4794,5 +4794,10 @@
   "expense_line_descriptions": "Mô tả các dòng",
   "auto_timesheets_reminder": "Nhắc tôi xem lại",
   "auto_timesheets_reminder_help": "Mỗi ngày một lần, nếu còn thời gian chưa được xem lại. Chỉ khi ứng dụng đang mở.",
-  "auto_timesheets_reminder_title": "Ngày của bạn đã sẵn sàng để xem lại"
+  "auto_timesheets_reminder_title": "Ngày của bạn đã sẵn sàng để xem lại",
+  "recording_review_to_resume": "Xem lại để tiếp tục",
+  "recording_paused_review_help": "Quá nhiều ngày đang chờ xem lại. Hãy xem lại để tiếp tục ghi.",
+  "drafts_day_goes": "Bản ghi của ngày này sẽ bị xóa vào :date.",
+  "drafts_other_day_goes": "Chưa xem lại: :day. Bản ghi của ngày đó sẽ bị xóa vào :date.",
+  "auto_timesheets_deleted_soon_title": "Thời gian chưa xem lại sắp bị xóa"
 }

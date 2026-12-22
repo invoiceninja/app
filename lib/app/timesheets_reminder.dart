@@ -44,11 +44,12 @@ class TimesheetsReminder {
   /// What [active] goes by. A refresh tells of a change too, and is none.
   final Listenable changes;
 
-  /// The time left to review on a day, and the company it waits in.
+  /// The time left to review on a day, or on an earlier one that is about to
+  /// be deleted.
   final Future<TimeToReview?> Function(Date day) leftOn;
 
   /// Whether it could be shown.
-  final Future<bool> Function(Date day, String companyId) show;
+  final Future<bool> Function(TimeToReview left) show;
 
   /// Takes one still in the notification list away: it was the user's who
   /// signed out.
@@ -128,7 +129,7 @@ class TimesheetsReminder {
       if (turn != _turn) return;
       _done = day;
       if (left == null || left.time < kReviewReopensAfter) return;
-      if (await show(day, left.companyId)) await shown.set(day.toIso());
+      if (await show(left)) await shown.set(day.toIso());
     } catch (e) {
       if (turn == _turn) _done = day;
       _log.fine('review reminder not shown: ${e.runtimeType}');

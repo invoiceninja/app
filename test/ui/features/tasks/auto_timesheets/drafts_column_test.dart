@@ -9,6 +9,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/app/timesheets_backlog.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -179,10 +180,29 @@ class _Rig {
     await settle(tester);
   }
 
+  final shown = <Date>[];
+
+  /// Days before the one shown, in a time where it is about to go.
+  late final backlog = TimesheetsBacklog(
+    records: fx.db.activityRecordsDao,
+    user: () => 'u1',
+    recording: () => true,
+    pausedUntil: fx.pausedUntil,
+    setPausedUntil: fx.pausedUntil.set,
+    retentionDays: () => 30,
+    dealtWith: (_, {required fetch}) async => const [],
+    session: fx.handled,
+    changes: fx.handled,
+    now: () => backlogNow,
+  );
+  DateTime backlogNow = _at(18);
+
   Widget _column({VoidCallback? onClose}) => DraftsColumn(
     model: model,
     onClose: onClose,
-    dayLabel: (day) => 'Tuesday',
+    dayLabel: (day) => day == _day ? 'Tuesday' : day.toIso(),
+    backlog: backlog,
+    onShowDay: shown.add,
     controls: fx.controls,
     toasts: toasts,
     askDestination: (_, row, {logs}) async {
@@ -270,6 +290,63 @@ class _Rig {
 
 /// docs/automatic-timesheets.md § The Drafts column.
 void main() {
+  testWidgets('a day about to be deleted is named, with a way to it, and '
+      'this one without', (tester) async {
+    final rig = await _Rig.open(tester);
+    final before = _day.addDays(-1);
+    DateTime on(int h) => DateTime(before.year, before.month, before.day, h);
+    await rig.pump(tester, [
+      _rec(on(9).toUtc(), on(10).toUtc(), 'a'),
+      _rec(_at(9), _at(10), 'b'),
+    ]);
+    Future<void> goTo(int days) async {
+      final d = _day.addDays(days);
+      rig.backlogNow = DateTime(d.year, d.month, d.day, 12);
+      await tester.runAsync(rig.backlog.check);
+      await tester.pump();
+    }
+
+    await goTo(1);
+    expect(find.byKey(const Key('drafts_going')), findsNothing);
+    await goTo(26);
+    expect(
+      find.text(
+        'Not reviewed: ${before.toIso()}. Its record is deleted on '
+        '${before.addDays(30).toIso()}.',
+      ),
+      findsOneWidget,
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.byKey(const Key('drafts_going_review')));
+    expect(rig.shown, [before]);
+    await goTo(28);
+    expect(
+      find.text("This day's record is deleted on ${_day.addDays(30).toIso()}."),
+      findsOneWidget,
+    );
+    expect(find.byKey(const Key('drafts_going_review')), findsNothing);
+    await tester.pump(const Duration(milliseconds: 400));
+  });
+
+  testWidgets('paused for review it says what resumes it', (tester) async {
+    final rig = await _Rig.open(tester);
+    await tester.runAsync(() async {
+      await rig.fx.controls.consentAndTurnOn();
+      rig.fx.recorder.attach();
+      await rig.fx.pausedUntil.set('review::2027-01-01');
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    });
+    await rig.pump(tester, [_rec(_at(9), _at(10), 'a')]);
+    expect(find.text('Paused · Review to resume'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const Key('drafts_pause')),
+        matching: find.text('Review'),
+      ),
+      findsOneWidget,
+    );
+  });
+
   Finder key(String k) => find.byKey(Key(k));
   Finder key2(String k) => find.byKey(ValueKey(k));
   Finder text(String s) => find.textContaining(s, findRichText: true);

@@ -53,6 +53,8 @@ String? recordingDetail(BuildContext context, RecordingStatus status) {
   switch (status.mode) {
     case RecordingMode.titlesOff:
       return context.tr('recording_titles_off');
+    case RecordingMode.paused when status.forReview:
+      return context.tr('recording_review_to_resume');
     case RecordingMode.paused:
       final until = status.pausedUntil?.toLocal();
       if (until == null) return null;
@@ -81,6 +83,13 @@ String? recordingDetail(BuildContext context, RecordingStatus status) {
       return null;
   }
 }
+
+/// The button's: Pause, Resume, or Review where only that resumes.
+String recordingActionKey(RecordingStatus status) => status.forReview
+    ? 'review'
+    : status.mode == RecordingMode.paused
+    ? 'resume'
+    : 'pause';
 
 class _Row extends StatelessWidget {
   const _Row({
@@ -178,7 +187,7 @@ class _Row extends StatelessWidget {
                 ),
                 onPressed: open,
                 icon: Icon(_paused ? Icons.play_arrow : Icons.pause, size: 16),
-                label: Text(context.tr(_paused ? 'resume' : 'pause')),
+                label: Text(context.tr(recordingActionKey(status))),
               ),
             ),
           ],
@@ -188,7 +197,8 @@ class _Row extends StatelessWidget {
   }
 }
 
-/// Pause offers the menu bar's three choices; Resume resumes at once.
+/// Pause offers the menu bar's three choices; Resume resumes at once, or opens
+/// the day to review where that is what it waits for.
 class RecordingPauseMenu extends StatelessWidget {
   const RecordingPauseMenu({
     super.key,

@@ -4870,5 +4870,10 @@
   "expense_line_descriptions": "Sorok leírása",
   "auto_timesheets_reminder": "Emlékeztessen az átnézésre",
   "auto_timesheets_reminder_help": "Naponta egyszer, ha még van átnézendő idő. Csak amikor az alkalmazás nyitva van.",
-  "auto_timesheets_reminder_title": "A napja készen áll az átnézésre"
+  "auto_timesheets_reminder_title": "A napja készen áll az átnézésre",
+  "recording_review_to_resume": "A folytatáshoz nézzen át egy napot",
+  "recording_paused_review_help": "Túl sok nap vár átnézésre. Nézze át őket a rögzítés folytatásához.",
+  "drafts_day_goes": "Ennek a napnak a rögzített adatai ekkor törlődnek: :date.",
+  "drafts_other_day_goes": "Nincs átnézve: :day. A rögzített adatai ekkor törlődnek: :date.",
+  "auto_timesheets_deleted_soon_title": "Az át nem nézett idő hamarosan törlődik"
 }

@@ -41,6 +41,8 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
   /// the rows. While it is here the item can't be dragged off the menu bar.
   struct Recording: Equatable {
     var paused = false
+    /// Paused until a day is reviewed: Resume shows it.
+    var review = false
     var strings: [String: String] = [:]
 
     init(paused: Bool = false, strings: [String: String] = [:]) {
@@ -51,6 +53,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     init?(_ value: Any?) {
       guard let m = value as? [String: Any] else { return nil }
       paused = m["paused"] as? Bool ?? false
+      review = m["review"] as? Bool ?? false
       strings = (m["strings"] as? [String: Any] ?? [:]).compactMapValues { $0 as? String }
     }
 
@@ -842,6 +845,7 @@ final class NinjaMenuBarTimer: NSObject, NSMenuDelegate {
     menu.addItem(status)
     if rec.paused {
       menu.addItem(row(rec.text("resume")) { [weak self] in
+        if rec.review { self?.showWindow() }
         self?.send("recordingResume", [:], nil)
       })
     } else {

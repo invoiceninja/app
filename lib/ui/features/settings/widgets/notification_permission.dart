@@ -38,7 +38,7 @@ Future<bool> askForNotifications(
   return go == true && await notifications.requestPermission();
 }
 
-/// The system's prompt while it still asks ("Not now" in the explainer never
+/// The system's prompt while it still asks (leaving the explainer never
 /// asked it: iOS and macOS show no switch until it has); refused for good, its
 /// settings, where it is undone. True when they are allowed now.
 Future<bool> openNotificationSettings(

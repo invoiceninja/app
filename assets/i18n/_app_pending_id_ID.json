@@ -4844,5 +4844,10 @@
   "expense_line_descriptions": "Deskripsi baris",
   "auto_timesheets_reminder": "Ingatkan saya untuk meninjau",
   "auto_timesheets_reminder_help": "Sekali sehari, jika masih ada catatan waktu yang belum ditinjau. Hanya saat aplikasi terbuka.",
-  "auto_timesheets_reminder_title": "Hari Anda siap ditinjau"
+  "auto_timesheets_reminder_title": "Hari Anda siap ditinjau",
+  "recording_review_to_resume": "Tinjau untuk melanjutkan",
+  "recording_paused_review_help": "Terlalu banyak hari menunggu ditinjau. Tinjau semuanya untuk melanjutkan perekaman.",
+  "drafts_day_goes": "Rekaman hari ini dihapus pada :date.",
+  "drafts_other_day_goes": "Belum ditinjau: :day. Rekamannya dihapus pada :date.",
+  "auto_timesheets_deleted_soon_title": "Waktu yang belum ditinjau akan segera dihapus"
 }

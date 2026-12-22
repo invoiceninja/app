@@ -1,3 +1,4 @@
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 
@@ -11,8 +12,9 @@ const kReviewReminderDefault = 17 * 60 + 30;
 /// What the notification carries, before the day it is about.
 const kReviewReminderPayload = 'review:';
 
-/// What is left of a day, and a company it waits in.
-typedef TimeToReview = ({Duration time, String companyId});
+/// What is left of a day, a company it waits in (blank: any), and whether its
+/// record is about to be deleted.
+typedef TimeToReview = ({Date day, Duration time, String companyId, bool goes});
 
 /// The reminder's time as stored: minutes of the day, or blank while off.
 /// Anything else reads as off: nothing shows that nobody asked for.

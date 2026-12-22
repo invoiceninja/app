@@ -4931,5 +4931,10 @@
   "expense_line_descriptions": "Rindu apraksti",
   "auto_timesheets_reminder": "Atgādināt pārskatīt",
   "auto_timesheets_reminder_help": "Reizi dienā, ja vēl ir nepārskatīts laiks. Tikai tad, kad lietotne ir atvērta.",
-  "auto_timesheets_reminder_title": "Jūsu diena ir gatava pārskatīšanai"
+  "auto_timesheets_reminder_title": "Jūsu diena ir gatava pārskatīšanai",
+  "recording_review_to_resume": "Pārskatiet, lai atsāktu",
+  "recording_paused_review_help": "Pārāk daudz dienu gaida pārskatīšanu. Pārskatiet tās, lai turpinātu ierakstīšanu.",
+  "drafts_day_goes": "Šīs dienas ieraksts tiek dzēsts :date.",
+  "drafts_other_day_goes": "Nav pārskatīts: :day. Ieraksts tiek dzēsts :date.",
+  "auto_timesheets_deleted_soon_title": "Nepārskatīts laiks drīz tiks dzēsts"
 }

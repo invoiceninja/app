@@ -4832,5 +4832,10 @@
   "expense_line_descriptions": "Описания на редовете",
   "auto_timesheets_reminder": "Напомняй ми да преглеждам",
   "auto_timesheets_reminder_help": "Веднъж на ден, ако има още непрегледано време. Само докато приложението е отворено.",
-  "auto_timesheets_reminder_title": "Денят ви е готов за преглед"
+  "auto_timesheets_reminder_title": "Денят ви е готов за преглед",
+  "recording_review_to_resume": "Прегледайте, за да продължи",
+  "recording_paused_review_help": "Твърде много дни чакат преглед. Прегледайте ги, за да продължи записването.",
+  "drafts_day_goes": "Записът за този ден се изтрива на :date.",
+  "drafts_other_day_goes": "Непрегледан: :day. Записът му се изтрива на :date.",
+  "auto_timesheets_deleted_soon_title": "Непрегледано време скоро ще бъде изтрито"
 }
