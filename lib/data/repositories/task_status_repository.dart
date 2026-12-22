@@ -26,7 +26,7 @@ class TaskStatusRepository
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.taskStatus,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final TaskStatusesApi api;

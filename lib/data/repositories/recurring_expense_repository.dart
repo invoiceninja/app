@@ -24,7 +24,7 @@ import 'package:admin/data/models/value/parsing.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 
 /// Source of truth for RecurringExpense data. Mirrors `ExpenseRepository`
-/// (document-bearing, password-gated delete / purge / documentDelete) plus:
+/// (document-bearing, password-gated purge / documentDelete) plus:
 ///   * `start(...)` / `stop(...)` enqueue `MutationKind.start` /
 ///     `MutationKind.stop` rows. The sync dispatcher's `customActions` map
 ///     for `EntityType.recurringExpense` routes them through
@@ -46,7 +46,6 @@ class RecurringExpenseRepository
   }) : super(
          entityType: EntityType.recurringExpense,
          requiresPasswordFor: const {
-           MutationKind.delete,
            MutationKind.purge,
            MutationKind.documentDelete,
          },

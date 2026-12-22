@@ -38,7 +38,7 @@ class CompanyGatewayRepository
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.companyGateway,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final CompanyGatewaysApi api;

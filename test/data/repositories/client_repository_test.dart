@@ -26,7 +26,7 @@ import '_base_entity_repository_contract.dart';
 /// These tests target ClientRepository's behavioral contracts that other
 /// layers depend on:
 ///   * mutations land in the outbox with a fresh idempotency key
-///   * delete needs requiresPassword=true (server policy)
+///   * delete needs no password, purge and merge do (server policy)
 ///   * offline create assigns a tmp id and tracks it
 ///   * watch(tmpId) survives the tmp→real swap
 ///   * page-by-page loading advances the cursor and stops at hasMore=false
@@ -306,7 +306,7 @@ void main() {
   });
 
   group('delete', () {
-    test('flags requiresPassword=true per server policy', () async {
+    test('needs no password: the server asks for none', () async {
       final (:repo, :api) = makeRepo();
       await repo.delete(companyId: 'co', id: 'c1');
 
@@ -315,11 +315,7 @@ void main() {
         now: 1 << 60,
       );
       expect(pending.single.mutationKind, 'delete');
-      expect(
-        pending.single.requiresPassword,
-        isTrue,
-        reason: 'delete must surface ConfirmPasswordSheet',
-      );
+      expect(pending.single.requiresPassword, isFalse);
     });
   });
 

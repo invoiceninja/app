@@ -225,6 +225,8 @@ class PaymentActions {
         // (`deleted_invoices_exist`) — a queued delete would only dead-letter.
         canDelete:
             canEditPayment && !payment.isDeleted && !payment.hasDeletedInvoice,
+        // The server never restores a deleted payment.
+        restorable: false,
         onTap: () => onTap(PaymentAction.delete),
       ),
     ];

@@ -586,8 +586,7 @@ class _ActionsMenu extends StatelessWidget {
             // (invoiceninja/app#49): `MutationKind.documentDelete` is in
             // every document-bearing entity's `requiresPasswordFor`, so the
             // sync engine already raises `ConfirmPasswordSheet` — and a
-            // password prompt *is* the confirmation. Same reasoning keeps bulk
-            // delete untagged in `standardCrudBulkActions`.
+            // password prompt *is* the confirmation.
             await onDelete?.call(doc);
         }
       },

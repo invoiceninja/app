@@ -30,7 +30,7 @@ class BankAccountRepository
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.bankAccount,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final BankAccountsApi api;

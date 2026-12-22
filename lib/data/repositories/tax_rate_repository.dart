@@ -30,7 +30,7 @@ class TaxRateRepository extends BaseEntityRepository<TaxRate, TaxRateApi> {
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.taxRate,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final TaxRatesApi api;

@@ -31,6 +31,7 @@ void main() {
     WidgetTester tester, {
     required bool confirmActions,
     required String tapLabel,
+    bool confirmAlways = false,
   }) async {
     final f = await fixture(tester);
     f.services.confirmActions.value = confirmActions;
@@ -57,6 +58,7 @@ void main() {
                   label: 'Archive',
                   enabled: true,
                   confirm: true,
+                  confirmAlways: confirmAlways,
                   confirmSubject: 'Acme Corp',
                   onTap: () => fired++,
                 ),
@@ -117,6 +119,23 @@ void main() {
         expect(fired(), 1);
       },
     );
+
+    testWidgets('confirmAlways prompts with the preference off', (
+      tester,
+    ) async {
+      final fired = await pumpRow(
+        tester,
+        confirmActions: false,
+        confirmAlways: true,
+        tapLabel: 'Archive',
+      );
+
+      expect(find.text('Are you sure?'), findsOneWidget);
+      expect(fired(), 0);
+      await tester.tap(find.widgetWithText(FilledButton, 'Archive'));
+      await tester.pumpAndSettle();
+      expect(fired(), 1);
+    });
 
     testWidgets('an untagged action never prompts, preference on', (
       tester,
@@ -243,6 +262,19 @@ void main() {
 
       expect(archive.confirmSubject, 'Acme Corp');
       expect(del.confirmSubject, 'Acme Corp');
+
+      // Only a delete nothing can restore ignores the preference.
+      expect(del.confirmAlways, isFalse);
+      expect(
+        deleteActionItem<String>(
+          context: ctx,
+          kind: 'delete',
+          canDelete: true,
+          restorable: false,
+          onTap: () {},
+        )!.confirmAlways,
+        isTrue,
+      );
     });
 
     testWidgets('purge can opt out for a caller with its own warning', (

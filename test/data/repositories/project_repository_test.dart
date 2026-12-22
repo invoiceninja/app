@@ -394,7 +394,7 @@ void main() {
       expect(row.payload, contains('doc_42'));
     });
 
-    test('delete and purge are password-gated', () async {
+    test('purge is password-gated, delete is not', () async {
       final repo = makeRepo();
       await repo.delete(companyId: 'co', id: 'proj_1');
       await repo.purge(companyId: 'co', id: 'proj_1');
@@ -408,7 +408,7 @@ void main() {
       final purgeRow = rows.firstWhere(
         (r) => r.mutationKind == MutationKind.purge.wireName,
       );
-      expect(delRow.requiresPassword, isTrue);
+      expect(delRow.requiresPassword, isFalse);
       expect(purgeRow.requiresPassword, isTrue);
     });
 

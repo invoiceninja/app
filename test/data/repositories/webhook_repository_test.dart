@@ -43,7 +43,6 @@ void main() {
       delete: (repo, {required companyId, required id}) =>
           (repo as WebhookRepository).delete(companyId: companyId, id: id),
       // WebhookController applies no `password_protected` middleware.
-      deleteRequiresPassword: false,
     ),
   );
 

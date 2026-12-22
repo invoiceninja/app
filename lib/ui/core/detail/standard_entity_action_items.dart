@@ -86,6 +86,7 @@ EntityActionItem<A>? deleteActionItem<A>({
   required bool canDelete,
   required VoidCallback onTap,
   String? subject,
+  bool restorable = true,
 }) {
   if (!canDelete) return null;
   return EntityActionItem(
@@ -95,6 +96,8 @@ EntityActionItem<A>? deleteActionItem<A>({
     enabled: true,
     isLifecycle: true,
     confirm: true,
+    // Nothing brings the record back, so the question can't be switched off.
+    confirmAlways: !restorable,
     isDestructive: true,
     confirmSubject: subject,
     onTap: onTap,

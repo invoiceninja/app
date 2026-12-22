@@ -36,14 +36,29 @@ void main() {
       expect(actions['archive']!.requiresPassword, isFalse);
     });
 
-    test('delete relies on the password sheet, not a second dialog', () {
-      expect(actions['delete']!.requiresPassword, isTrue);
+    test('delete asks once, in red, and wants no password', () {
+      final delete = actions['delete']!;
+      expect(delete.requiresPassword, isFalse);
+      expect(delete.confirm, isTrue);
+      expect(delete.isDestructive, isTrue);
       expect(
-        actions['delete']!.confirm,
+        delete.confirmAlways,
         isFalse,
-        reason:
-            'ConfirmPasswordSheet is already the confirmation for bulk delete',
+        reason: 'its toast offers Undo, so Confirm actions off silences it',
       );
+    });
+
+    test('a delete nothing can restore asks with Confirm actions off too', () {
+      final delete = standardCrudBulkActions<Object>(
+        isArchived: (_) => false,
+        isDeleted: (_) => false,
+        archive: (_) async {},
+        restore: (_) async {},
+        delete: (_) async {},
+        restoresDeleted: false,
+      ).firstWhere((a) => a.id == 'delete');
+      expect(delete.confirm, isTrue);
+      expect(delete.confirmAlways, isTrue);
     });
 
     test('restore is the reversal and is not gated', () {
@@ -150,9 +165,7 @@ void main() {
       // Scans `lib/ui` WHOLE, not just the per-entity list VMs: a verb minted
       // by a shared factory in `lib/ui/core/list/` (as archive was, until its
       // confirm gave way to an Undo) is declared by no per-entity file, so a
-      // features-only scan would hand it a permanent free pass. (`delete` and
-      // `purge` take the password sheet instead — see the `confirm` /
-      // `requiresPassword` exclusivity test above.)
+      // features-only scan would hand it a permanent free pass.
       final scanned = filesEndingIn('lib/ui', '.dart').toList();
       expect(
         scanned.map((f) => f.path.replaceAll(r'\', '/')),
@@ -167,7 +180,7 @@ void main() {
           for (final a in bulkActionsIn(f.readAsStringSync()))
             if (_setsConfirmTrue(a.block)) a.id,
       };
-      expect(confirmIds, contains('mark_sent'));
+      expect(confirmIds, containsAll(['mark_sent', 'delete']));
 
       final clashes = <String>[];
       for (final f in filesEndingIn('lib/ui/features', '_list_screen.dart')) {

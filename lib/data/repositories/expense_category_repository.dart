@@ -36,7 +36,7 @@ class ExpenseCategoryRepository
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.expenseCategory,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final ExpenseCategoriesApi api;

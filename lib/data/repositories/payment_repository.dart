@@ -37,7 +37,7 @@ final _log = Logger('PaymentRepository');
 /// [watch]; network only writes. Every mutation goes through the outbox.
 ///
 /// Mirrors `ExpenseRepository`: document-bearing, password-gated
-/// delete/purge/documentDelete. Adds two payment-only flows — `refund`
+/// purge/documentDelete. Adds two payment-only flows — `refund`
 /// (`POST /payments/refund`) and `apply` (`PUT /payments/{id}` with an
 /// `invoices` allocations array) — enqueued as their own `MutationKind`
 /// variants and dispatched via `customActions`.
@@ -58,7 +58,6 @@ class PaymentRepository extends BaseEntityRepository<Payment, PaymentApi>
   }) : super(
          entityType: EntityType.payment,
          requiresPasswordFor: const {
-           MutationKind.delete,
            MutationKind.purge,
            MutationKind.documentDelete,
          },

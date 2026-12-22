@@ -28,7 +28,7 @@ class DesignRepository extends BaseEntityRepository<Design, DesignApi> {
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.design,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final DesignsApi api;

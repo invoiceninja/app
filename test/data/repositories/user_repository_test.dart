@@ -25,6 +25,10 @@ class _UserFixture extends EntityRepositoryContractFixture<User, UserApi> {
   @override
   bool get createRequiresPassword => true;
 
+  /// The server gates every user route, the delete included.
+  @override
+  bool get deleteRequiresPassword => true;
+
   @override
   UserRepository buildRepo(AppDatabase db) =>
       UserRepository(db: db, api: _FakeUsersApi());

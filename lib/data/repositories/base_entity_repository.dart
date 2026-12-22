@@ -299,8 +299,10 @@ abstract class BaseEntityRepository<TDomain, TApi> {
 
   /// Whether the given mutation requires the user's password (forces the
   /// outbox row's `requiresPassword=true`). Read from the set passed to
-  /// the constructor — pass `requiresPasswordFor: const {MutationKind.delete,
-  /// MutationKind.purge, ...}` in the concrete repo's `super(...)` call.
+  /// the constructor — pass `requiresPasswordFor: const {MutationKind.purge,
+  /// ...}` in the concrete repo's `super(...)` call. A plain delete isn't one:
+  /// the server gates only a user's and a document's, and an API token's is
+  /// asked for here (docs/sync.md § Destructive ops need the API password).
   /// Settings-only / read-only entities can omit it (defaults to empty).
   bool requiresPasswordFor(MutationKind kind) =>
       _passwordRequiredKinds.contains(kind);
@@ -939,8 +941,9 @@ abstract class BaseEntityRepository<TDomain, TApi> {
 
   /// Delete a row: optimistically soft-delete the local row (`is_deleted=true`,
   /// `is_dirty=true`) + enqueue, in one transaction (see [archive]).
-  /// Password-gated for entities that opted into it via the constructor's
-  /// `requiresPasswordFor:` set — the outbox row gets `requiresPassword=true`
+  /// No password for an ordinary record: the server asks for none, nor does
+  /// React. An entity that opted in through the constructor's
+  /// `requiresPasswordFor:` set gets `requiresPassword=true` on its outbox row
   /// and the sync engine prompts via `ConfirmPasswordSheet`. (Invoice Ninja
   /// delete is a soft-delete; [purge] is the irreversible hard delete.)
   Future<void> delete({required String companyId, required String id}) async {

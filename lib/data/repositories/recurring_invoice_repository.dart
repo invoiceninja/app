@@ -64,9 +64,7 @@ class RecurringInvoiceRepository
 
   @override
   bool requiresPasswordFor(MutationKind kind) =>
-      kind == MutationKind.delete ||
-      kind == MutationKind.purge ||
-      kind == MutationKind.documentDelete;
+      kind == MutationKind.purge || kind == MutationKind.documentDelete;
 
   Stream<List<RecurringInvoice>> watchPage({
     required String companyId,

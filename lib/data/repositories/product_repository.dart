@@ -77,7 +77,6 @@ class ProductRepository extends BaseEntityRepository<Product, ProductApi>
   }) : super(
          entityType: EntityType.product,
          requiresPasswordFor: const {
-           MutationKind.delete,
            MutationKind.purge,
            MutationKind.documentDelete,
          },

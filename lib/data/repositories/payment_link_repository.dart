@@ -41,7 +41,7 @@ class PaymentLinkRepository
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.paymentLink,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final SubscriptionsApi api;

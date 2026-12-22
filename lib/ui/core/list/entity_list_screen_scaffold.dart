@@ -1041,16 +1041,18 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     final eligibleCount = eligibleIds.length;
 
     // "Are you sure?" for the risky verbs, when the user has Confirm actions
-    // on. Only reachable for a `bulk.confirm` action, which by construction
+    // on — or always, for one nothing can take back. Only reachable for a `bulk.confirm` action, which by construction
     // never also has a password sheet or a prep dialog — see
     // `standardCrudBulkActions` — so this can't stack a second modal.
-    if (bulk.confirm && _services.confirmActions.value) {
+    if (bulk.confirm &&
+        (bulk.confirmAlways || _services.confirmActions.value)) {
       final ok = await showConfirmActionDialog(
         context,
         title: context.tr(action.tooltipKey),
         subject: context.tr('count_records_selected', {
           'count': '$eligibleCount',
         }),
+        destructive: bulk.isDestructive,
       );
       if (!ok || !mounted) return;
     }
@@ -1083,7 +1085,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
       return;
     }
 
-    // Destructive ops need `X-API-PASSWORD-BASE64`. Prime the password
+    // Deleting documents needs `X-API-PASSWORD-BASE64`. Prime the password
     // cache up front so the outbox drain doesn't park every row on the 412
     // path. Cancelling leaves the selection intact and fires nothing.
     if (bulk.requiresPassword) {

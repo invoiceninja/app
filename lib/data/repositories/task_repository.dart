@@ -125,7 +125,6 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
   }) : super(
          entityType: EntityType.task,
          requiresPasswordFor: const {
-           MutationKind.delete,
            MutationKind.purge,
            MutationKind.documentDelete,
          },

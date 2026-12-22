@@ -54,7 +54,6 @@ class ClientRepository extends BaseEntityRepository<Client, ClientApi>
   }) : super(
          entityType: EntityType.client,
          requiresPasswordFor: const {
-           MutationKind.delete,
            MutationKind.purge,
            MutationKind.documentDelete,
            MutationKind.merge,

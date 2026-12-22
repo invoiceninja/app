@@ -359,7 +359,7 @@ void main() {
     test('repo can be constructed against an in-memory DB', () {
       final repo = PaymentRepository(db: db, api: _FakePaymentsApi());
       expect(repo.entityTypeName, 'payment');
-      expect(repo.requiresPasswordFor(MutationKind.delete), true);
+      expect(repo.requiresPasswordFor(MutationKind.delete), false);
       expect(repo.requiresPasswordFor(MutationKind.purge), true);
       expect(repo.requiresPasswordFor(MutationKind.documentDelete), true);
       expect(repo.requiresPasswordFor(MutationKind.refundPayment), false);

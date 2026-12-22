@@ -97,9 +97,7 @@ class InvoiceRepository extends BaseEntityRepository<Invoice, InvoiceApi>
 
   @override
   bool requiresPasswordFor(MutationKind kind) =>
-      kind == MutationKind.delete ||
-      kind == MutationKind.purge ||
-      kind == MutationKind.documentDelete;
+      kind == MutationKind.purge || kind == MutationKind.documentDelete;
 
   /// Watch the first [loadedPages] pages worth of rows. [loadedPages] is
   /// 1-based — 1 means "show page 1," 2 means "show pages 1+2," etc.

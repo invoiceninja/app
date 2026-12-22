@@ -108,10 +108,8 @@ void main() {
       );
     });
 
-    test('delete and purge are password-gated, ordinary edits are not', () {
-      // Server policy: destructive tax-rate ops sit behind
-      // X-API-PASSWORD-BASE64, so ConfirmPasswordSheet must fire for them.
-      expect(repo.requiresPasswordFor(MutationKind.delete), isTrue);
+    test('purge is password-gated; delete and ordinary edits are not', () {
+      expect(repo.requiresPasswordFor(MutationKind.delete), isFalse);
       expect(repo.requiresPasswordFor(MutationKind.purge), isTrue);
       expect(repo.requiresPasswordFor(MutationKind.create), isFalse);
       expect(repo.requiresPasswordFor(MutationKind.update), isFalse);

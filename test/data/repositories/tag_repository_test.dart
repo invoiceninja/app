@@ -37,8 +37,6 @@ void main() {
           (repo as TagRepository).save(companyId: companyId, tag: entity),
       delete: (repo, {required companyId, required id}) =>
           (repo as TagRepository).delete(companyId: companyId, id: id),
-      // Mirrors requiresPasswordFor: {delete, purge}.
-      deleteRequiresPassword: true,
     ),
   );
 

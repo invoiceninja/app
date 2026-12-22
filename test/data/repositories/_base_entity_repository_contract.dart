@@ -102,18 +102,16 @@ abstract class EntityRepositoryContractFixture<TDomain, TApi> {
   String get entityType;
 
   /// Whether `MutationKind.create` outbox rows should carry
-  /// `requiresPassword=true` for this entity. Default `false` matches the
-  /// historic pattern (only `delete` is password-gated). User Management
+  /// `requiresPassword=true` for this entity. Default `false`. User Management
   /// overrides to `true` because `POST /api/v1/users` is server-side
   /// password-gated — mirrors React's edit flow.
   bool get createRequiresPassword => false;
 
   /// Whether `MutationKind.delete` outbox rows should carry
-  /// `requiresPassword=true` for this entity. Default `true` matches the
-  /// historic pattern (delete/purge are password-gated so `ConfirmPasswordSheet`
-  /// fires). Webhooks override to `false` — the server applies no password
-  /// middleware to webhooks.
-  bool get deleteRequiresPassword => true;
+  /// `requiresPassword=true` for this entity. Default `false`: the server
+  /// wants no password for an ordinary delete (invoiceninja/app#260). Users
+  /// and API tokens override to `true`.
+  bool get deleteRequiresPassword => false;
 
   /// Build the repository under test. Called once per `setUp`; the fixture
   /// can rely on a fresh in-memory database each time.
@@ -209,7 +207,7 @@ class _ClosureContractFixture<TDomain, TApi>
     })
     delete,
     bool createRequiresPassword = false,
-    bool deleteRequiresPassword = true,
+    bool deleteRequiresPassword = false,
     DateTime Function(TDomain item)? updatedAtOf,
     Future<void> Function(
       BaseEntityRepository<TDomain, TApi> repo, {
@@ -418,7 +416,7 @@ void runEntityRepositoryContract<TDomain, TApi>(
         equals(fixture.createRequiresPassword),
         reason: fixture.createRequiresPassword
             ? 'create is server-side password-gated for this entity'
-            : 'create does not require password — only delete does',
+            : 'create does not require password',
       );
     });
 

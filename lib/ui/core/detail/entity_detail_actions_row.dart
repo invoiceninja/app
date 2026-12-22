@@ -43,6 +43,7 @@ class EntityActionItem<A> {
     this.startsGroup = false,
     this.isNavigationOnly = false,
     this.confirm = false,
+    this.confirmAlways = false,
     this.isDestructive = false,
     this.confirmMessageKey,
     this.confirmSubject,
@@ -136,6 +137,11 @@ class EntityActionItem<A> {
   ///
   /// The dialog is wired by `guardedOnTap`, not here.
   final bool confirm;
+
+  /// Ask even with **Confirm actions** off. Only beside [confirm], and only
+  /// for a verb nothing in the app can take back: deleting a payment, which
+  /// the server never restores.
+  final bool confirmAlways;
 
   /// Renders the confirm button in the error colour. Only for verbs that
   /// destroy data (Delete / Purge), not for reversible ones like Archive.

@@ -39,6 +39,8 @@ void main() {
           (repo as TokenRepository).delete(companyId: companyId, id: id),
       // Server applies `password_protected` to token store/update/destroy.
       createRequiresPassword: true,
+      // Ours, not the server's: a deleted token can cut off a connected service.
+      deleteRequiresPassword: true,
     ),
   );
 

@@ -29,7 +29,7 @@ class TransactionRuleRepository
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.transactionRule,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final TransactionRulesApi api;

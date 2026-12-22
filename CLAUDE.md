@@ -400,7 +400,7 @@ Every surface calls `guardedOnTap(context, item)`, never `item.onTap`; surfaces 
 - **Local data is destroyed only by its owners** — wipes through `LocalDataDisposer`, outbox deletes through the sync engine (`test/lint/local_data_disposal_test.dart`) — and `logout` takes a required `LocalDataPolicy`. → `docs/sync.md`
 - **A server copy of one record goes through `applyEchoTemplate` / `applyCreateResponseTemplate` — never a bare upsert — so it can't overwrite a newer queued edit.** → `docs/sync.md`
 - **A discard abandons the *row*, not the *entity*.** → `docs/sync.md`
-- Destructive ops (delete, purge, password change) need `X-API-PASSWORD-BASE64`, captured by `ConfirmPasswordSheet` into a 5-min cache; **an OAuth user is never asked when the company leaves `oauth_password_required` off** (`PasswordCache.isExempt`). → `docs/sync.md`
+- Purge, merge, document deletes, user changes and API tokens need `X-API-PASSWORD-BASE64`, captured by `ConfirmPasswordSheet` into a 5-min cache; **an ordinary delete asks "Are you sure?", never the password**; **an OAuth user is never asked when the company leaves `oauth_password_required` off** (`PasswordCache.isExempt`). → `docs/sync.md`
 - **412 Precondition Failed = password-required.** → `docs/sync.md`
 - 401 forces `AuthRepository.logout()` and a redirect to `/login` — **unless it is a permission denial** (Laravel's message, or `/ping` still answers → `PermissionDeniedException`, which ends nothing). **Single-flight**: parallel 401s wait on the same logout future. **An involuntary 401's logout keeps local data (`LocalDataPolicy.keep`); only a deliberate sign-out wipes.** → `docs/sync.md`
 - **A rejected *company* token fails the switch, not the session.** → `docs/sync.md`

@@ -49,7 +49,6 @@ class ProjectRepository extends BaseEntityRepository<Project, ProjectApi>
   }) : super(
          entityType: EntityType.project,
          requiresPasswordFor: const {
-           MutationKind.delete,
            MutationKind.purge,
            MutationKind.documentDelete,
          },

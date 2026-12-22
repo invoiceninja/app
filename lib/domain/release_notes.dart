@@ -535,6 +535,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         'and keeps its end, and the duration menu goes up to 12 hours',
       ),
       ReleaseNoteItem(
+        'Updated: Deleting an invoice, client or other record asks whether you '
+        'are sure, no longer for your password',
+      ),
+      ReleaseNoteItem(
         'Fixed: Edit User on your own record now opens User Details, where '
         'you can change your email',
       ),

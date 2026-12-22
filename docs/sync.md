@@ -787,7 +787,9 @@ Outbox FIFO is **per company, strict global id order** in M1 (only one entity ty
 
 ## Destructive ops need the API password, and who is exempt
 
-Destructive ops (delete, purge, password change) require `X-API-PASSWORD-BASE64`. Password is captured by `ConfirmPasswordSheet`, held in a 5-min in-memory cache. **An OAuth user is never asked when the company leaves `oauth_password_required` off** (the server lets them through) — `PasswordCache.isExempt`; an Apple user re-authenticates via `X-API-OAUTH-PASSWORD` instead.
+**The password is asked for exactly where the server wants one (`password_protected`): purge, merge, deleting a document, anything on a user, creating or editing an API token, a password change, and Stripe's connect tools. Deleting an ordinary record (an invoice, a client, a task, a tax rate) needs none**, there or in React, and asks "Are you sure?" instead (invoiceninja/app#260). Every repository once gated `MutationKind.delete`, so deleting a draft took the user's password. An API token's delete keeps it by choice, though the server doesn't ask; `test/lint/delete_password_gate_test.dart` pins the three repositories that still gate a delete. A server that did refuse one would answer 412, which raises the prompt then and re-sends the row with the password.
+
+These send it as `X-API-PASSWORD-BASE64`. Password is captured by `ConfirmPasswordSheet`, held in a 5-min in-memory cache. **An OAuth user is never asked when the company leaves `oauth_password_required` off** (the server lets them through) — `PasswordCache.isExempt`; an Apple user re-authenticates via `X-API-OAUTH-PASSWORD` instead.
 
 ## `is_dirty` is layered onto the domain model in `_decode`
 

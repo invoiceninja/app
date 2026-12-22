@@ -40,6 +40,8 @@ class BulkAction<T> {
     this.applyArg,
     this.requiresPassword = false,
     this.confirm = false,
+    this.confirmAlways = false,
+    this.isDestructive = false,
     this.undoable = true,
   }) : assert(
          apply != null || applyArg != null,
@@ -72,8 +74,8 @@ class BulkAction<T> {
   /// with no prep step.
   final Future<void> Function(String id, Object? arg)? applyArg;
 
-  /// True when the server requires `X-API-PASSWORD-BASE64` (destructive ops
-  /// like delete/purge). `EntityListScreenScaffold._onBulk` primes the
+  /// True when the server requires `X-API-PASSWORD-BASE64` (deleting a
+  /// document; an ordinary record's delete needs none). `EntityListScreenScaffold._onBulk` primes the
   /// password cache via `showConfirmPasswordSheet` *before* enqueuing, so
   /// rows that drain within the cache window skip the 412 park path;
   /// cancelling the prompt aborts the whole bulk op. The base VM just
@@ -89,6 +91,13 @@ class BulkAction<T> {
   /// the confirmation) and a prep-dialog verb opens its own compose/picker
   /// sheet. Stacking a second modal in front of either is worse than none.
   final bool confirm;
+
+  /// Ask even with **Confirm actions** off. Only beside [confirm], for a verb
+  /// nothing can take back (a payment's delete).
+  final bool confirmAlways;
+
+  /// Draws the dialog's confirm button in the error colour (a delete).
+  final bool isDestructive;
 
   /// Whether the result toast of an archive / delete offers Undo (a bulk
   /// `restore`, `EntityListScreenScaffold._onBulk`). False where the server

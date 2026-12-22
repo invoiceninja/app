@@ -43,7 +43,7 @@ import 'package:admin/domain/sidebar_badge_modes.dart';
 /// demand — list screens call [ensurePageLoaded] near the scroll edge.
 ///
 /// Mirrors `ProjectRepository`: document-bearing, password-gated
-/// delete/purge/documentDelete, full apply-response triple + _fromRow
+/// purge/documentDelete, full apply-response triple + _fromRow
 /// overlay.
 class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     with EntityCommentMutations<Expense, ExpenseApi>
@@ -58,7 +58,6 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
   }) : super(
          entityType: EntityType.expense,
          requiresPasswordFor: const {
-           MutationKind.delete,
            MutationKind.purge,
            MutationKind.documentDelete,
          },
@@ -328,7 +327,7 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
   /// The uploads and the delete are one batch (`docs/sync.md` § A change
   /// queued in a batch waits for the batch's earlier rows): the delete goes
   /// only once every upload has landed, and never if one fails. The delete is
-  /// otherwise the ordinary one: password-gated at the drain, and restorable.
+  /// otherwise the ordinary one, and restorable.
   ///
   /// Throws [DuplicateGoneException] when [toId] is no longer on the device
   /// or is deleted — the match the user saw is stale — and

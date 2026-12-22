@@ -47,7 +47,6 @@ class VendorRepository extends BaseEntityRepository<Vendor, VendorApi>
   }) : super(
          entityType: EntityType.vendor,
          requiresPasswordFor: const {
-           MutationKind.delete,
            MutationKind.purge,
            MutationKind.documentDelete,
            MutationKind.merge,

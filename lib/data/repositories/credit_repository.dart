@@ -74,9 +74,7 @@ class CreditRepository extends BaseEntityRepository<Credit, CreditApi>
 
   @override
   bool requiresPasswordFor(MutationKind kind) =>
-      kind == MutationKind.delete ||
-      kind == MutationKind.purge ||
-      kind == MutationKind.documentDelete;
+      kind == MutationKind.purge || kind == MutationKind.documentDelete;
 
   Stream<List<Credit>> watchPage({
     required String companyId,

@@ -17,9 +17,9 @@ import 'package:admin/ui/core/list/generic_list_view_model.dart';
 /// ];
 /// ```
 ///
-/// Delete is flagged [BulkAction.requiresPassword] because the server
-/// requires `X-API-PASSWORD-BASE64` for destructive ops — and that password
-/// sheet *is* its confirmation. Archive asks nothing: the result toast offers
+/// Delete asks "Are you sure?" ([BulkAction.confirm]) and no password: the
+/// server wants none for an ordinary record, and neither does React
+/// (invoiceninja/app#260). Archive asks nothing: the result toast offers
 /// Undo (`EntityListScreenScaffold._onBulk`), which restores the selection.
 /// Restore is the reversal, so it isn't gated at all.
 ///
@@ -34,7 +34,8 @@ import 'package:admin/ui/core/list/generic_list_view_model.dart';
 /// and delete but never bring back once deleted (a payment:
 /// `PaymentRepository::restore` returns early for one, so a queued restore
 /// "succeeds" and changes nothing). Restore then takes only archived rows,
-/// and Delete's result toast offers no Undo.
+/// Delete's result toast offers no Undo, and Delete asks even with **Confirm
+/// actions** off.
 List<BulkAction<T>> standardCrudBulkActions<T>({
   required bool Function(T) isArchived,
   required bool Function(T) isDeleted,
@@ -61,7 +62,9 @@ List<BulkAction<T>> standardCrudBulkActions<T>({
     labelKey: 'delete',
     eligible: (t) => !isDeleted(t) && (canDelete?.call(t) ?? true),
     apply: delete,
-    requiresPassword: true,
+    confirm: true,
+    confirmAlways: !restoresDeleted,
+    isDestructive: true,
     undoable: restoresDeleted,
   ),
 ];

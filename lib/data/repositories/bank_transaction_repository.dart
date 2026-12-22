@@ -36,7 +36,7 @@ class BankTransactionRepository
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.transaction,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final BankTransactionsApi api;

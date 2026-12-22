@@ -38,10 +38,7 @@ class GroupSettingRepository
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.group,
-         requiresPasswordFor: const {
-           MutationKind.delete,
-           MutationKind.documentDelete,
-         },
+         requiresPasswordFor: const {MutationKind.documentDelete},
        );
 
   final GroupSettingsApi api;

@@ -67,9 +67,7 @@ class QuoteRepository extends BaseEntityRepository<Quote, QuoteApi>
 
   @override
   bool requiresPasswordFor(MutationKind kind) =>
-      kind == MutationKind.delete ||
-      kind == MutationKind.purge ||
-      kind == MutationKind.documentDelete;
+      kind == MutationKind.purge || kind == MutationKind.documentDelete;
 
   Stream<List<Quote>> watchPage({
     required String companyId,

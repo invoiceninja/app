@@ -29,7 +29,7 @@ class TagRepository extends BaseEntityRepository<Tag, TagApi> {
     super.onEnqueued,
   }) : super(
          entityType: EntityType.tag,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final TagsApi api;

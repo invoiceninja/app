@@ -26,7 +26,7 @@ class ScheduleRepository extends BaseEntityRepository<Schedule, ScheduleApi> {
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.schedule,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final SchedulesApi api;

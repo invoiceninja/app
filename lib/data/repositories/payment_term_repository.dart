@@ -26,7 +26,7 @@ class PaymentTermRepository
     this.pageSize = 50,
   }) : super(
          entityType: EntityType.paymentTerm,
-         requiresPasswordFor: const {MutationKind.delete, MutationKind.purge},
+         requiresPasswordFor: const {MutationKind.purge},
        );
 
   final PaymentTermsApi api;

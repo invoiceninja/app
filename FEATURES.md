@@ -100,7 +100,7 @@ the honest default.
 | Minimum-client-version gate | ✅ | ✅ | ✅ | ✅ | |
 | Multi-company switching within session | ✅ | ✅ | ✅ | ✅ | |
 | Focus filter (iPhone, iPad from iOS 17, Mac from macOS 14): a Focus such as Work picks the company; the app switches to it the next time it is in front (silently only with nothing unsynced or unsaved, with Undo; else a banner), the switcher lists only it with Show all, and a restart under the same Focus never switches again | — | — | ✅ | | `docs/focus-filter.md`; Device Settings → Focus filter. Notification filtering by company is later |
-| Password confirmation modal for destructive actions | ✅ | ✅ | ✅ | ✅ | |
+| Password confirmation modal for destructive actions | ✅ | ✅ | ✅ | ✅ | Purge, merge, document deletes, users, API tokens; an ordinary delete asks "Are you sure?" (#260) |
 | Password cache TTL (5 min) for chained destructive ops | ✅ | ✅ | ✅ | ✅ | |
 | GDPR data export / account closure flow | ✅ | ❌ | ✅ | ✅ | |
 | OAuth user confirms without a password (skipped when `oauth_password_required` is off; Apple re-auth; "set a password" otherwise) | ❌ | ✅ | ✅ | | |

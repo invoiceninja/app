@@ -113,7 +113,7 @@ VoidCallback? guardedOnTap<A>(BuildContext context, EntityActionItem<A> item) {
   final onTap = item.onTap;
   if (onTap == null || !item.confirm) return onTap;
   return () async {
-    if (context.read<Services>().confirmActions.value) {
+    if (item.confirmAlways || context.read<Services>().confirmActions.value) {
       final ok = await showConfirmActionDialog(
         context,
         title: item.label,

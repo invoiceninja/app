@@ -550,7 +550,6 @@ void main() {
         [for (final r in rows) '${r.mutationKind} ${r.entityId}'],
         ['document_upload old', 'delete new'],
       );
-      expect(rows.last.requiresPassword, isTrue);
       // One batch: the delete waits for the upload (docs/sync.md).
       expect(rows.first.batchId, isNotNull);
       expect(rows.last.batchId, rows.first.batchId);
