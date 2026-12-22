@@ -119,6 +119,22 @@ class _ReviewFiltersBodyState extends State<ReviewFiltersBody> {
                   for (final MapEntry(:key, :value) in accounts.entries)
                     DropdownMenuItem<String?>(value: key, child: Text(value)),
                 ],
+                // One line that says it was cut: a wrapped name showed only
+                // its first line, as if that were all of it.
+                selectedItemBuilder: (context) => [
+                  for (final name in [
+                    tr('review_all_accounts'),
+                    ...accounts.values,
+                  ])
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Text(
+                        name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+                ],
                 onChanged: c.setAccountFilter,
               ),
               SizedBox(height: InSpacing.lg(context)),

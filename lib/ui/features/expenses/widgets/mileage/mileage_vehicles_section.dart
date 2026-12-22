@@ -609,16 +609,7 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
               alignment: AlignmentDirectional.centerStart,
               child: SegmentedButton<MileageUnit>(
                 showSelectedIcon: false,
-                segments: [
-                  ButtonSegment(
-                    value: MileageUnit.km,
-                    label: Text(context.tr('kilometers')),
-                  ),
-                  ButtonSegment(
-                    value: MileageUnit.mile,
-                    label: Text(context.tr('miles')),
-                  ),
-                ],
+                segments: mileageUnitSegments(context),
                 selected: {preset?.unit ?? _unit},
                 onSelectionChanged: (s) =>
                     setState(() => _switchUnit(s.single)),

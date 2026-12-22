@@ -1,8 +1,10 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:decimal/decimal.dart';
 import 'package:drift/native.dart';
+import 'package:flutter/services.dart' show FontLoader;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -385,7 +387,11 @@ void main() {
   });
 
   group('the prompt', () {
-    Future<void> pump(WidgetTester tester, ExpenseEditViewModel vm) async {
+    Future<void> pump(
+      WidgetTester tester,
+      ExpenseEditViewModel vm, {
+      bool scroll = false,
+    }) async {
       await tester.pumpWidget(
         Provider<Services>.value(
           value: _FakeServices(),
@@ -396,8 +402,13 @@ void main() {
             home: Scaffold(
               body: ListenableBuilder(
                 listenable: vm,
-                builder: (_, _) =>
-                    DuplicateExpensePrompt(vm: vm, onAttach: (_) async {}),
+                builder: (_, _) {
+                  final prompt = DuplicateExpensePrompt(
+                    vm: vm,
+                    onAttach: (_) async {},
+                  );
+                  return scroll ? SingleChildScrollView(child: prompt) : prompt;
+                },
               ),
             ),
           ),
@@ -508,6 +519,47 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Attach to which expense?'), findsOneWidget);
       expect(find.byIcon(Icons.radio_button_checked), findsOneWidget);
+    });
+
+    testWidgets('on a short, narrow phone at twice the text size the dialog '
+        'names each expense and scrolls', (tester) async {
+      // The app's own fonts: the test font's letters are about twice as wide.
+      // Last in the file, as a loaded font stays for the tests after it.
+      await tester.runAsync(() async {
+        final bytes = File('assets/fonts/InterTight.ttf').readAsBytes();
+        await (FontLoader(
+          'Inter Tight',
+        )..addFont(bytes.then((b) => ByteData.view(b.buffer)))).load();
+      });
+      tester.view.physicalSize = const Size(320, 520);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final vm = form(docs: [photo]);
+      answer = [
+        for (final id in ['a', 'b'])
+          DuplicateMatch(
+            expense: noVendor(id),
+            reason: DuplicateReason.sameDetails,
+            daysApart: 1,
+          ),
+      ];
+      await tester.runAsync(vm.checkDuplicates);
+      await pump(tester, vm, scroll: true);
+      final attach = find.text('Attach to one…');
+      await tester.ensureVisible(attach);
+      await tester.tap(attach);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(tester.takeException(), isNull);
+      for (final id in ['a', 'b']) {
+        final name = find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('EXP-$id'),
+        );
+        expect(tester.getSize(name).width, greaterThan(60));
+      }
     });
   });
 }

@@ -842,6 +842,27 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('a long account name in Filters ends in an ellipsis, and the '
+        'open list has it whole', (tester) async {
+      const long = 'Bank of America Business Advantage Checking ending 4021';
+      source.accounts.set(const [(id: 'acct', name: long)]);
+      source.transactions.set([line('t1')]);
+      source.expenses.set([expense('e1')]);
+      final c = controller();
+      c.setAccountFilter('acct');
+      await pump(tester, c, _Recorded(), width: 390, height: 844);
+      await tester.tap(find.byKey(const ValueKey('review_filters')));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const ValueKey('review_filter_account'));
+      final shown = tester.widget<Text>(
+        find.descendant(of: field, matching: find.text(long)),
+      );
+      expect((shown.maxLines, shown.overflow), (1, TextOverflow.ellipsis));
+      await tester.tap(field);
+      await tester.pumpAndSettle();
+      expect(tester.widget<Text>(find.text(long).last).maxLines, isNull);
+    });
+
     testWidgets('on a phone the Filters are a bottom sheet', (tester) async {
       debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);

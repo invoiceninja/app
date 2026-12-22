@@ -820,16 +820,7 @@ class _MileageDialogState extends State<MileageDialog> {
         else
           SegmentedButton<MileageUnit>(
             showSelectedIcon: false,
-            segments: [
-              ButtonSegment(
-                value: MileageUnit.km,
-                label: Text(context.tr('kilometers')),
-              ),
-              ButtonSegment(
-                value: MileageUnit.mile,
-                label: Text(context.tr('miles')),
-              ),
-            ],
+            segments: mileageUnitSegments(context),
             selected: {_unit},
             onSelectionChanged: (s) => setState(() {
               final previousUnit = _unit;

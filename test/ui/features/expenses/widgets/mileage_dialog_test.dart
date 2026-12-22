@@ -1134,4 +1134,19 @@ void main() {
     final picker = tester.getRect(find.byType(MileageRatePicker));
     expect(picker.width, greaterThan(270));
   });
+
+  // After the test above, in the fonts it loaded.
+  testWidgets('with no vehicle yet, Kilometers stays on one line on a narrow '
+      'phone at twice the text size', (tester) async {
+    await pump(
+      tester,
+      formatter: _formatter(country: '840'),
+      size: const Size(320, 1700),
+    );
+    final km = tester.getSize(find.text('Kilometers')).height;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    await tester.pumpAndSettle();
+    expect(tester.getSize(find.text('Kilometers')).height, lessThan(km * 2.5));
+  });
 }

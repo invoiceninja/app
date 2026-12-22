@@ -248,6 +248,22 @@ class MileageRatePicker extends StatelessWidget {
   }
 }
 
+/// Kilometers or Miles, each on one line: at a large text size a label
+/// shrinks to its half of the button rather than breaking inside the word.
+List<ButtonSegment<MileageUnit>> mileageUnitSegments(BuildContext context) => [
+  for (final (unit, key) in const [
+    (MileageUnit.km, 'kilometers'),
+    (MileageUnit.mile, 'miles'),
+  ])
+    ButtonSegment(
+      value: unit,
+      label: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(context.tr(key), maxLines: 1),
+      ),
+    ),
+];
+
 /// The closed picker. It draws its own focus: the field's fill covers the
 /// highlight of the [InkWell] around it.
 class _PickerField extends StatefulWidget {

@@ -11,6 +11,8 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/ui/features/expenses/review/review_card_view.dart'
+    show isolatedValue;
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 import 'package:admin/ui/features/expenses/widgets/detail/expense_linked_names.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_status_pill.dart';
@@ -53,7 +55,7 @@ class DuplicateExpensePrompt extends StatelessWidget {
         : context.tr('duplicate_title_many', {'count': '${matches.length}'});
     final sub = sameFile
         ? context.tr('duplicate_same_file_sub', {
-            'number': _number(context, first.expense),
+            'number': _shownNumber(context, first.expense),
           })
         : matches.length == 1
         ? _daysApart(context, first.daysApart)
@@ -147,7 +149,7 @@ class DuplicateExpensePrompt extends StatelessWidget {
                       icon: const Icon(Icons.open_in_new, size: 16),
                       label: Text(
                         context.tr('duplicate_open', {
-                          'number': _number(context, first.expense),
+                          'number': _shownNumber(context, first.expense),
                         }),
                       ),
                     ),
@@ -227,6 +229,11 @@ class DuplicateExpensePrompt extends StatelessWidget {
 String _number(BuildContext context, Expense e) =>
     e.number.isNotEmpty ? e.number : context.tr('expense');
 
+/// [_number] to draw: a number holds left to right, the word "Expense" is
+/// the language's own.
+String _shownNumber(BuildContext context, Expense e) =>
+    e.number.isEmpty ? _number(context, e) : isolatedValue(context, e.number);
+
 void _open(BuildContext context, Expense e) =>
     goEntityFullDetail(context, '/expenses', e.id);
 
@@ -269,6 +276,14 @@ class DuplicateMatchCard extends StatelessWidget {
       final n => context.tr('duplicate_files', {'count': '$n'}),
     };
     final isSelected = selected;
+    // Beside the name at a large text size they left it no room at all, and
+    // the Attach dialog then asked to pick between two amounts.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) >= 1.3;
+    final total = LtrText(
+      amount,
+      style: TextStyle(color: tokens.ink, fontWeight: FontWeight.w600),
+    );
+    final status = ExpenseStatusPill(statusId: e.calculatedStatusId);
     return Material(
       color: tokens.surface,
       shape: RoundedRectangleBorder(
@@ -304,7 +319,7 @@ class DuplicateMatchCard extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
-                          vendor.isEmpty ? _number(context, e) : vendor,
+                          vendor.isEmpty ? _shownNumber(context, e) : vendor,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
@@ -315,32 +330,35 @@ class DuplicateMatchCard extends StatelessWidget {
                         Text(
                           [
                             if (e.number.isNotEmpty && vendor.isNotEmpty)
-                              e.number,
-                            if (date.isNotEmpty) date,
+                              isolatedValue(context, e.number),
+                            if (date.isNotEmpty) isolatedValue(context, date),
                             files,
                           ].join(' · '),
-                          maxLines: 1,
+                          maxLines: 2,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(color: tokens.ink3, fontSize: 12),
                         ),
+                        if (stacked)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 4),
+                            child: Wrap(
+                              spacing: InSpacing.sm,
+                              runSpacing: 4,
+                              crossAxisAlignment: WrapCrossAlignment.center,
+                              children: [total, status],
+                            ),
+                          ),
                       ],
                     ),
                   ),
-                  const SizedBox(width: InSpacing.sm),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      LtrText(
-                        amount,
-                        style: TextStyle(
-                          color: tokens.ink,
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                      ExpenseStatusPill(statusId: e.calculatedStatusId),
-                    ],
-                  ),
+                  if (!stacked) ...[
+                    const SizedBox(width: InSpacing.sm),
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [total, status],
+                    ),
+                  ],
                   if (isSelected == null)
                     Icon(
                       Directionality.of(context) == TextDirection.rtl
@@ -410,6 +428,7 @@ class _PickMatchDialogState extends State<_PickMatchDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
+      scrollable: true,
       title: Semantics(
         header: true,
         headingLevel: 1,
@@ -478,7 +497,7 @@ class DuplicateAmountNote extends StatelessWidget {
         const SizedBox(width: 4),
         Text(
           context.tr('duplicate_note', {
-            'number': _number(context, matches.first.expense),
+            'number': _shownNumber(context, matches.first.expense),
           }),
           style: TextStyle(color: tokens.warning, fontSize: 12),
         ),

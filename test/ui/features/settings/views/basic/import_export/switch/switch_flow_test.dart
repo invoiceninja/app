@@ -626,6 +626,31 @@ void main() {
       );
     });
 
+    testWidgets('on a narrow phone at twice the text size Continue goes under '
+        'Cancel, not into half the row', (tester) async {
+      await pump(
+        tester,
+        SwitchUploadScreen(
+          source: SwitchSource.freshbooks,
+          createViewModel: (_, source) => fakeVm(source),
+        ),
+        session: session(),
+        size: const Size(320, 5200),
+        textScale: 2,
+      );
+      final next = find.byKey(const ValueKey('switch_continue'));
+      await tester.ensureVisible(next);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getTopLeft(next).dy,
+        greaterThanOrEqualTo(
+          tester
+              .getBottomLeft(find.widgetWithText(OutlinedButton, 'Cancel'))
+              .dy,
+        ),
+      );
+    });
+
     testWidgets("an admin who isn't the owner is told who gets the email", (
       tester,
     ) async {

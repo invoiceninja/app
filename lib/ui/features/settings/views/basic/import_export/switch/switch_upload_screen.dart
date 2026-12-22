@@ -1747,19 +1747,20 @@ class _Actions extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.end,
-      children: [
-        Flexible(
-          child: OutlinedButton(
+    // Side by side; one under the other where a label would not fit its half.
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.end,
+        spacing: InSpacing.md(context),
+        runSpacing: InSpacing.sm,
+        children: [
+          OutlinedButton(
             style: OutlinedButton.styleFrom(minimumSize: const Size(64, 44)),
             onPressed: onSecondary,
             child: Text(secondaryLabel),
           ),
-        ),
-        SizedBox(width: InSpacing.md(context)),
-        Flexible(
-          child: FilledButton(
+          FilledButton(
             key: primaryKey,
             style: FilledButton.styleFrom(minimumSize: const Size(120, 44)),
             onPressed: onPrimary,
@@ -1770,8 +1771,8 @@ class _Actions extends StatelessWidget {
                   )
                 : Text(primaryLabel),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }
