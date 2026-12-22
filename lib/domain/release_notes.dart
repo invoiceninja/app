@@ -522,6 +522,11 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Tap it to bring them back',
       ),
       ReleaseNoteItem(
+        'Updated: An expense with no public notes now says what it was on the '
+        'invoice, such as Parking (City Parking, Dec 12, 2026). Add To Invoice '
+        'shows each description, so you can change it first',
+      ),
+      ReleaseNoteItem(
         'Fixed: Edit User on your own record now opens User Details, where '
         'you can change your email',
       ),
@@ -544,6 +549,10 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Fixed: A bank transaction already converted elsewhere now says so, and '
         'linking one finds older expenses too',
+      ),
+      ReleaseNoteItem(
+        "Fixed: A vendor with no name no longer shows its contact's name or "
+        'email on an invoice',
       ),
       ReleaseNoteItem(
         'Fixed: Expense and import screens are easier to read at large text '

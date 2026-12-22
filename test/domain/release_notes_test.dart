@@ -261,7 +261,7 @@ void main() {
           for (final surfaces in builds.values)
             release.visibleOn(surfaces).items.length,
         ],
-        [13, 12, 12, 11, 10, 10, 10],
+        [15, 14, 14, 13, 12, 12, 12],
       );
     });
   });
