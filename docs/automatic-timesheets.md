@@ -105,7 +105,7 @@ Where the user sent a draft and how they resized it are held in memory by its st
 **Meetings are read from the calendar each time and never stored**, only while Show meetings to log is on, with attendees' email domains only, and only on a day this device recorded. Declined, all-day, free and cancelled ones and those over 12 hours are left out; one past midnight is cut there. Time the recorder saw the user away or idle in one is Away, offered with the meeting's name, not counted.
 
 - **The Day view's own calendar model is what is read** (`DeviceMeetingsModel.toDraft`), so there is one switch, one list of calendars and one record of what was logged or hidden. A meeting hidden or logged there is no draft; an approval marks it logged there and an Undo takes that back.
-- **A meeting the drafts speak for is not also offered under Meetings to log** (`TimesheetDraftsModel.meetingKeys`): not in the card, the lane or the header's count, where half of its time so far is in a draft, in Away, in another company's line, approved or marked Not work. One too short for a draft or Away is offered there, as on a day with nothing recorded or whose drafts failed. Where the drafts aren't shown (recording off, nothing left), only what was approved or marked Not work is kept out.
+- **A meeting the drafts speak for is not also offered under Meetings to log** (`TimesheetDraftsModel.meetingKeys`): not in the card, the lane or the header's count, where half of its time so far that isn't logged is in a draft, in Away, in another company's line, approved or marked Not work. One too short for a draft or Away is offered there, as on a day with nothing recorded or whose drafts failed. Where the drafts aren't shown (recording off, nothing left), only what was approved or marked Not work is kept out.
 - **Logged by approving part of it, the rest of a meeting is still drafted** (`handledPartOf`): the other half of a split, or what came after an approval while it was on. One logged from Meetings to log is not drafted.
 - **One answered Maybe is never sure**, so Approve all leaves it, and takes no time from an app that matched something.
 - **The switch is in the setup's second step and in What it records** (`MeetingsSource`), and is Show meetings to log itself. The first time, it says what is read before macOS asks.
@@ -232,9 +232,9 @@ Dart stores each span as an `ActivityRecord` (`recordFromSpan`): company `''`, d
 
 ## Nothing recorded reaches a log or a crash report
 
-The diagnostics log is kept and shared with support, and Sentry gets an uncaught error's text and the log's last lines. So the feature logs an error's type only (`${e.runtimeType}`), never the error: SQLite's quotes the row it was writing, a window title included. Where one would leave the feature it is replaced before it does (`ActivityRecordsDao.insertAll`), and a preference that failed to save is logged by its name (`DevicePrefsStore`). The Mac's recorder logs nothing.
+The diagnostics log is kept and shared with support, and Sentry gets an uncaught error's text and the log's last lines. So the feature logs a plain line and an error's type (`${e.runtimeType}`), never the error: SQLite's quotes the row it was writing, a window title included. Where one can leave the feature it is told without its values (`dbErrorText`): the record's own writes (`ActivityRecordsDao._quietly`), a preference that failed to save, whichever it is (`DevicePrefsStore`; what is kept for a returning user holds several at once), and the salvage of a damaged store. The Mac's recorder logs nothing.
 
-Pinned by `timesheets_not_logged_test`, which reads every file of the feature and makes each of the writes fail.
+Pinned by `timesheets_not_logged_test`, which reads every file of the feature and makes storing, deleting and saving a choice fail.
 
 ## The recording indicator can't be hidden while recording
 

@@ -68,6 +68,12 @@ DbOpenFailureKind classifyDbOpenFailure(Object error) {
   return DbOpenFailureKind.unknown;
 }
 
+/// [e] for a log, a crash report or a screen: without the statement that
+/// failed and its parameters, which are what it was writing (a window title, a
+/// client's name), and everything after them.
+String dbErrorText(Object e) =>
+    '$e'.split(RegExp(r'\s*(?:Causing statement|, parameters: )')).first;
+
 /// What a SQLite result [code] — primary or extended — says about the store,
 /// or null when it says nothing (a plain SQL error, say).
 DbOpenFailureKind? _kindOfCode(int code) => switch (code & 0xFF) {

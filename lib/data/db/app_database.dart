@@ -1129,7 +1129,7 @@ Future<LocalDataRecovery?> _salvageInto(
     if (!salvageRetries(error) || !await requeue(store)) return;
     _log.severe(
       'Salvaging ${store.source} failed; it is marked for the next open',
-      error,
+      dbErrorText(error),
     );
     throw DatabaseUnavailableException(classifyDbOpenFailure(error), error);
   }
@@ -1138,8 +1138,8 @@ Future<LocalDataRecovery?> _salvageInto(
   try {
     store = await readOld();
   } catch (e, st) {
-    _log.severe('Reading the quarantined store failed', e, st);
-    return LocalDataUnrecoverable(reason: '$e');
+    _log.severe('Reading the quarantined store failed', dbErrorText(e), st);
+    return LocalDataUnrecoverable(reason: dbErrorText(e));
   }
   if (store == null) return null;
   if (!store.readable) {
@@ -1179,9 +1179,9 @@ Future<LocalDataRecovery?> _salvageInto(
   } catch (e, st) {
     // One transaction: whatever failed it left nothing in [db].
     await putOff(store, e);
-    _log.severe('Importing the salvaged rows failed', e, st);
+    _log.severe('Importing the salvaged rows failed', dbErrorText(e), st);
     return LocalDataUnrecoverable(
-      reason: 'import failed: $e',
+      reason: 'import failed: ${dbErrorText(e)}',
       retainedAt: await retainQuarantinedStore(store.source),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:logging/logging.dart';
 
+import 'package:admin/data/db/open_failure.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
@@ -91,7 +92,11 @@ class LocalDataDisposer {
         await _prefs?.keepForReturningUser(keepPrefsFor);
       } catch (e, st) {
         // Never in the way of the wipe.
-        _log.warning('wipeAll: keeping preferences aside failed', e, st);
+        _log.warning(
+          'wipeAll: keeping preferences aside failed',
+          dbErrorText(e),
+          st,
+        );
       }
     }
     await _db.wipe();
@@ -183,7 +188,9 @@ class LocalDataDisposer {
         '${byState.isEmpty ? 'none' : byState}',
       );
     } catch (e) {
-      _log.warning('Wiping local data (${reason.name}); counting failed: $e');
+      _log.warning(
+        'Wiping local data (${reason.name}); counting failed: ${dbErrorText(e)}',
+      );
     }
   }
 }

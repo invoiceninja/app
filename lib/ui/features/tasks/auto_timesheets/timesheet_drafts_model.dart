@@ -486,10 +486,16 @@ class TimesheetDraftsModel extends ChangeNotifier {
       _failed || !_loaded ? const {} : _meetingsHandled;
   Set<String> _meetingsHandled = const {};
 
-  /// The meetings with half of their time so far or more in [spans]. One in
+  /// The meetings with half or more of their time so far in [spans], less what
+  /// is logged of it: Meetings to log takes a meeting whole, so it would log
+  /// that twice. One in
   /// neither the drafts nor Away (a short one, away from the Mac) is for the
   /// Day view's own Meetings to log.
-  Set<String> _meetingsIn(Date day, List<TimeSpan> spans) => {
+  Set<String> _meetingsIn(
+    Date day,
+    List<TimeSpan> spans,
+    List<TimeSpan> logged,
+  ) => {
     for (final e in _events)
       if (_meeting(e, day, const []) case final m?)
         if ((
@@ -497,15 +503,21 @@ class TimesheetDraftsModel extends ChangeNotifier {
               end: m.end.isAfter(_draftedAt) ? _draftedAt : m.end,
             )
             case final s when s.start.isBefore(s.end))
-          if (_lengthOf(subtractSpans([s], spans)) * 2 <= _lengthOf([s]))
+          if (subtractSpans([s], logged) case final left
+              when left.isNotEmpty &&
+                  _lengthOf(subtractSpans(left, spans)) * 2 <= _lengthOf(left))
             e.logKey,
   };
 
   /// Whether some of [e]'s time was approved or marked Not work in the drafts.
   /// Logged from part of it, the rest is still to be drafted.
+  /// While an approval is under way it can be marked logged a moment before
+  /// its time is kept.
   bool handledPartOf(DeviceEvent e, Date day) {
-    final s = (start: e.start, end: e.end);
-    return _lengthOf(subtractSpans([s], _handledNear(day))) < _lengthOf([s]);
+    if (_approving) return true;
+    final s = [(start: e.start, end: e.end)];
+    return _lengthOf(s) - _lengthOf(subtractSpans(s, _handledNear(day))) >=
+        kDraftMinLength;
   }
 
   TimesheetDay _result = _none;
@@ -1294,13 +1306,18 @@ class TimesheetDraftsModel extends ChangeNotifier {
     }
     _drafted = epoch;
     final handledNow = _handledNear(day);
-    _meetingsHandled = _meetingsIn(day, handledNow);
+    // What the drafts logged is handled, not logged beside them.
+    final logged = subtractSpans([
+      ...loggedSpansOf(tasks, now: _draftedAt),
+      ..._elsewhere,
+    ], handledNow);
+    _meetingsHandled = _meetingsIn(day, handledNow, logged);
     _meetingKeys = _meetingsIn(day, [
       ...handledNow,
       for (final d in [..._result.drafts, ..._result.notWork]) ...d.spans,
       for (final a in _result.away) (start: a.start, end: a.end),
       for (final o in _theirs) ...o.spans,
-    ]);
+    ], logged);
     final drafted = {for (final d in _result.drafts) _keyOf(d)};
     _putBack.removeAll(drafted);
     // Not one still logged as this pass saw it: it is on its way back yet.

@@ -1811,6 +1811,32 @@ void main() {
     expect((rest.destination! as NewTaskDestination).clientId, 'acme');
   });
 
+  test('a meeting logged by hand in part is not offered whole while the rest '
+      'of it is drafted', () async {
+    events = [
+      DeviceEvent(
+        externalId: 'e1',
+        calendarId: 'work',
+        title: 'Kickoff call',
+        start: _at(10),
+        end: _at(11),
+        attendeeEmails: const ['ann@acme.com'],
+      ),
+    ];
+    final e = events.single;
+    clock = _at(17);
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(9, 30), 'Notes')]);
+    await show();
+    elsewhere = [(start: _at(10), end: _at(10, 35))];
+    calendar.value++;
+    await settle();
+    expect(model.meetingKeys, {e.logKey});
+    elsewhere = [(start: _at(10), end: _at(11))];
+    calendar.value++;
+    await settle();
+    expect(model.meetingKeys, isEmpty, reason: 'shown as logged there');
+  });
+
   test('a meeting too short for a draft or Away, away from the Mac, is left to '
       'Meetings to log; one marked Not work is not, the drafts shown or '
       'not', () async {

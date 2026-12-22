@@ -398,12 +398,12 @@ TimesheetDay draftTimesheet({
 /// meeting that matched anything, because the meeting is what the time was
 /// booked for and an app in front during it is usually the screen being
 /// shared; then any other match, by tier; then an unmatched meeting; then
-/// the rest. Ties go to the earlier start, then the row id, so the result
+/// one answered Maybe; then the rest. Ties go to the earlier start, then the row id, so the result
 /// never depends on input order.
 int _strength(ActivityRecord a, _Match ma, ActivityRecord b, _Match mb) {
   int group(ActivityRecord r, _Match m) {
-    // Nor does one answered Maybe take time from anything that matched.
-    if (r.event?.maybe ?? false) return 3;
+    // One answered Maybe takes time only from what matched nothing.
+    if (r.event?.maybe ?? false) return 4;
     if (m.notWork) return 0;
     if (m.candidates.isNotEmpty) {
       final tier = m.candidates.first.reason.tier;
@@ -413,7 +413,7 @@ int _strength(ActivityRecord a, _Match ma, ActivityRecord b, _Match mb) {
       }
       return r.event != null ? 1 : 2;
     }
-    return r.event != null ? 3 : 4;
+    return r.event != null ? 3 : 5;
   }
 
   int tier(_Match m) => m.candidates.isEmpty

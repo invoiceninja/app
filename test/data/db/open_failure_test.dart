@@ -23,6 +23,19 @@ SqliteException _sqlite(int code) =>
     SqliteException(extendedResultCode: code, message: 'test');
 
 void main() {
+  test('an error is told without the values it was writing', () {
+    final text = dbErrorText(
+      _Serialized(
+        'SqliteException(13): while executing, database or disk is full (code 13)\n'
+        '  Causing statement: INSERT INTO "t" VALUES (?), parameters: A\nsecret',
+      ),
+    );
+    expect(
+      text,
+      'SqliteException(13): while executing, database or disk is full (code 13)',
+    );
+  });
+
   group('classifyDbOpenFailure', () {
     // The whole point of the classifier: only a failure a fresh store fixes
     // may destroy the store, because the store holds the user's unsynced work.

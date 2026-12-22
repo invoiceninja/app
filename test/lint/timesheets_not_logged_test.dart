@@ -35,21 +35,30 @@ void main() {
     ];
   }
 
-  /// Wired up here, and they log other things too.
-  const shared = {'lib/app/services.dart', 'lib/main.dart'};
+  /// They log other things too, and of the feature hold only whether it is on
+  /// and how much time is left.
+  const shared = {
+    'lib/app/services.dart',
+    'lib/main.dart',
+    'lib/app/menu_bar/menu_bar_timer.dart',
+  };
 
-  test('what it logs is an error\'s type, never the error', () {
+  test('what it logs is a plain line and an error\'s type, nothing else', () {
     final scanned = files();
     expect(scanned.length, greaterThan(35), reason: 'the scan is broken');
-    final call = RegExp(r'_log\.\w+\(([\s\S]*?)\);');
+    final call = RegExp(
+      r'\b\w*[lL]og(?:ger)?\.(?:finest|finer|fine|config|info|warning|severe|'
+      r'shout|log)\(([\s\S]*?)\);',
+    );
     final other = RegExp(
       r'\bprint\(|debugPrint\(|\bSentry\b|addBreadcrumb|DebugCaptureStore|'
       r'developer\.log\(|FlutterError\.report',
     );
-    // Numbers, and the calendar channel's own error code.
+    // Numbers, names the code gives, and the calendar channel's error code.
     final said = RegExp(
       r'\$\{(?:e\.runtimeType|e\.code|records\.length)\}|\$(?:what|method)\b',
     );
+    final plain = RegExp(r"^(?:'[^'$]*'\s*)+(?:,\s*null\s*,\s*st\s*)?,?$");
     final offenders = <String>[];
     var calls = 0;
     for (final f in scanned) {
@@ -58,12 +67,9 @@ void main() {
       if (other.hasMatch(source)) offenders.add('${f.path}: not a log');
       for (final m in call.allMatches(source)) {
         calls++;
-        final args = m.group(1)!;
-        final text = args.replaceAll(said, '');
-        // The menu bar's own timer, which knows nothing recorded.
-        if (f.path == 'lib/app/menu_bar/menu_bar_timer.dart') continue;
-        if (text.contains(r'$') || RegExp(r'\be\b').hasMatch(text)) {
-          offenders.add('${f.path}: ${args.trim()}');
+        final args = m.group(1)!.trim();
+        if (!plain.hasMatch(args.replaceAll(said, ''))) {
+          offenders.add('${f.path}: $args');
         }
       }
     }
@@ -96,14 +102,25 @@ void main() {
       (r) => said.add('${r.message} ${r.error}'),
     );
     addTearDown(logs.cancel);
-    // The database quotes what it could not write.
-    await db.customStatement(
-      'CREATE TRIGGER refuse BEFORE INSERT ON '
-      "activity_records BEGIN SELECT RAISE(FAIL, 'full'); END",
-    );
-    await db.customStatement(
-      'CREATE TRIGGER refuse_prefs BEFORE INSERT ON device_prefs '
+    Future<void> refuse(String what) => db.customStatement(
+      'CREATE TRIGGER refuse_${what.hashCode} BEFORE $what '
       "BEGIN SELECT RAISE(FAIL, 'full'); END",
+    );
+    await db.activityRecordsDao.insertAll([
+      ActivityRecord(
+        appId: 'com.secret.App',
+        appName: 'Secret App',
+        start: DateTime.utc(2026, 3, 16, 12),
+        end: DateTime.utc(2026, 3, 16, 13),
+      ),
+    ]);
+    await refuse('INSERT ON activity_records');
+    await refuse('DELETE ON activity_records');
+    await refuse('INSERT ON device_prefs');
+    // As the database has it: what follows is worth testing.
+    await expectLater(
+      db.devicePrefsDao.put('any', 'Secret', now: 0),
+      throwsA(predicate((e) => '$e'.contains('Secret'))),
     );
     Object? error;
     try {
@@ -122,20 +139,23 @@ void main() {
     }
     expect(error, isNotNull);
     expect('$error', isNot(contains('ecret')));
+    expect('$error', contains('full'), reason: 'why is still said');
+    await expectLater(
+      db.activityRecordsDao.deleteAllOfApp('com.secret.App'),
+      throwsA(predicate((e) => !'$e'.contains('ecret'))),
+    );
     for (final key in [
       DevicePrefKeys.autoTimesheetsLearning,
       DevicePrefKeys.autoTimesheetsExcludedApps,
       DevicePrefKeys.autoTimesheetsHandled,
       DevicePrefKeys.deviceMeetingsRecord,
+      // What is kept for a user who comes back holds all of the above.
+      DevicePrefKeys.accountPrefsKept,
     ]) {
       said.clear();
       await prefs.write(key, 'Secret');
       expect(said, hasLength(1), reason: key.name);
       expect(said.single, isNot(contains('Secret')), reason: key.name);
     }
-    // The test itself would see it: any other preference is quoted.
-    said.clear();
-    await prefs.write(DevicePrefKeys.timeViewLayouts, 'Secret');
-    expect(said.single, contains('Secret'));
   });
 }

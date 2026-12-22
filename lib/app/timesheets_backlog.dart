@@ -122,23 +122,25 @@ class TimesheetsBacklog extends ChangeNotifier {
   ValueListenable<Duration> get today => _today;
   final ValueNotifier<Duration> _today = ValueNotifier(Duration.zero);
 
-  /// Asks for today to be shown.
+  /// The day [today] was read on: past midnight, still the one it told of.
+  Date? _todayOf;
+
+  /// A reading that began before the latest is void.
+  int _reads = 0;
+
+  /// Asks for the day of [today] to be shown.
   void reviewToday() {
     final now = _now().toLocal();
-    onReview?.call(Date(now.year, now.month, now.day));
+    onReview?.call(_todayOf ?? Date(now.year, now.month, now.day));
   }
 
   Future<void> _readToday() async {
-    final who = user();
-    if (who.isEmpty) {
-      _today.value = Duration.zero;
-      return;
-    }
+    final read = ++_reads;
+    final now = _now().toLocal();
+    final day = Date(now.year, now.month, now.day);
     var left = Duration.zero;
     try {
-      if (recording()) {
-        final now = _now().toLocal();
-        final day = Date(now.year, now.month, now.day);
+      if (user().isNotEmpty && recording()) {
         final rows = (await records.unreviewedBefore(
           day.addDays(1),
           from: day,
@@ -150,10 +152,12 @@ class TimesheetsBacklog extends ChangeNotifier {
         }
       }
     } catch (e) {
+      // None, and not what was there: that can be a user's who signed out.
       _log.fine('reading what today has left failed: ${e.runtimeType}');
-      return;
     }
-    if (_disposed || user() != who) return;
+    if (_disposed || read != _reads) return;
+    if (user().isEmpty) left = Duration.zero;
+    _todayOf = day;
     _today.value = left < kReviewReopensAfter ? Duration.zero : left;
   }
 

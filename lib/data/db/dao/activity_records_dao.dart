@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/company_scoped_dao.dart';
+import 'package:admin/data/db/open_failure.dart';
 import 'package:admin/data/db/tables/activity_records_table.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
@@ -28,11 +29,8 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
   /// Store [records], each cut at local midnight first. Their ids. A review
   /// they are from before, the clock set back since, never saw them: it goes.
   ///
-  /// A failure is told without the row: a database error quotes what it was to
-  /// write, a window title too, and ends in a log or a crash report.
-  Future<List<int>> insertAll(Iterable<ActivityRecord> records) async {
-    try {
-      return await transaction(() async {
+  Future<List<int>> insertAll(Iterable<ActivityRecord> records) =>
+      _quietly(() async {
         final ids = <int>[];
         for (final r in records) {
           for (final piece in splitAtMidnights(r)) {
@@ -42,9 +40,16 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
         }
         return ids;
       });
+
+  /// [run] in a transaction. A failure is told without its values: a database
+  /// error quotes them, an app or a window title too, and can end in a log or
+  /// a crash report.
+  Future<T> _quietly<T>(Future<T> Function() run) async {
+    try {
+      return await transaction(run);
     } catch (e, st) {
       Error.throwWithStackTrace(
-        StateError('storing the activity record failed: ${e.runtimeType}'),
+        StateError('writing the activity record failed: ${dbErrorText(e)}'),
         st,
       );
     }
@@ -83,7 +88,7 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
   final ValueNotifier<int> deletions = ValueNotifier(0);
 
   Future<int> _deleting(Future<int> Function() run) async {
-    final n = await transaction(run);
+    final n = await _quietly(run);
     if (n > 0) deletions.value++;
     return n;
   }
@@ -237,15 +242,19 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
   }) async {
     final reviewed = <String>{};
     final last = activityRecords.endedAt.max();
+    final since = from?.toIso() ?? '';
     final ends = {
       for (final r
           in await (selectOnly(activityRecords)
                 ..addColumns([activityRecords.day, last])
+                ..where(activityRecords.day.isBiggerOrEqualValue(since))
                 ..groupBy([activityRecords.day]))
               .get())
         r.read(activityRecords.day)!: r.read(last) ?? 0,
     };
-    for (final r in await select(activityReviews).get()) {
+    for (final r in await (select(
+      activityReviews,
+    )..where((r) => r.day.isBiggerOrEqualValue(since))).get()) {
       final day = Date.tryParse(r.day);
       if (day == null || reviewed.contains(r.day)) continue;
       // Only a day that went on after its review has to be read.
@@ -260,7 +269,7 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
                 (r) =>
                     r.companyId.equals('') &
                     r.day.isSmallerThanValue(today.toIso()) &
-                    r.day.isBiggerOrEqualValue(from?.toIso() ?? '') &
+                    r.day.isBiggerOrEqualValue(since) &
                     r.day.isNotIn(reviewed),
               )
               ..orderBy([(r) => OrderingTerm.asc(r.startedAt)]))

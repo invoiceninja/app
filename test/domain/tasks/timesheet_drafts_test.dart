@@ -350,6 +350,15 @@ void main() {
       ]);
       expect(drafted([meeting(maybe: false), worked]).single.$1, 'acme');
       expect(drafted([meeting(maybe: true), worked]).single.$1, 'globex');
+      // Nor from a meeting accepted, matched or not.
+      final accepted = rec(
+        kCalendarAppId,
+        '',
+        at(10),
+        at(11),
+        event: const ActivityEvent(key: 'device:a@1', title: 'Standup'),
+      );
+      expect(drafted([meeting(maybe: true), accepted]).single.$1, isNull);
     });
 
     test('a client domain in the title counts', () {

@@ -263,6 +263,11 @@ void main() {
     dealtWith = [];
     await backlog.check();
     expect(backlog.today.value, isNot(Duration.zero));
+    // A minute past midnight it still tells of the day it was read on.
+    clock = at(today.addDays(1), 0, 1);
+    backlog.reviewToday();
+    expect(shown, [today, today]);
+    clock = null;
     recording = false;
     await backlog.check();
     expect(backlog.today.value, Duration.zero);

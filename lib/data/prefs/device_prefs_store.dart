@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart';
 import 'package:logging/logging.dart';
 
+import 'package:admin/data/db/open_failure.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 
@@ -100,14 +101,11 @@ class DevicePrefsStore extends ChangeNotifier {
         );
       }
     } catch (e, st) {
-      // Automatic timesheets' choices hold words from window titles and the
-      // names of apps, and a database error quotes the value: its type only.
-      final private =
-          name.startsWith('auto_timesheets') ||
-          name.startsWith('device_meetings');
+      // Without the value, which the error quotes: some hold words from window
+      // titles, or the names of apps.
       _log.warning(
         'Failed to persist the $name preference',
-        private ? e.runtimeType : e,
+        dbErrorText(e),
         st,
       );
     }
