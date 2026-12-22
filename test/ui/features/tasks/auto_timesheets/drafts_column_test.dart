@@ -1099,8 +1099,9 @@ void main() {
     await rig.settle(tester);
     // Not awaited in runAsync: its queue was made on the fake clock, which only
     // a pump moves on, so that wait would never end.
-    unawaited(rig.model.approve([rig.model.rows.first]));
+    final approving = rig.model.approve([rig.model.rows.first]);
     await rig.settle(tester);
+    expect(await approving, isNotNull);
     expect(key('drafts_logged_twice'), findsNothing);
     await rig.task(tester, 'Logged on the web', '', [
       TimeEntry(start: _at(9), stop: _at(10)),

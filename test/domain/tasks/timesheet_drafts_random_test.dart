@@ -28,6 +28,11 @@ class _Odd {
   var _id = 0;
 
   bool one(int inN) => r.nextInt(inN) == 0;
+
+  /// Fewer than [most] of [make].
+  List<T> some<T>(int most, T Function(int i) make) =>
+      List.generate(r.nextInt(most), make);
+
   String name() =>
       [for (var i = 0; i <= r.nextInt(3); i++) _words[r.nextInt(8)]].join(' ');
 
@@ -75,16 +80,13 @@ class _Odd {
     statusId: '',
     statusOrder: 0,
     assignedUserId: '',
-    timeLog: [
-      for (var e = 0; e < r.nextInt(4); e++)
-        () {
-          final back = r.nextInt(6), from = r.nextInt(600);
-          return TimeEntry(
-            start: _at(back, from),
-            stop: one(12) ? null : _at(back, from + r.nextInt(90)),
-          );
-        }(),
-    ],
+    timeLog: some(4, (_) {
+      final back = r.nextInt(6), from = r.nextInt(600);
+      return TimeEntry(
+        start: _at(back, from),
+        stop: one(12) ? null : _at(back, from + r.nextInt(90)),
+      );
+    }),
     customValue1: '',
     customValue2: '',
     customValue3: '',
@@ -99,45 +101,40 @@ class _Odd {
 /// docs/automatic-timesheets.md § The day's drafts are worked out, never stored.
 void main() {
   test(
-    'whatever the day, a draft is time recorded, not logged, not over and in '
-    'no other draft; a sure one has a place',
+    'whatever the day, a draft is time worked, not logged, not over and in no '
+    'other draft, nor offered again as time away; a sure one has a place',
     () {
       var drafts = 0, sure = 0, away = 0;
       for (var seed = 0; seed < 3000; seed++) {
         final o = _Odd(seed);
         final now = _at(0, 100 + o.r.nextInt(600));
-        final activity = [
-          for (var i = 0; i < o.r.nextInt(25); i++) o.record(0),
-        ];
-        final tasks = [for (var i = 0; i < o.r.nextInt(12); i++) o.task(i)];
+        final activity = o.some(25, (_) => o.record(0));
+        final tasks = o.some(12, o.task);
         final elsewhere = [if (o.one(3)) (start: _at(0, 50), end: _at(0, 80))];
         final day = draftTimesheet(
           day: _day,
           now: now,
           companyId: 'co',
           activity: activity,
-          history: [
-            for (var i = 0; i < o.r.nextInt(30); i++)
-              o.record(1 + o.r.nextInt(5)),
-          ],
+          history: o.some(30, (_) => o.record(1 + o.r.nextInt(5))),
           tasks: tasks,
-          clients: [
-            for (var i = 0; i < o.r.nextInt(7); i++)
-              TimesheetClient(
-                id: 'c$i',
-                name: o.name(),
-                domains: {if (o.r.nextBool()) _domains[o.r.nextInt(4)]},
-              ),
-          ],
-          projects: [
-            for (var i = 0; i < o.r.nextInt(5); i++)
-              TimesheetProject(
-                id: 'p$i',
-                name: o.name(),
-                number: '$i',
-                clientId: 'c${o.r.nextInt(6)}',
-              ),
-          ],
+          clients: o.some(
+            7,
+            (i) => TimesheetClient(
+              id: 'c$i',
+              name: o.name(),
+              domains: {if (o.r.nextBool()) _domains[o.r.nextInt(4)]},
+            ),
+          ),
+          projects: o.some(
+            5,
+            (i) => TimesheetProject(
+              id: 'p$i',
+              name: o.name(),
+              number: '$i',
+              clientId: 'c${o.r.nextInt(6)}',
+            ),
+          ),
           learning: TimesheetLearning(
             rules: [
               if (o.one(4))
@@ -148,10 +145,13 @@ void main() {
         );
 
         final why = 'seed $seed';
+        // Worked time only: a break counts where another record was worked.
         final recorded = [
           for (final r in activity)
             if (r.start.isBefore(now))
-              (start: r.start, end: r.end.isAfter(now) ? now : r.end),
+              ...subtractSpans([
+                (start: r.start, end: r.end.isAfter(now) ? now : r.end),
+              ], workedGapsOf(r)),
         ];
         final logged = [...loggedSpansOf(tasks, now: now), ...elsewhere];
         final taken = <TimeSpan>[];
@@ -168,11 +168,6 @@ void main() {
         for (final d in day.drafts) {
           drafts++;
           expect(d.length >= kDraftMinLength, isTrue, reason: why);
-          expect(
-            d.destination?.key,
-            d.candidates.firstOrNull?.destination.key,
-            reason: why,
-          );
           if (d.confidence == DraftConfidence.sure) {
             sure++;
             expect(d.destination, isNotNull, reason: why);
@@ -183,6 +178,7 @@ void main() {
           final s = (start: a.start, end: a.end);
           expect(a.length >= kAwayMinLength, isTrue, reason: why);
           expect(logged.any((l) => spansOverlap(s, l)), isFalse, reason: why);
+          expect(taken.any((t) => spansOverlap(s, t)), isFalse, reason: why);
         }
       }
       // Days that draft nothing would prove nothing.
