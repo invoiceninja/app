@@ -2,6 +2,7 @@ import 'package:drift/native.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/ui/features/tasks/widgets/edit/duration_menu_button.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/repositories/task_repository.dart';
@@ -183,6 +184,98 @@ void main() {
       // as `2:30:00`, so there is nothing to correct. What matters is that the
       // blur handler did NOT roll it back to the old value.
       expect(find.widgetWithText(TextField, '1:00:00'), findsNothing);
+    });
+  });
+
+  // invoiceninja/app#257: Add time ends the entry now, so a longer duration
+  // began earlier; it used to push the end into the future.
+  group('setting the duration', () {
+    Future<void> pick(WidgetTester tester, String label) async {
+      await tester.tap(find.byType(DurationMenuButton).first);
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text(label),
+        100,
+        scrollable: find
+            .ancestor(of: find.text('0:15'), matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+    }
+
+    Future<TaskEditViewModel> pumpLive(
+      WidgetTester tester,
+      List<TimeEntry> log,
+    ) async {
+      final vm = vmWith(log);
+      await pumpAt(
+        tester,
+        900,
+        ListenableBuilder(
+          listenable: vm,
+          builder: (_, _) => TimeEntryTable(vm: vm, locked: false),
+        ),
+        height: 800,
+      );
+      return vm;
+    }
+
+    final noon = DateTime.utc(2026, 6, 5, 12);
+
+    testWidgets('moves the start of an entry just added', (tester) async {
+      final vm = await pumpLive(tester, [stopped(1)]);
+      vm.addEntry();
+      await tester.pumpAndSettle();
+
+      await pick(tester, '8:00');
+      expect(vm.draft.timeLog.last.stop, noon);
+      expect(vm.draft.timeLog.last.start, DateTime.utc(2026, 6, 5, 4));
+
+      // Typed, it goes the same way, and a shorter one comes back.
+      await tester.enterText(
+        find.descendant(
+          of: find.ancestor(
+            of: find.byType(DurationMenuButton).first,
+            matching: find.byType(TextField),
+          ),
+          matching: find.byType(EditableText),
+        ),
+        '1:00',
+      );
+      await tester.pump();
+      expect(vm.draft.timeLog.last.stop, noon);
+      expect(vm.draft.timeLog.last.start, DateTime.utc(2026, 6, 5, 11));
+    });
+
+    testWidgets('moves the end once the start was picked', (tester) async {
+      final vm = await pumpLive(tester, const []);
+      vm.addEntry();
+      await tester.pumpAndSettle();
+      final startField = find.descendant(
+        of: find.byType(InTimeField).first,
+        matching: find.byType(EditableText),
+      );
+      await tester.enterText(startField, '7:00');
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      final start = vm.draft.timeLog.last.start!;
+      expect(start.toLocal().hour, 7);
+
+      await pick(tester, '2:00');
+      expect(vm.draft.timeLog.last.start, start);
+      expect(vm.draft.timeLog.last.stop, start.add(const Duration(hours: 2)));
+    });
+
+    testWidgets('moves the end of an entry already in the log', (tester) async {
+      final vm = await pumpLive(tester, [stopped(8)]);
+
+      await pick(tester, '2:30');
+      expect(vm.draft.timeLog.single.start, stopped(8).start);
+      expect(
+        vm.draft.timeLog.single.stop,
+        stopped(8).start!.add(const Duration(minutes: 150)),
+      );
     });
   });
 }

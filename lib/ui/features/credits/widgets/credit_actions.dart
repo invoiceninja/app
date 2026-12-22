@@ -36,6 +36,7 @@ import 'package:admin/ui/features/billing_shared/einvoice_validation_dialog.dart
 import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.dart';
 import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
+import 'package:admin/ui/features/billing_shared/save_e_document.dart';
 import 'package:admin/utils/file_names.dart';
 import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart'
     show eInvoiceTypeValidates;
@@ -49,6 +50,7 @@ enum CreditAction {
   pdfGroup,
   viewPdf,
   downloadPdf,
+  downloadECredit,
   printPdf,
   sendEmail,
   scheduleEmail,
@@ -163,6 +165,7 @@ class CreditActions {
     BuildContext context,
     Credit credit,
     void Function(CreditAction) onTap, {
+    bool eInvoiceEnabled = false,
     String? eInvoiceType,
   }) {
     final canArchive = credit.archivedAt == null && !credit.isDeleted;
@@ -220,6 +223,16 @@ class CreditActions {
           ),
         ],
       ),
+      // The XML as the server generates it now. React offers it from the same
+      // company switch, on the record and on every list row.
+      if (eInvoiceEnabled && firstInvitationKey(credit.invitations).isNotEmpty)
+        EntityActionItem(
+          kind: CreditAction.downloadECredit,
+          icon: Icons.code_outlined,
+          label: context.tr('download_e_credit'),
+          enabled: true,
+          onTap: () => onTap(CreditAction.downloadECredit),
+        ),
       EntityActionItem(
         kind: CreditAction.sendEmail,
         icon: Icons.mail_outline,
@@ -457,6 +470,20 @@ class CreditActions {
           if (!context.mounted) return;
           Notify.error(context, context.tr('error'), error: e);
         }
+
+      case CreditAction.downloadECredit:
+        if (tmpGate()) return;
+        final invitationKey = firstInvitationKey(credit.invitations);
+        if (invitationKey.isEmpty) return;
+        await saveEDocument(
+          context,
+          fetch: () => services.credits.api.downloadECredit(
+            invitationKey: invitationKey,
+          ),
+          typeLabel: context.tr('credit'),
+          number: credit.number,
+          id: credit.id,
+        );
 
       case CreditAction.sendEmail:
       case CreditAction.scheduleEmail:

@@ -682,6 +682,7 @@ class _InvoiceActionsRowState extends State<_InvoiceActionsRow> {
       ),
       rectifyEligible: rectifyEligible,
       eInvoiceType: company?.settings.eInvoiceType,
+      eInvoiceEnabled: company?.settings.enableEInvoice ?? false,
       peppolSender: companyIsPeppolSender(company),
       sendEInvoicePending: sendEInvoicePending,
       cardPayment: widget.services.terminal.availabilityFor(

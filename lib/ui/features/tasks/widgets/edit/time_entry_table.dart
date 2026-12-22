@@ -3,10 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/domain/tasks/entry_duration.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
+import 'package:admin/ui/features/tasks/widgets/edit/duration_menu_button.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/time_entry_row.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/time_log_empty_state.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
@@ -510,7 +512,7 @@ class _TimeCell extends StatelessWidget {
       picked.minute,
     );
     if (field == _TimeField.start) {
-      vm.updateEntry(actualIndex, entry.copyWith(start: next));
+      vm.updateEntry(actualIndex, entry.copyWith(start: next), keepsEnd: false);
     } else {
       vm.updateEntry(actualIndex, entry.copyWith(stop: next));
     }
@@ -625,31 +627,36 @@ class _DurationCellState extends State<_DurationCell> {
     if (parsed == null) return;
     final s = widget.entry.start;
     if (s == null) return;
-    final nextStop = s.add(parsed);
+    final next = entrySpanFor(
+      parsed,
+      start: s,
+      stop: widget.entry.stop,
+      keepsEnd: widget.vm.keepsEnd(widget.entry),
+    );
     // Stash the *canonical* duration text before the VM update so the
     // `didUpdateWidget` re-seed branch sees `next == _externalText` and
     // skips overwriting the controller (which would jump the cursor to
     // end on every keystroke). Mirrors _DescriptionField's pattern.
-    _externalText = formatDuration(nextStop.difference(s), compactDays: true);
+    _externalText = formatDuration(parsed, compactDays: true);
     widget.vm.updateEntry(
       widget.actualIndex,
-      widget.entry.copyWith(stop: nextStop),
+      widget.entry.copyWith(start: next.start, stop: next.stop),
     );
   }
 
-  /// Apply a quick-pick preset (admin-portal parity, 15/30/45/.../120
-  /// minutes). Anchors at the existing `start`; if the entry has no
-  /// start yet, seeds it 30 minutes back so the preset always lands a
-  /// valid duration.
-  void _applyPreset(int minutes) {
+  /// Apply a duration from the menu, the way typing it does. An entry with no
+  /// start yet is seeded 30 minutes back, so it always lands a valid one.
+  void _applyPreset(Duration duration) {
     final start =
         widget.entry.start ??
         DateTime.now().subtract(const Duration(minutes: 30));
-    final nextStop = start.add(Duration(minutes: minutes));
-    final newText = formatDuration(
-      nextStop.difference(start),
-      compactDays: true,
+    final next = entrySpanFor(
+      duration,
+      start: start,
+      stop: widget.entry.stop,
+      keepsEnd: widget.vm.keepsEnd(widget.entry),
     );
+    final newText = formatDuration(duration, compactDays: true);
     // Refresh both the canonical shadow *and* the controller — the
     // preset path isn't a typing path, so writing the controller
     // directly is safe (cursor-stable guard in `didUpdateWidget` only
@@ -660,11 +667,9 @@ class _DurationCellState extends State<_DurationCell> {
     _controller.text = newText;
     widget.vm.updateEntry(
       widget.actualIndex,
-      widget.entry.copyWith(start: start, stop: nextStop),
+      widget.entry.copyWith(start: next.start, stop: next.stop),
     );
   }
-
-  static const _presetMinutes = [15, 30, 45, 60, 75, 90, 105, 120];
 
   @override
   Widget build(BuildContext context) {
@@ -695,30 +700,10 @@ class _DurationCellState extends State<_DurationCell> {
             horizontal: 8,
             vertical: 8,
           ),
-          // Trailing quick-pick menu matching admin-portal's
-          // DurationPicker (15 → 120-minute presets). Hidden when the
-          // entry has no start yet, since we'd have nothing to anchor
-          // the duration against.
-          suffixIcon: PopupMenuButton<int>(
-            tooltip: context.tr('duration'),
-            icon: const Icon(Icons.arrow_drop_down, size: 18),
-            padding: EdgeInsets.zero,
+          suffixIcon: DurationMenuButton(
             iconSize: 18,
+            padding: EdgeInsets.zero,
             onSelected: _applyPreset,
-            itemBuilder: (_) => [
-              for (final m in _presetMinutes)
-                PopupMenuItem<int>(
-                  value: m,
-                  child: Text(
-                    formatDuration(Duration(minutes: m), showSeconds: false),
-                    // Tabular figures lock each digit to the same width
-                    // so colons line up across `0:15` / `1:00` / `2:00`.
-                    style: const TextStyle(
-                      fontFeatures: [FontFeature.tabularFigures()],
-                    ),
-                  ),
-                ),
-            ],
           ),
           suffixIconConstraints: const BoxConstraints(
             minWidth: 28,

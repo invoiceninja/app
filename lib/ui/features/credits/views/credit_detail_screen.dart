@@ -147,6 +147,7 @@ class _CreditDetailScreenState extends State<CreditDetailScreen>
             credit,
             (a) => _dispatch(credit, a),
             eInvoiceType: companySnap.data?.settings.eInvoiceType,
+            eInvoiceEnabled: companySnap.data?.settings.enableEInvoice ?? false,
           ),
         ),
       ),

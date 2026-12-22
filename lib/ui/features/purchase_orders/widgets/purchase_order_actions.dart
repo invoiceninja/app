@@ -35,6 +35,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/billing_shared/billing_cross_clone.dart';
 import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
+import 'package:admin/ui/features/billing_shared/save_e_document.dart';
 import 'package:admin/utils/file_names.dart';
 
 /// PurchaseOrder action set. Mirrors Quote/Credit actions plus the
@@ -191,7 +192,7 @@ class PurchaseOrderActions {
     // "View expense" instead.
     final hasExpense = po.expenseId.isNotEmpty;
     final portalLink = _firstPortalInvitation(po)?.link ?? '';
-    final invitationKey = _firstInvitationKey(po);
+    final invitationKey = firstInvitationKey(po.invitations);
     // e-PO download needs an e-invoice channel configured on the company plus
     // a vendor-portal invitation to key the authenticated download route.
     // Hidden (not disabled) otherwise — mirrors the invoice e-invoice gates.
@@ -507,30 +508,17 @@ class PurchaseOrderActions {
 
       case PurchaseOrderAction.downloadEPurchaseOrder:
         if (tmpGate()) return;
-        final invitationKey = _firstInvitationKey(po);
+        final invitationKey = firstInvitationKey(po.invitations);
         if (invitationKey.isEmpty) return;
-        // Captured before the fetch, which can outlive this context. On
-        // desktop it writes into the downloads folder; elsewhere it opens the
-        // save dialog — and it says so either way (docs/file-downloads.md).
-        final save = bytesSaver(context);
-        final typeLabel = context.tr('purchase_order');
-        try {
-          final bytes = await services.purchaseOrders.api
-              .downloadEPurchaseOrder(invitationKey: invitationKey);
-          // The server's own name for it when it gave one. The fallback is
-          // sanitised for the same reason the PDF name above is: a company
-          // numbering `PO/2026/0001` would otherwise hand the save a name
-          // containing a path separator.
-          final fileName =
-              (po.number.isEmpty
-                  ? null
-                  : serverFileNameOf(bytes, extension: 'xml')) ??
-              '${sanitizeFileName(billingDocFileBase(typeLabel, po.number.isEmpty ? po.id : po.number))}.xml';
-          await save(fileName: fileName, bytes: bytes);
-        } catch (e) {
-          if (!context.mounted) return;
-          Notify.error(context, context.tr('error'), error: e);
-        }
+        await saveEDocument(
+          context,
+          fetch: () => services.purchaseOrders.api.downloadEPurchaseOrder(
+            invitationKey: invitationKey,
+          ),
+          typeLabel: context.tr('purchase_order'),
+          number: po.number,
+          id: po.id,
+        );
 
       case PurchaseOrderAction.sendEmail:
       case PurchaseOrderAction.scheduleEmail:
@@ -755,15 +743,5 @@ class PurchaseOrderActions {
       if (inv.link.isNotEmpty) return inv;
     }
     return null;
-  }
-
-  /// The first invitation `key` on the PO — keys the authenticated
-  /// `download_e_purchase_order` route. `''` when the PO has no invitation
-  /// (unsynced / unsent), which hides the e-PO download action.
-  static String _firstInvitationKey(PurchaseOrder po) {
-    for (final inv in po.invitations) {
-      if (inv.key.isNotEmpty) return inv.key;
-    }
-    return '';
   }
 }

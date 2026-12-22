@@ -301,6 +301,7 @@ the honest default.
 | Invoice — unapplied payments view | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — documents / attachments | ✅ | ✅ | ✅ | ✅ | |
 | Invoice — e-invoice (UBL / Factur-X) | ✅ | ❌ | ✅ | ✅ | |
+| Invoice — download e-invoice (the XML, from the record and the list row; e-invoicing on) | ✅ | ❌ | ✅ | | Needs an invitation key, so not on a record that never synced |
 | Invoice / credit — validate e-invoice (reads the server's 422 report; credits too) | ✅ | — | ✅ | | |
 | Invoice / credit — date of service or service period on the Details card for every company (one From / Until pair; React has it on the E-Invoice tab only) | 🟡 | ❌ | ✅ | | invoiceninja/app#224, `docs/date-of-service.md` |
 | Invoice — Peppol delivery | ✅ | ❌ | ✅ | ✅ | |
@@ -336,6 +337,7 @@ the honest default.
 | Quote — change template / design | ✅ | ✅ | ✅ | ✅ | |
 | Quote — run template (one quote or a list selection; the PDF opens in the app or is emailed to you) | ✅ | ✅ | ✅ | | docs/running-a-template.md |
 | Quote — view / download PDF | ✅ | ✅ | ✅ | ✅ | |
+| Quote — download e-quote (the XML, from the record and the list row) | ✅ | ❌ | ✅ | | |
 | Quote — PDF version history (older versions) | ✅ | ✅ | ✅ | | |
 | Quote — activities | ✅ | ✅ | ✅ | ✅ | |
 | Quote — email history | ✅ | ✅ | ✅ | | |
@@ -377,6 +379,7 @@ the honest default.
 | Credit — PDF version history (older versions) | ✅ | ✅ | ✅ | | |
 | Credit — activities | ✅ | ✅ | ✅ | ✅ | |
 | Credit — e-invoice / Peppol | ✅ | ❌ | ✅ | ✅ | |
+| Credit — download e-credit (the XML, from the record and the list row) | ✅ | ❌ | ✅ | | |
 | Credit — documents / attachments | ✅ | ✅ | ✅ | ✅ | |
 | Credit — archive / restore / delete | ✅ | ✅ | ✅ | ✅ | |
 | Credit — bulk actions | ✅ | ✅ | ✅ | ✅ | |
@@ -526,6 +529,7 @@ the honest default.
 | Task — timer start | ✅ | ✅ | ✅ | ✅ | |
 | Task — timer stop | ✅ | ✅ | ✅ | ✅ | |
 | Task — timer resume from time log | ✅ | ✅ | ✅ | ✅ | |
+| Task — a new time entry keeps its end when its duration is set; Duration menu to 12 hours, on the phone's sheet too | ❌ | ❌ | ✅ | | invoiceninja/app#257 |
 | Task — timer controls offered only to users who may edit the task (row and kanban toggles, ⋮ menu, bulk, the shell pill's Stop / Stop all) | — | — | ✅ | | |
 | Task — time-log entries (edit each row) | ✅ | ✅ | ✅ | ✅ | |
 | Task — due date (`tasks.due_date`) | ✅ | ❌ | ✅ |  | Server field added 2026-08-31; React on its develop branch, unreleased |

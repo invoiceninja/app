@@ -3,6 +3,7 @@ import 'package:decimal/decimal.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/entry_duration.dart';
 import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/data/models/domain/task.dart';
@@ -259,13 +260,22 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
   bool get hasStoppedEntries =>
       draft.timeLog.any((e) => !e.isRunning && e.start != null);
 
+  final _endKeeping = EndKeepingEntries();
+
+  /// Whether setting [entry]'s duration moves its start, not its end
+  /// ([entrySpanFor]).
+  bool keepsEnd(TimeEntry entry) => _endKeeping.contains(entry);
+
   /// Add a new entry. Defaults to seeding 30 minutes before now → now,
-  /// matching the "I worked on this for the last half hour" case.
+  /// matching the "I worked on this for the last half hour" case. It keeps its
+  /// end while its duration is set, unless [keepsEnd] says the user already
+  /// picked its start.
   void addEntry({
     DateTime? start,
     DateTime? stop,
     String description = '',
     bool billable = true,
+    bool keepsEnd = true,
   }) {
     final n = now();
     final running = hasRunningEntry ? draft.timeLog.last : null;
@@ -306,6 +316,7 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
     } else {
       entries.add(entry);
     }
+    if (keepsEnd && !entry.isRunning) _endKeeping.add(entry);
     updateDraft(draft.copyWith(timeLog: entries));
   }
 
@@ -370,13 +381,18 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
 
   void removeEntry(int index) {
     if (index < 0 || index >= draft.timeLog.length) return;
+    _endKeeping.remove(draft.timeLog[index]);
     final next = <TimeEntry>[...draft.timeLog]..removeAt(index);
     updateDraft(draft.copyWith(timeLog: next));
   }
 
-  void updateEntry(int index, TimeEntry next) {
+  /// [keepsEnd]: false once the user picked the entry's start; null leaves it
+  /// as it was.
+  void updateEntry(int index, TimeEntry next, {bool? keepsEnd}) {
     if (index < 0 || index >= draft.timeLog.length) return;
-    final entries = <TimeEntry>[...draft.timeLog]..[index] = _clamp(next);
+    final clamped = _clamp(next);
+    _endKeeping.replace(draft.timeLog[index], clamped, keepsEnd: keepsEnd);
+    final entries = <TimeEntry>[...draft.timeLog]..[index] = clamped;
     updateDraft(draft.copyWith(timeLog: entries));
   }
 

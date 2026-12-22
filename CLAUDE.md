@@ -508,6 +508,7 @@ Five layouts (list / daily / weekly / calendar / kanban). **`?view=` on the URL 
 - **Moving time between tasks, and merging tasks, offline is one outbox batch: the task gaining the time first, the ones losing it waiting on it.** → `docs/entry-bulk-edit.md`
 - **Quick entry is deterministic, and Enter logs only what the preview shows: time words log, anything else is a search.** → `docs/quick-entry.md`
 - **A global shortcut is registered only through the system's documented API (Carbon `RegisterEventHotKey`, `RegisterHotKey`), and on Linux it is a command the user binds.** → `docs/global-hotkeys.md`
+- **A new time entry keeps its end when its duration is set, until the user picks its start; any other entry keeps its start (`entrySpanFor`).** → `docs/tasks-views.md`
 - **The task form's timer comes first on the narrow form and is pinned while its card is scrolled away — the bar renders the card's own button, never a second one.** → `docs/tasks-views.md`
 - **Automatic timesheets' activity record never leaves the device, is deleted by its own retention or only through `LocalDataDisposer`, and its drafts never cover time a logged entry or running timer already holds.** → `docs/automatic-timesheets.md`
 - **Automatic timesheets records only over the consent record, which only the consent screen's Turn on writes; that screen has no default button and focus starts on Cancel, so Enter never consents.** → `docs/automatic-timesheets.md`

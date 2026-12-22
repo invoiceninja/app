@@ -96,6 +96,17 @@ Every running timer ticks `H:MM:SS` by default — except the task list's Durati
 
 `test/ui/features/tasks/widgets/edit/task_edit_timer_card_test.dart` pins the card, the empty state and the button sizes; `task_time_summary_and_rate_source_test.dart` the shared computation.
 
+## A new time entry keeps its end when its duration is set
+
+**Setting the duration of an entry added on this form moves its start, until the user picks a start time; every other entry keeps its start.** (`entrySpanFor` and `EndKeepingEntries` in `lib/domain/tasks/entry_duration.dart`.) Add time ends the entry now, so on a finished job a longer duration began earlier; moving the end put it in the future and made the user fix the start by hand (invoiceninja/app#257).
+
+- **Held by the entry's value, not its index.** `TaskEditViewModel.updateEntry` carries it from the old value to the new one; a row inserted before a running entry, or one removed, moves the indices. An edit of the start time passes `keepsEnd: false`; the date and the end say nothing about it.
+- **The phone's sheet hands it back** through `TimeEntryEditorDraft.keepsEnd`, so an entry added in the sheet and opened again still behaves the same.
+- **One Duration menu, `DurationMenuButton`, on the table and the sheet:** quarter hours to two hours, half hours to eight, then to twelve. It shows eight and a half rows, so the cut row says it scrolls, and a phone needs no keyboard for a long entry.
+- **Rounding is untouched:** the server still rounds the end up on save, whichever side the form moved.
+
+Pinned by `entry_duration_test.dart`, `time_entry_table_test.dart` and `time_entry_editor_sheet_test.dart`.
+
 ## The task form's timer comes first on the narrow form and is pinned while its card is scrolled away
 
 **Below the 1,100 px two-column breakpoint the timer card is the form's first card, under only the invoiced banner; in both layouts, once the card's top edge has left the scroll area, `TaskEditPinnedTimerBar` is pinned at the top of it — the running clock, or Logged while nothing runs, and the card's own `_TimerButton` — until the whole card is back.** invoiceninja/app#253: in a window of 1,000–1,200 px the narrow form put the card under the Details card and the custom fields, so starting a timer for an emergency meant scrolling first. invoiceninja/app#252: scrolling down a long time log took the card, and its Stop, out of sight.

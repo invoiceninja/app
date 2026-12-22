@@ -104,6 +104,17 @@ class CreditsApi extends BaseEntityApi<CreditListApi, CreditItemApi> {
     idempotencyKey: idempotencyKey,
   );
 
+  /// The generated e-invoice XML, from `GET /api/v1/credit/{invitation_key}/
+  /// download_e_credit` — token-gated, not a portal route. See
+  /// `PurchaseOrdersApi.downloadEPurchaseOrder`.
+  Future<Uint8List> downloadECredit({required String invitationKey}) =>
+      client.getRaw(
+        '/api/v1/credit/$invitationKey/download_e_credit',
+        readOnly: true,
+        expectedContentType: 'application/xml',
+        keepServerFileName: true,
+      );
+
   /// Server-rendered PDF: the stored render when [storedPdfKey] allows it
   /// (`fetchStoredPdf`), else `POST /api/v1/live_preview?entity=credit
   /// [&entity_id=<id>]` with the full credit entity (`Credit.toApiJson()`) as

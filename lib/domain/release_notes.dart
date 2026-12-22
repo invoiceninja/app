@@ -518,6 +518,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         onlyOn: kOnAndroid,
       ),
       ReleaseNoteItem(
+        'Added: Download E-Invoice for invoices, credits and quotes, on the '
+        'record and in the list, when e-invoicing is on',
+      ),
+      ReleaseNoteItem(
         'Added: The main menu says how many rows are hidden on this device. '
         'Tap it to bring them back',
       ),
@@ -525,6 +529,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Updated: An expense with no public notes now says what it was on the '
         'invoice, such as Parking (City Parking, Dec 12, 2026). Add To Invoice '
         'shows each description, so you can change it first',
+      ),
+      ReleaseNoteItem(
+        'Updated: Setting how long a new time entry took now moves its start '
+        'and keeps its end, and the duration menu goes up to 12 hours',
       ),
       ReleaseNoteItem(
         'Fixed: Edit User on your own record now opens User Details, where '

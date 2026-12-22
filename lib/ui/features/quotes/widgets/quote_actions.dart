@@ -36,6 +36,7 @@ import 'package:admin/ui/features/billing_shared/billing_cross_clone.dart';
 import 'package:admin/ui/features/billing_shared/convert_to_purchase_order_action.dart';
 import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
+import 'package:admin/ui/features/billing_shared/save_e_document.dart';
 import 'package:admin/utils/file_names.dart';
 
 /// Quote action set. Mirrors `InvoiceAction` but drops `markPaid` /
@@ -46,6 +47,7 @@ enum QuoteAction {
   pdfGroup,
   viewPdf,
   downloadPdf,
+  downloadEQuote,
   printPdf,
   sendEmail,
   scheduleEmail,
@@ -168,8 +170,9 @@ class QuoteActions {
   static List<EntityActionItem<QuoteAction>> itemsFor(
     BuildContext context,
     Quote quote,
-    void Function(QuoteAction) onTap,
-  ) {
+    void Function(QuoteAction) onTap, {
+    bool eInvoiceEnabled = false,
+  }) {
     final canArchive = quote.archivedAt == null && !quote.isDeleted;
     final canRestore = quote.archivedAt != null || quote.isDeleted;
     final me = context.read<Services>().auth.session.value?.currentCompany;
@@ -270,6 +273,16 @@ class QuoteActions {
           ),
         ],
       ),
+      // The XML as the server generates it now. React offers it from the same
+      // company switch, on the record and on every list row.
+      if (eInvoiceEnabled && firstInvitationKey(quote.invitations).isNotEmpty)
+        EntityActionItem(
+          kind: QuoteAction.downloadEQuote,
+          icon: Icons.code_outlined,
+          label: context.tr('download_e_quote'),
+          enabled: true,
+          onTap: () => onTap(QuoteAction.downloadEQuote),
+        ),
       EntityActionItem(
         kind: QuoteAction.sendEmail,
         icon: Icons.mail_outline,
@@ -563,6 +576,19 @@ class QuoteActions {
           if (!context.mounted) return;
           Notify.error(context, context.tr('error'), error: e);
         }
+
+      case QuoteAction.downloadEQuote:
+        if (tmpGate()) return;
+        final invitationKey = firstInvitationKey(quote.invitations);
+        if (invitationKey.isEmpty) return;
+        await saveEDocument(
+          context,
+          fetch: () =>
+              services.quotes.api.downloadEQuote(invitationKey: invitationKey),
+          typeLabel: context.tr('quote'),
+          number: quote.number,
+          id: quote.id,
+        );
 
       case QuoteAction.sendEmail:
       case QuoteAction.scheduleEmail:

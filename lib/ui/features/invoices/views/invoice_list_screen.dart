@@ -131,6 +131,7 @@ class InvoiceListScreen extends StatelessWidget {
           companyUsesPeppol: vm.companyUsesPeppol,
           child: InvoiceListTile(
             invoice: invoice,
+            eInvoiceEnabled: vm.companyEInvoiceEnabled,
             eInvoiceType: vm.companyEInvoiceType,
             columns: options.wide ? vm.columns : const [],
             wide: options.wide,

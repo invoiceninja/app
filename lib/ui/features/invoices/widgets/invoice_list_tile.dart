@@ -46,6 +46,7 @@ class InvoiceListTile extends StatefulWidget {
     this.urlSelected = false,
     this.selecting = false,
     this.hideBottomDivider = false,
+    this.eInvoiceEnabled = false,
     this.eInvoiceType,
   });
 
@@ -78,6 +79,9 @@ class InvoiceListTile extends StatefulWidget {
   /// Delete gate only: Send / Validate e-invoice stay on the record screen,
   /// which knows whether a send is already queued.
   final String? eInvoiceType;
+
+  /// The company has e-invoicing on, so the menu offers the XML.
+  final bool eInvoiceEnabled;
 
   @override
   State<InvoiceListTile> createState() => _InvoiceListTileState();
@@ -122,6 +126,7 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
                     w.invoice,
                     w.onAction!,
                     eInvoiceType: w.eInvoiceType,
+                    eInvoiceEnabled: w.eInvoiceEnabled,
                     eInvoiceActions: false,
                   ),
                 ),
@@ -209,6 +214,7 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
               w.invoice,
               w.onAction!,
               eInvoiceType: w.eInvoiceType,
+              eInvoiceEnabled: w.eInvoiceEnabled,
               eInvoiceActions: false,
             ),
           ),

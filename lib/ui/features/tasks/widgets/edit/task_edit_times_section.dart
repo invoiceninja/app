@@ -87,9 +87,12 @@ class TaskEditTimesSection extends StatelessWidget {
   }) async {
     final entries = vm.draft.timeLog;
     final actualIndex = entries.length - 1 - displayIndex;
+    final edit = TimeEntryEditorDraft();
     final result = await TimeEntryEditorSheet.show(
       context,
       initial: entries[actualIndex],
+      keepsEnd: vm.keepsEnd(entries[actualIndex]),
+      draft: edit,
       formatter: formatter,
       allowBillableToggle: allowBillable,
       showEndDate: showEndDate,
@@ -99,7 +102,7 @@ class TaskEditTimesSection extends StatelessWidget {
     if (TimeEntryEditorSheet.isRemoveSignal(result)) {
       vm.removeEntry(actualIndex);
     } else {
-      vm.updateEntry(actualIndex, result);
+      vm.updateEntry(actualIndex, result, keepsEnd: edit.keepsEnd);
     }
   }
 
@@ -112,8 +115,11 @@ class TaskEditTimesSection extends StatelessWidget {
     required bool showEndDate,
     required bool showItemDescription,
   }) async {
+    final edit = TimeEntryEditorDraft();
     final result = await TimeEntryEditorSheet.show(
       context,
+      keepsEnd: true,
+      draft: edit,
       initial: TimeEntry(
         start: DateTime.now().subtract(const Duration(minutes: 30)),
         stop: DateTime.now(),
@@ -130,6 +136,7 @@ class TaskEditTimesSection extends StatelessWidget {
       stop: result.stop,
       description: result.description,
       billable: result.billable,
+      keepsEnd: edit.keepsEnd,
     );
   }
 

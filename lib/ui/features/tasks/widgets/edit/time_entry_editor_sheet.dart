@@ -2,11 +2,13 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/domain/tasks/entry_duration.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/tasks/widgets/edit/duration_menu_button.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/example_hint.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
@@ -37,10 +39,15 @@ class TimeEntryEditorSheet extends StatefulWidget {
     this.showItemDescription = true,
     this.allowRemove = true,
     this.formatter,
+    this.keepsEnd = false,
     this.draft,
   });
 
   final TimeEntry initial;
+
+  /// Whether the duration moves the start, not the end ([entrySpanFor]): an
+  /// entry just added, until its start time is picked here.
+  final bool keepsEnd;
 
   /// Where the sheet publishes its edit as it changes, so [show] can return
   /// it when the sheet is dismissed rather than closed with a button.
@@ -63,7 +70,8 @@ class TimeEntryEditorSheet extends StatefulWidget {
 
   /// Public entry point — shows the modal and resolves with the committed
   /// entry, `null` if cancelled, or a sentinel that the caller can detect
-  /// via [isRemoveSignal] (Remove was tapped).
+  /// via [isRemoveSignal] (Remove was tapped). Pass a [draft] to read
+  /// [TimeEntryEditorDraft.keepsEnd] afterwards.
   static Future<TimeEntry?> show(
     BuildContext context, {
     required TimeEntry initial,
@@ -72,8 +80,10 @@ class TimeEntryEditorSheet extends StatefulWidget {
     bool showItemDescription = true,
     bool allowRemove = true,
     Formatter? formatter,
+    bool keepsEnd = false,
+    TimeEntryEditorDraft? draft,
   }) async {
-    final draft = TimeEntryEditorDraft();
+    draft ??= TimeEntryEditorDraft();
     final isWide = MediaQuery.sizeOf(context).width >= 600;
     final TimeEntry? result;
     if (isWide) {
@@ -90,6 +100,7 @@ class TimeEntryEditorSheet extends StatefulWidget {
               showItemDescription: showItemDescription,
               allowRemove: allowRemove,
               formatter: formatter,
+              keepsEnd: keepsEnd,
               draft: draft,
             ),
           ),
@@ -110,6 +121,7 @@ class TimeEntryEditorSheet extends StatefulWidget {
             showItemDescription: showItemDescription,
             allowRemove: allowRemove,
             formatter: formatter,
+            keepsEnd: keepsEnd,
             draft: draft,
           ),
         ),
@@ -147,6 +159,7 @@ class _TimeEntryEditorSheetState extends State<TimeEntryEditorSheet> {
   late TextEditingController _description;
   late TextEditingController _duration;
   late bool _billable;
+  late bool _keepsEnd = widget.keepsEnd;
 
   @override
   void initState() {
@@ -167,6 +180,7 @@ class _TimeEntryEditorSheetState extends State<TimeEntryEditorSheet> {
       text: formatDuration(_stop.difference(_start), compactDays: true),
     );
     _billable = widget.initial.billable;
+    widget.draft?.keepsEnd = _keepsEnd && !_isRunning;
     _description.addListener(_publish);
   }
 
@@ -203,6 +217,7 @@ class _TimeEntryEditorSheetState extends State<TimeEntryEditorSheet> {
         same(e.start, i.start ?? e.start) &&
         same(e.stop, i.stop ?? (i.isRunning ? null : e.stop));
     draft.edited = unchanged ? null : e;
+    draft.keepsEnd = _keepsEnd && !e.isRunning;
   }
 
   void _cancel() {
@@ -219,11 +234,26 @@ class _TimeEntryEditorSheetState extends State<TimeEntryEditorSheet> {
 
   void _onDurationChanged(String raw) {
     final parsed = parseDurationInput(raw);
-    if (parsed == null) return;
+    if (parsed != null) _setDuration(parsed);
+  }
+
+  void _setDuration(Duration duration) {
     setState(() {
-      _stop = _start.add(parsed);
+      final next = entrySpanFor(
+        duration,
+        start: _start,
+        stop: _isRunning ? null : _stop,
+        keepsEnd: _keepsEnd,
+      );
+      _start = next.start;
+      _stop = next.stop;
       _isRunning = false;
     });
+  }
+
+  void _onDurationPicked(Duration duration) {
+    _duration.text = formatDuration(duration, compactDays: true);
+    _setDuration(duration);
   }
 
   void _onStartDate(DateTime? picked) {
@@ -253,6 +283,7 @@ class _TimeEntryEditorSheetState extends State<TimeEntryEditorSheet> {
   void _onStartTime(TimeOfDay? picked) {
     if (picked == null) return;
     setState(() {
+      _keepsEnd = false;
       _start = DateTime(
         _start.year,
         _start.month,
@@ -402,6 +433,9 @@ class _TimeEntryEditorSheetState extends State<TimeEntryEditorSheet> {
                       decoration: InputDecoration(
                         labelText: context.tr('duration'),
                         hintText: exampleHint(context, kDurationExample),
+                        suffixIcon: DurationMenuButton(
+                          onSelected: _onDurationPicked,
+                        ),
                       ),
                       onChanged: _onDurationChanged,
                     ),
@@ -484,6 +518,9 @@ class _TimeEntryEditorSheetState extends State<TimeEntryEditorSheet> {
 class TimeEntryEditorDraft {
   /// Null while the entry still matches what the sheet opened on.
   TimeEntry? edited;
+
+  /// Whether the entry still keeps its end while its duration is set.
+  bool keepsEnd = false;
 
   /// Set by Cancel, the one close that throws the edit away.
   bool discarded = false;

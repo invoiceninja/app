@@ -128,6 +128,17 @@ class QuotesApi extends BaseEntityApi<QuoteListApi, QuoteItemApi> {
     required String idempotencyKey,
   }) => bulkActionOne(id: id, action: 'cancel', idempotencyKey: idempotencyKey);
 
+  /// The generated e-invoice XML, from `GET /api/v1/quote/{invitation_key}/
+  /// download_e_quote` — token-gated, not a portal route. See
+  /// `PurchaseOrdersApi.downloadEPurchaseOrder`.
+  Future<Uint8List> downloadEQuote({required String invitationKey}) =>
+      client.getRaw(
+        '/api/v1/quote/$invitationKey/download_e_quote',
+        readOnly: true,
+        expectedContentType: 'application/xml',
+        keepServerFileName: true,
+      );
+
   /// Server-rendered PDF: the stored render when [storedPdfKey] allows it
   /// (`fetchStoredPdf` — the only path that carries the client's signature
   /// once a quote is approved through DocuNinja), else

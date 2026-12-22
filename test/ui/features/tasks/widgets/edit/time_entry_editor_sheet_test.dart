@@ -2,6 +2,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/ui/core/widgets/in_time_field.dart';
+import 'package:admin/ui/features/tasks/widgets/edit/duration_menu_button.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/time_entry_editor_sheet.dart';
 
@@ -137,5 +139,81 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(r.result()?.description, 'Kept');
+  });
+
+  // invoiceninja/app#257
+  group('the duration of an entry being added', () {
+    Future<TimeEntryEditorDraft> openNew(WidgetTester tester) async {
+      final draft = TimeEntryEditorDraft();
+      await pumpAt(
+        tester,
+        560,
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () => TimeEntryEditorSheet.show(
+              context,
+              initial: entry,
+              keepsEnd: true,
+              draft: draft,
+            ),
+            child: const Text('open'),
+          ),
+        ),
+        height: 844,
+      );
+      await tester.tap(find.text('open'));
+      await tester.pumpAndSettle();
+      return draft;
+    }
+
+    testWidgets('comes from the menu without a keyboard, and moves the start', (
+      tester,
+    ) async {
+      final draft = await openNew(tester);
+      await tester.tap(find.byType(DurationMenuButton));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('4:30'),
+        100,
+        scrollable: find
+            .ancestor(of: find.text('0:15'), matching: find.byType(Scrollable))
+            .first,
+      );
+      await tester.tap(find.text('4:30'));
+      await tester.pumpAndSettle();
+
+      expect(draft.edited!.stop!.isAtSameMomentAs(entry.stop!), isTrue);
+      expect(
+        draft.edited!.stop!.difference(draft.edited!.start!),
+        const Duration(hours: 4, minutes: 30),
+      );
+      expect(draft.keepsEnd, isTrue);
+    });
+
+    testWidgets('moves the end once the start time was picked', (tester) async {
+      final draft = await openNew(tester);
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(InTimeField).first,
+          matching: find.byType(EditableText),
+        ),
+        '6:00',
+      );
+      await tester.testTextInput.receiveAction(TextInputAction.next);
+      await tester.pumpAndSettle();
+      expect(draft.keepsEnd, isFalse);
+      final start = draft.edited!.start!;
+
+      await tester.enterText(
+        find.byWidgetPredicate(
+          (w) =>
+              w is TextField && w.decoration?.suffixIcon is DurationMenuButton,
+        ),
+        '3:00',
+      );
+      await tester.pump();
+      expect(draft.edited!.start!.isAtSameMomentAs(start), isTrue);
+      expect(draft.edited!.stop!.difference(start), const Duration(hours: 3));
+    });
   });
 }

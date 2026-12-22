@@ -58,6 +58,7 @@ import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.d
 import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart'
     show eInvoiceTypeValidates, kEInvoiceTypePEPPOL, kEInvoiceTypeVERIFACTU;
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
+import 'package:admin/ui/features/billing_shared/save_e_document.dart';
 import 'package:admin/utils/file_names.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
@@ -108,6 +109,7 @@ enum InvoiceAction {
   pdfGroup,
   viewPdf,
   downloadPdf,
+  downloadEInvoice,
   printPdf,
   deliveryNote,
   sendEmail,
@@ -252,6 +254,7 @@ class InvoiceActions {
     Invoice invoice,
     void Function(InvoiceAction) onTap, {
     bool rectifyEligible = false,
+    bool eInvoiceEnabled = false,
     String? eInvoiceType,
     bool eInvoiceActions = true,
     bool peppolSender = false,
@@ -424,6 +427,16 @@ class InvoiceActions {
           ),
         ],
       ),
+      // The XML as the server generates it now. React offers it from the same
+      // company switch, on the record and on every list row.
+      if (eInvoiceEnabled && firstInvitationKey(invoice.invitations).isNotEmpty)
+        EntityActionItem(
+          kind: InvoiceAction.downloadEInvoice,
+          icon: Icons.code_outlined,
+          label: context.tr('download_e_invoice'),
+          enabled: true,
+          onTap: () => onTap(InvoiceAction.downloadEInvoice),
+        ),
       EntityActionItem(
         kind: InvoiceAction.sendEmail,
         icon: Icons.mail_outline,
@@ -1012,6 +1025,20 @@ class InvoiceActions {
           if (!context.mounted) return;
           Notify.error(context, context.tr('error'), error: e);
         }
+
+      case InvoiceAction.downloadEInvoice:
+        if (tmpGate()) return;
+        final invitationKey = firstInvitationKey(invoice.invitations);
+        if (invitationKey.isEmpty) return;
+        await saveEDocument(
+          context,
+          fetch: () => services.invoices.api.downloadEInvoice(
+            invitationKey: invitationKey,
+          ),
+          typeLabel: context.tr('invoice'),
+          number: invoice.number,
+          id: invoice.id,
+        );
 
       case InvoiceAction.sendEmail:
       case InvoiceAction.scheduleEmail:

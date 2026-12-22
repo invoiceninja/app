@@ -121,6 +121,7 @@ class QuoteListScreen extends StatelessWidget {
         final isUrlSelected = options.selectedId == quote.id;
         return QuoteListTile(
           quote: quote,
+          eInvoiceEnabled: vm.companyEInvoiceEnabled,
           columns: options.wide ? vm.columns : const [],
           wide: options.wide,
           editable: options.editable,

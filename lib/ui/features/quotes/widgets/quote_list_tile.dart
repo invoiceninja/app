@@ -39,6 +39,7 @@ class QuoteListTile extends StatefulWidget {
     this.urlSelected = false,
     this.selecting = false,
     this.hideBottomDivider = false,
+    this.eInvoiceEnabled = false,
   });
 
   final Quote quote;
@@ -65,6 +66,9 @@ class QuoteListTile extends StatefulWidget {
   /// directly above the selected one). Computed by the list scaffold and
   /// passed straight to [SelectableListRow.hideBottomDivider].
   final bool hideBottomDivider;
+
+  /// The company has e-invoicing on, so the menu offers the XML.
+  final bool eInvoiceEnabled;
 
   @override
   State<QuoteListTile> createState() => _QuoteListTileState();
@@ -104,7 +108,12 @@ class _QuoteListTileState extends State<QuoteListTile> {
               : EntityActionsPopupButton<QuoteAction>(
                   splitEditAction: true,
                   editEnabled: w.editable,
-                  items: QuoteActions.itemsFor(context, w.quote, w.onAction!),
+                  items: QuoteActions.itemsFor(
+                    context,
+                    w.quote,
+                    w.onAction!,
+                    eInvoiceEnabled: w.eInvoiceEnabled,
+                  ),
                 ),
         ),
         const SizedBox(width: kColActionsLeadingGap),
@@ -171,7 +180,12 @@ class _QuoteListTileState extends State<QuoteListTile> {
         if (w.onAction != null && !w.selecting) ...[
           const SizedBox(width: 4),
           EntityActionsPopupButton<QuoteAction>(
-            items: QuoteActions.itemsFor(context, w.quote, w.onAction!),
+            items: QuoteActions.itemsFor(
+              context,
+              w.quote,
+              w.onAction!,
+              eInvoiceEnabled: w.eInvoiceEnabled,
+            ),
           ),
         ],
       ],

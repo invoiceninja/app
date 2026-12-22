@@ -103,6 +103,7 @@ class CreditListScreen extends StatelessWidget {
           companyUsesPeppol: vm.companyUsesPeppol,
           child: CreditListTile(
             credit: credit,
+            eInvoiceEnabled: vm.companyEInvoiceEnabled,
             columns: options.wide ? vm.columns : const [],
             wide: options.wide,
             editable: options.editable,

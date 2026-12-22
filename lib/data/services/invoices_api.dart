@@ -216,6 +216,17 @@ class InvoicesApi extends BaseEntityApi<InvoiceListApi, InvoiceItemApi> {
     required String idempotencyKey,
   }) => bulkActionOne(id: id, action: 'cancel', idempotencyKey: idempotencyKey);
 
+  /// The generated e-invoice XML, from `GET /api/v1/invoice/{invitation_key}/
+  /// download_e_invoice` — token-gated, not a portal route. See
+  /// `PurchaseOrdersApi.downloadEPurchaseOrder`.
+  Future<Uint8List> downloadEInvoice({required String invitationKey}) =>
+      client.getRaw(
+        '/api/v1/invoice/$invitationKey/download_e_invoice',
+        readOnly: true,
+        expectedContentType: 'application/xml',
+        keepServerFileName: true,
+      );
+
   /// Fetch a server-rendered PDF for this invoice.
   ///
   /// Three endpoints, picked by [deliveryNote] and [storedPdfKey]:

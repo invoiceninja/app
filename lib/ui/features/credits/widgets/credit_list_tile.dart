@@ -39,6 +39,7 @@ class CreditListTile extends StatefulWidget {
     this.urlSelected = false,
     this.selecting = false,
     this.hideBottomDivider = false,
+    this.eInvoiceEnabled = false,
   });
 
   final Credit credit;
@@ -65,6 +66,9 @@ class CreditListTile extends StatefulWidget {
   /// directly above the selected one). Computed by the list scaffold and
   /// passed straight to [SelectableListRow.hideBottomDivider].
   final bool hideBottomDivider;
+
+  /// The company has e-invoicing on, so the menu offers the XML.
+  final bool eInvoiceEnabled;
 
   @override
   State<CreditListTile> createState() => _CreditListTileState();
@@ -104,7 +108,12 @@ class _CreditListTileState extends State<CreditListTile> {
               : EntityActionsPopupButton<CreditAction>(
                   splitEditAction: true,
                   editEnabled: w.editable,
-                  items: CreditActions.itemsFor(context, w.credit, w.onAction!),
+                  items: CreditActions.itemsFor(
+                    context,
+                    w.credit,
+                    w.onAction!,
+                    eInvoiceEnabled: w.eInvoiceEnabled,
+                  ),
                 ),
         ),
         const SizedBox(width: kColActionsLeadingGap),
@@ -183,7 +192,12 @@ class _CreditListTileState extends State<CreditListTile> {
         if (w.onAction != null && !w.selecting) ...[
           const SizedBox(width: 4),
           EntityActionsPopupButton<CreditAction>(
-            items: CreditActions.itemsFor(context, w.credit, w.onAction!),
+            items: CreditActions.itemsFor(
+              context,
+              w.credit,
+              w.onAction!,
+              eInvoiceEnabled: w.eInvoiceEnabled,
+            ),
           ),
         ],
       ],

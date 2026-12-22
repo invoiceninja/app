@@ -152,11 +152,18 @@ class _QuoteDetailScreenState extends State<QuoteDetailScreen>
       emptyAction: entityListEmptyAction(context, EntityType.quote),
       emptyIcon: Icons.request_quote_outlined,
       emptyTitle: context.tr('quote_not_found'),
-      actionsForItem: (context, quote) => EntityDetailActionsRow<QuoteAction>(
-        items: QuoteActions.itemsFor(
-          context,
-          quote,
-          (a) => _dispatch(quote, a),
+      // The company says whether the XML is offered (a cheap local watch), the
+      // way the invoice and credit records resolve it.
+      actionsForItem: (context, quote) => WatchBuilder<Company?>(
+        cacheKey: _companyId,
+        create: () => _services.company.watchCompany(_companyId),
+        builder: (context, companySnap) => EntityDetailActionsRow<QuoteAction>(
+          items: QuoteActions.itemsFor(
+            context,
+            quote,
+            (a) => _dispatch(quote, a),
+            eInvoiceEnabled: companySnap.data?.settings.enableEInvoice ?? false,
+          ),
         ),
       ),
       compactTitleForItem: (context, quote) => BillingDocCompactTitle(
