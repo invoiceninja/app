@@ -10,13 +10,13 @@ import 'package:admin/domain/tasks/entry_edits.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/time_audit.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart' show NotifyAction;
 import 'package:admin/ui/features/tasks/time_check/time_check_model.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_edits.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
     show LaneMark, LaneMarks, laneDurationLabel;
-import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// One way to fix an issue: what it says, what is left after it, and the
@@ -57,10 +57,7 @@ class TimeCheckTexts {
   String tr(String key, [Map<String, String>? params]) =>
       context.tr(key, params);
 
-  /// A value inside a sentence: isolated left to right in a right-to-left
-  /// language, so "12:30 PM" never reorders around its words.
-  String _ltr(String v) =>
-      Directionality.of(context) == TextDirection.rtl ? ltrIsolate(v) : v;
+  String _ltr(String v) => ltrValue(context, v);
 
   String clock(DateTime t) {
     final l = t.toLocal();

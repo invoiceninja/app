@@ -11,6 +11,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/show_seconds.dart';
 import 'package:admin/ui/core/widgets/client_name_label.dart';
 import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/task_daily_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
@@ -145,7 +146,7 @@ class TaskDailyEntryRow extends StatelessWidget {
                           // Flexible: with Show Seconds on a 12-hour range is
                           // ~40% wider, enough to overflow beside a project name.
                           Flexible(
-                            child: Text(
+                            child: LtrText(
                               timeRange,
                               maxLines: 1,
                               softWrap: false,

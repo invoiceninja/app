@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' show Bidi;
 
+import 'package:admin/utils/bidi.dart';
+
 /// A value that reads left-to-right in every language — an amount, a number,
 /// a date, a document number, an email, a phone number, a code.
 ///
@@ -63,6 +65,27 @@ class LtrText extends StatelessWidget {
     );
   }
 }
+
+/// [value] for use inside a sentence shown in [context]: isolated left to
+/// right in a right-to-left layout, so "12:30 PM" never reorders around the
+/// words beside it. For display only: the isolates are characters.
+String ltrValue(BuildContext context, String value) =>
+    Directionality.of(context) == TextDirection.rtl ? ltrIsolate(value) : value;
+
+/// [text] beside other text in a line shown in [context]: kept whole, in the
+/// direction of its own first letter. For a name, or a date, whose month may
+/// be an Arabic or a Hebrew word: neither [LtrText] nor [ltrValue] suits it.
+String ownDirection(BuildContext context, String text) =>
+    text.isNotEmpty && Directionality.of(context) == TextDirection.rtl
+    ? firstStrongIsolate(text)
+    : text;
+
+/// "14 May 2026 · 1:15 PM – 2:00 PM · 45m": a [day] and its [times] in one
+/// line, for a plain `Text`.
+String dayAndTimes(BuildContext context, String day, List<String> times) => [
+  ownDirection(context, day),
+  for (final t in times) ltrValue(context, t),
+].join(' · ');
 
 /// [align] with start / end resolved against [ambient], for a `Text` whose own
 /// direction differs from the layout it sits in.

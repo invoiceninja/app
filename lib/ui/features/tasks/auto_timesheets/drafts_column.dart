@@ -23,7 +23,7 @@ import 'package:admin/ui/core/widgets/key_cap.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart'
-    show ltrValue, pointArrows;
+    show pointArrows;
 import 'package:admin/ui/features/shell/widgets/recording_sidebar_row.dart'
     show RecordingPauseMenu;
 import 'package:admin/ui/features/tasks/auto_timesheets/lane_drafts.dart';

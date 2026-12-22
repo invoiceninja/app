@@ -2,6 +2,7 @@ import 'package:flutter/widgets.dart';
 
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// The sentence to show for a [TimeLogProblem] — one copy, because there are
@@ -32,6 +33,7 @@ String timeLogProblemMessage(
         : formatTimeOfDay(local.hour, local.minute, military: military);
   }
 
+  final rtl = Directionality.of(context) == TextDirection.rtl;
   return switch (problem.kind) {
     TimeLogProblemKind.inverted => context.tr('time_log_inverted'),
     TimeLogProblemKind.runningNotLast => context.tr(
@@ -41,8 +43,10 @@ String timeLogProblemMessage(
     // for the other two, which is why they get their own keys rather than a
     // blanked-out version of this one.
     TimeLogProblemKind.overlap => context.tr('time_log_overlap', {
-      'from': clock(problem.from),
-      'to': clock(problem.to),
+      // One isolate over both, as every template has ":from – :to": the
+      // window reads left to right, like every other range.
+      'from': '${rtl ? kLri : ''}${clock(problem.from)}',
+      'to': '${clock(problem.to)}${rtl ? kPdi : ''}',
     }),
   };
 }

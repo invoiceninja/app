@@ -6,6 +6,7 @@ import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/show_seconds.dart';
 import 'package:admin/ui/core/widgets/detail_info_row.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/utils/formatting.dart';
@@ -97,7 +98,12 @@ class _TimeEntryRow extends StatelessWidget {
       children: [
         Flexible(
           child: Text(
-            timeEntryWhen(entry, formatter: formatter, seconds: seconds),
+            timeEntryWhen(
+              context,
+              entry,
+              formatter: formatter,
+              seconds: seconds,
+            ),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -222,7 +228,9 @@ class _TimeEntryRow extends StatelessWidget {
 /// "14 May 2026 09:00 – 11:30": the day [entry] started, and the window. A
 /// running entry has no end yet; one that ends on another day keeps the start
 /// alone rather than implying it ended the day it began.
+/// For a plain `Text` in [context], whose direction it is made for.
 String timeEntryWhen(
+  BuildContext context,
   TimeEntry entry, {
   required Formatter? formatter,
   required bool seconds,
@@ -240,8 +248,10 @@ String timeEntryWhen(
       '${from.month.toString().padLeft(2, '0')}-'
       '${from.day.toString().padLeft(2, '0')}';
   // Blank until the formatter is here, never the raw ISO string.
-  final day = formatter?.date(iso) ?? '';
+  final day = ownDirection(context, formatter?.date(iso) ?? '');
   final to = entry.stop?.toLocal();
-  if (to == null || !DateUtils.isSameDay(from, to)) return '$day ${time(from)}';
-  return '$day ${time(from)} – ${time(to)}';
+  final times = to == null || !DateUtils.isSameDay(from, to)
+      ? time(from)
+      : '${time(from)} – ${time(to)}';
+  return '$day ${ltrValue(context, times)}';
 }

@@ -12,6 +12,7 @@ import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/utils/store_safe_server_text.dart';
 import 'package:admin/ui/core/widgets/key_cap.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
+import 'package:admin/utils/bidi.dart';
 
 /// Single global renderer for [ToastController]. Mounted once near the app
 /// root (see `main.dart`), it floats above every route AND modal dialog/sheet
@@ -432,7 +433,7 @@ class _ToastEntryState extends State<_ToastEntry>
     ];
     SemanticsService.sendAnnouncement(
       View.of(context),
-      parts.join('. '),
+      stripBidiControls(parts.join('. ')),
       Directionality.of(context),
     );
   }

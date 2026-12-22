@@ -208,6 +208,7 @@ class _MoveTimeDialogState extends State<_MoveTimeDialog> {
     final entry = _entries[i];
     final description = entry.description.trim();
     final when = timeEntryWhen(
+      context,
       entry,
       formatter: widget.formatter,
       seconds: seconds,

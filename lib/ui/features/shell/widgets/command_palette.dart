@@ -48,6 +48,7 @@ import 'package:admin/ui/features/settings/widgets/settings_search_result.dart';
 import 'package:admin/ui/features/review_prompt/review_listing.dart';
 import 'package:admin/ui/features/welcome/welcome_dialog.dart';
 import 'package:admin/ui/features/whats_new/whats_new_dialog.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/search_fold.dart';
 import 'package:admin/ui/core/utils/external_url.dart';
 import 'package:admin/ui/features/feedback/contact_us_dialog.dart';
@@ -2131,7 +2132,8 @@ class _CommandPaletteState extends State<_CommandPalette> {
           trailing: item.inTopHits ? scopeLabel : null,
           semanticsLabel: [
             hit.title,
-            if (subtitle != null && subtitle.isNotEmpty) subtitle,
+            if (subtitle != null && subtitle.isNotEmpty)
+              stripBidiControls(subtitle),
             scopeLabel,
           ].join(', '),
           onSelect: selectThis,

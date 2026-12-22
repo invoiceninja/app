@@ -9,6 +9,7 @@ import 'package:admin/data/models/api/calendar_connection_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/tasks/view_models/calendar_connection_view_model.dart';
@@ -219,8 +220,8 @@ class _ConvertEventSheetState extends State<_ConvertEventSheet> {
     final military = widget.formatter?.settings.enableMilitaryTime ?? false;
     final st = formatTimeOfDay(s.hour, s.minute, military: military);
     final e = event.endLocal;
-    if (e == null) return '$dateStr · $st';
+    if (e == null) return dayAndTimes(context, dateStr, [st]);
     final et = formatTimeOfDay(e.hour, e.minute, military: military);
-    return '$dateStr · $st – $et';
+    return dayAndTimes(context, dateStr, ['$st – $et']);
   }
 }

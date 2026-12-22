@@ -22,6 +22,7 @@ import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/in_date_field.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
@@ -728,7 +729,7 @@ class _DaySchedule extends StatelessWidget {
       children: [
         Expanded(
           child: Text(
-            '$range · $label',
+            '${ltrValue(context, range)} · ${ownDirection(context, label)}',
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: color, fontSize: 12),

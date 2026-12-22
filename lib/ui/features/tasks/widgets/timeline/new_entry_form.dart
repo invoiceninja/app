@@ -19,6 +19,7 @@ import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
@@ -241,8 +242,10 @@ class _NewEntryFormState extends State<_NewEntryForm> {
     String clock(int m) =>
         formatTimeOfDay((m ~/ 60) % 24, m % 60, military: widget.military);
     final date = _formatter?.date(widget.day.toIso()) ?? widget.day.toIso();
-    return '$date · ${clock(widget.startMinute)} – '
-        '${clock(widget.stopMinute)} · ${laneDurationLabel(_minutes)}';
+    return dayAndTimes(context, date, [
+      '${clock(widget.startMinute)} – ${clock(widget.stopMinute)}',
+      laneDurationLabel(_minutes),
+    ]);
   }
 
   Future<void> _save() async {

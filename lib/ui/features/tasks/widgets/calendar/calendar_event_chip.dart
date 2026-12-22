@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/api/calendar_connection_api_model.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// One calendar-event chip in a day cell. Visually distinct from task chips (a
@@ -27,7 +28,9 @@ class CalendarEventChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
     final time = _timeLabel();
-    final label = time == null ? event.title : '$time  ${event.title}';
+    final label = time == null
+        ? event.title
+        : '${ltrValue(context, time)}  ${event.title}';
     return Tooltip(
       message: event.title,
       child: GestureDetector(

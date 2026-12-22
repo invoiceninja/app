@@ -10,6 +10,7 @@ import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart'
     show NotifyAction, NotifyVariant;
 import 'package:admin/ui/features/tasks/task_round_up_lookup.dart';
@@ -18,6 +19,7 @@ import 'package:admin/ui/features/tasks/widgets/edit/entry_bulk_dialogs.dart'
     show EntryOp;
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// The last lane change, to put back.
@@ -113,7 +115,7 @@ class TimelineEdits {
       final ok = await showConfirmActionDialog(
         context,
         title: context.tr('timeline_delete_entry'),
-        subject: '$name\n${_range(block.entry)}',
+        subject: '$name\n${ltrValue(context, _range(block.entry))}',
         destructive: true,
         confirmLabel: context.tr('delete'),
       );
@@ -144,6 +146,10 @@ class TimelineEdits {
       }
       after = split.log;
     }
+    // Read now: the message is made once the save is done, when the lane may
+    // be gone.
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    String ltr(String times) => rtl ? ltrIsolate(times) : times;
     await _save(
       context,
       taskId: task.id,
@@ -154,11 +160,11 @@ class TimelineEdits {
       message: (changed) => switch (change) {
         LaneChange.move => context.tr('timeline_moved', {
           'task': name,
-          'range': changed == null ? '' : _range(changed),
+          'range': changed == null ? '' : ltr(_range(changed)),
         }),
         LaneChange.resize => context.tr('timeline_resized', {
           'task': name,
-          'range': changed == null ? '' : _range(changed),
+          'range': changed == null ? '' : ltr(_range(changed)),
         }),
         LaneChange.remove => context.tr('timeline_removed', {'task': name}),
         LaneChange.split => context.tr('timeline_split', {
@@ -166,7 +172,7 @@ class TimelineEdits {
           // The first half's end: where the entry was split.
           'time': changed?.stop == null
               ? ''
-              : _range(changed!.copyWith(start: changed.stop, stop: null)),
+              : ltr(_range(changed!.copyWith(start: changed.stop, stop: null))),
         }),
       },
     );

@@ -20,6 +20,7 @@ import 'package:admin/ui/core/widgets/entity_picker_field.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/in_segmented.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart' show NotifyAction;
 import 'package:admin/ui/features/projects/widgets/project_picker_field.dart';
@@ -206,9 +207,9 @@ class _LogMeetingFormState extends State<_LogMeetingForm> {
     final l = e.start.toLocal();
     final date = _formatter?.dayWithWeekday(Date(l.year, l.month, l.day));
     return [
-      e.title,
-      ?date,
-      meetingRange(e, military: widget.military),
+      ownDirection(context, e.title),
+      if (date != null) ownDirection(context, date),
+      ltrValue(context, meetingRange(e, military: widget.military)),
     ].join(' · ');
   }
 

@@ -23,6 +23,7 @@ import 'package:admin/ui/features/tasks/widgets/timeline/dashed_outline.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/lane_draft.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
 
 /// What a lane change was, for its toast.
@@ -788,7 +789,7 @@ class TimelineLaneState extends State<TimelineLane> {
     final text = _problemText(context, problem);
     SemanticsService.sendAnnouncement(
       View.of(context),
-      text,
+      stripBidiControls(text),
       Directionality.of(context),
     );
   }
@@ -884,7 +885,9 @@ class TimelineLaneState extends State<TimelineLane> {
       final range = to == null
           ? _clock(from.hour * 60 + from.minute)
           : _range(from.hour * 60 + from.minute, to.hour * 60 + to.minute);
-      return context.tr('timeline_overlaps', {'range': range});
+      return context.tr('timeline_overlaps', {
+        'range': ltrValue(context, range),
+      });
     }
     return timeLogProblemMessage(context, p);
   }
@@ -993,7 +996,7 @@ class TimelineLaneState extends State<TimelineLane> {
                         ? null
                         : Transform.translate(
                             offset: const Offset(0, -7),
-                            child: Text(
+                            child: LtrText(
                               formatHourLabel(h, military: widget.military),
                               textAlign: TextAlign.end,
                               style: TextStyle(
@@ -1471,7 +1474,7 @@ class TimelineLaneState extends State<TimelineLane> {
                   borderRadius: BorderRadius.circular(InRadii.r1),
                 ),
                 child: Center(
-                  child: Text(
+                  child: LtrText(
                     _clock(minute),
                     maxLines: 1,
                     style: TextStyle(
@@ -1501,7 +1504,7 @@ class TimelineLaneState extends State<TimelineLane> {
         Expanded(
           child: Text(
             context.tr('entries_split_at_time', {
-              'time': _clock(_split!.minute),
+              'time': ltrValue(context, _clock(_split!.minute)),
             }),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
@@ -1522,7 +1525,7 @@ class TimelineLaneState extends State<TimelineLane> {
     } else if (pending != null) {
       children.addAll([
         Expanded(
-          child: Text(
+          child: LtrText(
             '${_range(pending.start, pending.end)} · '
             '${laneDurationLabel(pending.end - pending.start)}',
             maxLines: 1,
@@ -1653,7 +1656,7 @@ class _SplitLine extends StatelessWidget {
                   color: tokens.overdue,
                   borderRadius: BorderRadius.circular(InRadii.r1),
                 ),
-                child: Text(
+                child: LtrText(
                   label,
                   style: TextStyle(fontSize: 11, color: tokens.onOverdue),
                 ),
@@ -1750,7 +1753,9 @@ class _GhostFill extends StatelessWidget {
     final edge = refused ? tokens.overdue : tokens.accent;
     return Semantics(
       liveRegion: true,
-      label: label,
+      label: stripBidiControls(label),
+      // Its text is the label: read once.
+      excludeSemantics: true,
       child: DecoratedBox(
         decoration: BoxDecoration(
           color: (refused ? tokens.overdueSoft : tokens.accentSoft).withValues(
@@ -1761,8 +1766,10 @@ class _GhostFill extends StatelessWidget {
         ),
         child: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-          child: Text(
+          child: LtrText(
             label,
+            // A refusal is a sentence in the user's language.
+            keepRtlScript: true,
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(
@@ -1834,7 +1841,7 @@ class _OverflowChip extends StatelessWidget {
             value: b,
             child: Text(
               '${taskPrimaryLabel(b.task)} · '
-              '${lane._range(b.startMinute, b.endMinute)}',
+              '${ltrValue(context, lane._range(b.startMinute, b.endMinute))}',
             ),
           ),
       ],
@@ -2256,15 +2263,19 @@ class _BlockFace extends StatelessWidget {
         ? Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              if (!compact)
+              if (!compact) ...[
                 Flexible(
-                  child: Text(
-                    '$times  ',
+                  // Left to right though "now" may be a right-to-left word:
+                  // it still comes after the start.
+                  child: LtrText(
+                    times,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: subStyle,
                   ),
                 ),
+                Text('  ', style: subStyle),
+              ],
               RunningDurationLabel(
                 start: b.entry.start!,
                 showDot: false,
@@ -2277,7 +2288,7 @@ class _BlockFace extends StatelessWidget {
               ),
             ],
           )
-        : Text(
+        : LtrText(
             times,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
