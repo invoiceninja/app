@@ -157,14 +157,14 @@ class _Rig {
 
   /// The Day view's timeline, as the screen feeds it.
   Widget _lane() => ListenableBuilder(
-    listenable: Listenable.merge([model, model.lit]),
+    listenable: model,
     builder: (context, _) => TimelineLane(
       days: const [_day],
       // A client's name is read through the app's services.
       tasks: [for (final t in logged) t.copyWith(clientId: '')],
       canEdit: (_) => true,
       onCommit: (_, _, _) async {},
-      onOpen: (_) {},
+      onOpen: (_) => went++,
       drafts: laneDraftsOf(context, model),
       now: () => _at(18),
       onCreate: (_, start, end, _) async => drawn.add((start, end)),
@@ -172,6 +172,7 @@ class _Rig {
   );
 
   List<Task> logged = const [];
+  int went = 0;
   final drawn = <(int, int)>[];
 
   Future<void> settle(WidgetTester tester) async {
@@ -234,8 +235,8 @@ void main() {
         tester.widget<LaneDraftView>(f).draft;
 
     /// 9 to 10 sure, 10:30 to 11 logged, 12 to 1 unassigned.
-    Future<_Rig> day(WidgetTester tester) async {
-      final rig = await _Rig.open(tester, width: 1100);
+    Future<_Rig> day(WidgetTester tester, {double height = 1100}) async {
+      final rig = await _Rig.open(tester, width: 1100, height: height);
       rig.logged = [
         await rig.task(tester, 'Homepage redesign', 'acme', [
           TimeEntry(start: _at(10, 30), stop: _at(11)),
@@ -272,7 +273,7 @@ void main() {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
       addTearDown(mouse.removePointer);
       List<bool> lit() => [
-        for (final f in [draft(9), draft(12)]) shown(tester, f).lit,
+        for (final f in [draft(9), draft(12)]) shown(tester, f).isLit!(),
       ];
       await mouse.addPointer(location: Offset.zero);
       await mouse.moveTo(tester.getCenter(find.text('logo_v4.ai')));
@@ -364,6 +365,119 @@ void main() {
         await press(LogicalKeyboardKey.arrowUp);
       }
       expect(rig.model.rows.first.length.inMinutes, 15);
+    });
+
+    testWidgets('a drag is dropped by Esc, and a pass meanwhile moves only the '
+        'other end', (tester) async {
+      final rig = await day(tester);
+      await tester.tap(draft(12));
+      await rig.settle(tester);
+      Future<TestGesture> grab(double hours) async {
+        final g = await tester.startGesture(
+          tester.getCenter(find.byKey(const ValueKey('draft_grip_start'))),
+          kind: PointerDeviceKind.mouse,
+        );
+        await g.moveBy(Offset(0, hours * 24));
+        await g.moveBy(Offset(0, hours * 24));
+        await tester.pump();
+        return g;
+      }
+
+      final first = await grab(0.5);
+      expect(onLane('12:30 PM – 1:00 PM · 30m'), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pump();
+      expect(onLane('12:00 PM – 1:00 PM · 1h'), findsOneWidget);
+      await first.up();
+      await tester.pump();
+      expect(rig.model.rows.last.length.inMinutes, 60);
+
+      final second = await grab(0.5);
+      await tester.runAsync(
+        () => rig.fx.db.activityRecordsDao.insertAll([
+          _rec(_at(13), _at(13, 20), 'logo_v4.ai', app: 'Illustrator'),
+        ]),
+      );
+      await rig.settle(tester);
+      await second.up();
+      await tester.pump();
+      final row = rig.model.rows.last;
+      expect(row.spans.single, (start: _at(12, 30), end: _at(13, 20)));
+      // The keys are the column's again.
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await rig.settle(tester);
+      expect(rig.model.rows.last.spans.single, (
+        // What was cut off it is offered again.
+        start: _at(12),
+        end: _at(12, 30),
+      ));
+    });
+
+    testWidgets('a drag that starts on a draft draws an entry, and one opened '
+        'by a click stays under the pointer', (tester) async {
+      final rig = await day(tester, height: 500);
+      final lane = tester.state<ScrollableState>(
+        find
+            .descendant(
+              of: find.byType(TimelineLane),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
+      final g = await tester.startGesture(
+        tester.getCenter(draft(12)),
+        kind: PointerDeviceKind.mouse,
+      );
+      await g.moveBy(const Offset(0, 24));
+      await g.moveBy(const Offset(0, 48));
+      await tester.pump();
+      await g.up();
+      await rig.settle(tester);
+      expect(rig.drawn, hasLength(1));
+      expect(rig.model.opened, isNull);
+
+      lane.position.jumpTo(
+        lane.position.pixels + tester.getRect(draft(9)).top + 30,
+      );
+      await tester.pump();
+      final at = lane.position.pixels;
+      final seen = tester.getRect(draft(9));
+      await tester.tapAt(Offset(seen.center.dx, seen.bottom - 6));
+      await rig.settle(tester);
+      expect(rig.model.opened, isNotNull);
+      expect(lane.position.pixels, at);
+      // One opened in the column is brought into sight.
+      rig.model
+        ..open(null)
+        ..open(_at(9).millisecondsSinceEpoch);
+      await tester.pumpAndSettle();
+      rig.model.open(_at(12).millisecondsSinceEpoch);
+      await tester.pump();
+      rig.model.open(_at(9).millisecondsSinceEpoch);
+      await tester.pumpAndSettle();
+      expect(lane.position.pixels, lessThan(at));
+    });
+
+    testWidgets('an entry logged inside a draft stays in reach while it is '
+        'open', (tester) async {
+      final rig = await day(tester);
+      rig.model.assign(
+        rig.model.rows.last,
+        const NewTaskDestination(clientId: 'acme', name: 'Logo'),
+      );
+      rig.logged = [
+        ...rig.logged,
+        await rig.task(tester, 'Call', 'acme', [
+          TimeEntry(start: _at(12, 20), stop: _at(12, 40)),
+        ]),
+      ];
+      await rig.settle(tester);
+      rig.model.open(_at(12).millisecondsSinceEpoch);
+      await rig.settle(tester);
+      expect(rig.model.rows.last.length.inMinutes, 40);
+      await tester.tap(onLane('Call'), kind: PointerDeviceKind.mouse);
+      await tester.pump();
+      expect(rig.went, 1);
     });
 
     testWidgets('time away is drawn, and drawn over', (tester) async {

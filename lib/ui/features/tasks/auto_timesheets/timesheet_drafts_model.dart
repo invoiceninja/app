@@ -95,11 +95,14 @@ class DraftPlace {
   final String project;
 }
 
+/// The ends of a draft the user moved; null for one left alone.
+typedef DraftEnds = ({DateTime? start, DateTime? end});
+
 /// What the user said about a draft: where it goes, for this once or not, and
 /// the time it was said about.
 typedef DraftSaid = ({
   TimesheetDestination? destination,
-  TimeSpan? bounds,
+  DraftEnds? ends,
   bool once,
   List<TimeSpan>? held,
 });
@@ -220,7 +223,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
   static const _none = TimesheetDay(drafts: [], away: [], notWork: []);
 
   final Map<int, TimesheetDestination> _destinations = {};
-  final Map<int, TimeSpan> _bounds = {};
+  final Map<int, DraftEnds> _ends = {};
 
   /// Drafts whose picked place is for this once.
   final Set<int> _once = {};
@@ -400,7 +403,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       day: _day!,
       key: key,
       draft: d,
-      spans: _resized(d.spans, _boundsOf(d)),
+      spans: _resized(d, _ends[key]),
       destination: to,
       chosen: chosen != null,
       remember: !_once.contains(key),
@@ -408,38 +411,61 @@ class TimesheetDraftsModel extends ChangeNotifier {
     );
   }
 
-  /// Where the user moved the ends of [d], an end left alone where that part
-  /// of it has since been logged.
-  TimeSpan? _boundsOf(TimesheetDraft d) {
-    final bounds = _bounds[_keyOf(d)];
-    final held = _held[_keyOf(d)];
-    if (bounds == null || held == null || held.isEmpty) return bounds;
-    final start =
-        d.start.isAfter(held.first.start) && d.start.isAfter(bounds.start)
-        ? d.start
-        : bounds.start;
-    final end = d.end.isBefore(held.last.end) && d.end.isBefore(bounds.end)
-        ? d.end
-        : bounds.end;
-    return start.isBefore(end) ? (start: start, end: end) : null;
-  }
-
-  /// [spans] with the ends moved to [bounds]: the first and last are stretched
-  /// or cut, the breaks between them kept.
-  static List<TimeSpan> _resized(List<TimeSpan> spans, TimeSpan? bounds) {
-    if (bounds == null) return spans;
+  /// What [d] would log with its [ends] moved: its first and last spans
+  /// stretched or cut, the breaks between them kept, and never over time that
+  /// is logged or dealt with.
+  List<TimeSpan> _resized(TimesheetDraft d, DraftEnds? ends) {
+    final from = ends?.start;
+    final to = ends?.end;
+    if (from == null && to == null) return d.spans;
     final inside = [
-      for (final s in spans)
-        if (spansOverlap(s, bounds)) s,
+      for (final s in d.spans)
+        if ((from == null || s.end.isAfter(from)) &&
+            (to == null || s.start.isBefore(to)))
+          s,
     ];
-    if (inside.isEmpty) return spans;
-    return [
+    if (inside.isEmpty) return d.spans;
+    final left = subtractSpans([
       for (final (i, s) in inside.indexed)
         (
-          start: i == 0 ? bounds.start : s.start,
-          end: i == inside.length - 1 ? bounds.end : s.end,
+          start: i == 0 ? from ?? s.start : s.start,
+          end: i == inside.length - 1 ? to ?? s.end : s.end,
         ),
-    ];
+    ], _dealtWith(_day!));
+    return left.isEmpty ? d.spans : left;
+  }
+
+  /// Time no draft may cover: logged, here or elsewhere, or marked Not work.
+  List<TimeSpan> _dealtWith(Date day) => [
+    ...loggedSpansOf(_tasks ?? const [], now: _now()),
+    ..._elsewhere,
+    ..._handledNear(day),
+  ];
+
+  /// What the engine holds together: [_held], and where an end was moved
+  /// outwards the time up to it, or what is recorded there would be drafted
+  /// twice.
+  Map<int, List<TimeSpan>> _heldWithEnds() {
+    final all = {
+      for (final MapEntry(:key, value: spans) in _held.entries)
+        key: [
+          if (_ends[key]?.start case final start?
+              when spans.isNotEmpty && start.isBefore(spans.first.start))
+            (start: start, end: spans.first.start),
+          ...spans,
+          if (_ends[key]?.end case final end?
+              when spans.isNotEmpty && end.isAfter(spans.last.end))
+            (start: spans.last.end, end: end),
+        ],
+    };
+    // A stretch gives way to another draft's own time.
+    return {
+      for (final MapEntry(:key, value: spans) in all.entries)
+        key: subtractSpans(spans, [
+          for (final MapEntry(key: other, value: theirs) in _held.entries)
+            if (other != key) ...theirs,
+        ]),
+    };
   }
 
   /// Shows [day] of [companyId].
@@ -456,7 +482,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _events = const [];
     _history = null;
     _destinations.clear();
-    _bounds.clear();
+    _ends.clear();
     _once.clear();
     _others.clear();
     _otherClients.clear();
@@ -466,6 +492,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _leaving.clear();
     _opened = null;
     _reveal = false;
+    light();
     _elsewhere = const [];
     _tasks = null;
     if (company) {
@@ -579,7 +606,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
         learning: learned,
         ownDomains: ownDomains,
         loggedElsewhere: [...elsewhere, ..._handledNear(day)],
-        held: _held,
+        held: _heldWithEnds(),
       );
     } catch (e, st) {
       if (epoch == _epoch) _fail('drafting the day', e, st);
@@ -589,7 +616,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _putBack.removeAll(drafted);
     final keys = drafted.union(_putBack);
     _destinations.removeWhere((k, _) => !keys.contains(k));
-    _bounds.removeWhere((k, _) => !keys.contains(k));
+    _ends.removeWhere((k, _) => !keys.contains(k));
     _once.removeWhere((k) => !keys.contains(k));
     _held.removeWhere((k, _) => !keys.contains(k));
     _loaded = true;
@@ -681,16 +708,15 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// drafted beside it, the day's own ends, and now.
   TimeSpan roomOf(DraftRow row) {
     final day = row.day;
-    final from = row.spans.first.start;
-    final to = row.spans.last.end;
+    // The draft's own ends, so one moved in can go out again.
+    final from = row.draft.start;
+    final to = row.draft.end;
     final now = _now().toUtc();
     var start = DateTime(day.year, day.month, day.day).toUtc();
     var end = DateTime(day.year, day.month, day.day + 1).toUtc();
     if (now.isBefore(end)) end = now;
     for (final s in [
-      ...loggedSpansOf(_tasks ?? const [], now: now),
-      ..._elsewhere,
-      ..._handledNear(day),
+      ..._dealtWith(day),
       for (final r in rows)
         if (r.key != row.key) ...r.spans,
     ]) {
@@ -704,26 +730,33 @@ class TimesheetDraftsModel extends ChangeNotifier {
     );
   }
 
-  /// What [row] would log with its ends at [bounds].
-  Duration lengthWith(DraftRow row, TimeSpan bounds) =>
-      _lengthOf(_resized(row.spans, bounds));
+  /// The ends of [row] with one or both moved.
+  DraftEnds _moved(DraftRow row, DateTime? start, DateTime? end) =>
+      (start: start ?? _ends[row.key]?.start, end: end ?? _ends[row.key]?.end);
+
+  /// What [row] would log with an end moved.
+  Duration lengthWith(DraftRow row, {DateTime? start, DateTime? end}) =>
+      _lengthOf(_resized(row.draft, _moved(row, start, end)));
 
   /// Moves the ends of [row], no further than [roomOf], and not so close that
-  /// it would be no draft. An end left out stays where it is.
+  /// it would be no draft. An end left out stays as it is.
   void resize(DraftRow row, {DateTime? start, DateTime? end}) {
     if (!_current(row)) return;
     final room = roomOf(row);
-    final from = start ?? row.spans.first.start;
-    final to = end ?? row.spans.last.end;
-    final bounds = (
-      start: from.isBefore(room.start) ? room.start : from,
-      end: to.isAfter(room.end) ? room.end : to,
+    final to = _moved(
+      row,
+      start != null && start.isBefore(room.start) ? room.start : start,
+      end != null && end.isAfter(room.end) ? room.end : end,
     );
-    if (!bounds.start.isBefore(bounds.end)) return;
+    final span = (
+      start: to.start ?? row.draft.start,
+      end: to.end ?? row.draft.end,
+    );
+    if (!span.start.isBefore(span.end)) return;
     // Something drafted has to be left in it.
-    if (!row.draft.spans.any((s) => spansOverlap(s, bounds))) return;
-    if (lengthWith(row, bounds) < kDraftMinLength) return;
-    _bounds[row.key] = bounds;
+    if (!row.draft.spans.any((s) => spansOverlap(s, span))) return;
+    if (_lengthOf(_resized(row.draft, to)) < kDraftMinLength) return;
+    _ends[row.key] = to;
     _hold(row.key, row.draft.spans);
   }
 
@@ -762,15 +795,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
       }
     }
     final key = secondHeld.first.start.millisecondsSinceEpoch;
-    if (_bounds.containsKey(row.key)) {
-      _bounds[row.key] = (
-        start: firstShown.first.start,
-        end: firstShown.last.end,
-      );
-      _bounds[key] = (
-        start: secondShown.first.start,
-        end: secondShown.last.end,
-      );
+    if (_ends[row.key] case final ends?) {
+      _ends[row.key] = (start: ends.start, end: null);
+      _ends[key] = (start: null, end: ends.end);
     }
     if (_destinations[row.key] case final to?) _destinations[key] = to;
     if (_once.contains(row.key)) _once.add(key);
@@ -836,7 +863,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   DraftSaid _saidOf(int key) => (
     destination: _destinations[key],
-    bounds: _bounds[key],
+    ends: _ends[key],
     once: _once.contains(key),
     held: _held[key],
   );
@@ -850,12 +877,14 @@ class TimesheetDraftsModel extends ChangeNotifier {
   ) {
     if (_disposed || !_shows(companyId, day)) return;
     for (final (key, s) in said) {
+      // Said about again since.
+      if (_held.containsKey(key)) continue;
       if (s.held case final held?) {
         _hold(key, held);
         _putBack.add(key);
       }
       if (s.destination case final to?) _destinations[key] = to;
-      if (s.bounds case final bounds?) _bounds[key] = bounds;
+      if (s.ends case final ends?) _ends[key] = ends;
       if (s.once) _once.add(key);
     }
   }
@@ -874,10 +903,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
       notWork: _result.notWork,
     );
     _destinations.removeWhere((k, _) => gone.contains(k));
-    _bounds.removeWhere((k, _) => gone.contains(k));
+    _ends.removeWhere((k, _) => gone.contains(k));
     _once.removeAll(gone);
     _held.removeWhere((k, _) => gone.contains(k));
     _putBack.removeAll(gone);
+    // A row that goes from under the pointer never says it was left.
+    light();
     _schedule();
   }
 

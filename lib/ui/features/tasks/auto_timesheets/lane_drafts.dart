@@ -26,7 +26,6 @@ String draftApps(DraftRow r) => {
 List<LaneDraft> laneDraftsOf(BuildContext context, TimesheetDraftsModel model) {
   final day = model.day;
   if (day == null || !model.loaded) return const [];
-  final lit = model.lit.value;
   int minute(DateTime t) => laneMinuteOf(t, day).clamp(0, kLaneMinutes);
   // The first whole minute at or after [t].
   int after(DateTime t) => minute(t.add(const Duration(seconds: 59)));
@@ -44,18 +43,20 @@ List<LaneDraft> laneDraftsOf(BuildContext context, TimesheetDraftsModel model) {
         lengthOf: (_, _) => a.length.inMinutes,
       ),
     for (final r in model.rows)
-      if (model.roomOf(r) case final room)
-        _laneDraft(
-          context,
-          model,
-          r,
-          day: day,
-          startMinute: minute(r.spans.first.start),
-          endMinute: minute(r.spans.last.end),
-          earliest: after(room.start),
-          latest: minute(room.end),
-          lit: lit.key == r.key || (lit.sure && r.sure),
-        ),
+      _laneDraft(
+        context,
+        model,
+        r,
+        day: day,
+        startMinute: minute(r.spans.first.start),
+        endMinute: minute(r.spans.last.end),
+        // Only the open one's ends move.
+        room: model.opened == r.key
+            ? switch (model.roomOf(r)) {
+                (:final start, :final end) => (after(start), minute(end)),
+              }
+            : (0, kLaneMinutes),
+      ),
   ];
 }
 
@@ -66,9 +67,7 @@ LaneDraft _laneDraft(
   required Date day,
   required int startMinute,
   required int endMinute,
-  required int earliest,
-  required int latest,
-  required bool lit,
+  required (int, int) room,
 }) {
   final to = r.destination;
   final kind = to == null
@@ -92,27 +91,27 @@ LaneDraft _laneDraft(
       title = context.tr('unassigned');
       detail = [subject, if (apps != subject) apps];
   }
-  // An end not moved keeps its seconds.
-  DateTime at(int m, int was, DateTime exact) =>
-      m == was ? exact : laneInstant(day, m);
+  // Null for an end not moved, which keeps its seconds.
+  DateTime? at(int m, int was) => m == was ? null : laneInstant(day, m);
   return LaneDraft(
     key: r.key,
     day: day,
     startMinute: startMinute,
     endMinute: endMinute,
-    earliest: earliest,
-    latest: latest,
+    earliest: room.$1,
+    latest: room.$2,
     lastStart: laneMinuteOf(r.draft.end.subtract(kDraftMinLength), day),
     firstEnd: laneMinuteOf(r.draft.start.add(kDraftMinLength), day),
     title: title,
     detail: detail.where((s) => s.isNotEmpty).join(' · '),
     kind: kind,
-    lit: lit,
+    litBy: model.lit,
+    isLit: () =>
+        model.lit.value.key == r.key || (model.lit.value.sure && r.sure),
     open: model.opened == r.key,
-    lengthOf: (from, until) => model.lengthWith(r, (
-      start: at(from, startMinute, r.spans.first.start),
-      end: at(until, endMinute, r.spans.last.end),
-    )).inMinutes,
+    lengthOf: (from, until) => model
+        .lengthWith(r, start: at(from, startMinute), end: at(until, endMinute))
+        .inMinutes,
     onOpen: () => model.open(r.key, reveal: true),
     onResize: ({start, end}) => model.resize(
       r,

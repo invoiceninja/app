@@ -404,8 +404,14 @@ class TimelineLaneState extends State<TimelineLane> {
       widget.splitRequest?.addListener(_onSplitRequest);
     }
     final opened = _openOf(widget.drafts);
+    if (opened?.key != _draftDrag?.key) _draftDrag = null;
     if (opened != null && opened.key != _openOf(oldWidget.drafts)?.key) {
-      WidgetsBinding.instance.addPostFrameCallback((_) => _revealDraft(opened));
+      if (opened.key != _openedHere) {
+        WidgetsBinding.instance.addPostFrameCallback(
+          (_) => _revealDraft(opened),
+        );
+      }
+      _openedHere = null;
     }
     if (oldWidget.days.first != widget.days.first ||
         oldWidget.days.length != widget.days.length) {
@@ -434,6 +440,14 @@ class TimelineLaneState extends State<TimelineLane> {
       unawaited(_scroll.animateTo(to, duration: time, curve: InMotion.move));
     }
   }
+
+  /// The draft just opened by a click here: it is in sight, and scrolling
+  /// would move the lane from under a second click.
+  int? _openedHere;
+
+  /// The open draft's end being dragged: to [at], held [grab] from its edge.
+  ({int key, bool top, int at, int grab})? _draftDrag;
+  FocusNode? _focusBefore;
 
   static LaneDraft? _openOf(List<LaneDraft> drafts) =>
       drafts.where((d) => d.open).firstOrNull;
@@ -829,6 +843,10 @@ class TimelineLaneState extends State<TimelineLane> {
       return KeyEventResult.handled;
     }
     if (event.logicalKey == LogicalKeyboardKey.escape) {
+      if (_draftDrag != null) {
+        _cancelDraftDrag();
+        return KeyEventResult.handled;
+      }
       if (_drag != null ||
           _pending != null ||
           _selected != null ||
@@ -907,15 +925,13 @@ class TimelineLaneState extends State<TimelineLane> {
                           children: [
                             _grid(tokens),
                             _background(),
-                            for (final d in widget.drafts)
-                              if (!d.open) ?_draft(d, dayWidth),
+                            for (final d in widget.drafts) ?_draft(d, dayWidth),
                             for (var i = 0; i < widget.days.length; i++)
                               ..._daySuggestions(i, dayWidth),
                             for (var i = 0; i < widget.days.length; i++)
                               ..._dayBlocks(context, i, dayWidth, now),
-                            // Over its neighbours, for its grips.
-                            for (final d in widget.drafts)
-                              if (d.open) ?_draft(d, dayWidth),
+                            if (_openOf(widget.drafts) case final d?)
+                              ..._draftGrips(d, dayWidth),
                             if (_drag != null) _ghost(context, dayWidth),
                             if (_pending != null)
                               _pendingGhost(context, _pending!, dayWidth),
@@ -1041,15 +1057,118 @@ class TimelineLaneState extends State<TimelineLane> {
   Widget? _draft(LaneDraft d, double dayWidth) {
     final i = widget.days.indexOf(d.day);
     if (i < 0) return null;
+    final (from, to) = _draftEnds(d);
     return LaneDraftView(
       key: ValueKey('draft-${d.key}'),
       draft: d,
+      from: from,
+      to: to,
       start: _gutter + i * dayWidth + 4,
       width: dayWidth - 12,
       hourHeight: widget.hourHeight,
       times: (from, to, length) =>
           '${_range(from, to)} · ${laneDurationLabel(length)}',
+      onOpen: d.onOpen == null
+          ? null
+          : () {
+              _openedHere = d.key;
+              d.onOpen!();
+            },
     );
+  }
+
+  /// [d]'s ends, one of them where its grip is dragged to.
+  (int, int) _draftEnds(LaneDraft d) => switch (_draftDrag) {
+    (:final key, top: true, :final at, grab: _) when key == d.key => (
+      at,
+      d.endMinute,
+    ),
+    (:final key, top: false, :final at, grab: _) when key == d.key => (
+      d.startMinute,
+      at,
+    ),
+    _ => (d.startMinute, d.endMinute),
+  };
+
+  List<Widget> _draftGrips(LaneDraft d, double dayWidth) {
+    final i = widget.days.indexOf(d.day);
+    if (i < 0 || d.onResize == null) return const [];
+    final (from, to) = _draftEnds(d);
+    final top = _y(from) + 1;
+    return [
+      for (final isTop in [true, false])
+        LaneDraftGrip(
+          key: ValueKey(isTop ? 'draft_grip_start' : 'draft_grip_end'),
+          start: _gutter + i * dayWidth + 4,
+          width: dayWidth - 12,
+          y: isTop ? top : top + laneDraftHeight(from, to, widget.hourHeight),
+          onStart: (g) => _startDraftDrag(d, g, top: isTop),
+          onUpdate: _updateDraftDrag,
+          onEnd: _endDraftDrag,
+          onCancel: _cancelDraftDrag,
+        ),
+    ];
+  }
+
+  void _startDraftDrag(LaneDraft d, Offset global, {required bool top}) {
+    final p = _local(global);
+    if (p == null) return;
+    // Esc is heard here; the keys go back to the column afterwards.
+    _focusBefore = FocusManager.instance.primaryFocus;
+    _laneFocus.requestFocus();
+    final edge = top ? d.startMinute : d.endMinute;
+    setState(
+      () => _draftDrag = (
+        key: d.key,
+        top: top,
+        at: edge,
+        grab: _minuteAt(p.dy) - edge,
+      ),
+    );
+  }
+
+  void _updateDraftDrag(Offset global) {
+    final drag = _draftDrag;
+    final d = _openOf(widget.drafts);
+    final p = _local(global);
+    if (drag == null || d == null || d.key != drag.key || p == null) return;
+    final to = _minuteAt(p.dy) - drag.grab;
+    final edge = drag.top ? d.startMinute : d.endMinute;
+    final at = _near(to, edge) ? edge : snapMinute(to, step: _step);
+    final int low, high;
+    if (drag.top) {
+      low = math.min(d.earliest, d.startMinute);
+      high = math.max(low, d.lastStart);
+    } else {
+      high = math.max(d.latest, d.endMinute);
+      low = math.min(high, d.firstEnd);
+    }
+    setState(
+      () => _draftDrag = (
+        key: drag.key,
+        top: drag.top,
+        at: at.clamp(low, high),
+        grab: drag.grab,
+      ),
+    );
+  }
+
+  void _endDraftDrag() {
+    final drag = _draftDrag;
+    final d = _openOf(widget.drafts);
+    _cancelDraftDrag();
+    if (drag == null || d == null || d.key != drag.key) return;
+    if (drag.at == (drag.top ? d.startMinute : d.endMinute)) return;
+    drag.top
+        ? d.onResize?.call(start: drag.at)
+        : d.onResize?.call(end: drag.at);
+  }
+
+  void _cancelDraftDrag() {
+    if (_draftDrag == null) return;
+    setState(() => _draftDrag = null);
+    _focusBefore?.requestFocus();
+    _focusBefore = null;
   }
 
   /// The day's meetings to log, under its worked blocks.

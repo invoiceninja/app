@@ -8,7 +8,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart';
-import 'package:admin/domain/tasks/timesheet_drafts.dart' show kDraftMinLength;
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/dashed_outline.dart';
@@ -27,7 +26,8 @@ class LaneDraft {
     required this.kind,
     required this.lengthOf,
     this.detail = '',
-    this.lit = false,
+    this.litBy,
+    this.isLit,
     this.open = false,
     this.earliest = 0,
     this.latest = kLaneMinutes,
@@ -48,8 +48,10 @@ class LaneDraft {
   /// Minutes it would log from a start to an end, its breaks left out.
   final int Function(int start, int end) lengthOf;
 
-  /// Pointed at in the Drafts column.
-  final bool lit;
+  /// Whether it is pointed at in the Drafts column, and what says so: asked
+  /// again by the draft alone, not by the whole timeline.
+  final Listenable? litBy;
+  final bool Function()? isLit;
 
   /// Opened there: it has grips.
   final bool open;
@@ -69,7 +71,7 @@ class LaneDraft {
 }
 
 /// [draft] in its gap: a faint outline with its text at full contrast, lit
-/// while pointed at, with a grip on each end once opened.
+/// while pointed at. A drag that starts on it draws an entry, as beside it.
 class LaneDraftView extends StatefulWidget {
   const LaneDraftView({
     super.key,
@@ -78,9 +80,17 @@ class LaneDraftView extends StatefulWidget {
     required this.width,
     required this.hourHeight,
     required this.times,
+    required this.from,
+    required this.to,
+    this.onOpen,
   });
 
   final LaneDraft draft;
+
+  /// Its ends as drawn: moved, while a grip is dragged.
+  final int from;
+  final int to;
+  final VoidCallback? onOpen;
 
   /// From the lane's start edge.
   final double start;
@@ -95,82 +105,32 @@ class LaneDraftView extends StatefulWidget {
 }
 
 class _LaneDraftViewState extends State<LaneDraftView> {
-  /// Room around an open draft for its grips.
-  static const double _grip = 5;
-
   bool _hover = false;
   bool _focus = false;
-
-  /// The ends while one is dragged.
-  ({int start, int end})? _drag;
-  double _dragFrom = 0;
-
-  double _y(int minute) => minute / 60 * widget.hourHeight;
-
-  void _move(double globalY, {required bool top}) {
-    final d = widget.draft;
-    final step = HardwareKeyboard.instance.isAltPressed ? 1 : kLaneSnapMinutes;
-    final edge = top ? d.startMinute : d.endMinute;
-    final to = edge + ((globalY - _dragFrom) / widget.hourHeight * 60).round();
-    // Within half a step it stays put, as an entry's edge does.
-    final at = (to - edge).abs() * 2 < step ? edge : snapMinute(to, step: step);
-    final least = kDraftMinLength.inMinutes;
-    setState(() {
-      if (top) {
-        final from = math.min(d.earliest, d.startMinute);
-        final last = math.min(d.lastStart, d.endMinute - least);
-        _drag = (start: at.clamp(from, math.max(from, last)), end: d.endMinute);
-      } else {
-        final until = math.max(d.latest, d.endMinute);
-        final first = math.max(d.firstEnd, d.startMinute + least);
-        _drag = (
-          start: d.startMinute,
-          end: at.clamp(math.min(until, first), until),
-        );
-      }
-    });
-  }
-
-  void _drop() {
-    final d = widget.draft;
-    final to = _drag;
-    setState(() => _drag = null);
-    if (to == null) return;
-    if (to.start != d.startMinute) {
-      d.onResize?.call(start: to.start);
-    } else if (to.end != d.endMinute) {
-      d.onResize?.call(end: to.end);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
     final d = widget.draft;
-    final from = _drag?.start ?? d.startMinute;
-    final to = _drag?.end ?? d.endMinute;
-    final height = math.max(_y(to) - _y(from), 12.0);
-    final grips = d.open && d.onResize != null;
-    final around = grips ? _grip : 0.0;
-    final times = widget.times(from, to, d.lengthOf(from, to));
-    final face = _face(context, times, height - 2);
+    double y(int minute) => minute / 60 * widget.hourHeight;
+    final height = laneDraftHeight(widget.from, widget.to, widget.hourHeight);
+    final times = widget.times(
+      widget.from,
+      widget.to,
+      d.lengthOf(widget.from, widget.to),
+    );
+    // The look takes no clicks: what is under it does.
+    final face = IgnorePointer(
+      child: ListenableBuilder(
+        listenable: d.litBy ?? kNeverChanges,
+        builder: (context, _) => _face(context, times, height),
+      ),
+    );
     return PositionedDirectional(
       start: widget.start,
-      top: _y(from) + 1 - around,
+      top: y(widget.from) + 1,
       width: widget.width,
-      height: height - 2 + around * 2,
-      child: Stack(
-        children: [
-          Positioned.fill(
-            top: around,
-            bottom: around,
-            child: d.onOpen == null
-                // Nothing to open: a click there draws an entry.
-                ? IgnorePointer(child: face)
-                : _button(context, face, times),
-          ),
-          if (grips) ...[_edge(top: true), _edge(top: false)],
-        ],
-      ),
+      height: height,
+      child: d.onOpen == null ? face : _button(context, face, times),
     );
   }
 
@@ -187,7 +147,7 @@ class _LaneDraftViewState extends State<LaneDraftView> {
         if (d.detail.isNotEmpty) d.detail,
         times,
       ].join(' · '),
-      onTap: d.onOpen,
+      onTap: widget.onOpen,
       customSemanticsActions: {
         if (d.open && d.onResize != null) ...{
           CustomSemanticsAction(
@@ -209,18 +169,25 @@ class _LaneDraftViewState extends State<LaneDraftView> {
                     event.logicalKey != LogicalKeyboardKey.space)) {
               return KeyEventResult.ignored;
             }
-            d.onOpen!();
+            widget.onOpen?.call();
             return KeyEventResult.handled;
           },
-          child: MouseRegion(
-            cursor: SystemMouseCursors.click,
-            onEnter: (_) => setState(() => _hover = true),
-            onExit: (_) => setState(() => _hover = false),
-            child: GestureDetector(
-              behavior: HitTestBehavior.opaque,
-              onTap: d.onOpen,
-              child: face,
-            ),
+          child: Stack(
+            children: [
+              Positioned.fill(child: face),
+              Positioned.fill(
+                child: MouseRegion(
+                  hitTestBehavior: HitTestBehavior.translucent,
+                  cursor: SystemMouseCursors.click,
+                  onEnter: (_) => setState(() => _hover = true),
+                  onExit: (_) => setState(() => _hover = false),
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.translucent,
+                    onTap: widget.onOpen,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -230,7 +197,7 @@ class _LaneDraftViewState extends State<LaneDraftView> {
   Widget _face(BuildContext context, String times, double height) {
     final t = context.inTheme;
     final d = widget.draft;
-    final on = d.lit || d.open || _hover || _focus;
+    final on = (d.isLit?.call() ?? false) || d.open || _hover || _focus;
     final line = switch (d.kind) {
       LaneDraftKind.sure => t.accentInk,
       LaneDraftKind.check => t.warningInk,
@@ -347,17 +314,49 @@ class _LaneDraftViewState extends State<LaneDraftView> {
       ),
     ),
   );
+}
 
-  Widget _edge({required bool top}) {
+/// Never tells: for a draft that is not lit from anywhere.
+final Listenable kNeverChanges = Listenable.merge(const []);
+
+/// How tall a draft is drawn: never too low to be clicked.
+double laneDraftHeight(int from, int to, double hourHeight) =>
+    math.max((to - from) / 60 * hourHeight, 12.0) - 2;
+
+/// One end's grip on the open draft, over the blocks beside it.
+class LaneDraftGrip extends StatelessWidget {
+  const LaneDraftGrip({
+    super.key,
+    required this.start,
+    required this.width,
+    required this.y,
+    required this.onStart,
+    required this.onUpdate,
+    required this.onEnd,
+    required this.onCancel,
+  });
+
+  final double start;
+  final double width;
+
+  /// The edge it is on.
+  final double y;
+  final void Function(Offset global) onStart;
+  final void Function(Offset global) onUpdate;
+  final VoidCallback onEnd;
+  final VoidCallback onCancel;
+
+  static const double _reach = 5;
+
+  @override
+  Widget build(BuildContext context) {
     final t = context.inTheme;
-    return Positioned(
-      left: 0,
-      right: 0,
-      top: top ? 0 : null,
-      bottom: top ? null : 0,
-      height: _grip * 2,
+    return PositionedDirectional(
+      start: start,
+      width: width,
+      top: y - _reach,
+      height: _reach * 2,
       child: GestureDetector(
-        key: ValueKey(top ? 'draft_grip_start' : 'draft_grip_end'),
         dragStartBehavior: DragStartBehavior.down,
         // Not the trackpad: a two-finger scroll is not a drag.
         supportedDevices: const {
@@ -369,12 +368,10 @@ class _LaneDraftViewState extends State<LaneDraftView> {
         },
         behavior: HitTestBehavior.opaque,
         excludeFromSemantics: true,
-        onVerticalDragStart: (e) => _dragFrom = e.globalPosition.dy,
-        onVerticalDragUpdate: (e) => _move(e.globalPosition.dy, top: top),
-        onVerticalDragEnd: (_) => _drop(),
-        onVerticalDragCancel: () {
-          if (_drag != null) setState(() => _drag = null);
-        },
+        onVerticalDragStart: (e) => onStart(e.globalPosition),
+        onVerticalDragUpdate: (e) => onUpdate(e.globalPosition),
+        onVerticalDragEnd: (_) => onEnd(),
+        onVerticalDragCancel: onCancel,
         child: MouseRegion(
           cursor: SystemMouseCursors.resizeUpDown,
           child: Center(

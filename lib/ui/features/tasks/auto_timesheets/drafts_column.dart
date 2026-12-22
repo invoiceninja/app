@@ -149,8 +149,6 @@ class _DraftsColumnState extends State<DraftsColumn> {
   /// [byKey]: from the keyboard, where nothing moves under a pointer.
   Future<void> _approve(List<DraftRow> rows, {bool byKey = false}) async {
     if (!byKey && !_settled()) return;
-    // What was pointed at goes, and says nothing as it does.
-    _model.light();
     final l10n = Localization.of(context);
     String tr(String key, [Map<String, String>? p]) =>
         l10n?.lookup(key, p) ?? key;

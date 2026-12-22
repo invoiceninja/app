@@ -376,6 +376,135 @@ void main() {
     ));
   });
 
+  group('a moved end', () {
+    test('takes what is recorded up to it, so no minute is drafted '
+        'twice', () async {
+      clock = _at(10, 4);
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+        _rec(_at(10), _at(10, 3), 'Inbox', 'com.apple.mail'),
+      ]);
+      await show();
+      model.resize(model.rows.single, end: _at(10, 4));
+      clock = _at(10, 30);
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(10, 3), _at(10, 30), 'Inbox', 'com.apple.mail'),
+      ]);
+      await settle();
+      expect(
+        [for (final r in model.rows) r.spans.single],
+        [
+          (start: _at(9), end: _at(10, 4)),
+          (start: _at(10, 4), end: _at(10, 30)),
+        ],
+      );
+      // Moved back in, it gives that time up again.
+      model.resize(model.rows.first, end: _at(10));
+      await settle();
+      expect(model.rows.last.spans.single.start, _at(10));
+    });
+
+    test('never lands on time logged inside the draft', () async {
+      await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+      await show();
+      model.assign(
+        model.rows.single,
+        const NewTaskDestination(clientId: 'acme', name: 'Other'),
+      );
+      elsewhere = [(start: _at(9, 20), end: _at(9, 40))];
+      calendar.value++;
+      await settle();
+      expect(model.rows.single.length.inMinutes, 40);
+      model.resize(model.rows.single, start: _at(9, 30));
+      expect(model.rows.single.spans, [(start: _at(9, 40), end: _at(10))]);
+      expect(model.lengthWith(model.rows.single, start: _at(9)).inMinutes, 40);
+      model.resize(model.rows.single, start: _at(9));
+      expect(
+        model.rows.single.length.inMinutes,
+        40,
+        reason: 'as it said it would be',
+      );
+      model.resize(model.rows.single, end: _at(9, 30));
+      expect(model.rows.single.spans, [(start: _at(9), end: _at(9, 20))]);
+      await settle();
+      final done = await model.approve(model.rows);
+      expect(done!.outcome.refused, isEmpty);
+    });
+
+    test('leaves the other where the draft has it', () async {
+      await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+      await show();
+      const to = NewTaskDestination(clientId: 'acme', name: 'Other');
+      model.assign(model.rows.single, to);
+      elsewhere = [(start: _at(9), end: _at(9, 20))];
+      calendar.value++;
+      await settle();
+      model.resize(model.rows.single, end: _at(9, 45));
+      elsewhere = [];
+      calendar.value++;
+      await settle();
+      expect(model.rows.single.spans.single, (start: _at(9), end: _at(9, 45)));
+    });
+
+    test('at the start leaves the end where the draft has it', () async {
+      await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+      await show();
+      const to = NewTaskDestination(clientId: 'acme', name: 'Other');
+      model.assign(model.rows.single, to);
+      elsewhere = [(start: _at(9, 40), end: _at(10))];
+      calendar.value++;
+      await settle();
+      model.resize(model.rows.single, start: _at(9, 15));
+      elsewhere = [];
+      calendar.value++;
+      await settle();
+      expect(model.rows.single.spans.single, (start: _at(9, 15), end: _at(10)));
+    });
+  });
+
+  test('an Undo does not take back what was said since about time that came '
+      'back', () async {
+    const first = NewTaskDestination(clientId: 'acme', name: 'First');
+    const second = NewTaskDestination(clientId: 'acme', name: 'Second');
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+    await show();
+    model.assign(model.rows.single, first);
+    elsewhere = [(start: _at(9), end: _at(9, 20))];
+    calendar.value++;
+    await settle();
+    final undo = await model.markNotWork(model.rows);
+    elsewhere = [];
+    calendar.value++;
+    await settle();
+    model.assign(model.rows.single, second);
+    await settle();
+    await undo();
+    await settle();
+    expect(
+      [
+        for (final r in model.rows)
+          if (r.chosen) r.destination,
+      ],
+      [second],
+    );
+  });
+
+  test(
+    'what the pointer was on is forgotten with its row and its day',
+    () async {
+      await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+      await show();
+      model.light(key: model.rows.single.key);
+      await model.markNotWork(model.rows);
+      expect(model.lit.value.key, isNull);
+      model
+        ..light(sure: true)
+        ..show(companyId: 'co', day: const Date(2027, 3, 17));
+      expect(model.lit.value.sure, isFalse);
+    },
+  );
+
   test('an end goes as far as what is logged, dealt with or drafted beside it, '
       'the day and now', () async {
     clock = _at(17);

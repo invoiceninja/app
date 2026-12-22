@@ -140,9 +140,12 @@ Pinned by `drafts_column_test`, `assign_draft_dialog_test`.
 While the column shows, the Day view's timeline draws each draft and each time away where it was (`laneDraftsOf`, `LaneDraftView`), under the logged blocks. The outline is faint and the text is not: it keeps the contrast of any secondary text. Pointing at a row in the column lights its draft, and pointing at Approve-all lights what it would log (`TimesheetDraftsModel.lit`).
 
 - **One draft is open, in both places** (`TimesheetDraftsModel.opened`). A click on the timeline opens it in the column, scrolls to it there and gives it the focus, so Enter, N and 1 to 3 work at once (`takeReveal`); one opened in the column scrolls the timeline to it.
-- **Only the open one has grips.** They move an end by quarter hours (Alt: by the minute), as an entry's do, and stop at what is logged, marked Not work or drafted beside it, at the day's ends and at now (`roomOf`), and before nothing recorded is left in it. `resize` holds the same limits, so no other caller can pass them. The end left alone keeps its seconds. Shift+↑ and Shift+↓ move the end from the column, and a screen reader has the two as actions.
+- **Only the open one has grips.** They move an end by quarter hours (Alt: by the minute), as an entry's do, and stop at what is logged, marked Not work or drafted beside it, at the day's ends and at now (`roomOf`), and before nothing recorded is left in it. `resize` holds the same limits, so no other caller can pass them. Only the end that was moved is kept (`DraftEnds`); the other stays the draft's own, to the second. Shift+↑ and Shift+↓ move the end from the column, and a screen reader has the two as actions.
+- **A moved end never covers time another draft or entry has.** What is recorded up to an end moved outwards is held with the draft (`_heldWithEnds`), or it would be drafted a second time, and logged time is always taken out of what is shown (`_resized`). Without either, the draft stayed on the screen and every approval of it was refused.
+- **Only a tap is a draft's own**: a drag that starts on one draws an entry, and its look lies under the logged blocks, so an entry logged inside an open draft stays in reach. Only the grips lie over them.
+- **Pointing at a row asks the drafts alone** (`LaneDraft.isLit`), never the whole timeline.
 - **Time away is only drawn**: a click there logs an entry, as on empty space.
-- One under about 20 minutes is an outline without text: the column names it.
+- One under about 25 minutes is an outline without text: the column names it.
 
 Pinned by `drafts_column_test` (`on the timeline`) and `timesheet_drafts_model_test`.
 

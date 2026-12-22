@@ -584,12 +584,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     final auto = _autoTimesheets;
     if (auto == null) return child(null);
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        ?_drafts,
-        ?_drafts?.lit,
-        auto.tracking,
-        auto.consent,
-      ]),
+      listenable: Listenable.merge([?_drafts, auto.tracking, auto.consent]),
       builder: (context, _) => child(_shownDrafts(paneWidth)),
     );
   }
