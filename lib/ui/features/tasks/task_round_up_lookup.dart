@@ -13,6 +13,22 @@ Future<int> lookupTaskRoundUpSeconds(
   required String companyId,
   required String clientId,
 }) async {
+  final r = await lookupLocalTaskRounding(
+    services,
+    companyId: companyId,
+    clientId: clientId,
+  );
+  return r.up ? r.seconds : 1;
+}
+
+/// How the server rounds the time of a task of [clientId], as far as the rows
+/// on this device say: no request, a missing row skipped as in
+/// [lookupTaskRoundUpSeconds], no rounding on failure.
+Future<TaskRounding> lookupLocalTaskRounding(
+  Services services, {
+  required String companyId,
+  required String clientId,
+}) async {
   try {
     final company = await services.company.get(companyId);
     final client = clientId.isEmpty
@@ -26,9 +42,9 @@ Future<int> lookupTaskRoundUpSeconds(
         : await services.groupSettings
               .watchByRealId(companyId: companyId, id: groupId)
               .first;
-    return taskRoundUpSeconds(client: client, group: group, company: company);
+    return taskRounding(client: client, group: group, company: company);
   } catch (_) {
-    return 1;
+    return TaskRounding.none;
   }
 }
 

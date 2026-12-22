@@ -4006,6 +4006,7 @@
   "entries_split": "Dividir",
   "entries_split_at": "Dividir a las",
   "entries_split_inside": "Elige una hora dentro de la entrada",
+  "entries_split_too_short": "Demasiado corta para dividirla: el tiempo de las tareas se redondea",
   "move_time_client_changes": "Esto mueve :duration a otro cliente, al que se le facturará.",
   "move_to_task": "Mover a tarea",
   "clear_selection": "Borrar selección",

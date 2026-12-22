@@ -4093,6 +4093,7 @@
   "entries_split": "Dividi",
   "entries_split_at": "Dividi alle",
   "entries_split_inside": "Scegli un orario all'interno della voce",
+  "entries_split_too_short": "Troppo breve per dividerla: il tempo delle attività viene arrotondato",
   "move_time_client_changes": "Questa operazione sposta :duration a un altro cliente, a cui verrà fatturato.",
   "move_to_task": "Sposta in un'attività",
   "clear_selection": "Cancella selezione",

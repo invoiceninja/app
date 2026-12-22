@@ -5,12 +5,14 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/domain/tasks/entry_edits.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart'
     show NotifyAction, NotifyVariant;
+import 'package:admin/ui/features/tasks/task_round_up_lookup.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/day_entry_selection.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/entry_bulk_dialogs.dart'
     show EntryOp;
@@ -118,12 +120,36 @@ class TimelineEdits {
       if (!ok || !context.mounted) return;
     }
     final before = laneLog(task);
+    var after = edit.log;
+    final at = change == LaneChange.split
+        ? _changed(before, after)?.stop
+        : null;
+    if (at != null) {
+      // The line stands where the user put it; the split goes where the
+      // server's rounding leaves both halves as they are.
+      final rounding = await lookupLocalTaskRounding(
+        services,
+        companyId: companyId,
+        clientId: task.clientId,
+      );
+      if (!context.mounted) return;
+      final split = splitEntry(before, block.index, at, rounding: rounding);
+      if (split == null || split.problem != null) {
+        services.toasts.error(
+          split == null
+              ? context.tr('entries_split_too_short')
+              : timeLogProblemMessage(context, split.problem!),
+        );
+        return;
+      }
+      after = split.log;
+    }
     await _save(
       context,
       taskId: task.id,
       before: before,
       beforeDue: task.dueDate,
-      after: edit.log,
+      after: after,
       afterDue: edit.dueDate,
       message: (changed) => switch (change) {
         LaneChange.move => context.tr('timeline_moved', {
@@ -396,16 +422,35 @@ class TimelineEdits {
     if (identical(_last, u)) _last = null;
     // Undone by its chord, its toast has nothing left to offer.
     _withdraw(u.taskId);
-    final TimeLogReplaceResult result;
+    Future<TimeLogReplaceResult> putBack(List<TimeEntry> expected) =>
+        services.tasks.replaceTimeLog(
+          companyId: companyId,
+          taskId: u.taskId,
+          expected: expected,
+          next: u.before,
+          setDueDate: u.beforeDue != u.afterDue,
+          dueDate: u.beforeDue,
+        );
+    TimeLogReplaceResult result;
     try {
-      result = await services.tasks.replaceTimeLog(
-        companyId: companyId,
-        taskId: u.taskId,
-        expected: u.after,
-        next: u.before,
-        setDueDate: u.beforeDue != u.afterDue,
-        dueDate: u.beforeDue,
-      );
+      result = await putBack(u.after);
+      if (result == TimeLogReplaceResult.changedElsewhere) {
+        // Once the server has saved the change, the log is what it rounded
+        // the change to: still ours to put back.
+        final task = (await services.tasks.getByIds(
+          companyId: companyId,
+          // Made offline, it may have its real id by now.
+          ids: [await services.tasks.resolveId(u.taskId)],
+        )).firstOrNull;
+        final rounding = await lookupLocalTaskRounding(
+          services,
+          companyId: companyId,
+          clientId: task?.clientId ?? '',
+        );
+        if (rounding.on) {
+          result = await putBack([for (final e in u.after) rounding.stored(e)]);
+        }
+      }
     } catch (_) {
       services.toasts.error(tr('timeline_not_saved'));
       return;

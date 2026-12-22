@@ -10,6 +10,7 @@ import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/domain/tasks/entry_edits.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
+import 'package:admin/ui/features/tasks/task_round_up_lookup.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/day_entry_selection.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/entry_bulk_dialogs.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
@@ -105,11 +106,18 @@ class DaySelectionBar extends StatelessWidget {
         onSplit!(g.task, entry);
         return;
       }
+      final rounding = await lookupLocalTaskRounding(
+        edits.services,
+        companyId: edits.companyId,
+        clientId: g.task.clientId,
+      );
+      if (!context.mounted) return;
       final next = await showSplitEntryDialog(
         context,
         log: g.log,
         index: g.chosen.single,
         formatter: formatter,
+        rounding: rounding,
       );
       if (next == null || !context.mounted) return;
       await edits.applyLog(

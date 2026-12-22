@@ -1,6 +1,7 @@
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/group_setting.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
 
 /// How the server rounds a task's time entries: each entry's end, on every save
 /// and after it checked the log, up or down to [seconds]
@@ -14,6 +15,20 @@ class TaskRounding {
   final bool up;
 
   bool get on => seconds > 1;
+
+  /// [e] as the server stores it (`roundTimeLog`): its end moved, a running
+  /// entry left alone. Rounding down, one step or less becomes nothing.
+  TimeEntry stored(TimeEntry e) {
+    final start = e.start, stop = e.stop;
+    if (!on || start == null || stop == null) return e;
+    final length = stop.difference(start).inSeconds;
+    final steps = up
+        ? (length / seconds).ceil()
+        : length <= seconds
+        ? 0
+        : length ~/ seconds;
+    return e.copyWith(stop: start.add(Duration(seconds: steps * seconds)));
+  }
 }
 
 /// Resolved the way the server's `getSetting` does: the client's settings,

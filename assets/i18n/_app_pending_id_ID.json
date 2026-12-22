@@ -4017,6 +4017,7 @@
   "entries_split": "Pisahkan",
   "entries_split_at": "Pisahkan pada",
   "entries_split_inside": "Pilih waktu di dalam entri",
+  "entries_split_too_short": "Terlalu singkat untuk dipisahkan: waktu tugas dibulatkan",
   "move_time_client_changes": "Ini memindahkan :duration ke klien lain, yang akan ditagih untuk waktu itu.",
   "move_to_task": "Pindahkan ke tugas",
   "clear_selection": "Hapus pilihan",

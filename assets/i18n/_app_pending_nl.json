@@ -4093,6 +4093,7 @@
   "entries_split": "Splitsen",
   "entries_split_at": "Splitsen om",
   "entries_split_inside": "Kies een tijd binnen de registratie",
+  "entries_split_too_short": "Te kort om te splitsen: taaktijd wordt afgerond",
   "move_time_client_changes": "Hiermee gaat :duration naar een andere klant, die ervoor wordt gefactureerd.",
   "move_to_task": "Verplaatsen naar taak",
   "clear_selection": "Selectie wissen",

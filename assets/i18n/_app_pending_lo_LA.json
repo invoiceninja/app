@@ -4092,6 +4092,7 @@
   "entries_split": "ແຍກ",
   "entries_split_at": "ແຍກທີ່",
   "entries_split_inside": "ເລືອກເວລາພາຍໃນລາຍການ",
+  "entries_split_too_short": "ສັ້ນເກີນໄປທີ່ຈະແຍກ: ເວລາວຽກຖືກປັດເສດ",
   "move_time_client_changes": "ສິ່ງນີ້ຈະຍ້າຍ :duration ໄປຫາລູກຄ້າອື່ນ, ເຊິ່ງຈະຖືກຮຽກເກັບເງິນສຳລັບມັນ.",
   "move_to_task": "ຍ້າຍໄປວຽກ",
   "clear_selection": "ລ້າງການເລືອກ",

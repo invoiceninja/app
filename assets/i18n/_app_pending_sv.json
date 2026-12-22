@@ -4076,6 +4076,7 @@
   "entries_split": "Dela",
   "entries_split_at": "Dela vid",
   "entries_split_inside": "Välj en tid inom posten",
+  "entries_split_too_short": "För kort för att delas: uppgiftstid avrundas",
   "move_time_client_changes": "Detta flyttar :duration till en annan kund, som faktureras för det.",
   "move_to_task": "Flytta till uppgift",
   "clear_selection": "Rensa markering",

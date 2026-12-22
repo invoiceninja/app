@@ -4099,6 +4099,7 @@
   "entries_split": "Подели",
   "entries_split_at": "Подели во",
   "entries_split_inside": "Изберете време во рамките на записот",
+  "entries_split_too_short": "Прекратко за делење: времето на задачите се заокружува",
   "move_time_client_changes": "Ова преместува :duration на друг клиент, на кој ќе му се наплати.",
   "move_to_task": "Премести во задача",
   "clear_selection": "Исчисти избор",

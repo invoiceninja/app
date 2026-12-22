@@ -4005,6 +4005,7 @@
   "entries_split": "分割",
   "entries_split_at": "分割時間",
   "entries_split_inside": "請選擇項目範圍內的時間",
+  "entries_split_too_short": "時間過短，無法分割：任務時間會取整",
   "move_time_client_changes": "這會將 :duration 移到另一位客戶，並向該客戶計費。",
   "move_to_task": "移至任務",
   "clear_selection": "清除選取",

@@ -4005,6 +4005,7 @@
   "entries_split": "Rozdeliť",
   "entries_split_at": "Rozdeliť o",
   "entries_split_inside": "Vyberte čas vnútri záznamu",
+  "entries_split_too_short": "Príliš krátky na rozdelenie: čas úloh sa zaokrúhľuje",
   "move_time_client_changes": "Týmto sa :duration presunie k inému zákazníkovi, ktorému sa vyúčtuje.",
   "move_to_task": "Presunúť do úlohy",
   "clear_selection": "Zrušiť výber",

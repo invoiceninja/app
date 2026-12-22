@@ -4007,6 +4007,7 @@
   "entries_split": "Podziel",
   "entries_split_at": "Podziel o",
   "entries_split_inside": "Wybierz godzinę w obrębie wpisu",
+  "entries_split_too_short": "Za krótki, aby podzielić: czas zadań jest zaokrąglany",
   "move_time_client_changes": "Spowoduje to przeniesienie :duration do innego klienta, który zostanie za to obciążony.",
   "move_to_task": "Przenieś do zadania",
   "clear_selection": "Wyczyść zaznaczenie",

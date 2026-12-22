@@ -4040,6 +4040,7 @@
   "entries_split": "تقسيم",
   "entries_split_at": "التقسيم عند",
   "entries_split_inside": "اختر وقتًا داخل الإدخال",
+  "entries_split_too_short": "أقصر من أن يُقسَّم: يتم تقريب وقت المهام",
   "move_time_client_changes": "ينقل هذا :duration إلى عميل آخر، وستصدر له فاتورة عنها.",
   "move_to_task": "نقل إلى مهمة",
   "clear_selection": "مسح التحديد",

@@ -4078,6 +4078,7 @@
   "entries_split": "Împarte",
   "entries_split_at": "Împarte la",
   "entries_split_inside": "Alegeți o oră din interiorul înregistrării",
+  "entries_split_too_short": "Prea scurtă pentru a fi împărțită: timpul sarcinilor este rotunjit",
   "move_time_client_changes": "Astfel, :duration se mută la alt client, care va fi facturat pentru acest timp.",
   "move_to_task": "Mută în task",
   "clear_selection": "Golește selecția",

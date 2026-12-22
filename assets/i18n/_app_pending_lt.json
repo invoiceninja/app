@@ -4046,6 +4046,7 @@
   "entries_split": "Padalyti",
   "entries_split_at": "Padalyti ties",
   "entries_split_inside": "Pasirinkite laiką įrašo viduje",
+  "entries_split_too_short": "Per trumpas padalyti: užduočių laikas apvalinamas",
   "move_time_client_changes": "Taip :duration bus perkelta kitam klientui, kuriam už tai bus išrašyta sąskaita.",
   "move_to_task": "Perkelti į užduotį",
   "clear_selection": "Išvalyti pasirinkimą",

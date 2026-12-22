@@ -4005,6 +4005,7 @@
   "entries_split": "Jaga",
   "entries_split_at": "Jaga kell",
   "entries_split_inside": "Valige aeg kande sees",
+  "entries_split_too_short": "Jagamiseks liiga lühike: ülesannete aeg ümardatakse",
   "move_time_client_changes": "See nihutab :duration teisele kliendile, kellele see arveldatakse.",
   "move_to_task": "Teisalda ülesandele",
   "clear_selection": "Tühjenda valik",

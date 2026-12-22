@@ -4009,6 +4009,7 @@
   "entries_split": "Scinder",
   "entries_split_at": "Scinder à",
   "entries_split_inside": "Choisissez une heure à l'intérieur de la saisie",
+  "entries_split_too_short": "Trop courte pour être scindée : le temps des tâches est arrondi",
   "move_time_client_changes": "Cette action déplace :duration vers un autre client, qui sera facturé pour ce temps.",
   "move_to_task": "Déplacer vers une intervention",
   "clear_selection": "Effacer la sélection",

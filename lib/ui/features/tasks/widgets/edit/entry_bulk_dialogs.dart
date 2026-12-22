@@ -4,6 +4,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/entry_edits.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
@@ -520,9 +521,15 @@ Future<List<TimeEntry>?> showSplitEntryDialog(
   required List<TimeEntry> log,
   required int index,
   required Formatter? formatter,
+  TaskRounding rounding = TaskRounding.none,
 }) => _show(
   context,
-  (_) => _SplitDialog(log: log, index: index, formatter: formatter),
+  (_) => _SplitDialog(
+    log: log,
+    index: index,
+    formatter: formatter,
+    rounding: rounding,
+  ),
   help: HelpDialogs.splitEntry,
 );
 
@@ -531,11 +538,16 @@ class _SplitDialog extends StatefulWidget {
     required this.log,
     required this.index,
     required this.formatter,
+    required this.rounding,
   });
 
   final List<TimeEntry> log;
   final int index;
   final Formatter? formatter;
+
+  /// How the server rounds the task's time: the split shown is one it leaves
+  /// where it is ([roundedSplitAt]).
+  final TaskRounding rounding;
 
   @override
   State<_SplitDialog> createState() => _SplitDialogState();
@@ -565,13 +577,26 @@ class _SplitDialogState extends State<_SplitDialog> {
   @override
   Widget build(BuildContext context) {
     final military = widget.formatter?.settings.enableMilitaryTime ?? false;
-    final edit = splitEntry(widget.log, widget.index, _at);
-    final local = _at.toLocal();
-    final halves = [_entry.copyWith(stop: _at), _entry.copyWith(start: _at)];
+    final edit = splitEntry(
+      widget.log,
+      widget.index,
+      _at,
+      rounding: widget.rounding,
+    );
+    final rounded = roundedSplitAt(_entry, _at, widget.rounding);
+    final at = edit == null ? _at : rounded!;
+    final local = at.toLocal();
+    final halves = [_entry.copyWith(stop: at), _entry.copyWith(start: at)];
     return _EditDialog(
       title: context.tr('entries_split'),
       primary: context.tr('entries_split'),
-      error: edit == null ? context.tr('entries_split_inside') : null,
+      error: edit != null
+          ? null
+          : context.tr(
+              rounded == null
+                  ? 'entries_split_too_short'
+                  : 'entries_split_inside',
+            ),
       onSave: edit == null || edit.problem != null
           ? null
           : () => Navigator.of(context).pop(edit.log),

@@ -4008,6 +4008,7 @@
   "entries_split": "Jaa",
   "entries_split_at": "Jaa kohdasta",
   "entries_split_inside": "Valitse aika merkinnän sisältä",
+  "entries_split_too_short": "Liian lyhyt jaettavaksi: tehtävien aika pyöristetään",
   "move_time_client_changes": "Tämä siirtää :duration toiselle asiakkaalle, jota laskutetaan siitä.",
   "move_to_task": "Siirrä tehtävään",
   "clear_selection": "Tyhjennä valinta",

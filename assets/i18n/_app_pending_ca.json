@@ -4014,6 +4014,7 @@
   "entries_split": "Divideix",
   "entries_split_at": "Divideix a les",
   "entries_split_inside": "Trieu una hora dins de l'entrada",
+  "entries_split_too_short": "Massa curta per dividir-la: el temps de les tasques s'arrodoneix",
   "move_time_client_changes": "Això mou :duration a un altre client, a qui se li facturarà.",
   "move_to_task": "Mou a una tasca",
   "clear_selection": "Esborra la selecció",

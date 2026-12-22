@@ -4092,6 +4092,7 @@
   "entries_split": "Razdeli",
   "entries_split_at": "Razdeli ob",
   "entries_split_inside": "Izberite čas znotraj vnosa",
+  "entries_split_too_short": "Prekratko za razdelitev: čas nalog se zaokrožuje",
   "move_time_client_changes": "S tem se :duration premakne k drugi stranki, ki ji bo to zaračunano.",
   "move_to_task": "Premakni k opravilu",
   "clear_selection": "Počisti izbor",

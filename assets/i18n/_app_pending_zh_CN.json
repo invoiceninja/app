@@ -4103,6 +4103,7 @@
   "entries_split": "拆分",
   "entries_split_at": "拆分时间",
   "entries_split_inside": "请选择条目范围内的时间",
+  "entries_split_too_short": "时间过短，无法拆分：任务时间会取整",
   "move_time_client_changes": "这会将 :duration 移到另一个客户，并向该客户计费。",
   "move_to_task": "移至任务",
   "clear_selection": "清除选择",

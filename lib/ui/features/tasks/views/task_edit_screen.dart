@@ -107,6 +107,11 @@ class _TaskEditScreenState extends State<TaskEditScreen>
             companyId: companyId,
             clientId: clientId,
           ),
+          roundingLookup: (clientId) => lookupLocalTaskRounding(
+            services,
+            companyId: companyId,
+            clientId: clientId,
+          ),
         );
         // Seed the project picker on first build. Fire-and-forget — the
         // watch resolves the project once Drift has it, then runs the

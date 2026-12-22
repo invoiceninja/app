@@ -4100,6 +4100,7 @@
   "entries_split": "Del opp",
   "entries_split_at": "Del opp kl.",
   "entries_split_inside": "Velg et tidspunkt inne i registreringen",
+  "entries_split_too_short": "For kort til å dele opp: oppgavetid avrundes",
   "move_time_client_changes": "Dette flytter :duration til en annen kunde, som blir fakturert for det.",
   "move_to_task": "Flytt til oppgave",
   "clear_selection": "Fjern utvalget",

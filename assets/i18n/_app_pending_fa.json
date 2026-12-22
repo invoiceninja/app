@@ -4106,6 +4106,7 @@
   "entries_split": "تقسیم",
   "entries_split_at": "تقسیم در",
   "entries_split_inside": "زمانی درون این ثبت انتخاب کنید",
+  "entries_split_too_short": "برای تقسیم کوتاه است: زمان وظایف گرد می‌شود",
   "move_time_client_changes": "این کار :duration را به مشتری دیگری منتقل می‌کند که بابت آن صورت‌حساب دریافت خواهد کرد.",
   "move_to_task": "انتقال به کار",
   "clear_selection": "پاک کردن انتخاب",

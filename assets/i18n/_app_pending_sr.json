@@ -4004,6 +4004,7 @@
   "entries_split": "Podeli",
   "entries_split_at": "Podeli u",
   "entries_split_inside": "Izaberite vreme unutar unosa",
+  "entries_split_too_short": "Prekratko za podelu: vreme zadataka se zaokružuje",
   "move_time_client_changes": "Ovo premešta :duration na drugog klijenta, kome će biti naplaćeno.",
   "move_to_task": "Premesti u zadatak",
   "clear_selection": "Poništi izbor",

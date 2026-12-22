@@ -4104,6 +4104,7 @@
   "entries_split": "Sadalīt",
   "entries_split_at": "Sadalīt plkst.",
   "entries_split_inside": "Izvēlieties laiku ieraksta robežās",
+  "entries_split_too_short": "Pārāk īss, lai sadalītu: uzdevumu laiks tiek noapaļots",
   "move_time_client_changes": "Tas pārvieto :duration pie cita klienta, kuram par to tiks izrakstīts rēķins.",
   "move_to_task": "Pārvietot uz uzdevumu",
   "clear_selection": "Notīrīt atlasi",

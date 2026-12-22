@@ -4101,6 +4101,7 @@
   "entries_split": "Böl",
   "entries_split_at": "Bölme noktası",
   "entries_split_inside": "Kaydın içinde bir saat seçin",
+  "entries_split_too_short": "Bölmek için çok kısa: görev süresi yuvarlanıyor",
   "move_time_client_changes": "Bu işlem :duration süreyi başka bir müşteriye taşır ve bu süre o müşteriye faturalanır.",
   "move_to_task": "Göreve taşı",
   "clear_selection": "Seçimi temizle",

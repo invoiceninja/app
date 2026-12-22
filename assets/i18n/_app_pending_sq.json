@@ -4100,6 +4100,7 @@
   "entries_split": "Ndaj",
   "entries_split_at": "Ndaj në",
   "entries_split_inside": "Zgjidhni një orë brenda hyrjes",
+  "entries_split_too_short": "Tepër e shkurtër për t'u ndarë: koha e detyrave rrumbullakoset",
   "move_time_client_changes": "Kjo zhvendos :duration te një klient tjetër, të cilit do t'i faturohet.",
   "move_to_task": "Zhvendos te detyra",
   "clear_selection": "Pastro përzgjedhjen",

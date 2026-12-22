@@ -4005,6 +4005,7 @@
   "entries_split": "Раздели",
   "entries_split_at": "Раздели в",
   "entries_split_inside": "Изберете час в рамките на записа",
+  "entries_split_too_short": "Твърде кратък за разделяне: времето по задачите се закръглява",
   "move_time_client_changes": "Това премества :duration към друг клиент, на когото ще бъдат фактурирани.",
   "move_to_task": "Премести в задача",
   "clear_selection": "Изчисти избора",

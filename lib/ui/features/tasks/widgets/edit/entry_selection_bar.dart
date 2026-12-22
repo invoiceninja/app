@@ -97,14 +97,19 @@ class EntrySelectionBar extends StatelessWidget {
         Icons.content_cut,
         !canSplit
             ? null
-            : () async => apply(
-                await showSplitEntryDialog(
-                  context,
-                  log: log,
-                  index: one,
-                  formatter: formatter,
-                ),
-              ),
+            : () async {
+                final rounding = await vm.taskRounding();
+                if (!context.mounted) return;
+                apply(
+                  await showSplitEntryDialog(
+                    context,
+                    log: log,
+                    index: one,
+                    formatter: formatter,
+                    rounding: rounding,
+                  ),
+                );
+              },
       ),
       (
         'move_to_task',

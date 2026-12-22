@@ -4094,6 +4094,7 @@
   "entries_split": "Dividir",
   "entries_split_at": "Dividir às",
   "entries_split_inside": "Escolha um horário dentro do registro",
+  "entries_split_too_short": "Curto demais para dividir: o tempo das tarefas é arredondado",
   "move_time_client_changes": "Isto move :duration para outro cliente, que será cobrado por ele.",
   "move_to_task": "Mover para tarefa",
   "clear_selection": "Limpar seleção",

@@ -3967,6 +3967,7 @@
   "entries_split": "Tách",
   "entries_split_at": "Tách lúc",
   "entries_split_inside": "Chọn một thời điểm nằm trong mục",
+  "entries_split_too_short": "Quá ngắn để tách: thời gian nhiệm vụ được làm tròn",
   "move_time_client_changes": "Thao tác này chuyển :duration sang một khách hàng khác, người sẽ bị tính phí cho khoảng thời gian đó.",
   "move_to_task": "Chuyển sang nhiệm vụ",
   "clear_selection": "Bỏ chọn",

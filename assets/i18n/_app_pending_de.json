@@ -4094,6 +4094,7 @@
   "entries_split": "Teilen",
   "entries_split_at": "Teilen um",
   "entries_split_inside": "Wählen Sie eine Zeit innerhalb des Eintrags",
+  "entries_split_too_short": "Zu kurz zum Teilen: Aufgabenzeit wird gerundet",
   "move_time_client_changes": "Dadurch wird :duration zu einem anderen Kunden verschoben, dem sie in Rechnung gestellt wird.",
   "move_to_task": "Zu Aufgabe verschieben",
   "clear_selection": "Auswahl aufheben",

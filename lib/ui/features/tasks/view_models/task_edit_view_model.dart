@@ -3,6 +3,7 @@ import 'package:decimal/decimal.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
@@ -33,6 +34,7 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
     super.connectivity,
     super.useCommaAsDecimalPlace,
     this.roundUpLookup,
+    this.roundingLookup,
   }) : super(
          initialDraft: cloneFrom ?? existing ?? emptyTask(),
          original: existing,
@@ -50,6 +52,13 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
   /// an answer lands it is 1, which never continues — the behaviour before.
   final Future<int> Function(String clientId)? roundUpLookup;
   final Map<String, int> _roundUpByClient = <String, int>{};
+
+  /// How the server rounds a client's task time, so Split lands on a step of
+  /// it (`roundedSplitAt`).
+  final Future<TaskRounding> Function(String clientId)? roundingLookup;
+
+  Future<TaskRounding> taskRounding() async =>
+      await roundingLookup?.call(draft.clientId) ?? TaskRounding.none;
 
   void _prefetchRoundUp(String clientId) {
     final lookup = roundUpLookup;

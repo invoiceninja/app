@@ -4043,6 +4043,7 @@
   "entries_split": "Felosztás",
   "entries_split_at": "Felosztás ekkor",
   "entries_split_inside": "Válasszon egy időpontot a bejegyzésen belül",
+  "entries_split_too_short": "Túl rövid a felosztáshoz: a feladatok ideje kerekítve van",
   "move_time_client_changes": "Ez :duration időt áthelyez egy másik ügyfélhez, akinek ki lesz számlázva.",
   "move_to_task": "Áthelyezés feladatra",
   "clear_selection": "Kijelölés törlése",

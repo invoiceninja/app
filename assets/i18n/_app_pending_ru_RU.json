@@ -4092,6 +4092,7 @@
   "entries_split": "Разделить",
   "entries_split_at": "Разделить в",
   "entries_split_inside": "Выберите время внутри записи",
+  "entries_split_too_short": "Слишком короткая запись для разделения: время задач округляется",
   "move_time_client_changes": "Это перенесёт :duration к другому клиенту, которому оно будет выставлено в счёте.",
   "move_to_task": "Переместить в задачу",
   "clear_selection": "Снять выделение",

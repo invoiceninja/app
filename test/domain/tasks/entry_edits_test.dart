@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/entry_edits.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 
 /// Tuesday 17 March 2026, local wall-clock times.
@@ -122,6 +123,81 @@ void main() {
     expect(s.log.last.description, 'Wireframes');
     expect(splitEntry(log, 2, DateTime(2026, 3, 17, 14)), isNull);
     expect(splitEntry(log, 2, DateTime(2026, 3, 17, 16)), isNull);
+  });
+
+  test('with task time rounded, a split lands on a step, and the server stores '
+      'both halves as they are', () {
+    DateTime t(int h, int m) => DateTime(2026, 3, 17, h, m);
+    final entry = TimeEntry(start: t(9, 7), stop: t(10, 37));
+    const up = TaskRounding(seconds: 900, up: true);
+    const down = TaskRounding(seconds: 1800, up: false);
+
+    // As it was: stored overlapping itself, or losing a half.
+    final plain = splitEntry([entry], 0, t(9, 45))!;
+    expect(plain.problem, isNull);
+    expect(
+      timeLogProblem([for (final e in plain.log) up.stored(e)]),
+      isNotNull,
+    );
+    final short = splitEntry([entry], 0, t(9, 30))!;
+    expect(down.stored(short.log.first).stop, t(9, 7));
+
+    for (final r in [up, down]) {
+      for (var minute = 8; minute < 97; minute++) {
+        final s = splitEntry(
+          [entry],
+          0,
+          t(9, 0).add(Duration(minutes: minute)),
+          rounding: r,
+        );
+        if (r == down) {
+          // An hour and a half in half-hour steps can't be two halves that
+          // are each longer than one.
+          expect(s, isNull);
+          continue;
+        }
+        expect([for (final e in s!.log) r.stored(e)], s.log);
+        expect(s.log.first.stop, s.log.last.start);
+      }
+      if (r == up) {
+        expect(
+          splitEntry([entry], 0, t(9, 50), rounding: r)!.log.last.start,
+          t(9, 52),
+        );
+      }
+    }
+    // Two hours can: an hour each.
+    final long = TimeEntry(start: t(9, 7), stop: t(11, 7));
+    final halves = splitEntry([long], 0, t(9, 20), rounding: down)!.log;
+    expect(halves.first.stop, t(10, 7));
+    expect([for (final e in halves) down.stored(e)], halves);
+    // Rounded again on every save: 45 minutes would become 30, then nothing.
+    for (var minutes = 1; minutes < 400; minutes++) {
+      final e = TimeEntry(
+        start: t(9, 7),
+        stop: t(9, 7).add(Duration(minutes: minutes)),
+      );
+      for (var at = 5; at < minutes; at += 10) {
+        final s = splitEntry(
+          [e],
+          0,
+          t(9, 7).add(Duration(minutes: at)),
+          rounding: down,
+        );
+        // Four full steps are the least that can be split.
+        expect(s == null, minutes < 120);
+        if (s == null) continue;
+        final once = [for (final h in s.log) down.stored(h)];
+        expect(once.every((h) => h.stop!.isAfter(h.start!)), isTrue);
+        expect([for (final h in once) down.stored(h)], once);
+        // No more is lost than of the entry whole.
+        expect(once.last.stop, down.stored(e).stop);
+      }
+    }
+    // One step long: nowhere to split.
+    final step = TimeEntry(start: t(9, 7), stop: t(9, 22));
+    expect(splitEntry([step], 0, t(9, 15), rounding: up), isNull);
+    expect(splitEntry([step], 0, t(9, 15)), isNotNull);
   });
 
   test('move between tasks: each side checked as the server will', () {

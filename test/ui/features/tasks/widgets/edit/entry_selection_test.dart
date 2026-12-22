@@ -7,6 +7,7 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/tasks_api.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/entry_bulk_dialogs.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/entry_selection_bar.dart';
@@ -30,7 +31,11 @@ void main() {
   setUp(() => db = AppDatabase(NativeDatabase.memory()));
   tearDown(() => db.close());
 
-  TaskEditViewModel vmWith(List<TimeEntry> log) => TaskEditViewModel(
+  TaskEditViewModel vmWith(
+    List<TimeEntry> log, {
+    Future<TaskRounding> Function(String)? roundingLookup,
+  }) => TaskEditViewModel(
+    roundingLookup: roundingLookup,
     repo: TaskRepository(db: db, api: _FakeTasksApi()),
     companyId: 'co',
     now: () => at(20, 12),
@@ -108,5 +113,68 @@ void main() {
     await tester.tap(find.byTooltip('delete'));
     await tester.pump();
     expect(vm.draft.timeLog, hasLength(2));
+  });
+
+  group('Split where the server rounds task time', () {
+    Future<TaskEditViewModel> open(WidgetTester tester, TimeEntry entry) async {
+      final vm = vmWith(
+        [entry],
+        roundingLookup: (_) async => const TaskRounding(seconds: 900, up: true),
+      );
+      addTearDown(vm.dispose);
+      vm.toggleChosen(0);
+      tester.view.physicalSize = const Size(1400, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: ThemeData(extensions: [InTheme.lightSand]),
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: vm,
+              builder: (_, _) => vm.hasChosenEntries
+                  ? EntrySelectionBar(vm: vm, formatter: null)
+                  : const SizedBox.shrink(),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byIcon(Icons.more_vert));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('entries_split').last);
+      await tester.pumpAndSettle();
+      return vm;
+    }
+
+    testWidgets('a time typed in the dialog moves to a step, and that is what '
+        'is saved', (tester) async {
+      final vm = await open(
+        tester,
+        TimeEntry(start: at(17, 9, 7), stop: at(17, 10, 37)),
+      );
+      await tester.enterText(find.byType(EditableText), '9:45 am');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<EditableText>(find.byType(EditableText)).controller.text,
+        contains('9:52'),
+      );
+      await tester.tap(find.widgetWithText(FilledButton, 'entries_split'));
+      await tester.pumpAndSettle();
+      expect(vm.draft.timeLog.map((e) => e.start), [
+        at(17, 9, 7),
+        at(17, 9, 52),
+      ]);
+    });
+
+    testWidgets('one step long: too short, said so', (tester) async {
+      final vm = await open(
+        tester,
+        TimeEntry(start: at(17, 9, 7), stop: at(17, 9, 22)),
+      );
+      expect(find.text('entries_split_too_short'), findsOneWidget);
+      expect(find.text('entries_split_inside'), findsNothing);
+      expect(vm.draft.timeLog, hasLength(1));
+    });
   });
 }

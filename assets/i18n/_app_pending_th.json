@@ -4100,6 +4100,7 @@
   "entries_split": "แยก",
   "entries_split_at": "แยกที่",
   "entries_split_inside": "เลือกเวลาภายในรายการ",
+  "entries_split_too_short": "สั้นเกินกว่าจะแยกได้: เวลาของงานถูกปัดเศษ",
   "move_time_client_changes": "การดำเนินการนี้จะย้าย :duration ไปยังลูกค้าอื่น ซึ่งจะถูกเรียกเก็บเงินสำหรับเวลานี้",
   "move_to_task": "ย้ายไปยังงาน",
   "clear_selection": "ล้างการเลือก",

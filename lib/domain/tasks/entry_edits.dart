@@ -1,5 +1,6 @@
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 
 /// Edits to chosen time entries of one task: the selection bar's Billable,
@@ -141,19 +142,48 @@ EntryEdit? mergeEntries(List<TimeEntry> log, Set<int> chosen) {
 bool mergeChangesBillable(List<TimeEntry> log, Set<int> chosen) =>
     chosen.map((i) => log[i].billable).toSet().length > 1;
 
+/// Where [e] is really split for [at], when the server rounds the task's time:
+/// a whole number of steps after its start. Split anywhere else, the first
+/// half would be stored reaching into the second, and every later save of the
+/// task refused. Rounding down stores a piece of one step or less as nothing,
+/// and does it again on every save, so there each half is two steps or more
+/// once rounded. Null when [e] is too short.
+DateTime? roundedSplitAt(TimeEntry e, DateTime at, TaskRounding rounding) {
+  final start = e.start, stop = e.stop;
+  if (start == null || stop == null) return null;
+  if (!rounding.on) return at;
+  final n = rounding.seconds;
+  final length = stop.difference(start).inSeconds;
+  final least = rounding.up ? 1 : 2;
+  // The last step that leaves a second half: anything, or two steps.
+  final most = rounding.up ? (length - 1) ~/ n : length ~/ n - 2;
+  if (most < least) return null;
+  final steps = (at.difference(start).inSeconds / n).round();
+  return start.add(Duration(seconds: steps.clamp(least, most) * n));
+}
+
 /// Entry [index] split at [at] into two, each keeping its description and
-/// Billable. Null unless [at] falls strictly inside a finished entry.
-EntryEdit? splitEntry(List<TimeEntry> log, int index, DateTime at) {
+/// Billable. Null unless [at] falls strictly inside a finished entry. With the
+/// task's time rounded, the split is at [roundedSplitAt]; null when there is
+/// none.
+EntryEdit? splitEntry(
+  List<TimeEntry> log,
+  int index,
+  DateTime at, {
+  TaskRounding rounding = TaskRounding.none,
+}) {
   if (index < 0 || index >= log.length) return null;
   final e = log[index];
   final start = e.start, stop = e.stop;
   if (start == null || stop == null) return null;
   if (!at.isAfter(start) || !at.isBefore(stop)) return null;
+  final split = roundedSplitAt(e, at, rounding);
+  if (split == null) return null;
   return _result([
     for (var i = 0; i < log.length; i++)
       if (i != index) log[i],
-    e.copyWith(stop: at),
-    e.copyWith(start: at),
+    e.copyWith(stop: split),
+    e.copyWith(start: split),
   ]);
 }
 

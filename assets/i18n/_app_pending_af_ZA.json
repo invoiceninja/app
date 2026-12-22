@@ -4017,6 +4017,7 @@
   "entries_split": "Verdeel",
   "entries_split_at": "Verdeel om",
   "entries_split_inside": "Kies 'n tyd binne die inskrywing",
+  "entries_split_too_short": "Te kort om te verdeel: taaktyd word afgerond",
   "move_time_client_changes": "Dit skuif :duration na 'n ander kliënt, wat daarvoor gefaktureer sal word.",
   "move_to_task": "Skuif na taak",
   "clear_selection": "Maak keuse skoon",

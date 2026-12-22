@@ -4010,6 +4010,7 @@
   "entries_split": "Opdel",
   "entries_split_at": "Opdel kl.",
   "entries_split_inside": "Vælg et tidspunkt inden for registreringen",
+  "entries_split_too_short": "For kort til at opdele: opgavetid afrundes",
   "move_time_client_changes": "Dette flytter :duration til en anden kunde, som vil blive faktureret for det.",
   "move_to_task": "Flyt til opgave",
   "clear_selection": "Ryd markering",

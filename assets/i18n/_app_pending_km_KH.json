@@ -4004,6 +4004,7 @@
   "entries_split": "បំបែក",
   "entries_split_at": "បំបែកនៅ",
   "entries_split_inside": "ជ្រើសម៉ោងមួយនៅក្នុងធាតុ",
+  "entries_split_too_short": "ខ្លីពេកមិនអាចបំបែកបាន៖ ម៉ោងកិច្ចការត្រូវបានបង្គត់",
   "move_time_client_changes": "សកម្មភាពនេះផ្លាស់ទី :duration ទៅអតិថិជនផ្សេង ដែលនឹងត្រូវគិតប្រាក់សម្រាប់វា។",
   "move_to_task": "ផ្លាស់ទីទៅកិច្ចការ",
   "clear_selection": "សម្អាតការជ្រើសរើស",

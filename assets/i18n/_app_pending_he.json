@@ -4007,6 +4007,7 @@
   "entries_split": "פצל",
   "entries_split_at": "פצל בשעה",
   "entries_split_inside": "בחר שעה בתוך הרישום",
+  "entries_split_too_short": "קצר מכדי לפצל: זמן המשימות מעוגל",
   "move_time_client_changes": "פעולה זו מעבירה :duration ללקוח אחר, שיחויב עליהם.",
   "move_to_task": "העבר למשימה",
   "clear_selection": "נקה בחירה",
