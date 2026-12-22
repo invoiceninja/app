@@ -36,6 +36,19 @@ void main() {
     );
   });
 
+  test('nor by the exception it ends in, which is logged and shown', () {
+    final error = _Serialized(
+      'SqliteException(13): full\n  Causing statement: x, parameters: secret',
+    );
+    for (final e in [
+      DatabaseUnavailableException(DbOpenFailureKind.storageFull, error),
+      DatabaseMigrationException(from: 1, to: 2, cause: error),
+    ]) {
+      expect('$e', contains('SqliteException(13): full'));
+      expect('$e', isNot(contains('secret')));
+    }
+  });
+
   group('classifyDbOpenFailure', () {
     // The whole point of the classifier: only a failure a fresh store fixes
     // may destroy the store, because the store holds the user's unsynced work.

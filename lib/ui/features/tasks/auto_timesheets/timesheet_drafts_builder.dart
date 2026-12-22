@@ -55,11 +55,19 @@ TimesheetDraftsModel buildTimesheetDraftsModel(
             .first;
         return all.isEmpty ? '' : all.first.id;
       },
-      rounding: (companyId, clientId) => lookupLocalTaskRounding(
-        services,
-        companyId: companyId,
-        clientId: clientId,
-      ),
+      // The client is fetched where it isn't here: it can have a rounding of
+      // its own. Offline, by what is known.
+      rounding: (companyId, clientId) async =>
+          await lookupTaskRounding(
+            services,
+            companyId: companyId,
+            clientId: clientId,
+          ).timeout(const Duration(seconds: 5), onTimeout: () => null) ??
+          await lookupLocalTaskRounding(
+            services,
+            companyId: companyId,
+            clientId: clientId,
+          ),
     ),
     meetingEvents: meetingEvents,
     meetings: meetingsChanged,

@@ -322,7 +322,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
       toasts.success(
         tr(entries == 1 ? 'drafts_added_one' : 'drafts_added', {
           'count': '$entries',
-          'duration': _length(approved.expand((d) => d.spans)),
+          'duration': _length(approval.outcome.saved),
         }),
         action: NotifyAction(tr('undo'), undo: true, () async {
           if (!await model.undo(approval)) {
@@ -331,12 +331,12 @@ class _DraftsColumnState extends State<DraftsColumn> {
         }),
       );
     }
-    final refused = approval.outcome.refused;
+    final away = approval.outcome.roundedAway;
+    if (away.isNotEmpty) toasts.info(tr('assistant_task_rounds_away'));
+    final refused = approval.outcome.refused.where(
+      (r) => !away.contains(r.draft),
+    );
     if (refused.isEmpty) return true;
-    if (approval.outcome.roundedAway) {
-      toasts.info(tr('assistant_task_rounds_away'));
-      return true;
-    }
     // Nobody's rule refused it: the save itself failed.
     refused.any((d) => d.why == null || d.why == TimeLogReplaceResult.invalid)
         ? toasts.error(tr('timeline_not_saved'))
@@ -811,7 +811,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                 Text(
                   context.tr('drafts_approved', {
                     'count': '${approved.length}',
-                    'duration': _length(approved.expand((d) => d.spans)),
+                    'duration': _length(receipt.outcome.saved),
                   }),
                   style: text.bodyMedium,
                 ),

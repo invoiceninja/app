@@ -8,6 +8,8 @@ import 'package:sqlite3/common.dart' show SqliteException;
 
 import 'package:admin/data/db/db_open_exception.dart';
 
+export 'package:admin/data/db/db_open_exception.dart' show dbErrorText;
+
 // SQLite primary result codes (https://sqlite.org/rescode.html).
 const _sqliteBusy = 5;
 const _sqliteLocked = 6;
@@ -67,12 +69,6 @@ DbOpenFailureKind classifyDbOpenFailure(Object error) {
   }
   return DbOpenFailureKind.unknown;
 }
-
-/// [e] for a log, a crash report or a screen: without the statement that
-/// failed and its parameters, which are what it was writing (a window title, a
-/// client's name), and everything after them.
-String dbErrorText(Object e) =>
-    '$e'.split(RegExp(r'\s*(?:Causing statement|, parameters: )')).first;
 
 /// What a SQLite result [code] — primary or extended — says about the store,
 /// or null when it says nothing (a plain SQL error, say).

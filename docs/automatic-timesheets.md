@@ -134,7 +134,15 @@ Pinned by `timesheet_drafts_model_test`.
 
 Pinned by `timesheet_approvals_test`.
 
-**With task rounding on, a draft is fitted to it before it is saved** (`entriesForRounding`, the client's own rounding over the company's). The server rounds each entry alone, after it checked the log, so pieces saved as they were would be rounded up one by one, be stored as nothing, or overlap and have every later save of the task refused (422). Pieces less than a step apart become one entry, as long as they add up to; one that would reach the next entry on the task starts earlier by less than a step, or is cut to the steps that fit. Rounding down stores one step or less as nothing and rounds again on every save, so a draft under two steps is refused and says why. Pinned by `entries_for_rounding_test`, 4,000 random logs included.
+**With task rounding on, drafts are fitted to it before they are saved** (`fitDrafts`, the client's own rounding over the company's). The server rounds each entry alone, after it checked the log, so pieces saved as they were would be rounded up one by one, be stored as nothing, or overlap and have every later save of the task refused (422).
+
+- Pieces less than a step apart become one entry, as long as they add up to; one that would reach the next entry on the task starts less than a step earlier, or is cut to the steps that fit.
+- **No entry comes to cover time still to be reviewed** (`busy`): it would read as logged and its draft would vanish.
+- **A draft over time the task already holds is refused, never moved** (rounding on or off): a booking, a running timer, a colleague's entry. An entry rounded down to nothing that has no description is taken off instead, as it would split the draft.
+- Rounding down stores one step or less as nothing and rounds again on every save, so a draft none of which lasts is refused and says why. One refused never holds back the others for its task.
+- The toast and the receipt say the time as saved.
+
+Pinned by `draft_rounding_test`, 6,000 random logs included.
 
 **Names are looked up by word, never tried one by one** (`_WordIndex`, by the rarest word of each name; history by day). A pass runs again on every change to the day while it is on screen, and trying every title against every client, project and task took over two seconds on a large account (5,000 clients, 2,000 projects, 1,500 tasks); it takes about 30 ms. The clients' and projects' indexes stay with the list they were made from, so a caller replaces that list and never changes it. Benchmark: `tasks.timesheet_drafts`.
 

@@ -8,6 +8,7 @@ import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
     show emptyTask;
+import 'package:admin/domain/tasks/draft_rounding.dart';
 import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart' show laneLog;
 import 'package:admin/utils/notes_html.dart';
@@ -55,7 +56,7 @@ class ApprovalOutcome {
   const ApprovalOutcome({
     required this.changes,
     required this.refused,
-    this.roundedAway = false,
+    this.roundedAway = const [],
   });
 
   final List<ApprovedChange> changes;
@@ -64,10 +65,17 @@ class ApprovalOutcome {
   /// logged already, or (null) the save failed.
   final List<({DraftApproval draft, TimeLogReplaceResult? why})> refused;
 
-  /// Some was refused because the task's rounding would leave nothing of it.
-  final bool roundedAway;
+  /// Those of [refused] the task's rounding would leave nothing of.
+  final List<DraftApproval> roundedAway;
 
   List<DraftApproval> get approved => [for (final c in changes) ...c.drafts];
+
+  /// The time as it was saved: with task rounding on it can be a little less
+  /// than was drafted.
+  List<TimeSpan> get saved => [
+    for (final c in changes)
+      for (final e in c.entries) (start: e.start!, end: e.stop!),
+  ];
 }
 
 /// Turns approved drafts into time entries, and back
@@ -105,11 +113,13 @@ class TimesheetApprovals {
   /// Approves [drafts] for [companyId]. Drafts going to one place are one
   /// save; one place failing never loses what the others did.
   /// [takenEvents] are meetings that already have a task: the server refuses
-  /// a second one.
+  /// a second one. [busy] is time still to be reviewed, which no entry may
+  /// come to cover.
   Future<ApprovalOutcome> approve({
     required String companyId,
     required List<DraftApproval> drafts,
     Set<String> takenEvents = const {},
+    List<TimeSpan> busy = const [],
   }) async {
     final groups = <String, List<DraftApproval>>{};
     for (final d in drafts) {
@@ -119,44 +129,68 @@ class TimesheetApprovals {
     }
     final changes = <ApprovedChange>[];
     final refused = <({DraftApproval draft, TimeLogReplaceResult? why})>[];
-    var roundedAway = false;
-    for (final group in groups.values) {
-      var entries = sortTimeLog([
-        for (final d in group)
-          for (final s in d.spans)
-            if (_second(s.end).isAfter(_second(s.start)))
-              TimeEntry(start: _second(s.start), stop: _second(s.end)),
-      ]);
+    final roundedAway = <DraftApproval>[];
+    for (final MapEntry(key: place, value: all) in groups.entries) {
+      var group = all;
+      var entries = const <TimeEntry>[];
       TimeLogReplaceResult? why;
       ({String taskId, bool created, String name})? saved;
       try {
-        final fitted = await _fitted(
-          companyId,
-          group.first.destination,
-          entries,
+        final to = all.first.destination;
+        final task = to is ExistingTaskDestination
+            ? await taskOf(companyId, to.taskId)
+            : null;
+        final fitted = fitDrafts(
+          [
+            for (final d in all)
+              [
+                for (final s in d.spans)
+                  (start: _second(s.start), end: _second(s.end)),
+              ],
+          ],
+          task == null ? const [] : laneLog(task),
+          await _roundingOf(
+            companyId,
+            to is NewTaskDestination ? to.clientId : task?.clientId ?? '',
+          ),
+          busy: [
+            ...busy,
+            for (final MapEntry(:key, :value) in groups.entries)
+              if (key != place)
+                for (final d in value) ...d.spans,
+          ],
         );
-        entries = fitted.entries ?? const [];
-        if (fitted.away) roundedAway = true;
-        (why, saved) = entries.isEmpty
-            ? (
-                fitted.away
-                    ? TimeLogReplaceResult.refused
-                    : TimeLogReplaceResult.invalid,
-                null,
-              )
-            : switch (group.first.destination) {
-                ExistingTaskDestination(:final taskId) => await _append(
-                  companyId,
-                  taskId,
-                  entries,
-                ),
-                final NewTaskDestination to => await _create(
-                  companyId,
-                  to,
-                  entries,
-                  _eventOf(group, groups.values, takenEvents),
-                ),
-              };
+        group = [
+          for (final (i, d) in all.indexed)
+            if (fitted.kept.contains(i)) d,
+        ];
+        for (final (i, d) in all.indexed) {
+          if (fitted.kept.contains(i)) continue;
+          final away = fitted.away.contains(i);
+          if (away) roundedAway.add(d);
+          refused.add((
+            draft: d,
+            why: away
+                ? TimeLogReplaceResult.refused
+                : TimeLogReplaceResult.changedElsewhere,
+          ));
+        }
+        if (group.isEmpty) continue;
+        entries = fitted.entries;
+        (why, saved) = switch (to) {
+          ExistingTaskDestination() => await _append(
+            companyId,
+            task,
+            fitted.existing,
+            entries,
+          ),
+          NewTaskDestination() => await _create(
+            companyId,
+            to,
+            entries,
+            _eventOf(group, groups.values, takenEvents),
+          ),
+        };
       } catch (e, st) {
         _failed('saving an approved draft', e, st);
       }
@@ -189,25 +223,6 @@ class TimesheetApprovals {
     );
   }
 
-  /// [entries] as they can go where [to] says, its time rounded by the server.
-  Future<({List<TimeEntry>? entries, bool away})> _fitted(
-    String companyId,
-    TimesheetDestination to,
-    List<TimeEntry> entries,
-  ) async {
-    final task = to is ExistingTaskDestination
-        ? await taskOf(companyId, to.taskId)
-        : null;
-    return entriesForRounding(
-      entries,
-      task == null ? const [] : laneLog(task),
-      await _roundingOf(
-        companyId,
-        to is NewTaskDestination ? to.clientId : task?.clientId ?? '',
-      ),
-    );
-  }
-
   Future<TaskRounding> _roundingOf(String companyId, String clientId) async =>
       await rounding?.call(companyId, clientId) ?? TaskRounding.none;
 
@@ -230,15 +245,18 @@ class TimesheetApprovals {
       _log.warning('$what failed: ${e.runtimeType}', null, st);
 
   Future<(TimeLogReplaceResult, ({String taskId, bool created, String name})?)>
-  _append(String companyId, String taskId, List<TimeEntry> entries) async {
-    final task = await taskOf(companyId, taskId);
+  _append(
+    String companyId,
+    Task? task,
+    List<TimeEntry> existing,
+    List<TimeEntry> entries,
+  ) async {
     if (task == null) return (TimeLogReplaceResult.missing, null);
-    final before = laneLog(task);
     final result = await tasks.replaceTimeLog(
       companyId: companyId,
       taskId: task.id,
-      expected: before,
-      next: sortTimeLog([...before, ...entries]),
+      expected: laneLog(task),
+      next: sortTimeLog([...existing, ...entries]),
     );
     if (result != TimeLogReplaceResult.saved) return (result, null);
     return (result, (taskId: task.id, created: false, name: ''));

@@ -131,7 +131,8 @@ class DatabaseUnavailableException implements Exception {
   final Object cause;
 
   @override
-  String toString() => 'DatabaseUnavailableException(${kind.name}): $cause';
+  String toString() =>
+      'DatabaseUnavailableException(${kind.name}): ${dbErrorText(cause)}';
 }
 
 /// Thrown out of `AppDatabase`'s `onUpgrade` when a migration step fails, so
@@ -151,5 +152,12 @@ class DatabaseMigrationException implements Exception {
   final Object cause;
 
   @override
-  String toString() => 'DatabaseMigrationException(v$from → v$to): $cause';
+  String toString() =>
+      'DatabaseMigrationException(v$from → v$to): ${dbErrorText(cause)}';
 }
+
+/// [e] for a log, a crash report or a screen: without the statement that
+/// failed and its parameters, which are what it was writing (a window title, a
+/// client's name), and everything after them.
+String dbErrorText(Object e) =>
+    '$e'.split(RegExp(r'\s*(?:Causing statement|, parameters: )')).first;

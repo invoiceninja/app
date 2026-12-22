@@ -211,6 +211,7 @@ void main() {
         _span(_at(11, 10), _at(11, 58)),
       ]);
       expect(done.refused, isEmpty);
+      expect(done.saved.first, _span(_at(9), _at(9, 45)), reason: 'as saved');
       expect(await log(), [
         (_at(9), _at(9, 45)),
         (_at(11), _at(11, 48)),
@@ -224,9 +225,28 @@ void main() {
 
       rounding = const TaskRounding(seconds: 15 * 60, up: false);
       final short = await approve([_span(_at(9), _at(9, 14))]);
-      expect(short.roundedAway, isTrue);
+      expect(short.roundedAway, [short.refused.single.draft]);
       expect(short.approved, isEmpty);
       expect(await log(), hasLength(1));
+    },
+  );
+
+  test(
+    'a draft over time the task holds, a colleague\'s perhaps, is refused as '
+    'logged and holds back no other',
+    () async {
+      final task = await existing();
+      DraftApproval draft(DateTime from, DateTime to) => DraftApproval(
+        spans: [_span(from, to)],
+        destination: ExistingTaskDestination(task.id),
+      );
+      final done = await approvals.approve(
+        companyId: 'co',
+        drafts: [draft(_at(9), _at(10)), draft(_at(12, 30), _at(13, 30))],
+      );
+      expect(done.approved, hasLength(1));
+      expect(done.refused.single.why, TimeLogReplaceResult.changedElsewhere);
+      expect((await read(task.id)).timeLog, hasLength(2));
     },
   );
 

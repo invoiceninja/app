@@ -380,7 +380,9 @@ Future<void> _bootstrap({bool forDrain = false}) async {
       // untouched, so the user's unsynced work is still there for the next
       // attempt.
       diag?.recordError(e, st, context: 'openAppDatabase: ${e.kind.name}');
-      runApp(LocalDataUnavailableApp(detail: '${e.cause}', kind: e.kind));
+      runApp(
+        LocalDataUnavailableApp(detail: dbErrorText(e.cause), kind: e.kind),
+      );
       return;
     } catch (e, st) {
       // `openAppDatabase` recovers from a bad store by destroying and

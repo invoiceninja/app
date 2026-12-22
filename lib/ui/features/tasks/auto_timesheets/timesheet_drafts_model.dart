@@ -511,10 +511,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// Whether some of [e]'s time was approved or marked Not work in the drafts.
   /// Logged from part of it, the rest is still to be drafted.
-  /// While an approval is under way it can be marked logged a moment before
-  /// its time is kept.
+  /// One being approved can be marked logged a moment before its time is
+  /// kept.
+  Set<String> _loggingMeetings = const {};
   bool handledPartOf(DeviceEvent e, Date day) {
-    if (_approving) return true;
+    if (_loggingMeetings.contains(e.logKey)) return true;
     final s = [(start: e.start, end: e.end)];
     return _lengthOf(s) - _lengthOf(subtractSpans(s, _handledNear(day))) >=
         kDraftMinLength;
@@ -2026,6 +2027,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final keys = [for (final r in picked) r.key];
     final said = {for (final key in keys) key: _saidOf(key)};
     _approving = true;
+    _loggingMeetings = {
+      for (final r in picked) r.draft.evidence.first.eventKey,
+    };
     // As it is now: a wait can outlast a sign-out, and the store with it.
     final who = identity?.call();
     void same() {
@@ -2049,6 +2053,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       return await _inTurn(() => _approve(companyId, day, picked, said, same));
     } finally {
       _approving = false;
+      _loggingMeetings = const {};
       _queue.end(under);
     }
   }
@@ -2093,6 +2098,14 @@ class TimesheetDraftsModel extends ChangeNotifier {
         for (final t in own)
           if (t.meta?.calendarEventId case final id?) unscopedEventId(id),
       },
+      busy: _shows(companyId, day)
+          ? subtractSpans([
+              for (final d in [..._result.drafts, ..._result.notWork])
+                ..._row(d).spans,
+              for (final a in _result.away) (start: a.start, end: a.end),
+              for (final o in _theirs) ...o.spans,
+            ], logged)
+          : const [],
     );
     final outcome = ApprovalOutcome(
       changes: done.changes,

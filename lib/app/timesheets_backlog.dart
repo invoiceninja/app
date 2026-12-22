@@ -136,11 +136,12 @@ class TimesheetsBacklog extends ChangeNotifier {
 
   Future<void> _readToday() async {
     final read = ++_reads;
+    final who = user();
     final now = _now().toLocal();
     final day = Date(now.year, now.month, now.day);
     var left = Duration.zero;
     try {
-      if (user().isNotEmpty && recording()) {
+      if (who.isNotEmpty && recording()) {
         final rows = (await records.unreviewedBefore(
           day.addDays(1),
           from: day,
@@ -156,7 +157,8 @@ class TimesheetsBacklog extends ChangeNotifier {
       _log.fine('reading what today has left failed: ${e.runtimeType}');
     }
     if (_disposed || read != _reads) return;
-    if (user().isEmpty) left = Duration.zero;
+    // One user's is never shown to the next.
+    if (user() != who) left = Duration.zero;
     _todayOf = day;
     _today.value = left < kReviewReopensAfter ? Duration.zero : left;
   }
