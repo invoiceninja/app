@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/domain/tasks/draft_rounding.dart';
 import 'package:admin/domain/tasks/task_rounding.dart';
+import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 
 final _nine = DateTime(2026, 3, 17, 9);
@@ -26,6 +27,7 @@ void main() {
     List<TimeEntry> on = const [],
     TaskRounding rounding = up,
     List<(int, int)> busy = const [],
+    RoundedUp rounded = const {},
   }) => fitDrafts(
     [
       for (final d in drafts) [for (final s in d) _s(s)],
@@ -33,6 +35,7 @@ void main() {
     on,
     rounding,
     busy: [for (final b in busy) _s(b)],
+    rounded: rounded,
   );
   List<(int, int)> minutes(FittedDrafts f) => [
     for (final e in f.entries)
@@ -147,6 +150,7 @@ void main() {
     expect(none.entries, isEmpty);
     expect(none.kept, isEmpty);
     expect(none.away, isEmpty);
+    expect(none.noRoom, {0}, reason: 'not logged: said as it is');
   });
 
   test('what the entry before it is rounded up over is left to that', () {
@@ -204,6 +208,77 @@ void main() {
     expect(said.existing, [_e(0, 0, 'Call')]);
   });
 
+  test('one at the very start of a draft never moves it, and what it says '
+      'stays', () {
+    for (final said in ['', 'Call']) {
+      final f = fit(
+        [
+          [(60, 120)],
+        ],
+        on: [_e(60, 60, said)],
+        rounding: down,
+      );
+      expect(minutes(f), [(60, 120)]);
+      expect(f.existing, [_e(60, 60, said)]);
+      expect(timeLogProblem([...f.existing, ...f.entries]), isNull);
+    }
+  });
+
+  test(
+    'nor is one joined to the draft before it, or started earlier: the entry '
+    'would be inside it',
+    () {
+      final on = [_e(60, 60, 'Call'), _e(130, 160)];
+      final f = fit([
+        [(0, 50)],
+        [(60, 125)],
+      ], on: on);
+      expect(minutes(f), [(0, 50), (60, 120)]);
+      expect(
+        timeLogProblem([
+          for (final e in [...on, ...f.entries]) up.stored(e),
+        ]),
+        isNull,
+      );
+    },
+  );
+
+  test('more for the task after an approved entry the server rounded up starts '
+      'after it; without that it reads as logged', () {
+    final RoundedUp rounded = {
+      (_at(0).millisecondsSinceEpoch, _at(60).millisecondsSinceEpoch): _at(50),
+    };
+    final on = [_e(0, 60)];
+    expect(
+      minutes(
+        fit(
+          [
+            [(50, 120)],
+          ],
+          on: on,
+          rounded: rounded,
+        ),
+      ),
+      [(60, 120)],
+    );
+    expect(
+      fit([
+        [(50, 120)],
+      ], on: on).entries,
+      isEmpty,
+    );
+    // All of it is in the entry already.
+    final inside = fit(
+      [
+        [(50, 58)],
+      ],
+      on: on,
+      rounded: rounded,
+    );
+    expect(inside.entries, isEmpty);
+    expect(inside.noRoom, isEmpty);
+  });
+
   test('rounding down, one stored as nothing now or on the next save is '
       'refused; the others for the task are not', () {
     for (final to in [10, 15, 29]) {
@@ -232,9 +307,17 @@ void main() {
       final drafts = <List<(int, int)>>[], on = <TimeEntry>[];
       final busy = <(int, int)>[];
       var at = random.nextInt(30);
+      // Where the last of them ended: they never overlap.
+      var free = 0;
       while (at < 400) {
         final to = at + 1 + random.nextInt(60);
-        switch (random.nextInt(5)) {
+        switch (random.nextInt(6)) {
+          case 5:
+            // Rounded down to nothing, at a draft's start or inside it.
+            on.add(_e(at, at));
+            if (random.nextBool()) at = max(free, at - random.nextInt(20));
+            drafts.add([(at, at + 25)]);
+            at += 25;
           case 0:
             // Not always stored rounded yet.
             on.add(random.nextBool() ? _e(at, to) : r.stored(_e(at, to)));
@@ -249,6 +332,7 @@ void main() {
             drafts.add([(at, to)]);
             at = to;
         }
+        free = at;
         at += random.nextInt(25);
       }
       // The task's own, as they were saved, never overlap once stored.

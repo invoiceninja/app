@@ -1,6 +1,7 @@
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
@@ -284,6 +285,7 @@ String? websiteDomain(String website) {
 ///   the caller's. What is left to draft of each is one draft
 ///   ([TimesheetDraft.heldKey]), whatever its parts match by now, and nothing
 ///   else joins it.
+/// - [rounded]: approved entries the server stores longer than approved.
 TimesheetDay draftTimesheet({
   required Date day,
   required DateTime now,
@@ -298,6 +300,7 @@ TimesheetDay draftTimesheet({
   List<TimeSpan> loggedElsewhere = const [],
   List<TimeSpan> draftedElsewhere = const [],
   Map<int, List<TimeSpan>> held = const {},
+  RoundedUp rounded = const {},
 }) {
   final records = [
     for (final r in activity)
@@ -310,7 +313,10 @@ TimesheetDay draftTimesheet({
   // Only what can lie over the day's records: [tasks] go weeks back.
   final from = records.firstOrNull?.start;
   final covered = unionSpans([
-    for (final s in [...loggedSpansOf(tasks, now: now), ...loggedElsewhere])
+    for (final s in [
+      ...loggedSpansOf(tasks, now: now, rounded: rounded),
+      ...loggedElsewhere,
+    ])
       if (from != null && s.end.isAfter(from)) s,
   ]);
 
@@ -1357,13 +1363,33 @@ List<TimeSpan> _cutAt(TimeSpan span, List<DateTime> cuts) {
   ];
 }
 
-/// The time [tasks] hold, a running timer to [now]; bookings left out.
-List<TimeSpan> loggedSpansOf(Iterable<Task> tasks, {required DateTime now}) => [
+/// Approved entries the server's rounding made longer: by start and stored end,
+/// in milliseconds, the end that was approved.
+typedef RoundedUp = Map<(int, int), DateTime>;
+
+/// Where [e] ends, less what the server rounded it up over ([RoundedUp]).
+DateTime? approvedStopOf(TimeEntry e, RoundedUp rounded) {
+  final start = e.start, stop = e.stop;
+  if (start == null || stop == null || rounded.isEmpty) return stop;
+  return rounded[(start.millisecondsSinceEpoch, stop.millisecondsSinceEpoch)] ??
+      stop;
+}
+
+/// The time [tasks] hold, a running timer to [now]; bookings left out. An
+/// entry among [rounded] is as long as was approved: the rest may be another's.
+List<TimeSpan> loggedSpansOf(
+  Iterable<Task> tasks, {
+  required DateTime now,
+  RoundedUp rounded = const {},
+}) => [
   for (final t in tasks)
     for (final e in t.timeLog)
       if (e.start case final start?
           when !isTimeEntryBooking(e, now: now, dueDate: t.dueDate))
-        (start: start, end: e.stop ?? (now.isAfter(start) ? now : start)),
+        (
+          start: start,
+          end: approvedStopOf(e, rounded) ?? (now.isAfter(start) ? now : start),
+        ),
 ];
 
 /// Whether [a] and [b] share a second or more: times are kept to the second,

@@ -16,6 +16,7 @@ import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/draft_approval_queue.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
@@ -72,6 +73,9 @@ void main() {
   /// Held, a drafting pass or an approval waits in its reads.
   Completer<void>? gate;
 
+  /// How the server rounds.
+  var rounding = TaskRounding.none;
+
   /// Held, the past is still being read.
   Completer<void>? past;
 
@@ -99,6 +103,7 @@ void main() {
     approvals: TimesheetApprovals(
       tasks: tasks,
       firstStatusId: (_) async => 's1',
+      rounding: (_, _) async => rounding,
     ),
     learning: learning,
     setLearning: (v) async => learning.value = v,
@@ -138,6 +143,7 @@ void main() {
     calendar = ValueNotifier(0);
     events = [];
     gate = null;
+    rounding = TaskRounding.none;
     late = null;
     past = null;
     server = null;
@@ -969,6 +975,80 @@ void main() {
     );
   });
 
+  group('with task rounding on', () {
+    setUp(() => rounding = const TaskRounding(seconds: 900, up: true));
+
+    /// Acme's Homepage 9:00-9:50, then ten minutes of something else.
+    Future<Task> beside() async {
+      final task = await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 50), 'Homepage redesign v2'),
+        _rec(_at(9, 50), _at(10), 'logo_v4.ai', 'com.illustrator'),
+      ]);
+      await show();
+      expect(model.rows, hasLength(2));
+      return task;
+    }
+
+    /// As it comes back from the server.
+    Future<void> sync(String id) async {
+      final task = (await tasks.getByIds(companyId: 'co', ids: [id])).single;
+      await tasks.save(
+        companyId: 'co',
+        task: task.copyWith(
+          timeLog: [for (final e in task.timeLog) rounding.stored(e)],
+        ),
+      );
+      await settle();
+    }
+
+    test('time the server rounds an approved entry up over is still there to '
+        'review, and an Undo forgets it', () async {
+      final task = await beside();
+      final done = (await model.approve([model.rows.first]))!;
+      expect(done.outcome.approved, hasLength(1));
+      await sync(task.id);
+      final left = model.rows.single;
+      expect(left.spans.single, (start: _at(9, 50), end: _at(10)));
+      expect(HandledTime.decode(handled.value).roundedUp, hasLength(1));
+      // It can be approved too, to another task.
+      const other = NewTaskDestination(clientId: 'acme', name: 'Logo');
+      final second = await model.approve([left.on(other)]);
+      expect(second!.outcome.refused, isEmpty);
+      expect(await model.undo(second), isTrue);
+      expect(await model.undo(done), isTrue);
+      expect(HandledTime.decode(handled.value).roundedUp, isEmpty);
+      expect(handled.value, isEmpty);
+    });
+
+    test('two drafts are not joined over a third the user has yet to see, '
+        'though the user left the day while the approval waited', () async {
+      final task = await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+        _rec(_at(10), _at(10, 12), 'logo_v4.ai', 'com.illustrator'),
+        _rec(_at(10, 12), _at(11), 'Homepage redesign v2'),
+      ]);
+      await show();
+      final ours = [
+        for (final r in model.rows)
+          if (r.destination == ExistingTaskDestination(task.id)) r,
+      ];
+      expect(ours.expand((r) => r.spans), hasLength(2));
+      clock = clock.add(const Duration(minutes: 2));
+      final held = Completer<void>();
+      server = () => held.future;
+      final approving = model.approve(ours);
+      model.show(companyId: 'co', day: _day.addDays(1));
+      held.complete();
+      final done = await approving;
+      expect(done!.outcome.saved, [
+        (start: _at(9), end: _at(10)),
+        (start: _at(10, 12), end: _at(11)),
+      ]);
+    });
+  });
+
   group('a day is reviewed', () {
     Future<DateTime?> review([Date day = _day]) =>
         db.activityRecordsDao.reviewedAt(companyId: 'co', day: day);
@@ -1145,6 +1225,58 @@ void main() {
       never.complete();
       await settle();
       expect(model.mayBeStale, isFalse);
+    });
+
+    group('time that arrives after an approval went on without it', () {
+      Future<void> logElsewhere() async {
+        await tasks.create(
+          companyId: 'co',
+          draft: emptyTask().copyWith(
+            description: 'Logged on the web',
+            // On the same second, which Time check takes for typed hours.
+            timeLog: [TimeEntry(start: _at(9), stop: _at(9, 30))],
+          ),
+        );
+        await settle();
+      }
+
+      Future<DraftsApproved> approved({required bool offline}) async {
+        await homepage();
+        if (offline) server = () async => throw StateError('offline');
+        await db.activityRecordsDao.insertAll([
+          _rec(_at(9), _at(10), 'Homepage redesign v2'),
+        ]);
+        await show();
+        final done = (await model.approve(model.rows))!;
+        expect(done.outcome.approved, hasLength(1));
+        await settle();
+        expect(model.loggedTwice, isEmpty);
+        return done;
+      }
+
+      test('is named, until dismissed', () async {
+        await approved(offline: true);
+        await logElsewhere();
+        expect(model.loggedTwice, [(start: _at(9), end: _at(9, 30))]);
+        model.dismissLoggedTwice();
+        await settle();
+        expect(model.loggedTwice, isEmpty);
+      });
+
+      test('or until the approval is undone', () async {
+        final done = await approved(offline: true);
+        await logElsewhere();
+        expect(model.loggedTwice, hasLength(1));
+        expect(await model.undo(done), isTrue);
+        await settle();
+        expect(model.loggedTwice, isEmpty);
+      });
+
+      test('is not looked for where the tasks were up to date', () async {
+        await approved(offline: false);
+        await logElsewhere();
+        expect(model.loggedTwice, isEmpty);
+      });
     });
 
     test(
@@ -1808,7 +1940,10 @@ void main() {
       (r) => !r.draft.start.isBefore(_at(14)),
     );
     expect((rest.draft.start, rest.draft.end), (_at(14, 30), _at(15)));
-    expect((rest.destination! as NewTaskDestination).clientId, 'acme');
+    // To the task its first half made: a meeting has one.
+    final [made] = await tasks.watchAllActive(companyId: 'co').first;
+    expect(rest.destination, ExistingTaskDestination(made.id));
+    expect(made.clientId, 'acme');
   });
 
   test('a meeting logged by hand in part is not offered whole while the rest '

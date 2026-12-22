@@ -11,6 +11,7 @@ class FittedDrafts {
     required this.existing,
     required this.kept,
     required this.away,
+    this.noRoom = const {},
   });
 
   /// The new entries, earliest first.
@@ -22,9 +23,12 @@ class FittedDrafts {
   /// Which drafts [entries] are, by their place in the list given.
   final Set<int> kept;
 
-  /// Which the rounding would leave nothing of. The rest, neither here nor in
-  /// [kept], are time the task holds already.
+  /// Which the rounding would leave nothing of.
   final Set<int> away;
+
+  /// Which, rounded, have no room between the task's other entries. The rest,
+  /// in none of the three, are time the task holds already.
+  final Set<int> noRoom;
 }
 
 class _Piece {
@@ -46,12 +50,15 @@ class _Piece {
 ///
 /// An entry never covers time outside its drafts but a gap it is joined over,
 /// or less than a step before it, and none of that in [busy]: time that is
-/// still to be reviewed, which would vanish from the drafts as logged.
+/// still to be reviewed, which would vanish from the drafts as logged. What
+/// the server rounds it up over stays to be reviewed ([RoundedUp]); on the same
+/// task, whose entries can't overlap, the next one starts after it.
 FittedDrafts fitDrafts(
   List<List<TimeSpan>> drafts,
   List<TimeEntry> existing,
   TaskRounding rounding, {
   List<TimeSpan> busy = const [],
+  RoundedUp rounded = const {},
 }) {
   bool overlaps(TimeSpan s, DateTime from, DateTime? to) =>
       s.end.isAfter(from) && (to == null || s.start.isBefore(to));
@@ -60,7 +67,8 @@ FittedDrafts fitDrafts(
   // not fitted around it.
   final holds = [
     for (final e in existing)
-      if (e.start case final start? when e.stop != start) (start, e.stop),
+      if (e.start case final start? when e.stop != start)
+        (start, approvedStopOf(e, rounded)),
   ];
   final open = {
     for (final (i, spans) in drafts.indexed)
@@ -72,9 +80,12 @@ FittedDrafts fitDrafts(
         if (s.end.isAfter(s.start)) _Piece(s.start, s.end, {i}),
   ].sorted((a, b) => a.start.compareTo(b.start));
 
-  // Rounded down to nothing, an entry still stands in the way at its start.
-  // One that says nothing either can go.
+  // Rounded down to nothing, an entry still stands in the way inside a draft's
+  // time. One that says nothing either can go, and at the very start of a draft
+  // it does no harm, as long as that start stays: the server takes them in
+  // that order.
   final stays = <TimeEntry>[];
+  final harmless = <TimeEntry>{};
   for (final e in existing) {
     final start = e.start;
     final within = start == null || e.stop != start
@@ -84,6 +95,11 @@ FittedDrafts fitDrafts(
           );
     if (within != null && e.description.trim().isEmpty) continue;
     stays.add(e);
+    if (start != null &&
+        e.stop == start &&
+        pieces.any((p) => p.start.isAtSameMomentAs(start))) {
+      harmless.add(e);
+    }
     if (within != null) {
       open.removeAll(within.drafts);
       pieces = [
@@ -94,7 +110,7 @@ FittedDrafts fitDrafts(
   }
 
   final entries = <TimeEntry>[];
-  final kept = <int>{}, away = <int>{};
+  final kept = <int>{}, away = <int>{}, noRoom = <int>{};
   if (!rounding.on) {
     for (final p in pieces) {
       entries.add(p.entry);
@@ -111,12 +127,15 @@ FittedDrafts fitDrafts(
   final step = Duration(seconds: rounding.seconds);
   final held = [
     for (final e in stays)
-      if (e.start != null) rounding.stored(e),
+      if (e.start != null && !harmless.contains(e)) rounding.stored(e),
   ];
   bool free(DateTime from, DateTime to) =>
       !from.isBefore(to) ||
       !busy.any((b) => overlaps(b, from, to)) &&
           !held.any((h) => !h.start!.isBefore(from) && h.start!.isBefore(to));
+
+  bool pinned(_Piece p) =>
+      harmless.any((h) => h.start!.isAtSameMomentAs(p.start));
 
   // Pieces less than a step apart are one, as long as they add up to.
   final joined = <_Piece>[];
@@ -125,6 +144,7 @@ FittedDrafts fitDrafts(
   for (final p in pieces) {
     final last = joined.lastOrNull;
     if (last != null &&
+        !pinned(p) &&
         p.start.difference(reached!) < step &&
         free(reached, p.start)) {
       last
@@ -167,17 +187,23 @@ FittedDrafts fitDrafts(
     final stored = rounding.stored(p.entry).stop!;
     if (next != null && stored.isAfter(next)) {
       // Less than a step earlier where nothing is, else the steps that fit.
-      final earlier = p.start.subtract(stored.difference(next));
+      final by = stored.difference(next);
+      final earlier = p.start.subtract(by);
       final a = earlier.toLocal(), b = p.start.toLocal();
-      if (a.day == b.day &&
+      if (by < step &&
+          !pinned(p) &&
+          a.day == b.day &&
           !(before?.isAfter(earlier) ?? false) &&
           free(earlier, p.start)) {
         p
-          ..stop = p.stop.subtract(stored.difference(next))
+          ..stop = p.stop.subtract(by)
           ..start = earlier;
       } else {
         final steps = next.difference(p.start).inSeconds ~/ rounding.seconds;
-        if (steps < 1) continue;
+        if (steps < 1) {
+          noRoom.addAll(p.drafts);
+          continue;
+        }
         p.stop = p.start.add(step * steps);
       }
     }
@@ -191,5 +217,6 @@ FittedDrafts fitDrafts(
     // A draft some of which is stored is approved: the rounding takes the
     // rest, as it would of a timer.
     away: away.difference(kept),
+    noRoom: noRoom.difference(kept).difference(away),
   );
 }

@@ -132,15 +132,19 @@ Pinned by `timesheet_drafts_model_test`.
 - **Only a place the user picked is learned**, for the document or meeting series most of the draft was about.
 - **A meeting that is all of a new task, and no other task's, carries `meta.calendar_event_id`**, and is marked logged on the device, as the Log meeting form does.
 
+- **Time that turns out to be logged twice is said** (`loggedTwice`): an approval that went on without the latest tasks (offline, or after eight seconds) is compared with what arrives later, and the column names the times until it is put right or dismissed. In memory only. Time check finds other overlaps, but not two entries that start on the same second, as one meeting logged on two devices does.
+
 Pinned by `timesheet_approvals_test`.
 
 **With task rounding on, drafts are fitted to it before they are saved** (`fitDrafts`, the client's own rounding over the company's). The server rounds each entry alone, after it checked the log, so pieces saved as they were would be rounded up one by one, be stored as nothing, or overlap and have every later save of the task refused (422).
 
 - Pieces less than a step apart become one entry, as long as they add up to; one that would reach the next entry on the task starts less than a step earlier, or is cut to the steps that fit.
-- **No entry comes to cover time still to be reviewed** (`busy`): it would read as logged and its draft would vanish.
+- **No entry comes to cover time still to be reviewed** (`busy`): it would read as logged and its draft would vanish. What is to be reviewed is taken as the button is pressed, as the user can leave the day while the approval waits.
+- **What the server then rounds an entry up over stays to be reviewed**: `HandledTime` keeps the approved end beside the stored one, and `loggedSpansOf` reads the entry as long as was approved. The next draft for the same task starts after the stored end, as its entries can't overlap.
 - **A draft over time the task already holds is refused, never moved** (rounding on or off): a booking, a running timer, a colleague's entry. An entry rounded down to nothing that has no description is taken off instead, as it would split the draft.
 - Rounding down stores one step or less as nothing and rounds again on every save, so a draft none of which lasts is refused and says why. One refused never holds back the others for its task.
-- The toast and the receipt say the time as saved.
+- The toast and the receipt say the time as saved, and five minutes or more left out by the rounding is said. A draft with no room for one step says that, not that it is logged.
+- How each client's time is rounded is asked before the checks, not between them and the save: it can take seconds.
 
 Pinned by `draft_rounding_test`, 6,000 random logs included.
 

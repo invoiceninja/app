@@ -280,11 +280,11 @@ class _DraftsColumnState extends State<DraftsColumn> {
     return '${same ? from.substring(0, half) : from} – $to';
   }
 
-  static String _length(Iterable<TimeSpan> spans) => laneDurationLabel(
-    spans
-        .fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start))
-        .inMinutes,
-  );
+  static Duration _sum(Iterable<TimeSpan> spans) =>
+      spans.fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start));
+
+  static String _length(Iterable<TimeSpan> spans) =>
+      laneDurationLabel(_sum(spans).inMinutes);
 
   /// [byKey]: from the keyboard, where nothing moves under a pointer.
   /// False when it was not taken at all: another approval was still running.
@@ -333,8 +333,20 @@ class _DraftsColumnState extends State<DraftsColumn> {
     }
     final away = approval.outcome.roundedAway;
     if (away.isNotEmpty) toasts.info(tr('assistant_task_rounds_away'));
+    final full = approval.outcome.noRoom;
+    if (full.isNotEmpty) toasts.info(tr('drafts_no_room'));
+    // Rounding can take a few minutes of anything; more is said.
+    final lost =
+        _sum(approved.expand((d) => d.spans)) - _sum(approval.outcome.saved);
+    if (lost >= const Duration(minutes: 5)) {
+      toasts.info(
+        tr('drafts_rounding_left_out', {
+          'duration': laneDurationLabel(lost.inMinutes),
+        }),
+      );
+    }
     final refused = approval.outcome.refused.where(
-      (r) => !away.contains(r.draft),
+      (r) => !away.contains(r.draft) && !full.contains(r.draft),
     );
     if (refused.isEmpty) return true;
     // Nobody's rule refused it: the save itself failed.
@@ -789,6 +801,38 @@ class _DraftsColumnState extends State<DraftsColumn> {
     );
   }
 
+  /// Said in the warning tone: it is time billed twice.
+  Widget _twiceLine(BuildContext context, List<TimeSpan> twice) {
+    final t = context.inTheme;
+    return Padding(
+      key: const Key('drafts_logged_twice'),
+      padding: const EdgeInsets.only(top: 8),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.warning_amber_outlined, size: 18, color: t.warningInk),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              context.tr('drafts_logged_twice', {
+                'times': [
+                  for (final s in twice) _range(s.start, s.end),
+                ].join(', '),
+              }),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ),
+          TextButton(
+            key: const Key('drafts_logged_twice_dismiss'),
+            style: TextButton.styleFrom(minimumSize: const Size(64, 36)),
+            onPressed: _model.dismissLoggedTwice,
+            child: Text(context.tr('dismiss')),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _receiptLine(BuildContext context, DraftsApproved receipt) {
     final t = context.inTheme;
     final text = Theme.of(context).textTheme;
@@ -1031,6 +1075,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
       // Drafted before, those stand.
       ...failed,
       if (_model.mayBeStale) _note(context, 'drafts_may_be_stale'),
+      if (_model.loggedTwice case final twice when twice.isNotEmpty)
+        _twiceLine(context, twice),
       if (rows.isEmpty) _note(context, 'drafts_none'),
       for (final group in clients.values)
         ..._section(

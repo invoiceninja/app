@@ -116,7 +116,8 @@ class OtherCompanyDrafts {
     final since = DateTime(day.year, day.month, day.day - historyDays);
     final tasks = {for (final c in all) c.id: await tasksSince(c.id, since)};
     final store = TimesheetLearningStore.decode(learning.value);
-    final dealtWith = HandledTime.decode(handled.value).near(day);
+    final HandledTime(:roundedUp, :near) = HandledTime.decode(handled.value);
+    final dealtWith = near(day);
     final out = <DraftedElsewhere>[];
     for (final c in all) {
       if (c.id == except) continue;
@@ -144,9 +145,11 @@ class OtherCompanyDrafts {
         ownDomains: ownDomains,
         loggedElsewhere: [
           for (final o in all)
-            if (o.id != c.id) ...loggedSpansOf(tasks[o.id]!, now: now),
+            if (o.id != c.id)
+              ...loggedSpansOf(tasks[o.id]!, now: now, rounded: roundedUp),
           ...dealtWith,
         ],
+        rounded: roundedUp,
       );
       final spans = unionSpans([
         for (final d in drafted.drafts)

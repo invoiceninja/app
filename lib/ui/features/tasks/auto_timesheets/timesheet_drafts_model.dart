@@ -16,6 +16,7 @@ import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/draft_approval_queue.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/task_day.dart' show taskPrimaryLabel;
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
@@ -509,6 +510,62 @@ class TimesheetDraftsModel extends ChangeNotifier {
             e.logKey,
   };
 
+  /// Approvals made while time logged on another device might not have been
+  /// here. In memory: Time check finds the rest, but not two entries that
+  /// start on the same second, as the same meeting logged on two devices does.
+  final List<DraftsApproved> _unsure = [];
+
+  /// The day's time that was approved here and turned out to be logged on
+  /// another task too, until it is put right or [dismissLoggedTwice].
+  List<TimeSpan> get loggedTwice => _loggedTwice;
+  List<TimeSpan> _loggedTwice = const [];
+
+  void dismissLoggedTwice() {
+    _unsure.removeWhere((a) => a.day == _day && a.companyId == _companyId);
+    _loggedTwice = const [];
+    notifyListeners();
+    // A pass under way may have found it already.
+    _schedule();
+  }
+
+  Future<List<TimeSpan>> _twiceOn(
+    String companyId,
+    Date day,
+    List<Task> tasks,
+  ) async {
+    final out = <TimeSpan>[];
+    for (final a in _unsure) {
+      if (a.companyId != companyId || a.day != day) continue;
+      for (final c in a.outcome.changes) {
+        // Made offline, it may have synced since.
+        final id = await resolveTaskId(c.taskId);
+        final still = {
+          for (final t in tasks)
+            if (t.id == id)
+              for (final e in t.timeLog) ?e.start,
+        };
+        final ours = [
+          for (final e in c.entries)
+            if (still.any((s) => s.isAtSameMomentAs(e.start!)))
+              (start: e.start!, end: e.stop!),
+        ];
+        final others = loggedSpansOf(
+          [
+            for (final t in tasks)
+              if (t.id != id) t,
+          ],
+          now: _now(),
+          rounded: _roundedUp,
+        );
+        out.addAll(subtractSpans(ours, subtractSpans(ours, others)));
+      }
+    }
+    return [
+      for (final s in unionSpans(out))
+        if (_lengthOf([s]) >= kDraftMinLength) s,
+    ];
+  }
+
   /// Whether some of [e]'s time was approved or marked Not work in the drafts.
   /// Logged from part of it, the rest is still to be drafted.
   /// One being approved can be marked logged a moment before its time is
@@ -843,6 +900,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       _receipt != null ||
       (_reviewed && _reviewedNow) ||
       mayFinish ||
+      _loggedTwice.isNotEmpty ||
       rows.isNotEmpty ||
       draftedElsewhere.isNotEmpty;
 
@@ -1083,7 +1141,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// Time no draft may cover: logged, here or elsewhere, or marked Not work.
   List<TimeSpan> _dealtWith(Date day) => [
-    ...loggedSpansOf(_tasks ?? const [], now: _now()),
+    ...loggedSpansOf(_tasks ?? const [], now: _now(), rounded: _roundedUp),
     ..._elsewhere,
     ..._handledNear(day),
   ];
@@ -1132,6 +1190,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _events = const [];
     _meetingKeys = const {};
     _meetingsHandled = const {};
+    _loggedTwice = const [];
     _history = null;
     _destinations.clear();
     _ends.clear();
@@ -1257,6 +1316,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (_disposed || day == null || tasks == null) return;
     final epoch = ++_epoch;
     final companyId = _companyId;
+    List<TimeSpan> twice;
     try {
       // The past is read once per day shown; only the day itself changes.
       final history = _history ?? await records.retained(companyId: companyId);
@@ -1265,6 +1325,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
           await loadLoggedElsewhere?.call(companyId, day) ?? const <TimeSpan>[];
       final learned = await _resolvedLearning(companyId);
       final reviewed = await records.reviewedAt(companyId: companyId, day: day);
+      twice = await _twiceOn(companyId, day, tasks);
       if (_disposed || epoch != _epoch) return;
       _readTo = _endOf(rows);
       _worthReview = timeToReview(rows) >= kDraftMinLength;
@@ -1300,6 +1361,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
               ...left,
         ], _heldWithEnds().values.expand((spans) => spans).toList()),
         held: _heldWithEnds(),
+        rounded: _roundedUp,
       );
     } catch (e, st) {
       if (epoch == _epoch) _fail('drafting the day', e, st);
@@ -1309,7 +1371,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final handledNow = _handledNear(day);
     // What the drafts logged is handled, not logged beside them.
     final logged = subtractSpans([
-      ...loggedSpansOf(tasks, now: _draftedAt),
+      ...loggedSpansOf(tasks, now: _draftedAt, rounded: _roundedUp),
       ..._elsewhere,
     ], handledNow);
     _meetingsHandled = _meetingsIn(day, handledNow, logged);
@@ -1319,12 +1381,13 @@ class TimesheetDraftsModel extends ChangeNotifier {
       for (final a in _result.away) (start: a.start, end: a.end),
       for (final o in _theirs) ...o.spans,
     ], logged);
+    _loggedTwice = twice;
     final drafted = {for (final d in _result.drafts) _keyOf(d)};
     _putBack.removeAll(drafted);
     // Not one still logged as this pass saw it: it is on its way back yet.
     // Mostly logged will do, as an entry is cut to whole seconds or rounded.
     final covered = [
-      ...loggedSpansOf(tasks, now: _draftedAt),
+      ...loggedSpansOf(tasks, now: _draftedAt, rounded: _roundedUp),
       ..._elsewhere,
       ..._handledNear(day),
     ];
@@ -2002,6 +2065,15 @@ class TimesheetDraftsModel extends ChangeNotifier {
   bool _shows(String companyId, Date day) =>
       companyId == _companyId && day == _day;
 
+  RoundedUp get _roundedUp => HandledTime.decode(handled.value).roundedUp;
+
+  /// What is still to be reviewed of the day shown, a draft or not.
+  List<TimeSpan> _toReview() => [
+    for (final d in [..._result.drafts, ..._result.notWork]) ..._row(d).spans,
+    for (final a in _result.away) (start: a.start, end: a.end),
+    for (final o in _theirs) ...o.spans,
+  ];
+
   List<TimeSpan> _handledNear(Date day) =>
       HandledTime.decode(handled.value).near(day);
 
@@ -2036,6 +2108,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
       if (identity?.call() != who) throw StateError('no longer signed in so');
     }
 
+    // As it was shown: the user can leave the day while this waits.
+    final toReview = _toReview();
     final under = (companyId: companyId, day: day, keys: keys);
     _queue.begin(under);
     try {
@@ -2050,7 +2124,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
         ];
         if (picked.isEmpty) return null;
       }
-      return await _inTurn(() => _approve(companyId, day, picked, said, same));
+      final roundings = await approvals.roundingsFor(companyId, [
+        for (final r in picked) r.destination!,
+      ]);
+      return await _inTurn(
+        () => _approve(companyId, day, picked, said, same, toReview, roundings),
+      );
     } finally {
       _approving = false;
       _loggingMeetings = const {};
@@ -2064,14 +2143,17 @@ class TimesheetDraftsModel extends ChangeNotifier {
     List<DraftRow> picked,
     Map<int, DraftSaid> said,
     void Function() same,
+    List<TimeSpan> toReview,
+    Map<String, TaskRounding> roundings,
   ) async {
     same();
+    final stale = _mayBeStale;
     final own = await watchTasks(
       companyId,
       DateTime(day.year, day.month, day.day),
     ).first;
     final logged = [
-      ...loggedSpansOf(own, now: _now()),
+      ...loggedSpansOf(own, now: _now(), rounded: _roundedUp),
       ...await loadLoggedElsewhere?.call(companyId, day) ?? const <TimeSpan>[],
       ..._handledNear(day),
     ];
@@ -2098,22 +2180,24 @@ class TimesheetDraftsModel extends ChangeNotifier {
         for (final t in own)
           if (t.meta?.calendarEventId case final id?) unscopedEventId(id),
       },
-      busy: _shows(companyId, day)
-          ? subtractSpans([
-              for (final d in [..._result.drafts, ..._result.notWork])
-                ..._row(d).spans,
-              for (final a in _result.away) (start: a.start, end: a.end),
-              for (final o in _theirs) ...o.spans,
-            ], logged)
-          : const [],
+      busy: subtractSpans([
+        ...toReview,
+        if (_shows(companyId, day)) ..._toReview(),
+      ], logged),
+      rounded: _roundedUp,
+      roundings: roundings,
     );
     final outcome = ApprovalOutcome(
       changes: done.changes,
       refused: [...late, ...done.refused],
       roundedAway: done.roundedAway,
+      noRoom: done.noRoom,
     );
     final spans = [for (final c in outcome.changes) ...c.spans];
-    await _setHandled((h) => h.plus(day, spans));
+    await _setHandled(
+      (h) =>
+          h.plus(day, spans, rounded: outcome.changes.expand((c) => c.rounded)),
+    );
     await _claim(companyId, day, spans);
     final before = learning.value;
     final after = await _learn(companyId, outcome, byDraft);
@@ -2135,6 +2219,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (_shows(companyId, day) && outcome.changes.isNotEmpty) {
       _receipt = approval;
     }
+    if (stale && outcome.changes.isNotEmpty) _unsure.add(approval);
     return approval;
   }
 
@@ -2245,9 +2330,15 @@ class TimesheetDraftsModel extends ChangeNotifier {
       for (final c in undone)
         for (final d in c.drafts) ?approval.said[d],
     ]);
+    if (undone.length == approval.outcome.changes.length) {
+      _unsure.remove(approval);
+    }
     final back = [for (final c in undone) ...c.spans];
     if (_shows(approval.companyId, approval.day)) _returning.addAll(back);
-    await _setHandled((h) => h.minus(approval.day, back));
+    await _setHandled(
+      (h) =>
+          h.minus(approval.day, back, rounded: undone.expand((c) => c.rounded)),
+    );
     await _release(approval.companyId, approval.day);
     if (undone.isNotEmpty) await _unreview(approval.companyId, approval.day);
     if (identical(_receipt, approval)) {

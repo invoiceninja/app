@@ -158,7 +158,7 @@ class TimesheetsBacklog extends ChangeNotifier {
     }
     if (_disposed || read != _reads) return;
     // One user's is never shown to the next.
-    if (user() != who) left = Duration.zero;
+    if (who.isNotEmpty && user() != who) left = Duration.zero;
     _todayOf = day;
     _today.value = left < kReviewReopensAfter ? Duration.zero : left;
   }

@@ -4,6 +4,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
@@ -137,6 +138,9 @@ TimesheetDraftsModel buildTimesheetDraftsModel(
                   )
                   .first,
               now: DateTime.now(),
+              rounded: HandledTime.decode(
+                services.autoTimesheetsHandled.value,
+              ).roundedUp,
             ),
       ];
     },

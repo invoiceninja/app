@@ -456,7 +456,8 @@ void main() {
     final row = model.rows.first;
     expect(alsoFor(row), ['Northwind Studio']);
     expect(model.companyName, 'Mine');
-    expect((row.ready, row.settled, model.sureRows), (true, false, isEmpty));
+    expect((row.ready, row.settled), (true, false));
+    expect(model.sureRows, isEmpty);
     expect(line(), isEmpty);
     // An end moved is no word on whose it is.
     model.resize(row, end: _at(9, 45));

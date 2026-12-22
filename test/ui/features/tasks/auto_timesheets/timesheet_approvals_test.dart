@@ -140,7 +140,7 @@ void main() {
       ],
     );
     expect(done.refused.map((r) => r.why), [
-      TimeLogReplaceResult.invalid,
+      TimeLogReplaceResult.changedElsewhere,
       TimeLogReplaceResult.refused,
       TimeLogReplaceResult.missing,
     ]);
@@ -247,6 +247,49 @@ void main() {
       expect(done.approved, hasLength(1));
       expect(done.refused.single.why, TimeLogReplaceResult.changedElsewhere);
       expect((await read(task.id)).timeLog, hasLength(2));
+    },
+  );
+
+  test(
+    'what the server will round an entry up over is told, for the time to '
+    'stay to be reviewed; how it rounds is asked once for a client',
+    () async {
+      final asked = <String>[];
+      approvals = TimesheetApprovals(
+        tasks: tasks,
+        firstStatusId: (_) async => 's1',
+        rounding: (_, client) async {
+          asked.add(client);
+          if (client == 'c2') throw StateError('offline');
+          return rounding;
+        },
+      );
+      final task = await existing();
+      const to = NewTaskDestination(clientId: 'c1', name: 'Call');
+      final roundings = await approvals.roundingsFor('co', [
+        to,
+        to,
+        const NewTaskDestination(clientId: 'c2', name: 'Else'),
+        ExistingTaskDestination(task.id),
+      ]);
+      expect(asked, unorderedEquals(['c1', 'c2', task.clientId]));
+      expect(roundings.keys, unorderedEquals(['c1', task.clientId]));
+      asked.clear();
+      final done = await approvals.approve(
+        companyId: 'co',
+        roundings: roundings,
+        drafts: [
+          DraftApproval(spans: [_span(_at(9), _at(9, 50))], destination: to),
+        ],
+      );
+      expect(asked, isEmpty);
+      expect(done.changes.single.rounded, [
+        (
+          _at(9).millisecondsSinceEpoch,
+          _at(9, 50).millisecondsSinceEpoch,
+          _at(10).millisecondsSinceEpoch,
+        ),
+      ]);
     },
   );
 

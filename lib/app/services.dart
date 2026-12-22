@@ -1371,10 +1371,9 @@ class Services implements SidebarBadgeContext {
       } catch (_) {}
     }
     final now = DateTime.now();
+    final handled = HandledTime.decode(autoTimesheetsHandled.value);
     return [
-      ...HandledTime.decode(
-        autoTimesheetsHandled.value,
-      ).from(since.addDays(-1)),
+      ...handled.from(since.addDays(-1)),
       for (final c in session.companies)
         ...loggedSpansOf(
           await tasks
@@ -1385,6 +1384,7 @@ class Services implements SidebarBadgeContext {
               )
               .first,
           now: now,
+          rounded: handled.roundedUp,
         ),
     ];
   }

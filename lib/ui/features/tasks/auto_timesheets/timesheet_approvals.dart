@@ -38,6 +38,7 @@ class ApprovedChange {
     required this.name,
     required this.entries,
     required this.drafts,
+    this.rounded = const [],
   });
 
   final String taskId;
@@ -48,6 +49,10 @@ class ApprovedChange {
   final List<TimeEntry> entries;
   final List<DraftApproval> drafts;
 
+  /// Those of [entries] the server stores longer: start, end and stored end in
+  /// milliseconds (`HandledTime.plus`).
+  final List<(int, int, int)> rounded;
+
   Iterable<TimeSpan> get spans => drafts.expand((d) => d.spans);
 }
 
@@ -57,6 +62,7 @@ class ApprovalOutcome {
     required this.changes,
     required this.refused,
     this.roundedAway = const [],
+    this.noRoom = const [],
   });
 
   final List<ApprovedChange> changes;
@@ -67,6 +73,9 @@ class ApprovalOutcome {
 
   /// Those of [refused] the task's rounding would leave nothing of.
   final List<DraftApproval> roundedAway;
+
+  /// Those of [refused] that, rounded, have no room beside the task's others.
+  final List<DraftApproval> noRoom;
 
   List<DraftApproval> get approved => [for (final c in changes) ...c.drafts];
 
@@ -114,12 +123,15 @@ class TimesheetApprovals {
   /// save; one place failing never loses what the others did.
   /// [takenEvents] are meetings that already have a task: the server refuses
   /// a second one. [busy] is time still to be reviewed, which no entry may
-  /// come to cover.
+  /// come to cover; [rounded], entries of earlier approvals the server stores
+  /// longer; [roundings], from [roundingsFor], or each is looked up here.
   Future<ApprovalOutcome> approve({
     required String companyId,
     required List<DraftApproval> drafts,
     Set<String> takenEvents = const {},
     List<TimeSpan> busy = const [],
+    RoundedUp rounded = const {},
+    Map<String, TaskRounding> roundings = const {},
   }) async {
     final groups = <String, List<DraftApproval>>{};
     for (final d in drafts) {
@@ -129,10 +141,11 @@ class TimesheetApprovals {
     }
     final changes = <ApprovedChange>[];
     final refused = <({DraftApproval draft, TimeLogReplaceResult? why})>[];
-    final roundedAway = <DraftApproval>[];
+    final roundedAway = <DraftApproval>[], noRoom = <DraftApproval>[];
     for (final MapEntry(key: place, value: all) in groups.entries) {
       var group = all;
       var entries = const <TimeEntry>[];
+      var by = TaskRounding.none;
       TimeLogReplaceResult? why;
       ({String taskId, bool created, String name})? saved;
       try {
@@ -140,6 +153,10 @@ class TimesheetApprovals {
         final task = to is ExistingTaskDestination
             ? await taskOf(companyId, to.taskId)
             : null;
+        final client = to is NewTaskDestination
+            ? to.clientId
+            : task?.clientId ?? '';
+        by = roundings[client] ?? await _roundingOf(companyId, client);
         final fitted = fitDrafts(
           [
             for (final d in all)
@@ -149,10 +166,8 @@ class TimesheetApprovals {
               ],
           ],
           task == null ? const [] : laneLog(task),
-          await _roundingOf(
-            companyId,
-            to is NewTaskDestination ? to.clientId : task?.clientId ?? '',
-          ),
+          by,
+          rounded: rounded,
           busy: [
             ...busy,
             for (final MapEntry(:key, :value) in groups.entries)
@@ -167,10 +182,12 @@ class TimesheetApprovals {
         for (final (i, d) in all.indexed) {
           if (fitted.kept.contains(i)) continue;
           final away = fitted.away.contains(i);
+          final full = fitted.noRoom.contains(i);
           if (away) roundedAway.add(d);
+          if (full) noRoom.add(d);
           refused.add((
             draft: d,
-            why: away
+            why: away || full
                 ? TimeLogReplaceResult.refused
                 : TimeLogReplaceResult.changedElsewhere,
           ));
@@ -188,7 +205,10 @@ class TimesheetApprovals {
             companyId,
             to,
             entries,
-            _eventOf(group, groups.values, takenEvents),
+            _eventOf(group, [
+              for (final MapEntry(:key, :value) in groups.entries)
+                if (key != place) ...value,
+            ], takenEvents),
           ),
         };
       } catch (e, st) {
@@ -205,6 +225,16 @@ class TimesheetApprovals {
           name: saved.name,
           entries: entries,
           drafts: group,
+          rounded: [
+            for (final e in entries)
+              if (by.stored(e).stop case final stored?
+                  when stored.isAfter(e.stop!))
+                (
+                  e.start!.millisecondsSinceEpoch,
+                  e.stop!.millisecondsSinceEpoch,
+                  stored.millisecondsSinceEpoch,
+                ),
+          ],
         ),
       );
       for (final d in group) {
@@ -220,7 +250,41 @@ class TimesheetApprovals {
       changes: changes,
       refused: refused,
       roundedAway: roundedAway,
+      noRoom: noRoom,
     );
+  }
+
+  /// How the server rounds the time of each client's tasks [to] names, by
+  /// client: asked first, as it can take seconds and what is checked before a
+  /// save must not be old. One that fails is left out.
+  Future<Map<String, TaskRounding>> roundingsFor(
+    String companyId,
+    Iterable<TimesheetDestination> to,
+  ) async {
+    if (rounding == null) return const {};
+    final clients = <String>{};
+    for (final d in to) {
+      if (d is NewTaskDestination) clients.add(d.clientId);
+      if (d is! ExistingTaskDestination) continue;
+      try {
+        final task = await taskOf(companyId, d.taskId);
+        if (task != null) clients.add(task.clientId);
+      } catch (e, st) {
+        _failed('reading a task to round', e, st);
+      }
+    }
+    final out = <String, TaskRounding>{};
+    await Future.wait([
+      for (final c in clients)
+        () async {
+          try {
+            out[c] = await _roundingOf(companyId, c);
+          } catch (e, st) {
+            _failed('reading how time is rounded', e, st);
+          }
+        }(),
+    ]);
+    return out;
   }
 
   Future<TaskRounding> _roundingOf(String companyId, String clientId) async =>
@@ -229,14 +293,14 @@ class TimesheetApprovals {
   /// The meeting [group] is and no other task is or will be, else blank.
   static String _eventOf(
     List<DraftApproval> group,
-    Iterable<List<DraftApproval>> all,
+    List<DraftApproval> others,
     Set<String> taken,
   ) {
     final key = group.first.eventKey;
     final alone =
         group.every((d) => d.eventKey == key) &&
         !taken.contains(key) &&
-        all.every((g) => g == group || g.every((d) => d.eventKey != key));
+        others.every((d) => d.eventKey != key);
     return alone ? key : '';
   }
 
@@ -313,10 +377,13 @@ class TimesheetApprovals {
     final undone = <ApprovedChange>[];
     for (final c in outcome.changes.reversed) {
       try {
+        final before = await taskOf(companyId, c.taskId);
+        if (before == null) continue;
+        final rounded = await _roundingOf(companyId, before.clientId);
+        // Read again: asking for the client can take seconds.
         final task = await taskOf(companyId, c.taskId);
         if (task == null) continue;
         final log = laneLog(task);
-        final rounded = await _roundingOf(companyId, task.clientId);
         final off = rounded.on ? rounded.seconds : 0;
         bool ours(TimeEntry e) =>
             e.description.isEmpty &&

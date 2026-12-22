@@ -1088,6 +1088,29 @@ void main() {
     expect(find.text('logo_v4.ai'), findsOneWidget);
   });
 
+  testWidgets('time logged twice, as it turns out later, is named until '
+      'dismissed', (tester) async {
+    final rig = await twoKinds(tester);
+    rig.offline = true;
+    await tester.runAsync(() async {
+      rig.model.show(companyId: 'other', day: _day);
+      rig.model.show(companyId: 'co', day: _day);
+    });
+    await rig.settle(tester);
+    await tester.runAsync(() => rig.model.approve([rig.model.rows.first]));
+    await rig.settle(tester);
+    expect(key('drafts_logged_twice'), findsNothing);
+    await rig.task(tester, 'Logged on the web', '', [
+      TimeEntry(start: _at(9), stop: _at(10)),
+    ]);
+    await rig.settle(tester);
+    expect(key('drafts_logged_twice'), findsOneWidget);
+    expect(find.textContaining('Logged twice: '), findsOneWidget);
+    await tester.tap(key('drafts_logged_twice_dismiss'));
+    await rig.settle(tester);
+    expect(key('drafts_logged_twice'), findsNothing);
+  });
+
   testWidgets('drafts shown before a failure stay, under Try again', (
     tester,
   ) async {

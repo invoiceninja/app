@@ -137,7 +137,8 @@ void main() {
     await db.activityRecordsDao.prune(today: day, companyIds: {'co'});
     await backlog.check();
     expect(paused(), isTrue);
-    expect((await backlog.review(), shown), (true, isEmpty));
+    expect(await backlog.review(), isTrue);
+    expect(shown, isEmpty);
   });
 
   test('a day due for deletion lifts nothing before it is deleted', () async {
@@ -285,7 +286,8 @@ void main() {
     expect(told, 1);
     await reviewed(today.addDays(-27));
     await backlog.check();
-    expect((backlog.going, told), (isEmpty, 2));
+    expect(backlog.going, isEmpty);
+    expect(told, 2);
   });
 
   test('a review, and a change asked for while it reads, are looked at '

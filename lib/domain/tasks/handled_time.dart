@@ -15,9 +15,20 @@ const int kHandledTimeKeptDays = 91;
 /// Every company's drafts leave it out. The entries alone would not do: the
 /// server may round one shorter, and another company's are not looked at.
 class HandledTime {
-  const HandledTime([this._byDay = const {}]);
+  const HandledTime([this._byDay = const {}, this._rounded = const {}]);
 
   final Map<String, List<TimeSpan>> _byDay;
+
+  /// The entries approvals made that the server stores longer than was
+  /// approved, by day: start, approved end, stored end, in milliseconds.
+  final Map<String, List<(int, int, int)>> _rounded;
+
+  /// For [loggedSpansOf], so what the server rounded an approved entry up over
+  /// is still there to review.
+  RoundedUp get roundedUp => {
+    for (final day in _rounded.values)
+      for (final (start, end, stored) in day) (start, stored): _at(end),
+  };
 
   List<TimeSpan> on(Date day) => _byDay[day.toIso()] ?? const [];
 
@@ -32,36 +43,70 @@ class HandledTime {
       if (key.compareTo(day.toIso()) >= 0) ...value,
   ];
 
-  HandledTime plus(Date day, Iterable<TimeSpan> spans) =>
-      _with(day, [...on(day), for (final s in spans) handledSpan(s)]);
+  HandledTime plus(
+    Date day,
+    Iterable<TimeSpan> spans, {
+    Iterable<(int, int, int)> rounded = const [],
+  }) => _with(
+    day,
+    [...on(day), for (final s in spans) handledSpan(s)],
+    [...?_rounded[day.toIso()], ...rounded],
+  );
 
-  /// Less exactly [spans], as [plus] added them.
-  HandledTime minus(Date day, Iterable<TimeSpan> spans) {
+  /// Less exactly [spans] and [rounded], as [plus] added them.
+  HandledTime minus(
+    Date day,
+    Iterable<TimeSpan> spans, {
+    Iterable<(int, int, int)> rounded = const [],
+  }) {
     final left = [...on(day)];
     for (final s in spans) {
       left.remove(handledSpan(s));
     }
-    return _with(day, left);
+    final up = [...?_rounded[day.toIso()]];
+    rounded.forEach(up.remove);
+    return _with(day, left, up);
   }
 
-  HandledTime _with(Date day, List<TimeSpan> spans) => HandledTime({
-    for (final e in _byDay.entries)
-      if (e.key != day.toIso()) e.key: e.value,
-    if (spans.isNotEmpty) day.toIso(): spans,
-  });
+  HandledTime _with(
+    Date day,
+    List<TimeSpan> spans,
+    List<(int, int, int)> rounded,
+  ) => HandledTime(
+    {
+      for (final e in _byDay.entries)
+        if (e.key != day.toIso()) e.key: e.value,
+      if (spans.isNotEmpty) day.toIso(): spans,
+    },
+    {
+      for (final e in _rounded.entries)
+        if (e.key != day.toIso()) e.key: e.value,
+      if (rounded.isNotEmpty) day.toIso(): rounded,
+    },
+  );
 
-  HandledTime since(Date oldest) => HandledTime({
-    for (final e in _byDay.entries)
-      if (e.key.compareTo(oldest.toIso()) >= 0) e.key: e.value,
-  });
+  HandledTime since(Date oldest) => HandledTime(
+    {
+      for (final e in _byDay.entries)
+        if (e.key.compareTo(oldest.toIso()) >= 0) e.key: e.value,
+    },
+    {
+      for (final e in _rounded.entries)
+        if (e.key.compareTo(oldest.toIso()) >= 0) e.key: e.value,
+    },
+  );
 
-  String encode() => _byDay.isEmpty
+  /// A day's pairs are time dealt with, its threes entries rounded up.
+  String encode() => _byDay.isEmpty && _rounded.isEmpty
       ? ''
       : jsonEncode({
-          for (final e in _byDay.entries)
-            e.key: [
-              for (final s in e.value)
+          for (final day in {..._byDay.keys, ..._rounded.keys})
+            day: [
+              for (final s in _byDay[day] ?? const <TimeSpan>[])
                 [s.start.millisecondsSinceEpoch, s.end.millisecondsSinceEpoch],
+              for (final (start, end, stored)
+                  in _rounded[day] ?? const <(int, int, int)>[])
+                [start, end, stored],
             ],
         });
 
@@ -70,16 +115,34 @@ class HandledTime {
     try {
       final json = jsonDecode(raw);
       if (json is! Map) return const HandledTime();
-      return HandledTime({
+      final days = {
         for (final e in json.entries)
           if (e.key case final String day when Date.tryParse(day) != null)
-            if (e.value case final List<Object?> spans)
+            if (e.value case final List<Object?> spans) day: spans,
+      };
+      return HandledTime(
+        {
+          for (final MapEntry(key: day, value: spans) in days.entries)
+            day: [
+              for (final s in spans)
+                if (s case [final int a, final int b] when a < b)
+                  (start: _at(a), end: _at(b)),
+            ],
+        },
+        {
+          for (final MapEntry(key: day, value: spans) in days.entries)
+            if (spans.any((s) => s is List && s.length == 3))
               day: [
                 for (final s in spans)
-                  if (s case [final int a, final int b] when a < b)
-                    (start: _at(a), end: _at(b)),
+                  if (s case [
+                    final int a,
+                    final int b,
+                    final int c,
+                  ] when a < b && b < c)
+                    (a, b, c),
               ],
-      });
+        },
+      );
     } on FormatException {
       return const HandledTime();
     }
