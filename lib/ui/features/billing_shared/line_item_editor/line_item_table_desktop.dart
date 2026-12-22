@@ -2431,6 +2431,16 @@ class _RowInputs {
 
 /// Per-row mutable state. Survives parent rebuilds so cursor position
 /// stays put while typing.
+/// A row's key, from a counter: two rows with one key put a line's row in the
+/// other's place. `UniqueKey().toString()` is only twenty bits of a hash, so
+/// rows of one long document could share it.
+String _newRowId() => 'line_row_${_rowIds++}';
+int _rowIds = 0;
+
+/// [_newRowId], for the test that no two rows ever share one.
+@visibleForTesting
+String debugNewLineItemRowId() => _newRowId();
+
 class _RowState {
   _RowState();
 
@@ -2451,7 +2461,7 @@ class _RowState {
   /// `_measureDrawnRows` reads its size from.
   BuildContext? drawn;
 
-  final String id = UniqueKey().toString();
+  final String id = _newRowId();
   final TextEditingController product = TextEditingController();
   final TextEditingController notes = TextEditingController();
   final TextEditingController cost = TextEditingController();

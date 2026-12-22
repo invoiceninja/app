@@ -89,6 +89,14 @@ FocusNode _focusOf(WidgetTester tester, String text) =>
     tester.widget<TextField>(_field(text)).focusNode!;
 
 void main() {
+  // The rows' keys. Two alike put one line's row in the other's place; as
+  // `UniqueKey().toString()`, twenty bits of a hash, a 50-line invoice met a
+  // pair about once in 850 opens.
+  test('no two rows share an id', () {
+    final ids = [for (var i = 0; i < 20000; i++) debugNewLineItemRowId()];
+    expect(ids.toSet().length, ids.length);
+  });
+
   final host = GlobalKey<_HostState>();
   final below = GlobalKey();
   late List<List<LineItem>> emitted;
