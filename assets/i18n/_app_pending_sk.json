@@ -4778,5 +4778,8 @@
   "auto_timesheets_delete_confirm": "Všetko zaznamenané na tomto Macu sa odstráni, vo všetkých spoločnostiach, spolu s voľbami, ktoré sa z toho naučil. Vaše pravidlá a záznamy, ktoré ste schválili, zostanú. Túto akciu nie je možné vrátiť späť.",
   "switch_email_to_owner": "Po dokončení importu dostane vlastník firmy e-mail so súhrnom.",
   "card_found_none": "Pre formulár sa nenašli žiadne hodnoty. Text vizitky je uvedený nižšie.",
-  "card_qr_only": "Ak je na vizitke iba QR kód, zadajte údaje ručne."
+  "card_qr_only": "Ak je na vizitke iba QR kód, zadajte údaje ručne.",
+  "convert_refused_converted": "Nekonvertované: transakcia už bola konvertovaná.",
+  "convert_refused_not_converted": "Nekonvertované: server transakciu nekonvertoval.",
+  "convert_refused_check_payments": "Nekonvertované: server transakciu nekonvertoval. Skôr než to skúsite znova, skontrolujte platby faktúr."
 }

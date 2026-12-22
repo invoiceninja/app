@@ -4874,5 +4874,8 @@
   "auto_timesheets_delete_confirm": "Bu Mac'te kaydedilen her şey, tüm şirketlerde, ondan öğrenilen seçimlerle birlikte silinir. Kurallarınız ve onayladığınız kayıtlar kalır. Bu işlem geri alınamaz.",
   "switch_email_to_owner": "İçe aktarma tamamlandığında şirketin sahibi özeti içeren bir e-posta alır.",
   "card_found_none": "Form için değer bulunamadı. Kartın metni aşağıda listelenmiştir.",
-  "card_qr_only": "Kartta yalnızca QR kodu varsa bilgileri yazın."
+  "card_qr_only": "Kartta yalnızca QR kodu varsa bilgileri yazın.",
+  "convert_refused_converted": "Dönüştürülmedi: işlem zaten dönüştürülmüştü.",
+  "convert_refused_not_converted": "Dönüştürülmedi: sunucu işlemi dönüştürmedi.",
+  "convert_refused_check_payments": "Dönüştürülmedi: sunucu işlemi dönüştürmedi. Yeniden denemeden önce faturaların ödemelerini kontrol edin."
 }

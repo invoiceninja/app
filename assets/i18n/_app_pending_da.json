@@ -4783,5 +4783,8 @@
   "auto_timesheets_delete_confirm": "Alt, der er optaget på denne Mac, slettes, i alle selskaber, sammen med de valg, der er lært af det. Dine regler og de registreringer, du har godkendt, bliver. Dette kan ikke fortrydes.",
   "switch_email_to_owner": "Virksomhedens ejer får en e-mail med oversigten, når importen er færdig.",
   "card_found_none": "Der blev ikke fundet værdier til formularen. Kortets tekst står nedenfor.",
-  "card_qr_only": "Hvis kortet kun har en QR-kode, skal du indtaste oplysningerne i stedet."
+  "card_qr_only": "Hvis kortet kun har en QR-kode, skal du indtaste oplysningerne i stedet.",
+  "convert_refused_converted": "Ikke konverteret: transaktionen var allerede konverteret.",
+  "convert_refused_not_converted": "Ikke konverteret: serveren konverterede ikke transaktionen.",
+  "convert_refused_check_payments": "Ikke konverteret: serveren konverterede ikke transaktionen. Kontrollér fakturaernes betalinger, før du prøver igen."
 }

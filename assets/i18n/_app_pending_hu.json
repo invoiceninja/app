@@ -4816,5 +4816,8 @@
   "auto_timesheets_delete_confirm": "Minden, ami ezen a Macen rögzítésre került, törlődik, minden cégnél, az abból tanult választásokkal együtt. A szabályai és a jóváhagyott bejegyzései megmaradnak. Ez nem vonható vissza.",
   "switch_email_to_owner": "A cég tulajdonosa e-mailt kap az összesítéssel, amikor az importálás befejeződik.",
   "card_found_none": "Nem található érték az űrlaphoz. A kártya szövege lent látható.",
-  "card_qr_only": "Ha a kártyán csak QR-kód van, írja be az adatokat."
+  "card_qr_only": "Ha a kártyán csak QR-kód van, írja be az adatokat.",
+  "convert_refused_converted": "Nincs átalakítva: a tranzakciót már átalakították.",
+  "convert_refused_not_converted": "Nincs átalakítva: a szerver nem alakította át a tranzakciót.",
+  "convert_refused_check_payments": "Nincs átalakítva: a szerver nem alakította át a tranzakciót. Mielőtt újra próbálja, ellenőrizze a számlák befizetéseit."
 }

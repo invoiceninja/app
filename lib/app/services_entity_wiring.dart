@@ -1669,30 +1669,11 @@ _wireRecurringExpense(_EntityWiring reg) {
     api: bankTransactionsApi,
     repo: bankTransactionRepo,
     customActions: {
-      MutationKind.matchToPayment: ({required row, required payload}) async {
-        final response = await bankTransactionsApi.match(
-          transactions: (payload['transactions'] as List)
-              .cast<Map<String, dynamic>>(),
-          idempotencyKey: row.idempotencyKey,
-        );
-        return response.data.isEmpty ? null : response.data.first;
-      },
-      MutationKind.linkToPayment: ({required row, required payload}) async {
-        final response = await bankTransactionsApi.match(
-          transactions: (payload['transactions'] as List)
-              .cast<Map<String, dynamic>>(),
-          idempotencyKey: row.idempotencyKey,
-        );
-        return response.data.isEmpty ? null : response.data.first;
-      },
-      MutationKind.matchToExpense: ({required row, required payload}) async {
-        final response = await bankTransactionsApi.match(
-          transactions: (payload['transactions'] as List)
-              .cast<Map<String, dynamic>>(),
-          idempotencyKey: row.idempotencyKey,
-        );
-        return response.data.isEmpty ? null : response.data.first;
-      },
+      // Checked after an empty answer, which the server gives a transaction
+      // it skipped.
+      MutationKind.matchToPayment: linkGuard.convert,
+      MutationKind.linkToPayment: linkGuard.convert,
+      MutationKind.matchToExpense: linkGuard.convert,
       // Checked before (when queued so) and after an empty answer, which
       // the server gives a link it skipped (docs/expense-review-inbox.md).
       MutationKind.linkToExpense: linkGuard.link,

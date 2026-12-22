@@ -197,8 +197,21 @@ class ExpenseDao extends BaseEntityDao<$ExpensesTable, ExpenseRow>
     String? dateEnd,
     String? badgeModeId,
     bool excludeDeletedClients = true,
+    bool unlinkedOnly = false,
   }) {
     final q = select(expenses)..where((e) => e.companyId.equals(companyId));
+    // The server's `match_transactions`: no bank transaction yet. Before the
+    // limit, so an old one behind a window of linked ones is still found.
+    if (unlinkedOnly) {
+      // The shape check as in `payloadJsonLike`: `json_extract` throws on a
+      // payload that isn't JSON, which would fail the whole read.
+      q.where(
+        (_) => const CustomExpression<String>(
+          "COALESCE(CASE WHEN substr(payload, 1, 1) = '{' "
+          "THEN json_extract(payload, '\$.transaction_id') END, '')",
+        ).equals(''),
+      );
+    }
     // The search field's custom-field and Date chips, mirroring the server's
     // `custom_value1..4` and `date_range` (the repository turns a single-date
     // comparator into the window that means the same before the fetch).

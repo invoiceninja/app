@@ -4780,5 +4780,8 @@
   "auto_timesheets_delete_confirm": "Sve snimljeno na ovom Macu briše se, u svakoj tvrtki, zajedno s odabirima naučenima iz toga. Vaša pravila i unosi koje ste odobrili ostaju. Ovo se ne može poništiti.",
   "switch_email_to_owner": "Vlasnik tvrtke dobiva e-poštu sa sažetkom kada uvoz završi.",
   "card_found_none": "Nisu pronađene vrijednosti za obrazac. Tekst posjetnice naveden je u nastavku.",
-  "card_qr_only": "Ako posjetnica ima samo QR kod, upišite podatke."
+  "card_qr_only": "Ako posjetnica ima samo QR kod, upišite podatke.",
+  "convert_refused_converted": "Nije pretvoreno: transakcija je već pretvorena.",
+  "convert_refused_not_converted": "Nije pretvoreno: poslužitelj nije pretvorio transakciju.",
+  "convert_refused_check_payments": "Nije pretvoreno: poslužitelj nije pretvorio transakciju. Provjerite plaćanja računa prije ponovnog pokušaja."
 }

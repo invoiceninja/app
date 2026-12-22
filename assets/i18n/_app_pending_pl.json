@@ -4780,5 +4780,8 @@
   "auto_timesheets_delete_confirm": "Wszystko, co zarejestrowano na tym Macu, zostanie usunięte, we wszystkich firmach, razem z wyborami wyuczonymi na tej podstawie. Twoje reguły i zatwierdzone przez Ciebie wpisy pozostają. Tego nie można cofnąć.",
   "switch_email_to_owner": "Po zakończeniu importu właściciel firmy otrzyma e-mail z podsumowaniem.",
   "card_found_none": "Nie znaleziono wartości do formularza. Tekst wizytówki jest wymieniony poniżej.",
-  "card_qr_only": "Jeśli na wizytówce jest tylko kod QR, wpisz dane ręcznie."
+  "card_qr_only": "Jeśli na wizytówce jest tylko kod QR, wpisz dane ręcznie.",
+  "convert_refused_converted": "Nie skonwertowano: transakcja została już skonwertowana.",
+  "convert_refused_not_converted": "Nie skonwertowano: serwer nie skonwertował transakcji.",
+  "convert_refused_check_payments": "Nie skonwertowano: serwer nie skonwertował transakcji. Zanim spróbujesz ponownie, sprawdź płatności faktur."
 }

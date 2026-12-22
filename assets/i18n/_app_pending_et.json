@@ -4778,5 +4778,8 @@
   "auto_timesheets_delete_confirm": "Kõik selles Macis salvestatu kustutatakse kõigis ettevõtetes koos sellest õpitud valikutega. Teie reeglid ja kinnitatud kanded jäävad alles. Seda ei saa tagasi võtta.",
   "switch_email_to_owner": "Kui import on valmis, saab ettevõtte omanik kokkuvõttega e-kirja.",
   "card_found_none": "Vormi jaoks väärtusi ei leitud. Kaardi tekst on loetletud allpool.",
-  "card_qr_only": "Kui kaardil on ainult QR-kood, sisestage andmed käsitsi."
+  "card_qr_only": "Kui kaardil on ainult QR-kood, sisestage andmed käsitsi.",
+  "convert_refused_converted": "Teisendamata: tehing oli juba teisendatud.",
+  "convert_refused_not_converted": "Teisendamata: server ei teisendanud tehingut.",
+  "convert_refused_check_payments": "Teisendamata: server ei teisendanud tehingut. Enne uuesti proovimist kontrollige arvete makseid."
 }

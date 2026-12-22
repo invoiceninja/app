@@ -4873,5 +4873,8 @@
   "auto_timesheets_delete_confirm": "Gjithçka e regjistruar në këtë Mac fshihet, në çdo kompani, bashkë me zgjedhjet e mësuara prej saj. Rregullat e tua dhe hyrjet që ke miratuar mbeten. Ky veprim nuk mund të zhbëhet.",
   "switch_email_to_owner": "Pronari i kompanisë merr një email me përmbledhjen kur importimi të përfundojë.",
   "card_found_none": "Nuk u gjet asnjë vlerë për formularin. Teksti i kartës renditet më poshtë.",
-  "card_qr_only": "Nëse karta ka vetëm një kod QR, shkruani të dhënat."
+  "card_qr_only": "Nëse karta ka vetëm një kod QR, shkruani të dhënat.",
+  "convert_refused_converted": "Nuk u konvertua: transaksioni ishte konvertuar tashmë.",
+  "convert_refused_not_converted": "Nuk u konvertua: serveri nuk e konvertoi transaksionin.",
+  "convert_refused_check_payments": "Nuk u konvertua: serveri nuk e konvertoi transaksionin. Kontrolloni pagesat e faturave para se të provoni përsëri."
 }

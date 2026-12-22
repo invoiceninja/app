@@ -4740,5 +4740,8 @@
   "auto_timesheets_delete_confirm": "Mọi thứ đã ghi trên Mac này sẽ bị xóa, ở mọi công ty, cùng các lựa chọn học được từ đó. Quy tắc của bạn và các mục bạn đã phê duyệt vẫn được giữ. Không thể hoàn tác thao tác này.",
   "switch_email_to_owner": "Chủ sở hữu công ty sẽ nhận được email kèm bản tóm tắt khi quá trình nhập hoàn tất.",
   "card_found_none": "Không tìm thấy giá trị nào cho biểu mẫu. Nội dung danh thiếp được liệt kê bên dưới.",
-  "card_qr_only": "Nếu danh thiếp chỉ có mã QR, hãy nhập thông tin."
+  "card_qr_only": "Nếu danh thiếp chỉ có mã QR, hãy nhập thông tin.",
+  "convert_refused_converted": "Chưa chuyển đổi: giao dịch đã được chuyển đổi trước đó.",
+  "convert_refused_not_converted": "Chưa chuyển đổi: máy chủ không chuyển đổi giao dịch.",
+  "convert_refused_check_payments": "Chưa chuyển đổi: máy chủ không chuyển đổi giao dịch. Hãy kiểm tra các khoản thanh toán của hóa đơn trước khi thử lại."
 }

@@ -90,6 +90,22 @@ delete *claims* the transactions and expenses it names (`bankLinkClaimsOf`, watc
   `ExpenseLinkedException` for an expense linked, invoiced or claimed since;
 - a row that dies or is discarded drops its claim, and the records are free again by themselves.
 
+## A conversion the server skipped is refused too
+
+Create payment, Link payment and Create expense (`match_to_payment`, `link_to_payment`,
+`match_to_expense`) had the same fault: `MatchBankTransactions` skips a transaction already
+converted, and a payment already linked, and answers 200 with `data: []`. Queued offline and
+overtaken by another device, the change counted as landed and what the user picked was gone without
+a word. `BankLinkGuard.convert` reads the transaction back after an empty answer: converted the way
+the row asked (that payment; a payment of those invoices, or of the ones the deposit reached, since
+the server names only those; an expense with that vendor and category) it landed, its first answer
+lost; otherwise it settles as a refused link does, with "Not converted: …" naming the transaction,
+and the fresh copy. The invoices and payment it named are read back outside the row's scope, whose
+follow-ups run only when it lands. A refused Create payment says to check the invoices' payments
+first: `createPayment` saves the payment before the transaction's status, so one cut short looks
+unconverted. There is no check before the post: the server already refuses a converted
+transaction. `convert_matched` answers per row and is not checked.
+
 ## An expense save never sends its link
 
 The app's expense PUT used to send `transaction_id`, which the server fills from whatever arrives:

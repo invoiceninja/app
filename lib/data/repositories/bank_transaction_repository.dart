@@ -15,6 +15,7 @@ import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
 import 'package:admin/data/services/bank_transactions_api.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/expenses/bank_link_claims.dart';
+import 'package:admin/data/services/request_scope.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/data/models/value/parsing.dart';
@@ -504,6 +505,14 @@ class BankTransactionRepository
       },
     });
   }
+
+  /// [_refreshRelated] for a conversion that was refused: outside the row's
+  /// request scope, which runs what it queued only when the row lands.
+  void refreshRelatedNow({
+    required String companyId,
+    required Map<EntityType, Set<String>> byType,
+  }) =>
+      RequestScope.outside(() => unawaited(_refreshRelated(companyId, byType)));
 
   /// Fire [onRelatedEntitiesAffected] for the entities a match/link/convert/unlink
   /// touched — invoice(s) (CREDIT side), expense(s) (DEBIT side), and the

@@ -10,6 +10,7 @@ import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/bank_transactions_api.dart';
 import 'package:admin/data/services/expenses_api.dart';
+import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/link_refused_exception.dart';
 import 'package:admin/domain/sync/mutation.dart';
 
@@ -141,6 +142,122 @@ class BankLinkGuard {
       expenseIds: expenseIds,
     );
     return line;
+  }
+
+  /// The handler of the three conversions (`match_to_payment`,
+  /// `link_to_payment`, `match_to_expense`). `MatchBankTransactions` skips a
+  /// transaction already converted, and a payment already linked, and
+  /// answers 200 with nothing, as it also does a re-send of one that landed.
+  /// So an empty answer reads the transaction back: converted the way the
+  /// row asked, it landed; otherwise it is refused, with the fresh copy
+  /// applied.
+  Future<BankTransactionApi?> convert({
+    required OutboxRow row,
+    required Map<String, dynamic> payload,
+  }) async {
+    final entries = (payload['transactions'] as List)
+        .cast<Map<String, dynamic>>();
+    final response = await transactionsApi.match(
+      transactions: entries,
+      idempotencyKey: row.idempotencyKey,
+    );
+    if (response.data.isNotEmpty) return response.data.first;
+    if (entries.length != 1) return null;
+    final entry = entries.single;
+    final BankTransactionApi line;
+    try {
+      line = await _readLine(row, '${entry['id'] ?? ''}');
+    } on LinkRefusedException {
+      // Gone. Its own words speak of a link.
+      _refreshAsked(row, entry);
+      throw LinkRefusedException(_notConverted(row));
+    } catch (e) {
+      throw LinkReadBackFailedException(e);
+    }
+    if (_convertedAsAsked(row, line, entry)) return line;
+    await transactions.applyUpdateResponse(
+      companyId: row.companyId,
+      serverResponse: line,
+    );
+    _refreshAsked(row, entry, line);
+    final tx = BankTransaction.fromApi(line);
+    final name = tx.description.trim().replaceAll(RegExp(r'\s+'), ' ');
+    throw LinkRefusedException(
+      tx.isConverted ? kConvertRefusedConverted : _notConverted(row),
+      // The wide panel moves on after each conversion, so several refusals
+      // come at once.
+      // Cut by rune, never inside an emoji.
+      label: name.runes.length > 60
+          ? '${String.fromCharCodes(name.runes.take(60))}…'
+          : name,
+    );
+  }
+
+  /// `createPayment` saves the payment and the invoices' balances before the
+  /// transaction's status, so one cut short looks unconverted with its
+  /// payment made: that refusal says to look first.
+  static String _notConverted(OutboxRow row) =>
+      MutationKind.tryParse(row.mutationKind) == MutationKind.matchToPayment
+      ? kConvertRefusedCheckPayments
+      : kConvertRefusedNotConverted;
+
+  /// Reads back what a refused conversion named, and what [line] names. The
+  /// refresh `applyUpdateResponse` queues runs only when the row lands, and
+  /// an invoice paid elsewhere would go on being offered as unpaid.
+  void _refreshAsked(
+    OutboxRow row,
+    Map<String, dynamic> entry, [
+    BankTransactionApi? line,
+  ]) {
+    final tx = line == null ? null : BankTransaction.fromApi(line);
+    transactions.refreshRelatedNow(
+      companyId: row.companyId,
+      byType: {
+        EntityType.invoice: {
+          ..._ids(entry['invoice_ids']),
+          ...?tx?.linkedInvoiceIds,
+        },
+        EntityType.payment: {..._ids(entry['payment_id']), ?tx?.paymentId},
+        EntityType.expense: {...?tx?.linkedExpenseIds},
+      },
+    );
+  }
+
+  static Set<String> _ids(Object? csv) => {
+    for (final id in '${csv ?? ''}'.split(','))
+      if (id.trim().isNotEmpty) id.trim(),
+  };
+
+  /// Whether [line] is converted the way [entry] asked: to that payment, to
+  /// a payment of those invoices, or to an expense with that vendor and
+  /// category.
+  static bool _convertedAsAsked(
+    OutboxRow row,
+    BankTransactionApi line,
+    Map<String, dynamic> entry,
+  ) {
+    final tx = BankTransaction.fromApi(line);
+    if (!tx.isConverted) return false;
+    // The server names only the invoices the deposit reached: one that pays
+    // the first of two lists that one alone.
+    bool eitherHolds(Set<String> asked, Set<String> has) =>
+        has.isNotEmpty && (asked.containsAll(has) || has.containsAll(asked));
+    bool same(String key, String has) =>
+        '${entry[key] ?? ''}'.isEmpty || entry[key] == has;
+    return switch (MutationKind.tryParse(row.mutationKind)) {
+      MutationKind.linkToPayment =>
+        tx.paymentId.isNotEmpty && entry['payment_id'] == tx.paymentId,
+      MutationKind.matchToPayment =>
+        tx.paymentId.isNotEmpty &&
+            eitherHolds(_ids(entry['invoice_ids']), _ids(tx.invoiceIds)),
+      MutationKind.matchToExpense =>
+        tx.linkedExpenseIds.isNotEmpty &&
+            same('vendor_id', tx.vendorId) &&
+            // Blank for the first category of a self-hosted server, whose id
+            // (1) `resolveCategory` ignores.
+            (tx.categoryId.isEmpty || same('ninja_category_id', tx.categoryId)),
+      _ => false,
+    };
   }
 
   /// The `unlink_transaction` handler. Posts the unlink and applies what the
@@ -281,6 +398,16 @@ const String kLinkRefusedExpenseLinked = 'link_refused_expense_linked';
 
 /// "Not linked: the server did not link the expense to the transaction."
 const String kLinkRefusedNotLinked = 'link_refused_not_linked';
+
+/// "Not converted: the transaction was already converted."
+const String kConvertRefusedConverted = 'convert_refused_converted';
+
+/// "Not converted: the server didn't convert the transaction."
+const String kConvertRefusedNotConverted = 'convert_refused_not_converted';
+
+/// The same for Create payment, whose payment may have been made all the
+/// same: "… Check the invoices' payments before trying again."
+const String kConvertRefusedCheckPayments = 'convert_refused_check_payments';
 
 /// The refusals about the transaction, not the expense: every other link to
 /// it would meet the same, so a refused pick's other links go with it

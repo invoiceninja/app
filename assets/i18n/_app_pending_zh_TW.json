@@ -4778,5 +4778,8 @@
   "auto_timesheets_delete_confirm": "這台 Mac 上記錄的所有內容都將被刪除，涵蓋所有公司，連同從中學到的選擇。你的規則和已核准的項目將保留。此動作無法復原。",
   "switch_email_to_owner": "匯入完成後，公司擁有者會收到一封包含摘要的郵件。",
   "card_found_none": "找不到可填入表單的值。名片上的文字列於下方。",
-  "card_qr_only": "如果名片上只有 QR 碼，請手動輸入資料。"
+  "card_qr_only": "如果名片上只有 QR 碼，請手動輸入資料。",
+  "convert_refused_converted": "未轉換：該交易已被轉換。",
+  "convert_refused_not_converted": "未轉換：伺服器未轉換該交易。",
+  "convert_refused_check_payments": "未轉換：伺服器未轉換該交易。請先檢查發票的付款，再重試。"
 }

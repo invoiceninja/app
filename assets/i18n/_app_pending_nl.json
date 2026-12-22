@@ -4866,5 +4866,8 @@
   "auto_timesheets_delete_confirm": "Alles wat op deze Mac is vastgelegd verdwijnt, in elk bedrijf, samen met de keuzes die eruit zijn geleerd. Uw regels en de registraties die u hebt goedgekeurd blijven. Dit kan niet ongedaan worden gemaakt.",
   "switch_email_to_owner": "De eigenaar van het bedrijf krijgt een e-mail met de samenvatting als de import klaar is.",
   "card_found_none": "Er zijn geen waarden voor het formulier gevonden. De tekst van het kaartje staat hieronder.",
-  "card_qr_only": "Staat er alleen een QR-code op het kaartje, typ de gegevens dan in."
+  "card_qr_only": "Staat er alleen een QR-code op het kaartje, typ de gegevens dan in.",
+  "convert_refused_converted": "Niet omgezet: de transactie was al omgezet.",
+  "convert_refused_not_converted": "Niet omgezet: de server heeft de transactie niet omgezet.",
+  "convert_refused_check_payments": "Niet omgezet: de server heeft de transactie niet omgezet. Controleer de betalingen van de facturen voordat u het opnieuw probeert."
 }

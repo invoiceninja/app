@@ -4849,5 +4849,8 @@
   "auto_timesheets_delete_confirm": "Allt som registrerats på den här Macen försvinner, i alla företag, tillsammans med de val som lärts in från det. Dina regler och de tidsposter du har godkänt finns kvar. Det går inte att ångra.",
   "switch_email_to_owner": "Företagets ägare får ett e-postmeddelande med sammanfattningen när importen är klar.",
   "card_found_none": "Inga värden till formuläret hittades. Kortets text listas nedan.",
-  "card_qr_only": "Om kortet bara har en QR-kod skriver du in uppgifterna i stället."
+  "card_qr_only": "Om kortet bara har en QR-kod skriver du in uppgifterna i stället.",
+  "convert_refused_converted": "Inte konverterad: transaktionen var redan konverterad.",
+  "convert_refused_not_converted": "Inte konverterad: servern konverterade inte transaktionen.",
+  "convert_refused_check_payments": "Inte konverterad: servern konverterade inte transaktionen. Kontrollera fakturornas betalningar innan du försöker igen."
 }

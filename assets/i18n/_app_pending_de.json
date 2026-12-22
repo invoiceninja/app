@@ -4867,5 +4867,8 @@
   "auto_timesheets_delete_confirm": "Alles, was auf diesem Mac aufgezeichnet wurde, wird gelöscht, in jeder Firma, samt den daraus gelernten Entscheidungen. Ihre Regeln und die freigegebenen Einträge bleiben. Dies kann nicht rückgängig gemacht werden.",
   "switch_email_to_owner": "Der Inhaber der Firma erhält eine E-Mail mit der Zusammenfassung, sobald der Import abgeschlossen ist.",
   "card_found_none": "Es wurden keine Werte für das Formular gefunden. Der Text der Karte ist unten aufgeführt.",
-  "card_qr_only": "Wenn die Karte nur einen QR-Code enthält, geben Sie die Daten bitte selbst ein."
+  "card_qr_only": "Wenn die Karte nur einen QR-Code enthält, geben Sie die Daten bitte selbst ein.",
+  "convert_refused_converted": "Nicht umgewandelt: Die Transaktion wurde bereits umgewandelt.",
+  "convert_refused_not_converted": "Nicht umgewandelt: Der Server hat die Transaktion nicht umgewandelt.",
+  "convert_refused_check_payments": "Nicht umgewandelt: Der Server hat die Transaktion nicht umgewandelt. Prüfen Sie die Zahlungen der Rechnungen, bevor Sie es erneut versuchen."
 }

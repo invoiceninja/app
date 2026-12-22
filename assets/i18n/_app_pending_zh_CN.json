@@ -4876,5 +4876,8 @@
   "auto_timesheets_delete_confirm": "这台 Mac 上记录的所有内容都将被删除，涵盖所有公司，连同从中学到的选择。你的规则和已批准的条目将保留。此操作无法撤销。",
   "switch_email_to_owner": "导入完成后，公司所有者会收到一封包含摘要的邮件。",
   "card_found_none": "未找到可填入表单的值。名片上的文字列在下方。",
-  "card_qr_only": "如果名片上只有二维码，请手动输入信息。"
+  "card_qr_only": "如果名片上只有二维码，请手动输入信息。",
+  "convert_refused_converted": "未转换：该交易已被转换。",
+  "convert_refused_not_converted": "未转换：服务器未转换该交易。",
+  "convert_refused_check_payments": "未转换：服务器未转换该交易。请先检查发票的付款，再重试。"
 }

@@ -205,6 +205,37 @@ void main() {
     });
   });
 
+  test('the link picker finds an unlinked expense behind a full window of '
+      'newer linked ones', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final repo = ExpenseRepository(db: db, api: _FakeExpensesApi());
+    await repo.applyRefreshDelta(
+      companyId: 'co',
+      bundle: [
+        for (var i = 0; i < repo.pageSize; i++)
+          ExpenseApi(
+            id: 'linked_$i',
+            date: '2026-12-01',
+            transactionId: 'tx_$i',
+            updatedAt: 1700000000,
+          ),
+        const ExpenseApi(id: 'free', date: '2020-01-01', updatedAt: 1700000000),
+      ],
+    );
+    final plain = await repo.watchPage(companyId: 'co').first;
+    expect(plain.map((e) => e.id), isNot(contains('free')));
+    final unlinked = await repo
+        .watchPage(
+          companyId: 'co',
+          extraFilters: const {
+            'match_transactions': {'true'},
+          },
+        )
+        .first;
+    expect(unlinked.map((e) => e.id), ['free']);
+  });
+
   // The expense status filter (`client_status`) is applied as a local Drift
   // predicate over the denormalized invoice_id / should_be_invoiced / is_paid
   // columns. Mirrors admin-portal `Expense.matchesStatuses`, including the

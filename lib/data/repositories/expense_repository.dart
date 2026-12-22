@@ -123,6 +123,8 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
           dateStart: dateRange.start,
           dateEnd: dateRange.end,
           excludeDeletedClients: excludeDeletedClients,
+          unlinkedOnly:
+              extraFilters['match_transactions']?.contains('true') ?? false,
         )
         .map((rows) {
           final items = rows.map(_fromRow);

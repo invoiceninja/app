@@ -4790,5 +4790,8 @@
   "auto_timesheets_delete_confirm": "Alles wat op hierdie Mac opgeneem is, word uitgevee, in elke maatskappy, saam met die keuses wat daaruit geleer is. Jou reëls en die inskrywings wat jy goedgekeur het, bly. Dit kan nie ontdoen word nie.",
   "switch_email_to_owner": "Die maatskappy se eienaar kry 'n e-pos met die opsomming wanneer die invoer klaar is.",
   "card_found_none": "Geen waardes vir die vorm is gevind nie. Die kaart se teks word hieronder gelys.",
-  "card_qr_only": "As die kaart net 'n QR-kode het, tik eerder die besonderhede in."
+  "card_qr_only": "As die kaart net 'n QR-kode het, tik eerder die besonderhede in.",
+  "convert_refused_converted": "Nie omgeskakel nie: die transaksie is reeds omgeskakel.",
+  "convert_refused_not_converted": "Nie omgeskakel nie: die bediener het nie die transaksie omgeskakel nie.",
+  "convert_refused_check_payments": "Nie omgeskakel nie: die bediener het nie die transaksie omgeskakel nie. Gaan die fakture se betalings na voordat u weer probeer."
 }

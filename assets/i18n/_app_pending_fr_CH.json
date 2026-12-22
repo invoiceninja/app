@@ -4782,5 +4782,8 @@
   "auto_timesheets_delete_confirm": "Tout ce qui a été enregistré sur ce Mac est supprimé, dans toutes les entreprises, avec les choix appris à partir de ces données. Vos règles et les saisies que vous avez approuvées sont conservées. Cette action est irréversible.",
   "switch_email_to_owner": "Le propriétaire de l'entreprise reçoit un e-mail avec le résumé une fois l'importation terminée.",
   "card_found_none": "Aucune valeur trouvée pour le formulaire. Le texte de la carte est listé ci-dessous.",
-  "card_qr_only": "Si la carte ne contient qu'un code QR, saisissez plutôt les informations."
+  "card_qr_only": "Si la carte ne contient qu'un code QR, saisissez plutôt les informations.",
+  "convert_refused_converted": "Non convertie : la transaction était déjà convertie.",
+  "convert_refused_not_converted": "Non convertie : le serveur n'a pas converti la transaction.",
+  "convert_refused_check_payments": "Non convertie : le serveur n'a pas converti la transaction. Vérifiez les paiements des factures avant de réessayer."
 }

@@ -155,13 +155,21 @@ void main() {
   late SyncRepository sync;
   late List<SyncEvent> events;
   late List<LandedMutation> landed;
+  late List<Map<EntityType, Set<String>>> refreshed;
   late List<StreamSubscription<Object>> subs;
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
     linesApi = _FakeBankTransactionsApi();
     expensesApi = _FakeExpensesApi();
-    lines = BankTransactionRepository(db: db, api: linesApi);
+    refreshed = [];
+    lines = BankTransactionRepository(
+      db: db,
+      api: linesApi,
+      // As DI wires it: after the row lands, or at once outside its scope.
+      onRelatedEntitiesAffected: (_, byType) =>
+          RequestScope.afterLanding(() async => refreshed.add(byType)),
+    );
     expenses = ExpenseRepository(db: db, api: expensesApi);
     final guard = BankLinkGuard(
       transactionsApi: linesApi,
@@ -186,7 +194,12 @@ void main() {
                 api: linesApi,
                 repo: lines,
                 dataOf: (i) => i.data,
-                customActions: {MutationKind.linkToExpense: guard.link},
+                customActions: {
+                  MutationKind.linkToExpense: guard.link,
+                  MutationKind.matchToPayment: guard.convert,
+                  MutationKind.linkToPayment: guard.convert,
+                  MutationKind.matchToExpense: guard.convert,
+                },
               ),
         ),
         EntityType.expense: EntityHandlers(
@@ -338,6 +351,152 @@ void main() {
       expect(landed.single.mutationKind, 'link_to_expense');
       final line = await lines.watch(companyId: _co, id: 'tx_1').first;
       expect(line!.linkedExpenseIds, ['e_1']);
+    });
+  });
+
+  group('a conversion the server answers with nothing', () {
+    final kinds = <String, Future<void> Function()>{
+      'match_to_payment': () => lines.matchToPayment(
+        companyId: _co,
+        transactionId: 'tx_1',
+        invoiceIds: const ['i_1', 'i_2'],
+      ),
+      'link_to_payment': () => lines.linkToPayment(
+        companyId: _co,
+        transactionId: 'tx_1',
+        paymentId: 'p_1',
+      ),
+      'match_to_expense': () => lines.matchToExpense(
+        companyId: _co,
+        transactionId: 'tx_1',
+        vendorId: 'v_1',
+        categoryId: 'c_1',
+      ),
+    };
+    // What each one leaves on the transaction when it is ours.
+    final converted = _line(
+      statusId: kTransactionStatusConverted,
+      updatedAt: 1700000300,
+    );
+    final ours = {
+      'match_to_payment': converted.copyWith(
+        paymentId: 'p_new',
+        invoiceIds: 'i_1,i_2',
+      ),
+      'link_to_payment': converted.copyWith(paymentId: 'p_1'),
+      'match_to_expense': converted.copyWith(
+        expenseId: 'e_new',
+        vendorId: 'v_1',
+        ninjaCategoryId: 'c_1',
+      ),
+    };
+    final theirs = {
+      'match_to_payment': converted.copyWith(
+        paymentId: 'p_x',
+        invoiceIds: 'i_9',
+      ),
+      'link_to_payment': converted.copyWith(paymentId: 'p_x'),
+      'match_to_expense': converted.copyWith(
+        expenseId: 'e_x',
+        vendorId: 'v_9',
+        ninjaCategoryId: 'c_1',
+      ),
+    };
+
+    for (final MapEntry(key: kind, value: queue) in kinds.entries) {
+      test('$kind: converted elsewhere is refused, with the fresh '
+          'copy', () async {
+        await seed(line: theirs[kind]!, expense: _expense());
+        await queue();
+        await sync.drainOnce(companyId: _co);
+
+        expect(linesApi.matched, hasLength(1));
+        expect(await outbox(), isEmpty);
+        final refused = events.whereType<RefusedEvent>().single;
+        expect(refused.reasonKey, kConvertRefusedConverted);
+        expect(refused.label, 'BLUE BOTTLE');
+        await pumpEventQueue();
+        final read = refreshed.expand((m) => m.values).expand((ids) => ids);
+        expect(
+          read,
+          containsAll(switch (kind) {
+            'match_to_payment' => ['i_1', 'i_2', 'i_9', 'p_x'],
+            'link_to_payment' => ['p_1', 'p_x'],
+            _ => ['e_x'],
+          }),
+        );
+        expect(events.whereType<DeadEvent>(), isEmpty);
+        expect(landed, isEmpty);
+        final local = await lines.watch(companyId: _co, id: 'tx_1').first;
+        expect(local!.isConverted, isTrue);
+      });
+
+      test('$kind: one that landed, its first answer lost, counts as '
+          'landed', () async {
+        await seed(line: ours[kind]!, expense: _expense());
+        await queue();
+        await sync.drainOnce(companyId: _co);
+
+        expect(await outbox(), isEmpty);
+        expect(events.whereType<RefusedEvent>(), isEmpty);
+        expect(landed.single.mutationKind, kind);
+        final local = await lines.watch(companyId: _co, id: 'tx_1').first;
+        expect(local!.isConverted, isTrue);
+      });
+
+      test('$kind: skipped and still unconverted, or gone, is '
+          'refused', () async {
+        await seed(line: _line(), expense: _expense());
+        await queue();
+        await sync.drainOnce(companyId: _co);
+        linesApi.lines.clear();
+        await queue();
+        await sync.drainOnce(companyId: _co);
+
+        expect(await outbox(), isEmpty);
+        final reason = kind == 'match_to_payment'
+            ? kConvertRefusedCheckPayments
+            : kConvertRefusedNotConverted;
+        expect(events.whereType<RefusedEvent>().map((e) => e.reasonKey), [
+          reason,
+          reason,
+        ]);
+        expect(landed, isEmpty);
+      });
+    }
+
+    test('a deposit that reached only the first of two invoices, and a '
+        'category the server left out, still landed', () async {
+      await seed(
+        line: ours['match_to_payment']!.copyWith(invoiceIds: 'i_1'),
+        expense: _expense(),
+      );
+      await kinds['match_to_payment']!();
+      await sync.drainOnce(companyId: _co);
+      linesApi.lines['tx_1'] = ours['match_to_expense']!.copyWith(
+        ninjaCategoryId: '',
+      );
+      await kinds['match_to_expense']!();
+      await sync.drainOnce(companyId: _co);
+
+      expect(events.whereType<RefusedEvent>(), isEmpty);
+      expect(landed, hasLength(2));
+    });
+
+    test('a failed read-back is retried, not counted', () async {
+      await seed(line: ours['link_to_payment']!, expense: _expense());
+      linesApi.failReads = true;
+      await kinds['link_to_payment']!();
+      await sync.drainOnce(companyId: _co);
+
+      expect(landed, isEmpty);
+      expect(events.whereType<RefusedEvent>(), isEmpty);
+      expect(await outbox(), hasLength(1));
+
+      linesApi.failReads = false;
+      await sync.flushNow(companyId: _co);
+      expect(await outbox(), isEmpty);
+      expect(landed.single.mutationKind, 'link_to_payment');
     });
   });
 

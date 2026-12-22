@@ -110,6 +110,9 @@ Future<List<String>?> pickLinkExpenses(
   var vendorNames = const <String, String>{};
   final rows = ValueNotifier<List<Expense>>(const []);
   var open = true;
+  const unlinked = {
+    'match_transactions': {'true'},
+  };
   Future<List<Expense>> read() async {
     final expenses = await services.expenses
         .watchPage(
@@ -117,6 +120,7 @@ Future<List<String>?> pickLinkExpenses(
           // A wide slice; the sheet's search filters it on the device.
           loadedPages: 20,
           states: const {EntityState.active},
+          extraFilters: unlinked,
         )
         .first;
     final claims = await services.bankTransactions.linkClaims(
@@ -135,9 +139,7 @@ Future<List<String>?> pickLinkExpenses(
           .ensurePageLoaded(
             companyId: companyId,
             page: 1,
-            extraFilters: const {
-              'match_transactions': {'true'},
-            },
+            extraFilters: unlinked,
           )
           .then((_) => read())
           .then((fresh) {

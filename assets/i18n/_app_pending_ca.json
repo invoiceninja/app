@@ -4787,5 +4787,8 @@
   "auto_timesheets_delete_confirm": "S'elimina tot el que s'ha enregistrat en aquest Mac, a totes les empreses, amb les opcions apreses a partir d'ell. Les vostres regles i les entrades que heu aprovat es mantenen. Això no es pot desfer.",
   "switch_email_to_owner": "El propietari de l'empresa rep un correu amb el resum quan acaba la importació.",
   "card_found_none": "No s'ha trobat cap valor per al formulari. El text de la targeta es mostra a continuació.",
-  "card_qr_only": "Si la targeta només té un codi QR, escriviu-ne les dades."
+  "card_qr_only": "Si la targeta només té un codi QR, escriviu-ne les dades.",
+  "convert_refused_converted": "No convertida: la transacció ja s'havia convertit.",
+  "convert_refused_not_converted": "No convertida: el servidor no ha convertit la transacció.",
+  "convert_refused_check_payments": "No convertida: el servidor no ha convertit la transacció. Comproveu els pagaments de les factures abans de tornar-ho a provar."
 }

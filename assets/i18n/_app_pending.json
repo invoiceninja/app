@@ -4865,5 +4865,8 @@
   "auto_timesheets_delete_confirm": "Everything recorded on this Mac goes, in every company, with the choices learned from it. Your rules and the entries you approved stay. This can't be undone.",
   "switch_email_to_owner": "The company's owner gets an email with the summary when the import is done.",
   "card_found_none": "No values for the form were found. The card's text is listed below.",
-  "card_qr_only": "If the card has only a QR code, type the details instead."
+  "card_qr_only": "If the card has only a QR code, type the details instead.",
+  "convert_refused_converted": "Not converted: the transaction was already converted.",
+  "convert_refused_not_converted": "Not converted: the server didn't convert the transaction.",
+  "convert_refused_check_payments": "Not converted: the server didn't convert the transaction. Check the invoices' payments before trying again."
 }

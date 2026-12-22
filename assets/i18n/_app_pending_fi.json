@@ -4781,5 +4781,8 @@
   "auto_timesheets_delete_confirm": "Kaikki tähän Maciin tallennettu poistetaan kaikista yrityksistä, samoin siitä opitut valinnat. Sääntösi ja hyväksymäsi merkinnät säilyvät. Tätä ei voi kumota.",
   "switch_email_to_owner": "Yrityksen omistaja saa yhteenvedon sähköpostitse, kun tuonti on valmis.",
   "card_found_none": "Lomakkeelle ei löytynyt arvoja. Kortin teksti on lueteltu alla.",
-  "card_qr_only": "Jos kortissa on vain QR-koodi, kirjoita tiedot itse."
+  "card_qr_only": "Jos kortissa on vain QR-koodi, kirjoita tiedot itse.",
+  "convert_refused_converted": "Ei muunnettu: tapahtuma oli jo muunnettu.",
+  "convert_refused_not_converted": "Ei muunnettu: palvelin ei muuntanut tapahtumaa.",
+  "convert_refused_check_payments": "Ei muunnettu: palvelin ei muuntanut tapahtumaa. Tarkista laskujen maksut ennen kuin yrität uudelleen."
 }
