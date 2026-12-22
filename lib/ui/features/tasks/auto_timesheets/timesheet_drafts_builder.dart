@@ -10,6 +10,7 @@ import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
+import 'package:admin/ui/features/tasks/task_round_up_lookup.dart';
 
 /// Pages of clients and projects read from the device to match names against:
 /// ten thousand of each. Nothing is fetched.
@@ -54,11 +55,11 @@ TimesheetDraftsModel buildTimesheetDraftsModel(
             .first;
         return all.isEmpty ? '' : all.first.id;
       },
-      roundingSeconds: (companyId) async =>
-          (await services.company.get(
-            companyId,
-          ))?.settings.taskRoundToNearest?.toInt() ??
-          0,
+      rounding: (companyId, clientId) => lookupLocalTaskRounding(
+        services,
+        companyId: companyId,
+        clientId: clientId,
+      ),
     ),
     meetingEvents: meetingEvents,
     meetings: meetingsChanged,

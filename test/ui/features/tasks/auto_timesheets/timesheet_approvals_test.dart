@@ -6,6 +6,7 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/tasks_api.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
@@ -27,14 +28,16 @@ void main() {
   late AppDatabase db;
   late TaskRepository tasks;
   late TimesheetApprovals approvals;
+  var rounding = TaskRounding.none;
 
   setUp(() {
+    rounding = const TaskRounding(seconds: 15 * 60, up: true);
     db = AppDatabase(NativeDatabase.memory());
     tasks = TaskRepository(db: db, api: _NoApi());
     approvals = TimesheetApprovals(
       tasks: tasks,
       firstStatusId: (_) async => 's1',
-      roundingSeconds: (_) async => 15 * 60,
+      rounding: (_, _) async => rounding,
     );
   });
   tearDown(() => db.close());
@@ -183,6 +186,49 @@ void main() {
       _at(20),
     ]);
   });
+
+  test(
+    'with task rounding on, a draft is fitted to it: pieces are one entry, '
+    'none reaches the next, and one it leaves nothing of is refused',
+    () async {
+      final task = await existing();
+      Future<ApprovalOutcome> approve(List<TimeSpan> spans) =>
+          approvals.approve(
+            companyId: 'co',
+            drafts: [
+              DraftApproval(
+                spans: spans,
+                destination: ExistingTaskDestination(task.id),
+              ),
+            ],
+          );
+      Future<List<(DateTime?, DateTime?)>> log() async => [
+        for (final e in (await read(task.id)).timeLog) (e.start, e.stop),
+      ];
+      final done = await approve([
+        _span(_at(9), _at(9, 20)),
+        _span(_at(9, 25), _at(9, 50)),
+        _span(_at(11, 10), _at(11, 58)),
+      ]);
+      expect(done.refused, isEmpty);
+      expect(await log(), [
+        (_at(9), _at(9, 45)),
+        (_at(11), _at(11, 48)),
+        (_at(12), _at(13)),
+      ]);
+      expect(
+        await approvals.undo(companyId: 'co', outcome: done),
+        hasLength(1),
+      );
+      expect(await log(), hasLength(1));
+
+      rounding = const TaskRounding(seconds: 15 * 60, up: false);
+      final short = await approve([_span(_at(9), _at(9, 14))]);
+      expect(short.roundedAway, isTrue);
+      expect(short.approved, isEmpty);
+      expect(await log(), hasLength(1));
+    },
+  );
 
   test('a new task with no name is refused; one meeting alone carries its key '
       'and is marked logged, and unmarked by Undo', () async {

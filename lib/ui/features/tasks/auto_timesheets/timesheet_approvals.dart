@@ -8,6 +8,7 @@ import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart'
     show emptyTask;
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart' show laneLog;
 import 'package:admin/utils/notes_html.dart';
 
@@ -51,13 +52,20 @@ class ApprovedChange {
 
 /// What an approval did, for the toast, the receipt and its one Undo.
 class ApprovalOutcome {
-  const ApprovalOutcome({required this.changes, required this.refused});
+  const ApprovalOutcome({
+    required this.changes,
+    required this.refused,
+    this.roundedAway = false,
+  });
 
   final List<ApprovedChange> changes;
 
   /// Left as drafts, each with why: its task is invoiced or gone, the time is
   /// logged already, or (null) the save failed.
   final List<({DraftApproval draft, TimeLogReplaceResult? why})> refused;
+
+  /// Some was refused because the task's rounding would leave nothing of it.
+  final bool roundedAway;
 
   List<DraftApproval> get approved => [for (final c in changes) ...c.drafts];
 }
@@ -73,7 +81,7 @@ class TimesheetApprovals {
   const TimesheetApprovals({
     required this.tasks,
     required this.firstStatusId,
-    this.roundingSeconds,
+    this.rounding,
     this.markMeetingLogged,
     this.unmarkMeetingLogged,
   });
@@ -83,9 +91,9 @@ class TimesheetApprovals {
   /// The status a new task starts in; blank when the company has none.
   final Future<String> Function(String companyId) firstStatusId;
 
-  /// The company's task rounding, 0 when off: how far the server may have
-  /// moved the end of an entry.
-  final Future<int> Function(String companyId)? roundingSeconds;
+  /// How the server rounds the time of a task of the client (blank: none).
+  final Future<TaskRounding> Function(String companyId, String clientId)?
+  rounding;
 
   /// The device's record of logged meetings, so one approved here is not
   /// offered again by the Day view's own meetings to log.
@@ -111,8 +119,9 @@ class TimesheetApprovals {
     }
     final changes = <ApprovedChange>[];
     final refused = <({DraftApproval draft, TimeLogReplaceResult? why})>[];
+    var roundedAway = false;
     for (final group in groups.values) {
-      final entries = sortTimeLog([
+      var entries = sortTimeLog([
         for (final d in group)
           for (final s in d.spans)
             if (_second(s.end).isAfter(_second(s.start)))
@@ -121,8 +130,20 @@ class TimesheetApprovals {
       TimeLogReplaceResult? why;
       ({String taskId, bool created, String name})? saved;
       try {
+        final fitted = await _fitted(
+          companyId,
+          group.first.destination,
+          entries,
+        );
+        entries = fitted.entries ?? const [];
+        if (fitted.away) roundedAway = true;
         (why, saved) = entries.isEmpty
-            ? (TimeLogReplaceResult.invalid, null)
+            ? (
+                fitted.away
+                    ? TimeLogReplaceResult.refused
+                    : TimeLogReplaceResult.invalid,
+                null,
+              )
             : switch (group.first.destination) {
                 ExistingTaskDestination(:final taskId) => await _append(
                   companyId,
@@ -161,8 +182,34 @@ class TimesheetApprovals {
         }
       }
     }
-    return ApprovalOutcome(changes: changes, refused: refused);
+    return ApprovalOutcome(
+      changes: changes,
+      refused: refused,
+      roundedAway: roundedAway,
+    );
   }
+
+  /// [entries] as they can go where [to] says, its time rounded by the server.
+  Future<({List<TimeEntry>? entries, bool away})> _fitted(
+    String companyId,
+    TimesheetDestination to,
+    List<TimeEntry> entries,
+  ) async {
+    final task = to is ExistingTaskDestination
+        ? await taskOf(companyId, to.taskId)
+        : null;
+    return entriesForRounding(
+      entries,
+      task == null ? const [] : laneLog(task),
+      await _roundingOf(
+        companyId,
+        to is NewTaskDestination ? to.clientId : task?.clientId ?? '',
+      ),
+    );
+  }
+
+  Future<TaskRounding> _roundingOf(String companyId, String clientId) async =>
+      await rounding?.call(companyId, clientId) ?? TaskRounding.none;
 
   /// The meeting [group] is and no other task is or will be, else blank.
   static String _eventOf(
@@ -246,17 +293,13 @@ class TimesheetApprovals {
     required ApprovalOutcome outcome,
   }) async {
     final undone = <ApprovedChange>[];
-    var rounding = 0;
-    try {
-      rounding = await roundingSeconds?.call(companyId) ?? 0;
-    } catch (e, st) {
-      _failed('reading the task rounding', e, st);
-    }
     for (final c in outcome.changes.reversed) {
       try {
         final task = await taskOf(companyId, c.taskId);
         if (task == null) continue;
         final log = laneLog(task);
+        final rounded = await _roundingOf(companyId, task.clientId);
+        final off = rounded.on ? rounded.seconds : 0;
         bool ours(TimeEntry e) =>
             e.description.isEmpty &&
             c.entries.any((o) {
@@ -264,7 +307,7 @@ class TimesheetApprovals {
               return stop != null &&
                   o.billable == e.billable &&
                   o.start!.isAtSameMomentAs(e.start!) &&
-                  o.stop!.difference(stop).inSeconds.abs() <= rounding;
+                  o.stop!.difference(stop).inSeconds.abs() <= off;
             });
         final left = [
           for (final e in log)

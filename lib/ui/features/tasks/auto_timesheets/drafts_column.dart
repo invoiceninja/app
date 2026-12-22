@@ -333,6 +333,10 @@ class _DraftsColumnState extends State<DraftsColumn> {
     }
     final refused = approval.outcome.refused;
     if (refused.isEmpty) return true;
+    if (approval.outcome.roundedAway) {
+      toasts.info(tr('assistant_task_rounds_away'));
+      return true;
+    }
     // Nobody's rule refused it: the save itself failed.
     refused.any((d) => d.why == null || d.why == TimeLogReplaceResult.invalid)
         ? toasts.error(tr('timeline_not_saved'))

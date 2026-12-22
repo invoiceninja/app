@@ -128,13 +128,15 @@ Pinned by `timesheet_drafts_model_test`.
 
 - **What reaches the server is the times and a new task's name.** No app name, window title or evidence. The suggested name can come from a window title or a meeting (only one that matched, never a glance absorbed into the draft), so **the row and the Approve tooltip must always show it**. A blank name is refused.
 - **Approve, Undo and Not work run one after another** (`_inTurn`): each reads a log or the time dealt with and writes it back whole, so two at once would lose one. Their rows leave the screen at the press.
-- **Undo is one step and takes off only what it added**: the same start, and an end no further off than the company's task rounding. An entry described, stretched or made non-billable since stays, as does other time on the task. A task made for it is archived once empty, if it is still as made. What could not be taken back is said.
+- **Undo is one step and takes off only what it added**: the same start, and an end no further off than the task's rounding. An entry described, stretched or made non-billable since stays, as does other time on the task. A task made for it is archived once empty, if it is still as made. What could not be taken back is said.
 - **Only a place the user picked is learned**, for the document or meeting series most of the draft was about.
 - **A meeting that is all of a new task, and no other task's, carries `meta.calendar_event_id`**, and is marked logged on the device, as the Log meeting form does.
 
 Pinned by `timesheet_approvals_test`.
 
-Before the flag turns on: the server rounds each entry on its own, so with task rounding a short stretch can be stored as nothing, and two rounded up can overlap and block later saves of that task; the row has to say so or a draft's stretches be joined. Also a benchmark for a day drafted against thousands of clients and tasks (before the flag turns on), since each pass matches every distinct title against all of them.
+**With task rounding on, a draft is fitted to it before it is saved** (`entriesForRounding`, the client's own rounding over the company's). The server rounds each entry alone, after it checked the log, so pieces saved as they were would be rounded up one by one, be stored as nothing, or overlap and have every later save of the task refused (422). Pieces less than a step apart become one entry, as long as they add up to; one that would reach the next entry on the task starts earlier by less than a step, or is cut to the steps that fit. Rounding down stores one step or less as nothing and rounds again on every save, so a draft under two steps is refused and says why. Pinned by `entries_for_rounding_test`, 4,000 random logs included.
+
+Before the flag turns on: a benchmark for a day drafted against thousands of clients and tasks, since each pass matches every distinct title against all of them.
 
 ## The Drafts column logs nothing but by Approve
 

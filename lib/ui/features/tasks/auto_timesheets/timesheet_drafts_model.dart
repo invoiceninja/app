@@ -2080,6 +2080,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final outcome = ApprovalOutcome(
       changes: done.changes,
       refused: [...late, ...done.refused],
+      roundedAway: done.roundedAway,
     );
     final spans = [for (final c in outcome.changes) ...c.spans];
     await _setHandled((h) => h.plus(day, spans));

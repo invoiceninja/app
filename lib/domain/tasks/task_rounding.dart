@@ -31,6 +31,78 @@ class TaskRounding {
   }
 }
 
+/// [added] as it can go onto a task that holds [existing], so that what the
+/// server stores is the time worked, rounded once, and overlaps nothing: it
+/// rounds each entry alone, after it checked the log, and refuses every later
+/// save of a task whose entries overlap.
+///
+/// Pieces less than a step apart become one from the first start, as long as
+/// they add up to. One that would be stored reaching into the next entry
+/// starts earlier by less than a step where the task has room, else is cut to
+/// the steps that fit. Null entries: a piece would be stored as nothing, now
+/// ([away]) or on the next save, or has no room for one step.
+({List<TimeEntry>? entries, bool away}) entriesForRounding(
+  List<TimeEntry> added,
+  List<TimeEntry> existing,
+  TaskRounding rounding,
+) {
+  if (!rounding.on) return (entries: added, away: false);
+  final step = Duration(seconds: rounding.seconds);
+  Duration length(TimeEntry e) => e.stop!.difference(e.start!);
+  final held = [
+    for (final e in existing)
+      if (e.start != null) rounding.stored(e),
+  ];
+  final joined = <TimeEntry>[];
+  for (final e in added) {
+    final last = joined.lastOrNull;
+    if (last != null &&
+        e.start!.difference(last.stop!) < step &&
+        !held.any(
+          (h) => !h.start!.isBefore(last.start!) && h.start!.isBefore(e.start!),
+        )) {
+      joined.last = last.copyWith(stop: last.stop!.add(length(e)));
+    } else {
+      joined.add(e);
+    }
+  }
+  final out = <TimeEntry>[];
+  for (final (i, e) in joined.indexed) {
+    final stored = rounding.stored(e);
+    if (length(rounding.stored(stored)) == Duration.zero) {
+      return (entries: null, away: true);
+    }
+    DateTime? before, next = i + 1 < joined.length ? joined[i + 1].start : null;
+    for (final h in [...held, if (out.isNotEmpty) rounding.stored(out.last)]) {
+      if (h.start!.isBefore(e.start!)) {
+        if (h.stop case final stop? when before?.isBefore(stop) ?? true) {
+          before = stop;
+        }
+      } else if (next?.isAfter(h.start!) ?? true) {
+        next = h.start;
+      }
+    }
+    var start = before != null && before.isAfter(e.start!) ? before : e.start!;
+    var most = length(stored);
+    if (next != null && start.add(most).isAfter(next)) {
+      final earlier = next.subtract(most);
+      final a = earlier.toLocal(), b = e.start!.toLocal();
+      if (!(before?.isAfter(earlier) ?? false) && a.day == b.day) {
+        start = earlier;
+      } else {
+        final steps = next.difference(start).inSeconds ~/ rounding.seconds;
+        if (steps < (rounding.up ? 1 : 2)) return (entries: null, away: false);
+        most = step * steps;
+      }
+    }
+    final worked = length(e);
+    out.add(
+      e.copyWith(start: start, stop: start.add(worked < most ? worked : most)),
+    );
+  }
+  return (entries: out, away: false);
+}
+
 /// Resolved the way the server's `getSetting` does: the client's settings,
 /// then its group's, then the company's — the first level that sets the key.
 /// Pass whichever rows are loaded; a null level is skipped. The server's
