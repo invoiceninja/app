@@ -189,11 +189,18 @@ void main() {
     for (var i = 0; i < 20; i++) {
       diag.recordError(filler, null, context: 'fill$i');
     }
-    // Give rotation's microtask a chance to land.
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-    await diag.flush();
-    final backup = File('${diag.path}.1');
-    expect(await backup.exists(), isTrue);
+    // The rotation runs on its own, as slowly as a busy machine makes it: it is
+    // over once the fresh file has its first line.
+    final live = File(diag.path);
+    Future<bool> rotated() async =>
+        await live.exists() &&
+        (await live.readAsString()).contains('=== ROTATED ');
+    final patience = Stopwatch()..start();
+    while (!await rotated() && patience.elapsed < const Duration(seconds: 15)) {
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+    }
+    expect(await rotated(), isTrue);
+    expect(await File('${diag.path}.1').exists(), isTrue);
   });
 
   test(

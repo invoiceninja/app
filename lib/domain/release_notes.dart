@@ -538,6 +538,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         'now works on tasks whose time is rounded',
       ),
       ReleaseNoteItem(
+        'Fixed: In Arabic, Persian and Hebrew, times such as 11:45 AM to '
+        '1:15 PM now read in the right order across Tasks',
+      ),
+      ReleaseNoteItem(
         'Fixed: A bank transaction already converted elsewhere now says so, and '
         'linking one finds older expenses too',
       ),
