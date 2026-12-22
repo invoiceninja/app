@@ -105,6 +105,25 @@ read as unlinked — Move receipt offered, the Banking section empty.
 `payment.dart`'s `transaction_id` has the same stale-unlink risk for payments; that is outside
 this change.
 
+## A transaction save never sends its link
+
+The same fault from the other side. A transaction PUT used to send `expense_id`, `vendor_id` and
+`ninja_category_id`, which the server fills (`BankTransaction::$fillable`):
+
+- An edit made on a copy older than the link sent them blank: the transaction stayed Converted with
+  no expense, while the expense still named it.
+- Even an up-to-date edit broke it. `UpdateBankTransactionRequest` runs `decodePrimaryKeys`, which
+  turns `expense_id` into the number behind it, and the transformer returns that column as it is
+  (it holds hashed ids, comma-joined), so View expense opened `/expenses/5`.
+
+`BankTransactionsApi.update` leaves the three keys out of the request, so an edit queued by an
+older version is covered as well; the outbox row and the local copy keep them. A create sends them,
+always blank. Links change only through `match` and `unlink`. React sends the whole transaction and
+has the same fault, so this departs from it on purpose (BACKEND.md § Editing a bank transaction
+breaks its expense link). The app doesn't repair a link already broken. By hand: Unlink the
+transaction, delete the expense (the server clears its `transaction_id` then), restore it and link
+them again.
+
 ## An update queued behind a link carries what the link will set
 
 `ExpenseRepository.save(batchId:)` queues an update behind a link in one batch, so it goes only

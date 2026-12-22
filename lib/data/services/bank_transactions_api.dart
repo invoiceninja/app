@@ -19,6 +19,34 @@ class BankTransactionsApi
   BankTransactionItemApi parseItem(Object json) =>
       BankTransactionItemApi.fromJson(json as Map<String, dynamic>);
 
+  /// What the transaction was turned into. The match and unlink routes own
+  /// these; the edit form never changes them.
+  static const _linkKeys = {'expense_id', 'vendor_id', 'ninja_category_id'};
+
+  /// An edit leaves the link out: the server fills whatever is sent, so a
+  /// copy older than the link would blank it, and `expense_id` is stored
+  /// decoded, which no reader understands
+  /// (docs/expense-review-inbox.md § A transaction save never sends its
+  /// link). Done here, not when the row is queued, so an edit queued by an
+  /// older version is covered too.
+  @override
+  Future<BankTransactionItemApi> update({
+    required String id,
+    required Map<String, dynamic> payload,
+    required String idempotencyKey,
+    bool requiresPassword = false,
+    Map<String, String>? query,
+  }) => super.update(
+    id: id,
+    payload: {
+      for (final MapEntry(:key, :value) in payload.entries)
+        if (!_linkKeys.contains(key)) key: value,
+    },
+    idempotencyKey: idempotencyKey,
+    requiresPassword: requiresPassword,
+    query: query,
+  );
+
   /// `POST /api/v1/bank_transactions/match` — match-action endpoint shared
   /// by four UI flows. The payload differs by direction + action:
   ///

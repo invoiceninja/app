@@ -3651,6 +3651,25 @@ CSV, Freshbooks, Invoice2Go, Zoho, Invoicely and Wave importers (`BaseImport` ru
 invoices in `tests/Feature/Import/invoice.csv`). The rule on Store would silently drop those rows, so
 it needs David's call: the HTTP create only, or relax Update instead.
 
+### Editing a bank transaction breaks its expense link
+
+**O (found 2026-12-22, read against v5-develop `7891e63677`; not run).** `bank_transactions.expense_id`
+holds hashed ids, comma-joined (`MatchBankTransactions::coalesceExpenses`), and
+`BankTransactionTransformer` returns it as stored. But it is fillable, and
+`UpdateBankTransactionRequest::prepareForValidation` runs `decodePrimaryKeys`, which decodes it. So a
+PUT that sends the transaction back whole, as React's edit page does, stores a raw id: the link to
+the expense opens nothing, and `BankTransactionRepository::unlink` (which decodes the column) no
+longer finds the expense, whose `transaction_id` stays set, so it can't be linked again. A joined
+list fails to decode; what is then stored was not established. A PUT from an older copy, with the
+field blank, wipes the link; blank `vendor_id` and `ninja_category_id` go the same way, and a
+rule-matched withdrawal left with no category then can't be converted. **Fix:** drop all three from
+the request in `UpdateBankTransactionRequest` (rules, match and unlink own them; React's edit page
+sets none of them). **Repair:** for a Converted transaction, rebuild `expense_id` wherever it differs
+from the expenses (`withTrashed`) whose `transaction_id` is the transaction: a bare number, a blank, a
+joined list that failed to decode, a number with a hash appended. For an Unmatched one, unlinked after
+the break, clear `transaction_id` on the expenses still naming it. **Client:** the app stopped sending `expense_id`, `vendor_id` and
+`ninja_category_id` on an edit in 5.1.49; every earlier version, and React, still sends them.
+
 ### Linking an expense to a bank transaction from the expense side is one-sided
 
 `UpdateExpenseRequest` accepts `transaction_id` but nothing sets `bank_transactions.expense_id` or the
