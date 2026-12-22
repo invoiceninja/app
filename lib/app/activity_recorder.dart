@@ -176,7 +176,7 @@ class ActivityRecorder extends ChangeNotifier
   Future<void> stopForWipe() => _queue = _queue
       .then((_) async {
         await _stop(store: false);
-        await bridge.discardPending();
+        if (shipped && supported) await bridge.discardPending();
       })
       .catchError((Object e, StackTrace st) {
         _log.warning('recorder stop for a wipe failed', e, st);
@@ -188,7 +188,7 @@ class ActivityRecorder extends ChangeNotifier
   Future<void> forgetOpenSpan() => _queue = _queue
       .then((_) async {
         await _stop(store: false);
-        await bridge.discardPending();
+        if (shipped && supported) await bridge.discardPending();
         await _syncNow();
       })
       .catchError((Object e, StackTrace st) {

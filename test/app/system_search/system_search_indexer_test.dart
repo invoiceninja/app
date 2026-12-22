@@ -9,6 +9,9 @@ import 'package:admin/domain/system_search/system_search_item.dart';
 
 import '_fake_system_search_bridge.dart';
 
+/// Every module's bit.
+const _allModules = 0xffff;
+
 /// The indexer's purge paths and its diff against the ledger
 /// (docs/system-search.md § Privacy, § How it works).
 void main() {
@@ -19,6 +22,7 @@ void main() {
     permissions: '',
     isAdmin: true,
     isOwner: true,
+    enabledModules: _allModules,
   );
 
   AuthSession session({
@@ -132,6 +136,63 @@ void main() {
       expect(bridge.calls, isNot(contains('deleteAll')));
       expect(indexer.status.value.count, 2);
       expect(indexer.status.value.updatedAt, isNotNull);
+    });
+
+    test('only what the side menu offers the user: a permission taken away, or '
+        'a module turned off, takes its records out', () async {
+      AuthSession of({
+        required String permissions,
+        required bool admin,
+        required int modules,
+      }) => AuthSession(
+        baseUrl: 'https://example.com',
+        isHosted: true,
+        accountId: 'a1',
+        companies: [
+          AuthCompany(
+            id: 'co1',
+            name: 'co1',
+            displayName: 'Company co1',
+            permissions: permissions,
+            isAdmin: admin,
+            isOwner: admin,
+            enabledModules: modules,
+          ),
+        ],
+        currentCompanyId: 'co1',
+        userId: 'u1',
+        biometricEnabled: false,
+      );
+      rows['co1']!.add(
+        const SystemSearchRow(
+          kind: SystemSearchKind.quote,
+          companyId: 'co1',
+          id: 'q1',
+          number: 'Q-1',
+          updatedAt: 1,
+        ),
+      );
+      indexer = build();
+      await settle();
+      expect(bridge.index, hasLength(3));
+      auth.value = of(
+        permissions: 'view_quote',
+        admin: false,
+        modules: _allModules,
+      );
+      await settle();
+      expect(bridge.index.keys, [contains('/quotes/q1')]);
+      auth.value = of(permissions: '', admin: true, modules: 0);
+      await settle();
+      expect(bridge.index, hasLength(2));
+      expect(bridge.index.keys, everyElement(contains('/clients/')));
+    });
+
+    test('a batch that fails leaves no progress on the card', () async {
+      bridge.putFailsAfterWriting = true;
+      indexer = build();
+      await settle();
+      expect(indexer.status.value.adding, isFalse);
     });
 
     test('nothing runs before the words load, or in the background', () async {

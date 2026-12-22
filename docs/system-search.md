@@ -92,6 +92,7 @@ every indexed type links to its record, and the app opens it.
   name to its contact's email.
 - A draft with no number reads "Draft invoice for <client>", and is skipped with no client.
 - Archived records carry "(Archived)" in the title; deleted and `tmp_` records never go in.
+- Only what the side menu offers the user goes in (`moduleEnabled` and `mayBrowse`, per company): a permission taken away or a module turned off takes its records out at the next pass.
 - `SystemSearchReads` selects only those columns: no amount, note, email, phone or address is
   even read. Tasks, expenses, payments, products, recurring invoices, documents and contacts
   are never indexed.

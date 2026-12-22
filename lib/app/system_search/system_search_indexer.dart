@@ -5,6 +5,7 @@ import 'package:logging/logging.dart';
 
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/data/services/system_search_bridge.dart';
+import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/system_search/system_search_builder.dart';
 import 'package:admin/domain/system_search/system_search_item.dart';
 import 'package:admin/utils/perf_trace.dart';
@@ -385,10 +386,18 @@ class SystemSearchIndexer {
       };
       final rows = <SystemSearchRow>[];
       final formats = <String, String Function(String)>{};
-      for (final companyId in companyNames.keys) {
+      for (final company in s.companies) {
+        final companyId = company.id;
+        if (companyId.isEmpty) continue;
         formats[companyId] = await dateFormatterFor(companyId);
         if (stopped()) return;
         for (final kind in SystemSearchKind.values) {
+          // Only what the side menu offers this user: a permission taken away
+          // or a module turned off takes its records out of the index.
+          final type = EntityType.values.byName(kind.name);
+          if (!company.moduleEnabled(type) || !company.mayBrowse(type)) {
+            continue;
+          }
           for (var offset = 0; offset < kind.capPerCompany;) {
             final limit = batchSize.clamp(1, kind.capPerCompany - offset);
             final page = await readPage(
@@ -449,6 +458,13 @@ class SystemSearchIndexer {
         );
         final state = await bridge.put(batch, salt: _salt);
         if (state == null) {
+          // A purge meanwhile has said what is left: nothing.
+          if (stopped()) return;
+          status.value = SystemSearchStatus(
+            count: ledger.length,
+            companies: _companiesIn(ledger.keys),
+            updatedAt: status.value.updatedAt,
+          );
           _forgetLedger();
           return;
         }

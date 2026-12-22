@@ -179,6 +179,10 @@ void main() {
       await settle();
       expect(bridge.calls, isEmpty);
       expect(r.value.isOn, isFalse);
+      // Nor does a wiping sign-out ask the runner anything.
+      await r.stopForWipe();
+      await r.forgetOpenSpan();
+      expect(bridge.calls, isEmpty);
       r.dispose();
     }
     session.value = null;
