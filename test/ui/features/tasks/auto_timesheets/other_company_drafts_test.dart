@@ -49,6 +49,12 @@ void main() {
   late int looks;
   late Duration every;
 
+  /// Held, a look waits with the day's records already read.
+  Completer<void>? names;
+
+  /// Held, the shown company's tasks reach the model late.
+  Completer<void>? slow;
+
   /// Held, the look at the other companies waits; failed, it fails.
   Completer<void>? gate;
   late TimesheetDraftsModel model;
@@ -63,7 +69,11 @@ void main() {
     setLearning: (v) async => learning.value = v,
     handled: handled,
     setHandled: (v) async => handled.value = v,
-    watchTasks: (companyId, _) => tasks.watchAllActive(companyId: companyId),
+    watchTasks: (companyId, _) =>
+        tasks.watchAllActive(companyId: companyId).asyncMap((all) async {
+          await slow?.future;
+          return all;
+        }),
     loadClients: (_) async => const [
       TimesheetClient(id: 'acme', name: 'Acme Corp'),
     ],
@@ -85,9 +95,12 @@ void main() {
         }
         return tasks.watchAllActive(companyId: companyId).first;
       },
-      loadClients: (id) async => [
-        if (id == 'nw') const TimesheetClient(id: 'globex', name: 'Globex'),
-      ],
+      loadClients: (id) async {
+        await names?.future;
+        return [
+          if (id == 'nw') const TimesheetClient(id: 'globex', name: 'Globex'),
+        ];
+      },
       loadProjects: (_) async => const [],
     ),
     othersEvery: every,
@@ -105,6 +118,8 @@ void main() {
     looks = 0;
     every = const Duration(milliseconds: 30);
     gate = null;
+    slow = null;
+    names = null;
   });
   tearDown(() async {
     model.dispose();
@@ -211,6 +226,63 @@ void main() {
     expect(starts(), [_at(8)]);
   });
 
+  test('a company whose time this one is sure of too takes no line from '
+      'another', () async {
+    more = const [
+      (id: 'c1', name: 'One', mayCreate: true),
+      (id: 'c2', name: 'Two', mayCreate: true),
+      (id: 'c3', name: 'Three', mayCreate: true),
+    ];
+    for (final c in ['co', 'nw', 'c1', 'c2']) {
+      await task(c, 'Billing portal');
+    }
+    await task('c3', 'Gamma site');
+    await show([
+      _rec(_at(9), _at(11), 'Billing portal v2'),
+      _rec(_at(13), _at(13, 45), 'Gamma site v2'),
+    ]);
+    expect(line(), [('Three', 45)]);
+  });
+
+  test('once everything is deleted the lines go at once, and no look from '
+      'before brings one back', () async {
+    every = const Duration(minutes: 5);
+    await task('nw', 'Billing portal');
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    expect(line(), [('Northwind Studio', 60)]);
+    await db.activityRecordsDao.deleteAllActivity();
+    expect(line(), isEmpty);
+    model.dispose();
+
+    final held = names = Completer();
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    expect(line(), isEmpty);
+    await db.activityRecordsDao.deleteAllActivity();
+    names = null;
+    held.complete();
+    await settle();
+    expect(line(), isEmpty);
+    expect(model.rows, isEmpty);
+  });
+
+  test('what was deleted places nothing in another company either', () async {
+    every = const Duration(milliseconds: 60);
+    final yesterday = _day.addDays(-1);
+    DateTime then(int h) =>
+        DateTime(yesterday.year, yesterday.month, yesterday.day, h).toUtc();
+    await task('nw', 'Retainer', [TimeEntry(start: then(9), stop: then(10))]);
+    await show([
+      _rec(then(9), then(10), 'x.ai'),
+      _rec(_at(9), _at(10), 'x.ai'),
+    ]);
+    expect(line(), [('Northwind Studio', 60)]);
+    await db.activityRecordsDao.deleteAllActivity();
+    await db.activityRecordsDao.insertAll([_rec(_at(11), _at(12), 'x.ai')]);
+    await settle(400);
+    expect(line(), isEmpty);
+    expect(starts(), [_at(11)]);
+  });
+
   test('time being approved or marked here is not said to be theirs for a '
       'moment, nor as an Undo brings it back', () async {
     // An Undo comes well before the next look.
@@ -235,6 +307,42 @@ void main() {
     expect(model.rows, hasLength(1));
     expect(said, isEmpty);
   });
+
+  test(
+    'an Undo whose task is read late is not said to be theirs meanwhile',
+    () async {
+      every = const Duration(minutes: 5);
+      await task('co', 'Billing portal');
+      await task('nw', 'Billing portal');
+      // As recorded: an entry is cut to whole seconds.
+      const ms = Duration(milliseconds: 400);
+      await show([_rec(_at(9).add(ms), _at(10).add(ms), 'Billing portal v2')]);
+      final done = await model.approve(model.rows);
+      await settle();
+      final said = <Object>[];
+      void look() => said.addAll(line());
+      // The column can be drawn at any moment: between the task coming and the
+      // pass over it, too.
+      Future<void> watch() async {
+        final until = DateTime.now().add(const Duration(milliseconds: 150));
+        while (DateTime.now().isBefore(until)) {
+          look();
+          await Future<void>.delayed(Duration.zero);
+        }
+      }
+
+      final held = slow = Completer();
+      expect(await model.undo(done!), isTrue);
+      // A pass over the task as it was, the time still logged to it.
+      await watch();
+      expect(model.rows, isEmpty);
+      slow = null;
+      held.complete();
+      await watch();
+      expect(model.rows, hasLength(1));
+      expect(said, isEmpty);
+    },
+  );
 
   test('what this company is sure of too is approved here, not said', () async {
     await task('co', 'Billing portal');

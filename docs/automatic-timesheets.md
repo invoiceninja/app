@@ -45,6 +45,8 @@ A meeting is kept as its occurrence key, its title and the attendees' email **do
 
 `LocalDataDisposer.forgetRecordedActivity(learning:)` deletes every record and review, in every company, and the learned choices in the preference (through its owner, `Services.autoTimesheetsLearning`), because those hold title keys and meeting series taken from the record. The user's own rules stay: they wrote them. `test/lint/local_data_disposal_test.dart` pins `deleteAllActivity()` and a bare `delete(activityRecords).go()` to the disposer and the DAO. A sign-out that wipes local data takes the tables with the rest (`AppDatabase.wipe` walks `allTables`).
 
+**What is deleted leaves memory too.** The drafts keep the past they read (`TimesheetDraftsModel._history`, `OtherCompanyDrafts._history`), and the Day view stays alive behind Settings. Every deletion of records on their own (retention, an app added to Never recorded, Delete everything recorded) moves `ActivityRecordsDao.deletions`, which drops both, the other companies' lines, and any pass or look under way: before it, a deleted title could still match new time. A wipe of the store or of a company does not move it: those take the tasks the titles would match too. Anything new that keeps records in memory listens to it.
+
 ## Rules and learned choices are a device preference, not the activity table
 
 `DevicePrefKeys.autoTimesheetsLearning` (`TimesheetLearningStore`, JSON by company) holds the user's rules ("Next time…" ticked) and learned choices (what they picked for an app and title key). Not the activity table, because a choice must outlive the 30-day record it came from, and a cache table may be dropped by a repair. Account-scoped, because it names the account's tasks and clients: a sign-out keeps it for the same identity's return, like the meetings record, and another identity signing in wipes it. At most 200 learned choices per company, the least recently used out, and a choice unused for `kLearnedChoiceExpiry` (90 days) no longer counts and goes at the next write.
@@ -146,7 +148,7 @@ Pinned by `drafts_column_test`, `assign_draft_dialog_test`.
 - **Only what that company would be sure of**, and a new task only where the user may make one. A guess there is no reason to take the time from here.
 - **That time is not Unassigned here** (`draftTimesheet(draftedElsewhere:)`), so it is not said twice. A draft that matches something here stays, and so does one the user placed, resized or split (`_heldWithEnds`).
 - **What both companies are sure of is a draft here and is not in the line**, while it is being approved or brought back by an Undo too, and neither is what was logged or dealt with since the look: the line is worked out against the day as shown.
-- **Only the companies with a line take time from Unassigned** (`OtherCompanyDrafts.most`). A fourth company's time stays here, or it would show nowhere.
+- **Only the companies with a line take time from Unassigned** (`kOtherCompanyLines`). A fourth company's time stays here, or it would show nowhere.
 - **The day's own drafts never wait for it or fail with it.** It is as much work again for every company, so it runs after a pass and at most every `othersEvery` (a minute). The past is read once for each day looked at, names again after ten minutes, and a look at a day no longer shown is given up between companies.
 - **Switch keeps the day** (`_keepDay`): a switch of company otherwise starts the Day view at today. It goes through `switchCompanyGuarded`.
 

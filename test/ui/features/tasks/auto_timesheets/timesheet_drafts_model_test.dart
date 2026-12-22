@@ -930,6 +930,45 @@ void main() {
     );
   });
 
+  test('what was deleted no longer places new time, even read a moment '
+      'before', () async {
+    // Matched by the past alone: yesterday's x.ai was logged to it.
+    final yesterday = _day.addDays(-1);
+    DateTime then(int h) =>
+        DateTime(yesterday.year, yesterday.month, yesterday.day, h).toUtc();
+    final task = (await tasks.create(
+      companyId: 'co',
+      draft: emptyTask().copyWith(
+        description: 'Retainer',
+        timeLog: [TimeEntry(start: then(9), stop: then(10))],
+      ),
+    )).entity;
+    Future<void> work(int h) =>
+        db.activityRecordsDao.insertAll([_rec(_at(h), _at(h + 1), 'x.ai')]);
+    await db.activityRecordsDao.insertAll([_rec(then(9), then(10), 'x.ai')]);
+    await work(9);
+    await show();
+    expect(model.rows.single.destination, ExistingTaskDestination(task.id));
+
+    await model.records.deleteAllActivity();
+    await work(11);
+    await settle();
+    expect(model.rows.single.destination, isNull);
+
+    // A pass that read the past and still waits puts nothing back.
+    await db.activityRecordsDao.insertAll([_rec(then(9), then(10), 'x.ai')]);
+    final held = past = Completer();
+    model.show(companyId: 'co', day: yesterday);
+    model.show(companyId: 'co', day: _day);
+    await settle();
+    past = null;
+    await model.records.deleteAllOfApp('com.figma.Desktop');
+    held.complete();
+    await work(13);
+    await settle();
+    expect(model.rows.single.destination, isNull);
+  });
+
   test('an Undo does not take back what was said since about time that came '
       'back', () async {
     const first = NewTaskDestination(clientId: 'acme', name: 'First');

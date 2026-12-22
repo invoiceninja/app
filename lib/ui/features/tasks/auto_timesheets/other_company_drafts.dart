@@ -26,6 +26,10 @@ class DraftedElsewhere {
   final List<TimeSpan> spans;
 }
 
+/// The most companies that get a line: there is no room for more, and time
+/// with no line must not be taken from the company shown.
+const kOtherCompanyLines = 3;
+
 /// Drafts a day for the user's other companies, for the line that says what
 /// waits there (docs/automatic-timesheets.md § Another company's drafts are a
 /// line, never rows). Only what that company would be sure of: a guess is no
@@ -53,10 +57,6 @@ class OtherCompanyDrafts {
   final Future<List<TimesheetClient>> Function(String companyId) loadClients;
   final Future<List<TimesheetProject>> Function(String companyId) loadProjects;
 
-  /// The most companies [on] answers for: a line each is all the room there
-  /// is, and time with no line must not be taken from this company.
-  static const most = 3;
-
   /// Names change rarely and there can be thousands: read again only after a
   /// while, or once a company is switched ([forget]).
   final Map<
@@ -71,17 +71,23 @@ class OtherCompanyDrafts {
   static const _namesFor = Duration(minutes: 10);
 
   /// The past, read once for each day looked at: only the day itself changes.
-  final Map<String, List<ActivityRecord>> _history = {};
+  Map<String, List<ActivityRecord>> _history = {};
   Date? _historyOf;
 
   void forget() {
     _names.clear();
-    _history.clear();
+    forgetRecords();
   }
 
-  /// What the companies but [except] are sure of on [day], the [most] with
-  /// the most time, that one first. [meetings] are the day's, as this
-  /// company's drafts take them. Given up once no longer [wanted].
+  /// What was read of the record goes; names have nothing to do with it.
+  void forgetRecords() {
+    // A new one: a look under way fills the old.
+    _history = {};
+  }
+
+  /// What the companies but [except] are sure of on [day]. [meetings] are the
+  /// day's, as this company's drafts take them. Given up once no longer
+  /// [wanted].
   Future<List<DraftedElsewhere>> on(
     Date day, {
     required String except,
@@ -91,8 +97,9 @@ class OtherCompanyDrafts {
     List<ActivityRecord> meetings = const [],
     bool Function()? wanted,
   }) async {
-    if (_historyOf != day) _history.clear();
+    if (_historyOf != day) _history = {};
     _historyOf = day;
+    final history = _history;
     final all = companies();
     if (all.every((c) => c.id == except)) return const [];
     final since = DateTime(day.year, day.month, day.day - historyDays);
@@ -118,7 +125,7 @@ class OtherCompanyDrafts {
         now: now,
         companyId: c.id,
         activity: [...rows, ...meetings],
-        history: _history[c.id] ??= await records.retained(companyId: c.id),
+        history: history[c.id] ??= await records.retained(companyId: c.id),
         tasks: tasks[c.id]!,
         projects: names.projects,
         clients: names.clients,
@@ -139,9 +146,6 @@ class OtherCompanyDrafts {
       if (spans.isEmpty) continue;
       out.add(DraftedElsewhere(companyId: c.id, company: c.name, spans: spans));
     }
-    int length(DraftedElsewhere o) =>
-        o.spans.fold(0, (sum, s) => sum + s.end.difference(s.start).inSeconds);
-    out.sort((a, b) => length(b).compareTo(length(a)));
-    return out.take(most).toList();
+    return out;
   }
 }

@@ -181,8 +181,30 @@ class TimesheetDraftsModel extends ChangeNotifier {
     for (final l in _listened) {
       l.addListener(_schedule);
     }
+    records.deletions.addListener(_onDeleted);
     _recordSub = records.changes().listen((_) => _onRecord());
   }
+
+  /// Some of the record was deleted: what was read of it goes at once, and a
+  /// pass or a look under way with it, which would put it back. The next look
+  /// waits for nothing.
+  void _onDeleted() {
+    // The pass below replaces it too, but one about to end would end first.
+    _epoch++;
+    _history = null;
+    others?.forgetRecords();
+    _deletions++;
+    _lookTimer?.cancel();
+    _lookTimer = null;
+    if (_theirs.isNotEmpty) {
+      _theirs = const [];
+      if (!_disposed) notifyListeners();
+    }
+    _schedule();
+  }
+
+  /// How often [_onDeleted] ran: a look from before says nothing any more.
+  int _deletions = 0;
 
   final ActivityRecordsDao records;
   final TimesheetApprovals approvals;
@@ -363,8 +385,23 @@ class TimesheetDraftsModel extends ChangeNotifier {
   List<DraftedElsewhere> get draftedElsewhere {
     final day = _day;
     if (day == null || _theirs.isEmpty) return const [];
+    return _less(_theirs, day);
+  }
+
+  /// The companies of [found] that get a line.
+  List<DraftedElsewhere> _withLines(List<DraftedElsewhere> found, Date day) {
+    final said = {
+      for (final o in _less(found, day).take(kOtherCompanyLines)) o.companyId,
+    };
+    return [
+      for (final o in found)
+        if (said.contains(o.companyId)) o,
+    ];
+  }
+
+  List<DraftedElsewhere> _less(List<DraftedElsewhere> found, Date day) {
     final out = [
-      for (final o in _theirs)
+      for (final o in found)
         if (subtractSpans(o.spans, [
               ..._dealtWith(day),
               ..._returning,
@@ -394,6 +431,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final day = _day;
     final companyId = _companyId;
     if (day == null) return;
+    final deletions = _deletions;
+    bool wanted() =>
+        !_disposed && _shows(companyId, day) && deletions == _deletions;
     _looking = true;
     try {
       final rows = await records.recordsOn(day, companyId: companyId);
@@ -404,19 +444,20 @@ class TimesheetDraftsModel extends ChangeNotifier {
         historyDays: _historyDays,
         ownDomains: ownDomains,
         meetings: _meetingsAmong(rows, day),
-        wanted: () => !_disposed && _shows(companyId, day),
+        wanted: wanted,
       );
-      if (_disposed || !_shows(companyId, day)) return;
+      if (!wanted()) return;
+      final said = _withLines(found, day);
       final same = const ListEquality<Object?>().equals(
         [
-          for (final o in found) ...[o.companyId, o.company, ...o.spans],
+          for (final o in said) ...[o.companyId, o.company, ...o.spans],
         ],
         [
           for (final o in _theirs) ...[o.companyId, o.company, ...o.spans],
         ],
       );
       if (same) return;
-      _theirs = found;
+      _theirs = said;
       notifyListeners();
       // What is theirs is not unassigned here.
       _schedule();
@@ -430,7 +471,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     } finally {
       _looking = false;
       if (!_disposed) {
-        if (_shows(companyId, day)) {
+        if (wanted()) {
           // Changes meanwhile, and until then, are for the next look.
           _lookTimer = Timer(othersEvery, () {
             _lookTimer = null;
@@ -906,9 +947,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
         // Not what the user said something about here.
         draftedElsewhere: subtractSpans([
           for (final o in _theirs)
-            // Too little is not said there, so it stays here.
-            if (subtractSpans(o.spans, _dealtWith(day)) case final left
-                when _lengthOf(left) >= kDraftMinLength)
+            // Too little is not said there, nor what an Undo brings back, so
+            // it stays here.
+            if (subtractSpans(o.spans, [..._dealtWith(day), ..._returning])
+                case final left when _lengthOf(left) >= kDraftMinLength)
               ...left,
         ], _heldWithEnds().values.expand((spans) => spans).toList()),
         held: _heldWithEnds(),
@@ -919,7 +961,16 @@ class TimesheetDraftsModel extends ChangeNotifier {
     }
     final drafted = {for (final d in _result.drafts) _keyOf(d)};
     _putBack.removeAll(drafted);
-    _returning.clear();
+    // Not one still logged as this pass saw it: it is on its way back yet.
+    // Mostly logged will do, as an entry is cut to whole seconds or rounded.
+    final covered = [
+      ...loggedSpansOf(tasks, now: _draftedAt),
+      ..._elsewhere,
+      ..._handledNear(day),
+    ];
+    _returning.removeWhere(
+      (s) => _lengthOf(subtractSpans([s], covered)) * 2 >= _lengthOf([s]),
+    );
     _changing.clear();
     _tries = 0;
     _ticked.retainAll(drafted);
@@ -1663,6 +1714,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     for (final l in _listened) {
       l.removeListener(_schedule);
     }
+    records.deletions.removeListener(_onDeleted);
     _recordTimer?.cancel();
     _againTimer?.cancel();
     _lookTimer?.cancel();

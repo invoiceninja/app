@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/company_scoped_dao.dart';
@@ -35,6 +36,17 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
         }
         return ids;
       });
+
+  /// How often some of the record was deleted. Whoever keeps any of it in
+  /// memory drops that when this moves, or a deleted title would still match
+  /// new time.
+  final ValueNotifier<int> deletions = ValueNotifier(0);
+
+  Future<int> _deleting(Future<int> Function() run) async {
+    final n = await transaction(run);
+    if (n > 0) deletions.value++;
+    return n;
+  }
 
   /// Fires on every change to the record, for a screen that drafts from it.
   Stream<void> changes() =>
@@ -148,7 +160,7 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
     required Date today,
     required Set<String> companyIds,
     int retentionDays = kActivityRetentionDefault,
-  }) => transaction(() async {
+  }) => _deleting(() async {
     final groups = await (selectOnly(
       activityRecords,
       distinct: true,
@@ -208,7 +220,7 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
   /// Delete everything recorded of the app [appId] (and the ids under it),
   /// in every company: the user excluded it. Only `LocalDataDisposer` calls
   /// this. How many rows went.
-  Future<int> deleteAllOfApp(String appId) => transaction(() async {
+  Future<int> deleteAllOfApp(String appId) => _deleting(() async {
     final ids =
         await (selectOnly(activityRecords, distinct: true)
               ..addColumns([activityRecords.appId]))
@@ -224,7 +236,7 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
 
   /// Delete everything recorded, reviews included. Only `LocalDataDisposer`
   /// calls this.
-  Future<int> deleteAllActivity() => transaction(() async {
+  Future<int> deleteAllActivity() => _deleting(() async {
     await delete(activityReviews).go();
     return delete(activityRecords).go();
   });
