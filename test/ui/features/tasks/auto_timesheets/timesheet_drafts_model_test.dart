@@ -204,6 +204,345 @@ void main() {
     expect((left.start, left.end), (_at(9), _at(9, 30)));
   });
 
+  group('a placed draft stays as placed when approving another one teaches '
+      'what its document is', () {
+    const elsewhereTo = NewTaskDestination(clientId: '', name: 'Other');
+
+    /// Approves the draft starting at [start] onto a task, not to be learned.
+    Future<void> approveOnto(String taskId, DateTime start) async {
+      final row = model.rows.firstWhere((r) => r.spans.first.start == start);
+      model
+        ..assign(row, ExistingTaskDestination(taskId))
+        ..setRemember(row, false);
+      await settle();
+      await model.approve([
+        model.rows.firstWhere((r) => r.spans.first.start == start),
+      ]);
+      await settle();
+      expect(learning.value, isEmpty);
+    }
+
+    test('no part of it leaves', () async {
+      final a = await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 30), 'logo.ai'),
+        _rec(_at(14), _at(14, 24), 'Scratch'),
+        _rec(_at(14, 24), _at(14, 40), 'logo.ai'),
+      ]);
+      await show();
+      model.assign(model.rows.last, elsewhereTo);
+      await settle();
+      await approveOnto(a.id, _at(9));
+      final row = model.rows.single;
+      expect((row.length.inMinutes, row.destination), (40, elsewhereTo));
+    });
+
+    test('it does not join its neighbour', () async {
+      final a = await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 30), 'Homepage redesign v3'),
+        _rec(_at(9, 30), _at(10), 'logo.ai'),
+        _rec(_at(15), _at(15, 30), 'logo.ai'),
+      ]);
+      await show();
+      model.assign(model.rows[1], elsewhereTo);
+      await settle();
+      await approveOnto(a.id, _at(15));
+      expect(
+        [for (final r in model.rows) (r.length.inMinutes, r.destination)],
+        [(30, ExistingTaskDestination(a.id)), (30, elsewhereTo)],
+      );
+    });
+  });
+
+  test('the half of a split left alone is not sure for what it is hardly '
+      'about, though approving the other half teaches it', () async {
+    final a = await homepage();
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(14), _at(14, 36), 'Scratch'),
+      _rec(_at(14, 36), _at(15), 'Inbox', 'com.apple.mail'),
+    ]);
+    await show();
+    expect(model.split(model.rows.single, _at(14, 30)), isTrue);
+    await settle();
+    model
+      ..assign(model.rows.first, ExistingTaskDestination(a.id))
+      ..setRemember(model.rows.first, false);
+    await settle();
+    await model.approve([model.rows.first]);
+    await settle();
+    final row = model.rows.single;
+    expect(row.length.inMinutes, 30);
+    expect(row.draft.destination, ExistingTaskDestination(a.id));
+    expect(model.sureRows, isEmpty);
+  });
+
+  group('Undo puts back what was said', () {
+    const elsewhereTo = NewTaskDestination(clientId: '', name: 'Other');
+
+    for (final way in ['an approval', 'Not work']) {
+      test('$way: the place, once only, the ends', () async {
+        await homepage();
+        await db.activityRecordsDao.insertAll([
+          _rec(_at(9), _at(10), 'Homepage redesign v3'),
+        ]);
+        await show();
+        model
+          ..assign(model.rows.single, elsewhereTo)
+          ..resize(model.rows.single, (start: _at(9), end: _at(9, 50)))
+          ..setRemember(model.rows.single, false);
+        await settle();
+        if (way == 'Not work') {
+          final undo = await model.markNotWork(model.rows);
+          await settle();
+          expect(model.rows.where((r) => r.chosen), isEmpty);
+          await undo();
+        } else {
+          final done = await model.approve(model.rows);
+          await settle();
+          expect(model.rows.where((r) => r.chosen), isEmpty);
+          expect(await model.undo(done!), isTrue);
+        }
+        await settle();
+        final row = model.rows.single;
+        expect((row.destination, row.chosen), (elsewhereTo, true));
+        expect(row.remember, isFalse);
+        expect(row.spans.single, (start: _at(9), end: _at(9, 50)));
+      });
+    }
+
+    test('half of a split comes back whole', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 3), 'Homepage redesign v3'),
+        _rec(_at(9, 3), _at(9, 7), 'Inbox', 'com.apple.mail'),
+        _rec(_at(9, 7), _at(9, 30), 'Homepage redesign v3'),
+      ]);
+      await show();
+      expect(model.split(model.rows.single, _at(9, 7)), isTrue);
+      await settle();
+      final done = await model.approve([model.rows.first]);
+      await settle();
+      expect(await model.undo(done!), isTrue);
+      await settle();
+      expect([for (final r in model.rows) r.length.inMinutes], [7, 23]);
+    });
+
+    test('and forgets none of it in a pass that still finds the time '
+        'logged', () async {
+      await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+      await show();
+      model.assign(model.rows.single, elsewhereTo);
+      await settle();
+      final undo = await model.markNotWork(model.rows);
+      elsewhere = [(start: _at(9), end: _at(10))];
+      await undo();
+      await settle();
+      expect(model.rows, isEmpty);
+      elsewhere = [];
+      calendar.value++;
+      await settle();
+      expect(model.rows.single.destination, elsewhereTo);
+    });
+  });
+
+  test('picked again after its start was logged, a draft keeps that start if '
+      'the entry goes, and shares its key with none', () async {
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+    await show();
+    const to = NewTaskDestination(clientId: 'acme', name: 'Other');
+    model.assign(model.rows.single, to);
+    elsewhere = [(start: _at(9), end: _at(9, 20))];
+    calendar.value++;
+    await settle();
+    model.assign(model.rows.single, to);
+    elsewhere = [];
+    calendar.value++;
+    await settle();
+    final row = model.rows.single;
+    expect((row.length.inMinutes, row.destination), (60, to));
+  });
+
+  test('a resized draft does not take back time logged since', () async {
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+    await show();
+    model.resize(model.rows.single, (start: _at(9), end: _at(10, 30)));
+    elsewhere = [(start: _at(9), end: _at(9, 20))];
+    calendar.value++;
+    await settle();
+    expect(model.rows.single.spans.single, (
+      start: _at(9, 20),
+      end: _at(10, 30),
+    ));
+  });
+
+  test('a new task keeps the name it had when it was picked', () async {
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+    await show();
+    model.assign(
+      model.rows.single,
+      const NewTaskDestination(clientId: 'acme', name: ''),
+    );
+    await settle();
+    final name = (model.rows.single.destination! as NewTaskDestination).name;
+    expect(name, isNotEmpty);
+    elsewhere = [(start: _at(9), end: _at(9, 40))];
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9, 35), _at(9, 59), 'Acme Corp plan', 'com.apple.mail'),
+    ]);
+    calendar.value++;
+    await settle();
+    expect((model.rows.single.destination! as NewTaskDestination).name, name);
+  });
+
+  test('a placed draft whose start has since been logged keeps its '
+      'place', () async {
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+    await show();
+    const to = NewTaskDestination(clientId: 'acme', name: 'Other');
+    final stale = model.rows.single;
+    model.assign(stale, to);
+    elsewhere = [(start: _at(9), end: _at(9, 20))];
+    calendar.value++;
+    await settle();
+    final row = model.rows.single;
+    expect((row.length.inMinutes, row.destination), (40, to));
+    expect(model.split(stale, _at(9, 30)), isNull, reason: 'not as it was');
+  });
+
+  group('a split', () {
+    /// 9:00 to 9:20 and 9:24 to 9:50 on the task, a glance at Mail between.
+    Future<void> glance() async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 20), 'Homepage redesign v3'),
+        _rec(_at(9, 20), _at(9, 24), 'Inbox', 'com.apple.mail'),
+        _rec(_at(9, 24), _at(9, 50), 'Homepage redesign v3'),
+      ]);
+      await show();
+      expect(model.rows.single.length.inMinutes, 50);
+    }
+
+    for (final m in [15, 20, 22, 24, 40]) {
+      test('at 9:$m keeps every minute and the place picked, though the glance '
+          'was only absorbed', () async {
+        await glance();
+        const to = NewTaskDestination(clientId: 'acme', name: 'Other');
+        model
+          ..assign(model.rows.single, to)
+          ..setRemember(model.rows.single, false);
+        await settle();
+        expect(model.split(model.rows.single, _at(9, m)), isTrue);
+        await settle();
+        expect(
+          [for (final r in model.rows) (r.spans.first.start, r.spans.last.end)],
+          [(_at(9), _at(9, m)), (_at(9, m), _at(9, 50))],
+        );
+        expect([for (final r in model.rows) r.length.inMinutes], [m, 50 - m]);
+        for (final r in model.rows) {
+          expect((r.destination, r.chosen, r.remember), (to, true, false));
+        }
+        // What the user then says of one half moves nothing.
+        model.assign(model.rows.first, to);
+        calendar.value++;
+        await settle();
+        expect(model.rows, hasLength(2));
+        expect(model.rows.last.chosen, isTrue);
+      });
+    }
+
+    test('that would leave a piece too short to be a draft is refused, and '
+        'changes nothing', () async {
+      await glance();
+      for (final m in [0, 4, 46, 50]) {
+        expect(
+          model.split(model.rows.single, _at(9, m)),
+          isFalse,
+          reason: '$m',
+        );
+      }
+      await settle();
+      expect(model.rows.single.length.inMinutes, 50);
+    });
+
+    test('of a resized draft splits what is shown', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+      ]);
+      await show();
+      model.resize(model.rows.single, (start: _at(9, 20), end: _at(10, 30)));
+      await settle();
+      expect(model.split(model.rows.single, _at(9, 22)), isFalse);
+      // 9:58 on is 32 minutes shown, but only two of them drafted.
+      expect(model.split(model.rows.single, _at(9, 58)), isFalse);
+      expect(model.split(model.rows.single, _at(9, 40)), isTrue);
+      await settle();
+      expect(
+        [
+          for (final r in model.rows)
+            (r.spans.single.start, r.spans.single.end),
+        ],
+        [(_at(9, 20), _at(9, 40)), (_at(9, 40), _at(10, 30))],
+      );
+    });
+
+    test('twice, then more recorded, leaves three as they were and the rest '
+        'on its own', () async {
+      await glance();
+      expect(model.split(model.rows.single, _at(9, 22)), isTrue);
+      await settle();
+      expect(model.split(model.rows.last, _at(9, 35)), isTrue);
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9, 50), _at(10, 10), 'Homepage redesign v3'),
+      ]);
+      await settle();
+      expect(
+        [for (final r in model.rows) r.length.inMinutes],
+        [22, 13, 15, 20],
+      );
+    });
+
+    test('never brings back time a resize cut off', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 30), 'Homepage redesign v3'),
+        _rec(_at(9, 34), _at(10), 'Homepage redesign v3'),
+      ]);
+      await show();
+      model.resize(model.rows.single, (start: _at(9), end: _at(9, 33)));
+      await settle();
+      expect(model.split(model.rows.single, _at(9, 25)), isTrue);
+      await settle();
+      expect(
+        [
+          for (final r in model.rows)
+            (r.spans.single.start, r.spans.single.end),
+        ],
+        [(_at(9), _at(9, 25)), (_at(9, 25), _at(9, 33))],
+      );
+    });
+
+    test('in a break leaves the break out of both', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 30), 'Homepage redesign v3'),
+        _rec(_at(9, 34), _at(10), 'Homepage redesign v3'),
+      ]);
+      await show();
+      expect(model.split(model.rows.single, _at(9, 32)), isTrue);
+      await settle();
+      expect([for (final r in model.rows) r.length.inMinutes], [30, 26]);
+    });
+
+    test('of a row whose day is no longer shown says nothing', () async {
+      await glance();
+      final row = model.rows.single;
+      model.show(companyId: 'co', day: const Date(2027, 3, 15));
+      expect(model.split(row, _at(9, 20)), isNull);
+    });
+  });
+
   test('a picked place makes a draft ready, is learned on approval, and is '
       'unlearned by its Undo', () async {
     final task = await homepage();

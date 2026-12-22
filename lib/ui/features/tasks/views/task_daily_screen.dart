@@ -28,7 +28,13 @@ import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/task_day.dart' show entriesOnDay;
 import 'package:admin/domain/tasks/time_audit.dart';
+import 'package:admin/domain/tasks/timesheet_drafts.dart'
+    show TimeSpan, subtractSpans;
+import 'package:admin/ui/features/tasks/auto_timesheets/assign_draft_dialog.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_discovery_card.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/drafts_column.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_builder.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
 import 'package:admin/ui/features/tasks/meetings/device_meetings_model.dart';
 import 'package:admin/ui/features/tasks/meetings/meetings_views.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_card.dart';
@@ -36,6 +42,8 @@ import 'package:admin/ui/features/tasks/time_check/time_check_model.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_views.dart';
 import 'package:admin/ui/features/tasks/view_models/task_daily_view_model.dart';
 import 'package:admin/ui/features/tasks/views/task_list_screen.dart';
+import 'package:admin/ui/features/tasks/widgets/edit/entry_bulk_dialogs.dart'
+    show showSplitEntryDialog;
 import 'package:admin/ui/features/tasks/widgets/daily/day_entry_selection.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/day_selection_bar.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/task_daily_actions.dart';
@@ -75,6 +83,9 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   /// Meetings from the device's calendar (docs/device-meetings.md): null
   /// where the platform has none.
   DeviceMeetingsModel? _meetings;
+
+  /// The day's drafts, only where automatic timesheets ships.
+  TimesheetDraftsModel? _drafts;
   Date? _meetingsDay;
 
   /// The Time check card, and the fix, under the pointer: the lane outlines
@@ -143,13 +154,27 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _listenForHoverReset();
     _builtMayCreateTask = _mayCreateTask;
     _meetings = buildDeviceMeetingsModel(_services);
+    _autoTimesheets?.consent.addListener(_showDrafts);
     _vm.addListener(_onDayForMeetings);
     _onDayForMeetings();
     _resolveFormatter();
   }
 
+  /// The day's drafts, made only once the user has consented: nothing is read
+  /// for anyone else.
+  void _showDrafts() {
+    if (!mounted || !(_autoTimesheets?.consented ?? false)) return;
+    final made = _drafts == null;
+    (_drafts ??= buildTimesheetDraftsModel(
+      _services,
+    )).show(companyId: _companyId, day: _vm.day);
+    // Listened to from here on.
+    if (made) setState(() {});
+  }
+
   /// Reads the device calendar for the day in view, when it changes.
   void _onDayForMeetings() {
+    _showDrafts();
     final m = _meetings;
     if (m == null || _meetingsDay == _vm.day) return;
     _meetingsDay = _vm.day;
@@ -258,6 +283,8 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _vm.dispose();
     _timeCheck?.dispose();
     _meetings?.dispose();
+    _autoTimesheets?.consent.removeListener(_showDrafts);
+    _drafts?.dispose();
     super.dispose();
   }
 
@@ -524,6 +551,11 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       ? _services.autoTimesheets
       : null;
 
+  /// The time between [row]'s first start and last end that it leaves out.
+  static List<TimeSpan> _breaksOf(DraftRow row) => subtractSpans([
+    (start: row.spans.first.start, end: row.spans.last.end),
+  ], row.spans);
+
   /// Time check beside [content] where the pane has room for its panel,
   /// else its banner above it (docs/time-audit.md § Where Time check shows).
   /// The side column also offers automatic timesheets (design 1a) until it is
@@ -543,6 +575,13 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       final roomy = paneWidth >= kTimeCheckPanelMinPane;
       final panel = on && roomy;
       final discovery = roomy && (auto?.offerDiscovery ?? false);
+      final drafts = _drafts;
+      final showDrafts =
+          roomy &&
+          auto != null &&
+          drafts != null &&
+          auto.consented &&
+          (auto.tracking.value || drafts.hasSomething);
       final military = _formatter?.settings.enableMilitaryTime ?? false;
       return Column(
         children: [
@@ -552,7 +591,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: content),
-                if (panel || discovery)
+                if (panel || discovery || showDrafts)
                   Padding(
                     // The panel ends above the New Task button, which
                     // floats over this corner and would cover its footer.
@@ -566,6 +605,52 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                       child: Align(
                         alignment: Alignment.topCenter,
                         child: DaySideColumn(
+                          drafts: showDrafts
+                              ? DraftsColumn(
+                                  model: drafts,
+                                  controls: auto,
+                                  toasts: _services.toasts,
+                                  military: military,
+                                  askDestination: (context, row) =>
+                                      showAssignDraftDialog(
+                                        context,
+                                        services: _services,
+                                        row: row,
+                                      ),
+                                  askSplit: (context, row) async {
+                                    final halves = await showSplitEntryDialog(
+                                      context,
+                                      log: [
+                                        TimeEntry(
+                                          start: row.spans.first.start,
+                                          stop: row.spans.last.end,
+                                        ),
+                                      ],
+                                      index: 0,
+                                      formatter: _formatter,
+                                      worked: (from, to) =>
+                                          subtractSpans([
+                                            (start: from, end: to),
+                                          ], _breaksOf(row)).fold(
+                                            0,
+                                            (sum, s) =>
+                                                sum +
+                                                s.end
+                                                    .difference(s.start)
+                                                    .inMinutes,
+                                          ),
+                                    );
+                                    return halves?.first.stop;
+                                  },
+                                )
+                              : null,
+                          banner:
+                              panel &&
+                                  showDrafts &&
+                                  model.hasLoaded &&
+                                  model.audit.issues.isNotEmpty
+                              ? TimeCheckBanner(model: model, day: _vm.day)
+                              : null,
                           offer: discovery
                               ? AutoTimesheetsDiscoveryCard(controls: auto!)
                               : null,
@@ -604,6 +689,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
         _vm,
         if (auto != null) ...[
           auto.discoveryHidden,
+          ?_drafts,
           auto.tracking,
           auto.consent,
         ],

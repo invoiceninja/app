@@ -12,6 +12,7 @@ import 'package:admin/data/repositories/task_repository.dart'
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
+import 'package:admin/domain/tasks/task_day.dart' show taskPrimaryLabel;
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
@@ -29,6 +30,8 @@ class DraftRow {
     required this.spans,
     required this.destination,
     required this.chosen,
+    this.remember = true,
+    this.mayCreate = true,
   });
 
   /// What it was drafted for: a row held past a change of either is refused.
@@ -47,12 +50,24 @@ class DraftRow {
   /// The user picked [destination].
   final bool chosen;
 
-  /// Has somewhere to go: a new task needs a name.
+  /// Approving teaches [destination], where it was picked.
+  final bool remember;
+
+  /// The user may make a new task.
+  final bool mayCreate;
+
+  /// Has somewhere to go: a new task needs a name, and leave to make one.
   bool get ready => switch (destination) {
     null => false,
     ExistingTaskDestination() => true,
-    NewTaskDestination(:final name) => name.trim().isNotEmpty,
+    NewTaskDestination(:final name) => mayCreate && name.trim().isNotEmpty,
   };
+
+  /// The places it could go that the user may send it to.
+  List<DraftCandidate> get candidates => [
+    for (final c in draft.candidates)
+      if (mayCreate || c.destination is! NewTaskDestination) c,
+  ];
 
   /// What Approve-all takes: matched surely, or picked by the user.
   bool get sure =>
@@ -62,6 +77,33 @@ class DraftRow {
       spans.fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start));
 }
 
+/// Where a draft's time goes, in words. A name not on this device is blank.
+class DraftPlace {
+  const DraftPlace({
+    required this.name,
+    required this.isNew,
+    required this.clientId,
+    required this.client,
+    required this.project,
+  });
+
+  /// The task, or what the new one will be called.
+  final String name;
+  final bool isNew;
+  final String clientId;
+  final String client;
+  final String project;
+}
+
+/// What the user said about a draft: where it goes, for this once or not, and
+/// the time it was said about.
+typedef DraftSaid = ({
+  TimesheetDestination? destination,
+  TimeSpan? bounds,
+  bool once,
+  List<TimeSpan>? held,
+});
+
 /// What an approval did, and what its Undo needs.
 class DraftsApproved {
   const DraftsApproved({
@@ -70,6 +112,7 @@ class DraftsApproved {
     required this.outcome,
     required this.learnedBefore,
     required this.learnedAfter,
+    required this.said,
   });
 
   final String companyId;
@@ -77,6 +120,9 @@ class DraftsApproved {
   final ApprovalOutcome outcome;
   final String learnedBefore;
   final String learnedAfter;
+
+  /// By [DraftRow.key], for an Undo to put back.
+  final Map<DraftApproval, (int, DraftSaid)> said;
 }
 
 /// One day's drafts for one company, live: drafted again whenever the record,
@@ -95,6 +141,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     required this.loadClients,
     required this.loadProjects,
     required this.resolveTaskId,
+    this.mayCreate = _always,
+    this.clientName,
     this.loadLoggedElsewhere,
     this.meetings,
     this.meetingEvents,
@@ -125,6 +173,14 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// The real id of a task made offline, once it synced.
   final Future<String> Function(String taskId) resolveTaskId;
+
+  /// Whether the user may make a task in a company: without it a draft for a
+  /// new one waits to be put on a task they have.
+  final bool Function(String companyId) mayCreate;
+  static bool _always(String _) => true;
+
+  /// The name of a client [loadClients] left out: an archived one.
+  final Future<String> Function(String companyId, String clientId)? clientName;
 
   /// The time the user logged on a day in the other companies.
   final Future<List<TimeSpan>> Function(String companyId, Date day)?
@@ -166,9 +222,28 @@ class TimesheetDraftsModel extends ChangeNotifier {
   final Map<int, TimesheetDestination> _destinations = {};
   final Map<int, TimeSpan> _bounds = {};
 
-  /// Where a draft ended when the user said something about it: what is
-  /// recorded after is a draft of its own.
-  final Set<DateTime> _cuts = {};
+  /// Drafts whose picked place is for this once.
+  final Set<int> _once = {};
+
+  /// Tasks named by a draft that are not the user's own recent ones: a
+  /// colleague's, or one a rule names from long ago. Null while it is read,
+  /// or where this device has none.
+  final Map<String, Task?> _others = {};
+
+  /// Names of clients [loadClients] left out; blank while one is read.
+  final Map<String, String> _otherClients = {};
+
+  /// The time of each draft the user said something about, as they saw it: it
+  /// stays one draft whatever its parts match later (approving another draft
+  /// can teach that by itself), and what is recorded after it is another.
+  ///
+  /// It keeps what was held first, though some of it is logged since: so it
+  /// always covers its key, and no other draft starts there.
+  final Map<int, List<TimeSpan>> _held = {};
+
+  /// Put back by an Undo, and not yet seen in a pass: one that still finds the
+  /// time logged must not forget them.
+  final Set<int> _putBack = {};
 
   /// Rows being approved or marked: off the screen until that is done.
   final Set<int> _leaving = {};
@@ -186,6 +261,14 @@ class TimesheetDraftsModel extends ChangeNotifier {
   bool get loaded => _loaded;
   bool get approving => _approving;
 
+  /// The day's last approval, until it is undone or another day is shown.
+  DraftsApproved? get receipt => _receipt;
+  DraftsApproved? _receipt;
+
+  /// Whether there is anything to show, recording or not.
+  bool get hasSomething =>
+      _failed || _approving || _receipt != null || rows.isNotEmpty;
+
   /// The day could not be drafted, so [loaded] stays false: offer [retry].
   bool get failed => _failed;
   bool _failed = false;
@@ -196,6 +279,73 @@ class TimesheetDraftsModel extends ChangeNotifier {
       if (!_leaving.contains(_keyOf(d))) _row(d),
   ];
 
+  DraftPlace placeOf(TimesheetDestination to) {
+    final task = switch (to) {
+      ExistingTaskDestination(:final taskId) => _taskOf(taskId),
+      NewTaskDestination() => null,
+    };
+    final (clientId, projectId) = switch (to) {
+      NewTaskDestination(:final clientId, :final projectId) => (
+        clientId,
+        projectId,
+      ),
+      _ => (task?.clientId ?? '', task?.projectId ?? ''),
+    };
+    return DraftPlace(
+      name: switch (to) {
+        NewTaskDestination(:final name) => name.trim(),
+        _ => task == null ? '' : taskPrimaryLabel(task, max: 80),
+      },
+      isNew: to is NewTaskDestination,
+      clientId: clientId,
+      client: _clientOf(clientId),
+      project: _projects.firstWhereOrNull((p) => p.id == projectId)?.name ?? '',
+    );
+  }
+
+  Task? _taskOf(String id) {
+    final own = _tasks?.firstWhereOrNull((t) => t.id == id);
+    if (own != null) return own;
+    if (!_others.containsKey(id)) {
+      _others[id] = null;
+      unawaited(_readOther(_companyId, id));
+    }
+    return _others[id];
+  }
+
+  Future<void> _readOther(String companyId, String id) async {
+    try {
+      final task = await approvals.taskOf(companyId, id);
+      if (_disposed || companyId != _companyId || task == null) return;
+      if (_others[id] == task) return;
+      _others[id] = task;
+      notifyListeners();
+    } catch (e, st) {
+      _log.warning('reading a task failed: ${e.runtimeType}', null, st);
+    }
+  }
+
+  String _clientOf(String id) {
+    final known = _clients.firstWhereOrNull((c) => c.id == id)?.name;
+    if (known != null || id.isEmpty) return known ?? '';
+    if (!_otherClients.containsKey(id)) {
+      _otherClients[id] = '';
+      unawaited(_readClient(_companyId, id));
+    }
+    return _otherClients[id]!;
+  }
+
+  Future<void> _readClient(String companyId, String id) async {
+    try {
+      final name = await clientName?.call(companyId, id) ?? '';
+      if (_disposed || companyId != _companyId || name.isEmpty) return;
+      _otherClients[id] = name;
+      notifyListeners();
+    } catch (e, st) {
+      _log.warning('reading a client failed: ${e.runtimeType}', null, st);
+    }
+  }
+
   /// What Approve-all takes.
   List<DraftRow> get sureRows => [
     for (final r in rows)
@@ -204,7 +354,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   Duration get total => rows.fold(Duration.zero, (sum, r) => sum + r.length);
 
-  static int _keyOf(TimesheetDraft d) => d.start.millisecondsSinceEpoch;
+  static int _keyOf(TimesheetDraft d) =>
+      d.heldKey ?? d.start.millisecondsSinceEpoch;
 
   DraftRow _row(TimesheetDraft d) {
     final key = _keyOf(d);
@@ -218,21 +369,39 @@ class TimesheetDraftsModel extends ChangeNotifier {
       day: _day!,
       key: key,
       draft: d,
-      spans: _resized(d, _bounds[key]),
+      spans: _resized(d.spans, _boundsOf(d)),
       destination: to,
       chosen: chosen != null,
+      remember: !_once.contains(key),
+      mayCreate: mayCreate(_companyId),
     );
   }
 
-  /// [d]'s spans with its ends moved to [bounds]: its first and last are
-  /// stretched or cut, the breaks between them kept.
-  static List<TimeSpan> _resized(TimesheetDraft d, TimeSpan? bounds) {
-    if (bounds == null) return d.spans;
+  /// Where the user moved the ends of [d], an end left alone where that part
+  /// of it has since been logged.
+  TimeSpan? _boundsOf(TimesheetDraft d) {
+    final bounds = _bounds[_keyOf(d)];
+    final held = _held[_keyOf(d)];
+    if (bounds == null || held == null || held.isEmpty) return bounds;
+    final start =
+        d.start.isAfter(held.first.start) && d.start.isAfter(bounds.start)
+        ? d.start
+        : bounds.start;
+    final end = d.end.isBefore(held.last.end) && d.end.isBefore(bounds.end)
+        ? d.end
+        : bounds.end;
+    return start.isBefore(end) ? (start: start, end: end) : null;
+  }
+
+  /// [spans] with the ends moved to [bounds]: the first and last are stretched
+  /// or cut, the breaks between them kept.
+  static List<TimeSpan> _resized(List<TimeSpan> spans, TimeSpan? bounds) {
+    if (bounds == null) return spans;
     final inside = [
-      for (final s in d.spans)
-        if (s.end.isAfter(bounds.start) && s.start.isBefore(bounds.end)) s,
+      for (final s in spans)
+        if (spansOverlap(s, bounds)) s,
     ];
-    if (inside.isEmpty) return d.spans;
+    if (inside.isEmpty) return spans;
     return [
       for (final (i, s) in inside.indexed)
         (
@@ -257,7 +426,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _history = null;
     _destinations.clear();
     _bounds.clear();
-    _cuts.clear();
+    _once.clear();
+    _others.clear();
+    _otherClients.clear();
+    _receipt = null;
+    _held.clear();
+    _putBack.clear();
     _leaving.clear();
     _tasks = null;
     if (company) {
@@ -370,17 +544,26 @@ class TimesheetDraftsModel extends ChangeNotifier {
         learning: learned,
         ownDomains: ownDomains,
         loggedElsewhere: [...elsewhere, ..._handledNear(day)],
-        cuts: _cuts.toList(),
+        held: _held,
       );
     } catch (e, st) {
       if (epoch == _epoch) _fail('drafting the day', e, st);
       return;
     }
-    final keys = {for (final d in _result.drafts) _keyOf(d)};
+    final drafted = {for (final d in _result.drafts) _keyOf(d)};
+    _putBack.removeAll(drafted);
+    final keys = drafted.union(_putBack);
     _destinations.removeWhere((k, _) => !keys.contains(k));
     _bounds.removeWhere((k, _) => !keys.contains(k));
+    _once.removeWhere((k) => !keys.contains(k));
+    _held.removeWhere((k, _) => !keys.contains(k));
     _loaded = true;
     _failed = false;
+    // One missing then, or renamed since.
+    _otherClients.removeWhere((_, name) => name.isEmpty);
+    for (final id in _others.keys.toList()) {
+      unawaited(_readOther(companyId, id));
+    }
     notifyListeners();
   }
 
@@ -451,8 +634,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// recorded after it.
   void assign(DraftRow row, TimesheetDestination destination) {
     if (!_current(row)) return;
-    _destinations[row.key] = destination;
-    _cutAfter(row);
+    // Named as it reads now, not as a later pass would.
+    _destinations[row.key] =
+        destination is NewTaskDestination && destination.name.trim().isEmpty
+        ? destination.named(row.draft.suggestedName)
+        : destination;
+    _hold(row.key, row.draft.spans);
   }
 
   /// Moves the ends of [row]; the lane that asks keeps them off other drafts,
@@ -461,11 +648,86 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (!_current(row) || !bounds.start.isBefore(bounds.end)) return;
     if (!row.draft.spans.any((s) => spansOverlap(s, bounds))) return;
     _bounds[row.key] = bounds;
-    _cutAfter(row);
+    _hold(row.key, row.draft.spans);
   }
 
-  void _cutAfter(DraftRow row) {
-    _cuts.add(row.draft.end);
+  /// Whether approving [row] teaches its picked place for next time.
+  void setRemember(DraftRow row, bool remember) {
+    if (!_current(row)) return;
+    remember ? _once.remove(row.key) : _once.add(row.key);
+    notifyListeners();
+  }
+
+  /// Makes [row] two drafts at [at], both for the place it had and holding
+  /// every minute it did. False when either would be too short to be a draft,
+  /// and so be lost from sight; null when the row is no longer shown as it was.
+  bool? split(DraftRow row, DateTime at) {
+    if (!_current(row) ||
+        !_result.drafts.any(
+          (d) => _keyOf(d) == row.key && d.start == row.draft.start,
+        )) {
+      return null;
+    }
+    final (first, second) = _parted(row.draft.spans, at);
+    final (firstHeld, secondHeld) = _parted(
+      _held[row.key] ?? row.draft.spans,
+      at,
+    );
+    final (firstShown, secondShown) = _parted(row.spans, at);
+    for (final (drafted, shown) in [
+      (first, firstShown),
+      (second, secondShown),
+    ]) {
+      if (_lengthOf(drafted) < kDraftMinLength ||
+          _lengthOf(shown) < kDraftMinLength ||
+          // Nothing drafted in it: a resize alone is no draft.
+          !drafted.any((d) => shown.any((s) => spansOverlap(d, s)))) {
+        return false;
+      }
+    }
+    final key = secondHeld.first.start.millisecondsSinceEpoch;
+    if (_bounds.containsKey(row.key)) {
+      _bounds[row.key] = (
+        start: firstShown.first.start,
+        end: firstShown.last.end,
+      );
+      _bounds[key] = (
+        start: secondShown.first.start,
+        end: secondShown.last.end,
+      );
+    }
+    if (_destinations[row.key] case final to?) _destinations[key] = to;
+    if (_once.contains(row.key)) _once.add(key);
+    _held.remove(row.key);
+    _hold(row.key, firstHeld);
+    _hold(key, secondHeld);
+    return true;
+  }
+
+  static (List<TimeSpan>, List<TimeSpan>) _parted(
+    List<TimeSpan> spans,
+    DateTime at,
+  ) => (
+    [
+      for (final s in spans)
+        if (s.start.isBefore(at))
+          (start: s.start, end: s.end.isBefore(at) ? s.end : at),
+    ],
+    [
+      for (final s in spans)
+        if (s.end.isAfter(at))
+          (start: s.start.isAfter(at) ? s.start : at, end: s.end),
+    ],
+  );
+
+  static Duration _lengthOf(List<TimeSpan> spans) =>
+      spans.fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start));
+
+  void _hold(int key, List<TimeSpan> spans) {
+    _held[key] ??= subtractSpans(spans, [
+      for (final theirs in _held.values) ...theirs,
+    ]);
+    _schedule();
     notifyListeners();
   }
 
@@ -496,6 +758,32 @@ class TimesheetDraftsModel extends ChangeNotifier {
       row.day == _day &&
       !_leaving.contains(row.key);
 
+  DraftSaid _saidOf(int key) => (
+    destination: _destinations[key],
+    bounds: _bounds[key],
+    once: _once.contains(key),
+    held: _held[key],
+  );
+
+  /// After an Undo, before the time is offered again: what was said about
+  /// each draft holds as it did.
+  void _putBackSaid(
+    String companyId,
+    Date day,
+    Iterable<(int, DraftSaid)> said,
+  ) {
+    if (_disposed || !_shows(companyId, day)) return;
+    for (final (key, s) in said) {
+      if (s.held case final held?) {
+        _hold(key, held);
+        _putBack.add(key);
+      }
+      if (s.destination case final to?) _destinations[key] = to;
+      if (s.bounds case final bounds?) _bounds[key] = bounds;
+      if (s.once) _once.add(key);
+    }
+  }
+
   /// Takes [keys] off the screen until the next pass, which finds their time
   /// dealt with.
   void _drop(Iterable<int> keys) {
@@ -511,6 +799,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
     );
     _destinations.removeWhere((k, _) => gone.contains(k));
     _bounds.removeWhere((k, _) => gone.contains(k));
+    _once.removeAll(gone);
+    _held.removeWhere((k, _) => gone.contains(k));
+    _putBack.removeAll(gone);
     _schedule();
   }
 
@@ -533,6 +824,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
             e.logKey,
     };
     final keys = [for (final r in mine) r.key];
+    final said = [for (final key in keys) (key, _saidOf(key))];
     _notWorkMeetings.addAll(meetings);
     _leaving.addAll(keys);
     notifyListeners();
@@ -547,6 +839,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       if (!_disposed) notifyListeners();
       return () => _inTurn(() async {
         _notWorkMeetings.removeAll(meetings);
+        _putBackSaid(companyId, day, said);
         await _setHandled((h) => h.minus(day, spans));
         await _release(companyId, day);
         _schedule();
@@ -574,11 +867,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (_approving || day == null || picked.isEmpty) return null;
     final companyId = _companyId;
     final keys = [for (final r in picked) r.key];
+    final said = {for (final key in keys) key: _saidOf(key)};
     _approving = true;
     _leaving.addAll(keys);
     notifyListeners();
     try {
-      return await _inTurn(() => _approve(companyId, day, picked));
+      return await _inTurn(() => _approve(companyId, day, picked, said));
     } finally {
       _approving = false;
       _leaving.removeAll(keys);
@@ -590,6 +884,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     String companyId,
     Date day,
     List<DraftRow> picked,
+    Map<int, DraftSaid> said,
   ) async {
     final own = await watchTasks(
       companyId,
@@ -635,13 +930,21 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (_shows(companyId, day)) {
       _drop([for (final d in outcome.approved) byDraft[d]!.key]);
     }
-    return DraftsApproved(
+    final approval = DraftsApproved(
       companyId: companyId,
       day: day,
       outcome: outcome,
       learnedBefore: before,
       learnedAfter: after,
+      said: {
+        for (final d in outcome.approved)
+          d: (byDraft[d]!.key, said[byDraft[d]!.key]!),
+      },
     );
+    if (_shows(companyId, day) && outcome.changes.isNotEmpty) {
+      _receipt = approval;
+    }
+    return approval;
   }
 
   /// Whether nothing is left of [r] to draft, so it can be one company's.
@@ -708,7 +1011,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       for (final c in outcome.changes) {
         for (final d in c.drafts) {
           final row = byDraft[d]!;
-          if (!row.chosen) continue;
+          if (!row.chosen || !row.remember) continue;
           final main = row.draft.evidence.first;
           final meeting = main.eventKey.isNotEmpty;
           final titleKey = meeting
@@ -741,10 +1044,18 @@ class TimesheetDraftsModel extends ChangeNotifier {
       companyId: approval.companyId,
       outcome: approval.outcome,
     );
+    _putBackSaid(approval.companyId, approval.day, [
+      for (final c in undone)
+        for (final d in c.drafts) ?approval.said[d],
+    ]);
     await _setHandled(
       (h) => h.minus(approval.day, [for (final c in undone) ...c.spans]),
     );
     await _release(approval.companyId, approval.day);
+    if (identical(_receipt, approval)) {
+      _receipt = null;
+      if (!_disposed) notifyListeners();
+    }
     final all = undone.length == approval.outcome.changes.length;
     if (all &&
         learning.value == approval.learnedAfter &&

@@ -184,7 +184,7 @@ class TimesheetApprovals {
 
   Future<(TimeLogReplaceResult, ({String taskId, bool created, String name})?)>
   _append(String companyId, String taskId, List<TimeEntry> entries) async {
-    final task = await _task(companyId, taskId);
+    final task = await taskOf(companyId, taskId);
     if (task == null) return (TimeLogReplaceResult.missing, null);
     final before = laneLog(task);
     final result = await tasks.replaceTimeLog(
@@ -228,7 +228,7 @@ class TimesheetApprovals {
     );
   }
 
-  Future<Task?> _task(String companyId, String id) async =>
+  Future<Task?> taskOf(String companyId, String id) async =>
       (await tasks.getByIds(
         companyId: companyId,
         // Made offline, it may have synced since: its real id.
@@ -254,7 +254,7 @@ class TimesheetApprovals {
     }
     for (final c in outcome.changes.reversed) {
       try {
-        final task = await _task(companyId, c.taskId);
+        final task = await taskOf(companyId, c.taskId);
         if (task == null) continue;
         final log = laneLog(task);
         bool ours(TimeEntry e) =>

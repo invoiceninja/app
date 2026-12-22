@@ -91,7 +91,7 @@ TimesheetDay draft(
   Set<String> ownDomains = const {},
   List<TimeSpan> loggedElsewhere = const [],
   List<TimeSpan> draftedElsewhere = const [],
-  List<DateTime> cuts = const [],
+  Map<int, List<TimeSpan>> held = const {},
   String companyId = 'co',
 }) => draftTimesheet(
   day: day,
@@ -106,7 +106,7 @@ TimesheetDay draft(
   ownDomains: ownDomains,
   loggedElsewhere: loggedElsewhere,
   draftedElsewhere: draftedElsewhere,
-  cuts: cuts,
+  held: held,
 );
 
 void main() {
@@ -679,18 +679,122 @@ void main() {
     });
   });
 
-  test('no draft crosses a cut, inside a record or between two', () {
+  group('held time', () {
     final records = [
-      rec('com.figma.Desktop', 'Acme logo', at(9), at(10)),
-      rec('com.figma.Desktop', 'Acme logo', at(10), at(12)),
+      rec('com.figma.Desktop', 'Acme logo', at(9), at(9, 30)),
+      rec('com.apple.mail', 'Inbox', at(9, 30), at(9, 33)),
+      rec('com.figma.Desktop', 'Acme logo', at(9, 33), at(12)),
     ];
-    expect(draft(records).drafts, hasLength(1));
-    for (final cut in [at(9, 30), at(10), at(11)]) {
-      expect(draft(records, cuts: [cut]).drafts.map((d) => (d.start, d.end)), [
-        (at(9), cut),
-        (cut, at(12)),
-      ]);
-    }
+
+    test('is one draft of its own, at any edge, and no minute is lost', () {
+      expect(draft(records).drafts, hasLength(1));
+      for (final edge in [at(9, 10), at(9, 30), at(9, 31), at(9, 33), at(11)]) {
+        final out = draft(
+          records,
+          held: {
+            1: [(start: at(9), end: edge)],
+            2: [(start: edge, end: at(12))],
+          },
+        );
+        expect(
+          [for (final d in out.drafts) (d.heldKey, d.spans.single)],
+          [(1, (start: at(9), end: edge)), (2, (start: edge, end: at(12)))],
+          reason: '$edge',
+        );
+      }
+    });
+
+    test('takes nothing recorded after it, which drafts by itself', () {
+      final out = draft(
+        records,
+        held: {
+          7: [(start: at(9), end: at(10))],
+        },
+      );
+      expect(
+        [for (final d in out.drafts) (d.heldKey, d.start, d.end)],
+        [(7, at(9), at(10)), (null, at(10), at(12))],
+      );
+    });
+
+    test('stays whole whatever its parts match, and two places are to '
+        'check', () {
+      final out = draft(
+        [
+          rec('com.figma.Desktop', 'Acme logo', at(9), at(9, 40)),
+          rec('com.figma.Desktop', 'Initech logo', at(9, 40), at(10)),
+        ],
+        held: {
+          1: [(start: at(9), end: at(10))],
+        },
+      );
+      final d = out.drafts.single;
+      expect((d.start, d.end), (at(9), at(10)));
+      expect(d.confidence, DraftConfidence.check);
+      expect(d.candidates, hasLength(2));
+      expect(
+        d.evidence.fold(Duration.zero, (sum, e) => sum + e.length),
+        d.length,
+      );
+    });
+
+    test('is sure only where the rest of it is a glance', () {
+      DraftConfidence of(
+        int matched, {
+        String other = 'Inbox',
+        TimesheetLearning learning = const TimesheetLearning(),
+      }) => draft(
+        [
+          rec('com.figma.Desktop', 'Acme logo', at(9), at(9, matched)),
+          rec('com.apple.mail', other, at(9, matched), at(9, 30)),
+        ],
+        learning: learning,
+        held: {
+          1: [(start: at(9), end: at(9, 30))],
+        },
+      ).drafts.single.confidence;
+      expect(of(26), DraftConfidence.sure);
+      expect(of(25), DraftConfidence.check);
+      expect(of(6), DraftConfidence.check);
+      expect(
+        of(
+          28,
+          learning: const TimesheetLearning(
+            rules: [
+              TimesheetRule(id: 'r1', appId: 'com.apple.mail', notWork: true),
+            ],
+          ),
+        ),
+        DraftConfidence.check,
+        reason: 'not work is never taken in',
+      );
+    });
+
+    test('names a new task by a document of its own place', () {
+      final out = draft(
+        [
+          rec('com.figma.Desktop', 'Acme logo', at(9), at(9, 10)),
+          rec('com.figma.Desktop', 'Initech site', at(9, 10), at(9, 25)),
+          rec('com.figma.Desktop', 'Acme card', at(9, 25), at(9, 36)),
+        ],
+        held: {
+          1: [(start: at(9), end: at(9, 36))],
+        },
+      );
+      expect(out.drafts.single.suggestedName, 'Acme card');
+    });
+
+    test('gives way to time logged since', () {
+      final out = draft(
+        records,
+        held: {
+          1: [(start: at(9), end: at(12))],
+        },
+        loggedElsewhere: [(start: at(9), end: at(10))],
+      );
+      final d = out.drafts.single;
+      expect((d.heldKey, d.start, d.end), (1, at(10), at(12)));
+    });
   });
 
   test('a new task is named by what matched, never by a glance absorbed into '

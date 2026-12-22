@@ -133,6 +133,7 @@ class TimesheetDraft {
     required this.evidence,
     this.destination,
     this.suggestedName = '',
+    this.heldKey,
   });
 
   /// The worked time, earliest first; idle and away inside are left out.
@@ -150,6 +151,9 @@ class TimesheetDraft {
   /// that matched, never a glance absorbed into it, since a name reaches the
   /// server. Blank when what matched has no title.
   final String suggestedName;
+
+  /// The key it was held under (`draftTimesheet(held:)`), else null.
+  final int? heldKey;
 
   DateTime get start => spans.first.start;
   DateTime get end => spans.last.end;
@@ -262,8 +266,10 @@ String? websiteDomain(String website) {
 /// - [draftedElsewhere]: time another company's drafts take. Left out of
 ///   this company's unassigned drafts only.
 /// - [ownDomains]: the user's own email domains, which point to no client.
-/// - [cuts]: moments no draft crosses, so time the user said something about
-///   stays apart from what comes after it.
+/// - [held]: the spans of drafts the user said something about, by a key of
+///   the caller's. What is left to draft of each is one draft
+///   ([TimesheetDraft.heldKey]), whatever its parts match by now, and nothing
+///   else joins it.
 TimesheetDay draftTimesheet({
   required Date day,
   required DateTime now,
@@ -277,7 +283,7 @@ TimesheetDay draftTimesheet({
   Set<String> ownDomains = const {},
   List<TimeSpan> loggedElsewhere = const [],
   List<TimeSpan> draftedElsewhere = const [],
-  List<DateTime> cuts = const [],
+  Map<int, List<TimeSpan>> held = const {},
 }) {
   final records = [
     for (final r in activity)
@@ -327,9 +333,7 @@ TimesheetDay draftTimesheet({
       [...workedGapsOf(record), ...covered, ...taken],
     );
     for (final piece in pieces) {
-      for (final part in _cutAt(piece, cuts)) {
-        segments.add(_Segment(record, part.start, part.end, match));
-      }
+      segments.add(_Segment(record, piece.start, piece.end, match));
     }
     taken = _union([...taken, ...pieces]);
   }
@@ -350,19 +354,23 @@ TimesheetDay draftTimesheet({
   }
   kept.sort((a, b) => a.start.compareTo(b.start));
 
-  // A cut stands between two spans as logged time does.
-  bool apart(DateTime from, DateTime to) =>
-      _anyWithin(covered, from, to) ||
-      cuts.any((c) => !c.isBefore(from) && !c.isAfter(to));
-  _absorbShortUnmatched(kept, apart);
+  final (blocks, free) = _holdBlocks(kept, held);
+  final standing = [...covered, for (final spans in held.values) ...spans];
+  bool apart(DateTime from, DateTime to) => _anyWithin(standing, from, to);
+  _absorbShortUnmatched(free, apart);
 
   final drafts = <TimesheetDraft>[];
   final notWork = <TimesheetDraft>[];
-  for (final group in _mergeRuns(kept, apart)) {
+  for (final group in _mergeRuns(free, apart)) {
     final draft = _draftOf(group);
     if (draft.length < kDraftMinLength) continue;
     (group.first.match.notWork ? notWork : drafts).add(draft);
   }
+  for (final MapEntry(:key, value: group) in blocks.entries) {
+    final draft = _draftOf(group, heldKey: key);
+    if (draft.length >= kDraftMinLength) drafts.add(draft);
+  }
+  drafts.sort((a, b) => a.start.compareTo(b.start));
 
   return TimesheetDay(
     drafts: drafts,
@@ -478,11 +486,64 @@ List<List<_Segment>> _mergeRuns(
   return out;
 }
 
+/// [segs] parted into those inside each of [held], by its key, and the rest.
+/// A block goes by the place most of its time matches.
+(Map<int, List<_Segment>>, List<_Segment>) _holdBlocks(
+  List<_Segment> segs,
+  Map<int, List<TimeSpan>> held,
+) {
+  if (held.isEmpty) return ({}, segs);
+  final edges = [
+    for (final spans in held.values)
+      for (final s in spans) ...[s.start, s.end],
+  ];
+  final blocks = <int, List<_Segment>>{};
+  final free = <_Segment>[];
+  for (final s in segs) {
+    for (final piece in _cutAt((start: s.start, end: s.end), edges)) {
+      final part = _Segment(s.record, piece.start, piece.end, s.match);
+      final key = held.entries
+          .where((h) => h.value.any((span) => spansOverlap(span, piece)))
+          .firstOrNull
+          ?.key;
+      (key == null ? free : blocks.putIfAbsent(key, () => [])).add(part);
+    }
+  }
+  for (final block in blocks.values) {
+    final time = <String, Duration>{};
+    for (final s in block) {
+      if (s.match.candidates.isEmpty) continue;
+      time[s.match.key] = (time[s.match.key] ?? Duration.zero) + s.length;
+    }
+    final most = time.keys.toList()
+      ..sort((a, b) {
+        final c = time[b]!.compareTo(time[a]!);
+        return c != 0 ? c : a.compareTo(b);
+      });
+    for (final s in block) {
+      s.key = most.firstOrNull ?? _kUnassigned;
+    }
+  }
+  return (blocks, free);
+}
+
 /// What [e] was about: its meeting, or its document.
 String _evidenceLabel(DraftEvidence e) =>
     e.eventTitle.isNotEmpty ? e.eventTitle : activityTitleLabel(e.title);
 
-TimesheetDraft _draftOf(List<_Segment> group) {
+/// Whether held time has more in it than its match would take in by itself
+/// ([_absorbShortUnmatched]): not work, or unmatched for [kDraftAbsorbMax].
+bool _holdsMoreThanAGlance(List<_Segment> group) {
+  var run = Duration.zero;
+  for (final s in group) {
+    if (s.match.notWork) return true;
+    run = s.match.candidates.isEmpty ? run + s.length : Duration.zero;
+    if (run >= kDraftAbsorbMax) return true;
+  }
+  return false;
+}
+
+TimesheetDraft _draftOf(List<_Segment> group, {int? heldKey}) {
   final spans = _union([for (final s in group) (start: s.start, end: s.end)]);
 
   // Evidence: per app + title + meeting, longest first.
@@ -522,6 +583,7 @@ TimesheetDraft _draftOf(List<_Segment> group) {
       candidates: const [],
       confidence: DraftConfidence.unassigned,
       evidence: evidence,
+      heldKey: heldKey,
       suggestedName: _evidenceLabel(evidence.first),
     );
   }
@@ -538,7 +600,7 @@ TimesheetDraft _draftOf(List<_Segment> group) {
   }
   final fits = {
     for (final s in group)
-      if (s.match.candidates.isNotEmpty)
+      if (s.match.candidates.isNotEmpty && s.match.key == key)
         (s.record.appId, s.record.title ?? '', s.record.event?.key ?? ''),
   };
   final name = [
@@ -551,7 +613,12 @@ TimesheetDraft _draftOf(List<_Segment> group) {
   }
   // Sure when every matched part is: one destination, or the user's own rule
   // or choice, which outranks any alternative.
-  final sure = matched.every((m) => m.confidence == DraftConfidence.sure);
+  // Time held together can match two places, or be mostly what matches
+  // nothing, which is for the user to check.
+  final sure =
+      matched.every((m) => m.confidence == DraftConfidence.sure) &&
+      {for (final m in matched) m.key}.length == 1 &&
+      (heldKey == null || !_holdsMoreThanAGlance(group));
   return TimesheetDraft(
     spans: spans,
     destination: destination,
@@ -561,6 +628,7 @@ TimesheetDraft _draftOf(List<_Segment> group) {
     ],
     confidence: sure ? DraftConfidence.sure : DraftConfidence.check,
     evidence: evidence,
+    heldKey: heldKey,
     suggestedName: name,
   );
 }

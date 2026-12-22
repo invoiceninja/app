@@ -522,6 +522,9 @@ Future<List<TimeEntry>?> showSplitEntryDialog(
   required int index,
   required Formatter? formatter,
   TaskRounding rounding = TaskRounding.none,
+  // The minutes worked between two times, where [log] stands for time with
+  // breaks in it.
+  int Function(DateTime from, DateTime to)? worked,
 }) => _show(
   context,
   (_) => _SplitDialog(
@@ -529,6 +532,7 @@ Future<List<TimeEntry>?> showSplitEntryDialog(
     index: index,
     formatter: formatter,
     rounding: rounding,
+    worked: worked,
   ),
   help: HelpDialogs.splitEntry,
 );
@@ -539,11 +543,13 @@ class _SplitDialog extends StatefulWidget {
     required this.index,
     required this.formatter,
     required this.rounding,
+    this.worked,
   });
 
   final List<TimeEntry> log;
   final int index;
   final Formatter? formatter;
+  final int Function(DateTime from, DateTime to)? worked;
 
   /// How the server rounds the task's time: the split shown is one it leaves
   /// where it is ([roundedSplitAt]).
@@ -634,7 +640,8 @@ class _SplitDialogState extends State<_SplitDialog> {
           for (final h in halves)
             _PreviewRow(
               text:
-                  '${_range(h, military)} · ${laneDurationLabel(_minutes(h))}',
+                  '${_range(h, military)} · '
+                  '${laneDurationLabel(widget.worked?.call(h.start!, h.stop!) ?? _minutes(h))}',
               detail: h.description,
             ),
       ],

@@ -1,6 +1,6 @@
 # Automatic timesheets
 
-Companion to CLAUDE.md § Tasks layout view. These are the rules for automatic timesheets: what the desktop app records of the user's day, how long it keeps it, and how the day's drafts are made from it. Slice S1 is the domain layer; S2 the Mac recorder and its indicator; S3 the consent and the privacy controls; the drafts screens come in S4.
+Companion to CLAUDE.md § Tasks layout view. These are the rules for automatic timesheets: what the desktop app records of the user's day, how long it keeps it, and how the day's drafts are made from it. Slice S1 is the domain layer; S2 the Mac recorder and its indicator; S3 the consent and the privacy controls; S4 the drafts: approving (S4a), the Drafts column (S4b).
 - The design is `~/Desktop/automatic-timesheets/` (DESIGN.md, option C; UX-REVIEW.md) and the plan `~/.claude/plans/automatic-timesheets.md`.
 - The record and its retention: `lib/domain/tasks/auto_timesheets.dart`. The table: `lib/data/db/tables/activity_records_table.dart` and `ActivityRecordsDao`.
 - The suggestion engine: `lib/domain/tasks/timesheet_drafts.dart` (`draftTimesheet`). Rules and learned choices: `lib/domain/tasks/timesheet_learning.dart`.
@@ -84,7 +84,7 @@ Two spans with the same destination merge when the gap is `kDraftMergeGap` (5 mi
 
 `TimesheetDraftsModel` drafts one day for one company from what is on the device: the record, the user's own tasks, the clients and projects, the rules and choices, and the calendar. It drafts again whenever one of them changes, once for a burst, and at most every 15 seconds for the recorder's own writes; the clients and projects are read once per company shown. Until the first pass `loaded` is false, which is not "no drafts"; `failed` then means Retry. A company or day change drops a pass under way, or one company's drafts would be approved into another.
 
-Where the user sent a draft and how they resized it are held in memory by its start, the one thing that stays while time is still being recorded onto its end. **What the user says about a draft holds for the time they saw:** its end becomes a cut (`draftTimesheet(cuts:)`), and what is recorded after it is a draft of its own (under five minutes, none, as anywhere). A row carries its company and day, and one held past a change of either is refused.
+Where the user sent a draft and how they resized it are held in memory by its start, the one thing that stays while time is still being recorded onto its end. **What the user says about a draft holds for the time they saw:** that time is held as one block (`draftTimesheet(held:)`), and what is recorded after it is a draft of its own (under five minutes, none, as anywhere). Held time stays one draft whatever its parts match later. Without that, approving one `logo.ai` draft moved the `logo.ai` part of another the user had already placed: the history rule reads today's entries, so an approval teaches it even with "Next time" unticked, and Approve-all would have logged that part to the wrong task. Held time is sure only where the rest of it is a glance: half of a split that is mostly something else is to check, whatever its other few minutes match. An Undo puts back what was said along with the time. A row carries its company and day, and one held past a change of either is refused.
 
 **Meetings are read from the calendar each time and never stored**, only while Show meetings to log is on, with attendees' email domains only, and only on a day this device recorded. Declined, all-day, free and cancelled ones and those over 12 hours are left out; one past midnight is cut there. Time the recorder saw the user away or idle in one is Away, offered with the meeting's name, not counted.
 
@@ -113,6 +113,25 @@ Pinned by `timesheet_drafts_model_test`.
 Pinned by `timesheet_approvals_test`.
 
 Before the flag turns on: the server rounds each entry on its own, so with task rounding a short stretch can be stored as nothing, and two rounded up can overlap and block later saves of that task; the row has to say so or a draft's stretches be joined. Also a benchmark for a day drafted against thousands of clients and tasks (before the flag turns on), since each pass matches every distinct title against all of them.
+
+## The Drafts column logs nothing but by Approve
+
+`DraftsColumn` sits beside the Day view where the pane has room for Time check's panel (1080 px), above that panel, once the user has consented; `timesheet_drafts_builder.dart` feeds it from the device alone, and nothing is read for a user who has not consented. The day's drafts come by client, then **Check** (more than one place fits), **Unassigned**, and **Away**, closed and not counted.
+
+- **Approve-all takes only the sure ones** and the ones the user placed, and its tooltip lists where each goes first. Assign, a picked candidate and Split change the draft and log nothing.
+- **Every approval and every Not work has one Undo**, in its toast (⌘Z). The receipt above the list says what was added and where.
+- **One draft is open at a time.** It shows every place with the reason it was suggested, what the draft is made of (the parts sum to it), and Split, Not work and Approve.
+- **"Next time, put … on …" shows only for a place the user picked**, on by default. Unticked, the approval teaches nothing (`TimesheetDraftsModel.setRemember`).
+- **A split is refused unless both halves are drafts**: a piece under five minutes is no draft (`kDraftMinLength`) and would be gone from sight. Both halves are held from then on, so they keep every minute, the place, the choice and a resize.
+- **A task that is not the user's own recent one is read by id to be named** (`_taskOf`): Assign offers a colleague's task, and a rule can name one from long ago.
+- **Without `create_task` a draft for a new task is never approved** (`DraftRow.ready`): it says Assign…, and its new-task places are not offered. The server would refuse the task after the time had been marked as dealt with.
+- **Keys**: Enter opens a draft and approves an open one, Shift+Enter approves the sure ones, and with the focus inside the open draft 1 to 3 pick a place and N is Not work. A click on a row takes the focus. They stand aside for the G leader (`_Keys`, `GuardedShortcutAction`), and a held key counts once: a held Enter would open a draft and log it.
+- **The second click of a double-click is ignored** (`_settling`, `_opening`): a row that left moves the next one under the pointer, and a row just opened would close.
+- **A client or task this device did not load is read by id for its name**, so a draft for an archived client never reads "No client".
+
+Not built yet: anything below 1080 px (the narrow sheet), the calendar's meetings (the builder feeds none, though the model takes them), ticking several drafts (Merge, Assign), Add as… for time away, the line for time drafted in another company, and the drafts on the timeline itself.
+
+Pinned by `drafts_column_test`, `assign_draft_dialog_test`.
 
 ## The Mac recorder reads only the app in front, its window title with Screen Recording, and idle
 

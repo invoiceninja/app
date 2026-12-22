@@ -128,15 +128,28 @@ class AutoTimesheetsDiscoveryCard extends StatelessWidget {
   }
 }
 
-/// The Day view's side column: the offer above Time check's [panel], each
+/// The Day view's side column: the [drafts], or the offer, above Time check's
+/// [panel], each
 /// only when given. The offer takes at most half, scrolling inside it, and
 /// Time check the rest; where that would leave Time check too little to show
 /// its issues, the offer waits.
 class DaySideColumn extends StatelessWidget {
-  const DaySideColumn({super.key, this.offer, this.panel});
+  const DaySideColumn({
+    super.key,
+    this.drafts,
+    this.offer,
+    this.panel,
+    this.banner,
+  });
+
+  /// The day's drafts, once recording is on: they keep the larger share.
+  final Widget? drafts;
 
   final Widget? offer;
   final Widget? panel;
+
+  /// What stands for [panel] over the drafts where both don't fit.
+  final Widget? banner;
 
   /// The least height both are shown in.
   static const double _minForBoth = 560;
@@ -146,6 +159,26 @@ class DaySideColumn extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
+        if (drafts case final drafts?) {
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (banner case final banner? when height < _minForBoth) ...[
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(InRadii.r2),
+                  child: banner,
+                ),
+                const SizedBox(height: 8),
+              ],
+              Flexible(flex: 3, child: drafts),
+              if (panel case final panel? when height >= _minForBoth) ...[
+                const SizedBox(height: 12),
+                Flexible(flex: 2, child: panel),
+              ],
+            ],
+          );
+        }
         final both = panel != null && height >= _minForBoth;
         return Column(
           mainAxisSize: MainAxisSize.min,
