@@ -427,8 +427,8 @@ const List<ReleaseNotes> kReleaseNotes = [
         icon: Icons.rule_outlined,
         title: 'Time check',
         body:
-            'Finds overlapping, very long and empty time entries, each with a '
-            'one-tap fix.',
+            'Finds overlapping, very long and empty time entries, and fixes '
+            'most with one tap.',
         target: ReleaseHighlightRoute('/tasks', module: EntityType.task),
         major: true,
       ),
@@ -480,7 +480,7 @@ const List<ReleaseNotes> kReleaseNotes = [
     items: [
       ReleaseNoteItem(
         'Added: Time check finds overlapping, very long and empty time '
-        'entries, with a one-tap fix and Undo for each',
+        'entries, and fixes most of them with one tap, with Undo',
       ),
       ReleaseNoteItem(
         'Added: Switch to Invoice Ninja, a guided import from FreshBooks or '
