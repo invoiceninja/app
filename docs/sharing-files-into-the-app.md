@@ -271,7 +271,8 @@ invariants live in `SharedIntakeFiles`, not in its callers:
 - **Gone once uploaded.** `deleteUploaded` runs from every document upload handler
   (`documentMutationHandlers`' `onUploaded`, and `CompanySyncDispatcher`'s for Company Details →
   Documents) right after a successful upload — a receipt is personal data, and otherwise lingered
-  until a later sweep. It skips the row check: the row naming it is the one completing. It was
+  until a later sweep. One row naming it is the one completing; with another (the parts of a split
+  receipt, `docs/splitting-an-expense.md`) the copy stays for that upload. It was
   wired for expenses only while shares were the folder's only tenant; a photo taken on any
   record's Documents tab made that a leak.
 - **Matched by `<uuid>/<name>`**, not by absolute path: a row's `local_path` is absolute, and the

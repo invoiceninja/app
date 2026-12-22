@@ -24,6 +24,7 @@ import 'package:decimal/decimal.dart';
 import 'package:admin/data/models/domain/document.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/expenses/expense_split.dart';
 
 /// How many days apart two expenses' dates may be and still match.
 const int kDuplicateDayWindow = 3;
@@ -101,7 +102,10 @@ List<DuplicateMatch> findDuplicateExpenses({
     if (other.id == candidate.id || other.isDeleted) continue;
     if (dismissed.contains(other.id)) continue;
     final days = _daysApart(candidate.date, other.date);
+    // Read from the notes only once a pair matches: far cheaper to match.
+    bool parts() => arePartsOfOneReceipt(candidate, other);
     if (byFile.contains(other.id) || _sharesAFile(files, other.documents)) {
+      if (parts()) continue;
       matches.add(
         DuplicateMatch(
           expense: other,
@@ -110,6 +114,7 @@ List<DuplicateMatch> findDuplicateExpenses({
         ),
       );
     } else if (_sameDetails(candidate, other, companyCurrencyId, days)) {
+      if (parts()) continue;
       matches.add(
         DuplicateMatch(
           expense: other,
@@ -121,6 +126,20 @@ List<DuplicateMatch> findDuplicateExpenses({
   }
   matches.sort(_moreLikelyFirst);
   return matches.take(kDuplicateMaxShown).toList();
+}
+
+/// Whether [a] and [b] are two parts of one split receipt: their notes say
+/// so ([SplitPartNote]), of the same receipt and split, each another part.
+/// The same part twice is the receipt split twice, and a duplicate.
+bool arePartsOfOneReceipt(Expense a, Expense b) {
+  final pa = SplitPartNote.of(a);
+  if (pa == null) return false;
+  final pb = SplitPartNote.of(b);
+  return pb != null &&
+      pa.part != pb.part &&
+      pa.count == pb.count &&
+      pa.total == pb.total &&
+      pa.words == pb.words;
 }
 
 /// Whether [e] has what the details check needs: a vendor, a non-zero

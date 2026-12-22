@@ -1,12 +1,16 @@
 import 'dart:typed_data';
 
 import 'package:decimal/decimal.dart';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/domain/document.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
+import 'package:admin/domain/expenses/expense_split.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
 
 void main() {
@@ -55,6 +59,105 @@ void main() {
     expect(ids(m), ['a']);
     expect(m.single.reason, DuplicateReason.sameDetails);
     expect(m.single.daysApart, 2);
+  });
+
+  group('parts of one split receipt', () {
+    Expense part(String id, String notes) =>
+        exp(id).copyWith(privateNotes: notes);
+    bool parts(String a, String b) =>
+        arePartsOfOneReceipt(part('a', a), part('b', b));
+
+    test('are never flagged against each other, by details or by file', () {
+      const line = 'of 2 of a receipt for \$28.46';
+      const file = DuplicateFileProbe(name: 'r.jpg', size: 9, fingerprint: 'f');
+      List<DuplicateMatch> find(Expense e, Expense other) =>
+          findDuplicateExpenses(
+            candidate: e,
+            others: [other],
+            companyCurrencyId: '1',
+            files: const [file],
+            fingerprintOwners: {'f': other.id},
+          );
+      final one = part('a', 'Card 1234\nPart 1 $line');
+      final two = part('b', 'Card 1234\nPart 2 $line');
+      expect(find(two, one), isEmpty);
+      // The same part twice is the receipt split twice.
+      expect(find(part('c', 'Part 1 $line'), one), hasLength(1));
+      // A new expense holding the whole receipt is still told.
+      expect(find(exp('d'), one), hasLength(1));
+      // The note edited away: the prompt can appear again.
+      expect(find(two, part('a', '')), hasLength(1));
+    });
+
+    test('are known by their numbers, in any language', () {
+      expect(
+        parts(
+          'Teil 1 von 3 eines Belegs über 127,93 €',
+          'Teil 3 von 3 eines Belegs über 127,93 €',
+        ),
+        isTrue,
+      );
+      expect(parts(r'$127.93の領収書の2件中1件目', r'$127.93の領収書の2件中2件目'), isTrue);
+    });
+
+    test('only the line the split wrote counts, not another like it', () {
+      const list =
+          '1 x Coffee 12.00\n2 x Coffee 12.00\nPage 1 of 2\nPage 2 of 2';
+      expect(parts(list, list), isFalse);
+      expect(parts('Dinner 2026-12-15', 'Dinner 2026-12-16'), isFalse);
+      expect(parts('Taxi 12/15/2026', 'Taxi 12/16/2026'), isFalse);
+      // A note of the user's own under it changes nothing.
+      expect(
+        parts(
+          'Part 1 of 2 of a receipt for \$28.46\nPaid back 5 of 9',
+          'Part 2 of 2 of a receipt for \$28.46',
+        ),
+        isTrue,
+      );
+    });
+
+    test('are read back in every language and money format', () {
+      final files = Directory('assets/i18n').listSync().whereType<File>().where(
+        (f) => f.uri.pathSegments.last.startsWith('_app_pending'),
+      );
+      var read = 0;
+      for (final f in files) {
+        final note =
+            (jsonDecode(f.readAsStringSync()) as Map)['expense_split_note'];
+        expect(note, isA<String>(), reason: f.path);
+        for (final total in [
+          r'$127.93',
+          '1.234,56 €',
+          '1\u202f234,56 €',
+          '1 234,56 kr',
+          "CHF 1'234.50",
+          '¥1,079',
+          '₹1,23,456.00',
+        ]) {
+          String filled(int part, int count) => (note as String)
+              .replaceAll(':amount', total)
+              .replaceAll(':part', '$part')
+              .replaceAll(':count', '$count');
+          final got = SplitPartNote.of(part('a', filled(2, 13)));
+          expect(got?.part, 2, reason: '${f.path}: ${filled(2, 13)}');
+          expect(got?.count, 13, reason: '${f.path}: ${filled(2, 13)}');
+          expect(parts(filled(1, 2), filled(2, 2)), isTrue, reason: f.path);
+          read++;
+        }
+      }
+      expect(read, 45 * 7);
+    });
+
+    test('other notes that differ by a number are not parts', () {
+      expect(parts('Receipt #4471', 'Receipt #4472'), isFalse);
+      expect(parts('Parking, Dec 1', 'Parking, Dec 2'), isFalse);
+      expect(
+        parts('Part 1 of 2 for \$10.00', 'Part 2 of 2 for \$11.00'),
+        isFalse,
+      );
+      expect(parts('Part 1 of 2', 'Part 3 of 2'), isFalse);
+      expect(parts('', ''), isFalse);
+    });
   });
 
   test('a missing currency is the company currency on either side', () {

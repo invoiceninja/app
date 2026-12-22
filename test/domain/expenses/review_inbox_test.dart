@@ -192,6 +192,35 @@ void main() {
       );
     });
 
+    test('a part of a split receipt is never offered as paid with a tip', () {
+      List<PairKind?> kinds(String notes, String amount) => [
+        for (final c in run(
+          transactions: [
+            line(
+              't',
+              date: '2026-12-16',
+              amount: '127.93',
+              description: 'NOPA',
+            ),
+          ],
+          expenses: [
+            expense(
+              'e',
+              date: '2026-12-16',
+              amount: amount,
+              vendorId: 'v_nopa',
+            ).copyWith(privateNotes: notes),
+          ],
+        ))
+          c.pairKind,
+      ];
+      const note = 'Part 2 of 2 of a receipt for \$127.93';
+      expect(kinds('', '110.66'), contains(PairKind.tip));
+      expect(kinds(note, '110.66'), isNot(contains(PairKind.tip)));
+      // Its own exact payment still is.
+      expect(kinds(note, '127.93'), contains(PairKind.exact));
+    });
+
     test('a tip of 5 to 30% pairs only when the vendor agrees', () {
       final tip = run(
         transactions: [line('t1', amount: '14.88')],

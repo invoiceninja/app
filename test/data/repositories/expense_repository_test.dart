@@ -14,8 +14,11 @@ import 'package:admin/data/repositories/_repository_helpers.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
 import 'package:admin/data/repositories/expense_repository.dart';
 import 'package:admin/data/services/expenses_api.dart';
+import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
+import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
+import 'package:admin/domain/sync/mutation.dart';
 
 import '_base_entity_repository_contract.dart';
 
@@ -98,6 +101,54 @@ class _ExpenseFixture
 }
 
 void main() {
+  group('createSplit', () {
+    late AppDatabase db;
+    setUp(() => db = AppDatabase(NativeDatabase.memory()));
+    tearDown(() => db.close());
+
+    Expense part(String amount) =>
+        emptyExpense().copyWith(vendorId: 'v1', amount: Decimal.parse(amount));
+    final file = BytesUploadSource(Uint8List.fromList([1, 2, 3]), 'r.jpg');
+
+    test(
+      'queues every part and its own copy of the receipt, unchained',
+      () async {
+        final repo = ExpenseRepository(db: db, api: _FakeExpensesApi());
+        final made = await repo.createSplit(
+          companyId: 'co',
+          parts: [part('42.62'), part('85.31')],
+          files: [file],
+        );
+        expect(made.map((e) => e.id).toSet(), hasLength(2));
+        expect(made.every((e) => e.id.startsWith('tmp_')), isTrue);
+        final rows = await (db.select(
+          db.outbox,
+        )..orderBy([(o) => OrderingTerm(expression: o.id)])).get();
+        expect(rows.map((r) => (r.entityId, r.mutationKind)), [
+          (made[0].id, MutationKind.create.wireName),
+          (made[0].id, MutationKind.documentUpload.wireName),
+          (made[1].id, MutationKind.create.wireName),
+          (made[1].id, MutationKind.documentUpload.wireName),
+        ]);
+        expect(rows.every((r) => r.batchId == null), isTrue);
+      },
+    );
+
+    test('all of the parts or none', () async {
+      final repo = _SecondUploadFails(db: db, api: _FakeExpensesApi());
+      await expectLater(
+        repo.createSplit(
+          companyId: 'co',
+          parts: [part('42.62'), part('85.31')],
+          files: [file],
+        ),
+        throwsStateError,
+      );
+      expect(await db.select(db.outbox).get(), isEmpty);
+      expect(await db.select(db.expenses).get(), isEmpty);
+    });
+  });
+
   runEntityRepositoryContract(_ExpenseFixture());
 
   group('ExpenseRepository — entity-specific', () {
@@ -1049,4 +1100,28 @@ class _HeldExpensesApi implements ExpensesApi {
 class _FakeExpensesApi implements ExpensesApi {
   @override
   Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+class _SecondUploadFails extends ExpenseRepository {
+  _SecondUploadFails({required super.db, required super.api});
+
+  var _uploads = 0;
+
+  @override
+  Future<void> uploadDocument({
+    required String companyId,
+    required String entityId,
+    required UploadSource source,
+    String? batchId,
+    Duration? notBefore,
+  }) {
+    if (++_uploads == 2) throw StateError('disk full');
+    return super.uploadDocument(
+      companyId: companyId,
+      entityId: entityId,
+      source: source,
+      batchId: batchId,
+      notBefore: notBefore,
+    );
+  }
 }

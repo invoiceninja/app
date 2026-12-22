@@ -743,6 +743,21 @@ abstract class GenericEditViewModel<T> extends ChangeNotifier {
     return errors.isEmpty;
   }
 
+  /// [validateAndPublish] with everything a Save checks: edits still being
+  /// typed are taken first, and a number already used is found. For a form
+  /// whose record is made some other way than [save] (a split expense).
+  Future<bool> validateAsSave() async {
+    flushPendingEdits();
+    if (!validateAndPublish()) return false;
+    if (numberCheck == null && lookups == null) return true;
+    final errors = await _lookupErrorsAtSave();
+    if (isDisposed || errors.isEmpty) return errors.isEmpty;
+    _fieldErrors = Map.unmodifiable(errors);
+    _localValidationOnly = true;
+    notifyListeners();
+    return false;
+  }
+
   int? _deadOutboxRowId;
 
   /// `outbox.id` of the dead row whose 422 errors this VM is currently

@@ -25,6 +25,7 @@ import 'package:admin/domain/expenses/receipt_checks.dart';
 import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/domain/expenses/receipt_parser.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
+import 'package:admin/ui/features/expenses/view_models/expense_split_draft.dart';
 import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/domain/validation/server_save_rules.dart';
@@ -425,6 +426,90 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     handOverDocuments();
     return true;
   }
+
+  /// The split being worked on, kept while the form is open so that Back
+  /// from the Split receipt dialog loses nothing; null before one is started
+  /// and after it is cancelled.
+  ExpenseSplitDraft? get splitDraft => _splitDraft;
+  ExpenseSplitDraft? _splitDraft;
+  set splitDraft(ExpenseSplitDraft? value) {
+    _splitDraft = value;
+    if (!isDisposed) notifyListeners();
+  }
+
+  /// Whether a split was begun and left: the form says so, since its Save
+  /// still makes one expense.
+  bool get splitPending => offersSplit && (_splitDraft?.touched ?? false);
+
+  /// Whether the form can be split now (docs/splitting-an-expense.md): a new
+  /// expense with an amount, with nothing else working on it. Not once a save
+  /// of it failed: what that save queued would be left behind.
+  bool get canSplit =>
+      offersSplit &&
+      acceptsDocuments &&
+      draft.grossAmount != Decimal.zero &&
+      !isSaving &&
+      !isReadingReceipt &&
+      !_attaching;
+
+  /// Whether the form has a split to offer at all.
+  bool get offersSplit => isCreate && recoveryTempId == null;
+
+  /// Whether the dialog is open or on its way: a second tap opens no second.
+  bool get splitting => _splitting;
+  bool _splitting = false;
+  set splitting(bool value) {
+    _splitting = value;
+    if (!isDisposed) notifyListeners();
+  }
+
+  /// Creates [parts] in place of this form's one expense, each with its files
+  /// attached, and empties the form in the same step: left as it was, its Save
+  /// would make the whole expense again. False, with nothing made, when the
+  /// form can't be split now. What was made is [takeSplitResult]'s.
+  Future<bool> createSplit(List<Expense> parts) async {
+    if (!canSplit || parts.isEmpty) return false;
+    // A second tap would make every part twice.
+    _attaching = true;
+    notifyListeners();
+    final files = List.of(documents);
+    final List<Expense> made;
+    try {
+      made = await repo.createSplit(
+        companyId: companyId,
+        parts: parts,
+        files: files,
+      );
+    } finally {
+      _attaching = false;
+      if (!isDisposed) notifyListeners();
+    }
+    _rememberSavedFingerprints(made.first.id);
+    if (_keptBoth.isNotEmpty) {
+      for (final other in made.skip(1)) {
+        _recordKeptBoth?.call(other.id, _keptBoth);
+      }
+    }
+    if (isDisposed) return true;
+    // Shared in while they were being made: the next expense's.
+    final late = [
+      for (final d in documents)
+        if (!files.contains(d)) d,
+    ];
+    handOverDocuments();
+    _splitResult = (made: made, later: [...late, ...takeLaterReceipts()]);
+    resetToEmpty();
+    return true;
+  }
+
+  /// The expenses a split just made, and the receipts still to come; once.
+  ({List<Expense> made, List<UploadSource> later})? takeSplitResult() {
+    final result = _splitResult;
+    _splitResult = null;
+    return result;
+  }
+
+  ({List<Expense> made, List<UploadSource> later})? _splitResult;
 
   /// Records this form's fingerprints against the expense its save made, so
   /// the same file shared again is recognised.
@@ -1424,6 +1509,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
   @override
   void reset({required Expense emptyDraft}) {
     _userTouchedInclusive = false;
+    _splitDraft = null;
     _receiptGeneration++;
     _readingSource = null;
     _clearReceiptRead();

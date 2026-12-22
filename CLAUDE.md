@@ -317,6 +317,11 @@ Single dates and times go through `InDateField` / `InTimeField` (`lib/ui/core/wi
 
 - **Business card OCR fills only blank fields unless the user ticks a row to replace a value, never guesses the company or the person, and shows every line it read; F-Droid, Linux, web and desktop show nothing.** → `docs/business-card-ocr.md`
 
+### Splitting an expense
+
+- **The parts of a split always add up to the receipt, to the last digit; the tax is shared by amount only where one rate or one amount covers it all, else asked for; and the parts, each with the receipt, are queued in one transaction but never chained.** → `docs/splitting-an-expense.md`
+- **A translation of `expense_split_note` holds no digit of its own — the duplicate check knows two parts of one receipt by the numbers in that line.** → `docs/splitting-an-expense.md`
+
 ### Mileage
 
 - **Distance by road asks Apple Maps only on Apple devices, only on a tap, with no location permission, entitlement or key: `CLGeocoder` + `MKDirections` behind `invoice_ninja/mileage_distance`, and only the two addresses go to Apple.** → `docs/mileage-distance.md`

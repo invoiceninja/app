@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/domain/expenses/expense_value_sources.dart';
@@ -14,6 +15,7 @@ import 'package:admin/ui/features/expenses/widgets/edit/expense_tax_section.dart
 import 'package:admin/ui/features/expenses/widgets/edit/expense_value_source_label.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/mileage_dialog.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/split_expense_dialog.dart';
 
 /// Amount + tax entry for the Expense edit screen. Thin wrapper that feeds the
 /// shared [ExpenseTaxSection] from the ViewModel (the Recurring Expense edit
@@ -61,6 +63,26 @@ class ExpenseEditAmountTaxSection extends StatelessWidget {
         label: context.tr('mileage'),
         onPressed: vm.isSaving ? null : () => _mileage(context),
       ),
+      footer: vm.offersSplit
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                FieldActionButton(
+                  icon: Icons.call_split,
+                  label: context.tr('expense_split'),
+                  onPressed: vm.canSplit && !vm.splitting
+                      ? () => splitExpenseFromForm(context, vm)
+                      : null,
+                ),
+                // Save ignores it, so it can't be left to be forgotten.
+                if (vm.splitPending && !vm.splitting)
+                  Text(
+                    context.tr('expense_split_pending'),
+                    style: TextStyle(color: context.inTheme.warningInk),
+                  ),
+              ],
+            )
+          : null,
       wrapAmountFields: (child) => ReceiptFieldFocus(
         vm: vm,
         fields: const [

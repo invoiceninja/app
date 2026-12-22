@@ -28,6 +28,7 @@ import 'package:admin/data/models/domain/bank_transaction.dart';
 import 'package:admin/data/models/domain/expense.dart';
 import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/expenses/expense_split.dart';
 import 'package:admin/domain/expenses/bank_link_claims.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
 import 'package:admin/domain/expenses/vendor_matcher.dart';
@@ -364,6 +365,9 @@ List<ReviewCard> reviewCards(ReviewInputs inputs) {
         }
       }
       if (kind == null) return;
+      // A part of a split receipt is paid with the others, in one payment:
+      // "with a tip" would raise it to the whole receipt.
+      if (kind != PairKind.exact && SplitPartNote.of(e) != null) return;
       final score =
           (kind == PairKind.exact ? 300 : 200) +
           (agrees ? 50 : 0) -

@@ -30,7 +30,7 @@ void main() {
     bool canAdopt = true,
   }) => SharedIntakeFiles(
     supportDirectory: () async => support,
-    referencedPaths: () async => referenced,
+    referencedPaths: () async => referenced.toList(),
     now: now,
     canAdopt: () => canAdopt,
   );
@@ -143,6 +143,37 @@ void main() {
       final copy = share('s1', 'a.pdf');
       await store(referenced: {copy.path}).deleteUploaded(copy.path);
       expect(copy.existsSync(), isFalse);
+    },
+  );
+
+  test('deleteUploaded keeps a copy another upload still sends', () async {
+    final copy = share('s1', 'a.pdf');
+    var uploads = [
+      copy.path,
+      '/var/mobile/old-container/shared_intake/s1/a.pdf',
+      '/elsewhere/other.pdf',
+    ];
+    final files = SharedIntakeFiles(
+      supportDirectory: () async => support,
+      referencedPaths: () async => uploads,
+    );
+    await files.deleteUploaded(copy.path);
+    expect(copy.existsSync(), isTrue);
+    // The last of them, still in the outbox while it completes.
+    uploads = [copy.path];
+    await files.deleteUploaded(copy.path);
+    expect(copy.existsSync(), isFalse);
+  });
+
+  test(
+    'deleteUploaded keeps the copy when the outbox cannot be read',
+    () async {
+      final copy = share('s1', 'a.pdf');
+      await SharedIntakeFiles(
+        supportDirectory: () async => support,
+        referencedPaths: () async => throw StateError('closed'),
+      ).deleteUploaded(copy.path);
+      expect(copy.existsSync(), isTrue);
     },
   );
 

@@ -178,13 +178,18 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
   /// state, across companies — the files `SharedIntakeFiles.sweep` must keep.
   /// Dead and unconfirmed rows count: the user can still Resend one, and it
   /// needs its file. Read-only; a malformed payload is skipped.
-  Future<Set<String>> referencedLocalPaths() async {
+  Future<Set<String>> referencedLocalPaths() async =>
+      (await uploadLocalPaths()).toSet();
+
+  /// [referencedLocalPaths] once per upload: a path is here twice when two
+  /// uploads send the same file, as the parts of a split receipt do.
+  Future<List<String>> uploadLocalPaths() async {
     final rows =
         await (select(outbox)..where(
               (o) => _isDocumentUpload(o) & o.payload.contains('local_path'),
             ))
             .get();
-    final paths = <String>{};
+    final paths = <String>[];
     for (final row in rows) {
       try {
         final path = (jsonDecode(row.payload) as Map)['local_path'];

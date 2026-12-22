@@ -30,8 +30,8 @@ import 'package:admin/data/services/upload_source.dart';
 ///   copy is all the plugin returns.
 /// - **Never one an outbox row names.** [delete] skips any copy a row still
 ///   points at ([referencedPaths]) — the row may yet be sent, or re-sent from
-///   the Outbox. Only [deleteUploaded], for the row being sent right now, and
-///   [purgeAll], once the rows themselves are gone, skip that check.
+///   the Outbox. [deleteUploaded] allows for one, the row being sent right
+///   now, and [purgeAll], once the rows themselves are gone, skips the check.
 /// - **Matched by the path inside the folder.** A row's `local_path` is
 ///   absolute, and an absolute prefix can change under it (an iOS data
 ///   container moves on an app update; `/var` vs `/private/var`), so copies
@@ -41,7 +41,7 @@ import 'package:admin/data/services/upload_source.dart';
 class SharedIntakeFiles {
   SharedIntakeFiles({
     Future<Directory> Function()? supportDirectory,
-    Future<Set<String>> Function()? referencedPaths,
+    Future<List<String>> Function()? referencedPaths,
     DateTime Function()? now,
     bool Function()? canAdopt,
   }) : _supportDirectory = supportDirectory ?? getApplicationSupportDirectory,
@@ -70,9 +70,9 @@ class SharedIntakeFiles {
   final Future<Directory> Function() _supportDirectory;
 
   /// The `local_path` of every upload still in the outbox
-  /// (`OutboxDao.referencedLocalPaths`). Null in tests of the file logic
+  /// (`OutboxDao.uploadLocalPaths`), once per upload. Null in tests of the file logic
   /// alone: nothing is then held back by a row.
-  final Future<Set<String>> Function()? _referencedPaths;
+  final Future<List<String>> Function()? _referencedPaths;
   final DateTime Function() _now;
   final bool Function() _canAdopt;
   final _log = Logger('SharedIntakeFiles');
@@ -203,13 +203,28 @@ class SharedIntakeFiles {
     }
   }
 
-  /// Delete the copy behind an upload that has just been sent. Skips the
-  /// outbox check on purpose: the row naming it is the one being completed.
-  /// Without this a receipt — personal data — lingered in the sandbox until
+  /// Delete the copy behind an upload that has just been sent, unless another
+  /// upload still needs it (the parts of a split receipt each send the same
+  /// file). One row naming it is the one being completed, still in the outbox
+  /// here. Without this a receipt — personal data — lingered in the sandbox until
   /// the next launch's [sweep], and a day after that.
   Future<void> deleteUploaded(String path) async {
     final dir = await root();
     if (dir == null) return;
+    final uploads = _referencedPaths;
+    if (uploads != null) {
+      final key = intakeKey(path);
+      try {
+        final naming = (await uploads()).where(
+          (other) => key != null && intakeKey(other) == key,
+        );
+        if (naming.length > 1) return;
+      } catch (e) {
+        // Can't tell what's still needed: [sweep] takes it later.
+        _log.warning('Could not read the queued uploads', e);
+        return;
+      }
+    }
     await _deleteOne(dir, path);
   }
 

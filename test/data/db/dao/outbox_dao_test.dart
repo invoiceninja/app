@@ -1292,6 +1292,13 @@ void main() {
         '/s/c.pdf',
       });
     });
+
+    test('a file two uploads send is there twice, so the first to finish '
+        'can tell it is still needed', () async {
+      await upload('/s/a.pdf', 'pending', key: 'a');
+      await upload('/s/a.pdf', 'dead', key: 'b');
+      expect(await db.outboxDao.uploadLocalPaths(), ['/s/a.pdf', '/s/a.pdf']);
+    });
   });
 
   group('unsentUploadsForEntity', () {

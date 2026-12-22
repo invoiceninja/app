@@ -52,7 +52,7 @@ void main() {
       addTearDown(() => support.deleteSync(recursive: true));
       final intake = SharedIntakeFiles(
         supportDirectory: () async => support,
-        referencedPaths: () async => const {},
+        referencedPaths: () async => const [],
       );
       final ours = File(
         p.join(support.path, SharedIntakeFiles.kFolderName, 'u1', 'IMG_1.jpg'),
@@ -488,7 +488,7 @@ void main() {
       addTearDown(() => dir.deleteSync(recursive: true));
       final intake = SharedIntakeFiles(
         supportDirectory: () async => Directory(p.join(dir.path, 'support')),
-        referencedPaths: () async => const {},
+        referencedPaths: () async => const [],
       );
       final shot = File(p.join(dir.path, 'image_picker_9F2.jpg'))
         ..writeAsBytesSync([...jpeg, 0, 0, 0, 0]);
@@ -519,7 +519,7 @@ void main() {
       final support = Directory(p.join(dir.path, 'support'));
       final intake = SharedIntakeFiles(
         supportDirectory: () async => support,
-        referencedPaths: () async => const {},
+        referencedPaths: () async => const [],
       );
       final shot = File(p.join(dir.path, 'image_picker_1.jpg'))
         ..writeAsBytesSync([...jpeg, 0, 0, 0, 0]);

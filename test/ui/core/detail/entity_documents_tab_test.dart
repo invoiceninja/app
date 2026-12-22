@@ -83,7 +83,7 @@ void main() {
       addTearDown(() => support.deleteSync(recursive: true));
       final intake = SharedIntakeFiles(
         supportDirectory: () async => support,
-        referencedPaths: () async => const {},
+        referencedPaths: () async => const [],
       );
       final rejected = File(
         p.join(support.path, SharedIntakeFiles.kFolderName, 'u1', 'scan.tiff'),

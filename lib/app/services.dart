@@ -2836,7 +2836,7 @@ class Services implements SidebarBadgeContext {
     );
     // Never deletes a copy an outbox upload still names.
     final sharedIntakeFiles = SharedIntakeFiles(
-      referencedPaths: db.outboxDao.referencedLocalPaths,
+      referencedPaths: db.outboxDao.uploadLocalPaths,
     );
     final auth = AuthRepository(
       db: db,

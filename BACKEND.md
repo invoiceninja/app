@@ -3835,7 +3835,10 @@ Both live in `app/Jobs/Expense/VendorExpenseNotify.php`, the job behind an expen
 - `email_template_body` and `email_template_subject` are swapped in that job.
 - Company custom translations are loaded before `App::setLocale(vendor locale)`, so a vendor in another language may get the company's override in the wrong language.
 
-**Client status:** nothing on the client side; the app only sets "Notify vendor when paid" on the expense.
+**3. A receipt split into several expenses emails the vendor once per expense (request, found 2026-12-22 against 7891e63677).** `ExpenseRepository::save` dispatches the job for every expense saved with a new `payment_date` while `notify_vendor_when_paid` is on. The app's Split into expenses creates one paid expense per part of a receipt, so the vendor gets one email per part, each with only that part's amount, for a single payment.
+- **Ask, for a later release:** a way to create the parts together and send one email with their total. For example a `split_id` the parts share, with the job collecting them, or a flag on create that skips the email for all but one part and an amount for that one to state.
+
+**Client status:** the split dialog says before Create that the vendor will be emailed once for each expense (`docs/splitting-an-expense.md`). Nothing else on the client side; the app only sets the company's "Notify vendor when paid".
 
 ## Future features asked for in the old app's store reviews — **O (after launch; found 2026-11-22 reviewing 418 v1 reviews across the App Store, Play and Microsoft)**
 

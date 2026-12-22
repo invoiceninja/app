@@ -717,6 +717,30 @@ class ExpenseRepository extends BaseEntityRepository<Expense, ExpenseApi>
     return SaveResult(entity: stored, outboxRowId: rowId);
   }
 
+  /// Creates [parts], the expenses one new expense was split into
+  /// (`splitExpense`), each with [files] attached: all of them or none, in one
+  /// transaction. The rows are not a batch: a part the server refuses holds no
+  /// other back.
+  Future<List<Expense>> createSplit({
+    required String companyId,
+    required List<Expense> parts,
+    List<UploadSource> files = const [],
+  }) => db.transaction(() async {
+    final made = <Expense>[];
+    for (final part in parts) {
+      final saved = await create(companyId: companyId, draft: part);
+      for (final file in files) {
+        await uploadDocument(
+          companyId: companyId,
+          entityId: saved.entity.id,
+          source: file,
+        );
+      }
+      made.add(saved.entity);
+    }
+    return made;
+  });
+
   /// Save an edit of [expense]. [batchId] queues it in a batch, behind the
   /// batch's earlier rows — the review inbox's amount change waits for its
   /// link, and is discarded if the link is refused. A save with no [batchId]

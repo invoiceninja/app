@@ -22,6 +22,8 @@ merged without that choice, and Save is never held back.
 - **The same details.** Same vendor, same amount (as typed, or with its taxes, either side) in
   the same currency (none = the company's), dates at most `kDuplicateDayWindow` (3) days apart.
   Nothing is matched until vendor, amount and date are all set (`canMatchDetails`).
+- Two parts of one split receipt never match each other (`arePartsOfOneReceipt`).
+  → `docs/splitting-an-expense.md`
 - Deleted expenses never match. At most `kDuplicateMaxShown` (3) are shown: same file first,
   then the nearest date, then the newest.
 - Only what is on the device is searched: a prompt that waited on the network would arrive
@@ -116,8 +118,8 @@ Move fetches each receipt the other expense does not already hold (`DocumentsApi
 then in one transaction queues an upload of each to the other expense (`BytesUploadSource`, the
 ordinary `documentUpload` row) and this expense's ordinary delete behind them
 (`ExpenseRepository.moveReceiptsAndDelete`). Nothing is queued unless every file arrived (an
-empty body is a missing file), so a failed fetch changes nothing. The delete keeps its password
-gate at the drain, and is restorable from the Deleted filter, with its files still on it. The
+empty body is a missing file), so a failed fetch changes nothing. The delete asks for no
+password, and is restorable from the Deleted filter, with its files still on it. The
 moved files' fingerprints are recorded against the other expense, and the screen goes to it:
 this one is deleted. The jump is resolved before the move starts (`goEntityRecordLater`): the
 delete takes the banner off the screen as it is queued, and a `mounted` check after the awaits

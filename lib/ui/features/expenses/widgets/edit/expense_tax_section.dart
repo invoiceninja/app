@@ -55,6 +55,7 @@ class ExpenseTaxSection extends StatefulWidget {
     this.amountBeside,
     this.amountTrailing,
     this.headerAction,
+    this.footer,
     this.wrapAmountFields,
     this.autofocusAmount = false,
     required this.amountError,
@@ -97,6 +98,9 @@ class ExpenseTaxSection extends StatefulWidget {
 
   /// At the end of the card's title: the expense's Mileage.
   final Widget? headerAction;
+
+  /// Under the total: a new expense's Split into expenses.
+  final Widget? footer;
 
   /// Wraps the amount field, and separately the tax inputs, in the caller's
   /// receipt focus scope (`ReceiptFieldFocus`) — the amount and its taxes are
@@ -276,6 +280,7 @@ class _ExpenseTaxSectionState extends State<ExpenseTaxSection>
                     ],
                   ),
                 ),
+              ?widget.footer,
             ],
           ),
         );
