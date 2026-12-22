@@ -116,7 +116,9 @@ LaneDraft _laneDraft(
     kind: kind,
     litBy: model.lit,
     isLit: () =>
-        model.lit.value.key == r.key || (model.lit.value.sure && r.sure),
+        model.isTicked(r) ||
+        model.lit.value.key == r.key ||
+        (model.lit.value.sure && r.sure),
     open: model.opened == r.key,
     lengthOf: (from, until) => model
         .lengthWith(r, start: at(from, startMinute), end: at(until, endMinute))

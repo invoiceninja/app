@@ -4912,5 +4912,7 @@
   "drafts_why_history": "Kam jste to zaznamenali dříve",
   "drafts_why_you": "Vybrali jste vy",
   "drafts_next_time": "Příště zařadit „:name“ do :place",
-  "drafts_split_short": "Každá část musí mít alespoň 5 minut."
+  "drafts_split_short": "Každá část musí mít alespoň 5 minut.",
+  "drafts_pick": "Vybrat",
+  "drafts_merge_beside": "Sloučit lze jen sousední koncepty, mezi nimiž nebyl posunut žádný konec."
 }

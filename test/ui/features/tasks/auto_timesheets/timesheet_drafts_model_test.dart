@@ -376,6 +376,212 @@ void main() {
     ));
   });
 
+  group('merging', () {
+    const other = NewTaskDestination(clientId: 'acme', name: 'Other');
+
+    /// 9:00 to 10:00 sure, then 10:00 to 10:30 and 11:00 to 11:20 matched by
+    /// nothing, and 12:00 to 12:20 sure again.
+    Future<void> four() async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+        _rec(_at(10), _at(10, 30), 'Inbox', 'com.apple.mail'),
+        _rec(_at(11), _at(11, 20), 'General', 'com.slack'),
+        _rec(_at(14), _at(14, 20), 'Homepage redesign v3'),
+      ]);
+      await show();
+      expect(model.rows, hasLength(4));
+    }
+
+    test('makes one draft that holds every minute, whatever comes '
+        'after', () async {
+      await four();
+      final [_, b, c, _] = model.rows;
+      model
+        ..tick(b)
+        ..tick(c);
+      expect(model.merge(model.tickedRows), isTrue);
+      expect(model.tickedRows, isEmpty);
+      expect(model.opened, b.key);
+      for (var i = 0; i < 2; i++) {
+        calendar.value++;
+        await settle();
+        expect(model.rows, hasLength(3));
+        expect(model.rows[1].spans, [
+          (start: _at(10), end: _at(10, 30)),
+          (start: _at(11), end: _at(11, 20)),
+        ]);
+      }
+      model.assign(model.rows[1], other);
+      final done = await model.approve([model.rows[1]]);
+      expect(done!.outcome.changes.single.entries, hasLength(2));
+      expect(await model.undo(done), isTrue);
+      await settle();
+      expect(model.rows[1].destination, other);
+      expect(model.split(model.rows[1], _at(10, 40)), isTrue);
+      await settle();
+      expect(model.rows, hasLength(4));
+    });
+
+    test('is for drafts next to each other, with no end moved '
+        'between', () async {
+      await four();
+      final rows = model.rows;
+      bool may(List<int> i) =>
+          model.mayMerge([for (final x in i) model.rows[x]]);
+      expect(may([0]), isFalse);
+      expect(may([0, 2]), isFalse);
+      expect(model.merge([rows[0], rows[2]]), isFalse);
+      expect(may([2, 1]), isTrue);
+      expect(may([0, 1, 2, 3]), isTrue);
+      model.resize(rows[1], start: _at(10, 5));
+      expect(may([1, 2]), isTrue, reason: 'an outer end');
+      expect(may([0, 1]), isFalse);
+      model.resize(rows[2], end: _at(11, 10));
+      expect(may([1, 2]), isTrue);
+      expect(may([2, 3]), isFalse);
+      expect(model.merge([model.rows[1], model.rows[2]]), isTrue);
+      await settle();
+      expect(
+        (model.rows[1].spans.first.start, model.rows[1].spans.last.end),
+        (_at(10, 5), _at(11, 10)),
+      );
+    });
+
+    test('goes where the longest placed one was put, for once if any '
+        'was', () async {
+      await four();
+      const third = NewTaskDestination(clientId: 'acme', name: 'Third');
+      model
+        ..assign(model.rows[1], other)
+        ..assign(model.rows[2], third)
+        ..setRemember(model.rows[2], false);
+      expect(model.merge(model.rows.sublist(1, 3)), isTrue);
+      await settle();
+      final row = model.rows[1];
+      expect((row.destination, row.chosen, row.remember), (other, true, false));
+    });
+
+    test('of drafts all sure of one place stays sure; of others it is '
+        'matched as a whole', () async {
+      await four();
+      final sure = model.rows.first.destination;
+      expect(model.split(model.rows.first, _at(9, 30)), isTrue);
+      await settle();
+      expect(model.merge(model.rows.sublist(0, 2)), isTrue);
+      await settle();
+      expect(
+        (model.rows.first.sure, model.rows.first.destination),
+        (true, sure),
+      );
+      expect(model.rows.first.length.inMinutes, 60);
+      expect(model.merge(model.rows.sublist(0, 2)), isTrue);
+      await settle();
+      expect(model.rows.first.length.inMinutes, 90);
+      expect(model.rows.first.sure, isFalse);
+    });
+
+    test('of drafts sure of one place stays sure of a stretch', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+      ]);
+      await show();
+      final sure = model.rows.single.destination;
+      expect(model.split(model.rows.single, _at(9, 30)), isTrue);
+      await settle();
+      model.resize(model.rows.last, end: _at(10, 20));
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(10), _at(10, 20), 'General', 'com.slack'),
+      ]);
+      await settle();
+      expect(model.merge(model.rows), isTrue);
+      await settle();
+      final row = model.rows.single;
+      expect(row.length.inMinutes, 80);
+      expect(row.draft.confidence, DraftConfidence.check);
+      expect((row.sure, row.chosen, row.destination), (true, false, sure));
+    });
+
+    test('leaves a break that a moved end never fills', () async {
+      await four();
+      final [_, b, c, _] = model.rows;
+      expect(model.merge([b, c]), isTrue);
+      await settle();
+      List<(DateTime, DateTime)> spans() => [
+        for (final s in model.rows[1].spans) (s.start, s.end),
+      ];
+      model.resize(model.rows[1], end: _at(10, 45));
+      expect(spans(), [(_at(10), _at(10, 30))]);
+      expect(model.lengthWith(model.rows[1], end: _at(10, 45)).inMinutes, 30);
+      model.nudgeEnd(model.rows[1], 15);
+      expect(spans(), [(_at(10), _at(10, 30)), (_at(11), _at(11, 15))]);
+      model.resize(model.rows[1], start: _at(10, 45), end: _at(11, 50));
+      expect(spans(), [(_at(11), _at(11, 50))]);
+    });
+
+    test('or a split leaves the old drafts deaf until the new ones '
+        'show', () async {
+      await four();
+      final [a, b, c, _] = model.rows;
+      expect(model.merge([b, c]), isTrue);
+      model
+        ..resize(model.rows[2], end: _at(11, 10))
+        ..assign(model.rows[2], other)
+        ..tick(model.rows[1]);
+      expect(await model.approve([model.rows[2]]), isNull);
+      expect(model.split(a, _at(9, 30)), isTrue);
+      model.resize(model.rows.first, end: _at(9, 50));
+      await settle();
+      expect(
+        [for (final r in model.rows) r.length.inMinutes],
+        [30, 30, 50, 20],
+      );
+      expect([for (final r in model.rows) r.chosen], everyElement(isFalse));
+      model.assign(model.rows[2], other);
+      expect(model.rows[2].chosen, isTrue);
+    });
+
+    test('assigning several to one new task makes one task', () async {
+      await four();
+      final rows = model.rows.sublist(1, 3);
+      model.tick(rows.first);
+      model.assignAll(
+        rows,
+        const NewTaskDestination(clientId: 'acme', name: ''),
+      );
+      expect(model.tickedRows, isEmpty);
+      await settle();
+      final done = await model.approve(model.rows.sublist(1, 3));
+      expect(done!.outcome.changes, hasLength(1));
+      expect(done.outcome.changes.single.entries, hasLength(2));
+    });
+
+    test('ticks go with their drafts, their day, and an open one', () async {
+      await four();
+      model
+        ..open(model.rows.first.key)
+        ..tick(model.rows[0])
+        ..tick(model.rows[1]);
+      expect(model.opened, isNull);
+      final undo = await model.markNotWork([model.rows[0]]);
+      await settle();
+      expect(model.tickedRows, hasLength(1));
+      await undo();
+      await settle();
+      expect(model.tickedRows, hasLength(1));
+      model.open(model.rows.first.key);
+      expect(model.tickedRows, isEmpty);
+      model.tick(model.rows.first);
+      model
+        ..show(companyId: 'co', day: const Date(2027, 3, 17))
+        ..show(companyId: 'co', day: _day);
+      await settle();
+      expect(model.rows, hasLength(4));
+      expect(model.tickedRows, isEmpty);
+    });
+  });
+
   group('a moved end', () {
     List<(DateTime, DateTime)> shown() => [
       for (final r in model.rows) (r.spans.first.start, r.spans.last.end),
@@ -531,6 +737,18 @@ void main() {
       model.resize(model.rows.first, end: _at(10));
       await settle();
       expect(model.rows.last.spans.single.start, _at(10));
+    });
+
+    test('takes in all it was moved over, whatever is recorded there '
+        'later', () async {
+      await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+      await show();
+      model.resize(model.rows.single, end: _at(10, 40));
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(10, 10), _at(10, 20), 'Inbox', 'com.apple.mail'),
+      ]);
+      await settle();
+      expect(model.rows.single.spans, [(start: _at(9), end: _at(10, 40))]);
     });
 
     test('never lands on time logged inside the draft', () async {
@@ -801,7 +1019,7 @@ void main() {
           for (final r in model.rows)
             (r.spans.single.start, r.spans.single.end),
         ],
-        [(_at(9), _at(9, 25)), (_at(9, 25), _at(9, 33))],
+        [(_at(9), _at(9, 25)), (_at(9, 25), _at(9, 30))],
       );
     });
 

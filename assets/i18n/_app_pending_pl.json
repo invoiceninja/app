@@ -4818,5 +4818,7 @@
   "drafts_why_history": "Tam, gdzie wcześniej to zapisano",
   "drafts_why_you": "Twój wybór",
   "drafts_next_time": "Następnym razem przypisz „:name” do :place",
-  "drafts_split_short": "Każda część musi mieć co najmniej 5 minut."
+  "drafts_split_short": "Każda część musi mieć co najmniej 5 minut.",
+  "drafts_pick": "Wybierz",
+  "drafts_merge_beside": "Scalić można tylko sąsiednie szkice, między którymi nie przesunięto żadnego końca."
 }

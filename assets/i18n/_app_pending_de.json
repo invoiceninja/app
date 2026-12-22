@@ -4905,5 +4905,7 @@
   "drafts_why_history": "Hier haben Sie dies schon erfasst",
   "drafts_why_you": "Von Ihnen gewählt",
   "drafts_next_time": "Nächstes Mal „:name“ zuordnen zu: :place",
-  "drafts_split_short": "Jeder Teil muss mindestens 5 Minuten lang sein."
+  "drafts_split_short": "Jeder Teil muss mindestens 5 Minuten lang sein.",
+  "drafts_pick": "Auswählen",
+  "drafts_merge_beside": "Nur nebeneinanderliegende Entwürfe, zwischen denen kein Ende verschoben wurde, können zusammengeführt werden."
 }

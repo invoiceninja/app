@@ -4828,5 +4828,7 @@
   "drafts_why_history": "Tempat Anda mencatatnya sebelumnya",
   "drafts_why_you": "Pilihan Anda",
   "drafts_next_time": "Lain kali, masukkan “:name” ke :place",
-  "drafts_split_short": "Setiap bagian minimal 5 menit."
+  "drafts_split_short": "Setiap bagian minimal 5 menit.",
+  "drafts_pick": "Pilih",
+  "drafts_merge_beside": "Hanya draf yang bersebelahan, tanpa ujung yang digeser di antaranya, yang dapat digabungkan."
 }

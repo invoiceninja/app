@@ -4778,5 +4778,7 @@
   "drafts_why_history": "Nơi bạn đã ghi trước đây",
   "drafts_why_you": "Bạn đã chọn",
   "drafts_next_time": "Lần sau, đặt “:name” vào :place",
-  "drafts_split_short": "Mỗi phần cần ít nhất 5 phút."
+  "drafts_split_short": "Mỗi phần cần ít nhất 5 phút.",
+  "drafts_pick": "Chọn",
+  "drafts_merge_beside": "Chỉ có thể gộp các bản nháp nằm cạnh nhau, không có đầu nào bị dời ở giữa."
 }

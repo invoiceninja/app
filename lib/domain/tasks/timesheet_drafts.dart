@@ -293,7 +293,7 @@ TimesheetDay draftTimesheet({
         r,
   ]..sort((a, b) => a.start.compareTo(b.start));
 
-  final covered = _union([
+  final covered = unionSpans([
     ...loggedSpansOf(tasks, now: now),
     ...loggedElsewhere,
   ]);
@@ -335,11 +335,11 @@ TimesheetDay draftTimesheet({
     for (final piece in pieces) {
       segments.add(_Segment(record, piece.start, piece.end, match));
     }
-    taken = _union([...taken, ...pieces]);
+    taken = unionSpans([...taken, ...pieces]);
   }
 
   // Unmatched time another company drafts is theirs.
-  final elsewhere = _union(draftedElsewhere);
+  final elsewhere = unionSpans(draftedElsewhere);
   final kept = <_Segment>[];
   for (final s in segments) {
     if (s.match.candidates.isNotEmpty || s.match.notWork) {
@@ -544,7 +544,9 @@ bool _holdsMoreThanAGlance(List<_Segment> group) {
 }
 
 TimesheetDraft _draftOf(List<_Segment> group, {int? heldKey}) {
-  final spans = _union([for (final s in group) (start: s.start, end: s.end)]);
+  final spans = unionSpans([
+    for (final s in group) (start: s.start, end: s.end),
+  ]);
 
   // Evidence: per app + title + meeting, longest first.
   final byKey = <String, ({_Segment first, int ms})>{};
@@ -1095,7 +1097,7 @@ ActivityEvent? _eventDuring(List<ActivityRecord> records, TimeSpan span) {
 }
 
 /// [spans] sorted and merged where they overlap or touch.
-List<TimeSpan> _union(List<TimeSpan> spans) {
+List<TimeSpan> unionSpans(List<TimeSpan> spans) {
   final sorted = [
     for (final s in spans)
       if (s.end.isAfter(s.start)) s,

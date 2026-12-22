@@ -4825,5 +4825,7 @@
   "drafts_why_history": "On ho vau registrar abans",
   "drafts_why_you": "Ho heu triat vós",
   "drafts_next_time": "La propera vegada, posa «:name» a :place",
-  "drafts_split_short": "Cada part ha de tenir almenys 5 minuts."
+  "drafts_split_short": "Cada part ha de tenir almenys 5 minuts.",
+  "drafts_pick": "Tria",
+  "drafts_merge_beside": "Només es poden combinar esborranys contigus, sense cap extrem mogut entre ells."
 }

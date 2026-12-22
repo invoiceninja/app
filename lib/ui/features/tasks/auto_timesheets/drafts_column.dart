@@ -1,8 +1,12 @@
 import 'dart:async';
 
+import 'package:collection/collection.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
-import 'package:flutter/services.dart' show LogicalKeyboardKey;
+import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/services.dart'
+    show HardwareKeyboard, LogicalKeyboardKey;
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/auto_timesheets_controls.dart';
@@ -15,6 +19,7 @@ import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart';
+import 'package:admin/ui/core/widgets/key_cap.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart'
@@ -66,8 +71,11 @@ class DraftsColumn extends StatefulWidget {
 class _DraftsColumnState extends State<DraftsColumn> {
   bool _awayOpen = false;
 
-  /// The opened row's place on the screen, for one opened on the timeline.
-  BuildContext? _openRow;
+  /// The rows' focus by [DraftRow.key], the rows in the order they are listed,
+  /// and the one the focus is in, itself or in its details.
+  final Map<int, FocusNode> _nodes = {};
+  List<int> _order = const [];
+  int? _at;
 
   /// Just after a row left, when the next one is under the pointer: the second
   /// click of a double-click is not meant for it.
@@ -95,17 +103,54 @@ class _DraftsColumnState extends State<DraftsColumn> {
   void _onModel() {
     if (!_model.takeReveal()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final row = _openRow;
-      if (!mounted || row == null || !row.mounted) return;
-      Focus.of(row).requestFocus();
-      for (final policy in [
-        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
-        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
-      ]) {
-        unawaited(Scrollable.ensureVisible(row, alignmentPolicy: policy));
-      }
+      if (mounted) _focusRow(_model.opened);
     });
   }
+
+  void _focusRow(int? key, {bool scroll = true}) {
+    final node = _nodes[key];
+    final row = node?.context;
+    if (node == null || row == null || !row.mounted) return;
+    node.requestFocus();
+    if (!scroll) return;
+    for (final policy in [
+      ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    ]) {
+      unawaited(Scrollable.ensureVisible(row, alignmentPolicy: policy));
+    }
+  }
+
+  /// Moves the focus to the row before or after [from]; from outside the rows,
+  /// to the first or the last.
+  void _move(int? from, int by) {
+    if (_order.isEmpty) return;
+    final i = from == null ? -1 : _order.indexOf(from);
+    final to = i < 0 ? (by > 0 ? 0 : _order.length - 1) : i + by;
+    if (to >= 0 && to < _order.length) _focusRow(_order[to]);
+  }
+
+  /// Before [rows] go: a focus in one of them goes to the next that stays, or
+  /// the keys would stop working.
+  void _leave(Iterable<DraftRow> rows, {required bool scroll}) {
+    final gone = {for (final r in rows) r.key};
+    if (!gone.contains(_at)) return;
+    final i = _order.indexOf(_at!);
+    final next =
+        _order.skip(i).where((k) => !gone.contains(k)).firstOrNull ??
+        _order.take(i).where((k) => !gone.contains(k)).lastOrNull;
+    if (next != null) _focusRow(next, scroll: scroll);
+  }
+
+  /// Lets go of the rows that are gone, once they are off the screen.
+  void _prune() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    _nodes.removeWhere((key, node) {
+      if (_order.contains(key)) return false;
+      node.dispose();
+      return true;
+    });
+  });
 
   @override
   void dispose() {
@@ -114,6 +159,9 @@ class _DraftsColumnState extends State<DraftsColumn> {
     scheduleMicrotask(_model.light);
     _settling?.cancel();
     _opening?.cancel();
+    for (final node in _nodes.values) {
+      node.dispose();
+    }
     super.dispose();
   }
 
@@ -154,6 +202,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
         l10n?.lookup(key, p) ?? key;
     final toasts = widget.toasts;
     final model = _model;
+    _leave(rows, scroll: byKey);
     final DraftsApproved? done;
     try {
       done = await model.approve(rows);
@@ -192,12 +241,13 @@ class _DraftsColumnState extends State<DraftsColumn> {
     if (byKey || _settled()) _model.assign(row, to);
   }
 
-  Future<void> _notWork(DraftRow row, {bool byKey = false}) async {
+  Future<void> _notWork(List<DraftRow> rows, {bool byKey = false}) async {
     if (!byKey && !_settled()) return;
     final l10n = Localization.of(context);
     String tr(String key) => l10n?.lookup(key) ?? key;
     final toasts = widget.toasts;
-    final undo = await _model.markNotWork([row]);
+    _leave(rows, scroll: byKey);
+    final undo = await _model.markNotWork(rows);
     toasts.success(
       tr('drafts_marked_not_work'),
       action: NotifyAction(tr('undo'), undo: true, () => unawaited(undo())),
@@ -207,6 +257,14 @@ class _DraftsColumnState extends State<DraftsColumn> {
   Future<void> _assign(DraftRow row) async {
     final to = await widget.askDestination(context, row);
     if (to != null) _model.assign(row, to);
+  }
+
+  /// Puts the ticked drafts on one place.
+  Future<void> _assignTicked() async {
+    final rows = _model.tickedRows;
+    if (rows.isEmpty) return;
+    final to = await widget.askDestination(context, rows.first);
+    if (to != null) _model.assignAll(rows, to);
   }
 
   Future<void> _split(DraftRow row) async {
@@ -221,7 +279,9 @@ class _DraftsColumnState extends State<DraftsColumn> {
   /// Enter on a draft: opens it, and on an open one that has somewhere to go,
   /// approves it.
   void _enter(DraftRow row) {
-    if (_model.opened != row.key) {
+    if (_model.tickedRows.isNotEmpty) {
+      _model.tick(row);
+    } else if (_model.opened != row.key) {
       _model.open(row.key);
     } else if (row.ready && !_model.approving) {
       unawaited(_approve([row], byKey: true));
@@ -229,7 +289,12 @@ class _DraftsColumnState extends State<DraftsColumn> {
   }
 
   @override
-  Widget build(BuildContext context) => _Keys(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([_model, widget.controls.recorder]),
+    builder: (context, _) => _keyed(context),
+  );
+
+  Widget _keyed(BuildContext context) => _Keys(
     keys: {
       const SingleActivator(
         LogicalKeyboardKey.enter,
@@ -241,78 +306,93 @@ class _DraftsColumnState extends State<DraftsColumn> {
           unawaited(_approve(sure, byKey: true));
         }
       },
+      const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(null, 1),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(null, -1),
+      if (_model.tickedRows.isNotEmpty)
+        const SingleActivator(LogicalKeyboardKey.escape): _model.clearTicks
+      else if (_model.opened != null)
+        const SingleActivator(LogicalKeyboardKey.escape): () =>
+            _model.open(null),
     },
     child: _body(context),
   );
 
-  /// What the keys do while the focus is in the opened draft [r].
-  Map<ShortcutActivator, VoidCallback> _openKeys(DraftRow r) => {
-    for (final (i, key) in const [
-      LogicalKeyboardKey.digit1,
-      LogicalKeyboardKey.digit2,
-      LogicalKeyboardKey.digit3,
-    ].indexed)
-      SingleActivator(key, includeRepeats: false): () {
-        final places = r.candidates;
-        if (i < places.length) {
-          _pick(r, places[i].destination, byKey: true);
-        }
-      },
-    const SingleActivator(LogicalKeyboardKey.keyN, includeRepeats: false): () =>
-        unawaited(_notWork(r, byKey: true)),
+  /// What the keys do while the focus is in [r], opened or not.
+  Map<ShortcutActivator, VoidCallback> _rowKeys(DraftRow r) => {
+    const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(r.key, 1),
+    const SingleActivator(LogicalKeyboardKey.arrowUp): () => _move(r.key, -1),
+    // The keys of one draft; N is for all that are ticked.
+    if (_model.tickedRows.isEmpty) ..._oneKeys(r),
+    const SingleActivator(LogicalKeyboardKey.keyN, includeRepeats: false): () {
+      final ticked = _model.tickedRows;
+      unawaited(_notWork(ticked.isEmpty ? [r] : ticked, byKey: true));
+    },
+  };
+
+  Map<ShortcutActivator, VoidCallback> _oneKeys(DraftRow r) => {
+    // On a closed one only where it shows its places.
+    if (_model.opened == r.key || !r.settled)
+      for (final (i, key) in const [
+        LogicalKeyboardKey.digit1,
+        LogicalKeyboardKey.digit2,
+        LogicalKeyboardKey.digit3,
+      ].indexed)
+        SingleActivator(key, includeRepeats: false): () {
+          final places = r.candidates;
+          if (i < places.length) {
+            _pick(r, places[i].destination, byKey: true);
+          }
+        },
     // As an entry's end on the timeline.
-    for (final (key, by) in const [
-      (LogicalKeyboardKey.arrowDown, kLaneSnapMinutes),
-      (LogicalKeyboardKey.arrowUp, -kLaneSnapMinutes),
-    ])
-      SingleActivator(key, shift: true): () => _model.nudgeEnd(r, by),
+    if (_model.opened == r.key)
+      for (final (key, by) in const [
+        (LogicalKeyboardKey.arrowDown, kLaneSnapMinutes),
+        (LogicalKeyboardKey.arrowUp, -kLaneSnapMinutes),
+      ])
+        SingleActivator(key, shift: true): () => _model.nudgeEnd(r, by),
   };
 
   Widget _body(BuildContext context) {
-    return ListenableBuilder(
-      listenable: Listenable.merge([_model, widget.controls.recorder]),
-      builder: (context, _) {
-        final t = context.inTheme;
-        return Container(
-          clipBehavior: Clip.antiAlias,
-          decoration: BoxDecoration(
-            color: t.surface,
-            border: Border.all(color: t.border),
-            borderRadius: BorderRadius.circular(InRadii.r2),
-          ),
-          child: LayoutBuilder(
-            builder: (context, c) {
-              final top = _top(context);
-              final list = _list(context);
-              // Too short to keep the top in place: it all scrolls.
-              if (c.maxHeight <
-                  MediaQuery.textScalerOf(context).scale(1) * 400) {
-                return SingleChildScrollView(
+    final t = context.inTheme;
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: t.surface,
+        border: Border.all(color: t.border),
+        borderRadius: BorderRadius.circular(InRadii.r2),
+      ),
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final top = _top(context);
+          final list = _list(context);
+          final foot = _foot(context);
+          // Too short to keep the top in place: it all scrolls.
+          if (c.maxHeight < MediaQuery.textScalerOf(context).scale(1) * 400) {
+            return SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [top, ...list, ?foot],
+              ),
+            );
+          }
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              top,
+              Flexible(
+                child: SingleChildScrollView(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [top, ...list],
+                    children: list,
                   ),
-                );
-              }
-              return Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  top,
-                  Flexible(
-                    child: SingleChildScrollView(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: list,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            },
-          ),
-        );
-      },
+                ),
+              ),
+              ?foot,
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -517,7 +597,115 @@ class _DraftsColumnState extends State<DraftsColumn> {
     );
   }
 
+  /// What can be done with the ticked drafts; with none ticked, the keys.
+  Widget? _foot(BuildContext context) {
+    if (!_model.loaded || _model.rows.isEmpty) return null;
+    final t = context.inTheme;
+    final ticked = _model.tickedRows;
+    if (ticked.isEmpty) {
+      return switch (defaultTargetPlatform) {
+        TargetPlatform.macOS ||
+        TargetPlatform.windows ||
+        TargetPlatform.linux => Container(
+          key: const Key('drafts_keys'),
+          padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 16, 10),
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: t.border)),
+          ),
+          child: Wrap(
+            spacing: 12,
+            runSpacing: 6,
+            children: [
+              for (final (keys, label) in [
+                (['↑', '↓'], context.tr('navigate')),
+                (['Space'], context.tr('select')),
+                (['↵'], context.tr('open')),
+                if (_model.sureRows.isNotEmpty)
+                  (['⇧', '↵'], context.tr('approve')),
+                (['1', '2'], context.tr('drafts_pick')),
+                (['N'], context.tr('drafts_not_work')),
+              ])
+                KeyCapRow(keys: keys, label: label, dense: true),
+            ],
+          ),
+        ),
+        _ => null,
+      };
+    }
+    final mayMerge = _model.mayMerge(ticked);
+    final style = _small.copyWith(
+      backgroundColor: WidgetStatePropertyAll(t.surface),
+    );
+    return Container(
+      key: const Key('drafts_ticked'),
+      color: t.accentSoft,
+      padding: const EdgeInsetsDirectional.fromSTEB(4, 4, 12, 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              IconButton(
+                key: const Key('drafts_clear'),
+                tooltip: context.tr('clear_selection'),
+                icon: const Icon(Icons.close, size: 18),
+                onPressed: _model.clearTicks,
+              ),
+              Expanded(
+                child: Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    '${context.tr('count_selected', {'count': '${ticked.length}'})}'
+                    ' · ${_length(ticked.expand((r) => r.spans))}',
+                    style: TextStyle(fontWeight: FontWeight.w600, color: t.ink),
+                  ),
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: 8),
+            child: Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                Tooltip(
+                  message: mayMerge ? '' : context.tr('drafts_merge_beside'),
+                  child: OutlinedButton.icon(
+                    key: const Key('drafts_merge'),
+                    style: style,
+                    onPressed: mayMerge
+                        ? () {
+                            if (_settled()) _model.merge(ticked);
+                          }
+                        : null,
+                    icon: const Icon(Icons.call_merge, size: 16),
+                    label: Text(context.tr('entries_merge')),
+                  ),
+                ),
+                OutlinedButton(
+                  key: const Key('drafts_assign_ticked'),
+                  style: style,
+                  onPressed: () => unawaited(_assignTicked()),
+                  child: Text(context.tr('drafts_assign')),
+                ),
+                OutlinedButton(
+                  key: const Key('drafts_not_work_ticked'),
+                  style: style,
+                  onPressed: () => unawaited(_notWork(ticked)),
+                  child: Text(context.tr('drafts_not_work')),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   List<Widget> _list(BuildContext context) {
+    _order = const [];
+    _prune();
     if (_model.failed) {
       return [
         _note(context, 'drafts_failed'),
@@ -549,6 +737,10 @@ class _DraftsColumnState extends State<DraftsColumn> {
         check.add(r);
       }
     }
+    _order = [
+      for (final r in [...clients.values.flattened, ...check, ...unassigned])
+        r.key,
+    ];
     return [
       if (rows.isEmpty) _note(context, 'drafts_none'),
       for (final group in clients.values)
@@ -649,33 +841,60 @@ class _DraftsColumnState extends State<DraftsColumn> {
     final t = context.inTheme;
     final text = Theme.of(context).textTheme;
     final open = _model.opened == r.key;
+    final ticked = _model.isTicked(r);
+    final selecting = _model.tickedRows.isNotEmpty;
     final range = _range(r.spans.first.start, r.spans.last.end);
     final length = laneDurationLabel(r.length.inMinutes);
     // Large text: the times go under the name, which keeps its width.
     final stacked = MediaQuery.textScalerOf(context).scale(10) > 13;
     final small = text.bodySmall?.copyWith(color: t.ink3);
     final row = Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(16, 8, 8, 8),
+      padding: const EdgeInsetsDirectional.fromSTEB(12, 8, 8, 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Padding(
-            padding: const EdgeInsets.only(top: 3),
-            // Said in words by the row's section.
-            child: ExcludeSemantics(
-              child: Stack(
-                children: [
-                  Icon(
-                    Icons.signal_cellular_alt,
-                    size: 16,
-                    color: t.borderStrong,
+          SizedBox(
+            width: 24,
+            height: 22,
+            child: ValueListenableBuilder(
+              valueListenable: _model.lit,
+              // A box to tick while pointed at, and on all once one is.
+              builder: (context, lit, bars) =>
+                  selecting || (!open && lit.key == r.key)
+                  ? ExcludeFocus(
+                      child: Checkbox(
+                        key: ValueKey('drafts_tick_${r.key}'),
+                        semanticLabel: context.tr('select'),
+                        value: ticked,
+                        onChanged: (_) => _model.tick(r),
+                        activeColor: t.accentInk,
+                        checkColor: t.surface,
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        visualDensity: const VisualDensity(
+                          horizontal: -4,
+                          vertical: -4,
+                        ),
+                      ),
+                    )
+                  : bars!,
+              // Said in words by the row's section.
+              child: ExcludeSemantics(
+                child: Center(
+                  child: Stack(
+                    children: [
+                      Icon(
+                        Icons.signal_cellular_alt,
+                        size: 16,
+                        color: t.borderStrong,
+                      ),
+                      Icon(bars, size: 16, color: level),
+                    ],
                   ),
-                  Icon(bars, size: 16, color: level),
-                ],
+                ),
               ),
             ),
           ),
-          const SizedBox(width: 8),
+          const SizedBox(width: 4),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -714,20 +933,24 @@ class _DraftsColumnState extends State<DraftsColumn> {
         ],
       ),
     );
-    // Its own context: the row's focus, which a click takes too, so the keys
-    // work from there on.
-    late BuildContext inside;
+    // The row's focus, which a click takes too, so the keys work from there on.
+    final node = _nodes.putIfAbsent(r.key, FocusNode.new);
     final tail = open ? null : trailing;
     final shown = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Material(
-          color: open ? t.accentSoft : Colors.transparent,
+          color: open || ticked ? t.accentSoft : Colors.transparent,
           child: Row(
             children: [
               Expanded(
                 child: Semantics(
                   expanded: open,
+                  selected: ticked,
+                  customSemanticsActions: {
+                    CustomSemanticsAction(label: context.tr('select')): () =>
+                        _model.tick(r),
+                  },
                   child: _Keys(
                     keys: {
                       const SingleActivator(
@@ -738,11 +961,25 @@ class _DraftsColumnState extends State<DraftsColumn> {
                       // A held key's repeats, or they press the row itself
                       // and close what the first one opened.
                       const SingleActivator(LogicalKeyboardKey.enter): () {},
+                      const SingleActivator(
+                        LogicalKeyboardKey.space,
+                        includeRepeats: false,
+                      ): () =>
+                          _model.tick(r),
+                      const SingleActivator(LogicalKeyboardKey.space): () {},
                     },
                     child: InkWell(
                       key: ValueKey('drafts_row_${r.key}'),
+                      focusNode: node,
                       onTap: () {
-                        Focus.of(inside).requestFocus();
+                        node.requestFocus();
+                        final keys = HardwareKeyboard.instance;
+                        if (selecting ||
+                            keys.isMetaPressed ||
+                            keys.isControlPressed) {
+                          _model.tick(r);
+                          return;
+                        }
                         if (_opening != null) return;
                         _opening = Timer(
                           kDoubleTapTimeout,
@@ -757,13 +994,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                           : null,
                       splashColor: open ? Colors.transparent : null,
                       highlightColor: open ? Colors.transparent : null,
-                      child: Builder(
-                        builder: (context) {
-                          inside = context;
-                          if (open) _openRow = context;
-                          return row;
-                        },
-                      ),
+                      child: row,
                     ),
                   ),
                 ),
@@ -782,7 +1013,21 @@ class _DraftsColumnState extends State<DraftsColumn> {
     );
     // Always there, so opening a row never moves it in the tree and the
     // focus stays.
-    return _Keys(keys: open ? _openKeys(r) : const {}, child: shown);
+    return _Keys(
+      keys: _rowKeys(r),
+      child: Focus(
+        canRequestFocus: false,
+        skipTraversal: true,
+        onFocusChange: (on) {
+          if (on) {
+            _at = r.key;
+          } else if (_at == r.key) {
+            _at = null;
+          }
+        },
+        child: shown,
+      ),
+    );
   }
 
   /// The opened draft (design C2): where its time could go and why, what it is
@@ -914,7 +1159,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                   OutlinedButton(
                     key: const Key('drafts_open_not_work'),
                     style: _small,
-                    onPressed: () => unawaited(_notWork(r)),
+                    onPressed: () => unawaited(_notWork([r])),
                     child: Text(context.tr('drafts_not_work')),
                   ),
                   FilledButton(
@@ -1134,7 +1379,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
       OutlinedButton(
         key: ValueKey('drafts_not_work_${r.key}'),
         style: _small,
-        onPressed: () => unawaited(_notWork(r)),
+        onPressed: () => unawaited(_notWork([r])),
         child: Text(context.tr('drafts_not_work')),
       ),
     ],

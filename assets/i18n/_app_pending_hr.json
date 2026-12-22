@@ -4818,5 +4818,7 @@
   "drafts_why_history": "Gdje ste ovo već zabilježili",
   "drafts_why_you": "Vaš odabir",
   "drafts_next_time": "Sljedeći put stavi „:name” na :place",
-  "drafts_split_short": "Svaki dio mora imati barem 5 minuta."
+  "drafts_split_short": "Svaki dio mora imati barem 5 minuta.",
+  "drafts_pick": "Odaberi",
+  "drafts_merge_beside": "Mogu se spojiti samo susjedne skice između kojih nijedan kraj nije pomaknut."
 }

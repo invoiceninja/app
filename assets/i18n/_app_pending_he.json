@@ -4818,5 +4818,7 @@
   "drafts_why_history": "המקום שבו נרשם בעבר",
   "drafts_why_you": "הבחירה שלך",
   "drafts_next_time": "בפעם הבאה, לשייך את „:name” אל :place",
-  "drafts_split_short": "כל חלק צריך להיות לפחות 5 דקות."
+  "drafts_split_short": "כל חלק צריך להיות לפחות 5 דקות.",
+  "drafts_pick": "בחירה",
+  "drafts_merge_beside": "אפשר למזג רק טיוטות סמוכות, שלא הוזז ביניהן אף קצה."
 }

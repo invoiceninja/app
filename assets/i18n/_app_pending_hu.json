@@ -4854,5 +4854,7 @@
   "drafts_why_history": "Ahová korábban rögzítette",
   "drafts_why_you": "Ön választotta",
   "drafts_next_time": "Legközelebb „:name” ide kerüljön: :place",
-  "drafts_split_short": "Mindkét résznek legalább 5 percesnek kell lennie."
+  "drafts_split_short": "Mindkét résznek legalább 5 percesnek kell lennie.",
+  "drafts_pick": "Választás",
+  "drafts_merge_beside": "Csak egymás melletti piszkozatok vonhatók össze, amelyek között egyik véget sem mozgatták el."
 }

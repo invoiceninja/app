@@ -4904,5 +4904,7 @@
   "drafts_why_history": "Dove l’hai registrato in passato",
   "drafts_why_you": "L’hai scelto tu",
   "drafts_next_time": "La prossima volta, metti “:name” su :place",
-  "drafts_split_short": "Ogni parte deve durare almeno 5 minuti."
+  "drafts_split_short": "Ogni parte deve durare almeno 5 minuti.",
+  "drafts_pick": "Scegli",
+  "drafts_merge_beside": "Si possono unire solo bozze vicine, senza estremi spostati tra loro."
 }

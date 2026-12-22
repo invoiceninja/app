@@ -4903,5 +4903,7 @@
   "drafts_why_history": "Kamor ste to že zabeležili",
   "drafts_why_you": "Izbrali ste vi",
   "drafts_next_time": "Naslednjič daj »:name« na :place",
-  "drafts_split_short": "Vsak del mora imeti vsaj 5 minut."
+  "drafts_split_short": "Vsak del mora imeti vsaj 5 minut.",
+  "drafts_pick": "Izberi",
+  "drafts_merge_beside": "Združiti je mogoče le sosednje osnutke, med katerimi ni bil premaknjen noben konec."
 }

@@ -4912,5 +4912,7 @@
   "drafts_why_history": "Bunu daha önce kaydettiğiniz yer",
   "drafts_why_you": "Bunu siz seçtiniz",
   "drafts_next_time": "Bir dahaki sefere “:name” için şunu kullan: :place",
-  "drafts_split_short": "Her parça en az 5 dakika olmalıdır."
+  "drafts_split_short": "Her parça en az 5 dakika olmalıdır.",
+  "drafts_pick": "Seç",
+  "drafts_merge_beside": "Yalnızca yan yana olan ve arasında hiçbir ucu taşınmamış taslaklar birleştirilebilir."
 }

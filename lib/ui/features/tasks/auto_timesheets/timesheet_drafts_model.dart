@@ -276,7 +276,29 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   void open(int? key, {bool reveal = false}) {
     _opened = key;
+    if (key != null) _ticked.clear();
     _reveal = reveal && key != null;
+    notifyListeners();
+  }
+
+  /// The drafts ticked, to be dealt with together. None is open meanwhile.
+  final Set<int> _ticked = {};
+  List<DraftRow> get tickedRows => [
+    for (final r in rows)
+      if (_ticked.contains(r.key)) r,
+  ];
+  bool isTicked(DraftRow row) => _ticked.contains(row.key);
+
+  void tick(DraftRow row) {
+    if (!_current(row)) return;
+    if (!_ticked.remove(row.key)) _ticked.add(row.key);
+    _opened = null;
+    notifyListeners();
+  }
+
+  void clearTicks() {
+    if (_ticked.isEmpty) return;
+    _ticked.clear();
     notifyListeners();
   }
 
@@ -293,6 +315,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// Rows being approved or marked: off the screen until that is done.
   final Set<int> _leaving = {};
+
+  /// Rows just split or merged, still shown as they were until the next pass:
+  /// nothing said about one holds for what it becomes.
+  final Set<int> _changing = {};
 
   /// Meetings marked Not work while still on. In memory: after a restart the
   /// rest of one is a draft again, seen and not lost.
@@ -425,27 +451,28 @@ class TimesheetDraftsModel extends ChangeNotifier {
     );
   }
 
-  /// What [d] would log with its [ends] moved: its first and last spans
-  /// stretched or cut, the breaks between them kept, and never over time that
-  /// is logged or dealt with.
+  /// What [d] would log with its [ends] moved: what was drafted between them,
+  /// and all of a stretch past the time it was first said about. An end moved
+  /// into a break leaves the break one: another draft can have come back
+  /// there. Never time that is logged or dealt with.
   List<TimeSpan> _resized(TimesheetDraft d, DraftEnds? ends) {
     final from = ends?.start;
     final to = ends?.end;
     if (from == null && to == null) return d.spans;
-    final inside = [
-      for (final s in d.spans)
-        if ((from == null || s.end.isAfter(from)) &&
-            (to == null || s.start.isBefore(to)))
-          s,
-    ];
-    if (inside.isEmpty) return d.spans;
-    final left = subtractSpans([
-      for (final (i, s) in inside.indexed)
-        (
-          start: i == 0 ? from ?? s.start : s.start,
-          end: i == inside.length - 1 ? to ?? s.end : s.end,
-        ),
-    ], _dealtWith(_day!));
+    TimeSpan within(DateTime a, DateTime b) => (
+      start: from != null && from.isAfter(a) ? from : a,
+      end: to != null && to.isBefore(b) ? to : b,
+    );
+    final own = _held[_keyOf(d)] ?? d.spans;
+    final left = subtractSpans(
+      unionSpans([
+        for (final s in d.spans) within(s.start, s.end),
+        if (from != null && from.isBefore(own.first.start))
+          within(from, own.first.start),
+        if (to != null && to.isAfter(own.last.end)) within(own.last.end, to),
+      ]),
+      _dealtWith(_day!),
+    );
     return left.isEmpty ? d.spans : left;
   }
 
@@ -505,6 +532,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _held.clear();
     _putBack.clear();
     _leaving.clear();
+    _changing.clear();
+    _ticked.clear();
     _opened = null;
     _reveal = false;
     light();
@@ -629,6 +658,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     }
     final drafted = {for (final d in _result.drafts) _keyOf(d)};
     _putBack.removeAll(drafted);
+    _changing.clear();
+    _ticked.retainAll(drafted);
     final keys = drafted.union(_putBack);
     _destinations.removeWhere((k, _) => !keys.contains(k));
     _ends.removeWhere((k, _) => !keys.contains(k));
@@ -718,6 +749,19 @@ class TimesheetDraftsModel extends ChangeNotifier {
         ? destination.named(row.draft.suggestedName)
         : destination;
     _hold(row.key, row.draft.spans);
+  }
+
+  /// Puts every one of [chosen] on [destination]: a new task is one task.
+  void assignAll(List<DraftRow> chosen, TimesheetDestination destination) {
+    if (chosen.isEmpty) return;
+    final to =
+        destination is NewTaskDestination && destination.name.trim().isEmpty
+        ? destination.named(chosen.first.draft.suggestedName)
+        : destination;
+    _ticked.clear();
+    for (final r in chosen) {
+      assign(r, to);
+    }
   }
 
   /// How far the ends of [row] can go: to the time logged, dealt with or
@@ -859,6 +903,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final ends = _ends.remove(row.key);
     final place = _destinations.remove(row.key);
     final once = _once.remove(row.key);
+    _changing.add(row.key);
     // Each half is as sure as its own time makes it.
     _kept.remove(row.key);
     _held.remove(row.key);
@@ -871,6 +916,64 @@ class TimesheetDraftsModel extends ChangeNotifier {
       if (once) _once.add(key);
       _hold(key, spans);
     }
+    return true;
+  }
+
+  /// Whether [chosen] can be one draft: next to each other, and no end moved
+  /// between them, which one draft has no place for.
+  bool mayMerge(List<DraftRow> chosen) {
+    final keys = {for (final r in chosen) r.key};
+    if (keys.length < 2 || !chosen.every(_current)) return false;
+    final all = rows;
+    final from = all.indexWhere((r) => keys.contains(r.key));
+    if (from < 0) return false;
+    final run = all.skip(from).take(keys.length).toList();
+    if (run.length < keys.length || !run.every((r) => keys.contains(r.key))) {
+      return false;
+    }
+    return run.skip(1).every((r) => _ends[r.key]?.start == null) &&
+        run.take(run.length - 1).every((r) => _ends[r.key]?.end == null);
+  }
+
+  /// Makes [chosen] one draft, holding every minute they did, and opens it.
+  /// It goes where the user put the longest of those they placed; with none
+  /// placed, where all of them were sure to go, or where the whole matches.
+  bool merge(List<DraftRow> chosen) {
+    if (!mayMerge(chosen)) return false;
+    final keys = {for (final r in chosen) r.key};
+    final run = [
+      for (final r in rows)
+        if (keys.contains(r.key)) r,
+    ];
+    final key = run.first.key;
+    final held = [for (final r in run) ...(_held[r.key] ?? r.draft.spans)]
+      ..sort((a, b) => a.start.compareTo(b.start));
+    final placed = [
+      for (final r in run)
+        if (r.chosen) r,
+    ]..sort((a, b) => b.length.compareTo(a.length));
+    final place = placed.firstOrNull?.destination;
+    final sureOf = {for (final r in run) r.settled ? r.destination : null};
+    final once = run.any((r) => _once.contains(r.key));
+    final ends = (start: _ends[key]?.start, end: _ends[run.last.key]?.end);
+    for (final k in keys) {
+      _destinations.remove(k);
+      _ends.remove(k);
+      _kept.remove(k);
+      _once.remove(k);
+      _held.remove(k);
+      _putBack.remove(k);
+    }
+    if (place != null) {
+      _destinations[key] = place;
+      if (once) _once.add(key);
+    } else if (sureOf.length == 1 && sureOf.single != null) {
+      _kept[key] = sureOf.single!;
+    }
+    if (ends.start != null || ends.end != null) _ends[key] = ends;
+    _changing.addAll(keys);
+    open(key, reveal: true);
+    _hold(key, held);
     return true;
   }
 
@@ -926,7 +1029,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
   bool _current(DraftRow row) =>
       row.companyId == _companyId &&
       row.day == _day &&
-      !_leaving.contains(row.key);
+      !_leaving.contains(row.key) &&
+      !_changing.contains(row.key);
 
   DraftSaid _saidOf(int key) => (
     destination: _destinations[key],
@@ -977,6 +1081,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _once.removeAll(gone);
     _held.removeWhere((k, _) => gone.contains(k));
     _putBack.removeAll(gone);
+    _ticked.removeAll(gone);
     // A row that goes from under the pointer never says it was left.
     light();
     _schedule();

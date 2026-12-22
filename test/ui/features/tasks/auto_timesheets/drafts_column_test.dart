@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show debugDefaultTargetPlatformOverride;
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
@@ -208,6 +210,7 @@ class _Rig {
 /// docs/automatic-timesheets.md § The Drafts column.
 void main() {
   Finder key(String k) => find.byKey(Key(k));
+  Finder key2(String k) => find.byKey(ValueKey(k));
   Finder text(String s) => find.textContaining(s, findRichText: true);
 
   /// 9 to 10 on Acme's task (sure), and an hour that matches nobody.
@@ -799,7 +802,7 @@ void main() {
     expect(find.text('logo_v4.ai'), findsNothing);
   });
 
-  testWidgets('N and the digits work only from inside the opened draft', (
+  testWidgets('N and the digits are for the draft with the focus', (
     tester,
   ) async {
     final rig = await _Rig.open(tester);
@@ -819,9 +822,202 @@ void main() {
 
     Focus.of(tester.element(find.text('Homepage redesign'))).requestFocus();
     await tester.pump();
+    // Closed and sure, it shows no places to pick from.
+    await tester.sendKeyEvent(LogicalKeyboardKey.digit1);
+    await rig.settle(tester);
+    expect(rig.model.rows.first.chosen, isFalse);
     await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
     await rig.settle(tester);
-    expect(rig.model.rows, hasLength(2));
+    expect(rig.model.rows.single.key, picked.key, reason: 'not the open one');
+  });
+
+  group('several at once', () {
+    /// 9 to 10 sure, 11 to 12 and 1 to 1:30 for nobody. Listed in that order.
+    Future<_Rig> three(
+      WidgetTester tester, {
+      TimesheetDestination? asked,
+    }) async {
+      final rig = await _Rig.open(tester, asked: asked);
+      await rig.task(tester, 'Homepage redesign', 'acme');
+      await rig.pump(tester, [
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+        _rec(_at(11), _at(12), 'logo_v4.ai', app: 'Illustrator'),
+        _rec(_at(13), _at(13, 30), 'budget.xlsx', app: 'Excel'),
+      ]);
+      expect(rig.model.rows, hasLength(3));
+      return rig;
+    }
+
+    Finder row(int h) => key2('drafts_row_${_at(h).millisecondsSinceEpoch}');
+    bool focused(WidgetTester tester, int h) =>
+        tester.widget<InkWell>(row(h)).focusNode!.hasPrimaryFocus;
+    Future<void> press(WidgetTester tester, LogicalKeyboardKey k) async {
+      await tester.sendKeyEvent(k);
+      await tester.pump();
+    }
+
+    Future<void> focus(WidgetTester tester, int h) async {
+      tester.widget<InkWell>(row(h)).focusNode!.requestFocus();
+      await tester.pump();
+    }
+
+    testWidgets('the arrows go from draft to draft, in or out of its details, '
+        'and stop at the ends', (tester) async {
+      await three(tester);
+      await focus(tester, 9);
+      await press(tester, LogicalKeyboardKey.arrowUp);
+      expect(focused(tester, 9), isTrue);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, 11), isTrue);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(key('drafts_another'), findsOneWidget);
+      Focus.of(
+        tester.element(find.text('Another client or task…')),
+      ).requestFocus();
+      await tester.pump();
+      expect(focused(tester, 11), isFalse);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, 13), isTrue);
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, 13), isTrue);
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(key('drafts_another'), findsNothing);
+      // From above the drafts, to the first.
+      Focus.of(tester.element(text('Approve 1'))).requestFocus();
+      await tester.pump();
+      await press(tester, LogicalKeyboardKey.arrowDown);
+      expect(focused(tester, 9), isTrue);
+    });
+
+    testWidgets('a draft that is dealt with hands the keys to the next, the '
+        'last to the one before', (tester) async {
+      final rig = await three(tester);
+      await focus(tester, 11);
+      await press(tester, LogicalKeyboardKey.keyN);
+      await rig.settle(tester);
+      expect(focused(tester, 13), isTrue);
+      await press(tester, LogicalKeyboardKey.keyN);
+      await rig.settle(tester);
+      expect(focused(tester, 9), isTrue);
+      await press(tester, LogicalKeyboardKey.enter);
+      await press(tester, LogicalKeyboardKey.enter);
+      await rig.settle(tester);
+      expect(rig.model.rows, isEmpty);
+      expect(rig.model.receipt!.outcome.approved, hasLength(1));
+    });
+
+    testWidgets('Space ticks, once however long it is held; Enter and a click '
+        'tick too while one is; Esc lets go', (tester) async {
+      final rig = await three(tester);
+      List<int> ticked() => [
+        for (final r in rig.model.tickedRows)
+          r.spans.first.start.toLocal().hour,
+      ];
+      int h(int utc) => _at(utc).toLocal().hour;
+      await focus(tester, 11);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyRepeatEvent(LogicalKeyboardKey.space);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await tester.pump();
+      expect(ticked(), [h(11)]);
+      expect(text('1 selected · 1h'), findsOneWidget);
+      await tester.tap(row(13));
+      await tester.pump();
+      expect(ticked(), [h(11), h(13)]);
+      expect(rig.model.opened, isNull);
+      await press(tester, LogicalKeyboardKey.enter);
+      expect(ticked(), [h(11)]);
+      await press(tester, LogicalKeyboardKey.escape);
+      expect(ticked(), isEmpty);
+      expect(key('drafts_ticked'), findsNothing);
+    });
+
+    testWidgets('a box to tick shows under the pointer; with the command key a '
+        'click ticks', (tester) async {
+      final rig = await three(tester);
+      final box = key2('drafts_tick_${_at(11).millisecondsSinceEpoch}');
+      expect(find.byType(Checkbox), findsNothing);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(row(11)));
+      await tester.pump();
+      await tester.pump();
+      final name = tester.getTopLeft(find.text('logo_v4.ai'));
+      final below = tester.getTopLeft(find.text('budget.xlsx'));
+      expect(find.byType(Checkbox), findsOneWidget);
+      await tester.tap(box);
+      await tester.pump();
+      expect(rig.model.tickedRows, hasLength(1));
+      expect(rig.model.opened, isNull);
+      expect(find.byType(Checkbox), findsNWidgets(3));
+      // Nothing moves from under the next click.
+      expect(tester.getTopLeft(find.text('logo_v4.ai')), name);
+      expect(tester.getTopLeft(find.text('budget.xlsx')), below);
+      await tester.tap(key('drafts_clear'));
+      await tester.pump();
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.tap(row(9));
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pump();
+      expect(rig.model.tickedRows.single.sure, isTrue);
+    });
+
+    testWidgets('Merge, Assign and Not work are for all that are '
+        'ticked', (tester) async {
+      const to = NewTaskDestination(clientId: 'acme', name: 'Other');
+      final rig = await three(tester, asked: to);
+      Future<void> tick(List<int> hours) async {
+        for (final h in hours) {
+          await focus(tester, h);
+          await press(tester, LogicalKeyboardKey.space);
+        }
+      }
+
+      await tick([9, 13]);
+      expect(
+        tester.widget<OutlinedButton>(key('drafts_merge')).onPressed,
+        isNull,
+      );
+      expect(
+        find.byTooltip(
+          'Only drafts next to each other, with no end moved between them, '
+          'can be merged.',
+        ),
+        findsOneWidget,
+      );
+      await press(tester, LogicalKeyboardKey.escape);
+      await tick([11, 13]);
+      await tester.tap(key('drafts_merge'));
+      await rig.settle(tester);
+      expect(rig.model.rows, hasLength(2));
+      expect(rig.model.rows.last.length.inMinutes, 90);
+      expect(key('drafts_another'), findsOneWidget, reason: 'opened');
+      expect(focused(tester, 11), isTrue);
+
+      await press(tester, LogicalKeyboardKey.escape);
+      await tick([9, 11]);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(key('drafts_assign_ticked'));
+      await rig.settle(tester);
+      expect([for (final r in rig.model.rows) r.destination], [to, to]);
+      expect(key('drafts_ticked'), findsNothing);
+
+      await tick([9, 11]);
+      await press(tester, LogicalKeyboardKey.keyN);
+      await rig.settle(tester);
+      expect(rig.model.rows, isEmpty);
+    });
+
+    testWidgets('the keys are shown where there is a keyboard', (tester) async {
+      debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+      try {
+        await three(tester);
+        expect(key('drafts_keys'), findsOneWidget);
+        expect(find.text('Space'), findsOneWidget);
+      } finally {
+        debugDefaultTargetPlatformOverride = null;
+      }
+    });
   });
 
   testWidgets('a double click on one ✓ does not approve the row that moves up '

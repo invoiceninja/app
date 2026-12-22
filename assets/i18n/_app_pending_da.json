@@ -4821,5 +4821,7 @@
   "drafts_why_history": "Hvor du før har registreret dette",
   "drafts_why_you": "Du valgte dette",
   "drafts_next_time": "Læg næste gang “:name” på :place",
-  "drafts_split_short": "Hver del skal være på mindst 5 minutter."
+  "drafts_split_short": "Hver del skal være på mindst 5 minutter.",
+  "drafts_pick": "Vælg",
+  "drafts_merge_beside": "Kun kladder ved siden af hinanden, uden en flyttet ende imellem dem, kan flettes."
 }

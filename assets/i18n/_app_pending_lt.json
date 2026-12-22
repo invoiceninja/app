@@ -4857,5 +4857,7 @@
   "drafts_why_history": "Kur tai įrašėte anksčiau",
   "drafts_why_you": "Jūsų pasirinkimas",
   "drafts_next_time": "Kitą kartą „:name“ priskirti: :place",
-  "drafts_split_short": "Kiekviena dalis turi būti bent 5 minučių."
+  "drafts_split_short": "Kiekviena dalis turi būti bent 5 minučių.",
+  "drafts_pick": "Pasirinkti",
+  "drafts_merge_beside": "Sujungti galima tik gretimus juodraščius, tarp kurių nepajudintas nė vienas galas."
 }

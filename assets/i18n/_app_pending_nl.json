@@ -4904,5 +4904,7 @@
   "drafts_why_history": "Waar je dit eerder registreerde",
   "drafts_why_you": "Jouw keuze",
   "drafts_next_time": "Zet ‘:name’ volgende keer op :place",
-  "drafts_split_short": "Elk deel moet minstens 5 minuten zijn."
+  "drafts_split_short": "Elk deel moet minstens 5 minuten zijn.",
+  "drafts_pick": "Kiezen",
+  "drafts_merge_beside": "Alleen concepten naast elkaar, zonder verplaatst uiteinde ertussen, kunnen worden samengevoegd."
 }

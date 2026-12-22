@@ -4887,5 +4887,7 @@
   "drafts_why_history": "Där du har loggat detta tidigare",
   "drafts_why_you": "Du valde detta",
   "drafts_next_time": "Lägg ”:name” på :place nästa gång",
-  "drafts_split_short": "Varje del måste vara minst 5 minuter."
+  "drafts_split_short": "Varje del måste vara minst 5 minuter.",
+  "drafts_pick": "Välj",
+  "drafts_merge_beside": "Bara utkast bredvid varandra, utan någon flyttad ände emellan, kan slås ihop."
 }

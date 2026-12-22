@@ -4815,5 +4815,7 @@
   "drafts_why_history": "حيث سجّلت هذا من قبل",
   "drafts_why_you": "اخترت هذا",
   "drafts_next_time": "في المرة القادمة، ضع «:name» في :place",
-  "drafts_split_short": "يجب ألا يقل كل جزء عن 5 دقائق."
+  "drafts_split_short": "يجب ألا يقل كل جزء عن 5 دقائق.",
+  "drafts_pick": "اختيار",
+  "drafts_merge_beside": "لا يمكن دمج إلا المسودات المتجاورة التي لم يُنقل أي طرف بينها."
 }

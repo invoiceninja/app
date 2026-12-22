@@ -4820,5 +4820,7 @@
   "drafts_why_history": "Là où vous l’avez déjà enregistré",
   "drafts_why_you": "Votre choix",
   "drafts_next_time": "La prochaine fois, mettre « :name » sur :place",
-  "drafts_split_short": "Chaque partie doit durer au moins 5 minutes."
+  "drafts_split_short": "Chaque partie doit durer au moins 5 minutes.",
+  "drafts_pick": "Choisir",
+  "drafts_merge_beside": "Seuls des brouillons voisins, sans extrémité déplacée entre eux, peuvent être fusionnés."
 }

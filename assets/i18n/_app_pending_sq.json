@@ -4911,5 +4911,7 @@
   "drafts_why_history": "Aty ku e regjistruat më parë",
   "drafts_why_you": "Zgjedhja juaj",
   "drafts_next_time": "Herën tjetër, vendos “:name” te :place",
-  "drafts_split_short": "Çdo pjesë duhet të ketë të paktën 5 minuta."
+  "drafts_split_short": "Çdo pjesë duhet të ketë të paktën 5 minuta.",
+  "drafts_pick": "Zgjidh",
+  "drafts_merge_beside": "Mund të bashkohen vetëm draftet ngjitur, pa asnjë skaj të lëvizur mes tyre."
 }

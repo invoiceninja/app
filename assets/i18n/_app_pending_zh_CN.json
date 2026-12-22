@@ -4914,5 +4914,7 @@
   "drafts_why_history": "您以前记录的位置",
   "drafts_why_you": "您的选择",
   "drafts_next_time": "下次将“:name”归到 :place",
-  "drafts_split_short": "每部分至少需要 5 分钟。"
+  "drafts_split_short": "每部分至少需要 5 分钟。",
+  "drafts_pick": "选择",
+  "drafts_merge_beside": "只能合并相邻且中间没有移动过端点的草稿。"
 }

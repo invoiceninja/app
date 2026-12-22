@@ -4828,5 +4828,7 @@
   "drafts_why_history": "Waar jy dit voorheen aangeteken het",
   "drafts_why_you": "Jy het dit gekies",
   "drafts_next_time": "Plaas “:name” volgende keer op :place",
-  "drafts_split_short": "Elke deel moet minstens 5 minute wees."
+  "drafts_split_short": "Elke deel moet minstens 5 minute wees.",
+  "drafts_pick": "Kies",
+  "drafts_merge_beside": "Net konsepte langs mekaar, sonder 'n geskuifde einde tussen hulle, kan saamgevoeg word."
 }
