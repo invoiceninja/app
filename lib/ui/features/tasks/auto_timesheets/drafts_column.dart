@@ -11,6 +11,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/auto_timesheets_controls.dart';
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart'
     show TimeLogReplaceResult;
 import 'package:admin/domain/tasks/activity_recording.dart';
@@ -19,6 +20,7 @@ import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart';
+import 'package:admin/ui/core/utils/undo_chord.dart';
 import 'package:admin/ui/core/widgets/key_cap.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/toast_controller.dart';
@@ -31,7 +33,6 @@ import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dar
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
     show laneDurationLabel;
-import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
 
 /// Asks when to split [row]; null when cancelled.
@@ -45,6 +46,17 @@ typedef AskDestination =
       BuildContext context,
       DraftRow row, {
       String? logs,
+    });
+
+/// "1h 20m drafted for Northwind Studio".
+String draftedForText(BuildContext context, DraftedElsewhere o) =>
+    context.tr('drafts_elsewhere', {
+      'duration': laneDurationLabel(
+        o.spans
+            .fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start))
+            .inMinutes,
+      ),
+      'company': ownDirection(context, o.company),
     });
 
 /// The Day view's Drafts (design C1, C3): the day's suggested entries by
@@ -63,6 +75,8 @@ class DraftsColumn extends StatefulWidget {
     required this.askSplit,
     this.onSwitchCompany,
     this.military = false,
+    this.onClose,
+    this.dayLabel,
   });
 
   final TimesheetDraftsModel model;
@@ -74,6 +88,13 @@ class DraftsColumn extends StatefulWidget {
   /// Shows the same day in another company, done once it is or was refused.
   final Future<void> Function(String companyId, String name)? onSwitchCompany;
   final bool military;
+
+  /// Set where it is a dialog's: that has the edge, and the keys to start
+  /// with.
+  final VoidCallback? onClose;
+
+  /// How the sheet names the day it is over.
+  final String Function(Date day)? dayLabel;
 
   @override
   State<DraftsColumn> createState() => _DraftsColumnState();
@@ -115,7 +136,39 @@ class _DraftsColumnState extends State<DraftsColumn> {
   void initState() {
     super.initState();
     _model.addListener(_onModel);
+    if (!_sheet) return;
+    // It opens under the pointer: the second click of a double one is not
+    // meant for what is there now.
+    _settled();
+    final reveal = _model.takeReveal();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final key = reveal ? _model.revealed : null;
+      _order.contains(key) ? _focusRow(key) : _move(null, 1);
+    });
   }
+
+  bool get _sheet => widget.onClose != null;
+
+  /// Has the focus in a sheet while nothing in it does, or its keys would be
+  /// dead: before there is a draft, or once the button pressed is gone.
+  final FocusNode _sheetNode = FocusNode(
+    debugLabel: 'drafts sheet',
+    skipTraversal: true,
+  );
+
+  void _keepFocus() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || _sheetNode.hasFocus) return;
+    // While another app is in front the focus is only put aside: taken now, it
+    // would not go back to the row it was on.
+    final app = WidgetsBinding.instance.lifecycleState;
+    if (app != null && app != AppLifecycleState.resumed) return;
+    // Not from a dialog over it.
+    if (ModalRoute.of(context)?.isCurrent ?? false) _sheetNode.requestFocus();
+  });
+
+  /// The shell binds ⌘Z for the pages in it; a sheet is over them all.
+  late final Map<ShortcutActivator, Intent> _undoChord = undoChordShortcuts();
 
   @override
   void didUpdateWidget(DraftsColumn old) {
@@ -127,6 +180,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
 
   /// A draft opened on the timeline: its row in view, with the focus.
   void _onModel() {
+    if (_sheet) _keepFocus();
     if (!_model.takeReveal()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
@@ -192,6 +246,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
       node.dispose();
     }
     _awayNode.dispose();
+    _sheetNode.dispose();
     super.dispose();
   }
 
@@ -381,7 +436,20 @@ class _DraftsColumnState extends State<DraftsColumn> {
         const SingleActivator(LogicalKeyboardKey.escape): () =>
             _model.open(null),
     },
-    child: _body(context),
+    child: !_sheet
+        ? _body(context)
+        : Shortcuts(
+            shortcuts: _undoChord,
+            child: Actions(
+              actions: {UndoToastIntent: UndoToastAction(widget.toasts)},
+              child: Focus(
+                focusNode: _sheetNode,
+                autofocus: true,
+                includeSemantics: false,
+                child: _body(context),
+              ),
+            ),
+          ),
   );
 
   /// What the keys do while the focus is in [r], opened or not.
@@ -425,8 +493,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
       clipBehavior: Clip.antiAlias,
       decoration: BoxDecoration(
         color: t.surface,
-        border: Border.all(color: t.border),
-        borderRadius: BorderRadius.circular(InRadii.r2),
+        border: _sheet ? null : Border.all(color: t.border),
+        borderRadius: BorderRadius.circular(_sheet ? 0 : InRadii.r2),
       ),
       child: LayoutBuilder(
         builder: (context, c) {
@@ -478,10 +546,23 @@ class _DraftsColumnState extends State<DraftsColumn> {
         children: [
           Row(
             children: [
-              Semantics(
-                header: true,
-                headingLevel: 2,
-                child: Text(context.tr('drafts'), style: text.titleMedium),
+              Flexible(
+                child: Semantics(
+                  header: true,
+                  headingLevel: _sheet ? 1 : 2,
+                  child: Text(
+                    [
+                      context.tr('drafts'),
+                      if (_sheet)
+                        if (_model.day case final day?)
+                          if (widget.dayLabel?.call(day) case final label?)
+                            ownDirection(context, label),
+                    ].join(' · '),
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: text.titleMedium,
+                  ),
+                ),
               ),
               const SizedBox(width: 10),
               Expanded(
@@ -499,9 +580,19 @@ class _DraftsColumnState extends State<DraftsColumn> {
                 key: const Key('drafts_settings'),
                 tooltip: context.tr('settings'),
                 icon: const Icon(Icons.settings_outlined),
-                onPressed: () =>
-                    context.go('/settings/device_settings/time_tracking'),
+                onPressed: () {
+                  final router = GoRouter.of(context);
+                  widget.onClose?.call();
+                  router.go('/settings/device_settings/time_tracking');
+                },
               ),
+              if (widget.onClose case final close?)
+                IconButton(
+                  key: const Key('drafts_close'),
+                  tooltip: context.tr('close'),
+                  icon: const Icon(Icons.close),
+                  onPressed: close,
+                ),
             ],
           ),
           _recording(context),
@@ -670,7 +761,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
   bool _switching = false;
 
   Future<void> _switchTo(DraftedElsewhere other) async {
-    if (_switching) return;
+    if (_switching || !_settled()) return;
     setState(() => _switching = true);
     try {
       await widget.onSwitchCompany?.call(other.companyId, other.company);
@@ -698,12 +789,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
             children: [
               Expanded(
                 child: Text(
-                  context.tr('drafts_elsewhere', {
-                    'duration': _length(o.spans),
-                    'company': Directionality.of(context) == TextDirection.rtl
-                        ? firstStrongIsolate(o.company)
-                        : o.company,
-                  }),
+                  draftedForText(context, o),
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: t.ink2),

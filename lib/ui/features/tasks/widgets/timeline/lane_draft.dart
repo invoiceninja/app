@@ -214,12 +214,16 @@ class _LaneDraftViewState extends State<LaneDraftView> {
     final scaler = MediaQuery.textScalerOf(context);
     final row = scaler.scale(13) * 1.2;
     final two = height >= row + scaler.scale(12) * 1.2 + 13;
+    // In a narrow lane, or at large text: the tag goes first, then the times
+    // are cut short. The title keeps a place.
+    final room = widget.width - 20;
+    final tagged = on && room >= scaler.scale(220);
     final title = Row(
       children: [
         if (d.kind == LaneDraftKind.away) ...[
           Icon(Icons.hourglass_empty, size: 14, color: t.ink3),
           const SizedBox(width: 6),
-        ] else if (on) ...[
+        ] else if (tagged) ...[
           _tag(context, line),
           const SizedBox(width: 8),
         ],
@@ -254,11 +258,15 @@ class _LaneDraftViewState extends State<LaneDraftView> {
           ),
         ),
         const SizedBox(width: 8),
-        LtrText(
-          times,
-          maxLines: 1,
-          style: sub.copyWith(
-            fontFeatures: const [FontFeature.tabularFigures()],
+        ConstrainedBox(
+          constraints: BoxConstraints(maxWidth: math.max(0, room * 0.6)),
+          child: LtrText(
+            times,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: sub.copyWith(
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
           ),
         ),
       ],

@@ -19,6 +19,7 @@ import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart' show leaderModeArmed;
 import 'package:admin/ui/core/widgets/toast_controller.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/drafts_sheet.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/lane_drafts.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/lane_draft.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
@@ -145,6 +146,7 @@ class _Rig {
     List<ActivityRecord> records, {
     InTheme? theme,
     bool lane = false,
+    bool sheet = false,
   }) async {
     await tester.runAsync(() async {
       await fx.db.activityRecordsDao.insertAll(records);
@@ -167,24 +169,7 @@ class _Rig {
             child: Row(
               children: [
                 if (lane) Expanded(child: _lane()),
-                SizedBox(
-                  width: 360,
-                  child: DraftsColumn(
-                    model: model,
-                    controls: fx.controls,
-                    toasts: toasts,
-                    askDestination: (_, row, {logs}) async {
-                      this.logs.add(logs);
-                      whileAsked?.call();
-                      return asked;
-                    },
-                    askSplit: (_, _) async => splitAt,
-                    onSwitchCompany: (id, name) async {
-                      switched.add((id, name));
-                      await switching?.future;
-                    },
-                  ),
-                ),
+                SizedBox(width: 360, child: sheet ? _bar() : _column()),
               ],
             ),
           ),
@@ -193,6 +178,41 @@ class _Rig {
     );
     await settle(tester);
   }
+
+  Widget _column({VoidCallback? onClose}) => DraftsColumn(
+    model: model,
+    onClose: onClose,
+    dayLabel: (day) => 'Tuesday',
+    controls: fx.controls,
+    toasts: toasts,
+    askDestination: (_, row, {logs}) async {
+      this.logs.add(logs);
+      whileAsked?.call();
+      return asked;
+    },
+    askSplit: (_, _) async => splitAt,
+    onSwitchCompany: (id, name) async {
+      switched.add((id, name));
+      await switching?.future;
+    },
+  );
+
+  /// What a narrow window has instead, opening the same column.
+  Widget _bar() => Builder(
+    builder: (context) =>
+        DraftsBar(model: model, onOpen: () => openSheet(context)),
+  );
+
+  void openSheet(BuildContext context) =>
+      Navigator.of(context, rootNavigator: true).push(
+        draftsSheetRoute(
+          context,
+          (context) => _column(onClose: () => Navigator.of(context).pop()),
+        ),
+      );
+
+  /// Whether the pane is too narrow for the column.
+  bool narrow = false;
 
   /// The Day view's timeline, as the screen feeds it.
   Widget _lane() => ListenableBuilder(
@@ -204,7 +224,11 @@ class _Rig {
       canEdit: (_) => true,
       onCommit: (_, _, _) async {},
       onOpen: (_) => went++,
-      drafts: laneDraftsOf(context, model),
+      drafts: laneDraftsOf(
+        context,
+        model,
+        onOpened: narrow ? () => openSheet(context) : null,
+      ),
       now: () => _at(18),
       onCreate: (_, start, end, _) async => drawn.add((start, end)),
     ),
@@ -727,6 +751,156 @@ void main() {
       Focus.of(tester.element(find.text('Done with this day'))).hasFocus,
       isTrue,
     );
+  });
+
+  group('in a narrow window', () {
+    Future<_Rig> open(WidgetTester tester, {bool tap = true}) async {
+      final rig = await _Rig.open(tester, width: 800, height: 700);
+      await rig.task(tester, 'Homepage redesign', 'acme');
+      await rig.pump(tester, [
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+        _rec(_at(11), _at(12), 'logo_v4.ai'),
+      ], sheet: true);
+      if (tap) {
+        await tester.tap(key('drafts_bar'));
+        await tester.pumpAndSettle();
+        await rig.settle(tester);
+      }
+      return rig;
+    }
+
+    testWidgets('a line says what waits and opens the same list, the keys '
+        'on its first draft', (tester) async {
+      final rig = await open(tester, tap: false);
+      expect(find.byType(DraftsColumn), findsNothing);
+      expect(
+        find.descendant(of: key('drafts_bar'), matching: text('2 · 2h')),
+        findsOneWidget,
+      );
+      await tester.tap(key('drafts_bar'));
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(DraftsColumn)).width, 720);
+      expect(find.text('Drafts · Tuesday'), findsOneWidget);
+      await rig.settle(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await rig.settle(tester);
+      expect(rig.model.opened, rig.model.rows.first.key);
+      await tester.tap(key('drafts_approve_all'));
+      await rig.settle(tester);
+      expect((await rig.all(tester)).single.timeLog, hasLength(1));
+      expect(find.byType(DraftsColumn), findsOneWidget);
+    });
+
+    testWidgets('Esc closes an open draft, then the sheet; so does its '
+        'button', (tester) async {
+      final rig = await open(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await rig.settle(tester);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await rig.settle(tester);
+      expect(rig.model.opened, isNull);
+      expect(find.byType(DraftsColumn), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+      expect(find.byType(DraftsColumn), findsNothing);
+      await tester.tap(key('drafts_bar'));
+      await tester.pumpAndSettle();
+      await tester.tap(key('drafts_close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(DraftsColumn), findsNothing);
+    });
+
+    testWidgets('a double click on the timeline opens it and does nothing to '
+        'what comes under the pointer', (tester) async {
+      final rig = await _Rig.open(tester, width: 800, height: 700);
+      rig.narrow = true;
+      await rig.task(tester, 'Homepage redesign', 'acme');
+      await rig.pump(
+        tester,
+        [_rec(_at(9), _at(10), 'Homepage redesign v3')],
+        lane: true,
+        sheet: true,
+      );
+      await tester.tap(
+        find.byKey(ValueKey('draft-${_at(9).millisecondsSinceEpoch}')),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(key('drafts_approve_all'), warnIfMissed: true);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 30)),
+      );
+      await tester.pump();
+      expect(rig.model.rows, hasLength(1));
+      expect(await rig.all(tester), hasLength(1));
+      await rig.settle(tester);
+      await tester.tap(key('drafts_approve_all'));
+      await rig.settle(tester);
+      expect(rig.model.rows, isEmpty);
+
+      // ⌘Z takes it back, as the toast says, though no row has the focus.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyZ);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await rig.settle(tester);
+      expect(rig.model.rows, hasLength(1));
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await rig.settle(tester);
+      expect(rig.model.opened, isNotNull);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('a narrow lane draws its drafts at large text, open or not', (
+      tester,
+    ) async {
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final rig = await _Rig.open(tester, width: 620, height: 700);
+      rig.narrow = true;
+      await rig.task(tester, 'Homepage redesign', 'acme');
+      await rig.pump(
+        tester,
+        [_rec(_at(9), _at(10), 'Homepage redesign v3')],
+        lane: true,
+        sheet: true,
+      );
+      expect(find.byType(LaneDraftView), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      rig.model.open(rig.model.rows.single.key);
+      await rig.settle(tester);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('Tab stays in it', (tester) async {
+      await open(tester);
+      for (var i = 0; i < 30; i++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pump();
+        final at = primaryFocus!.context!;
+        expect(
+          at.findAncestorWidgetOfExactType<DraftsColumn>(),
+          isNotNull,
+          reason: 'after $i',
+        );
+      }
+    });
+
+    testWidgets('one opened on the timeline has the keys there', (
+      tester,
+    ) async {
+      final rig = await open(tester, tap: false);
+      final last = rig.model.rows.last.key;
+      rig.model.open(last, reveal: true);
+      await tester.tap(key('drafts_bar'));
+      await tester.pumpAndSettle();
+      expect(rig.model.opened, last);
+      // Enter approves the open one; it has no place, so nothing happens. The
+      // arrow goes up from it.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await rig.settle(tester);
+      expect(rig.model.opened, rig.model.rows.first.key);
+    });
   });
 
   testWidgets('Assign logs nothing until Approve, and a cancel changes '

@@ -24,8 +24,13 @@ String draftApps(DraftRow r) => {
     if (e.appName.isNotEmpty) e.appName,
 }.take(3).join(', ');
 
-/// The day's drafts and time away as the timeline draws them.
-List<LaneDraft> laneDraftsOf(BuildContext context, TimesheetDraftsModel model) {
+/// The day's drafts and time away as the timeline draws them. [onOpened]: one
+/// was opened there, where no column shows it.
+List<LaneDraft> laneDraftsOf(
+  BuildContext context,
+  TimesheetDraftsModel model, {
+  VoidCallback? onOpened,
+}) {
   final day = model.day;
   if (day == null || !model.loaded) return const [];
   int minute(DateTime t) => laneMinuteOf(t, day).clamp(0, kLaneMinutes);
@@ -49,6 +54,7 @@ List<LaneDraft> laneDraftsOf(BuildContext context, TimesheetDraftsModel model) {
         context,
         model,
         r,
+        onOpened: onOpened,
         day: day,
         startMinute: minute(r.spans.first.start),
         endMinute: minute(r.spans.last.end),
@@ -66,6 +72,7 @@ LaneDraft _laneDraft(
   BuildContext context,
   TimesheetDraftsModel model,
   DraftRow r, {
+  required VoidCallback? onOpened,
   required Date day,
   required int startMinute,
   required int endMinute,
@@ -123,8 +130,12 @@ LaneDraft _laneDraft(
     lengthOf: (from, until) => model
         .lengthWith(r, start: at(from, startMinute), end: at(until, endMinute))
         .inMinutes,
-    onOpen: () => model.open(r.key, reveal: true),
-    onGone: () => model.refocus(r.key),
+    onOpen: () {
+      model.open(r.key, reveal: true);
+      onOpened?.call();
+    },
+    // Back to the column, where there is one.
+    onGone: onOpened == null ? () => model.refocus(r.key) : null,
     onNudge: (by) => model.nudgeEnd(r, by),
     onResize: ({start, end}) => model.resize(
       r,

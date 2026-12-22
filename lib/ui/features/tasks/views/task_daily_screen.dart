@@ -34,6 +34,7 @@ import 'package:admin/ui/features/shell/widgets/switch_company_guarded.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/assign_draft_dialog.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_discovery_card.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/drafts_column.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/drafts_sheet.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/lane_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_builder.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
@@ -210,6 +211,8 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       _weekStart = calendarFirstDayOfWeek(context, f);
       _edits = _timelineEdits();
     });
+    // It shows times as the company does.
+    _draftsSheet?.changedExternalState();
   }
 
   TimelineEdits _timelineEdits() => TimelineEdits(
@@ -304,6 +307,12 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _meetings?.dispose();
     _autoTimesheets?.consent.removeListener(_showDrafts);
     _drafts?.dispose();
+    // It is on the root navigator, which may outlive this screen.
+    if (_draftsSheet case final sheet?) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (sheet.isActive) sheet.navigator?.removeRoute(sheet);
+      });
+    }
     super.dispose();
   }
 
@@ -404,7 +413,6 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                     }
                     return _withMeetingsCount(
                       (count) => _withDrafts(
-                        constraints.maxWidth,
                         (drafts) => TaskDailyHeader(
                           formatter: _formatter,
                           wide: wide,
@@ -428,11 +436,18 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                               timeline: true,
                               wide: wide,
                               child: (suggestions, _) => _withDrafts(
-                                constraints.maxWidth,
                                 (drafts) => DailyTimeline(
                                   drafts: drafts == null
                                       ? const []
-                                      : laneDraftsOf(context, drafts),
+                                      : laneDraftsOf(
+                                          context,
+                                          drafts,
+                                          onOpened:
+                                              constraints.maxWidth >=
+                                                  kTimeCheckPanelMinPane
+                                              ? null
+                                              : () => unawaited(_openDrafts()),
+                                        ),
                                   suggestions: suggestions,
                                   meetings: _meetings,
                                   marks: marks,
@@ -580,12 +595,76 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       ? _services.autoTimesheets
       : null;
 
-  /// The day's drafts where the pane has room for their column.
-  TimesheetDraftsModel? _shownDrafts(double paneWidth) {
+  /// The Drafts column, [onClose] where it is the sheet's.
+  Widget _draftsColumn(
+    TimesheetDraftsModel drafts,
+    AutoTimesheetsControls auto, {
+    VoidCallback? onClose,
+  }) => DraftsColumn(
+    model: drafts,
+    onClose: onClose,
+    // As the header under it.
+    dayLabel: (day) => _formatter?.date(day.toIso()) ?? day.toIso(),
+    controls: auto,
+    toasts: _services.toasts,
+    military: _formatter?.settings.enableMilitaryTime ?? false,
+    onSwitchCompany: _switchFromDrafts,
+    askDestination: (context, row, {logs}) => showAssignDraftDialog(
+      context,
+      services: _services,
+      row: row,
+      logs: logs,
+    ),
+    askSplit: (context, row) async {
+      final halves = await showSplitEntryDialog(
+        context,
+        log: [
+          TimeEntry(start: row.spans.first.start, stop: row.spans.last.end),
+        ],
+        index: 0,
+        formatter: _formatter,
+        worked: (from, to) => subtractSpans(
+          [(start: from, end: to)],
+          _breaksOf(row),
+        ).fold(0, (sum, s) => sum + s.end.difference(s.start).inMinutes),
+      );
+      return halves?.first.stop;
+    },
+  );
+
+  /// The sheet the drafts are in, while it is open.
+  DialogRoute<void>? _draftsSheet;
+
+  /// Opens the drafts over the day, where there is no room beside it.
+  Future<void> _openDrafts() async {
+    final auto = _autoTimesheets;
+    if (_draftsSheet != null || _drafts == null || auto == null) return;
+    final navigator = Navigator.of(context, rootNavigator: true);
+    late final DialogRoute<void> sheet;
+    sheet = draftsSheetRoute(
+      context,
+      (_) => _draftsColumn(
+        _drafts!,
+        auto,
+        onClose: () {
+          if (sheet.isCurrent) {
+            navigator.pop();
+          } else if (sheet.isActive) {
+            navigator.removeRoute(sheet);
+          }
+        },
+      ),
+    );
+    setState(() => _draftsSheet = sheet);
+    await navigator.push(sheet);
+    if (mounted) setState(() => _draftsSheet = null);
+  }
+
+  /// The day's drafts, while there is anything to show of them.
+  TimesheetDraftsModel? _shownDrafts() {
     final auto = _autoTimesheets;
     final drafts = _drafts;
-    return paneWidth >= kTimeCheckPanelMinPane &&
-            auto != null &&
+    return auto != null &&
             drafts != null &&
             auto.consented &&
             (auto.tracking.value || drafts.hasSomething)
@@ -595,15 +674,12 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
 
   /// [child] with [_shownDrafts], again whenever they change. One shape where
   /// the feature ships, so consenting keeps the lane's scroll.
-  Widget _withDrafts(
-    double paneWidth,
-    Widget Function(TimesheetDraftsModel? drafts) child,
-  ) {
+  Widget _withDrafts(Widget Function(TimesheetDraftsModel? drafts) child) {
     final auto = _autoTimesheets;
     if (auto == null) return child(null);
     return ListenableBuilder(
       listenable: Listenable.merge([?_drafts, auto.tracking, auto.consent]),
-      builder: (context, _) => child(_shownDrafts(paneWidth)),
+      builder: (context, _) => child(_shownDrafts()),
     );
   }
 
@@ -631,11 +707,15 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       final roomy = paneWidth >= kTimeCheckPanelMinPane;
       final panel = on && roomy;
       final discovery = roomy && (auto?.offerDiscovery ?? false);
-      final drafts = _shownDrafts(paneWidth);
+      final shown = _shownDrafts();
+      // One list at a time: the window can be widened under the sheet.
+      final drafts = roomy && _draftsSheet == null ? shown : null;
       final military = _formatter?.settings.enableMilitaryTime ?? false;
       return Column(
         children: [
           if (on && !panel) TimeCheckBanner(model: model, day: _vm.day),
+          if (shown != null && !roomy)
+            DraftsBar(model: shown, onOpen: () => unawaited(_openDrafts())),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -656,45 +736,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                         alignment: Alignment.topCenter,
                         child: DaySideColumn(
                           drafts: drafts != null && auto != null
-                              ? DraftsColumn(
-                                  model: drafts,
-                                  controls: auto,
-                                  toasts: _services.toasts,
-                                  military: military,
-                                  onSwitchCompany: _switchFromDrafts,
-                                  askDestination: (context, row, {logs}) =>
-                                      showAssignDraftDialog(
-                                        context,
-                                        services: _services,
-                                        row: row,
-                                        logs: logs,
-                                      ),
-                                  askSplit: (context, row) async {
-                                    final halves = await showSplitEntryDialog(
-                                      context,
-                                      log: [
-                                        TimeEntry(
-                                          start: row.spans.first.start,
-                                          stop: row.spans.last.end,
-                                        ),
-                                      ],
-                                      index: 0,
-                                      formatter: _formatter,
-                                      worked: (from, to) =>
-                                          subtractSpans([
-                                            (start: from, end: to),
-                                          ], _breaksOf(row)).fold(
-                                            0,
-                                            (sum, s) =>
-                                                sum +
-                                                s.end
-                                                    .difference(s.start)
-                                                    .inMinutes,
-                                          ),
-                                    );
-                                    return halves?.first.stop;
-                                  },
-                                )
+                              ? _draftsColumn(drafts, auto)
                               : null,
                           banner:
                               panel &&
