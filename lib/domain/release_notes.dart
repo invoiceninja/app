@@ -521,6 +521,14 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Fixed: Edit User on your own record now opens User Details, where '
         'you can change your email',
       ),
+      ReleaseNoteItem(
+        'Fixed: Editing a bank transaction no longer breaks its link to an '
+        'expense',
+      ),
+      ReleaseNoteItem(
+        'Fixed: A line could be missing from view when editing a long invoice '
+        'on a wide screen',
+      ),
     ],
   ),
   ReleaseNotes(
