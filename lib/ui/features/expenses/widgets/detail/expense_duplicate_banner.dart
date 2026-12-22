@@ -490,7 +490,7 @@ class _MatchCard extends StatelessWidget {
                       )
                     else
                       Text(
-                        label,
+                        _isolatedLabel(context, other, label),
                         style: TextStyle(
                           color: tokens.ink,
                           fontWeight: FontWeight.w600,

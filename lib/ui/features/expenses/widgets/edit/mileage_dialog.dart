@@ -1277,7 +1277,7 @@ class _FieldFoot extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: InSpacing.xs),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           // With no note the action has the whole line.

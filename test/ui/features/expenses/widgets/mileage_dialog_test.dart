@@ -477,6 +477,12 @@ void main() {
       expect(text('distance'), '42.3');
       expect(find.text('By road, from Apple Maps'), findsOneWidget);
       expect(find.text('Get again'), findsOneWidget);
+      // The note starts under its field, the action beside it or not.
+      expect(
+        tester.getTopLeft(find.text('By road, from Apple Maps')).dx -
+            tester.getTopLeft(find.byKey(const ValueKey('distance'))).dx,
+        lessThan(20),
+      );
       await apply(tester);
       expect(answer!.amount, _d('30.67'));
     });
