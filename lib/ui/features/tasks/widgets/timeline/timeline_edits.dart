@@ -9,7 +9,8 @@ import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
-import 'package:admin/ui/core/widgets/toast_controller.dart' show NotifyAction;
+import 'package:admin/ui/core/widgets/toast_controller.dart'
+    show NotifyAction, NotifyVariant;
 import 'package:admin/ui/features/tasks/widgets/daily/day_entry_selection.dart';
 import 'package:admin/ui/features/tasks/widgets/edit/entry_bulk_dialogs.dart'
     show EntryOp;
@@ -19,7 +20,7 @@ import 'package:admin/utils/formatting.dart';
 
 /// The last lane change, to put back.
 class _Undo {
-  const _Undo({
+  _Undo({
     required this.taskId,
     required this.before,
     required this.beforeDue,
@@ -32,6 +33,10 @@ class _Undo {
   final Date? beforeDue;
   final List<TimeEntry> after;
   final Date? afterDue;
+
+  /// The toast that offers it.
+  int? toast;
+  bool used = false;
 }
 
 /// Saves what the timeline lane changes — each a task save through the
@@ -52,6 +57,18 @@ class TimelineEdits {
   final String companyId;
   final bool military;
   _Undo? _last;
+
+  /// Every change whose toast may still offer its Undo.
+  final List<_Undo> _offered = [];
+
+  /// Takes away what [taskId]'s earlier toasts offer: its log has moved on, so
+  /// they could no longer put theirs back. Another task's stays.
+  void _withdraw(String taskId) {
+    for (final u in _offered.where((u) => u.taskId == taskId)) {
+      if (u.toast case final id?) services.toasts.dismiss(id);
+    }
+    _offered.removeWhere((u) => u.taskId == taskId);
+  }
 
   bool get canUndo => _last != null;
 
@@ -220,7 +237,10 @@ class TimelineEdits {
       } catch (_) {
         result = TimeLogReplaceResult.invalid;
       }
-      if (result == TimeLogReplaceResult.saved) saved++;
+      if (result == TimeLogReplaceResult.saved) {
+        saved++;
+        _withdraw(g.task.id);
+      }
     }
     _last = null;
     if (saved == edits.length) {
@@ -337,12 +357,13 @@ class TimelineEdits {
     );
     _last = undo;
     final text = message(_changed(before, after));
-    services.toasts.success(
-      text,
-      action: NotifyAction(tr('undo'), () {
-        if (identical(_last, undo)) _undo(undo, tr);
-      }),
+    _withdraw(taskId);
+    undo.toast = services.toasts.show(
+      variant: NotifyVariant.success,
+      message: text,
+      action: NotifyAction(tr('undo'), () => _undo(undo, tr)),
     );
+    _offered.add(undo);
     return true;
   }
 
@@ -370,7 +391,11 @@ class TimelineEdits {
   }
 
   Future<void> _undo(_Undo u, String Function(String) tr) async {
-    _last = null;
+    if (u.used) return;
+    u.used = true;
+    if (identical(_last, u)) _last = null;
+    // Undone by its chord, its toast has nothing left to offer.
+    _withdraw(u.taskId);
     final TimeLogReplaceResult result;
     try {
       result = await services.tasks.replaceTimeLog(

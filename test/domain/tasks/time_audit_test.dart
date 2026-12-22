@@ -4,6 +4,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/domain/tasks/quick_log.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/time_audit.dart';
 
@@ -14,8 +16,12 @@ const me = 'u1';
 DateTime at(int h, [int m = 0, Date d = day]) =>
     DateTime(d.year, d.month, d.day, h, m).toUtc();
 
-TimeEntry entry(DateTime start, DateTime? stop) =>
-    TimeEntry(start: start, stop: stop, description: 'work');
+TimeEntry entry(DateTime start, DateTime? stop) => TimeEntry(
+  start: start,
+  stop: stop,
+  // A zero-length entry with a note is one.
+  description: start == stop ? '' : 'work',
+);
 
 Task task(
   String id,
@@ -56,6 +62,7 @@ void main() {
     Date? from,
     Date? to,
     DateTime? at,
+    TaskRounding? Function(Task)? roundingOf,
   }) => auditTimeLogs(
     tasks,
     userId: me,
@@ -63,6 +70,7 @@ void main() {
     dismissed: dismissed,
     from: from,
     to: to,
+    roundingOf: roundingOf,
   );
 
   group('what is flagged', () {
@@ -101,6 +109,68 @@ void main() {
       ]);
       expect(result.issues, isEmpty);
       expect(result.checked, 3);
+    });
+
+    test('a note typed on a day without hours is not an empty entry', () {
+      final result = audit([
+        task('n', [
+          TimeEntry(start: at(9), stop: at(9), description: 'Waiting on parts'),
+        ]),
+        task('z', [entry(at(9), at(9))]),
+      ]);
+      expect(result.issues.single.entry.task.id, 'z');
+    });
+
+    test('hours typed for today in Log time are not an overlap; two timers '
+        'are', () {
+      List<TimeEntry> typed(int minutes, DateTime now) => appendQuickLogEntry(
+        log: const [],
+        day: day,
+        duration: Duration(minutes: minutes),
+        now: now,
+      ).log!;
+      DateTime clock(int h, int m, int s) =>
+          DateTime(day.year, day.month, day.day, h, m, s);
+      expect(
+        audit([
+          task('a', typed(30, clock(14, 0, 10))),
+          task('b', typed(60, clock(14, 0, 40))),
+          task('timer', [
+            entry(clock(13, 0, 5).toUtc(), clock(13, 50, 48).toUtc()),
+          ]),
+        ]).issues,
+        isEmpty,
+      );
+      expect(
+        audit([
+          task('a', [
+            entry(clock(13, 0, 5).toUtc(), clock(13, 50, 48).toUtc()),
+          ]),
+          task('b', [
+            entry(clock(13, 20, 9).toUtc(), clock(14, 10, 2).toUtc()),
+          ]),
+        ]).issues,
+        hasLength(1),
+      );
+    });
+
+    test('a stop the server rounded up into the next task is no overlap; more '
+        'than the rounding is', () {
+      TaskRounding quarter(Task _) =>
+          const TaskRounding(seconds: 900, up: true);
+      List<Task> tasks(int nextMinute) => [
+        task('a', [entry(at(9), at(9, 15))]),
+        task('b', [entry(at(9, nextMinute), at(10, nextMinute))]),
+      ];
+      expect(audit(tasks(7), roundingOf: quarter).issues, isEmpty);
+      expect(audit(tasks(7)).issues, hasLength(1));
+      expect(
+        audit([
+          task('a', [entry(at(9), at(9, 30))]),
+          task('b', [entry(at(9, 7), at(10, 7))]),
+        ], roundingOf: quarter).issues,
+        hasLength(1),
+      );
     });
 
     test('a booking that passed unworked is not judged', () {
@@ -318,6 +388,85 @@ void main() {
       ]).issues.single;
       expect(issue.fixable, isFalse);
       expect(issue.deleteEmpty(), isNull);
+    });
+
+    /// `TaskRepository::roundTimeLog`, run on every entry after the log was
+    /// checked.
+    List<TimeEntry> stored(List<TimeEntry> log, TaskRounding r) => [
+      for (final e in log)
+        e.copyWith(
+          stop: () {
+            final length = e.stop!.difference(e.start!).inSeconds;
+            final n = r.seconds;
+            final kept = r.up
+                ? (length / n).ceil() * n
+                : length <= n
+                ? 0
+                : length ~/ n * n;
+            return e.start!.add(Duration(seconds: kept));
+          }(),
+        ),
+    ];
+
+    test('a task whose time the server rounds, or may, gets no one-tap fix: it '
+        'is opened instead', () {
+      const up = TaskRounding(seconds: 900, up: true);
+      const down = TaskRounding(seconds: 3600, up: false);
+      DateTime timed(int h, int m, [int d = 17]) =>
+          DateTime(2026, 3, d, h, m, 13).toUtc();
+      final overnight = task('overnight', [
+        entry(timed(20, 7), timed(7, 52, 18)),
+      ]);
+      final inside = [
+        task('a', [entry(at(9), at(12))]),
+        task('b', [entry(at(10, 1), at(10, 5))]),
+      ];
+      // Why: what the fixes would be stored as.
+      final split = audit([overnight]).issues.single.splitAtMidnight()!;
+      expect(split.problem, isNull);
+      expect(timeLogProblem(stored(split.log, up)), isNotNull);
+      final cut = audit(inside).issues.single.fixOverlap(OverlapFix.cutOut)!;
+      expect(cut.problem, isNull);
+      expect(timeLogProblem(stored(cut.log, up)), isNotNull);
+      final short = audit([
+        task('a', [entry(at(9), at(12))]),
+        task('b', [entry(at(9, 50), at(11, 20))]),
+      ]).issues.single.fixOverlap(OverlapFix.cutOut)!;
+      expect(
+        stored(short.log, down).where((e) => e.stop == e.start),
+        isNotEmpty,
+        reason: 'time lost',
+      );
+
+      for (final r in [up, down, null]) {
+        final long = audit([overnight], roundingOf: (_) => r).issues.single;
+        expect(long.splitAtMidnight(), isNull);
+        expect(long.fixable, isFalse);
+        final overlap = audit(inside, roundingOf: (_) => r).issues.single;
+        expect(overlap.overlapFixes, isEmpty);
+        expect(overlap.openInstead?.id, 'a');
+        final empty = audit([
+          task('z', [entry(at(9), at(9))]),
+        ], roundingOf: (_) => r).issues.single;
+        expect(empty.deleteEmpty(), isNull);
+      }
+      // Rounded, a timer's entry is as whole as a typed one: while the rounding
+      // isn't known the overlap still shows.
+      final timers = [
+        task('a', [entry(timed(9, 0), timed(10, 0))]),
+        task('b', [entry(timed(9, 30), timed(10, 30))]),
+      ];
+      for (final r in [up, null]) {
+        expect(audit(timers, roundingOf: (_) => r).issues, hasLength(1));
+      }
+      expect(audit(timers).issues, isEmpty);
+      // One side rounded: only the other side's fix.
+      final either = audit([
+        task('a', [entry(at(9), at(11))]),
+        task('b', [entry(at(10), at(12))]),
+      ], roundingOf: (t) => t.id == 'a' ? up : TaskRounding.none).issues.single;
+      expect(either.overlapFixes, [OverlapFix.startLater]);
+      expect(either.openInstead, isNull);
     });
 
     test('a fixed log is one the server accepts', () {

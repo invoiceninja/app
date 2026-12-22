@@ -337,6 +337,7 @@ class TimeCheckActions {
       );
       return;
     }
+    if (!await model.mayFix(task.clientId) || !context.mounted) return;
     await edits.saveLog(context, task, edit.log, message: message);
   }
 
@@ -390,15 +391,18 @@ class TimeCheckCard extends StatelessWidget {
     final fixes = actions.fixesFor(context, issue, military: military);
     final task = issue.entry.task;
     final locked = issue.kind != TimeAuditKind.overlap && task.isInvoiced;
+    final open = issue.kind == TimeAuditKind.zeroLength
+        ? task
+        : issue.openInstead;
     final links = <Widget>[
-      if (issue.kind == TimeAuditKind.zeroLength)
+      if (open != null)
         _Link(
           key: const Key('time_check_open_entry'),
           icon: Icons.open_in_new,
           label: context.tr('open_entry'),
           accent: true,
           touch: touch,
-          onTap: () => context.go('/tasks/${task.id}/edit'),
+          onTap: () => context.go('/tasks/${open.id}/edit'),
         ),
       if (issue.kind == TimeAuditKind.longEntry && !task.isInvoiced)
         _Link(

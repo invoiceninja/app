@@ -1,4 +1,5 @@
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/domain/tasks/task_rounding.dart';
 
 /// [taskRoundUpSeconds] for a task of [clientId], read from the rows the app
@@ -28,5 +29,39 @@ Future<int> lookupTaskRoundUpSeconds(
     return taskRoundUpSeconds(client: client, group: group, company: company);
   } catch (_) {
     return 1;
+  }
+}
+
+/// How the server rounds the time of a task of [clientId], or null when that
+/// can't be told: the client isn't on this device and couldn't be fetched, or
+/// its group is missing. Unlike [lookupTaskRoundUpSeconds] it never falls back
+/// to the company, for a caller that must not guess (Time check's fixes).
+Future<TaskRounding?> lookupTaskRounding(
+  Services services, {
+  required String companyId,
+  required String clientId,
+}) async {
+  try {
+    final company = await services.company.get(companyId);
+    if (company == null) return null;
+    if (clientId.isEmpty) return taskRounding(company: company);
+    Future<Client?> read() =>
+        services.clients.watch(companyId: companyId, id: clientId).first;
+    var client = await read();
+    if (client == null) {
+      await services.clients.ensureLoaded(companyId: companyId, id: clientId);
+      client = await read();
+    }
+    if (client == null) return null;
+    final groupId = client.groupSettingsId;
+    final group = groupId.isEmpty
+        ? null
+        : await services.groupSettings
+              .watchByRealId(companyId: companyId, id: groupId)
+              .first;
+    if (groupId.isNotEmpty && group == null) return null;
+    return taskRounding(client: client, group: group, company: company);
+  } catch (_) {
+    return null;
   }
 }

@@ -9,6 +9,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/domain/entity_state.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/time_audit.dart';
 import 'package:admin/domain/tasks/time_check_prefs.dart';
 
@@ -35,6 +36,7 @@ class TimeCheckModel extends ChangeNotifier {
     required this.dismissedPref,
     int Function()? firstDayOfWeek,
     this.useActivityDates = false,
+    this.loadRounding,
     DateTime Function() now = DateTime.now,
   }) : _now = now,
        _firstDayOfWeek = firstDayOfWeek ?? (() => 0) {
@@ -48,7 +50,12 @@ class TimeCheckModel extends ChangeNotifier {
     dismissedPref.addListener(_changed);
     _armMidnight();
     // A timer stops while the device sleeps: back from sleep, check again.
-    _lifecycle = AppLifecycleListener(onResume: _changed);
+    _lifecycle = AppLifecycleListener(
+      onResume: () {
+        _stale.addAll(_roundings.keys);
+        _changed();
+      },
+    );
   }
 
   AppLifecycleListener? _lifecycle;
@@ -69,6 +76,15 @@ class TimeCheckModel extends ChangeNotifier {
   /// The server answers `activity_dates` (`ServerFeatures.taskActivityDates`),
   /// so a ranged load finds a task begun before the range.
   final bool useActivityDates;
+
+  /// How the server rounds the time of a client's tasks, null when it can't
+  /// be told; without it, nothing is rounded. Asked once per client with
+  /// something to flag, and again after the app was away.
+  final Future<TaskRounding?> Function(String clientId)? loadRounding;
+  final Map<String, TaskRounding?> _roundings = {};
+
+  /// Clients to ask about again, what was known holding until the answer.
+  final Set<String> _stale = {};
   final DateTime Function() _now;
 
   StreamSubscription<List<Task>>? _sub;
@@ -120,7 +136,43 @@ class TimeCheckModel extends ChangeNotifier {
       from: from,
       to: to,
       dismissed: withDismissed ? const {} : _dismissed,
+      roundingOf: loadRounding == null
+          ? null
+          : (task) => _roundingOf(task.clientId),
     );
+  }
+
+  /// Null until it is known: the issue shows, its fixes wait.
+  TaskRounding? _roundingOf(String clientId) {
+    if (!_roundings.containsKey(clientId) || _stale.remove(clientId)) {
+      _roundings.putIfAbsent(clientId, () => null);
+      unawaited(_loadRounding(clientId));
+    }
+    return _roundings[clientId];
+  }
+
+  Future<void> _loadRounding(String clientId) async {
+    TaskRounding? found;
+    try {
+      found = await loadRounding!(clientId);
+    } catch (e) {
+      _log.fine('time check rounding lookup failed: ${e.runtimeType}');
+    }
+    if (_disposed) return;
+    final was = _roundings[clientId];
+    if (found?.seconds == was?.seconds && found?.up == was?.up) return;
+    _roundings[clientId] = found;
+    _changed();
+  }
+
+  /// Whether a one-tap fix may still change a task of [clientId], asked again
+  /// at the tap: the setting can change while this screen stays open. When it
+  /// may not, the card says so by itself.
+  Future<bool> mayFix(String clientId) async {
+    if (loadRounding == null) return true;
+    await _loadRounding(clientId);
+    final r = _roundings[clientId];
+    return r != null && !r.on;
   }
 
   /// How many issues in the panel's range are hidden by "Looks right".

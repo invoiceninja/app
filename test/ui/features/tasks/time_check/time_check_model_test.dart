@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:decimal/decimal.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:admin/data/models/domain/task.dart';
@@ -11,6 +12,7 @@ import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/domain/entity_state.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/time_check_prefs.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_model.dart';
 
@@ -81,6 +83,7 @@ class _Repo implements TaskRepository {
 ({TimeCheckModel model, _Repo repo, DevicePref<String> prefs}) _build(
   List<Task> tasks, {
   bool activityDates = false,
+  Future<TaskRounding?> Function(String clientId)? loadRounding,
 }) {
   final store = DevicePrefsStore(null);
   final repo = _Repo(tasks);
@@ -100,6 +103,7 @@ class _Repo implements TaskRepository {
       fallback: '',
     ),
     useActivityDates: activityDates,
+    loadRounding: loadRounding,
     now: () => _now,
   );
   addTearDown(model.dispose);
@@ -115,6 +119,44 @@ void main() {
     // Empty on Mar 2: inside This month, outside the last 14 days.
     _t('c', [_e(DateTime(2026, 3, 2, 9), DateTime(2026, 3, 2, 9))]),
   ];
+
+  test('the rounding is asked once, kept while it is asked again after a '
+      'resume, and asked again at the tap', () async {
+    var answer = TaskRounding.none;
+    var asked = 0;
+    Completer<void>? gate;
+    final b = _build(
+      tasks,
+      loadRounding: (_) async {
+        asked++;
+        await gate?.future;
+        return answer;
+      },
+    );
+    bool fixable() => b.model.audit.issues.single.overlapFixes.isNotEmpty;
+    await pumpEventQueue();
+    expect(fixable(), isFalse, reason: 'not known yet');
+    await pumpEventQueue();
+    expect(fixable(), isTrue);
+    expect(asked, 1);
+
+    gate = Completer();
+    TestWidgetsFlutterBinding.instance
+      ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+      ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await pumpEventQueue();
+    expect(fixable(), isTrue, reason: 'what was known holds');
+    expect(asked, 2);
+    gate.complete();
+    gate = null;
+    await pumpEventQueue();
+
+    // Rounding is turned on in Settings while the screen stays open.
+    expect(await b.model.mayFix(''), isTrue);
+    answer = const TaskRounding(seconds: 900, up: true);
+    expect(await b.model.mayFix(''), isFalse);
+    expect(fixable(), isFalse);
+  });
 
   test('watches archived tasks too, and audits the chosen range', () async {
     final b = _build(tasks);

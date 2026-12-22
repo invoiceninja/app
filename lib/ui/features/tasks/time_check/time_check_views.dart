@@ -12,6 +12,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/time_audit.dart';
 import 'package:admin/domain/tasks/time_check_prefs.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/features/tasks/task_round_up_lookup.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_card.dart';
 import 'package:admin/ui/features/tasks/time_check/time_check_model.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
@@ -42,6 +43,8 @@ TimeCheckModel? buildTimeCheckModel(
     prefs: services.timeCheckPref,
     dismissedPref: services.timeCheckDismissedPref,
     firstDayOfWeek: firstDayOfWeek,
+    loadRounding: (clientId) =>
+        lookupTaskRounding(services, companyId: companyId, clientId: clientId),
     useActivityDates: ServerFeatures.supports(
       services.serverVersion.value,
       ServerFeatures.taskActivityDates,

@@ -9,7 +9,11 @@ Companion to CLAUDE.md § Tasks layout view. The rules for what the time audit f
 Three things are flagged:
 - **An overlap across two different tasks.** Several timers at once are supported, so the user may dismiss it as meant. An overlap inside one task can't be stored, because the server refuses it (`timeLogProblem`, `Request::checkTimeLog`). Entries that only touch don't overlap, and a zero-length entry overlaps nothing. **Two entries that start at the same instant are not an overlap.** That is how typed durations are stored: the weekly sheet and Log time on another day put each task's hours at 09:00, as React's quick log does. No clock starts two timers on the same second. Judging them would flag every timesheet day, and the fix would cut 4h on one task down to the 1h past the other's 3h.
 - **An entry longer than the setting**, which defaults to `kTimeAuditLongEntry` (10 h). Exactly the setting is not flagged.
-- **A zero-length entry.**
+- **A zero-length entry**, unless it has a description. The weekly sheet stores a note typed on a day without hours as a 09:00 to 09:00 entry (`weekly_merge.dart`), so deleting it as "empty" would delete the note.
+
+Two more kinds of overlap are left out, because the fix would cut time that is right:
+- **Hours typed for today in Log time** (`_typedForToday`). `appendQuickLogEntry` puts them so that they end at that moment, so two in a row overlap though the user said nothing about when. They are whole minutes long and start off the minute; a timer does that one time in sixty, and a time picked by hand starts on the minute. Where the server rounds, or may, every entry can be whole minutes long and this can't be told: the overlap shows, with no one-tap fix.
+- **A stop the server rounded up into the next task** (`_onlyRoundedInto`): with 15-minute rounding, stopping one timer at 09:07 and starting the next stores the first until 09:15.
 
 The device holds only what it has loaded. That is why `TimeAudit.checked` counts the entries it looked at, so the screen can say "Checked 214 entries on this device". A ranged load goes by `calculated_start_date` (BACKEND.md R14 / R17), so it can miss a task begun before the window.
 
@@ -20,6 +24,10 @@ The device holds only what it has loaded. That is why `TimeAudit.checked` counts
 `TimeAuditIssue.key` names the kind and each entry by its task id, start and stop. Entries have no ids. A dismissed key hides the issue until one of its entries changes. At that point it is a different entry, and it is judged again. A task created offline changes its id from `tmp_…` to the server's when it syncs, so a dismissal made before then comes back once. Dismissals are a device preference, which needs no schema change.
 
 ## Each fix is one whole new log, checked as the server will check it
+
+**A task whose time the server rounds gets no one-tap fix; it offers Open entry instead** (`openInstead`). `TaskRepository::save` rounds each entry's end up or down to `task_round_to_nearest` *after* `checkTimeLog` has passed the log. A split at midnight of 20:07 to 07:52 is then stored as 20:07 to 00:07 and 00:00 to 08:00: the task overlaps itself, and every later save of it is refused with a 422. Rounding down stores a short piece as nothing. The rounding is the client's, else its group's, else the company's (`lookupTaskRounding`). It is read per client with something to flag, and while it can't be told (the client isn't on this device and can't be fetched, or the user may not view it) no fix is offered either. It is read again at the tap (`mayFix`), since the setting can change while the screen stays open.
+
+**Each toast undoes its own fix**, whatever was fixed since on other tasks. A later change to the same task takes the earlier toast away, since its log can no longer be put back (`TimelineEdits._withdraw`).
 
 A fix returns the task's whole log, sorted, together with the first reason the server would refuse it (`EntryEdit`). The caller saves it with `TaskRepository.replaceTimeLog`, passing the log it read as the expected one. A log that changed in the meantime is refused (`changedElsewhere`), never overwritten. Undo is the same call with the two logs swapped.
 

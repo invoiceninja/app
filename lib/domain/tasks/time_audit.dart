@@ -3,6 +3,7 @@ import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/menu_bar/menu_bar_state.dart' show isOwnTimer;
 import 'package:admin/domain/tasks/entry_edits.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 
 /// The time audit: entries a person would want to look at again, each with
@@ -14,10 +15,13 @@ import 'package:admin/domain/tasks/task_schedule.dart';
 ///   task can't be stored: the server refuses it ([timeLogProblem]). Two
 ///   entries that start at the same instant are not one: that is how typed
 ///   durations are stored (the weekly sheet and Log time put each at 09:00),
-///   and no clock starts two timers on the same second;
+///   and no clock starts two timers on the same second. Nor is one with an
+///   entry that Log time put at "now" for today ([_typedForToday]), or a few
+///   minutes that the server's rounding up added to a stop;
 /// - **an entry longer than [kTimeAuditLongEntry]** (a setting), usually a
 ///   timer left running overnight;
-/// - **a zero-length entry**.
+/// - **a zero-length entry**, unless it holds a note: the weekly sheet stores
+///   a note typed on a day without hours that way.
 ///
 /// Running timers are not judged ("Still on it?" and idle detection cover
 /// them), nor is anything that isn't over yet, nor a booking that passed
@@ -34,10 +38,18 @@ enum TimeAuditKind { overlap, longEntry, zeroLength }
 /// One entry of one task, as it was read: [index] points into
 /// [Task.timeLog], which has no ids.
 class AuditedEntry {
-  const AuditedEntry(this.task, this.index);
+  const AuditedEntry(
+    this.task,
+    this.index, {
+    this.rounding = TaskRounding.none,
+  });
 
   final Task task;
   final int index;
+
+  /// How the server will round the task's log once it is saved; null when that
+  /// isn't known.
+  final TaskRounding? rounding;
 
   TimeEntry get entry => task.timeLog[index];
   DateTime get start => entry.start!;
@@ -105,8 +117,24 @@ class TimeAuditIssue {
 
   /// An invoiced task can't be changed (`invoice_task_lock`), nor a deleted
   /// one: what it offers is Open.
-  static bool _canChange(AuditedEntry e) =>
+  static bool _editable(AuditedEntry e) =>
       !e.task.isInvoiced && !e.task.isDeleted;
+
+  /// Nor does a one-tap fix change a task whose time the server rounds: it
+  /// rounds each entry after checking the log, so two pieces can be stored
+  /// overlapping, and every later save of the task is then refused, or a short
+  /// one stored as nothing.
+  static bool _canChange(AuditedEntry e) =>
+      _editable(e) && e.rounding != null && !e.rounding!.on;
+
+  /// The task to open and edit by hand when no one-tap fix applies to an
+  /// overlap, though one of its sides can be changed.
+  Task? get openInstead {
+    final o = other;
+    if (o == null || overlapFixes.isNotEmpty) return null;
+    if (_editable(entry)) return entry.task;
+    return _editable(o) ? o.task : null;
+  }
 
   /// Whether any one-tap fix applies.
   bool get fixable => switch (kind) {
@@ -212,6 +240,30 @@ EntryEdit _edit(List<TimeEntry> log) {
   return (log: sorted, problem: timeLogProblem(sorted));
 }
 
+/// Whether [e] looks like a length typed in Log time for today, which is put
+/// so that it ends at that moment (`appendQuickLogEntry`): its place in the day
+/// says nothing, and trimming it would cut hours the user typed. Such an entry
+/// is whole minutes long but starts off the minute. A timer does that one time
+/// in sixty; a time picked by hand starts on the minute. Where the server
+/// rounds, or may, every entry can be whole minutes long: nothing is told then,
+/// and the overlap shows, with no fix to cut it.
+bool _typedForToday(AuditedEntry e) {
+  final r = e.rounding;
+  return r != null &&
+      !r.on &&
+      e.start.second != 0 &&
+      e.stop.difference(e.start).inSeconds % 60 == 0;
+}
+
+/// Whether [first] reaches into [second] only by what the server's rounding up
+/// can have added to its stop.
+bool _onlyRoundedInto(AuditedEntry first, AuditedEntry second) {
+  final r = first.rounding;
+  if (r == null || !r.on || !r.up) return false;
+  return first.stop.difference(first.start).inSeconds % r.seconds == 0 &&
+      first.stop.difference(second.start).inSeconds < r.seconds;
+}
+
 /// Each local midnight strictly inside the entry, as UTC instants. Each is
 /// built from the local calendar (`DateTime(y, m, d + 1)`), never by adding
 /// 24 hours, so a day the clocks change keeps its midnight.
@@ -247,7 +299,9 @@ class TimeAudit {
 /// [from] / [to] (inclusive local days) bound it to the days shown; an entry
 /// is checked when any part of it falls inside them. [dismissed] holds the
 /// [TimeAuditIssue.key]s the user set aside. [now] is required, so a test
-/// can say what is still to come.
+/// can say what is still to come. [roundingOf] says how the server rounds a
+/// task's time, null while that isn't known; asked only of the tasks with
+/// something to flag.
 TimeAudit auditTimeLogs(
   Iterable<Task> tasks, {
   required String userId,
@@ -256,7 +310,11 @@ TimeAudit auditTimeLogs(
   Date? from,
   Date? to,
   Set<String> dismissed = const {},
+  TaskRounding? Function(Task task)? roundingOf,
 }) {
+  AuditedEntry known(AuditedEntry e) => roundingOf == null
+      ? e
+      : AuditedEntry(e.task, e.index, rounding: roundingOf(e.task));
   final lower = from == null
       ? null
       : DateTime(from.year, from.month, from.day).toUtc();
@@ -308,9 +366,22 @@ TimeAudit auditTimeLogs(
   for (final a in entries) {
     final length = a.stop.difference(a.start);
     if (length <= Duration.zero) {
-      add(TimeAuditIssue._(TimeAuditKind.zeroLength, a, day: dayOf(a.start)));
+      if (a.entry.description.trim().isNotEmpty) continue;
+      add(
+        TimeAuditIssue._(
+          TimeAuditKind.zeroLength,
+          known(a),
+          day: dayOf(a.start),
+        ),
+      );
     } else if (length > longEntry) {
-      add(TimeAuditIssue._(TimeAuditKind.longEntry, a, day: dayOf(a.start)));
+      add(
+        TimeAuditIssue._(
+          TimeAuditKind.longEntry,
+          known(a),
+          day: dayOf(a.start),
+        ),
+      );
     }
   }
 
@@ -331,11 +402,14 @@ TimeAudit auditTimeLogs(
       if (a.task.id == b.task.id) continue;
       // Typed durations, stacked at the same start (above).
       if (a.start.isAtSameMomentAs(b.start)) continue;
+      final first = known(a), second = known(b);
+      if (_typedForToday(first) || _typedForToday(second)) continue;
+      if (_onlyRoundedInto(first, second)) continue;
       add(
         TimeAuditIssue._(
           TimeAuditKind.overlap,
-          a,
-          other: b,
+          first,
+          other: second,
           day: dayOf(b.start),
         ),
       );

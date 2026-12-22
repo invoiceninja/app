@@ -2,32 +2,57 @@ import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/group_setting.dart';
 
-/// The interval, in seconds, the server rounds a task's time entries *up* to
-/// on every save (`TaskRepository::roundTimeLog`), or 1 when it doesn't round
-/// up: `task_round_to_nearest` of 0 or 1, or `task_round_up` off (rounding
-/// down never moves an end past the moment it was stopped).
-///
+/// How the server rounds a task's time entries: each entry's end, on every save
+/// and after it checked the log, up or down to [seconds]
+/// (`TaskRepository::roundTimeLog`).
+class TaskRounding {
+  const TaskRounding({required this.seconds, required this.up});
+
+  static const none = TaskRounding(seconds: 1, up: true);
+
+  final int seconds;
+  final bool up;
+
+  bool get on => seconds > 1;
+}
+
 /// Resolved the way the server's `getSetting` does: the client's settings,
 /// then its group's, then the company's — the first level that sets the key.
 /// Pass whichever rows are loaded; a null level is skipped. The server's
 /// defaults are `task_round_up = true`, `task_round_to_nearest = 1`.
-int taskRoundUpSeconds({
+TaskRounding taskRounding({
   Client? client,
   GroupSetting? group,
   Company? company,
 }) {
-  final roundUp =
-      _bool(client?.settings?['task_round_up']) ??
-      _bool(group?.settings?['task_round_up']) ??
-      company?.settings.taskRoundUp ??
-      true;
-  if (!roundUp) return 1;
   final seconds =
       _int(client?.settings?['task_round_to_nearest']) ??
       _int(group?.settings?['task_round_to_nearest']) ??
       company?.settings.taskRoundToNearest?.toInt() ??
       1;
-  return seconds > 1 ? seconds : 1;
+  if (seconds <= 1) return TaskRounding.none;
+  return TaskRounding(
+    seconds: seconds,
+    up:
+        _bool(client?.settings?['task_round_up']) ??
+        _bool(group?.settings?['task_round_up']) ??
+        company?.settings.taskRoundUp ??
+        true,
+  );
+}
+
+/// The interval, in seconds, the server rounds a task's time entries *up* to
+/// on every save (`TaskRepository::roundTimeLog`), or 1 when it doesn't round
+/// up: `task_round_to_nearest` of 0 or 1, or `task_round_up` off (rounding
+/// down never moves an end past the moment it was stopped). Resolved as
+/// [taskRounding].
+int taskRoundUpSeconds({
+  Client? client,
+  GroupSetting? group,
+  Company? company,
+}) {
+  final r = taskRounding(client: client, group: group, company: company);
+  return r.up ? r.seconds : 1;
 }
 
 /// A sparse settings map's value as the server reads it: absent, null or ''

@@ -28,10 +28,19 @@ DateTime _at(int hour, [int minute = 0]) =>
     DateTime(_day.year, _day.month, _day.day, hour, minute);
 int _s(DateTime t) => t.millisecondsSinceEpoch ~/ 1000;
 
-Future<ShellFixture> _fixture(WidgetTester tester) async {
+Future<ShellFixture> _fixture(
+  WidgetTester tester, {
+  Map<String, dynamic> settings = const {},
+}) async {
   final fixture = await buildFixture(
     companies: [
-      FakeCompany(id: 'co1', name: 'Co', isAdmin: true, isOwner: true),
+      FakeCompany(
+        id: 'co1',
+        name: 'Co',
+        isAdmin: true,
+        isOwner: true,
+        settings: settings,
+      ),
     ],
     online: true,
     httpClient: MockClient((_) async => throw http.ClientException('x')),
@@ -148,6 +157,132 @@ void main() {
     log = await tester.runAsync(() => _log(fixture, 't1'));
     expect(log!.single.stop, _at(12).toUtc());
     expect(find.text('Overlap · 1h'), findsOneWidget);
+    await _unmount(tester);
+  });
+
+  testWidgets("after a second fix the first toast's Undo still puts its own "
+      'back', (tester) async {
+    tester.view.physicalSize = const Size(900, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fixture = await _fixture(tester);
+    await tester.runAsync(() async {
+      await _seed(fixture, 't1', 'Design', [
+        (_at(8), _at(8)),
+        (_at(10), _at(10)),
+      ]);
+      await _seed(fixture, 't2', 'Review', [(_at(15), _at(15))]);
+    });
+    await tester.pumpWidget(
+      wrapWithShell(fixture.services, const TimeCheckScreen()),
+    );
+    await _settle(tester);
+    expect(find.text('Delete entry'), findsNWidgets(3));
+    await tester.tap(find.text('Delete entry').first);
+    await _settle(tester);
+    await tester.tap(find.text('Delete entry').last);
+    await _settle(tester);
+    final toasts = fixture.services.toasts;
+    expect(toasts.toasts, hasLength(2));
+    toasts.toasts.first.action!.onPressed();
+    await _settle(tester);
+    var design = await tester.runAsync(() => _log(fixture, 't1'));
+    final review = await tester.runAsync(() => _log(fixture, 't2'));
+    expect((design!.length, review!.length), (2, 0));
+
+    await _unmount(tester);
+  });
+
+  testWidgets('a later fix on the same task takes the earlier toast away', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(900, 3000);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fixture = await _fixture(tester);
+    await tester.runAsync(() async {
+      await _seed(fixture, 't1', 'Design', [
+        (_at(8), _at(8)),
+        (_at(10), _at(12)),
+      ]);
+      await _seed(fixture, 't2', 'Review', [(_at(11), _at(13))]);
+    });
+    await tester.pumpWidget(
+      wrapWithShell(fixture.services, const TimeCheckScreen()),
+    );
+    await _settle(tester);
+    await tester.tap(find.text('Delete entry'));
+    await _settle(tester);
+    await tester.tap(find.text('End Design at 11:00 AM'));
+    await _settle(tester);
+    final toast = fixture.services.toasts.toasts.single;
+    expect(toast.message, 'Design now ends at 11:00 AM');
+    toast.action!.onPressed();
+    await _settle(tester);
+    final log = await tester.runAsync(() => _log(fixture, 't1'));
+    expect(log!.single.stop, _at(12).toUtc());
+    await _unmount(tester);
+  });
+
+  testWidgets('a company that rounds task time: no one-tap fix, the entry '
+      'opens instead', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fixture = await _fixture(
+      tester,
+      settings: const {'task_round_to_nearest': 900, 'task_round_up': true},
+    );
+    await tester.runAsync(() async {
+      await _seed(fixture, 't1', 'Design', [(_at(10), _at(12))]);
+      await _seed(fixture, 't2', 'Review', [(_at(11), _at(13))]);
+    });
+    await tester.pumpWidget(
+      wrapWithShell(fixture.services, const TimeCheckScreen()),
+    );
+    await _settle(tester);
+    expect(find.text('Overlap · 1h'), findsOneWidget);
+    expect(find.textContaining('End Design'), findsNothing);
+    expect(find.textContaining('Start Review'), findsNothing);
+    expect(find.byKey(const Key('time_check_open_entry')), findsOneWidget);
+    await _unmount(tester);
+  });
+
+  testWidgets('rounding turned on while the screen is open: the tap changes '
+      'nothing, and the fix gives way to Open entry', (tester) async {
+    tester.view.physicalSize = const Size(900, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fixture = await _fixture(tester);
+    await tester.runAsync(() async {
+      await _seed(fixture, 't1', 'Design', [(_at(10), _at(12))]);
+      await _seed(fixture, 't2', 'Review', [(_at(11), _at(13))]);
+    });
+    await tester.pumpWidget(
+      wrapWithShell(fixture.services, const TimeCheckScreen()),
+    );
+    await _settle(tester);
+    final fix = find.text('End Design at 11:00 AM');
+    expect(fix, findsOneWidget);
+    await tester.runAsync(() async {
+      final db = fixture.db;
+      await (db.update(db.companies)..where((c) => c.id.equals('co1'))).write(
+        CompaniesCompanion(
+          settings: Value(
+            jsonEncode({'task_round_to_nearest': 900, 'task_round_up': true}),
+          ),
+        ),
+      );
+    });
+    await _settle(tester);
+    expect(fix, findsOneWidget, reason: 'not asked again until the tap');
+    await tester.tap(fix);
+    await _settle(tester);
+    final log = await tester.runAsync(() => _log(fixture, 't1'));
+    expect(log!.single.stop, _at(12).toUtc());
+    expect(fixture.services.toasts.toasts, isEmpty);
+    expect(fix, findsNothing);
+    expect(find.byKey(const Key('time_check_open_entry')), findsOneWidget);
     await _unmount(tester);
   });
 
