@@ -1097,7 +1097,9 @@ void main() {
       rig.model.show(companyId: 'co', day: _day);
     });
     await rig.settle(tester);
-    await tester.runAsync(() => rig.model.approve([rig.model.rows.first]));
+    // Not awaited in runAsync: its queue was made on the fake clock, which only
+    // a pump moves on, so that wait would never end.
+    unawaited(rig.model.approve([rig.model.rows.first]));
     await rig.settle(tester);
     expect(key('drafts_logged_twice'), findsNothing);
     await rig.task(tester, 'Logged on the web', '', [
