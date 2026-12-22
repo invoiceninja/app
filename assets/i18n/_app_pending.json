@@ -54,6 +54,7 @@
   "activity_event_count": ":count events",
   "activity_event_count_one": "1 event",
   "activity_feed_window": "This feed covers the :count most recent activities",
+  "activity_menu_label": "Activity",
   "activity_open_report": "Open the Activity report",
   "activity_readout_in": "events · :period",
   "activity_readout_in_one": "event · :period",

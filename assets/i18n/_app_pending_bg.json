@@ -21,6 +21,7 @@
   "activity_event_count": ":count събития",
   "activity_event_count_one": "1 събитие",
   "activity_feed_window": "Този поток обхваща последните :count активности",
+  "activity_menu_label": "Активност",
   "activity_open_report": "Отвори справката за активност",
   "activity_timeline_since": ":events от :date",
   "activity_unavailable": "Коментарите и активността за този запис все още не са достъпни от този сървър.",

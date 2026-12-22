@@ -21,6 +21,7 @@
   "activity_event_count": ":count 个事件",
   "activity_event_count_one": "1 个事件",
   "activity_feed_window": "此动态涵盖最近的 :count 条活动",
+  "activity_menu_label": "活动",
   "activity_open_report": "打开活动报表",
   "activity_timeline_since": "自 :date 以来 :events",
   "activity_unavailable": "此服务器暂不提供该记录的评论和活动。",

@@ -21,6 +21,7 @@
   "activity_event_count": ":count אירועים",
   "activity_event_count_one": "אירוע אחד",
   "activity_feed_window": "הפיד מציג את :count הפעילויות האחרונות",
+  "activity_menu_label": "פעילות",
   "activity_open_report": "פתח את דוח הפעילות",
   "activity_timeline_since": ":events מאז :date",
   "activity_unavailable": "הערות ופעילות עבור רשומה זו עדיין אינן זמינות בשרת זה.",

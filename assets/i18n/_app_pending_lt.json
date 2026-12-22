@@ -21,6 +21,7 @@
   "activity_event_count": "Įvykių: :count",
   "activity_event_count_one": "1 įvykis",
   "activity_feed_window": "Šiame sraute rodomi :count naujausi įvykiai",
+  "activity_menu_label": "Įvykiai",
   "activity_open_report": "Atidaryti įvykių ataskaitą",
   "activity_timeline_since": ":events nuo :date",
   "activity_unavailable": "Šio įrašo komentarai ir įvykiai šiame serveryje dar nepasiekiami.",

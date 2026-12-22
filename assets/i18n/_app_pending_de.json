@@ -23,6 +23,7 @@
   "activity_event_count": ":count Ereignisse",
   "activity_event_count_one": "1 Ereignis",
   "activity_feed_window": "Dieser Verlauf umfasst die :count neuesten Aktivitäten",
+  "activity_menu_label": "Aktivität",
   "activity_open_report": "Aktivitätsbericht öffnen",
   "activity_timeline_since": ":events seit :date",
   "activity_unavailable": "Kommentare und Aktivitäten für diesen Datensatz sind auf diesem Server noch nicht verfügbar.",

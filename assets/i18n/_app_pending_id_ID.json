@@ -21,6 +21,7 @@
   "activity_event_count": ":count peristiwa",
   "activity_event_count_one": "1 peristiwa",
   "activity_feed_window": "Umpan ini mencakup :count aktivitas terbaru",
+  "activity_menu_label": "Aktivitas",
   "activity_open_report": "Buka laporan Aktivitas",
   "activity_timeline_since": ":events sejak :date",
   "activity_unavailable": "Komentar dan aktivitas untuk data ini belum tersedia dari server ini.",

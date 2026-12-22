@@ -242,7 +242,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
     return Scaffold(
       drawer: globalNav ? null : const AppDrawer(),
       appBar: AppBar(
-        title: Text(context.tr('activity')),
+        title: Text(context.tr('activity_menu_label')),
         leading: globalNav ? null : const DrawerHamburger(),
         automaticallyImplyLeading: !globalNav,
         actions: [

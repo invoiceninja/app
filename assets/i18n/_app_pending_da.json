@@ -21,6 +21,7 @@
   "activity_event_count": ":count hændelser",
   "activity_event_count_one": "1 hændelse",
   "activity_feed_window": "Dette feed dækker de :count seneste aktiviteter",
+  "activity_menu_label": "Aktivitet",
   "activity_open_report": "Åbn aktivitetsrapporten",
   "activity_timeline_since": ":events siden :date",
   "activity_unavailable": "Kommentarer og aktivitet for denne post er endnu ikke tilgængelige fra denne server.",

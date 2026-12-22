@@ -21,6 +21,7 @@
   "activity_event_count": ":count أحداث",
   "activity_event_count_one": "حدث واحد",
   "activity_feed_window": "يعرض هذا السجل أحدث :count نشاط",
+  "activity_menu_label": "نشاط",
   "activity_open_report": "فتح تقرير النشاط",
   "activity_timeline_since": ":events منذ :date",
   "activity_unavailable": "التعليقات والنشاط لهذا السجل غير متاحة من هذا الخادم بعد.",

@@ -21,6 +21,7 @@
   "activity_event_count": ":count ເຫດການ",
   "activity_event_count_one": "1 ເຫດການ",
   "activity_feed_window": "ລາຍການນີ້ສະແດງ :count ກິດຈະກຳລ່າສຸດ",
+  "activity_menu_label": "ກິດຈະກຳ",
   "activity_open_report": "ເປີດລາຍງານກິດຈະກຳ",
   "activity_timeline_since": ":events ນັບຕັ້ງແຕ່ :date",
   "activity_unavailable": "ຄຳເຫັນ ແລະ ກິດຈະກຳຂອງບັນທຶກນີ້ຍັງບໍ່ມີໃຫ້ຈາກເຊີບເວີນີ້.",

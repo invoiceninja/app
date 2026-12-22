@@ -21,6 +21,7 @@
   "activity_event_count": ":count sündmust",
   "activity_event_count_one": "1 sündmus",
   "activity_feed_window": "See voog hõlmab :count viimast tegevust",
+  "activity_menu_label": "Tegevus",
   "activity_open_report": "Ava tegevuste raport",
   "activity_timeline_since": ":events alates :date",
   "activity_unavailable": "Selle kirje kommentaarid ja tegevused pole sellest serverist veel saadaval.",

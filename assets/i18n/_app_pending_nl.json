@@ -21,6 +21,7 @@
   "activity_event_count": ":count gebeurtenissen",
   "activity_event_count_one": "1 gebeurtenis",
   "activity_feed_window": "Dit overzicht toont de :count meest recente activiteiten",
+  "activity_menu_label": "Activiteit",
   "activity_open_report": "Open het activiteitenrapport",
   "activity_timeline_since": ":events sinds :date",
   "activity_unavailable": "Opmerkingen en activiteit voor dit record zijn nog niet beschikbaar op deze server.",

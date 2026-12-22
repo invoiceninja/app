@@ -21,6 +21,7 @@
   "activity_event_count": ":count notikumi",
   "activity_event_count_one": "1 notikums",
   "activity_feed_window": "Šajā plūsmā ir :count jaunākās aktivitātes",
+  "activity_menu_label": "Aktivitāte",
   "activity_open_report": "Atvērt aktivitāšu atskaiti",
   "activity_timeline_since": ":events kopš :date",
   "activity_unavailable": "Šī ieraksta komentāri un aktivitātes šajā serverī vēl nav pieejami.",

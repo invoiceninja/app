@@ -20,6 +20,7 @@
   "activity_event_count": ":count sự kiện",
   "activity_event_count_one": "1 sự kiện",
   "activity_feed_window": "Dòng hoạt động này gồm :count hoạt động gần nhất",
+  "activity_menu_label": "Các hoạt động",
   "activity_open_report": "Mở báo cáo Hoạt động",
   "activity_timeline_since": ":events kể từ :date",
   "activity_unavailable": "Máy chủ này chưa cung cấp bình luận và hoạt động cho bản ghi này.",

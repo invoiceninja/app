@@ -21,6 +21,7 @@
   "activity_event_count": ":count gebeurtenisse",
   "activity_event_count_one": "1 gebeurtenis",
   "activity_feed_window": "Hierdie stroom dek die :count mees onlangse aktiwiteite",
+  "activity_menu_label": "Aktiwiteit",
   "activity_open_report": "Maak die Aktiwiteitverslag oop",
   "activity_timeline_since": ":events sedert :date",
   "activity_unavailable": "Kommentaar en aktiwiteit vir hierdie rekord is nog nie van hierdie bediener af beskikbaar nie.",

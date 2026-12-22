@@ -76,6 +76,23 @@ void main() {
     );
   });
 
+  test('the menu says how many rows the user hid', () {
+    // Otherwise a hidden row leaves no trace, and the missing row reads as a
+    // bug (invoiceninja/app#245, #256).
+    final start = sidebar.indexOf('List<Widget> _buildItems(');
+    final end = sidebar.indexOf('Widget _pinnedChromeRows(', start);
+    final items = sidebar.substring(start, end);
+    expect(items, contains('count: _hiddenMenuRows,'));
+    expect(items, contains('openCustomizeMenu(context)'));
+    // Counted afresh in every build, from the rows this company can draw.
+    final menu = sidebar.substring(
+      sidebar.indexOf('List<_NavEntry> _buildMenuEntries('),
+      sidebar.indexOf('Widget _entityNav('),
+    );
+    expect(menu, contains('_hiddenMenuRows = 0;'));
+    expect(menu, contains('_hiddenMenuRows++;'));
+  });
+
   test('the badge cache learns which entity rows are still rendered', () {
     // `_noteBadgeMode` only fires for a row that renders, so hiding one would
     // otherwise strand its Drift query live for the rest of the session.

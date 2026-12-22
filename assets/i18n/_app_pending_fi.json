@@ -21,6 +21,7 @@
   "activity_event_count": ":count tapahtumaa",
   "activity_event_count_one": "1 tapahtuma",
   "activity_feed_window": "Tämä syöte kattaa :count viimeisintä tapahtumaa",
+  "activity_menu_label": "Toiminta",
   "activity_open_report": "Avaa toimintaraportti",
   "activity_timeline_since": ":events :date alkaen",
   "activity_unavailable": "Tämän tietueen kommentit ja toiminta eivät ole vielä saatavilla tältä palvelimelta.",

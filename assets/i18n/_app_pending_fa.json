@@ -21,6 +21,7 @@
   "activity_event_count": ":count رویداد",
   "activity_event_count_one": "۱ رویداد",
   "activity_feed_window": "این فهرست :count فعالیت اخیر را پوشش می‌دهد",
+  "activity_menu_label": "فعالیت",
   "activity_open_report": "باز کردن گزارش فعالیت",
   "activity_timeline_since": ":events از :date",
   "activity_unavailable": "نظرات و فعالیت این رکورد هنوز از این سرور در دسترس نیست.",

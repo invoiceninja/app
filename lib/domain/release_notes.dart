@@ -518,6 +518,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         onlyOn: kOnAndroid,
       ),
       ReleaseNoteItem(
+        'Added: The main menu says how many rows are hidden on this device. '
+        'Tap it to bring them back',
+      ),
+      ReleaseNoteItem(
         'Fixed: Edit User on your own record now opens User Details, where '
         'you can change your email',
       ),

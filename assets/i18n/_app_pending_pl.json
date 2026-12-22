@@ -21,6 +21,7 @@
   "activity_event_count": "Zdarzenia: :count",
   "activity_event_count_one": "1 zdarzenie",
   "activity_feed_window": "Ten kanał obejmuje tylko najnowsze aktywności (:count)",
+  "activity_menu_label": "Dziennik aktywności",
   "activity_open_report": "Otwórz raport aktywności",
   "activity_timeline_since": ":events od :date",
   "activity_unavailable": "Komentarze i aktywność tego rekordu nie są jeszcze dostępne na tym serwerze.",

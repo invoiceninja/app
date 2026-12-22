@@ -21,6 +21,7 @@
   "activity_event_count": "Событий: :count",
   "activity_event_count_one": "1 событие",
   "activity_feed_window": "Лента охватывает последние действия (:count)",
+  "activity_menu_label": "Активность",
   "activity_open_report": "Открыть отчёт по активности",
   "activity_timeline_since": ":events с :date",
   "activity_unavailable": "Комментарии и активность по этой записи пока недоступны на этом сервере.",

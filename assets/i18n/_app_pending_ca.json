@@ -21,6 +21,7 @@
   "activity_event_count": ":count esdeveniments",
   "activity_event_count_one": "1 esdeveniment",
   "activity_feed_window": "Aquest registre inclou les :count activitats més recents",
+  "activity_menu_label": "Activitat",
   "activity_open_report": "Obre l'informe d'activitat",
   "activity_timeline_since": ":events des del :date",
   "activity_unavailable": "Els comentaris i l'activitat d'aquest registre encara no estan disponibles en aquest servidor.",

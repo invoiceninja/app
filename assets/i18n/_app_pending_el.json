@@ -21,6 +21,7 @@
   "activity_event_count": ":count συμβάντα",
   "activity_event_count_one": "1 συμβάν",
   "activity_feed_window": "Αυτή η ροή καλύπτει τις :count πιο πρόσφατες δραστηριότητες",
+  "activity_menu_label": "Δραστηριότητα",
   "activity_open_report": "Άνοιγμα της αναφοράς Δραστηριότητας",
   "activity_timeline_since": ":events από :date",
   "activity_unavailable": "Τα σχόλια και η δραστηριότητα για αυτή την εγγραφή δεν είναι ακόμη διαθέσιμα από αυτόν τον διακομιστή.",

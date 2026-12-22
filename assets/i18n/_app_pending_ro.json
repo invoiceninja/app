@@ -21,6 +21,7 @@
   "activity_event_count": ":count evenimente",
   "activity_event_count_one": "1 eveniment",
   "activity_feed_window": "Acest flux cuprinde cele mai recente :count activități",
+  "activity_menu_label": "Activitate",
   "activity_open_report": "Deschideți raportul de activitate",
   "activity_timeline_since": ":events de la :date",
   "activity_unavailable": "Comentariile și activitatea pentru această înregistrare nu sunt încă disponibile pe acest server.",

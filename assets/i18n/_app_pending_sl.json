@@ -21,6 +21,7 @@
   "activity_event_count": "Dogodkov: :count",
   "activity_event_count_one": "1 dogodek",
   "activity_feed_window": "Ta vir zajema :count najnovejših dejavnosti",
+  "activity_menu_label": "Dejavnost",
   "activity_open_report": "Odpri poročilo o dejavnosti",
   "activity_timeline_since": ":events od :date",
   "activity_unavailable": "Komentarji in dejavnost za ta zapis na tem strežniku še niso na voljo.",

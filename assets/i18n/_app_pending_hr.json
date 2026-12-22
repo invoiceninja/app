@@ -21,6 +21,7 @@
   "activity_event_count": "Događaja: :count",
   "activity_event_count_one": "1 događaj",
   "activity_feed_window": "Ovaj prikaz obuhvaća :count najnovijih aktivnosti",
+  "activity_menu_label": "Aktivnost",
   "activity_open_report": "Otvori izvješće o aktivnostima",
   "activity_timeline_since": ":events od :date",
   "activity_unavailable": "Komentari i aktivnosti za ovaj zapis još nisu dostupni s ovog poslužitelja.",

@@ -21,6 +21,7 @@
   "activity_event_count": "Udalosti: :count",
   "activity_event_count_one": "1 udalosť",
   "activity_feed_window": "Tento prehľad zahŕňa najnovšie aktivity (:count)",
+  "activity_menu_label": "Aktivita",
   "activity_open_report": "Otvoriť report aktivít",
   "activity_timeline_since": ":events od :date",
   "activity_unavailable": "Komentáre a aktivita pre tento záznam zatiaľ nie sú na tomto serveri dostupné.",

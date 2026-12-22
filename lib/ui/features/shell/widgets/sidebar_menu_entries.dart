@@ -40,7 +40,9 @@ const kSidebarMenuActivitySpec = SidebarMenuFixedSpec(
   // use `Icons.history_outlined`, which does exist — an older version of this
   // comment claimed otherwise.)
   icon: Icons.history,
-  labelKey: 'activity',
+  // Its own key, not `activity`: Italian says "Attività" for that and for
+  // Tasks, and the menu showed two rows of the same name (invoiceninja/app#256).
+  labelKey: 'activity_menu_label',
 );
 
 /// DocuNinja e-signatures (hosted only; docs/docuninja.md). A pen signing,

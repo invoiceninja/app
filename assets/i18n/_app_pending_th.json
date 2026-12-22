@@ -21,6 +21,7 @@
   "activity_event_count": ":count เหตุการณ์",
   "activity_event_count_one": "1 เหตุการณ์",
   "activity_feed_window": "ฟีดนี้แสดงกิจกรรมล่าสุด :count รายการ",
+  "activity_menu_label": "กิจกรรม",
   "activity_open_report": "เปิดรายงานกิจกรรม",
   "activity_timeline_since": ":events ตั้งแต่ :date",
   "activity_unavailable": "เซิร์ฟเวอร์นี้ยังไม่รองรับความคิดเห็นและกิจกรรมของรายการนี้",

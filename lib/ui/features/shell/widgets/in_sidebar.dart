@@ -23,6 +23,7 @@ import 'package:admin/ui/core/list/master_detail_layout.dart'
 import 'package:admin/ui/core/list/saved_view_dialogs.dart';
 import 'package:admin/ui/core/list/saved_view_icons.dart';
 import 'package:admin/ui/features/settings/settings_actions.dart';
+import 'package:admin/ui/features/settings/widgets/customize_menu_sheet.dart';
 import 'package:admin/ui/features/shell/widgets/cached_stream.dart';
 import 'package:admin/ui/features/shell/widgets/command_palette.dart';
 import 'package:admin/ui/features/assistant/assistant_host.dart';
@@ -37,6 +38,7 @@ import 'package:admin/ui/features/shell/widgets/sidebar_row_icon_button.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_search_box.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_sync_button.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_header.dart';
+import 'package:admin/ui/features/shell/widgets/sidebar_hidden_rows.dart';
 import 'package:admin/ui/features/shell/widgets/show_company_picker.dart';
 import 'package:admin/ui/features/shell/widgets/sidebar_section_header.dart';
 import 'package:admin/ui/features/shell/widgets/mobile_app_promo_footer.dart';
@@ -159,6 +161,11 @@ class InSidebar extends StatefulWidget {
 }
 
 class _InSidebarState extends State<InSidebar> {
+  /// How many rows the user hid that this company and this user would
+  /// otherwise see. Counted by [_buildMenuEntries], which alone knows which
+  /// those are, for [_buildItems] to show in the same build.
+  int _hiddenMenuRows = 0;
+
   // --- Cached Drift watch streams ------------------------------------------
   //
   // The streams the sidebar listens to (`watchActiveView`, `watchAll`, and
@@ -905,6 +912,16 @@ class _InSidebarState extends State<InSidebar> {
         )
       else
         for (final entry in entries) entry.build(tile: false),
+      // Not in the collapsed rail, which has no room for its words.
+      if (!compact)
+        SidebarHiddenRows(
+          count: _hiddenMenuRows,
+          touch: touch,
+          onTap: () {
+            widget.onBeforeModal?.call();
+            openCustomizeMenu(context);
+          },
+        ),
       // Saved views — reactive section that disappears when empty, and now the
       // last thing in the scroller: the chrome rows that used to follow it are
       // pinned below (see `_pinnedChromeRows`).
@@ -1211,8 +1228,12 @@ class _InSidebarState extends State<InSidebar> {
       for (final entry in defaults) entry.id,
     ]);
     final out = <_NavEntry>[];
+    _hiddenMenuRows = 0;
     for (final pref in resolved) {
-      if (!pref.visible) continue;
+      if (!pref.visible) {
+        _hiddenMenuRows++;
+        continue;
+      }
       final entry = byId[pref.id];
       if (entry != null) out.add(entry);
     }

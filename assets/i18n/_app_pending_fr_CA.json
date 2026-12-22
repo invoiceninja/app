@@ -20,6 +20,7 @@
   "activity_event_count": ":count événements",
   "activity_event_count_one": "1 événement",
   "activity_feed_window": "Ce fil couvre les :count activités les plus récentes",
+  "activity_menu_label": "Activité",
   "activity_open_report": "Ouvrir le rapport d'activité",
   "activity_timeline_since": ":events depuis le :date",
   "activity_unavailable": "Les commentaires et l'activité de cet enregistrement ne sont pas encore disponibles sur ce serveur.",

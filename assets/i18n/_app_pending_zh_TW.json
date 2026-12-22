@@ -21,6 +21,7 @@
   "activity_event_count": ":count 個事件",
   "activity_event_count_one": "1 個事件",
   "activity_feed_window": "此動態涵蓋最近的 :count 筆活動",
+  "activity_menu_label": "活動",
   "activity_open_report": "開啟活動報告",
   "activity_timeline_since": "自 :date 以來 :events",
   "activity_unavailable": "此伺服器尚未提供這筆記錄的評論與活動。",

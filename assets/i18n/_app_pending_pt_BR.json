@@ -21,6 +21,7 @@
   "activity_event_count": ":count eventos",
   "activity_event_count_one": "1 evento",
   "activity_feed_window": "Este feed abrange as :count atividades mais recentes",
+  "activity_menu_label": "Atividade",
   "activity_open_report": "Abrir o relatório de Atividade",
   "activity_timeline_since": ":events desde :date",
   "activity_unavailable": "Comentários e atividades deste registro ainda não estão disponíveis neste servidor.",

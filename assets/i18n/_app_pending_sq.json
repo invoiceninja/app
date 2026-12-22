@@ -21,6 +21,7 @@
   "activity_event_count": ":count ngjarje",
   "activity_event_count_one": "1 ngjarje",
   "activity_feed_window": "Kjo rrjedhë përfshin :count aktivitetet më të fundit",
+  "activity_menu_label": "Aktiviteti",
   "activity_open_report": "Hap raportin e aktivitetit",
   "activity_timeline_since": ":events që nga :date",
   "activity_unavailable": "Komentet dhe aktiviteti për këtë regjistrim nuk janë ende të disponueshme nga ky server.",

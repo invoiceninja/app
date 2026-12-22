@@ -21,6 +21,7 @@
   "activity_event_count": ":count olay",
   "activity_event_count_one": "1 olay",
   "activity_feed_window": "Bu akış en son :count aktiviteyi kapsar",
+  "activity_menu_label": "Aktivite",
   "activity_open_report": "Aktivite raporunu aç",
   "activity_timeline_since": ":date tarihinden beri :events",
   "activity_unavailable": "Bu kayda ait yorumlar ve aktiviteler henüz bu sunucuda mevcut değil.",

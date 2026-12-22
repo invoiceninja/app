@@ -21,6 +21,7 @@
   "activity_event_count": ":count händelser",
   "activity_event_count_one": "1 händelse",
   "activity_feed_window": "Flödet visar de :count senaste händelserna",
+  "activity_menu_label": "Händelse",
   "activity_open_report": "Öppna händelserapporten",
   "activity_timeline_since": ":events sedan :date",
   "activity_unavailable": "Kommentarer och händelser för den här posten är inte tillgängliga från servern ännu.",

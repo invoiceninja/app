@@ -21,6 +21,7 @@
   "activity_event_count": ":count настани",
   "activity_event_count_one": "1 настан",
   "activity_feed_window": "Оваа листа ги опфаќа :count најнови активности",
+  "activity_menu_label": "Активност",
   "activity_open_report": "Отвори го извештајот за активности",
   "activity_timeline_since": ":events од :date",
   "activity_unavailable": "Коментарите и активноста за овој запис сè уште не се достапни од овој сервер.",

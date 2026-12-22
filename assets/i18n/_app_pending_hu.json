@@ -21,6 +21,7 @@
   "activity_event_count": ":count esemény",
   "activity_event_count_one": "1 esemény",
   "activity_feed_window": "Ez a hírfolyam a legutóbbi :count műveletet tartalmazza",
+  "activity_menu_label": "Műveletek",
   "activity_open_report": "Műveleti jelentés megnyitása",
   "activity_timeline_since": ":events :date óta",
   "activity_unavailable": "A rekord hozzászólásai és műveletei ezen a szerveren még nem érhetők el.",

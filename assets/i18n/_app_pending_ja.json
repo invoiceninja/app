@@ -21,6 +21,7 @@
   "activity_event_count": ":count 件のイベント",
   "activity_event_count_one": "1 件のイベント",
   "activity_feed_window": "このフィードには直近 :count 件のアクティビティが表示されます",
+  "activity_menu_label": "アクティビティ",
   "activity_open_report": "アクティビティレポートを開く",
   "activity_timeline_since": ":date 以降 :events",
   "activity_unavailable": "このレコードのコメントとアクティビティは、このサーバーではまだ利用できません。",
