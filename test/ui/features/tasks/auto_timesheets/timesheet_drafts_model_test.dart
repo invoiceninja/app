@@ -1760,16 +1760,23 @@ void main() {
     ];
     await show();
     expect(model.rows, isEmpty, reason: 'nothing was recorded');
+    expect(model.meetingKeys, isEmpty);
     await db.activityRecordsDao.insertAll([_rec(_at(9), _at(9, 30), 'Notes')]);
     await settle();
     final row = model.rows.singleWhere((r) => r.draft.start == _at(14));
     expect((row.destination! as NewTaskDestination).clientId, 'acme');
     final stored = await db.activityRecordsDao.retained(companyId: 'co');
     expect(stored.map((r) => r.event), [null]);
+    final key = events.single.logKey;
+    expect(model.meetingKeys, {key});
+    await model.markNotWork([row]);
+    await settle();
+    expect(model.meetingKeys, {key}, reason: 'dealt with, not to log');
     events = [];
     calendar.value++;
     await settle();
     expect(model.rows, hasLength(1), reason: 'the switch went off');
+    expect(model.meetingKeys, isEmpty);
   });
 
   test('a pass under way when the company changes is dropped, with what it '

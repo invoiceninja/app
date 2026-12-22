@@ -16,6 +16,7 @@ import 'package:admin/domain/tasks/device_meetings_prefs.dart';
 import 'package:admin/ui/features/settings/widgets/meetings_settings_section.dart';
 import 'package:admin/ui/features/sync/views/outbox_screen.dart'
     show isAlreadyLoggedMeeting;
+import 'package:admin/ui/features/tasks/auto_timesheets/meetings_source.dart';
 import 'package:admin/ui/features/tasks/meetings/meetings_views.dart'
     show MeetingsCard;
 import 'package:admin/ui/features/tasks/views/task_calendar_screen.dart';
@@ -468,6 +469,55 @@ void main() {
     // switch off.
     expect(meetingsSettingsShown(), isTrue);
     expect(meetingsSettingsRowsShown(), isFalse);
+    await _unmount(tester);
+  });
+
+  testWidgets('automatic timesheets\' switch explains and asks once, then is '
+      'Show meetings to log itself; refused, it opens the system\'s '
+      'settings', (tester) async {
+    _phone(tester);
+    final calendar = FakeDeviceCalendar(calendarList: [_work]);
+    final fixture = await _fixture(tester, calendar);
+    Future<void> open() async {
+      await tester.pumpWidget(
+        wrapWithShell(
+          fixture.services,
+          MeetingsSource(builder: (_, control) => Center(child: control)),
+        ),
+      );
+      await _settle(tester);
+    }
+
+    final toggle = find.byKey(const Key('auto_timesheets_meetings_switch'));
+    bool on() => tester.widget<Switch>(toggle).value;
+    await open();
+    expect(on(), isFalse);
+    await tester.tap(toggle);
+    await _settle(tester);
+    expect(calendar.requests, 0);
+    await tester.tap(find.text('Continue'));
+    await _settle(tester);
+    expect(calendar.requests, 1);
+    await tester.tap(find.widgetWithText(FilledButton, 'Show meetings'));
+    await _settle(tester);
+    expect(on(), isTrue);
+    await tester.tap(toggle);
+    await _settle(tester);
+    expect(on(), isFalse);
+    expect(
+      DeviceMeetingsPrefs.decode(
+        fixture.services.devicePrefs.read(DevicePrefKeys.deviceMeetings),
+      ).enabled,
+      isFalse,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    calendar.state = DeviceCalendarAccess.denied;
+    await open();
+    expect(toggle, findsNothing);
+    expect(
+      find.byKey(const Key('auto_timesheets_meetings_settings')),
+      findsOneWidget,
+    );
     await _unmount(tester);
   });
 

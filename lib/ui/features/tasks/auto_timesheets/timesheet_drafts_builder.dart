@@ -1,7 +1,10 @@
+import 'package:flutter/foundation.dart' show Listenable;
+
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
@@ -13,8 +16,17 @@ import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.d
 const _namePages = 200;
 
 /// The Day view's drafts, drafted on this device alone
-/// (docs/automatic-timesheets.md). The calendar's meetings are not fed yet.
-TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
+/// (docs/automatic-timesheets.md). [meetingEvents] is the calendar's part of a
+/// day, which [meetingsChanged] tells to read again; an approval of one is recorded through [markLogged] and an Undo
+/// through [unmarkLogged].
+TimesheetDraftsModel buildTimesheetDraftsModel(
+  Services services, {
+  List<DeviceEvent> Function(Date day)? meetingEvents,
+  Listenable? meetingsChanged,
+  Future<void> Function(String companyId, String key, String taskId)?
+  markLogged,
+  Future<void> Function(String companyId, String key)? unmarkLogged,
+}) {
   String userId() => services.auth.session.value?.userId ?? '';
   Future<List<TimesheetClient>> loadClients(String companyId) async => [
     for (final c
@@ -34,6 +46,8 @@ TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
     records: services.db.activityRecordsDao,
     approvals: TimesheetApprovals(
       tasks: services.tasks,
+      markMeetingLogged: markLogged,
+      unmarkMeetingLogged: unmarkLogged,
       firstStatusId: (companyId) async {
         final all = await services.taskStatuses
             .watchAll(companyId: companyId)
@@ -46,6 +60,8 @@ TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
           ))?.settings.taskRoundToNearest?.toInt() ??
           0,
     ),
+    meetingEvents: meetingEvents,
+    meetings: meetingsChanged,
     learning: services.autoTimesheetsLearning,
     setLearning: services.autoTimesheetsLearning.set,
     handled: services.autoTimesheetsHandled,

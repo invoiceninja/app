@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -157,7 +158,8 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _services.auth.session.addListener(_onSessionChanged);
     _listenForHoverReset();
     _builtMayCreateTask = _mayCreateTask;
-    _meetings = buildDeviceMeetingsModel(_services);
+    _meetings = buildDeviceMeetingsModel(_services)
+      ?..addListener(_feedMeetings);
     if (_autoTimesheets case final auto?) {
       auto.consent.addListener(_showDrafts);
       _services.draftsReview.addListener(_onReview);
@@ -175,6 +177,10 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     final made = _drafts == null;
     (_drafts ??= buildTimesheetDraftsModel(
       _services,
+      meetingEvents: _meetingsToDraft,
+      meetingsChanged: _fed,
+      markLogged: _meetings?.markLogged,
+      unmarkLogged: _meetings?.unmarkLogged,
     )).show(companyId: _companyId, day: _vm.day);
     // Listened to from here on.
     if (made) setState(() {});
@@ -206,6 +212,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   /// Reads the device calendar for the day in view, when it changes.
   void _onDayForMeetings() {
     _showDrafts();
+    _feedMeetings();
     final m = _meetings;
     if (m == null || _meetingsDay == _vm.day) return;
     _meetingsDay = _vm.day;
@@ -216,6 +223,31 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
         userId: _services.auth.session.value?.userId,
       ),
     );
+  }
+
+  List<DeviceEvent> _meetingsToDraft(Date day) =>
+      day == _vm.day ? _meetings?.toDraft(day, _suggestions()) ?? [] : const [];
+
+  /// The meetings the drafts were last told of.
+  final ValueNotifier<List<Object>> _fed = ValueNotifier(const []);
+
+  void _feedMeetings() {
+    if (!mounted || _drafts == null) return;
+    final now = <Object>[
+      for (final e in _meetingsToDraft(_vm.day))
+        (e.logKey, e.title, e.start, e.end, e.response),
+    ];
+    if (!listEquals(now, _fed.value)) _fed.value = now;
+  }
+
+  /// [_suggestions] less those the day's drafts speak for.
+  List<MeetingSuggestion> _offered() {
+    final drafted = _drafts?.meetingKeys ?? const <String>{};
+    return [
+      for (final s in _suggestions())
+        if (s.state == MeetingState.logged || !drafted.contains(s.event.logKey))
+          s,
+    ];
   }
 
   /// The day's meetings, from the user's own entries and the tasks.
@@ -336,12 +368,14 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _vm.removeListener(_onDayForMeetings);
     _vm.dispose();
     _timeCheck?.dispose();
+    _meetings?.removeListener(_feedMeetings);
     _meetings?.dispose();
     if (_autoTimesheets case final auto?) {
       auto.consent.removeListener(_showDrafts);
       _services.draftsReview.removeListener(_onReview);
     }
     _drafts?.dispose();
+    _fed.dispose();
     // It is on the root navigator, which may outlive this screen.
     if (_draftsSheet case final sheet?) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -528,9 +562,9 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     final m = _meetings;
     if (m == null) return header(0);
     return ListenableBuilder(
-      listenable: m,
+      listenable: Listenable.merge([m, _drafts]),
       builder: (context, _) => header(
-        _suggestions()
+        _offered()
             .where(
               (s) =>
                   s.state == MeetingState.toLog ||
@@ -557,9 +591,9 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     final m = _meetings;
     if (m == null) return child(const [], null);
     return ListenableBuilder(
-      listenable: Listenable.merge([m, _vm]),
+      listenable: Listenable.merge([m, _vm, _drafts]),
       builder: (context, _) {
-        final suggestions = _suggestions();
+        final suggestions = _offered();
         if (timeline) return child(suggestions, null);
         final shows =
             m.phase == MeetingsPhase.teaser ||

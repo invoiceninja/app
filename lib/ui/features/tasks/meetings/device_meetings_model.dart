@@ -148,6 +148,21 @@ class DeviceMeetingsModel extends ChangeNotifier {
     ];
   }
 
+  /// Those of [day] for its drafts (docs/automatic-timesheets.md), one still
+  /// on too: not hidden, nor logged, as [suggestions] has it.
+  List<DeviceEvent> toDraft(Date day, List<MeetingSuggestion> suggestions) {
+    if (phase != MeetingsPhase.meetings || _day != day) return const [];
+    final hidden = meetingsRecord.hiddenSet;
+    final logged = {
+      for (final s in suggestions)
+        if (s.state == MeetingState.logged) s.event.logKey,
+    };
+    return [
+      for (final e in events)
+        if (!hidden.contains(e.logKey) && !logged.contains(e.logKey)) e,
+    ];
+  }
+
   DeviceMeetingsPrefs get settings => DeviceMeetingsPrefs.decode(prefs.value);
   MeetingsRecord get meetingsRecord => MeetingsRecord.decode(record.value);
 
@@ -533,6 +548,11 @@ class DeviceMeetingsModel extends ChangeNotifier {
 
   void _onPrefs() {
     _set(() {});
+    // Turned on from another screen, which may just have been given access.
+    if (shown && _access == DeviceCalendarAccess.notAsked) {
+      unawaited(_checkAccess());
+      return;
+    }
     unawaited(_read());
   }
 

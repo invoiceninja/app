@@ -20,6 +20,7 @@ import 'package:admin/ui/features/settings/widgets/notification_permission.dart'
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 import 'package:admin/ui/features/shell/widgets/recording_sidebar_row.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_consent.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/meetings_source.dart';
 import 'package:admin/ui/features/tasks/widgets/reminder_host.dart'
     show startTrackingNotifications;
 import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
@@ -352,58 +353,74 @@ class _SourcesCardState extends State<_SourcesCard> {
     return FormSection(
       title: context.tr('auto_timesheets_what_it_records'),
       flush: true,
-      children: withSettingDividers([
-        SettingRow(
-          icon: const Icon(Icons.web_asset),
-          title: context.tr('auto_timesheets_apps_in_front'),
-          subtitle: context.tr('auto_timesheets_apps_in_front_help'),
-        ),
-        SettingRow(
-          icon: const Icon(Icons.notes),
-          title: context.tr('auto_timesheets_window_titles'),
-          subtitle: context.tr(
-            !wanted
-                ? 'auto_timesheets_titles_off_help'
-                : blocked
-                ? 'auto_timesheets_titles_blocked_help'
-                : _readable == true
-                ? 'auto_timesheets_titles_on_help'
-                : 'auto_timesheets_window_titles_help',
-          ),
-          stackWhenNarrow: false,
-          control: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              if (blocked) ...[
-                OutlinedButton(
-                  key: const Key('auto_timesheets_settings_ask_titles'),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(64, 40),
-                  ),
-                  onPressed: _ask,
-                  child: Text(
-                    context.tr('auto_timesheets_open_system_settings'),
-                  ),
-                ),
-                const SizedBox(width: 8),
-              ],
-              Semantics(
-                label: context.tr('auto_timesheets_window_titles'),
-                child: Switch(
-                  key: const Key('auto_timesheets_titles_switch'),
-                  value: wanted,
-                  onChanged: c.setTitles,
-                ),
+      children:
+          withSettingDividers([
+            SettingRow(
+              icon: const Icon(Icons.web_asset),
+              title: context.tr('auto_timesheets_apps_in_front'),
+              subtitle: context.tr('auto_timesheets_apps_in_front_help'),
+            ),
+            SettingRow(
+              icon: const Icon(Icons.notes),
+              title: context.tr('auto_timesheets_window_titles'),
+              subtitle: context.tr(
+                !wanted
+                    ? 'auto_timesheets_titles_off_help'
+                    : blocked
+                    ? 'auto_timesheets_titles_blocked_help'
+                    : _readable == true
+                    ? 'auto_timesheets_titles_on_help'
+                    : 'auto_timesheets_window_titles_help',
               ),
-            ],
+              stackWhenNarrow: false,
+              control: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (blocked) ...[
+                    OutlinedButton(
+                      key: const Key('auto_timesheets_settings_ask_titles'),
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(64, 40),
+                      ),
+                      onPressed: _ask,
+                      child: Text(
+                        context.tr('auto_timesheets_open_system_settings'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
+                  Semantics(
+                    label: context.tr('auto_timesheets_window_titles'),
+                    child: Switch(
+                      key: const Key('auto_timesheets_titles_switch'),
+                      value: wanted,
+                      onChanged: c.setTitles,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SettingRow(
+              icon: const Icon(Icons.hourglass_empty),
+              title: context.tr('auto_timesheets_time_away'),
+              subtitle: context.tr('auto_timesheets_note_away_help'),
+            ),
+          ])..add(
+            MeetingsSource(
+              builder: (context, control) => Column(
+                children: [
+                  const SettingRowDivider(),
+                  SettingRow(
+                    icon: const Icon(Icons.event_outlined),
+                    title: context.tr('auto_timesheets_note_meetings'),
+                    subtitle: context.tr('auto_timesheets_note_meetings_help'),
+                    stackWhenNarrow: false,
+                    control: control,
+                  ),
+                ],
+              ),
+            ),
           ),
-        ),
-        SettingRow(
-          icon: const Icon(Icons.hourglass_empty),
-          title: context.tr('auto_timesheets_time_away'),
-          subtitle: context.tr('auto_timesheets_note_away_help'),
-        ),
-      ]),
     );
   }
 }

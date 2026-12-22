@@ -474,6 +474,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
   List<TimesheetProject> _projects = const [];
   List<ActivityRecord>? _history;
   List<DeviceEvent> _events = const [];
+
+  /// The meetings the day's drafts speak for, drafted or dealt with: they are
+  /// not offered to log a second time beside them.
+  Set<String> get meetingKeys => _failed || !_loaded ? const {} : _meetingKeys;
+  Set<String> _meetingKeys = const {};
   TimesheetDay _result = _none;
   bool _loaded = false;
   bool _approving = false;
@@ -1083,6 +1088,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _failed = false;
     _result = _none;
     _events = const [];
+    _meetingKeys = const {};
     _history = null;
     _destinations.clear();
     _ends.clear();
@@ -1223,6 +1229,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
       _history = history;
       _elsewhere = elsewhere;
       _events = meetingEvents?.call(day) ?? const [];
+      _meetingKeys = {
+        if (rows.isNotEmpty)
+          for (final e in _events)
+            if (_meeting(e, day, rows) != null) e.logKey,
+      };
       final now = _draftedAt = _now();
       _result = draftTimesheet(
         day: day,

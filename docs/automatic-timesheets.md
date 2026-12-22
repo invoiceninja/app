@@ -104,6 +104,10 @@ Where the user sent a draft and how they resized it are held in memory by its st
 
 **Meetings are read from the calendar each time and never stored**, only while Show meetings to log is on, with attendees' email domains only, and only on a day this device recorded. Declined, all-day, free and cancelled ones and those over 12 hours are left out; one past midnight is cut there. Time the recorder saw the user away or idle in one is Away, offered with the meeting's name, not counted.
 
+- **The Day view's own calendar model is what is read** (`DeviceMeetingsModel.toDraft`), so there is one switch, one list of calendars and one record of what was logged or hidden. A meeting hidden or logged there is no draft; an approval marks it logged there and an Undo takes that back.
+- **A meeting the drafts speak for is not also offered under Meetings to log** (`TimesheetDraftsModel.meetingKeys`): not in the card, the lane or the header's count, drafted or marked Not work. On a day with nothing recorded, or whose drafts failed, it is offered there as before.
+- **The switch is in the setup's second step and in What it records** (`MeetingsSource`), and is Show meetings to log itself. The first time, it says what is read before macOS asks.
+
 Pinned by `timesheet_drafts_model_test`.
 
 ## Time dealt with once is never drafted again
@@ -150,8 +154,6 @@ Before the flag turns on: the server rounds each entry on its own, so with task 
 - **A client or task this device did not load is read by id for its name**, so a draft for an archived client never reads "No client".
 
 The header adds what is left, "4h 35m in drafts", after the day's totals.
-
-Not built yet: the calendar's meetings (the builder feeds none, though the model takes them).
 
 Pinned by `drafts_column_test`, `assign_draft_dialog_test`.
 
@@ -243,7 +245,7 @@ Slice S3, design 1a–1d, 4a, 4b (UX review must-fix 6).
 - **An excluded app is never looked at.** `DevicePrefKeys.autoTimesheetsExcludedApps` (blank is the password managers, `kDefaultExcludedApps`) goes to the runner with each start; while recording a change is a second start that only changes settings. The runner notes an excluded app only as `kExcludedAppMarker`, with no name and no title read (`NinjaActivityCore.shown`), and Dart drops it, and any span of an excluded id, before storing. Excluding an app also forgets what was recorded of it and the choices learned from it (`LocalDataDisposer.forgetRecordedApp`). Add app offers the apps recorded so far and those open now (`runningApps`), so an app can be excluded before anything of it is kept.
 - **Retention is applied, not only stated.** `Services.pruneRecordedActivity` runs `ActivityRecordsDao.prune` with the chosen `DevicePrefKeys.autoTimesheetsRetentionDays` at attach, at each start, every six hours and when the choice changes, recording or not. Never while the preferences could not be read (`DevicePrefsStore.loadSucceeded`): a 90-day choice would read as 30. Pinned by `auto_timesheets_prune_test`.
 - **Delete everything recorded** asks through `showConfirmActionDialog` (Cancel focused), drops the open span (`ActivityRecorder.forgetOpenSpan`, it holds what is being deleted), then calls `LocalDataDisposer.forgetRecordedActivity`: the record and learned choices go, the rules stay. Pinned by `auto_timesheets_section_test`.
-- **Before `kAutoTimesheetsShipped` turns on:** the consent, the Day view's card and the settings say meetings on the calendar are noted, and nothing reads them yet. S4 reads them into the day's drafts (only while Show meetings to log is on) and adds their row to the second step and What it records; if it doesn't, those lines go. With several companies, "a week after you review the day" means every company's review of it (`unclaimedReviewedAt`): S4's review must say so.
+- **Before `kAutoTimesheetsShipped` turns on:** with several companies, "a week after you review the day" means every company's review of it (`unclaimedReviewedAt`): S4's review must say so.
 - **Not in S3:** a switch each for Apps in front and Time away (4a), since turning either off leaves little to draft from; Only during work hours and Remind me to review (4a) wait for S4's reminder; What's been recorded and Rules it has learned (4b) for S4's review screens; the assistant card (4b, 4c) for the assistant opt-in; "What this Mac can record" (4a) until a second platform records.
 
 ## The Mac needs no new entitlement, and the privacy manifest no new reason

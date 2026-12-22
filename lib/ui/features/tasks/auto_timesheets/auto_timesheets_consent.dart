@@ -7,6 +7,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/meetings_source.dart';
 import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
 
 /// Automatic timesheets' consent (design 1b, then 1c on the Mac): what it
@@ -327,6 +328,19 @@ class _PermissionsStepState extends State<_PermissionsStep> {
               child: Text(context.tr('auto_timesheets_open_system_settings')),
             ),
           },
+        ),
+        MeetingsSource(
+          builder: (context, control) => Column(
+            children: [
+              const Divider(height: 1),
+              _Source(
+                icon: Icons.event_outlined,
+                title: context.tr('auto_timesheets_note_meetings'),
+                help: context.tr('auto_timesheets_note_meetings_help'),
+                trailing: control,
+              ),
+            ],
+          ),
         ),
         const Divider(height: 1),
         _Source(

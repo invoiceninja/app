@@ -105,6 +105,54 @@ void main() {
     expect(source.requests, 0);
   });
 
+  test('for the drafts: one still on too, never one hidden or logged, on a '
+      'calendar that is off, or of another day', () async {
+    await prefs.set(const DeviceMeetingsPrefs(calendarsOn: {'work'}).encode());
+    final m = model(
+      FakeDeviceCalendar(
+        state: DeviceCalendarAccess.granted,
+        calendarList: [_work, _personal],
+        eventList: [
+          _event('past', 'work'),
+          _event('hidden', 'work', hour: 11),
+          _event('logged', 'work', hour: 12),
+          _event('still on', 'work', hour: 14),
+          _event('private', 'home', hour: 9),
+        ],
+      ),
+    );
+    await m.load(_day);
+    await settle();
+    await settle();
+    await m.hide(_event('hidden', 'work', hour: 11).logKey);
+    await m.markLogged('co', _event('logged', 'work', hour: 12).logKey, 't1');
+    List<String> drafted(Date day) => [
+      for (final e in m.toDraft(
+        day,
+        m.suggestions(tasks: const [], userId: 'u', companyId: 'co'),
+      ))
+        e.title,
+    ];
+    expect(drafted(_day), ['past', 'still on']);
+    expect(drafted(_day.addDays(-1)), isEmpty);
+    await m.setShown(false);
+    expect(drafted(_day), isEmpty);
+  });
+
+  test('access given on another screen is seen once the switch is '
+      'on', () async {
+    final source = FakeDeviceCalendar(calendarList: [_work]);
+    final m = model(source);
+    await settle();
+    expect(m.phase, MeetingsPhase.teaser);
+    source.state = DeviceCalendarAccess.granted;
+    await prefs.set(
+      const DeviceMeetingsPrefs(enabled: true, calendarsOn: {'work'}).encode(),
+    );
+    await settle();
+    expect(m.phase, MeetingsPhase.meetings);
+  });
+
   test('never asked: the teaser, until its × hides it for good', () async {
     final m = model(FakeDeviceCalendar());
     await settle();
