@@ -33,6 +33,7 @@ import 'package:admin/domain/tasks/timesheet_drafts.dart'
 import 'package:admin/ui/features/tasks/auto_timesheets/assign_draft_dialog.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_discovery_card.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/drafts_column.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/lane_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_builder.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
 import 'package:admin/ui/features/tasks/meetings/device_meetings_model.dart';
@@ -384,13 +385,17 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                       );
                     }
                     return _withMeetingsCount(
-                      (count) => TaskDailyHeader(
-                        formatter: _formatter,
-                        wide: wide,
-                        mayCreate: _mayCreateTask,
-                        timeline: timeline,
-                        onTimeline: _setTimeline,
-                        meetingsToLog: count,
+                      (count) => _withDrafts(
+                        constraints.maxWidth,
+                        (drafts) => TaskDailyHeader(
+                          formatter: _formatter,
+                          wide: wide,
+                          mayCreate: _mayCreateTask,
+                          timeline: timeline,
+                          onTimeline: _setTimeline,
+                          meetingsToLog: count,
+                          inDrafts: drafts?.total ?? Duration.zero,
+                        ),
                       ),
                     );
                   },
@@ -404,21 +409,27 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                             (marks) => _withMeetings(
                               timeline: true,
                               wide: wide,
-                              child: (suggestions, _) => DailyTimeline(
-                                suggestions: suggestions,
-                                meetings: _meetings,
-                                marks: marks,
-                                companyId: _companyId,
-                                wide: wide,
-                                edits: _edits,
-                                mayLog: _mayCreateTask || _mayEditTask,
-                                mayCreate: _mayCreateTask,
-                                military:
-                                    _formatter?.settings.enableMilitaryTime ??
-                                    false,
-                                phone: Breakpoints.isPhone(context),
-                                selection: _selection,
-                                splitRequest: _splitRequest,
+                              child: (suggestions, _) => _withDrafts(
+                                constraints.maxWidth,
+                                (drafts) => DailyTimeline(
+                                  drafts: drafts == null
+                                      ? const []
+                                      : laneDraftsOf(context, drafts),
+                                  suggestions: suggestions,
+                                  meetings: _meetings,
+                                  marks: marks,
+                                  companyId: _companyId,
+                                  wide: wide,
+                                  edits: _edits,
+                                  mayLog: _mayCreateTask || _mayEditTask,
+                                  mayCreate: _mayCreateTask,
+                                  military:
+                                      _formatter?.settings.enableMilitaryTime ??
+                                      false,
+                                  phone: Breakpoints.isPhone(context),
+                                  selection: _selection,
+                                  splitRequest: _splitRequest,
+                                ),
                               ),
                             ),
                           )
@@ -551,6 +562,38 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       ? _services.autoTimesheets
       : null;
 
+  /// The day's drafts where the pane has room for their column.
+  TimesheetDraftsModel? _shownDrafts(double paneWidth) {
+    final auto = _autoTimesheets;
+    final drafts = _drafts;
+    return paneWidth >= kTimeCheckPanelMinPane &&
+            auto != null &&
+            drafts != null &&
+            auto.consented &&
+            (auto.tracking.value || drafts.hasSomething)
+        ? drafts
+        : null;
+  }
+
+  /// [child] with [_shownDrafts], again whenever they change. One shape where
+  /// the feature ships, so consenting keeps the lane's scroll.
+  Widget _withDrafts(
+    double paneWidth,
+    Widget Function(TimesheetDraftsModel? drafts) child,
+  ) {
+    final auto = _autoTimesheets;
+    if (auto == null) return child(null);
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ?_drafts,
+        ?_drafts?.lit,
+        auto.tracking,
+        auto.consent,
+      ]),
+      builder: (context, _) => child(_shownDrafts(paneWidth)),
+    );
+  }
+
   /// The time between [row]'s first start and last end that it leaves out.
   static List<TimeSpan> _breaksOf(DraftRow row) => subtractSpans([
     (start: row.spans.first.start, end: row.spans.last.end),
@@ -575,13 +618,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       final roomy = paneWidth >= kTimeCheckPanelMinPane;
       final panel = on && roomy;
       final discovery = roomy && (auto?.offerDiscovery ?? false);
-      final drafts = _drafts;
-      final showDrafts =
-          roomy &&
-          auto != null &&
-          drafts != null &&
-          auto.consented &&
-          (auto.tracking.value || drafts.hasSomething);
+      final drafts = _shownDrafts(paneWidth);
       final military = _formatter?.settings.enableMilitaryTime ?? false;
       return Column(
         children: [
@@ -591,7 +628,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Expanded(child: content),
-                if (panel || discovery || showDrafts)
+                if (panel || discovery || drafts != null)
                   Padding(
                     // The panel ends above the New Task button, which
                     // floats over this corner and would cover its footer.
@@ -605,7 +642,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                       child: Align(
                         alignment: Alignment.topCenter,
                         child: DaySideColumn(
-                          drafts: showDrafts
+                          drafts: drafts != null && auto != null
                               ? DraftsColumn(
                                   model: drafts,
                                   controls: auto,
@@ -646,7 +683,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                               : null,
                           banner:
                               panel &&
-                                  showDrafts &&
+                                  drafts != null &&
                                   model.hasLoaded &&
                                   model.audit.issues.isNotEmpty
                               ? TimeCheckBanner(model: model, day: _vm.day)

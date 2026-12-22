@@ -4880,6 +4880,7 @@
   "convert_refused_not_converted": "ไม่ได้แปลง: เซิร์ฟเวอร์ไม่ได้แปลงธุรกรรม",
   "convert_refused_check_payments": "ไม่ได้แปลง: เซิร์ฟเวอร์ไม่ได้แปลงธุรกรรม ตรวจสอบการชำระเงินของใบแจ้งหนี้ก่อนลองอีกครั้ง",
   "drafts": "ดราฟ",
+  "drafts_in_drafts": ":duration ในดราฟ",
   "drafts_left": "เหลือ :duration",
   "drafts_approve_count": "อนุมัติ :count รายการ · :duration",
   "drafts_left_for_you": "ต้องตรวจสอบ ยังไม่ได้มอบหมาย และไม่อยู่ ให้คุณตัดสินใจเอง",

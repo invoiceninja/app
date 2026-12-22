@@ -4872,6 +4872,7 @@
   "convert_refused_not_converted": "Non convertie : le serveur n'a pas converti la transaction.",
   "convert_refused_check_payments": "Non convertie : le serveur n'a pas converti la transaction. Vérifiez les paiements des factures avant de réessayer.",
   "drafts": "Brouillons",
+  "drafts_in_drafts": ":duration en brouillons",
   "drafts_left": "Reste :duration",
   "drafts_approve_count": "Approuver :count · :duration",
   "drafts_left_for_you": "À vérifier, Non assigné et Absent sont laissés à votre décision.",

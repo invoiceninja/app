@@ -4787,6 +4787,7 @@
   "convert_refused_not_converted": "Nie skonwertowano: serwer nie skonwertował transakcji.",
   "convert_refused_check_payments": "Nie skonwertowano: serwer nie skonwertował transakcji. Zanim spróbujesz ponownie, sprawdź płatności faktur.",
   "drafts": "Wersje robocze",
+  "drafts_in_drafts": ":duration w wersjach roboczych",
   "drafts_left": "Pozostało :duration",
   "drafts_approve_count": "Zatwierdź :count · :duration",
   "drafts_left_for_you": "Do sprawdzenia, Nieprzypisane i Nieobecność pozostają do Twojej decyzji.",

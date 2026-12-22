@@ -4858,6 +4858,7 @@
   "convert_refused_not_converted": "Neconvertită: serverul nu a convertit tranzacția.",
   "convert_refused_check_payments": "Neconvertită: serverul nu a convertit tranzacția. Verificați plățile facturilor înainte de a încerca din nou.",
   "drafts": "Schițe",
+  "drafts_in_drafts": ":duration în schițe",
   "drafts_left": "Rămân :duration",
   "drafts_approve_count": "Aprobă :count · :duration",
   "drafts_left_for_you": "De verificat, Neatribuit și Absent rămân în seama dvs.",

@@ -4794,6 +4794,7 @@
   "convert_refused_not_converted": "No convertida: el servidor no ha convertit la transacció.",
   "convert_refused_check_payments": "No convertida: el servidor no ha convertit la transacció. Comproveu els pagaments de les factures abans de tornar-ho a provar.",
   "drafts": "Esborranys",
+  "drafts_in_drafts": ":duration en esborranys",
   "drafts_left": "Queden :duration",
   "drafts_approve_count": "Aprova’n :count · :duration",
   "drafts_left_for_you": "Per revisar, Sense assignar i Absent queden per a vós.",

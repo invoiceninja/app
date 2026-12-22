@@ -4874,6 +4874,7 @@
   "convert_refused_not_converted": "Nicht umgewandelt: Der Server hat die Transaktion nicht umgewandelt.",
   "convert_refused_check_payments": "Nicht umgewandelt: Der Server hat die Transaktion nicht umgewandelt. Prüfen Sie die Zahlungen der Rechnungen, bevor Sie es erneut versuchen.",
   "drafts": "Entwürfe",
+  "drafts_in_drafts": ":duration in Entwürfen",
   "drafts_left": "Noch :duration",
   "drafts_approve_count": ":count übernehmen · :duration",
   "drafts_left_for_you": "Prüfen, Nicht zugewiesen und Abwesend bleiben Ihnen überlassen.",

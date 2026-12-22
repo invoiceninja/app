@@ -4872,6 +4872,7 @@
   "convert_refused_not_converted": "Не преобразовано: сервер не преобразовал транзакцию.",
   "convert_refused_check_payments": "Не преобразовано: сервер не преобразовал транзакцию. Прежде чем повторить попытку, проверьте платежи по счетам.",
   "drafts": "Черновики",
+  "drafts_in_drafts": ":duration в черновиках",
   "drafts_left": "Осталось :duration",
   "drafts_approve_count": "Одобрить :count · :duration",
   "drafts_left_for_you": "«Проверить», «Не назначено» и «Отсутствие» остаются на ваше усмотрение.",

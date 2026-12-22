@@ -4785,6 +4785,7 @@
   "convert_refused_not_converted": "Δεν μετατράπηκε: ο διακομιστής δεν μετέτρεψε τη συναλλαγή.",
   "convert_refused_check_payments": "Δεν μετατράπηκε: ο διακομιστής δεν μετέτρεψε τη συναλλαγή. Ελέγξτε τις πληρωμές των τιμολογίων πριν δοκιμάσετε ξανά.",
   "drafts": "Πρόχειρα",
+  "drafts_in_drafts": ":duration σε πρόχειρα",
   "drafts_left": "Απομένουν :duration",
   "drafts_approve_count": "Έγκριση :count · :duration",
   "drafts_left_for_you": "Τα «Για έλεγχο», «Χωρίς ανάθεση» και «Απουσία» μένουν σε εσάς.",

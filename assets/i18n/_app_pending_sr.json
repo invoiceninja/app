@@ -4784,6 +4784,7 @@
   "convert_refused_not_converted": "Nije konvertovano: server nije konvertovao transakciju.",
   "convert_refused_check_payments": "Nije konvertovano: server nije konvertovao transakciju. Proverite uplate računa pre nego što pokušate ponovo.",
   "drafts": "Nacrti",
+  "drafts_in_drafts": ":duration u nacrtima",
   "drafts_left": "Preostalo :duration",
   "drafts_approve_count": "Odobri :count · :duration",
   "drafts_left_for_you": "Za proveru, Nedodeljeno i Odsustvo ostaju vama.",

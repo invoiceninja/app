@@ -4784,6 +4784,7 @@
   "convert_refused_not_converted": "لم يتم التحويل: لم يحوّل الخادم المعاملة.",
   "convert_refused_check_payments": "لم يتم التحويل: لم يحوّل الخادم المعاملة. تحقق من مدفوعات الفواتير قبل المحاولة مرة أخرى.",
   "drafts": "المسودات",
+  "drafts_in_drafts": ":duration في المسودات",
   "drafts_left": "متبقٍ :duration",
   "drafts_approve_count": "اعتماد :count · :duration",
   "drafts_left_for_you": "تُترك لك أقسام المراجعة وغير المعيّن والغياب.",

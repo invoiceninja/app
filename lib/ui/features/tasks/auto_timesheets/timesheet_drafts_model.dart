@@ -245,6 +245,37 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// time logged must not forget them.
   final Set<int> _putBack = {};
 
+  /// The draft opened ([DraftRow.key]): one at a time, in the column and on the
+  /// timeline alike.
+  int? get opened => _opened;
+  int? _opened;
+
+  /// Opened on the timeline: the column shows it and takes the focus, once.
+  bool takeReveal() {
+    final reveal = _reveal;
+    _reveal = false;
+    return reveal;
+  }
+
+  bool _reveal = false;
+
+  void open(int? key, {bool reveal = false}) {
+    _opened = key;
+    _reveal = reveal && key != null;
+    notifyListeners();
+  }
+
+  /// What the pointer is over in the column: a draft, or Approve-all.
+  final ValueNotifier<({int? key, bool sure})> lit = ValueNotifier(_unlit);
+  static const ({int? key, bool sure}) _unlit = (key: null, sure: false);
+
+  void light({int? key, bool sure = false}) {
+    if (!_disposed) lit.value = (key: key, sure: sure);
+  }
+
+  /// Time logged in other companies or on tasks not here, at the last pass.
+  List<TimeSpan> _elsewhere = const [];
+
   /// Rows being approved or marked: off the screen until that is done.
   final Set<int> _leaving = {};
 
@@ -433,6 +464,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _held.clear();
     _putBack.clear();
     _leaving.clear();
+    _opened = null;
+    _reveal = false;
+    _elsewhere = const [];
     _tasks = null;
     if (company) {
       _clients = const [];
@@ -523,6 +557,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       final learned = await _resolvedLearning(companyId);
       if (_disposed || epoch != _epoch) return;
       _history = history;
+      _elsewhere = elsewhere;
       _events = meetingEvents?.call(day) ?? const [];
       final now = _draftedAt = _now();
       _result = draftTimesheet(
@@ -642,11 +677,52 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _hold(row.key, row.draft.spans);
   }
 
-  /// Moves the ends of [row]; the lane that asks keeps them off other drafts,
-  /// logged time and the future.
-  void resize(DraftRow row, TimeSpan bounds) {
-    if (!_current(row) || !bounds.start.isBefore(bounds.end)) return;
+  /// How far the ends of [row] can go: to the time logged, dealt with or
+  /// drafted beside it, the day's own ends, and now.
+  TimeSpan roomOf(DraftRow row) {
+    final day = row.day;
+    final from = row.spans.first.start;
+    final to = row.spans.last.end;
+    final now = _now().toUtc();
+    var start = DateTime(day.year, day.month, day.day).toUtc();
+    var end = DateTime(day.year, day.month, day.day + 1).toUtc();
+    if (now.isBefore(end)) end = now;
+    for (final s in [
+      ...loggedSpansOf(_tasks ?? const [], now: now),
+      ..._elsewhere,
+      ..._handledNear(day),
+      for (final r in rows)
+        if (r.key != row.key) ...r.spans,
+    ]) {
+      if (spansOverlap(s, (start: from, end: to))) continue;
+      if (!s.end.isAfter(from) && s.end.isAfter(start)) start = s.end;
+      if (!s.start.isBefore(to) && s.start.isBefore(end)) end = s.start;
+    }
+    return (
+      start: start.isAfter(from) ? from : start,
+      end: end.isBefore(to) ? to : end,
+    );
+  }
+
+  /// What [row] would log with its ends at [bounds].
+  Duration lengthWith(DraftRow row, TimeSpan bounds) =>
+      _lengthOf(_resized(row.spans, bounds));
+
+  /// Moves the ends of [row], no further than [roomOf], and not so close that
+  /// it would be no draft. An end left out stays where it is.
+  void resize(DraftRow row, {DateTime? start, DateTime? end}) {
+    if (!_current(row)) return;
+    final room = roomOf(row);
+    final from = start ?? row.spans.first.start;
+    final to = end ?? row.spans.last.end;
+    final bounds = (
+      start: from.isBefore(room.start) ? room.start : from,
+      end: to.isAfter(room.end) ? room.end : to,
+    );
+    if (!bounds.start.isBefore(bounds.end)) return;
+    // Something drafted has to be left in it.
     if (!row.draft.spans.any((s) => spansOverlap(s, bounds))) return;
+    if (lengthWith(row, bounds) < kDraftMinLength) return;
     _bounds[row.key] = bounds;
     _hold(row.key, row.draft.spans);
   }
@@ -1068,6 +1144,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    lit.dispose();
     for (final l in _listened) {
       l.removeListener(_schedule);
     }

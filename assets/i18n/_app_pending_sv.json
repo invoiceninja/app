@@ -4856,6 +4856,7 @@
   "convert_refused_not_converted": "Inte konverterad: servern konverterade inte transaktionen.",
   "convert_refused_check_payments": "Inte konverterad: servern konverterade inte transaktionen. Kontrollera fakturornas betalningar innan du försöker igen.",
   "drafts": "Utkast",
+  "drafts_in_drafts": ":duration i utkast",
   "drafts_left": ":duration kvar",
   "drafts_approve_count": "Godkänn :count · :duration",
   "drafts_left_for_you": "Kontrollera, Otilldelad och Borta lämnas till dig.",

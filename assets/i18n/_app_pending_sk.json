@@ -4785,6 +4785,7 @@
   "convert_refused_not_converted": "Nekonvertované: server transakciu nekonvertoval.",
   "convert_refused_check_payments": "Nekonvertované: server transakciu nekonvertoval. Skôr než to skúsite znova, skontrolujte platby faktúr.",
   "drafts": "Návrhy",
+  "drafts_in_drafts": ":duration v návrhoch",
   "drafts_left": "Zostáva :duration",
   "drafts_approve_count": "Schváliť :count · :duration",
   "drafts_left_for_you": "Na kontrolu, Nepridelené a Neprítomnosť zostávajú na vás.",

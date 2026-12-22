@@ -18,6 +18,7 @@ import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/core/widgets/shortcut_hint_scope.dart';
 import 'package:admin/ui/features/tasks/view_models/task_daily_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/lane_draft.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/new_entry_form.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_edits.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
@@ -42,12 +43,16 @@ class DailyTimeline extends StatelessWidget {
     this.splitRequest,
     this.marks = LaneMarks.none,
     this.suggestions = const [],
+    this.drafts = const [],
     this.meetings,
   });
 
   /// The day's meetings from the device's calendar (docs/device-meetings.md):
   /// those to log drawn on the lane, a logged one's entry marked.
   final List<MeetingSuggestion> suggestions;
+
+  /// Automatic timesheets' drafts for the day, while its column shows.
+  final List<LaneDraft> drafts;
 
   /// Null where the platform has no device calendar.
   final DeviceMeetingsModel? meetings;
@@ -155,6 +160,7 @@ class DailyTimeline extends StatelessWidget {
             splitRequest: splitRequest,
             marks: marks,
             suggestions: laneSuggestions,
+            drafts: drafts,
             meetingMatch: logged.isEmpty
                 ? null
                 : (b) => meetingMatchFor(b, logged),

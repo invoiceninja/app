@@ -4872,6 +4872,7 @@
   "convert_refused_not_converted": "ບໍ່ໄດ້ແປງ: ເຊີບເວີບໍ່ໄດ້ແປງທຸລະກຳ.",
   "convert_refused_check_payments": "ບໍ່ໄດ້ແປງ: ເຊີບເວີບໍ່ໄດ້ແປງທຸລະກຳ. ກວດສອບການຊຳລະຂອງໃບແຈ້ງໜີ້ກ່ອນລອງໃໝ່.",
   "drafts": "ຮ່າງ",
+  "drafts_in_drafts": ":duration ໃນຮ່າງ",
   "drafts_left": "ເຫຼືອ :duration",
   "drafts_approve_count": "ອະນຸມັດ :count · :duration",
   "drafts_left_for_you": "ຕ້ອງກວດ, ບໍ່ໄດ້ມອບໝາຍ ແລະ ບໍ່ຢູ່ ປະໄວ້ໃຫ້ທ່ານ.",

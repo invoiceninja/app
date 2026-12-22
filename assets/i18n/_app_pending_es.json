@@ -4874,6 +4874,7 @@
   "convert_refused_not_converted": "No convertida: el servidor no convirtió la transacción.",
   "convert_refused_check_payments": "No convertida: el servidor no convirtió la transacción. Revisa los pagos de las facturas antes de volver a intentarlo.",
   "drafts": "Borradores",
+  "drafts_in_drafts": ":duration en borradores",
   "drafts_left": "Quedan :duration",
   "drafts_approve_count": "Aprobar :count · :duration",
   "drafts_left_for_you": "Por revisar, Sin asignar y Ausente quedan a su cargo.",

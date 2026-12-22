@@ -4872,6 +4872,7 @@
   "convert_refused_not_converted": "Not converted: the server didn't convert the transaction.",
   "convert_refused_check_payments": "Not converted: the server didn't convert the transaction. Check the invoices' payments before trying again.",
   "drafts": "Drafts",
+  "drafts_in_drafts": ":duration in drafts",
   "drafts_left": ":duration left",
   "drafts_approve_count": "Approve :count · :duration",
   "drafts_left_for_you": "Check, Unassigned and Away are left for you.",

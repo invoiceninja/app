@@ -4788,6 +4788,7 @@
   "convert_refused_not_converted": "Ei muunnettu: palvelin ei muuntanut tapahtumaa.",
   "convert_refused_check_payments": "Ei muunnettu: palvelin ei muuntanut tapahtumaa. Tarkista laskujen maksut ennen kuin yrität uudelleen.",
   "drafts": "Luonnokset",
+  "drafts_in_drafts": ":duration luonnoksissa",
   "drafts_left": ":duration jäljellä",
   "drafts_approve_count": "Hyväksy :count · :duration",
   "drafts_left_for_you": "Tarkista, Kohdistamaton ja Poissa jäävät sinulle.",

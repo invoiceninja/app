@@ -4787,6 +4787,7 @@
   "convert_refused_not_converted": "Nije pretvoreno: poslužitelj nije pretvorio transakciju.",
   "convert_refused_check_payments": "Nije pretvoreno: poslužitelj nije pretvorio transakciju. Provjerite plaćanja računa prije ponovnog pokušaja.",
   "drafts": "Skice",
+  "drafts_in_drafts": ":duration u skicama",
   "drafts_left": "Preostalo :duration",
   "drafts_approve_count": "Odobri :count · :duration",
   "drafts_left_for_you": "Za provjeru, Nedodijeljeno i Odsutnost ostaju vama.",

@@ -4797,6 +4797,7 @@
   "convert_refused_not_converted": "Nie omgeskakel nie: die bediener het nie die transaksie omgeskakel nie.",
   "convert_refused_check_payments": "Nie omgeskakel nie: die bediener het nie die transaksie omgeskakel nie. Gaan die fakture se betalings na voordat u weer probeer.",
   "drafts": "Konsepte",
+  "drafts_in_drafts": ":duration in konsepte",
   "drafts_left": ":duration oor",
   "drafts_approve_count": "Keur :count goed · :duration",
   "drafts_left_for_you": "Kontroleer, Ontoegewys en Weg word aan jou oorgelaat.",

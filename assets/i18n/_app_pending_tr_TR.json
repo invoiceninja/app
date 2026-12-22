@@ -4881,6 +4881,7 @@
   "convert_refused_not_converted": "Dönüştürülmedi: sunucu işlemi dönüştürmedi.",
   "convert_refused_check_payments": "Dönüştürülmedi: sunucu işlemi dönüştürmedi. Yeniden denemeden önce faturaların ödemelerini kontrol edin.",
   "drafts": "Taslaklar",
+  "drafts_in_drafts": ":duration taslaklarda",
   "drafts_left": ":duration kaldı",
   "drafts_approve_count": ":count onayla · :duration",
   "drafts_left_for_you": "Kontrol et, Atanmamış ve Uzakta size bırakıldı.",

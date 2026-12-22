@@ -4886,6 +4886,7 @@
   "convert_refused_not_converted": "تبدیل نشد: سرور تراکنش را تبدیل نکرد.",
   "convert_refused_check_payments": "تبدیل نشد: سرور تراکنش را تبدیل نکرد. پیش از تلاش دوباره، پرداخت‌های فاکتورها را بررسی کنید.",
   "drafts": "پیش‌نویس‌ها",
+  "drafts_in_drafts": ":duration در پیش‌نویس‌ها",
   "drafts_left": ":duration مانده",
   "drafts_approve_count": "تأیید :count · :duration",
   "drafts_left_for_you": "بررسی، بدون انتساب و غیبت به شما واگذار شده است.",

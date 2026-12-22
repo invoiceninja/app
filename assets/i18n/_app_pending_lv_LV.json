@@ -4884,6 +4884,7 @@
   "convert_refused_not_converted": "Nav konvertēts: serveris darījumu nekonvertēja.",
   "convert_refused_check_payments": "Nav konvertēts: serveris darījumu nekonvertēja. Pirms mēģināt vēlreiz, pārbaudiet rēķinu maksājumus.",
   "drafts": "Melnraksti",
+  "drafts_in_drafts": ":duration melnrakstos",
   "drafts_left": "Atlicis :duration",
   "drafts_approve_count": "Apstiprināt :count · :duration",
   "drafts_left_for_you": "Pārbaudāmie, nepiešķirtie un prombūtne paliek jūsu ziņā.",

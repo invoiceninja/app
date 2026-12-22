@@ -4747,6 +4747,7 @@
   "convert_refused_not_converted": "Chưa chuyển đổi: máy chủ không chuyển đổi giao dịch.",
   "convert_refused_check_payments": "Chưa chuyển đổi: máy chủ không chuyển đổi giao dịch. Hãy kiểm tra các khoản thanh toán của hóa đơn trước khi thử lại.",
   "drafts": "Bản nháp",
+  "drafts_in_drafts": ":duration trong bản nháp",
   "drafts_left": "Còn :duration",
   "drafts_approve_count": "Chấp thuận :count · :duration",
   "drafts_left_for_you": "Cần kiểm tra, Chưa được chỉ định và Vắng mặt để bạn quyết định.",

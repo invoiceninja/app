@@ -4880,6 +4880,7 @@
   "convert_refused_not_converted": "Nuk u konvertua: serveri nuk e konvertoi transaksionin.",
   "convert_refused_check_payments": "Nuk u konvertua: serveri nuk e konvertoi transaksionin. Kontrolloni pagesat e faturave para se të provoni përsëri.",
   "drafts": "Draftet",
+  "drafts_in_drafts": ":duration në drafte",
   "drafts_left": "Mbeten :duration",
   "drafts_approve_count": "Aprovo :count · :duration",
   "drafts_left_for_you": "Për kontroll, E pacaktuar dhe Larguar ju lihen juve.",

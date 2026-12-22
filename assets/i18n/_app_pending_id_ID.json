@@ -4797,6 +4797,7 @@
   "convert_refused_not_converted": "Tidak dikonversi: server tidak mengonversi transaksi.",
   "convert_refused_check_payments": "Tidak dikonversi: server tidak mengonversi transaksi. Periksa pembayaran faktur sebelum mencoba lagi.",
   "drafts": "Draf",
+  "drafts_in_drafts": ":duration dalam draf",
   "drafts_left": "Sisa :duration",
   "drafts_approve_count": "Setujui :count · :duration",
   "drafts_left_for_you": "Periksa, Belum ditugaskan, dan Tidak di tempat diserahkan kepada Anda.",

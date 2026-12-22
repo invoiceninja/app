@@ -4787,6 +4787,7 @@
   "convert_refused_not_converted": "לא הומרה: השרת לא המיר את העסקה.",
   "convert_refused_check_payments": "לא הומרה: השרת לא המיר את העסקה. בדקו את התשלומים של החשבוניות לפני שתנסו שוב.",
   "drafts": "טיוטות",
+  "drafts_in_drafts": ":duration בטיוטות",
   "drafts_left": "נותרו :duration",
   "drafts_approve_count": "אישור :count · :duration",
   "drafts_left_for_you": "לבדיקה, לא מוקצה והיעדרות נשארים להחלטתך.",

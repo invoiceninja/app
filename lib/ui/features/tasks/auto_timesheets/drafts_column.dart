@@ -10,6 +10,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/repositories/task_repository.dart'
     show TimeLogReplaceResult;
 import 'package:admin/domain/tasks/activity_recording.dart';
+import 'package:admin/domain/tasks/timeline_lane.dart' show kLaneSnapMinutes;
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/l10n/localization.dart';
@@ -20,6 +21,7 @@ import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choi
     show ltrValue, pointArrows;
 import 'package:admin/ui/features/shell/widgets/recording_sidebar_row.dart'
     show RecordingPauseMenu;
+import 'package:admin/ui/features/tasks/auto_timesheets/lane_drafts.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
     show laneDurationLabel;
@@ -64,8 +66,8 @@ class DraftsColumn extends StatefulWidget {
 class _DraftsColumnState extends State<DraftsColumn> {
   bool _awayOpen = false;
 
-  /// The draft opened ([DraftRow.key]): one at a time.
-  int? _open;
+  /// The opened row's place on the screen, for one opened on the timeline.
+  BuildContext? _openRow;
 
   /// Just after a row left, when the next one is under the pointer: the second
   /// click of a double-click is not meant for it.
@@ -76,7 +78,40 @@ class _DraftsColumnState extends State<DraftsColumn> {
   Timer? _opening;
 
   @override
+  void initState() {
+    super.initState();
+    _model.addListener(_onModel);
+  }
+
+  @override
+  void didUpdateWidget(DraftsColumn old) {
+    super.didUpdateWidget(old);
+    if (identical(old.model, widget.model)) return;
+    old.model.removeListener(_onModel);
+    _model.addListener(_onModel);
+  }
+
+  /// A draft opened on the timeline: its row in view, with the focus.
+  void _onModel() {
+    if (!_model.takeReveal()) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final row = _openRow;
+      if (!mounted || row == null || !row.mounted) return;
+      Focus.of(row).requestFocus();
+      for (final policy in [
+        ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+        ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+      ]) {
+        unawaited(Scrollable.ensureVisible(row, alignmentPolicy: policy));
+      }
+    });
+  }
+
+  @override
   void dispose() {
+    _model.removeListener(_onModel);
+    // Not while the tree is being taken down.
+    scheduleMicrotask(_model.light);
     _settling?.cancel();
     _opening?.cancel();
     super.dispose();
@@ -114,6 +149,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
   /// [byKey]: from the keyboard, where nothing moves under a pointer.
   Future<void> _approve(List<DraftRow> rows, {bool byKey = false}) async {
     if (!byKey && !_settled()) return;
+    // What was pointed at goes, and says nothing as it does.
+    _model.light();
     final l10n = Localization.of(context);
     String tr(String key, [Map<String, String>? p]) =>
         l10n?.lookup(key, p) ?? key;
@@ -186,8 +223,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
   /// Enter on a draft: opens it, and on an open one that has somewhere to go,
   /// approves it.
   void _enter(DraftRow row) {
-    if (_open != row.key) {
-      setState(() => _open = row.key);
+    if (_model.opened != row.key) {
+      _model.open(row.key);
     } else if (row.ready && !_model.approving) {
       unawaited(_approve([row], byKey: true));
     }
@@ -225,6 +262,13 @@ class _DraftsColumnState extends State<DraftsColumn> {
       },
     const SingleActivator(LogicalKeyboardKey.keyN, includeRepeats: false): () =>
         unawaited(_notWork(r, byKey: true)),
+    // As an entry's end on the timeline.
+    for (final (key, by) in const [
+      (LogicalKeyboardKey.arrowDown, kLaneSnapMinutes),
+      (LogicalKeyboardKey.arrowUp, -kLaneSnapMinutes),
+    ])
+      SingleActivator(key, shift: true): () =>
+          _model.resize(r, end: r.spans.last.end.add(Duration(minutes: by))),
   };
 
   Widget _body(BuildContext context) {
@@ -322,6 +366,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
               richMessage: _approveTooltip(context, sure),
               child: FilledButton.icon(
                 key: const Key('drafts_approve_all'),
+                onHover: (on) => _model.light(sure: on),
                 style: FilledButton.styleFrom(
                   // Its edge where the accent is the surface's own colour.
                   side: BorderSide(color: t.borderStrong),
@@ -584,25 +629,15 @@ class _DraftsColumnState extends State<DraftsColumn> {
         ),
       ),
       for (final r in rows)
-        KeyedSubtree(key: ValueKey('draft_${r.key}'), child: row(context, r)),
+        MouseRegion(
+          key: ValueKey('draft_${r.key}'),
+          onEnter: (_) => _model.light(key: r.key),
+          onExit: (_) => _model.light(),
+          child: row(context, r),
+        ),
       const SizedBox(height: 6),
     ];
   }
-
-  /// What a draft mostly is: its document or meeting, else its apps.
-  String _what(DraftRow r) {
-    final e = r.draft.evidence;
-    if (e.isEmpty) return '';
-    final main = e.first;
-    if (main.eventTitle.isNotEmpty) return main.eventTitle;
-    if (main.title.isNotEmpty) return main.title;
-    return _apps(r);
-  }
-
-  String _apps(DraftRow r) => {
-    for (final e in r.draft.evidence)
-      if (e.appName.isNotEmpty) e.appName,
-  }.take(3).join(', ');
 
   Widget _row(
     BuildContext context,
@@ -616,7 +651,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
   }) {
     final t = context.inTheme;
     final text = Theme.of(context).textTheme;
-    final open = _open == r.key;
+    final open = _model.opened == r.key;
     final range = _range(r.spans.first.start, r.spans.last.end);
     final length = laneDurationLabel(r.length.inMinutes);
     // Large text: the times go under the name, which keeps its width.
@@ -716,7 +751,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                           kDoubleTapTimeout,
                           () => _opening = null,
                         );
-                        setState(() => _open = open ? null : r.key);
+                        _model.open(open ? null : r.key);
                       },
                       // Ink over the tint of an open row reads as grey.
                       hoverColor: open ? Colors.transparent : null,
@@ -728,6 +763,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                       child: Builder(
                         builder: (context) {
                           inside = context;
+                          if (open) _openRow = context;
                           return row;
                         },
                       ),
@@ -1004,9 +1040,9 @@ class _DraftsColumnState extends State<DraftsColumn> {
   Widget _placedRow(BuildContext context, DraftRow r) {
     final t = context.inTheme;
     final place = _model.placeOf(r.destination!);
-    final what = _what(r);
+    final what = draftSubject(r);
     final title = place.name.isEmpty ? what : place.name;
-    final apps = _apps(r);
+    final apps = draftApps(r);
     return _row(
       context,
       r,
@@ -1067,8 +1103,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
     return _row(
       context,
       r,
-      title: _what(r),
-      detail: _apps(r),
+      title: draftSubject(r),
+      detail: draftApps(r),
       level: context.inTheme.warningInk,
       bars: Icons.signal_cellular_alt_2_bar,
       actions: [
@@ -1087,7 +1123,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
   Widget _unassignedRow(BuildContext context, DraftRow r) => _row(
     context,
     r,
-    title: _what(r),
+    title: draftSubject(r),
     detail: context.tr('drafts_no_match'),
     level: context.inTheme.ink3,
     bars: Icons.signal_cellular_alt_1_bar,

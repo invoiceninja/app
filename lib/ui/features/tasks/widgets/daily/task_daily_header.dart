@@ -7,6 +7,8 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/features/tasks/view_models/task_daily_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/task_daily_actions.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
+    show laneDurationLabel;
 import 'package:admin/utils/formatting.dart';
 
 /// Day navigation + day totals + actions above the daily timeline.
@@ -19,7 +21,12 @@ class TaskDailyHeader extends StatelessWidget {
     this.timeline,
     this.onTimeline,
     this.meetingsToLog = 0,
+    this.inDrafts = Duration.zero,
   });
+
+  /// Time automatic timesheets drafted for the day and nobody has logged:
+  /// "· 4h 35m in drafts" after the totals.
+  final Duration inDrafts;
 
   /// Meetings from the device's calendar still to log on the day: "· 2
   /// meetings to log" after the totals.
@@ -90,7 +97,8 @@ class TaskDailyHeader extends StatelessWidget {
                 Text(
                   '$totalStr ${context.tr('total')} · '
                   '$billableStr ${context.tr('billable_hours')}'
-                  '${meetingsToLog == 0 ? '' : ' · ${context.tr(meetingsToLog == 1 ? 'meetings_one_to_log' : 'meetings_count_to_log', {'count': '$meetingsToLog'})}'}',
+                  '${meetingsToLog == 0 ? '' : ' · ${context.tr(meetingsToLog == 1 ? 'meetings_one_to_log' : 'meetings_count_to_log', {'count': '$meetingsToLog'})}'}'
+                  '${inDrafts.inMinutes == 0 ? '' : ' · ${context.tr('drafts_in_drafts', {'duration': laneDurationLabel(inDrafts.inMinutes)})}'}',
                   style: TextStyle(fontSize: 12, color: tokens.ink3),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

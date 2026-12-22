@@ -4785,6 +4785,7 @@
   "convert_refused_not_converted": "Teisendamata: server ei teisendanud tehingut.",
   "convert_refused_check_payments": "Teisendamata: server ei teisendanud tehingut. Enne uuesti proovimist kontrollige arvete makseid.",
   "drafts": "Mustandid",
+  "drafts_in_drafts": ":duration mustandites",
   "drafts_left": "Jäänud :duration",
   "drafts_approve_count": "Kinnita :count · :duration",
   "drafts_left_for_you": "Kontrollimiseks, Määramata ja Eemal jäävad teie otsustada.",

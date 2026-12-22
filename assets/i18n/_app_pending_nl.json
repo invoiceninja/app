@@ -4873,6 +4873,7 @@
   "convert_refused_not_converted": "Niet omgezet: de server heeft de transactie niet omgezet.",
   "convert_refused_check_payments": "Niet omgezet: de server heeft de transactie niet omgezet. Controleer de betalingen van de facturen voordat u het opnieuw probeert.",
   "drafts": "Concepten",
+  "drafts_in_drafts": ":duration in concepten",
   "drafts_left": "Nog :duration",
   "drafts_approve_count": ":count goedkeuren · :duration",
   "drafts_left_for_you": "Controleren, Niet toegewezen en Afwezig laten we aan jou over.",

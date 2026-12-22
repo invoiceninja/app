@@ -4786,6 +4786,7 @@
   "convert_refused_not_converted": "Não convertida: o servidor não converteu a transação.",
   "convert_refused_check_payments": "Não convertida: o servidor não converteu a transação. Verifique os pagamentos das faturas antes de tentar novamente.",
   "drafts": "Rascunhos",
+  "drafts_in_drafts": ":duration em rascunhos",
   "drafts_left": "Faltam :duration",
   "drafts_approve_count": "Aprovar :count · :duration",
   "drafts_left_for_you": "Verificar, Não atribuído e Ausente ficam ao seu critério.",

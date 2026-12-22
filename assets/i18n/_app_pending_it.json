@@ -4873,6 +4873,7 @@
   "convert_refused_not_converted": "Non convertita: il server non ha convertito la transazione.",
   "convert_refused_check_payments": "Non convertita: il server non ha convertito la transazione. Controlla i pagamenti delle fatture prima di riprovare.",
   "drafts": "Bozze",
+  "drafts_in_drafts": ":duration in bozze",
   "drafts_left": "Restano :duration",
   "drafts_approve_count": "Approva :count · :duration",
   "drafts_left_for_you": "Da controllare, Non assegnato e Assenza restano a te.",

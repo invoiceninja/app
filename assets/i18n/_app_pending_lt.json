@@ -4826,6 +4826,7 @@
   "convert_refused_not_converted": "Nekonvertuota: serveris operacijos nekonvertavo.",
   "convert_refused_check_payments": "Nekonvertuota: serveris operacijos nekonvertavo. Prieš bandydami dar kartą, patikrinkite sąskaitų mokėjimus.",
   "drafts": "Juodraščiai",
+  "drafts_in_drafts": ":duration juodraščiuose",
   "drafts_left": "Liko :duration",
   "drafts_approve_count": "Patvirtinti :count · :duration",
   "drafts_left_for_you": "„Patikrinti“, „Nepriskirta“ ir „Pasitraukta“ paliekama jums.",

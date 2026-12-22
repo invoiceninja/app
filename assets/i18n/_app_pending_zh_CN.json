@@ -4883,6 +4883,7 @@
   "convert_refused_not_converted": "未转换：服务器未转换该交易。",
   "convert_refused_check_payments": "未转换：服务器未转换该交易。请先检查发票的付款，再重试。",
   "drafts": "草稿",
+  "drafts_in_drafts": "草稿中 :duration",
   "drafts_left": "剩余 :duration",
   "drafts_approve_count": "批准 :count 项 · :duration",
   "drafts_left_for_you": "“待确认”“未分配”和“离开”留给您处理。",

@@ -4785,6 +4785,7 @@
   "convert_refused_not_converted": "未轉換：伺服器未轉換該交易。",
   "convert_refused_check_payments": "未轉換：伺服器未轉換該交易。請先檢查發票的付款，再重試。",
   "drafts": "草稿",
+  "drafts_in_drafts": "草稿中 :duration",
   "drafts_left": "剩餘 :duration",
   "drafts_approve_count": "同意 :count 項 · :duration",
   "drafts_left_for_you": "「待確認」「未分配的」和「離開」留給您處理。",

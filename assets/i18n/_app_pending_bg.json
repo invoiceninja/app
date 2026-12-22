@@ -4785,6 +4785,7 @@
   "convert_refused_not_converted": "Не е преобразувана: сървърът не преобразува транзакцията.",
   "convert_refused_check_payments": "Не е преобразувана: сървърът не преобразува транзакцията. Проверете плащанията по фактурите, преди да опитате отново.",
   "drafts": "Чернови",
+  "drafts_in_drafts": ":duration в чернови",
   "drafts_left": "Остават :duration",
   "drafts_approve_count": "Одобряване на :count · :duration",
   "drafts_left_for_you": "За проверка, Неприсвоени и Отсъствие остават за вас.",

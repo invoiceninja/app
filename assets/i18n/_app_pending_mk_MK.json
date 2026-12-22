@@ -4879,6 +4879,7 @@
   "convert_refused_not_converted": "Не е конвертирана: серверот не ја конвертираше трансакцијата.",
   "convert_refused_check_payments": "Не е конвертирана: серверот не ја конвертираше трансакцијата. Проверете ги плаќањата на фактурите пред да се обидете повторно.",
   "drafts": "Нацрти",
+  "drafts_in_drafts": ":duration во нацрти",
   "drafts_left": "Преостануваат :duration",
   "drafts_approve_count": "Одобри :count · :duration",
   "drafts_left_for_you": "„За проверка“, „Неназначено“ и „Отсуство“ остануваат на вас.",

@@ -4872,6 +4872,7 @@
   "convert_refused_not_converted": "変換されませんでした：サーバーが取引を変換しませんでした。",
   "convert_refused_check_payments": "変換されませんでした：サーバーが取引を変換しませんでした。再試行する前に、請求書の入金を確認してください。",
   "drafts": "下書き",
+  "drafts_in_drafts": "下書き:duration",
   "drafts_left": "残り:duration",
   "drafts_approve_count": ":count件を承認 · :duration",
   "drafts_left_for_you": "「要確認」「未割り当て」「離席」はご自身で確認してください。",

@@ -19,6 +19,8 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/client_name_label.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/dashed_outline.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/lane_draft.dart';
 import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/utils/formatting.dart';
@@ -161,6 +163,7 @@ class TimelineLane extends StatefulWidget {
     this.bottomClearance = 0,
     this.marks = LaneMarks.none,
     this.suggestions = const [],
+    this.drafts = const [],
     this.meetingMatch,
   });
 
@@ -171,6 +174,11 @@ class TimelineLane extends StatefulWidget {
   /// under the worked blocks.
   /// docs/device-meetings.md § On the lane a meeting to log is a dashed outline
   final List<LaneSuggestion> suggestions;
+
+  /// Automatic timesheets' drafts, faint in their gaps under the worked
+  /// blocks (docs/automatic-timesheets.md § Drafts show in their gaps on the
+  /// timeline).
+  final List<LaneDraft> drafts;
 
   /// The logged meeting a block's entry matches, if any: the block carries
   /// "Meeting logged" with the meeting's title in its tooltip.
@@ -395,6 +403,10 @@ class TimelineLaneState extends State<TimelineLane> {
       oldWidget.splitRequest?.removeListener(_onSplitRequest);
       widget.splitRequest?.addListener(_onSplitRequest);
     }
+    final opened = _openOf(widget.drafts);
+    if (opened != null && opened.key != _openOf(oldWidget.drafts)?.key) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _revealDraft(opened));
+    }
     if (oldWidget.days.first != widget.days.first ||
         oldWidget.days.length != widget.days.length) {
       _memoFor = null;
@@ -406,6 +418,25 @@ class TimelineLaneState extends State<TimelineLane> {
       WidgetsBinding.instance.addPostFrameCallback((_) => _scrollToStart());
     }
   }
+
+  /// Scrolls to a draft opened in the column where it is out of sight.
+  void _revealDraft(LaneDraft d) {
+    if (!mounted || !_scroll.hasClients) return;
+    final p = _scroll.position;
+    final top = _y(d.startMinute) - 24;
+    final bottom = _y(d.endMinute) + 24;
+    if (top >= p.pixels && bottom <= p.pixels + p.viewportDimension) return;
+    final to = top.clamp(0.0, p.maxScrollExtent);
+    final time = InMotion.of(context)(InMotion.base);
+    if (time == Duration.zero) {
+      _scroll.jumpTo(to);
+    } else {
+      unawaited(_scroll.animateTo(to, duration: time, curve: InMotion.move));
+    }
+  }
+
+  static LaneDraft? _openOf(List<LaneDraft> drafts) =>
+      drafts.where((d) => d.open).firstOrNull;
 
   @override
   void dispose() {
@@ -876,10 +907,15 @@ class TimelineLaneState extends State<TimelineLane> {
                           children: [
                             _grid(tokens),
                             _background(),
+                            for (final d in widget.drafts)
+                              if (!d.open) ?_draft(d, dayWidth),
                             for (var i = 0; i < widget.days.length; i++)
                               ..._daySuggestions(i, dayWidth),
                             for (var i = 0; i < widget.days.length; i++)
                               ..._dayBlocks(context, i, dayWidth, now),
+                            // Over its neighbours, for its grips.
+                            for (final d in widget.drafts)
+                              if (d.open) ?_draft(d, dayWidth),
                             if (_drag != null) _ghost(context, dayWidth),
                             if (_pending != null)
                               _pendingGhost(context, _pending!, dayWidth),
@@ -1001,6 +1037,20 @@ class TimelineLaneState extends State<TimelineLane> {
       onVerticalDragCancel: _touch ? null : _cancelDrag,
     ),
   );
+
+  Widget? _draft(LaneDraft d, double dayWidth) {
+    final i = widget.days.indexOf(d.day);
+    if (i < 0) return null;
+    return LaneDraftView(
+      key: ValueKey('draft-${d.key}'),
+      draft: d,
+      start: _gutter + i * dayWidth + 4,
+      width: dayWidth - 12,
+      hourHeight: widget.hourHeight,
+      times: (from, to, length) =>
+          '${_range(from, to)} · ${laneDurationLabel(length)}',
+    );
+  }
 
   /// The day's meetings to log, under its worked blocks.
   List<Widget> _daySuggestions(int dayIndex, double dayWidth) {
@@ -2662,7 +2712,7 @@ class _SuggestionViewState extends State<_SuggestionView> {
                   );
             final look = IgnorePointer(
               child: CustomPaint(
-                painter: _DashedOutline(
+                painter: DashedOutline(
                   color: s.maybe ? tokens.ink3 : tokens.accent,
                   fill: tokens.surface,
                   dotted: s.maybe,
@@ -2859,59 +2909,4 @@ class _MaybeTag extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// A dashed (or dotted) 1.5 px rounded outline on a fill, with an optional
-/// 2 px ring 2 px outside it.
-class _DashedOutline extends CustomPainter {
-  _DashedOutline({
-    required this.color,
-    required this.fill,
-    required this.dotted,
-    this.ring,
-  });
-
-  final Color color;
-  final Color fill;
-  final bool dotted;
-  final Color? ring;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = RRect.fromRectAndRadius(
-      Offset.zero & size,
-      const Radius.circular(InRadii.r1),
-    );
-    canvas.drawRRect(r, Paint()..color = fill);
-    if (ring != null) {
-      canvas.drawRRect(
-        r.inflate(3),
-        Paint()
-          ..color = ring!
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 2,
-      );
-    }
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.5;
-    final dash = dotted ? 2.0 : 6.0;
-    final gap = dotted ? 3.0 : 4.0;
-    final path = Path()..addRRect(r.deflate(0.75));
-    for (final metric in path.computeMetrics()) {
-      var d = 0.0;
-      while (d < metric.length) {
-        canvas.drawPath(metric.extractPath(d, d + dash), paint);
-        d += dash + gap;
-      }
-    }
-  }
-
-  @override
-  bool shouldRepaint(_DashedOutline old) =>
-      old.color != color ||
-      old.fill != fill ||
-      old.dotted != dotted ||
-      old.ring != ring;
 }

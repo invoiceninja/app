@@ -4784,6 +4784,7 @@
   "convert_refused_not_converted": "មិនបានបម្លែង៖ ម៉ាស៊ីនមេមិនបានបម្លែងប្រតិបត្តិការទេ។",
   "convert_refused_check_payments": "មិនបានបម្លែង៖ ម៉ាស៊ីនមេមិនបានបម្លែងប្រតិបត្តិការទេ។ សូមពិនិត្យការទូទាត់នៃវិក្កយបត្រ មុនពេលព្យាយាមម្តងទៀត។",
   "drafts": "សេចក្តីព្រាង",
+  "drafts_in_drafts": ":duration ក្នុងសេចក្តីព្រាង",
   "drafts_left": "នៅសល់ :duration",
   "drafts_approve_count": "យល់ព្រម :count · :duration",
   "drafts_left_for_you": "ត្រូវពិនិត្យ មិនបានចាត់តាំង និងអវត្តមាន ទុកឱ្យអ្នកសម្រេច។",

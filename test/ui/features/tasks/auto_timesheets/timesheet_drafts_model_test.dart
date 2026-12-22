@@ -178,10 +178,10 @@ void main() {
       _rec(_at(9, 34), _at(10), 'Homepage redesign v3'),
     ]);
     await show();
-    model.resize(model.rows.single, (start: _at(9, 15), end: _at(10, 30)));
+    model.resize(model.rows.single, start: _at(9, 15), end: _at(10, 30));
     const minutes = 15 + 56;
     expect(model.rows.single.length.inMinutes, minutes);
-    model.resize(model.rows.single, (start: _at(10), end: _at(9)));
+    model.resize(model.rows.single, start: _at(10), end: _at(9));
     expect(model.rows.single.length.inMinutes, minutes, reason: 'backwards');
     final done = await model.approve(model.rows);
     expect(
@@ -196,7 +196,7 @@ void main() {
       _rec(_at(9), _at(10), 'logo_v4.ai'),
     ]);
     await show();
-    model.resize(model.rows.single, (start: _at(9, 30), end: _at(10, 30)));
+    model.resize(model.rows.single, start: _at(9, 30), end: _at(10, 30));
     elsewhere = [(start: _at(9, 30), end: _at(10, 30))];
     calendar.value++;
     await settle();
@@ -289,7 +289,7 @@ void main() {
         await show();
         model
           ..assign(model.rows.single, elsewhereTo)
-          ..resize(model.rows.single, (start: _at(9), end: _at(9, 50)))
+          ..resize(model.rows.single, start: _at(9), end: _at(9, 50))
           ..setRemember(model.rows.single, false);
         await settle();
         if (way == 'Not work') {
@@ -366,7 +366,7 @@ void main() {
   test('a resized draft does not take back time logged since', () async {
     await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
     await show();
-    model.resize(model.rows.single, (start: _at(9), end: _at(10, 30)));
+    model.resize(model.rows.single, start: _at(9), end: _at(10, 30));
     elsewhere = [(start: _at(9), end: _at(9, 20))];
     calendar.value++;
     await settle();
@@ -374,6 +374,31 @@ void main() {
       start: _at(9, 20),
       end: _at(10, 30),
     ));
+  });
+
+  test('an end goes as far as what is logged, dealt with or drafted beside it, '
+      'the day and now', () async {
+    clock = _at(17);
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'logo.ai'),
+      _rec(_at(12), _at(13), 'logo.ai'),
+      _rec(_at(15), _at(16), 'logo.ai'),
+    ]);
+    elsewhere = [(start: _at(11), end: _at(11, 30))];
+    await show();
+    TimeSpan room(int i) => model.roomOf(model.rows[i]);
+    expect(room(0), (start: DateTime(2027, 3, 16).toUtc(), end: _at(11)));
+    expect(room(1), (start: _at(11, 30), end: _at(15)));
+    expect(room(2), (start: _at(13), end: _at(17)));
+    await model.markNotWork([model.rows[1]]);
+    await settle();
+    expect(room(1), (start: _at(13), end: _at(17)));
+    model.resize(model.rows[1], start: _at(6), end: _at(23));
+    expect(model.rows[1].spans.single, (start: _at(13), end: _at(17)));
+    model.resize(model.rows[1], end: _at(13, 4));
+    expect(model.rows[1].spans.single.end, _at(17), reason: 'none left');
+    model.resize(model.rows[1], start: _at(15, 58), end: _at(16, 2));
+    expect(model.rows[1].spans.single.end, _at(17), reason: 'too short');
   });
 
   test('a new task keeps the name it had when it was picked', () async {
@@ -471,7 +496,7 @@ void main() {
         _rec(_at(9), _at(10), 'Homepage redesign v3'),
       ]);
       await show();
-      model.resize(model.rows.single, (start: _at(9, 20), end: _at(10, 30)));
+      model.resize(model.rows.single, start: _at(9, 20), end: _at(10, 30));
       await settle();
       expect(model.split(model.rows.single, _at(9, 22)), isFalse);
       // 9:58 on is 32 minutes shown, but only two of them drafted.
@@ -510,7 +535,7 @@ void main() {
         _rec(_at(9, 34), _at(10), 'Homepage redesign v3'),
       ]);
       await show();
-      model.resize(model.rows.single, (start: _at(9), end: _at(9, 33)));
+      model.resize(model.rows.single, start: _at(9), end: _at(9, 33));
       await settle();
       expect(model.split(model.rows.single, _at(9, 25)), isTrue);
       await settle();
@@ -752,7 +777,7 @@ void main() {
     Future<int> others() async =>
         (await db.activityRecordsDao.retained(companyId: 'x')).length;
     await show();
-    model.resize(model.rows.single, (start: _at(9), end: _at(10)));
+    model.resize(model.rows.single, start: _at(9), end: _at(10));
     final first = await model.approve(model.rows);
     expect(await others(), 1, reason: 'an hour of it is left');
     await settle();
@@ -771,7 +796,7 @@ void main() {
     ]);
     await show();
     model
-      ..resize(model.rows.single, (start: _at(9, 15), end: _at(10, 30)))
+      ..resize(model.rows.single, start: _at(9, 15), end: _at(10, 30))
       ..assign(
         model.rows.single,
         const NewTaskDestination(clientId: 'acme', name: 'Logo'),
@@ -980,7 +1005,7 @@ void main() {
     await settle();
     expect(model.rows.single.key, work.key);
     clock = _at(18);
-    model.resize(model.rows.single, (start: _at(9, 20), end: _at(9, 30)));
+    model.resize(model.rows.single, start: _at(9, 20), end: _at(9, 30));
     await model.markNotWork(model.rows);
     expect(HandledTime.decode(handled.value).on(_day).last.end, _at(9, 30));
   });

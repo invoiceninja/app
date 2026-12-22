@@ -4872,6 +4872,7 @@
   "convert_refused_not_converted": "Ni pretvorjeno: strežnik transakcije ni pretvoril.",
   "convert_refused_check_payments": "Ni pretvorjeno: strežnik transakcije ni pretvoril. Preden poskusite znova, preverite plačila računov.",
   "drafts": "Osnutki",
+  "drafts_in_drafts": ":duration v osnutkih",
   "drafts_left": "Preostane :duration",
   "drafts_approve_count": "Potrdi :count · :duration",
   "drafts_left_for_you": "Za preverjanje, Nedodeljeno in Odsotnost so prepuščeni vam.",

@@ -4790,6 +4790,7 @@
   "convert_refused_not_converted": "Ikke konverteret: serveren konverterede ikke transaktionen.",
   "convert_refused_check_payments": "Ikke konverteret: serveren konverterede ikke transaktionen. Kontrollér fakturaernes betalinger, før du prøver igen.",
   "drafts": "Kladder",
+  "drafts_in_drafts": ":duration i kladder",
   "drafts_left": ":duration tilbage",
   "drafts_approve_count": "Godkend :count · :duration",
   "drafts_left_for_you": "Kontrollér, Ikke tilknyttet og Væk er overladt til dig.",

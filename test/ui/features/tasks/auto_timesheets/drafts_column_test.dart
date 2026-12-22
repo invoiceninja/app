@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,6 +15,9 @@ import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart' show leaderModeArmed;
 import 'package:admin/ui/core/widgets/toast_controller.dart';
+import 'package:admin/ui/features/tasks/auto_timesheets/lane_drafts.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/lane_draft.dart';
+import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_discovery_card.dart'
     show DaySideColumn;
 import 'package:admin/ui/features/tasks/auto_timesheets/drafts_column.dart';
@@ -56,6 +60,7 @@ class _Rig {
     WidgetTester tester, {
     TimesheetDestination? asked,
     double height = 1100,
+    double width = 360,
     bool ownTasks = true,
     bool mayCreate = true,
   }) async {
@@ -91,7 +96,7 @@ class _Rig {
       rig.toasts.dispose();
       await fx.dispose();
     });
-    tester.view.physicalSize = Size(360, height);
+    tester.view.physicalSize = Size(width, height);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     return rig;
@@ -108,6 +113,7 @@ class _Rig {
     WidgetTester tester,
     List<ActivityRecord> records, {
     InTheme? theme,
+    bool lane = false,
   }) async {
     await tester.runAsync(() async {
       await fx.db.activityRecordsDao.insertAll(records);
@@ -116,18 +122,31 @@ class _Rig {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: buildInTheme(theme ?? InTheme.light),
+        theme: lane
+            // A click there draws at once; on touch it waits for its handles.
+            ? buildInTheme(
+                theme ?? InTheme.light,
+              ).copyWith(platform: TargetPlatform.macOS)
+            : buildInTheme(theme ?? InTheme.light),
         localizationsDelegates: kTestLocalizationsDelegates,
         supportedLocales: kTestSupportedLocales,
         home: Scaffold(
           body: Align(
             alignment: Alignment.topCenter,
-            child: DraftsColumn(
-              model: model,
-              controls: fx.controls,
-              toasts: toasts,
-              askDestination: (_, _) async => asked,
-              askSplit: (_, _) async => splitAt,
+            child: Row(
+              children: [
+                if (lane) Expanded(child: _lane()),
+                SizedBox(
+                  width: 360,
+                  child: DraftsColumn(
+                    model: model,
+                    controls: fx.controls,
+                    toasts: toasts,
+                    askDestination: (_, _) async => asked,
+                    askSplit: (_, _) async => splitAt,
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -135,6 +154,25 @@ class _Rig {
     );
     await settle(tester);
   }
+
+  /// The Day view's timeline, as the screen feeds it.
+  Widget _lane() => ListenableBuilder(
+    listenable: Listenable.merge([model, model.lit]),
+    builder: (context, _) => TimelineLane(
+      days: const [_day],
+      // A client's name is read through the app's services.
+      tasks: [for (final t in logged) t.copyWith(clientId: '')],
+      canEdit: (_) => true,
+      onCommit: (_, _, _) async {},
+      onOpen: (_) {},
+      drafts: laneDraftsOf(context, model),
+      now: () => _at(18),
+      onCreate: (_, start, end, _) async => drawn.add((start, end)),
+    ),
+  );
+
+  List<Task> logged = const [];
+  final drawn = <(int, int)>[];
 
   Future<void> settle(WidgetTester tester) async {
     for (var i = 0; i < 6; i++) {
@@ -186,6 +224,185 @@ void main() {
     ]);
     return rig;
   }
+
+  group('on the timeline', () {
+    Finder onLane(String s) =>
+        find.descendant(of: find.byType(TimelineLane), matching: text(s));
+    Finder draft(int h, [int m = 0]) =>
+        find.byKey(ValueKey('draft-${_at(h, m).millisecondsSinceEpoch}'));
+    LaneDraft shown(WidgetTester tester, Finder f) =>
+        tester.widget<LaneDraftView>(f).draft;
+
+    /// 9 to 10 sure, 10:30 to 11 logged, 12 to 1 unassigned.
+    Future<_Rig> day(WidgetTester tester) async {
+      final rig = await _Rig.open(tester, width: 1100);
+      rig.logged = [
+        await rig.task(tester, 'Homepage redesign', 'acme', [
+          TimeEntry(start: _at(10, 30), stop: _at(11)),
+        ]),
+      ];
+      await rig.pump(tester, [
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+        _rec(_at(12), _at(13), 'logo_v4.ai', app: 'Illustrator'),
+      ], lane: true);
+      return rig;
+    }
+
+    testWidgets('each draft is in its gap, named as it will be logged', (
+      tester,
+    ) async {
+      await day(tester);
+      expect(shown(tester, draft(9)).title, 'Homepage redesign');
+      expect(shown(tester, draft(9)).detail, 'Acme Corp');
+      expect(shown(tester, draft(9)).kind, LaneDraftKind.sure);
+      expect(onLane('9:00 AM – 10:00 AM · 1h'), findsOneWidget);
+      expect(shown(tester, draft(12)).title, 'Unassigned');
+      expect(shown(tester, draft(12)).detail, 'logo_v4.ai · Illustrator');
+      expect(onLane('DRAFT'), findsNothing);
+      expect(
+        tester.getRect(draft(9)).bottom,
+        lessThan(tester.getRect(draft(12)).top),
+      );
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('pointing at a row lights its draft, at Approve-all the sure '
+        'ones', (tester) async {
+      await day(tester);
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+      List<bool> lit() => [
+        for (final f in [draft(9), draft(12)]) shown(tester, f).lit,
+      ];
+      await mouse.addPointer(location: Offset.zero);
+      await mouse.moveTo(tester.getCenter(find.text('logo_v4.ai')));
+      await tester.pump();
+      await tester.pump();
+      expect(lit(), [false, true]);
+      expect(onLane('DRAFT'), findsOneWidget);
+      await mouse.moveTo(tester.getCenter(key('drafts_approve_all')));
+      await tester.pump();
+      await tester.pump();
+      expect(lit(), [true, false]);
+      await mouse.moveTo(Offset.zero);
+      await tester.pump();
+      await tester.pump();
+      expect(lit(), [false, false]);
+    });
+
+    testWidgets('a click opens it in the column, which takes the keys', (
+      tester,
+    ) async {
+      final rig = await day(tester);
+      await tester.tap(draft(9));
+      await rig.settle(tester);
+      expect(key('drafts_another'), findsOneWidget);
+      expect(rig.model.opened, _at(9).millisecondsSinceEpoch);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await rig.settle(tester);
+      expect(rig.model.rows, hasLength(1));
+      expect(rig.model.receipt, isNotNull);
+      expect(rig.drawn, isEmpty);
+    });
+
+    testWidgets('only an open one has grips; an end goes by quarter hours, up '
+        'to what is logged beside it', (tester) async {
+      final rig = await day(tester);
+      expect(find.byKey(const ValueKey('draft_grip_end')), findsNothing);
+      rig.model.open(_at(9).millisecondsSinceEpoch);
+      await tester.pump();
+      Future<void> drag(String grip, double hours, {String? shows}) async {
+        final g = await tester.startGesture(
+          tester.getCenter(find.byKey(ValueKey(grip))),
+          kind: PointerDeviceKind.mouse,
+        );
+        await g.moveBy(Offset(0, hours * 24));
+        await g.moveBy(Offset(0, hours * 24));
+        await tester.pump();
+        if (shows != null) expect(onLane(shows), findsOneWidget);
+        await g.up();
+        await tester.pump();
+      }
+
+      (DateTime, DateTime) ends() => (
+        rig.model.rows.first.spans.first.start,
+        rig.model.rows.first.spans.last.end,
+      );
+      await drag('draft_grip_end', -0.27);
+      expect(ends(), (_at(9), _at(9, 45)));
+      await drag('draft_grip_end', 3, shows: '– 10:30 AM · 1h 30m');
+      expect(ends(), (_at(9), _at(10, 30)));
+      await drag('draft_grip_start', 4);
+      expect(ends(), (_at(9, 55), _at(10, 30)), reason: 'some of it is left');
+      await drag('draft_grip_start', -0.5);
+      expect(ends(), (_at(9, 30), _at(10, 30)));
+      rig.model.open(null);
+      await rig.settle(tester);
+      await tester.tap(find.byTooltip('Approve · Homepage redesign'));
+      await rig.settle(tester);
+      expect(
+        rig.model.receipt!.outcome.changes.single.entries.single,
+        (TimeEntry(start: _at(9, 30), stop: _at(10, 30))),
+      );
+    });
+
+    testWidgets('Shift and an arrow move the end of the open one, one short '
+        'of nothing', (tester) async {
+      final rig = await day(tester);
+      await tester.tap(draft(9));
+      await rig.settle(tester);
+      Future<void> press(LogicalKeyboardKey k) async {
+        await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+        await tester.sendKeyEvent(k);
+        await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+        await tester.pump();
+      }
+
+      await press(LogicalKeyboardKey.arrowDown);
+      expect(rig.model.rows.first.length.inMinutes, 75);
+      for (var i = 0; i < 9; i++) {
+        await press(LogicalKeyboardKey.arrowUp);
+      }
+      expect(rig.model.rows.first.length.inMinutes, 15);
+    });
+
+    testWidgets('time away is drawn, and drawn over', (tester) async {
+      final rig = await _Rig.open(tester, width: 1100);
+      await rig.pump(tester, [
+        ActivityRecord(
+          appId: 'com.figma.Desktop',
+          appName: 'Figma',
+          title: 'logo_v4.ai',
+          start: _at(9),
+          end: _at(12),
+          gaps: [
+            ActivityGap(
+              start: _at(10),
+              end: _at(11),
+              kind: ActivityGapKind.idle,
+            ),
+          ],
+        ),
+      ], lane: true);
+      expect(onLane('Away'), findsOneWidget);
+      await tester.tapAt(tester.getCenter(onLane('Away')));
+      await rig.settle(tester);
+      expect(rig.model.opened, isNull);
+      expect(rig.drawn, hasLength(1));
+    });
+
+    testWidgets('a five-minute one is an outline without text', (tester) async {
+      final rig = await _Rig.open(tester, width: 1100);
+      await rig.pump(tester, [
+        _rec(_at(9), _at(9, 5), 'logo_v4.ai'),
+      ], lane: true);
+      expect(onLane('Unassigned'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.tap(draft(9));
+      await rig.settle(tester);
+      expect(key('drafts_another'), findsOneWidget);
+    });
+  });
 
   testWidgets('sure drafts sit under their client, the rest under '
       'Unassigned, and Approve-all counts only the sure', (tester) async {

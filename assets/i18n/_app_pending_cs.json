@@ -4881,6 +4881,7 @@
   "convert_refused_not_converted": "Nepřevedeno: server transakci nepřevedl.",
   "convert_refused_check_payments": "Nepřevedeno: server transakci nepřevedl. Než to zkusíte znovu, zkontrolujte platby faktur.",
   "drafts": "Koncepty",
+  "drafts_in_drafts": ":duration v konceptech",
   "drafts_left": "Zbývá :duration",
   "drafts_approve_count": "Schválit :count · :duration",
   "drafts_left_for_you": "Ke kontrole, Nepřiřazené a Nepřítomnost zůstávají na vás.",

@@ -129,9 +129,22 @@ Before the flag turns on: the server rounds each entry on its own, so with task 
 - **The second click of a double-click is ignored** (`_settling`, `_opening`): a row that left moves the next one under the pointer, and a row just opened would close.
 - **A client or task this device did not load is read by id for its name**, so a draft for an archived client never reads "No client".
 
-Not built yet: anything below 1080 px (the narrow sheet), the calendar's meetings (the builder feeds none, though the model takes them), ticking several drafts (Merge, Assign), Add as… for time away, the line for time drafted in another company, and the drafts on the timeline itself.
+The header adds what is left, "4h 35m in drafts", after the day's totals.
+
+Not built yet: anything below 1080 px (the narrow sheet), the calendar's meetings (the builder feeds none, though the model takes them), ticking several drafts (Merge, Assign), Add as… for time away and the line for time drafted in another company.
 
 Pinned by `drafts_column_test`, `assign_draft_dialog_test`.
+
+## Drafts show in their gaps on the timeline
+
+While the column shows, the Day view's timeline draws each draft and each time away where it was (`laneDraftsOf`, `LaneDraftView`), under the logged blocks. The outline is faint and the text is not: it keeps the contrast of any secondary text. Pointing at a row in the column lights its draft, and pointing at Approve-all lights what it would log (`TimesheetDraftsModel.lit`).
+
+- **One draft is open, in both places** (`TimesheetDraftsModel.opened`). A click on the timeline opens it in the column, scrolls to it there and gives it the focus, so Enter, N and 1 to 3 work at once (`takeReveal`); one opened in the column scrolls the timeline to it.
+- **Only the open one has grips.** They move an end by quarter hours (Alt: by the minute), as an entry's do, and stop at what is logged, marked Not work or drafted beside it, at the day's ends and at now (`roomOf`), and before nothing recorded is left in it. `resize` holds the same limits, so no other caller can pass them. The end left alone keeps its seconds. Shift+↑ and Shift+↓ move the end from the column, and a screen reader has the two as actions.
+- **Time away is only drawn**: a click there logs an entry, as on empty space.
+- One under about 20 minutes is an outline without text: the column names it.
+
+Pinned by `drafts_column_test` (`on the timeline`) and `timesheet_drafts_model_test`.
 
 ## The Mac recorder reads only the app in front, its window title with Screen Recording, and idle
 
