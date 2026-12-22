@@ -88,8 +88,8 @@ class AssistantTurnTimings {
   final Duration pollEveryQuiet;
 
   /// Still unfinished this long after it was sent: given up, as the server
-  /// has long ended it. Only once a fetch says so, so a phone put away for an
-  /// hour comes back to the reply.
+  /// has long ended it. Only once a fetch sent after it says so, so a phone put
+  /// away for an hour comes back to the reply.
   final Duration deadline;
 }
 
@@ -248,6 +248,9 @@ class AssistantTurnStream implements AssistantModelStream {
     _next?.cancel();
     _fetching = true;
     _fetchAgain = false;
+    // One sent before the deadline tells of then: the reply may have finished
+    // while the phone was put away with the answer still on its way.
+    final sentLate = _isLate;
     try {
       final state = await _fetch();
       if (_ended) return;
@@ -255,7 +258,7 @@ class AssistantTurnStream implements AssistantModelStream {
       _take(state.text);
       final end = state.end;
       if (end != null) return _end(end);
-      if (_isLate) return _fail('deadline');
+      if (sentLate) return _fail('deadline');
     } on AssistantRefusal catch (e) {
       if (_ended) return;
       if (e.type == AssistantErrorType.conversationNotFound) {

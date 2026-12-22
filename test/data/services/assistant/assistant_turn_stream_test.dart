@@ -309,6 +309,28 @@ void main() {
     },
   );
 
+  test('an unfinished answer sent for before the deadline does not give it up, '
+      'however late it comes', () async {
+    var now = DateTime(2026, 12, 8, 12);
+    final early = Completer<AssistantReplyState>();
+    var fetches = 0;
+    final stream = AssistantTurnStream(
+      messageId: 'm1',
+      fetch: () async => fetches++ == 0 ? early.future : _ended('Hello'),
+      stop: () async {},
+      timings: _timings,
+      now: () => now,
+    );
+    addTearDown(stream.stop);
+    final text = stream.text.join();
+    // The phone is put away with the fetch out, and comes back to its answer.
+    now = now.add(const Duration(minutes: 10));
+    early.complete(_running('Hel'));
+    expect((await stream.reply).status, AssistantReplyStatus.done);
+    expect(await text, 'Hello');
+    expect(fetches, 2);
+  });
+
   test('a stop ends it here at once, and waits for the server', () async {
     final r = _Reading()..stopGate = Completer<void>();
     r.push(_part(0, 'Hel'));

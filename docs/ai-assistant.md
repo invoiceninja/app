@@ -572,8 +572,9 @@ is one reply as the loop's `AssistantModelStream`:
   fetch, and so is silence: 4 s without a first part, 10 s after one, then every
   5 s (the model can think for a while). Without a socket it is polled every
   second. All of it is `AssistantTurnTimings`.
-- **It is never given up on a clock alone**: only once a fetch, four minutes
-  after it was sent, finds it unfinished (or a few in a row fail). So a phone put away for an hour comes
+- **It is never given up on a clock alone**: only once a fetch, itself sent
+  four minutes after it was, finds it unfinished (or a few in a row fail). An
+  answer to an earlier fetch may be as old as the moment the phone was put away. So a phone put away for an hour comes
   back to its reply.
 - **How it ends** is `status`: `done` runs its calls; `stopped` is the user's
   Stop, or else reads interrupted; `refused` is the model's; `failed` is the
