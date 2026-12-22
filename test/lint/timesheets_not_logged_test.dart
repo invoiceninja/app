@@ -43,12 +43,40 @@ void main() {
     'lib/app/menu_bar/menu_bar_timer.dart',
   };
 
+  /// The few other lines, word for word, each looked at: counts, states, a
+  /// company's id, a database error without its values (`dbErrorText`), and
+  /// errors of the shared files, the device's search and the timer reminders.
+  /// By file, as the disposer holds the record and what was learned too.
+  const lookedAt = {
+    'lib/data/repositories/local_data_disposer.dart': [
+      r"'wipeAll: keeping preferences aside failed', dbErrorText(e), st,",
+      r"'wipeAll: removing shared files failed', e, st",
+      r"'wipeCompany: removing what it kept outside failed', e, st",
+      r"'Deleted everything recorded for automatic timesheets: $n rows'",
+      r"'Deleted what automatic timesheets recorded of an app: $n rows'",
+      r"'Wiping local data (${reason.name})' "
+          r"'${companyId == null ? '' : ' for company $companyId'}; ' "
+          r"'unsynced outbox rows going with it: ' "
+          r"'${byState.isEmpty ? 'none' : byState}',",
+      r"'Wiping local data (${reason.name}); counting failed: "
+          r"${dbErrorText(e)}',",
+    ],
+    'lib/ui/features/tasks/widgets/reminder_host.dart': [
+      r"'Reminders not rescheduled: $e'",
+    ],
+  };
+
   test('what it logs is a plain line and an error\'s type, nothing else', () {
     final scanned = files();
     expect(scanned.length, greaterThan(35), reason: 'the scan is broken');
     final call = RegExp(
       r'\b\w*[lL]og(?:ger)?\.(?:finest|finer|fine|config|info|warning|severe|'
-      r'shout|log)\(([\s\S]*?)\);',
+      r'shout|log)\(([\s\S]*?)\);\n',
+    );
+    // However one is written; each has to be read by [call].
+    final start = RegExp(
+      r'(?:\b\w*[lL]og(?:ger)?|\bLogger\([^)]*\))\s*(?:\?\.|\.\.?)\s*'
+      r'(?:finest|finer|fine|config|info|warning|severe|shout|log)\b',
     );
     final other = RegExp(
       r'\bprint\(|debugPrint\(|\bSentry\b|addBreadcrumb|DebugCaptureStore|'
@@ -59,19 +87,31 @@ void main() {
       r'\$\{(?:e\.runtimeType|e\.code|records\.length)\}|\$(?:what|method)\b',
     );
     final plain = RegExp(r"^(?:'[^'$]*'\s*)+(?:,\s*null\s*,\s*st\s*)?,?$");
+    final space = RegExp(r'\s+');
     final offenders = <String>[];
     var calls = 0;
     for (final f in scanned) {
       if (shared.contains(f.path)) continue;
-      final source = f.readAsStringSync();
+      final allowed = [...?lookedAt[f.path]];
+      final source = f.readAsStringSync().replaceAllMapped(
+        RegExp(r'\bdebugPrint\((.*)\);\n'),
+        (m) => allowed.remove(m.group(1)) ? '' : m.group(0)!,
+      );
       if (other.hasMatch(source)) offenders.add('${f.path}: not a log');
-      for (final m in call.allMatches(source)) {
+      final read = call.allMatches(source);
+      if (read.length != start.allMatches(source).length) {
+        offenders.add('${f.path}: a log this test cannot read');
+      }
+      for (final m in read) {
         calls++;
         final args = m.group(1)!.trim();
+        if (allowed.remove(args.replaceAll(space, ' '))) continue;
         if (!plain.hasMatch(args.replaceAll(said, ''))) {
           offenders.add('${f.path}: $args');
         }
       }
+      // One that is gone would let a new line like it through unread.
+      offenders.addAll([for (final a in allowed) '${f.path}: gone: $a']);
     }
     expect(calls, greaterThan(15), reason: 'the scan found no logging');
     expect(offenders, isEmpty);
