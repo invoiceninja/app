@@ -4795,6 +4795,7 @@
   "drafts_away_not_counted": ":duration · មិនរាប់បញ្ចូល",
   "drafts_add_as": "បន្ថែមជា…",
   "drafts_elsewhere": ":duration ជាសេចក្តីព្រាងសម្រាប់ :company",
+  "drafts_could_be_for": "អាចជារបស់ :companies",
   "drafts_switch": "ប្តូរ",
   "drafts_no_match": "គ្មានអតិថិជនត្រូវគ្នា",
   "drafts_other": "ផ្សេងទៀត…",

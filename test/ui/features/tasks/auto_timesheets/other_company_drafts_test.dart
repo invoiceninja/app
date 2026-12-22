@@ -4,7 +4,7 @@ import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/db/app_database.dart' hide DraftRow;
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -443,12 +443,131 @@ void main() {
     },
   );
 
-  test('what this company is sure of too is approved here, not said', () async {
+  List<String> alsoFor(DraftRow r) => [for (final o in r.alsoFor) o.company];
+
+  test('what this company is sure of too waits to be checked, and is not said '
+      'twice', () async {
+    await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    await show([
+      _rec(_at(9), _at(10), 'Billing portal v2'),
+      _rec(_at(12), _at(12, 30), 'logo.ai'),
+    ]);
+    final row = model.rows.first;
+    expect(alsoFor(row), ['Northwind Studio']);
+    expect(model.companyName, 'Mine');
+    expect((row.ready, row.settled, model.sureRows), (true, false, isEmpty));
+    expect(line(), isEmpty);
+    // An end moved is no word on whose it is.
+    model.resize(row, end: _at(9, 45));
+    await settle();
+    expect(model.sureRows, isEmpty);
+    // A place picked is.
+    model.assign(model.rows.first, row.destination!);
+    expect(alsoFor(model.rows.first), isEmpty);
+    expect(model.sureRows, hasLength(1));
+  });
+
+  test('it waits in the other company too', () async {
     await task('co', 'Billing portal');
     await task('nw', 'Billing portal');
     await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
-    expect(model.rows.single.sure, isTrue);
-    expect(line(), isEmpty);
+    model.show(companyId: 'nw', day: _day);
+    await settle();
+    expect(alsoFor(model.rows.single), ['Mine']);
+    expect(model.sureRows, isEmpty);
+  });
+
+  test('one sure before an end was moved is not kept from the other '
+      'company', () async {
+    await task('co', 'Billing portal');
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    model.resize(model.rows.single, end: _at(9, 45));
+    await settle();
+    expect(model.sureRows, hasLength(1));
+    await task('nw', 'Billing portal');
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(12), _at(12, 30), 'logo.ai'),
+    ]);
+    await settle(300);
+    expect(model.sureRows, isEmpty);
+  });
+
+  test('a few minutes in common, or a place this user may not make, is not '
+      'between the two', () async {
+    await task('co', 'Billing portal');
+    await task('nw', 'Gamma site');
+    await show([
+      _rec(_at(9), _at(10), 'Billing portal v2'),
+      _rec(_at(10), _at(11), 'Gamma site v2'),
+    ]);
+    expect(model.sureRows, hasLength(1));
+    expect(line(), [('Northwind Studio', 60)]);
+  });
+
+  test('Approve all waits for the look at the other companies, and leaves '
+      'what it finds', () async {
+    await task('co', 'Billing portal');
+    await task('co', 'Alpha site');
+    await task('nw', 'Billing portal');
+    final held = gate = Completer<void>();
+    await show([
+      _rec(_at(9), _at(10), 'Billing portal v2'),
+      _rec(_at(11), _at(12), 'Alpha site v2'),
+    ]);
+    expect(model.sureRows, hasLength(2), reason: 'not looked yet');
+    final approving = model.approve(model.sureRows, unseen: true);
+    await settle();
+    expect(model.approving, isTrue);
+    held.complete();
+    expect((await approving)!.outcome.approved.single.spans, [
+      (start: _at(11), end: _at(12)),
+    ]);
+    expect(alsoFor(model.rows.single), ['Northwind Studio']);
+    // The user's word on that one is enough.
+    expect((await model.approve(model.rows))!.outcome.approved, hasLength(1));
+  });
+
+  for (final closed in [false, true]) {
+    test(
+      'and does so for its own day once ${closed ? 'the view is closed' : 'another day is shown'}',
+      () async {
+        final mine = await task('co', 'Billing portal');
+        await task('nw', 'Billing portal');
+        final held = gate = Completer<void>();
+        await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+        final approving = model.approve(model.sureRows, unseen: true);
+        await settle();
+        if (closed) {
+          model.dispose();
+        } else {
+          model.show(companyId: 'co', day: _day.addDays(-1));
+        }
+        held.complete();
+        expect(await approving, isNull);
+        final now = await tasks.watchAllActive(companyId: 'co').first;
+        expect(now.singleWhere((t) => t.id == mine.id).timeLog, isEmpty);
+        if (closed) model = build();
+      },
+    );
+  }
+
+  test('a look that fails holds nothing up', () async {
+    await task('co', 'Billing portal');
+    final failing = gate = Completer<void>()..completeError(StateError('disk'));
+    failing.future.ignore();
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    expect(
+      (await model.approve(model.rows, unseen: true))!.outcome.approved,
+      hasLength(1),
+    );
+  });
+
+  test('what this company is sure of too, approved here, is '
+      "nobody's", () async {
+    await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
     // Dealt with here, it is nobody's.
     await model.approve(model.rows);
     expect(line(), isEmpty);

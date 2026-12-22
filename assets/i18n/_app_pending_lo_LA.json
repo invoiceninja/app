@@ -4883,6 +4883,7 @@
   "drafts_away_not_counted": ":duration · ບໍ່ນັບ",
   "drafts_add_as": "ເພີ່ມເປັນ…",
   "drafts_elsewhere": ":duration ເປັນຮ່າງສຳລັບ :company",
+  "drafts_could_be_for": "ອາດເປັນຂອງ :companies",
   "drafts_switch": "ສະຫຼັບ",
   "drafts_no_match": "ບໍ່ມີລູກຄ້າທີ່ກົງກັນ",
   "drafts_other": "ອື່ນໆ…",

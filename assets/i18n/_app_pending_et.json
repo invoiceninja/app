@@ -4796,6 +4796,7 @@
   "drafts_away_not_counted": ":duration · ei arvestata",
   "drafts_add_as": "Lisa kui…",
   "drafts_elsewhere": ":duration mustandites: :company",
+  "drafts_could_be_for": "Võib kuuluda: :companies",
   "drafts_switch": "Vaheta",
   "drafts_no_match": "Ükski klient ei sobi",
   "drafts_other": "Muu…",

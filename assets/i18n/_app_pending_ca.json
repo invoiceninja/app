@@ -4805,6 +4805,7 @@
   "drafts_away_not_counted": ":duration · no es compta",
   "drafts_add_as": "Afegeix com a…",
   "drafts_elsewhere": ":duration en esborranys per a :company",
+  "drafts_could_be_for": "Podria ser per a :companies",
   "drafts_switch": "Canvia",
   "drafts_no_match": "Cap client coincident",
   "drafts_other": "Altres…",

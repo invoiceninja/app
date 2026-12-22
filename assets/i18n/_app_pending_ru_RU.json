@@ -4883,6 +4883,7 @@
   "drafts_away_not_counted": ":duration · не учитывается",
   "drafts_add_as": "Добавить как…",
   "drafts_elsewhere": ":duration в черновиках для :company",
+  "drafts_could_be_for": "Возможно, для: :companies",
   "drafts_switch": "Перейти",
   "drafts_no_match": "Подходящий клиент не найден",
   "drafts_other": "Другое…",

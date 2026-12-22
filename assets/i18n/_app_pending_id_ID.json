@@ -4808,6 +4808,7 @@
   "drafts_away_not_counted": ":duration · tidak dihitung",
   "drafts_add_as": "Tambahkan sebagai…",
   "drafts_elsewhere": ":duration dalam draf untuk :company",
+  "drafts_could_be_for": "Mungkin untuk :companies",
   "drafts_switch": "Beralih",
   "drafts_no_match": "Tidak ada klien yang cocok",
   "drafts_other": "Lainnya…",

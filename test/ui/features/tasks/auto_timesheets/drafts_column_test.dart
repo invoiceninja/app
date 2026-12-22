@@ -1206,6 +1206,33 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('time two companies are sure of waits under Check, naming both; '
+      'it can be placed here or looked at there', (tester) async {
+    final rig = await _Rig.open(
+      tester,
+      companies: const [
+        (id: 'co', name: 'Mine', mayCreate: true),
+        (id: 'nw', name: 'Northwind Studio', mayCreate: true),
+      ],
+    );
+    await rig.task(tester, 'Client of nw plan', 'acme');
+    await rig.pump(tester, [_rec(_at(9), _at(10), 'Client of nw plan')]);
+    await rig.settle(tester);
+    expect(find.text('CHECK'), findsOneWidget);
+    expect(find.text('Could be for Mine, Northwind Studio'), findsOneWidget);
+    expect(key('drafts_approve_all'), findsNothing);
+    await tester.tap(find.text('Switch · Northwind Studio'));
+    await rig.settle(tester);
+    expect(rig.switched, [('nw', 'Northwind Studio')]);
+    await tester.tap(
+      find.byKey(ValueKey('drafts_pick_${rig.model.rows.single.key}_0')),
+    );
+    await rig.settle(tester);
+    expect(find.text('Could be for Mine, Northwind Studio'), findsNothing);
+    expect(key('drafts_approve_all'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Add as… logs time away at once, to the place named; its toast '
       'takes it back, and the keys stay in the column', (tester) async {
     final rig = await _Rig.open(tester);

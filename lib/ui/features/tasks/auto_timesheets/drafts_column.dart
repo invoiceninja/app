@@ -288,7 +288,12 @@ class _DraftsColumnState extends State<DraftsColumn> {
 
   /// [byKey]: from the keyboard, where nothing moves under a pointer.
   /// False when it was not taken at all: another approval was still running.
-  Future<bool> _approve(List<DraftRow> rows, {bool byKey = false}) async {
+  /// [unseen]: Approve-all.
+  Future<bool> _approve(
+    List<DraftRow> rows, {
+    bool byKey = false,
+    bool unseen = false,
+  }) async {
     if (!byKey && !_settled()) return false;
     final l10n = Localization.of(context);
     String tr(String key, [Map<String, String>? p]) =>
@@ -299,12 +304,16 @@ class _DraftsColumnState extends State<DraftsColumn> {
     _leave(rows, scroll: byKey);
     final DraftsApproved? done;
     try {
-      done = await model.approve(rows);
+      done = await model.approve(rows, unseen: unseen);
     } catch (_) {
       toasts.error(tr('timeline_not_saved'));
       return true;
     }
-    if (done == null) return false;
+    if (done == null) {
+      // All of it turned out to be as surely another company's.
+      if (unseen) toasts.info(tr('drafts_left_for_you'));
+      return false;
+    }
     final approval = done;
     final approved = approval.outcome.approved;
     // Entries, as the task will show them: a draft with a break is two.
@@ -436,7 +445,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
         final sure = _model.sureRows;
         // Not with some ticked: it would log others than those.
         if (sure.isNotEmpty && !_model.approving && _model.tickedRows.isEmpty) {
-          unawaited(_approve(sure, byKey: true));
+          unawaited(_approve(sure, byKey: true, unseen: true));
         }
       },
       const SingleActivator(LogicalKeyboardKey.arrowDown): () => _move(null, 1),
@@ -623,7 +632,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                 // Not with some ticked: it would log others than those.
                 onPressed: _model.approving || _model.tickedRows.isNotEmpty
                     ? null
-                    : () => unawaited(_approve(sure)),
+                    : () => unawaited(_approve(sure, unseen: true)),
                 icon: const Icon(Icons.check, size: 18),
                 label: Text(
                   context.tr('drafts_approve_count', {
@@ -1730,7 +1739,14 @@ class _DraftsColumnState extends State<DraftsColumn> {
       context,
       r,
       title: draftSubject(r),
-      detail: draftApps(r),
+      detail: r.alsoFor.isEmpty
+          ? draftApps(r)
+          : context.tr('drafts_could_be_for', {
+              'companies': [
+                _model.companyName,
+                for (final o in r.alsoFor) o.company,
+              ].where((n) => n.isNotEmpty).join(', '),
+            }),
       level: context.inTheme.warningInk,
       bars: Icons.signal_cellular_alt_2_bar,
       actions: [
@@ -1741,6 +1757,16 @@ class _DraftsColumnState extends State<DraftsColumn> {
             onPressed: () => _pick(r, c.destination),
             child: Text(names[i], maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
+        // Theirs is said there: it waits to be checked in both.
+        if (widget.onSwitchCompany != null)
+          for (final o in r.alsoFor)
+            _action(
+              context,
+              'drafts_switch',
+              () => _switchTo(o),
+              key: ValueKey('drafts_also_${r.key}_${o.companyId}'),
+              named: '${context.tr('drafts_switch')} · ${o.company}',
+            ),
         _action(context, 'drafts_other', () => _assign(r)),
       ],
     );
@@ -1776,16 +1802,19 @@ class _DraftsColumnState extends State<DraftsColumn> {
 
   Widget _action(
     BuildContext context,
-    String key,
+    String label,
     Future<void> Function() onPressed, {
+    Key? key,
+    String? named,
     String? spoken,
   }) => TextButton(
+    key: key,
     style: TextButton.styleFrom(
       minimumSize: const Size(48, 34),
       foregroundColor: context.inTheme.accentInk,
     ),
     onPressed: () => unawaited(onPressed()),
-    child: Text(context.tr(key), semanticsLabel: spoken),
+    child: Text(named ?? context.tr(label), semanticsLabel: spoken),
   );
 
   List<Widget> _away(BuildContext context, List<AwaySpan> away) {

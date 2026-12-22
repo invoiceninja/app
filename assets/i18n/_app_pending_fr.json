@@ -4883,6 +4883,7 @@
   "drafts_away_not_counted": ":duration · non compté",
   "drafts_add_as": "Ajouter comme…",
   "drafts_elsewhere": ":duration en brouillons pour :company",
+  "drafts_could_be_for": "Pourrait concerner :companies",
   "drafts_switch": "Changer",
   "drafts_no_match": "Aucun client ne correspond",
   "drafts_other": "Autre…",

@@ -4883,6 +4883,7 @@
   "drafts_away_not_counted": ":duration · 集計対象外",
   "drafts_add_as": "次の内容で追加…",
   "drafts_elsewhere": ":company の下書き：:duration",
+  "drafts_could_be_for": "候補の会社: :companies",
   "drafts_switch": "切り替え",
   "drafts_no_match": "一致する顧客なし",
   "drafts_other": "その他…",

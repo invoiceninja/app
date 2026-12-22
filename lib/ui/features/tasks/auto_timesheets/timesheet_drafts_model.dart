@@ -35,6 +35,7 @@ class DraftRow {
     required this.destination,
     required this.chosen,
     this.kept = false,
+    this.alsoFor = const [],
     this.remember = true,
     this.mayCreate = true,
   });
@@ -59,9 +60,15 @@ class DraftRow {
   /// so whatever else the end now takes in.
   final bool kept;
 
-  /// Its place needs no check: matched surely, or the user's own word.
+  /// The other companies as sure of this time as this one: it is nobody's
+  /// until the user says so.
+  final List<DraftedElsewhere> alsoFor;
+
+  /// Its place needs no check: matched surely and here only, or the user's own
+  /// word.
   bool get settled =>
-      chosen || kept || draft.confidence == DraftConfidence.sure;
+      chosen ||
+      (alsoFor.isEmpty && (kept || draft.confidence == DraftConfidence.sure));
 
   /// Approving teaches [destination], where it was picked.
   final bool remember;
@@ -87,6 +94,20 @@ class DraftRow {
 
   Duration get length =>
       spans.fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start));
+
+  DraftRow _contested(List<DraftedElsewhere> alsoFor) => DraftRow(
+    companyId: companyId,
+    day: day,
+    key: key,
+    draft: draft,
+    spans: spans,
+    destination: destination,
+    chosen: chosen,
+    kept: kept,
+    alsoFor: alsoFor,
+    remember: remember,
+    mayCreate: mayCreate,
+  );
 
   /// It with the place the user named for it.
   DraftRow on(TimesheetDestination to) => DraftRow(
@@ -380,7 +401,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _looked = null;
     _lookTimer?.cancel();
     _lookTimer = null;
-    if (_theirs.isNotEmpty) {
+    if (_sureThere.isNotEmpty) {
+      _sureThere = const [];
       _theirs = const [];
       if (!_disposed) notifyListeners();
     }
@@ -567,6 +589,25 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// that get a line, so what is taken off Unassigned here is always said.
   List<DraftedElsewhere> _theirs = const [];
 
+  /// The same of every company, with a line or not, less nothing.
+  List<DraftedElsewhere> _sureThere = const [];
+
+  /// Those of [sure] that have some of [spans] too.
+  static List<DraftedElsewhere> _alsoFor(
+    List<TimeSpan> spans,
+    List<DraftedElsewhere> sure,
+  ) => [
+    for (final o in sure)
+      if (_lengthOf(spans) - _lengthOf(subtractSpans(spans, o.spans)) >=
+          kDraftMinLength)
+        o,
+  ];
+
+  /// The name of the company shown; blank where it is the only one.
+  String get companyName =>
+      others?.companies().firstWhereOrNull((c) => c.id == _companyId)?.name ??
+      '';
+
   /// What an Undo is bringing back, until the next pass drafts it here.
   final List<TimeSpan> _returning = [];
   bool _looking = false;
@@ -580,7 +621,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// What waits in the user's other companies, the most time first: less what
   /// has been dealt with since, and what this company is sure of too, which
-  /// is here to be approved. Too little to be a draft is not said.
+  /// is here to be checked. Too little to be a draft is not said.
   List<DraftedElsewhere> get draftedElsewhere {
     final day = _day;
     if (day == null || _theirs.isEmpty) return const [];
@@ -606,7 +647,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
               ..._returning,
               // One being approved or marked too: it is still this one's.
               for (final d in _result.drafts)
-                if (_row(d) case final r when r.sure) ...r.spans,
+                if (_row(d) case final r when r.sure || r.alsoFor.isNotEmpty)
+                  ...r.spans,
             ])
             case final spans when _lengthOf(spans) >= kDraftMinLength)
           DraftedElsewhere(
@@ -624,6 +666,40 @@ class TimesheetDraftsModel extends ChangeNotifier {
   void _look() {
     if (others == null || _disposed || _looking || _lookTimer != null) return;
     unawaited(_lookNow());
+  }
+
+  /// What the other companies are sure of on [day] right now, whatever is shown
+  /// meanwhile, for an approval nobody looked at row by row: before a look,
+  /// their time would pass for this company's. Null where it can't be told in
+  /// time.
+  Future<List<DraftedElsewhere>?> _sureNow(String companyId, Date day) async {
+    final since = _lookedFor;
+    final events = _events;
+    try {
+      final rows = await records.recordsOn(day, companyId: companyId);
+      final found = await others!
+          .on(
+            day,
+            except: companyId,
+            now: _now(),
+            historyDays: _historyDays,
+            ownDomains: ownDomains,
+            meetings: _meetingsAmong(rows, day, events),
+          )
+          .timeout(refreshWait);
+      if (!_disposed && _shows(companyId, day) && since == _lookedFor) {
+        _sureThere = found;
+        notifyListeners();
+      }
+      return found;
+    } catch (e, st) {
+      _log.warning(
+        'asking the other companies failed: ${e.runtimeType}',
+        null,
+        st,
+      );
+      return null;
+    }
   }
 
   Future<void> _lookNow() async {
@@ -652,19 +728,17 @@ class TimesheetDraftsModel extends ChangeNotifier {
         unawaited(_reviewOthers(companyId, day));
       }
       final said = _withLines(found, day);
-      final same = const ListEquality<Object?>().equals(
-        [
-          for (final o in said) ...[o.companyId, o.company, ...o.spans],
-        ],
-        [
-          for (final o in _theirs) ...[o.companyId, o.company, ...o.spans],
-        ],
-      );
-      if (same) return;
+      List<Object> parts(List<DraftedElsewhere> all) => [
+        for (final o in all) ...[o.companyId, o.company, ...o.spans],
+      ];
+      const list = ListEquality<Object>();
+      final same = list.equals(parts(said), parts(_theirs));
+      if (same && list.equals(parts(found), parts(_sureThere))) return;
+      _sureThere = found;
       _theirs = said;
       notifyListeners();
       // What is theirs is not unassigned here.
-      _schedule();
+      if (!same) _schedule();
     } catch (e, st) {
       // The day's own drafts stand without it.
       _log.warning(
@@ -880,18 +954,23 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (to is NewTaskDestination && to.name.trim().isEmpty) {
       to = to.named(d.suggestedName);
     }
-    return DraftRow(
+    final spans = _resized(d, _ends[key]);
+    final row = DraftRow(
       companyId: _companyId,
       day: _day!,
       key: key,
       draft: d,
-      spans: _resized(d, _ends[key]),
+      spans: spans,
       destination: to,
       chosen: chosen != null,
       kept: kept != null,
       remember: !_once.contains(key),
       mayCreate: mayCreate(_companyId),
     );
+    // Said by the user, or of no use here, it is not between the two.
+    if (row.chosen || !row.sure || _sureThere.isEmpty) return row;
+    final alsoFor = _alsoFor(spans, _sureThere);
+    return alsoFor.isEmpty ? row : row._contested(alsoFor);
   }
 
   /// What [d] would log with its [ends] moved: what was drafted between them,
@@ -1022,6 +1101,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     light();
     _elsewhere = const [];
     _theirs = const [];
+    _sureThere = const [];
     _looked = null;
     _readTo = null;
     _reviewed = false;
@@ -1366,9 +1446,13 @@ class TimesheetDraftsModel extends ChangeNotifier {
   }
 
   /// The day's meetings as the engine takes them, beside the [rows] recorded.
-  List<ActivityRecord> _meetingsAmong(List<ActivityRecord> rows, Date day) => [
+  List<ActivityRecord> _meetingsAmong(
+    List<ActivityRecord> rows,
+    Date day, [
+    List<DeviceEvent>? events,
+  ]) => [
     if (rows.isNotEmpty)
-      for (final e in _events)
+      for (final e in events ?? _events)
         if (!_notWorkMeetings.contains(e.logKey)) ?_meeting(e, day, rows),
   ];
 
@@ -1863,9 +1947,15 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// timer, another approval) is refused, never logged twice. Learns the
   /// places the user picked. Null when there is nothing to approve or an
   /// approval is under way; throws only before anything was written.
-  Future<DraftsApproved?> approve(List<DraftRow> rows) async {
+  ///
+  /// [unseen]: approved together, no word on any one of them, so what turns out
+  /// to be another company's as surely is left to check.
+  Future<DraftsApproved?> approve(
+    List<DraftRow> rows, {
+    bool unseen = false,
+  }) async {
     final day = _day;
-    final picked = [
+    var picked = [
       for (final r in rows)
         if (r.ready && _current(r)) r,
     ];
@@ -1884,7 +1974,16 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _queue.begin(under);
     try {
       // Before its turn, or an Undo would wait too.
+      final asked = unseen && others != null ? _sureNow(companyId, day) : null;
       await _waitForTasks(companyId, day);
+      final sure = await asked;
+      if (sure != null) {
+        picked = [
+          for (final r in picked)
+            if (r.chosen || _alsoFor(r.spans, sure).isEmpty) r,
+        ];
+        if (picked.isEmpty) return null;
+      }
       return await _inTurn(() => _approve(companyId, day, picked, said, same));
     } finally {
       _approving = false;

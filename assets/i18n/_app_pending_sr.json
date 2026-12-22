@@ -4795,6 +4795,7 @@
   "drafts_away_not_counted": ":duration · ne računa se",
   "drafts_add_as": "Dodaj kao…",
   "drafts_elsewhere": ":duration u nacrtima za :company",
+  "drafts_could_be_for": "Moglo bi biti za: :companies",
   "drafts_switch": "Prebaci",
   "drafts_no_match": "Nijedan klijent ne odgovara",
   "drafts_other": "Drugo…",

@@ -4799,6 +4799,7 @@
   "drafts_away_not_counted": ":duration · ei lasketa",
   "drafts_add_as": "Lisää tehtävään…",
   "drafts_elsewhere": ":duration luonnoksissa: :company",
+  "drafts_could_be_for": "Voi kuulua: :companies",
   "drafts_switch": "Vaihda",
   "drafts_no_match": "Mikään asiakas ei täsmää",
   "drafts_other": "Muu…",

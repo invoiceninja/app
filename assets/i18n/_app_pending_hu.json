@@ -4834,6 +4834,7 @@
   "drafts_away_not_counted": ":duration · nem számít bele",
   "drafts_add_as": "Hozzáadás mint…",
   "drafts_elsewhere": ":duration vázlatokban: :company",
+  "drafts_could_be_for": "Ide tartozhat: :companies",
   "drafts_switch": "Váltás",
   "drafts_no_match": "Nincs egyező ügyfél",
   "drafts_other": "Egyéb…",
