@@ -1309,6 +1309,20 @@ void main() {
         expect(model.loggedTwice, isEmpty);
       });
 
+      test('nor for the same time approved again once they were', () async {
+        final done = await approved(offline: true);
+        expect(await model.undo(done), isTrue);
+        await settle();
+        server = null;
+        expect(
+          (await model.approve(model.rows))!.outcome.approved,
+          hasLength(1),
+        );
+        expect(model.mayBeStale, isFalse);
+        await logElsewhere();
+        expect(model.loggedTwice, isEmpty);
+      });
+
       test('is not looked for where the tasks were up to date', () async {
         await approved(offline: false);
         await logElsewhere();
@@ -1981,6 +1995,41 @@ void main() {
     final [made] = await tasks.watchAllActive(companyId: 'co').first;
     expect(rest.destination, ExistingTaskDestination(made.id));
     expect(made.clientId, 'acme');
+  });
+
+  test('while a meeting is being approved it is held from Meetings to log, and '
+      'no other is', () async {
+    DeviceEvent event(String id, int hour) => DeviceEvent(
+      externalId: id,
+      calendarId: 'work',
+      title: id,
+      start: _at(hour),
+      end: _at(hour + 1),
+      attendeeEmails: const ['ann@acme.com'],
+    );
+    final call = event('call', 14), review = event('review', 16);
+    events = [call, review];
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(9, 30), 'Notes')]);
+    await show();
+    clock = clock.add(const Duration(minutes: 2));
+    final held = Completer<void>();
+    server = () => held.future;
+    final approving = model.approve([
+      model.rows.singleWhere((r) => r.draft.start == _at(14)),
+    ]);
+    await settle();
+    expect(handled.value, isEmpty, reason: 'nothing is logged yet');
+    expect(
+      [for (final e in events) model.handledPartOf(e, _day)],
+      [true, false],
+    );
+    held.complete();
+    expect((await approving)!.outcome.approved, hasLength(1));
+    await settle();
+    expect(
+      [for (final e in events) model.handledPartOf(e, _day)],
+      [true, false],
+    );
   });
 
   test('a meeting logged by hand in part is not offered whole while the rest '

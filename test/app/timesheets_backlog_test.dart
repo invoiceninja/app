@@ -274,6 +274,19 @@ void main() {
     expect(backlog.today.value, Duration.zero);
   });
 
+  test("what today has left is never one user's shown to the next, who signed "
+      'in while it was read', () async {
+    await work(1, from: 0);
+    final held = reading = Completer<void>();
+    final checking = backlog.check();
+    await pumpEventQueue();
+    expect(asked, [false]);
+    user = 'u2';
+    held.complete();
+    await checking;
+    expect(backlog.today.value, Duration.zero);
+  });
+
   test('names the days deleted within three days', () async {
     await work(1, from: 27);
     await work(1, from: 26);
