@@ -28,7 +28,7 @@ A meeting is kept as its occurrence key, its title and the attendees' email **do
 
 ## The table is a cache, and its retention is its own
 
-`activity_records` and `activity_reviews` are `TableRetention.cache`: nothing in them is unsynced work, so a repair may drop them and a reset does not carry them, which only deletes the record sooner than retention would. Retention, as pure functions over `ActivityDaySummary` (`ActivityRecordsDao.daySummaries(companyId:)`):
+`activity_records` and `activity_reviews` are `TableRetention.cache`: nothing in them is unsynced work, so a repair may drop them and a reset does not carry them, which only deletes the record sooner than retention would. A row with ten minutes away or more left in it is never claimed (`_finished`), so it goes by the reviews of every company. Retention, as pure functions over `ActivityDaySummary` (`ActivityRecordsDao.daySummaries(companyId:)`):
 - An unreviewed day goes `retentionDays` after it (`kActivityRetentionChoices` 7 / 30 / 90, default 30).
 - A reviewed day goes `kActivityKeptAfterReview` (7) days after its review, or at its expiry when sooner (`activityDeleteOn`). `ActivityRecordsDao.prune` applies it row group by row group (next section).
 - An unreviewed day is reminded the three days before it goes (`activityDaysToRemind`).
@@ -145,8 +145,9 @@ Pinned by `drafts_column_test`, `assign_draft_dialog_test`.
 
 - **Only what that company would be sure of**, and a new task only where the user may make one. A guess there is no reason to take the time from here.
 - **That time is not Unassigned here** (`draftTimesheet(draftedElsewhere:)`), so it is not said twice. A draft that matches something here stays, and so does one the user placed, resized or split (`_heldWithEnds`).
-- **What both companies are sure of is a draft here and is not in the line**, and neither is what was logged or dealt with since the look: the line is worked out against the day as shown.
-- **The day's own drafts never wait for it or fail with it.** It is as much work again for every company, so it runs after a pass and at most every `othersEvery` (a minute). Names are read once for each day shown.
+- **What both companies are sure of is a draft here and is not in the line**, while it is being approved or brought back by an Undo too, and neither is what was logged or dealt with since the look: the line is worked out against the day as shown.
+- **Only the companies with a line take time from Unassigned** (`OtherCompanyDrafts.most`). A fourth company's time stays here, or it would show nowhere.
+- **The day's own drafts never wait for it or fail with it.** It is as much work again for every company, so it runs after a pass and at most every `othersEvery` (a minute). The past is read once for each day looked at, names again after ten minutes, and a look at a day no longer shown is given up between companies.
 - **Switch keeps the day** (`_keepDay`): a switch of company otherwise starts the Day view at today. It goes through `switchCompanyGuarded`.
 
 Pinned by `other_company_drafts_test`, `drafts_column_test`. The kept day is not: the screen shows no drafts while the flag is off.

@@ -348,8 +348,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// Time logged in other companies or on tasks not here, at the last pass.
   List<TimeSpan> _elsewhere = const [];
 
-  /// Time other companies are sure of, at the last look.
+  /// Time other companies are sure of, at the last look: only the companies
+  /// that get a line, so what is taken off Unassigned here is always said.
   List<DraftedElsewhere> _theirs = const [];
+
+  /// What an Undo is bringing back, until the next pass drafts it here.
+  final List<TimeSpan> _returning = [];
   bool _looking = false;
   Timer? _lookTimer;
 
@@ -363,8 +367,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
       for (final o in _theirs)
         if (subtractSpans(o.spans, [
               ..._dealtWith(day),
-              for (final r in rows)
-                if (r.sure) ...r.spans,
+              ..._returning,
+              // One being approved or marked too: it is still this one's.
+              for (final d in _result.drafts)
+                if (_row(d) case final r when r.sure) ...r.spans,
             ])
             case final spans when _lengthOf(spans) >= kDraftMinLength)
           DraftedElsewhere(
@@ -398,6 +404,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
         historyDays: _historyDays,
         ownDomains: ownDomains,
         meetings: _meetingsAmong(rows, day),
+        wanted: () => !_disposed && _shows(companyId, day),
       );
       if (_disposed || !_shows(companyId, day)) return;
       final same = const ListEquality<Object?>().equals(
@@ -712,8 +719,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// outwards the time up to it, or what is recorded there would be drafted
   /// twice.
   Map<int, List<TimeSpan>> _heldWithEnds() {
+    // The earlier first, who has it where two reach over the same time, as
+    // [_shownByOthers] has it.
     final all = {
-      for (final MapEntry(:key, value: spans) in _held.entries)
+      for (final MapEntry(:key, value: spans) in _held.entries.sortedBy<num>(
+        (h) => h.key,
+      ))
         key: [
           if (_ends[key]?.start case final start?
               when spans.isNotEmpty && start.isBefore(spans.first.start))
@@ -764,12 +775,13 @@ class TimesheetDraftsModel extends ChangeNotifier {
     light();
     _elsewhere = const [];
     _theirs = const [];
+    _returning.clear();
     _lookTimer?.cancel();
     _lookTimer = null;
     _lookAgain = false;
-    others?.forget();
     _tasks = null;
     if (company) {
+      others?.forget();
       _clients = const [];
       _projects = const [];
       unawaited(_loadNames(companyId));
@@ -893,7 +905,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
         loggedElsewhere: [...elsewhere, ..._handledNear(day)],
         // Not what the user said something about here.
         draftedElsewhere: subtractSpans([
-          for (final o in _theirs) ...o.spans,
+          for (final o in _theirs)
+            // Too little is not said there, so it stays here.
+            if (subtractSpans(o.spans, _dealtWith(day)) case final left
+                when _lengthOf(left) >= kDraftMinLength)
+              ...left,
         ], _heldWithEnds().values.expand((spans) => spans).toList()),
         held: _heldWithEnds(),
       );
@@ -903,6 +919,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     }
     final drafted = {for (final d in _result.drafts) _keyOf(d)};
     _putBack.removeAll(drafted);
+    _returning.clear();
     _changing.clear();
     _tries = 0;
     _ticked.retainAll(drafted);
@@ -1407,6 +1424,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       return () => _inTurn(() async {
         _notWorkMeetings.removeAll(meetings);
         _putBackSaid(companyId, day, said);
+        if (_shows(companyId, day)) _returning.addAll(spans);
         await _setHandled((h) => h.minus(day, spans));
         await _release(companyId, day);
         _schedule();
@@ -1621,9 +1639,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
       for (final c in undone)
         for (final d in c.drafts) ?approval.said[d],
     ]);
-    await _setHandled(
-      (h) => h.minus(approval.day, [for (final c in undone) ...c.spans]),
-    );
+    final back = [for (final c in undone) ...c.spans];
+    if (_shows(approval.companyId, approval.day)) _returning.addAll(back);
+    await _setHandled((h) => h.minus(approval.day, back));
     await _release(approval.companyId, approval.day);
     if (identical(_receipt, approval)) {
       _receipt = null;

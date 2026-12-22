@@ -4797,6 +4797,7 @@
   "drafts_away_not_counted": ":duration · no se cuenta",
   "drafts_add_as": "Añadir como…",
   "drafts_elsewhere": ":duration en borradores para :company",
+  "drafts_switch": "Cambiar",
   "drafts_no_match": "Ningún cliente coincide",
   "drafts_other": "Otro…",
   "drafts_assign": "Asignar…",

@@ -4796,6 +4796,7 @@
   "drafts_away_not_counted": ":duration · не се брои",
   "drafts_add_as": "Добавяне като…",
   "drafts_elsewhere": ":duration в чернови за :company",
+  "drafts_switch": "Превключване",
   "drafts_no_match": "Няма съвпадащ клиент",
   "drafts_other": "Друго…",
   "drafts_assign": "Присвояване…",

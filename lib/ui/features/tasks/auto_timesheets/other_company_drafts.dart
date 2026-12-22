@@ -53,14 +53,35 @@ class OtherCompanyDrafts {
   final Future<List<TimesheetClient>> Function(String companyId) loadClients;
   final Future<List<TimesheetProject>> Function(String companyId) loadProjects;
 
-  /// Names change rarely and there can be thousands: read once until [forget].
-  final Map<String, (List<TimesheetClient>, List<TimesheetProject>)> _names =
-      {};
+  /// The most companies [on] answers for: a line each is all the room there
+  /// is, and time with no line must not be taken from this company.
+  static const most = 3;
 
-  void forget() => _names.clear();
+  /// Names change rarely and there can be thousands: read again only after a
+  /// while, or once a company is switched ([forget]).
+  final Map<
+    String,
+    ({
+      DateTime at,
+      List<TimesheetClient> clients,
+      List<TimesheetProject> projects,
+    })
+  >
+  _names = {};
+  static const _namesFor = Duration(minutes: 10);
 
-  /// What each company but [except] is sure of on [day], the most time first.
-  /// [meetings] are the day's, as this company's drafts take them.
+  /// The past, read once for each day looked at: only the day itself changes.
+  final Map<String, List<ActivityRecord>> _history = {};
+  Date? _historyOf;
+
+  void forget() {
+    _names.clear();
+    _history.clear();
+  }
+
+  /// What the companies but [except] are sure of on [day], the [most] with
+  /// the most time, that one first. [meetings] are the day's, as this
+  /// company's drafts take them. Given up once no longer [wanted].
   Future<List<DraftedElsewhere>> on(
     Date day, {
     required String except,
@@ -68,7 +89,10 @@ class OtherCompanyDrafts {
     required int historyDays,
     Set<String> ownDomains = const {},
     List<ActivityRecord> meetings = const [],
+    bool Function()? wanted,
   }) async {
+    if (_historyOf != day) _history.clear();
+    _historyOf = day;
     final all = companies();
     if (all.every((c) => c.id == except)) return const [];
     final since = DateTime(day.year, day.month, day.day - historyDays);
@@ -78,21 +102,26 @@ class OtherCompanyDrafts {
     final out = <DraftedElsewhere>[];
     for (final c in all) {
       if (c.id == except) continue;
+      if (!(wanted?.call() ?? true)) return const [];
       final rows = await records.recordsOn(day, companyId: c.id);
       if (rows.isEmpty) continue;
-      final (clients, projects) = _names[c.id] ??= (
-        await loadClients(c.id),
-        await loadProjects(c.id),
-      );
+      var names = _names[c.id];
+      if (names == null || now.difference(names.at).abs() > _namesFor) {
+        names = _names[c.id] = (
+          at: now,
+          clients: await loadClients(c.id),
+          projects: await loadProjects(c.id),
+        );
+      }
       final drafted = draftTimesheet(
         day: day,
         now: now,
         companyId: c.id,
         activity: [...rows, ...meetings],
-        history: await records.retained(companyId: c.id),
+        history: _history[c.id] ??= await records.retained(companyId: c.id),
         tasks: tasks[c.id]!,
-        projects: projects,
-        clients: clients,
+        projects: names.projects,
+        clients: names.clients,
         learning: store.of(c.id),
         ownDomains: ownDomains,
         loggedElsewhere: [
@@ -110,6 +139,9 @@ class OtherCompanyDrafts {
       if (spans.isEmpty) continue;
       out.add(DraftedElsewhere(companyId: c.id, company: c.name, spans: spans));
     }
-    return out;
+    int length(DraftedElsewhere o) =>
+        o.spans.fold(0, (sum, s) => sum + s.end.difference(s.start).inSeconds);
+    out.sort((a, b) => length(b).compareTo(length(a)));
+    return out.take(most).toList();
   }
 }

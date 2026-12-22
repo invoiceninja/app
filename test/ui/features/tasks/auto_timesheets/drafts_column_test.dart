@@ -893,9 +893,15 @@ void main() {
     rig.switching!.complete();
     rig.switching = null;
     await rig.settle(tester);
-    await tester.tap(go.last);
-    await rig.settle(tester);
+    final node = Focus.of(tester.element(go.last))..requestFocus();
+    await tester.pump();
+    rig.switching = Completer();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pump();
     expect(rig.switched, hasLength(2));
+    expect(node.hasPrimaryFocus, isTrue, reason: 'a Cancel is back here');
+    rig.switching!.complete();
+    await rig.settle(tester);
     expect(tester.takeException(), isNull);
   });
 

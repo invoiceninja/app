@@ -4801,6 +4801,7 @@
   "drafts_away_not_counted": ":duration · tælles ikke",
   "drafts_add_as": "Tilføj som…",
   "drafts_elsewhere": ":duration i kladder til :company",
+  "drafts_switch": "Skift",
   "drafts_no_match": "Ingen kunde passer",
   "drafts_other": "Andet…",
   "drafts_assign": "Tilknyt…",

@@ -4883,6 +4883,7 @@
   "drafts_away_not_counted": ":duration · not counted",
   "drafts_add_as": "Add as…",
   "drafts_elsewhere": ":duration drafted for :company",
+  "drafts_switch": "Switch",
   "drafts_no_match": "No client matched",
   "drafts_other": "Other…",
   "drafts_assign": "Assign…",

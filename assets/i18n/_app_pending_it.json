@@ -4884,6 +4884,7 @@
   "drafts_away_not_counted": ":duration · non conteggiato",
   "drafts_add_as": "Aggiungi come…",
   "drafts_elsewhere": ":duration in bozze per :company",
+  "drafts_switch": "Passa",
   "drafts_no_match": "Nessun cliente corrisponde",
   "drafts_other": "Altro…",
   "drafts_assign": "Assegna…",

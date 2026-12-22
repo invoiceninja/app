@@ -4894,6 +4894,7 @@
   "drafts_away_not_counted": ":duration · 不计入",
   "drafts_add_as": "添加为…",
   "drafts_elsewhere": ":company 的草稿：:duration",
+  "drafts_switch": "切换",
   "drafts_no_match": "没有匹配的客户",
   "drafts_other": "其他…",
   "drafts_assign": "分配…",

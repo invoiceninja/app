@@ -31,6 +31,7 @@ import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dar
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
     show laneDurationLabel;
+import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
 
 /// Asks when to split [row]; null when cancelled.
@@ -224,23 +225,24 @@ class _DraftsColumnState extends State<DraftsColumn> {
   );
 
   /// [byKey]: from the keyboard, where nothing moves under a pointer.
-  Future<void> _approve(List<DraftRow> rows, {bool byKey = false}) async {
-    if (!byKey && !_settled()) return;
+  /// False when it was not taken at all: another approval was still running.
+  Future<bool> _approve(List<DraftRow> rows, {bool byKey = false}) async {
+    if (!byKey && !_settled()) return false;
     final l10n = Localization.of(context);
     String tr(String key, [Map<String, String>? p]) =>
         l10n?.lookup(key, p) ?? key;
     final toasts = widget.toasts;
     final model = _model;
-    if (!rows.any(model.accepts)) return;
+    if (!rows.any(model.accepts)) return false;
     _leave(rows, scroll: byKey);
     final DraftsApproved? done;
     try {
       done = await model.approve(rows);
     } catch (_) {
       toasts.error(tr('timeline_not_saved'));
-      return;
+      return true;
     }
-    if (done == null) return;
+    if (done == null) return false;
     final approval = done;
     final approved = approval.outcome.approved;
     // Entries, as the task will show them: a draft with a break is two.
@@ -259,11 +261,12 @@ class _DraftsColumnState extends State<DraftsColumn> {
       );
     }
     final refused = approval.outcome.refused;
-    if (refused.isEmpty) return;
+    if (refused.isEmpty) return true;
     // Nobody's rule refused it: the save itself failed.
     refused.any((d) => d.why == null || d.why == TimeLogReplaceResult.invalid)
         ? toasts.error(tr('timeline_not_saved'))
         : toasts.info(tr('drafts_some_refused'));
+    return true;
   }
 
   /// Puts [row] on one of its places: it moves to that client's drafts.
@@ -308,7 +311,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
       toasts.error(notSaved);
       return;
     }
-    await _approve([row.on(to)], byKey: true);
+    if (!await _approve([row.on(to)], byKey: true)) toasts.error(notSaved);
     // Its button is gone, and the keys with it.
     if (!byKeys || !mounted) return;
     _model.away.isEmpty ? _move(null, -1) : _awayNode.requestFocus();
@@ -684,7 +687,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
         ? _model.draftedElsewhere
         : const <DraftedElsewhere>[];
     return [
-      for (final o in all.take(3))
+      for (final o in all)
         Container(
           key: ValueKey('drafts_elsewhere_${o.companyId}'),
           decoration: BoxDecoration(
@@ -697,21 +700,24 @@ class _DraftsColumnState extends State<DraftsColumn> {
                 child: Text(
                   context.tr('drafts_elsewhere', {
                     'duration': _length(o.spans),
-                    'company': o.company,
+                    'company': Directionality.of(context) == TextDirection.rtl
+                        ? firstStrongIsolate(o.company)
+                        : o.company,
                   }),
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: t.ink2),
                 ),
               ),
-              _quiet(
-                _switching,
-                _action(
+              // Keeps the keys while a dialog asks: a Cancel is back here.
+              Opacity(
+                opacity: _switching ? 0.35 : 1,
+                child: _action(
                   context,
-                  'switch',
+                  'drafts_switch',
                   () => _switchTo(o),
                   // There can be one for each company.
-                  spoken: '${context.tr('switch')} ${o.company}',
+                  spoken: '${context.tr('drafts_switch')} ${o.company}',
                 ),
               ),
             ],

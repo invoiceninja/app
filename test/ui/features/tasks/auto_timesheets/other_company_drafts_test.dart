@@ -45,6 +45,7 @@ void main() {
   late ValueNotifier<String> learning;
   late ValueNotifier<String> handled;
   late bool mayCreate;
+  late List<DraftsCompany> more;
   late int looks;
   late Duration every;
 
@@ -72,6 +73,7 @@ void main() {
       companies: () => [
         (id: 'co', name: 'Mine', mayCreate: true),
         (id: 'nw', name: 'Northwind Studio', mayCreate: mayCreate),
+        ...more,
       ],
       records: db.activityRecordsDao,
       learning: learning,
@@ -99,6 +101,7 @@ void main() {
     learning = ValueNotifier('');
     handled = ValueNotifier('');
     mayCreate = true;
+    more = const [];
     looks = 0;
     every = const Duration(milliseconds: 30);
     gate = null;
@@ -160,6 +163,77 @@ void main() {
     model = build()..show(companyId: 'co', day: _day);
     await settle();
     expect(line(), [('Northwind Studio', 60)]);
+  });
+
+  test(
+    'its rules count, and a task there needs no right to make one',
+    () async {
+      mayCreate = false;
+      final portal = await task('nw', 'Portal');
+      learning.value = TimesheetLearningStore.decode('')
+          .withCompany(
+            'nw',
+            TimesheetLearning(
+              rules: [
+                TimesheetRule(
+                  id: 'r1',
+                  appId: 'com.figma.Desktop',
+                  destination: ExistingTaskDestination(portal.id),
+                ),
+              ],
+            ),
+          )
+          .encode();
+      await show([_rec(_at(9), _at(10), 'logo.ai')]);
+      expect(line(), [('Northwind Studio', 60)]);
+      expect(starts(), isEmpty);
+    },
+  );
+
+  test('of more companies than there are lines for, the time of the rest '
+      'stays unassigned here', () async {
+    more = const [
+      (id: 'c1', name: 'One', mayCreate: true),
+      (id: 'c2', name: 'Two', mayCreate: true),
+      (id: 'c3', name: 'Three', mayCreate: true),
+    ];
+    await task('nw', 'Billing portal');
+    await task('c1', 'Alpha site');
+    await task('c2', 'Bravo site');
+    await task('c3', 'Gamma site');
+    await show([
+      _rec(_at(8), _at(8, 20), 'Billing portal v2'),
+      _rec(_at(9), _at(10), 'Alpha site v2'),
+      _rec(_at(11), _at(12, 30), 'Bravo site v2'),
+      _rec(_at(13), _at(13, 40), 'Gamma site v2'),
+    ]);
+    expect(line(), [('Two', 90), ('One', 60), ('Three', 40)]);
+    expect(starts(), [_at(8)]);
+  });
+
+  test('time being approved or marked here is not said to be theirs for a '
+      'moment, nor as an Undo brings it back', () async {
+    // An Undo comes well before the next look.
+    every = const Duration(minutes: 5);
+    await task('co', 'Billing portal');
+    await task('nw', 'Billing portal');
+    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    final said = <Object>[];
+    void look() => said.addAll(line());
+    model.addListener(look);
+    // The column can be drawn at any time, not only when the model says so.
+    handled.addListener(look);
+    final done = await model.approve(model.rows);
+    await settle();
+    expect(await model.undo(done!), isTrue);
+    await settle();
+    expect(model.rows, hasLength(1));
+    final undo = await model.markNotWork(model.rows);
+    await settle();
+    await undo();
+    await settle();
+    expect(model.rows, hasLength(1));
+    expect(said, isEmpty);
   });
 
   test('what this company is sure of too is approved here, not said', () async {
