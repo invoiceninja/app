@@ -404,7 +404,10 @@ class TimelineLaneState extends State<TimelineLane> {
       widget.splitRequest?.addListener(_onSplitRequest);
     }
     final opened = _openOf(widget.drafts);
-    if (opened?.key != _draftDrag?.key) _draftDrag = null;
+    if (_draftDrag != null && opened?.key != _draftDrag?.key) {
+      _draftDrag = null;
+      WidgetsBinding.instance.addPostFrameCallback((_) => _giveFocusBack());
+    }
     if (opened != null && opened.key != _openOf(oldWidget.drafts)?.key) {
       if (opened.key != _openedHere) {
         WidgetsBinding.instance.addPostFrameCallback(
@@ -1071,7 +1074,7 @@ class TimelineLaneState extends State<TimelineLane> {
       onOpen: d.onOpen == null
           ? null
           : () {
-              _openedHere = d.key;
+              if (!d.open) _openedHere = d.key;
               d.onOpen!();
             },
     );
@@ -1101,6 +1104,7 @@ class TimelineLaneState extends State<TimelineLane> {
           key: ValueKey(isTop ? 'draft_grip_start' : 'draft_grip_end'),
           start: _gutter + i * dayWidth + 4,
           width: dayWidth - 12,
+          isTop: isTop,
           y: isTop ? top : top + laneDraftHeight(from, to, widget.hourHeight),
           onStart: (g) => _startDraftDrag(d, g, top: isTop),
           onUpdate: _updateDraftDrag,
@@ -1167,8 +1171,13 @@ class TimelineLaneState extends State<TimelineLane> {
   void _cancelDraftDrag() {
     if (_draftDrag == null) return;
     setState(() => _draftDrag = null);
-    _focusBefore?.requestFocus();
+    _giveFocusBack();
+  }
+
+  void _giveFocusBack() {
+    final before = _focusBefore;
     _focusBefore = null;
+    if (mounted && before?.context != null) before!.requestFocus();
   }
 
   /// The day's meetings to log, under its worked blocks.

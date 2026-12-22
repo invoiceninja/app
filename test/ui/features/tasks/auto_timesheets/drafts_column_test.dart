@@ -337,6 +337,22 @@ void main() {
       expect(ends(), (_at(9, 55), _at(10, 30)), reason: 'some of it is left');
       await drag('draft_grip_start', -0.5);
       expect(ends(), (_at(9, 30), _at(10, 30)));
+      await drag('draft_grip_end', -0.75);
+      expect(ends(), (_at(9, 30), _at(9, 45)));
+      // Nor past the other end.
+      await drag('draft_grip_start', 1);
+      expect(ends(), (_at(9, 40), _at(9, 45)));
+      rig.model.resize(
+        rig.model.rows.first,
+        start: _at(9, 30),
+        end: _at(10, 30),
+      );
+      await tester.pump();
+      await drag('draft_grip_end', -1);
+      expect(ends(), (_at(9, 30), _at(9, 35)));
+      rig.model.resize(rig.model.rows.first, end: _at(10, 30));
+      await tester.pump();
+      expect(ends(), (_at(9, 30), _at(10, 30)));
       rig.model.open(null);
       await rig.settle(tester);
       await tester.tap(find.byTooltip('Approve · Homepage redesign'));
@@ -456,6 +472,28 @@ void main() {
       rig.model.open(_at(9).millisecondsSinceEpoch);
       await tester.pumpAndSettle();
       expect(lane.position.pixels, lessThan(at));
+    });
+
+    testWidgets('a draft that goes while its end is dragged gives the keys '
+        'back', (tester) async {
+      final rig = await day(tester);
+      await tester.tap(draft(12));
+      await rig.settle(tester);
+      final before = FocusManager.instance.primaryFocus;
+      final g = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('draft_grip_start'))),
+        kind: PointerDeviceKind.mouse,
+      );
+      await g.moveBy(const Offset(0, 12));
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, isNot(before));
+      rig.model.open(null);
+      await tester.pump();
+      await tester.pump();
+      expect(FocusManager.instance.primaryFocus, before);
+      await g.up();
+      await tester.pump();
+      expect(rig.model.rows.last.length.inMinutes, 60);
     });
 
     testWidgets('an entry logged inside a draft stays in reach while it is '

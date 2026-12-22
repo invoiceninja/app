@@ -35,6 +35,7 @@ class LaneDraft {
     this.firstEnd = 0,
     this.onOpen,
     this.onResize,
+    this.onNudge,
   });
 
   final int key;
@@ -68,6 +69,9 @@ class LaneDraft {
 
   /// Moves an end; the one left out stays exactly where it is.
   final void Function({int? start, int? end})? onResize;
+
+  /// Moves its end by some minutes, for a screen reader.
+  final void Function(int minutes)? onNudge;
 }
 
 /// [draft] in its gap: a faint outline with its text at full contrast, lit
@@ -136,7 +140,6 @@ class _LaneDraftViewState extends State<LaneDraftView> {
 
   Widget _button(BuildContext context, Widget face, String times) {
     final d = widget.draft;
-    void nudge(int by) => d.onResize?.call(end: d.endMinute + by);
     return Semantics(
       container: true,
       button: true,
@@ -149,15 +152,15 @@ class _LaneDraftViewState extends State<LaneDraftView> {
       ].join(' · '),
       onTap: widget.onOpen,
       customSemanticsActions: {
-        if (d.open && d.onResize != null) ...{
+        if (d.open && d.onNudge != null) ...{
           CustomSemanticsAction(
             label: context.tr('timeline_make_longer'),
           ): () =>
-              nudge(kLaneSnapMinutes),
+              d.onNudge!(kLaneSnapMinutes),
           CustomSemanticsAction(
             label: context.tr('timeline_make_shorter'),
           ): () =>
-              nudge(-kLaneSnapMinutes),
+              d.onNudge!(-kLaneSnapMinutes),
         },
       },
       child: ExcludeSemantics(
@@ -330,6 +333,7 @@ class LaneDraftGrip extends StatelessWidget {
     required this.start,
     required this.width,
     required this.y,
+    required this.isTop,
     required this.onStart,
     required this.onUpdate,
     required this.onEnd,
@@ -341,12 +345,16 @@ class LaneDraftGrip extends StatelessWidget {
 
   /// The edge it is on.
   final double y;
+  final bool isTop;
   final void Function(Offset global) onStart;
   final void Function(Offset global) onUpdate;
   final VoidCallback onEnd;
   final VoidCallback onCancel;
 
-  static const double _reach = 5;
+  /// Less of the neighbour than of the draft: the entry beside it has an edge
+  /// of its own there.
+  static const double _outside = 3;
+  static const double _inside = 5;
 
   @override
   Widget build(BuildContext context) {
@@ -354,8 +362,8 @@ class LaneDraftGrip extends StatelessWidget {
     return PositionedDirectional(
       start: start,
       width: width,
-      top: y - _reach,
-      height: _reach * 2,
+      top: y - (isTop ? _outside : _inside),
+      height: _outside + _inside,
       child: GestureDetector(
         dragStartBehavior: DragStartBehavior.down,
         // Not the trackpad: a two-finger scroll is not a drag.
@@ -374,7 +382,8 @@ class LaneDraftGrip extends StatelessWidget {
         onVerticalDragCancel: onCancel,
         child: MouseRegion(
           cursor: SystemMouseCursors.resizeUpDown,
-          child: Center(
+          child: Align(
+            alignment: Alignment(0, isTop ? -0.6 : 0.6),
             child: Container(
               width: 28,
               height: 5,

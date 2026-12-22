@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/widgets.dart';
 
 import 'package:admin/data/models/value/date.dart';
@@ -72,7 +74,7 @@ LaneDraft _laneDraft(
   final to = r.destination;
   final kind = to == null
       ? LaneDraftKind.unassigned
-      : r.chosen || r.draft.confidence == DraftConfidence.sure
+      : r.settled
       ? LaneDraftKind.sure
       : LaneDraftKind.check;
   final subject = draftSubject(r);
@@ -100,8 +102,15 @@ LaneDraft _laneDraft(
     endMinute: endMinute,
     earliest: room.$1,
     latest: room.$2,
-    lastStart: laneMinuteOf(r.draft.end.subtract(kDraftMinLength), day),
-    firstEnd: laneMinuteOf(r.draft.start.add(kDraftMinLength), day),
+    // Neither past what is recorded, nor past the other end.
+    lastStart: math.min(
+      laneMinuteOf(r.draft.end.subtract(kDraftMinLength), day),
+      endMinute - kDraftMinLength.inMinutes,
+    ),
+    firstEnd: math.max(
+      laneMinuteOf(r.draft.start.add(kDraftMinLength), day),
+      startMinute + kDraftMinLength.inMinutes,
+    ),
     title: title,
     detail: detail.where((s) => s.isNotEmpty).join(' · '),
     kind: kind,
@@ -113,6 +122,7 @@ LaneDraft _laneDraft(
         .lengthWith(r, start: at(from, startMinute), end: at(until, endMinute))
         .inMinutes,
     onOpen: () => model.open(r.key, reveal: true),
+    onNudge: (by) => model.nudgeEnd(r, by),
     onResize: ({start, end}) => model.resize(
       r,
       start: start == null ? null : laneInstant(day, start),

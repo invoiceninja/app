@@ -377,6 +377,134 @@ void main() {
   });
 
   group('a moved end', () {
+    List<(DateTime, DateTime)> shown() => [
+      for (final r in model.rows) (r.spans.first.start, r.spans.last.end),
+    ];
+
+    for (final m in [2, 5, 8]) {
+      test('split at 10:0$m, in what its end was stretched over', () async {
+        await db.activityRecordsDao.insertAll([
+          _rec(_at(9), _at(10), 'logo.ai'),
+        ]);
+        const to = NewTaskDestination(clientId: 'acme', name: 'Other');
+        await show();
+        model
+          ..assign(model.rows.single, to)
+          ..resize(model.rows.single, end: _at(10, 14));
+        await db.activityRecordsDao.insertAll([
+          _rec(_at(10), _at(10, 4), 'Inbox', 'com.apple.mail'),
+          _rec(_at(10, 4), _at(10, 14), 'General', 'com.slack'),
+        ]);
+        await settle();
+        expect(model.rows.single.length.inMinutes, 74);
+        expect(model.split(model.rows.single, _at(10, m)), isTrue);
+        await settle();
+        expect(shown(), [(_at(9), _at(10, m)), (_at(10, m), _at(10, 14))]);
+        expect(
+          [for (final r in model.rows) (r.destination, r.length.inMinutes)],
+          [(to, 60 + m), (to, 14 - m)],
+        );
+        final done = await model.approve(model.rows);
+        expect(done!.outcome.refused, isEmpty);
+      });
+    }
+
+    for (final m in [51, 55]) {
+      test('split at 9:$m, in what its start was stretched over', () async {
+        await db.activityRecordsDao.insertAll([
+          _rec(_at(10), _at(11), 'logo.ai'),
+        ]);
+        const to = NewTaskDestination(clientId: 'acme', name: 'Other');
+        await show();
+        model
+          ..assign(model.rows.single, to)
+          ..resize(model.rows.single, start: _at(9, 44));
+        await db.activityRecordsDao.insertAll([
+          _rec(_at(9, 44), _at(9, 50), 'Inbox', 'com.apple.mail'),
+          _rec(_at(9, 50), _at(10), 'General', 'com.slack'),
+        ]);
+        await settle();
+        expect(model.split(model.rows.single, _at(9, m)), isTrue);
+        for (var i = 0; i < 2; i++) {
+          calendar.value++;
+          await settle();
+          expect(shown(), [(_at(9, 44), _at(9, m)), (_at(9, m), _at(11))]);
+          expect([for (final r in model.rows) r.destination], [to, to]);
+        }
+      });
+    }
+
+    test('stops at another draft stretched over what was cut off '
+        'it', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+        _rec(_at(10), _at(11), 'Inbox', 'com.apple.mail'),
+      ]);
+      await show();
+      expect(model.rows, hasLength(2));
+      model.resize(model.rows.first, end: _at(9, 45));
+      model.resize(model.rows.last, start: _at(9, 45));
+      await settle();
+      model.resize(model.rows.first, end: _at(10));
+      await settle();
+      expect(shown(), [(_at(9), _at(9, 45)), (_at(9, 45), _at(11))]);
+    });
+
+    test('goes on past an entry inside the draft, step by step', () async {
+      await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'logo.ai')]);
+      await show();
+      const to = NewTaskDestination(clientId: 'acme', name: 'Other');
+      model.assign(model.rows.single, to);
+      elsewhere = [(start: _at(9, 20), end: _at(9, 40))];
+      calendar.value++;
+      await settle();
+      model.resize(model.rows.single, end: _at(9, 30));
+      expect(model.rows.single.spans.last.end, _at(9, 20));
+      model.nudgeEnd(model.rows.single, 15);
+      expect(model.rows.single.spans, [
+        (start: _at(9), end: _at(9, 20)),
+        (start: _at(9, 40), end: _at(9, 50)),
+      ]);
+      model.nudgeEnd(model.rows.single, -15);
+      expect(model.rows.single.spans.last.end, _at(9, 20));
+    });
+
+    test('leaves a sure draft sure of its place, and an Undo '
+        'too', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+      ]);
+      await show();
+      final to = model.rows.single.destination;
+      expect(model.rows.single.sure, isTrue);
+      model.resize(model.rows.single, end: _at(10, 20));
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(10), _at(10, 20), 'General', 'com.slack'),
+      ]);
+      await settle();
+      DraftConfidence engines() => model.rows.single.draft.confidence;
+      expect(engines(), DraftConfidence.check, reason: 'or it proves nothing');
+      expect(
+        (model.rows.single.sure, model.rows.single.destination),
+        (true, to),
+      );
+      expect(model.rows.single.chosen, isFalse, reason: 'teaches nothing');
+      final undo = await model.markNotWork(model.rows);
+      await settle();
+      await undo();
+      await settle();
+      expect(
+        (model.rows.single.sure, model.rows.single.destination),
+        (true, to),
+      );
+      // Each half of a split speaks for itself.
+      expect(model.split(model.rows.single, _at(10, 10)), isTrue);
+      await settle();
+      expect([for (final r in model.rows) r.sure], [false, false]);
+    });
+
     test('takes what is recorded up to it, so no minute is drafted '
         'twice', () async {
       clock = _at(10, 4);

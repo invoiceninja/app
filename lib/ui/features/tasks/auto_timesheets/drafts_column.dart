@@ -265,8 +265,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
       (LogicalKeyboardKey.arrowDown, kLaneSnapMinutes),
       (LogicalKeyboardKey.arrowUp, -kLaneSnapMinutes),
     ])
-      SingleActivator(key, shift: true): () =>
-          _model.resize(r, end: r.spans.last.end.add(Duration(minutes: by))),
+      SingleActivator(key, shift: true): () => _model.nudgeEnd(r, by),
   };
 
   Widget _body(BuildContext context) {
@@ -544,7 +543,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
       final to = r.destination;
       if (to == null) {
         unassigned.add(r);
-      } else if (r.chosen || r.draft.confidence == DraftConfidence.sure) {
+      } else if (r.settled) {
         clients.putIfAbsent(_model.placeOf(to).clientId, () => []).add(r);
       } else {
         check.add(r);

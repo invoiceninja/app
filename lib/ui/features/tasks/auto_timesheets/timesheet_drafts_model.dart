@@ -30,6 +30,7 @@ class DraftRow {
     required this.spans,
     required this.destination,
     required this.chosen,
+    this.kept = false,
     this.remember = true,
     this.mayCreate = true,
   });
@@ -49,6 +50,14 @@ class DraftRow {
 
   /// The user picked [destination].
   final bool chosen;
+
+  /// It was sure of [destination] when the user first moved an end, and stays
+  /// so whatever else the end now takes in.
+  final bool kept;
+
+  /// Its place needs no check: matched surely, or the user's own word.
+  bool get settled =>
+      chosen || kept || draft.confidence == DraftConfidence.sure;
 
   /// Approving teaches [destination], where it was picked.
   final bool remember;
@@ -70,8 +79,7 @@ class DraftRow {
   ];
 
   /// What Approve-all takes: matched surely, or picked by the user.
-  bool get sure =>
-      ready && (chosen || draft.confidence == DraftConfidence.sure);
+  bool get sure => ready && settled;
 
   Duration get length =>
       spans.fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start));
@@ -102,6 +110,7 @@ typedef DraftEnds = ({DateTime? start, DateTime? end});
 /// the time it was said about.
 typedef DraftSaid = ({
   TimesheetDestination? destination,
+  TimesheetDestination? kept,
   DraftEnds? ends,
   bool once,
   List<TimeSpan>? held,
@@ -224,6 +233,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   final Map<int, TimesheetDestination> _destinations = {};
   final Map<int, DraftEnds> _ends = {};
+
+  /// Where a draft was sure to go when an end of it was first moved.
+  final Map<int, TimesheetDestination> _kept = {};
 
   /// Drafts whose picked place is for this once.
   final Set<int> _once = {};
@@ -394,7 +406,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
   DraftRow _row(TimesheetDraft d) {
     final key = _keyOf(d);
     final chosen = _destinations[key];
-    var to = chosen ?? d.destination;
+    final kept = _kept[key];
+    var to = chosen ?? kept ?? d.destination;
     if (to is NewTaskDestination && to.name.trim().isEmpty) {
       to = to.named(d.suggestedName);
     }
@@ -406,6 +419,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       spans: _resized(d, _ends[key]),
       destination: to,
       chosen: chosen != null,
+      kept: kept != null,
       remember: !_once.contains(key),
       mayCreate: mayCreate(_companyId),
     );
@@ -483,6 +497,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _history = null;
     _destinations.clear();
     _ends.clear();
+    _kept.clear();
     _once.clear();
     _others.clear();
     _otherClients.clear();
@@ -617,6 +632,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final keys = drafted.union(_putBack);
     _destinations.removeWhere((k, _) => !keys.contains(k));
     _ends.removeWhere((k, _) => !keys.contains(k));
+    _kept.removeWhere((k, _) => !keys.contains(k));
     _once.removeWhere((k) => !keys.contains(k));
     _held.removeWhere((k, _) => !keys.contains(k));
     _loaded = true;
@@ -708,25 +724,31 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// drafted beside it, the day's own ends, and now.
   TimeSpan roomOf(DraftRow row) {
     final day = row.day;
-    // The draft's own ends, so one moved in can go out again.
-    final from = row.draft.start;
-    final to = row.draft.end;
+    // Past what is dealt with inside the draft: that is taken out of it.
+    final own = (start: row.draft.start, end: row.draft.end);
+    final shown = (start: row.spans.first.start, end: row.spans.last.end);
     final now = _now().toUtc();
     var start = DateTime(day.year, day.month, day.day).toUtc();
     var end = DateTime(day.year, day.month, day.day + 1).toUtc();
     if (now.isBefore(end)) end = now;
-    for (final s in [
-      ..._dealtWith(day),
-      for (final r in rows)
-        if (r.key != row.key) ...r.spans,
-    ]) {
-      if (spansOverlap(s, (start: from, end: to))) continue;
-      if (!s.end.isAfter(from) && s.end.isAfter(start)) start = s.end;
-      if (!s.start.isBefore(to) && s.start.isBefore(end)) end = s.start;
+    void stopAt(TimeSpan s, TimeSpan from) {
+      if (!s.end.isAfter(from.start) && s.end.isAfter(start)) start = s.end;
+      if (!s.start.isBefore(from.end) && s.start.isBefore(end)) end = s.start;
+    }
+
+    for (final s in _dealtWith(day)) {
+      stopAt(s, own);
+    }
+    // One beside it can have been stretched over what was cut off this one.
+    for (final r in rows) {
+      if (r.key == row.key) continue;
+      for (final s in r.spans) {
+        stopAt(s, shown);
+      }
     }
     return (
-      start: start.isAfter(from) ? from : start,
-      end: end.isBefore(to) ? to : end,
+      start: start.isAfter(shown.start) ? shown.start : start,
+      end: end.isBefore(shown.end) ? shown.end : end,
     );
   }
 
@@ -757,7 +779,31 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (!row.draft.spans.any((s) => spansOverlap(s, span))) return;
     if (_lengthOf(_resized(row.draft, to)) < kDraftMinLength) return;
     _ends[row.key] = to;
+    if (row.destination case final place?
+        when !row.chosen && !row.kept && row.settled) {
+      _kept[row.key] = place;
+    }
     _hold(row.key, row.draft.spans);
+  }
+
+  /// Moves the end of [row] by [minutes] from where it shows, on past what is
+  /// logged inside the draft: a step that changes nothing is no step.
+  void nudgeEnd(DraftRow row, int minutes) {
+    if (!_current(row)) return;
+    final shown = row.spans.last.end;
+    final step = Duration(minutes: minutes);
+    var end = shown.add(step);
+    if (minutes > 0) {
+      final limit = roomOf(row).end;
+      while (end.isBefore(limit) &&
+          !_resized(
+            row.draft,
+            _moved(row, null, end),
+          ).last.end.isAfter(shown)) {
+        end = end.add(step);
+      }
+    }
+    resize(row, end: end);
   }
 
   /// Whether approving [row] teaches its picked place for next time.
@@ -778,10 +824,19 @@ class TimesheetDraftsModel extends ChangeNotifier {
       return null;
     }
     final (first, second) = _parted(row.draft.spans, at);
-    final (firstHeld, secondHeld) = _parted(
-      _held[row.key] ?? row.draft.spans,
+    final held = _held[row.key] ?? row.draft.spans;
+    var (firstHeld, secondHeld) = _parted(held, at);
+    final (firstTaken, secondTaken) = _parted(
+      _heldWithEnds()[row.key] ?? held,
       at,
     );
+    // Split where an end was moved outwards: one half has only what was
+    // recorded there, and the other keeps its part of it by its own end.
+    final inEnd = secondHeld.isEmpty;
+    final inStart = firstHeld.isEmpty;
+    if (inEnd) secondHeld = secondTaken;
+    if (inStart) firstHeld = firstTaken;
+    if (firstHeld.isEmpty || secondHeld.isEmpty) return false;
     final (firstShown, secondShown) = _parted(row.spans, at);
     for (final (drafted, shown) in [
       (first, firstShown),
@@ -794,16 +849,28 @@ class TimesheetDraftsModel extends ChangeNotifier {
         return false;
       }
     }
-    final key = secondHeld.first.start.millisecondsSinceEpoch;
-    if (_ends[row.key] case final ends?) {
-      _ends[row.key] = (start: ends.start, end: null);
-      _ends[key] = (start: null, end: ends.end);
-    }
-    if (_destinations[row.key] case final to?) _destinations[key] = to;
-    if (_once.contains(row.key)) _once.add(key);
+    // The half with the time the key stands for keeps it.
+    final firstKey = inStart
+        ? firstHeld.first.start.millisecondsSinceEpoch
+        : row.key;
+    final secondKey = inStart
+        ? row.key
+        : secondHeld.first.start.millisecondsSinceEpoch;
+    final ends = _ends.remove(row.key);
+    final place = _destinations.remove(row.key);
+    final once = _once.remove(row.key);
+    // Each half is as sure as its own time makes it.
+    _kept.remove(row.key);
     _held.remove(row.key);
-    _hold(row.key, firstHeld);
-    _hold(key, secondHeld);
+    for (final (key, spans, moved) in [
+      (firstKey, firstHeld, (start: ends?.start, end: inEnd ? at : null)),
+      (secondKey, secondHeld, (start: inStart ? at : null, end: ends?.end)),
+    ]) {
+      if (moved.start != null || moved.end != null) _ends[key] = moved;
+      if (place != null) _destinations[key] = place;
+      if (once) _once.add(key);
+      _hold(key, spans);
+    }
     return true;
   }
 
@@ -863,6 +930,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   DraftSaid _saidOf(int key) => (
     destination: _destinations[key],
+    kept: _kept[key],
     ends: _ends[key],
     once: _once.contains(key),
     held: _held[key],
@@ -884,6 +952,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
         _putBack.add(key);
       }
       if (s.destination case final to?) _destinations[key] = to;
+      if (s.kept case final to?) _kept[key] = to;
       if (s.ends case final ends?) _ends[key] = ends;
       if (s.once) _once.add(key);
     }
@@ -904,6 +973,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     );
     _destinations.removeWhere((k, _) => gone.contains(k));
     _ends.removeWhere((k, _) => gone.contains(k));
+    _kept.removeWhere((k, _) => gone.contains(k));
     _once.removeAll(gone);
     _held.removeWhere((k, _) => gone.contains(k));
     _putBack.removeAll(gone);
