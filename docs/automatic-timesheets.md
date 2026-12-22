@@ -112,6 +112,8 @@ Where the user sent a draft and how they resized it are held in memory by its st
 
 Pinned by `timesheet_drafts_model_test`.
 
+`timesheet_drafts_random_test` drafts 3,000 made-up days: a draft is only ever time recorded, never logged time, never in two drafts.
+
 ## Time dealt with once is never drafted again
 
 `HandledTime` (`DevicePrefKeys.autoTimesheetsHandled`) keeps the times approved or marked "Not work", by day: no app, title or company, and a task's id only where the server rounded its entry up. Every company's drafts leave them out. The entries alone would not do:
