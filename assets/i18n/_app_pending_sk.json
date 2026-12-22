@@ -4818,5 +4818,5 @@
   "drafts_next_time": "Nabudúce zaradiť „:name“ do :place",
   "drafts_split_short": "Každá časť musí mať aspoň 5 minút.",
   "drafts_pick": "Vybrať",
-  "drafts_merge_beside": "Zlúčiť možno len susedné koncepty, medzi ktorými nebol posunutý žiadny koniec."
+  "drafts_merge_beside": "Zlúčiť možno len koncepty, ktoré na seba časovo nadväzujú, nie je medzi nimi nič zaznamenané a žiadny koniec tam nebol posunutý."
 }

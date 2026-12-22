@@ -4917,5 +4917,5 @@
   "drafts_next_time": "Nākamreiz “:name” likt pie :place",
   "drafts_split_short": "Katrai daļai jābūt vismaz 5 minūtes garai.",
   "drafts_pick": "Izvēlēties",
-  "drafts_merge_beside": "Apvienot var tikai blakus esošus melnrakstus, starp kuriem nav pārvietots neviens gals."
+  "drafts_merge_beside": "Apvienot var tikai laikā secīgus melnrakstus, starp kuriem nekas nav reģistrēts un nav pārvietots neviens gals."
 }

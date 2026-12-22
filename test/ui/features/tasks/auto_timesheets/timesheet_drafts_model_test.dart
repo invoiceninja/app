@@ -433,7 +433,15 @@ void main() {
       expect(may([0, 2]), isFalse);
       expect(model.merge([rows[0], rows[2]]), isFalse);
       expect(may([2, 1]), isTrue);
-      expect(may([0, 1, 2, 3]), isTrue);
+      expect(may([0, 1, 2]), isTrue);
+      expect(may([2, 3]), isFalse, reason: '12 to 1 is logged');
+      elsewhere = [(start: _at(10, 40), end: _at(10, 50))];
+      calendar.value++;
+      await settle();
+      expect(may([1, 2]), isFalse);
+      elsewhere = [];
+      calendar.value++;
+      await settle();
       model.resize(rows[1], start: _at(10, 5));
       expect(may([1, 2]), isTrue, reason: 'an outer end');
       expect(may([0, 1]), isFalse);
@@ -455,7 +463,7 @@ void main() {
       model
         ..assign(model.rows[1], other)
         ..assign(model.rows[2], third)
-        ..setRemember(model.rows[2], false);
+        ..setRemember(model.rows[2], true);
       expect(model.merge(model.rows.sublist(1, 3)), isTrue);
       await settle();
       final row = model.rows[1];
@@ -479,6 +487,48 @@ void main() {
       await settle();
       expect(model.rows.first.length.inMinutes, 90);
       expect(model.rows.first.sure, isFalse);
+    });
+
+    test('teaches where it goes only when all of it was put '
+        'there', () async {
+      await four();
+      model
+        ..assign(model.rows[1], other)
+        ..assign(model.rows[2], other);
+      expect(model.merge(model.rows.sublist(1, 3)), isTrue);
+      await settle();
+      expect(model.rows[1].remember, isTrue);
+      expect(model.merge(model.rows.sublist(0, 2)), isTrue);
+      await settle();
+      final row = model.rows.first;
+      expect((row.destination, row.remember), (other, false));
+    });
+
+    test('takes in none that is being dealt with', () async {
+      await four();
+      final [_, b, c, _] = model.rows;
+      final marking = model.markNotWork([b]);
+      expect(model.accepts(b), isFalse);
+      expect(model.mayMerge([model.rows.first, c]), isFalse);
+      await marking;
+      await settle();
+      expect(model.mayMerge([model.rows[0], model.rows[1]]), isFalse);
+    });
+
+    test('is tried again when the pass after it fails', () async {
+      await four();
+      final [_, b, c, _] = model.rows;
+      gate = Completer()..completeError(StateError('disk'));
+      gate!.future.ignore();
+      expect(model.merge([b, c]), isTrue);
+      await settle();
+      expect(model.rows, hasLength(4));
+      expect(model.accepts(b), isFalse);
+      gate = null;
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      await settle();
+      expect(model.rows, hasLength(3));
+      expect(model.accepts(model.rows[1]), isTrue);
     });
 
     test('of drafts sure of one place stays sure of a stretch', () async {
@@ -570,6 +620,12 @@ void main() {
       await undo();
       await settle();
       expect(model.tickedRows, hasLength(1));
+      expect(model.opened, isNull);
+      model.open(model.rows[1].key);
+      await model.markNotWork([model.rows[1]]);
+      expect(model.opened, isNull);
+      await settle();
+      model.tick(model.rows.first);
       model.open(model.rows.first.key);
       expect(model.tickedRows, isEmpty);
       model.tick(model.rows.first);
@@ -577,7 +633,7 @@ void main() {
         ..show(companyId: 'co', day: const Date(2027, 3, 17))
         ..show(companyId: 'co', day: _day);
       await settle();
-      expect(model.rows, hasLength(4));
+      expect(model.rows, hasLength(3));
       expect(model.tickedRows, isEmpty);
     });
   });

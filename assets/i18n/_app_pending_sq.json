@@ -4913,5 +4913,5 @@
   "drafts_next_time": "Herën tjetër, vendos “:name” te :place",
   "drafts_split_short": "Çdo pjesë duhet të ketë të paktën 5 minuta.",
   "drafts_pick": "Zgjidh",
-  "drafts_merge_beside": "Mund të bashkohen vetëm draftet ngjitur, pa asnjë skaj të lëvizur mes tyre."
+  "drafts_merge_beside": "Mund të bashkohen vetëm draftet që ndjekin njëri-tjetrin në kohë, pa asgjë të regjistruar mes tyre dhe pa asnjë skaj të lëvizur aty."
 }

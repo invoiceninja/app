@@ -4905,5 +4905,5 @@
   "drafts_next_time": "次回から「:name」を:placeに入れる",
   "drafts_split_short": "それぞれ5分以上必要です。",
   "drafts_pick": "選ぶ",
-  "drafts_merge_beside": "結合できるのは、隣り合っていて間の端を動かしていない下書きだけです。"
+  "drafts_merge_beside": "結合できるのは、時間が前後に続いていて、間に記録がなく、そこで端を動かしていない下書きだけです。"
 }

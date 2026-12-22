@@ -4905,5 +4905,5 @@
   "drafts_next_time": "Naslednjič daj »:name« na :place",
   "drafts_split_short": "Vsak del mora imeti vsaj 5 minut.",
   "drafts_pick": "Izberi",
-  "drafts_merge_beside": "Združiti je mogoče le sosednje osnutke, med katerimi ni bil premaknjen noben konec."
+  "drafts_merge_beside": "Združiti je mogoče le osnutke, ki si časovno sledijo, med katerimi ni nič zabeleženega in tam ni bil premaknjen noben konec."
 }

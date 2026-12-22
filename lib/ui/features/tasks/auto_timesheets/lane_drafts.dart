@@ -124,6 +124,7 @@ LaneDraft _laneDraft(
         .lengthWith(r, start: at(from, startMinute), end: at(until, endMinute))
         .inMinutes,
     onOpen: () => model.open(r.key, reveal: true),
+    onGone: model.refocus,
     onNudge: (by) => model.nudgeEnd(r, by),
     onResize: ({start, end}) => model.resize(
       r,

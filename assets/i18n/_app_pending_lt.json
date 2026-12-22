@@ -4859,5 +4859,5 @@
   "drafts_next_time": "Kitą kartą „:name“ priskirti: :place",
   "drafts_split_short": "Kiekviena dalis turi būti bent 5 minučių.",
   "drafts_pick": "Pasirinkti",
-  "drafts_merge_beside": "Sujungti galima tik gretimus juodraščius, tarp kurių nepajudintas nė vienas galas."
+  "drafts_merge_beside": "Sujungti galima tik laike vienas po kito einančius juodraščius, tarp kurių nieko neužregistruota ir nepajudintas nė vienas galas."
 }

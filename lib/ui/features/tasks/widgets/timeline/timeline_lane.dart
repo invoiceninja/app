@@ -406,7 +406,10 @@ class TimelineLaneState extends State<TimelineLane> {
     final opened = _openOf(widget.drafts);
     if (_draftDrag != null && opened?.key != _draftDrag?.key) {
       _draftDrag = null;
-      WidgetsBinding.instance.addPostFrameCallback((_) => _giveFocusBack());
+      final gone = _openOf(oldWidget.drafts)?.onGone;
+      WidgetsBinding.instance.addPostFrameCallback(
+        (_) => _giveFocusBack(orElse: gone),
+      );
     }
     if (opened != null && opened.key != _openOf(oldWidget.drafts)?.key) {
       if (opened.key != _openedHere) {
@@ -1174,10 +1177,17 @@ class TimelineLaneState extends State<TimelineLane> {
     _giveFocusBack();
   }
 
-  void _giveFocusBack() {
+  void _giveFocusBack({VoidCallback? orElse}) {
     final before = _focusBefore;
     _focusBefore = null;
-    if (mounted && before?.context != null) before!.requestFocus();
+    // Not from whatever took it meanwhile.
+    if (!mounted || !_laneFocus.hasFocus) return;
+    // A node keeps its context after its row has gone.
+    if (before?.context?.mounted ?? false) {
+      before!.requestFocus();
+    } else {
+      orElse?.call();
+    }
   }
 
   /// The day's meetings to log, under its worked blocks.

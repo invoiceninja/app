@@ -4818,5 +4818,5 @@
   "drafts_next_time": "Järgmine kord pane „:name“ siia: :place",
   "drafts_split_short": "Kumbki osa peab olema vähemalt 5 minutit.",
   "drafts_pick": "Vali",
-  "drafts_merge_beside": "Ühendada saab ainult kõrvuti mustandeid, mille vahel pole ühtegi otsa nihutatud."
+  "drafts_merge_beside": "Ühendada saab ainult ajaliselt järjestikuseid mustandeid, mille vahele pole midagi logitud ja kus ühtegi otsa pole nihutatud."
 }

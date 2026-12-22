@@ -4827,5 +4827,5 @@
   "drafts_next_time": "La propera vegada, posa «:name» a :place",
   "drafts_split_short": "Cada part ha de tenir almenys 5 minuts.",
   "drafts_pick": "Tria",
-  "drafts_merge_beside": "Només es poden combinar esborranys contigus, sense cap extrem mogut entre ells."
+  "drafts_merge_beside": "Només es poden combinar esborranys consecutius en el temps, sense res registrat entre ells ni cap extrem mogut allà."
 }

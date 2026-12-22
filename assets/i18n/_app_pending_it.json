@@ -4906,5 +4906,5 @@
   "drafts_next_time": "La prossima volta, metti “:name” su :place",
   "drafts_split_short": "Ogni parte deve durare almeno 5 minuti.",
   "drafts_pick": "Scegli",
-  "drafts_merge_beside": "Si possono unire solo bozze vicine, senza estremi spostati tra loro."
+  "drafts_merge_beside": "Si possono unire solo bozze consecutive nel tempo, senza nulla di registrato tra loro e senza estremi spostati in quel punto."
 }

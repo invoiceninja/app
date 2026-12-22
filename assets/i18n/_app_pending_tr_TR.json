@@ -4914,5 +4914,5 @@
   "drafts_next_time": "Bir dahaki sefere “:name” için şunu kullan: :place",
   "drafts_split_short": "Her parça en az 5 dakika olmalıdır.",
   "drafts_pick": "Seç",
-  "drafts_merge_beside": "Yalnızca yan yana olan ve arasında hiçbir ucu taşınmamış taslaklar birleştirilebilir."
+  "drafts_merge_beside": "Yalnızca zaman olarak art arda gelen, aralarında hiçbir şey kaydedilmemiş ve orada hiçbir ucu taşınmamış taslaklar birleştirilebilir."
 }

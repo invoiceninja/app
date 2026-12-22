@@ -4819,5 +4819,5 @@
   "drafts_next_time": "Da próxima vez, colocar «:name» em :place",
   "drafts_split_short": "Cada parte precisa de pelo menos 5 minutos.",
   "drafts_pick": "Escolher",
-  "drafts_merge_beside": "Só é possível unir rascunhos vizinhos, sem nenhuma extremidade movida entre eles."
+  "drafts_merge_beside": "Só é possível unir rascunhos consecutivos no tempo, sem nada registado entre eles e sem nenhuma extremidade movida aí."
 }

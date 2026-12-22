@@ -4820,5 +4820,5 @@
   "drafts_next_time": "Sljedeći put stavi „:name” na :place",
   "drafts_split_short": "Svaki dio mora imati barem 5 minuta.",
   "drafts_pick": "Odaberi",
-  "drafts_merge_beside": "Mogu se spojiti samo susjedne skice između kojih nijedan kraj nije pomaknut."
+  "drafts_merge_beside": "Mogu se spojiti samo skice koje vremenski slijede jedna za drugom, bez ičega zabilježenog između njih i bez pomaknutog kraja ondje."
 }

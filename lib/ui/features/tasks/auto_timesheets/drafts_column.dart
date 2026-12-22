@@ -85,6 +85,21 @@ class _DraftsColumnState extends State<DraftsColumn> {
   /// does not close it.
   Timer? _opening;
 
+  /// Just after a click ticked a row: [_tickedRow] is the one a second click
+  /// is not meant for, or null for all of them, where an open draft closed and
+  /// moved the others.
+  Timer? _ticking;
+  int? _tickedRow;
+
+  void _tick(DraftRow r) {
+    if (_opening != null) return;
+    if (_ticking != null && (_tickedRow == null || _tickedRow == r.key)) return;
+    _ticking?.cancel();
+    _ticking = Timer(kDoubleTapTimeout, () => _ticking = null);
+    _tickedRow = _model.opened == null ? r.key : null;
+    _model.tick(r);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -103,7 +118,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
   void _onModel() {
     if (!_model.takeReveal()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _focusRow(_model.opened);
+      if (!mounted) return;
+      _model.opened == null ? _move(null, 1) : _focusRow(_model.opened);
     });
   }
 
@@ -159,6 +175,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
     scheduleMicrotask(_model.light);
     _settling?.cancel();
     _opening?.cancel();
+    _ticking?.cancel();
     for (final node in _nodes.values) {
       node.dispose();
     }
@@ -202,6 +219,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
         l10n?.lookup(key, p) ?? key;
     final toasts = widget.toasts;
     final model = _model;
+    if (!rows.any(model.accepts)) return;
     _leave(rows, scroll: byKey);
     final DraftsApproved? done;
     try {
@@ -238,7 +256,10 @@ class _DraftsColumnState extends State<DraftsColumn> {
 
   /// Puts [row] on one of its places: it moves to that client's drafts.
   void _pick(DraftRow row, TimesheetDestination to, {bool byKey = false}) {
-    if (byKey || _settled()) _model.assign(row, to);
+    if (!byKey && !_settled()) return;
+    // From one Check draft to the next, not after it to its client's drafts.
+    if (byKey && _model.opened != row.key) _leave([row], scroll: true);
+    _model.assign(row, to);
   }
 
   Future<void> _notWork(List<DraftRow> rows, {bool byKey = false}) async {
@@ -246,6 +267,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
     final l10n = Localization.of(context);
     String tr(String key) => l10n?.lookup(key) ?? key;
     final toasts = widget.toasts;
+    if (!rows.any(_model.accepts)) return;
     _leave(rows, scroll: byKey);
     final undo = await _model.markNotWork(rows);
     toasts.success(
@@ -302,7 +324,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
         includeRepeats: false,
       ): () {
         final sure = _model.sureRows;
-        if (sure.isNotEmpty && !_model.approving) {
+        // Not with some ticked: it would log others than those.
+        if (sure.isNotEmpty && !_model.approving && _model.tickedRows.isEmpty) {
           unawaited(_approve(sure, byKey: true));
         }
       },
@@ -828,6 +851,27 @@ class _DraftsColumnState extends State<DraftsColumn> {
     ];
   }
 
+  /// The key that ticks with a click, as in a file list. Not Control on an
+  /// Apple device: that is a right click, and VoiceOver's own key.
+  static bool get _tickKeyHeld => switch (defaultTargetPlatform) {
+    TargetPlatform.macOS ||
+    TargetPlatform.iOS => HardwareKeyboard.instance.isMetaPressed,
+    _ => HardwareKeyboard.instance.isControlPressed,
+  };
+
+  /// A row's own buttons, out of use while drafts are ticked. They keep their
+  /// place, so ticking one moves nothing.
+  static Widget _quiet(bool quiet, Widget child) => ExcludeFocus(
+    excluding: quiet,
+    child: IgnorePointer(
+      ignoring: quiet,
+      child: ExcludeSemantics(
+        excluding: quiet,
+        child: Opacity(opacity: quiet ? 0.35 : 1, child: child),
+      ),
+    ),
+  );
+
   Widget _row(
     BuildContext context,
     DraftRow r, {
@@ -866,7 +910,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                         key: ValueKey('drafts_tick_${r.key}'),
                         semanticLabel: context.tr('select'),
                         value: ticked,
-                        onChanged: (_) => _model.tick(r),
+                        onChanged: (_) => _tick(r),
                         activeColor: t.accentInk,
                         checkColor: t.surface,
                         materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -947,9 +991,11 @@ class _DraftsColumnState extends State<DraftsColumn> {
                 child: Semantics(
                   expanded: open,
                   selected: ticked,
+                  // Once one is ticked a tap ticks.
                   customSemanticsActions: {
-                    CustomSemanticsAction(label: context.tr('select')): () =>
-                        _model.tick(r),
+                    if (!selecting)
+                      CustomSemanticsAction(label: context.tr('select')): () =>
+                          _model.tick(r),
                   },
                   child: _Keys(
                     keys: {
@@ -973,11 +1019,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
                       focusNode: node,
                       onTap: () {
                         node.requestFocus();
-                        final keys = HardwareKeyboard.instance;
-                        if (selecting ||
-                            keys.isMetaPressed ||
-                            keys.isControlPressed) {
-                          _model.tick(r);
+                        if (selecting || _tickKeyHeld) {
+                          _tick(r);
                           return;
                         }
                         if (_opening != null) return;
@@ -999,14 +1042,20 @@ class _DraftsColumnState extends State<DraftsColumn> {
                   ),
                 ),
               ),
-              if (tail != null) ...[tail, const SizedBox(width: 8)],
+              if (tail != null) ...[
+                _quiet(selecting, tail),
+                const SizedBox(width: 8),
+              ],
             ],
           ),
         ),
         if (actions.isNotEmpty && !open)
           Padding(
             padding: const EdgeInsetsDirectional.fromSTEB(40, 0, 8, 8),
-            child: Wrap(spacing: 8, runSpacing: 6, children: actions),
+            child: _quiet(
+              selecting,
+              Wrap(spacing: 8, runSpacing: 6, children: actions),
+            ),
           ),
         if (open) _details(context, r),
       ],

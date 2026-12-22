@@ -499,6 +499,29 @@ void main() {
       expect(rig.model.rows.last.length.inMinutes, 60);
     });
 
+    testWidgets('one that is logged while its end is dragged hands the keys '
+        'to another', (tester) async {
+      final rig = await day(tester);
+      await tester.tap(draft(12));
+      await rig.settle(tester);
+      final g = await tester.startGesture(
+        tester.getCenter(find.byKey(const ValueKey('draft_grip_start'))),
+        kind: PointerDeviceKind.mouse,
+      );
+      await g.moveBy(const Offset(0, 12));
+      await tester.pump();
+      await rig.task(tester, 'Logo', 'acme', [
+        TimeEntry(start: _at(12), stop: _at(13)),
+      ]);
+      await rig.settle(tester);
+      expect(rig.model.rows, hasLength(1));
+      await g.up();
+      await tester.pump();
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await rig.settle(tester);
+      expect(rig.model.rows, isEmpty);
+    });
+
     testWidgets('an entry logged inside a draft stays in reach while it is '
         'open', (tester) async {
       final rig = await day(tester);
@@ -906,6 +929,20 @@ void main() {
       expect(rig.model.receipt!.outcome.approved, hasLength(1));
     });
 
+    testWidgets('N on a draft that is being dealt with says nothing', (
+      tester,
+    ) async {
+      final rig = await three(tester);
+      await focus(tester, 11);
+      // Marked, and the row not drawn again yet.
+      final marked = rig.model.markNotWork([rig.model.rows[1]]);
+      await tester.sendKeyEvent(LogicalKeyboardKey.keyN);
+      await rig.settle(tester);
+      await marked;
+      expect(rig.model.rows, hasLength(2));
+      expect(rig.toasts.toasts, isEmpty);
+    });
+
     testWidgets('Space ticks, once however long it is held; Enter and a click '
         'tick too while one is; Esc lets go', (tester) async {
       final rig = await three(tester);
@@ -955,11 +992,89 @@ void main() {
       expect(tester.getTopLeft(find.text('budget.xlsx')), below);
       await tester.tap(key('drafts_clear'));
       await tester.pump();
-      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pump(const Duration(seconds: 1));
+      // Android here, so Control; ⌘ on an Apple device.
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.tap(row(9));
-      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
       await tester.pump();
       expect(rig.model.tickedRows.single.sure, isTrue);
+    });
+
+    testWidgets('a double click ticks one draft once, also where an open one '
+        'closed above it', (tester) async {
+      final rig = await three(tester);
+      await tester.tap(row(9));
+      await rig.settle(tester);
+      expect(key('drafts_another'), findsOneWidget);
+      // Enough below for one to come under the pointer.
+      await rig.pump(tester, [
+        for (final (i, name) in const ['a', 'b', 'c', 'd', 'e', 'f'].indexed)
+          _rec(
+            _at(14, i * 20),
+            _at(14, i * 20 + 10),
+            '$name$name$name.psd',
+            app: 'App $name',
+          ),
+      ]);
+      expect(rig.model.rows, hasLength(9));
+      // Low in the row, where another one is once the open one is closed.
+      final at = tester.getCenter(row(11)) + const Offset(0, 24);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.metaLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(rig.model.opened, isNull);
+      expect([
+        for (final r in rig.model.rows)
+          if (tester.getRect(key2('drafts_row_${r.key}')).contains(at)) r.key,
+      ], isNot(anyOf(isEmpty, contains(_at(11).millisecondsSinceEpoch))));
+      await tester.tapAt(at);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(rig.model.tickedRows.single.length.inMinutes, 60);
+      expect(rig.model.tickedRows.single.sure, isFalse);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(row(13));
+      await tester.pump(const Duration(milliseconds: 60));
+      await tester.tap(row(13));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(rig.model.tickedRows, hasLength(2));
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('while some are ticked nothing logs or places a single '
+        'one', (tester) async {
+      final rig = await three(tester);
+      await focus(tester, 11);
+      await press(tester, LogicalKeyboardKey.space);
+      await tester.tap(
+        find.byTooltip('Approve · Homepage redesign'),
+        warnIfMissed: false,
+      );
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shift);
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shift);
+      await rig.settle(tester);
+      expect(rig.model.rows, hasLength(3));
+      expect(rig.model.receipt, isNull);
+    });
+
+    testWidgets('a place picked by key on a closed draft moves on to the '
+        'next', (tester) async {
+      final rig = await _Rig.open(tester);
+      await rig.task(tester, 'Kickoff call', 'acme');
+      await rig.task(tester, 'Kickoff call', 'initech');
+      await rig.pump(tester, [
+        _rec(_at(9), _at(10), 'Kickoff call'),
+        _rec(_at(11), _at(12), 'logo_v4.ai', app: 'Illustrator'),
+      ]);
+      await focus(tester, 9);
+      await press(tester, LogicalKeyboardKey.digit2);
+      await rig.settle(tester);
+      expect(rig.model.rows.first.chosen, isTrue);
+      expect(focused(tester, 11), isTrue);
     });
 
     testWidgets('Merge, Assign and Not work are for all that are '
@@ -980,8 +1095,8 @@ void main() {
       );
       expect(
         find.byTooltip(
-          'Only drafts next to each other, with no end moved between them, '
-          'can be merged.',
+          'Only drafts one after the other in time, with nothing logged '
+          'between them and no end moved there, can be merged.',
         ),
         findsOneWidget,
       );

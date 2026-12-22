@@ -4913,5 +4913,5 @@
   "drafts_next_time": "Legg «:name» på :place neste gang",
   "drafts_split_short": "Hver del må være på minst 5 minutter.",
   "drafts_pick": "Velg",
-  "drafts_merge_beside": "Bare utkast ved siden av hverandre, uten en flyttet ende mellom dem, kan slås sammen."
+  "drafts_merge_beside": "Bare utkast som følger etter hverandre i tid, uten noe registrert mellom dem og uten en flyttet ende der, kan slås sammen."
 }

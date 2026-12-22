@@ -4821,5 +4821,5 @@
   "drafts_next_time": "Laita ”:name” ensi kerralla kohteeseen :place",
   "drafts_split_short": "Kummankin osan on oltava vähintään 5 minuuttia.",
   "drafts_pick": "Valitse",
-  "drafts_merge_beside": "Vain vierekkäiset luonnokset, joiden välissä mitään päätä ei ole siirretty, voi yhdistää."
+  "drafts_merge_beside": "Vain ajallisesti peräkkäiset luonnokset, joiden väliin ei ole kirjattu mitään ja joiden välissä mitään päätä ei ole siirretty, voi yhdistää."
 }

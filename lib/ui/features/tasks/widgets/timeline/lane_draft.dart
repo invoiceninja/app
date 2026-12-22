@@ -36,6 +36,7 @@ class LaneDraft {
     this.onOpen,
     this.onResize,
     this.onNudge,
+    this.onGone,
   });
 
   final int key;
@@ -72,6 +73,9 @@ class LaneDraft {
 
   /// Moves its end by some minutes, for a screen reader.
   final void Function(int minutes)? onNudge;
+
+  /// It went while an end was dragged, and what had the keys went with it.
+  final VoidCallback? onGone;
 }
 
 /// [draft] in its gap: a faint outline with its text at full contrast, lit

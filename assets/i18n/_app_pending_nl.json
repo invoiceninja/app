@@ -4906,5 +4906,5 @@
   "drafts_next_time": "Zet ‘:name’ volgende keer op :place",
   "drafts_split_short": "Elk deel moet minstens 5 minuten zijn.",
   "drafts_pick": "Kiezen",
-  "drafts_merge_beside": "Alleen concepten naast elkaar, zonder verplaatst uiteinde ertussen, kunnen worden samengevoegd."
+  "drafts_merge_beside": "Alleen concepten die in tijd op elkaar volgen, zonder iets geregistreerd ertussen en zonder verplaatst uiteinde daar, kunnen worden samengevoegd."
 }

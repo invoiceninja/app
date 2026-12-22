@@ -274,6 +274,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   bool _reveal = false;
 
+  /// The keys go back to the column: a draft went while its end was dragged.
+  void refocus() {
+    _reveal = true;
+    notifyListeners();
+  }
+
   void open(int? key, {bool reveal = false}) {
     _opened = key;
     if (key != null) _ticked.clear();
@@ -569,10 +575,20 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   void _fail(String what, Object e, StackTrace st) {
     _log.warning('$what failed: ${e.runtimeType}', null, st);
-    if (_disposed || _loaded) return;
+    if (_disposed) return;
+    // Rows just split or merged wait for a pass, and nothing else may ask for
+    // one.
+    if (_changing.isNotEmpty && _tries < 3) {
+      _tries++;
+      _againTimer = Timer(const Duration(seconds: 1), _schedule);
+    }
+    if (_loaded) return;
     _failed = true;
     notifyListeners();
   }
+
+  Timer? _againTimer;
+  int _tries = 0;
 
   static const _historyDays = 30;
 
@@ -659,7 +675,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final drafted = {for (final d in _result.drafts) _keyOf(d)};
     _putBack.removeAll(drafted);
     _changing.clear();
+    _tries = 0;
     _ticked.retainAll(drafted);
+    if (!drafted.contains(_opened)) _opened = null;
     final keys = drafted.union(_putBack);
     _destinations.removeWhere((k, _) => !keys.contains(k));
     _ends.removeWhere((k, _) => !keys.contains(k));
@@ -919,8 +937,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
     return true;
   }
 
-  /// Whether [chosen] can be one draft: next to each other, and no end moved
-  /// between them, which one draft has no place for.
+  /// Whether [chosen] can be one draft: one after the other in time, with
+  /// nothing drafted or logged between them, which could come back inside it,
+  /// and no end moved there, which one draft has no place for.
   bool mayMerge(List<DraftRow> chosen) {
     final keys = {for (final r in chosen) r.key};
     if (keys.length < 2 || !chosen.every(_current)) return false;
@@ -931,6 +950,18 @@ class TimesheetDraftsModel extends ChangeNotifier {
     if (run.length < keys.length || !run.every((r) => keys.contains(r.key))) {
       return false;
     }
+    final between = [
+      for (final (i, r) in run.skip(1).indexed)
+        if (r.draft.start.isAfter(run[i].draft.end))
+          (start: run[i].draft.end, end: r.draft.start),
+    ];
+    final taken = [
+      ..._dealtWith(_day!),
+      // Being approved or marked.
+      for (final d in _result.drafts)
+        if (_leaving.contains(_keyOf(d))) ...d.spans,
+    ];
+    if (between.any((b) => taken.any((s) => spansOverlap(b, s)))) return false;
     return run.skip(1).every((r) => _ends[r.key]?.start == null) &&
         run.take(run.length - 1).every((r) => _ends[r.key]?.end == null);
   }
@@ -954,7 +985,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
     ]..sort((a, b) => b.length.compareTo(a.length));
     final place = placed.firstOrNull?.destination;
     final sureOf = {for (final r in run) r.settled ? r.destination : null};
-    final once = run.any((r) => _once.contains(r.key));
+    // It teaches only what the user said of all of it.
+    final once = run.any(
+      (r) => !r.chosen || !r.remember || r.destination != place,
+    );
     final ends = (start: _ends[key]?.start, end: _ends[run.last.key]?.end);
     for (final k in keys) {
       _destinations.remove(k);
@@ -1024,6 +1058,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   Future<void> _tail = Future.value();
 
+  /// Whether anything can be done with [row] now.
+  bool accepts(DraftRow row) => _current(row);
+
   /// Whether [row] is of what is shown now, and not being dealt with already:
   /// a dialog can hold one past a change of day or company.
   bool _current(DraftRow row) =>
@@ -1082,6 +1119,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _held.removeWhere((k, _) => gone.contains(k));
     _putBack.removeAll(gone);
     _ticked.removeAll(gone);
+    if (gone.contains(_opened)) _opened = null;
     // A row that goes from under the pointer never says it was left.
     light();
     _schedule();
@@ -1355,6 +1393,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       l.removeListener(_schedule);
     }
     _recordTimer?.cancel();
+    _againTimer?.cancel();
     unawaited(_recordSub?.cancel());
     unawaited(_taskSub?.cancel());
     super.dispose();

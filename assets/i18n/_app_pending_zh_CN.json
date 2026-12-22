@@ -4916,5 +4916,5 @@
   "drafts_next_time": "下次将“:name”归到 :place",
   "drafts_split_short": "每部分至少需要 5 分钟。",
   "drafts_pick": "选择",
-  "drafts_merge_beside": "只能合并相邻且中间没有移动过端点的草稿。"
+  "drafts_merge_beside": "只能合并时间上前后相接、中间没有记录且那里没有移动过端点的草稿。"
 }
