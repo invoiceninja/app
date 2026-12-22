@@ -430,4 +430,159 @@ void main() {
     final scan = parseBusinessCard(const [], ctx);
     expect(scan.isEmpty, isTrue);
   });
+
+  group('review 2026-12-22', () {
+    test('an email label is only one with an address after it', () {
+      for (final email in [
+        'e.jones@acme.com',
+        'mail@acme.de',
+        'email@acme.de',
+        'e.mail@acme.de',
+        'E.JONES@acme.com',
+      ]) {
+        expect(v(read([email]), CardField.email), email);
+      }
+      expect(v(read(['E. jo@acme.com']), CardField.email), 'jo@acme.com');
+      expect(v(read(['E jo@acme.com']), CardField.email), 'jo@acme.com');
+      expect(v(read(['E.jo@acme.com']), CardField.email), 'jo@acme.com');
+      final both = read(['Tel. 030 1234567 mail@acme.de']);
+      expect(v(both, CardField.phone), '030 1234567');
+      expect(v(both, CardField.email), 'mail@acme.de');
+      expect(v(read(['E: jo@acme.com']), CardField.email), 'jo@acme.com');
+      expect(v(read(['Mail: jo@acme.com']), CardField.email), 'jo@acme.com');
+    });
+
+    test('a label may end in both a dot and a colon', () {
+      expect(
+        v(read(['Tel.: +49 30 1234567']), CardField.phone),
+        '+49 30 1234567',
+      );
+    });
+
+    test('a place with no postcode is no company and no person', () {
+      for (final place in [
+        'Denver, CO',
+        'Calgary, AB',
+        'Adelaide SA',
+        'New York, NY',
+        'Colorado Springs CO',
+      ]) {
+        final scan = read(['Jane Doe', 'Owner', place]);
+        expect(v(scan, CardField.name), isNull, reason: place);
+        expect(v(scan, CardField.firstName), 'Jane', reason: place);
+        expect(v(scan, CardField.lastName), 'Doe', reason: place);
+        expect(scan.leftovers, contains(place));
+      }
+      // Beside a real company, the company still fills.
+      final scan = read(['Acme Tools LLC', 'Denver, CO', 'jo@acmetools.com']);
+      expect(v(scan, CardField.name), 'Acme Tools LLC');
+      // Companies written the same way stay companies.
+      expect(v(read(['NORTHWIND CO']), CardField.name), 'Northwind Co');
+      for (final company in [
+        'Volvo AB',
+        'Volvo, AB',
+        'Construcciones García, SA',
+        'Philips NV',
+      ]) {
+        expect(v(read([company]), CardField.name), company);
+      }
+    });
+
+    test('credentials and initials are not a last name', () {
+      for (final line in [
+        'Jane Smith, AIA',
+        'Jane Smith, PMP, CFP',
+        'Jane Smith, LEED AP',
+        'JANE SMITH, AIA',
+        'Jane Smith AIA',
+      ]) {
+        final scan = read([line, 'Architect']);
+        expect(v(scan, CardField.firstName), 'Jane', reason: line);
+        expect(v(scan, CardField.lastName), 'Smith', reason: line);
+      }
+      for (final first in ['AJ', 'JP']) {
+        final scan = read(['$first Smith', 'Owner']);
+        expect(v(scan, CardField.firstName), first);
+        expect(v(scan, CardField.lastName), 'Smith');
+      }
+      // A two-letter surname is no initials.
+      for (final (line, first, last) in [
+        ('LI Wei', 'Wei', 'Li'),
+        ('LÊ Minh', 'Minh', 'Lê'),
+        ('NG Siew Ling', 'Siew Ling', 'Ng'),
+        ('Smith, Jane', 'Jane', 'Smith'),
+        ('SMITH, JANE', 'Jane', 'Smith'),
+      ]) {
+        final scan = read([line, 'Owner']);
+        expect(v(scan, CardField.firstName), first, reason: line);
+        expect(v(scan, CardField.lastName), last, reason: line);
+      }
+      // A surname in capitals is still the last name.
+      final scan = read(['GARCIA Ana', 'Owner']);
+      expect(v(scan, CardField.firstName), 'Ana');
+      expect(v(scan, CardField.lastName), 'Garcia');
+    });
+
+    test('a comma between a UK town and its postcode', () {
+      final one = read(['10 King Street, London, SW1A 1AA']);
+      expect(v(one, CardField.address1), '10 King Street');
+      expect(v(one, CardField.city), 'London');
+      expect(v(one, CardField.postalCode), 'SW1A 1AA');
+      final two = read(['10 King Street', 'London, SW1A 1AA']);
+      expect(v(two, CardField.address1), '10 King Street');
+      expect(v(two, CardField.city), 'London');
+      expect(v(two, CardField.postalCode), 'SW1A 1AA');
+      for (final region in ['Surrey', 'Surrey, England', 'Herts']) {
+        final county = read(['10 King Street, Guildford, $region, GU1 1AA']);
+        expect(v(county, CardField.city), 'Guildford', reason: region);
+        expect(v(county, CardField.address1), '10 King Street');
+      }
+      // No town printed: none is made of the street.
+      final none = read(['High Street, SW1A 1AA']);
+      expect(v(none, CardField.city), isNull);
+    });
+
+    test('a mail provider address named after the business is no person', () {
+      final scan = read([
+        'Northwind Design',
+        'Maria Lopez',
+        'Owner',
+        'northwinddesign@gmail.com',
+      ]);
+      expect(v(scan, CardField.firstName), 'Maria');
+      expect(v(scan, CardField.lastName), 'Lopez');
+      final jane = read([
+        'Jane Doe',
+        'Doe Photography',
+        'Owner',
+        'janedoe@gmail.com',
+      ]);
+      expect(v(jane, CardField.firstName), 'Jane');
+      expect(v(jane, CardField.lastName), 'Doe');
+      final florals = read([
+        'Jane Doe',
+        'Doe Florals',
+        'Owner',
+        'janedoe@gmail.com',
+      ]);
+      expect(v(florals, CardField.firstName), 'Jane');
+      // Nothing tells the two apart: neither.
+      final torn = read([
+        'Blue Heron',
+        'Ana Ruiz',
+        'Owner',
+        'blueheron@gmail.com',
+      ]);
+      expect(v(torn, CardField.firstName), isNull);
+      // At the company's own domain the address still settles it.
+      final own = read([
+        'Maria Lopez',
+        'Northwind Design',
+        'Owner',
+        'maria@northwind.design',
+      ]);
+      expect(v(own, CardField.firstName), 'Maria');
+      expect(v(own, CardField.name), 'Northwind Design');
+    });
+  });
 }

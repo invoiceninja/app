@@ -4870,5 +4870,8 @@
   "auto_timesheets_delete_everything": "Slett alt som er tatt opp",
   "auto_timesheets_delete_everything_help": "Aktivitetsloggen på denne Macen og valgene som er lært av den. Reglene dine og tidsregistreringene du har godkjent, blir værende.",
   "auto_timesheets_delete_button": "Slett…",
-  "auto_timesheets_delete_confirm": "Alt som er tatt opp på denne Macen, forsvinner, i alle firmaer, sammen med valgene som er lært av det. Reglene dine og tidsregistreringene du har godkjent, blir værende. Dette kan ikke angres."
+  "auto_timesheets_delete_confirm": "Alt som er tatt opp på denne Macen, forsvinner, i alle firmaer, sammen med valgene som er lært av det. Reglene dine og tidsregistreringene du har godkjent, blir værende. Dette kan ikke angres.",
+  "switch_email_to_owner": "Eieren av firmaet får en e-post med sammendraget når importen er ferdig.",
+  "card_found_none": "Fant ingen verdier til skjemaet. Teksten på kortet står nedenfor.",
+  "card_qr_only": "Hvis kortet bare har en QR-kode, skriver du inn opplysningene i stedet."
 }

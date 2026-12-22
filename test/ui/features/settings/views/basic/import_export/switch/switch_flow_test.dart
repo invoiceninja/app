@@ -62,6 +62,29 @@ AuthSession session({
   ],
 );
 
+AuthSession _inCompany(AuthSession s, String id) => AuthSession(
+  baseUrl: s.baseUrl,
+  isHosted: s.isHosted,
+  accountId: s.accountId,
+  currentCompanyId: id,
+  userId: s.userId,
+  plan: s.plan,
+  planExpires: s.planExpires,
+  hostedClientCount: s.hostedClientCount,
+  hostedCompanyCount: s.hostedCompanyCount,
+  companies: [
+    ...s.companies,
+    AuthCompany(
+      id: id,
+      name: 'New',
+      displayName: 'New',
+      permissions: '',
+      isAdmin: true,
+      isOwner: true,
+    ),
+  ],
+);
+
 class _FakeAuth implements AuthRepository {
   _FakeAuth(AuthSession s) : session = ValueNotifier<AuthSession?>(s);
   @override
@@ -379,6 +402,34 @@ void main() {
       );
       expect(find.byKey(const ValueKey('switch_new_company')), findsNothing);
     });
+
+    testWidgets('Import into a new company turns off once one was created, and '
+        'stays on when the user backed out', (tester) async {
+      for (final created in [true, false]) {
+        await pump(
+          tester,
+          SwitchSourceScreen(
+            addCompany: (context, landOn) async {
+              if (!created) return;
+              final auth = context.read<Services>().auth as _FakeAuth;
+              auth.session.value = _inCompany(auth.session.value!, 'co2');
+            },
+          ),
+          session: session(),
+        );
+        final choice = find.byKey(const ValueKey('switch_new_company'));
+        await tester.ensureVisible(choice);
+        await tester.tap(choice);
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(choice).value, isTrue);
+        final tile = find.byKey(const ValueKey('switch_tile_freshbooks'));
+        await tester.ensureVisible(tile);
+        await tester.tap(tile);
+        await tester.pumpAndSettle();
+        expect(tester.widget<SwitchListTile>(choice).value, !created);
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
+    });
   });
 
   group('upload, Check and Result', () {
@@ -552,6 +603,32 @@ void main() {
         find.byKey(const ValueKey('switch_arrived_clients')),
         findsOneWidget,
       );
+    });
+
+    testWidgets("an admin who isn't the owner is told who gets the email", (
+      tester,
+    ) async {
+      const note =
+          "The company's owner gets an email with the summary when the import "
+          'is done.';
+      for (final owner in [false, true]) {
+        await toCheck(tester, s: session(owner: owner));
+        final import = find.byKey(const ValueKey('switch_import'));
+        await tester.ensureVisible(import);
+        await tester.pumpAndSettle();
+        await tester.tap(import);
+        for (var i = 0; i < 6; i++) {
+          await tester.pump(const Duration(milliseconds: 60));
+        }
+        await tester.pumpAndSettle();
+        expect(find.text('Import started'), findsOneWidget);
+        expect(find.text(note), owner ? findsNothing : findsOneWidget);
+        expect(
+          find.textContaining("We'll email you"),
+          owner ? findsOneWidget : findsNothing,
+        );
+        await tester.pumpWidget(const SizedBox.shrink());
+      }
     });
 
     testWidgets('a server that reports imports: Check offers to skip '

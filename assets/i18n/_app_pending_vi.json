@@ -4737,5 +4737,8 @@
   "auto_timesheets_delete_everything": "Xóa mọi thứ đã ghi",
   "auto_timesheets_delete_everything_help": "Bản ghi hoạt động trên Mac này và các lựa chọn học được từ đó. Quy tắc của bạn và các mục bạn đã phê duyệt vẫn được giữ.",
   "auto_timesheets_delete_button": "Xóa…",
-  "auto_timesheets_delete_confirm": "Mọi thứ đã ghi trên Mac này sẽ bị xóa, ở mọi công ty, cùng các lựa chọn học được từ đó. Quy tắc của bạn và các mục bạn đã phê duyệt vẫn được giữ. Không thể hoàn tác thao tác này."
+  "auto_timesheets_delete_confirm": "Mọi thứ đã ghi trên Mac này sẽ bị xóa, ở mọi công ty, cùng các lựa chọn học được từ đó. Quy tắc của bạn và các mục bạn đã phê duyệt vẫn được giữ. Không thể hoàn tác thao tác này.",
+  "switch_email_to_owner": "Chủ sở hữu công ty sẽ nhận được email kèm bản tóm tắt khi quá trình nhập hoàn tất.",
+  "card_found_none": "Không tìm thấy giá trị nào cho biểu mẫu. Nội dung danh thiếp được liệt kê bên dưới.",
+  "card_qr_only": "Nếu danh thiếp chỉ có mã QR, hãy nhập thông tin."
 }

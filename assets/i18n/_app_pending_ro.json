@@ -4848,5 +4848,8 @@
   "auto_timesheets_delete_everything": "Ștergeți tot ce s-a înregistrat",
   "auto_timesheets_delete_everything_help": "Istoricul activității de pe acest Mac și alegerile învățate din el. Regulile dvs. și înregistrările de timp aprobate rămân.",
   "auto_timesheets_delete_button": "Șterge…",
-  "auto_timesheets_delete_confirm": "Tot ce s-a înregistrat pe acest Mac dispare, în toate companiile, împreună cu alegerile învățate din el. Regulile dvs. și înregistrările de timp aprobate rămân. Acțiunea nu poate fi anulată."
+  "auto_timesheets_delete_confirm": "Tot ce s-a înregistrat pe acest Mac dispare, în toate companiile, împreună cu alegerile învățate din el. Regulile dvs. și înregistrările de timp aprobate rămân. Acțiunea nu poate fi anulată.",
+  "switch_email_to_owner": "Proprietarul companiei primește un e-mail cu rezumatul când importul s-a încheiat.",
+  "card_found_none": "Nu a fost găsită nicio valoare pentru formular. Textul cărții de vizită este listat mai jos.",
+  "card_qr_only": "Dacă pe cartea de vizită există doar un cod QR, introduceți datele manual."
 }

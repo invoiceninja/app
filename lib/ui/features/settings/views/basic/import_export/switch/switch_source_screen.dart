@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -51,6 +52,43 @@ class _SwitchSourceScreenState extends State<SwitchSourceScreen> {
   /// "Import into a new company": the company is created when a tile is
   /// picked, before any upload.
   bool _newCompany = false;
+
+  /// A tile asked for the new company. It may land long after, from the
+  /// error's Retry, so the session says when it did.
+  bool _creating = false;
+  late final ValueListenable<AuthSession?> _session;
+  Set<String> _companies = const {};
+
+  static Set<String> _idsOf(AuthSession? s) => {
+    for (final c in s?.companies ?? const <AuthCompany>[]) c.id,
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _session = context.read<Services>().auth.session;
+    _session.addListener(_onSession);
+  }
+
+  @override
+  void dispose() {
+    _session.removeListener(_onSession);
+    super.dispose();
+  }
+
+  /// Created: this screen stays under the upload, and another tile picked
+  /// here later would create a second company. Until then the switch stays on,
+  /// or a tile picked after backing out would import into the company the
+  /// user avoided.
+  void _onSession() {
+    final current = _session.value?.currentCompanyId;
+    if (!_creating || !mounted || current == null) return;
+    // Created and switched to: while the old company is still the current
+    // one, the switch stays on.
+    if (_companies.contains(current)) return;
+    _creating = false;
+    setState(() => _newCompany = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -230,6 +268,8 @@ class _SwitchSourceScreenState extends State<SwitchSourceScreen> {
         ? kSwitchQuickbooksRoute
         : switchSourceRoute(source);
     if (_newCompany) {
+      _creating = true;
+      _companies = _idsOf(_session.value);
       await widget.addCompany(context, route);
       return;
     }

@@ -4787,5 +4787,8 @@
   "auto_timesheets_delete_everything": "Hapus semua yang direkam",
   "auto_timesheets_delete_everything_help": "Catatan aktivitas di Mac ini dan pilihan yang dipelajari darinya. Aturan Anda dan entri yang Anda setujui tetap ada.",
   "auto_timesheets_delete_button": "Hapus…",
-  "auto_timesheets_delete_confirm": "Semua yang direkam di Mac ini akan dihapus, di setiap perusahaan, beserta pilihan yang dipelajari darinya. Aturan Anda dan entri yang Anda setujui tetap ada. Tindakan ini tidak dapat dibatalkan."
+  "auto_timesheets_delete_confirm": "Semua yang direkam di Mac ini akan dihapus, di setiap perusahaan, beserta pilihan yang dipelajari darinya. Aturan Anda dan entri yang Anda setujui tetap ada. Tindakan ini tidak dapat dibatalkan.",
+  "switch_email_to_owner": "Pemilik perusahaan menerima email berisi ringkasan saat impor selesai.",
+  "card_found_none": "Tidak ada nilai untuk formulir yang ditemukan. Teks kartu tercantum di bawah.",
+  "card_qr_only": "Jika kartu hanya berisi kode QR, ketik detailnya."
 }

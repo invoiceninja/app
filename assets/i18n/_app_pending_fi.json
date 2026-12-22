@@ -4778,5 +4778,8 @@
   "auto_timesheets_delete_everything": "Poista kaikki tallennettu",
   "auto_timesheets_delete_everything_help": "Tämän Macin toimintahistoria ja siitä opitut valinnat. Sääntösi ja hyväksymäsi merkinnät säilyvät.",
   "auto_timesheets_delete_button": "Poista…",
-  "auto_timesheets_delete_confirm": "Kaikki tähän Maciin tallennettu poistetaan kaikista yrityksistä, samoin siitä opitut valinnat. Sääntösi ja hyväksymäsi merkinnät säilyvät. Tätä ei voi kumota."
+  "auto_timesheets_delete_confirm": "Kaikki tähän Maciin tallennettu poistetaan kaikista yrityksistä, samoin siitä opitut valinnat. Sääntösi ja hyväksymäsi merkinnät säilyvät. Tätä ei voi kumota.",
+  "switch_email_to_owner": "Yrityksen omistaja saa yhteenvedon sähköpostitse, kun tuonti on valmis.",
+  "card_found_none": "Lomakkeelle ei löytynyt arvoja. Kortin teksti on lueteltu alla.",
+  "card_qr_only": "Jos kortissa on vain QR-koodi, kirjoita tiedot itse."
 }

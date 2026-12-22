@@ -4784,5 +4784,8 @@
   "auto_timesheets_delete_everything": "Elimina tot el que s'ha enregistrat",
   "auto_timesheets_delete_everything_help": "El registre d'activitat d'aquest Mac i les opcions apreses a partir d'ell. Les vostres regles i les entrades que heu aprovat es mantenen.",
   "auto_timesheets_delete_button": "Elimina…",
-  "auto_timesheets_delete_confirm": "S'elimina tot el que s'ha enregistrat en aquest Mac, a totes les empreses, amb les opcions apreses a partir d'ell. Les vostres regles i les entrades que heu aprovat es mantenen. Això no es pot desfer."
+  "auto_timesheets_delete_confirm": "S'elimina tot el que s'ha enregistrat en aquest Mac, a totes les empreses, amb les opcions apreses a partir d'ell. Les vostres regles i les entrades que heu aprovat es mantenen. Això no es pot desfer.",
+  "switch_email_to_owner": "El propietari de l'empresa rep un correu amb el resum quan acaba la importació.",
+  "card_found_none": "No s'ha trobat cap valor per al formulari. El text de la targeta es mostra a continuació.",
+  "card_qr_only": "Si la targeta només té un codi QR, escriviu-ne les dades."
 }

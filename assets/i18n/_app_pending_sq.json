@@ -4870,5 +4870,8 @@
   "auto_timesheets_delete_everything": "Fshi gjithçka të regjistruar",
   "auto_timesheets_delete_everything_help": "Regjistri i aktivitetit në këtë Mac dhe zgjedhjet e mësuara prej tij. Rregullat e tua dhe hyrjet që ke miratuar mbeten.",
   "auto_timesheets_delete_button": "Fshi…",
-  "auto_timesheets_delete_confirm": "Gjithçka e regjistruar në këtë Mac fshihet, në çdo kompani, bashkë me zgjedhjet e mësuara prej saj. Rregullat e tua dhe hyrjet që ke miratuar mbeten. Ky veprim nuk mund të zhbëhet."
+  "auto_timesheets_delete_confirm": "Gjithçka e regjistruar në këtë Mac fshihet, në çdo kompani, bashkë me zgjedhjet e mësuara prej saj. Rregullat e tua dhe hyrjet që ke miratuar mbeten. Ky veprim nuk mund të zhbëhet.",
+  "switch_email_to_owner": "Pronari i kompanisë merr një email me përmbledhjen kur importimi të përfundojë.",
+  "card_found_none": "Nuk u gjet asnjë vlerë për formularin. Teksti i kartës renditet më poshtë.",
+  "card_qr_only": "Nëse karta ka vetëm një kod QR, shkruani të dhënat."
 }

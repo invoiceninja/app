@@ -551,7 +551,8 @@ class _BusinessCardReviewState extends State<BusinessCardReview> {
                   _Phase.empty => [
                     SizedBox(height: InSpacing.md(context)),
                     Text(
-                      context.tr('card_no_text'),
+                      '${context.tr('card_no_text')} '
+                      '${context.tr('card_qr_only')}',
                       style: TextStyle(color: tokens.ink2),
                     ),
                     const SizedBox(height: InSpacing.sm),
@@ -757,6 +758,15 @@ class _BusinessCardReviewState extends State<BusinessCardReview> {
                   onPressed: () => widget.openClient!(e.id),
                   child: Text(context.tr('open')),
                 ),
+        ),
+      ],
+      // Words but no value ("Scan me" over a QR code): say why nothing can
+      // be filled.
+      if (_found == 0) ...[
+        const SizedBox(height: InSpacing.sm),
+        Text(
+          '${context.tr('card_found_none')} ${context.tr('card_qr_only')}',
+          style: TextStyle(color: tokens.ink2),
         ),
       ],
       if (partial) ...[

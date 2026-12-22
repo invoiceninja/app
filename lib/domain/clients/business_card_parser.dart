@@ -153,7 +153,10 @@ BusinessCardScan parseBusinessCardRows(
   // never the company, however much of the domain it holds.
   final personCandidates = [
     for (final s in segs)
-      if (!s.used && !s.isTitle && _legalSuffixAt(s.body) == null)
+      if (!s.used &&
+          !s.isTitle &&
+          _legalSuffixAt(s.body) == null &&
+          !_isPlace(s.body))
         if (_personWords(s.body) case final words?) (seg: s, words: words),
   ];
   final byEmail = localPart == null
@@ -166,7 +169,8 @@ BusinessCardScan parseBusinessCardRows(
           !s.isTitle &&
           !identical(s, byEmail?.seg) &&
           _hasLetter(s.body) &&
-          (_legalSuffixAt(s.body) != null || _holdsDomainLabel(s.body, labels)))
+          ((_legalSuffixAt(s.body) != null && !_isPlace(s.body)) ||
+              _holdsDomainLabel(s.body, labels)))
         s,
   ];
   _Seg? company;
@@ -180,10 +184,22 @@ BusinessCardScan parseBusinessCardRows(
     for (final c in personCandidates)
       if (!c.seg.used && !companies.contains(c.seg)) c,
   ];
-  final person =
-      (byEmail != null && !byEmail.seg.used ? byEmail : null) ??
-      _personAboveTitle(candidates, segs) ??
-      (company != null && candidates.length == 1 ? candidates.single : null);
+  final aboveTitle = _personAboveTitle(candidates, segs);
+  // `northwinddesign@gmail.com`: at a mail provider the address may name the
+  // business. When a job title is under another line, the one with a trade
+  // word is the business (`Doe Photography`), else neither fills.
+  final torn =
+      byEmail != null &&
+      aboveTitle != null &&
+      !identical(byEmail.seg, aboveTitle.seg) &&
+      _isMailProvider(_registrable(emailDomain!));
+  final person = torn
+      ? _personNotTrade(byEmail, aboveTitle)
+      : (byEmail != null && !byEmail.seg.used ? byEmail : null) ??
+            aboveTitle ??
+            (company != null && candidates.length == 1
+                ? candidates.single
+                : null);
   if (person != null) {
     person.seg.used = true;
     final (first, last, unsure) = _splitName(person.words);
@@ -295,7 +311,12 @@ List<String> _splitAtInnerLabels(String text) {
   var start = 0;
   for (final m in _innerLabel.allMatches(text)) {
     if (m.start < start) continue;
-    if (_stripLabel(text.substring(m.end)).$1 == null) continue;
+    final rest = text.substring(m.end);
+    // "030 1234567 mail@acme.de": an address after a number needs no label.
+    final addressAfterNumber =
+        RegExp(r'\d$').hasMatch(text.substring(0, m.start)) &&
+        _emailPattern.matchAsPrefix(rest) != null;
+    if (!addressAfterNumber && _stripLabel(rest).$1 == null) continue;
     out.add(text.substring(start, m.start).trim());
     start = m.end;
   }
@@ -346,7 +367,12 @@ const Map<_Label, List<String>> _labelWords = {
   _Label.web: ['w', 'web', 'website', 'internet', 'site', 'url'],
 };
 
-final _labelHead = RegExp(r'^([\p{L}-]{1,10})\s*[:.]?\s*', unicode: true);
+/// `Tel.:` is one label's punctuation.
+final _labelHead = RegExp(r'^([\p{L}-]{1,10})(\s*[:.]{0,2}\s*)', unicode: true);
+
+/// An address with something before its `@`: `mail@acme.de` is no label and
+/// `@acme.de`.
+final _addressAhead = RegExp(r'^[^@\s][^@]*@');
 
 /// [text]'s label and the rest, when it starts with one that is followed by
 /// what it names (a phone label by a number, an email label by an address,
@@ -359,6 +385,13 @@ final _labelHead = RegExp(r'^([\p{L}-]{1,10})\s*[:.]?\s*', unicode: true);
   final word = m.group(1)!;
   final label = _labelOf(foldSearchText(word));
   if (label == null) return (null, t);
+  // `e.jones@acme.com` is an address, not `E.` and `jones@acme.com`; a label
+  // printed tight against its address starts with a capital (`E.jo@acme.com`).
+  if (label == _Label.email &&
+      m.group(2) == '.' &&
+      !(_startsUpper(t) && !_startsUpper(t.substring(m.end)))) {
+    return (null, t);
+  }
   // A one-letter label needs its `:`, `.` or a space: `T415` is none.
   if (word.length == 1 && m.end == 1) return (null, t);
   var after = t.substring(m.end);
@@ -374,6 +407,8 @@ final _labelHead = RegExp(r'^([\p{L}-]{1,10})\s*[:.]?\s*', unicode: true);
   return (label, after.trim());
 }
 
+bool _startsUpper(String s) => RegExp(r'^\p{Lu}', unicode: true).hasMatch(s);
+
 _Label? _labelOf(String folded) {
   for (final MapEntry(:key, :value) in _labelWords.entries) {
     if (value.contains(folded)) return key;
@@ -384,7 +419,7 @@ _Label? _labelOf(String folded) {
 bool _shapeAfter(_Label label, String after) => switch (label) {
   // A whole number: `Office 4` is a suite, `Main 12` no phone.
   _Label.phone || _Label.mobile || _Label.fax => _isPhone(after),
-  _Label.email => after.contains('@'),
+  _Label.email => _addressAhead.hasMatch(after),
   _Label.web => _urlShape.hasMatch(after.split(RegExp(r'\s')).first),
 };
 
@@ -478,16 +513,59 @@ String _registrable(String host) {
   return parts.sublist(parts.length - keep).join('.');
 }
 
+/// Hosts whose page is not the business's own domain.
+const _sharedHosts = {
+  'facebook.com', 'instagram.com', 'linkedin.com', 'etsy.com', 'linktr.ee', //
+  'behance.net', 'wixsite.com', 'wordpress.com', 'squarespace.com',
+};
+
+/// The business's own domain, from the card's [website], else its [email]:
+/// `acme.com`; null for a mail provider or a shared host.
+String? cardCompanyDomain({String website = '', String email = ''}) {
+  for (final host in [
+    if (website.trim().isNotEmpty) _hostOf(website.trim()),
+    if (email.contains('@')) _domainOf(email.trim()),
+  ]) {
+    final domain = _registrable(host);
+    if (domain.contains('.') &&
+        !_isMailProvider(domain) &&
+        !_sharedHosts.contains(domain)) {
+      return domain;
+    }
+  }
+  return null;
+}
+
 /// `northwind` for `northwind.design`, `harbourfinch` for
 /// `harbourfinch.co.uk`; null under four letters or for a mail provider.
 String? _domainLabel(String host) {
   final reg = _registrable(host);
   final label = reg.split('.').first.replaceAll(RegExp('[^a-z0-9]'), '');
-  if (label.length < 4 || _mailProviders.contains(reg)) return null;
+  if (label.length < 4 || _isMailProvider(reg)) return null;
   return label;
 }
 
+/// Providers under many country domains (`yahoo.co.uk`, `hotmail.fr`).
+const _mailFamilies = {
+  'gmail', 'googlemail', 'yahoo', 'ymail', 'hotmail', 'outlook', 'gmx', //
+  'icloud', 'protonmail',
+};
+
+bool _isMailProvider(String domain) =>
+    _mailProviders.contains(domain) ||
+    _mailFamilies.contains(domain.split('.').first);
+
 const _mailProviders = {
+  'msn.com', 'mac.com', 'mail.com', 'live.co.uk', 'live.nl', 'live.fr', //
+  'live.ca', 'live.com.au', 'btinternet.com', 'sky.com', 'talktalk.net',
+  'virginmedia.com', 'ntlworld.com', 'comcast.net', 'verizon.net', 'att.net',
+  'sbcglobal.net', 'bellsouth.net', 'cox.net', 'charter.net', 'shaw.ca',
+  'rogers.com', 'telus.net', 'sympatico.ca', 'bigpond.com', 'optusnet.com.au',
+  't-online.de', 'freenet.de', 'arcor.de', 'orange.fr', 'wanadoo.fr',
+  'free.fr', 'sfr.fr', 'laposte.net', 'libero.it', 'virgilio.it', 'tiscali.it',
+  'ziggo.nl', 'kpnmail.nl', 'planet.nl', 'telenet.be', 'skynet.be',
+  'bluewin.ch', 'wp.pl', 'onet.pl', 'o2.pl', 'interia.pl', 'seznam.cz',
+  'mail.ru', 'yandex.ru', 'zoho.com', 'fastmail.com', 'hey.com',
   'gmail.com',
   'googlemail.com',
   'outlook.com',
@@ -502,9 +580,6 @@ const _mailProviders = {
   'gmx.de',
   'gmx.net',
   'web.de',
-  'orange.fr',
-  'free.fr',
-  'libero.it',
 };
 
 // ── Phones ───────────────────────────────────────────────────────────────
@@ -800,6 +875,38 @@ bool _isSuite(String text) {
   return (line.trim(), '');
 }
 
+const _ukRegions = {
+  'england', 'scotland', 'wales', 'northern ireland', 'avon', //
+  'bedfordshire', 'berkshire', 'buckinghamshire', 'cambridgeshire',
+  'cheshire', 'cleveland', 'cornwall', 'county durham', 'cumbria',
+  'derbyshire', 'devon', 'dorset', 'east sussex', 'east yorkshire', 'essex',
+  'gloucestershire', 'greater london', 'greater manchester', 'hampshire',
+  'herefordshire', 'hertfordshire', 'isle of wight', 'kent', 'lancashire',
+  'leicestershire', 'lincolnshire', 'merseyside', 'middlesex', 'norfolk',
+  'north yorkshire', 'northamptonshire', 'northumberland', 'nottinghamshire',
+  'oxfordshire', 'rutland', 'shropshire', 'somerset', 'south yorkshire',
+  'staffordshire', 'suffolk', 'surrey', 'sussex', 'tyne and wear',
+  'warwickshire', 'west midlands', 'west sussex', 'west yorkshire',
+  'wiltshire', 'worcestershire', 'yorkshire', 'fife', 'aberdeenshire',
+  'ayrshire', 'lanarkshire', 'gwynedd', 'powys', 'dyfed', 'county antrim',
+  'county down', 'county armagh', 'county fermanagh', 'county londonderry',
+  'county tyrone', 'co. durham', 'co durham', 'co. antrim', 'co. down',
+  'co. armagh', 'co. tyrone', 'huntingdonshire', 'east riding of yorkshire',
+  'herts', 'bucks', 'berks', 'hants', 'middx', 'lancs', 'lincs', 'leics',
+  'notts', 'northants', 'oxon', 'wilts', 'glos', 'cambs', 'beds', 'staffs',
+  'worcs', 'warks', 'derbys', 'salop', 'yorks', 'n. yorks', 'w. yorks',
+  's. yorks', 'clwyd', 'gwent', 'mid glamorgan', 'south glamorgan',
+  'west glamorgan', 'glamorgan', 'pembrokeshire', 'carmarthenshire',
+  'ceredigion', 'conwy', 'denbighshire', 'flintshire', 'monmouthshire',
+  'anglesey', 'isle of anglesey', 'angus', 'argyll', 'banffshire',
+  'berwickshire', 'dumfriesshire', 'dunbartonshire', 'east lothian',
+  'inverness-shire', 'kincardineshire', 'kinross-shire', 'midlothian',
+  'moray', 'perthshire', 'renfrewshire', 'roxburghshire', 'selkirkshire',
+  'stirlingshire', 'west lothian', 'wigtownshire', 'highland',
+};
+
+bool _isUkRegion(String text) => _ukRegions.contains(foldSearchText(text));
+
 /// The address, anchored on a locality line found from the bottom of the
 /// card up. No locality, or no street with it → no address at all: half an
 /// address mixed into a typed one is worse than none.
@@ -826,8 +933,26 @@ void _takeAddress(
     var prefix = const <String>[];
     for (var k = 1; k <= parts.length && k <= 3; k++) {
       final candidate = parts.sublist(parts.length - k).join(', ');
-      final found = _localityOf(candidate);
+      var found = _localityOf(candidate);
       if (found != null) {
+        // "London, SW1A 1AA": the bare postcode matched first; the town is
+        // the part before it.
+        if (found.city.isEmpty && k < parts.length) {
+          var at = parts.length - k - 1;
+          // "Guildford, Surrey, GU1 1AA": the county or nation is no town.
+          while (at > 0 && _isUkRegion(parts[at])) {
+            at--;
+          }
+          final before = parts[at];
+          final town =
+              _isStreet(before) || _isSuite(before) || _isUkRegion(before)
+              ? null
+              : _localityOf('$before, $candidate');
+          if (town != null && town.city.isNotEmpty) {
+            found = town;
+            k = parts.length - at;
+          }
+        }
         locality = found;
         prefix = parts.sublist(0, parts.length - k);
         break;
@@ -1117,6 +1242,43 @@ String? _legalSuffixAt(String text) {
   return null;
 }
 
+final _cityAndState = RegExp(
+  r'^(\p{L}[\p{L}\s.\x27-]*?)(,?)\s+([A-Z]{2,3})$',
+  unicode: true,
+);
+
+/// Cities whose state is also a legal suffix (Colorado, Alberta, Nevada,
+/// South Australia): `Denver CO` is a place, `Volvo AB` a company.
+const _suffixStateCities = {
+  'denver', 'boulder', 'aurora', 'lakewood', 'littleton', 'golden', //
+  'colorado springs', 'fort collins', 'pueblo', 'arvada', 'westminster',
+  'centennial', 'thornton', 'broomfield', 'longmont', 'loveland', 'greeley',
+  'castle rock', 'aspen', 'vail', 'durango', 'grand junction', 'evergreen',
+  'calgary', 'edmonton', 'red deer', 'lethbridge', 'airdrie', 'medicine hat',
+  'grande prairie', 'banff', 'canmore', 'st. albert', 'st albert',
+  'sherwood park', 'las vegas', 'reno', 'henderson', 'carson city', 'sparks',
+  'adelaide', 'mount gambier', 'glenelg', 'norwood',
+};
+
+/// Whether [text] is a city and its state with no postal code (`Denver, CO`,
+/// `New York NY`): neither a company nor a person. `Jane Smith, MD` is one.
+bool _isPlace(String text) {
+  final m = _cityAndState.firstMatch(text.trim());
+  if (m == null) return false;
+  final state = m.group(3)!;
+  if (!_usStates.contains(state) &&
+      !_caProvinces.contains(state) &&
+      !_auStates.contains(state)) {
+    return false;
+  }
+  if (_postNominals.contains(state.toLowerCase())) return false;
+  // `García, SA` and `Volvo, AB` are companies, comma or not.
+  if (_legalSuffixes.containsKey(state.toLowerCase())) {
+    return _suffixStateCities.contains(foldSearchText(m.group(1)!));
+  }
+  return m.group(2)!.isNotEmpty || !_isAllCaps(m.group(1)!);
+}
+
 /// Whether [text], letters and digits only, holds one of the domain
 /// [labels] (`NORTHWIND DESIGN CO.` holds `northwind`).
 bool _holdsDomainLabel(String text, Set<String> labels) {
@@ -1183,7 +1345,9 @@ const _honorifics = {
 };
 const _postNominals = {
   'phd', 'mba', 'cpa', 'esq', 'jr', 'sr', 'ii', 'iii', 'iv', 'cfa', 'md', //
-  'dds', 'pe', 'msc', 'bsc', 'ma', 'ba', 'llm', 'jd', 'rn', 'frcs',
+  'dds', 'pe', 'msc', 'bsc', 'ma', 'ba', 'llm', 'jd', 'rn', 'frcs', 'aia',
+  'pmp', 'cfp', 'cma', 'acca', 'aca', 'fca', 'fcca', 'ccim', 'lcsw', 'lmft',
+  'aicp',
 };
 
 final _nameWord = RegExp(
@@ -1197,7 +1361,7 @@ final _nameWord = RegExp(
 /// word, no legal suffix. Null otherwise.
 List<String>? _personWords(String text) {
   if (RegExp(r'[\d@/:]').hasMatch(text)) return null;
-  var words = text
+  var words = _withoutCredentials(text)
       .replaceAll(',', ' ')
       .split(RegExp(r'\s+'))
       .where((w) => w.isNotEmpty)
@@ -1223,6 +1387,31 @@ List<String>? _personWords(String text) {
     return null;
   }
   return words;
+}
+
+final _credential = RegExp(r'^\p{Lu}{2,5}$', unicode: true);
+
+/// `Jane Smith` of `Jane Smith, LEED AP`: capitals after a comma are
+/// credentials, on a line not itself in capitals (`VAN DER BERG, JAN`).
+String _withoutCredentials(String text) {
+  final comma = text.indexOf(',');
+  if (comma < 0) return text;
+  final head = text.substring(0, comma).trim();
+  final after = text.substring(comma + 1).trim();
+  // `Smith, Jane`: the last name first.
+  if (!head.contains(' ') &&
+      after.isNotEmpty &&
+      !after.contains(',') &&
+      _isAllCaps(head) == _isAllCaps(after) &&
+      !_postNominals.contains(foldSearchText(after))) {
+    return '$after $head';
+  }
+  if (!head.contains(' ') || _isAllCaps(head)) return text;
+  final tail = text
+      .substring(comma + 1)
+      .split(RegExp(r'[\s,]+'))
+      .where((w) => w.isNotEmpty);
+  return tail.isNotEmpty && tail.every(_credential.hasMatch) ? head : text;
 }
 
 typedef _Person = ({_Seg seg, List<String> words});
@@ -1261,6 +1450,35 @@ _Person? _personByEmail(List<_Person> candidates, String local) {
   return tie ? null : best;
 }
 
+/// Words of a business's name, not a person's.
+const _tradeWords = {
+  'photography', 'photo', 'photos', 'design', 'designs', 'studio', 'studios', //
+  'consulting', 'consultancy', 'services', 'solutions', 'group', 'estate',
+  'realty', 'properties', 'marketing', 'media', 'interiors', 'construction',
+  'landscaping', 'cleaning', 'plumbing', 'electrical', 'catering', 'bakery',
+  'architecture', 'architects', 'accounting', 'bookkeeping', 'insurance',
+  'travel', 'events', 'productions', 'creative', 'digital', 'fitness', 'yoga',
+  'dental', 'joinery', 'carpentry', 'roofing', 'painting', 'repairs', 'motors',
+  'garage', 'salon', 'spa', 'partners', 'associates', 'agency', 'works', 'shop',
+  'store', 'web', 'software', 'tech', 'systems', 'translations', 'films',
+};
+
+/// Of the line the address names ([a]) and the one above a job title ([b]),
+/// the person: the one without a trade word, else [a] when the two share a
+/// name; null when nothing tells them apart.
+_Person? _personNotTrade(_Person a, _Person b) {
+  bool trade(_Person p) =>
+      p.words.any((w) => _tradeWords.contains(foldSearchText(w)));
+  final (ta, tb) = (trade(a), trade(b));
+  if (ta != tb) return ta ? b : a;
+  // `Jane Doe` and `Doe Florals`: one name in both is the person's own, and
+  // the address is theirs.
+  final shared = {for (final w in a.words) foldSearchText(w)}
+    ..retainAll({for (final w in b.words) foldSearchText(w)})
+    ..removeAll(_particles);
+  return shared.isEmpty ? null : a;
+}
+
 /// The candidate directly above a job-title line, in its column.
 _Person? _personAboveTitle(List<_Person> candidates, List<_Seg> segs) {
   for (final t in segs) {
@@ -1275,23 +1493,34 @@ _Person? _personAboveTitle(List<_Person> candidates, List<_Seg> segs) {
 /// First and last name: a particle and everything after it is the last name
 /// ("Maria" / "van der Berg"); else the last word ("Mary Ann" / "Smith"),
 /// unless one word alone is in capitals among mixed-case ones ("SMITH
-/// Jane"). Three words or more with no particle are unsure. A line in
-/// capitals is title-cased.
+/// Jane"). Three words or more with no particle are unsure, and so is a short
+/// word in capitals: `AJ Smith` has initials first, `LEE Jane` a last name.
+/// A line in capitals is title-cased.
 (String, String, bool) _splitName(List<String> raw) {
   final allCaps = _isAllCaps(raw.join(' '));
   final words = allCaps ? raw.map(_titleCaseName).toList() : raw;
+  var initials = false;
   if (!allCaps) {
     final caps = [
       for (final (i, w) in raw.indexed)
         if (w.length > 1 && _isAllCaps(w)) i,
     ];
-    if (caps.length == 1) {
+    final letters = caps.length == 1
+        ? raw[caps.single].replaceAll(RegExp(r'[^\p{L}]', unicode: true), '')
+        : '';
+    initials =
+        caps.length == 1 &&
+        caps.single == 0 &&
+        !_shortSurnames.contains(foldSearchText(letters)) &&
+        (letters.length <= 2 ||
+            (letters.length == 3 && !_vowel.hasMatch(foldSearchText(letters))));
+    if (caps.length == 1 && !initials) {
       final last = _titleCaseName(raw[caps.single]);
       final first = [
         for (final (i, w) in raw.indexed)
           if (i != caps.single) w,
       ].join(' ');
-      return (first, last, false);
+      return (first, last, letters.length <= 3);
     }
   }
   for (var i = 1; i < words.length; i++) {
@@ -1305,9 +1534,19 @@ _Person? _personAboveTitle(List<_Person> candidates, List<_Seg> segs) {
   return (
     words.sublist(0, words.length - 1).join(' '),
     words.last,
-    words.length >= 3 && !initialsOnly,
+    initials || (words.length >= 3 && !initialsOnly),
   );
 }
+
+final _vowel = RegExp('[aeiouy]');
+
+/// Two-letter surnames, so capitals in front are no initials: `LI Wei`.
+const _shortSurnames = {
+  'li', 'wu', 'xu', 'ma', 'hu', 'ng', 'le', 'vo', 'ho', 'lu', 'yu', 'he', //
+  'gu', 'su', 'du', 'ko', 'oh', 'an', 'do', 'ha', 'ly', 'ye', 'yi', 'qi',
+  'lo', 'mo', 'ku', 'fu', 'ge', 'ni', 'ou', 'ip', 'xi', 'yo', 'bu', 'to',
+  'au', 'tu', 'so', 'go', 'sy', 'uy', 'ta', 'no',
+};
 
 String _titleCaseName(String word) {
   final lower = word.toLowerCase();

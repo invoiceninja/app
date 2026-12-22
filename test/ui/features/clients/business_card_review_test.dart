@@ -252,7 +252,7 @@ void main() {
     expect(
       find.text(
         'No text found on this card. A sharper, straighter photo usually '
-        'works.',
+        'works. If the card has only a QR code, type the details instead.',
       ),
       findsOneWidget,
     );
@@ -278,6 +278,25 @@ void main() {
       find.text('Found 1 value. The rest of the card is listed below.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('words but no value (a QR code with "Scan me"): it says why '
+      'nothing can be filled', (tester) async {
+    final vm = ClientEditViewModel(repo: repo, companyId: 'co');
+    addTearDown(vm.dispose);
+    await open(
+      tester,
+      vm,
+      read: (_) async => const BusinessCardScan(leftovers: ['Scan me']),
+    );
+    expect(
+      find.text(
+        "No values for the form were found. The card's text is listed below. "
+        'If the card has only a QR code, type the details instead.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Scan me'), findsOneWidget);
   });
 
   testWidgets('maybe already a client: a notice with Open', (tester) async {

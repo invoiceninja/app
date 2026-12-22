@@ -4741,5 +4741,8 @@
   "auto_timesheets_delete_everything": "Supprimer tout ce qui a été enregistré",
   "auto_timesheets_delete_everything_help": "L'historique d'activité sur ce Mac et les choix appris à partir de celui-ci. Vos règles et les entrées que vous avez approuvées sont conservées.",
   "auto_timesheets_delete_button": "Supprimer…",
-  "auto_timesheets_delete_confirm": "Tout ce qui a été enregistré sur ce Mac est supprimé, dans toutes les entreprises, avec les choix appris à partir de ces données. Vos règles et les entrées que vous avez approuvées sont conservées. Cette action est irréversible."
+  "auto_timesheets_delete_confirm": "Tout ce qui a été enregistré sur ce Mac est supprimé, dans toutes les entreprises, avec les choix appris à partir de ces données. Vos règles et les entrées que vous avez approuvées sont conservées. Cette action est irréversible.",
+  "switch_email_to_owner": "Le propriétaire de l'entreprise reçoit un courriel avec le résumé une fois l'importation terminée.",
+  "card_found_none": "Aucune valeur trouvée pour le formulaire. Le texte de la carte est listé ci-dessous.",
+  "card_qr_only": "Si la carte ne contient qu'un code QR, saisissez plutôt les informations."
 }

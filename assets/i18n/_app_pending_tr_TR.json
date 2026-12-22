@@ -4871,5 +4871,8 @@
   "auto_timesheets_delete_everything": "Kaydedilen her şeyi sil",
   "auto_timesheets_delete_everything_help": "Bu Mac'teki etkinlik kaydı ve ondan öğrenilen seçimler. Kurallarınız ve onayladığınız kayıtlar kalır.",
   "auto_timesheets_delete_button": "Sil…",
-  "auto_timesheets_delete_confirm": "Bu Mac'te kaydedilen her şey, tüm şirketlerde, ondan öğrenilen seçimlerle birlikte silinir. Kurallarınız ve onayladığınız kayıtlar kalır. Bu işlem geri alınamaz."
+  "auto_timesheets_delete_confirm": "Bu Mac'te kaydedilen her şey, tüm şirketlerde, ondan öğrenilen seçimlerle birlikte silinir. Kurallarınız ve onayladığınız kayıtlar kalır. Bu işlem geri alınamaz.",
+  "switch_email_to_owner": "İçe aktarma tamamlandığında şirketin sahibi özeti içeren bir e-posta alır.",
+  "card_found_none": "Form için değer bulunamadı. Kartın metni aşağıda listelenmiştir.",
+  "card_qr_only": "Kartta yalnızca QR kodu varsa bilgileri yazın."
 }

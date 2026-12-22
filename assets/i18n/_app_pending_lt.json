@@ -4816,5 +4816,8 @@
   "auto_timesheets_delete_everything": "Ištrinti viską, kas įrašyta",
   "auto_timesheets_delete_everything_help": "Veiklos įrašai šiame Mac ir iš jų išmokti pasirinkimai. Jūsų taisyklės ir patvirtinti laiko įrašai lieka.",
   "auto_timesheets_delete_button": "Trinti…",
-  "auto_timesheets_delete_confirm": "Viskas, kas įrašyta šiame Mac, ištrinama visose įmonėse kartu su iš to išmoktais pasirinkimais. Jūsų taisyklės ir patvirtinti laiko įrašai lieka. To anuliuoti negalima."
+  "auto_timesheets_delete_confirm": "Viskas, kas įrašyta šiame Mac, ištrinama visose įmonėse kartu su iš to išmoktais pasirinkimais. Jūsų taisyklės ir patvirtinti laiko įrašai lieka. To anuliuoti negalima.",
+  "switch_email_to_owner": "Baigus importą įmonės savininkas gauna el. laišką su suvestine.",
+  "card_found_none": "Formai tinkamų reikšmių nerasta. Kortelės tekstas pateiktas žemiau.",
+  "card_qr_only": "Jei kortelėje yra tik QR kodas, įveskite duomenis patys."
 }

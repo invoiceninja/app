@@ -4775,5 +4775,8 @@
   "auto_timesheets_delete_everything": "Kustuta kõik salvestatu",
   "auto_timesheets_delete_everything_help": "Selle Maci tegevuslogi ja sellest õpitud valikud. Teie reeglid ja kinnitatud kanded jäävad alles.",
   "auto_timesheets_delete_button": "Kustuta…",
-  "auto_timesheets_delete_confirm": "Kõik selles Macis salvestatu kustutatakse kõigis ettevõtetes koos sellest õpitud valikutega. Teie reeglid ja kinnitatud kanded jäävad alles. Seda ei saa tagasi võtta."
+  "auto_timesheets_delete_confirm": "Kõik selles Macis salvestatu kustutatakse kõigis ettevõtetes koos sellest õpitud valikutega. Teie reeglid ja kinnitatud kanded jäävad alles. Seda ei saa tagasi võtta.",
+  "switch_email_to_owner": "Kui import on valmis, saab ettevõtte omanik kokkuvõttega e-kirja.",
+  "card_found_none": "Vormi jaoks väärtusi ei leitud. Kaardi tekst on loetletud allpool.",
+  "card_qr_only": "Kui kaardil on ainult QR-kood, sisestage andmed käsitsi."
 }

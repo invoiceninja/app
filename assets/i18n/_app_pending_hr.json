@@ -4777,5 +4777,8 @@
   "auto_timesheets_delete_everything": "Izbriši sve snimljeno",
   "auto_timesheets_delete_everything_help": "Zapis aktivnosti na ovom Macu i odabiri naučeni iz njega. Vaša pravila i unosi koje ste odobrili ostaju.",
   "auto_timesheets_delete_button": "Izbriši…",
-  "auto_timesheets_delete_confirm": "Sve snimljeno na ovom Macu briše se, u svakoj tvrtki, zajedno s odabirima naučenima iz toga. Vaša pravila i unosi koje ste odobrili ostaju. Ovo se ne može poništiti."
+  "auto_timesheets_delete_confirm": "Sve snimljeno na ovom Macu briše se, u svakoj tvrtki, zajedno s odabirima naučenima iz toga. Vaša pravila i unosi koje ste odobrili ostaju. Ovo se ne može poništiti.",
+  "switch_email_to_owner": "Vlasnik tvrtke dobiva e-poštu sa sažetkom kada uvoz završi.",
+  "card_found_none": "Nisu pronađene vrijednosti za obrazac. Tekst posjetnice naveden je u nastavku.",
+  "card_qr_only": "Ako posjetnica ima samo QR kod, upišite podatke."
 }

@@ -4862,5 +4862,8 @@
   "auto_timesheets_delete_everything": "Delete everything recorded",
   "auto_timesheets_delete_everything_help": "The activity record on this Mac and the choices learned from it. Your rules and the entries you approved stay.",
   "auto_timesheets_delete_button": "Delete…",
-  "auto_timesheets_delete_confirm": "Everything recorded on this Mac goes, in every company, with the choices learned from it. Your rules and the entries you approved stay. This can't be undone."
+  "auto_timesheets_delete_confirm": "Everything recorded on this Mac goes, in every company, with the choices learned from it. Your rules and the entries you approved stay. This can't be undone.",
+  "switch_email_to_owner": "The company's owner gets an email with the summary when the import is done.",
+  "card_found_none": "No values for the form were found. The card's text is listed below.",
+  "card_qr_only": "If the card has only a QR code, type the details instead."
 }

@@ -4863,5 +4863,8 @@
   "auto_timesheets_delete_everything": "Elimina tutto ciò che è stato registrato",
   "auto_timesheets_delete_everything_help": "Il registro delle attività su questo Mac e le scelte apprese da esso. Le tue regole e le voci che hai approvato restano.",
   "auto_timesheets_delete_button": "Elimina…",
-  "auto_timesheets_delete_confirm": "Tutto ciò che è stato registrato su questo Mac viene eliminato, in ogni azienda, insieme alle scelte apprese da esso. Le tue regole e le voci che hai approvato restano. Questa operazione non può essere annullata."
+  "auto_timesheets_delete_confirm": "Tutto ciò che è stato registrato su questo Mac viene eliminato, in ogni azienda, insieme alle scelte apprese da esso. Le tue regole e le voci che hai approvato restano. Questa operazione non può essere annullata.",
+  "switch_email_to_owner": "Il proprietario dell'azienda riceve un'email con il riepilogo al termine dell'importazione.",
+  "card_found_none": "Nessun valore trovato per il modulo. Il testo del biglietto è elencato sotto.",
+  "card_qr_only": "Se il biglietto ha solo un codice QR, digita i dati."
 }

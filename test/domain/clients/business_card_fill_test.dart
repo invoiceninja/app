@@ -38,6 +38,15 @@ void main() {
       expect(t.duplicate, isFalse);
     });
 
+    test('the contact it duplicates comes before a blank one', () {
+      final t = cardContactTarget([
+        person(first: 'Maria', email: 'maria@northwind.design'),
+        blankCardContact(isPrimary: false),
+      ], card);
+      expect(t.index, 0);
+      expect(t.duplicate, isTrue);
+    });
+
     test('else the contact it duplicates, by email, phone or full name', () {
       final contacts = [
         person(first: 'Ann', last: 'Lee', email: 'ann@x.io'),

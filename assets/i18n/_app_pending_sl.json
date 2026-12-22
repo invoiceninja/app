@@ -4862,5 +4862,8 @@
   "auto_timesheets_delete_everything": "Zbriši vse zabeleženo",
   "auto_timesheets_delete_everything_help": "Zapis dejavnosti na tem Macu in izbire, naučene iz njega. Vaša pravila in vnosi, ki ste jih odobrili, ostanejo.",
   "auto_timesheets_delete_button": "Zbriši…",
-  "auto_timesheets_delete_confirm": "Vse, kar je zabeleženo na tem Macu, bo zbrisano v vseh podjetjih, skupaj z izbirami, naučenimi iz tega. Vaša pravila in vnosi, ki ste jih odobrili, ostanejo. Tega ni mogoče razveljaviti."
+  "auto_timesheets_delete_confirm": "Vse, kar je zabeleženo na tem Macu, bo zbrisano v vseh podjetjih, skupaj z izbirami, naučenimi iz tega. Vaša pravila in vnosi, ki ste jih odobrili, ostanejo. Tega ni mogoče razveljaviti.",
+  "switch_email_to_owner": "Ko je uvoz končan, lastnik podjetja prejme e-pošto s povzetkom.",
+  "card_found_none": "Za obrazec ni bilo najdenih vrednosti. Besedilo vizitke je navedeno spodaj.",
+  "card_qr_only": "Če je na vizitki samo koda QR, podatke vnesite ročno."
 }

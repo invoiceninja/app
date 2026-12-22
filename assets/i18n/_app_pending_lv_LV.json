@@ -4874,5 +4874,8 @@
   "auto_timesheets_delete_everything": "Dzēst visu ierakstīto",
   "auto_timesheets_delete_everything_help": "Aktivitātes ieraksti šajā Mac un no tiem apgūtās izvēles. Tavi noteikumi un tevis apstiprinātie laika ieraksti paliek.",
   "auto_timesheets_delete_button": "Dzēst…",
-  "auto_timesheets_delete_confirm": "Viss, kas ierakstīts šajā Mac, tiek dzēsts visos uzņēmumos kopā ar no tā apgūtajām izvēlēm. Tavi noteikumi un tevis apstiprinātie laika ieraksti paliek. To nevar atsaukt."
+  "auto_timesheets_delete_confirm": "Viss, kas ierakstīts šajā Mac, tiek dzēsts visos uzņēmumos kopā ar no tā apgūtajām izvēlēm. Tavi noteikumi un tevis apstiprinātie laika ieraksti paliek. To nevar atsaukt.",
+  "switch_email_to_owner": "Kad importēšana ir pabeigta, uzņēmuma īpašnieks saņem e-pastu ar kopsavilkumu.",
+  "card_found_none": "Veidlapai vērtības netika atrastas. Kartītes teksts ir norādīts zemāk.",
+  "card_qr_only": "Ja uz kartītes ir tikai QR kods, ievadiet datus pats."
 }

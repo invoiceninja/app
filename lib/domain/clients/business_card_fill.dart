@@ -69,9 +69,10 @@ class CardContactTarget {
   bool get appends => index == -1;
 }
 
-/// The contact the card's person lands on: the first blank one (a new
-/// client always has one), else the one it duplicates, else a new one — as
-/// importing a device contact does.
+/// The contact the card's person lands on: the one it duplicates, else the
+/// first blank one (a new client always has one), else a new one — as
+/// importing a device contact does. A blank one first would put a person
+/// already on the client there twice, which the server refuses.
 CardContactTarget cardContactTarget(
   List<Contact> contacts,
   Map<CardField, String> values,
@@ -84,8 +85,6 @@ CardContactTarget cardContactTarget(
     CardField.contactPhone,
   ].any((f) => of(f).isNotEmpty);
   if (!person) return CardContactTarget.none;
-  final blank = contacts.indexWhere((c) => c.isBlank);
-  if (blank >= 0) return CardContactTarget._(blank);
   final dup = findDuplicateContact(
     contacts,
     email: of(CardField.email),
@@ -94,6 +93,8 @@ CardContactTarget cardContactTarget(
     last: of(CardField.lastName),
   );
   if (dup >= 0) return CardContactTarget._(dup, duplicate: true);
+  final blank = contacts.indexWhere((c) => c.isBlank);
+  if (blank >= 0) return CardContactTarget._(blank);
   return CardContactTarget.append;
 }
 

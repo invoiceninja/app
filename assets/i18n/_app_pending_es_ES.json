@@ -4776,5 +4776,8 @@
   "auto_timesheets_delete_everything": "Eliminar todo lo registrado",
   "auto_timesheets_delete_everything_help": "El registro de actividad de este Mac y las elecciones aprendidas de él. Tus reglas y las entradas que has aprobado se mantienen.",
   "auto_timesheets_delete_button": "Eliminar…",
-  "auto_timesheets_delete_confirm": "Se elimina todo lo registrado en este Mac, en todas las empresas, junto con las elecciones aprendidas de ello. Tus reglas y las entradas que has aprobado se mantienen. No se puede deshacer."
+  "auto_timesheets_delete_confirm": "Se elimina todo lo registrado en este Mac, en todas las empresas, junto con las elecciones aprendidas de ello. Tus reglas y las entradas que has aprobado se mantienen. No se puede deshacer.",
+  "switch_email_to_owner": "El propietario de la empresa recibe un correo con el resumen cuando termina la importación.",
+  "card_found_none": "No se han encontrado valores para el formulario. El texto de la tarjeta aparece abajo.",
+  "card_qr_only": "Si la tarjeta solo tiene un código QR, escribe los datos."
 }

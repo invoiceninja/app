@@ -4776,5 +4776,8 @@
   "auto_timesheets_delete_everything": "Apagar tudo o que foi gravado",
   "auto_timesheets_delete_everything_help": "O histórico de atividade neste Mac e as escolhas aprendidas com ele. As suas regras e os registos que aprovou mantêm-se.",
   "auto_timesheets_delete_button": "Apagar…",
-  "auto_timesheets_delete_confirm": "Tudo o que foi gravado neste Mac é apagado, em todas as empresas, juntamente com as escolhas aprendidas com isso. As suas regras e os registos que aprovou mantêm-se. Isto não pode ser anulado."
+  "auto_timesheets_delete_confirm": "Tudo o que foi gravado neste Mac é apagado, em todas as empresas, juntamente com as escolhas aprendidas com isso. As suas regras e os registos que aprovou mantêm-se. Isto não pode ser anulado.",
+  "switch_email_to_owner": "O proprietário da empresa recebe um email com o resumo quando a importação terminar.",
+  "card_found_none": "Não foram encontrados valores para o formulário. O texto do cartão está listado abaixo.",
+  "card_qr_only": "Se o cartão tiver apenas um código QR, escreva os dados."
 }

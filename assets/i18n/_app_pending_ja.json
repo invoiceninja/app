@@ -4862,5 +4862,8 @@
   "auto_timesheets_delete_everything": "記録をすべて削除",
   "auto_timesheets_delete_everything_help": "この Mac のアクティビティ記録と、そこから学習した選択を削除します。ルールと承認済みの作業時間は残ります。",
   "auto_timesheets_delete_button": "削除…",
-  "auto_timesheets_delete_confirm": "この Mac に記録されたすべてのデータが、すべての会社について、そこから学習した選択とともに削除されます。ルールと承認済みの作業時間は残ります。この操作は取り消せません。"
+  "auto_timesheets_delete_confirm": "この Mac に記録されたすべてのデータが、すべての会社について、そこから学習した選択とともに削除されます。ルールと承認済みの作業時間は残ります。この操作は取り消せません。",
+  "switch_email_to_owner": "インポートが完了すると、会社のオーナーに概要のメールが届きます。",
+  "card_found_none": "フォームに入力できる値は見つかりませんでした。名刺の文字は下に表示されています。",
+  "card_qr_only": "名刺にQRコードしかない場合は、情報を入力してください。"
 }

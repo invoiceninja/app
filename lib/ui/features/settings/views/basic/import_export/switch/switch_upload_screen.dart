@@ -200,7 +200,7 @@ class _SwitchFlowState extends State<_SwitchFlow> {
         child: switch (_vm.step) {
           SwitchStep.upload => _UploadStep(vm: _vm),
           SwitchStep.check => _CheckStep(vm: _vm, session: widget.session),
-          SwitchStep.result => _ResultStep(vm: _vm),
+          SwitchStep.result => _ResultStep(vm: _vm, session: widget.session),
         },
       ),
     );
@@ -824,7 +824,11 @@ class _CheckStep extends StatelessWidget {
           const _RemindersNote(key: ValueKey('switch_reminders_check')),
         if (vm.failure case final failure?) ...[
           SizedBox(height: InSpacing.md(context)),
-          _FailureNote(failure: failure, othersNotSent: vm.outcomes.length > 1),
+          _FailureNote(
+            failure: failure,
+            othersNotSent: vm.outcomes.length > 1,
+            isOwner: session.currentCompany?.isOwner ?? false,
+          ),
         ],
         SizedBox(height: InSpacing.lg(context)),
         _Actions(
@@ -1105,12 +1109,19 @@ class _RemindersNote extends StatelessWidget {
 }
 
 class _FailureNote extends StatelessWidget {
-  const _FailureNote({required this.failure, this.othersNotSent = false});
+  const _FailureNote({
+    required this.failure,
+    required this.isOwner,
+    this.othersNotSent = false,
+  });
 
   final SwitchImportFailure failure;
 
   /// Other files were waiting behind this one, and none was sent.
   final bool othersNotSent;
+
+  /// Only the owner gets the email a "Wait for the email" speaks of.
+  final bool isOwner;
 
   @override
   Widget build(BuildContext context) {
@@ -1124,9 +1135,12 @@ class _FailureNote extends StatelessWidget {
     return SwitchNote(
       key: const ValueKey('switch_failure'),
       warning: true,
-      text: othersNotSent
-          ? '$text ${context.tr('switch_others_not_sent')}'
-          : text,
+      text: [
+        text,
+        if (failure is SwitchOutcomeUnknown && !isOwner)
+          context.tr('switch_email_to_owner'),
+        if (othersNotSent) context.tr('switch_others_not_sent'),
+      ].join(' '),
     );
   }
 
@@ -1167,15 +1181,18 @@ String _reason(BuildContext context, SwitchImportFailure f) => switch (f) {
 // ── Result ────────────────────────────────────────────────────────────────
 
 class _ResultStep extends StatelessWidget {
-  const _ResultStep({required this.vm});
+  const _ResultStep({required this.vm, required this.session});
 
   final SwitchImportViewModel vm;
+  final AuthSession session;
 
   @override
   Widget build(BuildContext context) {
     final status = vm.followsStatus && !vm.statusGone ? vm.status : null;
     final following = vm.followsStatus && !vm.statusGone;
     final state = status?.state;
+    // The server emails the company's owner, whoever ran the import.
+    final owner = session.currentCompany?.isOwner ?? false;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -1186,21 +1203,27 @@ class _ResultStep extends StatelessWidget {
             key: const ValueKey('switch_banner_started'),
             tone: _Tone.good,
             title: context.tr('switch_started_title'),
-            body: context.tr('switch_started_body'),
+            body: context.tr(
+              owner ? 'switch_started_body' : 'switch_email_to_owner',
+            ),
           )
         else if (state == ImportState.completed)
           _Banner(
             key: const ValueKey('switch_banner_finished'),
             tone: _Tone.good,
             title: context.tr('switch_finished_title'),
-            body: context.tr('switch_finished_body'),
+            body: context.tr(
+              owner ? 'switch_finished_body' : 'switch_email_to_owner',
+            ),
           )
         else if (state == ImportState.failed)
           _Banner(
             key: const ValueKey('switch_banner_failed'),
             tone: _Tone.bad,
             title: context.tr('switch_failed_title'),
-            body: context.tr('switch_failed_body'),
+            body: context.tr(
+              owner ? 'switch_failed_body' : 'switch_email_to_owner',
+            ),
           )
         else
           _Banner(
@@ -1211,7 +1234,9 @@ class _ResultStep extends StatelessWidget {
                   ? 'switch_status_running'
                   : 'switch_status_queued',
             ),
-            body: context.tr('switch_status_body'),
+            body: context.tr(
+              owner ? 'switch_status_body' : 'switch_email_to_owner',
+            ),
           ),
         if (vm.outcomes.length > 1) ...[
           SizedBox(height: InSpacing.md(context)),

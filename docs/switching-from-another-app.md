@@ -86,6 +86,8 @@ It stops ("What arrived") only when four reads in a row agree (a minute) **and**
 
 ## Reminders apply to unpaid imported invoices, and only a server with `skip_reminders` can leave them off
 
+**The "import is done" email goes to the company's owner only** (`BaseImport::finalizeImport`, `to_user = $this->company->owner()`), whoever ran the import, so an admin who isn't the owner is told the owner gets it (`switch_email_to_owner`), never "we'll email you".
+
 The import emails no one (the server marks invoices sent, it doesn't send them). But `BaseImport::actionInvoiceStatus` calls `setReminder()`, so when the company has reminders on, every unpaid imported invoice gets its reminders scheduled. On a server without `skip_reminders`, Check and Result both say so, and the source screen offers "Import into a new company" (owners who may add one, `canAddCompany == ok`): it runs `SettingsActions.addCompany` with `landOn` set to the picked source's route, so the upload opens in the new company, whose reminders the user can set first. Deleting that company is the undo; there is no Undo and no Stop in the flow.
 
 ## The client cap is said before Import

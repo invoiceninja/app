@@ -4775,5 +4775,8 @@
   "auto_timesheets_delete_everything": "Odstrániť všetko zaznamenané",
   "auto_timesheets_delete_everything_help": "Záznam aktivity na tomto Macu a voľby, ktoré sa z neho naučil. Vaše pravidlá a záznamy, ktoré ste schválili, zostanú.",
   "auto_timesheets_delete_button": "Odstrániť…",
-  "auto_timesheets_delete_confirm": "Všetko zaznamenané na tomto Macu sa odstráni, vo všetkých spoločnostiach, spolu s voľbami, ktoré sa z toho naučil. Vaše pravidlá a záznamy, ktoré ste schválili, zostanú. Túto akciu nie je možné vrátiť späť."
+  "auto_timesheets_delete_confirm": "Všetko zaznamenané na tomto Macu sa odstráni, vo všetkých spoločnostiach, spolu s voľbami, ktoré sa z toho naučil. Vaše pravidlá a záznamy, ktoré ste schválili, zostanú. Túto akciu nie je možné vrátiť späť.",
+  "switch_email_to_owner": "Po dokončení importu dostane vlastník firmy e-mail so súhrnom.",
+  "card_found_none": "Pre formulár sa nenašli žiadne hodnoty. Text vizitky je uvedený nižšie.",
+  "card_qr_only": "Ak je na vizitke iba QR kód, zadajte údaje ručne."
 }

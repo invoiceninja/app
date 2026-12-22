@@ -4813,5 +4813,8 @@
   "auto_timesheets_delete_everything": "Minden rögzített adat törlése",
   "auto_timesheets_delete_everything_help": "Az ezen a Macen tárolt tevékenységnapló és az abból tanult választások. A szabályai és a jóváhagyott bejegyzései megmaradnak.",
   "auto_timesheets_delete_button": "Törlés…",
-  "auto_timesheets_delete_confirm": "Minden, ami ezen a Macen rögzítésre került, törlődik, minden cégnél, az abból tanult választásokkal együtt. A szabályai és a jóváhagyott bejegyzései megmaradnak. Ez nem vonható vissza."
+  "auto_timesheets_delete_confirm": "Minden, ami ezen a Macen rögzítésre került, törlődik, minden cégnél, az abból tanult választásokkal együtt. A szabályai és a jóváhagyott bejegyzései megmaradnak. Ez nem vonható vissza.",
+  "switch_email_to_owner": "A cég tulajdonosa e-mailt kap az összesítéssel, amikor az importálás befejeződik.",
+  "card_found_none": "Nem található érték az űrlaphoz. A kártya szövege lent látható.",
+  "card_qr_only": "Ha a kártyán csak QR-kód van, írja be az adatokat."
 }

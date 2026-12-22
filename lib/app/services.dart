@@ -1745,33 +1745,24 @@ class Services implements SidebarBadgeContext {
       },
     ),
     rasterizePdf: (pdf) => rasterizeReceiptPdf(pdf, maxPages: 1),
-    findExisting: (companyId, {required email, required name}) async {
-      final names = await clients.watchActiveNames(companyId: companyId).first;
-      String nameOf(String id) => names
-          .firstWhere((n) => n.id == id, orElse: () => (id: id, name: ''))
-          .name;
-      final wanted = email.trim().toLowerCase();
-      final at = wanted.lastIndexOf('@');
-      if (at > 0) {
-        final byDomain = await clients.contactEmailsAtDomains(
-          companyId: companyId,
-          domains: [wanted.substring(at + 1)],
-        );
-        for (final MapEntry(:key, :value) in byDomain.entries) {
-          if (value.contains(wanted)) {
-            return (id: key, name: nameOf(key), email: email.trim());
-          }
-        }
-      }
-      final folded = foldSearchText(name.trim());
-      if (folded.isEmpty) return null;
-      for (final n in names) {
-        if (foldSearchText(n.name.trim()) == folded) {
-          return (id: n.id, name: n.name, email: null);
-        }
-      }
-      return null;
-    },
+    findExisting:
+        (companyId, {required email, required name, required website}) async =>
+            findCardClient(
+              email: email,
+              name: name,
+              website: website,
+              names: [
+                for (final n
+                    in await clients
+                        .watchActiveNames(companyId: companyId)
+                        .first)
+                  (id: n.id, name: n.name),
+              ],
+              emailsAt: (domains) => clients.contactEmailsAtDomains(
+                companyId: companyId,
+                domains: domains,
+              ),
+            ),
   );
 
   /// The per-currency totals line on every money list (docs/entity-lists.md

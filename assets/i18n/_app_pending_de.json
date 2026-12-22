@@ -4864,5 +4864,8 @@
   "auto_timesheets_delete_everything": "Alles Aufgezeichnete löschen",
   "auto_timesheets_delete_everything_help": "Das Aktivitätsprotokoll auf diesem Mac und die daraus gelernten Entscheidungen. Ihre Regeln und die freigegebenen Einträge bleiben.",
   "auto_timesheets_delete_button": "Löschen…",
-  "auto_timesheets_delete_confirm": "Alles, was auf diesem Mac aufgezeichnet wurde, wird gelöscht, in jeder Firma, samt den daraus gelernten Entscheidungen. Ihre Regeln und die freigegebenen Einträge bleiben. Dies kann nicht rückgängig gemacht werden."
+  "auto_timesheets_delete_confirm": "Alles, was auf diesem Mac aufgezeichnet wurde, wird gelöscht, in jeder Firma, samt den daraus gelernten Entscheidungen. Ihre Regeln und die freigegebenen Einträge bleiben. Dies kann nicht rückgängig gemacht werden.",
+  "switch_email_to_owner": "Der Inhaber der Firma erhält eine E-Mail mit der Zusammenfassung, sobald der Import abgeschlossen ist.",
+  "card_found_none": "Es wurden keine Werte für das Formular gefunden. Der Text der Karte ist unten aufgeführt.",
+  "card_qr_only": "Wenn die Karte nur einen QR-Code enthält, geben Sie die Daten bitte selbst ein."
 }

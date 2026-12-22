@@ -4780,5 +4780,8 @@
   "auto_timesheets_delete_everything": "Slet alt optaget",
   "auto_timesheets_delete_everything_help": "Aktivitetsloggen på denne Mac og de valg, der er lært af den. Dine regler og de registreringer, du har godkendt, bliver.",
   "auto_timesheets_delete_button": "Slet…",
-  "auto_timesheets_delete_confirm": "Alt, der er optaget på denne Mac, slettes, i alle selskaber, sammen med de valg, der er lært af det. Dine regler og de registreringer, du har godkendt, bliver. Dette kan ikke fortrydes."
+  "auto_timesheets_delete_confirm": "Alt, der er optaget på denne Mac, slettes, i alle selskaber, sammen med de valg, der er lært af det. Dine regler og de registreringer, du har godkendt, bliver. Dette kan ikke fortrydes.",
+  "switch_email_to_owner": "Virksomhedens ejer får en e-mail med oversigten, når importen er færdig.",
+  "card_found_none": "Der blev ikke fundet værdier til formularen. Kortets tekst står nedenfor.",
+  "card_qr_only": "Hvis kortet kun har en QR-kode, skal du indtaste oplysningerne i stedet."
 }

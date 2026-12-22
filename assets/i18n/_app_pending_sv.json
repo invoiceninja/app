@@ -4846,5 +4846,8 @@
   "auto_timesheets_delete_everything": "Ta bort allt som registrerats",
   "auto_timesheets_delete_everything_help": "Aktivitetsregistret på den här Macen och de val som lärts in från det. Dina regler och de tidsposter du har godkänt finns kvar.",
   "auto_timesheets_delete_button": "Ta bort…",
-  "auto_timesheets_delete_confirm": "Allt som registrerats på den här Macen försvinner, i alla företag, tillsammans med de val som lärts in från det. Dina regler och de tidsposter du har godkänt finns kvar. Det går inte att ångra."
+  "auto_timesheets_delete_confirm": "Allt som registrerats på den här Macen försvinner, i alla företag, tillsammans med de val som lärts in från det. Dina regler och de tidsposter du har godkänt finns kvar. Det går inte att ångra.",
+  "switch_email_to_owner": "Företagets ägare får ett e-postmeddelande med sammanfattningen när importen är klar.",
+  "card_found_none": "Inga värden till formuläret hittades. Kortets text listas nedan.",
+  "card_qr_only": "Om kortet bara har en QR-kod skriver du in uppgifterna i stället."
 }
