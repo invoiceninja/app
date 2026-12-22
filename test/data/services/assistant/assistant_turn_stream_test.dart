@@ -160,23 +160,31 @@ void main() {
     }
   });
 
-  test(
-    'a socket that says nothing, or falls silent, is polled gently',
-    () async {
-      final r = _Reading();
-      await _wait(20);
-      expect(r.fetches, 0);
-      await _wait(40);
-      expect(r.fetches, 1);
-      // A part hands it back to the socket.
-      r.push(_part(0, 'Hi'));
-      final fetches = r.fetches;
-      await _wait(50);
-      expect(r.fetches, fetches);
-      await _wait(50);
-      expect(r.fetches, greaterThan(fetches));
-    },
-  );
+  // On the test's own clock (`pump`): counted at real moments, a few
+  // milliseconds apart, it failed on a busy machine.
+  testWidgets('a socket that says nothing, or falls silent, is polled gently', (
+    tester,
+  ) async {
+    Future<void> pass(int ms) => tester.pump(Duration(milliseconds: ms));
+    final r = _Reading();
+    await pass(39);
+    expect(r.fetches, 0);
+    await pass(1);
+    expect(r.fetches, 1);
+    // Gently: `pollEveryQuiet`, not `pollEvery`.
+    await pass(29);
+    expect(r.fetches, 1);
+    await pass(1);
+    expect(r.fetches, 2);
+    // A part hands it back to the socket.
+    r.push(_part(0, 'Hi'));
+    await pass(79);
+    expect(r.fetches, 2);
+    await pass(1);
+    expect(r.fetches, 3);
+    // Or its next poll is a timer left running.
+    await r.stream.stop();
+  });
 
   test('an end heard while a fetch is out is fetched for after it', () async {
     final first = Completer<void>();
