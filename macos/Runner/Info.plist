@@ -29,9 +29,9 @@
 	<key>NSCameraUsageDescription</key>
 	<string>Invoice Ninja uses the camera to photograph receipts and documents you attach to expenses and other records.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
-	<string>Invoice Ninja reads your calendar to offer meetings that have ended to log as time on a task, and suggests the client from the people invited. Nothing is written to your calendar.</string>
+	<string>Invoice Ninja reads your calendar to suggest time entries from your meetings, and suggests the client from the people invited. Nothing is written to your calendar.</string>
 	<key>NSCalendarsUsageDescription</key>
-	<string>Invoice Ninja reads your calendar to offer meetings that have ended to log as time on a task, and suggests the client from the people invited. Nothing is written to your calendar.</string>
+	<string>Invoice Ninja reads your calendar to suggest time entries from your meetings, and suggests the client from the people invited. Nothing is written to your calendar.</string>
 	<key>NSContactsUsageDescription</key>
 	<string>Your contacts are used to quickly create clients.</string>
 	<key>NSFaceIDUsageDescription</key>

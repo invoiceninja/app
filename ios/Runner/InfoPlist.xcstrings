@@ -903,6 +903,556 @@
           }
         }
       }
+    },
+    "NSCalendarsFullAccessUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "af" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lees jou kalender om tydinskrywings uit jou vergaderings voor te stel, en stel die kliënt voor op grond van die genooides. Niks word in jou kalender geskryf nie."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقرأ Invoice Ninja تقويمك ليقترح إدخالات وقت من اجتماعاتك، ويقترح العميل استنادًا إلى المدعوين. لا يُكتب أي شيء في تقويمك."
+          }
+        },
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja чете календара ви, за да предлага записи за време от срещите ви, и предлага клиента според поканените хора. Нищо не се записва в календара ви."
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja llegeix el vostre calendari per suggerir entrades de temps a partir de les vostres reunions, i suggereix el client segons les persones convidades. No s'escriu res al vostre calendari."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja čte váš kalendář, aby z vašich schůzek navrhoval časové záznamy, a podle pozvaných lidí navrhuje klienta. Do vašeho kalendáře se nic nezapisuje."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja læser din kalender for at foreslå tidsregistreringer ud fra dine møder og foreslår kunden ud fra de inviterede. Der skrives intet i din kalender."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja liest Ihren Kalender, um aus Ihren Terminen Zeiteinträge vorzuschlagen, und schlägt den Kunden anhand der eingeladenen Personen vor. In Ihren Kalender wird nichts geschrieben."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Invoice Ninja διαβάζει το ημερολόγιό σας για να προτείνει καταχωρίσεις χρόνου από τις συναντήσεις σας και προτείνει τον πελάτη με βάση τους προσκεκλημένους. Δεν γράφεται τίποτα στο ημερολόγιό σας."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja reads your calendar to suggest time entries from your meetings, and suggests the client from the people invited. Nothing is written to your calendar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lee tu calendario para sugerir registros de tiempo a partir de tus reuniones y sugiere el cliente según las personas invitadas. No se escribe nada en tu calendario."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lee tu calendario para sugerir registros de tiempo a partir de tus reuniones y sugiere el cliente según las personas invitadas. No se escribe nada en tu calendario."
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja loeb teie kalendrit, et pakkuda koosolekute põhjal ajakandeid, ja pakub kutsutud inimeste järgi klienti. Teie kalendrisse ei kirjutata midagi."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja تقویم شما را می‌خواند تا از روی جلساتتان ورودی‌های زمانی پیشنهاد دهد و مشتری را بر اساس افراد دعوت‌شده پیشنهاد می‌کند. چیزی در تقویم شما نوشته نمی‌شود."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lukee kalenteriasi ehdottaakseen aikakirjauksia kokouksistasi ja ehdottaa asiakasta kutsuttujen henkilöiden perusteella. Kalenteriisi ei kirjoiteta mitään."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lit votre calendrier pour suggérer des entrées de temps à partir de vos réunions, et suggère le client d'après les personnes invitées. Rien n'est écrit dans votre calendrier."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lit votre calendrier pour suggérer des entrées de temps à partir de vos réunions, et suggère le client d'après les personnes invitées. Rien n'est écrit dans votre calendrier."
+          }
+        },
+        "fr-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lit votre calendrier pour suggérer des entrées de temps à partir de vos réunions, et suggère le client d'après les personnes invitées. Rien n'est écrit dans votre calendrier."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja קורא את היומן שלך כדי להציע רישומי זמן מתוך הפגישות שלך, ומציע את הלקוח לפי המוזמנים. שום דבר לא נכתב ביומן שלך."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja čita vaš kalendar kako bi iz vaših sastanaka predložio unose vremena, a klijenta predlaže prema pozvanim osobama. Ništa se ne zapisuje u vaš kalendar."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az Invoice Ninja beolvassa a naptárát, hogy a megbeszélései alapján időbejegyzéseket javasoljon, az ügyfelet pedig a meghívottak alapján javasolja. A naptárába semmit sem ír."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja membaca kalender Anda untuk menyarankan entri waktu dari rapat Anda, dan menyarankan klien berdasarkan orang yang diundang. Tidak ada yang ditulis ke kalender Anda."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja legge il calendario per suggerire registrazioni di tempo dalle tue riunioni e suggerisce il cliente in base alle persone invitate. Nel calendario non viene scritto nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninjaは、ミーティングから作業時間の記録を提案するためにカレンダーを読み取り、招待された人から顧客を提案します。カレンダーには何も書き込みません。"
+          }
+        },
+        "km" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja អានប្រតិទិនរបស់អ្នក ដើម្បីណែនាំកំណត់ត្រាម៉ោងពីការប្រជុំរបស់អ្នក ហើយណែនាំអតិថិជនតាមអ្នកដែលបានអញ្ជើញ។ គ្មានអ្វីត្រូវបានសរសេរទៅក្នុងប្រតិទិនរបស់អ្នកទេ។"
+          }
+        },
+        "lo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja ອ່ານປະຕິທິນຂອງທ່ານ ເພື່ອແນະນຳລາຍການເວລາຈາກການປະຊຸມຂອງທ່ານ ແລະ ແນະນຳລູກຄ້າຈາກຜູ້ທີ່ຖືກເຊີນ. ບໍ່ມີຫຍັງຖືກຂຽນໃສ່ປະຕິທິນຂອງທ່ານ."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Invoice Ninja“ skaito jūsų kalendorių, kad pagal susitikimus pasiūlytų laiko įrašus, o klientą siūlo pagal pakviestus žmones. Į jūsų kalendorių nieko nerašoma."
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja nolasa jūsu kalendāru, lai no sapulcēm ieteiktu laika ierakstus, un iesaka klientu pēc uzaicinātajiem cilvēkiem. Jūsu kalendārā nekas netiek rakstīts."
+          }
+        },
+        "mk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja го чита вашиот календар за да предложи записи за време од вашите состаноци и го предлага клиентот според поканетите лица. Ништо не се запишува во вашиот календар."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja leser kalenderen din for å foreslå tidsregistreringer fra møtene dine, og foreslår kunden ut fra de inviterte. Ingenting skrives til kalenderen din."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja leest uw agenda om tijdregistraties voor te stellen op basis van uw afspraken, en stelt de klant voor op basis van de genodigden. Er wordt niets in uw agenda geschreven."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja odczytuje Twój kalendarz, aby na podstawie spotkań proponować wpisy czasu, i proponuje klienta na podstawie zaproszonych osób. W Twoim kalendarzu nic nie jest zapisywane."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Invoice Ninja lê seu calendário para sugerir registros de tempo a partir das suas reuniões e sugere o cliente com base nas pessoas convidadas. Nada é gravado no seu calendário."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Invoice Ninja lê o seu calendário para sugerir registos de tempo a partir das suas reuniões e sugere o cliente com base nas pessoas convidadas. Nada é escrito no seu calendário."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja citește calendarul pentru a sugera înregistrări de timp din întâlnirile dvs. și sugerează clientul în funcție de persoanele invitate. Nu se scrie nimic în calendarul dvs."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja читает ваш календарь, чтобы предлагать записи времени по вашим встречам, и предлагает клиента по списку приглашённых. В ваш календарь ничего не записывается."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja číta váš kalendár, aby z vašich stretnutí navrhoval časové záznamy, a podľa pozvaných ľudí navrhuje zákazníka. Do vášho kalendára sa nič nezapisuje."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja bere vaš koledar, da iz vaših sestankov predlaga časovne vnose, stranko pa predlaga glede na povabljene osebe. V vaš koledar se nič ne zapisuje."
+          }
+        },
+        "sq" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lexon kalendarin tuaj për të sugjeruar regjistrime kohe nga takimet tuaja dhe sugjeron klientin sipas personave të ftuar. Asgjë nuk shkruhet në kalendarin tuaj."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja čita vaš kalendar da bi iz vaših sastanaka predložio unose vremena, a klijenta predlaže prema pozvanim osobama. Ništa se ne upisuje u vaš kalendar."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja läser din kalender för att föreslå tidsposter från dina möten och föreslår kunden utifrån de inbjudna. Inget skrivs till din kalender."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja อ่านปฏิทินของคุณเพื่อแนะนำรายการเวลาจากการประชุมของคุณ และแนะนำลูกค้าจากผู้ที่ได้รับเชิญ โดยไม่มีการเขียนสิ่งใดลงในปฏิทินของคุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja, toplantılarınızdan zaman kayıtları önermek için takviminizi okur ve müşteriyi davet edilen kişilere göre önerir. Takviminize hiçbir şey yazılmaz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja đọc lịch của bạn để gợi ý các mục thời gian từ cuộc họp của bạn và gợi ý khách hàng dựa trên những người được mời. Không có gì được ghi vào lịch của bạn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja 读取您的日历，以便根据会议建议工时记录，并根据受邀者建议客户。不会向您的日历写入任何内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja 會讀取您的行事曆，以便根據會議建議工時記錄，並根據受邀者建議客戶。不會在您的行事曆中寫入任何內容。"
+          }
+        }
+      }
+    },
+    "NSCalendarsUsageDescription" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "af" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lees jou kalender om tydinskrywings uit jou vergaderings voor te stel, en stel die kliënt voor op grond van die genooides. Niks word in jou kalender geskryf nie."
+          }
+        },
+        "ar" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "يقرأ Invoice Ninja تقويمك ليقترح إدخالات وقت من اجتماعاتك، ويقترح العميل استنادًا إلى المدعوين. لا يُكتب أي شيء في تقويمك."
+          }
+        },
+        "bg" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja чете календара ви, за да предлага записи за време от срещите ви, и предлага клиента според поканените хора. Нищо не се записва в календара ви."
+          }
+        },
+        "ca" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja llegeix el vostre calendari per suggerir entrades de temps a partir de les vostres reunions, i suggereix el client segons les persones convidades. No s'escriu res al vostre calendari."
+          }
+        },
+        "cs" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja čte váš kalendář, aby z vašich schůzek navrhoval časové záznamy, a podle pozvaných lidí navrhuje klienta. Do vašeho kalendáře se nic nezapisuje."
+          }
+        },
+        "da" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja læser din kalender for at foreslå tidsregistreringer ud fra dine møder og foreslår kunden ud fra de inviterede. Der skrives intet i din kalender."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja liest Ihren Kalender, um aus Ihren Terminen Zeiteinträge vorzuschlagen, und schlägt den Kunden anhand der eingeladenen Personen vor. In Ihren Kalender wird nichts geschrieben."
+          }
+        },
+        "el" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Το Invoice Ninja διαβάζει το ημερολόγιό σας για να προτείνει καταχωρίσεις χρόνου από τις συναντήσεις σας και προτείνει τον πελάτη με βάση τους προσκεκλημένους. Δεν γράφεται τίποτα στο ημερολόγιό σας."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja reads your calendar to suggest time entries from your meetings, and suggests the client from the people invited. Nothing is written to your calendar."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lee tu calendario para sugerir registros de tiempo a partir de tus reuniones y sugiere el cliente según las personas invitadas. No se escribe nada en tu calendario."
+          }
+        },
+        "es-419" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lee tu calendario para sugerir registros de tiempo a partir de tus reuniones y sugiere el cliente según las personas invitadas. No se escribe nada en tu calendario."
+          }
+        },
+        "et" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja loeb teie kalendrit, et pakkuda koosolekute põhjal ajakandeid, ja pakub kutsutud inimeste järgi klienti. Teie kalendrisse ei kirjutata midagi."
+          }
+        },
+        "fa" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja تقویم شما را می‌خواند تا از روی جلساتتان ورودی‌های زمانی پیشنهاد دهد و مشتری را بر اساس افراد دعوت‌شده پیشنهاد می‌کند. چیزی در تقویم شما نوشته نمی‌شود."
+          }
+        },
+        "fi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lukee kalenteriasi ehdottaakseen aikakirjauksia kokouksistasi ja ehdottaa asiakasta kutsuttujen henkilöiden perusteella. Kalenteriisi ei kirjoiteta mitään."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lit votre calendrier pour suggérer des entrées de temps à partir de vos réunions, et suggère le client d'après les personnes invitées. Rien n'est écrit dans votre calendrier."
+          }
+        },
+        "fr-CA" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lit votre calendrier pour suggérer des entrées de temps à partir de vos réunions, et suggère le client d'après les personnes invitées. Rien n'est écrit dans votre calendrier."
+          }
+        },
+        "fr-CH" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lit votre calendrier pour suggérer des entrées de temps à partir de vos réunions, et suggère le client d'après les personnes invitées. Rien n'est écrit dans votre calendrier."
+          }
+        },
+        "he" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja קורא את היומן שלך כדי להציע רישומי זמן מתוך הפגישות שלך, ומציע את הלקוח לפי המוזמנים. שום דבר לא נכתב ביומן שלך."
+          }
+        },
+        "hr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja čita vaš kalendar kako bi iz vaših sastanaka predložio unose vremena, a klijenta predlaže prema pozvanim osobama. Ništa se ne zapisuje u vaš kalendar."
+          }
+        },
+        "hu" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Az Invoice Ninja beolvassa a naptárát, hogy a megbeszélései alapján időbejegyzéseket javasoljon, az ügyfelet pedig a meghívottak alapján javasolja. A naptárába semmit sem ír."
+          }
+        },
+        "id" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja membaca kalender Anda untuk menyarankan entri waktu dari rapat Anda, dan menyarankan klien berdasarkan orang yang diundang. Tidak ada yang ditulis ke kalender Anda."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja legge il calendario per suggerire registrazioni di tempo dalle tue riunioni e suggerisce il cliente in base alle persone invitate. Nel calendario non viene scritto nulla."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninjaは、ミーティングから作業時間の記録を提案するためにカレンダーを読み取り、招待された人から顧客を提案します。カレンダーには何も書き込みません。"
+          }
+        },
+        "km" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja អានប្រតិទិនរបស់អ្នក ដើម្បីណែនាំកំណត់ត្រាម៉ោងពីការប្រជុំរបស់អ្នក ហើយណែនាំអតិថិជនតាមអ្នកដែលបានអញ្ជើញ។ គ្មានអ្វីត្រូវបានសរសេរទៅក្នុងប្រតិទិនរបស់អ្នកទេ។"
+          }
+        },
+        "lo" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja ອ່ານປະຕິທິນຂອງທ່ານ ເພື່ອແນະນຳລາຍການເວລາຈາກການປະຊຸມຂອງທ່ານ ແລະ ແນະນຳລູກຄ້າຈາກຜູ້ທີ່ຖືກເຊີນ. ບໍ່ມີຫຍັງຖືກຂຽນໃສ່ປະຕິທິນຂອງທ່ານ."
+          }
+        },
+        "lt" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Invoice Ninja“ skaito jūsų kalendorių, kad pagal susitikimus pasiūlytų laiko įrašus, o klientą siūlo pagal pakviestus žmones. Į jūsų kalendorių nieko nerašoma."
+          }
+        },
+        "lv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja nolasa jūsu kalendāru, lai no sapulcēm ieteiktu laika ierakstus, un iesaka klientu pēc uzaicinātajiem cilvēkiem. Jūsu kalendārā nekas netiek rakstīts."
+          }
+        },
+        "mk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja го чита вашиот календар за да предложи записи за време од вашите состаноци и го предлага клиентот според поканетите лица. Ништо не се запишува во вашиот календар."
+          }
+        },
+        "nb" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja leser kalenderen din for å foreslå tidsregistreringer fra møtene dine, og foreslår kunden ut fra de inviterte. Ingenting skrives til kalenderen din."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja leest uw agenda om tijdregistraties voor te stellen op basis van uw afspraken, en stelt de klant voor op basis van de genodigden. Er wordt niets in uw agenda geschreven."
+          }
+        },
+        "pl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja odczytuje Twój kalendarz, aby na podstawie spotkań proponować wpisy czasu, i proponuje klienta na podstawie zaproszonych osób. W Twoim kalendarzu nic nie jest zapisywane."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Invoice Ninja lê seu calendário para sugerir registros de tempo a partir das suas reuniões e sugere o cliente com base nas pessoas convidadas. Nada é gravado no seu calendário."
+          }
+        },
+        "pt-PT" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Invoice Ninja lê o seu calendário para sugerir registos de tempo a partir das suas reuniões e sugere o cliente com base nas pessoas convidadas. Nada é escrito no seu calendário."
+          }
+        },
+        "ro" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja citește calendarul pentru a sugera înregistrări de timp din întâlnirile dvs. și sugerează clientul în funcție de persoanele invitate. Nu se scrie nimic în calendarul dvs."
+          }
+        },
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja читает ваш календарь, чтобы предлагать записи времени по вашим встречам, и предлагает клиента по списку приглашённых. В ваш календарь ничего не записывается."
+          }
+        },
+        "sk" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja číta váš kalendár, aby z vašich stretnutí navrhoval časové záznamy, a podľa pozvaných ľudí navrhuje zákazníka. Do vášho kalendára sa nič nezapisuje."
+          }
+        },
+        "sl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja bere vaš koledar, da iz vaših sestankov predlaga časovne vnose, stranko pa predlaga glede na povabljene osebe. V vaš koledar se nič ne zapisuje."
+          }
+        },
+        "sq" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja lexon kalendarin tuaj për të sugjeruar regjistrime kohe nga takimet tuaja dhe sugjeron klientin sipas personave të ftuar. Asgjë nuk shkruhet në kalendarin tuaj."
+          }
+        },
+        "sr-Latn" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja čita vaš kalendar da bi iz vaših sastanaka predložio unose vremena, a klijenta predlaže prema pozvanim osobama. Ništa se ne upisuje u vaš kalendar."
+          }
+        },
+        "sv" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja läser din kalender för att föreslå tidsposter från dina möten och föreslår kunden utifrån de inbjudna. Inget skrivs till din kalender."
+          }
+        },
+        "th" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja อ่านปฏิทินของคุณเพื่อแนะนำรายการเวลาจากการประชุมของคุณ และแนะนำลูกค้าจากผู้ที่ได้รับเชิญ โดยไม่มีการเขียนสิ่งใดลงในปฏิทินของคุณ"
+          }
+        },
+        "tr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja, toplantılarınızdan zaman kayıtları önermek için takviminizi okur ve müşteriyi davet edilen kişilere göre önerir. Takviminize hiçbir şey yazılmaz."
+          }
+        },
+        "vi" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja đọc lịch của bạn để gợi ý các mục thời gian từ cuộc họp của bạn và gợi ý khách hàng dựa trên những người được mời. Không có gì được ghi vào lịch của bạn."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja 读取您的日历，以便根据会议建议工时记录，并根据受邀者建议客户。不会向您的日历写入任何内容。"
+          }
+        },
+        "zh-Hant" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invoice Ninja 會讀取您的行事曆，以便根據會議建議工時記錄，並根據受邀者建議客戶。不會在您的行事曆中寫入任何內容。"
+          }
+        }
+      }
     }
   },
   "version" : "1.0"

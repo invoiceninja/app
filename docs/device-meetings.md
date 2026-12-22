@@ -52,6 +52,14 @@ So logging to an existing task is de-duplicated only on this device. A save the 
 
 `clientForAttendees` counts the attendees per email domain. It leaves out public providers (`isPublicEmailDomain`: `kPublicEmailDomains`, and every country domain of a `kPublicEmailBrands` brand, such as yahoo.co.jp or live.fr) and the user's own domains. Those domains are left out before the clients are looked up (`ClientDao.contactEmailsAtDomains`, active clients of the company only), not after. It picks the client whose contacts share the best-represented domain, and returns the domain and the count for the reason line ("Suggested because 3 attendees are from acme.com, one of Acme Corp's contact domains."). When nothing matches, or two clients match as well, nothing is preselected. All of this happens on the device; nothing is sent anywhere.
 
+## The calendar permission text is in the user's language, on iOS
+
+"Invoice Ninja reads your calendar to suggest time entries from your meetings, and suggests the client from the people invited. Nothing is written to your calendar." English is in both `Info.plist`s; the translations are in `ios/Runner/InfoPlist.xcstrings`.
+
+**On the Mac it is English**, like its menus. A catalog there would declare the app's languages, and AppKit would then write its own menu items and panels in the user's language beside the English `MainMenu.xib` (docs/focus-filter.md); declaring Arabic, Persian or Hebrew could also move the window buttons (docs/desktop-window-state.md). It goes in when the Mac Runner is localized as a whole.
+
+Pinned by `test/lint/calendar_permission_text_test.dart`.
+
 ## The native readers ship only with the screens
 
 Apple's automated check flags a binary that uses the calendar APIs. Declaring `READ_CALENDAR` changes Play's data-safety listing. So the EventKit and CalendarContract code, the usage strings (`NSCalendarsFullAccessUsageDescription`, plus `NSCalendarsUsageDescription` for iOS 15 and 16), the macOS entitlement `com.apple.security.personal-information.calendars` and the Android permission ship only in the release that has the screens (5.1.48, with Tasks R3a). They are on main before the screens, so a hotfix cut before the screens land is cut with the readers commit reverted, or from the v5.1.47 tag. The App Store privacy label, Play's data-safety form and the review note are updated for that release.
