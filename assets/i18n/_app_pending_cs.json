@@ -4906,6 +4906,7 @@
   "drafts_undo_partly": "Část nešlo vrátit zpět: úloha se mezitím změnila.",
   "drafts_none": "Pro tento den nejsou žádné koncepty.",
   "drafts_failed": "Koncepty se nepodařilo připravit.",
+  "drafts_may_be_stale": "Čas zaznamenaný na jiném zařízení tu ještě nemusí být.",
   "drafts_existing_task": "Existující úloha",
   "drafts_another": "Jiný klient nebo úloha…",
   "drafts_why": "Proč tento koncept",

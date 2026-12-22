@@ -4810,6 +4810,7 @@
   "drafts_undo_partly": "Osa ei saanud tagasi võtta: ülesanne on vahepeal muutunud.",
   "drafts_none": "Selle päeva kohta pole mustandeid.",
   "drafts_failed": "Mustandeid ei õnnestunud koostada.",
+  "drafts_may_be_stale": "Teises seadmes kirja pandud aeg ei pruugi veel siin olla.",
   "drafts_existing_task": "Olemasolev ülesanne",
   "drafts_another": "Muu klient või ülesanne…",
   "drafts_why": "Miks see mustand",

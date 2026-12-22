@@ -11,6 +11,7 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/data/services/company_switched_exception.dart';
 import 'package:admin/data/services/tasks_api.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/domain/tasks/task_schedule.dart' show TaskClaimFrom;
@@ -1625,11 +1626,104 @@ void main() {
       expect(cursor.isEmpty, isTrue);
     });
   });
+
+  group('fetchWorkedSince', () {
+    late AppDatabase db;
+    setUp(() => db = AppDatabase(NativeDatabase.memory()));
+    tearDown(() async => db.close());
+    final since = DateTime(2027, 3, 9);
+    Future<List<Task>> stored(TaskRepository repo, String companyId) =>
+        repo.watchAllActive(companyId: companyId).first;
+
+    test('reads to the last page', () async {
+      final api = _PagedTasksApi(
+        (page) => [
+          for (var i = 0; i < (page < 3 ? 100 : 1); i++)
+            TaskApi(id: 't$page-$i', updatedAt: 5),
+        ],
+      );
+      final repo = TaskRepository(db: db, api: api);
+      await repo.fetchWorkedSince(companyId: 'co', since: since);
+      expect(api.pages, [1, 2, 3]);
+      expect(await stored(repo, 'co'), hasLength(201));
+    });
+
+    test('asks nothing while another company has the token', () async {
+      final api = _PagedTasksApi((_) => [const TaskApi(id: 'a', updatedAt: 5)]);
+      final repo = TaskRepository(db: db, api: api)
+        ..activeCompanyId = () => 'old';
+      await expectLater(
+        repo.fetchWorkedSince(companyId: 'new', since: since),
+        throwsA(isA<CompanySwitchedException>()),
+      );
+      expect(api.pages, isEmpty);
+      expect(await stored(repo, 'new'), isEmpty);
+    });
+
+    test('stores nothing that arrives after a switch', () async {
+      var active = 'old';
+      final api = _PagedTasksApi((_) {
+        active = 'new';
+        return [const TaskApi(id: 'a', updatedAt: 5)];
+      });
+      final repo = TaskRepository(db: db, api: api)
+        ..activeCompanyId = () => active;
+      await expectLater(
+        repo.fetchWorkedSince(companyId: 'old', since: since),
+        throwsA(isA<CompanySwitchedException>()),
+      );
+      expect(await stored(repo, 'old'), isEmpty);
+      expect(await stored(repo, 'new'), isEmpty);
+    });
+
+    test('says when there is too much to read', () async {
+      final api = _PagedTasksApi(
+        (page) => [
+          for (var i = 0; i < 100; i++) TaskApi(id: 't$i', updatedAt: 5),
+        ],
+      );
+      await expectLater(
+        TaskRepository(
+          db: db,
+          api: api,
+        ).fetchWorkedSince(companyId: 'co', since: since),
+        throwsA(isA<TooManyWorkedTasksException>()),
+      );
+      expect(api.pages, hasLength(50));
+    });
+  });
 }
 
 /// The repo paths under test never hit the network, so a throwing stub is
 /// sufficient (mirrors `_FakeProductsApi`).
 class _FakeTasksApi implements TasksApi {
+  @override
+  Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
+}
+
+/// Answers a list request with [answer], page by page.
+class _PagedTasksApi implements TasksApi {
+  _PagedTasksApi(this.answer);
+  final List<TaskApi> Function(int page) answer;
+  final pages = <int>[];
+
+  @override
+  Future<({TaskListApi data, int? cursorUpdatedAt, String? cursorId})> list({
+    required int page,
+    int perPage = 50,
+    String? search,
+    int? sinceUpdatedAt,
+    String? sinceId,
+    Map<String, String> filters = const {},
+  }) async {
+    pages.add(page);
+    return (
+      data: TaskListApi(data: answer(page)),
+      cursorUpdatedAt: null,
+      cursorId: null,
+    );
+  }
+
   @override
   Object? noSuchMethod(Invocation invocation) => throw UnimplementedError();
 }

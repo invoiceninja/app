@@ -4819,6 +4819,7 @@
   "drafts_undo_partly": "Una part no s’ha pogut desfer: la tasca ha canviat des d’aleshores.",
   "drafts_none": "No hi ha esborranys per a aquest dia.",
   "drafts_failed": "No s’han pogut preparar els esborranys.",
+  "drafts_may_be_stale": "És possible que el temps registrat en un altre dispositiu encara no hi sigui.",
   "drafts_existing_task": "Tasca existent",
   "drafts_another": "Un altre client o tasca…",
   "drafts_why": "Per què aquest esborrany",

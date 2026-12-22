@@ -4772,6 +4772,7 @@
   "drafts_undo_partly": "Không thể hoàn tác một phần: nhiệm vụ đã thay đổi kể từ đó.",
   "drafts_none": "Không có bản nháp cho ngày này.",
   "drafts_failed": "Không thể chuẩn bị các bản nháp.",
+  "drafts_may_be_stale": "Thời gian ghi trên thiết bị khác có thể chưa có ở đây.",
   "drafts_existing_task": "Nhiệm vụ hiện có",
   "drafts_another": "Khách hàng hoặc nhiệm vụ khác…",
   "drafts_why": "Vì sao có bản nháp này",

@@ -4809,6 +4809,7 @@
   "drafts_undo_partly": "Deo nije mogao da se opozove: zadatak se u međuvremenu promenio.",
   "drafts_none": "Nema nacrta za ovaj dan.",
   "drafts_failed": "Nacrti nisu mogli da se pripreme.",
+  "drafts_may_be_stale": "Vreme zabeleženo na drugom uređaju možda još nije ovde.",
   "drafts_existing_task": "Postojeći zadatak",
   "drafts_another": "Drugi klijent ili zadatak…",
   "drafts_why": "Zašto ovaj nacrt",

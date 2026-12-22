@@ -10,9 +10,11 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart';
+import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/tasks_api.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
+import 'package:admin/domain/tasks/draft_approval_queue.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
@@ -73,8 +75,58 @@ void main() {
   /// Held, the past is still being read.
   Completer<void>? past;
 
+  /// The server's answer to a fetch of tasks, and what was asked of it.
+  Future<void> Function()? server;
+  late List<(String, DateTime)> fetched;
+
+  /// Whether the test disposed of the model itself.
+  late bool closed;
+
+  /// Who is signed in.
+  late String who;
+  late DraftApprovalQueue queue;
+
+  /// How long an approval waits for the tasks. Long, or a busy machine ends a
+  /// wait the test means to end itself; [lessPatient] where running out is the
+  /// point.
+  late Duration patience;
+
   /// The tasks of a company still loading.
   StreamController<List<Task>>? late;
+
+  TimesheetDraftsModel build() => TimesheetDraftsModel(
+    records: _Records(db, () async => past?.future),
+    approvals: TimesheetApprovals(
+      tasks: tasks,
+      firstStatusId: (_) async => 's1',
+    ),
+    learning: learning,
+    setLearning: (v) async => learning.value = v,
+    handled: handled,
+    setHandled: (v) async => handled.value = v,
+    watchTasks: (companyId, since) =>
+        late?.stream ?? tasks.watchAllActive(companyId: companyId),
+    loadClients: (_) async => const [
+      TimesheetClient(id: 'acme', name: 'Acme Corp', domains: {'acme.com'}),
+    ],
+    loadProjects: (_) async => const [],
+    refreshTasks: (companyId, since) async {
+      fetched.add((companyId, since));
+      await server?.call();
+    },
+    identity: () => who,
+    queue: queue,
+    refreshWait: patience,
+    meetings: calendar,
+    meetingEvents: (_) => events,
+    resolveTaskId: tasks.resolveId,
+    loadLoggedElsewhere: (_, _) async {
+      await gate?.future;
+      return elsewhere;
+    },
+    recordEvery: Duration.zero,
+    now: () => clock,
+  );
 
   setUp(() {
     db = AppDatabase(NativeDatabase.memory());
@@ -88,37 +140,24 @@ void main() {
     gate = null;
     late = null;
     past = null;
-    model = TimesheetDraftsModel(
-      records: _Records(db, () async => past?.future),
-      approvals: TimesheetApprovals(
-        tasks: tasks,
-        firstStatusId: (_) async => 's1',
-      ),
-      learning: learning,
-      setLearning: (v) async => learning.value = v,
-      handled: handled,
-      setHandled: (v) async => handled.value = v,
-      watchTasks: (companyId, since) =>
-          late?.stream ?? tasks.watchAllActive(companyId: companyId),
-      loadClients: (_) async => const [
-        TimesheetClient(id: 'acme', name: 'Acme Corp', domains: {'acme.com'}),
-      ],
-      loadProjects: (_) async => const [],
-      meetings: calendar,
-      meetingEvents: (_) => events,
-      resolveTaskId: tasks.resolveId,
-      loadLoggedElsewhere: (_, _) async {
-        await gate?.future;
-        return elsewhere;
-      },
-      recordEvery: Duration.zero,
-      now: () => clock,
-    );
+    server = null;
+    fetched = [];
+    closed = false;
+    who = 'sam';
+    queue = DraftApprovalQueue();
+    patience = const Duration(seconds: 20);
+    model = build();
   });
   tearDown(() async {
-    model.dispose();
+    if (!closed) model.dispose();
     await db.close();
   });
+
+  void lessPatient(int milliseconds) {
+    model.dispose();
+    patience = Duration(milliseconds: milliseconds);
+    model = build();
+  }
 
   Future<void> settle() async {
     for (var i = 0; i < 20; i++) {
@@ -928,6 +967,357 @@ void main() {
       [for (final r in model.rows) (r.spans.first.start, r.spans.last.end)],
       [(_at(9), _at(10)), (_at(10), _at(10, 57))],
     );
+  });
+
+  group('an approval waits for the latest tasks', () {
+    /// Logged on the web while another company was open here.
+    Future<void> loggedOnTheWeb() => tasks.create(
+      companyId: 'co',
+      draft: emptyTask().copyWith(
+        description: 'From the web',
+        timeLog: [TimeEntry(start: _at(9), stop: _at(10))],
+      ),
+    );
+    Future<List<TimeSpan>> logged() async => loggedSpansOf(
+      await tasks.watchAllActive(companyId: 'co').first,
+      now: clock,
+    );
+
+    test('and logs nothing they already hold', () async {
+      await homepage();
+      final answer = Completer<void>();
+      server = () async {
+        await answer.future;
+        await loggedOnTheWeb();
+      };
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+      ]);
+      await show();
+      expect(model.rows, hasLength(1));
+      final approving = model.approve(model.rows);
+      await settle();
+      expect(await logged(), hasLength(1), reason: 'only what was there');
+      answer.complete();
+      final done = await approving;
+      expect(done!.outcome.approved, isEmpty);
+      expect(
+        done.outcome.refused.single.why,
+        TimeLogReplaceResult.changedElsewhere,
+      );
+      expect(await logged(), hasLength(2));
+      expect(model.mayBeStale, isFalse);
+    });
+
+    test('but goes on, and says so, offline or when they are late', () async {
+      lessPatient(60);
+      await homepage();
+      server = () async => throw StateError('offline');
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+        _rec(_at(14), _at(15), 'Homepage redesign v2'),
+      ]);
+      await show();
+      expect(model.mayBeStale, isTrue);
+      expect(
+        (await model.approve([model.rows.first]))!.outcome.approved,
+        hasLength(1),
+      );
+
+      final never = Completer<void>();
+      server = () => never.future;
+      await settle();
+      expect(
+        (await model.approve([model.rows.first]))!.outcome.approved,
+        hasLength(1),
+      );
+      expect(model.mayBeStale, isTrue);
+      never.complete();
+      await settle();
+      expect(model.mayBeStale, isFalse);
+    });
+
+    test(
+      'and says so when the wait runs out over tasks known before',
+      () async {
+        lessPatient(60);
+        await homepage();
+        await db.activityRecordsDao.insertAll([
+          _rec(_at(9), _at(10), 'Homepage redesign v2'),
+        ]);
+        await show();
+        expect(model.mayBeStale, isFalse);
+        clock = clock.add(const Duration(minutes: 2));
+        final never = Completer<void>();
+        server = () => never.future;
+        expect(
+          (await model.approve(model.rows))!.outcome.approved,
+          hasLength(1),
+        );
+        expect(model.mayBeStale, isTrue);
+        never.complete();
+        await settle();
+      },
+    );
+
+    test(
+      'and what it could not check stays said until a fetch works',
+      () async {
+        await homepage();
+        await db.activityRecordsDao.insertAll([
+          _rec(_at(9), _at(10), 'Homepage redesign v2'),
+        ]);
+        await show();
+        clock = clock.add(const Duration(minutes: 2));
+        server = () async => throw StateError('offline');
+        expect(
+          (await model.approve(model.rows))!.outcome.approved,
+          hasLength(1),
+        );
+        model.show(companyId: 'co', day: _day.addDays(-1));
+        await settle();
+        expect(model.mayBeStale, isTrue);
+        server = null;
+        model.show(companyId: 'co', day: _day);
+        await settle();
+        expect(model.mayBeStale, isFalse);
+      },
+    );
+
+    test('and logs nothing, and says so, once another company is shown; '
+        'what is shown then waits for nothing', () async {
+      lessPatient(600);
+      await homepage();
+      final never = Completer<void>();
+      server = () => never.future;
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+      ]);
+      await show();
+      final failed = expectLater(model.approve(model.rows), throwsStateError);
+      await settle();
+      server = null;
+      model.show(companyId: 'other', day: _day);
+      await failed;
+      expect(model.approving, isFalse);
+      expect(await logged(), hasLength(1));
+      // The time it would have waited is not held against this company.
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+      expect(model.mayBeStale, isFalse);
+    });
+
+    test('and logs what was approved once the view is closed', () async {
+      await homepage();
+      final answer = Completer<void>();
+      server = () => answer.future;
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+      ]);
+      await show();
+      final approving = model.approve(model.rows);
+      await settle();
+      model.dispose();
+      closed = true;
+      answer.complete();
+      expect((await approving)!.outcome.approved, hasLength(1));
+      expect(await logged(), hasLength(2));
+    });
+
+    test('and writes nothing once somebody else is signed in, the view open '
+        'or closed', () async {
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'logo.ai'),
+        _rec(_at(14), _at(15), 'notes.txt'),
+      ]);
+      await show();
+      const to = NewTaskDestination(clientId: 'acme', name: 'Logo');
+      for (final close in [false, true]) {
+        final answer = Completer<void>();
+        server = () => answer.future;
+        clock = clock.add(const Duration(minutes: 2));
+        who = 'sam';
+        final row = model.rows.first;
+        model.assign(row, to);
+        final failed = expectLater(
+          model.approve([model.rows.first]),
+          throwsStateError,
+        );
+        await settle();
+        who = 'alex';
+        if (close) {
+          model.dispose();
+          closed = true;
+        }
+        answer.complete();
+        await failed;
+        expect(await logged(), isEmpty);
+        expect(handled.value, isEmpty);
+      }
+    });
+
+    test('and a view opened again does not offer it meanwhile, but does '
+        'when it failed', () async {
+      await homepage();
+      final answer = Completer<void>();
+      server = () => answer.future;
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+      ]);
+      await show();
+      final failed = expectLater(model.approve(model.rows), throwsStateError);
+      await settle();
+      model.dispose();
+      model = build()..show(companyId: 'co', day: _day);
+      await settle();
+      expect(model.rows, isEmpty);
+      who = 'alex';
+      answer.complete();
+      await failed;
+      expect(model.rows, hasLength(1));
+    });
+
+    test('and holds back nothing else, nor offers the draft again', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+        _rec(_at(14), _at(15), 'Homepage redesign v2'),
+      ]);
+      await show();
+      final first = await model.approve([model.rows.last]);
+      final answer = Completer<void>();
+      server = () => answer.future;
+      clock = clock.add(const Duration(minutes: 2));
+      model.show(companyId: 'co', day: _day.addDays(1));
+      model.show(companyId: 'co', day: _day);
+      await settle();
+      final approving = model.approve([model.rows.single]);
+      expect(await model.undo(first!), isTrue);
+      expect(answer.isCompleted, isFalse);
+      // Away and back while it waits.
+      model.show(companyId: 'co', day: _day.addDays(1));
+      model.show(companyId: 'co', day: _day);
+      await settle();
+      expect([for (final r in model.rows) r.spans.single.start], [_at(14)]);
+      answer.complete();
+      expect((await approving)!.outcome.approved, hasLength(1));
+    });
+
+    test('that nobody asks for before the switch is over', () async {
+      model.show(companyId: 'co', day: _day);
+      expect(fetched, isEmpty);
+      await settle();
+      expect(fetched, hasLength(1));
+    });
+
+    test('never asked again where it is too much, but for a later day; nor '
+        'for a day too old to hold drafts', () async {
+      await homepage();
+      server = () async {
+        if (fetched.last.$2.isBefore(DateTime(2027, 3))) {
+          throw TooManyWorkedTasksException(_at(0));
+        }
+      };
+      await show();
+      expect(fetched, hasLength(1));
+      final old = _day.addDays(-20);
+      model.show(companyId: 'co', day: old);
+      await settle();
+      expect(model.mayBeStale, isTrue);
+      expect(fetched, hasLength(2));
+      // Today was read, and is still known.
+      model.show(companyId: 'co', day: _day);
+      await settle();
+      expect(model.mayBeStale, isFalse);
+      model.show(companyId: 'co', day: old);
+      await settle();
+      expect(model.mayBeStale, isTrue);
+      expect(fetched, hasLength(2));
+
+      model.show(companyId: 'other', day: _day.addDays(-91));
+      await settle();
+      expect(fetched, hasLength(2));
+    });
+
+    test('never asked again where it is refused', () async {
+      server = () async => throw PermissionDeniedException('No');
+      await show();
+      clock = clock.add(const Duration(hours: 1));
+      model.show(companyId: 'co', day: _day.addDays(-1));
+      await settle();
+      expect(fetched, hasLength(1));
+      expect(model.mayBeStale, isTrue);
+    });
+
+    test('fetched once for ten minutes and a week back, and again for a '
+        'company switched to', () async {
+      await homepage();
+      await show();
+      expect(fetched, [('co', DateTime(2027, 3, 9))]);
+      model.show(companyId: 'co', day: _day.addDays(-3));
+      await settle();
+      model.show(companyId: 'co', day: _day);
+      await settle();
+      expect(fetched, hasLength(1));
+      model.show(companyId: 'co', day: _day.addDays(-9));
+      await settle();
+      expect(fetched.last, ('co', DateTime(2027, 2, 28)));
+
+      model.show(companyId: 'co', day: _day);
+      await settle();
+      expect(fetched, hasLength(2));
+      // Good enough to show a day by for ten minutes, to approve by for one.
+      clock = clock.add(const Duration(minutes: 2));
+      model.show(companyId: 'co', day: _day.addDays(-1));
+      model.show(companyId: 'co', day: _day);
+      await settle();
+      expect(fetched, hasLength(2));
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+      ]);
+      await settle();
+      await model.approve(model.rows);
+      expect(fetched, hasLength(3));
+
+      model.show(companyId: 'other', day: _day);
+      await settle();
+      model.show(companyId: 'co', day: _day);
+      await settle();
+      expect([for (final f in fetched.skip(3)) f.$1], ['other', 'co']);
+    });
+  });
+
+  test('a deletion as a pass ends leaves nothing of it for the next', () async {
+    final yesterday = _day.addDays(-1);
+    DateTime then(int h) =>
+        DateTime(yesterday.year, yesterday.month, yesterday.day, h).toUtc();
+    await tasks.create(
+      companyId: 'co',
+      draft: emptyTask().copyWith(
+        description: 'Retainer',
+        timeLog: [TimeEntry(start: then(9), stop: then(10))],
+      ),
+    );
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(10), 'x.ai')]);
+    // The deletion at every microtask in turn: one falls just before the end.
+    for (var n = 0; n <= 20; n++) {
+      await db.activityRecordsDao.insertAll([_rec(then(9), then(10), 'x.ai')]);
+      final held = gate = Completer();
+      model.show(companyId: 'co', day: yesterday);
+      model.show(companyId: 'co', day: _day);
+      await settle();
+      // Nothing but the count below may start another pass.
+      await db.customStatement('DELETE FROM activity_records WHERE day = ?', [
+        yesterday.toIso(),
+      ]);
+      gate = null;
+      held.complete();
+      for (var i = 0; i < n; i++) {
+        await null;
+      }
+      model.records.deletions.value++;
+      await settle();
+      expect(model.rows.single.destination, isNull, reason: 'after $n');
+    }
   });
 
   test('what was deleted no longer places new time, even read a moment '

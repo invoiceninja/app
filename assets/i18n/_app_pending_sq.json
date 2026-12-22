@@ -4905,6 +4905,7 @@
   "drafts_undo_partly": "Një pjesë nuk u zhbë dot: detyra ka ndryshuar që atëherë.",
   "drafts_none": "Nuk ka drafte për këtë ditë.",
   "drafts_failed": "Draftet nuk u përgatitën dot.",
+  "drafts_may_be_stale": "Koha e regjistruar në një pajisje tjetër mund të mos jetë ende këtu.",
   "drafts_existing_task": "Detyrë ekzistuese",
   "drafts_another": "Klient ose detyrë tjetër…",
   "drafts_why": "Pse ky draft",

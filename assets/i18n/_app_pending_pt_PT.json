@@ -4811,6 +4811,7 @@
   "drafts_undo_partly": "Uma parte não pôde ser anulada: a tarefa mudou entretanto.",
   "drafts_none": "Sem rascunhos para este dia.",
   "drafts_failed": "Não foi possível preparar os rascunhos.",
+  "drafts_may_be_stale": "O tempo registado noutro dispositivo pode ainda não estar aqui.",
   "drafts_existing_task": "Tarefa existente",
   "drafts_another": "Outro cliente ou tarefa…",
   "drafts_why": "Porquê este rascunho",

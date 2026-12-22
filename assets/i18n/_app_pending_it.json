@@ -4898,6 +4898,7 @@
   "drafts_undo_partly": "Una parte non è stata annullata: l’attività è cambiata nel frattempo.",
   "drafts_none": "Nessuna bozza per questo giorno.",
   "drafts_failed": "Impossibile preparare le bozze.",
+  "drafts_may_be_stale": "Il tempo registrato su un altro dispositivo potrebbe non essere ancora qui.",
   "drafts_existing_task": "Attività esistente",
   "drafts_another": "Un altro cliente o attività…",
   "drafts_why": "Perché questa bozza",

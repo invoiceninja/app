@@ -4822,6 +4822,7 @@
   "drafts_undo_partly": "Sebagian tidak dapat diurungkan: tugasnya telah berubah.",
   "drafts_none": "Tidak ada draf untuk hari ini.",
   "drafts_failed": "Draf tidak dapat disusun.",
+  "drafts_may_be_stale": "Waktu yang dicatat di perangkat lain mungkin belum ada di sini.",
   "drafts_existing_task": "Tugas yang ada",
   "drafts_another": "Klien atau tugas lain…",
   "drafts_why": "Mengapa draf ini",

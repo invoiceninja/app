@@ -4897,6 +4897,7 @@
   "drafts_undo_partly": "一部を元に戻せませんでした。その後タスクが変更されています。",
   "drafts_none": "この日の下書きはありません。",
   "drafts_failed": "下書きを作成できませんでした。",
+  "drafts_may_be_stale": "別のデバイスで記録した時間は、まだここに表示されていない可能性があります。",
   "drafts_existing_task": "既存のタスク",
   "drafts_another": "別の顧客またはタスク…",
   "drafts_why": "この下書きの理由",

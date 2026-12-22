@@ -10,7 +10,7 @@ import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_drafts_model.d
 /// ten thousand of each. Nothing is fetched.
 const _namePages = 200;
 
-/// The Day view's drafts, fed from this device alone
+/// The Day view's drafts, drafted on this device alone
 /// (docs/automatic-timesheets.md). The calendar's meetings are not fed yet.
 TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
   String userId() => services.auth.session.value?.userId ?? '';
@@ -53,6 +53,14 @@ TimesheetDraftsModel buildTimesheetDraftsModel(Services services) {
       since: since,
       userId: userId(),
     ),
+    queue: services.draftApprovals,
+    identity: () => (
+      services.auth.session.value?.userId,
+      services.auth.session.value?.currentCompanyId,
+      services.db.dataGeneration,
+    ),
+    refreshTasks: (companyId, since) =>
+        services.tasks.fetchWorkedSince(companyId: companyId, since: since),
     loadClients: loadClients,
     loadProjects: loadProjects,
     others: OtherCompanyDrafts(

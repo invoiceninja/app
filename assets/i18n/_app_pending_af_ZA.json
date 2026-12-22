@@ -4822,6 +4822,7 @@
   "drafts_undo_partly": "Sommige daarvan kon nie ontdoen word nie: die taak het intussen verander.",
   "drafts_none": "Geen konsepte vir hierdie dag nie.",
   "drafts_failed": "Die konsepte kon nie uitgewerk word nie.",
+  "drafts_may_be_stale": "Tyd wat op ’n ander toestel aangeteken is, is dalk nog nie hier nie.",
   "drafts_existing_task": "Bestaande taak",
   "drafts_another": "’n Ander kliënt of taak…",
   "drafts_why": "Hoekom hierdie konsep",

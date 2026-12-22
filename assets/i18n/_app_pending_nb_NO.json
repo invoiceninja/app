@@ -4905,6 +4905,7 @@
   "drafts_undo_partly": "Noe av det kunne ikke angres: oppgaven er endret siden.",
   "drafts_none": "Ingen kladder for denne dagen.",
   "drafts_failed": "Kladdene kunne ikke utarbeides.",
+  "drafts_may_be_stale": "Tid registrert på en annen enhet er kanskje ikke her ennå.",
   "drafts_existing_task": "Eksisterende oppgave",
   "drafts_another": "En annen kunde eller oppgave…",
   "drafts_why": "Hvorfor denne kladden",

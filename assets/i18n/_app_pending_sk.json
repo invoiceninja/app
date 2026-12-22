@@ -4810,6 +4810,7 @@
   "drafts_undo_partly": "Časť sa nepodarilo vrátiť späť: úloha sa medzitým zmenila.",
   "drafts_none": "Na tento deň nie sú žiadne návrhy.",
   "drafts_failed": "Návrhy sa nepodarilo pripraviť.",
+  "drafts_may_be_stale": "Čas zaznamenaný na inom zariadení tu ešte nemusí byť.",
   "drafts_existing_task": "Existujúca úloha",
   "drafts_another": "Iný zákazník alebo úloha…",
   "drafts_why": "Prečo tento návrh",

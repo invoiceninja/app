@@ -4812,6 +4812,7 @@
   "drafts_undo_partly": "Części nie udało się cofnąć: zadanie zmieniło się od tego czasu.",
   "drafts_none": "Brak wersji roboczych na ten dzień.",
   "drafts_failed": "Nie udało się przygotować wersji roboczych.",
+  "drafts_may_be_stale": "Czas zapisany na innym urządzeniu może jeszcze nie być tu widoczny.",
   "drafts_existing_task": "Istniejące zadanie",
   "drafts_another": "Inny klient lub zadanie…",
   "drafts_why": "Dlaczego ta wersja robocza",

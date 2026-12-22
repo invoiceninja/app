@@ -4909,6 +4909,7 @@
   "drafts_undo_partly": "Daļu nevarēja atsaukt: uzdevums kopš tā laika ir mainīts.",
   "drafts_none": "Šai dienai melnrakstu nav.",
   "drafts_failed": "Melnrakstus neizdevās sagatavot.",
+  "drafts_may_be_stale": "Citā ierīcē reģistrētais laiks šeit, iespējams, vēl nav redzams.",
   "drafts_existing_task": "Esošs uzdevums",
   "drafts_another": "Cits klients vai uzdevums…",
   "drafts_why": "Kāpēc šis melnraksts",

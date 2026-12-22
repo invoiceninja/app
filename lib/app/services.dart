@@ -106,6 +106,7 @@ import 'package:admin/domain/home_widgets/watch_state.dart'
         recordWatchResults;
 import 'package:admin/domain/home_widgets/widget_command.dart'
     show WidgetCommandKind;
+import 'package:admin/domain/tasks/draft_approval_queue.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 import 'package:admin/app/auto_timesheets_controls.dart';
@@ -1208,6 +1209,9 @@ class Services implements SidebarBadgeContext {
     DevicePrefKeys.autoTimesheetsLearning,
     fallback: '',
   );
+
+  /// What is being approved of automatic timesheets' drafts, over every view.
+  final draftApprovals = DraftApprovalQueue();
 
   /// The time already approved or marked "Not work" (`HandledTime`).
   late final DevicePref<String> autoTimesheetsHandled = DevicePref<String>(

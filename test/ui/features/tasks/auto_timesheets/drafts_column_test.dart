@@ -91,6 +91,9 @@ class _Rig {
         TimesheetClient(id: 'initech', name: 'Initech'),
       ],
       loadProjects: (_) async => const [],
+      refreshTasks: (_, _) async {
+        if (rig.offline) throw StateError('offline');
+      },
       resolveTaskId: tasks.resolveId,
       mayCreate: (_) => mayCreate,
       clientName: (_, id) async => id == 'old' ? 'Old Client' : '',
@@ -134,6 +137,7 @@ class _Rig {
   Completer<void>? switching;
   VoidCallback? whileAsked;
   bool failing = false;
+  bool offline = false;
   DateTime? splitAt;
 
   Future<void> pump(
@@ -785,6 +789,21 @@ void main() {
     await rig.settle(tester);
     expect(rig.toasts.toasts.single.isUndo, isFalse);
     expect(await rig.all(tester), isEmpty);
+  });
+
+  testWidgets('tasks that could not be fetched leave the drafts to approve, '
+      'under a line that says so', (tester) async {
+    const line = 'Time logged on another device may not be here yet.';
+    final rig = await twoKinds(tester);
+    expect(find.text(line), findsNothing);
+    rig.offline = true;
+    await tester.runAsync(() async {
+      rig.model.show(companyId: 'other', day: _day);
+      rig.model.show(companyId: 'co', day: _day);
+    });
+    await rig.settle(tester);
+    expect(find.text(line), findsOneWidget);
+    expect(find.text('logo_v4.ai'), findsOneWidget);
   });
 
   testWidgets('drafts shown before a failure stay, under Try again', (
@@ -1576,8 +1595,11 @@ void main() {
         _rec(_at(13), _at(14), 'Homepage redesign v3'),
       ]);
       // A receipt and Approve-all together.
-      await tester.runAsync(() => rig.model.approve([rig.model.rows.first]));
+      // Not awaited in `runAsync`: its turn comes in the test's own zone, which
+      // stands still there.
+      final approving = rig.model.approve([rig.model.rows.first]);
       await rig.settle(tester);
+      expect(await approving, isNotNull);
       expect(key('drafts_receipt'), findsOneWidget);
       expect(key('drafts_approve_all'), findsOneWidget);
       expect(tester.takeException(), isNull);

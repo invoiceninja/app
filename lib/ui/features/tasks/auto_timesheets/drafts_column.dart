@@ -873,6 +873,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
     return [
       // Drafted before, those stand.
       ...failed,
+      if (_model.mayBeStale) _note(context, 'drafts_may_be_stale'),
       if (rows.isEmpty) _note(context, 'drafts_none'),
       for (final group in clients.values)
         ..._section(

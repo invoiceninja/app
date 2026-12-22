@@ -4814,6 +4814,7 @@
   "drafts_undo_partly": "Une partie n’a pas pu être annulée : l’intervention a changé depuis.",
   "drafts_none": "Aucun brouillon pour ce jour.",
   "drafts_failed": "Les brouillons n’ont pas pu être préparés.",
+  "drafts_may_be_stale": "Le temps enregistré sur un autre appareil n’apparaît peut-être pas encore ici.",
   "drafts_existing_task": "Intervention existante",
   "drafts_another": "Un autre client ou une autre intervention…",
   "drafts_why": "Pourquoi ce brouillon",

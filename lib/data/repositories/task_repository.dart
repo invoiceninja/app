@@ -105,6 +105,14 @@ enum TimerCancelResult {
 bool _sameSecond(DateTime a, DateTime b) =>
     a.millisecondsSinceEpoch ~/ 1000 == b.millisecondsSinceEpoch ~/ 1000;
 
+/// More tasks changed than `fetchWorkedSince` reads: asking again is no use.
+class TooManyWorkedTasksException implements Exception {
+  const TooManyWorkedTasksException(this.since);
+  final DateTime since;
+  @override
+  String toString() => 'too many tasks changed since $since';
+}
+
 /// Source of truth for Task data. Mirrors `ProductRepository`'s shape with
 /// two task-specific additions:
 ///   * `watchAllForKanban` — un-paginated stream for the kanban board.
@@ -319,7 +327,8 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       .map((rows) => rows.map(_fromRow).toList(growable: false));
 
   /// Fetches every task that can hold time worked since [since], in any state,
-  /// into the cache. Throws when it could not read to the end.
+  /// into the cache. Throws when it could not read to the end, for good with
+  /// [TooManyWorkedTasksException].
   ///
   /// Leaves the list's sync cursor alone: these are not its pages, and moving
   /// it past changes nobody has read yet would lose them.
@@ -328,16 +337,27 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     required DateTime since,
   }) async {
     const perPage = 100;
+    void sameCompany() {
+      if (companyStillActive(companyId)) return;
+      throw CompanySwitchedException(
+        expected: companyId,
+        active: activeCompanyId?.call(),
+        entityType: entityTypeName,
+      );
+    }
+
     for (var page = 1; page <= 50; page++) {
+      // Before as well: a switch tells its listeners before the token changes,
+      // and a request made in between brings the old company's tasks, which
+      // the check after it would take for the new one's.
+      sameCompany();
       final result = await api.list(
         page: page,
         perPage: perPage,
         sinceUpdatedAt: dateToEpochSeconds(since.subtract(_enteredAhead)),
         filters: const {'include': 'documents'},
       );
-      if (!companyStillActive(companyId)) {
-        throw StateError('another company is active');
-      }
+      sameCompany();
       final items = result.data.data;
       // Never over a newer copy, which a save may have written meanwhile.
       final stored = await db.taskDao.updatedAtAmong(
@@ -354,7 +374,7 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       );
       if (items.length < perPage) return;
     }
-    throw StateError('too many tasks changed since $since');
+    throw TooManyWorkedTasksException(since);
   }
 
   Stream<int> watchCount({required String companyId}) =>

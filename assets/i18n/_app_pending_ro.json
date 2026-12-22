@@ -4883,6 +4883,7 @@
   "drafts_undo_partly": "O parte nu a putut fi anulată: taskul s-a schimbat între timp.",
   "drafts_none": "Nu există schițe pentru această zi.",
   "drafts_failed": "Schițele nu au putut fi pregătite.",
+  "drafts_may_be_stale": "Timpul înregistrat pe alt dispozitiv poate să nu fie încă aici.",
   "drafts_existing_task": "Task existent",
   "drafts_another": "Alt client sau task…",
   "drafts_why": "De ce această schiță",

@@ -4851,6 +4851,7 @@
   "drafts_undo_partly": "Dalies atšaukti nepavyko: užduotis nuo tada pasikeitė.",
   "drafts_none": "Šiai dienai juodraščių nėra.",
   "drafts_failed": "Nepavyko parengti juodraščių.",
+  "drafts_may_be_stale": "Kitame įrenginyje užfiksuoto laiko čia dar gali nebūti.",
   "drafts_existing_task": "Esama užduotis",
   "drafts_another": "Kitas klientas arba užduotis…",
   "drafts_why": "Kodėl šis juodraštis",

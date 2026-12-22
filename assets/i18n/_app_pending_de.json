@@ -4899,6 +4899,7 @@
   "drafts_undo_partly": "Ein Teil konnte nicht rückgängig gemacht werden: Die Aufgabe wurde inzwischen geändert.",
   "drafts_none": "Keine Entwürfe für diesen Tag.",
   "drafts_failed": "Die Entwürfe konnten nicht erstellt werden.",
+  "drafts_may_be_stale": "Auf einem anderen Gerät erfasste Zeit fehlt hier möglicherweise noch.",
   "drafts_existing_task": "Vorhandene Aufgabe",
   "drafts_another": "Anderer Kunde oder andere Aufgabe…",
   "drafts_why": "Warum dieser Entwurf",

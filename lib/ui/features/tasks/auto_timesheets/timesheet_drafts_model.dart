@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
@@ -8,9 +9,11 @@ import 'package:admin/data/db/dao/activity_records_dao.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart'
-    show TimeLogReplaceResult;
+    show TimeLogReplaceResult, TooManyWorkedTasksException;
+import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
+import 'package:admin/domain/tasks/draft_approval_queue.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/task_day.dart' show taskPrimaryLabel;
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
@@ -154,7 +157,8 @@ class DraftsApproved {
 /// One day's drafts for one company, live: drafted again whenever the record,
 /// the user's tasks, the meetings, the rules or the time dealt with change
 /// (docs/automatic-timesheets.md § The day's drafts are worked out, never
-/// stored). Everything it reads is on this device.
+/// stored). Everything it drafts from is on this device; [refreshTasks] only
+/// brings the shown company's tasks up to date there.
 class TimesheetDraftsModel extends ChangeNotifier {
   TimesheetDraftsModel({
     required this.records,
@@ -173,16 +177,195 @@ class TimesheetDraftsModel extends ChangeNotifier {
     this.meetings,
     this.meetingEvents,
     this.ownDomains = const {},
+    this.refreshTasks,
+    this.refreshWait = const Duration(seconds: 8),
+    this.identity,
+    DraftApprovalQueue? queue,
     this.others,
     this.othersEvery = const Duration(minutes: 1),
     this.recordEvery = const Duration(seconds: 15),
     DateTime Function() now = DateTime.now,
-  }) : _now = now {
+  }) : _now = now,
+       _queue = queue ?? DraftApprovalQueue() {
+    _queue.addListener(_onQueue);
     for (final l in _listened) {
       l.addListener(_schedule);
     }
     records.deletions.addListener(_onDeleted);
     _recordSub = records.changes().listen((_) => _onRecord());
+  }
+
+  /// Fetches the tasks that can hold time worked since a moment, or throws.
+  /// Time logged on the web in a company just switched to is not on this
+  /// device yet, and could be drafted and approved a second time.
+  final Future<void> Function(String companyId, DateTime since)? refreshTasks;
+
+  /// Who is signed in, to which company, over which store: an approval that
+  /// waited writes nothing once this has changed.
+  final Object? Function()? identity;
+
+  /// Shared by every model, so a view opened again sees what an earlier one
+  /// is still approving.
+  final DraftApprovalQueue _queue;
+
+  void _onQueue() {
+    if (!_disposed) notifyListeners();
+  }
+
+  bool _isLeaving(int key) =>
+      _leaving.contains(key) || _queue.holds(_companyId, _day, key);
+
+  /// The longest an approval waits for them.
+  final Duration refreshWait;
+
+  /// From which day on the shown company's tasks were fetched, and when.
+  ({Date from, DateTime at})? _fresh;
+
+  /// The fetch under way: whether it worked, or null when another took over.
+  Future<bool?>? _refreshing;
+  Date? _refreshingFrom;
+  int _refreshes = 0;
+  int _refreshTries = 0;
+  Timer? _refreshTimer;
+
+  /// No use asking this company's again: refused.
+  bool _refused = false;
+
+  /// Nor from here or further back: too much to read.
+  Date? _tooFar;
+
+  /// Completed once another company is shown: what waits for this one stops.
+  Completer<void> _left = Completer();
+
+  /// A little further back than the day shown, or each step back would fetch.
+  static const _freshDays = 7;
+
+  bool _mayBeStale = false;
+
+  /// Whether time logged on another device may be missing: the tasks could not
+  /// be fetched, or not in time.
+  bool get mayBeStale => _mayBeStale;
+
+  void _setStale(bool stale) {
+    if (_disposed || _mayBeStale == stale) return;
+    _mayBeStale = stale;
+    notifyListeners();
+  }
+
+  void _forgetFresh() {
+    _refreshes++;
+    _refreshTries = 0;
+    _refreshTimer?.cancel();
+    _refreshTimer = null;
+    _refreshing = null;
+    _fresh = null;
+    _refused = false;
+    _tooFar = null;
+    _mayBeStale = false;
+    _left.complete();
+    _left = Completer();
+  }
+
+  /// Fetches the shown company's tasks, back to [day] at least, unless that
+  /// was done [within] so long. Never throws.
+  Future<bool?> _refresh(Date day, {required Duration within}) {
+    final fetch = refreshTasks;
+    if (fetch == null) return Future.value(true);
+    final fresh = _fresh;
+    if (fresh != null &&
+        fresh.from.compareTo(day) <= 0 &&
+        _now().difference(fresh.at).abs() < within) {
+      // Said about another day, perhaps.
+      if (day == _day) _setStale(false);
+      return Future.value(true);
+    }
+    if (_refreshing case final under?
+        when _refreshingFrom!.compareTo(day) <= 0) {
+      return under;
+    }
+    final now = _now().toLocal();
+    final today = Date(now.year, now.month, now.day);
+    final from = (day.compareTo(today) < 0 ? day : today).addDays(-_freshDays);
+    final tooFar = _tooFar;
+    if (_refused || (tooFar != null && from.compareTo(tooFar) <= 0)) {
+      if (day == _day) _setStale(true);
+      return Future.value(false);
+    }
+    _refreshingFrom = from;
+    final companyId = _companyId;
+    final turn = ++_refreshes;
+    _refreshTimer?.cancel();
+    return _refreshing = () async {
+      // A switch tells its listeners before the token changes: asked at once,
+      // the server would answer for the company just left.
+      await null;
+      if (turn != _refreshes) return null;
+      try {
+        await fetch(companyId, DateTime(from.year, from.month, from.day));
+        if (turn != _refreshes) return null;
+        _refreshing = null;
+        _fresh = (from: from, at: now);
+        _refreshTries = 0;
+        _setStale(false);
+        return true;
+      } catch (e) {
+        if (turn != _refreshes) return null;
+        _refreshing = null;
+        // Offline, most often: approving goes on, as everything does offline.
+        _log.fine('tasks not refreshed for the drafts: ${e.runtimeType}');
+        _setStale(true);
+        if (e is TooManyWorkedTasksException) {
+          _tooFar = from;
+        } else {
+          // Or the next try would take the last fetch for one, and say so.
+          _fresh = null;
+        }
+        if (e is PermissionDeniedException) _refused = true;
+        if (_disposed || _refused || _tooFar == from) return false;
+        final wait = Duration(minutes: math.min(10, 1 << _refreshTries));
+        if (_refreshTries < 4) _refreshTries++;
+        _refreshTimer = Timer(wait, _refreshShown);
+        return false;
+      }
+    }();
+  }
+
+  /// For the day shown. Not one past the longest retention, which holds no
+  /// drafts: it would read months of tasks for nothing.
+  void _refreshShown() {
+    final day = _day;
+    if (day == null || _disposed) return;
+    final now = _now().toLocal();
+    final oldest = Date(
+      now.year,
+      now.month,
+      now.day,
+    ).addDays(-kActivityRetentionChoices.last);
+    if (day.compareTo(oldest) < 0) return;
+    unawaited(_refresh(day, within: const Duration(minutes: 10)));
+  }
+
+  /// Waits, [refreshWait] at most, for [companyId]'s tasks to be known back to
+  /// [day] before an approval. It goes on without them, and says so; not once
+  /// another company is shown.
+  Future<void> _waitForTasks(String companyId, Date day) async {
+    Future<void> known() async {
+      while (companyId == _companyId) {
+        if (await _refresh(day, within: const Duration(minutes: 1)) != null) {
+          return;
+        }
+      }
+    }
+
+    await Future.any([known(), _left.future]).timeout(
+      refreshWait,
+      onTimeout: () {
+        if (companyId == _companyId) _setStale(true);
+      },
+    );
+    if (companyId != _companyId) {
+      throw StateError('another company is shown');
+    }
   }
 
   /// Some of the record was deleted: what was read of it goes at once, and a
@@ -545,7 +728,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
                       piece.end == a.end,
                   destination: a.destination,
                 )
-                case final left when !_leaving.contains(_awayKeyOf(left)))
+                case final left when !_isLeaving(_awayKeyOf(left)))
               left,
     ];
   }
@@ -585,7 +768,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   List<DraftRow> get rows => [
     for (final d in _result.drafts)
-      if (!_leaving.contains(_keyOf(d))) _row(d),
+      if (!_isLeaving(_keyOf(d))) _row(d),
   ];
 
   DraftPlace placeOf(TimesheetDestination to) {
@@ -822,12 +1005,14 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _lookAgain = false;
     _tasks = null;
     if (company) {
+      _forgetFresh();
       others?.forget();
       _clients = const [];
       _projects = const [];
       unawaited(_loadNames(companyId));
     }
     _listen(companyId, day);
+    _refreshShown();
     notifyListeners();
   }
 
@@ -1267,7 +1452,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       for (final d in _result.notWork) ...d.spans,
       // Being approved or marked.
       for (final d in _result.drafts)
-        if (_leaving.contains(_keyOf(d))) ...d.spans,
+        if (_isLeaving(_keyOf(d))) ...d.spans,
     ];
     if (between.any((b) => taken.any((s) => spansOverlap(b, s)))) return false;
     return run.skip(1).every((r) => _ends[r.key]?.start == null) &&
@@ -1358,13 +1543,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// Approve, Undo and Not work one after another: each reads a log or the
   /// time dealt with and writes it back whole, so two at once lose one.
-  Future<T> _inTurn<T>(Future<T> Function() job) {
-    final done = _tail.then((_) => job());
-    _tail = done.then((_) {}, onError: (_) {});
-    return done;
-  }
-
-  Future<void> _tail = Future.value();
+  Future<T> _inTurn<T>(Future<T> Function() job) => _queue.inTurn(job);
 
   /// Whether anything can be done with [row] now.
   bool accepts(DraftRow row) => _current(row);
@@ -1374,7 +1553,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
   bool _current(DraftRow row) =>
       row.companyId == _companyId &&
       row.day == _day &&
-      !_leaving.contains(row.key) &&
+      !_isLeaving(row.key) &&
       !_changing.contains(row.key);
 
   DraftSaid _saidOf(int key) => (
@@ -1505,14 +1684,21 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final keys = [for (final r in picked) r.key];
     final said = {for (final key in keys) key: _saidOf(key)};
     _approving = true;
-    _leaving.addAll(keys);
-    notifyListeners();
+    // As it is now: a wait can outlast a sign-out, and the store with it.
+    final who = identity?.call();
+    void same() {
+      if (identity?.call() != who) throw StateError('no longer signed in so');
+    }
+
+    final under = (companyId: companyId, day: day, keys: keys);
+    _queue.begin(under);
     try {
-      return await _inTurn(() => _approve(companyId, day, picked, said));
+      // Before its turn, or an Undo would wait too.
+      await _waitForTasks(companyId, day);
+      return await _inTurn(() => _approve(companyId, day, picked, said, same));
     } finally {
       _approving = false;
-      _leaving.removeAll(keys);
-      if (!_disposed) notifyListeners();
+      _queue.end(under);
     }
   }
 
@@ -1521,7 +1707,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
     Date day,
     List<DraftRow> picked,
     Map<int, DraftSaid> said,
+    void Function() same,
   ) async {
+    same();
     final own = await watchTasks(
       companyId,
       DateTime(day.year, day.month, day.day),
@@ -1546,6 +1734,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       byDraft[draft] = r;
       logged.addAll(r.spans);
     }
+    same();
     final done = await approvals.approve(
       companyId: companyId,
       drafts: byDraft.keys.toList(),
@@ -1715,6 +1904,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
       l.removeListener(_schedule);
     }
     records.deletions.removeListener(_onDeleted);
+    _queue.removeListener(_onQueue);
+    _refreshTimer?.cancel();
     _recordTimer?.cancel();
     _againTimer?.cancel();
     _lookTimer?.cancel();

@@ -4881,6 +4881,7 @@
   "drafts_undo_partly": "En del kunde inte ångras: uppgiften har ändrats sedan dess.",
   "drafts_none": "Inga utkast för den här dagen.",
   "drafts_failed": "Utkasten kunde inte tas fram.",
+  "drafts_may_be_stale": "Tid som registrerats på en annan enhet kanske inte finns här än.",
   "drafts_existing_task": "Befintlig uppgift",
   "drafts_another": "En annan kund eller uppgift…",
   "drafts_why": "Varför detta utkast",

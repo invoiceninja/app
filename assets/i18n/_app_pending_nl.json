@@ -4898,6 +4898,7 @@
   "drafts_undo_partly": "Een deel kon niet ongedaan worden gemaakt: de taak is sindsdien gewijzigd.",
   "drafts_none": "Geen concepten voor deze dag.",
   "drafts_failed": "De concepten konden niet worden opgesteld.",
+  "drafts_may_be_stale": "Tijd die op een ander apparaat is geregistreerd, staat hier mogelijk nog niet.",
   "drafts_existing_task": "Bestaande taak",
   "drafts_another": "Een andere klant of taak…",
   "drafts_why": "Waarom dit concept",

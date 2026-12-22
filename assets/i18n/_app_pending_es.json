@@ -4899,6 +4899,7 @@
   "drafts_undo_partly": "Una parte no se pudo deshacer: la tarea cambió desde entonces.",
   "drafts_none": "No hay borradores para este día.",
   "drafts_failed": "No se pudieron preparar los borradores.",
+  "drafts_may_be_stale": "Es posible que el tiempo registrado en otro dispositivo aún no aparezca aquí.",
   "drafts_existing_task": "Tarea existente",
   "drafts_another": "Otro cliente o tarea…",
   "drafts_why": "Por qué este borrador",

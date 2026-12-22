@@ -289,9 +289,19 @@ void main() {
     every = const Duration(minutes: 5);
     await task('co', 'Billing portal');
     await task('nw', 'Billing portal');
-    await show([_rec(_at(9), _at(10), 'Billing portal v2')]);
+    // An hour of its own, or it would have no line to say more in.
+    await task('nw', 'Kickoff call');
+    await show([
+      _rec(_at(9), _at(10), 'Billing portal v2'),
+      _rec(_at(13), _at(14), 'Kickoff call'),
+    ]);
+    const own = [('Northwind Studio', 60)];
+    expect(line(), own);
     final said = <Object>[];
-    void look() => said.addAll(line());
+    void look() {
+      if (!listEquals(line(), own)) said.add(line());
+    }
+
     model.addListener(look);
     // The column can be drawn at any time, not only when the model says so.
     handled.addListener(look);
@@ -316,11 +326,20 @@ void main() {
       await task('nw', 'Billing portal');
       // As recorded: an entry is cut to whole seconds.
       const ms = Duration(milliseconds: 400);
-      await show([_rec(_at(9).add(ms), _at(10).add(ms), 'Billing portal v2')]);
+      await task('nw', 'Kickoff call');
+      await show([
+        _rec(_at(9).add(ms), _at(10).add(ms), 'Billing portal v2'),
+        _rec(_at(13), _at(14), 'Kickoff call'),
+      ]);
+      const own = [('Northwind Studio', 60)];
+      expect(line(), own);
       final done = await model.approve(model.rows);
       await settle();
       final said = <Object>[];
-      void look() => said.addAll(line());
+      void look() {
+        if (!listEquals(line(), own)) said.add(line());
+      }
+
       // The column can be drawn at any moment: between the task coming and the
       // pass over it, too.
       Future<void> watch() async {

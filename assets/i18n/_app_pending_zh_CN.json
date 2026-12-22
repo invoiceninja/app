@@ -4908,6 +4908,7 @@
   "drafts_undo_partly": "部分内容无法撤销：该任务此后已更改。",
   "drafts_none": "这一天没有草稿。",
   "drafts_failed": "无法生成草稿。",
+  "drafts_may_be_stale": "在其他设备上记录的时间可能尚未显示在此处。",
   "drafts_existing_task": "现有任务",
   "drafts_another": "其他客户或任务…",
   "drafts_why": "为什么有此草稿",

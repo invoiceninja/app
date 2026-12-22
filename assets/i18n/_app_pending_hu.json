@@ -4848,6 +4848,7 @@
   "drafts_undo_partly": "Egy része nem vonható vissza: a feladat azóta megváltozott.",
   "drafts_none": "Erre a napra nincs vázlat.",
   "drafts_failed": "A vázlatok elkészítése nem sikerült.",
+  "drafts_may_be_stale": "A másik eszközön rögzített idő talán még nem látszik itt.",
   "drafts_existing_task": "Meglévő feladat",
   "drafts_another": "Másik ügyfél vagy feladat…",
   "drafts_why": "Miért ez a vázlat",
