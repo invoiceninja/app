@@ -237,10 +237,30 @@ Rules worth knowing before changing one:
 - **Date**: the company's order decides `03/04`; a €/£ receipt hints day-first on an `mdy`
   company; still ambiguous → check. Month names come from a small hand-held table (11 languages),
   not `intl`'s locale data; exact names and common abbreviations are checked before prefixes, so
-  English `Mar` is March, not Finnish `marraskuu`. `15-Mar-2026` and `15MAR26` read too. Within 2 years back and 1 day ahead. A row with a DATE keyword wins.
+  English `Mar` is March, not Finnish `marraskuu`. `15-Mar-2026` and `15MAR26` read too, and `Feb23'19` on a receipt with no other date (`Rioja '16` is a vintage). Within 2 years back and 1 day ahead. A row with a DATE keyword wins.
 - **Tax** rows: rate and amount; an amount equal to or above the total is the total again
   ("Total incl. VAT"); `VAT No`/`USt-IdNr` rows without a `%` are identifiers. CGST and SGST at
-  the same rate are two taxes.
+  the same rate are two taxes. Beside a total printed with cents, a bare whole number is no tax
+  (`Gst 2` is two guests) unless subtotal + it = total; where nothing is printed with cents it is one.
+  A rate printed again beside the total never blanks the tax it had. `Taxes 5.00` and `Total Taxes`
+  are taxes; `Total taxes comprises`, `Total (includes all taxes)` and `Subtotal before taxes` are not
+  (`_taxesRow`).
+- **The VAT table** most European receipts end with is known by its arithmetic, not its headings
+  (`_vatRows`): under a tax word, a row where the rate of one amount is another. Its closing `TOTAL
+  20,83 4,79` is the last TOTAL printed and not the receipt's (it was filled as the total on three of
+  fifteen real Portuguese receipts). What keeps it from doing harm:
+  - **One account of the tax is used, never two.** A receipt can say it as a line per tax, as their
+    sum (`Total Taxes`) and as the table, under different names and in halves (CGST 9% + SGST 9%, or
+    GST 18%). Merging them counted a tax twice, so the lines win when any of them has an amount, then
+    the table, then the sum; a line that is the sum of the others is dropped.
+  - **A row that says anything has to name the tax.** Only a one-letter code, a currency or `Total`
+    may stand beside the numbers: an invoice line, a card surcharge, a discount and a tip are rates of
+    an amount too.
+  - **The three that add up name the base.** Swiss tables print the gross first, and at 2.6% the tax
+    is as near to the rate of the gross as of the net.
+  - **It vouches, and never contradicts.** Its base is the subtotal only when base + tax = total;
+    otherwise something is untaxed, rounded for cash or paid by voucher, which is no fault of the
+    total.
 - **Vendor**: the first of the top six rows with letters that isn't boilerplate, a phone, a URL,
   an address or a date; processor prefixes (`SQ *`, `TST*`) and store numbers dropped; an
   all-caps line title-cased, dotted abbreviations (`S.A.`) kept.

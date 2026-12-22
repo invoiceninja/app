@@ -8,6 +8,8 @@
 /// text by column, Vision by observation — and every rule below matches rows.
 library;
 
+import 'dart:math' as math;
+
 import 'package:decimal/decimal.dart';
 
 import 'package:admin/data/models/value/currency.dart';
@@ -433,6 +435,28 @@ const _taxWords = [
   'umsatzsteuer',
 ];
 
+/// `Total Taxes 2.18`, `Taxes 5.00`: a tax, though `taxes` alone is no tax
+/// word: `TOTAL TAXES COMPRISES`, `Total (includes all taxes)` and `Subtotal
+/// before taxes` are totals, and `Taxes due at hotel` is not on this one.
+final _taxesRow = RegExp(
+  r'^\W*(?:totale?\s+(?:(?:de|des|di|do|dos|da|della?)\s+)?)?'
+  r'(?:taxes|impuestos?|impostos?|imposte|imposta)\b'
+  r'(?!.*\b(?:compri\w*|inclu\w*|incl?|with|avec|com|con|before|avant|antes|'
+  r'prima|exempt\w*|extra|due|et|service)\b)',
+);
+
+const _totalNames = ['total', 'totale', 'totaal'];
+
+/// What the title or the headings of a VAT table say.
+const _vatHeadingWords = [
+  ..._taxWords,
+  'imposto',
+  'impostos',
+  'impuesto',
+  'impuestos',
+  'imposta',
+];
+
 const _taxIdWords = [
   'no',
   'nr',
@@ -782,6 +806,22 @@ final _dayMonthName = RegExp(
 );
 final _monthNameDay = RegExp(r'\b([a-z]{3,})\.?\s+(\d{1,2}),?\s+(\d{2,4})\b');
 
+/// `Feb23'19`, `Feb 23 '19`: a till's short date, its year after an
+/// apostrophe. Read only on a receipt with no other date.
+final _monthDayQuote = RegExp(
+  r"\b([a-z]{3,})\.?\s*(\d{1,2})\s*['\u2019\u2018`]\s*(\d{2})\b",
+);
+
+Date? _quotedDateIn(ReceiptRow row, Date today) {
+  for (final m in _monthDayQuote.allMatches(row.folded)) {
+    final month = _monthOf(m[1]!);
+    if (month == null) continue;
+    final d = _valid(int.parse(m[3]!), month, int.parse(m[2]!));
+    if (d != null && _inBounds(d, today)) return d;
+  }
+  return null;
+}
+
 Date? _valid(int y, int m, int d) {
   if (y < 100) y += 2000;
   if (m < 1 || m > 12 || d < 1 || d > 31) return null;
@@ -1039,6 +1079,127 @@ String? _receiptNumberIn(List<ReceiptRow> rows) {
   return null;
 }
 
+// ── VAT table ────────────────────────────────────────────────────────────
+
+/// A row of the VAT table most European receipts end with (`23,00% | 20,83 |
+/// 4,79 | 25,62`: the rate, what it was charged on, the tax, and sometimes
+/// both together).
+class _VatRow {
+  const _VatRow(this.name, this.rate, this.base, this.tax);
+  final String name;
+  final Decimal rate;
+  final Decimal base;
+  final Decimal tax;
+}
+
+/// How far under a tax word a VAT table's row can be: the word is in its
+/// title or its column headings, and a table has a row per rate.
+const _vatTableReach = 6;
+
+/// Rows whose rate is of something else: what follows one is no VAT table.
+const _otherRateWords = [
+  ..._tipWords,
+  'grat',
+  'discount',
+  'rabatt',
+  'remise',
+  'descuento',
+  'desconto',
+  'sconto',
+  'korting',
+];
+
+/// The VAT table's rows, known by their arithmetic (the rate of one amount is
+/// another) under a tax word: the columns come in any order, so nothing is
+/// read from their headings.
+///
+/// Plenty else on a receipt is a rate of an amount: an invoice line with its
+/// VAT, a surcharge, a discount, a tip. So a row that says anything but a
+/// short code (`A`, `(I3)`), a currency or `Total` has to name the tax itself.
+/// A rate printed without `%` (`23.00 | 10,73 | 2,47 | 13,20`) needs base +
+/// tax on the row as well. Two rates on a row (`2.5% 0.50 | 2.5% 0.50`) are two
+/// taxes, and one of them alone would be half.
+List<_VatRow> _vatRows(List<ReceiptRow> rows, int precision) {
+  final unit = Decimal.parse('1e-$precision');
+  final out = <_VatRow>[];
+  // Under ten of the smallest coin a tax is the rate of too many amounts, so
+  // such a row counts only in a table that has a surer one.
+  final small = <_VatRow>[];
+  final least = unit * Decimal.fromInt(10);
+  final seen = <String>{};
+  String? heading;
+  var headingAt = 0;
+  for (final (i, row) in rows.indexed) {
+    final word = _vatHeadingWords
+        .where((w) => _hasWord(row.folded, [w]))
+        .firstOrNull;
+    if (word != null) {
+      heading = word.toUpperCase();
+      headingAt = i;
+    }
+    if (_hasWord(row.folded, _otherRateWords)) {
+      heading = null;
+      continue;
+    }
+    if (heading == null || i - headingAt > _vatTableReach) continue;
+    if (_percentPattern.allMatches(row.text).length > 1) continue;
+    final says = row.text.replaceAll(_codeOrTotal, '');
+    if (word == null && _letter.hasMatch(says)) continue;
+
+    final money = [
+      for (final a in _moneyIn(row, precision))
+        if (a.value > Decimal.zero && (a.hasDecimals || precision == 0))
+          a.value,
+    ];
+    final percent = _percent(row.text);
+    if (percent == null && word != null) continue;
+    final rate = percent ?? money.firstOrNull;
+    if (rate == null || rate <= Decimal.zero || rate > Decimal.fromInt(40)) {
+      continue;
+    }
+    final amounts = percent == null ? money.skip(1).toList() : money;
+    (Decimal, Decimal)? found;
+    var foundGross = false;
+    var foundOff = unit;
+    for (final base in amounts) {
+      for (final tax in amounts) {
+        if (tax >= base) continue;
+        final due = (base * rate / Decimal.fromInt(100)).toDecimal(
+          scaleOnInfinitePrecision: precision + 2,
+        );
+        final off = (due - tax).abs();
+        if (off > unit) continue;
+        // `2.6% | 15.00 | 14.62 | 0.38`: at a low rate the tax is as near to
+        // 2.6% of the gross. The three that add up name the base.
+        final gross = amounts.contains(base + tax);
+        if (found != null &&
+            (foundGross && !gross || foundGross == gross && off >= foundOff)) {
+          continue;
+        }
+        found = (base, tax);
+        foundGross = gross;
+        foundOff = off;
+      }
+    }
+    if (found == null || percent == null && !foundGross) continue;
+    // A customer copy in the same photo prints the table again, word for word;
+    // the same row twice running is two taxes at one rate.
+    if (!seen.add(row.folded) && row.folded != rows[i - 1].folded) continue;
+    (found.$2 < least ? small : out).add(
+      _VatRow(heading, rate, found.$1, found.$2),
+    );
+  }
+  if (out.isNotEmpty) out.addAll(small);
+  return out;
+}
+
+final _letter = RegExp(r'\p{L}', unicode: true);
+final _codeOrTotal = RegExp(
+  r'(?<!\p{L})(?:total|eur|chf|gbp|(?<!\d)(?!x)\p{L}\d{0,2})(?!\p{L})',
+  caseSensitive: false,
+  unicode: true,
+);
+
 // ── Parse ────────────────────────────────────────────────────────────────
 
 /// What [rows] say a receipt was for. Never throws; a field the rules can't
@@ -1055,8 +1216,21 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
   final precision = currency?.precision ?? 2;
   final dayFirstHint = currencyCode == 'EUR' || currencyCode == 'GBP';
 
+  final unit = Decimal.parse('1e-$precision');
+  final vat = _vatRows(rows, precision);
+  final vatSlack = unit * Decimal.fromInt(math.max(vat.length, 1));
+  Decimal sumOf(Iterable<Decimal> values) =>
+      values.fold(Decimal.zero, (sum, v) => sum + v);
+  final vatTax = sumOf(vat.map((r) => r.tax));
+  // CGST and SGST are charged on one base, printed twice.
+  final vatBases = {
+    if (vat.isNotEmpty) sumOf(vat.map((r) => r.base)),
+    if (vat.isNotEmpty) sumOf(vat.map((r) => r.base).toSet()),
+  };
+
   // Total: the last TOTAL-like row with an amount.
   ReceiptField<Decimal>? total;
+  var totalHasDecimals = false;
   int? totalRow;
   var tipWithoutAmount = false;
   for (var i = 0; i < rows.length; i++) {
@@ -1066,6 +1240,7 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
       tipWithoutAmount = true;
     }
     if (!_hasWord(f, _totalWords)) continue;
+    if (_taxesRow.hasMatch(f)) continue;
     if (!_hasWord(f, _strongTotalWords) && _hasWord(f, _notTotalWords)) {
       continue;
     }
@@ -1088,7 +1263,24 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
     // `GST INCL. IN TOTAL 3.85` under `TOTAL 42.30` is the tax in the total,
     // not a new total.
     if (taxRow && total != null && value < total.value) continue;
+    // `TOTAL 20,83 4,79` closing the VAT table: what it was charged on and
+    // the tax, under columns of their own. Both, or it is some other total;
+    // or the tax beside more than the taxed part (a 0% row), when a larger
+    // total was printed above.
+    bool near(Decimal a, Decimal b) => (a - b).abs() <= vatSlack;
+    bool holds(Decimal sum) => positive.any((a) => near(a.value, sum));
+    if (vat.isNotEmpty &&
+        holds(vatTax) &&
+        !vatBases.any((base) => near(value, base + vatTax)) &&
+        (vatBases.any(holds) ||
+            total != null &&
+                total.value > value &&
+                near(value, vatTax) &&
+                positive.any((a) => vatBases.every((b) => a.value > b)))) {
+      continue;
+    }
     total = ReceiptField(value, ReceiptConfidence.sure);
+    totalHasDecimals = positive.last.hasDecimals;
     totalRow = i;
   }
   if (total == null) {
@@ -1106,6 +1298,7 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
       }
     }
     if (best != null) {
+      totalHasDecimals = precision > 0;
       total = ReceiptField(
         best,
         ReceiptConfidence.check,
@@ -1143,9 +1336,25 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
 
   // Taxes: one per tax row, de-duplicated by rate.
   final taxes = <ReceiptTax>[];
-  for (final row in rows) {
+  final bare = <int>{};
+  final sums = <int>{};
+  // The rows that say only "taxes", by amount: a copy of one says no more.
+  final allTaxes = <Decimal, int>{};
+  Decimal? allTaxesTotal;
+  for (final (i, row) in rows.indexed) {
     final f = row.folded;
-    if (!_hasWord(f, _taxWords)) continue;
+    if (!_hasWord(f, _taxWords)) {
+      if (!_taxesRow.hasMatch(f)) continue;
+      // With a rate it is a line like the others: `Impuesto 21% 21,00`.
+      if (!_percentPattern.hasMatch(row.text)) {
+        final money = _moneyIn(row, precision);
+        if (money.isNotEmpty) {
+          allTaxes[money.last.value] = i;
+          if (_hasWord(f, _totalNames)) allTaxesTotal = money.last.value;
+        }
+        continue;
+      }
+    }
     // `VAT No GB123…`, `USt-IdNr`, `VAT: GB 123 4567 89`, `TAX INVOICE 0042`
     // — an identifier or a heading, not an amount.
     if ((_hasWord(f, _taxIdWords) ||
@@ -1156,6 +1365,7 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
     final rate = _percent(row.text);
     final money = _moneyIn(row, precision);
     var amount = money.isEmpty ? null : money.last.value;
+    if (rate == Decimal.zero) amount = null;
     if (amount != null && total != null && amount >= total.value) {
       amount = null; // "Total incl. VAT 23.80" — the total again.
     }
@@ -1174,9 +1384,94 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
               : rate == null && t.amount == amount),
     );
     if (same >= 0) {
-      taxes[same] = tax;
+      // `SUBTOTAL IVA 23,00% 28,95` under `IVA 23,00% 5,42` is the total
+      // again, and says nothing about the tax.
+      if (amount != null) taxes[same] = tax;
     } else {
+      if (amount != null &&
+          rate == null &&
+          totalHasDecimals &&
+          precision > 0 &&
+          !money.last.hasDecimals) {
+        bare.add(taxes.length);
+      }
+      if (rate == null && amount != null && _hasWord(f, _totalNames)) {
+        sums.add(taxes.length);
+      }
       taxes.add(tax);
+    }
+  }
+  // `Total VAT 6.33` over `VAT 2.64` and `VAT 3.69`: their sum, not a third.
+  // Not when all of them make the total, nor when two rows say total: `Total
+  // CGST 9.00` and `Total SGST 9.00` are a tax each, always equal.
+  final everything = sumOf(taxes.map((t) => t.amount).nonNulls);
+  if (sums.length == 1 &&
+      taxes[sums.single].amount! + taxes[sums.single].amount! == everything &&
+      (subtotal == null || subtotal + everything != total?.value)) {
+    taxes.removeAt(sums.single);
+    bare.clear();
+  }
+  // `Gst 2` is two guests: beside a total printed with cents, a bare whole
+  // number is a tax only if the sums say so. (Many receipts print no cents at
+  // all, in currencies that have them.)
+  if (bare.isNotEmpty &&
+      (subtotal == null ||
+          total == null ||
+          subtotal + sumOf(taxes.map((t) => t.amount).nonNulls) !=
+              total.value)) {
+    final kept = [
+      for (final (i, t) in taxes.indexed)
+        if (!bare.contains(i)) t,
+    ];
+    taxes
+      ..clear()
+      ..addAll(kept);
+  }
+
+  // A receipt can say its tax three times over: a line per tax, their sum, and
+  // the VAT table. One of them is used, never two, and the lines first: the
+  // table prints again what they say, under other names and in halves.
+  var included = false;
+  if (taxes.every((t) => t.amount == null)) {
+    final all =
+        allTaxesTotal ?? (allTaxes.isEmpty ? null : sumOf(allTaxes.keys));
+    final fits = total == null || vatTax < total.value;
+    if (vat.isNotEmpty && fits && (all == null || all == vatTax)) {
+      final table = <(String, Decimal), Decimal>{};
+      for (final r in vat) {
+        table.update((r.name, r.rate), (t) => t + r.tax, ifAbsent: () => r.tax);
+      }
+      taxes
+        ..clear()
+        ..addAll([
+          for (final e in table.entries)
+            ReceiptTax(name: e.key.$1, rate: e.key.$2, amount: e.value),
+        ]);
+      included = true;
+    } else if (all != null && (total == null || all < total.value)) {
+      taxes
+        ..clear()
+        ..add(ReceiptTax(name: 'TAX', amount: all));
+      included =
+          totalRow != null && allTaxes.values.every((row) => row > totalRow!);
+    }
+  }
+  // What the table says was charged on is a subtotal when it makes the total,
+  // so the sums can vouch for both. When it doesn't, there is something
+  // untaxed, a voucher or a rounding between them, and that is no fault of the
+  // total. Nor is a printed subtotal that holds the tax already, as one does
+  // over a table or a tax printed under the total.
+  if (total != null && taxes.isNotEmpty) {
+    final sum = sumOf(taxes.map((t) => t.amount).nonNulls);
+    final printed = subtotal;
+    if (printed == null || printed + sum != total.value) {
+      final holdsTax =
+          printed != null &&
+          vatBases.any((b) => (b + vatTax - printed).abs() <= vatSlack);
+      if (included || holdsTax) subtotal = null;
+      for (final base in vatBases) {
+        if (base + sum == total.value) subtotal = base;
+      }
     }
   }
 
@@ -1190,6 +1485,13 @@ ReceiptScan parseReceiptRows(List<ReceiptRow> rows, ReceiptParseContext ctx) {
       break;
     }
     date ??= found.first;
+  }
+  if (date == null) {
+    final quoted = rows
+        .map((row) => _quotedDateIn(row, ctx.today))
+        .nonNulls
+        .firstOrNull;
+    if (quoted != null) date = ReceiptField(quoted, ReceiptConfidence.sure);
   }
 
   // A currency that only repeats the company's is not worth a field.
