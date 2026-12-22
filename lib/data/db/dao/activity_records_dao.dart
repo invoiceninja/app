@@ -27,8 +27,12 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
 
   /// Store [records], each cut at local midnight first. Their ids. A review
   /// they are from before, the clock set back since, never saw them: it goes.
-  Future<List<int>> insertAll(Iterable<ActivityRecord> records) =>
-      transaction(() async {
+  ///
+  /// A failure is told without the row: a database error quotes what it was to
+  /// write, a window title too, and ends in a log or a crash report.
+  Future<List<int>> insertAll(Iterable<ActivityRecord> records) async {
+    try {
+      return await transaction(() async {
         final ids = <int>[];
         for (final r in records) {
           for (final piece in splitAtMidnights(r)) {
@@ -38,6 +42,13 @@ class ActivityRecordsDao extends DatabaseAccessor<AppDatabase>
         }
         return ids;
       });
+    } catch (e, st) {
+      Error.throwWithStackTrace(
+        StateError('storing the activity record failed: ${e.runtimeType}'),
+        st,
+      );
+    }
+  }
 
   /// Time stored from before a review since it was made, by company and day:
   /// the recorder hands over a few minutes at once.

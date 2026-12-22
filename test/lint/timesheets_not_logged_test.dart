@@ -1,0 +1,141 @@
+import 'dart:io';
+
+import 'package:drift/native.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:logging/logging.dart';
+
+import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/data/prefs/device_prefs_store.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart';
+
+/// No app name, window title or meeting in a crash report or a log
+/// (docs/automatic-timesheets.md § Nothing recorded reaches a log or a crash
+/// report).
+void main() {
+  /// The feature's files, by what they import or are called, so a new one is
+  /// read too.
+  List<File> files() {
+    final named = RegExp(
+      r'timesheet|activity_record|/drafts_|other_company_drafts|handled_time|'
+      r'meetings_source|device_meetings|device_calendar|/meetings/|'
+      r'recording_sidebar|recording_pause',
+    );
+    final uses = RegExp(
+      r'domain/tasks/(auto_timesheets|timesheet_\w+|activity_recording|'
+      r"handled_time)\.dart'",
+    );
+    return [
+      for (final f in Directory('lib').listSync(recursive: true))
+        if (f is File &&
+            f.path.endsWith('.dart') &&
+            !f.path.endsWith('.g.dart') &&
+            !f.path.endsWith('.freezed.dart'))
+          if (named.hasMatch(f.path) || uses.hasMatch(f.readAsStringSync())) f,
+    ];
+  }
+
+  /// Wired up here, and they log other things too.
+  const shared = {'lib/app/services.dart', 'lib/main.dart'};
+
+  test('what it logs is an error\'s type, never the error', () {
+    final scanned = files();
+    expect(scanned.length, greaterThan(35), reason: 'the scan is broken');
+    final call = RegExp(r'_log\.\w+\(([\s\S]*?)\);');
+    final other = RegExp(
+      r'\bprint\(|debugPrint\(|\bSentry\b|addBreadcrumb|DebugCaptureStore|'
+      r'developer\.log\(|FlutterError\.report',
+    );
+    // Numbers, and the calendar channel's own error code.
+    final said = RegExp(
+      r'\$\{(?:e\.runtimeType|e\.code|records\.length)\}|\$(?:what|method)\b',
+    );
+    final offenders = <String>[];
+    var calls = 0;
+    for (final f in scanned) {
+      if (shared.contains(f.path)) continue;
+      final source = f.readAsStringSync();
+      if (other.hasMatch(source)) offenders.add('${f.path}: not a log');
+      for (final m in call.allMatches(source)) {
+        calls++;
+        final args = m.group(1)!;
+        final text = args.replaceAll(said, '');
+        // The menu bar's own timer, which knows nothing recorded.
+        if (f.path == 'lib/app/menu_bar/menu_bar_timer.dart') continue;
+        if (text.contains(r'$') || RegExp(r'\be\b').hasMatch(text)) {
+          offenders.add('${f.path}: ${args.trim()}');
+        }
+      }
+    }
+    expect(calls, greaterThan(15), reason: 'the scan found no logging');
+    expect(offenders, isEmpty);
+  });
+
+  test('the Mac\'s recorder logs nothing', () {
+    final files = [
+      for (final f in Directory('macos/Runner').listSync())
+        if (f is File && f.path.contains('NinjaActivity')) f,
+    ];
+    expect(files, hasLength(greaterThanOrEqualTo(2)));
+    for (final f in files) {
+      expect(
+        f.readAsStringSync(),
+        isNot(matches(RegExp(r'NSLog|os_log|Logger\(|\bprint\('))),
+        reason: f.path,
+      );
+    }
+  });
+
+  test('a write that fails says nothing of what it was to write', () async {
+    final db = AppDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    final prefs = DevicePrefsStore(db);
+    await prefs.load();
+    final said = <String>[];
+    final logs = Logger.root.onRecord.listen(
+      (r) => said.add('${r.message} ${r.error}'),
+    );
+    addTearDown(logs.cancel);
+    // The database quotes what it could not write.
+    await db.customStatement(
+      'CREATE TRIGGER refuse BEFORE INSERT ON '
+      "activity_records BEGIN SELECT RAISE(FAIL, 'full'); END",
+    );
+    await db.customStatement(
+      'CREATE TRIGGER refuse_prefs BEFORE INSERT ON device_prefs '
+      "BEGIN SELECT RAISE(FAIL, 'full'); END",
+    );
+    Object? error;
+    try {
+      await db.activityRecordsDao.insertAll([
+        ActivityRecord(
+          appId: 'com.secret.App',
+          appName: 'Secret App',
+          title: 'Secret title',
+          start: DateTime.utc(2026, 3, 17, 12),
+          end: DateTime.utc(2026, 3, 17, 13),
+          event: const ActivityEvent(key: 'device:x@1', title: 'Secret call'),
+        ),
+      ]);
+    } catch (e) {
+      error = e;
+    }
+    expect(error, isNotNull);
+    expect('$error', isNot(contains('ecret')));
+    for (final key in [
+      DevicePrefKeys.autoTimesheetsLearning,
+      DevicePrefKeys.autoTimesheetsExcludedApps,
+      DevicePrefKeys.autoTimesheetsHandled,
+      DevicePrefKeys.deviceMeetingsRecord,
+    ]) {
+      said.clear();
+      await prefs.write(key, 'Secret');
+      expect(said, hasLength(1), reason: key.name);
+      expect(said.single, isNot(contains('Secret')), reason: key.name);
+    }
+    // The test itself would see it: any other preference is quoted.
+    said.clear();
+    await prefs.write(DevicePrefKeys.timeViewLayouts, 'Secret');
+    expect(said.single, contains('Secret'));
+  });
+}

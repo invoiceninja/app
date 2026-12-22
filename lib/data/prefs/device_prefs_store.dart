@@ -100,9 +100,11 @@ class DevicePrefsStore extends ChangeNotifier {
         );
       }
     } catch (e, st) {
-      // What automatic timesheets learned holds words from window titles, and
-      // a database error can carry the value: its type only.
-      final private = name == DevicePrefKeys.autoTimesheetsLearning.name;
+      // Automatic timesheets' choices hold words from window titles and the
+      // names of apps, and a database error quotes the value: its type only.
+      final private =
+          name.startsWith('auto_timesheets') ||
+          name.startsWith('device_meetings');
       _log.warning(
         'Failed to persist the $name preference',
         private ? e.runtimeType : e,

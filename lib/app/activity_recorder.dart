@@ -145,7 +145,11 @@ class ActivityRecorder extends ChangeNotifier
     final run = prune;
     if (run == null || _disposed) return;
     run().catchError((Object e, StackTrace st) {
-      _log.warning('pruning the activity record failed', e, st);
+      _log.warning(
+        'pruning the activity record failed: ${e.runtimeType}',
+        null,
+        st,
+      );
     });
   }
 
@@ -189,7 +193,11 @@ class ActivityRecorder extends ChangeNotifier
         if (shipped && supported) await bridge.discardPending();
       })
       .catchError((Object e, StackTrace st) {
-        _log.warning('recorder stop for a wipe failed', e, st);
+        _log.warning(
+          'recorder stop for a wipe failed: ${e.runtimeType}',
+          null,
+          st,
+        );
       });
 
   /// "Delete everything recorded" is about to run: the span open now holds
@@ -202,7 +210,11 @@ class ActivityRecorder extends ChangeNotifier
         await _syncNow();
       })
       .catchError((Object e, StackTrace st) {
-        _log.warning('recorder restart for a delete failed', e, st);
+        _log.warning(
+          'recorder restart for a delete failed: ${e.runtimeType}',
+          null,
+          st,
+        );
       });
 
   /// Settles the runner's recorder with the inputs, one change at a time.
@@ -210,7 +222,7 @@ class ActivityRecorder extends ChangeNotifier
     Object e,
     StackTrace st,
   ) {
-    _log.warning('recorder sync failed', e, st);
+    _log.warning('recorder sync failed: ${e.runtimeType}', null, st);
   });
 
   Future<void> _syncNow() async {
