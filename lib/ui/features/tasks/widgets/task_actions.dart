@@ -55,6 +55,7 @@ import 'package:admin/ui/core/widgets/add_to_invoice_dialog.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/invoice_append_context.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/task_service_dates.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
 import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
@@ -1134,6 +1135,14 @@ class TaskActions {
       Notify.info(context, context.tr('no_billable_tasks'));
       return;
     }
+    final eInvoice = await eInvoiceForAddedTasks(
+      services,
+      companyId: companyId,
+      eInvoice: null,
+      before: const [],
+      added: lineItems,
+    );
+    if (!context.mounted) return;
     final projectIds = billable.map((t) => t.projectId).toSet();
     // Before the navigation — see the note in [addTasksToInvoice].
     _reportSkipped(context, billable.length, tasks.length);
@@ -1149,6 +1158,7 @@ class TaskActions {
         // multi-project bulk invoice (`ProjectRepository::invoice`).
         projectId: projectIds.length == 1 ? projectIds.first : '',
         lineItems: lineItems,
+        eInvoice: eInvoice,
       ),
     );
     // The invoice says how its task lines were made, and Change makes them
@@ -1296,6 +1306,14 @@ class TaskActions {
       Notify.info(context, context.tr('no_billable_tasks'));
       return;
     }
+    final eInvoice = await eInvoiceForAddedTasks(
+      services,
+      companyId: companyId,
+      eInvoice: target.eInvoice,
+      before: target.lineItems,
+      added: lineItems,
+    );
+    if (!context.mounted) return;
     // The toast is `announce`, run just BEFORE the navigation: `Notify`
     // resolves the toast host through this context, and `go` deactivates the
     // element it belongs to — the lookup then fails and is swallowed, so a
@@ -1311,7 +1329,10 @@ class TaskActions {
       context,
       '/invoices',
       target.id,
-      target.copyWith(lineItems: [...target.lineItems, ...lineItems]),
+      target.copyWith(
+        lineItems: [...target.lineItems, ...lineItems],
+        eInvoice: eInvoice,
+      ),
       announce: () => Notify.success(
         context,
         fresh.length == tasks.length

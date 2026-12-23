@@ -639,6 +639,10 @@ abstract class GenericBillingDocEditViewModel<T>
     updateDraft(copyWithEInvoice(draft, current.isEmpty ? null : current));
   }
 
+  /// Swap in a whole `e_invoice` envelope worked out outside the editor.
+  void replaceEInvoice(Map<String, dynamic>? eInvoice) =>
+      updateDraft(copyWithEInvoice(draft, eInvoice));
+
   /// Read a nested value out of the `eInvoice` structure. [path] mixes
   /// `String` map keys and `int` list indices (UBL arrays serialize as
   /// JSON arrays, e.g. `['CreditNote', 'BillingReference', 0, ...]`).
@@ -669,10 +673,20 @@ abstract class GenericBillingDocEditViewModel<T>
   /// write, empty maps/lists are pruned and an empty root collapses to
   /// null — same omit-when-empty convention as [setEInvoiceField], so an
   /// unedited draft never ships `{}` or a partial UBL skeleton.
-  void setEInvoicePath(List<Object> path, dynamic value) {
+  void setEInvoicePath(List<Object> path, dynamic value) => updateDraft(
+    copyWithEInvoice(draft, eInvoiceWithPath(eInvoiceOf(draft), path, value)),
+  );
+
+  /// [eInvoice] with [path] set to [value], as [setEInvoicePath] writes it;
+  /// the map passed in is never changed. For a draft made before its editor.
+  static Map<String, dynamic>? eInvoiceWithPath(
+    Map<String, dynamic>? eInvoice,
+    List<Object> path,
+    dynamic value,
+  ) {
     assert(path.isNotEmpty);
     final root =
-        _deepCloneJson(eInvoiceOf(draft) ?? const <String, dynamic>{})
+        _deepCloneJson(eInvoice ?? const <String, dynamic>{})
             as Map<String, dynamic>;
     if (value == null) {
       _removeAtPath(root, path);
@@ -680,7 +694,7 @@ abstract class GenericBillingDocEditViewModel<T>
       _setAtPath(root, path, value);
     }
     _pruneAlongPath(root, path);
-    updateDraft(copyWithEInvoice(draft, root.isEmpty ? null : root));
+    return root.isEmpty ? null : root;
   }
 
   static dynamic _deepCloneJson(dynamic v) {

@@ -536,6 +536,12 @@ List<_TaskSlice> _daySlices(Task task, DateTime now) {
   return slices.isEmpty ? [_TaskSlice(task, null)] : slices;
 }
 
+/// The local days [task] bills time on: the days "One per day" makes a line
+/// for. None for a task billed on its estimate, which names no day.
+Iterable<Date> taskBilledDays(Task task, {DateTime? now}) => [
+  for (final slice in _daySlices(task, now ?? DateTime.now())) ?slice.day,
+];
+
 /// Sort key inside a project: the first logged start, falling back to the
 /// task's creation time when it has no time entries yet.
 DateTime _firstStart(Task task) {

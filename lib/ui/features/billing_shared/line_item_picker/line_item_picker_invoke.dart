@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/task_service_dates.dart';
 import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_sheet.dart';
 import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
 
@@ -33,6 +34,9 @@ import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.da
 ///   7. PO edits pass `showTasksAndExpenses: false` and stub all
 ///      client-related callbacks — the picker collapses to Products only —
 ///      and `vendorDoc: true`, so a product is listed and filled at its cost.
+///   8. A document with a date of service passes `readEInvoice` /
+///      `setEInvoice`: the period follows the tasks added
+///      (docs/date-of-service.md).
 ///
 /// VM type is intentionally not constrained: each per-entity edit VM has
 /// its own `companyId` / `setProjectId` shape, so the call site supplies
@@ -55,6 +59,8 @@ Future<void> openLineItemPicker(
     Map<String, String> expenses,
   )
   registerSourceClientIds,
+  Map<String, dynamic>? Function()? readEInvoice,
+  void Function(Map<String, dynamic>? eInvoice)? setEInvoice,
   bool showStockQuantity = false,
   bool linksExpenses = false,
   String vendorId = '',
@@ -115,6 +121,18 @@ Future<void> openLineItemPicker(
   );
   if (result == null || result.lineItems.isEmpty) return;
 
+  // Worked out before the draft is read below, so nothing is awaited between
+  // reading it and writing it.
+  final serviceDates = readEInvoice == null
+      ? null
+      : await serviceDatesForAddedTasks(
+          services,
+          companyId: companyId,
+          eInvoice: readEInvoice(),
+          before: readLineItems(),
+          added: result.lineItems,
+        );
+
   // The draft as it is NOW, not as it was when the sheet opened: an edit that
   // landed meanwhile — a debounced cell, a client picked — must survive.
   final lineItemsNow = readLineItems();
@@ -125,6 +143,9 @@ Future<void> openLineItemPicker(
   // end of the real list; the line-item editor will re-add its own ghost.
   final base = lineItemsNow.where((i) => !i.isBlank).toList();
   replaceLineItems(<LineItem>[...base, ...result.lineItems]);
+  if (serviceDates != null && readEInvoice != null) {
+    setEInvoice?.call(eInvoiceWithServiceDates(readEInvoice(), serviceDates));
+  }
 
   // Prime the host VM's cross-client validation cache with the picked
   // rows' source clientIds (already in memory in the picker — no extra

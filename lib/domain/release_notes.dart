@@ -526,6 +526,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         'client, project, category and amount, and leave out what was personal',
       ),
       ReleaseNoteItem(
+        'Added: Tasks added to an invoice fill in its date of service with the '
+        'first and last day worked, in the EU and with e-invoicing on',
+      ),
+      ReleaseNoteItem(
         'Added: The main menu says how many rows are hidden on this device. '
         'Tap it to bring them back',
       ),

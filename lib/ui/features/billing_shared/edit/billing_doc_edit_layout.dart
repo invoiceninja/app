@@ -560,6 +560,10 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
           ? (tasks, expenses) =>
                 vm.registerSourceClientIds(tasks: tasks, expenses: expenses)
           : (_, _) {},
+      readEInvoice: _type.hasServiceDates
+          ? () => vm.eInvoiceOf(vm.draft)
+          : null,
+      setEInvoice: vm.replaceEInvoice,
       showStockQuantity: _type.showsProductStock,
       linksExpenses: _type.linksExpenses,
       vendorId: client ? '' : vm.draft.vendorId,

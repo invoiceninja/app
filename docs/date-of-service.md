@@ -37,6 +37,17 @@ React edits that string as two free-text boxes, and so does the recurring invoic
 
 Only a complete pair is written. `modify('')` throws on PHP 8.3, and the store request doesn't validate `e_invoice`, so a saved `"start|"` would stop every cycle from generating its invoice. A half-filled pair waits in the flat `invoice_period_start` / `_end` keys, which the server ignores. The boxes show `ValidInvoiceScheme`'s errors, which come back under `e_invoice.InvoicePeriod.Description.0.StartDate` / `EndDate`. The date pickers it used to have could only write a fixed date, which would repeat on every invoice. A recurring invoice's delivery date is never copied onto the invoices it creates, so it has no field.
 
+## Tasks fill it in, for every task on the invoice
+
+**When tasks go onto an invoice or credit whose date of service is blank, it gets the first and last day they bill time on (invoiceninja/app#274); a date somebody typed is never replaced.**
+
+- **Every way in does it:** Invoice task and Add to invoice (`TaskActions`), Invoice project and its Add to invoice (`ProjectActions`), and the editor's Add items sheet (`openLineItemPicker`), all through `add_unbilled/task_service_dates.dart`. The user sees the dates on the Details card before saving.
+- **It covers the tasks already there too.** December's tasks added to an invoice that holds November's would otherwise state December alone. So a stored date that is exactly what the tasks already there give grows with the new ones, and any other was typed and stays. When a task already on the invoice isn't on the device, nothing is filled in.
+- **The days are the ones "One per day" makes lines for** (`taskBilledDays`): a booking, a non-billable entry and a task billed on its estimate name no day.
+- **Only for a company that is offered the field** (`offersServiceDates`), so nobody else gets a value they can't see.
+- Taking a task line off again leaves the dates as they are.
+- **A period per line** (BG-26) needs the server: a line item has nowhere to keep one.
+
 ## Printing it
 
 `HtmlEngine` renders `$actual_delivery_date` and `$invoice_period`, so a custom design can print them. They can't be added to the Invoice Details list in Settings → Invoice Design, because the server's details builder needs a dotted `$invoice.` variable. That ask is in `BACKEND.md` (the "Date of service in Invoice Details" section); once it ships, the picker can offer them.
@@ -46,3 +57,4 @@ Only a complete pair is written. `modify('')` throws on PHP 8.3, and the store r
 - `test/domain/billing/service_dates_test.dart` covers the mapping.
 - `test/ui/features/billing_shared/edit/billing_service_dates_field_test.dart` covers a lone Until staying in Until, clearing the legacy keys, and the recurring template (only a complete pair is written).
 - `billing_doc_edit_desktop_details_test.dart` covers who sees it.
+- `test/ui/features/billing_shared/task_service_dates_test.dart` covers the dates tasks fill in.

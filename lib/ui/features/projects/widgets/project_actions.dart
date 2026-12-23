@@ -28,6 +28,7 @@ import 'package:admin/ui/core/widgets/add_to_invoice_dialog.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_billing.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/invoice_append_context.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/task_service_dates.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
 import 'package:admin/ui/features/billing_shared/seed_billing_create_defaults.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
@@ -505,6 +506,14 @@ class ProjectActions {
           Notify.info(context, context.tr('no_billable_tasks'));
           return;
         }
+        final eInvoice = await eInvoiceForAddedTasks(
+          services,
+          companyId: companyId,
+          eInvoice: null,
+          before: const [],
+          added: built.lines,
+        );
+        if (!context.mounted) return;
         _goNewInvoice(
           context,
           notice,
@@ -514,6 +523,7 @@ class ProjectActions {
             projectId: project.id,
             usesInclusiveTaxes: inclusive,
             lineItems: built.lines,
+            eInvoice: eInvoice,
           ),
         );
       case ProjectAction.addToInvoice:
@@ -755,6 +765,14 @@ class ProjectActions {
       Notify.info(context, context.tr('no_billable_tasks'));
       return;
     }
+    final eInvoice = await eInvoiceForAddedTasks(
+      services,
+      companyId: companyId,
+      eInvoice: null,
+      before: const [],
+      added: built.lines,
+    );
+    if (!context.mounted) return;
     _goNewInvoice(
       context,
       notice,
@@ -768,6 +786,7 @@ class ProjectActions {
         // (`ProjectRepository::invoice` leaves it null for multi-project).
         projectId: usable.length == 1 ? usable.first.id : '',
         lineItems: built.lines,
+        eInvoice: eInvoice,
       ),
     );
   }
@@ -824,6 +843,14 @@ class ProjectActions {
       Notify.info(context, context.tr('no_billable_tasks'));
       return;
     }
+    final eInvoice = await eInvoiceForAddedTasks(
+      services,
+      companyId: companyId,
+      eInvoice: target.eInvoice,
+      before: target.lineItems,
+      added: lineItems,
+    );
+    if (!context.mounted) return;
     // Toast as the navigation's `announce` — see
     // `TaskActions.addTasksToInvoice` for why the order matters (the toast
     // host is resolved through this context, and `go` deactivates it). The
@@ -832,6 +859,7 @@ class ProjectActions {
     // required.
     final draft = target.copyWith(
       lineItems: [...target.lineItems, ...lineItems],
+      eInvoice: eInvoice,
     );
     final removal = ExpenseMarkupNotice.attach(
       draft: draft,
