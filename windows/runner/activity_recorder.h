@@ -41,14 +41,21 @@ class ActivityRecorder {
  private:
   static LRESULT CALLBACK WindowProc(HWND window, UINT message, WPARAM wparam,
                                      LPARAM lparam);
-  LRESULT Handle(HWND window, UINT message, WPARAM wparam, LPARAM lparam);
+  ACTIVITY_NOINLINE LRESULT Handle(HWND window, UINT message, WPARAM wparam,
+                                   LPARAM lparam);
   static void CALLBACK ForegroundChanged(HWINEVENTHOOK hook, DWORD event,
                                          HWND window, LONG object, LONG child,
                                          DWORD thread, DWORD time);
 
   bool Start(const flutter::EncodableMap& args);
   activity::Spans Stop();
-  void ReadFront();
+  ACTIVITY_NOINLINE void AnswerStart(
+      const flutter::EncodableMap* args,
+      flutter::MethodResult<flutter::EncodableValue>& result);
+  ACTIVITY_NOINLINE void AnswerStop(
+      flutter::MethodResult<flutter::EncodableValue>& result);
+  ACTIVITY_NOINLINE void KeepOpenSpan();
+  ACTIVITY_NOINLINE void ReadFront();
   void Tick();
   void Away(activity::AwayReason reason);
   void Back(activity::AwayReason reason);
@@ -79,10 +86,14 @@ class ActivityRecorder {
   HPOWERNOTIFY suspend_ = nullptr;
 
   std::shared_ptr<Lookups> lookups_;
-  // The programs being looked up, those done with the names they give
-  // themselves, and the ones Windows offers for opening web links.
+  // The programs looked up or being so, and the names they give themselves.
   std::set<std::wstring> asked_;
   std::map<std::wstring, std::string> names_;
+  // The ones Windows offers for opening web links, as it said last, and the
+  // programs it said so for since they came forward: only their titles are
+  // read. For |unanswered_| it said nothing.
+  std::set<std::wstring> web_checked_;
+  std::set<std::wstring> unanswered_;
   WebPrograms web_;
 };
 

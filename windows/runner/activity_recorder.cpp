@@ -174,14 +174,6 @@ std::set<std::string> ReadWebPrograms() {
   return found;
 }
 
-// Writes over the stack below the caller. A freeze report holds every thread's
-// stack, and a later call can keep an old title in a slot it never wrote
-// (docs/automatic-timesheets.md § Nothing recorded reaches a log).
-__declspec(noinline) void ScrubStack() {
-  volatile char old[32 * 1024];
-  for (size_t i = 0; i < sizeof(old); ++i) old[i] = 0;
-}
-
 struct CoreWindow {
   DWORD frame_pid;
   DWORD pid;
@@ -381,6 +373,8 @@ struct ActivityRecorder::Lookups {
   struct Answer {
     std::wstring path;
     std::string name;
+    // Whether it asked for the browsers, and what Windows said.
+    bool asked_web = false;
     std::set<std::string> web;
   };
   std::mutex lock;
@@ -405,25 +399,11 @@ ActivityRecorder::ActivityRecorder(flutter::BinaryMessenger* messenger) {
         result->Success();
       }
     } else if (method == "recorderStart") {
-      const auto* args = std::get_if<EncodableMap>(call.arguments());
-      const EncodableMap none;
-      const EncodableMap& given = args != nullptr ? *args : none;
-      // What the last quit kept, once, and only for the user it was of.
-      const Spans kept =
-          activity::pending::Decode(ReadPending(), TextIn(given, "owner"));
-      DiscardPending();
-      if (Start(given)) {
-        result->Success(EncodableValue(ListOf(kept)));
-      } else {
-        result->Error("recorder", "Windows made no window for it");
-      }
-      ScrubStack();
+      AnswerStart(std::get_if<EncodableMap>(call.arguments()), *result);
+      activity::ScrubStack();
     } else if (method == "recorderStop") {
-      // Whatever stops recording here (a pause, a sign-out, a wipe) is handed
-      // the open span, so nothing a quit kept may stay behind.
-      DiscardPending();
-      result->Success(EncodableValue(ListOf(Stop())));
-      ScrubStack();
+      AnswerStop(*result);
+      activity::ScrubStack();
     } else if (method == "recorderDiscard") {
       DiscardPending();
       result->Success();
@@ -445,6 +425,29 @@ ActivityRecorder::~ActivityRecorder() {
   g_recorder = nullptr;
 }
 
+void ActivityRecorder::AnswerStart(
+    const EncodableMap* args, flutter::MethodResult<EncodableValue>& result) {
+  const EncodableMap none;
+  const EncodableMap& given = args != nullptr ? *args : none;
+  // What the last quit kept, once, and only for the user it was of.
+  const Spans kept =
+      activity::pending::Decode(ReadPending(), TextIn(given, "owner"));
+  DiscardPending();
+  if (Start(given)) {
+    result.Success(EncodableValue(ListOf(kept)));
+  } else {
+    result.Error("recorder", "Windows made no window for it");
+  }
+}
+
+// Whatever stops recording here (a pause, a sign-out, a wipe) is handed the
+// open span, so nothing a quit kept may stay behind.
+void ActivityRecorder::AnswerStop(
+    flutter::MethodResult<EncodableValue>& result) {
+  DiscardPending();
+  result.Success(EncodableValue(ListOf(Stop())));
+}
+
 bool ActivityRecorder::Start(const EncodableMap& args) {
   const EncodableValue* titles = Find(args, "titles");
   const bool* wanted = titles != nullptr ? std::get_if<bool>(titles) : nullptr;
@@ -454,7 +457,6 @@ bool ActivityRecorder::Start(const EncodableMap& args) {
   titles_ = wanted != nullptr && *wanted && !browsers_.empty();
   if (titles_ && !had_titles) {
     // Those looked up without titles were not asked about browsers.
-    names_.clear();
     asked_.clear();
   }
   excluded_ = TextsIn(args, "excluded");
@@ -524,6 +526,11 @@ void ActivityRecorder::StopForQuit() {
   // Not recording, a quit does nothing, the file included: this runs for
   // every user of the Windows app.
   if (!running_) return;
+  KeepOpenSpan();
+  activity::ScrubStack();
+}
+
+void ActivityRecorder::KeepOpenSpan() {
   const Spans open = Stop();
   WritePending(activity::pending::Encode(open, owner_));
 }
@@ -533,7 +540,7 @@ void CALLBACK ActivityRecorder::ForegroundChanged(HWINEVENTHOOK, DWORD, HWND,
   if (g_recorder == nullptr) return;
   g_recorder->retries_ = 0;
   g_recorder->ReadFront();
-  ScrubStack();
+  activity::ScrubStack();
 }
 
 LRESULT CALLBACK ActivityRecorder::WindowProc(HWND window, UINT message,
@@ -542,7 +549,7 @@ LRESULT CALLBACK ActivityRecorder::WindowProc(HWND window, UINT message,
     return ::DefWindowProcW(window, message, wparam, lparam);
   }
   const LRESULT result = g_recorder->Handle(window, message, wparam, lparam);
-  ScrubStack();
+  activity::ScrubStack();
   return result;
 }
 
@@ -633,6 +640,8 @@ void ActivityRecorder::Tick() {
       builder_.SeenWhileAway(since, !id.empty() && !IsAwayProgram(id), now);
     }
   }
+  for (const std::wstring& path : unanswered_) asked_.erase(path);
+  unanswered_.clear();
   // A title changes with no event (another document in the same program): read
   // again, unless the user is not there to change it.
   if (!builder_.is_idle() && !builder_.is_away()) {
@@ -675,13 +684,14 @@ void ActivityRecorder::ReadFront() {
     return;
   }
   const auto known = names_.find(path);
-  const bool looked_up = known != names_.end();
-  if (!looked_up) LookUp(path);
-  // Until it is looked up it goes by its file's name, with no title: it may be
-  // a browser.
+  const bool checked = web_checked_.count(path) != 0;
+  if (known == names_.end() || (titles_ && !checked)) LookUp(path);
+  // Until it is looked up it goes by its file's name, and until Windows has
+  // said which programs are browsers, since it came forward, with no title.
   const activity::Shown shown = activity::ShownApp(
-      id, looked_up ? known->second : ProgramName(Utf8(path)), excluded_,
-      browsers_, !looked_up || !titles_ || web_.Has(id, AppIdOf(pid)));
+      id, known != names_.end() ? known->second : ProgramName(Utf8(path)),
+      excluded_, browsers_,
+      !titles_ || !checked || web_.Has(id, AppIdOf(pid)));
   std::string title;
   if (titles_ && shown.read_title) {
     title = Utf8(TitleOf(front));
@@ -699,6 +709,7 @@ void ActivityRecorder::LookUp(const std::wstring& path) {
     Lookups::Answer answer;
     answer.path = path;
     answer.name = ReadName(path);
+    answer.asked_web = titles;
     if (titles) answer.web = ReadWebPrograms();
     const std::lock_guard<std::mutex> hold(lookups->lock);
     // Under the lock, so the window is still ours.
@@ -716,7 +727,14 @@ void ActivityRecorder::TakeAnswers() {
   }
   for (Lookups::Answer& answer : answers) {
     names_[answer.path] = std::move(answer.name);
-    if (!answer.web.empty()) web_ = WebPrograms(answer.web);
+    if (!answer.asked_web) continue;
+    if (answer.web.empty()) {
+      // Windows didn't say: asked again at the next tick.
+      unanswered_.insert(std::move(answer.path));
+      continue;
+    }
+    web_ = WebPrograms(answer.web);
+    web_checked_.insert(std::move(answer.path));
   }
   if (!answers.empty()) ReadFront();
 }

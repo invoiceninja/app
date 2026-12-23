@@ -17,7 +17,24 @@
 #include <utility>
 #include <vector>
 
+// Not inlined, so ScrubStack in the caller covers what it held.
+#if defined(_MSC_VER)
+#define ACTIVITY_NOINLINE __declspec(noinline)
+#else
+#define ACTIVITY_NOINLINE __attribute__((noinline))
+#endif
+
 namespace activity {
+
+// Writes over the stack below the caller. A crash or freeze report holds every
+// thread's stack, and a later call can keep an old title in a slot it never
+// wrote (docs/automatic-timesheets.md § Nothing recorded reaches a log). What
+// the caller itself holds stays, so whatever handles a title is
+// ACTIVITY_NOINLINE and called before this.
+ACTIVITY_NOINLINE inline void ScrubStack() {
+  volatile char old[32 * 1024];
+  for (size_t i = 0; i < sizeof(old); ++i) old[i] = 0;
+}
 
 // What stands in for an app the user excluded: its stretch ends the span
 // before it, with neither its id, its name nor its title. Dart never stores
