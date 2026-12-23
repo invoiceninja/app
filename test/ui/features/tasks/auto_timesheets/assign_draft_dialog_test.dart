@@ -81,6 +81,8 @@ void main() {
         updatedAt: 0,
       ),
     );
+    // As at launch: nothing is pruned from preferences never read.
+    await fixture.services.devicePrefs.load();
     await fixture.services.auth.restore();
     fixture.services.refreshScheduler.stop();
     fixture.services.auth.applyUserUpdate(
