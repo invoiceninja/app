@@ -323,8 +323,12 @@ void main() {
     expect(paused(), isFalse);
 
     final held = reading = Completer<void>();
+    asked.clear();
     final first = backlog.check();
-    await pumpEventQueue();
+    // The record has been read by the time the tasks are asked for.
+    while (asked.isEmpty) {
+      await pumpEventQueue();
+    }
     await work(1, from: 8);
     final second = backlog.check();
     held.complete();
