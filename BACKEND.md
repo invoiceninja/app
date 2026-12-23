@@ -4671,6 +4671,11 @@ Each was confirmed in the server source while fixing the app side (the app no lo
 - **What happens:** with Lock Invoiced Tasks off, a client that sends the whole task back (React does) gets a 422 on `invoice_id` when the task has no client, or one that isn't the invoice's. A task with no client can be invoiced, so its status can't be changed afterwards. The app leaves `invoice_id` out of these updates.
 - **Ask:** on an update, accept the `invoice_id` the task already has.
 
+### A tax set on the whole invoice makes an invalid ZUGFeRD / XRechnung file (BR-CO-14)
+- **Server:** `app/Services/EDocument/Standards/ZugferdEDocument.php` (`invoiceLineTradeTaxClassification`, `reconcileDocumentTaxAmountsToTarget`), v5.14.1 and v5-develop. Read 2026-12-23, not run; reported on the forum (topic 23720).
+- **What happens:** the VAT breakdown is built from each line's own `tax_name1` / `tax_rate1`. A line with none is exempt (E, 0%), even when the invoice itself carries the tax (`invoice.tax_rate1`), so the breakdown says 0.00 while the total tax says 18.62. The correction after it gives up above 1.00, and with no taxed group. The validator refuses the file with BR-CO-14. The tests set the tax on the line only.
+- **Ask:** use the invoice's own tax for a line that has none, on the line and in the breakdown, with a test for a tax set on the invoice.
+
 ### Services to an EU business are K on Peppol and AE on ZUGFeRD / XRechnung
 - **Server:** `app/Services/EDocument/Standards/Peppol/PeppolTaxCalculator.php` (`getExemptionReasonMetadataForItem`) against `ZugferdEDocument::invoiceLineTradeTaxClassification` (since `531d336a79`). Read 2026-12-23, not run.
 - **What happens:** for a 0% line to a business in another EU country, ZUGFeRD tells goods (K) from services and digital products (AE). Peppol gives K, intra-community supply, for both, unless the line's category is Reverse Charge.
