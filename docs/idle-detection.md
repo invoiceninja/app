@@ -24,12 +24,13 @@ Automatic timesheets will add to this channel: it is the app's one place for rea
 
 ## Noticing it: idle past the threshold, or a sleep
 
-**`IdleTracker` samples every 15 s while a timer of the user's runs. Input back after at least the threshold (Device Settings → Time Tracking → Idle time: Off / 5 / 10 / 15 / 30 min, five when unset) is one `AwayPeriod`, from the last input to the return. Samples that stopped for 30 minutes or more are a sleep, which always asks, even with idle time Off.**
+**`IdleTracker` samples every 15 s while a timer started on this computer runs. Input back after at least the threshold (Device Settings → Time Tracking → Idle time: Off / 5 / 10 / 15 / 30 min, five when unset) is one `AwayPeriod`, from the last input to the return. Samples that stopped for 30 minutes or more are a sleep, which always asks, even with idle time Off.**
 
 - Sleep is noticed the way `TrayBridge` already does: by the timer standing still. The process sleeps with the computer, so every platform notices it alike.
-- Only timers that ran through it count: a timer started during the time away (on another device, say) is left out.
+- **Only timers started on this computer are asked about** (`PanelTimer.startedHere`, the `timerStartedHere` record of docs/mobile-timer-panel.md). The computer standing idle says nothing about work timed on a phone: someone out with the phone's timer running came back to "You were away", and its default cut the hours they had worked out of the entry (invoiceninja/app#268). Discard and continue starts a new session here, so it is asked about again; a session stopped here and resumed on the phone is not. The cost: a timer started on the phone and left running at the desk is never asked about.
+- Only timers that ran through it count: a timer started during the time away is left out.
 - **Stretches merge only when they touch** (`AwayPeriod.touches`: back for two minutes at most in between). One after work in between waits its turn in `AwayQueue` and is asked about next. Merging across the work would let one answer (Stop at, the default past two hours) delete it. After an answer only the part that came later stays.
-- **Only timers the panel's own Stop could change are asked about:** the user's own, in the open company, `canStop`, and not open in their edit form, whose draft would undo the answer at Save.
+- **Only timers the panel's own Stop could change are asked about:** started here, in the open company, `canStop`, and not open in their edit form, whose draft would undo the answer at Save.
 - **A stretch no timer can take yet waits, it is never dropped (`awayStepFor`):** when the only timer that ran through it is open in its form or in another company, the chip keeps it, and the prompt opens once the form closes or the company opens. It used to be dropped, which left a lunch hour billed with the form left open. It goes only when no timer it could apply to is left.
 - **A stopped ticker forgets its last sample** (`IdleTracker.stop`), so a timer started hours later isn't greeted with a sleep. A sample gap past the threshold (and at least a minute) is a sleep, whether or not input had stopped first.
 

@@ -410,6 +410,42 @@ void main() {
     await unmountPanel(tester, f);
   });
 
+  // The computer asks "You were away" about these alone (docs/idle-detection.md).
+  testWidgets('each timer says whether it was started here, one made with its '
+      'task too once that has synced', (tester) async {
+    phoneView(tester);
+    final f = await panelFixture(tester);
+    final phone = ago(const Duration(minutes: 30));
+    final here = ago(const Duration(minutes: 20));
+    final made = ago(const Duration(minutes: 10));
+    await tester.runAsync(() async {
+      await seedTask(f, id: 'p1', name: 'On the phone', start: phone);
+      await seedTask(f, id: 'h1', name: 'On this computer', start: here);
+      await seedTask(f, id: 'm1', name: 'Made here', start: made);
+      await f.db.idRemapDao.remember(
+        entityType: 'task',
+        tempId: 'tmp_m1',
+        realId: 'm1',
+        now: 0,
+      );
+      var starts = recordTimerStart('', timerStartKey('co1', 'h1', here));
+      starts = recordTimerStart(starts, timerStartKey('co1', 'tmp_m1', made));
+      // An earlier session of the phone's task, started here.
+      starts = recordTimerStart(
+        starts,
+        timerStartKey('co1', 'p1', ago(const Duration(hours: 3))),
+      );
+      await f.services.timerStartedHere.set(starts);
+    });
+    await tester.pumpWidget(panelHost(f.services));
+    await open(tester);
+    expect(
+      {for (final t in f.services.timerPanel.running) t.taskId: t.startedHere},
+      {'p1': false, 'h1': true, 'm1': true},
+    );
+    await unmountPanel(tester, f);
+  });
+
   testWidgets("the header's menu sits at its end, with Today beside it", (
     tester,
   ) async {

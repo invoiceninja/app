@@ -42,6 +42,7 @@ class PanelTimer {
     required this.since,
     required this.workedBefore,
     required this.canStop,
+    required this.startedHere,
     this.client = '',
     this.project = '',
     this.inForm = false,
@@ -63,6 +64,10 @@ class PanelTimer {
   /// The task's worked time before this session (bookings left out).
   final Duration workedBefore;
   final bool canStop;
+
+  /// This session was started on this device. Only then does the computer's
+  /// own idle time say anything about it (docs/idle-detection.md).
+  final bool startedHere;
   final String client;
   final String project;
 
@@ -344,6 +349,25 @@ class TimerPanelController extends ChangeNotifier {
   bool _timeable(Task t) =>
       !t.isInvoiced && !t.isDeleted && !t.id.startsWith('tmp_');
 
+  /// The real ids of tasks started here before their create had synced.
+  final Map<String, String> _realIds = {};
+
+  /// The sessions started on this device, under the ids their tasks have now:
+  /// a task made with its timer running is recorded under its `tmp_` id.
+  Future<Set<String>> _startedHere() async {
+    final started = <String>{};
+    for (final key in parseTimerStarts(startedHere.value)) {
+      started.add(key);
+      final parts = key.split('|');
+      if (parts.length != 3 || !parts[1].startsWith('tmp_')) continue;
+      final real = _realIds[parts[1]] ?? await tasks.resolveId(parts[1]);
+      if (real == parts[1]) continue;
+      _realIds[parts[1]] = real;
+      started.add('${parts[0]}|$real|${parts[2]}');
+    }
+    return started;
+  }
+
   Future<void> _read() async {
     final s = session.value;
     if (s == null) {
@@ -360,7 +384,7 @@ class TimerPanelController extends ChangeNotifier {
     // while it ran may be a Stop it read before the Stop saved.
     final readSeq = _seq;
     final userId = s.userId;
-    final started = parseTimerStarts(startedHere.value).toSet();
+    final started = await _startedHere();
     final queuedKeys = {for (final q in queued) q.key};
     final keep = parseKeepGoing(keepGoing.value);
     final after = StillOnItAfter.parse(stillOnItAfter.value).after;
@@ -453,6 +477,7 @@ class TimerPanelController extends ChangeNotifier {
             since: since,
             workedBefore: t.workedTime(since),
             canStop: _canEdit(s, company, t) && _timeable(t),
+            startedHere: started.contains(timerStartKey(id, t.id, since)),
             client: clientNames[t.clientId] ?? '',
             project: projectNames[t.projectId] ?? '',
             inForm: active && t.id == inForm,

@@ -41,14 +41,20 @@ void Function()? askAboutAway;
 /// take the answer, or dropped once no timer that ran through it is left.
 enum AwayStep { ask, wait, drop }
 
-/// [running] as the panel lists it. A timer the user can stop that ran
-/// through the stretch keeps it; one that is open in its edit form (whose
+/// Whether [away] says anything about [t]: it ran through the stretch, and was
+/// started on this computer. Time away from here is no time away from work
+/// timed on a phone (invoiceninja/app#268).
+bool _concerns(AwayPeriod away, PanelTimer t) =>
+    t.startedHere && t.canStop && t.since.isBefore(away.from);
+
+/// [running] as the panel lists it. A timer the user can stop that was started
+/// here and ran through the stretch keeps it; one that is open in its edit form (whose
 /// draft would undo the answer at Save) or in another company makes it wait.
 @visibleForTesting
 AwayStep awayStepFor(AwayPeriod away, List<PanelTimer> running) {
   final through = [
     for (final t in running)
-      if (t.since.isBefore(away.from) && t.canStop) t,
+      if (_concerns(away, t)) t,
   ];
   if (through.isEmpty) return AwayStep.drop;
   return through.any((t) => t.activeCompany && !t.inForm)
@@ -56,7 +62,7 @@ AwayStep awayStepFor(AwayPeriod away, List<PanelTimer> running) {
       : AwayStep.wait;
 }
 
-/// Notices time away while one of the user's own timers runs, on the
+/// Notices time away while a timer started on this computer runs, on the
 /// desktop, and asks what to do with it (docs/idle-detection.md). Mounted
 /// once, around the shell.
 class IdleHost extends StatefulWidget {
@@ -78,16 +84,12 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   bool _asking = false;
   bool _sampling = false;
 
-  /// The timers an answer may change: the user's own, in the open company,
+  /// The timers an answer may change: started here, in the open company,
   /// stoppable here, and not open in their edit form (whose draft would undo
   /// the answer at Save) — the panel's own Stop rules.
   List<PanelTimer> _answerable(AwayPeriod away) => [
     for (final t in _panel.running)
-      if (t.since.isBefore(away.from) &&
-          t.activeCompany &&
-          t.canStop &&
-          !t.inForm)
-        t,
+      if (_concerns(away, t) && t.activeCompany && !t.inForm) t,
   ];
 
   void _publish() => pendingAway.value = _queue.current;
@@ -129,7 +131,7 @@ class _IdleHostState extends State<IdleHost> with WidgetsBindingObserver {
   }
 
   void _onTimers() {
-    final running = _panel.running.isNotEmpty;
+    final running = _panel.running.any((t) => t.startedHere);
     if (!running) {
       _tracker.stop();
       // Nothing left to apply it to.

@@ -22,6 +22,7 @@ PanelTimer _timer({
   bool activeCompany = true,
   bool inForm = false,
   bool canStop = true,
+  bool startedHere = true,
 }) => PanelTimer(
   companyId: 'co1',
   companyName: 'Co',
@@ -51,6 +52,7 @@ PanelTimer _timer({
   since: _since,
   workedBefore: Duration.zero,
   canStop: canStop,
+  startedHere: startedHere,
 );
 
 void main() {
@@ -64,6 +66,13 @@ void main() {
       expect(awayStepFor(away, [_timer(inForm: true)]), AwayStep.wait);
       expect(awayStepFor(away, [_timer(activeCompany: false)]), AwayStep.wait);
       expect(awayStepFor(away, [_timer()]), AwayStep.ask);
+    });
+    test('a timer started on another device is not asked about: away from '
+        'this computer is not away from the phone it runs on', () {
+      final phone = _timer(startedHere: false);
+      expect(awayStepFor(away, [phone]), AwayStep.drop);
+      expect(awayStepFor(away, [phone, _timer()]), AwayStep.ask);
+      expect(awayStepFor(away, [phone, _timer(inForm: true)]), AwayStep.wait);
     });
     test('dropped once no timer that ran through it is left', () {
       expect(awayStepFor(away, const []), AwayStep.drop);

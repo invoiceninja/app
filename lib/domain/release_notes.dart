@@ -612,6 +612,11 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Fixed: The box that asks for your password is now translated',
       ),
       ReleaseNoteItem(
+        'Fixed: On the desktop, You were away now asks only about timers '
+        'started on that computer, not one running on your phone',
+        onlyOn: kOnDesktop,
+      ),
+      ReleaseNoteItem(
         "Fixed: Today in the timer widget now counts all of the day's work",
         hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
       ),
