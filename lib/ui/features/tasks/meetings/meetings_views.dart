@@ -1016,12 +1016,16 @@ class MeetingsLaneFrame extends StatelessWidget {
     super.key,
     required this.model,
     required this.lane,
+    this.teaser = true,
     this.besideFrom = double.infinity,
   });
 
   /// Null where the platform has no device calendar.
   final DeviceMeetingsModel? model;
   final Widget lane;
+
+  /// False while another offer beside the lane asks for the calendar too.
+  final bool teaser;
   final double besideFrom;
 
   @override
@@ -1062,7 +1066,7 @@ class MeetingsLaneFrame extends StatelessWidget {
     return ListenableBuilder(
       listenable: m,
       builder: (context, _) => layout(switch (m.phase) {
-        MeetingsPhase.teaser => MeetingsTeaser(
+        MeetingsPhase.teaser when teaser => MeetingsTeaser(
           model: m,
           touch: Env.isTouchPrimary,
         ),

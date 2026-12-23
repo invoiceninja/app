@@ -45,6 +45,7 @@ class DailyTimeline extends StatelessWidget {
     this.suggestions = const [],
     this.drafts = const [],
     this.meetings,
+    this.teaser = true,
   });
 
   /// The day's meetings from the device's calendar (docs/device-meetings.md):
@@ -56,6 +57,9 @@ class DailyTimeline extends StatelessWidget {
 
   /// Null where the platform has no device calendar.
   final DeviceMeetingsModel? meetings;
+
+  /// Whether "See meetings to log" may show ([MeetingsLaneFrame.teaser]).
+  final bool teaser;
 
   /// Time check's marks on the lane (docs/time-audit.md § Where Time check
   /// shows).
@@ -115,6 +119,7 @@ class DailyTimeline extends StatelessWidget {
         wide: wide,
         child: MeetingsLaneFrame(
           model: meetings,
+          teaser: teaser,
           // The teaser and the refused line sit in the room beside the
           // lane, or above it where there is none.
           besideFrom: kDailyLaneMaxWidth + 320,

@@ -11,6 +11,10 @@ import 'package:admin/data/models/api/calendar_connection_api_model.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/services/device_calendar.dart';
+import 'package:admin/domain/tasks/auto_timesheets.dart'
+    show kAutoTimesheetsShipped;
+import 'package:admin/domain/tasks/auto_timesheets_privacy.dart'
+    show kDiscoveryDismissed;
 import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/device_meetings_prefs.dart';
 import 'package:admin/ui/features/settings/widgets/meetings_settings_section.dart';
@@ -726,12 +730,15 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final fixture = await _fixture(tester, FakeDeviceCalendar());
-    await tester.runAsync(
-      () => fixture.services.devicePrefs.write(
-        DevicePrefKeys.timeViewLayouts,
-        'daily:timeline',
-      ),
-    );
+    await tester.runAsync(() async {
+      final prefs = fixture.services.devicePrefs;
+      await prefs.write(DevicePrefKeys.timeViewLayouts, 'daily:timeline');
+      // It waits while automatic timesheets is offered (below).
+      await prefs.write(
+        DevicePrefKeys.autoTimesheetsDiscoveryHidden,
+        kDiscoveryDismissed,
+      );
+    });
     await tester.pumpWidget(
       wrapWithShell(fixture.services, TaskDailyScreen(focusDate: _day)),
     );
@@ -747,6 +754,39 @@ void main() {
     expect(tester.state(find.byType(TimelineLane)), same(lane));
     await _unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  for (final layout in ['timeline', 'list']) {
+    testWidgets(
+      'the teaser waits while automatic timesheets is offered beside the '
+      '$layout, and comes at its Not now',
+      (tester) async {
+        tester.view.physicalSize = const Size(1500, 1000);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final fixture = await _fixture(tester, FakeDeviceCalendar());
+        await tester.runAsync(
+          () => fixture.services.devicePrefs.write(
+            DevicePrefKeys.timeViewLayouts,
+            'daily:$layout',
+          ),
+        );
+        await tester.pumpWidget(
+          wrapWithShell(fixture.services, TaskDailyScreen(focusDate: _day)),
+        );
+        await _settle(tester);
+        final notNow = find.byKey(const Key('auto_timesheets_not_now'));
+        expect(notNow, findsOneWidget);
+        expect(find.text('See meetings to log'), findsNothing);
+        await tester.tap(notNow);
+        await _settle(tester);
+        expect(notNow, findsNothing);
+        expect(find.text('See meetings to log'), findsOneWidget);
+        await _unmount(tester);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+      skip: !kAutoTimesheetsShipped,
+    );
+  }
 
   testWidgets('the phone card is the Day list\'s first item, scrolling with '
       'the entries', (tester) async {

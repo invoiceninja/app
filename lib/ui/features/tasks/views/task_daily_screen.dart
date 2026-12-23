@@ -426,6 +426,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
           isPhone: Breakpoints.isPhone(context),
         );
         final timeline = _layouts.showsTimeline(constraints.maxWidth);
+        final teaser = !_offersTimesheets(constraints.maxWidth);
         return Scaffold(
           appBar: buildTasksViewAppBar(
             context,
@@ -515,6 +516,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                         ? _laneMarked(
                             (marks) => _withMeetings(
                               timeline: true,
+                              teaser: teaser,
                               wide: wide,
                               child: (suggestions, _) => _withDrafts(
                                 (drafts) => DailyTimeline(
@@ -531,6 +533,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                                         ),
                                   suggestions: suggestions,
                                   meetings: _meetings,
+                                  teaser: teaser,
                                   marks: marks,
                                   companyId: _companyId,
                                   wide: wide,
@@ -549,6 +552,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                           )
                         : _withMeetings(
                             timeline: false,
+                            teaser: teaser,
                             wide: wide,
                             child: (_, header) => _DailyList(
                               header: header,
@@ -591,8 +595,12 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   /// line or the Meetings to log card as a card above the entries' panel
   /// ([child]'s header, null when there is nothing); on the timeline, the suggestions
   /// [child] draws in the lane.
+  ///
+  /// The teaser waits while automatic timesheets is offered beside it
+  /// ([teaser] is false): both ask for the calendar.
   Widget _withMeetings({
     required bool timeline,
+    required bool teaser,
     required bool wide,
     required Widget Function(
       List<MeetingSuggestion> suggestions,
@@ -608,7 +616,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
         final suggestions = _offered();
         if (timeline) return child(suggestions, null);
         final shows =
-            m.phase == MeetingsPhase.teaser ||
+            (teaser && m.phase == MeetingsPhase.teaser) ||
             m.phase == MeetingsPhase.denied ||
             (m.phase == MeetingsPhase.meetings && suggestions.isNotEmpty);
         if (!shows) return child(suggestions, null);
@@ -675,6 +683,11 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       kAutoTimesheetsShipped && autoTimesheetsPlatformSupported
       ? _services.autoTimesheets
       : null;
+
+  /// Whether the side column has the card that offers it.
+  bool _offersTimesheets(double paneWidth) =>
+      paneWidth >= kTimeCheckPanelMinPane &&
+      (_autoTimesheets?.offerDiscovery ?? false);
 
   /// The Drafts column, [onClose] where it is the sheet's.
   Widget _draftsColumn(
@@ -789,7 +802,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       final on = model != null && model.enabled;
       final roomy = _roomy = paneWidth >= kTimeCheckPanelMinPane;
       final panel = on && roomy;
-      final discovery = roomy && (auto?.offerDiscovery ?? false);
+      final discovery = _offersTimesheets(paneWidth);
       final shown = _shownDrafts();
       // One list at a time: the window can be widened under the sheet.
       final drafts = roomy && _draftsSheet == null ? shown : null;
