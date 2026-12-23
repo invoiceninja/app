@@ -421,3 +421,14 @@ TEST(activity_a_quits_file_that_is_not_whole_gives_nothing) {
     activity::pending::Decode(bad, "u");
   }
 }
+
+TEST(activity_only_a_sleep_is_not_a_lock_or_another_session) {
+  activity::SpanBuilder builder;
+  CHECK(!builder.is_only_asleep());
+  builder.Away(activity::AwayReason::kSleep, 1000);
+  CHECK(builder.is_only_asleep());
+  builder.Away(activity::AwayReason::kLocked, 2000);
+  CHECK(!builder.is_only_asleep());
+  builder.Back(activity::AwayReason::kSleep, 3000);
+  CHECK(!builder.is_only_asleep());
+}

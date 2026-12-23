@@ -542,6 +542,11 @@ jobs:
       - name: Native tests (Linux runner)
         run: tools/native_tests_cpp.sh
 
+      # Automatic timesheets' recorder against a real X server and message
+      # buses: that no web page's title is kept shows nowhere else.
+      - name: Native tests (Linux recorder)
+        run: tools/native_tests_linux_desktop.sh
+
   # Windows desktop compile gate — mirrors build-linux: validates the C++
   # runner + desktop plugins compile and the sqlite3mc windows-x64 native
   # asset is fetched + bundled. MSVC ships preinstalled on windows-latest.

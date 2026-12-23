@@ -207,8 +207,18 @@ with `-Werror` and ASan and UBSan. The headers:
 - `linux/runner/running_copy_request.h`: the request a second copy sends the running one, and
   its parse (whole, NUL-ended, this screen).
 
-The Linux headers stay C++14 (the Linux runner's standard); the test is C++17. A test file is
+The Linux runner and the test are C++17. A test file is
 added to `CMakeLists.txt`, which the wiring lint checks.
+
+## The Linux recorder runs against a real X server
+
+`tools/native_tests_linux_desktop.sh` (`build-linux`, about a minute and a half) builds
+`linux/runner/activity_recorder.cc` with the address and undefined-behaviour sanitizers and
+runs it under Xvfb, with made-up programs and stand-ins for logind and the lock screen on two
+buses of its own (`native_tests/linux_desktop/recorder_run.cc`). It holds what no unit test
+can: that no browser's title is kept, not through a dialog or a tools window either, that a
+start under a locked screen records nothing, and that losing the system's bus does not end the
+app. Breaking each of those rules in turn fails it.
 
 ## What is not tested natively, and why
 

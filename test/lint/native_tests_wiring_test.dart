@@ -127,6 +127,7 @@ void main() {
     expect(job('apple-macos'), contains('tools/native_tests_apple.sh macos'));
     expect(job('apple-ios'), contains('tools/native_tests_apple.sh ios'));
     expect(job('build-linux'), contains('tools/native_tests_cpp.sh'));
+    expect(job('build-linux'), contains('tools/native_tests_linux_desktop.sh'));
     expect(job('build-windows'), contains('tools/native_tests_cpp.sh'));
     expect(job('build-android'), contains(':store_services:testDebugUnitTest'));
     expect(job('build-android-foss'), contains(':app:testDebugUnitTest'));

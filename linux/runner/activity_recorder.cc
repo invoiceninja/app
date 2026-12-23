@@ -133,25 +133,30 @@ std::string TextOf(Display* display, Window window) {
   return text != nullptr ? text : std::string();
 }
 
-// The title of the document in front: for a dialog, of the window it belongs
-// to, so "Save As" is not a document of its own. Only of the same program.
-std::string TitleOf(Display* display, Window window) {
+// |window| and, for a dialog, the windows it belongs to, the last one the
+// document's. Only of the same program.
+std::vector<Window> WithOwners(Display* display, Window window) {
   const std::string own = ClassOf(display, window);
-  Window top = window;
-  for (int i = 0; i < 8; ++i) {
+  std::vector<Window> chain = {window};
+  while (chain.size() < 8) {
     Window owner = None;
-    if (XGetTransientForHint(display, top, &owner) == 0 || owner == None ||
-        owner == top || owner == DefaultRootWindow(display) ||
+    if (XGetTransientForHint(display, chain.back(), &owner) == 0 ||
+        owner == None || owner == chain.back() ||
+        owner == DefaultRootWindow(display) ||
         ClassOf(display, owner) != own) {
       break;
     }
-    top = owner;
+    chain.push_back(owner);
   }
-  if (top != window) {
-    const std::string title = TextOf(display, top);
-    if (!title.empty()) return title;
-  }
-  return TextOf(display, window);
+  return chain;
+}
+
+// The title of the document in front, so "Save As" is not a document of its
+// own.
+std::string TitleOf(Display* display, const std::vector<Window>& chain) {
+  const std::string title = TextOf(display, chain.back());
+  return !title.empty() || chain.size() == 1 ? title
+                                             : TextOf(display, chain.front());
 }
 
 // In a sandbox the installed browsers can't be told, and an unlisted one's
@@ -231,9 +236,12 @@ bool ActivityRecorder::Start(const Settings& settings) {
   gdk_window_add_filter(root, OnXEvent, this);
   tick_ = g_timeout_add_seconds(kTickSeconds, OnTick, this);
   cancel_ = g_cancellable_new();
+  // Each tells first whether the user is away already. ReadFront waits for
+  // both, or for the first tick.
+  Asked();
   g_bus_get(G_BUS_TYPE_SYSTEM, cancel_, OnSystemBus, this);
+  Asked();
   g_bus_get(G_BUS_TYPE_SESSION, cancel_, OnSessionBus, this);
-  ReadFront();
   return true;
 }
 
@@ -244,6 +252,8 @@ Spans ActivityRecorder::Stop() {
   gdk_window_remove_filter(gdk_get_default_root_window(), OnXEvent, this);
   g_source_remove(tick_);
   tick_ = 0;
+  asking_ = 0;
+  seen_browsing_.clear();
   g_cancellable_cancel(cancel_);
   g_clear_object(&cancel_);
   for (const guint id : system_ids_) {
@@ -283,6 +293,8 @@ gboolean ActivityRecorder::OnTick(gpointer data) {
 }
 
 void ActivityRecorder::Tick() {
+  // An answer this late is not waited for.
+  asking_ = 0;
   const int64_t now = Now();
   Deliver(builder_.CatchUp(now));
   if (const std::optional<int64_t> idle = SinceInput()) {
@@ -297,7 +309,7 @@ void ActivityRecorder::Tick() {
 }
 
 void ActivityRecorder::ReadFront() {
-  if (!running_) return;
+  if (!running_ || asking_ > 0) return;
   const int64_t now = Now();
   Deliver(builder_.CatchUp(now));
   if (builder_.is_away()) return;
@@ -305,10 +317,10 @@ void ActivityRecorder::ReadFront() {
   if (display == nullptr) return;
   const XErrors errors;
   const Window front = ActiveWindow(display);
-  // Nothing is in front between two windows, or with the desktop itself.
-  if (front == None) return;
+  // Nothing in front: for a moment between two windows, which never settles,
+  // or the desktop itself, perhaps after the last program closed.
   const std::string window_class =
-      activity::CleanUtf8(ClassOf(display, front));
+      front == None ? "" : activity::CleanUtf8(ClassOf(display, front));
   const std::string id = activity::AsciiLower(window_class);
   // A window that won't say whose it is ends the span before it, as an
   // excluded program does, and is never stored. Nothing more is asked about
@@ -318,15 +330,22 @@ void ActivityRecorder::ReadFront() {
     return;
   }
   const Program program = ProgramFor(window_class);
-  const std::string role = BytesOf(
-      display, front, AtomOf(display, "WM_WINDOW_ROLE"), XA_STRING);
+  const std::vector<Window> chain = WithOwners(display, front);
+  std::vector<std::string> roles;
+  for (const Window window : chain) {
+    roles.push_back(BytesOf(display, window,
+                            AtomOf(display, "WM_WINDOW_ROLE"), XA_STRING));
+  }
+  // Once is enough: its other windows (developer tools) don't say it.
+  if (MayShowWebPages(id, true, false, roles)) seen_browsing_.insert(id);
   const activity::Shown shown = activity::ShownApp(
       id, program.name, settings_.excluded, settings_.browsers,
-      !browsers_known_ || program.opens_web_links ||
-          IsBrowserWindow(id, role));
+      !browsers_known_ || seen_browsing_.count(id) != 0 ||
+          MayShowWebPages(id, program.installed, program.opens_web_links,
+                          roles));
   Deliver(builder_.Front(
       shown.id, shown.name,
-      settings_.titles && shown.read_title ? TitleOf(display, front) : "",
+      settings_.titles && shown.read_title ? TitleOf(display, chain) : "",
       now));
 }
 
@@ -378,7 +397,7 @@ void ActivityRecorder::ReadInstalled() {
     if (id == nullptr || !G_IS_DESKTOP_APP_INFO(info)) continue;
     const gchar* name = g_app_info_get_display_name(info);
     const Program program = {activity::KeptTitle(name != nullptr ? name : ""),
-                             web.count(id) != 0};
+                             web.count(id) != 0, true};
     const gchar* window_class =
         g_desktop_app_info_get_startup_wm_class(G_DESKTOP_APP_INFO(info));
     for (const std::string& key :
@@ -401,7 +420,8 @@ ActivityRecorder::Program ActivityRecorder::ProgramFor(
     return found->second;
   }
   return {activity::KeptTitle(window_class),
-          found != installed_.end() && found->second.opens_web_links};
+          found != installed_.end() && found->second.opens_web_links,
+          found != installed_.end()};
 }
 
 std::vector<std::pair<std::string, std::string>>
@@ -423,24 +443,40 @@ ActivityRecorder::RunningApps() {
   return out;
 }
 
+// The answers below. One that was cancelled must touch nothing: |data| may be
+// gone. Any other failure is an answer too: a sleep still shows as a tick that
+// never came, and a lock as idle.
+void ActivityRecorder::Answered() {
+  if (asking_ > 0 && --asking_ == 0) {
+    ReadFront();
+    activity::ScrubStack();
+  }
+}
+
 void ActivityRecorder::OnSystemBus(GObject*, GAsyncResult* result,
                                    gpointer data) {
   g_autoptr(GError) error = nullptr;
   GDBusConnection* bus = g_bus_get_finish(result, &error);
-  // Cancelled: |data| may be gone. Not there (a Snap may not ask): a sleep
-  // still shows as a tick that never came, and a lock as idle.
-  if (bus == nullptr) return;
+  if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return;
   auto* self = static_cast<ActivityRecorder*>(data);
-  self->system_ = bus;
-  self->system_ids_.push_back(g_dbus_connection_signal_subscribe(
-      bus, kLogin, kLoginManager, "PrepareForSleep", kLoginPath, nullptr,
-      G_DBUS_SIGNAL_FLAGS_NONE, OnSignal, self, nullptr));
-  const gchar* session = g_getenv("XDG_SESSION_ID");
-  if (session == nullptr) return;
-  g_dbus_connection_call(bus, kLogin, kLoginPath, kLoginManager, "GetSession",
-                         g_variant_new("(s)", session), G_VARIANT_TYPE("(o)"),
-                         G_DBUS_CALL_FLAGS_NONE, 2000, self->cancel_,
-                         OnSessionPath, self);
+  if (bus != nullptr) {
+    self->system_ = bus;
+    // Else GIO ends the app when the system's bus goes.
+    g_dbus_connection_set_exit_on_close(bus, FALSE);
+    self->system_ids_.push_back(g_dbus_connection_signal_subscribe(
+        bus, kLogin, kLoginManager, "PrepareForSleep", kLoginPath, nullptr,
+        G_DBUS_SIGNAL_FLAGS_NONE, OnSignal, self, nullptr));
+    // A program started from GNOME's dock isn't told its session: "auto" is
+    // then the user's own on the screen.
+    const gchar* session = g_getenv("XDG_SESSION_ID");
+    self->Asked();
+    g_dbus_connection_call(
+        bus, kLogin, kLoginPath, kLoginManager, "GetSession",
+        g_variant_new("(s)", session != nullptr ? session : "auto"),
+        G_VARIANT_TYPE("(o)"), G_DBUS_CALL_FLAGS_NONE, 2000, self->cancel_,
+        OnSessionPath, self);
+  }
+  self->Answered();
 }
 
 void ActivityRecorder::OnSessionPath(GObject* source, GAsyncResult* result,
@@ -448,31 +484,80 @@ void ActivityRecorder::OnSessionPath(GObject* source, GAsyncResult* result,
   g_autoptr(GError) error = nullptr;
   g_autoptr(GVariant) answer = g_dbus_connection_call_finish(
       G_DBUS_CONNECTION(source), result, &error);
-  if (answer == nullptr) return;
+  if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return;
   auto* self = static_cast<ActivityRecorder*>(data);
-  const gchar* path = nullptr;
-  g_variant_get(answer, "(&o)", &path);
-  self->system_ids_.push_back(g_dbus_connection_signal_subscribe(
-      self->system_, kLogin, kProperties, "PropertiesChanged", path,
-      kLoginSession, G_DBUS_SIGNAL_FLAGS_NONE, OnSignal, self, nullptr));
+  if (answer != nullptr) {
+    const gchar* path = nullptr;
+    g_variant_get(answer, "(&o)", &path);
+    self->system_ids_.push_back(g_dbus_connection_signal_subscribe(
+        self->system_, kLogin, kProperties, "PropertiesChanged", path,
+        kLoginSession, G_DBUS_SIGNAL_FLAGS_NONE, OnSignal, self, nullptr));
+    self->Asked();
+    g_dbus_connection_call(self->system_, kLogin, path, kProperties, "GetAll",
+                           g_variant_new("(s)", kLoginSession),
+                           G_VARIANT_TYPE("(a{sv})"), G_DBUS_CALL_FLAGS_NONE,
+                           2000, self->cancel_, OnSessionState, self);
+  }
+  self->Answered();
+}
+
+void ActivityRecorder::OnSessionState(GObject* source, GAsyncResult* result,
+                                      gpointer data) {
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GVariant) answer = g_dbus_connection_call_finish(
+      G_DBUS_CONNECTION(source), result, &error);
+  if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return;
+  auto* self = static_cast<ActivityRecorder*>(data);
+  if (answer != nullptr) {
+    g_autoptr(GVariant) properties = g_variant_get_child_value(answer, 0);
+    self->TakeSessionState(properties);
+  }
+  self->Answered();
 }
 
 void ActivityRecorder::OnSessionBus(GObject*, GAsyncResult* result,
                                     gpointer data) {
   g_autoptr(GError) error = nullptr;
   GDBusConnection* bus = g_bus_get_finish(result, &error);
-  if (bus == nullptr) return;
+  if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return;
   auto* self = static_cast<ActivityRecorder*>(data);
-  self->session_ = bus;
-  // The same signal on every desktop, each under a name of its own.
-  for (const char* interface :
-       {"org.freedesktop.ScreenSaver", "org.gnome.ScreenSaver",
-        "org.cinnamon.ScreenSaver", "org.mate.ScreenSaver",
-        "org.xfce.ScreenSaver"}) {
-    self->session_ids_.push_back(g_dbus_connection_signal_subscribe(
-        bus, nullptr, interface, "ActiveChanged", nullptr, nullptr,
-        G_DBUS_SIGNAL_FLAGS_NONE, OnSignal, self, nullptr));
+  if (bus != nullptr) {
+    self->session_ = bus;
+    // The same on every desktop, each under a name of its own.
+    static constexpr const char* kScreenSavers[][2] = {
+        {"org.freedesktop.ScreenSaver", "/org/freedesktop/ScreenSaver"},
+        {"org.gnome.ScreenSaver", "/org/gnome/ScreenSaver"},
+        {"org.cinnamon.ScreenSaver", "/org/cinnamon/ScreenSaver"},
+        {"org.mate.ScreenSaver", "/org/mate/ScreenSaver"},
+        {"org.xfce.ScreenSaver", "/org/xfce/ScreenSaver"},
+    };
+    for (const auto& [name, path] : kScreenSavers) {
+      self->session_ids_.push_back(g_dbus_connection_signal_subscribe(
+          bus, nullptr, name, "ActiveChanged", nullptr, nullptr,
+          G_DBUS_SIGNAL_FLAGS_NONE, OnSignal, self, nullptr));
+      self->Asked();
+      g_dbus_connection_call(bus, name, path, name, "GetActive", nullptr,
+                             G_VARIANT_TYPE("(b)"),
+                             G_DBUS_CALL_FLAGS_NO_AUTO_START, 2000,
+                             self->cancel_, OnScreenSaverState, self);
+    }
   }
+  self->Answered();
+}
+
+void ActivityRecorder::OnScreenSaverState(GObject* source,
+                                          GAsyncResult* result,
+                                          gpointer data) {
+  g_autoptr(GError) error = nullptr;
+  g_autoptr(GVariant) answer = g_dbus_connection_call_finish(
+      G_DBUS_CONNECTION(source), result, &error);
+  if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return;
+  auto* self = static_cast<ActivityRecorder*>(data);
+  gboolean on = FALSE;
+  if (answer != nullptr) g_variant_get(answer, "(b)", &on);
+  // Only a yes: one that is off says nothing of another that is on.
+  if (on) self->Set(AwayReason::kDisplay, true);
+  self->Answered();
 }
 
 void ActivityRecorder::OnSignal(GDBusConnection*, const gchar*, const gchar*,
@@ -486,20 +571,24 @@ void ActivityRecorder::TakeSignal(const gchar* signal, GVariant* args) {
   if (g_strcmp0(signal, "PropertiesChanged") == 0) {
     if (!g_variant_is_of_type(args, G_VARIANT_TYPE("(sa{sv}as)"))) return;
     g_autoptr(GVariant) changed = g_variant_get_child_value(args, 1);
-    gboolean value = FALSE;
-    if (g_variant_lookup(changed, "LockedHint", "b", &value)) {
-      Set(AwayReason::kLocked, value);
-    }
-    // Another user's session is on the screen.
-    if (g_variant_lookup(changed, "Active", "b", &value)) {
-      Set(AwayReason::kSession, !value);
-    }
+    TakeSessionState(changed);
     return;
   }
   if (!g_variant_is_of_type(args, G_VARIANT_TYPE("(b)"))) return;
   gboolean on = FALSE;
   g_variant_get(args, "(b)", &on);
   Set(g_strcmp0(signal, "PrepareForSleep") == 0 ? AwayReason::kSleep
-                                                      : AwayReason::kDisplay,
-            on);
+                                                : AwayReason::kDisplay,
+      on);
+}
+
+// Whether the session is locked, or another user's is on the screen.
+void ActivityRecorder::TakeSessionState(GVariant* properties) {
+  gboolean value = FALSE;
+  if (g_variant_lookup(properties, "LockedHint", "b", &value)) {
+    Set(AwayReason::kLocked, value);
+  }
+  if (g_variant_lookup(properties, "Active", "b", &value)) {
+    Set(AwayReason::kSession, !value);
+  }
 }

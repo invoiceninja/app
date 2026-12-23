@@ -7,6 +7,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -56,6 +57,7 @@ class ActivityRecorder {
   struct Program {
     std::string name;
     bool opens_web_links = false;
+    bool installed = false;
   };
 
   static GdkFilterReturn OnXEvent(GdkXEvent* xevent, GdkEvent* event,
@@ -69,10 +71,17 @@ class ActivityRecorder {
                            gpointer data);
   static void OnSessionPath(GObject* source, GAsyncResult* result,
                             gpointer data);
+  static void OnSessionState(GObject* source, GAsyncResult* result,
+                             gpointer data);
+  static void OnScreenSaverState(GObject* source, GAsyncResult* result,
+                                 gpointer data);
 
   ACTIVITY_NOINLINE void ReadFront();
   ACTIVITY_NOINLINE void Tick();
   ACTIVITY_NOINLINE void TakeSignal(const gchar* signal, GVariant* args);
+  void TakeSessionState(GVariant* properties);
+  void Asked() { ++asking_; }
+  void Answered();
   void Set(activity::AwayReason reason, bool away);
   void Deliver(const activity::Spans& spans);
   void ReadInstalled();
@@ -90,11 +99,16 @@ class ActivityRecorder {
   GDBusConnection* session_ = nullptr;
   std::vector<guint> system_ids_;
   std::vector<guint> session_ids_;
+  // Questions at the start with no answer yet: until it is known whether the
+  // screen is locked, nothing is read.
+  int asking_ = 0;
 
   // The installed programs by window class and desktop file, small letters.
   std::map<std::string, Program> installed_;
   bool read_installed_ = false;
   bool browsers_known_ = false;
+  // The programs, by id, one of whose windows said it shows web pages.
+  std::set<std::string> seen_browsing_;
   GAppInfoMonitor* monitor_ = nullptr;
 };
 

@@ -112,3 +112,13 @@ TEST(a_linux_window_that_shows_web_pages_says_so) {
   CHECK(!IsBrowserWindow("code", "browser-window"));
   CHECK(!IsBrowserWindow("code", ""));
 }
+
+TEST(a_linux_programs_titles_are_pages_when_in_doubt) {
+  CHECK(!MayShowWebPages("code", true, false, {""}));
+  CHECK(!MayShowWebPages("code", true, false, {"", "editor"}));
+  CHECK(MayShowWebPages("code", false, false, {""}));
+  CHECK(MayShowWebPages("surf", true, true, {""}));
+  // A dialog of a browser's window: the owner says so.
+  CHECK(MayShowWebPages("x", true, false, {"", "browser"}));
+  CHECK(MayShowWebPages("crx_abc", true, false, {}));
+}
