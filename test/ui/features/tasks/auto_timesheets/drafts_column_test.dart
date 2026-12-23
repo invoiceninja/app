@@ -1278,8 +1278,9 @@ void main() {
     await tester.tap(find.text('Already logged'));
     await rig.settle(tester);
     expect(rig.model.rows.single.length.inMinutes, 30, reason: 'the rest');
-    expect(find.text('Already logged'), findsOneWidget, reason: 'the toast');
-    expect(await rig.tasks.watchAllActive(companyId: 'co').first, isEmpty);
+    expect(find.text('Already logged'), findsNothing);
+    expect(rig.toasts.toasts.single.message, 'Already logged');
+    expect(await rig.all(tester), isEmpty);
   });
 
   testWidgets('time two companies are sure of waits under Check, naming both; '
@@ -1995,7 +1996,10 @@ void main() {
     tester,
   ) async {
     final rig = await _Rig.open(tester);
-    await tester.runAsync(rig.fx.controls.consentAndTurnOn);
+    await tester.runAsync(() async {
+      rig.fx.recorder.attach();
+      await rig.fx.controls.consentAndTurnOn();
+    });
     await rig.pump(tester, const []);
     expect(
       find.text('Nothing to draft yet. Drafts appear here as you work.'),

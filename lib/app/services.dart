@@ -1231,12 +1231,12 @@ class Services implements SidebarBadgeContext {
     fallback: '',
   );
 
-  Future<void> _loggedTurn = Future.value();
+  Future<void>? _loggedTurn;
 
   /// Notes what a save here did to the time of a company's tasks, one save
   /// after another. Only with the consent: without it nothing is drafted.
   Future<void> noteTimeLogged(String companyId, List<LogSaved> saved) =>
-      _loggedTurn = _loggedTurn.then((_) async {
+      _loggedTurn = (_loggedTurn ?? Future.value()).then((_) async {
         if (!autoTimesheets.consented) return;
         try {
           final realIds = await _realTaskIds([

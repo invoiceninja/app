@@ -322,6 +322,10 @@ void main() {
     }
     expect(paused(), isFalse);
 
+    // Seven again, one of them logged by hand.
+    await work(1, from: 8);
+    final d = today.addDays(-8);
+    dealtWith = [(start: at(d, 9), end: at(d, 10))];
     final held = reading = Completer<void>();
     asked.clear();
     final first = backlog.check();
@@ -329,7 +333,7 @@ void main() {
     while (asked.isEmpty) {
       await pumpEventQueue();
     }
-    await work(1, from: 8);
+    await work(1, from: 9);
     final second = backlog.check();
     held.complete();
     await Future.wait([first, second]);

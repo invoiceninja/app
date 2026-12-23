@@ -158,7 +158,7 @@ void main() {
     elsewhere = [];
     maybe = [];
     clients = [];
-    named = StreamController();
+    named = StreamController.broadcast();
     loggedHere = ValueNotifier('');
     calendar = ValueNotifier(0);
     events = [];
@@ -402,7 +402,7 @@ void main() {
     await settle();
     expect(model.rows.first.maybeLogged?.task, 'Front desk');
     expect(model.rows.last.maybeLogged, isNull, reason: 'another client');
-    expect(model.sureRows, [model.rows.last]);
+    expect(model.sureRows.single.key, model.rows.last.key);
     final row = model.rows.first;
     model.assign(row, row.destination!);
     expect(model.rows.first.maybeLogged, isNull);
@@ -418,6 +418,8 @@ void main() {
     ]);
     await show();
     model.assign(model.rows.last, model.rows.last.destination!);
+    // The tasks known are too old to go by.
+    clock = clock.add(const Duration(minutes: 2));
     server = () async =>
         maybe = [entry(_at(9), _at(10)), entry(_at(12), _at(13))];
     final done = await model.approve(model.rows);

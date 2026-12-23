@@ -88,6 +88,7 @@ void main() {
     final line = find.textContaining('With more than one company');
     await open(tester);
     expect(line, findsNothing);
+    await tester.pumpWidget(const SizedBox.shrink());
     f.several = true;
     await open(tester);
     expect(line, findsOneWidget);
