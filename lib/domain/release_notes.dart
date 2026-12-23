@@ -587,6 +587,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         },
       ),
       ReleaseNoteItem(
+        'Fixed: List and Timeline in the Day view, and Month and Week in the '
+        'Calendar, now switch as soon as you tap them',
+      ),
+      ReleaseNoteItem(
         "Fixed: A vendor with no name no longer shows its contact's name or "
         'email on an invoice',
       ),
