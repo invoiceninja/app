@@ -55,6 +55,9 @@ void main() {
   /// Held, the shown company's tasks reach the model late.
   Completer<void>? slow;
 
+  /// Called in each drafting pass, before it has drafted anything.
+  void Function()? inPass;
+
   /// Companies never opened on this device.
   late Set<String> unopened;
 
@@ -82,6 +85,10 @@ void main() {
     ],
     loadProjects: (_) async => const [],
     resolveTaskId: tasks.resolveId,
+    loadLoggedElsewhere: (_, _) async {
+      inPass?.call();
+      return const [];
+    },
     others: OtherCompanyDrafts(
       companies: () => [
         (id: 'co', name: 'Mine', mayCreate: true),
@@ -125,6 +132,7 @@ void main() {
     gate = null;
     slow = null;
     names = null;
+    inPass = null;
   });
   tearDown(() async {
     model.dispose();
@@ -430,6 +438,7 @@ void main() {
         }
       }
 
+      inPass = look;
       final held = slow = Completer();
       expect(await model.undo(done!), isTrue);
       // A pass over the task as it was, the time still logged to it.

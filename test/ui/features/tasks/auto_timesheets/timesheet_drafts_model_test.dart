@@ -1391,12 +1391,37 @@ void main() {
       await settle();
       server = null;
       model.show(companyId: 'other', day: _day);
+      await settle();
+      expect(model.approving, isFalse, reason: 'not when its wait runs out');
       await failed;
-      expect(model.approving, isFalse);
       expect(await logged(), hasLength(1));
       // The time it would have waited is not held against this company.
       await Future<void>.delayed(const Duration(milliseconds: 700));
       expect(model.mayBeStale, isFalse);
+    });
+
+    test('and an Undo of another does not wait for them', () async {
+      await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v2'),
+        _rec(_at(14), _at(15), 'Homepage redesign v2'),
+      ]);
+      await show();
+      final done = (await model.approve([model.rows.first]))!;
+      await settle();
+      clock = clock.add(const Duration(minutes: 2));
+      final answer = Completer<void>();
+      server = () => answer.future;
+      final approving = model.approve([model.rows.single]);
+      await settle();
+      expect(model.approving, isTrue);
+      expect(
+        await model.undo(done).timeout(const Duration(seconds: 5)),
+        isTrue,
+      );
+      expect(model.approving, isTrue);
+      answer.complete();
+      expect((await approving)!.outcome.approved, hasLength(1));
     });
 
     test('and logs what was approved once the view is closed', () async {
@@ -1525,10 +1550,15 @@ void main() {
       await settle();
       expect(model.mayBeStale, isTrue);
       expect(fetched, hasLength(2));
+      // Less far back than what was too much.
+      model.show(companyId: 'co', day: _day.addDays(-8));
+      await settle();
+      expect(fetched, hasLength(3));
+      expect(model.mayBeStale, isFalse);
 
       model.show(companyId: 'other', day: _day.addDays(-91));
       await settle();
-      expect(fetched, hasLength(2));
+      expect(fetched, hasLength(3));
     });
 
     test('never asked again where it is refused', () async {
