@@ -1476,7 +1476,7 @@ class _InlineButton extends StatelessWidget {
     style: TextButton.styleFrom(
       foregroundColor: context.inTheme.accentInk,
       padding: EdgeInsets.zero,
-      minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
+      minimumSize: Size(0, Env.isTouchPrimary ? InSizes.touchTarget : 32),
     ),
     onPressed: onPressed,
     child: Text(label),

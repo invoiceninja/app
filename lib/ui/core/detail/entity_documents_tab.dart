@@ -327,7 +327,7 @@ class _DocumentRow extends StatelessWidget {
         cursor: SystemMouseCursors.click,
         child: ConstrainedBox(
           constraints: Env.isTouchPrimary
-              ? const BoxConstraints(
+              ? BoxConstraints(
                   minWidth: InSizes.touchTarget,
                   minHeight: InSizes.touchTarget,
                 )

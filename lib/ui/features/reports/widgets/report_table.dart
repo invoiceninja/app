@@ -32,7 +32,7 @@ double reportTableRowHeight(BuildContext context) {
 /// Height of the column-header line.
 double reportTableHeaderHeight(BuildContext context) {
   final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 1.6);
-  return (Env.isTouchPrimary ? 44.0 : 36.0) * scale;
+  return (Env.isTouchPrimary ? InSizes.touchTarget : 36.0) * scale;
 }
 
 const double _kCellPadding = 12;

@@ -61,7 +61,7 @@ void main() {
     await pump(tester, count: 3, touch: true);
     expect(
       tester.getSize(find.byType(InkWell)).height,
-      greaterThanOrEqualTo(InSizes.touchTarget),
+      greaterThanOrEqualTo(InSizes.sidebarTouchTarget),
     );
     await pump(tester, count: 3, scale: 3);
     expect(tester.takeException(), isNull);

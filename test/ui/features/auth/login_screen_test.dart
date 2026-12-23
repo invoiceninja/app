@@ -190,8 +190,15 @@ void main() {
       expect(_key('login_password'), findsNothing);
       expect(_key('login_otp'), findsNothing);
       expect(_key('login_secret'), findsNothing);
-      expect(_key('login_signup'), findsOneWidget);
       expect(_key('login_check_status'), findsOneWidget);
+      // Creating an account is a button of its own, right under Continue.
+      final create = find.widgetWithText(OutlinedButton, 'Create Account');
+      expect(create, findsOneWidget);
+      expect(tester.widget(create).key, const ValueKey('login_signup'));
+      final gap =
+          tester.getRect(create).top -
+          tester.getRect(_key('login_continue')).bottom;
+      expect(gap, inInclusiveRange(1, 24));
     });
 
     testWidgets('self-hosted adds the server URL and drops hosted links', (
@@ -463,12 +470,15 @@ void main() {
 
       await tester.tap(_key('login_submit'));
       await tester.pump();
-      expect(tester.widget<TextButton>(_key('login_signup')).onPressed, isNull);
+      expect(
+        tester.widget<OutlinedButton>(_key('login_signup')).onPressed,
+        isNull,
+      );
 
       gate.complete();
       await tester.pumpAndSettle();
       expect(
-        tester.widget<TextButton>(_key('login_signup')).onPressed,
+        tester.widget<OutlinedButton>(_key('login_signup')).onPressed,
         isNotNull,
       );
       toasts.clearAll();

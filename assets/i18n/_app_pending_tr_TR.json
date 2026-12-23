@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": "Zamanlayıcıyı widget'tan durdurmayı tamamlamak için :company şirketine geçin",
   "widget_stop_expired": "Widget'tan gelen bir durdurma bir haftadan eskiydi, bu nedenle uygulanmadı",
   "widget_settings_section": "Ana ekran widget'ları",
-  "widget_settings_help_ios": "Uygulamayı açmadan alacaklarınızı, vadesi geçenleri ve çalışan zamanlayıcınızı görün. Ana Ekran'da boş bir yere dokunup basılı tutun, Düzenle'ye, ardından Widget Ekle'ye dokunun ve Invoice Ninja'yı arayın. Widget'lar iOS 17 veya daha yenisini gerektirir.",
-  "widget_settings_help_android": "Uygulamayı açmadan alacaklarınızı, vadesi geçenleri ve çalışan zamanlayıcınızı görün. Aşağıdan bir tane ekleyin ya da ana ekranınıza dokunup basılı tutun ve Widget'lar'ı seçin.",
+  "widget_settings_help_ios": "Alacaklarınızı, vadesi geçenleri ve çalışan zamanlayıcınızı görün. Ana Ekran'da boş bir yere dokunup basılı tutun, Düzenle'ye, ardından Widget Ekle'ye dokunun ve Invoice Ninja'yı arayın. Widget'lar iOS 17 veya daha yenisini gerektirir.",
+  "widget_settings_help_android": "Alacaklarınızı, vadesi geçenleri ve çalışan zamanlayıcınızı görün. Aşağıdan bir tane ekleyin ya da ana ekranınıza dokunup basılı tutun ve Widget'lar'ı seçin.",
   "widget_add_snapshot": "İşletme özeti ekle",
   "widget_add_attention": "İlgi gerektiriyor ekle",
   "widget_add_timer": "Çalışan zamanlayıcı ekle",
@@ -4939,5 +4939,6 @@
   "drafts_day_goes": "Bu günün kaydı :date tarihinde silinir.",
   "drafts_other_day_goes": "Gözden geçirilmedi: :day. Kaydı :date tarihinde silinir.",
   "auto_timesheets_deleted_soon_title": "Gözden geçirilmemiş süre yakında silinecek",
-  "drafts_included": "Taslaklar dahil"
+  "drafts_included": "Taslaklar dahil",
+  "welcome_widgets_body": "Rakamlarınız ve zamanlayıcınız ana ekranınızda."
 }

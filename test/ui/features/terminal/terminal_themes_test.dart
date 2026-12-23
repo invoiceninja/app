@@ -72,7 +72,7 @@ void main() {
           // Titles, amounts and body text; then captions.
           check('ink on $ground', t.ink, bg, 7);
           check('ink2 on $ground', t.ink2, bg, 4.5);
-          check('ink3 on $ground', t.ink3, bg, 3.5);
+          check('ink3 on $ground', t.ink3, bg, 4.5);
           // An error under a field.
           check('overdue on $ground', t.overdue, bg, 4.4);
         }

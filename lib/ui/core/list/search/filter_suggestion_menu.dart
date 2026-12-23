@@ -36,7 +36,7 @@ const double kFilterMenuMaxWidth = 420;
 /// grows the row instead of slicing its descenders (the value list hands this
 /// to `ListView.itemExtent`, which clamps rather than grows).
 double filterMenuRowExtent(BuildContext context) {
-  final base = Env.isTouchPrimary ? 44.0 : 40.0;
+  final base = Env.isTouchPrimary ? InSizes.touchTarget : 40.0;
   final scaled = MediaQuery.textScalerOf(context).scale(base);
   return scaled < base ? base : scaled;
 }
@@ -948,7 +948,7 @@ class _ValueHeader extends StatelessWidget {
           onTap: onBack,
           child: ConstrainedBox(
             constraints: BoxConstraints(
-              minHeight: Env.isTouchPrimary ? 44 : 32,
+              minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 32,
             ),
             child: Padding(
               padding: const EdgeInsetsDirectional.fromSTEB(8, 6, 12, 4),
@@ -1473,7 +1473,9 @@ class _OnlyButton extends StatelessWidget {
           // touch it is a 44 px-tall target at least 44 px wide.
           padding: const EdgeInsetsDirectional.only(start: 12),
           child: ConstrainedBox(
-            constraints: BoxConstraints(minWidth: Env.isTouchPrimary ? 44 : 0),
+            constraints: BoxConstraints(
+              minWidth: Env.isTouchPrimary ? InSizes.touchTarget : 0,
+            ),
             child: Align(
               alignment: AlignmentDirectional.centerEnd,
               widthFactor: 1,

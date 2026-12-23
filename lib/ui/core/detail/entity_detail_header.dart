@@ -228,8 +228,8 @@ class DetailHeaderTimestamps extends StatelessWidget {
 /// width of its hover icon whether or not the icon is showing; anywhere but
 /// the end of the line that reads as a stray gap before the next separator.
 ///
-/// Drawn in `ink2`: this line now carries real information (who, where), and
-/// `ink3` on a card is under the 4.5:1 floor for text this small.
+/// Drawn in `ink2`: this line now carries real information (who, where), so it
+/// reads a step above the muted `ink3`.
 class DetailSubtitle extends StatelessWidget {
   const DetailSubtitle({super.key, required this.segments});
 
@@ -287,8 +287,7 @@ class _Timestamps extends StatelessWidget {
     ];
     if (parts.isEmpty) return const SizedBox.shrink();
     // `ink2` and the subtitle's separator; a phone shows
-    // `RecordTimestampsLine` instead. `ink3` was under the 4.5:1 floor at
-    // this size.
+    // `RecordTimestampsLine` instead.
     return Text(
       parts.join(_kSegmentSeparator),
       style: theme.textTheme.bodySmall?.copyWith(color: tokens.ink2),

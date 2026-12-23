@@ -1142,9 +1142,7 @@ class _UseAsMenu extends StatelessWidget {
       icon: icon ? const Icon(Icons.swap_horiz, size: 20) : null,
       // A 44 px target on touch (docs/touch-targets.md).
       style: icon
-          ? IconButton.styleFrom(
-              minimumSize: const Size.square(InSizes.touchTarget),
-            )
+          ? IconButton.styleFrom(minimumSize: Size.square(InSizes.touchTarget))
           : null,
       child: icon
           ? null

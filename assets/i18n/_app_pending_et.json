@@ -1640,8 +1640,8 @@
   "widget_switch_company_to_stop": "Vidinast taimeri peatamise lõpetamiseks lülitu ettevõttele :company",
   "widget_stop_expired": "Vidina peatamiskäsk oli üle nädala vana, seega seda ei rakendatud",
   "widget_settings_section": "Avakuva vidinad",
-  "widget_settings_help_ios": "Vaata, mis sulle võlgu on, mis on tähtaja ületanud ja töötavat taimerit ilma rakendust avamata. Hoia sõrme avakuva tühjal kohal, toksa Muuda, seejärel Lisa vidin ja otsi Invoice Ninja. Vidinad vajavad iOS 17 või uuemat.",
-  "widget_settings_help_android": "Vaata, mis sulle võlgu on, mis on tähtaja ületanud ja töötavat taimerit ilma rakendust avamata. Lisa üks allpool või hoia sõrme avakuval ja vali Vidinad.",
+  "widget_settings_help_ios": "Vaata, mis sulle võlgu on, mis on tähtaja ületanud ja töötavat taimerit. Hoia sõrme avakuva tühjal kohal, toksa Muuda, seejärel Lisa vidin ja otsi Invoice Ninja. Vidinad vajavad iOS 17 või uuemat.",
+  "widget_settings_help_android": "Vaata, mis sulle võlgu on, mis on tähtaja ületanud ja töötavat taimerit. Lisa üks allpool või hoia sõrme avakuval ja vali Vidinad.",
   "widget_add_snapshot": "Lisa Ärilülevaade",
   "widget_add_attention": "Lisa Vajab tähelepanu",
   "widget_add_timer": "Lisa Töötav taimer",
@@ -4843,5 +4843,6 @@
   "drafts_day_goes": "Selle päeva salvestis kustutatakse :date.",
   "drafts_other_day_goes": "Üle vaatamata: :day. Salvestis kustutatakse :date.",
   "auto_timesheets_deleted_soon_title": "Üle vaatamata aeg kustutatakse varsti",
-  "drafts_included": "Mustandid kaasatud"
+  "drafts_included": "Mustandid kaasatud",
+  "welcome_widgets_body": "Teie arvnäitajad ja taimer otse avakuval."
 }

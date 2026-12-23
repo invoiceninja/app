@@ -57,7 +57,7 @@ class CompanySwitcherButton extends StatefulWidget {
   /// anchored on the same key.
   final bool compact;
 
-  /// Floors the button at [InSizes.touchTarget] tall. Never bites outside
+  /// Floors the button at [InSizes.sidebarTouchTarget] tall. Never bites outside
   /// [compact] mode — the expanded button is already 46: `Container` folds the
   /// 1-px border into the 8-px padding, so it is 28 avatar + 2x9. Height only: the collapsed rail leaves just 64 − 28 = 36 px of
   /// usable width. Set from `Env.isTouchPrimary` by `InSidebar`; see issue #11.
@@ -117,7 +117,7 @@ class _CompanySwitcherButtonState extends State<CompanySwitcherButton> {
           ),
           padding: EdgeInsets.all(widget.compact ? 4 : 8),
           constraints: widget.touch
-              ? const BoxConstraints(minHeight: InSizes.touchTarget)
+              ? const BoxConstraints(minHeight: InSizes.sidebarTouchTarget)
               : null,
           child: widget.compact
               ? Align(

@@ -14,7 +14,8 @@ import 'package:admin/utils/search_fold.dart';
 /// The height of the compact filter row's controls: the touch floor under a
 /// finger, a toolbar control's 36 with a pointer. The search field and the
 /// three dropdowns share it, so the row reads as one band.
-double taskFilterControlHeight() => Env.isTouchPrimary ? 44 : 36;
+double taskFilterControlHeight() =>
+    Env.isTouchPrimary ? InSizes.touchTarget : 36;
 
 /// One task filter dimension — Project, Client or Assigned User — described
 /// once and drawn two ways: [picker] (the labelled searchable field the filter
@@ -300,7 +301,7 @@ class _DropdownMenuBodyState<T extends Object>
     final options = _options();
     final rowHeight = MediaQuery.textScalerOf(
       context,
-    ).scale(Env.isTouchPrimary ? 44 : 36);
+    ).scale(Env.isTouchPrimary ? InSizes.touchTarget : 36);
     final loading = widget.items == null;
     Widget row(
       String text, {

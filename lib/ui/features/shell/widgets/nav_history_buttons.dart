@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -5,6 +6,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/nav_history_controller.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/utils/history_back.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/shortcut_tooltip.dart';
@@ -27,6 +29,17 @@ String historyArrowGlyph({
   required bool back,
   required TextDirection direction,
 }) => back == (direction == TextDirection.ltr) ? '←' : '→';
+
+/// Whether the system's own back does what the sidebar's `←` does, so the menu
+/// leaves the pair out: the app on an Android phone, where the gesture walks
+/// this same history (`SystemBackGate`, docs/architecture.md § Navigation) and
+/// the row is better spent on search. An Android tablet keeps them, as iOS and
+/// the desktops do: beside a persistent rail they cost nothing, and only the
+/// `→` can go forward.
+bool systemBackWalksHistory(BuildContext context) =>
+    !kIsWeb &&
+    defaultTargetPlatform == TargetPlatform.android &&
+    Breakpoints.isPhone(context);
 
 /// Browser-style back/forward buttons at the top of the sidebar — the visible
 /// affordance for [NavHistoryController], the same history the Cmd/Alt+←/→
@@ -54,7 +67,7 @@ class NavHistoryButtons extends StatelessWidget {
   /// nav list itself on a single-company drawer — see issue #104).
   final bool compact;
 
-  /// Grows the pair to [InSizes.touchTarget]. Set from `Env.isTouchPrimary` by
+  /// Grows the pair to [InSizes.sidebarTouchTarget]. Set from `Env.isTouchPrimary` by
   /// `InSidebar`; see issue #11. Height always, width only when there's room —
   /// see [_HistoryButton].
   final bool touch;
@@ -175,8 +188,8 @@ class _HistoryButton extends StatelessWidget {
               // so 2×32 already fills it exactly and 2×44 would overflow.
               minimumSize: touch
                   ? Size(
-                      compact ? 32 : InSizes.touchTarget,
-                      InSizes.touchTarget,
+                      compact ? 32 : InSizes.sidebarTouchTarget,
+                      InSizes.sidebarTouchTarget,
                     )
                   : const Size(32, 32),
               padding: EdgeInsets.zero,

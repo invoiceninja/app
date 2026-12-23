@@ -1641,8 +1641,8 @@
   "widget_switch_company_to_stop": "Vaihda yritykseen :company viimeistelläksesi ajastimen pysäytyksen widgetistä",
   "widget_stop_expired": "Widgetin pysäytys oli yli viikon vanha, joten sitä ei otettu käyttöön",
   "widget_settings_section": "Kotinäytön widgetit",
-  "widget_settings_help_ios": "Näe saatavasi, erääntyneet ja käynnissä oleva ajastin avaamatta appia. Pidä sormea Koti-valikon tyhjässä kohdassa, napauta Muokkaa, sitten Lisää widget ja hae Invoice Ninja. Widgetit vaativat iOS 17:n tai uudemman.",
-  "widget_settings_help_android": "Näe saatavasi, erääntyneet ja käynnissä oleva ajastin avaamatta sovellusta. Lisää widget alta tai pidä sormea aloitusnäytöllä ja valitse Widgetit.",
+  "widget_settings_help_ios": "Näe saatavasi, erääntyneet ja käynnissä oleva ajastin. Pidä sormea Koti-valikon tyhjässä kohdassa, napauta Muokkaa, sitten Lisää widget ja hae Invoice Ninja. Widgetit vaativat iOS 17:n tai uudemman.",
+  "widget_settings_help_android": "Näe saatavasi, erääntyneet ja käynnissä oleva ajastin. Lisää widget alta tai pidä sormea aloitusnäytöllä ja valitse Widgetit.",
   "widget_add_snapshot": "Lisää Liiketoiminnan yhteenveto",
   "widget_add_attention": "Lisää Vaatii huomiota",
   "widget_add_timer": "Lisää Käynnissä oleva ajastin",
@@ -4846,5 +4846,6 @@
   "drafts_day_goes": "Tämän päivän tallenne poistetaan :date.",
   "drafts_other_day_goes": "Tarkistamatta: :day. Tallenne poistetaan :date.",
   "auto_timesheets_deleted_soon_title": "Tarkistamatonta aikaa poistetaan pian",
-  "drafts_included": "Luonnokset mukana"
+  "drafts_included": "Luonnokset mukana",
+  "welcome_widgets_body": "Lukusi ja ajastimesi suoraan aloitusnäytöllä."
 }

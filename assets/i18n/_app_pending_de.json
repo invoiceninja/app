@@ -1697,8 +1697,8 @@
   "widget_switch_company_to_stop": "Zu :company wechseln, um das Anhalten des Timers über das Widget abzuschließen",
   "widget_stop_expired": "Ein Anhalten über das Widget war älter als eine Woche und wurde daher nicht übernommen",
   "widget_settings_section": "Widgets für den Home-Bildschirm",
-  "widget_settings_help_ios": "Sehen Sie offene Beträge, Überfälliges und Ihren laufenden Timer, ohne die App zu öffnen. Halten Sie eine freie Stelle auf dem Home-Bildschirm gedrückt, tippen Sie auf Bearbeiten, dann auf Widget hinzufügen und suchen Sie nach Invoice Ninja. Widgets erfordern iOS 17 oder neuer.",
-  "widget_settings_help_android": "Sehen Sie offene Beträge, Überfälliges und Ihren laufenden Timer, ohne die App zu öffnen. Fügen Sie unten eines hinzu oder halten Sie den Startbildschirm gedrückt und wählen Sie Widgets.",
+  "widget_settings_help_ios": "Sehen Sie offene Beträge, Überfälliges und Ihren laufenden Timer. Halten Sie eine freie Stelle auf dem Home-Bildschirm gedrückt, tippen Sie auf Bearbeiten, dann auf Widget hinzufügen und suchen Sie nach Invoice Ninja. Widgets erfordern iOS 17 oder neuer.",
+  "widget_settings_help_android": "Sehen Sie offene Beträge, Überfälliges und Ihren laufenden Timer. Fügen Sie unten eines hinzu oder halten Sie den Startbildschirm gedrückt und wählen Sie Widgets.",
   "widget_add_snapshot": "Geschäftsübersicht hinzufügen",
   "widget_add_attention": "Handlungsbedarf hinzufügen",
   "widget_add_timer": "Laufenden Timer hinzufügen",
@@ -4932,5 +4932,6 @@
   "drafts_day_goes": "Die Aufzeichnung dieses Tages wird am :date gelöscht.",
   "drafts_other_day_goes": "Nicht geprüft: :day. Die Aufzeichnung wird am :date gelöscht.",
   "auto_timesheets_deleted_soon_title": "Ungeprüfte Zeit wird bald gelöscht",
-  "drafts_included": "Entwürfe eingeschlossen"
+  "drafts_included": "Entwürfe eingeschlossen",
+  "welcome_widgets_body": "Ihre Kennzahlen und Ihr Timer, direkt auf dem Startbildschirm."
 }

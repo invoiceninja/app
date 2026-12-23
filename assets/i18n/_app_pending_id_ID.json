@@ -1641,8 +1641,8 @@
   "widget_switch_company_to_stop": "Beralih ke :company untuk menyelesaikan penghentian timer dari widget Anda",
   "widget_stop_expired": "Perintah Hentikan dari widget Anda berumur lebih dari seminggu, jadi tidak diterapkan",
   "widget_settings_section": "Widget layar utama",
-  "widget_settings_help_ios": "Lihat tagihan Anda, yang sudah lewat jatuh tempo, dan timer yang berjalan tanpa membuka aplikasi. Sentuh dan tahan area kosong di Layar Utama, ketuk Edit, lalu Tambah Widget, dan cari Invoice Ninja. Widget memerlukan iOS 17 atau lebih baru.",
-  "widget_settings_help_android": "Lihat tagihan Anda, yang sudah lewat jatuh tempo, dan timer yang berjalan tanpa membuka aplikasi. Tambahkan satu di bawah, atau sentuh lama layar utama dan pilih Widget.",
+  "widget_settings_help_ios": "Lihat tagihan Anda, yang sudah lewat jatuh tempo, dan timer yang berjalan. Sentuh dan tahan area kosong di Layar Utama, ketuk Edit, lalu Tambah Widget, dan cari Invoice Ninja. Widget memerlukan iOS 17 atau lebih baru.",
+  "widget_settings_help_android": "Lihat tagihan Anda, yang sudah lewat jatuh tempo, dan timer yang berjalan. Tambahkan satu di bawah, atau sentuh lama layar utama dan pilih Widget.",
   "widget_add_snapshot": "Tambah Ringkasan bisnis",
   "widget_add_attention": "Tambah Perlu perhatian",
   "widget_add_timer": "Tambah Timer berjalan",
@@ -4855,5 +4855,6 @@
   "drafts_day_goes": "Rekaman hari ini dihapus pada :date.",
   "drafts_other_day_goes": "Belum ditinjau: :day. Rekamannya dihapus pada :date.",
   "auto_timesheets_deleted_soon_title": "Waktu yang belum ditinjau akan segera dihapus",
-  "drafts_included": "Termasuk draf"
+  "drafts_included": "Termasuk draf",
+  "welcome_widgets_body": "Angka Anda dan timer Anda, di layar utama."
 }

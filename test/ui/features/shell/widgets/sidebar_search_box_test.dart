@@ -184,10 +184,10 @@ void main() {
         final size = tester.getSize(find.byType(SidebarSearchBox));
         expect(
           size.width,
-          greaterThanOrEqualTo(InSizes.touchTarget),
+          greaterThanOrEqualTo(InSizes.sidebarTouchTarget),
           reason: 'rail width $width',
         );
-        expect(size.height, greaterThanOrEqualTo(InSizes.touchTarget));
+        expect(size.height, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
       }
     });
 
@@ -311,8 +311,8 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(tester.getSize(find.byKey(_kRowKey)).height, 44);
       final size = tester.getSize(find.byType(SidebarSearchBox));
-      expect(size.width, greaterThanOrEqualTo(InSizes.touchTarget));
-      expect(size.height, greaterThanOrEqualTo(InSizes.touchTarget));
+      expect(size.width, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
+      expect(size.height, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
     });
 
     testWidgets('leaves the label more room than the 232-px rail', (
@@ -383,7 +383,7 @@ void main() {
       expect(tester.takeException(), isNull);
       final sync = tester.getRect(find.byType(SidebarSyncButton));
       expect(sync.right, 280 - 12);
-      expect(sync.width, greaterThanOrEqualTo(InSizes.touchTarget));
+      expect(sync.width, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
     });
   });
 

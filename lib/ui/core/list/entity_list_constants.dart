@@ -38,8 +38,18 @@ const double kColWIconSlot = 44;
 /// visual-density adjustment whenever `ThemeData.materialTapTargetSize` is
 /// `padded` (its default on Android/iOS) — 48 − 8 = 40 under
 /// `VisualDensity.compact` — which is both wider than the slot allowed for and
-/// *under* the app's own 44 px touch floor. See invoiceninja/app#89.
+/// *under* the app's own touch floor. See invoiceninja/app#89.
 double actionButtonSize() => Env.isTouchPrimary ? InSizes.touchTarget : 32;
+
+/// The same button in a wide header's 45 px row ([InSizes.headerTarget]).
+double headerButtonSize() => Env.isTouchPrimary ? InSizes.headerTarget : 32;
+
+/// What Android's larger button (48, not 44) adds above and below itself. A
+/// row takes it back from its vertical padding, so the bigger target reaches
+/// into the padding and a list shows as many rows on Android as on an iPhone
+/// (docs/touch-targets.md § 48 on Android, 44 elsewhere).
+double _targetSlack() =>
+    Env.isTouchPrimary ? (actionButtonSize() - InSizes.fieldTarget) / 2 : 0;
 
 /// Gap between the circled edit pencil and the `…` overflow menu. Material
 /// wants >= 8 dp between adjacent touch targets, and these two do very
@@ -53,7 +63,8 @@ const double kColActionsClusterGap = InSpacing.sm;
 /// The column-header strip, every wide row tile and [computeTableMinWidth]
 /// all read this, and they must stay in lockstep or the table misaligns.
 ///
-/// * touch:   44 + 8 + 44 = **96**, exactly the cluster.
+/// * touch:   44 + 8 + 44 = **96** (48 + 8 + 48 = 104 on Android), exactly
+///   the cluster.
 /// * pointer: 32 + 8 + 32 = 72, held at **80** — 8 px of deliberate slack, so
 ///   fixing the mobile overflow didn't shift every desktop table's columns.
 ///   (A Nov 2026 build folded Edit into the menu with a mouse and cut this
@@ -97,8 +108,8 @@ const double kCompactListRowVerticalPadding = 4;
 /// [kWideEntityListRowHeight] for a standalone list's wide table row
 /// ([wideTable]) and [kEntityListRowHeight] for every other row; at Compact, the tallest thing a row always holds — the
 /// [actionButtonSize] buttons — plus [kCompactListRowVerticalPadding] above
-/// and below: **40** with a pointer, **52** on touch, where the 44 px targets
-/// win. Same job as the Normal floor (no reflow on the avatar ↔ checkbox swap)
+/// and below: **40** with a pointer, **52** on touch, where the targets win
+/// (Android's larger one comes out of the padding). Same job as the Normal floor (no reflow on the avatar ↔ checkbox swap)
 /// and an honest scroll estimate on both kinds of device.
 ///
 /// [subscribe] false reads the density without registering a dependency —
@@ -115,7 +126,10 @@ double entityListRowHeight(
   if (!compact) {
     return wideTable ? kWideEntityListRowHeight : kEntityListRowHeight;
   }
-  return math.max(40, actionButtonSize() + 2 * kCompactListRowVerticalPadding);
+  return math.max(
+    40,
+    actionButtonSize() + 2 * (kCompactListRowVerticalPadding - _targetSlack()),
+  );
 }
 
 /// A list row's vertical padding: [normal] at the Normal list density,
@@ -147,10 +161,12 @@ EdgeInsetsDirectional listRowPadding(
   bool narrow = false,
   bool endsInTarget = false,
 }) {
-  final v = listRowVerticalPadding(
-    context,
-    normal: normalVertical ?? (EmbeddedListScope.of(context) ? 14 : 10),
-  );
+  final v =
+      listRowVerticalPadding(
+        context,
+        normal: normalVertical ?? (EmbeddedListScope.of(context) ? 14 : 10),
+      ) -
+      _targetSlack();
   if (narrow && Env.isTouchPrimary) {
     return EdgeInsetsDirectional.fromSTEB(12, v, endsInTarget ? 4 : 12, v);
   }

@@ -135,7 +135,11 @@ class InTheme extends ThemeExtension<InTheme> {
   final Color border;
   final Color borderStrong;
 
-  // Ink (four tones).
+  // Ink (four tones). [ink3], the muted one, is text too — client names,
+  // times, a form's help lines — so every preset holds it at 4.5:1 or better
+  // on the grounds it is drawn on (`muted_ink_contrast_test`,
+  // docs/muted-text-contrast.md). It stays a clear step below [ink2]. [ink4]
+  // is for what is disabled or decorative, never for words to read.
   final Color ink;
   final Color ink2;
   final Color ink3;
@@ -384,7 +388,7 @@ class InTheme extends ThemeExtension<InTheme> {
     borderStrong: Color(0xFFD6CFBF),
     ink: Color(0xFF1A1814),
     ink2: Color(0xFF4A4540),
-    ink3: Color(0xFF857F73),
+    ink3: Color(0xFF6D685E),
     ink4: Color(0xFFB5AE9F),
     accent: Color(0xFF2F7DC3),
     accentInk: Color(0xFF0E4A78),
@@ -397,7 +401,7 @@ class InTheme extends ThemeExtension<InTheme> {
     paidSoft: Color(0xFFE3F3EA),
     overdue: Color(0xFFC0392B),
     overdueSoft: Color(0xFFF9E6E2),
-    draft: Color(0xFF857F73),
+    draft: Color(0xFF6D685E),
     draftSoft: Color(0xFFEDEAE2),
     sent: Color(0xFFB07A1F),
     sentSoft: Color(0xFFF6EBD3),
@@ -419,7 +423,7 @@ class InTheme extends ThemeExtension<InTheme> {
     borderStrong: Color(0xFFBFC7D3),
     ink: Color(0xFF16171A),
     ink2: Color(0xFF444649),
-    ink3: Color(0xFF7A7E85),
+    ink3: Color(0xFF63676C),
     ink4: Color(0xFFADB2BA),
     accent: Color(0xFF2F7DC3),
     accentInk: Color(0xFF0E4A78),
@@ -432,7 +436,7 @@ class InTheme extends ThemeExtension<InTheme> {
     paidSoft: Color(0xFFE3F3EA),
     overdue: Color(0xFFC0392B),
     overdueSoft: Color(0xFFF9E6E2),
-    draft: Color(0xFF7A7E85),
+    draft: Color(0xFF63676C),
     draftSoft: Color(0xFFE6E9EE),
     sent: Color(0xFFB07A1F),
     sentSoft: Color(0xFFF6EBD3),
@@ -454,7 +458,7 @@ class InTheme extends ThemeExtension<InTheme> {
     borderStrong: Color(0xFFCECDCB),
     ink: Color(0xFF18181A),
     ink2: Color(0xFF45454A),
-    ink3: Color(0xFF7C7C82),
+    ink3: Color(0xFF69696E),
     ink4: Color(0xFFB3B3B9),
     accent: Color(0xFF2F7DC3),
     accentInk: Color(0xFF0E4A78),
@@ -467,7 +471,7 @@ class InTheme extends ThemeExtension<InTheme> {
     paidSoft: Color(0xFFE3F3EA),
     overdue: Color(0xFFC0392B),
     overdueSoft: Color(0xFFF9E6E2),
-    draft: Color(0xFF7C7C82),
+    draft: Color(0xFF69696E),
     draftSoft: Color(0xFFEDEDEB),
     sent: Color(0xFFB07A1F),
     sentSoft: Color(0xFFF6EBD3),
@@ -492,7 +496,7 @@ class InTheme extends ThemeExtension<InTheme> {
     borderStrong: Color(0xFF3A362B),
     ink: Color(0xFFF6F4EF),
     ink2: Color(0xFFC8C2B5),
-    ink3: Color(0xFF857F73), // perceptually mid — unchanged
+    ink3: Color(0xFF9B968B),
     ink4: Color(0xFF5A554B),
     accent: Color(0xFF2F7DC3),
     accentInk: Color(0xFF7AB4E8), // lighter for dark active states
@@ -527,7 +531,7 @@ class InTheme extends ThemeExtension<InTheme> {
     borderStrong: Color(0xFF34394A),
     ink: Color(0xFFECEEF2),
     ink2: Color(0xFFB7BCC8),
-    ink3: Color(0xFF7A7E88),
+    ink3: Color(0xFF90939B),
     ink4: Color(0xFF4F535C),
     accent: Color(0xFF2F7DC3),
     accentInk: Color(0xFF7AB4E8),
@@ -562,7 +566,7 @@ class InTheme extends ThemeExtension<InTheme> {
     borderStrong: Color(0xFF2E2E2E),
     ink: Color(0xFFF2F2F2),
     ink2: Color(0xFFB8B8B8),
-    ink3: Color(0xFF7D7D7D),
+    ink3: Color(0xFF929292),
     ink4: Color(0xFF4E4E4E),
     accent: Color(0xFF2F7DC3),
     accentInk: Color(0xFF7AB4E8),
@@ -1055,13 +1059,30 @@ class InRadii {
 class InSizes {
   InSizes._();
 
-  /// Minimum interactive size on a touch pointer — the iOS HIG minimum, and
-  /// already the app's button floor (`theme.dart`'s `Size.fromHeight(44)`, the
-  /// "thumb-friendly" rows in `segment_menu.dart` / `filter_suggestion_menu.dart`).
-  /// Material's Android figure is 48, but 44 keeps the sidebar's ~19 nav rows
-  /// inside a phone viewport. Applied only when `Env.isTouchPrimary` — pointer
-  /// platforms keep their denser metrics. See issue #11.
-  static const double touchTarget = 44;
+  /// Minimum interactive size on a touch pointer: 48 on Android, Material's
+  /// figure and what Android asks for, and 44 everywhere else, the iOS HIG
+  /// minimum. Applied only when `Env.isTouchPrimary`, or on a control that is
+  /// this size on every platform — pointer platforms keep their denser
+  /// metrics. The platform rather than a constant, so it can't sit in a
+  /// `const` expression. The sidebar keeps [sidebarTouchTarget]
+  /// (docs/touch-targets.md).
+  static double get touchTarget =>
+      defaultTargetPlatform == TargetPlatform.android ? 48 : 44;
+
+  /// The sidebar's own [touchTarget], 44 on Android too: it keeps the ~19 nav
+  /// rows inside a phone viewport, and a 48 px button overflows the 64 px
+  /// collapsed rail. See issue #11.
+  static const double sidebarTouchTarget = 44;
+
+  /// A button inside a form field, or on its label's line: as tall as the
+  /// field's box, 44 on every platform (docs/form-fields.md), so a field with
+  /// a button keeps the height of its neighbours.
+  static const double fieldTarget = 44;
+
+  /// A button in a wide screen's header, 44 on Android too: [headerBand] is
+  /// what lines that header up with the sidebar's company row, and its 24 px
+  /// of padding leave 45 for the row.
+  static const double headerTarget = 44;
 
   /// A pointer platform's scroll bar thumb at rest, and under the pointer or
   /// a drag — Material's desktop 8 / 12 px made one step bolder, the fix for

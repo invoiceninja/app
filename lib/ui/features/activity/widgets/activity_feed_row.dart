@@ -289,7 +289,7 @@ class ActivityFeedRow extends StatelessWidget {
     // 44 px target.
     final content = _isDense && Env.isTouchPrimary
         ? ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: InSizes.touchTarget),
+            constraints: BoxConstraints(minHeight: InSizes.touchTarget),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               widthFactor: 1,

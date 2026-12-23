@@ -155,10 +155,8 @@ class DetailInfoRow extends StatelessWidget {
             width: 110,
             child: Text(
               label,
-              // `ink2`: the label is the field's name, and `ink3` at this size
-              // is 3.98:1 on a card in the default light theme — under the
-              // 4.5:1 floor. The tab strip made the same call for the same
-              // reason.
+              // `ink2`: the label is the field's name, so it reads a step
+              // above the muted `ink3`, as the tab strip's labels do.
               style: theme.textTheme.bodySmall?.copyWith(
                 color: tokens.ink2,
                 fontSize: 12.5,

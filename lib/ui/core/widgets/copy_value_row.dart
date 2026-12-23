@@ -54,7 +54,7 @@ class CopyValueRow extends StatelessWidget {
             IconButton(
               visualDensity: VisualDensity.standard,
               style: IconButton.styleFrom(
-                minimumSize: const Size.square(InSizes.touchTarget),
+                minimumSize: Size.square(InSizes.touchTarget),
               ),
               tooltip: context.tr('copy'),
               icon: Icon(Icons.copy_outlined, size: 18, color: tokens.ink3),

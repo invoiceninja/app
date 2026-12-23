@@ -257,7 +257,7 @@ void main() {
   // Under a pointer the desktop theme's compact density draws the 40 as 32;
   // only a finger platform is raised to the touch floor.
   for (final (platform, height) in [
-    (TargetPlatform.android, 44.0),
+    (TargetPlatform.android, 48.0),
     (TargetPlatform.iOS, 44.0),
     (TargetPlatform.macOS, 32.0),
   ]) {

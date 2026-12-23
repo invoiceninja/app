@@ -1767,7 +1767,10 @@ class AssistantCardFlag extends StatelessWidget {
                     style: TextButton.styleFrom(
                       foregroundColor: theme.ink,
                       padding: EdgeInsets.zero,
-                      minimumSize: Size(0, Env.isTouchPrimary ? 44 : 28),
+                      minimumSize: Size(
+                        0,
+                        Env.isTouchPrimary ? InSizes.touchTarget : 28,
+                      ),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),
                     onPressed: link.onTap,
@@ -1810,7 +1813,7 @@ class AssistantCardLink extends StatelessWidget {
         style: TextButton.styleFrom(
           foregroundColor: context.inTheme.accentInk,
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          minimumSize: Size(0, Env.isTouchPrimary ? 44 : 36),
+          minimumSize: Size(0, Env.isTouchPrimary ? InSizes.touchTarget : 36),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         onPressed: onPressed,

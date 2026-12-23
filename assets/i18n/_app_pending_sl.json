@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": "Preklopite na :company, da dokončate ustavitev časovnika iz pripomočka",
   "widget_stop_expired": "Ustavitev iz pripomočka je bila starejša od tedna, zato ni bila uveljavljena",
   "widget_settings_section": "Pripomočki za domači zaslon",
-  "widget_settings_help_ios": "Oglejte si, koliko vam dolgujejo, kaj je zapadlo, in delujoči časovnik, ne da bi odprli aplikacijo. Dotaknite se praznega mesta na domačem zaslonu in ga zadržite, tapnite Uredi, nato Dodaj pripomoček in poiščite Invoice Ninja. Pripomočki zahtevajo iOS 17 ali novejši.",
-  "widget_settings_help_android": "Oglejte si, koliko vam dolgujejo, kaj je zapadlo, in delujoči časovnik, ne da bi odprli aplikacijo. Dodajte enega spodaj ali se dotaknite in pridržite začetni zaslon ter izberite Pripomočki.",
+  "widget_settings_help_ios": "Oglejte si, koliko vam dolgujejo, kaj je zapadlo, in delujoči časovnik. Dotaknite se praznega mesta na domačem zaslonu in ga zadržite, tapnite Uredi, nato Dodaj pripomoček in poiščite Invoice Ninja. Pripomočki zahtevajo iOS 17 ali novejši.",
+  "widget_settings_help_android": "Oglejte si, koliko vam dolgujejo, kaj je zapadlo, in delujoči časovnik. Dodajte enega spodaj ali se dotaknite in pridržite začetni zaslon ter izberite Pripomočki.",
   "widget_add_snapshot": "Dodaj Pregled poslovanja",
   "widget_add_attention": "Dodaj Zahteva pozornost",
   "widget_add_timer": "Dodaj Delujoči časovnik",
@@ -4930,5 +4930,6 @@
   "drafts_day_goes": "Zapis tega dne se izbriše :date.",
   "drafts_other_day_goes": "Ni pregledano: :day. Zapis se izbriše :date.",
   "auto_timesheets_deleted_soon_title": "Nepregledan čas bo kmalu izbrisan",
-  "drafts_included": "Osnutki vključeni"
+  "drafts_included": "Osnutki vključeni",
+  "welcome_widgets_body": "Vaše številke in vaš časovnik, na začetnem zaslonu."
 }

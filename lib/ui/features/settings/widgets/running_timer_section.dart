@@ -195,7 +195,10 @@ class _LockScreenNamesRow extends StatelessWidget {
 /// Read again whenever the app comes back to the front — from the system's
 /// settings, say.
 class AndroidTimerNotificationStatus extends StatefulWidget {
-  const AndroidTimerNotificationStatus({super.key});
+  const AndroidTimerNotificationStatus({super.key, this.bridge});
+
+  /// A test's; else the app's own.
+  final TimerNotificationBridge? bridge;
 
   @override
   State<AndroidTimerNotificationStatus> createState() =>
@@ -205,9 +208,8 @@ class AndroidTimerNotificationStatus extends StatefulWidget {
 class _AndroidTimerNotificationStatusState
     extends State<AndroidTimerNotificationStatus>
     with WidgetsBindingObserver {
-  late final TimerNotificationBridge _bridge = context
-      .read<Services>()
-      .timerNotifications;
+  late final TimerNotificationBridge _bridge =
+      widget.bridge ?? context.read<Services>().timerNotifications;
   TimerNotificationState? _state;
 
   @override
@@ -275,11 +277,7 @@ class _AndroidTimerNotificationStatusState
       mainAxisSize: MainAxisSize.min,
       children: [
         if (!state.permitted)
-          line(
-            context.tr('timer_notification_blocked'),
-            action: context.tr('timer_notification_allow'),
-            onPressed: () => unawaited(_allow()),
-          )
+          _BlockedNotice(onAllow: () => unawaited(_allow()))
         else ...[
           if (state.promoted == false)
             line(
@@ -292,6 +290,64 @@ class _AndroidTimerNotificationStatusState
           if (state.hidden) line(context.tr('timer_notification_hidden')),
         ],
       ],
+    );
+  }
+}
+
+/// Notifications are not allowed: the switch above is on and nothing shows.
+/// A warning, not another line of help, with Allow right under its words.
+class _BlockedNotice extends StatelessWidget {
+  const _BlockedNotice({required this.onAllow});
+
+  final VoidCallback onAllow;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(bottom: InSpacing.sm),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: tokens.warningSoft,
+          borderRadius: BorderRadius.circular(InRadii.r2),
+        ),
+        child: Padding(
+          padding: EdgeInsets.all(InSpacing.md(context)),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(
+                Icons.warning_amber_rounded,
+                size: 20,
+                color: tokens.warning,
+              ),
+              const SizedBox(width: InSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      context.tr('timer_notification_blocked'),
+                      style: Theme.of(
+                        context,
+                      ).textTheme.bodyMedium?.copyWith(color: tokens.ink),
+                    ),
+                    const SizedBox(height: InSpacing.sm),
+                    OutlinedButton(
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(64, 40),
+                      ),
+                      onPressed: onAllow,
+                      child: Text(context.tr('timer_notification_allow')),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }

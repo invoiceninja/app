@@ -29,7 +29,7 @@ class InlineTimerToggleButton extends StatefulWidget {
     required this.task,
     required this.companyId,
     this.iconSize = 18,
-    this.minTapTarget = 44,
+    this.minTapTarget,
   }) : capsule = false,
        label = null;
 
@@ -43,7 +43,7 @@ class InlineTimerToggleButton extends StatefulWidget {
     this.label,
   }) : capsule = true,
        iconSize = 20,
-       minTapTarget = 44;
+       minTapTarget = null;
 
   final Task task;
   final String companyId;
@@ -55,9 +55,9 @@ class InlineTimerToggleButton extends StatefulWidget {
   /// The time drawn before the glyph in a [capsule]; null draws none.
   final Widget? label;
 
-  /// Minimum square hit area. 44 on list/detail (touch minimum); the denser
-  /// kanban cards pass a smaller value.
-  final double minTapTarget;
+  /// Minimum square hit area. Null is [InSizes.touchTarget], for list and
+  /// detail; the denser kanban cards pass a smaller value.
+  final double? minTapTarget;
 
   @override
   State<InlineTimerToggleButton> createState() =>
@@ -126,8 +126,8 @@ class _InlineTimerToggleButtonState extends State<InlineTimerToggleButton> {
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         ),
         constraints: BoxConstraints(
-          minWidth: widget.minTapTarget,
-          minHeight: widget.minTapTarget,
+          minWidth: widget.minTapTarget ?? InSizes.touchTarget,
+          minHeight: widget.minTapTarget ?? InSizes.touchTarget,
         ),
         onPressed: _busy ? null : () => _toggle(services),
       ),

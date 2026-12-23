@@ -151,7 +151,7 @@ class _ReviewPromptDialogState extends State<ReviewPromptDialog> {
         // (docs/touch-targets.md, trap 2).
         visualDensity: VisualDensity.standard,
         style: IconButton.styleFrom(
-          minimumSize: const Size.square(InSizes.touchTarget),
+          minimumSize: Size.square(InSizes.touchTarget),
         ),
         tooltip: context.tr('close'),
         icon: Icon(Icons.close, color: tokens.ink3),

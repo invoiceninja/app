@@ -35,7 +35,7 @@ class FilterIconButton extends StatelessWidget {
   /// header band is `InSizes.headerBand` (69) minus 24 px of padding, so its
   /// `Row` gives children **45 px** — a default `IconButton` neither fits there
   /// *nor throws*: the incoming constraints clamp it and it renders short. Pass
-  /// `actionButtonSize()` (44 on touch / 32 with a pointer) at such a site.
+  /// `headerButtonSize()` (44 on touch / 32 with a pointer) at such a site.
   final double? size;
 
   @override

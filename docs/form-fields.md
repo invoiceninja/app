@@ -166,6 +166,7 @@ Pinned by `test/ui/core/widgets/labeled_field_border_test.dart`, which reads the
 - **`ink4` under the mouse, 1 px.** It has no hue, so it cannot be mistaken for focus or for an error. The width changes for focus only: a width change on hover makes the text shimmer as the mouse passes.
 - **An error keeps its `overdue` border under the mouse, and a disabled field does not react** — the stronger border says "you can type here".
 - **Set it as `InputDecoration.border` and set no `enabledBorder` / `focusedBorder` / `errorBorder`.** `InputDecorator` resolves widget states only on `border`, and any of the others, once set, wins over it. The theme and the four shared decorations (`EntityEditField`, `SearchableDropdownField`, `TagPickerField`, `billingFieldDecoration`) all pass `inFieldBorder`; a field that still sets its own fixed `enabledBorder` simply has no hover state.
+- **A field on a card beside a shared field takes a shared decoration, never a bare `InputDecoration`.** The theme's own has `r2` corners and a 14 px inset; the shared ones have `r1` and `InSpacing.md`. The billing form's phone layout mixed the two (Number, PO Number, Discount and Auto Bill rounder and set in 6 px more than Client and the dates), so it uses `billingFieldDecoration` like the wide one (`dropdown: true` for a dropdown, whose button is 4 px taller). Pinned by `billing_doc_edit_mobile_details_test.dart`.
 
 Pinned by `test/app/field_border_test.dart`, which asserts the painted border and fill under a mouse pointer.
 

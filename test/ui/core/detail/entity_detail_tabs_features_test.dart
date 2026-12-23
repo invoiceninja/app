@@ -205,6 +205,43 @@ void main() {
     });
   });
 
+  testWidgets('the all-tabs button covers the strip to its very edge', (
+    tester,
+  ) async {
+    // 411.43 dp, a 1080 px phone at 2.625: a slot that stopped at the edge
+    // left the last pixel column showing the tab under it.
+    for (final direction in TextDirection.values) {
+      await pumpAt(
+        tester,
+        411.43,
+        Directionality(
+          textDirection: direction,
+          child: EntityDetailTabs(
+            tabs: _tabs([for (var i = 0; i < 12; i++) 'number $i']),
+          ),
+        ),
+        scroll: false,
+      );
+      await tester.pumpAndSettle();
+      final strip = tester.getRect(find.byType(EntityDetailTabs));
+      final slot = tester.getRect(
+        find
+            .ancestor(of: allTabsButton, matching: find.byType(DecoratedBox))
+            .last,
+      );
+      final button = tester.getRect(
+        find.ancestor(of: allTabsButton, matching: find.byType(IconButton)),
+      );
+      if (direction == TextDirection.ltr) {
+        expect(slot.right, greaterThanOrEqualTo(strip.right + 0.5));
+        expect(button.right, lessThanOrEqualTo(strip.right));
+      } else {
+        expect(slot.left, lessThanOrEqualTo(strip.left - 0.5));
+        expect(button.left, greaterThanOrEqualTo(strip.left));
+      }
+    }
+  });
+
   group('touch', () {
     Finder box() => find
         .ancestor(of: find.text('Tab a'), matching: find.byType(Container))

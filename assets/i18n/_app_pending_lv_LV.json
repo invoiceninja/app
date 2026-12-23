@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": "Pārslēdzieties uz :company, lai pabeigtu taimera apturēšanu no logrīka",
   "widget_stop_expired": "Apturēšana no logrīka bija vecāka par nedēļu, tāpēc tā netika piemērota",
   "widget_settings_section": "Sākuma ekrāna logrīki",
-  "widget_settings_help_ios": "Redziet, cik jums ir parādā, kas ir nokavēts, un aktīvo taimeri, neatverot lietotni. Pieskarieties tukšai vietai sākuma ekrānā un turiet, pieskarieties Rediģēt, pēc tam Pievienot logrīku un meklējiet Invoice Ninja. Logrīkiem nepieciešama iOS 17 vai jaunāka versija.",
-  "widget_settings_help_android": "Redziet, cik jums ir parādā, kas ir nokavēts, un aktīvo taimeri, neatverot lietotni. Pievienojiet kādu zemāk vai pieskarieties sākuma ekrānam, turiet un izvēlieties Logrīki.",
+  "widget_settings_help_ios": "Redziet, cik jums ir parādā, kas ir nokavēts, un aktīvo taimeri. Pieskarieties tukšai vietai sākuma ekrānā un turiet, pieskarieties Rediģēt, pēc tam Pievienot logrīku un meklējiet Invoice Ninja. Logrīkiem nepieciešama iOS 17 vai jaunāka versija.",
+  "widget_settings_help_android": "Redziet, cik jums ir parādā, kas ir nokavēts, un aktīvo taimeri. Pievienojiet kādu zemāk vai pieskarieties sākuma ekrānam, turiet un izvēlieties Logrīki.",
   "widget_add_snapshot": "Pievienot Uzņēmuma pārskats",
   "widget_add_attention": "Pievienot Nepieciešama uzmanība",
   "widget_add_timer": "Pievienot Aktīvais taimeris",
@@ -4942,5 +4942,6 @@
   "drafts_day_goes": "Šīs dienas ieraksts tiek dzēsts :date.",
   "drafts_other_day_goes": "Nav pārskatīts: :day. Ieraksts tiek dzēsts :date.",
   "auto_timesheets_deleted_soon_title": "Nepārskatīts laiks drīz tiks dzēsts",
-  "drafts_included": "Melnraksti iekļauti"
+  "drafts_included": "Melnraksti iekļauti",
+  "welcome_widgets_body": "Jūsu skaitļi un jūsu taimeris, sākuma ekrānā."
 }

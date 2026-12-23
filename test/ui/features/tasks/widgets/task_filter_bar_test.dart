@@ -277,12 +277,12 @@ void main() {
       expect(find.byType(InputChip), findsNothing);
       // Clear only once something narrows the view.
       expect(find.text('Clear Filters'), findsNothing);
-      // One band: the controls (44 px here — a test runs as Android, a touch
-      // platform) plus the bar's padding and rule, where the labelled pickers
+      // One band: the controls (48 px here — a test runs as Android, whose
+      // touch target that is) plus the bar's padding and rule, where the labelled pickers
       // stacked a label over a 44 px field.
       expect(
         tester.getSize(find.byType(TaskFilterBar)).height,
-        lessThanOrEqualTo(62),
+        lessThanOrEqualTo(InSizes.touchTarget + 18),
       );
       expectNoOverflow(tester);
     });

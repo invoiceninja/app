@@ -51,7 +51,7 @@ class IconLabelTile extends StatelessWidget {
             child: Container(
               // A floor, not a fixed height: the label must be able to grow
               // with the text scale.
-              constraints: const BoxConstraints(minHeight: InSizes.touchTarget),
+              constraints: BoxConstraints(minHeight: InSizes.touchTarget),
               decoration: BoxDecoration(
                 border: Border.all(color: tokens.border),
                 borderRadius: radius,

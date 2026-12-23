@@ -938,7 +938,7 @@ class _DensityControl extends StatelessWidget {
       key: const ValueKey('customize_density'),
       showSelectedIcon: false,
       style: touch
-          ? const ButtonStyle(
+          ? ButtonStyle(
               visualDensity: VisualDensity.standard,
               minimumSize: WidgetStatePropertyAll(Size(0, InSizes.touchTarget)),
             )

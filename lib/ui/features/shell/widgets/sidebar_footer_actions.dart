@@ -84,7 +84,7 @@ class SidebarFooterActions extends StatelessWidget {
   /// which can't collapse; true on the persistent wide rail.
   final bool showCollapseToggle;
 
-  /// Grows every action to [InSizes.touchTarget] tall. Set from
+  /// Grows every action to [InSizes.sidebarTouchTarget] tall. Set from
   /// `Env.isTouchPrimary` by `InSidebar`; see issue #11.
   final bool touch;
 
@@ -264,7 +264,10 @@ class _CollapsedHelpMenuState extends State<_CollapsedHelpMenu> {
           // Same sizing as the toggle below it — see [_CollapseToggleButton].
           style: IconButton.styleFrom(
             minimumSize: widget.touch
-                ? const Size(InSizes.touchTarget, InSizes.touchTarget)
+                ? const Size(
+                    InSizes.sidebarTouchTarget,
+                    InSizes.sidebarTouchTarget,
+                  )
                 : const Size(36, 36),
             padding: EdgeInsets.zero,
             tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -305,7 +308,10 @@ class _CollapseToggleButton extends StatelessWidget {
         // adjustment that shrinks an explicit `constraints` box doesn't apply.
         style: IconButton.styleFrom(
           minimumSize: touch
-              ? const Size(InSizes.touchTarget, InSizes.touchTarget)
+              ? const Size(
+                  InSizes.sidebarTouchTarget,
+                  InSizes.sidebarTouchTarget,
+                )
               : const Size(36, 36),
           padding: EdgeInsets.zero,
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -375,7 +381,7 @@ class _FooterAction extends StatelessWidget {
 Widget _footerActionBody({required Widget glyph, required bool touch}) {
   if (touch) {
     return SizedBox(
-      height: InSizes.touchTarget,
+      height: InSizes.sidebarTouchTarget,
       child: Center(child: glyph),
     );
   }
@@ -435,7 +441,7 @@ class SidebarCompanyFooterAction extends StatelessWidget {
 
   final VoidCallback onTap;
 
-  /// Grows the action to [InSizes.touchTarget] tall, like its siblings.
+  /// Grows the action to [InSizes.sidebarTouchTarget] tall, like its siblings.
   final bool touch;
 
   @override

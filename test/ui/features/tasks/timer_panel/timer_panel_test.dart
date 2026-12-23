@@ -410,6 +410,43 @@ void main() {
     await unmountPanel(tester, f);
   });
 
+  testWidgets("the header's menu sits at its end, with Today beside it", (
+    tester,
+  ) async {
+    phoneView(tester);
+    final f = await panelFixture(tester);
+    await tester.runAsync(
+      () => seedTask(
+        f,
+        id: 't1',
+        name: 'Website redesign',
+        start: ago(const Duration(minutes: 83)),
+      ),
+    );
+    await tester.pumpWidget(panelHost(f.services));
+    await open(tester);
+    final titleRow = tester.getCenter(find.text('Timers')).dy;
+    final menus = find.byIcon(Icons.more_vert);
+    final menu = [
+      for (var i = 0; i < menus.evaluate().length; i++)
+        tester.getRect(menus.at(i)),
+    ].firstWhere((r) => (r.center.dy - titleRow).abs() < 12);
+    // The header's end padding is 8, and the icon is centred in its button.
+    expect(menu.center.dx, greaterThan(390 - 8 - 25));
+    final today = tester.getRect(find.text('Today').first);
+    final texts = find.byType(Text);
+    final total =
+        [
+          for (var i = 0; i < texts.evaluate().length; i++)
+            tester.getRect(texts.at(i)),
+        ].singleWhere(
+          (r) => r.left >= today.right && (r.center.dy - titleRow).abs() < 12,
+        );
+    // Nothing between the total and the menu but the button's own inset.
+    expect(menu.left - total.right, inInclusiveRange(0, 20));
+    await unmountPanel(tester, f);
+  });
+
   testWidgets('large text: the card stacks and Stop spans it, with nothing '
       'overflowing', (tester) async {
     phoneView(tester);

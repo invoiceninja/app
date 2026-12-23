@@ -47,6 +47,11 @@ are Android's Back / Up pair and must not be conflated. The one exception is a
 record a phone's AI assistant opened, whose `←` goes back, to the chat
 (`NavHistoryController.backReopens`, docs/ai-assistant.md § Back to the chat).
 
+The app on an Android phone draws no sidebar arrows, for that reason: the gesture
+is the same history, always at hand, and Search takes the whole row
+(`systemBackWalksHistory`, `nav_history_buttons.dart`). Tablets, iPhones and the
+desktops keep the pair. What an Android phone gives up is the `→`.
+
 Three invariants hold that together, each of which fails silently:
 
 1. **A `ShellRoute`'s Navigator must stay mounted**, even where the layout
@@ -295,6 +300,7 @@ Invoice, quote, credit, purchase order and recurring invoice had five edit layou
 - **The view model:** `BillingDocEditViewModel<T extends BillingDocFields>` holds the bridges, every shared setter and `performSave`; a subclass supplies its repository calls (`createDocument` / `saveDocument`), `validate`, the balance rule in `copyWithStampedTotals` (invoice and credit subtract `paidToDate`) and its own extra fields. `BillingDocPartialSetters` is mixed in by invoice, quote and credit — the recurring invoice's model has the fields, its form does not.
 - **The layout:** `BillingDocEditLayout` (`lib/ui/features/billing_shared/edit/billing_doc_edit_layout.dart`) is the one body; each `*_edit_layout.dart` is a wrapper passing its `BillingDocType` and `BillingDocEditSlots` — the PDF fetcher, the E-Invoice tab, the invoice's auto-bill toggle and delivery note, the recurring invoice's schedule and auto-bill mode. Every other difference is a value on `BillingDocType`: the party (client / vendor), the labels, the partial field's placement, create-task-from-line-item, save-as-default keys, hero tags.
 - **Accidental differences were kept, not unified:** the partial field sits in three places on a phone (`BillingDocPartialPlacement`), and the recurring invoice's desktop number label says "Invoice Number" while its narrow one says "Recurring Number". Unifying them is a product decision; `billing_doc_type_test.dart` pins every value so a change is deliberate.
+- **On a phone the lines come first and the totals are one line.** The narrow strip is Details, Items, [Schedule], Contacts, Notes, Settings, … : a saved document opens on Items, because changing a line or a price is what it is most often opened for, and a new one on Details, where its client is picked. The tab a form opens on is remembered in `formUiState` like any other, so a new document whose Save keeps it open stays where it was. The bar under the strip shows the total (and the balance, when it differs) in one line on a phone (`_PhoneTotals`), and a tap opens the full breakdown: pinned open, with a discount, a surcharge and two taxes, it took a seventh of the screen from the form. Tablets and narrow desktop windows keep the breakdown open. Either way the bar pays the bottom safe inset: it used to lie under the gesture line, and behind Android's three buttons. Pinned by `billing_doc_edit_phone_totals_test.dart`.
 
 `billing_doc_edit_layout_characterization_test.dart` (every tab's fields at 390 / 900 / 1440 px, the e-invoice variants, hero tags and the drift invariants) was written against the five copies and passed unchanged against the shared layout; `billing_doc_edit_vm_setters_test.dart` does the same for the setters. `billing_edit_tab_strip_wiring_test`, `billing_items_affordance_test` and `frozen_party_field_wiring_test` assert the shared wiring once, and that no wrapper grows a copy of it back.
 

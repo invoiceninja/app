@@ -1688,8 +1688,8 @@
   "widget_switch_company_to_stop": "Byt till :company för att slutföra stoppet av timern från din widget",
   "widget_stop_expired": "Ett Stoppa från din widget var mer än en vecka gammalt, så det tillämpades inte",
   "widget_settings_section": "Widgetar på hemskärmen",
-  "widget_settings_help_ios": "Se vad du har att fordra, vad som är förfallet och din pågående timer utan att öppna appen. Håll fingret på ett tomt område på hemskärmen, tryck på Redigera, sedan Lägg till widget och sök efter Invoice Ninja. Widgetar kräver iOS 17 eller senare.",
-  "widget_settings_help_android": "Se vad du har att fordra, vad som är förfallet och din pågående timer utan att öppna appen. Lägg till en nedan, eller håll fingret på startskärmen och välj Widgetar.",
+  "widget_settings_help_ios": "Se vad du har att fordra, vad som är förfallet och din pågående timer. Håll fingret på ett tomt område på hemskärmen, tryck på Redigera, sedan Lägg till widget och sök efter Invoice Ninja. Widgetar kräver iOS 17 eller senare.",
+  "widget_settings_help_android": "Se vad du har att fordra, vad som är förfallet och din pågående timer. Lägg till en nedan, eller håll fingret på startskärmen och välj Widgetar.",
   "widget_add_snapshot": "Lägg till Företagsöversikt",
   "widget_add_attention": "Lägg till Kräver uppmärksamhet",
   "widget_add_timer": "Lägg till Pågående timer",
@@ -4914,5 +4914,6 @@
   "drafts_day_goes": "Den här dagens inspelning tas bort :date.",
   "drafts_other_day_goes": "Inte granskad: :day. Inspelningen tas bort :date.",
   "auto_timesheets_deleted_soon_title": "Ogranskad tid tas snart bort",
-  "drafts_included": "Utkast inkluderade"
+  "drafts_included": "Utkast inkluderade",
+  "welcome_widgets_body": "Dina siffror och din timer, på hemskärmen."
 }

@@ -53,7 +53,7 @@ Safari tints its toolbar (and an installed PWA its title bar, Android Chrome its
 
 The tags can only follow the **system** theme. The user's own choice, an explicit dark theme on a light system or the White (`#FFFFFF`) and Grey (`#ECEEF2`) light backgrounds, is known only to the running app. So `main.dart`'s `MaterialApp.router` builder calls `applyBrowserChromeColor(tokens.bg)` (`lib/app/browser_chrome_web.dart`) beside `NativeWindowTheme.apply`: it rewrites every theme-color tag to the current background, drops their `media`, and sets the page background. It dedupes on the colour, and the native half is a no-op.
 
-The boot spinner's dots are `ink3` (`#857F73`, the same in both themes) and the 30-second "taking longer" text inherits the page's ink. On the old grey both were white, which is invisible on cream.
+The boot spinner's dots are `#857F73` (the muted ink of both themes until December 2026; a dot needs 3:1, which it clears on both pages, not the 4.5:1 `ink3` now holds as text) and the 30-second "taking longer" text inherits the page's ink. On the old grey both were white, which is invisible on cream.
 
 ## Disabled on web
 

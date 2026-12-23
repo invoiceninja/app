@@ -64,6 +64,17 @@ void main() {
     await pump(tester, bridge);
     expect(find.text('Home-screen widgets'), findsOneWidget);
     expect(find.byType(OutlinedButton), findsNWidgets(3));
+    // Each beside a picture of what it adds.
+    for (final kind in WidgetKind.values) {
+      final picture = tester.getRect(
+        find.byWidgetPredicate((w) => w is HomeWidgetPicture && w.kind == kind),
+      );
+      final button = tester.getRect(find.byType(OutlinedButton).at(kind.index));
+      expect(picture.center.dy, moreOrLessEquals(button.center.dy, epsilon: 1));
+      expect(picture.right, lessThan(button.left));
+    }
+    // Said once, by the card's description.
+    expect(find.textContaining('without opening the app'), findsOneWidget);
     await tester.tap(find.text('Add Running timer'));
     await tester.pump();
     expect(bridge.asked, [WidgetKind.timer]);

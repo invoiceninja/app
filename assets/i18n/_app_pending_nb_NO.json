@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": "Bytt til :company for å fullføre stoppingen av tidtakeren fra widgeten",
   "widget_stop_expired": "Et Stopp fra widgeten var mer enn en uke gammelt, så det ble ikke brukt",
   "widget_settings_section": "Widgeter på Hjem-skjermen",
-  "widget_settings_help_ios": "Se hva du har utestående, hva som er forfalt, og den løpende tidtakeren uten å åpne appen. Trykk og hold på et tomt område på Hjem-skjermen, trykk på Rediger, deretter Legg til widget, og søk etter Invoice Ninja. Widgeter krever iOS 17 eller nyere.",
-  "widget_settings_help_android": "Se hva du har utestående, hva som er forfalt, og den løpende tidtakeren uten å åpne appen. Legg til en nedenfor, eller trykk og hold på startskjermen og velg Moduler.",
+  "widget_settings_help_ios": "Se hva du har utestående, hva som er forfalt, og den løpende tidtakeren. Trykk og hold på et tomt område på Hjem-skjermen, trykk på Rediger, deretter Legg til widget, og søk etter Invoice Ninja. Widgeter krever iOS 17 eller nyere.",
+  "widget_settings_help_android": "Se hva du har utestående, hva som er forfalt, og den løpende tidtakeren. Legg til en nedenfor, eller trykk og hold på startskjermen og velg Moduler.",
   "widget_add_snapshot": "Legg til Forretningsoversikt",
   "widget_add_attention": "Legg til Trenger oppmerksomhet",
   "widget_add_timer": "Legg til Løpende tidtaker",
@@ -4938,5 +4938,6 @@
   "drafts_day_goes": "Opptaket for denne dagen slettes :date.",
   "drafts_other_day_goes": "Ikke gjennomgått: :day. Opptaket slettes :date.",
   "auto_timesheets_deleted_soon_title": "Tid som ikke er gjennomgått, slettes snart",
-  "drafts_included": "Utkast inkludert"
+  "drafts_included": "Utkast inkludert",
+  "welcome_widgets_body": "Tallene dine og tidtakeren din, på startskjermen."
 }

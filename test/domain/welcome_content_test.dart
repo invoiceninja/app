@@ -137,18 +137,39 @@ void main() {
     expect(ids, isNot(contains('keyboard')));
   });
 
+  test(
+    'a new user\'s phone is told about the widgets, with a way to add one',
+    () {
+      for (final platform in [TargetPlatform.android, TargetPlatform.iOS]) {
+        final shown = visibleWelcomeItems(
+          kWelcomeGetStarted,
+          surfaces: releaseNoteSurfaces(isWeb: false, platform: platform),
+          reachable: (_) => true,
+          touch: true,
+        );
+        expect(shown.map((i) => i.id), ['find', 'offline', 'widgets']);
+        expect(
+          (shown.last.action! as WelcomeRoute).path,
+          '/settings/device_settings/phone',
+        );
+      }
+    },
+  );
+
   test('the web and Windows are not told about home-screen widgets', () {
     for (final surfaces in [
       releaseNoteSurfaces(isWeb: true, platform: TargetPlatform.macOS),
       releaseNoteSurfaces(isWeb: false, platform: TargetPlatform.windows),
     ]) {
-      final ids = visibleWelcomeItems(
-        kWelcomeWhatsChanged,
-        surfaces: surfaces,
-        reachable: (_) => true,
-        limit: null,
-      ).map((i) => i.id);
-      expect(ids, isNot(contains('widgets')));
+      for (final list in [kWelcomeGetStarted, kWelcomeWhatsChanged]) {
+        final ids = visibleWelcomeItems(
+          list,
+          surfaces: surfaces,
+          reachable: (_) => true,
+          limit: null,
+        ).map((i) => i.id);
+        expect(ids, isNot(contains('widgets')));
+      }
     }
   });
 

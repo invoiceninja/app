@@ -12,7 +12,7 @@ import 'package:admin/utils/url_safety.dart';
 /// ([openableWebsiteUrl] — `https://` assumed when no scheme was typed).
 ///
 /// Sized for the input device, not the viewport
-/// (`docs/touch-targets.md`): the 44 px touch floor on a touch-primary
+/// (`docs/touch-targets.md`): the field's own 44 px on a touch-primary
 /// device, a compact 32 px box with a pointer, so the field stays the height
 /// of its neighbours.
 class OpenWebsiteButton extends StatelessWidget {
@@ -28,7 +28,7 @@ class OpenWebsiteButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final url = openableWebsiteUrl(value);
     final isTouch = touch ?? Env.isTouchPrimary;
-    final side = isTouch ? InSizes.touchTarget : 32.0;
+    final side = isTouch ? InSizes.fieldTarget : 32.0;
     return IconButton(
       tooltip: context.tr('view_website'),
       onPressed: url == null ? null : () => openExternalUrl(context, url),

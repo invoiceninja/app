@@ -63,7 +63,7 @@ class DuplicateExpensePrompt extends StatelessWidget {
     final attachable = vm.canAttachToDuplicate && !sameFile;
     final primary =
         attachable && matches.length == 1 && first.expense.documents.isEmpty;
-    final pad = Env.isTouchPrimary ? 44.0 : 36.0;
+    final pad = Env.isTouchPrimary ? InSizes.touchTarget : 36.0;
     return Semantics(
       container: true,
       child: Container(
@@ -189,7 +189,7 @@ class DuplicateExpensePrompt extends StatelessWidget {
       if (m != null) await onAttach(m);
     }
 
-    final pad = Env.isTouchPrimary ? 44.0 : 36.0;
+    final pad = Env.isTouchPrimary ? InSizes.touchTarget : 36.0;
     if (primary) {
       return FilledButton.icon(
         style: FilledButton.styleFrom(minimumSize: Size(64, pad)),

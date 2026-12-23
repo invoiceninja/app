@@ -128,9 +128,10 @@ void main() {
       expect(rowHeight(tester), 52);
     }, variant: pointer);
 
-    testWidgets('a stacked row is 64 under Compact on touch', (tester) async {
+    testWidgets('a stacked row is the target and a line under Compact on '
+        'touch', (tester) async {
       await pump(tester, row(stacked: true), compact: true);
-      expect(rowHeight(tester), 64);
+      expect(rowHeight(tester), InSizes.touchTarget + 20);
     });
 
     test('the floor helpers agree with the rendered rows', () {

@@ -464,8 +464,7 @@ class _NotesBlock extends StatelessWidget {
           style: TextStyle(
             fontSize: 11,
             fontWeight: FontWeight.w600,
-            // `ink2`: `ink3` at this size is under the contrast floor on a
-            // card.
+            // `ink2`: a heading reads a step above the muted `ink3`.
             color: context.inTheme.ink2,
             letterSpacing: 0.4,
           ),

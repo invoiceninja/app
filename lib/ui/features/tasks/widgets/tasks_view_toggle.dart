@@ -104,7 +104,7 @@ PreferredSizeWidget buildTasksViewAppBar(
                   viewAction,
                   const SizedBox(width: InSpacing.sm),
                 ],
-                TimersButton(size: actionButtonSize()),
+                TimersButton(size: headerButtonSize()),
                 const SizedBox(width: InSpacing.sm),
                 TasksViewToggle(active: active, wide: true),
                 // Help for the view (`tasks.weekly`).
@@ -195,7 +195,7 @@ class _FilterAction extends StatelessWidget {
     listenable: filters,
     builder: (context, _) => FilterIconButton(
       activeCount: filters.activeFilterCount,
-      size: dense ? actionButtonSize() : null,
+      size: dense ? headerButtonSize() : null,
       onPressed: onPressed,
     ),
   );

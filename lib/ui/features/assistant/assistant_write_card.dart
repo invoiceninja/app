@@ -850,7 +850,10 @@ class _Exceptions extends StatelessWidget {
                 style: TextButton.styleFrom(
                   foregroundColor: theme.ink,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
-                  minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
+                  minimumSize: Size(
+                    0,
+                    Env.isTouchPrimary ? InSizes.touchTarget : 32,
+                  ),
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
                 onPressed: onExpand,

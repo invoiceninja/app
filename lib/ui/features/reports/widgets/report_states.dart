@@ -232,7 +232,10 @@ class _Banner extends StatelessWidget {
                     onPressed: onTap,
                     style: TextButton.styleFrom(
                       // A finger's target on touch (docs/touch-targets.md).
-                      minimumSize: Size(48, Env.isTouchPrimary ? 44 : 32),
+                      minimumSize: Size(
+                        48,
+                        Env.isTouchPrimary ? InSizes.touchTarget : 32,
+                      ),
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     ),

@@ -1659,8 +1659,8 @@
   "widget_switch_company_to_stop": "Perjunkite į :company, kad baigtumėte laikmačio stabdymą iš valdiklio",
   "widget_stop_expired": "Sustabdymas iš valdiklio buvo senesnis nei savaitės, todėl nepritaikytas",
   "widget_settings_section": "Pagrindinio ekrano valdikliai",
-  "widget_settings_help_ios": "Matykite, kiek jums skolingi, kas pradelsta, ir veikiantį laikmatį neatidarę programos. Palieskite ir palaikykite tuščią pagrindinio ekrano vietą, palieskite Redaguoti, tada Pridėti valdiklį ir ieškokite Invoice Ninja. Valdikliams reikia iOS 17 ar naujesnės versijos.",
-  "widget_settings_help_android": "Matykite, kiek jums skolingi, kas pradelsta, ir veikiantį laikmatį neatidarę programos. Pridėkite vieną žemiau arba palieskite ir palaikykite pagrindinį ekraną ir pasirinkite Valdikliai.",
+  "widget_settings_help_ios": "Matykite, kiek jums skolingi, kas pradelsta, ir veikiantį laikmatį. Palieskite ir palaikykite tuščią pagrindinio ekrano vietą, palieskite Redaguoti, tada Pridėti valdiklį ir ieškokite Invoice Ninja. Valdikliams reikia iOS 17 ar naujesnės versijos.",
+  "widget_settings_help_android": "Matykite, kiek jums skolingi, kas pradelsta, ir veikiantį laikmatį. Pridėkite vieną žemiau arba palieskite ir palaikykite pagrindinį ekraną ir pasirinkite Valdikliai.",
   "widget_add_snapshot": "Pridėti Verslo apžvalga",
   "widget_add_attention": "Pridėti Reikia dėmesio",
   "widget_add_timer": "Pridėti Veikiantis laikmatis",
@@ -4884,5 +4884,6 @@
   "drafts_day_goes": "Šios dienos įrašas ištrinamas :date.",
   "drafts_other_day_goes": "Neperžiūrėta: :day. Įrašas ištrinamas :date.",
   "auto_timesheets_deleted_soon_title": "Neperžiūrėtas laikas netrukus bus ištrintas",
-  "drafts_included": "Juodraščiai įtraukti"
+  "drafts_included": "Juodraščiai įtraukti",
+  "welcome_widgets_body": "Jūsų skaičiai ir jūsų laikmatis, tiesiog pradžios ekrane."
 }

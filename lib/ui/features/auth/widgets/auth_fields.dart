@@ -128,7 +128,7 @@ class AuthPrimaryButton extends StatelessWidget {
         backgroundColor: tokens.accent,
         foregroundColor: tokens.onAccent,
         minimumSize: const Size.fromHeight(48),
-        shape: _authButtonShape,
+        shape: authButtonShape,
       ),
       child: spinning ? AuthSpinner(color: tokens.onAccent) : Text(label),
     );
@@ -167,7 +167,7 @@ class AuthProviderButton extends StatelessWidget {
         label: Text(label),
         style: OutlinedButton.styleFrom(
           minimumSize: const Size.fromHeight(48),
-          shape: _authButtonShape,
+          shape: authButtonShape,
         ),
       );
     }
@@ -179,13 +179,14 @@ class AuthProviderButton extends StatelessWidget {
         backgroundColor: tokens.ink,
         foregroundColor: tokens.surface,
         minimumSize: const Size.fromHeight(48),
-        shape: _authButtonShape,
+        shape: authButtonShape,
       ),
     );
   }
 }
 
-final OutlinedBorder _authButtonShape = RoundedRectangleBorder(
+/// The corners every full-width button on the auth pages shares.
+final OutlinedBorder authButtonShape = RoundedRectangleBorder(
   borderRadius: BorderRadius.circular(InRadii.r2),
 );
 

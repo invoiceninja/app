@@ -125,6 +125,34 @@ void main() {
     }, timeout: timeout);
   });
 
+  for (final doc in [BillingDoc.invoice, BillingDoc.recurringInvoice]) {
+    testWidgets('${doc.name}: every field of the card has one shape', (
+      tester,
+    ) async {
+      // Number, PO Number and Discount took the theme's rounder corners and
+      // wider inset beside the client and the dates.
+      final m = await mount(tester, doc);
+      final shapes = <String, (BorderRadius, double)>{};
+      for (final d in tester.widgetList<InputDecorator>(
+        find.byType(InputDecorator),
+      )) {
+        final border = WidgetStateProperty.resolveAs<InputBorder?>(
+          d.decoration.border,
+          const {},
+        );
+        if (border is! OutlineInputBorder) continue;
+        final padding = d.decoration.contentPadding;
+        shapes[d.decoration.labelText ?? '?'] = (
+          border.borderRadius,
+          padding == null ? -1 : padding.resolve(TextDirection.ltr).left,
+        );
+      }
+      expect(shapes.keys, containsAll(['Client', 'PO Number', 'Discount']));
+      expect(shapes.values.toSet(), hasLength(1), reason: '$shapes');
+      await unmount(tester, m.fixture);
+    }, timeout: timeout);
+  }
+
   group('the Items tab count', () {
     testWidgets('counts the draft\'s own lines, live, and never a blank one', (
       tester,
@@ -281,7 +309,7 @@ void main() {
       expect(icon.center.dy, moreOrLessEquals(label.center.dy, epsilon: 3));
       expect(icon.bottom, lessThanOrEqualTo(box.top));
       // The touch square (44 px under `flutter test`'s Android).
-      expect(button.size, const Size.square(InSizes.touchTarget));
+      expect(button.size, Size.square(InSizes.fieldTarget));
       // No extra row: the due date's box stays level with the date's.
       final dateBox = tester.getRect(
         find.byWidgetPredicate(

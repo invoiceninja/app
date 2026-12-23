@@ -1640,8 +1640,8 @@
   "widget_switch_company_to_stop": "Przełącz na :company, aby dokończyć zatrzymywanie licznika czasu z widżetu",
   "widget_stop_expired": "Zatrzymanie z widżetu było starsze niż tydzień, więc nie zostało zastosowane",
   "widget_settings_section": "Widżety na ekranie początkowym",
-  "widget_settings_help_ios": "Sprawdzaj, ile Ci są winni, co jest przeterminowane i uruchomiony licznik czasu bez otwierania aplikacji. Dotknij i przytrzymaj puste miejsce na ekranie początkowym, stuknij w Edycja, a następnie w Dodaj widżet i wyszukaj Invoice Ninja. Widżety wymagają systemu iOS 17 lub nowszego.",
-  "widget_settings_help_android": "Sprawdzaj, ile Ci są winni, co jest przeterminowane i uruchomiony licznik czasu bez otwierania aplikacji. Dodaj jeden poniżej albo dotknij i przytrzymaj ekran główny i wybierz Widżety.",
+  "widget_settings_help_ios": "Sprawdzaj, ile Ci są winni, co jest przeterminowane i uruchomiony licznik czasu. Dotknij i przytrzymaj puste miejsce na ekranie początkowym, stuknij w Edycja, a następnie w Dodaj widżet i wyszukaj Invoice Ninja. Widżety wymagają systemu iOS 17 lub nowszego.",
+  "widget_settings_help_android": "Sprawdzaj, ile Ci są winni, co jest przeterminowane i uruchomiony licznik czasu. Dodaj jeden poniżej albo dotknij i przytrzymaj ekran główny i wybierz Widżety.",
   "widget_add_snapshot": "Dodaj Przegląd firmy",
   "widget_add_attention": "Dodaj Wymaga uwagi",
   "widget_add_timer": "Dodaj Uruchomiony licznik czasu",
@@ -4845,5 +4845,6 @@
   "drafts_day_goes": "Zapis tego dnia zostanie usunięty :date.",
   "drafts_other_day_goes": "Niesprawdzony: :day. Jego zapis zostanie usunięty :date.",
   "auto_timesheets_deleted_soon_title": "Niesprawdzony czas zostanie wkrótce usunięty",
-  "drafts_included": "Z wersjami roboczymi"
+  "drafts_included": "Z wersjami roboczymi",
+  "welcome_widgets_body": "Twoje liczby i Twój licznik czasu, na ekranie głównym."
 }

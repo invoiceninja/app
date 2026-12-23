@@ -588,7 +588,7 @@ class _WelcomeCardState extends State<WelcomeCard> {
           // (docs/touch-targets.md, trap 2).
           visualDensity: VisualDensity.standard,
           style: IconButton.styleFrom(
-            minimumSize: const Size.square(InSizes.touchTarget),
+            minimumSize: Size.square(InSizes.touchTarget),
           ),
           tooltip: context.tr('close'),
           icon: Icon(Icons.close, color: tokens.ink3),
@@ -948,7 +948,7 @@ class _DensityChoice extends StatelessWidget {
       showSelectedIcon: false,
       // The desktop theme is compact; on a finger the segments keep 44.
       style: touch || sheet
-          ? const ButtonStyle(
+          ? ButtonStyle(
               visualDensity: VisualDensity.standard,
               minimumSize: WidgetStatePropertyAll(Size(0, InSizes.touchTarget)),
             )

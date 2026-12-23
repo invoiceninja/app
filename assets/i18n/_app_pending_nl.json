@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": "Schakel over naar :company om het stoppen van de timer vanuit uw widget af te ronden",
   "widget_stop_expired": "Een Stop vanuit uw widget was meer dan een week oud en is daarom niet toegepast",
   "widget_settings_section": "Widgets voor het beginscherm",
-  "widget_settings_help_ios": "Bekijk wat u tegoed heeft, wat over de vervaldatum is en uw lopende timer zonder de app te openen. Houd een lege plek op uw beginscherm ingedrukt, tik op Wijzig, daarna op Voeg widget toe en zoek naar Invoice Ninja. Widgets vereisen iOS 17 of nieuwer.",
-  "widget_settings_help_android": "Bekijk wat u tegoed heeft, wat over de vervaldatum is en uw lopende timer zonder de app te openen. Voeg er hieronder een toe, of houd uw startscherm ingedrukt en kies Widgets.",
+  "widget_settings_help_ios": "Bekijk wat u tegoed heeft, wat over de vervaldatum is en uw lopende timer. Houd een lege plek op uw beginscherm ingedrukt, tik op Wijzig, daarna op Voeg widget toe en zoek naar Invoice Ninja. Widgets vereisen iOS 17 of nieuwer.",
+  "widget_settings_help_android": "Bekijk wat u tegoed heeft, wat over de vervaldatum is en uw lopende timer. Voeg er hieronder een toe, of houd uw startscherm ingedrukt en kies Widgets.",
   "widget_add_snapshot": "Bedrijfsoverzicht toevoegen",
   "widget_add_attention": "Vraagt aandacht toevoegen",
   "widget_add_timer": "Lopende timer toevoegen",
@@ -4931,5 +4931,6 @@
   "drafts_day_goes": "De opname van deze dag wordt op :date verwijderd.",
   "drafts_other_day_goes": "Niet nagekeken: :day. De opname wordt op :date verwijderd.",
   "auto_timesheets_deleted_soon_title": "Niet-nagekeken tijd wordt binnenkort verwijderd",
-  "drafts_included": "Inclusief concepten"
+  "drafts_included": "Inclusief concepten",
+  "welcome_widgets_body": "Uw cijfers en uw timer, op uw startscherm."
 }

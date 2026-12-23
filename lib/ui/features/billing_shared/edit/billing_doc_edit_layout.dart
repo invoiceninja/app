@@ -18,6 +18,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
 import 'package:admin/domain/billing/service_dates.dart';
+import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/edit/create_form_documents.dart';
 import 'package:admin/ui/core/edit/entity_custom_fields_section.dart';
 import 'package:admin/ui/core/utils/find_chord.dart';
@@ -125,15 +126,14 @@ class BillingDocEditSlots {
   final ValueChanged<bool>? onAutoBillEnabledChanged;
 
   /// The recurring invoice's schedule: fields in the desktop dates card, in
-  /// the dates' place and stacked like them, and a narrow tab after Details.
+  /// the dates' place and stacked like them, and a narrow tab after Items.
   final List<Widget> Function(BuildContext context)? scheduleFields;
   final WidgetBuilder? scheduleTab;
 
   /// The recurring invoice's auto-bill mode picker, under Discount in the
-  /// desktop number card ([desktop] true) and after it on the narrow Details
+  /// desktop number card and after it on the narrow Details
   /// tab.
-  final Widget Function(BuildContext context, {required bool desktop})?
-  autoBillMode;
+  final WidgetBuilder? autoBillMode;
 }
 
 /// The edit body of every billing document — invoice, quote, credit,
@@ -148,10 +148,11 @@ class BillingDocEditSlots {
 /// else is written here once. `billing_doc_edit_layout_characterization_test`
 /// pins what each document renders at phone, tablet and desktop widths.
 ///
-/// Narrow (< 1024): the tab strip — Details, [Schedule], Contacts, Items,
+/// Narrow (< 1024): the tab strip — Details, Items, [Schedule], Contacts,
 /// Notes, Settings, then PDF while [showPdfTab] and E-Invoice while the
-/// company files them — over sticky totals. Wide: the card shell. Both use
-/// the one [widget.vm].
+/// company files them — over sticky totals, which a phone draws as one line
+/// that opens on a tap. A saved document opens on Items, a new one on
+/// Details. Wide: the card shell. Both use the one [widget.vm].
 class BillingDocEditLayout<T extends BillingDocFields> extends StatefulWidget {
   const BillingDocEditLayout({
     super.key,
@@ -191,9 +192,9 @@ class BillingDocEditLayout<T extends BillingDocFields> extends StatefulWidget {
 /// the map is total.
 enum _Tab {
   details,
+  items,
   schedule,
   contacts,
-  items,
   notes,
   settings,
   documents,
@@ -218,7 +219,7 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
   /// Open the narrow strip on Items — for [BillingDocEditLayout.openLineItem],
   /// and only on the strip's first mount: cleared once the line's editor is
   /// up, so a strip mounted later (a desktop window narrowed past 1024)
-  /// opens on Details as usual.
+  /// opens as usual.
   late bool _openOnItems = widget.openLineItem != null;
 
   /// Marks [BillingDocEditLayout.openLineItem] as done, in the view model's
@@ -292,9 +293,10 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
   /// `tabs:` / `children:` list can fall out of step.
   List<_Tab> get _tabKeys => [
     _Tab.details,
+    // Second: items and prices are what people most often come to change.
+    _Tab.items,
     if (widget.slots.scheduleTab != null) _Tab.schedule,
     _Tab.contacts,
-    _Tab.items,
     _Tab.notes,
     // Settings (project / vendor / user / exchange-rate / auto-bill) was
     // desktop-only; mobile gets it as its own tab so those fields are
@@ -634,8 +636,13 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
   /// E-Invoice gate resolves a frame or two later) opens on Details.
   static const _kStripTabKey = 'billing_doc_edit.tab';
 
-  int _rememberedTabIndex() {
-    final name = _vm.formUiState[_kStripTabKey];
+  /// The remembered tab; on a form that has none yet, Items for a saved
+  /// document and Details for a new one, where its client is picked. That
+  /// first choice is remembered too: a stay-in-editor Save of a new document
+  /// left on Details reloads it as a saved one, and must not move the strip.
+  int _openingTabIndex() {
+    final name = _vm.formUiState[_kStripTabKey] ??=
+        (_vm.isCreate ? _Tab.details : _Tab.items).name;
     final index = _tabKeys.indexWhere((key) => key.name == name);
     return index < 0 ? 0 : index;
   }
@@ -665,7 +672,7 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
               // bar up — opens on Items, where the bar now is.
               initialIndex: _openOnItems || _find.isOpen
                   ? _tabKeys.indexOf(_Tab.items)
-                  : _rememberedTabIndex(),
+                  : _openingTabIndex(),
               onIndexChanged: _rememberTab,
               tabs: [for (final key in _tabKeys) _tabFor(context, key)],
             ),
@@ -675,10 +682,18 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
           // arithmetic and the wide shell's floating timer pill clear it.
           ToastBottomInset(
             controller: context.read<Services?>()?.toasts,
-            child: Padding(
-              padding: EdgeInsets.all(InSpacing.md(context)),
-              child: _Totals<T>(type: _type, vm: _vm, dense: true),
-            ),
+            // Above the gesture line, and Android's three buttons, which used
+            // to cover it. None of it is left with the timer dock below.
+            paysBottomPadding: true,
+            child: Breakpoints.isPhone(context)
+                ? _PhoneTotals<T>(type: _type, vm: _vm)
+                : SafeArea(
+                    top: false,
+                    child: Padding(
+                      padding: EdgeInsets.all(InSpacing.md(context)),
+                      child: _Totals<T>(type: _type, vm: _vm, dense: true),
+                    ),
+                  ),
           ),
         ],
       ),
@@ -803,9 +818,9 @@ bool _balanceIsOpen(BillingDocFields draft, Decimal balance) => switch (draft) {
   _ => false,
 };
 
-/// The totals in one of their three dresses: the narrow sticky bar
-/// ([dense]), the desktop breakdown card ([bordered] false) and the desktop
-/// slim bar ([dense] + [slim]).
+/// The totals in one of their dresses: the narrow sticky bar ([dense]), the
+/// desktop breakdown card ([bordered] false) and the slim bar ([dense] +
+/// [slim]) of the desktop and, closed, of a phone ([_PhoneTotals]).
 ///
 /// Each shows what has been settled (while not zero) and the balance due
 /// while the document is open — the live total less what has been settled,
@@ -861,6 +876,84 @@ class _Totals<T extends BillingDocFields> extends StatelessWidget {
       dense: dense,
       slim: slim,
       bordered: bordered,
+    );
+  }
+}
+
+/// A phone's totals: one line, the total and the balance beside it when it
+/// differs, that opens the full breakdown on a tap and closes it on the next.
+///
+/// Every discount, surcharge and tax is a line of the breakdown, so pinned
+/// open it took a seventh of the screen from the form, and more with the
+/// keyboard up. The bar grows upwards, so its last line and the arrow stay
+/// under the thumb that opened it.
+class _PhoneTotals<T extends BillingDocFields> extends StatefulWidget {
+  const _PhoneTotals({required this.type, required this.vm});
+
+  final BillingDocType type;
+  final BillingDocEditViewModel<T> vm;
+
+  @override
+  State<_PhoneTotals<T>> createState() => _PhoneTotalsState<T>();
+}
+
+class _PhoneTotalsState<T extends BillingDocFields>
+    extends State<_PhoneTotals<T>> {
+  /// In the view model's `formUiState`, so a stay-in-editor Save keeps it.
+  static const _kOpenKey = 'billing_doc_edit.totals_open';
+
+  bool get _open => widget.vm.formUiState[_kOpenKey] == true;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Material(
+      color: tokens.surfaceAlt,
+      child: SafeArea(
+        top: false,
+        child: MergeSemantics(
+          child: Semantics(
+            button: true,
+            expanded: _open,
+            child: InkWell(
+              onTap: () =>
+                  setState(() => widget.vm.formUiState[_kOpenKey] = !_open),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: InSizes.touchTarget),
+                child: Row(
+                  crossAxisAlignment: _open
+                      ? CrossAxisAlignment.end
+                      : CrossAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: _Totals<T>(
+                        type: widget.type,
+                        vm: widget.vm,
+                        dense: true,
+                        slim: !_open,
+                        bordered: false,
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsetsDirectional.only(
+                        end: InSpacing.md(context),
+                        bottom: _open ? InSpacing.sm : 0,
+                      ),
+                      child: Icon(
+                        _open
+                            ? Icons.keyboard_arrow_down
+                            : Icons.keyboard_arrow_up,
+                        size: 20,
+                        color: tokens.ink2,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -1157,8 +1250,8 @@ class _DetailsPanelDesktopState<T extends BillingDocFields>
             onSubmitted: _saveOnEnter(context),
           ),
         ),
-      _DiscountRow<T>(type: type, vm: vm, controller: _discount, desktop: true),
-      ?widget.slots.autoBillMode?.call(context, desktop: true),
+      _DiscountRow<T>(type: type, vm: vm, controller: _discount),
+      ?widget.slots.autoBillMode?.call(context),
     ];
   }
 }
@@ -1397,12 +1490,10 @@ class _DiscountRow<T extends BillingDocFields> extends StatelessWidget {
     required this.type,
     required this.vm,
     required this.controller,
-    required this.desktop,
   });
   final BillingDocType type;
   final BillingDocEditViewModel<T> vm;
   final TextEditingController controller;
-  final bool desktop;
 
   @override
   Widget build(BuildContext context) {
@@ -1428,16 +1519,11 @@ class _DiscountRow<T extends BillingDocFields> extends StatelessWidget {
       child: FieldWithSideControl(
         field: TextField(
           controller: controller,
-          decoration: desktop
-              ? billingFieldDecoration(
-                  context,
-                  label: context.tr('discount'),
-                  errorText: vm.fieldErrorFor('discount'),
-                )
-              : InputDecoration(
-                  labelText: context.tr('discount'),
-                  errorText: vm.fieldErrorFor('discount'),
-                ),
+          decoration: billingFieldDecoration(
+            context,
+            label: context.tr('discount'),
+            errorText: vm.fieldErrorFor('discount'),
+          ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           onChanged: (v) =>
               vm.setDiscount(v, isAmount: vm.draft.isAmountDiscount),
@@ -2063,9 +2149,10 @@ class _DetailsTabState<T extends BillingDocFields> extends State<_DetailsTab<T>>
       label: context.tr(type.numberLabelKey),
       child: TextField(
         controller: _number,
-        decoration: InputDecoration(
-          labelText: context.tr(type.numberLabelKey),
-          hintText: vm.isCreate ? context.tr('auto_generated') : null,
+        decoration: billingFieldDecoration(
+          context,
+          label: context.tr(type.numberLabelKey),
+          hint: vm.isCreate ? context.tr('auto_generated') : null,
           errorText: vm.fieldErrorFor('number'),
         ),
         onChanged: vm.setNumber,
@@ -2078,8 +2165,9 @@ class _DetailsTabState<T extends BillingDocFields> extends State<_DetailsTab<T>>
       vm: partialVm!,
       controller: _partial,
       focusNode: _partialFocus,
-      decoration: InputDecoration(
-        labelText: context.tr('partial'),
+      decoration: billingFieldDecoration(
+        context,
+        label: context.tr('partial'),
         errorText: vm.fieldErrorFor('partial'),
       ),
       onSubmitted: _saveOnEnter(context),
@@ -2230,8 +2318,9 @@ class _DetailsTabState<T extends BillingDocFields> extends State<_DetailsTab<T>>
                       label: context.tr('po_number'),
                       child: TextField(
                         controller: _poNumber,
-                        decoration: InputDecoration(
-                          labelText: context.tr('po_number'),
+                        decoration: billingFieldDecoration(
+                          context,
+                          label: context.tr('po_number'),
                           errorText: vm.fieldErrorFor('po_number'),
                         ),
                         onChanged: vm.setPoNumber,
@@ -2246,12 +2335,7 @@ class _DetailsTabState<T extends BillingDocFields> extends State<_DetailsTab<T>>
             else
               numberField,
             SizedBox(height: InSpacing.md(context)),
-            _DiscountRow<T>(
-              type: type,
-              vm: vm,
-              controller: _discount,
-              desktop: false,
-            ),
+            _DiscountRow<T>(type: type, vm: vm, controller: _discount),
             if (partialVm != null &&
                 placement == BillingDocPartialPlacement.afterDiscount) ...[
               SizedBox(height: InSpacing.md(context)),
@@ -2259,7 +2343,7 @@ class _DetailsTabState<T extends BillingDocFields> extends State<_DetailsTab<T>>
             ],
             if (autoBillMode != null) ...[
               SizedBox(height: InSpacing.md(context)),
-              autoBillMode(context, desktop: false),
+              autoBillMode(context),
             ],
             _TaxSurchargeSection<T>(vm: vm),
             SizedBox(height: InSpacing.lg(context)),

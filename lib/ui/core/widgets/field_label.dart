@@ -196,7 +196,7 @@ class LabeledField extends StatelessWidget {
           : Semantics(label: label, child: roomy),
     );
     final trailing = this.trailing;
-    final target = Env.isTouchPrimary ? InSizes.touchTarget : 28.0;
+    final target = Env.isTouchPrimary ? InSizes.fieldTarget : 28.0;
     final column = _pad(
       Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

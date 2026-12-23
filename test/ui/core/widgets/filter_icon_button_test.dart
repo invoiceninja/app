@@ -83,11 +83,11 @@ void main() {
     // over-tall `IconButton` inside that padding is clamped by the incoming
     // constraints and renders short with no error at all, so
     // `expectNoOverflow` would stay green on the very regression this guards.
-    await pump(tester, activeCount: 0, size: actionButtonSize());
+    await pump(tester, activeCount: 0, size: headerButtonSize());
     final side = tester.getSize(find.byType(IconButton));
-    expect(side.height, actionButtonSize());
+    expect(side.height, headerButtonSize());
     expect(side.height, lessThanOrEqualTo(InSizes.headerBand - 24));
-    expect(side.width, actionButtonSize());
+    expect(side.width, headerButtonSize());
   });
 
   testWidgets('no size keeps Flutter\'s default target', (tester) async {

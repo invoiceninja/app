@@ -904,8 +904,12 @@ class _TabStripState extends State<_TabStrip> {
                   PositionedDirectional(
                     top: 0,
                     bottom: 0,
-                    end: 0,
-                    width: _allTabsSlot,
+                    // A pixel past the edge, which the `Stack` clips: a phone's
+                    // width is rarely a whole number of dp, and rounding left
+                    // the last pixel column showing the tab underneath, a thin
+                    // line down the side of the screen.
+                    end: -1,
+                    width: _allTabsSlot + 1,
                     // Opaque, so tabs slide under it rather than through it.
                     child: DecoratedBox(
                       decoration: BoxDecoration(
@@ -914,11 +918,14 @@ class _TabStripState extends State<_TabStrip> {
                           start: BorderSide(color: tokens.border),
                         ),
                       ),
-                      child: Center(
-                        child: _AllTabsButton(
-                          tabs: widget.tabs,
-                          activeIndex: activeIndex,
-                          onSelected: _select,
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(end: 1),
+                        child: Center(
+                          child: _AllTabsButton(
+                            tabs: widget.tabs,
+                            activeIndex: activeIndex,
+                            onSelected: _select,
+                          ),
                         ),
                       ),
                     ),
@@ -1164,7 +1171,7 @@ class _AllTabsButton extends StatelessWidget {
                       child: InkWell(
                         onTap: () => Navigator.of(sheetContext).pop(i),
                         child: ConstrainedBox(
-                          constraints: const BoxConstraints(
+                          constraints: BoxConstraints(
                             minHeight: InSizes.touchTarget,
                           ),
                           child: Padding(

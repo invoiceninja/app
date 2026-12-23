@@ -49,3 +49,5 @@ Whether a strip shows is its own business (a stream, a setting, a dismissal), so
 Not fixed: two strips at once each pay the inset, so the second has a status-bar-high band inside its tint. Rare (offline during a session-expiry warning, say), and fixing it needs each strip to know whether one above it showed.
 
 Pinned by `test/ui/features/shell/widgets/shell_banners_test.dart`, which pumps the real offline strip at phone size under a 47 px status bar and checks that both layouts wrap their strips.
+
+**On a phone the strip behind the status bar is the colour of the header under it.** A record's page paints `bg` there, as its header does; an editor's header is `surface`, so on `/edit` and `/new` the strip is `surface` too (`MasterDetailLayout._narrowPane`), or a grey band sits over a white header. Pinned by `master_detail_layout_mobile_chrome_test.dart`.

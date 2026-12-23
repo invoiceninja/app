@@ -140,6 +140,16 @@ const List<WelcomeItem> kWelcomeGetStarted = [
     // Already on a phone.
     hiddenOn: {ReleaseNoteSurface.nativePhone},
   ),
+  // On a phone, the third row: a widget is placed from the home screen, so
+  // nothing on screen says there are any. It opens the card that adds them.
+  WelcomeItem(
+    id: 'widgets',
+    icon: Icons.widgets_outlined,
+    titleKey: 'welcome_hl_widgets_title',
+    bodyKey: 'welcome_widgets_body',
+    action: WelcomeRoute('/settings/device_settings/phone'),
+    hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
+  ),
   WelcomeItem(
     id: 'yours',
     icon: Icons.palette_outlined,
@@ -191,6 +201,7 @@ const List<WelcomeItem> kWelcomeWhatsChanged = [
     icon: Icons.widgets_outlined,
     titleKey: 'welcome_hl_widgets_title',
     bodyKey: 'welcome_hl_widgets_body',
+    action: WelcomeRoute('/settings/device_settings/phone'),
     hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
   ),
   WelcomeItem(

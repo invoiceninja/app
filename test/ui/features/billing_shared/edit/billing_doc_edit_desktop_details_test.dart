@@ -226,7 +226,7 @@ void main() {
       final first = box(tester, row.first);
       for (final label in row) {
         final r = box(tester, label);
-        expect(r.height, InSizes.touchTarget, reason: '$label box height');
+        expect(r.height, InSizes.fieldTarget, reason: '$label box height');
         expect(r.top, first.top, reason: '$label level with ${row.first}');
       }
     }

@@ -888,7 +888,7 @@ class _CompanyCard extends StatelessWidget {
           customBorder: shape,
           onTap: () => unawaited(showCompanyPicker(context)),
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: InSizes.touchTarget),
+            constraints: BoxConstraints(minHeight: InSizes.touchTarget),
             child: Padding(
               padding: const EdgeInsets.all(12),
               child: Row(

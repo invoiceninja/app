@@ -1346,7 +1346,7 @@ class _SearchableDropdownFieldState<T extends Object>
     TextEditingController textController,
   ) {
     final touch = Env.isTouchPrimary;
-    final buttonSize = touch ? InSizes.touchTarget : 32.0;
+    final buttonSize = touch ? InSizes.fieldTarget : 32.0;
     final searching = widget.searching;
     return ListenableBuilder(
       listenable: searching == null

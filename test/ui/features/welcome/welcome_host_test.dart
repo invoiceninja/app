@@ -244,7 +244,9 @@ void main() {
   testWidgets('a phone gets a bottom sheet, and a swipe down is a close', (
     tester,
   ) async {
-    final c = await pump(tester, signIn: existing, size: const Size(390, 844));
+    // Tall enough for the test font, about twice the app's width, to leave
+    // nothing to scroll: a list that scrolls takes the swipe for itself.
+    final c = await pump(tester, signIn: existing, size: const Size(390, 932));
     await arrive(tester);
     expect(find.byType(BottomSheet), findsOneWidget);
     await tester.fling(find.text(_title), const Offset(0, 900), 2000);

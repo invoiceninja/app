@@ -323,8 +323,8 @@ class _SecondaryFigure extends StatelessWidget {
   }
 }
 
-/// `ink2`, not the `ink3` the KPI strips this replaced used: at 11 px the muted
-/// tone is 3.98:1 on a card in the default light theme.
+/// `ink2`, not the `ink3` the KPI strips this replaced used: at 11 px a
+/// caption that names a figure reads a step above the muted tone.
 class _Caption extends StatelessWidget {
   const _Caption({required this.label, required this.linked});
 

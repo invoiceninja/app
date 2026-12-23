@@ -373,8 +373,8 @@ class WeeklyGrid extends StatelessWidget {
                           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                         ),
                         constraints: BoxConstraints.tightFor(
-                          width: Env.isTouchPrimary ? 44 : 28,
-                          height: Env.isTouchPrimary ? 44 : 28,
+                          width: Env.isTouchPrimary ? InSizes.touchTarget : 28,
+                          height: Env.isTouchPrimary ? InSizes.touchTarget : 28,
                         ),
                         padding: EdgeInsets.zero,
                         iconSize: 14,

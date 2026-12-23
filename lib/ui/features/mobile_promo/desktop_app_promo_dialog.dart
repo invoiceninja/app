@@ -189,7 +189,7 @@ class _DesktopAppPromoDialogState extends State<DesktopAppPromoDialog> {
       child: IconButton(
         visualDensity: VisualDensity.standard,
         style: IconButton.styleFrom(
-          minimumSize: const Size.square(InSizes.touchTarget),
+          minimumSize: Size.square(InSizes.touchTarget),
         ),
         tooltip: context.tr('close'),
         icon: Icon(Icons.close, color: tokens.ink3),

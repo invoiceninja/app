@@ -110,7 +110,7 @@ void main() {
     ) async {
       await density.setCompact(true);
       await pump(tester, row(wideTable: true));
-      expect(rowHeight(tester), InSizes.touchTarget + 8);
+      expect(rowHeight(tester), 52);
     });
 
     testWidgets('Compact is 40 px with a pointer', (tester) async {
@@ -119,14 +119,20 @@ void main() {
       expect(rowHeight(tester), 40);
     }, variant: pointer);
 
-    testWidgets('Compact is 52 px on touch — the 44 px targets win', (
-      tester,
-    ) async {
-      await density.setCompact(true);
-      await pump(tester, row());
-      expect(actionButtonSize(), InSizes.touchTarget);
-      expect(rowHeight(tester), InSizes.touchTarget + 8);
-    });
+    testWidgets(
+      'Compact is 52 px on touch: the targets win, and Android\'s larger one '
+      'comes out of the padding',
+      (tester) async {
+        await density.setCompact(true);
+        await pump(tester, row());
+        expect(actionButtonSize(), InSizes.touchTarget);
+        expect(rowHeight(tester), 52);
+      },
+      variant: const TargetPlatformVariant({
+        TargetPlatform.android,
+        TargetPlatform.iOS,
+      }),
+    );
 
     testWidgets('a flip reflows mounted rows live', (tester) async {
       await pump(tester, row());

@@ -1639,8 +1639,8 @@
   "widget_switch_company_to_stop": "Pređite na :company da biste završili zaustavljanje tajmera iz vidžeta",
   "widget_stop_expired": "Zaustavljanje iz vidžeta bilo je starije od nedelju dana, pa nije primenjeno",
   "widget_settings_section": "Vidžeti početnog ekrana",
-  "widget_settings_help_ios": "Pogledajte koliko vam duguju, šta je dospelo i pokrenut tajmer bez otvaranja aplikacije. Dodirnite i zadržite prazno mesto na početnom ekranu, dodirnite Izmeni, zatim Dodaj vidžet i potražite Invoice Ninja. Vidžeti zahtevaju iOS 17 ili noviji.",
-  "widget_settings_help_android": "Pogledajte koliko vam duguju, šta je dospelo i pokrenut tajmer bez otvaranja aplikacije. Dodajte jedan ispod ili dodirnite i zadržite početni ekran i izaberite Vidžeti.",
+  "widget_settings_help_ios": "Pogledajte koliko vam duguju, šta je dospelo i pokrenut tajmer. Dodirnite i zadržite prazno mesto na početnom ekranu, dodirnite Izmeni, zatim Dodaj vidžet i potražite Invoice Ninja. Vidžeti zahtevaju iOS 17 ili noviji.",
+  "widget_settings_help_android": "Pogledajte koliko vam duguju, šta je dospelo i pokrenut tajmer. Dodajte jedan ispod ili dodirnite i zadržite početni ekran i izaberite Vidžeti.",
   "widget_add_snapshot": "Dodaj Pregled poslovanja",
   "widget_add_attention": "Dodaj Zahteva pažnju",
   "widget_add_timer": "Dodaj Pokrenut tajmer",
@@ -4842,5 +4842,6 @@
   "drafts_day_goes": "Zapis ovog dana briše se :date.",
   "drafts_other_day_goes": "Nije pregledano: :day. Zapis se briše :date.",
   "auto_timesheets_deleted_soon_title": "Nepregledano vreme uskoro će biti obrisano",
-  "drafts_included": "Nacrti uključeni"
+  "drafts_included": "Nacrti uključeni",
+  "welcome_widgets_body": "Vaše brojke i vaš merač vremena, na početnom ekranu."
 }

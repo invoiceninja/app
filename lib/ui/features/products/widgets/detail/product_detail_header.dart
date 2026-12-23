@@ -83,8 +83,7 @@ class ProductDetailHeader extends StatelessWidget {
                   text: description,
                   maxLines: _kDescriptionLines,
                   // `ink2`, like every header subtitle: this line carries
-                  // real information, and `ink3` at this size is under the
-                  // contrast floor.
+                  // real information.
                   style: Theme.of(
                     context,
                   ).textTheme.bodySmall?.copyWith(color: context.inTheme.ink2),

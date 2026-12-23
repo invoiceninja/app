@@ -214,7 +214,7 @@ class TimeCheckFooter extends StatelessWidget {
           TextButton.icon(
             key: const Key('time_check_load'),
             style: TextButton.styleFrom(
-              minimumSize: Size(0, touch ? 44 : 36),
+              minimumSize: Size(0, touch ? InSizes.touchTarget : 36),
               padding: const EdgeInsets.symmetric(horizontal: 4),
               foregroundColor: tokens.accentInk,
             ),
@@ -275,7 +275,7 @@ class TimeCheckEmpty extends StatelessWidget {
                 TextButton(
                   key: const Key('time_check_show_again'),
                   style: TextButton.styleFrom(
-                    minimumSize: Size(0, touch ? 44 : 32),
+                    minimumSize: Size(0, touch ? InSizes.touchTarget : 32),
                     padding: const EdgeInsets.symmetric(horizontal: 4),
                     foregroundColor: tokens.accentInk,
                   ),

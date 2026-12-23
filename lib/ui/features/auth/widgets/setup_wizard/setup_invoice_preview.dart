@@ -148,7 +148,7 @@ class SetupInvoicePreview extends StatelessWidget {
                     onTap: onTapLogo,
                     behavior: HitTestBehavior.opaque,
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
+                      constraints: BoxConstraints(
                         minWidth: InSizes.touchTarget,
                         minHeight: InSizes.touchTarget,
                       ),

@@ -157,7 +157,7 @@ double dashboardCreateStripMinWidth(
 /// One height for every button in the strip. The theme floors a filled button
 /// at 44 and an outlined one at 40, which left the primary 4 px taller than
 /// its neighbours; on touch all of them take the touch target.
-double _stripButtonHeight() => Env.isTouchPrimary ? InSizes.touchTarget : 40;
+double _stripButtonHeight() => Env.isTouchPrimary ? InSizes.headerTarget : 40;
 
 class _CreateButton extends StatelessWidget {
   const _CreateButton({

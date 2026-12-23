@@ -53,7 +53,14 @@ class _NoContacts implements DeviceContactsService {
       throw UnimplementedError(invocation.memberName.toString());
 }
 
-const _kTabs = <String>['', 'security', 'phone', 'forms', 'data'];
+const _kTabs = <String>[
+  '',
+  'security',
+  'phone',
+  'forms',
+  'data',
+  'time_tracking',
+];
 
 Future<ShellFixture> _fixture({FakeBiometricService? biometric}) async {
   final fixture = await buildFixture(
@@ -397,7 +404,7 @@ void main() {
     // no card.
     testWidgets('not offered before its platform has shipped', (tester) async {
       debugTimerSurfaceShipped = false;
-      await _pump(tester, await _fixture(), width: 390, tab: 'phone');
+      await _pump(tester, await _fixture(), width: 390, tab: 'time_tracking');
       expect(find.text('Running timer'), findsNothing);
       await _dispose(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
@@ -408,7 +415,13 @@ void main() {
       final services = fixture.services;
       // Wide enough for the test font's square glyphs to keep the four
       // segments on the line.
-      await _pump(tester, fixture, width: 600, height: 3600, tab: 'phone');
+      await _pump(
+        tester,
+        fixture,
+        width: 600,
+        height: 3600,
+        tab: 'time_tracking',
+      );
       expect(find.text('Running timer'), findsOneWidget);
       expect(find.text('Live Activity'), findsOneWidget);
       expect(find.text('Timer notification'), findsNothing);
@@ -464,7 +477,7 @@ void main() {
         await _fixture(),
         width: 390,
         height: 3600,
-        tab: 'phone',
+        tab: 'time_tracking',
       );
       expect(find.text('Timer notification'), findsOneWidget);
       await _dispose(tester);
@@ -473,7 +486,13 @@ void main() {
     testWidgets('Android: the notification, whose names follow the system, '
         'and nothing to animate', (tester) async {
       final fixture = await _fixture();
-      await _pump(tester, fixture, width: 390, height: 3600, tab: 'phone');
+      await _pump(
+        tester,
+        fixture,
+        width: 390,
+        height: 3600,
+        tab: 'time_tracking',
+      );
       expect(find.text('Timer notification'), findsOneWidget);
       expect(find.text('Live Activity'), findsNothing);
       expect(find.text('Show names'), findsNothing);
@@ -481,6 +500,12 @@ void main() {
       await _dispose(tester);
       await _pump(tester, fixture, width: 390, height: 3600);
       expect(find.text('Animate the Icon'), findsNothing);
+      await _dispose(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('it is not on the Phone tab', (tester) async {
+      await _pump(tester, await _fixture(), width: 390, tab: 'phone');
+      expect(_visible(find.text('Running timer')), findsNothing);
       await _dispose(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
   });

@@ -44,7 +44,7 @@ class SidebarSyncButton extends StatelessWidget {
   /// 64 − 28 padding = 36 px, which a 44 floor would overflow.
   final bool compact;
 
-  /// Floors the button at [InSizes.touchTarget]. Set from `Env.isTouchPrimary`
+  /// Floors the button at [InSizes.sidebarTouchTarget]. Set from `Env.isTouchPrimary`
   /// by `InSidebar` and threaded down like [compact]; see issue #11.
   final bool touch;
 
@@ -109,8 +109,10 @@ class SidebarSyncButton extends StatelessWidget {
                 // which grows with text scale; a fixed height would fight that
                 // and clip the switcher's descenders.
                 constraints: BoxConstraints(
-                  minWidth: compact ? 0 : (touch ? InSizes.touchTarget : 36),
-                  minHeight: touch ? InSizes.touchTarget : 36,
+                  minWidth: compact
+                      ? 0
+                      : (touch ? InSizes.sidebarTouchTarget : 36),
+                  minHeight: touch ? InSizes.sidebarTouchTarget : 36,
                 ),
                 child: Center(child: glyph),
               ),

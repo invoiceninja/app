@@ -953,7 +953,10 @@ class _DangerDialogBodyState extends State<_DangerDialogBody> {
                 foregroundColor: tokens.accentInk,
                 // Its text lines up with the paragraph above it.
                 padding: const EdgeInsetsDirectional.only(end: 8),
-                minimumSize: Size(0, Env.isTouchPrimary ? 44 : 36),
+                minimumSize: Size(
+                  0,
+                  Env.isTouchPrimary ? InSizes.touchTarget : 36,
+                ),
               ),
               icon: const Icon(Icons.download_outlined, size: 18),
               label: Text(context.tr('export_data_first')),

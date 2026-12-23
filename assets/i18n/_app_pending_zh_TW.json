@@ -1640,8 +1640,8 @@
   "widget_switch_company_to_stop": "切換到 :company 以完成從小工具停止計時器",
   "widget_stop_expired": "來自小工具的停止操作已超過一週，因此未套用",
   "widget_settings_section": "主畫面小工具",
-  "widget_settings_help_ios": "不必打開 App，就能查看應收款項、逾期項目和執行中的計時器。按住主畫面上的空白處，點一下「編輯」，再點一下「加入小工具」，然後搜尋 Invoice Ninja。小工具需要 iOS 17 或以上版本。",
-  "widget_settings_help_android": "不必開啟應用程式，就能查看應收款項、逾期項目和執行中的計時器。在下方新增一個，或按住主畫面並選擇「小工具」。",
+  "widget_settings_help_ios": "查看應收款項、逾期項目和執行中的計時器。按住主畫面上的空白處，點一下「編輯」，再點一下「加入小工具」，然後搜尋 Invoice Ninja。小工具需要 iOS 17 或以上版本。",
+  "widget_settings_help_android": "查看應收款項、逾期項目和執行中的計時器。在下方新增一個，或按住主畫面並選擇「小工具」。",
   "widget_add_snapshot": "新增業務概覽",
   "widget_add_attention": "新增需要注意",
   "widget_add_timer": "新增執行中的計時器",
@@ -4843,5 +4843,6 @@
   "drafts_day_goes": "這一天的記錄將於 :date 刪除。",
   "drafts_other_day_goes": "未核對：:day。其記錄將於 :date 刪除。",
   "auto_timesheets_deleted_soon_title": "未核對的工時即將刪除",
-  "drafts_included": "包含草稿"
+  "drafts_included": "包含草稿",
+  "welcome_widgets_body": "您的數據和計時器，都在主畫面上。"
 }

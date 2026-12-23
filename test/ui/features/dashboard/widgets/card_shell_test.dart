@@ -69,10 +69,9 @@ void main() {
     await pump(tester, trailing: link(), onHeaderTap: () {});
     expect(
       tester.getSize(find.byType(DashboardCardShell)).height,
-      plain,
-      reason:
-          'a header carrying a link is already 45 px, so the floor does '
-          'not bind and wrapping the real call site costs no height',
+      // 45 px with a link: over an iPhone's 44, and 3 short of Android's 48.
+      plain + InSizes.touchTarget - 45,
+      reason: 'the floor costs what the header lacks, and no more',
     );
   });
 
@@ -94,14 +93,14 @@ void main() {
   testWidgets('the floor raises a band that would fall short', (tester) async {
     // A title with no trailing is 40 px on a phone — under the floor. This is
     // the case that proves the `ConstrainedBox` does something; with a link
-    // beside the title the band is already 45 and the floor is insurance.
+    // beside the title the band is already 45, and the floor adds Android's 3.
     await pump(tester, onHeaderTap: () {});
     expect(tester.getSize(headerBand()).height, InSizes.touchTarget);
 
     await pump(tester, trailing: link(), onHeaderTap: () {});
     expect(
       tester.getSize(headerBand()).height,
-      greaterThan(InSizes.touchTarget),
+      greaterThanOrEqualTo(InSizes.touchTarget),
     );
   });
 

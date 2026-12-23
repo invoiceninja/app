@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": "Cambia a :company para terminar de detener el temporizador desde tu widget",
   "widget_stop_expired": "Una detención desde tu widget tenía más de una semana, así que no se aplicó",
   "widget_settings_section": "Widgets de la pantalla de inicio",
-  "widget_settings_help_ios": "Consulta lo que te deben, lo vencido y tu temporizador en curso sin abrir la app. Mantén presionado un espacio vacío de la pantalla de inicio, toca Editar, luego Agregar widget y busca Invoice Ninja. Los widgets requieren iOS 17 o posterior.",
-  "widget_settings_help_android": "Consulta lo que te deben, lo vencido y tu temporizador en curso sin abrir la app. Agrega uno abajo, o mantén presionada la pantalla de inicio y elige Widgets.",
+  "widget_settings_help_ios": "Consulta lo que te deben, lo vencido y tu temporizador en curso. Mantén presionado un espacio vacío de la pantalla de inicio, toca Editar, luego Agregar widget y busca Invoice Ninja. Los widgets requieren iOS 17 o posterior.",
+  "widget_settings_help_android": "Consulta lo que te deben, lo vencido y tu temporizador en curso. Agrega uno abajo, o mantén presionada la pantalla de inicio y elige Widgets.",
   "widget_add_snapshot": "Agregar Resumen del negocio",
   "widget_add_attention": "Agregar Requiere atención",
   "widget_add_timer": "Agregar Temporizador en curso",
@@ -4932,5 +4932,6 @@
   "drafts_day_goes": "El registro de este día se elimina el :date.",
   "drafts_other_day_goes": "Sin revisar: :day. Su registro se elimina el :date.",
   "auto_timesheets_deleted_soon_title": "Pronto se eliminará tiempo sin revisar",
-  "drafts_included": "Borradores incluidos"
+  "drafts_included": "Borradores incluidos",
+  "welcome_widgets_body": "Sus cifras y su temporizador, en su pantalla de inicio."
 }

@@ -1640,8 +1640,8 @@
   "widget_switch_company_to_stop": "Mude para :company para concluir a paragem do cronómetro a partir do widget",
   "widget_stop_expired": "Uma paragem a partir do widget tinha mais de uma semana, pelo que não foi aplicada",
   "widget_settings_section": "Widgets do ecrã principal",
-  "widget_settings_help_ios": "Veja quanto lhe devem, o que está vencido e o cronómetro em execução sem abrir a app. Mantenha premido um espaço vazio do ecrã principal, toque em Editar, depois em Adicionar widget e procure Invoice Ninja. Os widgets requerem o iOS 17 ou posterior.",
-  "widget_settings_help_android": "Veja quanto lhe devem, o que está vencido e o cronómetro em execução sem abrir a app. Adicione um abaixo ou mantenha premido o ecrã principal e escolha Widgets.",
+  "widget_settings_help_ios": "Veja quanto lhe devem, o que está vencido e o cronómetro em execução. Mantenha premido um espaço vazio do ecrã principal, toque em Editar, depois em Adicionar widget e procure Invoice Ninja. Os widgets requerem o iOS 17 ou posterior.",
+  "widget_settings_help_android": "Veja quanto lhe devem, o que está vencido e o cronómetro em execução. Adicione um abaixo ou mantenha premido o ecrã principal e escolha Widgets.",
   "widget_add_snapshot": "Adicionar Resumo do negócio",
   "widget_add_attention": "Adicionar Requer atenção",
   "widget_add_timer": "Adicionar Cronómetro em execução",
@@ -4844,5 +4844,6 @@
   "drafts_day_goes": "O registo deste dia é apagado em :date.",
   "drafts_other_day_goes": "Por rever: :day. O registo é apagado em :date.",
   "auto_timesheets_deleted_soon_title": "Tempo por rever será apagado em breve",
-  "drafts_included": "Rascunhos incluídos"
+  "drafts_included": "Rascunhos incluídos",
+  "welcome_widgets_body": "Os seus números e o seu temporizador, no ecrã principal."
 }

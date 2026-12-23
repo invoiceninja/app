@@ -92,8 +92,8 @@ class SidebarSearchBox extends StatelessWidget {
               border: Border.all(color: tokens.border),
             ),
             constraints: const BoxConstraints(
-              minWidth: InSizes.touchTarget,
-              minHeight: InSizes.touchTarget,
+              minWidth: InSizes.sidebarTouchTarget,
+              minHeight: InSizes.sidebarTouchTarget,
             ),
             // 6, not InSpacing.sm — the tightest surface is the 232-px rail,
             // where the box is 120 wide. `Container` folds the 1-px border into

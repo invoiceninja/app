@@ -5,7 +5,7 @@ Companion to CLAUDE.md § Strict rules. That section carries the rule; this doc 
 | Who | What they get |
 |---|---|
 | A brand-new sign-up (an admin of an unnamed company) | `/setup`: **Your business** → **Add your logo**, beside a live invoice preview, then the dashboard led by the **Start getting paid** checklist, with the **Welcome** over it on **Get started**. |
-| An existing account, new to this app | The **Welcome** on **Get started**: how this app works (search, offline, other devices, make it yours). |
+| An existing account, new to this app | The **Welcome** on **Get started**: how this app works (search, offline, other devices, make it yours; on a phone the third row is the home-screen widgets, which nothing on screen gives away). |
 | An existing account from the previous Flutter app | The same Welcome on **What's changed**: "All your data is already here", three highlights, "Can't find something?". |
 
 | Piece | File |

@@ -1644,8 +1644,8 @@
   "widget_switch_company_to_stop": "Skift til :company for at gøre stoppet af timeren fra din widget færdigt",
   "widget_stop_expired": "Et Stop fra din widget var mere end en uge gammelt, så det blev ikke anvendt",
   "widget_settings_section": "Widgets på hjemmeskærmen",
-  "widget_settings_help_ios": "Se, hvad du har til gode, hvad der er forfaldent, og din kørende timer uden at åbne appen. Hold fingeren på et tomt område på hjemmeskærmen, tryk på Rediger, derefter Tilføj widget, og søg efter Invoice Ninja. Widgets kræver iOS 17 eller nyere.",
-  "widget_settings_help_android": "Se, hvad du har til gode, hvad der er forfaldent, og din kørende timer uden at åbne appen. Tilføj en nedenfor, eller hold fingeren på hjemmeskærmen, og vælg Widgets.",
+  "widget_settings_help_ios": "Se, hvad du har til gode, hvad der er forfaldent, og din kørende timer. Hold fingeren på et tomt område på hjemmeskærmen, tryk på Rediger, derefter Tilføj widget, og søg efter Invoice Ninja. Widgets kræver iOS 17 eller nyere.",
+  "widget_settings_help_android": "Se, hvad du har til gode, hvad der er forfaldent, og din kørende timer. Tilføj en nedenfor, eller hold fingeren på hjemmeskærmen, og vælg Widgets.",
   "widget_add_snapshot": "Tilføj Forretningsoverblik",
   "widget_add_attention": "Tilføj Kræver opmærksomhed",
   "widget_add_timer": "Tilføj Kørende timer",
@@ -4848,5 +4848,6 @@
   "drafts_day_goes": "Denne dags registrering slettes :date.",
   "drafts_other_day_goes": "Ikke gennemgået: :day. Registreringen slettes :date.",
   "auto_timesheets_deleted_soon_title": "Tid, der ikke er gennemgået, slettes snart",
-  "drafts_included": "Udkast medregnet"
+  "drafts_included": "Udkast medregnet",
+  "welcome_widgets_body": "Dine tal og din timer, på din startskærm."
 }

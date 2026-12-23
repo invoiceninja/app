@@ -61,7 +61,7 @@ class BillingRowSubtitle extends StatelessWidget {
   final String? lateText;
 
   /// The line's text style; the party label is styled by its own caller to
-  /// match, `ink2` (not `ink3`, ~3.9:1 at 12 px) so it stays above AA.
+  /// match, `ink2` (not `ink3`).
   static TextStyle styleFor(InTheme tokens, {bool late = false}) => TextStyle(
     color: late ? tokens.overdue : tokens.ink2,
     fontSize: 12,

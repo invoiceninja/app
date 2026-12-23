@@ -78,7 +78,12 @@ class Breakpoints {
   /// * `hidesEmptyPanelsByDefault`, the "Hide empty panels" default
   ///   (invoiceninja/app#161) — on for phones only, which
   ///   `Env.isTouchPrimary` alone can't express, since a tablet is
-  ///   touch-primary too.
+  ///   touch-primary too;
+  /// * the billing documents' edit layout, whose totals are one line on a phone
+  ///   that opens on a tap (docs/architecture.md § Why the billing documents
+  ///   share one edit layout);
+  /// * `systemBackWalksHistory`, which leaves the sidebar's back / forward
+  ///   arrows out on an Android phone.
   static bool isPhone(BuildContext context) =>
       Env.isTouchPrimary && MediaQuery.sizeOf(context).shortestSide < wide;
 

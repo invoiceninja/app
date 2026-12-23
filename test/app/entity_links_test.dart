@@ -398,6 +398,11 @@ void main() {
         'invoiceninja://app/settings/device_settings/phone?company=Xrtq1oa8Aq',
       );
       expect(target?.path, kRunningTimerSettingsPath);
+      expect(kRunningTimerSettingsPath, endsWith('/time_tracking'));
+      expect(
+        parse('invoiceninja://app$kRunningTimerSettingsPath')?.path,
+        kRunningTimerSettingsPath,
+      );
       expect(target?.companyId, isNull);
       expect(parse('invoiceninja://app/settings/device_settings'), isNull);
       expect(parse('invoiceninja://app/settings/account_management'), isNull);

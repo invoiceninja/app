@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": "Passa a :company per completare l'arresto del timer dal widget",
   "widget_stop_expired": "Uno stop dal widget risaliva a più di una settimana fa, quindi non è stato applicato",
   "widget_settings_section": "Widget della schermata Home",
-  "widget_settings_help_ios": "Vedi quanto ti devono, cosa è scaduto e il timer in corso senza aprire l'app. Tocca e tieni premuto uno spazio vuoto della schermata Home, tocca Modifica, poi Aggiungi widget e cerca Invoice Ninja. I widget richiedono iOS 17 o versioni successive.",
-  "widget_settings_help_android": "Vedi quanto ti devono, cosa è scaduto e il timer in corso senza aprire l'app. Aggiungine uno qui sotto, oppure tocca e tieni premuta la schermata Home e scegli Widget.",
+  "widget_settings_help_ios": "Vedi quanto ti devono, cosa è scaduto e il timer in corso. Tocca e tieni premuto uno spazio vuoto della schermata Home, tocca Modifica, poi Aggiungi widget e cerca Invoice Ninja. I widget richiedono iOS 17 o versioni successive.",
+  "widget_settings_help_android": "Vedi quanto ti devono, cosa è scaduto e il timer in corso. Aggiungine uno qui sotto, oppure tocca e tieni premuta la schermata Home e scegli Widget.",
   "widget_add_snapshot": "Aggiungi Panoramica aziendale",
   "widget_add_attention": "Aggiungi Da gestire",
   "widget_add_timer": "Aggiungi Timer in corso",
@@ -4931,5 +4931,6 @@
   "drafts_day_goes": "La registrazione di questo giorno viene eliminata il :date.",
   "drafts_other_day_goes": "Da controllare: :day. La sua registrazione viene eliminata il :date.",
   "auto_timesheets_deleted_soon_title": "Del tempo non controllato sarà presto eliminato",
-  "drafts_included": "Bozze incluse"
+  "drafts_included": "Bozze incluse",
+  "welcome_widgets_body": "I tuoi numeri e il tuo timer, nella schermata Home."
 }

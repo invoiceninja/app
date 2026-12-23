@@ -584,7 +584,7 @@ class _Link extends StatelessWidget {
     final color = accent ? tokens.accentInk : tokens.ink2;
     return TextButton.icon(
       style: TextButton.styleFrom(
-        minimumSize: Size(0, touch ? 44 : 36),
+        minimumSize: Size(0, touch ? InSizes.touchTarget : 36),
         padding: const EdgeInsets.symmetric(horizontal: 4),
         foregroundColor: color,
       ),

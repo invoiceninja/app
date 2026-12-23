@@ -404,13 +404,24 @@ class _LoginScreenState extends State<LoginScreen> {
           ),
         ),
         if (_vm.isHosted) ...[
-          AuthFooterLink(
-            buttonKey: const ValueKey('login_signup'),
-            label: context.tr('register_label'),
+          SizedBox(height: InSpacing.md(context)),
+          // A button right under Sign in, not a line of text under a rule:
+          // someone without an account has nothing else to do on this page.
+          OutlinedButton(
+            key: const ValueKey('login_signup'),
+            style: OutlinedButton.styleFrom(
+              minimumSize: const Size.fromHeight(48),
+              shape: authButtonShape,
+            ),
             // Leaving mid-request would strand a login that still lands a
             // session behind the signup screen.
             onPressed: _vm.busy ? null : _onSignup,
+            child: Text(
+              context.tr('create_account'),
+              textAlign: TextAlign.center,
+            ),
           ),
+          SizedBox(height: InSpacing.lg(context)),
           const _HostedLinks(),
           // Hosted web only: a way to the other web app for anyone this one
           // can't sign in.
@@ -777,7 +788,7 @@ class _LinkButton extends StatelessWidget {
             ? const EdgeInsets.symmetric(horizontal: InSpacing.sm)
             : const EdgeInsets.symmetric(horizontal: InSpacing.xs),
         minimumSize: touch
-            ? const Size(InSizes.touchTarget, InSizes.touchTarget)
+            ? Size(InSizes.touchTarget, InSizes.touchTarget)
             : Size.zero,
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         visualDensity: touch ? VisualDensity.standard : VisualDensity.compact,

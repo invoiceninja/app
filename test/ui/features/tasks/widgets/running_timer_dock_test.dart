@@ -201,7 +201,7 @@ void main() {
     expect(toasts.bottomInset.value, 0);
   });
 
-  testWidgets('stop is a 44 px target; the body opens the panel', (
+  testWidgets('stop is a full touch target; the body opens the panel', (
     tester,
   ) async {
     var opened = 0;
@@ -211,7 +211,7 @@ void main() {
       surface: _running(onOpen: () => opened++, onStop: () => stopped++),
     );
     final stop = find.byTooltip('Stop');
-    expect(tester.getSize(stop), const Size(44, 44));
+    expect(tester.getSize(stop), Size.square(InSizes.touchTarget));
     await tester.tap(stop);
     await tester.tap(find.text('Kitchen refit'));
     expect(stopped, 1);
@@ -382,6 +382,49 @@ void main() {
     );
     expect(find.text('Teammate task'), findsOneWidget);
     expect(find.byTooltip('Stop'), findsNothing);
+  });
+
+  group('the last button sits at the end of the bar', () {
+    // The bar's own end padding; the start is 16.
+    const endMargin = 6.0;
+    const long = 'Kitchen refit and the second floor bathroom for the client';
+
+    for (final asking in const [false, true]) {
+      testWidgets('Stop${asking ? ', Still on it? showing' : ''}, and the name '
+          'has all the room before it', (tester) async {
+        await _pump(
+          tester,
+          surface: RunningTimerDockSurface.running(
+            label: long,
+            detail: 'Acme Corporation',
+            start: DateTime.now().subtract(const Duration(minutes: 30)),
+            stillOnIt: asking,
+            onOpen: () {},
+            onStop: () {},
+          ),
+        );
+        final stop = tester.getRect(find.byTooltip('Stop'));
+        expect(stop.right, _window.width - endMargin);
+        final name = tester.getRect(find.textContaining(long));
+        expect(name.right, moreOrLessEquals(stop.left, epsilon: 0.5));
+      });
+    }
+
+    testWidgets('Undo Stop', (tester) async {
+      await _pump(
+        tester,
+        surface: RunningTimerDockSurface.stopped(
+          label: 'Kitchen refit',
+          session: const Duration(minutes: 3),
+          onOpen: () {},
+          onUndo: () {},
+        ),
+      );
+      expect(
+        tester.getRect(find.widgetWithText(TextButton, 'Undo Stop')).right,
+        _window.width - endMargin,
+      );
+    });
   });
 
   group('a tight phone bar at 2x text', () {

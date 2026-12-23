@@ -1310,9 +1310,11 @@ void main() {
         for (final b in [OutlinedButton, TextButton])
           tester.getSize(find.byType(b).first).height,
       ];
+      // Read here: the target is the platform's, 44 on an iPhone.
+      final target = InSizes.touchTarget;
       debugDefaultTargetPlatformOverride = null;
       for (final h in heights) {
-        expect(h, greaterThanOrEqualTo(InSizes.touchTarget));
+        expect(h, greaterThanOrEqualTo(target));
       }
     });
 

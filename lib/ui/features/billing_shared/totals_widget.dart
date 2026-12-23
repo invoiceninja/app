@@ -101,12 +101,15 @@ class TotalsWidget extends StatelessWidget {
   /// Slim mode: render only the grand-total row (plus balance when it
   /// differs from total). Used by the always-visible bottom bar on the
   /// desktop edit screen, where the full breakdown lives in a separate
-  /// card. Implies a flat dense strip; ignored unless [dense] is true.
+  /// card, and by a phone's, which opens the breakdown on a tap. Implies a
+  /// flat dense strip; ignored unless [dense] is true.
   final bool slim;
 
-  /// When false (non-dense only), render the rows as a plain padded
-  /// list with no border / shadow / radius — matches the React + old
-  /// Flutter references where the totals are a borderless row list.
+  /// When false, render the rows as a plain padded list with no border /
+  /// shadow / radius — matches the React + old Flutter references where the
+  /// totals are a borderless row list. In [dense] mode, false leaves the
+  /// ground to the host: a phone's bar is a tappable `Material`, and a fill
+  /// here would hide its ripple.
   /// Default true keeps the bordered detail-screen card.
   final bool bordered;
 
@@ -128,7 +131,7 @@ class TotalsWidget extends StatelessWidget {
           horizontal: InSpacing.lg(context),
           vertical: InSpacing.sm,
         ),
-        color: tokens.surfaceAlt,
+        color: bordered ? tokens.surfaceAlt : null,
         child: showBalance
             ? Wrap(
                 alignment: WrapAlignment.end,
@@ -221,7 +224,7 @@ class TotalsWidget extends StatelessWidget {
           horizontal: InSpacing.lg(context),
           vertical: InSpacing.sm,
         ),
-        color: tokens.surfaceAlt,
+        color: bordered ? tokens.surfaceAlt : null,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
@@ -276,14 +279,18 @@ class TotalsWidget extends StatelessWidget {
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: size,
-              color: color,
-              fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+          // The label wraps before the figure is ever cut.
+          Flexible(
+            child: Text(
+              label,
+              style: TextStyle(
+                fontSize: size,
+                color: color,
+                fontWeight: strong ? FontWeight.w600 : FontWeight.w400,
+              ),
             ),
           ),
+          const SizedBox(width: InSpacing.sm),
           LtrText(
             amountText,
             style: moneyTextStyle(
@@ -342,7 +349,12 @@ class TotalsWidget extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label, style: TextStyle(fontSize: 13, color: tokens.ink2)),
+        Flexible(
+          child: Text(
+            label,
+            style: TextStyle(fontSize: 13, color: tokens.ink2),
+          ),
+        ),
         const SizedBox(width: InSpacing.sm),
         LtrText(
           _formatAmount(amount, false),

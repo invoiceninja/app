@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": "Kalo te :company për të përfunduar ndalimin e kohëmatësit nga widget-i",
   "widget_stop_expired": "Një ndalim nga widget-i ishte më i vjetër se një javë, prandaj nuk u zbatua",
   "widget_settings_section": "Widget-et e ekranit bazë",
-  "widget_settings_help_ios": "Shiko sa të kanë borxh, çfarë ka kaluar afatin dhe kohëmatësin në ecuri pa e hapur aplikacionin. Prek dhe mbaj një vend bosh në ekranin bazë, trokit te Redakto, pastaj te Shto widget dhe kërko Invoice Ninja. Widget-et kërkojnë iOS 17 ose më të ri.",
-  "widget_settings_help_android": "Shiko sa të kanë borxh, çfarë ka kaluar afatin dhe kohëmatësin në ecuri pa e hapur aplikacionin. Shto një më poshtë, ose prek dhe mbaj ekranin bazë dhe zgjidh Miniaplikacionet.",
+  "widget_settings_help_ios": "Shiko sa të kanë borxh, çfarë ka kaluar afatin dhe kohëmatësin në ecuri. Prek dhe mbaj një vend bosh në ekranin bazë, trokit te Redakto, pastaj te Shto widget dhe kërko Invoice Ninja. Widget-et kërkojnë iOS 17 ose më të ri.",
+  "widget_settings_help_android": "Shiko sa të kanë borxh, çfarë ka kaluar afatin dhe kohëmatësin në ecuri. Shto një më poshtë, ose prek dhe mbaj ekranin bazë dhe zgjidh Miniaplikacionet.",
   "widget_add_snapshot": "Shto Përmbledhje e biznesit",
   "widget_add_attention": "Shto Kërkon vëmendje",
   "widget_add_timer": "Shto Kohëmatësi në ecuri",
@@ -4938,5 +4938,6 @@
   "drafts_day_goes": "Regjistrimi i kësaj dite fshihet më :date.",
   "drafts_other_day_goes": "E pashqyrtuar: :day. Regjistrimi i saj fshihet më :date.",
   "auto_timesheets_deleted_soon_title": "Koha e pashqyrtuar fshihet së shpejti",
-  "drafts_included": "Përfshirë draftet"
+  "drafts_included": "Përfshirë draftet",
+  "welcome_widgets_body": "Shifrat tuaja dhe kohëmatësi juaj, në ekranin bazë."
 }

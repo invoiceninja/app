@@ -180,7 +180,10 @@ class ReceiptOfferedTaxes extends StatelessWidget {
                 onTap: vm.isSaving ? null : () => vm.useReceiptOfferedTax(o),
                 child: TextButton(
                   style: TextButton.styleFrom(
-                    minimumSize: Size(touch ? 44 : 32, touch ? 44 : 28),
+                    minimumSize: Size(
+                      touch ? InSizes.touchTarget : 32,
+                      touch ? InSizes.touchTarget : 28,
+                    ),
                     padding: const EdgeInsets.symmetric(horizontal: 8),
                     tapTargetSize: touch
                         ? MaterialTapTargetSize.padded
@@ -290,7 +293,10 @@ class ReceiptOfferedDate extends StatelessWidget {
               onTap: vm.isSaving ? null : vm.useOfferedReceiptDate,
               child: TextButton(
                 style: TextButton.styleFrom(
-                  minimumSize: Size(touch ? 44 : 32, touch ? 44 : 28),
+                  minimumSize: Size(
+                    touch ? InSizes.touchTarget : 32,
+                    touch ? InSizes.touchTarget : 28,
+                  ),
                   padding: const EdgeInsets.symmetric(horizontal: 8),
                   tapTargetSize: touch
                       ? MaterialTapTargetSize.padded

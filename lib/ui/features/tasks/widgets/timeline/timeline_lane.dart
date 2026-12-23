@@ -2141,7 +2141,7 @@ class _BlockViewState extends State<_BlockView> {
         cursor: SystemMouseCursors.resizeUpDown,
         child: SizedBox(
           height: touch ? 24 : 8,
-          width: touch ? 44 : null,
+          width: touch ? InSizes.touchTarget : null,
           child: child,
         ),
       ),

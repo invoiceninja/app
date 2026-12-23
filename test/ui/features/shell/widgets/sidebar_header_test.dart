@@ -184,8 +184,8 @@ void main() {
     expect(tester.takeException(), isNull);
     final sync = tester.getSize(find.byType(SidebarSyncButton));
     final switcher = tester.getSize(find.byType(CompanySwitcherButton));
-    expect(sync.width, greaterThanOrEqualTo(InSizes.touchTarget));
-    expect(sync.height, greaterThanOrEqualTo(InSizes.touchTarget));
+    expect(sync.width, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
+    expect(sync.height, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
     expect(
       switcher.width + sync.width + InSpacing.sm,
       moreOrLessEquals(232 - _kRailPadding, epsilon: 0.5),

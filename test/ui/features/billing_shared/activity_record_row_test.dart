@@ -1321,12 +1321,16 @@ void main() {
       expect(height(tester), greaterThanOrEqualTo(40));
     }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-    testWidgets('keeps a 44 px target plus padding on touch', (tester) async {
+    testWidgets('keeps a finger\'s target on touch, in a row of 52', (
+      tester,
+    ) async {
       await pumpRow(tester, scoped: false);
       final normal = height(tester);
       await pumpRow(tester);
       expect(height(tester), lessThan(normal));
-      expect(height(tester), greaterThanOrEqualTo(InSizes.touchTarget + 8));
+      // 44 and 8 of padding on an iPhone, 48 and 4 on Android: one row height.
+      expect(height(tester), greaterThanOrEqualTo(52));
+      expect(height(tester), greaterThanOrEqualTo(InSizes.touchTarget));
     });
   });
 }

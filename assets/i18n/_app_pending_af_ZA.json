@@ -1640,8 +1640,8 @@
   "widget_switch_company_to_stop": "Skakel oor na :company om die tydhouer vanaf jou legstuk klaar te stop",
   "widget_stop_expired": "'n Stop vanaf jou legstuk was meer as 'n week oud, dus is dit nie toegepas nie",
   "widget_settings_section": "Tuisskerm-legstukke",
-  "widget_settings_help_ios": "Sien wat aan jou geskuld word, wat agterstallig is en jou lopende tydhouer sonder om die app oop te maak. Raak en hou 'n leë plek op jou tuisskerm, tik Wysig, dan Voeg legstuk by, en soek na Invoice Ninja. Legstukke vereis iOS 17 of later.",
-  "widget_settings_help_android": "Sien wat aan jou geskuld word, wat agterstallig is en jou lopende tydhouer sonder om die app oop te maak. Voeg een hieronder by, of raak en hou jou tuisskerm en kies Legstukke.",
+  "widget_settings_help_ios": "Sien wat aan jou geskuld word, wat agterstallig is en jou lopende tydhouer. Raak en hou 'n leë plek op jou tuisskerm, tik Wysig, dan Voeg legstuk by, en soek na Invoice Ninja. Legstukke vereis iOS 17 of later.",
+  "widget_settings_help_android": "Sien wat aan jou geskuld word, wat agterstallig is en jou lopende tydhouer. Voeg een hieronder by, of raak en hou jou tuisskerm en kies Legstukke.",
   "widget_add_snapshot": "Voeg Besigheidsoorsig by",
   "widget_add_attention": "Voeg Vereis aandag by",
   "widget_add_timer": "Voeg Lopende tydhouer by",
@@ -4855,5 +4855,6 @@
   "drafts_day_goes": "Hierdie dag se rekord word op :date uitgevee.",
   "drafts_other_day_goes": "Nie nagegaan nie: :day. Die rekord word op :date uitgevee.",
   "auto_timesheets_deleted_soon_title": "Tyd wat nie nagegaan is nie, word binnekort uitgevee",
-  "drafts_included": "Konsepte ingesluit"
+  "drafts_included": "Konsepte ingesluit",
+  "welcome_widgets_body": "Jou syfers en jou tydhouer, op jou tuisskerm."
 }

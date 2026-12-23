@@ -175,6 +175,7 @@ Token-based visual language.
 - `lib/app/theme.dart` — wires `InTheme.light` / `InTheme.dark` into `ThemeData` (incl. per-component button/shape themes).
 
 - **The accent is user-chosen and may be white: on an accent fill use `onAccent`, never `Colors.white`; accent text uses `accentInk`.** → `docs/accent-colour.md`
+- **Muted text (`ink3`) clears 4.5:1 on every ground it is drawn on, in every preset; `ink4` is never for words to read.** → `docs/muted-text-contrast.md`
 - **Theme, palettes and custom colours sync as one `flutter_appearance` record: written to the active company, adopted newest-first from all.** → `docs/user-settings-storage.md`
 
 - **The drawn window buttons are the one exception to every shape rule below.** → `docs/desktop-window-state.md`

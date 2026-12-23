@@ -374,7 +374,7 @@ class _DocuNinjaDocumentScreenState extends State<DocuNinjaDocumentScreen> {
             padding: const EdgeInsets.only(top: 4),
             child: Text(
               dates,
-              // ink2: at 12 px ink3 is under the 4.5:1 floor.
+              // ink2, like a header subtitle.
               style: TextStyle(color: tokens.ink2, fontSize: 12),
             ),
           ),

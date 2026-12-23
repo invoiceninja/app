@@ -13,7 +13,7 @@ import 'package:admin/app/design_tokens.dart';
 /// the row's `Row`, so its *layout* height drives the row's (CLAUDE.md
 /// § Design system, trap 4) — it has to fit the row's content box.
 ///
-/// [touchTarget] widens the button to [InSizes.touchTarget] for a finger. Set
+/// [touchTarget] widens the button to [InSizes.sidebarTouchTarget] for a finger. Set
 /// it only for an always-visible button on a touch platform. A hover-revealed
 /// one keeps the pointer footprint everywhere, touch platforms included: only
 /// a pointer can reveal it, and widening it would ellipsize the label further
@@ -72,7 +72,7 @@ class SidebarRowIconButton extends StatelessWidget {
       // the finger lands in.
       constraints: touchTarget
           ? const BoxConstraints.tightFor(
-              width: InSizes.touchTarget,
+              width: InSizes.sidebarTouchTarget,
               height: 30,
             )
           : const BoxConstraints.tightFor(width: 18, height: 18),

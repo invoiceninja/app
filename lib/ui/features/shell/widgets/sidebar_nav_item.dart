@@ -106,7 +106,7 @@ class SidebarNavItem extends StatefulWidget {
   /// the row's counter menu — see the comment at the return site.
   final bool tile;
 
-  /// Floors the row at [InSizes.touchTarget] so a finger has something to aim
+  /// Floors the row at [InSizes.sidebarTouchTarget] so a finger has something to aim
   /// at. Set from `Env.isTouchPrimary` by `InSidebar` — pointer platforms keep
   /// the denser 32-px row. Typography and icon size are identical either way;
   /// only the hit area grows. See issue #11.
@@ -218,7 +218,7 @@ class _SidebarNavItemState extends State<SidebarNavItem> {
     // carries only 1.24:1 of *luminance* — it works on hue, which is exactly
     // what is being given up here — while `surfaceAlt` on `surface` is ~1.05:1
     // in every palette and `borderStrong` 1.42:1, so neither the fill nor the
-    // outline can be the signal. The icon step is worth 3.68:1, the strongest
+    // outline can be the signal. The icon step is worth 2.7–3.2:1, the strongest
     // cue available without a hue, and on the collapsed 64-px rail — no label,
     // no weight, no badge — it is the ONLY cue. `login_screen.dart`'s neutral
     // selection makes the same two-step jump (`selected ? ink : ink3`).
@@ -443,7 +443,7 @@ class _SidebarNavItemState extends State<SidebarNavItem> {
           child: widget.touch
               ? ConstrainedBox(
                   constraints: const BoxConstraints(
-                    minHeight: InSizes.touchTarget,
+                    minHeight: InSizes.sidebarTouchTarget,
                   ),
                   child: shapedBody,
                 )

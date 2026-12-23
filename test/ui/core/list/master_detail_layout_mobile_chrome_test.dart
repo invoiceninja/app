@@ -129,6 +129,7 @@ void main() {
                   const SizedBox.shrink(key: ValueKey('pane_probe')),
             ),
             GoRoute(path: '/products/:id', builder: (_, _) => detail),
+            GoRoute(path: '/products/:id/edit', builder: (_, _) => detail),
           ],
         ),
       ],
@@ -276,6 +277,24 @@ void main() {
       );
     },
   );
+
+  testWidgets('narrow viewport: the strip behind the status bar is the '
+      "header's colour, an editor's included", (tester) async {
+    tester.view.padding = const FakeViewPadding(top: 47);
+    addTearDown(tester.view.resetPadding);
+    final router = await pumpApp(tester, size: const Size(390, 844));
+    final strip = find.byKey(const ValueKey('narrow_pane_status_bar'));
+
+    for (final (path, color) in [
+      ('/products/1', InTheme.light.bg),
+      ('/products/1/edit', InTheme.light.surface),
+    ]) {
+      router.go(path);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(strip), const Rect.fromLTWH(0, 0, 390, 47));
+      expect(tester.widget<ColoredBox>(strip).color, color, reason: path);
+    }
+  });
 
   testWidgets(
     'narrow viewport: the full-page pane has a Material ancestor (fixes the '

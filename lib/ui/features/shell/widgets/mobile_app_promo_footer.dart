@@ -94,7 +94,7 @@ class MobileAppPromoFooter extends StatelessWidget {
               },
               child: Container(
                 constraints: BoxConstraints(
-                  minHeight: touch ? InSizes.touchTarget : 0,
+                  minHeight: touch ? InSizes.sidebarTouchTarget : 0,
                 ),
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(InRadii.r2),

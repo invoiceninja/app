@@ -366,9 +366,7 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
   /// An explicit `?view=full` (in-cell link, or the user's F-toggle /
   /// expand button for this exact screen) still wins for that URL only.
   String _resolveDesiredMode(String matchedLocation) {
-    final isEditOrNew =
-        matchedLocation.endsWith('/edit') || matchedLocation.endsWith('/new');
-    if (isEditOrNew) {
+    if (_isEditOrNew(matchedLocation)) {
       return editOpensFullWidth(widget.basePath) ? 'full' : 'slide';
     }
     return 'slide';
@@ -779,23 +777,47 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
   ///
   /// The opaque `bg` is also what the page transition needs: the record is a
   /// whole page sliding over the list, not see-through content.
+  ///
+  /// An editor's header is `surface`, not `bg` (`EntityEditScaffold`), so
+  /// there the strip behind the status bar is `surface` too: `bg` drew a grey
+  /// band over a white header.
   Widget _narrowPane(BuildContext context) {
+    final tokens = context.inTheme;
+    final editing = _isEditOrNew(routerStateOf(context).matchedLocation);
     return Scaffold(
       resizeToAvoidBottomInset: true,
-      backgroundColor: context.inTheme.bg,
-      body: SafeArea(
-        bottom: false,
-        child: _PaneRoot(
-          key: _paneKey,
-          basePath: widget.basePath,
-          isFullScreen: true,
-          isNarrow: true,
-          navController: _navController,
-          child: widget.rightPane,
-        ),
+      backgroundColor: tokens.bg,
+      body: Stack(
+        fit: StackFit.expand,
+        children: [
+          PositionedDirectional(
+            top: 0,
+            start: 0,
+            end: 0,
+            height: MediaQuery.paddingOf(context).top,
+            child: ColoredBox(
+              key: const ValueKey('narrow_pane_status_bar'),
+              color: editing ? tokens.surface : tokens.bg,
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: _PaneRoot(
+              key: _paneKey,
+              basePath: widget.basePath,
+              isFullScreen: true,
+              isNarrow: true,
+              navController: _navController,
+              child: widget.rightPane,
+            ),
+          ),
+        ],
       ),
     );
   }
+
+  static bool _isEditOrNew(String location) =>
+      location.endsWith('/edit') || location.endsWith('/new');
 
   /// Phone width: the list, and the record over it, moved by [_narrow].
   Widget _buildNarrow(BuildContext context) {

@@ -1038,76 +1038,81 @@ class _Header extends StatelessWidget {
       constraints: const BoxConstraints(minHeight: 52),
       child: Padding(
         padding: const EdgeInsetsDirectional.only(start: 16, end: 8),
-        child: Row(
-          children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                headingLevel: 1,
-                child: Text(
-                  context.tr('timers'),
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w600,
-                    color: tokens.ink,
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              Expanded(
+                child: Semantics(
+                  header: true,
+                  headingLevel: 1,
+                  child: Text(
+                    context.tr('timers'),
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w600,
+                      color: tokens.ink,
+                    ),
                   ),
                 ),
               ),
-            ),
-            // Gives up its size before the title does, at a large text scale.
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerEnd,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.baseline,
-                  textBaseline: TextBaseline.alphabetic,
-                  children: [
-                    Text(
-                      context.tr('today'),
-                      style: TextStyle(fontSize: 13, color: tokens.ink3),
-                    ),
-                    const SizedBox(width: 6),
-                    // A dash when it isn't known, never a zero (as the menu
-                    // bar).
-                    LtrText(
-                      today == null ? '-' : timerHoursMinutes(today!),
-                      style: _mono(15, tokens.ink2),
-                    ),
-                  ],
+              // Capped, not flexible: a flexible total took half the row and left
+              // its spare part after itself, so it and the menu stopped short of
+              // the end. At a large text size it shrinks before the title does.
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(
+                        context.tr('today'),
+                        style: TextStyle(fontSize: 13, color: tokens.ink3),
+                      ),
+                      const SizedBox(width: 6),
+                      // A dash when it isn't known, never a zero (as the menu
+                      // bar).
+                      LtrText(
+                        today == null ? '-' : timerHoursMinutes(today!),
+                        style: _mono(15, tokens.ink2),
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: 4),
-            _MoreMenu(
-              color: tokens.ink2,
-              items: [
-                (
-                  context.tr('all_tasks'),
-                  Icons.task_outlined,
-                  actions.allTasks,
-                ),
-                if (onEditPins != null)
+              const SizedBox(width: 4),
+              _MoreMenu(
+                color: tokens.ink2,
+                items: [
                   (
-                    context.tr('timer_edit_pins'),
-                    Icons.push_pin_outlined,
-                    onEditPins!,
+                    context.tr('all_tasks'),
+                    Icons.task_outlined,
+                    actions.allTasks,
                   ),
-                if (canCreate)
-                  (
-                    context.tr('new_task'),
-                    Icons.add,
-                    () {
-                      if (actions.host.mounted) {
-                        Navigator.of(actions.host).pop();
-                      }
-                      actions.router.go('/tasks/new');
-                    },
-                  ),
-              ],
-            ),
-          ],
+                  if (onEditPins != null)
+                    (
+                      context.tr('timer_edit_pins'),
+                      Icons.push_pin_outlined,
+                      onEditPins!,
+                    ),
+                  if (canCreate)
+                    (
+                      context.tr('new_task'),
+                      Icons.add,
+                      () {
+                        if (actions.host.mounted) {
+                          Navigator.of(actions.host).pop();
+                        }
+                        actions.router.go('/tasks/new');
+                      },
+                    ),
+                ],
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1219,7 +1224,7 @@ class _LinkButton extends StatelessWidget {
       onPressed: onPressed,
       style: TextButton.styleFrom(
         foregroundColor: color,
-        minimumSize: const Size(44, InSizes.touchTarget),
+        minimumSize: Size.square(InSizes.touchTarget),
         padding: const EdgeInsetsDirectional.only(start: 12, end: 4),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         shape: RoundedRectangleBorder(
@@ -1294,7 +1299,7 @@ class _MoreMenu extends StatelessWidget {
       tooltip: context.tr('more_actions'),
       icon: const Icon(Icons.more_vert, size: 22),
       color: color,
-      constraints: const BoxConstraints.tightFor(
+      constraints: BoxConstraints.tightFor(
         width: InSizes.touchTarget,
         height: InSizes.touchTarget,
       ),
@@ -1381,7 +1386,7 @@ class _TimerCard extends StatelessWidget {
             label: asking ? context.tr('timer_stop_now') : context.tr('stop'),
             semanticsLabel: context.tr('timer_stop_named', {'name': name}),
             onPressed: onStop,
-            height: large ? 48 : 44,
+            height: large ? 48 : InSizes.touchTarget,
           );
 
     final nameRow = Row(
@@ -1429,7 +1434,7 @@ class _TimerCard extends StatelessWidget {
           ),
         ),
       ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: InSizes.touchTarget),
+        constraints: BoxConstraints(minHeight: InSizes.touchTarget),
         child: Row(
           children: [
             Expanded(
@@ -1482,7 +1487,7 @@ class _TimerCard extends StatelessWidget {
                     onKeepGoing();
                   },
                   style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(64, 44),
+                    minimumSize: Size(64, InSizes.touchTarget),
                     foregroundColor: tokens.onInverse,
                     side: BorderSide(color: tokens.onInverseLine),
                     shape: RoundedRectangleBorder(
@@ -1508,7 +1513,7 @@ class _TimerCard extends StatelessWidget {
             onPressed: onOpen,
             style: TextButton.styleFrom(
               foregroundColor: tokens.onInverseMuted,
-              minimumSize: const Size(0, InSizes.touchTarget),
+              minimumSize: Size(0, InSizes.touchTarget),
               padding: EdgeInsets.zero,
               alignment: AlignmentDirectional.centerStart,
               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
@@ -1575,7 +1580,7 @@ class _FilledStop extends StatelessWidget {
     required this.label,
     required this.semanticsLabel,
     required this.onPressed,
-    this.height = 44,
+    required this.height,
   });
 
   final String label;
@@ -1855,7 +1860,7 @@ class _StoppedRow extends StatelessWidget {
               label: Text(context.tr('timer_undo_stop')),
               style: TextButton.styleFrom(
                 foregroundColor: tokens.accentInk,
-                minimumSize: const Size(44, InSizes.touchTarget),
+                minimumSize: Size.square(InSizes.touchTarget),
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 textStyle: _buttonText(context, 14),

@@ -1660,8 +1660,8 @@
   "widget_switch_company_to_stop": "Váltson erre: :company, hogy befejezze az időzítő leállítását a widgetből",
   "widget_stop_expired": "A widgetből küldött leállítás egy hétnél régebbi volt, ezért nem lett alkalmazva",
   "widget_settings_section": "Főképernyő-widgetek",
-  "widget_settings_help_ios": "Lássa, mennyivel tartoznak Önnek, mi lejárt, és a futó időzítőt az app megnyitása nélkül. Tartsa megérintve a Főképernyő egy üres részét, koppintson a Szerkesztés, majd a Widget hozzáadása elemre, és keressen rá az Invoice Ninja kifejezésre. A widgetekhez iOS 17 vagy újabb szükséges.",
-  "widget_settings_help_android": "Lássa, mennyivel tartoznak Önnek, mi lejárt, és a futó időzítőt az alkalmazás megnyitása nélkül. Adjon hozzá egyet lent, vagy tartsa megérintve a kezdőképernyőt, és válassza a Modulok lehetőséget.",
+  "widget_settings_help_ios": "Lássa, mennyivel tartoznak Önnek, mi lejárt, és a futó időzítőt. Tartsa megérintve a Főképernyő egy üres részét, koppintson a Szerkesztés, majd a Widget hozzáadása elemre, és keressen rá az Invoice Ninja kifejezésre. A widgetekhez iOS 17 vagy újabb szükséges.",
+  "widget_settings_help_android": "Lássa, mennyivel tartoznak Önnek, mi lejárt, és a futó időzítőt. Adjon hozzá egyet lent, vagy tartsa megérintve a kezdőképernyőt, és válassza a Modulok lehetőséget.",
   "widget_add_snapshot": "Üzleti áttekintés hozzáadása",
   "widget_add_attention": "Figyelmet igényel hozzáadása",
   "widget_add_timer": "Futó időzítő hozzáadása",
@@ -4881,5 +4881,6 @@
   "drafts_day_goes": "Ennek a napnak a rögzített adatai ekkor törlődnek: :date.",
   "drafts_other_day_goes": "Nincs átnézve: :day. A rögzített adatai ekkor törlődnek: :date.",
   "auto_timesheets_deleted_soon_title": "Az át nem nézett idő hamarosan törlődik",
-  "drafts_included": "Vázlatokkal együtt"
+  "drafts_included": "Vázlatokkal együtt",
+  "welcome_widgets_body": "Az Ön számai és az időmérője a kezdőképernyőn."
 }

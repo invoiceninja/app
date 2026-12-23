@@ -106,14 +106,52 @@ void main() {
     }
   });
 
+  group('left out where the system has its own back', () {
+    for (final (platform, size, out) in [
+      (TargetPlatform.android, const Size(390, 844), true),
+      // Turned on its side it is still a phone.
+      (TargetPlatform.android, const Size(844, 390), true),
+      (TargetPlatform.android, const Size(800, 1280), false),
+      (TargetPlatform.iOS, const Size(390, 844), false),
+      (TargetPlatform.windows, const Size(390, 844), false),
+    ]) {
+      testWidgets('${platform.name} at ${size.width.round()} px: $out', (
+        tester,
+      ) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        late bool result;
+        await tester.pumpWidget(
+          wrap(
+            Builder(
+              builder: (context) {
+                result = systemBackWalksHistory(context);
+                return const SizedBox();
+              },
+            ),
+          ),
+        );
+        expect(result, out);
+      }, variant: TargetPlatformVariant.only(platform));
+    }
+
+    test('and the sidebar asks', () {
+      final code = File(
+        'lib/ui/features/shell/widgets/in_sidebar.dart',
+      ).readAsStringSync();
+      expect(code, contains('!systemBackWalksHistory(context);'));
+    });
+  });
+
   group('touch density (issue #11)', () {
     testWidgets('touch grows both arrows to the touch target', (tester) async {
       await tester.pumpWidget(wrap(const NavHistoryButtons(touch: true)));
 
       for (final icon in [Icons.arrow_back, Icons.arrow_forward]) {
         final size = tester.getSize(find.widgetWithIcon(IconButton, icon));
-        expect(size.height, greaterThanOrEqualTo(InSizes.touchTarget));
-        expect(size.width, greaterThanOrEqualTo(InSizes.touchTarget));
+        expect(size.height, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
+        expect(size.width, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
       }
     });
 
@@ -130,7 +168,7 @@ void main() {
       // An overflow here throws and fails the test.
       for (final icon in [Icons.arrow_back, Icons.arrow_forward]) {
         final size = tester.getSize(find.widgetWithIcon(IconButton, icon));
-        expect(size.height, greaterThanOrEqualTo(InSizes.touchTarget));
+        expect(size.height, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
         expect(size.width, 32);
       }
     });

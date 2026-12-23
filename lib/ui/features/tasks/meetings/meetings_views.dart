@@ -598,7 +598,7 @@ class MeetingRow extends StatelessWidget {
               const SizedBox(width: 8),
               OutlinedButton(
                 style: OutlinedButton.styleFrom(
-                  minimumSize: Size(64, touch ? 44 : 36),
+                  minimumSize: Size(64, touch ? InSizes.touchTarget : 36),
                 ),
                 onPressed: () => _log(context),
                 child: Text(context.tr('meetings_log_action')),
@@ -606,8 +606,8 @@ class MeetingRow extends StatelessWidget {
               IconButton(
                 tooltip: context.tr('hide'),
                 constraints: BoxConstraints.tightFor(
-                  width: touch ? 44 : 36,
-                  height: touch ? 44 : 36,
+                  width: touch ? InSizes.touchTarget : 36,
+                  height: touch ? InSizes.touchTarget : 36,
                 ),
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,

@@ -409,7 +409,7 @@ class _CreateFooterState extends State<_CreateFooter> {
         ),
       );
     }
-    final side = Env.isTouchPrimary ? 44.0 : 32.0;
+    final side = Env.isTouchPrimary ? InSizes.touchTarget : 32.0;
     return Padding(
       padding: const EdgeInsets.all(InSpacing.sm),
       child: Row(

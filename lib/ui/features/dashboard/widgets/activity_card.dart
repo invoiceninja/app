@@ -310,7 +310,7 @@ class DashboardActivityRow extends StatelessWidget {
     // A row is never under the touch target on a touch device, dense or not.
     final floored = Env.isTouchPrimary
         ? ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: InSizes.touchTarget),
+            constraints: BoxConstraints(minHeight: InSizes.touchTarget),
             child: row,
           )
         : row;

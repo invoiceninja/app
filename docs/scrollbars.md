@@ -55,7 +55,7 @@ thumb rounds it into a pill.**
 
 - Colours come only from `InTheme` tokens, so every palette (the six presets and a custom one) and
   both brightnesses get a thumb in its own ink. No token was added for it. `ink3` is the palette's
-  muted-text colour, about 4:1 against the surface in Sand light and 4.4:1 in Espresso dark.
+  muted-text colour, about 5.5:1 against the surface in Sand light and 5.7:1 in Espresso dark.
   Material's light idle thumb was about 1.2:1.
 - `pointerScrollbarTheme(tokens)` is the one definition. `buildInTheme` installs it as
   `scrollbarTheme` on a pointer platform (`pointerScrollbars:` overrides that, for tests), so any

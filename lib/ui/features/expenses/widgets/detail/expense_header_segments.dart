@@ -90,8 +90,7 @@ class ExpenseHeaderSegment extends StatelessWidget {
 /// a separate child of the `Wrap`, so on a 480 px pane the line broke after
 /// one and left it hanging at the end of the first row.
 ///
-/// Drawn in `ink2`, like every header subtitle: it carries real information,
-/// and `ink3` at this size is under the contrast floor.
+/// Drawn in `ink2`, like every header subtitle: it carries real information.
 class ExpenseHeaderSubtitle extends StatelessWidget {
   const ExpenseHeaderSubtitle({super.key, required this.segments});
 

@@ -453,6 +453,9 @@ registers it in `MainFlutterWindow.awakeFromNib`.
 
 Device Settings → **Home-screen widgets** (`HomeWidgetsSection`; iPhone, iPad, Android and Mac, each with its own instructions) explains how to
 add one. On Android it has an Add button per widget, which calls `requestPinAppWidget` through
-`HomeWidgetBridge.pin`; a launcher that refuses gets the by-hand instructions. A release-note
+`HomeWidgetBridge.pin`; a launcher that refuses gets the by-hand
+instructions; beside each button a small picture of the widget in bars (`HomeWidgetPicture`: no
+figure or word to translate). The first-run Welcome names them too, on both lists, wherever there
+are widgets, and its row opens this card. A release-note
 bullet about the widgets is `hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets}` (web, Windows,
 Linux).

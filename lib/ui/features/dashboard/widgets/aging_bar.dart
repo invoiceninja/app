@@ -145,9 +145,9 @@ class _AgingBarState extends State<AgingBar> {
     if (Env.isTouchPrimary) {
       // A 44 px band, the strip centred in it: the strip alone is a target
       // nobody can hit.
-      const pad = (InSizes.touchTarget - AgingBar.height) / 2;
+      final pad = (InSizes.touchTarget - AgingBar.height) / 2;
       final band = Padding(
-        padding: const EdgeInsets.symmetric(vertical: pad),
+        padding: EdgeInsets.symmetric(vertical: pad),
         child: strip,
       );
       final open = widget.onOpenBreakdown;
@@ -269,7 +269,7 @@ class AgingBreakdownSheet extends StatelessWidget {
           SizedBox(height: InSpacing.md(context)),
           for (final s in segments)
             ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: InSizes.touchTarget),
+              constraints: BoxConstraints(minHeight: InSizes.touchTarget),
               child: Row(
                 children: [
                   Container(

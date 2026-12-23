@@ -459,7 +459,12 @@ class _InSidebarState extends State<InSidebar> {
             // arrows moved into the window caption" — here nothing renders them
             // at all, so the row they would otherwise own has to drop too (see
             // the `Padding` below) rather than render empty.
-            final showNavArrows = !browserProvidesHistoryControls();
+            //
+            // An Android phone is the other place that has its own back: the
+            // system gesture walks this same history, so search takes the row.
+            final showNavArrows =
+                !browserProvidesHistoryControls() &&
+                !systemBackWalksHistory(context);
             // SafeArea (top AND bottom): the sidebar has no AppBar in either
             // host — the mobile drawer (Flutter's `Drawer` adds no inset of its
             // own) and the iPad persistent rail (Positioned at top: 0) — so
@@ -543,8 +548,9 @@ class _InSidebarState extends State<InSidebar> {
                   //
                   // Load-bearing on touch: the shortcuts need a hardware
                   // keyboard and `NavHistoryMouseListener` needs thumb
-                  // buttons, so without these a tablet/phone user who follows
-                  // a cross-entity link has no way back.
+                  // buttons, so without these a tablet/iPhone user who follows
+                  // a cross-entity link has no way back. (An Android phone has
+                  // the system's: `systemBackWalksHistory`.)
                   // The row survives without the arrows only when something
                   // else still needs it (search); otherwise it would be pure padding around nothing.
                   if (!chromeHostsArrows && (showNavArrows || showSearch))
@@ -567,7 +573,13 @@ class _InSidebarState extends State<InSidebar> {
                       padding: collapsed
                           ? const EdgeInsets.only(top: 4)
                           : EdgeInsetsDirectional.fromSTEB(
-                              10,
+                              // Without the arrows the box itself starts the
+                              // row, so it takes the end inset's edge.
+                              showNavArrows
+                                  ? 10
+                                  : hideHeader
+                                  ? 12
+                                  : 14,
                               4,
                               hideHeader ? 12 : 14,
                               hideHeader ? 8 : 0,

@@ -58,8 +58,7 @@ class RecurringInvoiceEditLayout extends StatelessWidget {
       pdfFetcher: (context) => _draftPdfFetcher(context, vm),
       scheduleFields: (context) => _scheduleFieldsDesktop(context, vm),
       scheduleTab: (context) => _ScheduleTab(vm: vm),
-      autoBillMode: (context, {required desktop}) =>
-          _AutoBillModeField(vm: vm, desktop: desktop),
+      autoBillMode: (context) => _AutoBillModeField(vm: vm),
       eInvoiceTab: (context) => EInvoiceFieldsTab<RecurringInvoice>(
         vm: vm,
         entityKind: EInvoiceEntityKind.recurringInvoice,
@@ -100,9 +99,8 @@ Widget recurringInvoiceDraftPreviewButton(
 /// field (`always` / `optout` → true) and overwrites it on save — see
 /// `RecurringInvoiceEditViewModel.setAutoBill`. Matches React.
 class _AutoBillModeField extends StatelessWidget {
-  const _AutoBillModeField({required this.vm, required this.desktop});
+  const _AutoBillModeField({required this.vm});
   final RecurringInvoiceEditViewModel vm;
-  final bool desktop;
 
   @override
   Widget build(BuildContext context) {
@@ -111,9 +109,11 @@ class _AutoBillModeField extends StatelessWidget {
       child: DropdownButtonFormField<String>(
         isExpanded: true,
         initialValue: vm.draft.autoBill.isEmpty ? 'off' : vm.draft.autoBill,
-        decoration: desktop
-            ? billingFieldDecoration(context, label: context.tr('auto_bill'))
-            : InputDecoration(labelText: context.tr('auto_bill')),
+        decoration: billingFieldDecoration(
+          context,
+          label: context.tr('auto_bill'),
+          dropdown: true,
+        ),
         items: _autoBillItems(context),
         onChanged: (v) => vm.setAutoBill(v ?? 'off'),
       ),
@@ -141,6 +141,7 @@ List<Widget> _scheduleFieldsDesktop(
         decoration: billingFieldDecoration(
           context,
           label: context.tr('frequency'),
+          dropdown: true,
         ),
         items: _frequencyItems(context),
         onChanged: (v) => vm.setFrequencyId(v ?? ''),
@@ -194,7 +195,11 @@ class _ScheduleTab extends StatelessWidget {
                 initialValue: vm.draft.frequencyId.isEmpty
                     ? null
                     : vm.draft.frequencyId,
-                decoration: InputDecoration(labelText: context.tr('frequency')),
+                decoration: billingFieldDecoration(
+                  context,
+                  label: context.tr('frequency'),
+                  dropdown: true,
+                ),
                 items: _frequencyItems(context),
                 onChanged: (v) => vm.setFrequencyId(v ?? ''),
               ),

@@ -1843,10 +1843,7 @@ class _CommandPaletteState extends State<_CommandPalette> {
                   // minimum, not a maximum). Pinned per CLAUDE.md trap 5;
                   // the glyph then sits 4 + (44 − 22) / 2 = 15 px in.
                   style: IconButton.styleFrom(
-                    fixedSize: const Size(
-                      InSizes.touchTarget,
-                      InSizes.touchTarget,
-                    ),
+                    fixedSize: Size(InSizes.touchTarget, InSizes.touchTarget),
                     minimumSize: Size.zero,
                     maximumSize: Size.infinite,
                     padding: EdgeInsets.zero,
@@ -2068,8 +2065,8 @@ class _CommandPaletteState extends State<_CommandPalette> {
         child: Text(
           context.tr(scope),
           style: TextStyle(
-            // 12.5 / ink2: the 11-px ink3 it was measured under 4.5:1 on the
-            // translucent card in some palettes.
+            // 12.5 / ink2: the card is translucent, so the muted ink3 can fall
+            // under 4.5:1 over what shows through.
             fontSize: 12.5,
             fontWeight: FontWeight.w600,
             letterSpacing: 0.3,

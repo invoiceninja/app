@@ -206,8 +206,8 @@ So a screen with such an extra passes `reloadVm` — `buildVm` without it
 (invoice, client, vendor) — and `BillingDocEditLayout` consumes
 `openLineItem` once per form through `formUiState`
 (`billing_doc_edit.opened_line`), which the reload carries across; the
-reloaded strip opens on Details, like any strip mounted after the request was
-served. Tests: `reload_skips_one_shot_extras_test.dart`,
+reloaded strip opens on its usual tab (Items for a saved document, Details for
+a new one), like any strip mounted after the request was served. Tests: `reload_skips_one_shot_extras_test.dart`,
 `open_line_item_test.dart`.
 
 ## An edit typed while the save was out is kept

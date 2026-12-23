@@ -33,6 +33,7 @@ import 'package:admin/app/text_scale_controller.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/widgets/in_scrollbar.dart';
 import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/core/widgets/private_notes_callout.dart';
@@ -139,9 +140,6 @@ const kDeviceSettingsSecuritySearchKeys = <String>[
 const kDeviceSettingsPhoneSearchKeys = <String>[
   ...kPhoneActionsSearchKeys,
   ...kContactsSyncSearchKeys,
-  ...kRunningTimerSearchKeys,
-  ...kRunningTimerIPhoneSearchKeys,
-  ...kRunningTimerAndroidSearchKeys,
   ...kHomeWidgetsSearchKeys,
   ...kSiriShortcutsSearchKeys,
   ...kFocusFilterSearchKeys,
@@ -180,9 +178,13 @@ const kDeviceSettingsDataSearchKeys = <String>[
   ...kDownloadsFolderSearchKeys,
 ];
 
-/// Time Tracking tab: budget alerts.
+/// Time Tracking tab (Time on a phone, whose strip is a width budget): the
+/// running timer outside the app, then what helps keep time.
 const kDeviceSettingsTimeTrackingSearchKeys = <String>[
   'time_tracking',
+  ...kRunningTimerSearchKeys,
+  ...kRunningTimerIPhoneSearchKeys,
+  ...kRunningTimerAndroidSearchKeys,
   if (kAutoTimesheetsShipped) ...kAutoTimesheetsSearchKeys,
   ...kMeetingsSettingsSearchKeys,
   ...kBudgetAlertsSearchKeys,
@@ -211,9 +213,17 @@ bool peppolStatusSectionShown(Company? company) =>
 const String _kBasePath = '/settings/device_settings';
 
 class _TabDef {
-  const _TabDef({required this.slug, required this.labelKey});
+  const _TabDef({
+    required this.slug,
+    required this.labelKey,
+    this.shortLabelKey,
+  });
   final String slug;
   final String labelKey;
+
+  /// The label where the strip has a phone's width, if [labelKey]'s is too
+  /// long for all the tabs to fit.
+  final String? shortLabelKey;
 }
 
 const _kTabs = <_TabDef>[
@@ -222,7 +232,11 @@ const _kTabs = <_TabDef>[
   _TabDef(slug: 'phone', labelKey: 'phone'),
   _TabDef(slug: 'forms', labelKey: 'forms'),
   _TabDef(slug: 'data', labelKey: 'data'),
-  _TabDef(slug: 'time_tracking', labelKey: 'time_tracking'),
+  _TabDef(
+    slug: 'time_tracking',
+    labelKey: 'time_tracking',
+    shortLabelKey: 'time',
+  ),
 ];
 
 /// Settings → Device Settings: the device-local, no-save controls. Unlike most
@@ -232,7 +246,7 @@ const _kTabs = <_TabDef>[
 /// (`AppearanceSyncController`); the accent colour is server-synced per
 /// company and lives on User Details → Preferences with the save bar.
 ///
-/// Five URL-driven tabs (`docs/settings-screens.md` § Device Settings is
+/// Six URL-driven tabs (`docs/settings-screens.md` § Device Settings is
 /// tabbed, and every tab opens with a card that always renders):
 ///
 /// * `/settings/device_settings` → Appearance (default).
@@ -240,6 +254,7 @@ const _kTabs = <_TabDef>[
 /// * `/settings/device_settings/phone` → Phone.
 /// * `/settings/device_settings/forms` → Forms.
 /// * `/settings/device_settings/data` → Data.
+/// * `/settings/device_settings/time_tracking` → Time Tracking.
 ///
 /// Pairs with `tabbedSettingsRoutePair(...)` in `settings_routes.dart`, so the
 /// tab is the route — restored on restart like every tabbed settings screen's.
@@ -319,6 +334,7 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen>
     }
 
     final tokens = context.inTheme;
+    final short = MediaQuery.sizeOf(context).width < Breakpoints.wide;
     return SettingsScreenScaffold(
       titleKey: 'device_settings',
       bottom: SettingsTabStrip(
@@ -326,19 +342,23 @@ class _DeviceSettingsScreenState extends State<DeviceSettingsScreen>
           controller: _controller,
           isScrollable: true,
           tabAlignment: TabAlignment.start,
-          // No start inset, unlike the other settings strips: the five tabs
-          // fit a 360 px phone with 4 px to spare, and the inset that would
-          // line the first label up with the content costs 12.
-          // 12 a side, not Material's 16: five tabs at 16 ran 6 px past a 390 px
-          // phone, so the strip scrolled to hide a sliver of "Data". At 12 they
-          // fit down to a 360 px phone in English (docs/pane-width-and-overflow.md
-          // § A tab strip is a width budget); longer translations still scroll.
-          labelPadding: const EdgeInsets.symmetric(horizontal: 12),
+          // No start inset, unlike the other settings strips, and 10 a side,
+          // not Material's 16: six short tabs then fit a 390 px phone in
+          // English (docs/pane-width-and-overflow.md § A tab strip is a width
+          // budget). A narrower phone and longer translations still scroll.
+          labelPadding: const EdgeInsets.symmetric(horizontal: 10),
           labelColor: tokens.ink,
           unselectedLabelColor: tokens.ink3,
           indicatorColor: tokens.accent,
           indicatorWeight: 2,
-          tabs: [for (final tab in _kTabs) Tab(text: context.tr(tab.labelKey))],
+          tabs: [
+            for (final tab in _kTabs)
+              Tab(
+                text: context.tr(
+                  short ? tab.shortLabelKey ?? tab.labelKey : tab.labelKey,
+                ),
+              ),
+          ],
         ),
       ),
       // Every tab opens with a card that renders on every platform, so none
@@ -490,9 +510,6 @@ class _PhoneTab extends StatelessWidget {
         // Native mobile only — hides itself where the app can't write the
         // address book (desktop, web).
         ContactsSyncSection(),
-        // iPhone and Android, once each has shipped: the timer on the Lock
-        // Screen, in the Island or the notification.
-        RunningTimerSection(),
         // iOS, Android and macOS: how to add the home-screen widgets, which
         // nothing else in the app mentions.
         HomeWidgetsSection(),
@@ -585,10 +602,11 @@ class _AfterSavingSection extends StatelessWidget {
   }
 }
 
-/// How this device helps keep time: automatic timesheets (on the Mac, once
+/// How this device helps keep time: the running timer outside the app (a
+/// phone), automatic timesheets (on the Mac, once
 /// shipped), budget alerts (and, on the desktop, idle time; reminders where
-/// the device can notify). Its first card renders on
-/// every platform, so the tab is never empty.
+/// the device can notify). Budget alerts
+/// render on every platform, so the tab is never empty.
 class _TimeTrackingTab extends StatelessWidget {
   const _TimeTrackingTab();
 
@@ -596,6 +614,10 @@ class _TimeTrackingTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return const SettingsFormShell(
       sections: [
+        // iPhone and Android, once each has shipped: the timer on the Lock
+        // Screen, in the Island or the notification. First, because a
+        // long-press on Android's Quick Settings tile opens this tab for it.
+        RunningTimerSection(),
         AutoTimesheetsSection(),
         MeetingsSettingsSection(),
         IdleTimeSection(),

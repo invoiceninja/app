@@ -118,7 +118,7 @@ class _Row extends StatelessWidget {
             height: 10,
             decoration: BoxDecoration(color: t.overdue, shape: BoxShape.circle),
           );
-    final minHeight = touch ? InSizes.touchTarget : 36.0;
+    final minHeight = touch ? InSizes.sidebarTouchTarget : 36.0;
     if (compact) {
       return Padding(
         padding: const EdgeInsets.only(bottom: 4),
@@ -182,7 +182,7 @@ class _Row extends StatelessWidget {
               paused: _paused,
               builder: (open) => TextButton.icon(
                 style: TextButton.styleFrom(
-                  minimumSize: Size(0, touch ? InSizes.touchTarget : 32),
+                  minimumSize: Size(0, touch ? InSizes.sidebarTouchTarget : 32),
                   foregroundColor: t.accentInk,
                 ),
                 onPressed: open,

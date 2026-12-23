@@ -85,7 +85,7 @@ class VerifyPhoneFooter extends StatelessWidget {
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
                           minHeight: Env.isTouchPrimary
-                              ? InSizes.touchTarget
+                              ? InSizes.sidebarTouchTarget
                               : 0,
                         ),
                         child: Align(

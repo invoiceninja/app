@@ -900,7 +900,7 @@ class _OptionalRow extends StatelessWidget {
         key: ValueKey('setup_checklist_row_${row.id}'),
         onTap: action == null ? null : () => onNavigate(action.$2),
         child: Container(
-          constraints: const BoxConstraints(minHeight: InSizes.touchTarget),
+          constraints: BoxConstraints(minHeight: InSizes.touchTarget),
           decoration: BoxDecoration(
             border: Border(top: BorderSide(color: tokens.border)),
           ),

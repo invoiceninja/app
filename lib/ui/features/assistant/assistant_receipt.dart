@@ -471,7 +471,7 @@ class AssistantReceipt extends StatelessWidget {
 
   ButtonStyle get _linkStyle => TextButton.styleFrom(
     padding: EdgeInsets.zero,
-    minimumSize: Size(0, Env.isTouchPrimary ? 44 : 32),
+    minimumSize: Size(0, Env.isTouchPrimary ? InSizes.touchTarget : 32),
     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
   );
 

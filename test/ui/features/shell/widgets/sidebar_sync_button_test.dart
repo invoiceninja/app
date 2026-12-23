@@ -154,8 +154,8 @@ void main() {
     await tester.pumpAndSettle();
 
     final size = tester.getSize(find.byType(SidebarSyncButton));
-    expect(size.height, greaterThanOrEqualTo(InSizes.touchTarget));
-    expect(size.width, greaterThanOrEqualTo(InSizes.touchTarget));
+    expect(size.height, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
+    expect(size.width, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
   });
 
   testWidgets('compact fits the 64-px collapsed rail even on touch', (
@@ -171,7 +171,7 @@ void main() {
       lessThanOrEqualTo(36),
       reason: '64 rail − 28 padding leaves 36 px; a 44 width floor overflows',
     );
-    expect(size.height, greaterThanOrEqualTo(InSizes.touchTarget));
+    expect(size.height, greaterThanOrEqualTo(InSizes.sidebarTouchTarget));
   });
 
   testWidgets('height is a floor, never a fixed box', (tester) async {

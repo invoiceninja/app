@@ -182,7 +182,7 @@ class _EmailPickerBody extends StatelessWidget {
                     onTap: () => Navigator.of(context).pop(c),
                     borderRadius: BorderRadius.circular(InRadii.r1),
                     child: ConstrainedBox(
-                      constraints: const BoxConstraints(
+                      constraints: BoxConstraints(
                         minHeight: InSizes.touchTarget,
                       ),
                       child: Padding(

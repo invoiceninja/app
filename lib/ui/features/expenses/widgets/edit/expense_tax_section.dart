@@ -432,7 +432,7 @@ class _TaxDisabledHint extends StatelessWidget {
             style: TextButton.styleFrom(
               foregroundColor: tokens.accentInk,
               minimumSize: Env.isTouchPrimary
-                  ? const Size(64, InSizes.touchTarget)
+                  ? Size(64, InSizes.touchTarget)
                   : null,
             ),
             onPressed: () => context.go('/settings/tax_settings'),

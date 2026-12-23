@@ -363,7 +363,7 @@ class _UpgradeButton extends StatelessWidget {
       key: buttonKey,
       style: TextButton.styleFrom(
         foregroundColor: context.inTheme.accentInk,
-        minimumSize: Size(48, touch ? 44 : 32),
+        minimumSize: Size(48, touch ? InSizes.touchTarget : 32),
         tapTargetSize: MaterialTapTargetSize.shrinkWrap,
         padding: const EdgeInsets.symmetric(horizontal: InSpacing.sm),
       ),

@@ -347,7 +347,7 @@ class _Button extends StatelessWidget {
     tooltip: tooltip,
     icon: Icon(icon, size: 20),
     constraints: BoxConstraints.tight(
-      Size.square(Env.isTouchPrimary ? 44 : 36),
+      Size.square(Env.isTouchPrimary ? InSizes.touchTarget : 36),
     ),
     padding: EdgeInsets.zero,
     style: const ButtonStyle(tapTargetSize: MaterialTapTargetSize.shrinkWrap),

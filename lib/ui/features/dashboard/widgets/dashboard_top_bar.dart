@@ -271,7 +271,7 @@ class DashboardCustomizeButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = Env.isTouchPrimary ? InSizes.touchTarget : 36.0;
+    final size = Env.isTouchPrimary ? InSizes.headerTarget : 36.0;
     return IconButton(
       tooltip: context.tr('customize'),
       onPressed: () => openManageDashboardCards(context, vm: vm),
@@ -300,7 +300,7 @@ class DashboardSearchButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = Env.isTouchPrimary ? InSizes.touchTarget : 36.0;
+    final size = Env.isTouchPrimary ? InSizes.headerTarget : 36.0;
     final button = IconButton(
       onPressed: () => showCommandPalette(context),
       iconSize: 18,

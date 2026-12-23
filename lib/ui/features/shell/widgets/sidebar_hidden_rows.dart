@@ -41,7 +41,7 @@ class SidebarHiddenRows extends StatelessWidget {
             borderRadius: radius,
             child: ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: touch ? InSizes.touchTarget : 32,
+                minHeight: touch ? InSizes.sidebarTouchTarget : 32,
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),

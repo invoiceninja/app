@@ -191,7 +191,7 @@ class TaskListScreen extends StatelessWidget {
           TaskTokenSearchField(vm: vm, wide: wide),
       extraAppBarActions: (context, vm, wide) => [
         // The timer panel's door when nothing runs (docs/mobile-timer-panel.md).
-        if (!embedded) TimersButton(size: wide ? actionButtonSize() : null),
+        if (!embedded) TimersButton(size: wide ? headerButtonSize() : null),
         TasksViewToggle(active: view, wide: wide),
       ],
       tileBuilder: (context, vm, task, index, options) {

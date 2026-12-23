@@ -1640,8 +1640,8 @@
   "widget_switch_company_to_stop": "Canvia a :company per acabar d'aturar el temporitzador des del giny",
   "widget_stop_expired": "Una aturada des del giny tenia més d'una setmana, així que no s'ha aplicat",
   "widget_settings_section": "Ginys de la pantalla d'inici",
-  "widget_settings_help_ios": "Consulta què et deuen, què està vençut i el temporitzador en curs sense obrir l'app. Mantén premut un espai buit de la pantalla d'inici, toca Edita, després Afegeix un giny, i cerca Invoice Ninja. Els ginys requereixen iOS 17 o posterior.",
-  "widget_settings_help_android": "Consulta què et deuen, què està vençut i el temporitzador en curs sense obrir l'app. Afegeix-ne un a sota, o mantén premuda la pantalla d'inici i tria Ginys.",
+  "widget_settings_help_ios": "Consulta què et deuen, què està vençut i el temporitzador en curs. Mantén premut un espai buit de la pantalla d'inici, toca Edita, després Afegeix un giny, i cerca Invoice Ninja. Els ginys requereixen iOS 17 o posterior.",
+  "widget_settings_help_android": "Consulta què et deuen, què està vençut i el temporitzador en curs. Afegeix-ne un a sota, o mantén premuda la pantalla d'inici i tria Ginys.",
   "widget_add_snapshot": "Afegeix Resum del negoci",
   "widget_add_attention": "Afegeix Requereix atenció",
   "widget_add_timer": "Afegeix Temporitzador en curs",
@@ -4852,5 +4852,6 @@
   "drafts_day_goes": "El registre d'aquest dia s'elimina el :date.",
   "drafts_other_day_goes": "Sense revisar: :day. El seu registre s'elimina el :date.",
   "auto_timesheets_deleted_soon_title": "Aviat s'eliminarà temps sense revisar",
-  "drafts_included": "Esborranys inclosos"
+  "drafts_included": "Esborranys inclosos",
+  "welcome_widgets_body": "Les vostres xifres i el vostre temporitzador, a la pantalla d'inici."
 }

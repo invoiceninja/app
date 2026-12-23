@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": "Přepněte na :company a dokončete zastavení časovače z widgetu",
   "widget_stop_expired": "Zastavení z widgetu bylo starší než týden, proto nebylo použito",
   "widget_settings_section": "Widgety na ploše",
-  "widget_settings_help_ios": "Mějte přehled o tom, co vám dluží, co je po splatnosti, a o běžícím časovači, aniž byste otevírali aplikaci. Podržte prst na prázdném místě plochy, klepněte na Upravit, potom na Přidat widget a vyhledejte Invoice Ninja. Widgety vyžadují iOS 17 nebo novější.",
-  "widget_settings_help_android": "Mějte přehled o tom, co vám dluží, co je po splatnosti, a o běžícím časovači, aniž byste otevírali aplikaci. Přidejte widget níže, nebo podržte prst na ploše a zvolte Widgety.",
+  "widget_settings_help_ios": "Mějte přehled o tom, co vám dluží, co je po splatnosti, a o běžícím časovači. Podržte prst na prázdném místě plochy, klepněte na Upravit, potom na Přidat widget a vyhledejte Invoice Ninja. Widgety vyžadují iOS 17 nebo novější.",
+  "widget_settings_help_android": "Mějte přehled o tom, co vám dluží, co je po splatnosti, a o běžícím časovači. Přidejte widget níže, nebo podržte prst na ploše a zvolte Widgety.",
   "widget_add_snapshot": "Přidat Přehled podnikání",
   "widget_add_attention": "Přidat Vyžaduje pozornost",
   "widget_add_timer": "Přidat Běžící časovač",
@@ -4939,5 +4939,6 @@
   "drafts_day_goes": "Záznam tohoto dne se smaže :date.",
   "drafts_other_day_goes": "Nezkontrolováno: :day. Záznam se smaže :date.",
   "auto_timesheets_deleted_soon_title": "Nezkontrolovaný čas bude brzy smazán",
-  "drafts_included": "Včetně konceptů"
+  "drafts_included": "Včetně konceptů",
+  "welcome_widgets_body": "Vaše čísla a váš časovač, přímo na domovské obrazovce."
 }

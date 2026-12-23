@@ -158,7 +158,7 @@ const double _kMoveDragDistance = 64;
 VisualDensity get _pillButtonDensity =>
     Env.isTouchPrimary ? VisualDensity.standard : VisualDensity.compact;
 BoxConstraints get _pillButtonConstraints => Env.isTouchPrimary
-    ? const BoxConstraints.tightFor(
+    ? BoxConstraints.tightFor(
         width: InSizes.touchTarget,
         height: InSizes.touchTarget,
       )
@@ -1249,7 +1249,9 @@ class _DockBar extends StatelessWidget {
           gap,
           Text(context.tr('stopped'), style: nameStyle),
           gap,
-          Flexible(
+          // Expanded, not a Flexible and a Spacer: those two split the room, and
+          // the half the time left over ended up after Undo Stop.
+          Expanded(
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: AlignmentDirectional.centerStart,
@@ -1259,7 +1261,7 @@ class _DockBar extends StatelessWidget {
               ),
             ),
           ),
-          const Spacer(),
+          gap,
           _TonalButton(
             icon: Icons.undo,
             label: context.tr('timer_undo_stop'),
@@ -1290,37 +1292,50 @@ class _DockBar extends StatelessWidget {
             ? tokens.warningOnInverse
             : tokens.runningOnInverse;
         return [
-          if (s.stillOnIt) ...[
-            const Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: AlignmentDirectional.centerStart,
-                child: _DueNowLabel(
-                  fontSize: 14,
-                  dotSize: 8,
-                  labelKey: 'timer_still_on_it',
-                ),
-              ),
-            ),
-            gap,
-          ],
-          // The clock scales down before anything overflows; the name gives
-          // up its room first, and Stop never shrinks.
-          Flexible(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: AlignmentDirectional.centerStart,
-              child: RunningDurationLabel(
-                start: s.start!,
-                dotSize: 8,
-                showDot: !s.stillOnIt,
-                dotColor: tokens.runningOnInverse,
-                style: _durationStyle(clockColor, fontSize: 16),
+          // The clock takes what it needs and the name all the rest, so Stop
+          // sits at the bar's end. Two flexible children would split the room
+          // in half and leave the clock's spare half after Stop. At a large
+          // text size the clock scales down once it reaches its share, so the
+          // name keeps some room, and Stop never shrinks.
+          Expanded(
+            child: LayoutBuilder(
+              builder: (context, box) => Row(
+                children: [
+                  ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: box.maxWidth * (s.stillOnIt ? 0.65 : 0.55),
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (s.stillOnIt) ...[
+                            const _DueNowLabel(
+                              fontSize: 14,
+                              dotSize: 8,
+                              labelKey: 'timer_still_on_it',
+                            ),
+                            gap,
+                          ],
+                          RunningDurationLabel(
+                            start: s.start!,
+                            dotSize: 8,
+                            showDot: !s.stillOnIt,
+                            dotColor: tokens.runningOnInverse,
+                            style: _durationStyle(clockColor, fontSize: 16),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                  gap,
+                  name(bold: !s.stillOnIt),
+                ],
               ),
             ),
           ),
-          gap,
-          name(bold: !s.stillOnIt),
           if (s.runningCount > 1)
             Padding(
               padding: const EdgeInsetsDirectional.only(start: 8, end: 8),
@@ -1382,7 +1397,7 @@ class _DockSquare extends StatelessWidget {
       tooltip: tooltip,
       onPressed: onPressed,
       padding: EdgeInsets.zero,
-      constraints: const BoxConstraints.tightFor(
+      constraints: BoxConstraints.tightFor(
         width: InSizes.touchTarget,
         height: InSizes.touchTarget,
       ),
@@ -1430,7 +1445,7 @@ class _TonalButton extends StatelessWidget {
         style: TextButton.styleFrom(
           backgroundColor: tokens.onInverseTonal,
           foregroundColor: tokens.onInverse,
-          minimumSize: const Size(64, InSizes.touchTarget),
+          minimumSize: Size(64, InSizes.touchTarget),
           padding: const EdgeInsetsDirectional.only(start: 12, end: 14),
           tapTargetSize: MaterialTapTargetSize.shrinkWrap,
           textStyle: _buttonText(context, 14),

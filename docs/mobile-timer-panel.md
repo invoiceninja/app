@@ -15,6 +15,7 @@ Companion to CLAUDE.md § Tasks layout view. The phone's docked timer bar, the p
 
 - **Still on it?** past the Device Settings threshold (`timerStillOnItAfter`, moved on by a Keep going) turns the bar's label and clock amber, as the Lock Screen asks; the controller schedules a redraw for the moment it comes due.
 - **Due now** is unchanged: nothing running and a booked block's window open shows the amber still dot and a Start.
+- **The last button sits at the bar's end, and the name has all the room before it.** The clock is not a flexible child: beside the name's `Expanded` it took half the bar and left its spare part after Stop, so Stop floated in the middle while the client was cut. It takes its own width, up to a share of the room (`_DockBar`), then scales down. The Stopped bar's time and the panel header's Today total follow the same rule.
 - **The bar is 56 tall (a grabber over a 48 row) plus the safe inset it owns**, a floor, never a fixed height (`kRunningTimerDockHeight`). The rest of its geometry is `docs/sidebar-and-shell.md` § One surface, one safe-area owner.
 
 ## The clock is the fixed brand blue, never the accent
@@ -50,7 +51,7 @@ Companion to CLAUDE.md § Tasks layout view. The phone's docked timer bar, the p
 
 ## The panel's start buttons are 44 tall on touch
 
-**Start, Switch, Resume and New task's Start are `InSizes.touchTarget` (44) tall on a finger platform (`Env.isTouchPrimary`) and 40 under a pointer** — the row behind them opens the task, so a near miss on a 40 would open the edit screen (`docs/touch-targets.md`).
+**Start, Switch, Resume and New task's Start are `InSizes.touchTarget` (44; 48 on Android) tall on a finger platform (`Env.isTouchPrimary`) and 40 under a pointer** — the row behind them opens the task, so a near miss on a 40 would open the edit screen (`docs/touch-targets.md`).
 
 ## An empty panel still says where a start comes from
 

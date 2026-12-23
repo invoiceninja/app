@@ -67,8 +67,8 @@ class _HomeWidgetsSectionState extends State<HomeWidgetsSection> {
         ),
         if (android)
           Wrap(
-            spacing: InSpacing.sm,
-            runSpacing: InSpacing.sm,
+            spacing: InSpacing.xl,
+            runSpacing: InSpacing.md(context),
             children: [
               for (final (kind, key, icon) in const [
                 (
@@ -83,17 +83,118 @@ class _HomeWidgetsSectionState extends State<HomeWidgetsSection> {
                 ),
                 (WidgetKind.timer, 'widget_add_timer', Icons.timer_outlined),
               ])
-                OutlinedButton.icon(
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size(64, 40),
-                  ),
-                  onPressed: () => unawaited(_pin(kind)),
-                  icon: Icon(icon, size: 18),
-                  label: Text(context.tr(key)),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    HomeWidgetPicture(kind),
+                    SizedBox(width: InSpacing.md(context)),
+                    Flexible(
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                          minimumSize: const Size(64, 40),
+                        ),
+                        onPressed: () => unawaited(_pin(kind)),
+                        icon: Icon(icon, size: 18),
+                        label: Text(context.tr(key)),
+                      ),
+                    ),
+                  ],
                 ),
             ],
           ),
       ],
+    );
+  }
+}
+
+/// A small picture of what the button beside it adds: the widget's layout in
+/// bars, with no figure or word to translate. Decoration, so a screen reader
+/// skips it: the button names the widget.
+class HomeWidgetPicture extends StatelessWidget {
+  const HomeWidgetPicture(this.kind, {super.key});
+
+  final WidgetKind kind;
+
+  static const Size size = Size(76, 60);
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    Widget bar(double width, Color color, {double height = 4}) => Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: color,
+        borderRadius: BorderRadius.circular(height / 2),
+      ),
+    );
+    const gap = SizedBox(height: 5);
+    final lines = switch (kind) {
+      // The figure, and a trend under it.
+      WidgetKind.snapshot => [
+        bar(24, tokens.ink3),
+        gap,
+        bar(44, tokens.ink, height: 8),
+        const SizedBox(height: 7),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final h in const [6.0, 10.0, 8.0, 14.0, 12.0, 18.0]) ...[
+              Container(width: 6, height: h, color: tokens.accent),
+              const SizedBox(width: 3),
+            ],
+          ],
+        ),
+      ],
+      // Three records, each with its amount.
+      WidgetKind.attention => [
+        for (final (i, color) in [
+          tokens.overdue,
+          tokens.overdue,
+          tokens.warning,
+        ].indexed) ...[
+          if (i > 0) const SizedBox(height: 8),
+          Row(
+            children: [
+              bar(6, color, height: 6),
+              const SizedBox(width: 5),
+              bar(26, tokens.ink3),
+              const Spacer(),
+              bar(12, tokens.ink),
+            ],
+          ),
+        ],
+      ],
+      // The task, its clock and Stop.
+      WidgetKind.timer => [
+        bar(36, tokens.ink3),
+        const SizedBox(height: 8),
+        Row(
+          children: [
+            bar(30, tokens.ink, height: 9),
+            const Spacer(),
+            Icon(Icons.stop_circle, size: 20, color: tokens.accent),
+          ],
+        ),
+      ],
+    };
+    return ExcludeSemantics(
+      child: Container(
+        width: size.width,
+        height: size.height,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
+        decoration: BoxDecoration(
+          color: tokens.surfaceAlt,
+          borderRadius: BorderRadius.circular(InRadii.r2),
+          border: Border.all(color: tokens.border),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: lines,
+        ),
+      ),
     );
   }
 }

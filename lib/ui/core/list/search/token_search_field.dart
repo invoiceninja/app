@@ -1587,7 +1587,7 @@ class _TokenSearchFieldState extends State<TokenSearchField> {
                 style: IconButton.styleFrom(
                   tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-                constraints: const BoxConstraints.tightFor(
+                constraints: BoxConstraints.tightFor(
                   width: InSizes.touchTarget,
                   height: 38,
                 ),

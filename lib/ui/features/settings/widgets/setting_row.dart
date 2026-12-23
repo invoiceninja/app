@@ -16,6 +16,17 @@ const double kSettingRowStackWidth = 520;
 /// The leading icon's box.
 const double _kIconSize = 20;
 
+/// From this text height on, the icon and the control line up with the title
+/// instead of the middle of the text: a title over a line or two reads as one
+/// thing, but beside ten lines of large text a switch in the middle floats
+/// next to a word it has nothing to do with. Material's own rule for a list
+/// tile, and its figure.
+const double _kTallText = 72;
+
+/// What a [Switch] keeps clear above its track inside its 48 px target, which
+/// it may give up to come level with the title.
+const double _kSwitchSlack = 8;
+
 /// Between the icon and the text.
 const double _kIconGap = 14;
 
@@ -104,17 +115,15 @@ class SettingRow extends StatelessWidget {
         ? InSizes.touchTarget
         : 0.0;
 
+    final titleStyle = theme.textTheme.bodyMedium?.copyWith(
+      color: tokens.ink,
+      fontWeight: FontWeight.w500,
+    );
     final text = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          title,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: tokens.ink,
-            fontWeight: FontWeight.w500,
-          ),
-        ),
+        Text(title, style: titleStyle),
         if (subtitle case final s? when s.trim().isNotEmpty) ...[
           const SizedBox(height: 2),
           Text(
@@ -131,6 +140,13 @@ class SettingRow extends StatelessWidget {
         ],
       ],
     );
+    final titlePainter = TextPainter(
+      text: TextSpan(text: ' ', style: titleStyle),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    );
+    final titleLine = titlePainter.preferredLineHeight;
+    titlePainter.dispose();
     final leading = IconTheme.merge(
       data: IconThemeData(size: _kIconSize, color: tokens.ink3),
       child: SizedBox(
@@ -142,12 +158,9 @@ class SettingRow extends StatelessWidget {
     Widget body = LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        final head = Row(
-          children: [
-            leading,
-            const SizedBox(width: _kIconGap),
-            Expanded(child: text),
-          ],
+        final head = _IconAndText(
+          titleLine: titleLine,
+          children: [leading, text],
         );
         if (control == null) return head;
         if (!stackWhenNarrow || width >= kSettingRowStackWidth) {
@@ -158,6 +171,8 @@ class SettingRow extends StatelessWidget {
             gap: InSpacing.lg(context),
             belowInset: _kIconSize + _kIconGap,
             minHeadWidth: _kIconSize + _kIconGap + _kMinTextWidth,
+            titleLine: titleLine,
+            controlSlack: toggle == null ? 0 : _kSwitchSlack,
             children: [
               head,
               stackWhenNarrow
@@ -284,6 +299,8 @@ class _BesideOrBelow extends MultiChildRenderObjectWidget {
     required this.gap,
     required this.belowInset,
     required this.minHeadWidth,
+    required this.titleLine,
+    required this.controlSlack,
     required super.children,
   });
 
@@ -291,11 +308,20 @@ class _BesideOrBelow extends MultiChildRenderObjectWidget {
   final double belowInset;
   final double minHeadWidth;
 
+  /// The height of the title's first line, which the control lines up with
+  /// beside a text of [_kTallText] or more.
+  final double titleLine;
+
+  /// How far above the text the control may then start.
+  final double controlSlack;
+
   @override
   RenderObject createRenderObject(BuildContext context) => _RenderBesideOrBelow(
     gap: gap,
     belowInset: belowInset,
     minHeadWidth: minHeadWidth,
+    titleLine: titleLine,
+    controlSlack: controlSlack,
     textDirection: Directionality.of(context),
   );
 
@@ -308,6 +334,8 @@ class _BesideOrBelow extends MultiChildRenderObjectWidget {
       ..gap = gap
       ..belowInset = belowInset
       ..minHeadWidth = minHeadWidth
+      ..titleLine = titleLine
+      ..controlSlack = controlSlack
       ..textDirection = Directionality.of(context);
   }
 }
@@ -322,10 +350,14 @@ class _RenderBesideOrBelow extends RenderBox
     required double gap,
     required double belowInset,
     required double minHeadWidth,
+    required double titleLine,
+    required double controlSlack,
     required TextDirection textDirection,
   }) : _gap = gap,
        _belowInset = belowInset,
        _minHeadWidth = minHeadWidth,
+       _titleLine = titleLine,
+       _controlSlack = controlSlack,
        _textDirection = textDirection;
 
   double _gap;
@@ -346,6 +378,20 @@ class _RenderBesideOrBelow extends RenderBox
   set minHeadWidth(double v) {
     if (v == _minHeadWidth) return;
     _minHeadWidth = v;
+    markNeedsLayout();
+  }
+
+  double _titleLine;
+  set titleLine(double v) {
+    if (v == _titleLine) return;
+    _titleLine = v;
+    markNeedsLayout();
+  }
+
+  double _controlSlack;
+  set controlSlack(double v) {
+    if (v == _controlSlack) return;
+    _controlSlack = v;
     markNeedsLayout();
   }
 
@@ -463,7 +509,9 @@ class _RenderBesideOrBelow extends RenderBox
     final controlData = _control.parentData! as _BesideOrBelowParentData;
     if (s.beside) {
       final headTop = (size.height - s.head.height) / 2;
-      final controlTop = (size.height - s.control.height) / 2;
+      final controlTop = s.head.height < _kTallText
+          ? (size.height - s.control.height) / 2
+          : math.max(-_controlSlack, (_titleLine - s.control.height) / 2);
       headData.offset = Offset(rtl ? size.width - s.head.width : 0, headTop);
       controlData.offset = Offset(
         rtl ? 0 : size.width - s.control.width,
@@ -476,6 +524,138 @@ class _RenderBesideOrBelow extends RenderBox
         s.head.height + _belowGap,
       );
     }
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
+/// A row's icon and its text, the icon in the middle of a short text and level
+/// with the title of a tall one ([_kTallText]). A render object because which
+/// of the two it is depends on how the text wraps.
+class _IconAndText extends MultiChildRenderObjectWidget {
+  const _IconAndText({required this.titleLine, required super.children});
+
+  final double titleLine;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderIconAndText(
+    titleLine: titleLine,
+    textDirection: Directionality.of(context),
+  );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderIconAndText renderObject,
+  ) {
+    renderObject
+      ..titleLine = titleLine
+      ..textDirection = Directionality.of(context);
+  }
+}
+
+class _RenderIconAndText extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _BesideOrBelowParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _BesideOrBelowParentData> {
+  _RenderIconAndText({
+    required double titleLine,
+    required TextDirection textDirection,
+  }) : _titleLine = titleLine,
+       _textDirection = textDirection;
+
+  double _titleLine;
+  set titleLine(double v) {
+    if (v == _titleLine) return;
+    _titleLine = v;
+    markNeedsLayout();
+  }
+
+  TextDirection _textDirection;
+  set textDirection(TextDirection v) {
+    if (v == _textDirection) return;
+    _textDirection = v;
+    markNeedsLayout();
+  }
+
+  static const double _inset = _kIconSize + _kIconGap;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _BesideOrBelowParentData) {
+      child.parentData = _BesideOrBelowParentData();
+    }
+  }
+
+  RenderBox get _icon => firstChild!;
+  RenderBox get _text => lastChild!;
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      _inset + _text.getMinIntrinsicWidth(height);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _inset + _text.getMaxIntrinsicWidth(height);
+
+  @override
+  double computeMinIntrinsicHeight(double width) => math.max(
+    _icon.getMinIntrinsicHeight(_kIconSize),
+    _text.getMinIntrinsicHeight(math.max(0, width - _inset)),
+  );
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => math.max(
+    _icon.getMaxIntrinsicHeight(_kIconSize),
+    _text.getMaxIntrinsicHeight(math.max(0, width - _inset)),
+  );
+
+  static const _iconConstraints = BoxConstraints(maxWidth: _kIconSize);
+
+  BoxConstraints _textConstraints(BoxConstraints constraints) =>
+      BoxConstraints.tightFor(
+        width: math.max(0, constraints.maxWidth - _inset),
+      );
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) => constraints.constrain(
+    Size(
+      constraints.maxWidth,
+      math.max(
+        _icon.getDryLayout(_iconConstraints).height,
+        _text.getDryLayout(_textConstraints(constraints)).height,
+      ),
+    ),
+  );
+
+  @override
+  void performLayout() {
+    _icon.layout(_iconConstraints, parentUsesSize: true);
+    _text.layout(_textConstraints(constraints), parentUsesSize: true);
+    size = constraints.constrain(
+      Size(
+        constraints.maxWidth,
+        math.max(_icon.size.height, _text.size.height),
+      ),
+    );
+    final rtl = _textDirection == TextDirection.rtl;
+    final iconTop = _text.size.height < _kTallText
+        ? (size.height - _icon.size.height) / 2
+        : math.max(0.0, (_titleLine - _icon.size.height) / 2);
+    (_icon.parentData! as _BesideOrBelowParentData).offset = Offset(
+      rtl ? size.width - _icon.size.width : 0,
+      iconTop,
+    );
+    (_text.parentData! as _BesideOrBelowParentData).offset = Offset(
+      rtl ? 0 : _inset,
+      (size.height - _text.size.height) / 2,
+    );
   }
 
   @override

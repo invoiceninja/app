@@ -213,8 +213,7 @@ String? recordStamp(DateTime dt, Formatter? formatter) {
 /// date format or a large text scale ellipsizes it rather than taking a
 /// second line from the tabs.
 ///
-/// `ink2`, not `ink3`: at 12 px the muted tone is under the 4.5:1 floor on the
-/// page in the default light theme.
+/// `ink2`, not `ink3`, like every header subtitle.
 class RecordTimestampsLine extends StatelessWidget {
   const RecordTimestampsLine({
     super.key,
@@ -290,9 +289,7 @@ class RecordTimestampsLine extends StatelessWidget {
               // descenders at a large text scale (docs/touch-targets.md,
               // trap 1). The line only draws on a phone, so always touch.
               child: ConstrainedBox(
-                constraints: const BoxConstraints(
-                  minHeight: InSizes.touchTarget,
-                ),
+                constraints: BoxConstraints(minHeight: InSizes.touchTarget),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: InSpacing.sm),
                   child: Row(

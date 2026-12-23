@@ -1695,8 +1695,8 @@
   "widget_switch_company_to_stop": ":company に切り替えて、ウィジェットからのタイマー停止を完了してください",
   "widget_stop_expired": "ウィジェットからの停止が 1 週間以上前のものだったため、適用されませんでした",
   "widget_settings_section": "ホーム画面ウィジェット",
-  "widget_settings_help_ios": "アプリを開かずに、受け取るべき金額、期限切れの項目、実行中のタイマーを確認できます。ホーム画面の空いている場所を長押しし、「編集」、「ウィジェットを追加」の順にタップして、Invoice Ninja を検索してください。ウィジェットには iOS 17 以降が必要です。",
-  "widget_settings_help_android": "アプリを開かずに、受け取るべき金額、期限切れの項目、実行中のタイマーを確認できます。下から追加するか、ホーム画面を長押しして「ウィジェット」を選択してください。",
+  "widget_settings_help_ios": "受け取るべき金額、期限切れの項目、実行中のタイマーを確認できます。ホーム画面の空いている場所を長押しし、「編集」、「ウィジェットを追加」の順にタップして、Invoice Ninja を検索してください。ウィジェットには iOS 17 以降が必要です。",
+  "widget_settings_help_android": "受け取るべき金額、期限切れの項目、実行中のタイマーを確認できます。下から追加するか、ホーム画面を長押しして「ウィジェット」を選択してください。",
   "widget_add_snapshot": "ビジネス概要を追加",
   "widget_add_attention": "要対応を追加",
   "widget_add_timer": "実行中のタイマーを追加",
@@ -4930,5 +4930,6 @@
   "drafts_day_goes": "この日の記録は:dateに削除されます。",
   "drafts_other_day_goes": "未確認: :day。この日の記録は:dateに削除されます。",
   "auto_timesheets_deleted_soon_title": "未確認の時間がまもなく削除されます",
-  "drafts_included": "下書きを含む"
+  "drafts_included": "下書きを含む",
+  "welcome_widgets_body": "数値とタイマーをホーム画面に表示。"
 }

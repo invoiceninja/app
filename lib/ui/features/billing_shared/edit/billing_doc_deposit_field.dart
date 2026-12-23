@@ -85,7 +85,7 @@ class BillingDocDepositField extends StatelessWidget {
             ),
             // No taller than its neighbours, as `EntityEditField.suffixIcon`.
             suffixIconConstraints: BoxConstraints(
-              minWidth: Env.isTouchPrimary ? 44 : 0,
+              minWidth: Env.isTouchPrimary ? InSizes.touchTarget : 0,
             ),
           ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),

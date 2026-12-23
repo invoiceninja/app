@@ -1640,8 +1640,8 @@
   "widget_switch_company_to_stop": "Prebacite se na :company kako biste dovršili zaustavljanje štoperice iz widgeta",
   "widget_stop_expired": "Zaustavljanje iz widgeta bilo je starije od tjedan dana pa nije primijenjeno",
   "widget_settings_section": "Widgeti početnog zaslona",
-  "widget_settings_help_ios": "Pogledajte što vam duguju, što je dospjelo i pokrenutu štopericu bez otvaranja aplikacije. Dodirnite i držite prazno mjesto na početnom zaslonu, dodirnite Uredi, zatim Dodaj widget i potražite Invoice Ninja. Widgeti zahtijevaju iOS 17 ili noviji.",
-  "widget_settings_help_android": "Pogledajte što vam duguju, što je dospjelo i pokrenutu štopericu bez otvaranja aplikacije. Dodajte jedan ispod ili dodirnite i držite početni zaslon i odaberite Widgeti.",
+  "widget_settings_help_ios": "Pogledajte što vam duguju, što je dospjelo i pokrenutu štopericu. Dodirnite i držite prazno mjesto na početnom zaslonu, dodirnite Uredi, zatim Dodaj widget i potražite Invoice Ninja. Widgeti zahtijevaju iOS 17 ili noviji.",
+  "widget_settings_help_android": "Pogledajte što vam duguju, što je dospjelo i pokrenutu štopericu. Dodajte jedan ispod ili dodirnite i držite početni zaslon i odaberite Widgeti.",
   "widget_add_snapshot": "Dodaj Pregled poslovanja",
   "widget_add_attention": "Dodaj Zahtijeva pažnju",
   "widget_add_timer": "Dodaj Pokrenuta štoperica",
@@ -4845,5 +4845,6 @@
   "drafts_day_goes": "Zapis ovog dana briše se :date.",
   "drafts_other_day_goes": "Nije pregledano: :day. Zapis se briše :date.",
   "auto_timesheets_deleted_soon_title": "Nepregledano vrijeme uskoro će se izbrisati",
-  "drafts_included": "Nacrti uključeni"
+  "drafts_included": "Nacrti uključeni",
+  "welcome_widgets_body": "Vaše brojke i vaš mjerač vremena, na početnom zaslonu."
 }

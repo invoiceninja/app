@@ -441,7 +441,7 @@ void main() {
         // 48×48; keep `visualDensity.compact` and it shrinks to 36 wide.
         expect(
           tester.getSize(find.byType(IconButton)),
-          const Size(InSizes.touchTarget, 30),
+          Size(InSizes.sidebarTouchTarget, 30),
         );
         expect(
           tester.getSize(find.byType(SidebarNavItem)).height,
@@ -537,7 +537,7 @@ void main() {
       );
       expect(
         tester.getSize(find.byType(SidebarNavItem)).height,
-        greaterThanOrEqualTo(InSizes.touchTarget),
+        greaterThanOrEqualTo(InSizes.sidebarTouchTarget),
       );
     });
 
@@ -560,7 +560,7 @@ void main() {
       // moves with the font.
       expect(
         tester.getSize(find.byType(SidebarNavItem)).height,
-        lessThan(InSizes.touchTarget),
+        lessThan(InSizes.sidebarTouchTarget),
       );
     });
 
@@ -1375,7 +1375,7 @@ void main() {
 
       expect(
         tester.getSize(find.byType(SidebarNavItem)).height,
-        InSizes.touchTarget,
+        InSizes.sidebarTouchTarget,
       );
     });
 

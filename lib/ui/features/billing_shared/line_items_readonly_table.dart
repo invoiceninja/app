@@ -617,8 +617,8 @@ class LineItemsReadonlyTable extends StatelessWidget {
   TextStyle _customStyle(InTheme tokens) =>
       TextStyle(fontSize: 11.5, color: tokens.ink3);
 
-  /// Column heads are small capitals in `ink2`: at 11 px the muted `ink3`
-  /// is under the contrast floor on the header's surface.
+  /// Column heads are small capitals in `ink2`, a step above the muted
+  /// `ink3` of the lines under an item.
   TextStyle _headStyle(InTheme tokens) => TextStyle(
     fontSize: 11,
     fontWeight: FontWeight.w600,

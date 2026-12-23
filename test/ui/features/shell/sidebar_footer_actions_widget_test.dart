@@ -81,7 +81,7 @@ void main() {
     for (var i = 0; i < tester.widgetList(actions).length; i++) {
       expect(
         tester.getSize(actions.at(i)).height,
-        greaterThanOrEqualTo(InSizes.touchTarget),
+        greaterThanOrEqualTo(InSizes.sidebarTouchTarget),
         reason: 'footer action $i is below the touch target',
       );
     }
@@ -108,7 +108,7 @@ void main() {
       tester
           .getSize(find.widgetWithIcon(IconButton, Icons.chevron_left))
           .height,
-      greaterThanOrEqualTo(InSizes.touchTarget),
+      greaterThanOrEqualTo(InSizes.sidebarTouchTarget),
     );
     expect(
       tester.takeException(),
@@ -136,7 +136,7 @@ void main() {
     expect(help, findsOneWidget);
     expect(
       tester.getSize(help).height,
-      greaterThanOrEqualTo(InSizes.touchTarget),
+      greaterThanOrEqualTo(InSizes.sidebarTouchTarget),
     );
     expect(
       find.widgetWithIcon(IconButton, Icons.chevron_right),
@@ -190,7 +190,7 @@ void main() {
     for (var i = 0; i < 6; i++) {
       expect(
         tester.getSize(footerActions().at(i)).width,
-        greaterThanOrEqualTo(InSizes.touchTarget),
+        greaterThanOrEqualTo(InSizes.sidebarTouchTarget),
         reason:
             'footer action $i is narrower than the touch target — 264 / 6 is '
             'exactly 44.0, so anything else in this row breaks all six',

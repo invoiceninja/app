@@ -1599,8 +1599,8 @@
   "widget_switch_company_to_stop": "Chuyển sang :company để hoàn tất việc dừng bộ hẹn giờ từ tiện ích",
   "widget_stop_expired": "Lệnh Dừng từ tiện ích đã quá một tuần, nên không được áp dụng",
   "widget_settings_section": "Tiện ích Màn hình chính",
-  "widget_settings_help_ios": "Xem số tiền bạn được nợ, khoản đã quá hạn và bộ hẹn giờ đang chạy mà không cần mở ứng dụng. Chạm và giữ một vùng trống trên Màn hình chính, chạm vào Sửa, sau đó Thêm tiện ích và tìm Invoice Ninja. Tiện ích yêu cầu iOS 17 trở lên.",
-  "widget_settings_help_android": "Xem số tiền bạn được nợ, khoản đã quá hạn và bộ hẹn giờ đang chạy mà không cần mở ứng dụng. Thêm một tiện ích bên dưới, hoặc chạm và giữ màn hình chính rồi chọn Tiện ích.",
+  "widget_settings_help_ios": "Xem số tiền bạn được nợ, khoản đã quá hạn và bộ hẹn giờ đang chạy. Chạm và giữ một vùng trống trên Màn hình chính, chạm vào Sửa, sau đó Thêm tiện ích và tìm Invoice Ninja. Tiện ích yêu cầu iOS 17 trở lên.",
+  "widget_settings_help_android": "Xem số tiền bạn được nợ, khoản đã quá hạn và bộ hẹn giờ đang chạy. Thêm một tiện ích bên dưới, hoặc chạm và giữ màn hình chính rồi chọn Tiện ích.",
   "widget_add_snapshot": "Thêm Tổng quan kinh doanh",
   "widget_add_attention": "Thêm Cần chú ý",
   "widget_add_timer": "Thêm Bộ hẹn giờ đang chạy",
@@ -4805,5 +4805,6 @@
   "drafts_day_goes": "Bản ghi của ngày này sẽ bị xóa vào :date.",
   "drafts_other_day_goes": "Chưa xem lại: :day. Bản ghi của ngày đó sẽ bị xóa vào :date.",
   "auto_timesheets_deleted_soon_title": "Thời gian chưa xem lại sắp bị xóa",
-  "drafts_included": "Đã gồm bản nháp"
+  "drafts_included": "Đã gồm bản nháp",
+  "welcome_widgets_body": "Số liệu của bạn và bộ hẹn giờ của bạn, ngay trên màn hình chính."
 }

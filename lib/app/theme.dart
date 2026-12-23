@@ -190,8 +190,8 @@ ThemeData buildInTheme(
       // the six variants, below even the 3:1 non-text floor, and this one
       // line styles every placeholder in the app. `ink4` stays correct for
       // what it's used for elsewhere (disabled sidebar rows, muted cells, a
-      // drag handle) where low contrast is the intent. `ink3` lands at
-      // ~4.0-4.7:1.
+      // drag handle) where low contrast is the intent. `ink3` clears
+      // 4.5:1 (`muted_ink_contrast_test`).
       hintStyle: textTheme.bodyMedium?.copyWith(color: tokens.ink3),
       // Hover moves the border, never the fill: see `inFieldBorder`.
       hoverColor: Colors.transparent,
@@ -271,7 +271,7 @@ ThemeData buildInTheme(
     // ("24 Hour Time", "CC Only"); the filled `borderStrong` track that
     // replaced it read as a second "on" colour beside the accent. Off is now
     // the M3 outline shape: a `surface`-filled track, a 2 px `ink3` outline
-    // and M3's small unselected knob in `ink3` — 3.5:1 or better against the
+    // and M3's small unselected knob in `ink3` — 4.9:1 or better against the
     // card and the page in all six presets (`switch_theme_contrast_test`).
     // On is an accent track with an `onAccent` knob (white on the stock
     // accent; near-black on a pale one). Every switch is a

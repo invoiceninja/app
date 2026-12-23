@@ -1689,8 +1689,8 @@
   "widget_switch_company_to_stop": "Comutați la :company pentru a finaliza oprirea cronometrului din widget",
   "widget_stop_expired": "O oprire din widget era mai veche de o săptămână, așa că nu a fost aplicată",
   "widget_settings_section": "Widgeturi pentru ecranul principal",
-  "widget_settings_help_ios": "Vedeți ce vi se datorează, ce este restant și cronometrul activ fără să deschideți aplicația. Atingeți lung un spațiu gol de pe ecranul principal, apăsați pe Editați, apoi pe Adăugați un widget și căutați Invoice Ninja. Widgeturile necesită iOS 17 sau o versiune ulterioară.",
-  "widget_settings_help_android": "Vedeți ce vi se datorează, ce este restant și cronometrul activ fără să deschideți aplicația. Adăugați unul mai jos sau atingeți lung ecranul de pornire și alegeți Widgeturi.",
+  "widget_settings_help_ios": "Vedeți ce vi se datorează, ce este restant și cronometrul activ. Atingeți lung un spațiu gol de pe ecranul principal, apăsați pe Editați, apoi pe Adăugați un widget și căutați Invoice Ninja. Widgeturile necesită iOS 17 sau o versiune ulterioară.",
+  "widget_settings_help_android": "Vedeți ce vi se datorează, ce este restant și cronometrul activ. Adăugați unul mai jos sau atingeți lung ecranul de pornire și alegeți Widgeturi.",
   "widget_add_snapshot": "Adăugați Rezumatul afacerii",
   "widget_add_attention": "Adăugați Necesită atenție",
   "widget_add_timer": "Adăugați Cronometru activ",
@@ -4916,5 +4916,6 @@
   "drafts_day_goes": "Înregistrarea acestei zile se șterge pe :date.",
   "drafts_other_day_goes": "Neverificată: :day. Înregistrarea ei se șterge pe :date.",
   "auto_timesheets_deleted_soon_title": "Timpul neverificat va fi șters în curând",
-  "drafts_included": "Schițe incluse"
+  "drafts_included": "Schițe incluse",
+  "welcome_widgets_body": "Cifrele dvs. și cronometrul dvs., pe ecranul de pornire."
 }

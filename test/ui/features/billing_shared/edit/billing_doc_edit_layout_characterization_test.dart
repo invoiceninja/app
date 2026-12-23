@@ -61,8 +61,8 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
       // a second copy of it on phones and tablets.
       ..._cf,
     ],
-    'Contacts': [],
     'Items': [],
+    'Contacts': [],
     'Notes': [],
     'Settings': _settingsTab,
     // A new document's save-first placeholder (docs/attaching-documents.md).
@@ -78,8 +78,8 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
       'Discount',
       ..._cf,
     ],
-    'Contacts': [],
     'Items': [],
+    'Contacts': [],
     'Notes': [],
     'Settings': _settingsTab,
     // A new document's save-first placeholder (docs/attaching-documents.md).
@@ -95,8 +95,8 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
       'Discount',
       ..._cf,
     ],
-    'Contacts': [],
     'Items': [],
+    'Contacts': [],
     'Notes': [],
     'Settings': _settingsTab,
     // A new document's save-first placeholder (docs/attaching-documents.md).
@@ -111,8 +111,8 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
       'Discount',
       ..._cf,
     ],
-    'Contacts': [],
     'Items': [],
+    'Contacts': [],
     'Notes': [],
     'Settings': ['Design', 'Project', 'Exchange Rate', 'User', 'Add tag'],
     'Documents': [],
@@ -126,9 +126,9 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
       'Auto Bill',
       ..._cf,
     ],
+    'Items': [],
     'Schedule': ['Frequency', 'Next Send Date', 'Remaining Cycles', 'Due Date'],
     'Contacts': [],
-    'Items': [],
     'Notes': [],
     'Settings': _settingsTab,
     // A new document's save-first placeholder (docs/attaching-documents.md).

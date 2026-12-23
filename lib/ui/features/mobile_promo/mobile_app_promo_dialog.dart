@@ -210,7 +210,7 @@ class _MobileAppPromoDialogState extends State<MobileAppPromoDialog> {
         visualDensity: VisualDensity.standard,
         // Material 3's own floor is 40.
         style: IconButton.styleFrom(
-          minimumSize: const Size.square(InSizes.touchTarget),
+          minimumSize: Size.square(InSizes.touchTarget),
         ),
         tooltip: context.tr('close'),
         icon: Icon(Icons.close, color: tokens.ink3),

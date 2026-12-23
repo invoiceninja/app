@@ -316,7 +316,7 @@ class PartyContactRow extends StatelessWidget {
 }
 
 /// The details line's style. `ink2`: these are the contact's actual details,
-/// and `ink3` at this size is under the contrast floor on a card.
+/// not a muted note.
 TextStyle? _detailStyle(BuildContext context) => Theme.of(
   context,
 ).textTheme.bodySmall?.copyWith(color: context.inTheme.ink2);

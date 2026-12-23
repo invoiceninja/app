@@ -162,7 +162,7 @@ class _CaptionButtonState extends State<_CaptionButton> {
     //
     // The dim step is `ink2` -> `ink3`, the app's own secondary-to-muted pair,
     // rather than an alpha on `ink3`. Measured across all six palettes that is
-    // 9.1–9.7:1 down to 4.0–4.7:1 — unmistakably dimmer, still legible. The
+    // 9.1–9.7:1 down to 5.2–6.2:1 — unmistakably dimmer, still legible. The
     // previous `ink3` at 45% landed at 1.7–1.9:1, which on a 1-px stroke inside
     // a 10-px glyph is barely on the screen at all; "inactive" should read as
     // receded, not as broken.

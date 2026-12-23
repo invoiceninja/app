@@ -251,8 +251,13 @@ void main() {
   });
 
   group('the remove button (docs/touch-targets.md traps 2, 3 and 5)', () {
-    testWidgets('44 px under a finger, 32 px with a pointer', (tester) async {
-      for (final (touch, size) in const [(true, 44.0), (false, 32.0)]) {
+    testWidgets('the touch target under a finger, 32 px with a pointer', (
+      tester,
+    ) async {
+      for (final (touch, size) in [
+        (true, InSizes.touchTarget),
+        (false, 32.0),
+      ]) {
         await pumpAt(
           tester,
           400,
@@ -285,7 +290,7 @@ void main() {
             matching: find.byType(IconButton),
           ),
         ),
-        const Size(44, 44),
+        Size.square(InSizes.touchTarget),
       );
       expectNoOverflow(tester);
     });
@@ -303,7 +308,7 @@ void main() {
             matching: find.byType(IconButton),
           ),
         ),
-        const Size(44, 44),
+        Size.square(InSizes.touchTarget),
       );
       expectNoOverflow(tester);
     });
