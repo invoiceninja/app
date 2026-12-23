@@ -18,6 +18,7 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/dialogs/discard_changes_dialog.dart';
 import 'package:admin/ui/core/widgets/field_action_button.dart';
+import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/core/widgets/markdown_text_field.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/template_variables/template_default_badge.dart';
@@ -595,6 +596,58 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
   /// (`Client::cc_contacts`), so they belong on screen next to "To".
   List<EmailContact> get _ccOnly => ccOnlyContacts(_contacts ?? const {});
 
+  /// The most contacts offered under the CC field at once; typing narrows a
+  /// longer list.
+  static const int _kMaxCcSuggestions = 8;
+
+  void _addCc(EmailContact contact) {
+    final text = ccWith(_cc.text, contact.email);
+    _cc.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    setState(() {
+      _editedCc = true;
+      _ccInvalid = false;
+    });
+  }
+
+  /// The client's other contacts, a tap away from the CC field.
+  List<Widget> _ccSuggestionChips(BuildContext context) {
+    final contacts = _contacts;
+    if (!_ccAllowed || _inFlight || contacts == null) return const [];
+    final offered = ccSuggestions(
+      cc: _cc.text,
+      invitations: widget.invitations,
+      contacts: contacts,
+    );
+    if (offered.isEmpty) return const [];
+    return [
+      const SizedBox(height: InSpacing.sm),
+      // In the field's tap region: a press outside it takes the focus on
+      // desktop, and the complaint about a half-typed name would push these
+      // from under the pointer before the tap lands.
+      TextFieldTapRegion(
+        child: Wrap(
+          spacing: InSpacing.sm,
+          runSpacing: InSpacing.sm,
+          children: [
+            for (final c in offered.take(_kMaxCcSuggestions))
+              ActionChip(
+                key: ValueKey('cc-suggestion-${c.id}'),
+                avatar: const Icon(Icons.add, size: 16),
+                label: c.label.isEmpty
+                    ? LtrText(c.email, overflow: TextOverflow.ellipsis)
+                    : Text(c.label, overflow: TextOverflow.ellipsis),
+                tooltip: c.email,
+                onPressed: () => _addCc(c),
+              ),
+          ],
+        ),
+      ),
+    ];
+  }
+
   // ---- send / schedule / close ------------------------------------------
 
   String? _trimOrNull(TextEditingController c) {
@@ -1058,6 +1111,7 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
             },
           ),
         ),
+        ..._ccSuggestionChips(context),
         SizedBox(height: InSpacing.md(context)),
         // Variables render as chips carrying this document's values, so
         // "$company.name" reads as the company's name rather than as code

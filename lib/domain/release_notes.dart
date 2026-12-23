@@ -530,6 +530,9 @@ const List<ReleaseNotes> kReleaseNotes = [
         'first and last day worked, in the EU and with e-invoicing on',
       ),
       ReleaseNoteItem(
+        "Added: The CC field of an email offers the client's other contacts",
+      ),
+      ReleaseNoteItem(
         'Added: The main menu says how many rows are hidden on this device. '
         'Tap it to bring them back',
       ),

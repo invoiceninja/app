@@ -1,6 +1,8 @@
 import 'package:admin/data/models/domain/billing/invitation.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/vendor.dart';
+import 'package:admin/data/models/value/parsing.dart';
+import 'package:admin/utils/search_fold.dart';
 
 /// One contact of the document's client / vendor, as the send-email surfaces
 /// need it. Built from the domain contact, whose `email` already has the
@@ -100,6 +102,56 @@ List<EmailContact> ccOnlyContacts(Map<String, EmailContact> contacts) => [
   for (final c in contacts.values)
     if (c.ccOnly && c.email.isNotEmpty && !c.isLocked) c,
 ].take(4).toList(growable: false);
+
+/// What the user is still typing at the end of a CC list: the words after the
+/// last comma that are no address yet. Empty once the list is whole.
+List<String> _ccBeingTyped(String cc) => [
+  for (final word in splitAddressList(cc.substring(cc.lastIndexOf(',') + 1)))
+    if (!isLikelyEmailAddress(word)) word,
+];
+
+/// The contacts to offer under the CC field (invoiceninja/app#275): those of
+/// the client / vendor with an address who don't get this email already, by
+/// invitation, as a CC-only contact or in [cc] as typed. What is being typed
+/// narrows them, by name or address. None once the list is full.
+List<EmailContact> ccSuggestions({
+  required String cc,
+  required Iterable<Invitation> invitations,
+  required Map<String, EmailContact> contacts,
+}) {
+  final typing = _ccBeingTyped(cc);
+  final entered = [
+    for (final part in splitAddressList(cc))
+      if (isLikelyEmailAddress(part)) part.toLowerCase(),
+  ];
+  if (entered.length >= kMaxCcAddresses) return const [];
+  final taken = {
+    ...entered,
+    for (final c in invitedContacts(invitations, contacts))
+      c.email.toLowerCase(),
+    for (final c in contacts.values)
+      if (c.ccOnly) c.email.toLowerCase(),
+  };
+  final words = foldedSearchWords(typing.join(' '));
+  return [
+    for (final c in contacts.values)
+      if (isLikelyEmailAddress(c.email) &&
+          !c.isLocked &&
+          containsEveryWord(foldedSearchLines([c.label, c.email]), words) &&
+          taken.add(c.email.toLowerCase()))
+        c,
+  ];
+}
+
+/// [cc] with [email] added, in place of the name or part of an address being
+/// typed.
+String ccWith(String cc, String email) {
+  final keep = splitAddressList(cc);
+  return [
+    ...keep.take(keep.length - _ccBeingTyped(cc).length),
+    email,
+  ].join(', ');
+}
 
 /// Which invited contact an "Add email" fix should write to: the primary one
 /// when it is invited, else the first invited contact. Null when nothing is

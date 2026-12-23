@@ -1713,6 +1713,7 @@ Shown only once the new invoiceninja.org serves the gallery API (docs/template-g
 | Send Email — subject and body variables show the document's real values (server probe), unknown tokens flagged, rendered subject shown under the field | — | — | ✅ | | |
 | Send Email — CC address validated against the server's own list grammar (comma/space separated) before sending | — | — | ✅ | | |
 | Send Email — CC limited to 4 and off on hosted non-premium; custom subject/body noted as unused on unpaid hosted; CC-only contacts on their own line | ✅ | — | ✅ | | |
+| Send Email — the client's other contacts offered under the CC field | — | — | ✅ | | invoiceninja/app#275 |
 | Send Email — live preview is its own tab beside PDF and History on every layout | — | — | ✅ | | |
 | First reminder rule (days before / after due + email) | ✅ | ✅ | ✅ | ✅ | |
 | Second reminder rule | ✅ | ✅ | ✅ | ✅ | |

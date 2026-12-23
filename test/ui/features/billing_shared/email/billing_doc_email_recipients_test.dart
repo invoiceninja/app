@@ -248,7 +248,97 @@ void main() {
     });
   });
 
+  group('ccSuggestions', () {
+    final contacts = emailContactsOfClient(
+      _client([
+        _contact('c1', first: 'Jane', email: 'jane@acme.test'),
+        _contact('c2', first: 'Jörg', email: 'jorg@acme.test'),
+        _contact('c3', first: 'Copy', email: 'copy@acme.test', ccOnly: true),
+        _contact('c4', first: 'No address'),
+        _contact('c5', first: 'Locked', email: 'l@acme.test', locked: true),
+        _contact('c6', first: 'Books', email: 'books@acme.test'),
+        _contact('c7', first: 'Twin', email: 'BOOKS@acme.test'),
+      ]),
+    )!;
+    List<String> offered(String cc) => [
+      for (final c in ccSuggestions(
+        cc: cc,
+        invitations: const [Invitation(id: 'i1', clientContactId: 'c1')],
+        contacts: contacts,
+      ))
+        c.id,
+    ];
+
+    test('those with an address who do not get the email already', () {
+      expect(offered(''), ['c2', 'c6']);
+      expect(offered('JORG@acme.test'), ['c6']);
+    });
+
+    test('what is being typed narrows them, by name or address', () {
+      expect(offered('jorg'), ['c2']);
+      expect(offered('x@y.test, boo'), ['c6']);
+      expect(offered('nobody'), isEmpty);
+    });
+
+    test('a full list offers none', () {
+      expect(offered('a@x.test b@x.test c@x.test'), ['c2', 'c6']);
+      expect(offered('a@x.test b@x.test c@x.test d@x.test'), isEmpty);
+    });
+
+    test('a pick replaces what is being typed, and nothing else', () {
+      expect(ccWith('', 'j@a.test'), 'j@a.test');
+      expect(ccWith('jo', 'j@a.test'), 'j@a.test');
+      expect(ccWith('x@y.test, jorg s', 'j@a.test'), 'x@y.test, j@a.test');
+      expect(ccWith('x@y.test,', 'j@a.test'), 'x@y.test, j@a.test');
+    });
+  });
+
   group('the Send Email screen', () {
+    testWidgets('CC offers the other contacts, and sends the ones picked', (
+      tester,
+    ) async {
+      final sent = await _pump(
+        tester,
+        client: _client([
+          _contact('c1', first: 'Jane', email: 'jane@acme.test'),
+          _contact('c2', first: 'Books', email: 'books@acme.test'),
+          _contact('c3', email: 'boss@acme.test'),
+        ]),
+      );
+      Finder chip(String id) => find.byKey(ValueKey('cc-suggestion-$id'));
+      expect(chip('c1'), findsNothing);
+      expect(find.text('Books'), findsOneWidget);
+      expect(find.text('boss@acme.test'), findsOneWidget);
+
+      await tester.enterText(
+        find.widgetWithText(TextField, 'name@example.com'),
+        'boo',
+      );
+      await tester.pump();
+      expect(chip('c3'), findsNothing);
+      await tester.tap(chip('c2'));
+      await tester.pump();
+      expect(chip('c2'), findsNothing);
+      expect(find.text('Email is invalid'), findsNothing);
+      await tester.tap(chip('c3'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send'));
+      await tester.pumpAndSettle();
+      expect(sent, ['books@acme.test, boss@acme.test']);
+    });
+
+    testWidgets('a CC the server would drop offers nobody', (tester) async {
+      await _pump(
+        tester,
+        client: _client([
+          _contact('c1', first: 'Jane', email: 'jane@acme.test'),
+          _contact('c2', first: 'Books', email: 'books@acme.test'),
+        ]),
+        canCcEmail: false,
+      );
+      expect(find.text('Books'), findsNothing);
+    });
+
     testWidgets('no address on the invited contact: banner, Send disabled', (
       tester,
     ) async {

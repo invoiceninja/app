@@ -48,6 +48,12 @@ Two things follow that are the rule, not bugs:
 
 **Vendor contacts keep their two switches.** They carry the same two flags, but `VendorContactRepository::save` writes `send_email = true` on every vendor contact it saves, so None would not survive a save and CC would come back as To + CC. One choice of three there needs the server to honour it first.
 
+## The CC field offers the contacts who don't get the email already
+
+**Under the CC field of Send Email, the client's (or vendor's) other contacts are one tap away (`ccSuggestions`, invoiceninja/app#275).** Left out: a contact the document is addressed to, a CC-only contact (the server copies it on every send), a locked one, one with no address, and an address already typed. What is being typed narrows them by name or address, and a pick replaces it (`ccWith`). Nothing is offered once the field holds the four addresses the server keeps, or where the server would drop a CC. The chips sit in the field's `TextFieldTapRegion`, or pressing one on a desktop would blur the field first, and the "Email is invalid" line that brings up would move them from under the pointer.
+
+Tests: `test/ui/features/billing_shared/email/billing_doc_email_recipients_test.dart`.
+
 ## Removing a contact asks nothing; its toast undoes it
 
 **Remove contact asks no question and shows an Undo toast naming the contact; it is never offered on the only contact.** `ContactEditRows.onDelete` returns what puts the contact back (`removeContact` returns the removed contact, `restoreContact` reinserts it at its index — primary again if it was, the contact promoted in its place stepping back down). The removal only changes the draft, so nothing reaches the server until Save; the server then deletes every contact missing from the request (`ClientContactRepository::save`'s `diff`), soft-deleting its invitations with it. In the collapsed row the primary is labelled with the word **Primary** in a small rounded rectangle (`PrimaryContactLabel`), not the star that read as a favourite, and only when there are two or more contacts — one contact is necessarily the primary.
