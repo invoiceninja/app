@@ -777,6 +777,9 @@ void main() {
         final notNow = find.byKey(const Key('auto_timesheets_not_now'));
         expect(notNow, findsOneWidget);
         expect(find.text('See meetings to log'), findsNothing);
+        // The card scrolls, and the test font is taller than the app's.
+        await tester.ensureVisible(notNow);
+        await tester.pump();
         await tester.tap(notNow);
         await _settle(tester);
         expect(notNow, findsNothing);
