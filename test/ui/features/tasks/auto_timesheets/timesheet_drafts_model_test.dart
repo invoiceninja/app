@@ -282,6 +282,17 @@ void main() {
       calendar.value++;
       await settle();
       expect(model.rows, isEmpty, reason: 'on its way');
+      // Nor while the user's own change of it waits.
+      final saved = (await tasks.getByIds(
+        companyId: 'co',
+        ids: [task.id],
+      )).single;
+      await tasks.save(
+        companyId: 'co',
+        task: saved.copyWith(timeLog: const []),
+      );
+      await settle();
+      expect(HandledTime.decode(handled.value).near(_day), hasLength(1));
       await landed(task.id, const []);
       await settle();
       await settle();
@@ -344,7 +355,9 @@ void main() {
 
     test('once its task was deleted', () async {
       final task = await approved();
-      await landed(task.id, const [], gone: true);
+      await landed(task.id, [
+        TimeEntry(start: _at(9), stop: _at(10)),
+      ], gone: true);
       await settle();
       await settle();
       expect(model.rows.single.length.inMinutes, 60);

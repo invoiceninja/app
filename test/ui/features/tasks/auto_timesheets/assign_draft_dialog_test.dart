@@ -1,6 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/data/db/app_database.dart' hide DraftRow;
+import 'package:admin/data/models/api/user_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
@@ -62,6 +64,20 @@ void main() {
       companies: const [FakeCompany(id: 'co1', name: 'Co')],
     );
     addTearDown(fixture.dispose);
+    await tester.runAsync(() async {
+      await fixture.db.userSettingsDao.upsert(
+        UserSettingsCompanion.insert(
+          companyId: 'co1',
+          userId: 'u1',
+          updatedAt: 0,
+        ),
+      );
+      await fixture.services.auth.restore();
+    });
+    fixture.services.refreshScheduler.stop();
+    fixture.services.auth.applyUserUpdate(
+      const UserApi(id: 'u1', email: 'sam@example.com'),
+    );
     return fixture;
   }
 

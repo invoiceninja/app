@@ -1123,8 +1123,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
       if (rows.isEmpty)
         _note(
           context,
-          _model.showsToday &&
-                  widget.controls.recorder.value.mode == RecordingMode.recording
+          _model.showsToday && widget.controls.recorder.value.isRecording
               ? 'drafts_none_yet'
               : 'drafts_none',
         ),
