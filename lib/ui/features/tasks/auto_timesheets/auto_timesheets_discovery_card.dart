@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/auto_timesheets_controls.dart';
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/domain/tasks/recording_platform.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/auto_timesheets_consent.dart';
 
@@ -85,11 +86,14 @@ class AutoTimesheetsDiscoveryCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    context.tr('auto_timesheets_discovery_body'),
+                    context.tr(recordingKey('auto_timesheets_discovery_body')),
                     style: text.bodyMedium?.copyWith(color: t.ink2),
                   ),
                   const SizedBox(height: 6),
-                  line(Icons.lock_outline, 'auto_timesheets_stays_on_mac'),
+                  line(
+                    Icons.lock_outline,
+                    recordingKey('auto_timesheets_stays_on_mac'),
+                  ),
                   line(Icons.pause, 'auto_timesheets_always_shown'),
                   line(Icons.check, 'auto_timesheets_nothing_logged'),
                   const SizedBox(height: 14),

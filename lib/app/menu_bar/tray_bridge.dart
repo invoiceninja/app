@@ -7,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:admin/app/menu_bar/ninja/ninja_cast.dart';
 import 'package:admin/app/menu_bar/ninja/ninja_moves.dart';
 import 'package:admin/app/menu_bar/ninja/ninja_pose.dart';
+import 'package:admin/app/menu_bar/ninja/ninja_tray.dart' show TrayMark;
 import 'package:admin/app/menu_bar/tray_host.dart';
 import 'package:admin/app/menu_bar/tray_ninja.dart';
 import 'package:admin/data/services/menu_bar_bridge.dart';
@@ -90,7 +91,13 @@ class TrayBridge implements MenuBarBridge {
       );
     }
     _announce(old);
-    ninja.mirrored = _state.rtl;
+    ninja
+      ..mirrored = _state.rtl
+      ..mark = !_state.recording
+          ? null
+          : _state.recordingPaused
+          ? TrayMark.paused
+          : TrayMark.recording;
     return _drawAll();
   }
 
@@ -267,7 +274,8 @@ class TrayBridge implements MenuBarBridge {
     final running = _state.timers.isNotEmpty;
     final next = <String, Object?>{
       'visible': _state.visible,
-      'keepsRunning': running,
+      // Closing the window must not end a recording unseen.
+      'keepsRunning': running || _state.recording,
       'rtl': _state.rtl,
       'mood': !running
           ? 'asleep'
@@ -313,7 +321,13 @@ class TrayBridge implements MenuBarBridge {
       case 'closed':
         if (hintShown()) return null;
         await setHintShown();
-        await _host.send('notify', _state.text(hintKey));
+        // The timer's words are about the timer.
+        await _host.send(
+          'notify',
+          _state.timers.isEmpty && _state.recording
+              ? _state.recordingText('closeHint')
+              : _state.text(hintKey),
+        );
       case 'display':
         if (arguments == false) {
           _displayOff ??= _now();

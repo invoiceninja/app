@@ -10,6 +10,10 @@ import 'package:admin/data/models/value/date.dart';
 /// Drafts column) until the last slice is reviewed.
 const bool kAutoTimesheetsShipped = false;
 
+/// Windows waits for its recorder to have been tried on a real PC, however the
+/// Mac stands.
+const bool kAutoTimesheetsOnWindows = false;
+
 /// How long an unreviewed day's record is kept: the choices, and the default.
 const kActivityRetentionChoices = <int>[7, 30, 90];
 const kActivityRetentionDefault = 30;

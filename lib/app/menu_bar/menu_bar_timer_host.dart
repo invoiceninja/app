@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/domain/tasks/pinned_timers.dart';
+import 'package:admin/domain/tasks/recording_platform.dart';
 import 'package:admin/domain/tasks/timer_panel_rules.dart';
 import 'package:admin/ui/features/tasks/timer_panel/timer_panel.dart';
 import 'package:admin/data/repositories/task_repository.dart';
@@ -115,13 +116,16 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
         ) ??
         0,
     setEnabled: _services.menuBarTimer.set,
-    // Automatic timesheets' indicator, on the Mac only (it records nowhere
-    // else yet).
-    recording: menuBarIsMac ? _services.activityRecorder : null,
+    // Automatic timesheets' indicator, wherever it can record.
+    recording: autoTimesheetsPlatformSupported
+        ? _services.activityRecorder
+        : null,
     onRecording: (pause) => pause == null
         ? _services.activityRecorder.resume()
         : _services.activityRecorder.pause(pause),
-    leftToday: menuBarIsMac ? _services.timesheetsBacklog.today : null,
+    leftToday: autoTimesheetsPlatformSupported
+        ? _services.timesheetsBacklog.today
+        : null,
     onReviewToday: _services.timesheetsBacklog.reviewToday,
     setUsedOn: _usedOn.set,
     military: (companyId) =>

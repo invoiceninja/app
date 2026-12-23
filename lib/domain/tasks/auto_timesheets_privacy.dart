@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 
 /// Automatic timesheets' consent and privacy controls, the part that is pure
@@ -85,19 +87,41 @@ const kDefaultExcludedApps = <ExcludedApp>[
   ExcludedApp('com.markmcguill.strongbox', 'Strongbox'),
 ];
 
-/// What the Mac hands over in place of an excluded app: its stretch ends the
+/// The same on Windows, where a program is its file's name.
+const kDefaultExcludedPrograms = <ExcludedApp>[
+  ExcludedApp('1password.exe', '1Password'),
+  ExcludedApp('bitwarden.exe', 'Bitwarden'),
+  ExcludedApp('dashlane.exe', 'Dashlane'),
+  ExcludedApp('enpass.exe', 'Enpass'),
+  ExcludedApp('icloudpasswords.exe', 'iCloud Passwords'),
+  ExcludedApp('keepass.exe', 'KeePass'),
+  ExcludedApp('keepassxc.exe', 'KeePassXC'),
+  ExcludedApp('keeperpasswordmanager.exe', 'Keeper'),
+  ExcludedApp('lastpass.exe', 'LastPass'),
+  ExcludedApp('nordpass.exe', 'NordPass'),
+  ExcludedApp('protonpass.exe', 'Proton Pass'),
+  ExcludedApp('identities.exe', 'RoboForm'),
+];
+
+/// This platform's.
+List<ExcludedApp> get defaultExcludedApps =>
+    defaultTargetPlatform == TargetPlatform.windows
+    ? kDefaultExcludedPrograms
+    : kDefaultExcludedApps;
+
+/// What the runner hands over in place of an excluded app: its stretch ends the
 /// span before it, and carries neither its id, its name nor its title. Never
 /// stored.
 const kExcludedAppMarker = 'excluded';
 
 /// The apps never recorded (`DevicePrefKeys.autoTimesheetsExcludedApps`):
-/// blank is [kDefaultExcludedApps], so the defaults hold until the user
+/// blank is [defaultExcludedApps], so the defaults hold until the user
 /// changes the list, and removing one of them is kept.
 List<ExcludedApp> decodeExcludedApps(String? raw) {
-  if (raw == null || raw.isEmpty) return kDefaultExcludedApps;
+  if (raw == null || raw.isEmpty) return defaultExcludedApps;
   try {
     final json = jsonDecode(raw);
-    if (json is! List) return kDefaultExcludedApps;
+    if (json is! List) return defaultExcludedApps;
     final out = <ExcludedApp>[];
     for (final e in json) {
       if (e is! Map) continue;
@@ -112,7 +136,7 @@ List<ExcludedApp> decodeExcludedApps(String? raw) {
     }
     return out;
   } catch (_) {
-    return kDefaultExcludedApps;
+    return defaultExcludedApps;
   }
 }
 
@@ -121,7 +145,7 @@ String encodeExcludedApps(List<ExcludedApp> apps) => jsonEncode([
 ]);
 
 /// Whether [appId] is one of [excluded]: the id itself or one under it,
-/// ignoring case, and always the Mac's [kExcludedAppMarker].
+/// ignoring case, and always the runner's [kExcludedAppMarker].
 bool isExcludedApp(String appId, Iterable<String> excluded) {
   if (appId == kExcludedAppMarker) return true;
   final id = appId.toLowerCase();

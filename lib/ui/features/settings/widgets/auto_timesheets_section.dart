@@ -9,6 +9,7 @@ import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
+import 'package:admin/domain/tasks/recording_platform.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
@@ -94,7 +95,7 @@ class _OffCard extends StatelessWidget {
         SettingRow(
           icon: const Icon(Icons.timer_outlined),
           title: context.tr('auto_timesheets_draft_row'),
-          subtitle: context.tr('auto_timesheets_off_help'),
+          subtitle: context.tr(recordingKey('auto_timesheets_off_help')),
           stackWhenNarrow: false,
           control: FilledButton(
             key: const Key('auto_timesheets_settings_set_up'),
@@ -136,7 +137,7 @@ class _RecordingCard extends StatelessWidget {
     final status = controls.recorder.value;
     final String subtitle;
     if (!on) {
-      subtitle = context.tr('auto_timesheets_off_help');
+      subtitle = context.tr(recordingKey('auto_timesheets_off_help'));
     } else if (status.forReview) {
       subtitle = context.tr('recording_paused_review_help');
     } else if (status.mode == RecordingMode.paused) {
@@ -147,17 +148,17 @@ class _RecordingCard extends StatelessWidget {
               'time': _time(context, until),
             });
     } else if (status.since case final since?) {
-      subtitle = context.tr('auto_timesheets_since_help', {
+      subtitle = context.tr(recordingKey('auto_timesheets_since_help'), {
         'time': _time(context, since),
       });
     } else {
-      subtitle = context.tr('auto_timesheets_shown_help');
+      subtitle = context.tr(recordingKey('auto_timesheets_shown_help'));
     }
     final paused = status.mode == RecordingMode.paused;
     final touch = Env.isTouchPrimary;
     return FormSection(
       title: context.tr('automatic_timesheets'),
-      description: context.tr('auto_timesheets_on_help'),
+      description: context.tr(recordingKey('auto_timesheets_on_help')),
       flush: true,
       children: [
         SettingRow(
@@ -373,8 +374,8 @@ class _SourcesCardState extends State<_SourcesCard> {
                     : blocked
                     ? 'auto_timesheets_titles_blocked_help'
                     : _readable == true
-                    ? 'auto_timesheets_titles_on_help'
-                    : 'auto_timesheets_window_titles_help',
+                    ? recordingKey('auto_timesheets_titles_on_help')
+                    : recordingKey('auto_timesheets_window_titles_help'),
               ),
               stackWhenNarrow: false,
               control: Row(
@@ -407,7 +408,9 @@ class _SourcesCardState extends State<_SourcesCard> {
             SettingRow(
               icon: const Icon(Icons.hourglass_empty),
               title: context.tr('auto_timesheets_time_away'),
-              subtitle: context.tr('auto_timesheets_note_away_help'),
+              subtitle: context.tr(
+                recordingKey('auto_timesheets_note_away_help'),
+              ),
             ),
           ])..add(
             MeetingsSource(
@@ -605,7 +608,7 @@ class _RecordingsCard extends StatelessWidget {
     final ok = await showConfirmActionDialog(
       context,
       title: context.tr('auto_timesheets_delete_everything'),
-      message: context.tr('auto_timesheets_delete_confirm'),
+      message: context.tr(recordingKey('auto_timesheets_delete_confirm')),
       destructive: true,
       confirmLabel: context.tr('delete'),
     );
@@ -644,7 +647,9 @@ class _RecordingsCard extends StatelessWidget {
         SettingRow(
           icon: const Icon(Icons.delete_outline),
           title: context.tr('auto_timesheets_delete_everything'),
-          subtitle: context.tr('auto_timesheets_delete_everything_help'),
+          subtitle: context.tr(
+            recordingKey('auto_timesheets_delete_everything_help'),
+          ),
           stackWhenNarrow: false,
           control: OutlinedButton(
             key: const Key('auto_timesheets_delete'),

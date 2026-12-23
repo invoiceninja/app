@@ -83,6 +83,7 @@ class TrayNinja {
 
   TrayIconSpec? _spec;
   bool _mirrored = false;
+  TrayMark? _mark;
   NinjaPose _rest = NinjaPose.asleep;
 
   /// Where the icon is, as the Mac's moves have it: what a choice of move
@@ -105,6 +106,7 @@ class TrayNinja {
   List<NinjaTrayFrame>? _shown;
   TrayIconSpec? _shownSpec;
   bool _shownMirrored = false;
+  TrayMark? _shownMark;
   bool _drawing = false;
   Completer<void>? _drawn;
   bool _failed = false;
@@ -133,6 +135,13 @@ class TrayNinja {
   set mirrored(bool mirrored) {
     if (mirrored == _mirrored) return;
     _mirrored = mirrored;
+    _redraw();
+  }
+
+  /// Automatic timesheets' mark in the icon's corner; null is none.
+  set mark(TrayMark? mark) {
+    if (mark == _mark) return;
+    _mark = mark;
     _redraw();
   }
 
@@ -274,9 +283,11 @@ class TrayNinja {
         if (spec == null || frames.length != spec.sizes.length) continue;
         if (listEquals(frames, _shown) &&
             spec == _shownSpec &&
-            _mirrored == _shownMirrored) {
+            _mirrored == _shownMirrored &&
+            _mark == _shownMark) {
           continue;
         }
+        final mark = _mark;
         try {
           final images = [
             for (final (i, pixels) in spec.sizes.indexed)
@@ -285,12 +296,14 @@ class TrayNinja {
                 NinjaTraySize(pixels),
                 darkBar: spec.darkBar,
                 mirrored: _mirrored,
+                mark: mark,
               ),
           ];
           await show(images);
           _shown = frames;
           _shownSpec = spec;
           _shownMirrored = _mirrored;
+          _shownMark = mark;
           _failed = false;
         } catch (e, st) {
           // The icon keeps what it had. Once, not twelve times a second.

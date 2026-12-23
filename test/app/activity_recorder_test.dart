@@ -205,7 +205,7 @@ void main() {
     await settle();
     expect(written, hasLength(1));
     expect(written.single.companyId, '', reason: "'' until a draft claims it");
-    expect(written.single.device, kMacRecorderDevice);
+    expect(written.single.device, 'mac');
     expect(written.single.title, 'Logo variations');
     expect(written.single.active, const Duration(minutes: 20));
 

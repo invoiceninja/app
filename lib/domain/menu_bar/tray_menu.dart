@@ -91,6 +91,15 @@ class TrayState {
 
   bool get visible => _flag('visible');
 
+  /// Automatic timesheets' recording (`menuBarRecording`), null while it is
+  /// off (docs/automatic-timesheets.md § The recording indicator).
+  late final Map<String, Object?>? _recording = (_map['recording'] as Map?)
+      ?.cast<String, Object?>();
+  bool get recording => _recording != null;
+  bool get recordingPaused => _recording?['paused'] == true;
+  String recordingText(String key) =>
+      (_recording?['strings'] as Map? ?? const {})[key] as String? ?? '';
+
   /// Device Settings' Animate the Icon; on when unsaid.
   bool get animated => _map['animated'] != false;
   bool get locked => _flag('locked');
@@ -126,19 +135,24 @@ class TrayState {
 
   /// What hovering over the icon says.
   String tip(DateTime now) {
-    if (timers.isEmpty) return 'Invoice Ninja';
+    final status = recordingText('status');
+    if (timers.isEmpty) {
+      return ['Invoice Ninja', if (status.isNotEmpty) status].join(' · ');
+    }
     final newest = timers.first;
     final title = newest['title'] as String? ?? '';
     return [
       trayDuration(now.difference(since(newest))) +
           (timers.length > 1 ? ' +${timers.length - 1}' : ''),
       if (!locked && title.isNotEmpty) title,
+      if (status.isNotEmpty) status,
     ].join(' · ');
   }
 
   /// The menu, as `NinjaMenuBarTimer.swift` draws it. [sleptAt] is when the
   /// computer slept with a timer running, if it has.
   List<TrayRow> menu({required DateTime now, DateTime? sleptAt}) => [
+    ..._recordingRows(),
     // What a global shortcut just did, for a few seconds.
     if (notice.isNotEmpty && !locked) ...[
       TrayRow(notice),
@@ -149,6 +163,45 @@ class TrayState {
 
   /// What a global shortcut just did (docs/global-hotkeys.md).
   String get notice => _map['notice'] as String? ?? '';
+
+  /// First on every menu, the locked one included: what is being recorded, and
+  /// the pause.
+  List<TrayRow> _recordingRows() {
+    if (!recording) return const [];
+    // Paused for review, Resume opens the day to review.
+    final review = _recording?['review'] == true;
+    final today = recordingText('reviewToday');
+    return [
+      TrayRow(recordingText('header')),
+      TrayRow(recordingText('status')),
+      if (recordingPaused)
+        TrayRow(
+          recordingText('resume'),
+          action: TrayAction(
+            review ? TrayChoice.openAndSend : TrayChoice.send,
+            'recordingResume',
+          ),
+        )
+      else
+        for (final (key, minutes) in const [
+          ('pause15', 15),
+          ('pause60', 60),
+          ('pauseTomorrow', 0),
+        ])
+          TrayRow(
+            recordingText(key),
+            action: TrayAction(TrayChoice.send, 'recordingPause', {
+              'minutes': minutes,
+            }),
+          ),
+      if (today.isNotEmpty)
+        TrayRow(
+          today,
+          action: const TrayAction(TrayChoice.openAndSend, 'recordingReview'),
+        ),
+      const TrayRow.separator(),
+    ];
+  }
 
   List<TrayRow> _locked(DateTime now, DateTime? sleptAt) {
     final stoppable = timers.where(canStop).toList();
@@ -169,6 +222,14 @@ class TrayState {
   }
 
   List<TrayRow> _unlocked(DateTime now, DateTime? sleptAt) {
+    // Kept by recording alone (no company, or the timer's setting off): the
+    // way into the app, and out.
+    if (companyId.isEmpty) {
+      return [
+        TrayRow(text('open'), action: const TrayAction(TrayChoice.open)),
+        ..._quit(),
+      ];
+    }
     final recents = _rows('recents');
     final due = (_map['due'] as Map?)?.cast<String, Object?>();
     final canCreate = _flag('canCreate');
@@ -431,7 +492,10 @@ class TrayState {
   List<TrayRow> _quit() => [
     const TrayRow.separator(),
     TrayRow(
-      text(timers.isEmpty ? 'quit' : 'quitKeepRunning'),
+      // Quitting stops recording, and the menu says so.
+      recording
+          ? recordingText('quit')
+          : text(timers.isEmpty ? 'quit' : 'quitKeepRunning'),
       action: const TrayAction(TrayChoice.quit),
     ),
   ];

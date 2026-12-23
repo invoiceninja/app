@@ -1,8 +1,10 @@
 import 'package:flutter/services.dart';
 
+import 'package:admin/domain/tasks/activity_recording.dart';
+
 /// Automatic timesheets' recorder in the runner (docs/automatic-timesheets.md
 /// § The Mac recorder), over the `invoice_ninja/activity` channel the idle
-/// reading already uses. Only the Mac answers today.
+/// reading already uses. The Mac and Windows answer it.
 abstract class ActivityRecorderBridge {
   /// Starts recording for [owner] (the user id); returns the spans the last
   /// quit kept, only when [owner] recorded them. While it records, a second
@@ -53,6 +55,8 @@ class ChannelActivityRecorderBridge implements ActivityRecorderBridge {
       await _channel.invokeMethod<List<Object?>>('recorderStart', {
         'titles': titles,
         'excluded': excluded,
+        // Windows only: the Mac has the same list of its own.
+        'browsers': kBrowserPrograms,
         'owner': owner,
       }) ??
       const [];

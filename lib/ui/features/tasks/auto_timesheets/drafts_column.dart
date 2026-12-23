@@ -19,6 +19,7 @@ import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/timeline_lane.dart' show kLaneSnapMinutes;
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
+import 'package:admin/domain/tasks/recording_platform.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart';
 import 'package:admin/ui/core/utils/undo_chord.dart';
@@ -774,7 +775,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
               ? context.tr('recording_paused_until_tomorrow')
               : context.tr('recording_paused_until', {'time': _clock(until)})
         : [
-            context.tr('recording_on_this_mac'),
+            context.tr(recordingKey('recording_on_this_mac')),
             if (since != null)
               context.tr('recording_since', {'time': _clock(since)}),
           ].join(' · ');

@@ -329,6 +329,47 @@ void main() {
       }
     });
 
+    test('recording is a red dot in the corner by the clock, a pause two bars, '
+        'cut out of the ninja', () async {
+      for (final pixels in const [16, 20, 24, 32, 48]) {
+        for (final dark in const [true, false]) {
+          Future<List<int> Function(int x, int y)> draw(TrayMark? mark) async {
+            final size = NinjaTraySize(pixels);
+            final frame = await NinjaTrayIcon.render(
+              NinjaTrayFrame.rest(NinjaPose.asleep, size),
+              size,
+              darkBar: dark,
+              mark: mark,
+            );
+            return (int x, int y) => frame.rgba.sublist(
+              (y * pixels + x) * 4,
+              (y * pixels + x) * 4 + 4,
+            );
+          }
+
+          final reason = '$pixels, ${dark ? 'dark' : 'light'}';
+          final d = (pixels * 0.44).round();
+          final middle = pixels - d ~/ 2 - 1;
+          final plain = await draw(null);
+          final dot = await draw(TrayMark.recording);
+          expect(dot(middle, middle), [255, 59, 48, 255], reason: reason);
+          expect(dot(1, pixels ~/ 2), plain(1, pixels ~/ 2), reason: reason);
+          // The gap around it shows the bar through.
+          expect(dot(middle, pixels - d - 1)[3], lessThan(128), reason: reason);
+
+          final bars = await draw(TrayMark.paused);
+          final row = [
+            for (var x = pixels - d; x < pixels; x++) bars(x, middle)[3] > 128,
+          ];
+          var runs = 0;
+          for (var i = 0; i < row.length; i++) {
+            if (row[i] && (i == 0 || !row[i - 1])) runs++;
+          }
+          expect(runs, 2, reason: reason);
+        }
+      }
+    });
+
     test('the rest is drawn as a move ends it', () async {
       const size = NinjaTraySize(20);
       final clip = NinjaTrayClip.play(

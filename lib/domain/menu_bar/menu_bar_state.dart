@@ -6,6 +6,7 @@ import 'package:admin/domain/home_widgets/widget_snapshot_builder.dart'
     show widgetTaskTitle;
 import 'package:admin/domain/menu_bar/time_totals.dart';
 import 'package:admin/domain/tasks/activity_recording.dart';
+import 'package:admin/domain/tasks/recording_platform.dart';
 import 'package:admin/domain/tasks/timer_panel_rules.dart'
     show timerHoursMinutes;
 import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
@@ -216,7 +217,8 @@ DateTime lastWorked(Task task, {required DateTime now}) {
 
 /// Automatic timesheets' recording in the menu bar
 /// (docs/automatic-timesheets.md § The recording indicator): every line
-/// worded here, the mark and rows drawn by the Mac. Null while it is off,
+/// worded here, the mark and rows drawn by the Mac, or by `TrayState` and
+/// `NinjaTrayIcon` for a PC. Null while it is off,
 /// when the menu bar shows nothing of it. [today] is what is left to review,
 /// said while not [locked].
 Map<String, Object?>? menuBarRecording(
@@ -245,7 +247,7 @@ Map<String, Object?>? menuBarRecording(
     RecordingMode.paused => tr('paused'),
     RecordingMode.titlesOff => tr('recording_apps_only'),
     _ => [
-      tr('recording_on_this_mac'),
+      tr(recordingKey('recording_on_this_mac')),
       if (status.since case final since?)
         tr('recording_since', {'time': clock(since)}),
     ].join(' · '),
@@ -268,6 +270,8 @@ Map<String, Object?>? menuBarRecording(
           if (!locked) timerHoursMinutes(today),
         ].join(' · '),
       'quit': tr('quit_stops_recording'),
+      // Windows' and Linux's, the first time the window is closed.
+      'closeHint': tr('recording_close_hint'),
     },
   };
 }

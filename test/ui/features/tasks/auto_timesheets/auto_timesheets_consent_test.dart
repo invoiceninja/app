@@ -179,6 +179,29 @@ void main() {
     expect(f.titles.value, isTrue);
   });
 
+  testWidgets(
+    'on Windows: no meetings, nothing of a Mac, and titles are a switch, off, '
+    'since the system asks nobody',
+    (tester) async {
+      // Whatever the runner says, or cannot.
+      f.bridge.titles = null;
+      await open(tester);
+      final mac = find.textContaining(RegExp('Mac|menu bar|System Settings'));
+      expect(mac, findsNothing);
+      expect(find.textContaining('alendar'), findsNothing);
+      await tester.tap(button('auto_timesheets_turn_on'));
+      await tester.pumpAndSettle();
+      expect(mac, findsNothing);
+      expect(button('auto_timesheets_ask_titles'), findsNothing);
+      expect(f.titles.value, isFalse);
+      await tester.tap(button('auto_timesheets_consent_titles_switch'));
+      await tester.pumpAndSettle();
+      expect(f.titles.value, isTrue);
+      expect(f.bridge.calls, isNot(contains('request')));
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.windows),
+  );
+
   testWidgets('the side column: the card scrolls in a short window, takes at '
       'most half beside Time check, and has the banner stand for it where '
       'both do not fit', (tester) async {

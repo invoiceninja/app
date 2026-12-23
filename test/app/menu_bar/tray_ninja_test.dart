@@ -346,4 +346,35 @@ void main() {
       expect(bridge.ninja.spec?.darkBar, isFalse);
     });
   });
+
+  test('recording starting, pausing and ending each redraw the icon', () async {
+    final host = _Host();
+    final bridge = TrayBridge(
+      host: host,
+      ask: ({required question, note = ''}) async => null,
+      hintShown: () => true,
+      setHintShown: () async {},
+      ticking: false,
+    );
+    Future<List<int>> icon(bool? paused) async {
+      await bridge.update({
+        ..._state(),
+        if (paused != null)
+          'recording': {'paused': paused, 'strings': const <String, String>{}},
+      });
+      await bridge.ninja.drawn;
+      return host.icons.last.single.rgba;
+    }
+
+    final plain = await icon(null);
+    final dot = await icon(false);
+    final bars = await icon(true);
+    expect(dot, isNot(plain));
+    expect(bars, isNot(plain));
+    expect(bars, isNot(dot));
+    expect(await icon(null), plain);
+    final drawn = host.icons.length;
+    await icon(null);
+    expect(host.icons, hasLength(drawn), reason: 'nothing changed');
+  });
 }

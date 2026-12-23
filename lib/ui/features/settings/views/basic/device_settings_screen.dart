@@ -1062,7 +1062,7 @@ class _MenuBarSection extends StatelessWidget {
           SettingRow.toggle(
             icon: const Icon(Icons.more_time),
             title: label,
-            subtitle: menuBarIsMac && recording.value.isOn
+            subtitle: recording.value.isOn
                 ? context.tr('menu_bar_kept_while_recording')
                 : help,
             value: shown.value,

@@ -235,6 +235,104 @@ void main() {
     expect(host.sent.skip(3), ['tray', 'menuChanged']);
   });
 
+  group('Automatic timesheets', () {
+    Map<String, Object?> recording({
+      bool paused = false,
+      bool review = false,
+    }) => {
+      'paused': paused,
+      'review': review,
+      'strings': {
+        for (final key in [
+          'header',
+          'pause15',
+          'pause60',
+          'pauseTomorrow',
+          'resume',
+        ])
+          key: key,
+        'status': paused ? 'Paused' : 'Recording',
+        if (!review) 'reviewToday': 'Review today',
+        'quit': 'quit and stop recording',
+        'closeHint': 'still recording',
+      },
+    };
+
+    test('records with no timer: the menu, the tip, and a close that only '
+        'hides', () async {
+      listen();
+      await bridge.update({..._state(), 'recording': recording()});
+      expect(icon(), containsPair('tip', 'Invoice Ninja · Recording'));
+      expect(icon(), containsPair('mood', 'asleep'));
+      expect(icon(), containsPair('keepsRunning', true));
+      final t = await titles();
+      expect(t.take(7), [
+        'header',
+        'Recording',
+        'pause15',
+        'pause60',
+        'pauseTomorrow',
+        'Review today',
+        '-',
+      ]);
+      expect(t.last, 'quit and stop recording');
+      expect((await menu())[1]['key'], '', reason: 'it only says so');
+
+      await from('closed');
+      expect(sent.last.arguments, 'still recording');
+
+      await bridge.update(_state());
+      expect(icon(), containsPair('keepsRunning', false));
+      expect(await titles(), isNot(contains('header')));
+    });
+
+    test('a pause says for how long; Resume and Review go back', () async {
+      listen();
+      await bridge.update({..._state(), 'recording': recording()});
+      await choose('pause60');
+      expect(choices().last.$1, 'recordingPause');
+      expect(choices().last.$2, {'minutes': 60});
+      await choose('Review today');
+      expect(choices().last.$1, 'recordingReview');
+      expect(sent.map((c) => c.method), contains('showWindow'));
+
+      sent.clear();
+      await bridge.update({..._state(), 'recording': recording(paused: true)});
+      expect(await titles(), isNot(contains('pause15')));
+      await choose('resume');
+      expect(choices().last.$1, 'recordingResume');
+      expect(sent.map((c) => c.method), isNot(contains('showWindow')));
+
+      // Paused for review, it opens the day to review.
+      await bridge.update({
+        ..._state(),
+        'recording': recording(paused: true, review: true),
+      });
+      await choose('resume');
+      expect(sent.map((c) => c.method), contains('showWindow'));
+    });
+
+    test('it is on the locked menu, and on one with no company', () async {
+      listen();
+      await bridge.update({..._state(locked: true), 'recording': recording()});
+      expect(await titles(), containsAllInOrder(['Recording', 'unlock']));
+
+      await bridge.update({
+        'visible': true,
+        'companyId': '',
+        'locked': false,
+        'recording': recording(),
+        'strings': {'open': 'open', 'quit': 'quit'},
+      });
+      expect((await titles()).skip(6), [
+        '-',
+        'open',
+        '-',
+        'quit and stop recording',
+      ]);
+    });
+  });
+
   test('the same choice has the same key each time', () async {
     listen();
     await bridge.update(_state(timers: [_timer('a')]));

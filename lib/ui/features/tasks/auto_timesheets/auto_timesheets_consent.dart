@@ -4,6 +4,8 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/auto_timesheets_controls.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/services/device_calendar.dart';
+import 'package:admin/domain/tasks/recording_platform.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
@@ -127,6 +129,8 @@ class _ConsentStep extends StatelessWidget {
       opened.minute,
       military: military,
     );
+    // No calendar to read on a PC, so no meetings to speak of.
+    final meetings = deviceCalendarPlatform();
     final notes = _Card(
       icon: Icon(Icons.check, size: 18, color: t.paid),
       title: context.tr('auto_timesheets_what_it_notes'),
@@ -137,15 +141,16 @@ class _ConsentStep extends StatelessWidget {
           context.tr('auto_timesheets_note_titles'),
           context.tr('auto_timesheets_note_titles_help'),
         ),
-        _Item(
-          Icons.event_outlined,
-          context.tr('auto_timesheets_note_meetings'),
-          context.tr('auto_timesheets_note_meetings_help'),
-        ),
+        if (meetings)
+          _Item(
+            Icons.event_outlined,
+            context.tr('auto_timesheets_note_meetings'),
+            context.tr('auto_timesheets_note_meetings_help'),
+          ),
         _Item(
           Icons.hourglass_empty,
           context.tr('auto_timesheets_note_away'),
-          context.tr('auto_timesheets_note_away_help'),
+          context.tr(recordingKey('auto_timesheets_note_away_help')),
         ),
       ],
     );
@@ -210,7 +215,7 @@ class _ConsentStep extends StatelessWidget {
         SizedBox(height: InSpacing.lg(context)),
         _Promise(
           icon: Icons.lock_outline,
-          lead: context.tr('auto_timesheets_stays_title'),
+          lead: context.tr(recordingKey('auto_timesheets_stays_title')),
           body: [
             context.tr('auto_timesheets_stays_body', {
               'days': '${controls.retention}',
@@ -223,7 +228,7 @@ class _ConsentStep extends StatelessWidget {
         _Promise(
           icon: Icons.pause,
           lead: context.tr('auto_timesheets_see_title'),
-          body: context.tr('auto_timesheets_see_body'),
+          body: context.tr(recordingKey('auto_timesheets_see_body')),
         ),
       ],
       footerNote: context.tr('auto_timesheets_change_later'),
@@ -296,7 +301,7 @@ class _PermissionsStepState extends State<_PermissionsStep> {
   Widget build(BuildContext context) {
     return _StepFrame(
       step: 2,
-      title: context.tr('auto_timesheets_permissions_title'),
+      title: context.tr(recordingKey('auto_timesheets_permissions_title')),
       intro: context.tr('auto_timesheets_permissions_intro'),
       body: [
         _Source(
@@ -309,7 +314,7 @@ class _PermissionsStepState extends State<_PermissionsStep> {
         _Source(
           icon: Icons.notes,
           title: context.tr('auto_timesheets_window_titles'),
-          help: context.tr('auto_timesheets_window_titles_help'),
+          help: context.tr(recordingKey('auto_timesheets_window_titles_help')),
           // Allowed by macOS already (by an earlier user of this Mac, say) is
           // not wanted by this one: a switch, off until they turn it on.
           trailing: switch (_titles) {
@@ -350,7 +355,7 @@ class _PermissionsStepState extends State<_PermissionsStep> {
         _Source(
           icon: Icons.hourglass_empty,
           title: context.tr('auto_timesheets_time_away'),
-          help: context.tr('auto_timesheets_note_away_help'),
+          help: context.tr(recordingKey('auto_timesheets_note_away_help')),
           trailing: _Chip(context.tr('auto_timesheets_on')),
         ),
       ],

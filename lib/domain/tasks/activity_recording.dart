@@ -3,7 +3,7 @@ import 'package:admin/domain/tasks/auto_timesheets.dart';
 
 /// Automatic timesheets' recorder, the part that is pure
 /// (docs/automatic-timesheets.md § The Mac recorder): what is kept of a span
-/// the Mac hands over, and when a pause ends.
+/// the runner hands over, and when a pause ends.
 
 /// Apps whose window title is never kept: a browser's title is the page. The
 /// same list as the Mac's `NinjaActivityCore.browserBundleIds`, which
@@ -38,25 +38,62 @@ const kBrowserBundleIds = <String>[
   'com.sigmaos.sigmaos',
 ];
 
+/// The same on Windows, where a program is its file's name. The runner reads no
+/// title of these; it has the list from here (`recorderStart`), so there is one.
+/// An app Windows offers for opening web links is a browser too, listed or not.
+const kBrowserPrograms = <String>[
+  'chrome.exe',
+  'msedge.exe',
+  'firefox.exe',
+  'brave.exe',
+  'opera.exe',
+  'vivaldi.exe',
+  'arc.exe',
+  'dia.exe',
+  'comet.exe',
+  'duckduckgo.exe',
+  'chromium.exe',
+  'iexplore.exe',
+  'librewolf.exe',
+  'waterfox.exe',
+  'floorp.exe',
+  'zen.exe',
+  'mullvadbrowser.exe',
+  'thorium.exe',
+  'palemoon.exe',
+  'basilisk.exe',
+  'seamonkey.exe',
+  'maxthon.exe',
+  'whale.exe',
+  'browser.exe',
+  'sidekick.exe',
+  'epic.exe',
+  'avastbrowser.exe',
+  'avgbrowser.exe',
+  'ccleanerbrowser.exe',
+  'qqbrowser.exe',
+  'ucbrowser.exe',
+  '360chrome.exe',
+  '360se.exe',
+];
+
 bool isBrowserApp(String appId) {
   final id = appId.toLowerCase();
-  for (final entry in kBrowserBundleIds) {
+  for (final entry in const [...kBrowserBundleIds, ...kBrowserPrograms]) {
     final e = entry.toLowerCase();
     if (id == e || id.startsWith('$e.')) return true;
   }
   return false;
 }
 
-/// The recorder that wrote a record on this Mac (`ActivityRecord.device`).
-const kMacRecorderDevice = 'mac';
-
-/// A span the Mac handed over as a record to store, or null when it is not
+/// A span the runner handed over as a record to store, or null when it is not
 /// one: malformed, or empty. Read leniently, as anything from a channel is.
-/// A browser's title is dropped here too, whatever the Mac sent, and a span is
+/// A browser's title is dropped here too, whatever the runner sent, and a span is
 /// cut to [notBefore] / [notAfter] — recording's start and its pause — so
 /// nothing from a paused stretch is ever stored.
 ActivityRecord? recordFromSpan(
   Object? raw, {
+  String device = 'mac',
   DateTime? notBefore,
   DateTime? notAfter,
 }) {
@@ -87,7 +124,7 @@ ActivityRecord? recordFromSpan(
     start: start,
     end: end,
     gaps: gaps,
-    device: kMacRecorderDevice,
+    device: device,
   );
 }
 

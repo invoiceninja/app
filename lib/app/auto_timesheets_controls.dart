@@ -1,4 +1,3 @@
-import 'package:flutter/foundation.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:admin/app/activity_recorder.dart';
@@ -10,6 +9,7 @@ import 'package:admin/data/services/local_notifications.dart';
 import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
+import 'package:admin/domain/tasks/recording_platform.dart';
 
 /// Automatic timesheets' consent and privacy controls (design 1a–1d, 4a, 4b;
 /// docs/automatic-timesheets.md § Recording starts only after consent): what
@@ -65,7 +65,7 @@ class AutoTimesheetsControls {
   final ActivityRecordsDao dao;
   final Future<void> Function() prune;
 
-  /// Whether this platform has a recorder (the Mac, for now).
+  /// Whether this platform has a recorder ([autoTimesheetsPlatformSupported]).
   final bool supported;
   final bool shipped;
   final DateTime Function() _now;
@@ -113,9 +113,10 @@ class AutoTimesheetsControls {
   /// macOS's permission stands: an earlier user of this Mac may have given it.
   Future<void> setTitles(bool on) => titles.set(on);
 
-  /// Whether window titles can be read now (Screen Recording), or null when
-  /// the Mac can't say.
+  /// Whether window titles can be read now: on the Mac, whether macOS allows
+  /// it (Screen Recording), or null when it can't say. Nothing else asks.
   Future<bool?> titlesReadable() async {
+    if (!titlesNeedPermission) return true;
     try {
       return await bridge.titlesReadable();
     } catch (_) {
@@ -128,6 +129,7 @@ class AutoTimesheetsControls {
   /// it is allowed opens. True when titles can be read now.
   Future<bool> askForTitles() async {
     await titles.set(true);
+    if (!titlesNeedPermission) return true;
     var granted = false;
     try {
       granted = await bridge.requestScreenRecording();
@@ -189,7 +191,7 @@ class AutoTimesheetsControls {
         offer(id, name);
       }
     }
-    for (final d in kDefaultExcludedApps) {
+    for (final d in defaultExcludedApps) {
       if (!taken.contains(d) && !out.any((a) => isExcludedApp(a.id, [d.id]))) {
         out.add(d);
       }
@@ -225,7 +227,3 @@ class AutoTimesheetsControls {
     return n;
   }
 }
-
-/// Whether the Mac's recorder can run here.
-bool get autoTimesheetsPlatformSupported =>
-    !kIsWeb && defaultTargetPlatform == TargetPlatform.macOS;

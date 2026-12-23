@@ -7,6 +7,7 @@ import 'package:admin/data/services/activity_recorder_bridge.dart';
 import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
+import 'package:admin/domain/tasks/recording_platform.dart';
 
 final _log = Logger('ActivityRecorder');
 
@@ -86,7 +87,7 @@ class ActivityRecorder extends ChangeNotifier
   /// The signed-in user: a quit's span is kept for them alone.
   final String Function() owner;
 
-  /// Whether this platform has a recorder (the Mac, for now).
+  /// Whether this platform has a recorder ([autoTimesheetsPlatformSupported]).
   final bool supported;
   final bool shipped;
   final DateTime Function() _now;
@@ -318,7 +319,12 @@ class ActivityRecorder extends ChangeNotifier
     final excluded = _excluded;
     final records = [
       for (final s in spans)
-        if (recordFromSpan(s, notAfter: notAfter?.toUtc()) case final r?
+        if (recordFromSpan(
+              s,
+              device: recorderDevice,
+              notAfter: notAfter?.toUtc(),
+            )
+            case final r?
             when worthStoring(r) && !isExcludedApp(r.appId, excluded))
           r,
     ];

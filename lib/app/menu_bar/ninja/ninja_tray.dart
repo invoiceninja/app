@@ -590,6 +590,10 @@ class NinjaTrayClip {
   }
 }
 
+/// What automatic timesheets puts in the icon's corner
+/// (docs/automatic-timesheets.md § The recording indicator).
+enum TrayMark { recording, paused }
+
 /// Draws a tray icon: the logo's black disc, a grey ring around it on a dark
 /// bar so it doesn't sink into it, and inside, white, the Mac's envelope at
 /// one scale with its eyes cut out.
@@ -598,12 +602,46 @@ abstract final class NinjaTrayIcon {
   static const _ring = ui.Color(0xFF9E9E9E);
   static const _white = ui.Color(0xFFFFFFFF);
 
+  static const _recording = ui.Color(0xFFFF3B30);
+
+  /// The mark, in the lower corner by the clock, as the Mac's `marked` has it:
+  /// a red dot while recording, two bars while paused, cut out of the ninja so
+  /// it reads apart from it.
+  static void _paintMark(
+    ui.Canvas canvas,
+    int pixels,
+    TrayMark mark, {
+    required bool darkBar,
+  }) {
+    // On whole pixels, or a 16-pixel icon blurs it.
+    final d = (pixels * 0.44).roundToDouble();
+    final gap = math.max(1, (pixels / 16).round()).toDouble();
+    final p = pixels.toDouble();
+    final box = ui.Rect.fromLTWH(p - d, p - d, d, d);
+    canvas.drawOval(
+      box.inflate(gap),
+      ui.Paint()..blendMode = ui.BlendMode.clear,
+    );
+    switch (mark) {
+      case TrayMark.recording:
+        canvas.drawOval(box, ui.Paint()..color = _recording);
+      case TrayMark.paused:
+        final ink = ui.Paint()..color = darkBar ? _white : _black;
+        final bar = math.max(2, (d * 0.3).round()).toDouble();
+        final inset = math.max(1, (d * 0.1).round()).toDouble();
+        for (final x in [box.left + inset, box.right - inset - bar]) {
+          canvas.drawRect(ui.Rect.fromLTWH(x, box.top, bar, d), ink);
+        }
+    }
+  }
+
   /// [frame] at [size], mirrored for a bar whose time is on the left.
   static Future<NinjaFrame> render(
     NinjaTrayFrame frame,
     NinjaTraySize size, {
     required bool darkBar,
     bool mirrored = false,
+    TrayMark? mark,
   }) async {
     final p = size.pixels.toDouble();
     final m = size.pixelsPerPoint;
@@ -641,6 +679,7 @@ abstract final class NinjaTrayIcon {
     canvas
       ..restore()
       ..restore();
+    if (mark != null) _paintMark(canvas, size.pixels, mark, darkBar: darkBar);
     final picture = recorder.endRecording();
     final image = picture.toImageSync(size.pixels, size.pixels);
     picture.dispose();
