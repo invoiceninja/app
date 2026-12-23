@@ -547,6 +547,56 @@ const List<ReleaseNotes> kReleaseNotes = [
         'are sure, no longer for your password',
       ),
       ReleaseNoteItem(
+        'Updated: On small screens, Items is the second tab when editing an '
+        'invoice, and a saved one opens there. On phones the totals take one '
+        'line until you tap them',
+      ),
+      ReleaseNoteItem(
+        'Updated: On phones, the create button steps aside while you scroll '
+        'down a list, and opens on eight choices with the rest under More',
+        onlyOn: {ReleaseNoteSurface.ios, ...kOnAndroid, ReleaseNoteSurface.web},
+      ),
+      ReleaseNoteItem(
+        'Updated: Amounts show their currency code when two currencies share a '
+        'symbol',
+      ),
+      ReleaseNoteItem(
+        'Updated: The dashboard says "Not converted: no exchange rates" when '
+        'amounts in different currencies were only added together',
+      ),
+      ReleaseNoteItem(
+        "Updated: The dashboard says so when it couldn't refresh, and grey text "
+        'is easier to read across the app',
+      ),
+      ReleaseNoteItem(
+        'Updated: On Android, the home screen widgets use all their space and '
+        'keep amounts whole at large text sizes, and the app icon follows your '
+        'themed icons',
+        inApp:
+            'Updated: The home screen widgets use all their space and keep '
+            'amounts whole at large text sizes, and the app icon follows your '
+            'themed icons',
+        onlyOn: kOnAndroid,
+      ),
+      ReleaseNoteItem(
+        'Updated: On Android, the running timer shows while the phone is '
+        'locked, without changing a setting, and the app tells you when '
+        'Android blocks its notification',
+        inApp:
+            'Updated: The running timer shows while the phone is locked, '
+            'without changing a setting, and the app tells you when Android '
+            'blocks its notification',
+        onlyOn: kOnAndroid,
+      ),
+      ReleaseNoteItem(
+        'Updated: On iPhone, iPad and Android, the running timer settings are '
+        'now in Device Settings > Time',
+        inApp:
+            'Updated: The running timer settings are now in Device Settings > '
+            'Time',
+        onlyOn: {ReleaseNoteSurface.ios, ...kOnAndroid},
+      ),
+      ReleaseNoteItem(
         'Fixed: A task whose logged time is zero or not billable is no longer '
         'billed as one hour',
       ),
@@ -560,6 +610,10 @@ const List<ReleaseNotes> kReleaseNotes = [
       ),
       ReleaseNoteItem(
         'Fixed: The box that asks for your password is now translated',
+      ),
+      ReleaseNoteItem(
+        "Fixed: Today in the timer widget now counts all of the day's work",
+        hiddenOn: {ReleaseNoteSurface.withoutHomeWidgets},
       ),
       ReleaseNoteItem(
         'Fixed: The Start button in the Tasks table is less often cut off by '
