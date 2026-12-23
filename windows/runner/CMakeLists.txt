@@ -7,6 +7,7 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME} WIN32
+  "activity_recorder.cpp"
   "flutter_window.cpp"
   "hang_watchdog.cpp"
   "main.cpp"
@@ -46,6 +47,9 @@ target_link_libraries(${BINARY_NAME} PRIVATE "runtimeobject.lib" "shcore.lib" "s
 # The freeze watchdog's GPU adapter list (CreateDXGIFactory1): hang_watchdog.cpp.
 # dbghelp is loaded at run time from System32 there, so it is not linked.
 target_link_libraries(${BINARY_NAME} PRIVATE "dxgi.lib")
+# The activity recorder: a program's own name (version), the screen's lock
+# (wtsapi32), what a quit keeps, encrypted (crypt32): activity_recorder.cpp.
+target_link_libraries(${BINARY_NAME} PRIVATE "version.lib" "wtsapi32.lib" "crypt32.lib")
 target_include_directories(${BINARY_NAME} PRIVATE "${CMAKE_SOURCE_DIR}")
 
 # Run the Flutter tool portions of the build. This must not be removed.

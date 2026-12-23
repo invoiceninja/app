@@ -95,28 +95,10 @@ bool FlutterWindow::OnCreate() {
       });
 
   // How long the keyboard and mouse have been idle, for the timer's "You
-  // were away" prompt (docs/idle-detection.md): GetLastInputInfo says only
-  // when the last input was, for this session, never what it was. The
-  // channel every desktop answers; automatic timesheets will add to it.
-  activity_channel_ = std::make_unique<flutter::MethodChannel<>>(
-      flutter_controller_->engine()->messenger(), "invoice_ninja/activity",
-      &flutter::StandardMethodCodec::GetInstance());
-  activity_channel_->SetMethodCallHandler([](const auto& call, auto result) {
-    if (call.method_name() != "idleSeconds") {
-      result->NotImplemented();
-      return;
-    }
-    LASTINPUTINFO info{};
-    info.cbSize = sizeof(info);
-    if (!::GetLastInputInfo(&info)) {
-      result->Success();
-      return;
-    }
-    // dwTime is a 32-bit tick count; the difference wraps correctly in
-    // 32 bits even after GetTickCount's 49.7-day rollover.
-    const DWORD idle_ms = ::GetTickCount() - info.dwTime;
-    result->Success(flutter::EncodableValue(idle_ms / 1000.0));
-  });
+  // were away" prompt, and automatic timesheets' recorder, which runs only
+  // while Dart has started it.
+  activity_recorder_ = std::make_unique<ActivityRecorder>(
+      flutter_controller_->engine()->messenger());
 
   // Desktop-wide shortcuts (docs/global-hotkeys.md): Dart hands over the
   // chords with `register`, a WM_HOTKEY goes back as `pressed`.
@@ -310,7 +292,8 @@ void FlutterWindow::OnDestroy() {
   hotkeys_channel_ = nullptr;
   window_channel_ = nullptr;
   theme_channel_ = nullptr;
-  activity_channel_ = nullptr;
+  // Keeps the span it was in for the next launch.
+  activity_recorder_ = nullptr;
   spell_checker_ = nullptr;
   // Joins its worker, so nothing is posted to this window after it's gone.
   receipt_ocr_ = nullptr;
@@ -377,8 +360,10 @@ FlutterWindow::MessageHandler(HWND hwnd, UINT const message,
     return 0;
   }
 
-  if (message == WM_ENDSESSION && wparam && tray_timer_) {
-    tray_timer_->EndSession();
+  if (message == WM_ENDSESSION && wparam) {
+    if (tray_timer_) tray_timer_->EndSession();
+    // Windows may end the process as soon as this returns.
+    if (activity_recorder_) activity_recorder_->StopForQuit();
   }
 
   // Give Flutter, including plugins, an opportunity to handle window messages.

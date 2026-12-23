@@ -10,6 +10,7 @@
 #include <memory>
 #include <string>
 
+#include "activity_recorder.h"
 #include "hang_watchdog.h"
 #include "receipt_ocr.h"
 #include "spell_checker.h"
@@ -44,8 +45,8 @@ class FlutterWindow : public Win32Window {
   // Receives theme pushes from Dart (invoice_ninja/native_window_theme) and
   // forwards the resolved brightness to the native caption styling.
   std::unique_ptr<flutter::MethodChannel<>> theme_channel_;
-  // How long the keyboard and mouse have been idle (docs/idle-detection.md).
-  std::unique_ptr<flutter::MethodChannel<>> activity_channel_;
+  // Idle, and automatic timesheets' recorder (invoice_ninja/activity).
+  std::unique_ptr<ActivityRecorder> activity_recorder_;
   // Desktop-wide shortcuts (docs/global-hotkeys.md): RegisterHotKey on this
   // window, each id with the action Dart named for it.
   std::unique_ptr<flutter::MethodChannel<>> hotkeys_channel_;

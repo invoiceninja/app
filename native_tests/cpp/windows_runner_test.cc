@@ -2,6 +2,7 @@
 #include <cstdint>
 #include <string>
 
+#include "activity_programs.h"
 #include "check.h"
 #include "global_hotkey_keys.h"
 #include "hang_detector.h"
@@ -167,4 +168,30 @@ TEST(global_hotkey_modifiers_never_repeat) {
                kHotkeyModShift);
   CHECK_EQ(NinjaHotkeyModifiers(false, false, false, true),
            kHotkeyModNoRepeat | kHotkeyModWin);
+}
+
+TEST(a_windows_program_is_named_by_its_file) {
+  CHECK_EQ(ProgramId("C:\\Program Files\\Office\\WINWORD.EXE"), "winword.exe");
+  CHECK_EQ(ProgramId("chrome.exe"), "chrome.exe");
+  CHECK_EQ(ProgramId(""), "");
+  CHECK_EQ(ProgramId("C:\\x\\"), "");
+  CHECK_EQ(ProgramId("C:\\Windows\\System32\\ApplicationFrameHost.exe"),
+           kStoreAppFrame);
+  CHECK_EQ(ProgramName("C:\\Tools\\My.Tool.exe"), "My.Tool");
+  CHECK_EQ(ProgramName("C:\\Tools\\.hidden"), ".hidden");
+}
+
+TEST(the_lock_screen_and_a_screen_saver_are_away) {
+  CHECK(IsAwayProgram("lockapp.exe"));
+  CHECK(IsAwayProgram("logonui.exe"));
+  CHECK(IsAwayProgram("bubbles.scr"));
+  CHECK(!IsAwayProgram(".scr"));
+  CHECK(!IsAwayProgram("winword.exe"));
+  CHECK(!IsAwayProgram(""));
+}
+
+TEST(the_desktop_has_no_title) {
+  CHECK(IsShellTitle("explorer.exe", "Program Manager"));
+  CHECK(!IsShellTitle("explorer.exe", "Documents"));
+  CHECK(!IsShellTitle("winword.exe", "Program Manager"));
 }

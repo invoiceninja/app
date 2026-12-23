@@ -283,6 +283,39 @@ TEST(activity_a_switch_seen_before_a_checkpoint_never_starts_before_it) {
   CHECK(found);
 }
 
+TEST(activity_the_lock_screen_in_front_is_never_a_span) {
+  SpanBuilder b;
+  b.Front("a", "A", "", At(0));
+  b.Front("b", "B", "", At(99));
+  CHECK(b.LockScreenInFront(At(100)).empty());
+  b.Tick(0, At(110));
+  const Spans spans = b.Finish(At(120));
+  CHECK(spans.size() == 1 && spans[0].app_id == "a");
+}
+
+TEST(activity_a_sleep_nobody_told_of_is_away) {
+  SpanBuilder b;
+  b.Front("a", "A", "", At(0));
+  b.Tick(0, At(60));
+  Spans spans = b.Stalled(At(60), At(28800));
+  CHECK(spans.size() == 1 && spans[0].end == At(60));
+  CHECK(!b.is_away());
+  Add(&spans, b.Tick(0, At(28800)));
+  Add(&spans, b.Finish(At(28860)));
+  CHECK(spans.size() == 2 || spans.size() == 3);
+  int64_t worked = 0;
+  for (const Span& span : spans) {
+    worked += span.end - span.start;
+    for (const Gap& gap : span.gaps) worked -= gap.end - gap.start;
+  }
+  CHECK_EQ(worked, 120000);
+  // Told of after all: the away it knows of goes on as it was.
+  b.Front("a", "A", "", At(0));
+  b.Away(AwayReason::kSleep, At(10));
+  CHECK(b.Stalled(At(5), At(500)).empty());
+  CHECK(b.is_away());
+}
+
 TEST(activity_a_clock_set_back_never_makes_a_span_run_backwards) {
   SpanBuilder b;
   b.Front("a", "A", "", At(0));

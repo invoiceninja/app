@@ -295,6 +295,25 @@ class SpanBuilder {
     away_open_ = false;
   }
 
+  // The lock screen or the screen saver is in front: never what the user
+  // worked in, so a switch still settling goes, and the span before it keeps
+  // the time until the system says they are away.
+  Spans LockScreenInFront(int64_t at) {
+    Spans done;
+    SettlePending(at, &done);
+    has_pending_ = false;
+    return done;
+  }
+
+  // The recorder itself did not run from |from| to |to|: the machine slept and
+  // never said so. That was not work, whatever was in front.
+  Spans Stalled(int64_t from, int64_t to) {
+    if (is_away() || to <= from) return {};
+    Spans done = Away(AwayReason::kSleep, from);
+    Back(AwayReason::kSleep, to);
+    return done;
+  }
+
   // The user is plainly back though the system never said so: input at two
   // looks in a row, five seconds or more after the away began, with an app in
   // front (|app_in_front|: not the lock screen, not nothing). Without this a
