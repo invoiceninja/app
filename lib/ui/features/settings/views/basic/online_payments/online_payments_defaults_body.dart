@@ -74,7 +74,6 @@ class OnlinePaymentsDefaultsBody extends StatelessWidget {
                     idOf: (p) => p.id,
                     searchTextOf: types.searchTextOf,
                     idleExcludes: types.idleExcludes,
-                    idleResults: types.items.length,
                     optionTrailingBuilder: types.trailingFor(
                       host.settings.paymentTypeId,
                     ),
@@ -91,7 +90,6 @@ class OnlinePaymentsDefaultsBody extends StatelessWidget {
                     idOf: (p) => p.id,
                     searchTextOf: types.searchTextOf,
                     idleExcludes: types.idleExcludes,
-                    idleResults: types.items.length,
                     optionTrailingBuilder: types.trailingFor(
                       host.settings.defaultExpensePaymentTypeId,
                     ),

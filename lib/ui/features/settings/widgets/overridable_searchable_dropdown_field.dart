@@ -32,7 +32,6 @@ class OverridableSearchableDropdownField<T extends Object>
     this.emptyHintKey,
     this.searchTextOf,
     this.idleExcludes,
-    this.idleResults = 20,
     this.optionTrailingBuilder,
     this.requiredAtCompanyScope = false,
     this.helperText,
@@ -65,9 +64,6 @@ class OverridableSearchableDropdownField<T extends Object>
 
   /// Forwarded to [SearchableDropdownField.idleExcludes].
   final bool Function(T)? idleExcludes;
-
-  /// Forwarded to [SearchableDropdownField.idleResults] (same default).
-  final int idleResults;
 
   /// Forwarded to [SearchableDropdownField.optionTrailingBuilder].
   final Widget Function(BuildContext, T)? optionTrailingBuilder;
@@ -120,7 +116,6 @@ class OverridableSearchableDropdownField<T extends Object>
       errorText: errorText,
       searchTextOf: searchTextOf,
       idleExcludes: idleExcludes,
-      idleResults: idleResults,
       optionTrailingBuilder: optionTrailingBuilder,
       clearable: host.isCascadeScope || !requiredAtCompanyScope,
       helper: helperText == null ? null : Text(helperText!),

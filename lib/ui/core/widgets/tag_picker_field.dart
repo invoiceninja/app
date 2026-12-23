@@ -358,14 +358,12 @@ class _TagPickerFieldState extends State<TagPickerField> {
                     (t) => !selected.contains(t.id),
                   );
                   final raw = value.text.trim();
-                  if (q.isEmpty) return pool.take(20);
+                  if (q.isEmpty) return pool;
                   // Every word, in any order, accents folded.
                   final words = foldedSearchWords(q);
-                  final matches = pool
-                      .where(
-                        (t) => containsEveryWord(foldSearchText(t.name), words),
-                      )
-                      .take(50);
+                  final matches = pool.where(
+                    (t) => containsEveryWord(foldSearchText(t.name), words),
+                  );
                   // Keep the list non-empty so the overlay — and with it the
                   // create row — can mount at all. See [_kCreatePrefix].
                   if (!_canCreate(raw)) return matches;

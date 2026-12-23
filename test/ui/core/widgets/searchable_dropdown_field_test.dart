@@ -228,6 +228,34 @@ void main() {
     expect(find.widgetWithText(TextField, 'Apricot'), findsOneWidget);
   });
 
+  // "You can only go down a certain way and then it stops": Country listed the
+  // first 20 of some 250 (user report, 2026-12-23).
+  testWidgets('a long list scrolls to its last item, untouched, picked or '
+      'narrowed by a letter', (tester) async {
+    final items = [
+      for (var i = 0; i < 250; i++) _Option('$i', 'Aland ${1000 + i}'),
+    ];
+    Future<void> reachesTheEnd({_Option? initial, String? typed}) async {
+      await tester.pumpWidget(const SizedBox());
+      await _pump(tester, items: items, initial: initial);
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      if (typed != null) {
+        await tester.enterText(find.byType(TextField), typed);
+        await tester.pumpAndSettle();
+      }
+      final list = tester.widget<ListView>(find.byType(ListView));
+      list.controller!.jumpTo(list.controller!.position.maxScrollExtent);
+      await tester.pumpAndSettle();
+      expect(find.text('Aland 1249'), findsOneWidget);
+      expect(find.text('Aland 1000'), findsNothing);
+    }
+
+    await reachesTheEnd();
+    await reachesTheEnd(initial: items[7]);
+    await reachesTheEnd(typed: 'a');
+  });
+
   testWidgets('every word must match, in any order', (tester) async {
     await _pump(
       tester,

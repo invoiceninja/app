@@ -35,7 +35,6 @@ class TaskFilterDimension<T extends Object> {
     required this.idOf,
     required this.onChanged,
     this.emptyHintKey,
-    this.idleResults,
   });
 
   final String label;
@@ -51,7 +50,6 @@ class TaskFilterDimension<T extends Object> {
   final String Function(T) idOf;
   final ValueChanged<T?> onChanged;
   final String? emptyHintKey;
-  final int? idleResults;
 
   /// The labelled searchable field — `EntityPickerField`, which resolves the
   /// selection by id rather than by scanning the visible list.
@@ -64,7 +62,6 @@ class TaskFilterDimension<T extends Object> {
     displayString: displayString,
     idOf: idOf,
     emptyHintKey: emptyHintKey,
-    idleResults: idleResults,
     onChanged: onChanged,
   );
 
@@ -256,10 +253,6 @@ class _DropdownMenuBodyState<T extends Object>
   /// `PrimaryScrollController` break the desktop scrollbar.
   final _scroll = ScrollController();
 
-  /// Rows offered before anything is typed — the filter bar's own cap (a
-  /// filter's list is the user's whole working set).
-  static const int _kDefaultIdle = 50;
-
   @override
   void dispose() {
     _query.dispose();
@@ -278,7 +271,7 @@ class _DropdownMenuBodyState<T extends Object>
     }
     final words = foldedSearchWords(_query.text);
     if (words.isEmpty) {
-      return items.take(_d.idleResults ?? _kDefaultIdle).toList();
+      return items;
     }
     return [
       for (final it in items)

@@ -620,6 +620,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         'unless Lock Invoiced Tasks is on',
       ),
       ReleaseNoteItem(
+        'Fixed: Long dropdowns such as Country and Currency list every choice '
+        'when you scroll, not only the first 20',
+      ),
+      ReleaseNoteItem(
         'Fixed: Pressing Enter to pick a product on an invoice now moves the '
         'cursor to the next field again',
       ),

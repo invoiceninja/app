@@ -11,11 +11,6 @@ import 'package:admin/ui/features/tasks/widgets/task_filter_controls.dart';
 
 typedef _Named = ({String id, String name});
 
-/// Rows offered for an empty query, matching `ClientFilterKey`'s own suggestion
-/// cap rather than `SearchableDropdownField`'s edit-form default of 20. A
-/// filter's list is the user's whole working set; an edit form's is one value.
-const int _kFilterIdleResults = 50;
-
 /// Horizontal padding of the bar and of every sibling header band —
 /// `TaskDailyHeader`, `_WeeklyHeader`, `TaskCalendarHeader` and
 /// `KanbanBoard`'s own gutter all use the same 24, so the whole chrome stack
@@ -166,7 +161,6 @@ List<TaskFilterDimension> taskFilterDimensions(
       // not "still loading". Without the key the disabled placeholder reads
       // "Loading" for ever.
       emptyHintKey: 'no_records_found',
-      idleResults: _kFilterIdleResults,
       onChanged: (p) => filters.setProjectFilter(p?.id ?? ''),
     ),
     TaskFilterDimension<_Named>(
@@ -196,7 +190,6 @@ List<TaskFilterDimension> taskFilterDimensions(
       displayString: (c) => c.name.trim().isEmpty ? c.id : c.name,
       idOf: (c) => c.id,
       emptyHintKey: 'no_records_found',
-      idleResults: _kFilterIdleResults,
       onChanged: (c) => filters.setClientFilter(c?.id ?? ''),
     ),
     TaskFilterDimension<User>(
@@ -246,7 +239,6 @@ List<TaskFilterDimension> taskFilterDimensions(
       // Deliberately NO `emptyHintKey`, unlike its two siblings: the roster
       // arrives bundled on `/refresh` and always holds at least the signed-in
       // user, so an empty list here really is a loading state.
-      idleResults: _kFilterIdleResults,
       onChanged: (u) => filters.setAssigneeFilter(u?.id ?? ''),
     ),
   ];

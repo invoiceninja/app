@@ -429,7 +429,6 @@ class _DefaultPaymentTypePicker extends StatelessWidget {
           idOf: (p) => p.id,
           searchTextOf: types.searchTextOf,
           idleExcludes: types.idleExcludes,
-          idleResults: types.items.length,
           optionTrailingBuilder: types.trailingFor(currentId),
           errorText: errorText,
           onChanged: (item) => vm.updateSettings(

@@ -166,7 +166,6 @@ class PaymentTypePickerField extends StatelessWidget {
           onChanged: (t) => onChanged(t?.id ?? ''),
           errorText: errorText,
           helper: helper,
-          idleResults: options.items.length,
           idleExcludes: options.idleExcludes,
           searchTextOf: options.searchTextOf,
           optionTrailingBuilder: options.trailingFor(selectedId),

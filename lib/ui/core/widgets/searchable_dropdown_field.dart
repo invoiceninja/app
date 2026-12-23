@@ -64,8 +64,7 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
     this.errorText,
     this.helper,
     this.hintText,
-    this.maxResults = 50,
-    this.idleResults = 20,
+    this.maxResults = 500,
     this.footerBuilder,
     this.optionLeadingBuilder,
     this.optionTrailingBuilder,
@@ -116,11 +115,11 @@ class SearchableDropdownField<T extends Object> extends StatefulWidget {
   /// placeholder, which is [emptyHintKey].
   final String? hintText;
 
-  /// Maximum items shown while filtering.
+  /// The most items listed for a typed query: a guard for a list of thousands,
+  /// far above what a letter matches among the countries or currencies. With
+  /// nothing typed every item is listed. The popover's list is lazy, and a cap
+  /// there reads as the end of the list (docs/pickers.md).
   final int maxResults;
-
-  /// Items shown when the field is focused with an empty query.
-  final int idleResults;
 
   /// Optional widget pinned below the options list inside the popover. Use
   /// for "Manage…" links that belong with the dropdown rather than below it —
@@ -610,7 +609,7 @@ class _SearchableDropdownFieldState<T extends Object>
     if (excludes != null && shown.isEmpty) shown = widget.items;
     final committed = _committed;
     if (committed == null) {
-      return shown.take(widget.idleResults).toList(growable: false);
+      return shown.toList(growable: false);
     }
     final id = widget.idOf(committed);
     final present = widget.items.any((it) => widget.idOf(it) == id);
@@ -619,12 +618,9 @@ class _SearchableDropdownFieldState<T extends Object>
     // legacy rate. See [_parentOwnsCommitted] for the adder case this excludes.
     final parentAgrees = _parentOwnsCommitted;
     if (!present && !parentAgrees) {
-      return shown.take(widget.idleResults).toList(growable: false);
+      return shown.toList(growable: false);
     }
-    return <T>[
-      committed,
-      ...shown.where((it) => widget.idOf(it) != id),
-    ].take(widget.idleResults).toList(growable: false);
+    return <T>[committed, ...shown.where((it) => widget.idOf(it) != id)];
   }
 
   /// Reopen the options on a tap that isn't editing anything.

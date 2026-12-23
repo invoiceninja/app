@@ -48,7 +48,6 @@ class EntityPickerField<T extends Object> extends StatefulWidget {
     this.helper,
     this.emptyHintKey,
     this.hintText,
-    this.idleResults,
     this.optionLeadingBuilder,
     this.footerBuilder,
     this.onCreateRequested,
@@ -121,12 +120,6 @@ class EntityPickerField<T extends Object> extends StatefulWidget {
   /// Shown while nothing is picked; see `SearchableDropdownField.hintText`.
   final String? hintText;
 
-  /// Rows offered for an empty query. Forwarded to
-  /// [SearchableDropdownField.idleResults], whose default (20) is tuned for an
-  /// edit form's picker. A **filter** wants more — `ClientFilterKey`'s own
-  /// suggestion list caps the idle set at 50 — so the Tasks filter bar passes
-  /// that. Null keeps the widget default.
-  final int? idleResults;
   final Widget Function(BuildContext, T)? optionLeadingBuilder;
   final WidgetBuilder? footerBuilder;
 
@@ -340,10 +333,6 @@ class _EntityPickerFieldState<T extends Object>
           // for that window says the true thing.
           emptyHintKey: waiting ? null : widget.emptyHintKey,
           hintText: widget.hintText,
-          // Every record on the device, not a first few: the popover's list is
-          // lazy, and a cap of 20 read as "A to part way through B" (forum,
-          // 2026-12-14). A filter may still pass a smaller number.
-          idleResults: widget.idleResults ?? options.length,
           optionLeadingBuilder: widget.optionLeadingBuilder,
           footerBuilder: widget.footerBuilder,
           autofocus: widget.autofocus,

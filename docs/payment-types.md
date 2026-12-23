@@ -41,7 +41,7 @@ A company renames a type by setting its server key in `settings.translations` (`
 - **It applies to the payment and expense Type pickers and the default-type pickers** (`PaymentTypePickerField`, `PaymentTypeOptions`), never to lists, filters, detail screens or reports.
 - **A hidden type leaves the opening list but a typed query still finds it** (`SearchableDropdownField.idleExcludes`), tagged "Hidden". A query matching nothing would close the popover, footer and all, with no word on where the type went.
 - **The selected value is resolved from the full list and always shown**, so an old payment, or a default, whose type was later hidden still reads correctly. A hidden company default still seeds new payments; its row on the page says so.
-- **The pickers show every type without typing** (`idleResults: items.length`); the default of 20 hid SEPA, Venmo and Zelle behind a search.
+- **The pickers show every type without typing**, as every picker does (`docs/pickers.md`); a cap of 20 hid SEPA, Venmo and Zelle behind a search.
 - **Clearing writes `''`, never null.** `CompanySettingsApi` serializes with `includeIfNull: false`, so a null would leave the stored list in place on save.
 - **The server stores the key without declaring it** (`CompanySettingsSaver::saveSettings` copies every incoming key onto the defaults), so the app works against any server; the server PR that declares it in `CompanySettings` makes it official. A company-settings save from the old v1 app, which serializes a typed settings model, resets the list.
 - **A hidden last payment type falls through to the settings default** when seeding a new payment.
