@@ -377,6 +377,12 @@ class _LineItemEditorState extends State<LineItemEditor> {
     // is what a phone's empty state centres in (#141), and a bounded maximum
     // is still the most it may take. Under an unbounded height (the scrolling
     // edit form) a flex would throw, so it is 0 there.
+    //
+    // That minimum is the whole tab on a phone, so with lines in the list,
+    // when nothing is centred in it, it would only push the hint off the
+    // bottom of the screen.
+    final showHint = effectiveConfig.useTaxCategories;
+    final fillsHeight = !showHint || widget.items.isEmpty;
     return LayoutBuilder(
       builder: (context, constraints) => Column(
         mainAxisSize: MainAxisSize.min,
@@ -385,11 +391,13 @@ class _LineItemEditorState extends State<LineItemEditor> {
           Flexible(
             flex: constraints.hasBoundedHeight ? 1 : 0,
             child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: constraints.minHeight),
+              constraints: BoxConstraints(
+                minHeight: fillsHeight ? constraints.minHeight : 0,
+              ),
               child: layout,
             ),
           ),
-          _TaxesCalculatedHint(visible: effectiveConfig.useTaxCategories),
+          _TaxesCalculatedHint(visible: showHint),
         ],
       ),
     );

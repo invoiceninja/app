@@ -680,6 +680,27 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('on a phone the note is on screen under the lines', (
+      tester,
+    ) async {
+      // The minimum height a phone's tab passes down pushed it just past the
+      // bottom, whatever the document held.
+      await pump(
+        tester,
+        repo: _CompanyRepo(_company(calculateTaxes: true)),
+        lines: [_product()],
+        width: 390,
+        minHeight: 860,
+      );
+      final note = find.textContaining('calculated when you save');
+      expect(tester.getRect(note).bottom, lessThan(860));
+      expect(
+        tester.getRect(note).top,
+        greaterThan(tester.getRect(find.text('Add Line')).bottom),
+      );
+      await unmount(tester);
+    });
+
     testWidgets('Calculate Taxes off: a typed line keeps no category', (
       tester,
     ) async {
