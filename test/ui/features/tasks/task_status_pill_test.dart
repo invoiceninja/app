@@ -169,6 +169,28 @@ void main() {
     expect(find.text('Done'), findsOneWidget);
   });
 
+  testWidgets('in a list, an invoiced task reads Invoiced, whatever its '
+      'status', (tester) async {
+    final task = _task(statusId: 's_progress');
+    await pump(tester, Center(child: TaskListStatus(task: task)));
+    expect(find.text('In progress'), findsOneWidget);
+
+    for (final status in ['s_progress', '']) {
+      await pump(
+        tester,
+        Center(
+          child: TaskListStatus(
+            task: task.copyWith(statusId: status, invoiceId: 'inv1'),
+          ),
+        ),
+      );
+      expect(find.text('Invoiced'), findsOneWidget);
+      expect(find.text('In progress'), findsNothing);
+      final pill = tester.widget<StatusPill>(find.byType(StatusPill));
+      expect(pill.fgColor, tokens.paid);
+    }
+  });
+
   testWidgets('a user-picked color still wins', (tester) async {
     final pill = await pumpPill(tester, 's_custom');
     expect(pill.fgColor, const Color(0xFFEF4444));

@@ -3,9 +3,45 @@ import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/task_status.dart';
+import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/utils/task_status_colors.dart';
 import 'package:admin/ui/core/widgets/status_pill.dart';
+
+/// A task's status in a list: "Invoiced" once it is on an invoice, as in
+/// React, else its own (invoiceninja/app#266).
+class TaskListStatus extends StatelessWidget {
+  const TaskListStatus({
+    super.key,
+    required this.task,
+    this.dotSize = 8,
+    this.textStyle,
+  });
+
+  final Task task;
+  final double dotSize;
+  final TextStyle? textStyle;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!task.isInvoiced) {
+      return TaskStatusPill(
+        statusId: task.statusId,
+        dotSize: dotSize,
+        textStyle: textStyle,
+      );
+    }
+    final tokens = context.inTheme;
+    return StatusPill(
+      label: context.tr('invoiced'),
+      fgColor: tokens.paid,
+      bgColor: tokens.paidSoft,
+      dotSize: dotSize,
+      textStyle: textStyle ?? TextStyle(fontSize: 13, color: tokens.ink),
+    );
+  }
+}
 
 /// Compact "● Status name" badge — color dot + status name on a tinted
 /// rounded-rect background. Colors come from [taskStatusColors]: a

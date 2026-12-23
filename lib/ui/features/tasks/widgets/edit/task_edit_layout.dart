@@ -35,7 +35,7 @@ import 'package:admin/ui/core/widgets/example_hint.dart';
 /// Form body for the Task edit / create screen. Composes the timer card
 /// (`TaskEditTimer`), the identity fields, the time log
 /// (`TaskEditTimesSection`) and the custom fields panel. Renders the
-/// invoiced-lockout banner at the top when `vm.draft.isInvoiced`.
+/// invoiced-lockout banner at the top when `vm.isLocked`.
 ///
 /// Layout:
 /// - **≥1100 px**: two columns. Left (`Expanded`) carries the lockout
@@ -83,7 +83,7 @@ class _TaskEditLayoutState extends State<TaskEditLayout> {
     return ListenableBuilder(
       listenable: vm,
       builder: (context, _) {
-        final locked = vm.draft.isInvoiced;
+        final locked = vm.isLocked;
         return LayoutBuilder(
           builder: (context, constraints) {
             final twoCol =
@@ -93,7 +93,7 @@ class _TaskEditLayoutState extends State<TaskEditLayout> {
               cardKey: _timerCardKey,
               // An invoiced task's card has no button, so there is nothing
               // to pin.
-              enabled: !locked,
+              enabled: !vm.draft.isInvoiced,
               padding: EdgeInsets.all(InSpacing.lg(context)),
               child: twoCol ? _wide(context, locked) : _narrow(context, locked),
             );
@@ -103,8 +103,13 @@ class _TaskEditLayoutState extends State<TaskEditLayout> {
     );
   }
 
-  Widget _timer(bool locked) =>
-      TaskEditTimer(vm: vm, locked: locked, cardKey: _timerCardKey);
+  /// No button on an invoiced task, locked or not: as in React, its timer
+  /// starts nowhere.
+  Widget _timer() => TaskEditTimer(
+    vm: vm,
+    locked: vm.draft.isInvoiced,
+    cardKey: _timerCardKey,
+  );
 
   Widget _wide(BuildContext context, bool locked) {
     return Row(
@@ -118,7 +123,7 @@ class _TaskEditLayoutState extends State<TaskEditLayout> {
                 _LockoutBanner(),
                 SizedBox(height: InSpacing.lg(context)),
               ],
-              _timer(locked),
+              _timer(),
               SizedBox(height: InSpacing.lg(context)),
               TaskEditTimesSection(
                 vm: vm,
@@ -166,7 +171,7 @@ class _TaskEditLayoutState extends State<TaskEditLayout> {
             // the form is opened for in a hurry, and below the description
             // and custom fields it took a scroll to reach
             // (invoiceninja/app#253).
-            _timer(locked),
+            _timer(),
             SizedBox(height: InSpacing.lg(context)),
             _IdentitySection(vm: vm, locked: locked, formatter: formatter),
             SizedBox(height: InSpacing.lg(context)),
@@ -545,7 +550,7 @@ class _IdentitySection extends StatelessWidget {
           // client or project — in the Description (invoiceninja/app#250).
           _ClientPicker(
             vm: vm,
-            locked: locked,
+            locked: locked || vm.clientIsInvoiced,
             autofocus: focusOnOpen && openedBlank,
           ),
           SizedBox(height: InSpacing.md(context)),
@@ -775,8 +780,9 @@ String? _rateSourceText(
 /// Task edit.
 ///
 /// Two locked-out states:
-///   * [locked] true (invoiced task) — the whole form is read-only; keep
-///     the dropdown but disable it via IgnorePointer + Opacity.
+///   * [locked] true (a locked task, or an invoiced one, whose client is the
+///     invoice's) — keep the dropdown but disable it via IgnorePointer +
+///     Opacity.
 ///   * Project selected (`vm.draft.projectId.isNotEmpty`) — picking a
 ///     project derives the client; render a clearly-locked read-only
 ///     row with a lock icon + helper text instead of a dropdown so the
@@ -843,7 +849,7 @@ class _ClientPicker extends StatelessWidget {
 /// [ProjectPickerField], so "Create «x»" opens the quick New Project dialog
 /// (the old app's "+"); a new project goes through `selectProject` too, so it
 /// sets the client and fills a zero rate like a picked one. Inside
-/// [_Lockable], so an invoiced task offers no create either.
+/// [_Lockable], so a locked task offers no create either.
 class _ProjectPicker extends StatelessWidget {
   const _ProjectPicker({required this.vm, required this.locked});
 
@@ -864,7 +870,7 @@ class _ProjectPicker extends StatelessWidget {
   }
 }
 
-/// Greys out and disables a field on an invoiced (or not-yet-applicable) task.
+/// Greys out and disables a field on a locked (or not-yet-applicable) task.
 ///
 /// `IgnorePointer` alone isn't enough: it only overrides hit testing, so Tab
 /// still reaches the widget, and a picker that has focus can be driven entirely

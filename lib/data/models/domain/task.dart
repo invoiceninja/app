@@ -114,9 +114,10 @@ abstract class TaskMeta with _$TaskMeta {
 /// [isInvoiced]; the list tile renders [isRunning]; the times section
 /// shows [loggedDuration]).
 extension TaskDerived on Task {
-  /// True when the task has been invoiced. Locked out for edits — the
-  /// server treats invoiced tasks as immutable, and the edit form mirrors
-  /// that with a read-only banner.
+  /// True when the task is on an invoice: nothing left to bill, and no timer
+  /// to start. Whether it may still be edited is the company's
+  /// `invoice_task_lock` (docs/tasks-views.md § An invoiced task is locked
+  /// only when the company says so).
   bool get isInvoiced => invoiceId.isNotEmpty;
 
   /// True when the most recent time entry has no stop. Mirrors the server's

@@ -187,7 +187,7 @@ one (`_hydrateFailedSync`, `hydrateUnconfirmed`). Tests: the "a record the
 server kept as sent" group in `entity_edit_screen_scaffold_after_saving_test.dart`.
 
 `canKeepEditing` is asked first: an invoice that is now locked, or an invoiced
-task, goes to the record instead, with no dialog. A record that can no longer
+task while the company locks those, goes to the record instead, with no dialog. A record that can no longer
 be read back goes there too.
 
 ## A reload never re-applies an edit route's one-shot extras

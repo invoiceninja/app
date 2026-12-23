@@ -198,9 +198,21 @@ Pinned by `task_repository_test.dart` (the three streams) and `running_timer_doc
 
 **Change Status in a row's `⋮` menu moves the task through `TaskRepository.setStatus`, and a list sorted by status follows the board's columns, never the status ids.** Beta feedback, 2026-12-06: a status could only be changed in the editor, and the list could not be ordered by it on a phone.
 
-- `setStatus` reads the task afresh and saves it, so a stale row writes back nothing else. It refuses an invoiced or deleted task, as bulk update does. The editor's menu leaves the item out: its form has the field.
+- `setStatus` reads the task afresh and saves it, so a stale row writes back nothing else. It refuses a deleted task, and an invoiced one while the company locks them (§ An invoiced task is locked only when the company says so); bulk update skips every invoiced one, as the server does. The editor's menu leaves the item out: its form has the field.
 - The sort is a subquery on `task_statuses.status_order`, then the status's name (two can share a place), then the last touched first. It used to order by the hashed status id. It is local: the server orders `status_id` by its own id.
 - Tests: `test/ui/features/tasks/task_actions_test.dart` § Change Status.
+
+## An invoiced task is locked only when the company says so
+
+`Task.isInvoiced` means "is on an invoice" and nothing else: nothing left to bill, no timer to start, no time moved, logged or drafted onto it. Whether the task can be **edited** is the company's `invoice_task_lock` (Settings > Task Settings > Lock Invoiced Tasks, off by default). The server refuses an update only when both hold (`UpdateTaskRequest::withValidator`), and React hides Edit only then (`useShowEditOption`). The app locked every invoiced task whatever the setting said, so a status forgotten before invoicing could never be corrected (invoiceninja/app#266).
+
+- **Where it is asked:** `TaskEditViewModel.isLocked` for the form (live, so turning the setting off opens it), `TaskActions.isLocked` for Change Status, and `TaskRepository.setStatus` for the write. Until the company has been read, an invoiced task counts as locked. The menu and the form's first frame read it from the session (`AuthCompany.invoiceTaskLock`, rebuilt on every change to the company's row), never from `company.peek`, which is only a first-frame seed.
+- **An update of an invoiced task leaves out `invoice_id`** (`TaskRepository._updateBody`). The server takes the key only together with the invoice's own client (`Request::invoice_id`: `exists:invoices,id,company_id,…,client_id,…`), so with it a task that has no client, or another one, could not be saved at all: a 422 on a field no form shows. Left out, the link stays as it is; only the invoice's own save changes it.
+- **The client stays fixed** on an invoiced task that has one (`clientIsInvoiced`), as the invoice is that client's. The project picker offers only that client's projects.
+- **The timer card has no button, and Move to task is off,** locked or not.
+- **In a list the status reads "Invoiced"** (`TaskListStatus`), as in React. The record and the form show the task's own status too, since it can be changed there.
+
+Tests: `invoiced_task_lock_test.dart`, `task_actions_test.dart`, `task_status_pill_test.dart`.
 
 ## The phone task row starts at the panel's padding
 

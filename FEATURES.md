@@ -604,6 +604,7 @@ the honest default.
 | Task — tags (attach via picker, list `tag_ids` filter + column, local sort) | ✅ | — | ✅ | | |
 | Task — archive / restore / delete / purge | ✅ | ✅ | ✅ | ✅ | |
 | Task — bulk actions | ✅ | ✅ | ✅ | ✅ | |
+| Task — an invoiced task can be edited unless Lock Invoiced Tasks is on; the list shows its status as Invoiced | ✅ | ❌ | ✅ | | invoiceninja/app#266; its client stays the invoice's, and its timer never starts |
 | Task — bulk update (mass-edit status, client, project, assigned user; invoiced tasks skipped) | ✅ | ❌ | ✅ | | Hosted, or self-hosted ≥ 5.13.44 (task `bulk_update` 500'd before) |
 | Task — run template (one task or a list selection; the PDF opens in the app or is emailed to you) | ✅ | ✅ | ✅ | | docs/running-a-template.md |
 | Task — import (CSV) | ✅ | 🟡 | ✅ | ✅ | |

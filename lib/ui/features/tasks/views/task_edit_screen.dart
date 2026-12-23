@@ -112,6 +112,15 @@ class _TaskEditScreenState extends State<TaskEditScreen>
             companyId: companyId,
             clientId: clientId,
           ),
+          // A new task is on no invoice.
+          invoicedTasksLocked: existing == null
+              ? null
+              : services.auth.session.value?.currentCompany?.invoiceTaskLock,
+          invoicedTasksLockedChanges: existing == null
+              ? null
+              : services.company
+                    .watchCompany(companyId)
+                    .map((company) => company?.invoiceTaskLock),
         );
         // Seed the project picker on first build. Fire-and-forget — the
         // watch resolves the project once Drift has it, then runs the
@@ -211,17 +220,16 @@ class _TaskEditScreenState extends State<TaskEditScreen>
           : (vm.draft.description.isNotEmpty
                 ? '${ctx.tr('edit')} · ${vm.draft.description}'
                 : ctx.tr('edit')),
-      // Invoiced tasks are server-immutable — hide the Save button so the
-      // user can't enqueue a doomed mutation. The lockout banner inside
-      // the body explains why the form is read-only.
+      // The server refuses a save of an invoiced task while the company locks
+      // them — hide the Save button so the user can't enqueue a doomed
+      // mutation. The lockout banner inside the body explains why the form is
+      // read-only.
       // A log the server would reject can't be saved: `checkTimeLog` 422s the
       // whole payload, and the outbox has no way to show that as a field error
       // — the row just dead-letters minutes later. The times section names the
       // problem inline; this stops it being queued at all.
       canSave: (vm) =>
-          !vm.isSaving &&
-          !vm.draft.isInvoiced &&
-          vm.draftTimeLogProblem == null,
+          !vm.isSaving && !vm.isLocked && vm.draftTimeLogProblem == null,
       bodyBuilder: (ctx, vm) => TaskEditLayout(vm: vm, formatter: formatter),
       resetToEmpty: (vm) => vm.resetToEmpty(),
       entityIdOf: (t) => t.id,
@@ -276,11 +284,11 @@ class _TaskEditScreenState extends State<TaskEditScreen>
       // record's editor, over the server's copy (docs/after-saving.md).
       carryEdit: carryTaskEdit,
       draftCodec: taskDraftCodec,
-      // An invoiced task's editor can't save it, so Save leaves for the
-      // record rather than staying on a form it can't use
-      // (docs/after-saving.md).
+      // A locked task's editor can't save it, so Save leaves for the record
+      // rather than staying on a form it can't use (docs/after-saving.md).
       canKeepEditing: (ctx, services, companyId, saved) async =>
-          !saved.isInvoiced,
+          !saved.isInvoiced ||
+          !((await services.company.get(companyId))?.invoiceTaskLock ?? true),
     );
   }
 }

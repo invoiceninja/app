@@ -4662,3 +4662,13 @@ Each was confirmed in the server source while fixing the app side (the app no lo
 - **Server:** `app/Http/Requests/Company/UpdateCompanyRequest.php:147-148` (`FRREPORTING:: - force false`), with the validation and normalisation commented out (`:109-125`, `:150-157`).
 - **What happens:** for a French PEPPOL company, Web and the app both show the E-Reporting switch. It saves as on and comes back off with no message.
 - **Ask:** when will this be turned back on, and until then should both apps hide the switch?
+
+### A task can't be saved with the invoice it is on unless its client matches
+- **Server:** `app/Http/Requests/Request.php:103` (`invoice_id`), run by `UpdateTaskRequest` through `globalRules`. Read 2026-12-23, not probed.
+- **What happens:** with Lock Invoiced Tasks off, a client that sends the whole task back (React does) gets a 422 on `invoice_id` when the task has no client, or one that isn't the invoice's. A task with no client can be invoiced, so its status can't be changed afterwards. The app leaves `invoice_id` out of these updates.
+- **Ask:** on an update, accept the `invoice_id` the task already has.
+
+### Services to an EU business are K on Peppol and AE on ZUGFeRD / XRechnung
+- **Server:** `app/Services/EDocument/Standards/Peppol/PeppolTaxCalculator.php` (`getExemptionReasonMetadataForItem`) against `ZugferdEDocument::invoiceLineTradeTaxClassification` (since `531d336a79`). Read 2026-12-23, not run.
+- **What happens:** for a 0% line to a business in another EU country, ZUGFeRD tells goods (K) from services and digital products (AE). Peppol gives K, intra-community supply, for both, unless the line's category is Reverse Charge.
+- **Ask:** the same split on Peppol. The line's own tax category also stays Services or Physical Goods in both apps, which a German user (2026-12-23) read as the switch not having happened.

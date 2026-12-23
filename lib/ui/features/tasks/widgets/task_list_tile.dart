@@ -198,9 +198,9 @@ class _TaskListTileState extends State<TaskListTile> {
         ),
       // The narrow layout has no column strip, so without this the phone
       // list is the only surface where a task's status is invisible.
-      if (t.statusId.isNotEmpty)
-        TaskStatusPill(
-          statusId: t.statusId,
+      if (t.isInvoiced || t.statusId.isNotEmpty)
+        TaskListStatus(
+          task: t,
           dotSize: 6,
           textStyle: TextStyle(
             fontSize: 11,

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:decimal/decimal.dart';
 
 import 'package:admin/data/models/domain/project.dart';
@@ -36,15 +38,42 @@ class TaskEditViewModel extends GenericEditViewModel<Task> {
     super.useCommaAsDecimalPlace,
     this.roundUpLookup,
     this.roundingLookup,
-  }) : super(
+    bool? invoicedTasksLocked,
+    Stream<bool?>? invoicedTasksLockedChanges,
+  }) : _invoicedTasksLocked = invoicedTasksLocked,
+       super(
          initialDraft: cloneFrom ?? existing ?? emptyTask(),
          original: existing,
          companyId: companyId,
        ) {
     _prefetchRoundUp(draft.clientId);
+    _lockSub = invoicedTasksLockedChanges?.listen((locked) {
+      if (locked == null || locked == _invoicedTasksLocked) return;
+      _invoicedTasksLocked = locked;
+      notifyListeners();
+    });
   }
 
   final TaskRepository repo;
+
+  /// The company's `invoice_task_lock`; null until it is known.
+  bool? _invoicedTasksLocked;
+  StreamSubscription<bool?>? _lockSub;
+
+  /// Whether the form is read-only: the task is invoiced and the company
+  /// locks those, or has not said yet. The server refuses the save then
+  /// (`UpdateTaskRequest::withValidator`).
+  bool get isLocked => draft.isInvoiced && (_invoicedTasksLocked ?? true);
+
+  /// Whether the client may not change: an invoiced task's is the invoice's.
+  bool get clientIsInvoiced =>
+      draft.isInvoiced && (original?.clientId.isNotEmpty ?? false);
+
+  @override
+  void dispose() {
+    _lockSub?.cancel();
+    super.dispose();
+  }
 
   /// The server's round-up interval for a client (`taskRoundUpSeconds`), so
   /// [startTimer] can continue the entry whose end the server rounded past

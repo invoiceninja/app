@@ -129,6 +129,13 @@ class TaskActions {
     }
   }
 
+  /// Whether the server refuses any edit of [task]: it is invoiced and the
+  /// company locks those. `isInvoiced` alone still
+  /// means no timer and nothing to bill (docs/tasks-views.md § An invoiced
+  /// task is locked only when the company says so).
+  static bool isLocked(AuthSession? session, Task task) =>
+      task.isInvoiced && (session?.currentCompany?.invoiceTaskLock ?? true);
+
   /// Whether an inline one-tap timer toggle should render for [task]:
   /// not invoiced (server-immutable), not soft-deleted, and already synced
   /// (a `tmp_` row has no server id the time-log PUT can target). Callers
@@ -536,8 +543,9 @@ class TaskActions {
           isEdit: true,
         ),
       ?timerItem,
-      // An invoiced task is one the server will not edit.
-      if (live && canEditTask && !task.isInvoiced)
+      if (live &&
+          canEditTask &&
+          !isLocked(context.read<Services>().auth.session.value, task))
         EntityActionItem(
           kind: TaskAction.changeStatus,
           icon: Icons.label_outline,

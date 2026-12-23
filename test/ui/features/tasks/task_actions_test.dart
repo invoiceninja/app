@@ -1,13 +1,18 @@
+import 'dart:convert';
+
 import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/db/app_database.dart' show CompaniesCompanion;
 import 'package:admin/data/db/dao/task_dao.dart';
 import 'package:admin/data/models/api/task_api_model.dart';
 import 'package:admin/data/models/api/task_status_api_model.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
 import 'package:admin/ui/core/detail/entity_quick_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
@@ -376,15 +381,20 @@ void main() {
     testWidgets('is offered on a task the server will edit', (tester) async {
       final live = await resolveItems(tester, task: _task());
       expect(enabledOf(live, TaskAction.changeStatus), isTrue);
-      for (final task in [
-        _task(invoiceId: 'inv1'),
-        _task().copyWith(isDeleted: true),
-      ]) {
-        final items = await resolveItems(tester, task: task);
-        expect([
-          for (final i in items) i.kind,
-        ], isNot(contains(TaskAction.changeStatus)));
-      }
+      // Lock Invoiced Tasks is off here, as by default; with it on,
+      // invoiced_task_lock_test.dart.
+      final invoiced = await resolveItems(
+        tester,
+        task: _task(invoiceId: 'inv1'),
+      );
+      expect(enabledOf(invoiced, TaskAction.changeStatus), isTrue);
+      final deleted = await resolveItems(
+        tester,
+        task: _task().copyWith(isDeleted: true),
+      );
+      expect([
+        for (final i in deleted) i.kind,
+      ], isNot(contains(TaskAction.changeStatus)));
     });
 
     testWidgets('lists the statuses in board order, the current one marked', (
@@ -444,7 +454,8 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
-    test('moves the task and queues one save; an invoiced one stays', () async {
+    test('moves the task and queues one save; an invoiced one only while '
+        'invoiced tasks are not locked', () async {
       final fixture = await buildFixture(
         companies: [const FakeCompany(id: 'co1', name: 'Co')],
       );
@@ -470,7 +481,30 @@ void main() {
           updatedAt: 1800000000,
         ),
       );
+      Future<void> lock(bool on) => fixture.db
+          .update(fixture.db.companies)
+          .write(CompaniesCompanion(invoiceTaskLock: Value(on)));
+      await lock(true);
       expect(await move('t5'), isFalse);
+
+      // invoiceninja/app#266: the company's own setting decides, as on the
+      // server and in React.
+      await lock(false);
+      expect(await move('t5'), isTrue);
+      final moved = (await tasks.watch(companyId: 'co1', id: 't5').first)!;
+      expect(moved.statusId, 's_done');
+      expect(moved.isInvoiced, isTrue);
+      final sent = (await fixture.db.outboxDao.pendingRowsForEntity(
+        companyId: 'co1',
+        entityType: 'task',
+        entityId: 't5',
+        mutationKind: MutationKind.update.wireName,
+      )).single;
+      final body = jsonDecode(sent.payload) as Map<String, dynamic>;
+      expect(body['status_id'], 's_done');
+      // The server takes an invoice_id only with the invoice's own client, so
+      // a task with none could not be saved with it.
+      expect(body.containsKey('invoice_id'), isFalse);
     });
 
     test('a list sorted by status follows the board, not the ids', () async {

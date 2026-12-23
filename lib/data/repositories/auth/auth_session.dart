@@ -727,6 +727,7 @@ class AuthCompany {
     this.logoUrl,
     this.enabledModules = 0,
     this.enabledExpenseTaxRates = 0,
+    this.invoiceTaskLock = true,
     this.oauthPasswordRequired = false,
     this.assistant = AssistantAvailability.missing,
   });
@@ -756,6 +757,12 @@ class AuthCompany {
   /// offers (0–3). Carried for the same reason as [enabledModules]: the
   /// Expense Tax report is listed only when it is above zero.
   final int enabledExpenseTaxRates;
+
+  /// `Company.invoice_task_lock` (Settings → Task Settings → "Lock Invoiced
+  /// Tasks"): the server refuses an edit of an invoiced task. Carried so a
+  /// task's menu can ask while it builds. True until the company says
+  /// otherwise, so nothing is offered that the server might refuse.
+  final bool invoiceTaskLock;
 
   final bool isAdmin;
   final bool isOwner;

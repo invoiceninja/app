@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/l10n/localization.dart';
@@ -311,8 +312,8 @@ class TaskEditTimesSection extends StatelessWidget {
                       vm: vm,
                       formatter: formatter,
                       // Moving saves both tasks, so the form has to be saved
-                      // first.
-                      onMove: vm.isCreate || vm.isDirty
+                      // first; time on an invoice stays on its task.
+                      onMove: vm.isCreate || vm.isDirty || vm.draft.isInvoiced
                           ? null
                           : (entries) async {
                               final services = context.read<Services>();

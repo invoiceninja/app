@@ -762,7 +762,7 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         if (batched != null &&
             await db.outboxDao.updatePayload(
               id: batched.id,
-              payload: jsonEncode(task.toApiJson(preserveTempId: true)),
+              payload: jsonEncode(_updateBody(task)),
             )) {
           return SaveResult(entity: task, outboxRowId: batched.id);
         }
@@ -776,11 +776,21 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         companyId: companyId,
         entityId: task.id,
         kind: MutationKind.update,
-        payload: task.toApiJson(preserveTempId: true),
+        payload: _updateBody(task),
         batchId: batchId,
       );
       return SaveResult(entity: task, outboxRowId: rowId);
     }
+  }
+
+  /// What a save sends. An invoiced task's goes without its `invoice_id`: the
+  /// server accepts the key only with the invoice's own client
+  /// (`Request::invoice_id`), so a task with no client, or another one, could
+  /// save nothing at all. Left out, the task stays on its invoice.
+  static Map<String, dynamic> _updateBody(Task task) {
+    final body = task.toApiJson(preserveTempId: true);
+    if (task.isInvoiced) body.remove('invoice_id');
+    return body;
   }
 
   /// Mass-update one whitelisted column on [task] — the `bulk_update` bulk
@@ -1240,8 +1250,8 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
 
   /// Move one task to [statusId] — the list row's Change Status. Reads the
   /// task afresh, so a row tapped a moment ago cannot write back anything
-  /// else. False when there is nothing to change, or the task is invoiced or
-  /// deleted, which the server will not edit.
+  /// else. False when there is nothing to change, or the server will not edit
+  /// the task: a deleted one, or an invoiced one while the company locks them.
   Future<bool> setStatus({
     required String companyId,
     required String taskId,
@@ -1252,7 +1262,9 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         .first;
     if (row == null) return false;
     final task = _fromRow(row);
-    if (task.isInvoiced || task.isDeleted || task.statusId == statusId) {
+    if (task.isDeleted || task.statusId == statusId) return false;
+    if (task.isInvoiced &&
+        ((await db.companiesDao.byId(companyId))?.invoiceTaskLock ?? true)) {
       return false;
     }
     await save(

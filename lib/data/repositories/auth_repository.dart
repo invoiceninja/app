@@ -2063,6 +2063,7 @@ class AuthRepository {
               permissions: c.permissions,
               enabledModules: c.enabledModules,
               enabledExpenseTaxRates: c.enabledExpenseTaxRates,
+              invoiceTaskLock: c.invoiceTaskLock,
               isAdmin: c.isAdmin,
               isOwner: c.isOwner,
               oauthPasswordRequired: c.oauthPasswordRequired,
@@ -2967,6 +2968,7 @@ class AuthRepository {
               permissions: uc.permissions,
               enabledModules: uc.company.enabledModules,
               enabledExpenseTaxRates: uc.company.enabledExpenseTaxRates,
+              invoiceTaskLock: uc.company.invoiceTaskLock,
               isAdmin: uc.isAdmin,
               isOwner: uc.isOwner,
               oauthPasswordRequired: uc.company.oauthPasswordRequired,
@@ -3160,6 +3162,7 @@ class AuthRepository {
       permissions: c.permissions,
       enabledModules: c.enabledModules,
       enabledExpenseTaxRates: c.enabledExpenseTaxRates,
+      invoiceTaskLock: c.invoiceTaskLock,
       isAdmin: c.isAdmin,
       isOwner: c.isOwner,
       oauthPasswordRequired: c.oauthPasswordRequired,
@@ -3210,6 +3213,7 @@ class AuthRepository {
           existing.permissions != row.permissions ||
           existing.enabledModules != row.enabledModules ||
           existing.enabledExpenseTaxRates != row.enabledExpenseTaxRates ||
+          existing.invoiceTaskLock != row.invoiceTaskLock ||
           existing.isAdmin != row.isAdmin ||
           existing.isOwner != row.isOwner ||
           existing.oauthPasswordRequired != row.oauthPasswordRequired ||
@@ -3225,6 +3229,7 @@ class AuthRepository {
           permissions: row.permissions,
           enabledModules: row.enabledModules,
           enabledExpenseTaxRates: row.enabledExpenseTaxRates,
+          invoiceTaskLock: row.invoiceTaskLock,
           isAdmin: row.isAdmin,
           isOwner: row.isOwner,
           oauthPasswordRequired: row.oauthPasswordRequired,

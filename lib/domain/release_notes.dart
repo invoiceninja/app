@@ -530,6 +530,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         'search and filters',
       ),
       ReleaseNoteItem(
+        'Updated: The Tasks list now shows Invoiced as the status of a task '
+        'that is on an invoice',
+      ),
+      ReleaseNoteItem(
         'Updated: An expense with no public notes now says what it was on the '
         'invoice, such as Parking (City Parking, Dec 12, 2026). Add To Invoice '
         'shows each description, so you can change it first',
@@ -545,6 +549,14 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Fixed: A task whose logged time is zero or not billable is no longer '
         'billed as one hour',
+      ),
+      ReleaseNoteItem(
+        'Fixed: An invoiced task can now be edited, and its status changed, '
+        'unless Lock Invoiced Tasks is on',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Pressing Enter very quickly after typing a product on an '
+        'invoice, as a barcode scanner does, no longer adds the wrong one',
       ),
       ReleaseNoteItem(
         'Fixed: The Start button in the Tasks table is less often cut off by '

@@ -175,8 +175,10 @@ final List<TaskColumn> kAllTaskColumns = <TaskColumn>[
     width: 140,
     // Subscribes to `services.taskStatuses.watch` — renders the color
     // dot + name. Falls back to the raw id while the watch is empty.
-    cellBuilder: (t, _) =>
-        t.statusId.isEmpty ? cellEmpty() : TaskStatusPill(statusId: t.statusId),
+    // "Invoiced" stands in for the status once the task is on an invoice.
+    cellBuilder: (t, _) => t.isInvoiced || t.statusId.isNotEmpty
+        ? TaskListStatus(task: t)
+        : cellEmpty(),
     valueBuilder: (t) => cellNonZeroString(t.statusId),
   ),
   // Default-off — the row's leading avatar already carries the at-a-glance

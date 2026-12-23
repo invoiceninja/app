@@ -502,6 +502,7 @@ The lifecycle filter (`is:` / `state:` — active / archived / deleted) is a **`
 
 Five layouts (list / daily / weekly / calendar / kanban). **`?view=` on the URL is the override, `DevicePrefKeys.tasksView` the fallback** — `tasksViewModeFromQuery` + `resolveTasksViewMode` in `lib/domain/tasks/tasks_view_mode.dart`, a leaf that imports nothing. → `docs/tasks-views.md`
 
+- **`Task.isInvoiced` means only "is on an invoice"; whether that task may be edited is the company's `invoice_task_lock`, and its updates leave out `invoice_id`, which the server takes only with the invoice's own client.** → `docs/tasks-views.md`
 - **View-mode plumbing** (`'full'` parses to null, the suppressed fallback, no `?view=` from the toggle, `_RememberedTasksView`, `stripTransientQuery`, kanban without a FAB, seconds) → `docs/tasks-views.md`
 - **Idle detection reads only how long ago the last input was (the runners' `invoice_ninja/activity` channel, GNOME's idle monitor on Linux), asks with four answers in one fixed order, ignores keys for its first second, and Esc only puts the question off.** → `docs/idle-detection.md`
 - **Local notifications start only when the user turns a reminder on (permission asked then, after a line saying what will show), are scheduled at an absolute instant and replaced on every change, and every button opens the app, which applies it.** → `docs/tracking-reminders.md`
