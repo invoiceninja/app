@@ -940,13 +940,15 @@ class _Matcher {
       }
       if (picked != null) found.add(picked);
       final series = <Task>[];
+      final scopes = <(String, String)>{};
       for (final t in _tasks.values) {
         final meta = unscopedEventId(t.meta?.calendarEventId ?? '');
-        if (meta.isEmpty || !_open(t) || t.isInvoiced) continue;
+        if (meta.isEmpty) continue;
         final at = meta.lastIndexOf('@');
-        if ((at > 0 ? meta.substring(0, at) : meta) == e.seriesKey) {
-          series.add(t);
-        }
+        if ((at > 0 ? meta.substring(0, at) : meta) != e.seriesKey) continue;
+        // One that can take no more time still says who it was for.
+        scopes.add((_clientOfTask(t), t.projectId));
+        if (_open(t) && !t.isInvoiced) series.add(t);
       }
       // The latest logged first; below the one the user picked.
       series.sort((a, b) {
@@ -963,11 +965,7 @@ class _Matcher {
         );
       }
       // Logged for two clients or projects, and none of them picked for it.
-      if (picked == null &&
-          {for (final t in series) (_clientOfTask(t), t.projectId)}.length >
-              1) {
-        forceCheck = true;
-      }
+      if (picked == null && scopes.length > 1) forceCheck = true;
     }
 
     // 3. Numbers and names in the title or the meeting.
@@ -1083,7 +1081,7 @@ class _Matcher {
             (o.reason.tier == MatchTier.name ||
                 o.reason.tier == MatchTier.domain) &&
             _scope(o.destination).client != client &&
-            !titleKey.contains(o.reason.matched.toLowerCase()),
+            !_hasWord(titleKey, o.reason.matched.toLowerCase()),
       );
       found.add(
         elsewhere

@@ -180,10 +180,10 @@ class OtherCompanyDrafts {
         for (final d in drafted.drafts)
           if (d.confidence == DraftConfidence.sure &&
               (c.mayCreate || d.destination is ExistingTaskDestination) &&
-              maybeLoggedOf(
+              perhapsLogged(
                     maybe,
                     d.spans,
-                    clientId: clientOf(c.id, d.destination),
+                    clientIds: {clientOf(c.id, d.destination)},
                   ) ==
                   null)
             ...d.spans,

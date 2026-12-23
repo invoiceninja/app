@@ -53,15 +53,40 @@ void main() {
 
   test('what an approval saved is kept with its task, and goes with its '
       'time', () {
-    final mark = (companyId: 'co', taskId: 't1', span: spans.single);
+    final ApprovedMark mark = (
+      companyId: 'co',
+      taskId: 't1',
+      entries: [_s(_at(9), _at(9, 45))],
+      spans: spans,
+      lost: false,
+    );
+    final ApprovedMark lost = (
+      companyId: 'co',
+      taskId: 't1',
+      entries: mark.entries,
+      spans: spans,
+      lost: true,
+    );
+    List<(String, String, List<TimeSpan>, List<TimeSpan>, bool)> on(
+      HandledTime h,
+    ) => [
+      for (final m in h.approvedOn(_day))
+        (m.companyId, m.taskId, m.entries, m.spans, m.lost),
+    ];
     final h = const HandledTime().plus(_day, spans, approved: [mark]);
     final kept = HandledTime.decode(h.encode());
-    expect(kept.approvedOn(_day), [mark]);
+    expect(on(kept).single.toString(), on(h).single.toString());
+    expect(kept.approvedOn(_day).single.entries, mark.entries);
     expect(kept.on(_day), spans);
     expect(kept.roundedUp, isEmpty);
-    expect(kept.settled(const []).approvedOn(_day), [mark]);
+    expect(kept.settled(const []).approvedOn(_day), hasLength(1));
     expect(kept.released(_day, [mark]).encode(), isEmpty);
-    expect(kept.minus(_day, spans).encode(), isEmpty);
+    expect(kept.minus(_day, spans, approved: [mark]).encode(), isEmpty);
+    final asked = HandledTime.decode(
+      kept.released(_day, [mark], asked: [lost]).encode(),
+    );
+    expect(asked.on(_day), isEmpty);
+    expect(asked.approvedOn(_day).single.lost, isTrue);
     expect(kept.since(_day.addDays(1)).encode(), isEmpty);
     // Not work of the same day has no task, and stays.
     final both = kept.plus(_day, [_s(_at(12), _at(13))]);

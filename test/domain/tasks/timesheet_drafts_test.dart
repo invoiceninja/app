@@ -176,12 +176,19 @@ void main() {
         destination: const NewTaskDestination(clientId: 'acme'),
         at: at(9, 0, monday),
       );
-      TimesheetDraft of(String title, {ActivityEvent? event}) => draft([
-        rec('com.microsoft.VSCode', title, at(16), at(17), event: event),
-      ], learning: learning).drafts.single;
+      TimesheetDraft of(String title, {ActivityEvent? event}) => draft(
+        [rec('com.microsoft.VSCode', title, at(16), at(17), event: event)],
+        learning: learning,
+        clients: const [
+          acme,
+          initech,
+          TimesheetClient(id: 'dex', name: 'Dex'),
+        ],
+      ).drafts.single;
       for (final d in [
         of('index.html — Initech'),
         of('index.html — initech.io'),
+        of('index.html — Dex'),
         of(
           'index.html',
           event: const ActivityEvent(
@@ -191,7 +198,7 @@ void main() {
           ),
         ),
       ]) {
-        expect(d.destination!.key, 'new:initech|');
+        expect(d.destination!.key, anyOf('new:initech|', 'new:dex|'));
         expect(d.confidence, DraftConfidence.check);
         expect(
           d.candidates.map((c) => c.destination.key),
@@ -246,6 +253,10 @@ void main() {
       final same = of([first, week('c', 'acme', at(9, 0, day.addDays(-7)))]);
       expect(same.destination, const ExistingTaskDestination('c'));
       expect(same.confidence, DraftConfidence.sure);
+      // Invoiced, the other one still says it was for them.
+      final billed = of([first.copyWith(invoiceId: 'inv'), second]);
+      expect(billed.destination, const ExistingTaskDestination('b'));
+      expect(billed.confidence, DraftConfidence.check);
       final picked = of(
         [first, second],
         learning: const TimesheetLearning().learn(

@@ -422,9 +422,11 @@ class _DraftsColumnState extends State<DraftsColumn> {
     final toasts = widget.toasts;
     if (!rows.any(_model.accepts)) return;
     _leave(rows, scroll: byKey);
-    final undo = await _model.markNotWork(rows);
+    final undo = logged
+        ? await _model.markLogged(rows.single)
+        : await _model.markNotWork(rows);
     toasts.success(
-      tr(logged ? 'meetings_already_logged' : 'drafts_marked_not_work'),
+      tr(logged ? 'drafts_already_logged' : 'drafts_marked_not_work'),
       action: NotifyAction(tr('undo'), undo: true, () => unawaited(undo())),
     );
   }
@@ -1813,6 +1815,28 @@ class _DraftsColumnState extends State<DraftsColumn> {
     );
   }
 
+  /// "May already be logged on “Front desk” · 9:00 – 9:30 AM".
+  String? _maybeLogged(BuildContext context, DraftRow r) =>
+      switch (r.maybeLogged) {
+        null => null,
+        final maybe => [
+          context.tr('drafts_maybe_logged', {
+            'task': maybe.task.isEmpty ? context.tr('task') : maybe.task,
+          }),
+          for (final s in maybe.spans) _range(s.start, s.end),
+        ].join(' · '),
+      };
+
+  Widget? _alreadyLogged(BuildContext context, DraftRow r) =>
+      r.maybeLogged == null
+      ? null
+      : _action(
+          context,
+          'drafts_already_logged',
+          () => _notWork([r], logged: true),
+          key: ValueKey('drafts_already_logged_${r.key}'),
+        );
+
   Widget _checkRow(BuildContext context, DraftRow r) {
     final offered = r.candidates.take(3).toList();
     final places = [for (final c in offered) _model.placeOf(c.destination)];
@@ -1837,18 +1861,16 @@ class _DraftsColumnState extends State<DraftsColumn> {
       context,
       r,
       title: draftSubject(r),
-      detail: switch (r.maybeLogged) {
-        final maybe? => context.tr('drafts_maybe_logged', {
-          'task': maybe.task.isEmpty ? context.tr('task') : maybe.task,
-        }),
-        null when r.alsoFor.isEmpty => draftApps(r),
-        null => context.tr('drafts_could_be_for', {
-          'companies': [
-            _model.companyName,
-            for (final o in r.alsoFor) o.company,
-          ].where((n) => n.isNotEmpty).join(', '),
-        }),
-      },
+      detail:
+          _maybeLogged(context, r) ??
+          (r.alsoFor.isEmpty
+              ? draftApps(r)
+              : context.tr('drafts_could_be_for', {
+                  'companies': [
+                    _model.companyName,
+                    for (final o in r.alsoFor) o.company,
+                  ].where((n) => n.isNotEmpty).join(', '),
+                })),
       level: context.inTheme.warningInk,
       bars: Icons.signal_cellular_alt_2_bar,
       actions: [
@@ -1859,13 +1881,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
             onPressed: () => _pick(r, c.destination),
             child: Text(names[i], maxLines: 1, overflow: TextOverflow.ellipsis),
           ),
-        if (r.maybeLogged != null)
-          _action(
-            context,
-            'meetings_already_logged',
-            () => _notWork([r], logged: true),
-            key: ValueKey('drafts_already_logged_${r.key}'),
-          ),
+        ?_alreadyLogged(context, r),
         // Theirs is said there: it waits to be checked in both.
         if (widget.onSwitchCompany != null)
           for (final o in r.alsoFor)
@@ -1885,7 +1901,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
     context,
     r,
     title: draftSubject(r),
-    detail: context.tr('drafts_no_match'),
+    detail: _maybeLogged(context, r) ?? context.tr('drafts_no_match'),
     level: context.inTheme.ink3,
     bars: Icons.signal_cellular_alt_1_bar,
     actions: [
@@ -1901,6 +1917,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
         onPressed: () => unawaited(_notWork([r])),
         child: Text(context.tr('drafts_not_work')),
       ),
+      ?_alreadyLogged(context, r),
     ],
   );
 

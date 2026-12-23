@@ -1244,6 +1244,8 @@ class Services implements SidebarBadgeContext {
               e.taskId,
             for (final s in saved) s.taskId,
           ]);
+          // Signed out meanwhile.
+          if (!autoTimesheets.consented) return;
           final was = autoTimesheetsLoggedHere.value;
           final now = recordLoggedHere(
             was,

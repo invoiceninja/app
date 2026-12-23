@@ -1245,7 +1245,7 @@ void main() {
     final rig = await _Rig.open(tester);
     rig.maybe = [
       MaybeLogged(
-        span: (start: _at(9), end: _at(10)),
+        span: (start: _at(9), end: _at(9, 30)),
         task: 'Front desk',
         clientId: 'acme',
         here: false,
@@ -1254,11 +1254,14 @@ void main() {
     await rig.pump(tester, [_rec(_at(9), _at(10), 'Acme Corp logo')]);
     await rig.settle(tester);
     expect(find.text('CHECK'), findsOneWidget);
-    expect(find.text('May already be logged on “Front desk”'), findsOneWidget);
+    expect(
+      find.textContaining('May already be logged on “Front desk” · 9:00'),
+      findsOneWidget,
+    );
     expect(key('drafts_approve_all'), findsNothing);
     await tester.tap(find.text('Already logged'));
     await rig.settle(tester);
-    expect(rig.model.rows, isEmpty);
+    expect(rig.model.rows.single.length.inMinutes, 30, reason: 'the rest');
     expect(find.text('Already logged'), findsOneWidget, reason: 'the toast');
     expect(await rig.tasks.watchAllActive(companyId: 'co').first, isEmpty);
   });

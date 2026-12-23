@@ -74,12 +74,16 @@ String recordLoggedHere(
   final gone = <(String, int)>[];
   final added = <(String, int)>[];
   final running = <(String, int)>{};
+  final entries = <(String, int), TimeEntry>{};
   for (final s in saved) {
     final id = realIds[s.taskId] ?? s.taskId;
     final had = {for (final e in s.before) ?_secondOf(e)};
     final has = {for (final e in s.after) ?_secondOf(e)};
     gone.addAll([for (final at in had.difference(has)) (id, at)]);
     added.addAll([for (final at in has.difference(had)) (id, at)]);
+    for (final e in [...s.before, ...s.after]) {
+      if (_secondOf(e) case final at?) entries[(id, at)] = e;
+    }
     for (final e in s.after) {
       if (e.isRunning) {
         if (_secondOf(e) case final at?) running.add((id, at));
@@ -107,14 +111,19 @@ String recordLoggedHere(
     left.remove(from);
     if (marked(from) case final was?) next.add(mark(key, timed: was.timed));
   }
-  // Of the rest, as many as went are those moved to another start.
-  final moved = [for (final g in left) marked(g)];
-  for (final (i, key) in fresh.indexed) {
-    if (i < moved.length) {
-      if (moved[i] case final was?) next.add(mark(key, timed: was.timed));
+  // Of the rest, one like another that went is that one, given another start:
+  // it keeps its end or its length, or some of its time.
+  for (final key in fresh) {
+    final to = entries[key];
+    final from = left.firstWhereOrNull(
+      (g) => to != null && entries[g] != null && _moved(entries[g]!, to),
+    );
+    if (from == null) {
+      next.add(mark(key, timed: running.contains(key)));
       continue;
     }
-    next.add(mark(key, timed: running.contains(key)));
+    left.remove(from);
+    if (marked(from) case final was?) next.add(mark(key, timed: was.timed));
   }
   final out = {for (final g in gone) ?marked(g)};
   final kept = [
@@ -127,6 +136,14 @@ String recordLoggedHere(
       kept.length > kLoggedHereKept ? kept.length - kLoggedHereKept : 0,
     ),
   );
+}
+
+bool _moved(TimeEntry from, TimeEntry to) {
+  final (a, b, c, d) = (from.start!, from.stop, to.start!, to.stop);
+  if (b == null || d == null) return b == d;
+  return b.isAtSameMomentAs(d) ||
+      b.difference(a) == d.difference(c) ||
+      a.isBefore(d) && c.isBefore(b);
 }
 
 /// [stored] without what started before [oldest].
@@ -163,23 +180,34 @@ class MaybeLogged {
   final bool here;
 }
 
-/// Which of [maybe] can be the time in [spans], to be logged for [clientId]:
+/// What may be some of a draft's time, logged already: on which [task], and
+/// which part of the draft, [spans].
+typedef PerhapsLogged = ({String task, List<TimeSpan> spans});
+
+/// Which of [maybe] can be some of [spans], which could go to [clientIds]:
 /// five minutes of it or more. What was entered here can be it whoever it is
 /// for; what others may have entered, only for the same client.
-MaybeLogged? maybeLoggedOf(
+PerhapsLogged? perhapsLogged(
   List<MaybeLogged> maybe,
   List<TimeSpan> spans, {
-  required String clientId,
-}) => maybe.firstWhereOrNull(
-  (m) =>
-      (m.here || (clientId.isNotEmpty && m.clientId == clientId)) &&
-      spans.fold(Duration.zero, (sum, s) {
-            final from = s.start.isAfter(m.span.start) ? s.start : m.span.start;
-            final to = s.end.isBefore(m.span.end) ? s.end : m.span.end;
-            return to.isAfter(from) ? sum + to.difference(from) : sum;
-          }) >=
-          kDraftMinLength,
-);
+  required Set<String> clientIds,
+}) {
+  final hits = [
+    for (final m in maybe)
+      if (m.here || m.clientId.isNotEmpty && clientIds.contains(m.clientId))
+        if (spans.any((s) => spansOverlap(s, m.span))) m,
+  ];
+  if (hits.isEmpty) return null;
+  final part = subtractSpans(
+    spans,
+    subtractSpans(spans, [for (final m in hits) m.span]),
+  );
+  final length = part.fold(
+    Duration.zero,
+    (sum, s) => sum + s.end.difference(s.start),
+  );
+  return length < kDraftMinLength ? null : (task: hits.first.task, spans: part);
+}
 
 /// What tasks that aren't the user's own say of their time: [ours] is logged,
 /// [maybe] is for the user to say.

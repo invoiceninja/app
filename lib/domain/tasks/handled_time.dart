@@ -1,5 +1,7 @@
 import 'dart:convert';
 
+import 'package:collection/collection.dart';
+
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
@@ -18,9 +20,18 @@ typedef RoundedMark = ({
   RoundedSeen seen,
 });
 
-/// Time an approval saved, and on which task, so it can come back where that
-/// save never held: refused by the server and discarded, or its entry deleted.
-typedef ApprovedMark = ({String companyId, String taskId, TimeSpan span});
+/// What an approval saved on one task, so its time can come back where that
+/// save never held: refused by the server and discarded, or deleted. The
+/// [entries] as saved are not the [spans] approved: rounding joins, shortens
+/// and moves them. Once [lost], the time is drafted again though the task has
+/// another entry that day, which may be it, moved.
+typedef ApprovedMark = ({
+  String companyId,
+  String taskId,
+  List<TimeSpan> entries,
+  List<TimeSpan> spans,
+  bool lost,
+});
 
 /// How a drafting pass last saw a [RoundedMark]'s entry.
 enum RoundedSeen {
@@ -59,9 +70,17 @@ class HandledTime {
 
   List<ApprovedMark> approvedOn(Date day) => _approved[day.toIso()] ?? const [];
 
-  /// Less the time of [gone], which is on no entry.
-  HandledTime released(Date day, Iterable<ApprovedMark> gone) =>
-      minus(day, [for (final m in gone) m.span]);
+  /// Less the time of [gone], which is on no entry of its task. Of those also
+  /// in [asked] a mark stays, [ApprovedMark.lost].
+  HandledTime released(
+    Date day,
+    Iterable<ApprovedMark> gone, {
+    Iterable<ApprovedMark> asked = const [],
+  }) => minus(
+    day,
+    gone.expand((m) => m.spans),
+    approved: gone,
+  ).plus(day, const [], approved: asked);
 
   /// For [loggedSpansOf], so what the server rounded an approved entry up over
   /// is still there to review.
@@ -151,21 +170,36 @@ class HandledTime {
     [
       ...approvedOn(day),
       for (final m in approved)
-        (companyId: m.companyId, taskId: m.taskId, span: handledSpan(m.span)),
+        (
+          companyId: m.companyId,
+          taskId: m.taskId,
+          entries: [...m.entries.map(handledSpan)],
+          spans: [...m.spans.map(handledSpan)],
+          lost: m.lost,
+        ),
     ],
   );
 
-  /// Less exactly [spans] and [rounded], as [plus] added them.
+  /// Less exactly [spans], [rounded] and [approved], as [plus] added them.
   HandledTime minus(
     Date day,
     Iterable<TimeSpan> spans, {
     Iterable<RoundedMark> rounded = const [],
+    Iterable<ApprovedMark> approved = const [],
   }) {
     final left = [...on(day)];
     final marks = [...approvedOn(day)];
     for (final s in spans) {
       left.remove(handledSpan(s));
-      final i = marks.indexWhere((m) => m.span == handledSpan(s));
+    }
+    for (final a in approved) {
+      // By its time: its task may have synced since.
+      final i = marks.indexWhere(
+        (m) =>
+            m.companyId == a.companyId &&
+            m.lost == a.lost &&
+            m.spans.equals([...a.spans.map(handledSpan)]),
+      );
       if (i >= 0) marks.removeAt(i);
     }
     final up = [...?_rounded[day.toIso()]];
@@ -221,8 +255,8 @@ class HandledTime {
     },
   );
 
-  /// A day's pairs are time dealt with, its fours what an approval saved, its
-  /// fives entries rounded up.
+  /// A day's pairs are time dealt with, its fives entries rounded up, and its
+  /// maps what an approval saved.
   String encode() => _byDay.isEmpty && _rounded.isEmpty && _approved.isEmpty
       ? ''
       : jsonEncode({
@@ -238,12 +272,13 @@ class HandledTime {
               for (final m in _rounded[day] ?? const <RoundedMark>[])
                 [m.start, m.end, m.stored, m.taskId, m.seen.index],
               for (final m in _approved[day] ?? const <ApprovedMark>[])
-                [
-                  m.span.start.millisecondsSinceEpoch,
-                  m.span.end.millisecondsSinceEpoch,
-                  m.companyId,
-                  m.taskId,
-                ],
+                {
+                  'c': m.companyId,
+                  't': m.taskId,
+                  'e': _times(m.entries),
+                  's': _times(m.spans),
+                  if (m.lost) 'l': 1,
+                },
             ],
         });
 
@@ -291,19 +326,21 @@ class HandledTime {
         },
         {
           for (final MapEntry(key: day, value: spans) in days.entries)
-            if (spans.any((s) => s is List && s.length == 4))
+            if (spans.any((s) => s is Map))
               day: [
                 for (final s in spans)
-                  if (s case [
-                    final int a,
-                    final int b,
-                    final String company,
-                    final String task,
-                  ] when a < b)
+                  if (s case {
+                    'c': final String company,
+                    't': final String task,
+                    'e': final List<Object?> entries,
+                    's': final List<Object?> approved,
+                  })
                     (
                       companyId: company,
                       taskId: task,
-                      span: (start: _at(a), end: _at(b)),
+                      entries: _spans(entries),
+                      spans: _spans(approved),
+                      lost: s['l'] == 1,
                     ),
               ],
         },
@@ -312,6 +349,16 @@ class HandledTime {
       return const HandledTime();
     }
   }
+
+  static List<List<int>> _times(List<TimeSpan> spans) => [
+    for (final s in spans)
+      [s.start.millisecondsSinceEpoch, s.end.millisecondsSinceEpoch],
+  ];
+
+  static List<TimeSpan> _spans(List<Object?> json) => [
+    for (final s in json)
+      if (s case [final int a, final int b]) (start: _at(a), end: _at(b)),
+  ];
 
   static DateTime _at(int ms) =>
       DateTime.fromMillisecondsSinceEpoch(ms, isUtc: true);

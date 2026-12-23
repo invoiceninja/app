@@ -7,6 +7,7 @@ import 'package:logging/logging.dart';
 
 import 'package:admin/data/db/dao/activity_records_dao.dart';
 import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart'
     show TimeLogReplaceResult, TooManyWorkedTasksException;
@@ -68,7 +69,7 @@ class DraftRow {
   final List<DraftedElsewhere> alsoFor;
 
   /// Time that may be this, logged already on a task that isn't the user's.
-  final MaybeLogged? maybeLogged;
+  final PerhapsLogged? maybeLogged;
 
   /// Its place needs no check: matched surely and here only, or the user's own
   /// word.
@@ -105,7 +106,7 @@ class DraftRow {
 
   DraftRow _contested(
     List<DraftedElsewhere> alsoFor,
-    MaybeLogged? maybeLogged,
+    PerhapsLogged? maybeLogged,
   ) => DraftRow(
     companyId: companyId,
     day: day,
@@ -495,10 +496,20 @@ class TimesheetDraftsModel extends ChangeNotifier {
   final Duration namesEvery;
   StreamSubscription<void>? _namesSub;
   Timer? _namesTimer;
+  DateTime? _namesSince;
 
   void _onNames() {
     if (_disposed || _companyId.isEmpty) return;
-    _namesTimer ??= Timer(namesEvery, () {
+    // Once it is quiet, or a long sync would read thousands over and over;
+    // five minutes at most.
+    final since = _namesSince ??= _now();
+    if (_namesTimer != null &&
+        _now().difference(since) > const Duration(minutes: 5)) {
+      return;
+    }
+    _namesTimer?.cancel();
+    _namesTimer = Timer(namesEvery, () {
+      _namesSince = null;
       _namesTimer = null;
       others?.forgetNames();
       unawaited(_loadNames(_companyId));
@@ -1112,10 +1123,22 @@ class TimesheetDraftsModel extends ChangeNotifier {
       remember: !_once.contains(key),
       mayCreate: mayCreate(_companyId),
     );
-    // Said by the user, or of no use here, it is not between the two.
-    if (row.chosen || !row.sure) return row;
-    final alsoFor = _alsoFor(spans, _sureThere);
-    final maybe = maybeLoggedOf(_maybe, spans, clientId: placeOf(to!).clientId);
+    // Said by the user, it is between nothing.
+    if (row.chosen) return row;
+    final alsoFor = row.sure
+        ? _alsoFor(spans, _sureThere)
+        : const <DraftedElsewhere>[];
+    final maybe = perhapsLogged(
+      _maybe,
+      spans,
+      clientIds: _maybe.isEmpty
+          ? const {}
+          : {
+              if (to != null) placeOf(to).clientId,
+              if (!row.sure)
+                for (final c in d.candidates) placeOf(c.destination).clientId,
+            },
+    );
     return alsoFor.isEmpty && maybe == null
         ? row
         : row._contested(alsoFor, maybe);
@@ -1379,7 +1402,18 @@ class TimesheetDraftsModel extends ChangeNotifier {
       _reviewed = reviewed != null;
       _history = history;
       _elsewhere = elsewhere;
-      _maybe = maybe;
+      _maybe = [
+        ...maybe,
+        for (final m in HandledTime.decode(handled.value).approvedOn(day))
+          if (m.lost && m.companyId == companyId)
+            for (final s in m.spans)
+              MaybeLogged(
+                span: s,
+                task: placeOf(ExistingTaskDestination(m.taskId)).name,
+                clientId: '',
+                here: true,
+              ),
+      ];
       _events = meetingEvents?.call(day) ?? const [];
       final now = _draftedAt = _now();
       _result = draftTimesheet(
@@ -1498,9 +1532,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
         (_worthReview && day != _today());
   }
 
-  Date _today() {
-    final now = _now().toLocal();
-    return Date(now.year, now.month, now.day);
+  Date _today() => _dateOf(_now());
+
+  static Date _dateOf(DateTime at) {
+    final local = at.toLocal();
+    return Date(local.year, local.month, local.day);
   }
 
   /// Drafts of the day were approved or marked: once none is left it is
@@ -2010,43 +2046,87 @@ class TimesheetDraftsModel extends ChangeNotifier {
     );
   }
 
-  /// Drafts again the time of [day]'s approvals whose entry is gone, once its
-  /// task has nothing unsent: the server refused it and the user discarded it,
-  /// or somebody deleted it.
+  static ApprovedMark _markOf(String companyId, ApprovedChange c) => (
+    companyId: companyId,
+    taskId: c.taskId,
+    entries: [
+      for (final e in c.entries)
+        if ((e.start, e.stop) case (final a?, final b?)) (start: a, end: b),
+    ],
+    spans: [...c.spans],
+    lost: false,
+  );
+
+  /// Drafts again the time of [day]'s approvals whose entries are gone, once
+  /// their task has nothing unsent: the server refused them and the user
+  /// discarded them, or somebody deleted them. By the entries as saved, all of
+  /// an approval's on one task together, since rounding joins and moves them.
+  /// Where the task has an entry that day no approval made, it may be the one,
+  /// moved: the time is asked about, never sure.
   void _releaseLost(String companyId, Date day) {
     final read = tasksById;
-    if (read == null ||
-        HandledTime.decode(handled.value).approvedOn(day).isEmpty) {
-      return;
-    }
+    List<ApprovedMark> marks() => [
+      for (final m in HandledTime.decode(handled.value).approvedOn(day))
+        if (m.companyId == companyId && !m.lost) m,
+    ];
+    if (read == null || marks().isEmpty) return;
     unawaited(
       _inTurn(() async {
-        final marks = [
-          for (final m in HandledTime.decode(handled.value).approvedOn(day))
-            if (m.companyId == companyId) m,
-        ];
-        final ids = {
-          for (final m in marks) m.taskId: await resolveTaskId(m.taskId),
-        };
-        final byId = {
-          for (final t in await read(companyId, ids.values)) t.id: t,
-        };
-        final gone = [
-          for (final m in marks)
-            if (byId[ids[m.taskId]] case final task
-                when task == null ||
-                    task.isDeleted ||
-                    !task.isDirty &&
-                        !loggedSpansOf([
-                          task,
-                        ], now: _now()).any((s) => spansOverlap(s, m.span)))
-              m,
-        ];
+        final all = marks();
+        final ids = <String, String>{};
+        final byId = <String, Task>{};
+        // Twice: a task made offline can land, and lose its first id, between
+        // asking for the id and reading the task.
+        for (var i = 0; i < 2; i++) {
+          for (final m in all) {
+            ids[m.taskId] = await resolveTaskId(m.taskId);
+          }
+          for (final t in await read(companyId, ids.values)) {
+            byId[t.id] = t;
+          }
+          if (ids.values.every(byId.containsKey)) break;
+        }
+        // Not `loggedSpansOf`: an entry rounded up past now is no booking.
+        bool same(TimeEntry e, TimeSpan s) =>
+            e.start!.isAtSameMomentAs(s.start) ||
+            e.start!.isBefore(s.end) && (e.stop?.isAfter(s.start) ?? true);
+        final gone = <ApprovedMark>[];
+        final asked = <ApprovedMark>[];
+        for (final m in all) {
+          final task = byId[ids[m.taskId]];
+          final log = [
+            if (task != null && !task.isDeleted)
+              for (final e in task.timeLog)
+                if (e.start != null) e,
+          ];
+          if (task != null && !task.isDeleted && task.isDirty ||
+              // None of its own: the task's others count it already.
+              m.entries.isEmpty && log.isNotEmpty ||
+              log.any((e) => m.entries.any((s) => same(e, s)))) {
+            continue;
+          }
+          gone.add(m);
+          final made = [
+            for (final o in all)
+              if (ids[o.taskId] == ids[m.taskId]) ...o.entries,
+          ];
+          if (log.any(
+            (e) => _dateOf(e.start!) == day && !made.any((s) => same(e, s)),
+          )) {
+            asked.add((
+              companyId: m.companyId,
+              taskId: task!.id,
+              entries: m.entries,
+              spans: m.spans,
+              lost: true,
+            ));
+          }
+        }
         if (_disposed || gone.isEmpty) return;
         if (_shows(companyId, day)) {
-          _returning.addAll([for (final m in gone) m.span]);
+          _returning.addAll([for (final m in gone) ...m.spans]);
         }
-        await _setHandled((h) => h.released(day, gone));
+        await _setHandled((h) => h.released(day, gone, asked: asked));
         await _release(companyId, day);
         await _unreview(companyId, day);
       }).catchError((Object e) {
@@ -2137,7 +2217,18 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// it is the time that wasn't work. Only the time shown, so nothing unseen
   /// is ever hidden; a meeting still on is left out from here on as well, but
   /// not what else is recorded during it. The returned call takes it back.
-  Future<Future<void> Function()> markNotWork(List<DraftRow> rows) {
+  Future<Future<void> Function()> markNotWork(List<DraftRow> rows) =>
+      _leaveOut(rows, (r) => r.spans);
+
+  /// Leaves the part of [row] that may be logged already ([DraftRow
+  /// .maybeLogged]) out of the drafts; the rest of it stays one.
+  Future<Future<void> Function()> markLogged(DraftRow row) =>
+      _leaveOut([row], (r) => r.maybeLogged?.spans ?? const []);
+
+  Future<Future<void> Function()> _leaveOut(
+    List<DraftRow> rows,
+    List<TimeSpan> Function(DraftRow row) part,
+  ) {
     final day = _day;
     final mine = rows.where(_current).toList();
     if (day == null || mine.isEmpty) return Future.value(() async {});
@@ -2146,7 +2237,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final meetings = {
       for (final r in mine)
         for (final e in _events)
-          if (e.logKey == r.draft.evidence.first.eventKey &&
+          if (part(r).equals(r.spans) &&
+              e.logKey == r.draft.evidence.first.eventKey &&
               e.end.isAfter(now) &&
               !r.draft.end.isBefore(_draftedAt))
             e.logKey,
@@ -2159,7 +2251,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     return _inTurn(() async {
       // Less what is marked already, so one Undo is enough.
       final spans = subtractSpans([
-        for (final r in mine) ...r.spans.map(handledSpan),
+        for (final r in mine) ...part(r).map(handledSpan),
       ], _handledNear(day));
       await _setHandled((h) => h.plus(day, spans));
       _leaving.removeAll(keys);
@@ -2287,10 +2379,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
       // the user has said where it goes.
       if (r.spans.any((s) => logged.any((l) => spansOverlap(s, l))) ||
           (!r.chosen &&
-              maybeLoggedOf(
+              perhapsLogged(
                     elsewhere?.maybe ?? const [],
                     r.spans,
-                    clientId: placeOf(r.destination!).clientId,
+                    clientIds: {placeOf(r.destination!).clientId},
                   ) !=
                   null)) {
         late.add((draft: draft, why: TimeLogReplaceResult.changedElsewhere));
@@ -2326,11 +2418,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
         day,
         spans,
         rounded: outcome.changes.expand((c) => c.rounded),
-        approved: [
-          for (final c in outcome.changes)
-            for (final s in c.spans)
-              (companyId: companyId, taskId: c.taskId, span: s),
-        ],
+        approved: [for (final c in outcome.changes) _markOf(companyId, c)],
       ),
     );
     await _claim(companyId, day, spans);
@@ -2471,8 +2559,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final back = [for (final c in undone) ...c.spans];
     if (_shows(approval.companyId, approval.day)) _returning.addAll(back);
     await _setHandled(
-      (h) =>
-          h.minus(approval.day, back, rounded: undone.expand((c) => c.rounded)),
+      (h) => h.minus(
+        approval.day,
+        back,
+        rounded: undone.expand((c) => c.rounded),
+        approved: [for (final c in undone) _markOf(approval.companyId, c)],
+      ),
     );
     await _release(approval.companyId, approval.day);
     if (undone.isNotEmpty) await _unreview(approval.companyId, approval.day);

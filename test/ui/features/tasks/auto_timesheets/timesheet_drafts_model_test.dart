@@ -289,6 +289,21 @@ void main() {
       expect(HandledTime.decode(handled.value).near(_day), isEmpty);
     });
 
+    test('to be checked where the task has another entry that day, which may '
+        'be the one, moved', () async {
+      final task = await approved();
+      await landed(task.id, [TimeEntry(start: _at(14), stop: _at(15))]);
+      await settle();
+      await settle();
+      final row = model.rows.single;
+      expect(row.maybeLogged?.spans, [(start: _at(9), end: _at(10))]);
+      expect(model.sureRows, isEmpty);
+      // Picked, it is logged again.
+      model.assign(row, row.destination!);
+      expect(model.sureRows, hasLength(1));
+      expect((await model.approve(model.rows))!.outcome.refused, isEmpty);
+    });
+
     test('once its task was deleted', () async {
       final task = await approved();
       await landed(task.id, const [], gone: true);
@@ -373,6 +388,32 @@ void main() {
     );
     await settle();
     expect(model.rows.single.maybeLogged, isNotNull);
+  });
+
+  test('time entered here on a colleague\'s task is said of a draft that '
+      'needs a place too; Already logged leaves out that part only', () async {
+    await db.activityRecordsDao.insertAll([_rec(_at(9), _at(12), 'Untitled')]);
+    await show();
+    expect(model.rows.single.sure, isFalse);
+    maybe = [
+      MaybeLogged(
+        span: (start: _at(9), end: _at(9, 30)),
+        task: 'Front desk',
+        clientId: 'globex',
+        here: true,
+      ),
+    ];
+    loggedHere.value = 'x';
+    await settle();
+    final row = model.rows.single;
+    expect(row.maybeLogged?.spans, [(start: _at(9), end: _at(9, 30))]);
+    final undo = await model.markLogged(row);
+    await settle();
+    expect(model.rows.single.spans, [(start: _at(9, 30), end: _at(12))]);
+    expect(model.rows.single.maybeLogged, isNull);
+    await undo();
+    await settle();
+    expect(model.rows.single.length.inMinutes, 180);
   });
 
   test('a resize whose time has since been logged gives way to what is '
@@ -1175,6 +1216,56 @@ void main() {
       expect(await model.undo(done), isTrue);
       expect(HandledTime.decode(handled.value).roundedUp, isEmpty);
       expect(handled.value, isEmpty);
+    });
+
+    test('pieces the rounding joined into one entry stay dealt with once it '
+        'is saved', () async {
+      final task = await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 30), 'Homepage redesign v1'),
+        _rec(_at(9, 37), _at(10), 'Homepage redesign v1'),
+        _rec(_at(10, 8), _at(10, 15), 'Homepage redesign v1'),
+      ]);
+      await show();
+      final done = await model.approve(model.rows);
+      expect(done!.outcome.refused, isEmpty);
+      // The premise: what is saved ends before the last piece.
+      expect(
+        done.outcome.changes.single.entries.last.stop!.isAfter(_at(10, 8)),
+        isFalse,
+      );
+      await sync(task.id);
+      await settle();
+      expect(model.rows, isEmpty);
+      expect(await model.undo(done), isTrue);
+      expect(HandledTime.decode(handled.value).approvedOn(_day), isEmpty);
+    });
+
+    test('an approved entry rounded up past now is not a booking whose time '
+        'is free', () async {
+      clock = _at(10, 3);
+      final task = (await tasks.create(
+        companyId: 'co',
+        draft: emptyTask().copyWith(
+          description: 'Homepage redesign',
+          clientId: 'acme',
+          dueDate: _day,
+          timeLog: [TimeEntry(start: _at(8), stop: _at(8, 30))],
+        ),
+      )).entity;
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9, 20), _at(10, 2), 'Homepage redesign v2'),
+      ]);
+      await show();
+      final done = await model.approve(model.rows);
+      expect(done!.outcome.approved, hasLength(1));
+      await sync(task.id);
+      await settle();
+      expect(model.rows, isEmpty);
+      expect(
+        HandledTime.decode(handled.value).approvedOn(_day).single.lost,
+        isFalse,
+      );
     });
 
     test('an approved entry the user then stretches is as long as they say, '

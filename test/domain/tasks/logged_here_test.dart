@@ -82,6 +82,14 @@ void main() {
       expect(save('', [_e(10, 11)], [_e(9, 11)]), '');
     });
 
+    test('one deleted in the save that adds the user\'s own is not it, '
+        'moved', () {
+      final s = save('', [_e(8, 9)], [_e(14, 16)]);
+      expect(read(s), [('t1', _s(14), false)]);
+      // Given another start and end, it still has some of its time.
+      expect(save('', [_e(8, 10)], [_e(9, 12)]), '');
+    });
+
     test('one taken off is forgotten', () {
       final mine = save('', const [], [_e(10, 11)]);
       expect(save(mine, [_e(10, 11)], const []), '');
@@ -185,8 +193,8 @@ void main() {
 
   group('what may be a draft\'s time', () {
     final day = [(start: _at(10), end: _at(12))];
-    MaybeLogged? of(TimeEntry e, String client, {bool here = false}) =>
-        maybeLoggedOf(
+    PerhapsLogged? of(TimeEntry e, String client, {bool here = false}) =>
+        perhapsLogged(
           loggedOnOthers(
             [
               _task('t1', [e], assigned: here ? 'jo' : ''),
@@ -203,7 +211,7 @@ void main() {
             now: _at(18),
           ).maybe,
           day,
-          clientId: client,
+          clientIds: {client},
         );
 
     test('others\' time only for the same client', () {
@@ -214,6 +222,10 @@ void main() {
 
     test('time entered here for any', () {
       expect(of(_e(11, 13), 'globex', here: true), isNotNull);
+    });
+
+    test('only the part of the draft it covers', () {
+      expect(of(_e(11, 13), 'acme')!.spans, [(start: _at(11), end: _at(12))]);
     });
 
     test('five minutes of it or more', () {
