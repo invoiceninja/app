@@ -98,7 +98,8 @@ class MobileDashboardBody extends StatelessWidget {
 
   /// Extra bottom padding, so the last panel can scroll clear of the screen's
   /// `+` button. The screen passes `kFabClearance` when it shows the
-  /// button and 0 when it doesn't.
+  /// button and 0 when it doesn't. The bottom safe inset is added here: the
+  /// page runs to the bottom edge of the screen.
   final double fabClearance;
 
   /// Whether the period figures, the metric cards and the chart are drawn —
@@ -196,7 +197,7 @@ class MobileDashboardBody extends StatelessWidget {
           gutter,
           dashboardDense(context) ? InSpacing.sm : gutter,
           gutter,
-          gutter + fabClearance,
+          gutter + fabClearance + MediaQuery.paddingOf(context).bottom,
         ),
         children: [
           ?leading,

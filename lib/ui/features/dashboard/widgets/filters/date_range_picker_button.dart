@@ -31,6 +31,7 @@ class DateRangePickerButton extends StatelessWidget {
     this.resolvedDates,
     this.showChevron = false,
     this.presets = kRangePickerPresets,
+    this.pickerFooter,
   });
 
   final DashboardDateRange current;
@@ -53,6 +54,9 @@ class DateRangePickerButton extends StatelessWidget {
 
   /// The presets the popover's rail offers, in order.
   final List<DashboardDatePreset> presets;
+
+  /// See [DashboardDateRangePopover.footer].
+  final WidgetBuilder? pickerFooter;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +131,7 @@ class DateRangePickerButton extends StatelessWidget {
     onChange: onChange,
     formatter: formatter,
     presets: presets,
+    footer: pickerFooter,
   );
 
   String _labelFor(BuildContext context, DashboardDateRange r) {
@@ -153,6 +158,7 @@ Future<void> openDateRangePicker(
   required ValueChanged<DashboardDateRange> onChange,
   Formatter? formatter,
   List<DashboardDatePreset> presets = kRangePickerPresets,
+  WidgetBuilder? footer,
 }) async {
   final RenderBox? box = context.findRenderObject() as RenderBox?;
   final Offset offset = box?.localToGlobal(Offset.zero) ?? Offset.zero;
@@ -163,6 +169,7 @@ Future<void> openDateRangePicker(
       current: current,
       formatter: formatter,
       presets: presets,
+      footer: footer,
       // Resolved here rather than in `buildPage` because `barrierColor` is a
       // getter with no `BuildContext`; same arithmetic either way.
       compact:
@@ -331,6 +338,7 @@ class DashboardDateRangePopover extends StatefulWidget {
     this.formatter,
     this.width,
     this.presets = kRangePickerPresets,
+    this.footer,
   });
 
   final DashboardDateRange current;
@@ -342,6 +350,13 @@ class DashboardDateRangePopover extends StatefulWidget {
   /// Explicit popover width. When null, the popover picks one based on the
   /// current `MediaQuery` width (the responsive default used by the route).
   final double? width;
+
+  /// Something that belongs with the period and has no row of its own on the
+  /// page: the phone dashboard's Include Drafts. Pinned under the scrolling
+  /// presets and calendar, so it is in view on a short screen. It acts at
+  /// once, not on Apply, and must listen to what it shows: this popover does
+  /// not rebuild with the page.
+  final WidgetBuilder? footer;
 
   @override
   State<DashboardDateRangePopover> createState() =>
@@ -496,7 +511,7 @@ class _DashboardDateRangePopoverState extends State<DashboardDateRangePopover> {
             // cross-axis flex, untouched by the unbounded height. The `Row`
             // must stay `start`-aligned — `stretch` would ask for
             // `tightFor(height: infinity)` and crash.
-            return SingleChildScrollView(
+            final body = SingleChildScrollView(
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -609,6 +624,26 @@ class _DashboardDateRangePopoverState extends State<DashboardDateRangePopover> {
                   ),
                 ],
               ),
+            );
+            final footer = widget.footer;
+            if (footer == null) return body;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(child: body),
+                Divider(height: 1, color: tokens.border),
+                Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: InSpacing.md(context),
+                    vertical: 4,
+                  ),
+                  child: Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: footer(context),
+                  ),
+                ),
+              ],
             );
           },
         ),
@@ -1317,8 +1352,10 @@ class _DateRangePickerRoute extends PopupRoute<DashboardDateRange?> {
     required this.formatter,
     required this.presets,
     required this.compact,
+    this.footer,
   });
 
+  final WidgetBuilder? footer;
   final Rect anchor;
   final DashboardDateRange current;
   final Formatter? formatter;
@@ -1408,6 +1445,7 @@ class _DateRangePickerRoute extends PopupRoute<DashboardDateRange?> {
           formatter: formatter,
           presets: presets,
           width: popoverWidth,
+          footer: footer,
         ),
       ),
     );

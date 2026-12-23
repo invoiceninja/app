@@ -4804,5 +4804,6 @@
   "recording_paused_review_help": "Quá nhiều ngày đang chờ xem lại. Hãy xem lại để tiếp tục ghi.",
   "drafts_day_goes": "Bản ghi của ngày này sẽ bị xóa vào :date.",
   "drafts_other_day_goes": "Chưa xem lại: :day. Bản ghi của ngày đó sẽ bị xóa vào :date.",
-  "auto_timesheets_deleted_soon_title": "Thời gian chưa xem lại sắp bị xóa"
+  "auto_timesheets_deleted_soon_title": "Thời gian chưa xem lại sắp bị xóa",
+  "drafts_included": "Đã gồm bản nháp"
 }

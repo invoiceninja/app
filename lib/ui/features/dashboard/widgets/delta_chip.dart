@@ -6,6 +6,9 @@ import 'package:admin/app/design_tokens.dart';
 /// Revenue/Paid: up. Outstanding/Overdue/Expenses: down. Avg days to pay: down.
 enum GoodDirection { up, down }
 
+/// The largest change written as a number beside what it is measured against.
+const double kMaxShownPercent = 999;
+
 /// Compact "+18.4% vs prior" pill with an up/down arrow. The color resolves
 /// from the sign × [goodDirection]:
 ///   - matches direction-of-good → paid color (positive vibe)
@@ -19,6 +22,11 @@ enum GoodDirection { up, down }
 /// [suffix], "vs $0.00", which already says why there is no trend. The
 /// neutral "—" chip this replaced read as a missing value, and a rise from
 /// zero has no percentage worth inventing.
+///
+/// A change past [kMaxShownPercent] keeps its arrow and drops the number when
+/// there is a [suffix] to read it against: "+8916.7%" beside "vs $95.00" says
+/// no more than "a lot more" and is the widest thing on the card. A screen
+/// reader still hears the number.
 class DeltaChip extends StatelessWidget {
   const DeltaChip({
     super.key,
@@ -37,6 +45,9 @@ class DeltaChip extends StatelessWidget {
 
   /// Optional trailing text (e.g. "vs prior"). Renders in `ink3`.
   final String? suffix;
+
+  /// Without a [suffix] the arrow would stand alone, so the number stays.
+  bool _showsNumber(double p) => suffix == null || p.abs() <= kMaxShownPercent;
 
   @override
   Widget build(BuildContext context) {
@@ -64,17 +75,24 @@ class DeltaChip extends StatelessWidget {
     final trend = Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (!isZero) Icon(arrow, size: 14, color: color),
-        Text(
-          formatted,
-          // An LTR run, as in the filled chip.
-          textDirection: TextDirection.ltr,
-          style: TextStyle(
-            fontSize: 11.5,
-            fontWeight: FontWeight.w600,
+        if (!isZero)
+          Icon(
+            arrow,
+            size: 14,
             color: color,
+            semanticLabel: _showsNumber(p) ? null : formatted,
           ),
-        ),
+        if (_showsNumber(p))
+          Text(
+            formatted,
+            // An LTR run, as in the filled chip.
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              fontSize: 11.5,
+              fontWeight: FontWeight.w600,
+              color: color,
+            ),
+          ),
       ],
     );
     return _withSuffix(trend, tokens);
@@ -94,6 +112,8 @@ class DeltaChip extends StatelessWidget {
         : good
         ? (tokens.paid, tokens.paidSoft)
         : (tokens.overdue, tokens.overdueSoft);
+    final formatted = '${p > 0 ? '+' : ''}${p.toStringAsFixed(1)}%';
+    final showsNumber = _showsNumber(p);
     final chip = Container(
       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
       decoration: BoxDecoration(
@@ -108,28 +128,38 @@ class DeltaChip extends StatelessWidget {
               dir == GoodDirection.up
                   ? Icons.arrow_upward
                   : Icons.arrow_downward,
-              size: 11,
+              // Alone in the chip, at the size of the digits it stands for.
+              size: showsNumber ? 11 : 14,
               color: ink,
+              semanticLabel: showsNumber ? null : formatted,
             ),
-            const SizedBox(width: 2),
+            if (showsNumber) const SizedBox(width: 2),
           ],
-          Text(
-            '${p > 0 ? '+' : ''}${p.toStringAsFixed(1)}%',
-            // An LTR run: "+36.2%" keeps its sign in front in Arabic too.
-            textDirection: TextDirection.ltr,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: ink,
+          if (showsNumber)
+            Text(
+              formatted,
+              // An LTR run: "+36.2%" keeps its sign in front in Arabic too.
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: ink,
+              ),
             ),
-          ),
         ],
       ),
     );
     return _withSuffix(chip, tokens);
   }
 
-  Widget _withSuffix(Widget trend, InTheme tokens) {
+  Widget _withSuffix(Widget arrowAndNumber, InTheme tokens) {
+    // Scaled down where a phone's third of a card is too narrow for it at
+    // large text, like the figure above it: a percentage is never cut.
+    final trend = FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: AlignmentDirectional.centerStart,
+      child: arrowAndNumber,
+    );
     final tail = suffix;
     if (tail == null) return trend;
     // A `Wrap`, so a suffix the cell has no room for ("vs $9,286.00" in a

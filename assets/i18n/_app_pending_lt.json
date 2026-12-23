@@ -4883,5 +4883,6 @@
   "recording_paused_review_help": "Per daug dienų laukia peržiūros. Peržiūrėkite jas, kad įrašymas tęstųsi.",
   "drafts_day_goes": "Šios dienos įrašas ištrinamas :date.",
   "drafts_other_day_goes": "Neperžiūrėta: :day. Įrašas ištrinamas :date.",
-  "auto_timesheets_deleted_soon_title": "Neperžiūrėtas laikas netrukus bus ištrintas"
+  "auto_timesheets_deleted_soon_title": "Neperžiūrėtas laikas netrukus bus ištrintas",
+  "drafts_included": "Juodraščiai įtraukti"
 }

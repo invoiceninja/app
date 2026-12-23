@@ -4940,5 +4940,6 @@
   "recording_paused_review_help": "待核对的天数过多。核对后即可继续记录。",
   "drafts_day_goes": "这一天的记录将于 :date 删除。",
   "drafts_other_day_goes": "未核对：:day。其记录将于 :date 删除。",
-  "auto_timesheets_deleted_soon_title": "未核对的工时即将删除"
+  "auto_timesheets_deleted_soon_title": "未核对的工时即将删除",
+  "drafts_included": "含草稿"
 }

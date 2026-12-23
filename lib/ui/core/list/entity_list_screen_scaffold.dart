@@ -63,6 +63,8 @@ import 'package:admin/ui/core/list/entity_sort_filter_sheet.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/core/list/list_density_scope.dart';
 import 'package:admin/ui/core/list/no_match_actions.dart';
+import 'package:admin/ui/core/list/scroll_aware_fab.dart';
+import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/widgets/confirm_password_sheet.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
@@ -579,6 +581,9 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
   /// before the user hits the spinner.
   final ScrollController _vScroll = ScrollController();
 
+  /// The narrow list's create button, hidden while scrolling down.
+  final FabScrollVisibility _fabVisibility = FabScrollVisibility();
+
   /// Horizontal scroll for the wide-mode bordered card. Shared by the
   /// column header strip and the rows so they pan in lock-step.
   final ScrollController _hScroll = ScrollController();
@@ -926,6 +931,7 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     _services.auth.session.removeListener(_onSessionChanged);
     _vScroll.removeListener(_onScroll);
     _vScroll.dispose();
+    _fabVisibility.dispose();
     // _outerScroll is owned by EntityDetailScaffold — detach only.
     _outerScroll?.removeListener(_onOuterScroll);
     _parentRefresh?.removeListener(_onParentRefresh);
@@ -1798,10 +1804,16 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
               floatingActionButton:
                   (selecting || wide || !widget.canCreate || !_offersCreate)
                   ? null
-                  : EntityCreateFab(
-                      labelKey: widget.newLabelKey!,
-                      onPressed: () =>
-                          goToCreateRoute(context, widget.newRoute!),
+                  : ScrollAwareFab(
+                      visibility: _fabVisibility,
+                      // An empty state, an error or the first placeholders:
+                      // nothing for the button to be in the way of.
+                      alwaysShown: _vm.items.isEmpty,
+                      child: EntityCreateFab(
+                        labelKey: widget.newLabelKey!,
+                        onPressed: () =>
+                            goToCreateRoute(context, widget.newRoute!),
+                      ),
                     ),
               // endFloat lifts the FAB above the bottom filter bar on mobile.
               floatingActionButtonLocation:
@@ -1871,10 +1883,13 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
                 subtitle: wide ? null : _totalsLine(fontSize: 12),
               ),
               body: () {
-                final body = _bodyWithBanner(
-                  context,
-                  wide: wide,
-                  selecting: selecting,
+                final body = FabScrollListener(
+                  visibility: _fabVisibility,
+                  child: _bodyWithBanner(
+                    context,
+                    wide: wide,
+                    selecting: selecting,
+                  ),
                 );
                 // Expose the resolved Formatter to descendant money cells
                 // (`cellMoney` reads it via FormatterScope) so the wide
@@ -2239,20 +2254,18 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     // scroll extent on every enter/exit would jump the rows under the thumb.
     final showsFab =
         !wide && !widget.embedded && widget.canCreate && _offersCreate;
-    final listView = ListView.builder(
+    ListView listView(BuildContext listContext) => ListView.builder(
       addAutomaticKeepAlives: false,
       // `null`, never `EdgeInsets.zero`, on the other branch: a null padding is
       // what lets `BoxScrollView` apply the bottom safe inset itself. Once we
       // pass one we own that inset, which is why `fabScrollClearance` includes
       // it. See `lib/ui/core/utils/fab_clearance.dart`.
-      // A standalone narrow list sits in a panel that owns the bottom safe
-      // inset (`_standalonePanel`), so its FAB clearance leaves it out.
+      // Read from inside the panel (`_standalonePanel`), never from above the
+      // Scaffold: on a phone the inset is there for the rows to pay, under a
+      // pointer the panel has paid it, and with the selection summary showing
+      // the Scaffold has.
       padding: showsFab
-          ? EdgeInsets.only(
-              bottom: widget.embedded
-                  ? fabScrollClearance(context)
-                  : kFabClearance + InSpacing.sm,
-            )
+          ? EdgeInsets.only(bottom: fabScrollClearance(listContext))
           : null,
       // Embedded: shrink-wrap into the detail page's scroll (single
       // scrollbar, React-like). Standalone: own scrollable + pull-to-
@@ -2422,9 +2435,12 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
     // docs/performance-tracking.md § Hover while scrolling repainted the page.
     final Widget list = RepaintBoundary(
       child: LayoutBuilder(
-        builder: (_, _) => widget.embedded
-            ? listView
-            : RefreshIndicator(onRefresh: _vm.refresh, child: listView),
+        builder: (listContext, _) => widget.embedded
+            ? listView(listContext)
+            : RefreshIndicator(
+                onRefresh: _vm.refresh,
+                child: listView(listContext),
+              ),
       ),
     );
 
@@ -2465,10 +2481,13 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
 
   /// A standalone narrow list's white panel (Nov 2026 redesign): the
   /// [_embeddedListCard] chrome, inset to line up with the search field above
-  /// it. The panel owns the bottom safe inset — its bottom edge stops above
-  /// the home indicator, and the rows inside are told there is none, so the
-  /// last row is not padded twice. See docs/entity-lists.md § A standalone
-  /// list sits in a white panel.
+  /// it ([ContentPanel]). See docs/entity-lists.md § A standalone list sits in
+  /// a white panel.
+  ///
+  /// On a phone it runs to the bottom of the screen and the rows pay the
+  /// bottom safe inset, so they pass behind the gesture bar. Anywhere else the
+  /// panel owns the inset — its bottom edge stops above the home indicator —
+  /// and the rows inside are told there is none.
   ///
   /// The inset is read inside the body (the [Builder]), never from the
   /// [context] above the Scaffold: with the selection summary showing as its
@@ -2476,21 +2495,10 @@ class _EntityListScreenScaffoldState<T, VM extends GenericListViewModel<T>>
   /// body, and paying it again left a band above the bar on a notched phone.
   Widget _standalonePanel(BuildContext context, Widget list) {
     return Builder(
-      builder: (context) => Padding(
-        padding: EdgeInsetsDirectional.fromSTEB(
-          16,
-          InSpacing.md(context),
-          16,
-          InSpacing.md(context) + MediaQuery.paddingOf(context).bottom,
-        ),
-        child: _embeddedListCard(
-          context,
-          MediaQuery.removePadding(
-            context: context,
-            removeBottom: true,
-            child: list,
-          ),
-        ),
+      builder: (context) => ContentPanel(
+        wide: false,
+        toBottomEdge: ContentPanel.runsToEdge(context, wide: false),
+        child: list,
       ),
     );
   }

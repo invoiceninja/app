@@ -155,6 +155,7 @@ class _ExpenseListTileState extends State<ExpenseListTile> {
     final formatted = formatter?.money(
       w.expense.grossAmount,
       currencyId: w.expense.currencyId,
+      codeWhenAmbiguous: true,
     );
     final amountText = (formatted != null && formatted.isNotEmpty)
         ? formatted

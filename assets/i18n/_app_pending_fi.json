@@ -4845,5 +4845,6 @@
   "recording_paused_review_help": "Liian monta päivää odottaa tarkistusta. Tarkista ne, niin tallennus jatkuu.",
   "drafts_day_goes": "Tämän päivän tallenne poistetaan :date.",
   "drafts_other_day_goes": "Tarkistamatta: :day. Tallenne poistetaan :date.",
-  "auto_timesheets_deleted_soon_title": "Tarkistamatonta aikaa poistetaan pian"
+  "auto_timesheets_deleted_soon_title": "Tarkistamatonta aikaa poistetaan pian",
+  "drafts_included": "Luonnokset mukana"
 }

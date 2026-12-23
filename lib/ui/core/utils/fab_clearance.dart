@@ -72,8 +72,7 @@ const double kFabClearance = 56 + kFloatingActionButtonMargin;
 /// keyboard), and it is the same value `BoxScrollView` consumes — so the two
 /// agree in every keyboard state.
 ///
-/// A surface that already sits inside a `SafeArea` (the dashboard body) adds
-/// [kFabClearance] to its own gutter instead of calling this; adding the inset
-/// on top of a `SafeArea` that already removed it would leave a visible band.
+/// A surface that pays the inset itself, button or not (the narrow dashboard
+/// body), adds [kFabClearance] to its own gutter instead of calling this.
 double fabScrollClearance(BuildContext context) =>
     kFabClearance + InSpacing.sm + MediaQuery.paddingOf(context).bottom;

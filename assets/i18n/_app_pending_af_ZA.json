@@ -4854,5 +4854,6 @@
   "recording_paused_review_help": "Te veel dae wag om nagegaan te word. Gaan hulle na om verder op te neem.",
   "drafts_day_goes": "Hierdie dag se rekord word op :date uitgevee.",
   "drafts_other_day_goes": "Nie nagegaan nie: :day. Die rekord word op :date uitgevee.",
-  "auto_timesheets_deleted_soon_title": "Tyd wat nie nagegaan is nie, word binnekort uitgevee"
+  "auto_timesheets_deleted_soon_title": "Tyd wat nie nagegaan is nie, word binnekort uitgevee",
+  "drafts_included": "Konsepte ingesluit"
 }

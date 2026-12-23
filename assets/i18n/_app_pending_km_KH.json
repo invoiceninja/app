@@ -4841,5 +4841,6 @@
   "recording_paused_review_help": "មានថ្ងៃច្រើនពេកកំពុងរង់ចាំការពិនិត្យ។ ពិនិត្យថ្ងៃទាំងនោះដើម្បីបន្តការថត។",
   "drafts_day_goes": "កំណត់ត្រានៃថ្ងៃនេះនឹងត្រូវលុបនៅ :date។",
   "drafts_other_day_goes": "មិនទាន់ពិនិត្យ៖ :day។ កំណត់ត្រារបស់វានឹងត្រូវលុបនៅ :date។",
-  "auto_timesheets_deleted_soon_title": "ម៉ោងដែលមិនទាន់ពិនិត្យនឹងត្រូវលុបឆាប់ៗ"
+  "auto_timesheets_deleted_soon_title": "ម៉ោងដែលមិនទាន់ពិនិត្យនឹងត្រូវលុបឆាប់ៗ",
+  "drafts_included": "រួមទាំងសេចក្តីព្រាង"
 }

@@ -24,6 +24,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/ui/core/list/entity_list_screen_scaffold.dart';
 import 'package:admin/ui/core/list/generic_list_view_model.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
+import 'package:admin/ui/core/widgets/content_panel.dart';
 
 import '../../features/shell/_shell_test_helpers.dart';
 
@@ -199,29 +200,74 @@ void main() {
     await _disposeTree(tester);
   });
 
-  // The list sits in a white panel that owns the bottom safe inset
-  // (docs/entity-lists.md § A standalone list sits in a white panel): the
-  // panel stops above the home indicator, and the rows inside are told there
-  // is no inset, so the clearance must not carry it a second time.
-  testWidgets('the panel owns the safe inset; the padding is the bare '
-      'clearance', (tester) async {
+  // On a phone the white panel runs to the bottom of the screen and the rows
+  // pay the safe inset (docs/entity-lists.md § A standalone list sits in a
+  // white panel), so they pass behind the gesture bar.
+  testWidgets('a phone: the panel runs to the edge and the padding carries '
+      'the inset', (tester) async {
     await pumpList(tester, rowCount: 30, bottomInset: 34);
     expect(
       listOf(tester).padding,
-      EdgeInsets.only(bottom: kFabClearance + InSpacing.sm),
+      EdgeInsets.only(bottom: kFabClearance + InSpacing.sm + 34),
     );
+    expect(tester.getRect(find.byType(ContentPanelCard)).bottom, 800);
+    await _disposeTree(tester);
+  });
+
+  testWidgets('a phone with no create button: the list pays the inset '
+      'itself', (tester) async {
+    await pumpList(tester, rowCount: 30, bottomInset: 34, creatable: false);
+    expect(listOf(tester).padding, isNull);
     final listContext = tester.element(find.byWidget(listOf(tester)));
-    expect(MediaQuery.paddingOf(listContext).bottom, 0);
+    expect(MediaQuery.paddingOf(listContext).bottom, 34);
+    expect(tester.getRect(find.byType(ContentPanelCard)).bottom, 800);
+    await _disposeTree(tester);
+  });
+
+  // A narrow window under a pointer keeps the closed card, which owns the
+  // inset: the rows inside are told there is none, so it is paid once.
+  testWidgets(
+    'under a pointer the panel owns the safe inset; the padding is the bare '
+    'clearance',
+    (tester) async {
+      await pumpList(tester, rowCount: 30, bottomInset: 34);
+      expect(
+        listOf(tester).padding,
+        EdgeInsets.only(bottom: kFabClearance + InSpacing.sm),
+      );
+      final listContext = tester.element(find.byWidget(listOf(tester)));
+      expect(MediaQuery.paddingOf(listContext).bottom, 0);
+      final card = find.byType(ContentPanelCard);
+      expect(
+        tester.getRect(card).bottom,
+        800 - 34 - InSpacing.md(tester.element(card)),
+      );
+      await _disposeTree(tester);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets('the button leaves the figures while the list scrolls down', (
+    tester,
+  ) async {
+    await pumpList(tester, rowCount: 60);
+    final fab = find.byType(FloatingActionButton);
+    expect(fab.hitTestable(), findsOneWidget);
+    await tester.drag(find.text('q3'), const Offset(0, -300));
+    await _pumpFrames(tester);
+    expect(fab.hitTestable(), findsNothing);
+    await tester.drag(find.byType(ListView), const Offset(0, 60));
+    await _pumpFrames(tester);
+    expect(fab.hitTestable(), findsOneWidget);
     await _disposeTree(tester);
   });
 
   // The selection summary is the Scaffold's `bottomNavigationBar`, which
   // pays the safe inset itself, so the Scaffold takes it off the body. Read
-  // from above the Scaffold, the panel paid it again: a 34 px band between
-  // the list and the bar on a notched phone.
-  testWidgets('with the selection summary showing, the panel pays no inset', (
-    tester,
-  ) async {
+  // from above the Scaffold, it was paid again: a 34 px band between the list
+  // and the bar on a notched phone.
+  testWidgets('with the selection summary showing, nothing pays the inset '
+      'again', (tester) async {
     late _Vm vm;
     await pumpList(
       tester,
@@ -238,16 +284,12 @@ void main() {
 
     final bar = find.byKey(const ValueKey('summary'));
     expect(bar, findsOneWidget);
-    final card = find
-        .ancestor(
-          of: find.byType(RefreshIndicator),
-          matching: find.byWidgetPredicate(
-            (w) => w is Container && w.clipBehavior == Clip.antiAlias,
-          ),
-        )
-        .first;
-    final gap = tester.getRect(bar).top - tester.getRect(card).bottom;
-    expect(gap, InSpacing.md(tester.element(card)));
+    final card = find.byType(ContentPanelCard);
+    expect(tester.getRect(card).bottom, tester.getRect(bar).top);
+    expect(
+      listOf(tester).padding,
+      EdgeInsets.only(bottom: kFabClearance + InSpacing.sm),
+    );
     await _disposeTree(tester);
   });
 

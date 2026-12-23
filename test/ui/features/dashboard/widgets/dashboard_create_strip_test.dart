@@ -284,7 +284,7 @@ void main() {
     expect(
       find.descendant(
         of: button,
-        matching: find.byIcon(Icons.receipt_long_outlined),
+        matching: find.byIcon(Icons.document_scanner_outlined),
       ),
       findsOneWidget,
     );

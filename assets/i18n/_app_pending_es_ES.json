@@ -4843,5 +4843,6 @@
   "recording_paused_review_help": "Hay demasiados días por revisar. Revísalos para seguir grabando.",
   "drafts_day_goes": "El registro de este día se elimina el :date.",
   "drafts_other_day_goes": "Sin revisar: :day. Su registro se elimina el :date.",
-  "auto_timesheets_deleted_soon_title": "Pronto se eliminará tiempo sin revisar"
+  "auto_timesheets_deleted_soon_title": "Pronto se eliminará tiempo sin revisar",
+  "drafts_included": "Borradores incluidos"
 }

@@ -4930,5 +4930,6 @@
   "recording_paused_review_help": "Troppi giorni sono da controllare. Controllali per continuare la registrazione.",
   "drafts_day_goes": "La registrazione di questo giorno viene eliminata il :date.",
   "drafts_other_day_goes": "Da controllare: :day. La sua registrazione viene eliminata il :date.",
-  "auto_timesheets_deleted_soon_title": "Del tempo non controllato sarà presto eliminato"
+  "auto_timesheets_deleted_soon_title": "Del tempo non controllato sarà presto eliminato",
+  "drafts_included": "Bozze incluse"
 }

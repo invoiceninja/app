@@ -205,6 +205,7 @@ Widget cellMoney(
     clientCurrencyId: clientCurrencyId,
     vendorCurrencyId: vendorCurrencyId,
     currencyId: currencyId,
+    codeWhenAmbiguous: true,
   );
   return MoneyCellText(
     text: (text != null && text.isNotEmpty)

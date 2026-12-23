@@ -374,30 +374,15 @@ void main() {
     testWidgets('the controls come first, their notes as one caption', (
       tester,
     ) async {
-      // 700 rather than a phone's width: the test font's glyphs are a full em
-      // wide, so what fits one row on a real phone needs more room here. The
-      // 320 px case below is the overflow guard.
-      await pumpBar(tester, width: 700, compact: true);
+      await pumpBar(tester, width: 390, compact: true);
 
       final c = vm.comparison!;
       final caption = find.text(windows(c, both: true));
       expect(caption, findsOneWidget);
-      // Under the controls, not between them.
-      for (final control in [
-        find.byType(DateRangePickerButton),
-        find.byType(Switch),
-      ]) {
-        expect(
-          tester.getBottomLeft(control).dy,
-          lessThanOrEqualTo(tester.getTopLeft(caption).dy),
-        );
-      }
-      // One row of controls on a single-currency company: range and switch.
+      // Under the control, not beside it.
       expect(
-        (tester.getCenter(find.byType(DateRangePickerButton)).dy -
-                tester.getCenter(find.byType(Switch)).dy)
-            .abs(),
-        lessThan(12),
+        tester.getBottomLeft(find.byType(DateRangePickerButton)).dy,
+        lessThanOrEqualTo(tester.getTopLeft(caption).dy),
       );
       expect(tester.takeException(), isNull);
     });
@@ -409,8 +394,37 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.byIcon(Icons.payments_outlined), findsOneWidget);
-      expect(find.byType(Switch), findsOneWidget);
       expect(find.textContaining(' vs '), findsOneWidget);
+    });
+
+    // The switch took a second 44 px row of a phone. It is set once and left,
+    // so it is in the date picker, and the caption says when it is on.
+    testWidgets('Include Drafts is in the date picker, and the caption says '
+        'when it is on', (tester) async {
+      await pumpBar(tester, width: 390, compact: true);
+      expect(find.byType(IncludeDraftsSwitch), findsNothing);
+      expect(find.textContaining('Drafts included'), findsNothing);
+
+      await tester.tap(find.byType(DateRangePickerButton));
+      await tester.pumpAndSettle();
+      final drafts = find.byType(Switch);
+      // In view with no scrolling, whatever the calendar's height.
+      expect(drafts.hitTestable(), findsOneWidget);
+      expect(tester.widget<Switch>(drafts).value, isFalse);
+
+      await tester.tap(drafts);
+      await tester.pumpAndSettle();
+      expect(vm.filter.includeDrafts, isTrue);
+      // Still open, and showing its new state: the picker is a route of its
+      // own, which the page's rebuild does not reach.
+      expect(tester.widget<Switch>(drafts).value, isTrue);
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(drafts, findsNothing);
+      expect(vm.filter.includeDrafts, isTrue);
+      expect(find.textContaining(' · Drafts included'), findsOneWidget);
     });
   });
 

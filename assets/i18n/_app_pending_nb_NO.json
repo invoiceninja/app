@@ -4937,5 +4937,6 @@
   "recording_paused_review_help": "For mange dager venter på gjennomgang. Gå gjennom dem for å fortsette opptaket.",
   "drafts_day_goes": "Opptaket for denne dagen slettes :date.",
   "drafts_other_day_goes": "Ikke gjennomgått: :day. Opptaket slettes :date.",
-  "auto_timesheets_deleted_soon_title": "Tid som ikke er gjennomgått, slettes snart"
+  "auto_timesheets_deleted_soon_title": "Tid som ikke er gjennomgått, slettes snart",
+  "drafts_included": "Utkast inkludert"
 }

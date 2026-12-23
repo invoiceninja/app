@@ -4929,5 +4929,6 @@
   "recording_paused_review_help": "Preveč dni čaka na pregled. Preglejte jih za nadaljevanje snemanja.",
   "drafts_day_goes": "Zapis tega dne se izbriše :date.",
   "drafts_other_day_goes": "Ni pregledano: :day. Zapis se izbriše :date.",
-  "auto_timesheets_deleted_soon_title": "Nepregledan čas bo kmalu izbrisan"
+  "auto_timesheets_deleted_soon_title": "Nepregledan čas bo kmalu izbrisan",
+  "drafts_included": "Osnutki vključeni"
 }

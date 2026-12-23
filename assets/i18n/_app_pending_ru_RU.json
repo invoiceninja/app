@@ -4929,5 +4929,6 @@
   "recording_paused_review_help": "Слишком много дней ждут проверки. Проверьте их, чтобы запись продолжилась.",
   "drafts_day_goes": "Запись этого дня будет удалена :date.",
   "drafts_other_day_goes": "Не проверен: :day. Его запись будет удалена :date.",
-  "auto_timesheets_deleted_soon_title": "Непроверенное время скоро будет удалено"
+  "auto_timesheets_deleted_soon_title": "Непроверенное время скоро будет удалено",
+  "drafts_included": "Черновики включены"
 }

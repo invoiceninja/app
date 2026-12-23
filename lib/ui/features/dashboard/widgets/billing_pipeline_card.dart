@@ -184,8 +184,11 @@ class _DashboardBillingPipelineCardState
     );
   }
 
-  /// Live counts of the tabs in [kOccasionalBillingTabs], which the strip
-  /// shows only while they hold something.
+  /// The tabs the strip shows only while they hold something.
+  Set<String> get _occasionalTabs =>
+      widget.narrow ? kNarrowOccasionalBillingTabs : kOccasionalBillingTabs;
+
+  /// Live counts of the [_occasionalTabs].
   final Map<String, int> _occasionalCounts = {};
   final List<StreamSubscription<int>> _occasionalSubs = [];
 
@@ -206,7 +209,7 @@ class _DashboardBillingPipelineCardState
     _occasionalSubs.clear();
     _occasionalCounts.clear();
     for (final tab in _tabs) {
-      if (!kOccasionalBillingTabs.contains(tab.id)) continue;
+      if (!_occasionalTabs.contains(tab.id)) continue;
       _occasionalSubs.add(
         _stage(_countStream(tab)).listen((n) {
           if (!mounted || _occasionalCounts[tab.id] == n) return;
@@ -223,7 +226,7 @@ class _DashboardBillingPipelineCardState
     final selected = _vm.tab?.id;
     return [
       for (final t in _tabs)
-        if (!kOccasionalBillingTabs.contains(t.id) ||
+        if (!_occasionalTabs.contains(t.id) ||
             t.id == selected ||
             (_occasionalCounts[t.id] ?? 0) > 0)
           t,

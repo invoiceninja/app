@@ -4842,5 +4842,6 @@
   "recording_paused_review_help": "Твърде много дни чакат преглед. Прегледайте ги, за да продължи записването.",
   "drafts_day_goes": "Записът за този ден се изтрива на :date.",
   "drafts_other_day_goes": "Непрегледан: :day. Записът му се изтрива на :date.",
-  "auto_timesheets_deleted_soon_title": "Непрегледано време скоро ще бъде изтрито"
+  "auto_timesheets_deleted_soon_title": "Непрегледано време скоро ще бъде изтрито",
+  "drafts_included": "Черновите са включени"
 }

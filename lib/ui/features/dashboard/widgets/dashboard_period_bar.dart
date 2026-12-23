@@ -56,6 +56,10 @@ class DashboardPeriodBar extends StatelessWidget {
   /// wide to share a phone's row with the next, so the block came to three
   /// rows of 44 px to say what one row and a line can. Passed by the host
   /// rather than measured: the body already knows which layout it is.
+  ///
+  /// Include Drafts, set once and left, is at the foot of the date picker
+  /// here: beside the range and a currency it still took a second 44 px row.
+  /// The caption ends in "Drafts included" while it is on.
   final bool compact;
 
   /// The compact caption, "Oct 1 - Oct 7 vs Sep 1 - Sep 7": the days the
@@ -123,9 +127,19 @@ class DashboardPeriodBar extends StatelessWidget {
         onChange: vm.setDateRange,
         formatter: formatter,
         showChevron: true,
+        // Its own listener: the picker is a route over the page.
+        pickerFooter: (_) => ListenableBuilder(
+          listenable: vm,
+          builder: (_, _) => IncludeDraftsSwitch(vm: vm),
+        ),
       );
       final windows = comparison == null ? null : _windows(context, comparison);
-      final notes = [?windows, ?converted].join(' · ');
+      // The switch is in the picker, so the page says when it is on: these
+      // figures are higher than what was sent.
+      final drafts = vm.filter.includeDrafts
+          ? context.tr('drafts_included')
+          : null;
+      final notes = [?windows, ?converted, ?drafts].join(' · ');
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -137,7 +151,6 @@ class DashboardPeriodBar extends StatelessWidget {
             children: [
               range,
               if (showCurrency) _CurrencyButton(vm: vm),
-              IncludeDraftsSwitch(vm: vm),
             ],
           ),
           if (notes.isNotEmpty)

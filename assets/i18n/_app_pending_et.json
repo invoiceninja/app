@@ -4842,5 +4842,6 @@
   "recording_paused_review_help": "Liiga palju päevi ootab ülevaatamist. Salvestamise jätkamiseks vaadake need üle.",
   "drafts_day_goes": "Selle päeva salvestis kustutatakse :date.",
   "drafts_other_day_goes": "Üle vaatamata: :day. Salvestis kustutatakse :date.",
-  "auto_timesheets_deleted_soon_title": "Üle vaatamata aeg kustutatakse varsti"
+  "auto_timesheets_deleted_soon_title": "Üle vaatamata aeg kustutatakse varsti",
+  "drafts_included": "Mustandid kaasatud"
 }

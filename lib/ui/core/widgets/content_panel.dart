@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/list/entity_list_constants.dart';
 import 'package:admin/ui/core/list/list_density_scope.dart';
 
@@ -14,21 +15,43 @@ import 'package:admin/ui/core/list/list_density_scope.dart';
 /// `InkWell` inside, so a hover paints inside the clip, over the fill, and
 /// never leaks past the rounded corners.
 class ContentPanelCard extends StatelessWidget {
-  const ContentPanelCard({super.key, required this.child});
+  const ContentPanelCard({
+    super.key,
+    this.toBottomEdge = false,
+    required this.child,
+  });
+
+  /// Whether the card runs off the bottom of the screen
+  /// ([ContentPanel.runsToEdge]): square and borderless there.
+  final bool toBottomEdge;
 
   final Widget child;
 
+  /// The card's fill, border, corners and shadow — for a panel drawn some
+  /// other way (the Daily view's slivers).
+  static BoxDecoration decorationOf(
+    InTheme tokens, {
+    bool toBottomEdge = false,
+  }) {
+    const radius = Radius.circular(InRadii.r3);
+    final side = BorderSide(color: tokens.border);
+    return BoxDecoration(
+      color: tokens.surface,
+      border: toBottomEdge
+          ? BorderDirectional(top: side, start: side, end: side)
+          : Border.fromBorderSide(side),
+      borderRadius: toBottomEdge
+          ? const BorderRadius.vertical(top: radius)
+          : const BorderRadius.all(radius),
+      boxShadow: tokens.shadow1,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tokens = context.inTheme;
     return Container(
       clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        color: tokens.surface,
-        border: Border.all(color: tokens.border),
-        borderRadius: BorderRadius.circular(InRadii.r3),
-        boxShadow: tokens.shadow1,
-      ),
+      decoration: decorationOf(context.inTheme, toBottomEdge: toBottomEdge),
       child: Material(type: MaterialType.transparency, child: child),
     );
   }
@@ -46,6 +69,11 @@ class ContentPanelCard extends StatelessWidget {
 /// `MediaQuery` with the bottom padding removed — so a `fabScrollClearance`
 /// inside resolves to the FAB's height alone, and nothing pays the inset a
 /// second time.
+///
+/// **Unless [toBottomEdge].** A phone's list runs to the bottom of the screen
+/// ([runsToEdge]): no margin under the panel, and the inset is left in
+/// [child]'s `MediaQuery` for its scroll view to pay, which a `ListView` with
+/// no `padding` and `fabScrollClearance` both do.
 class ContentPanel extends StatelessWidget {
   const ContentPanel({
     super.key,
@@ -54,7 +82,11 @@ class ContentPanel extends StatelessWidget {
     this.side,
     this.top,
     this.bottom,
-  });
+    this.toBottomEdge = false,
+  }) : assert(
+         !toBottomEdge || bottom == null,
+         'a panel that runs to the edge has no space below it',
+       );
 
   /// The pane's width class, as the screen already computed it
   /// (`Breakpoints.isWide(constraints)`).
@@ -75,7 +107,19 @@ class ContentPanel extends StatelessWidget {
   /// totals row) passes the clearance.
   final double? bottom;
 
+  /// Runs the panel off the bottom of the screen. Only for a [child] that
+  /// scrolls and pays the safe inset itself; pass [runsToEdge].
+  final bool toBottomEdge;
+
   final Widget child;
+
+  /// Whether a scrolling panel runs to the bottom of the screen: on a phone's
+  /// single pane. The strip of page left under it was up to 40 px of a small
+  /// screen that showed nothing, and rows were cut off above the gesture bar
+  /// rather than passing behind it. A desktop's or tablet's narrow pane keeps
+  /// the closed card.
+  static bool runsToEdge(BuildContext context, {required bool wide}) =>
+      !wide && Breakpoints.isPhone(context);
 
   /// The margin each side: 24 on a wide pane, 16 on a narrow one.
   static double sideOf({required bool wide}) => wide ? 24 : 16;
@@ -101,12 +145,13 @@ class ContentPanel extends StatelessWidget {
         gutter,
         top ?? topOf(context, wide: wide),
         gutter,
-        bottom ?? bottomOf(context, wide: wide),
+        toBottomEdge ? 0 : bottom ?? bottomOf(context, wide: wide),
       ),
       child: ContentPanelCard(
+        toBottomEdge: toBottomEdge,
         child: MediaQuery.removePadding(
           context: context,
-          removeBottom: true,
+          removeBottom: !toBottomEdge,
           child: child,
         ),
       ),

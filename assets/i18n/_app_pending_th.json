@@ -4937,5 +4937,6 @@
   "recording_paused_review_help": "มีหลายวันเกินไปที่รอการตรวจทาน ตรวจทานวันเหล่านั้นเพื่อบันทึกต่อ",
   "drafts_day_goes": "บันทึกของวันนี้จะถูกลบในวันที่ :date",
   "drafts_other_day_goes": "ยังไม่ได้ตรวจทาน: :day บันทึกของวันนั้นจะถูกลบในวันที่ :date",
-  "auto_timesheets_deleted_soon_title": "เวลาที่ยังไม่ได้ตรวจทานจะถูกลบเร็วๆ นี้"
+  "auto_timesheets_deleted_soon_title": "เวลาที่ยังไม่ได้ตรวจทานจะถูกลบเร็วๆ นี้",
+  "drafts_included": "รวมฉบับร่างแล้ว"
 }

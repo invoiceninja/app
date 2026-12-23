@@ -4941,5 +4941,6 @@
   "recording_paused_review_help": "Pārāk daudz dienu gaida pārskatīšanu. Pārskatiet tās, lai turpinātu ierakstīšanu.",
   "drafts_day_goes": "Šīs dienas ieraksts tiek dzēsts :date.",
   "drafts_other_day_goes": "Nav pārskatīts: :day. Ieraksts tiek dzēsts :date.",
-  "auto_timesheets_deleted_soon_title": "Nepārskatīts laiks drīz tiks dzēsts"
+  "auto_timesheets_deleted_soon_title": "Nepārskatīts laiks drīz tiks dzēsts",
+  "drafts_included": "Melnraksti iekļauti"
 }

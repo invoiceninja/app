@@ -40,7 +40,9 @@ class QuickCreateOption {
   /// Scan Receipt: the entity it creates is an expense.
   const QuickCreateOption.scanReceipt()
     : type = EntityType.expense,
-      icon = Icons.receipt_long_outlined,
+      // The scanner the expense form's Scan button wears, not a receipt: that
+      // is New Invoice's icon.
+      icon = Icons.document_scanner_outlined,
       action = QuickCreateAction.scanReceipt;
 
   /// Scan Business Card: the entity it creates is a client.
@@ -163,8 +165,13 @@ Future<QuickCreateOption?> showQuickCreateSheet(
 /// The sheet's body: a "Create New" heading over a grid of tiles, one per
 /// option, in the order given.
 ///
+/// It opens on the first [kQuickCreateLeadTiles], the most used
+/// (`kQuickCreateEntities`' order), and a More tile that puts the rest in
+/// under them: a company with every module on had sixteen tiles to read
+/// through for New Invoice.
+///
 /// Public so a widget test can pump it without driving the modal route.
-class QuickCreateSheet extends StatelessWidget {
+class QuickCreateSheet extends StatefulWidget {
   const QuickCreateSheet({
     super.key,
     required this.options,
@@ -175,7 +182,18 @@ class QuickCreateSheet extends StatelessWidget {
   final ValueChanged<QuickCreateOption> onSelected;
 
   @override
+  State<QuickCreateSheet> createState() => _QuickCreateSheetState();
+}
+
+class _QuickCreateSheetState extends State<QuickCreateSheet> {
+  /// Never a More that hides one tile: it would take that tile's place.
+  late bool _all = widget.options.length <= kQuickCreateLeadTiles + 1;
+
+  @override
   Widget build(BuildContext context) {
+    final options = _all
+        ? widget.options
+        : widget.options.take(kQuickCreateLeadTiles);
     final tokens = context.inTheme;
     final gutter = InSpacing.lg(context);
     return SafeArea(
@@ -209,7 +227,13 @@ class QuickCreateSheet extends StatelessWidget {
                       IconLabelTile(
                         icon: option.icon,
                         label: context.tr(option.labelKey),
-                        onTap: () => onSelected(option),
+                        onTap: () => widget.onSelected(option),
+                      ),
+                    if (!_all)
+                      IconLabelTile(
+                        icon: Icons.more_vert,
+                        label: context.tr('more'),
+                        onTap: () => setState(() => _all = true),
                       ),
                   ],
                 ),
@@ -221,6 +245,10 @@ class QuickCreateSheet extends StatelessWidget {
     );
   }
 }
+
+/// How many entries the create sheet opens with. With More they make three
+/// full rows of three on an ordinary phone.
+const int kQuickCreateLeadTiles = 8;
 
 /// Gap between grid cells, on both axes.
 const double kQuickCreateTileGap = InSpacing.sm;

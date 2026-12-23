@@ -4938,5 +4938,6 @@
   "recording_paused_review_help": "Çok fazla gün gözden geçirilmeyi bekliyor. Kayda devam etmek için onları gözden geçirin.",
   "drafts_day_goes": "Bu günün kaydı :date tarihinde silinir.",
   "drafts_other_day_goes": "Gözden geçirilmedi: :day. Kaydı :date tarihinde silinir.",
-  "auto_timesheets_deleted_soon_title": "Gözden geçirilmemiş süre yakında silinecek"
+  "auto_timesheets_deleted_soon_title": "Gözden geçirilmemiş süre yakında silinecek",
+  "drafts_included": "Taslaklar dahil"
 }

@@ -134,6 +134,7 @@ class _PaymentListTileState extends State<PaymentListTile> {
     final formatted = formatter?.money(
       w.payment.amount,
       currencyId: w.payment.currencyId,
+      codeWhenAmbiguous: true,
     );
     final amountText = (formatted != null && formatted.isNotEmpty)
         ? formatted

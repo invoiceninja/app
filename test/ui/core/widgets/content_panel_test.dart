@@ -28,6 +28,7 @@ Future<void> _pump(
   WidgetTester tester, {
   required bool wide,
   double? bottom,
+  bool toBottomEdge = false,
 }) async {
   tester.view.physicalSize = _window;
   tester.view.devicePixelRatio = 1;
@@ -45,6 +46,7 @@ Future<void> _pump(
           child: ContentPanel(
             wide: wide,
             bottom: bottom,
+            toBottomEdge: toBottomEdge,
             child: const _Probe(),
           ),
         ),
@@ -86,6 +88,30 @@ void main() {
     final card = tester.getRect(find.byType(ContentPanelCard));
     expect(card.bottom, _window.height - 120);
     expect(_Probe.seen!.padding.bottom, 0);
+  });
+
+  testWidgets('to the bottom edge: no margin or border below, square there, '
+      'and the inset is left for the rows', (tester) async {
+    await _pump(tester, wide: false, toBottomEdge: true);
+    final card = tester.getRect(find.byType(ContentPanelCard));
+    expect(card.bottom, _window.height);
+    expect(_Probe.seen!.padding.bottom, _inset);
+    final d =
+        tester
+                .widget<Container>(
+                  find.descendant(
+                    of: find.byType(ContentPanelCard),
+                    matching: find.byType(Container),
+                  ),
+                )
+                .decoration!
+            as BoxDecoration;
+    expect((d.border! as BorderDirectional).bottom, BorderSide.none);
+    expect(
+      d.borderRadius,
+      const BorderRadius.vertical(top: Radius.circular(InRadii.r3)),
+    );
+    expect(tester.takeException(), isNull);
   });
 
   testWidgets('the card is the list chrome: surface, border, r3, shadow1', (

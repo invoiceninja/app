@@ -18,6 +18,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/quick_create.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/list/entity_create_fab.dart';
+import 'package:admin/ui/core/list/scroll_aware_fab.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/utils/calendar_week_start.dart';
 import 'package:admin/ui/core/utils/in_front.dart';
@@ -107,6 +108,9 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   /// The entries chosen for the selection bar (docs/entry-bulk-edit.md § The
   /// Day view chooses across tasks); cleared on another day or company.
   final DayEntrySelection _selection = DayEntrySelection();
+
+  /// The `+`, hidden while the day's entries scroll down.
+  final FabScrollVisibility _fabVisibility = FabScrollVisibility();
   final ValueNotifier<({String taskId, TimeEntry entry})?> _splitRequest =
       ValueNotifier(null);
   Date? _selectionDay;
@@ -375,6 +379,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _services.auth.session.removeListener(_onSessionChanged);
     _selection.dispose();
     _splitRequest.dispose();
+    _fabVisibility.dispose();
     _checkFocus.dispose();
     _checkPreview.dispose();
     _vm.removeListener(_onDayForMeetings);
@@ -443,130 +448,139 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
               ? null
               : const AppDrawer(),
           floatingActionButton: _mayCreateTask
-              ? EntityCreateFab(
-                  labelKey: 'new_task',
-                  onPressed: () => goToCreateRoute(context, '/tasks/new'),
+              ? ScrollAwareFab(
+                  visibility: _fabVisibility,
+                  child: EntityCreateFab(
+                    labelKey: 'new_task',
+                    onPressed: () => goToCreateRoute(context, '/tasks/new'),
+                  ),
                 )
               : null,
           body: ChangeNotifierProvider<TaskDailyViewModel>.value(
             value: _vm,
-            child: Column(
-              children: [
-                TaskFilterBar(
-                  filters: _vm,
-                  companyId: _companyId,
-                  inline: inline,
-                  onEditFilters: _openFilters,
-                ),
-                ListenableBuilder(
-                  listenable: Listenable.merge([_selection, _vm]),
-                  builder: (context, _) {
-                    // Another day ends the choice.
-                    if (_selectionDay != _vm.day) {
-                      _selectionDay = _vm.day;
-                      if (_selection.isNotEmpty) {
+            child: FabScrollListener(
+              visibility: _fabVisibility,
+              child: Column(
+                children: [
+                  TaskFilterBar(
+                    filters: _vm,
+                    companyId: _companyId,
+                    inline: inline,
+                    onEditFilters: _openFilters,
+                  ),
+                  ListenableBuilder(
+                    listenable: Listenable.merge([_selection, _vm]),
+                    builder: (context, _) {
+                      // Another day ends the choice.
+                      if (_selectionDay != _vm.day) {
+                        _selectionDay = _vm.day;
+                        if (_selection.isNotEmpty) {
+                          WidgetsBinding.instance.addPostFrameCallback(
+                            (_) => _selection.clear(),
+                          );
+                        }
+                      }
+                      // An entry changed or gone since it was chosen drops out.
+                      if (_selection.isNotEmpty &&
+                          _selection.groups(_vm.laneTasks).isEmpty) {
                         WidgetsBinding.instance.addPostFrameCallback(
-                          (_) => _selection.clear(),
+                          (_) => _selection.retainOnly(_vm.laneTasks),
                         );
                       }
-                    }
-                    // An entry changed or gone since it was chosen drops out.
-                    if (_selection.isNotEmpty &&
-                        _selection.groups(_vm.laneTasks).isEmpty) {
-                      WidgetsBinding.instance.addPostFrameCallback(
-                        (_) => _selection.retainOnly(_vm.laneTasks),
-                      );
-                    }
-                    if (_selection.groups(_vm.laneTasks).isNotEmpty) {
-                      return DaySelectionBar(
-                        selection: _selection,
-                        tasks: _vm.laneTasks,
-                        companyId: _companyId,
-                        edits: _edits,
-                        formatter: _formatter,
-                        onSplit: timeline
-                            ? (task, entry) => _splitRequest.value = (
-                                taskId: task.id,
-                                entry: entry,
-                              )
-                            : null,
-                      );
-                    }
-                    return _withMeetingsCount(
-                      (count) => _withDrafts(
-                        (drafts) => TaskDailyHeader(
+                      if (_selection.groups(_vm.laneTasks).isNotEmpty) {
+                        return DaySelectionBar(
+                          selection: _selection,
+                          tasks: _vm.laneTasks,
+                          companyId: _companyId,
+                          edits: _edits,
                           formatter: _formatter,
-                          wide: wide,
-                          mayCreate: _mayCreateTask,
-                          timeline: timeline,
-                          onTimeline: _setTimeline,
-                          meetingsToLog: count,
-                          inDrafts: drafts?.total ?? Duration.zero,
+                          onSplit: timeline
+                              ? (task, entry) => _splitRequest.value = (
+                                  taskId: task.id,
+                                  entry: entry,
+                                )
+                              : null,
+                        );
+                      }
+                      return _withMeetingsCount(
+                        (count) => _withDrafts(
+                          (drafts) => TaskDailyHeader(
+                            formatter: _formatter,
+                            wide: wide,
+                            mayCreate: _mayCreateTask,
+                            timeline: timeline,
+                            onTimeline: _setTimeline,
+                            meetingsToLog: count,
+                            inDrafts: drafts?.total ?? Duration.zero,
+                          ),
                         ),
-                      ),
-                    );
-                  },
-                ),
-                Expanded(
-                  child: _withTimeCheck(
-                    context,
-                    paneWidth: constraints.maxWidth,
-                    content: timeline
-                        ? _laneMarked(
-                            (marks) => _withMeetings(
-                              timeline: true,
-                              paneWidth: constraints.maxWidth,
-                              wide: wide,
-                              child: (suggestions, _) => _withDrafts(
-                                (drafts) => DailyTimeline(
-                                  drafts: drafts == null
-                                      ? const []
-                                      : laneDraftsOf(
-                                          context,
-                                          drafts,
-                                          onOpened:
-                                              constraints.maxWidth >=
-                                                  kTimeCheckPanelMinPane
-                                              ? null
-                                              : () => unawaited(_openDrafts()),
-                                        ),
-                                  suggestions: suggestions,
-                                  meetings: _meetings,
-                                  teaser: !_offersTimesheets(
-                                    constraints.maxWidth,
+                      );
+                    },
+                  ),
+                  Expanded(
+                    child: _withTimeCheck(
+                      context,
+                      paneWidth: constraints.maxWidth,
+                      content: timeline
+                          ? _laneMarked(
+                              (marks) => _withMeetings(
+                                timeline: true,
+                                paneWidth: constraints.maxWidth,
+                                wide: wide,
+                                child: (suggestions, _) => _withDrafts(
+                                  (drafts) => DailyTimeline(
+                                    drafts: drafts == null
+                                        ? const []
+                                        : laneDraftsOf(
+                                            context,
+                                            drafts,
+                                            onOpened:
+                                                constraints.maxWidth >=
+                                                    kTimeCheckPanelMinPane
+                                                ? null
+                                                : () =>
+                                                      unawaited(_openDrafts()),
+                                          ),
+                                    suggestions: suggestions,
+                                    meetings: _meetings,
+                                    teaser: !_offersTimesheets(
+                                      constraints.maxWidth,
+                                    ),
+                                    marks: marks,
+                                    companyId: _companyId,
+                                    wide: wide,
+                                    edits: _edits,
+                                    mayLog: _mayCreateTask || _mayEditTask,
+                                    mayCreate: _mayCreateTask,
+                                    military:
+                                        _formatter
+                                            ?.settings
+                                            .enableMilitaryTime ??
+                                        false,
+                                    phone: Breakpoints.isPhone(context),
+                                    selection: _selection,
+                                    splitRequest: _splitRequest,
                                   ),
-                                  marks: marks,
-                                  companyId: _companyId,
-                                  wide: wide,
-                                  edits: _edits,
-                                  mayLog: _mayCreateTask || _mayEditTask,
-                                  mayCreate: _mayCreateTask,
-                                  military:
-                                      _formatter?.settings.enableMilitaryTime ??
-                                      false,
-                                  phone: Breakpoints.isPhone(context),
-                                  selection: _selection,
-                                  splitRequest: _splitRequest,
                                 ),
                               ),
-                            ),
-                          )
-                        : _withMeetings(
-                            timeline: false,
-                            paneWidth: constraints.maxWidth,
-                            wide: wide,
-                            child: (_, header) => _DailyList(
-                              header: header,
-                              formatter: _formatter,
-                              companyId: _companyId,
-                              mayCreate: _mayCreateTask,
+                            )
+                          : _withMeetings(
+                              timeline: false,
+                              paneWidth: constraints.maxWidth,
                               wide: wide,
-                              selection: _selection,
+                              child: (_, header) => _DailyList(
+                                header: header,
+                                formatter: _formatter,
+                                companyId: _companyId,
+                                mayCreate: _mayCreateTask,
+                                wide: wide,
+                                selection: _selection,
+                              ),
                             ),
-                          ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         );
@@ -936,19 +950,23 @@ class _DailyList extends StatelessWidget {
   /// going keeps the scroll view and its position. As [ContentPanel] draws
   /// it: inset, the surface fill and border, rounded and anti-aliased at the
   /// corners (each row's ink on its own transparent `Material`, the end
-  /// rows clipped to the corners), the bottom safe inset paid once, by the
-  /// margin, and at least as tall as the pane leaves it.
+  /// rows clipped to the corners), the bottom safe inset paid once, and at
+  /// least as tall as the pane leaves it. On a phone it runs to the bottom of
+  /// the screen ([ContentPanel.runsToEdge]) and its foot pays the inset;
+  /// elsewhere the margin does.
   Widget _panel(
     BuildContext context,
     List<({Task task, TimeEntry entry})> rows,
   ) {
     final tokens = context.inTheme;
     final side = ContentPanel.sideOf(wide: wide);
-    // The margin carries the safe inset; nothing inside pays it again.
-    final bottom = ContentPanel.bottomOf(context, wide: wide);
-    final clearance = mayCreate
-        ? fabScrollClearance(context) - MediaQuery.paddingOf(context).bottom
-        : 0.0;
+    final toEdge = ContentPanel.runsToEdge(context, wide: wide);
+    final inset = MediaQuery.paddingOf(context).bottom;
+    // The foot or the margin carries the safe inset, never both.
+    final bottom = toEdge ? 0.0 : ContentPanel.bottomOf(context, wide: wide);
+    final clearance =
+        (mayCreate ? fabScrollClearance(context) - inset : 0.0) +
+        (toEdge ? inset : 0.0);
     const radius = Radius.circular(InRadii.r3);
     Widget clipped(int i, Widget row) {
       final first = i == 0;
@@ -958,7 +976,7 @@ class _DailyList extends StatelessWidget {
       return ClipRRect(
         borderRadius: BorderRadius.vertical(
           top: first ? radius : Radius.zero,
-          bottom: last ? radius : Radius.zero,
+          bottom: last && !toEdge ? radius : Radius.zero,
         ),
         child: child,
       );
@@ -968,12 +986,7 @@ class _DailyList extends StatelessWidget {
       key: const ValueKey('daily-entries'),
       padding: EdgeInsetsDirectional.fromSTEB(side, 0, side, bottom),
       sliver: DecoratedSliver(
-        decoration: BoxDecoration(
-          color: tokens.surface,
-          border: Border.all(color: tokens.border),
-          borderRadius: const BorderRadius.all(radius),
-          boxShadow: tokens.shadow1,
-        ),
+        decoration: ContentPanelCard.decorationOf(tokens, toBottomEdge: toEdge),
         sliver: SliverMainAxisGroup(
           slivers: [
             SliverList.separated(

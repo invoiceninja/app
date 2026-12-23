@@ -155,6 +155,7 @@ class _ClientListTileState extends State<ClientListTile> {
         w.formatter?.money(
           w.client.balance,
           clientCurrencyId: w.client.currencyId,
+          codeWhenAmbiguous: true,
           zeroIsNull: true,
         ) ??
         '';
@@ -162,6 +163,7 @@ class _ClientListTileState extends State<ClientListTile> {
         w.formatter?.money(
           w.client.paidToDate,
           clientCurrencyId: w.client.currencyId,
+          codeWhenAmbiguous: true,
           zeroIsNull: true,
         ) ??
         '';

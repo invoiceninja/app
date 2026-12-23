@@ -32,6 +32,14 @@ always show their current label.
 | From rule · *name* | category (new expense) | a bank rule matching the vendor, with no history |
 | From history · 12 of 14 Acme expenses billed / not billed | Should be invoiced (new expense) | the client's history (`billablePrediction`) |
 
+## An empty Currency says the company's, as a placeholder
+
+A new expense's currency is blank until a vendor, a receipt or the user names one, and the server
+saves a blank one as the company's (`StoreExpenseRequest`). The empty field says so:
+`CompanyCurrencyHint` puts "USD · US Dollar" in as the hint, on the recurring expense form too.
+Never as the value: a value would keep the vendor's own currency from filling the field, and make
+an untouched draft count as edited.
+
 ## The receipt marker wins, then bank and rule, then history
 
 `ExpenseValueSourceLabel.of` draws the receipt marker whenever there is one: a read is the newest

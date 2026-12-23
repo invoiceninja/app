@@ -4931,5 +4931,6 @@
   "recording_paused_review_help": "Há dias demais aguardando revisão. Revise-os para continuar gravando.",
   "drafts_day_goes": "O registro deste dia será excluído em :date.",
   "drafts_other_day_goes": "Não revisado: :day. O registro será excluído em :date.",
-  "auto_timesheets_deleted_soon_title": "Tempo não revisado será excluído em breve"
+  "auto_timesheets_deleted_soon_title": "Tempo não revisado será excluído em breve",
+  "drafts_included": "Rascunhos incluídos"
 }

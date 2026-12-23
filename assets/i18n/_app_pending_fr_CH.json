@@ -4846,5 +4846,6 @@
   "recording_paused_review_help": "Trop de journées attendent d'être vérifiées. Vérifiez-les pour reprendre l'enregistrement.",
   "drafts_day_goes": "L'enregistrement de cette journée est supprimé le :date.",
   "drafts_other_day_goes": "Non vérifiée : :day. Son enregistrement est supprimé le :date.",
-  "auto_timesheets_deleted_soon_title": "Du temps non vérifié sera bientôt supprimé"
+  "auto_timesheets_deleted_soon_title": "Du temps non vérifié sera bientôt supprimé",
+  "drafts_included": "Brouillons inclus"
 }

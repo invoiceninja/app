@@ -46,9 +46,9 @@ void main() {
 
   /// Every file that both mounts a create FAB and owns the content under it.
   ///
-  /// The dashboard is the odd one out: its body already sits in a `SafeArea`,
-  /// so it adds the bare [kFabClearance] to its own gutter rather than calling
-  /// `fabScrollClearance`, which would apply the safe inset a second time.
+  /// The dashboard is the odd one out: its body pays the bottom safe inset
+  /// itself, button or not, so it is handed the bare [kFabClearance] rather
+  /// than calling `fabScrollClearance`, which would add the inset twice.
   const surfaces = <({String path, String fab, String clearance})>[
     (
       path: 'lib/ui/core/list/entity_list_screen_scaffold.dart',

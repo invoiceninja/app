@@ -4847,5 +4847,6 @@
   "recording_paused_review_help": "For mange dage venter på gennemgang. Gennemgå dem for at fortsætte optagelsen.",
   "drafts_day_goes": "Denne dags registrering slettes :date.",
   "drafts_other_day_goes": "Ikke gennemgået: :day. Registreringen slettes :date.",
-  "auto_timesheets_deleted_soon_title": "Tid, der ikke er gennemgået, slettes snart"
+  "auto_timesheets_deleted_soon_title": "Tid, der ikke er gennemgået, slettes snart",
+  "drafts_included": "Udkast medregnet"
 }

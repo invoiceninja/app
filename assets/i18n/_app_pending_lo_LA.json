@@ -4929,5 +4929,6 @@
   "recording_paused_review_help": "ມີຫຼາຍມື້ເກີນໄປທີ່ລໍຖ້າການກວດ. ກວດມື້ເຫຼົ່ານັ້ນເພື່ອສືບຕໍ່ການບັນທຶກ.",
   "drafts_day_goes": "ບັນທຶກຂອງມື້ນີ້ຈະຖືກລົບໃນ :date.",
   "drafts_other_day_goes": "ຍັງບໍ່ໄດ້ກວດ: :day. ບັນທຶກຂອງມື້ນັ້ນຈະຖືກລົບໃນ :date.",
-  "auto_timesheets_deleted_soon_title": "ເວລາທີ່ຍັງບໍ່ໄດ້ກວດຈະຖືກລົບໃນໄວໆນີ້"
+  "auto_timesheets_deleted_soon_title": "ເວລາທີ່ຍັງບໍ່ໄດ້ກວດຈະຖືກລົບໃນໄວໆນີ້",
+  "drafts_included": "ລວມສະບັບຮ່າງແລ້ວ"
 }

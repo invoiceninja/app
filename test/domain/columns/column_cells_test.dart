@@ -29,7 +29,11 @@ Currency _cur(String id, String code, String symbol) => Currency(
 
 final _formatter = Formatter(
   settings: CompanyFormatSettings.fallback, // currencyId '1', countryId '840'
-  currencies: {'1': _cur('1', 'USD', r'$'), '3': _cur('3', 'EUR', '€')},
+  currencies: {
+    '1': _cur('1', 'USD', r'$'),
+    '3': _cur('3', 'EUR', '€'),
+    '9': _cur('9', 'CAD', r'$'),
+  },
   countries: {
     '840': const Country(
       id: '840',
@@ -96,6 +100,17 @@ void main() {
     );
     expect(text, contains('€'));
     expect(text, isNot(contains(r'$')));
+  });
+
+  testWidgets("a client's currency that shares the company's symbol is "
+      'named', (tester) async {
+    expect(
+      await _render(
+        tester,
+        (c) => cellMoney(Decimal.parse('229.17'), c, clientCurrencyId: '9'),
+      ),
+      '229.17 CAD',
+    );
   });
 
   testWidgets('with a scope, a billing-doc row (no currency) falls back to '

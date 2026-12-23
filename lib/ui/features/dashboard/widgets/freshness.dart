@@ -15,6 +15,10 @@ import 'package:admin/utils/formatting.dart';
 /// printed over a page of numbers is plainly untrue, and "Updated just now"
 /// would be worse.
 ///
+/// With [failed] — the figures on screen could not be brought up to date —
+/// "Refresh failed" goes in front: the warning glyph on a figure's card has no
+/// words of its own, and the time alone does not say why it is old.
+///
 /// Relative wording comes from the shared [formatRelativeTime] so the dashboard
 /// reads the same as the activity feed and System Logs.
 String freshnessText(
@@ -22,6 +26,7 @@ String freshnessText(
   required DateTime? lastRefreshed,
   required bool isRefreshing,
   DateTime? cachedAt,
+  bool failed = false,
 }) {
   final shown = lastRefreshed ?? (isRefreshing ? null : cachedAt);
   if (shown == null) {
@@ -29,9 +34,12 @@ String freshnessText(
       isRefreshing ? 'loading_ellipsis' : 'not_yet_loaded_label',
     );
   }
-  return context.tr('updated_relative', {
+  final updated = context.tr('updated_relative', {
     'relative': formatRelativeTime(context, DateTime.now().difference(shown)),
   });
+  return failed && !isRefreshing
+      ? '${context.tr('refresh_failed')} · $updated'
+      : updated;
 }
 
 /// Rebuilds [builder] every 30 seconds so a relative timestamp stays current

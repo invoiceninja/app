@@ -192,7 +192,7 @@ void main() {
       expect(find.text('—'), findsNWidgets(3));
       expect(find.text('Retry'), findsOneWidget);
       expect(find.textContaining(r'$'), findsNothing);
-      // The other cells keep the retry's height, so the dashes share a line.
+      // It is laid over the card, so the dashes share a line.
       final tops = {
         for (final e in find.text('—').evaluate())
           tester.getTopLeft(find.byWidget(e.widget)).dy,
@@ -215,6 +215,42 @@ void main() {
       // One mark for the shared card the three figures sit on.
       expect(find.byIcon(Icons.sync_problem), findsOneWidget);
       expect(find.text('—'), findsNothing);
+    });
+
+    // At 44 px on touch the glyph sat in the caption's row and made the card
+    // 28 px taller, moving the whole page at the moment a refresh failed.
+    testWidgets('a failed refresh leaves the card the height it was, and its '
+        'retry is a button of its own', (tester) async {
+      final handle = tester.ensureSemantics();
+      repo.outstanding.add(totalsOf(outstanding: '12400', unpaid: 9));
+      repo.totals.add(totalsOf(invoiced: '1200', paid: '900', expenses: '50'));
+      await tester.pump(const Duration(milliseconds: 10));
+      // Narrow, so Outstanding is on a row of its own.
+      await pumpRow(tester, width: 390);
+      final card = find.byType(OutstandingFigureCard);
+      final before = tester.getSize(card).height;
+      expect(find.byIcon(Icons.sync_problem), findsNothing);
+
+      repo.refreshAllErrors = {DashboardKind.totalsOutstanding: Exception('x')};
+      await vm.refresh();
+      await land(tester);
+      final retry = find.descendant(
+        of: card,
+        matching: find.byIcon(Icons.sync_problem),
+      );
+      expect(retry.hitTestable(), findsOneWidget);
+      expect(tester.getSize(card).height, before);
+      expect(
+        tester.getRect(retry).left,
+        greaterThan(tester.getRect(find.text('Outstanding')).right),
+      );
+      expect(
+        tester.getSemantics(
+          find.ancestor(of: retry, matching: find.byType(IconButton)),
+        ),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      handle.dispose();
     });
 
     testWidgets('a loaded zero is a zero', (tester) async {
@@ -903,6 +939,69 @@ void main() {
       }
     });
   });
+
+  // At 1.5x the fixed line under the figure cut "vs $2,000.00" in half.
+  for (final scale in [1.0, 1.5, 2.0]) {
+    testWidgets('a phone\'s wrapped trend stays inside the card at $scale x '
+        'text', (tester) async {
+      wideSurface(tester);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: buildInTheme(InTheme.light),
+          localizationsDelegates: kTestLocalizationsDelegates,
+          supportedLocales: kTestSupportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.topLeft,
+              child: SizedBox(
+                width: 388,
+                child: PeriodFiguresCard(
+                  state: ValueSectionState.stale,
+                  onRetry: () {},
+                  inlineDelta: false,
+                  figures: const [
+                    PeriodFigure(
+                      label: 'Invoiced',
+                      value: r'$8,565.85',
+                      deltaPercent: null,
+                      goodDirection: GoodDirection.up,
+                    ),
+                    PeriodFigure(
+                      label: 'Payments',
+                      value: r'$1,491.68',
+                      deltaPercent: -25.4,
+                      goodDirection: GoodDirection.up,
+                      compared: r'$2,000.00',
+                    ),
+                    PeriodFigure(
+                      label: 'Expenses',
+                      value: r'$266.36',
+                      deltaPercent: null,
+                      goodDirection: GoodDirection.down,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      final card = tester.getRect(find.byType(PeriodFiguresCard));
+      final trend = tester.getRect(find.text(r'vs $2,000.00'));
+      expect(trend.bottom, lessThan(card.bottom));
+      expect(
+        tester.getRect(find.byIcon(Icons.sync_problem)).left,
+        greaterThanOrEqualTo(tester.getRect(find.text('Expenses')).right),
+      );
+    });
+  }
 
   group('PeriodSummaryGroup', () {
     PeriodFigure figureOf(String label) => PeriodFigure(

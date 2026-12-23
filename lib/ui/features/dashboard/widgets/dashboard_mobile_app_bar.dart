@@ -139,6 +139,7 @@ class DashboardMobileAppBar extends StatelessWidget
             listenable: Listenable.merge([
               vm,
               vm.listenableFor(DashboardKind.totalsCurrent),
+              vm.listenableFor(DashboardKind.totalsOutstanding),
             ]),
             builder: (context, _) => FreshnessTicker(
               builder: (context) => Text(
@@ -147,6 +148,7 @@ class DashboardMobileAppBar extends StatelessWidget
                   lastRefreshed: vm.lastRefreshed,
                   isRefreshing: vm.isAnyRefreshing,
                   cachedAt: vm.figuresFetchedAt,
+                  failed: vm.figuresFailed,
                 ),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,

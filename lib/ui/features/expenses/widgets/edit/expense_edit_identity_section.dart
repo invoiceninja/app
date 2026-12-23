@@ -24,6 +24,7 @@ import 'package:admin/ui/features/clients/widgets/client_picker_field_with_creat
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/expense_categories/widgets/expense_category_picker_field.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/company_currency_hint.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_value_source_label.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
 import 'package:admin/ui/features/vendors/widgets/vendor_inline_create.dart';
@@ -358,6 +359,9 @@ class _CategoryPicker extends StatelessWidget {
 /// The expense's currency. Drawn beside the amount in the Amount card
 /// (`ExpenseEditAmountTaxSection`), not among the details: it is the
 /// currency the amount is in.
+///
+/// Blank until a vendor, a receipt or the user names one; the empty field
+/// says the company's currency as its placeholder ([CompanyCurrencyHint]).
 class ExpenseCurrencyPicker extends StatelessWidget {
   const ExpenseCurrencyPicker({super.key, required this.vm});
   final ExpenseEditViewModel vm;
@@ -377,15 +381,19 @@ class ExpenseCurrencyPicker extends StatelessWidget {
     return ReceiptFieldFocus(
       vm: vm,
       fields: const [ReceiptFillField.currency],
-      child: SearchableDropdownField<Currency>(
-        label: context.tr('currency'),
-        items: currencies,
-        initialValue: selected,
-        displayString: (c) => '${c.code} · ${c.name}',
-        idOf: (c) => c.id,
-        onChanged: (c) => vm.setCurrencyId(c?.id ?? ''),
-        errorText: vm.fieldErrorFor('currency_id'),
-        helper: ExpenseValueSourceLabel.of(vm, ExpenseSourcedField.currency),
+      child: CompanyCurrencyHint(
+        companyId: vm.companyId,
+        builder: (context, hint) => SearchableDropdownField<Currency>(
+          label: context.tr('currency'),
+          items: currencies,
+          initialValue: selected,
+          displayString: (c) => '${c.code} · ${c.name}',
+          idOf: (c) => c.id,
+          onChanged: (c) => vm.setCurrencyId(c?.id ?? ''),
+          hintText: hint,
+          errorText: vm.fieldErrorFor('currency_id'),
+          helper: ExpenseValueSourceLabel.of(vm, ExpenseSourcedField.currency),
+        ),
       ),
     );
   }

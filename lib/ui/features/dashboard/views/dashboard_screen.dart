@@ -31,6 +31,7 @@ import 'package:admin/ui/core/detail/entity_quick_actions.dart'
 import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/ui/core/list/invoice_kpi_intents.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
+import 'package:admin/ui/core/list/scroll_aware_fab.dart';
 import 'package:admin/ui/core/utils/fab_clearance.dart';
 import 'package:admin/ui/core/widgets/document_capture.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
@@ -90,6 +91,9 @@ class DashboardScreen extends StatefulWidget {
 class _DashboardScreenState extends State<DashboardScreen> {
   late Services _services;
   late DashboardViewModel _vm;
+
+  /// The narrow dashboard's `+`, hidden while scrolling down.
+  final FabScrollVisibility _fabVisibility = FabScrollVisibility();
   late String _companyId;
   // Empty when the active company has neither a `displayName` nor a `name`.
   // Wide-layout only since app#50 — the mobile bar titles with the page
@@ -237,6 +241,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
   void dispose() {
     _services.auth.session.removeListener(_onSessionChanged);
     _vm.dispose();
+    _fabVisibility.dispose();
     super.dispose();
   }
 
@@ -716,11 +721,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
               // nothing, rather than opening an empty sheet.
               floatingActionButton: wide || createOptions.isEmpty
                   ? null
-                  : DashboardCreateFab(
-                      options: createOptions,
-                      onCreate: (option) => unawaited(_onCreateOption(option)),
+                  : ScrollAwareFab(
+                      visibility: _fabVisibility,
+                      child: DashboardCreateFab(
+                        options: createOptions,
+                        onCreate: (option) =>
+                            unawaited(_onCreateOption(option)),
+                      ),
                     ),
               body: SafeArea(
+                // The narrow body runs to the bottom of the screen and pays
+                // the inset as padding under its last panel, so the page
+                // passes behind the gesture bar rather than stopping above it.
+                bottom: wide,
                 child: Column(
                   children: [
                     if (wide)
@@ -733,6 +746,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         listenable: Listenable.merge([
                           _vm,
                           _vm.listenableFor(DashboardKind.totalsCurrent),
+                          _vm.listenableFor(DashboardKind.totalsOutstanding),
                         ]),
                         builder: (context, _) => DashboardTopBar(
                           vm: _vm,
@@ -744,28 +758,31 @@ class _DashboardScreenState extends State<DashboardScreen> {
                         ),
                       ),
                     Expanded(
-                      child: RefreshIndicator(
-                        // Pull-to-refresh is mobile's only refresh affordance,
-                        // so it gets the same failure feedback as the button.
-                        onRefresh: _refreshWithFeedback,
-                        // The data body is the only part that consumes
-                        // section state. RepaintBoundary keeps a body
-                        // rebuild from repainting the sibling chrome.
-                        child: RepaintBoundary(
-                          child: ListenableBuilder(
-                            listenable: _vm,
-                            builder: (context, _) => _formatter == null
-                                ? const Center(
-                                    child: CircularProgressIndicator(),
-                                  )
-                                : (wide
-                                      ? _buildScroll(context, constraints)
-                                      : _buildMobile(
-                                          context,
-                                          fabClearance: createOptions.isEmpty
-                                              ? 0
-                                              : kFabClearance,
-                                        )),
+                      child: FabScrollListener(
+                        visibility: _fabVisibility,
+                        child: RefreshIndicator(
+                          // Pull-to-refresh is mobile's only refresh affordance,
+                          // so it gets the same failure feedback as the button.
+                          onRefresh: _refreshWithFeedback,
+                          // The data body is the only part that consumes
+                          // section state. RepaintBoundary keeps a body
+                          // rebuild from repainting the sibling chrome.
+                          child: RepaintBoundary(
+                            child: ListenableBuilder(
+                              listenable: _vm,
+                              builder: (context, _) => _formatter == null
+                                  ? const Center(
+                                      child: CircularProgressIndicator(),
+                                    )
+                                  : (wide
+                                        ? _buildScroll(context, constraints)
+                                        : _buildMobile(
+                                            context,
+                                            fabClearance: createOptions.isEmpty
+                                                ? 0
+                                                : kFabClearance,
+                                          )),
+                            ),
                           ),
                         ),
                       ),

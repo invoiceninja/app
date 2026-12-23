@@ -4880,5 +4880,6 @@
   "recording_paused_review_help": "Túl sok nap vár átnézésre. Nézze át őket a rögzítés folytatásához.",
   "drafts_day_goes": "Ennek a napnak a rögzített adatai ekkor törlődnek: :date.",
   "drafts_other_day_goes": "Nincs átnézve: :day. A rögzített adatai ekkor törlődnek: :date.",
-  "auto_timesheets_deleted_soon_title": "Az át nem nézett idő hamarosan törlődik"
+  "auto_timesheets_deleted_soon_title": "Az át nem nézett idő hamarosan törlődik",
+  "drafts_included": "Vázlatokkal együtt"
 }

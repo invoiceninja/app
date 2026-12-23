@@ -478,6 +478,33 @@ void main() {
     },
   );
 
+  // Four pills and an empty Draft wrapped on a phone, Paid alone on a line.
+  testWidgets('a phone leaves Draft out while there is none', (tester) async {
+    List<String> tabs() => [
+      for (final t
+          in tester
+              .widget<EntityListStatusTabs>(find.byType(EntityListStatusTabs))
+              .tabs)
+        t.labelKey,
+    ];
+    for (final (narrow, drafts, first) in [
+      (true, 0, ['all', 'unpaid']),
+      (true, 3, ['all', 'draft']),
+      (false, 0, ['all', 'draft']),
+    ]) {
+      await _pump(
+        tester,
+        services: _services(counts: {'draft': drafts}),
+        nav: _Nav(),
+        narrow: narrow,
+        entity: EntityType.invoice,
+      );
+      await tester.pumpAndSettle();
+      expect(tabs().take(2), first, reason: 'narrow: $narrow, drafts: $drafts');
+      await tester.pumpWidget(const SizedBox.shrink());
+    }
+  });
+
   testWidgets('an empty occasional tab stays while it is the selected one', (
     tester,
   ) async {

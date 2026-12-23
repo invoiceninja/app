@@ -4844,5 +4844,6 @@
   "recording_paused_review_help": "יותר מדי ימים ממתינים לבדיקה. בדוק אותם כדי להמשיך בהקלטה.",
   "drafts_day_goes": "הרישום של יום זה יימחק ב-:date.",
   "drafts_other_day_goes": "לא נבדק: :day. הרישום שלו יימחק ב-:date.",
-  "auto_timesheets_deleted_soon_title": "זמן שלא נבדק יימחק בקרוב"
+  "auto_timesheets_deleted_soon_title": "זמן שלא נבדק יימחק בקרוב",
+  "drafts_included": "כולל טיוטות"
 }

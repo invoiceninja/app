@@ -1040,12 +1040,13 @@ void main() {
     );
     expect(state.position.pixels, greaterThan(0));
     // A long day's panel ends the `+`'s clearance past its last row: the
-    // FAB alone, the safe inset paid once, by the margin below.
+    // FAB and the safe inset, paid once, for on a phone the panel runs to the
+    // bottom of the screen and has no margin to pay it.
     await tester.drag(scroll, const Offset(0, -3000));
     await _settle(tester);
     expect(
       tester.getSize(find.byKey(const ValueKey('daily-entries-foot'))).height,
-      kFabClearance + InSpacing.sm,
+      kFabClearance + InSpacing.sm + 34,
     );
     await _unmount(tester);
   });
@@ -1073,7 +1074,7 @@ void main() {
     final foot = tester.getRect(
       find.byKey(const ValueKey('daily-entries-foot')),
     );
-    expect(scroll.bottom - foot.bottom, moreOrLessEquals(InSpacing.sm));
+    expect(scroll.bottom - foot.bottom, moreOrLessEquals(0));
     // Its first row's ink is clipped to the rounded corner.
     expect(
       find.ancestor(

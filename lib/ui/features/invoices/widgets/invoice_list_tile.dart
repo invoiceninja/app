@@ -173,6 +173,7 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
                 final formatted = formatter?.money(
                   amount,
                   clientCurrencyId: currencyId,
+                  codeWhenAmbiguous: true,
                 );
                 final amountText = (formatted != null && formatted.isNotEmpty)
                     ? formatted

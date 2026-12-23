@@ -4929,5 +4929,6 @@
   "recording_paused_review_help": "Too many days are waiting for review. Review them to go on recording.",
   "drafts_day_goes": "This day's record is deleted on :date.",
   "drafts_other_day_goes": "Not reviewed: :day. Its record is deleted on :date.",
-  "auto_timesheets_deleted_soon_title": "Unreviewed time is deleted soon"
+  "auto_timesheets_deleted_soon_title": "Unreviewed time is deleted soon",
+  "drafts_included": "Drafts included"
 }

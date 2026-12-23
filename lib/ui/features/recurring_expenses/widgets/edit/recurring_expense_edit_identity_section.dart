@@ -14,6 +14,7 @@ import 'package:admin/ui/features/clients/widgets/client_picker_field_with_creat
 import 'package:admin/ui/features/clients/widgets/edit/client_edit_field_pair.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/expense_categories/widgets/expense_category_picker_field.dart';
+import 'package:admin/ui/features/expenses/widgets/edit/company_currency_hint.dart';
 import 'package:admin/ui/features/recurring_expenses/view_models/recurring_expense_edit_view_model.dart';
 import 'package:admin/ui/features/projects/widgets/project_picker_field.dart';
 import 'package:admin/ui/features/vendors/widgets/vendor_picker_field.dart';
@@ -229,14 +230,18 @@ class _CurrencyPicker extends StatelessWidget {
         break;
       }
     }
-    return SearchableDropdownField<Currency>(
-      label: context.tr('currency'),
-      items: currencies,
-      initialValue: selected,
-      displayString: (c) => '${c.code} · ${c.name}',
-      idOf: (c) => c.id,
-      onChanged: (c) => vm.setCurrencyId(c?.id ?? ''),
-      errorText: vm.fieldErrorFor('currency_id'),
+    return CompanyCurrencyHint(
+      companyId: vm.companyId,
+      builder: (context, hint) => SearchableDropdownField<Currency>(
+        label: context.tr('currency'),
+        items: currencies,
+        initialValue: selected,
+        displayString: (c) => '${c.code} · ${c.name}',
+        idOf: (c) => c.id,
+        onChanged: (c) => vm.setCurrencyId(c?.id ?? ''),
+        hintText: hint,
+        errorText: vm.fieldErrorFor('currency_id'),
+      ),
     );
   }
 }

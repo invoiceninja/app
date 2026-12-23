@@ -4844,5 +4844,6 @@
   "recording_paused_review_help": "Zbyt wiele dni czeka na sprawdzenie. Sprawdź je, aby wznowić nagrywanie.",
   "drafts_day_goes": "Zapis tego dnia zostanie usunięty :date.",
   "drafts_other_day_goes": "Niesprawdzony: :day. Jego zapis zostanie usunięty :date.",
-  "auto_timesheets_deleted_soon_title": "Niesprawdzony czas zostanie wkrótce usunięty"
+  "auto_timesheets_deleted_soon_title": "Niesprawdzony czas zostanie wkrótce usunięty",
+  "drafts_included": "Z wersjami roboczymi"
 }

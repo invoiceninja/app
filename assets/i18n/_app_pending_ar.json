@@ -4841,5 +4841,6 @@
   "recording_paused_review_help": "أيام كثيرة تنتظر المراجعة. راجِعها لمتابعة التسجيل.",
   "drafts_day_goes": "يُحذف سجل هذا اليوم في :date.",
   "drafts_other_day_goes": "لم تتم المراجعة: :day. يُحذف سجله في :date.",
-  "auto_timesheets_deleted_soon_title": "سيُحذف قريبًا وقت لم تراجعه"
+  "auto_timesheets_deleted_soon_title": "سيُحذف قريبًا وقت لم تراجعه",
+  "drafts_included": "المسودات مضمّنة"
 }

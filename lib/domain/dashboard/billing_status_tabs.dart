@@ -136,6 +136,14 @@ const List<String> kBillingPipelineTabOrder = [
 /// the way to find one. Approved stays: it is the outcome being worked for.
 const Set<String> kOccasionalBillingTabs = {'rejected', 'cancelled', 'expired'};
 
+/// On a phone's strip Draft is one of them too: with it, a strip of nothing
+/// but zeros and the four working tabs still wrapped, leaving Paid (or
+/// Expired) alone on a second line. A draft that exists always shows.
+const Set<String> kNarrowOccasionalBillingTabs = {
+  'draft',
+  ...kOccasionalBillingTabs,
+};
+
 /// The panel's strip: `All` first, then every tab at least one participating
 /// entity declares.
 ///

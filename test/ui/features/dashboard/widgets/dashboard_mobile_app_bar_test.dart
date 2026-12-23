@@ -9,6 +9,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/models/domain/dashboard/dashboard_totals.dart';
+import 'package:admin/data/repositories/dashboard_repository.dart';
 import 'package:admin/data/repositories/statics_repository.dart';
 import 'package:admin/data/services/statics_service.dart';
 import 'package:admin/l10n/localization.dart';
@@ -198,6 +200,24 @@ void main() {
       tester.getTopLeft(find.text('Updated just now')).dy,
       greaterThan(tester.getTopLeft(find.text('Dashboard')).dy),
     );
+  });
+
+  // The figure cards mark a failed refresh with a glyph alone.
+  testWidgets('says when the figures could not be refreshed', (tester) async {
+    await pumpBar(tester);
+    expect(find.textContaining('Refresh failed'), findsNothing);
+
+    repo.refreshAllErrors = {DashboardKind.totalsOutstanding: Exception('x')};
+    await vm.refresh();
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(find.text('Refresh failed · Updated just now'), findsOneWidget);
+
+    // A pass that lands writes the figures' cache row, which clears it.
+    repo.refreshAllErrors = const {};
+    await vm.refresh();
+    repo.outstanding.add(DashboardTotals.fromJson(const {}));
+    await tester.pump(const Duration(milliseconds: 10));
+    expect(find.text('Updated just now'), findsOneWidget);
   });
 
   // Two lines in a 56 px toolbar fit at the default text size and not at

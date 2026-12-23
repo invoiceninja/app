@@ -52,6 +52,8 @@ final _formatter = Formatter(
     '1': _currency('1', 'USD', r'$'),
     '2': _currency('2', 'GBP', '£'),
     '3': _currency('3', 'EUR', '€'),
+    '9': _currency('9', 'CAD', r'$'),
+    '12': _currency('12', 'AUD', r'$'),
   },
   countries: const {},
   dateFormats: const {'X': DatetimeFormat(id: 'X', format: 'd/MMM/yyyy')},
@@ -125,6 +127,38 @@ void main() {
         find.text(r'Open  $5,933.00 · €17,588.00', findRichText: true),
         findsOneWidget,
       );
+    });
+
+    testWidgets('figures that share a symbol say which currency they are in', (
+      tester,
+    ) async {
+      for (final (totals, line) in [
+        // Both, not only the foreign one: "\$10,074.00 · 229.17 CAD" would
+        // still leave the first to guess.
+        ({'1': '10074', '9': '229.17'}, '10,074.00 USD · 229.17 CAD'),
+        // The euro is clear as it is.
+        (
+          {'1': '10074', '9': '229.17', '3': '5'},
+          '10,074.00 USD · 229.17 CAD · €5.00',
+        ),
+        // Two foreign dollars, none of them the company's.
+        ({'9': '1', '12': '2'}, '1.00 CAD · 2.00 AUD'),
+        // Alone it would read as the company's own dollars.
+        ({'9': '229.17'}, '229.17 CAD'),
+        // A zero is not drawn, so nothing is left to tell apart.
+        ({'1': '10', '9': '0'}, r'$10.00'),
+      ]) {
+        source = _FakeSource();
+        await pump(tester, EntityType.invoice);
+        source.totals.add(_dec(totals));
+        await tester.pump();
+        await tester.pump();
+        expect(
+          find.text('Outstanding  $line', findRichText: true),
+          findsOneWidget,
+          reason: line,
+        );
+      }
     });
 
     testWidgets('each list reads its own label', (tester) async {

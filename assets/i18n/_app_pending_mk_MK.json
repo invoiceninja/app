@@ -4936,5 +4936,6 @@
   "recording_paused_review_help": "Премногу денови чекаат преглед. Прегледајте ги за да продолжи снимањето.",
   "drafts_day_goes": "Записот за овој ден се брише на :date.",
   "drafts_other_day_goes": "Непрегледан: :day. Неговиот запис се брише на :date.",
-  "auto_timesheets_deleted_soon_title": "Непрегледано време наскоро ќе се избрише"
+  "auto_timesheets_deleted_soon_title": "Непрегледано време наскоро ќе се избрише",
+  "drafts_included": "Нацртите се вклучени"
 }

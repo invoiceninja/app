@@ -4937,5 +4937,6 @@
   "recording_paused_review_help": "Shumë ditë presin shqyrtimin. Rishikoji për të vazhduar regjistrimin.",
   "drafts_day_goes": "Regjistrimi i kësaj dite fshihet më :date.",
   "drafts_other_day_goes": "E pashqyrtuar: :day. Regjistrimi i saj fshihet më :date.",
-  "auto_timesheets_deleted_soon_title": "Koha e pashqyrtuar fshihet së shpejti"
+  "auto_timesheets_deleted_soon_title": "Koha e pashqyrtuar fshihet së shpejti",
+  "drafts_included": "Përfshirë draftet"
 }

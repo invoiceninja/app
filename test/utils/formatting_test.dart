@@ -325,6 +325,37 @@ void main() {
     },
   );
 
+  group('Formatter.money — currencies that share a symbol', () {
+    final f = _make(
+      currencies: {
+        '1': _currency(),
+        '3': _currency(id: '3', code: 'EUR', symbol: '€'),
+        '9': _currency(id: '9', code: 'CAD', symbol: r'$ '),
+      },
+    );
+    final amount = Decimal.parse('229.17');
+
+    test('sharesSymbol: two dollars do, a dollar and a euro do not, nor '
+        'does a currency with itself or an unknown one', () {
+      expect(f.sharesSymbol('1', '9'), isTrue);
+      expect(f.sharesSymbol('9', '1'), isTrue);
+      expect(f.sharesSymbol('1', '3'), isFalse);
+      expect(f.sharesSymbol('9', '9'), isFalse);
+      expect(f.sharesSymbol('9', 'nope'), isFalse);
+      expect(f.sharesSymbol('nope', 'nada'), isFalse);
+    });
+
+    test('codeWhenAmbiguous names only the foreign look-alike', () {
+      String money(String id) =>
+          f.money(amount, clientCurrencyId: id, codeWhenAmbiguous: true);
+      expect(money('9'), '229.17 CAD');
+      expect(money('1'), r'$229.17');
+      expect(money('3'), '€229.17');
+      // Off by default: a detail screen or a form stays as it was.
+      expect(f.money(amount, currencyId: '9'), r'$ 229.17');
+    });
+  });
+
   group('Formatter.percent / integer / decimal', () {
     final f = _make();
 

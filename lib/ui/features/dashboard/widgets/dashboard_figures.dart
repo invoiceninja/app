@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:decimal/decimal.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:material_ui/material_ui.dart';
@@ -201,32 +203,53 @@ class FigureSkeletonBar extends StatelessWidget {
 /// The small control in a card's corner when its figures could not be loaded:
 /// "Retry" when there is nothing to show, a warning glyph when an older answer
 /// is still on screen.
+///
+/// Always laid over the card ([_overCard]), never in its column: at 44 px on
+/// touch it made the card, and pushed the whole page, 28 px taller at the
+/// moment a refresh failed.
 class _FigureRetry extends StatelessWidget {
-  const _FigureRetry({
-    required this.state,
-    required this.onRetry,
-    this.placeholder = false,
-  });
+  const _FigureRetry({required this.state, required this.onRetry});
 
   final ValueSectionState state;
   final VoidCallback? onRetry;
 
-  /// Draws nothing, but takes the control's height whenever it would show —
-  /// for the cells of a shared card whose one retry sits in the last cell, so
-  /// every cell's value stays on the same line.
-  final bool placeholder;
+  static double get _extent => Env.isTouchPrimary ? InSizes.touchTarget : 28.0;
+
+  /// The width a caption on the card's first line leaves for it.
+  static double widthBeside(ValueSectionState state, VoidCallback? onRetry) =>
+      switch (state) {
+        _ when onRetry == null => 0,
+        ValueSectionState.failed => 72,
+        ValueSectionState.stale => _extent,
+        ValueSectionState.loading || ValueSectionState.ready => 0,
+      };
+
+  /// [card] with the control in its top end corner. The card keeps its own
+  /// size, a stretched row's height included.
+  static Widget _overCard({
+    required Widget card,
+    required ValueSectionState state,
+    required VoidCallback? onRetry,
+  }) => Stack(
+    fit: StackFit.passthrough,
+    children: [
+      card,
+      // Flush with the corner: its glyph then ends at the card's padding, and
+      // a phone's narrow last caption stays clear of it at large text.
+      PositionedDirectional(
+        top: 0,
+        end: 0,
+        child: _FigureRetry(state: state, onRetry: onRetry),
+      ),
+    ],
+  );
 
   @override
   Widget build(BuildContext context) {
     final onRetry = this.onRetry;
     if (onRetry == null) return const SizedBox.shrink();
     final tokens = context.inTheme;
-    final extent = Env.isTouchPrimary ? InSizes.touchTarget : 28.0;
-    if (placeholder) {
-      final shows =
-          state == ValueSectionState.failed || state == ValueSectionState.stale;
-      return SizedBox(height: shows ? extent : 0);
-    }
+    final extent = _extent;
     switch (state) {
       case ValueSectionState.failed:
         return TextButton(
@@ -286,7 +309,6 @@ class _SummaryCard extends StatelessWidget {
     this.inlineFooter = false,
     this.semanticsActions,
     this.framed = true,
-    this.retryPlaceholder = false,
   });
 
   final String label;
@@ -297,9 +319,6 @@ class _SummaryCard extends StatelessWidget {
   /// False draws the content without a surface of its own — a cell of a
   /// shared card ([PeriodSummaryGroup]), whose `Material` hosts the ink.
   final bool framed;
-
-  /// See [_FigureRetry.placeholder].
-  final bool retryPlaceholder;
 
   /// The whole card as one sentence for a screen reader.
   final String spoken;
@@ -338,11 +357,7 @@ class _SummaryCard extends StatelessWidget {
                 child: _FigureCaption(label: label, linked: onTap != null),
               ),
             ),
-            _FigureRetry(
-              state: state,
-              onRetry: onRetry,
-              placeholder: retryPlaceholder,
-            ),
+            SizedBox(width: _FigureRetry.widthBeside(state, onRetry)),
           ],
         ),
         SizedBox(height: dense ? 2 : 6),
@@ -386,16 +401,21 @@ class _SummaryCard extends StatelessWidget {
       ),
     );
     final content = onTap == null ? body : InkWell(onTap: onTap, child: body);
-    return Semantics(
-      container: true,
-      label: spoken,
-      button: onTap != null,
-      onTap: onTap,
-      customSemanticsActions: semanticsActions,
-      child: ExcludeSemantics(
-        child: framed ? _FigureSurface(child: content) : content,
+    // The retry is outside the card's one spoken sentence, so a screen reader
+    // finds it as a button of its own.
+    final card = _FigureRetry._overCard(
+      state: state,
+      onRetry: onRetry,
+      card: Semantics(
+        container: true,
+        label: spoken,
+        button: onTap != null,
+        onTap: onTap,
+        customSemanticsActions: semanticsActions,
+        child: ExcludeSemantics(child: content),
       ),
     );
+    return framed ? _FigureSurface(child: card) : card;
   }
 }
 
@@ -596,7 +616,6 @@ class PeriodSummaryCard extends StatelessWidget {
     this.onRetry,
     this.valueFontSize = 24,
     this.framed = true,
-    this.retryPlaceholder = false,
   });
 
   final PeriodFigure figure;
@@ -604,10 +623,6 @@ class PeriodSummaryCard extends StatelessWidget {
 
   /// False draws no surface: the figure is a cell of [PeriodSummaryGroup].
   final bool framed;
-
-  /// Reserves the retry's height without drawing it: a cell of
-  /// [PeriodSummaryGroup] other than the one that carries the shared retry.
-  final bool retryPlaceholder;
 
   /// Whether the compared period's figure is in hand — draws the footer even
   /// when [PeriodFigure.deltaPercent] is null (then "vs $0.00" alone, no
@@ -648,7 +663,6 @@ class PeriodSummaryCard extends StatelessWidget {
       onRetry: onRetry,
       footer: footer,
       framed: framed,
-      retryPlaceholder: retryPlaceholder,
     );
   }
 }
@@ -685,10 +699,10 @@ class PeriodSummaryGroup extends StatelessWidget {
       figure: figures[i],
       state: state,
       compares: compares,
-      onRetry: onRetry,
+      // One retry for the cells that fail together, in the last one's corner.
+      onRetry: i == figures.length - 1 ? onRetry : null,
       valueFontSize: valueFontSize,
       framed: framed,
-      retryPlaceholder: i != figures.length - 1,
     );
     if (figures.isEmpty) return const SizedBox.shrink();
     if (figures.length == 1) return cell(0, framed: true);
@@ -764,39 +778,37 @@ class PeriodFiguresCard extends StatelessWidget {
               ? kFigureCardMinHeight
               : (inlineDelta ? kFigureCardMinHeightDense : 72),
         ),
-        child: Stack(
-          children: [
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var i = 0; i < figures.length; i++) ...[
-                    if (i > 0)
-                      VerticalDivider(
-                        width: 1,
-                        thickness: 1,
-                        color: tokens.border,
-                      ),
-                    Expanded(
-                      child: _PeriodCell(
-                        figure: figures[i],
-                        state: state,
-                        valueFontSize: valueFontSize,
-                        inlineDelta: inlineDelta,
-                      ),
+        // One retry for the three figures that fail together, over the last
+        // cell's free space.
+        child: _FigureRetry._overCard(
+          state: state,
+          onRetry: onRetry,
+          card: IntrinsicHeight(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (var i = 0; i < figures.length; i++) ...[
+                  if (i > 0)
+                    VerticalDivider(
+                      width: 1,
+                      thickness: 1,
+                      color: tokens.border,
                     ),
-                  ],
+                  Expanded(
+                    child: _PeriodCell(
+                      figure: figures[i],
+                      state: state,
+                      valueFontSize: valueFontSize,
+                      inlineDelta: inlineDelta,
+                      captionEnd: i == figures.length - 1
+                          ? _FigureRetry.widthBeside(state, onRetry)
+                          : 0,
+                    ),
+                  ),
                 ],
-              ),
+              ],
             ),
-            // In the corner, over the last cell's free space: one retry for
-            // the three figures that fail together.
-            PositionedDirectional(
-              top: 4,
-              end: 4,
-              child: _FigureRetry(state: state, onRetry: onRetry),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -809,12 +821,28 @@ class _PeriodCell extends StatelessWidget {
     required this.state,
     required this.valueFontSize,
     required this.inlineDelta,
+    required this.captionEnd,
   });
 
   final PeriodFigure figure;
   final ValueSectionState state;
   final double valueFontSize;
   final bool inlineDelta;
+
+  /// The card's end corner the shared retry takes from this cell's caption,
+  /// the cell's own padding included.
+  final double captionEnd;
+
+  /// The caption, at the size that leaves the retry clear.
+  Widget _caption(BuildContext context, VoidCallback? onTap) => Padding(
+    padding: EdgeInsetsDirectional.only(
+      end: math.max(0, captionEnd - InSpacing.lg(context)),
+    ),
+    child: Align(
+      alignment: AlignmentDirectional.centerStart,
+      child: _FigureCaption(label: figure.label, linked: onTap != null),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -847,10 +875,7 @@ class _PeriodCell extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _FigureCaption(label: figure.label, linked: onTap != null),
-            ),
+            _caption(context, onTap),
             const SizedBox(height: 2),
             if (chip == null)
               valueWidget
@@ -895,21 +920,23 @@ class _PeriodCell extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: _FigureCaption(label: figure.label, linked: onTap != null),
-          ),
+          _caption(context, onTap),
           const SizedBox(height: 4),
           valueWidget,
           const SizedBox(height: 2),
           // The line is kept even with no trend to draw, so the three cells
-          // put their values on one baseline.
-          SizedBox(
-            height: 18 * MediaQuery.textScalerOf(context).scale(1),
+          // put their values on one baseline. A floor, not a height: in a
+          // phone's narrow cell "vs \$2,000.00" wraps under the percentage,
+          // and at large text a fixed line cut it off.
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              minHeight: 18 * MediaQuery.textScalerOf(context).scale(1),
+            ),
             child: chip == null
                 ? null
                 : Align(
                     alignment: AlignmentDirectional.centerStart,
+                    heightFactor: 1,
                     child: chip,
                   ),
           ),

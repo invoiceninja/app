@@ -151,6 +151,7 @@ class _RecurringInvoiceListTileState extends State<RecurringInvoiceListTile> {
                 final formatted = formatter?.money(
                   amount,
                   clientCurrencyId: currencyId,
+                  codeWhenAmbiguous: true,
                 );
                 final amountText = (formatted != null && formatted.isNotEmpty)
                     ? formatted

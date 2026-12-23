@@ -4913,5 +4913,6 @@
   "recording_paused_review_help": "För många dagar väntar på granskning. Granska dem för att fortsätta spela in.",
   "drafts_day_goes": "Den här dagens inspelning tas bort :date.",
   "drafts_other_day_goes": "Inte granskad: :day. Inspelningen tas bort :date.",
-  "auto_timesheets_deleted_soon_title": "Ogranskad tid tas snart bort"
+  "auto_timesheets_deleted_soon_title": "Ogranskad tid tas snart bort",
+  "drafts_included": "Utkast inkluderade"
 }

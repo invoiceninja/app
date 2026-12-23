@@ -4938,5 +4938,6 @@
   "recording_paused_review_help": "Na kontrolu čeká příliš mnoho dnů. Zkontrolujte je a záznam bude pokračovat.",
   "drafts_day_goes": "Záznam tohoto dne se smaže :date.",
   "drafts_other_day_goes": "Nezkontrolováno: :day. Záznam se smaže :date.",
-  "auto_timesheets_deleted_soon_title": "Nezkontrolovaný čas bude brzy smazán"
+  "auto_timesheets_deleted_soon_title": "Nezkontrolovaný čas bude brzy smazán",
+  "drafts_included": "Včetně konceptů"
 }

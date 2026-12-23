@@ -1087,6 +1087,15 @@ class Formatter {
     return code.isEmpty ? null : code;
   }
 
+  /// Whether two different currencies are written with the same symbol
+  /// (US, Canadian and Australian dollars are all `$`), so amounts in them
+  /// can't be told apart without their codes. False when either is unknown.
+  bool sharesSymbol(String currencyIdA, String currencyIdB) {
+    if (currencyIdA == currencyIdB) return false;
+    final a = currencies[currencyIdA]?.symbol.trim() ?? '';
+    return a.isNotEmpty && a == currencies[currencyIdB]?.symbol.trim();
+  }
+
   // -------------------------------------------------------------------------
   // Money / numbers.
   // -------------------------------------------------------------------------
@@ -1099,6 +1108,11 @@ class Formatter {
   /// (`12.3K`, `4.5M`) — used by the dashboard chart axis. The currency
   /// symbol / code prefix or suffix follows the same rules as the normal
   /// form. Compact display ignores [roundToPrecision].
+  ///
+  /// [codeWhenAmbiguous] is for an amount that stands among others in a
+  /// list: one in a foreign currency that shares the company's symbol
+  /// ([sharesSymbol]) is written with its code (`229.17 CAD`), since
+  /// `$229.17` would read as the company's own dollars.
   String money(
     Decimal? amount, {
     String? currencyId,
@@ -1108,6 +1122,7 @@ class Formatter {
     String? clientCountryId,
     String? vendorCountryId,
     bool? showCurrencyCode,
+    bool codeWhenAmbiguous = false,
     bool roundToPrecision = true,
     bool zeroIsNull = false,
     bool compact = false,
@@ -1172,7 +1187,11 @@ class Formatter {
       prefixSign = _signPrefix(amount, body);
     }
 
-    final showCode = showCurrencyCode ?? settings.showCurrencyCode;
+    final showCode =
+        showCurrencyCode ??
+        (settings.showCurrencyCode ||
+            (codeWhenAmbiguous &&
+                sharesSymbol(resolvedCurrencyId, settings.currencyId)));
     if (showCode || currency.symbol.isEmpty) {
       return '$prefixSign$body ${currency.code}';
     }

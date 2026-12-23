@@ -141,6 +141,7 @@ class _RecurringExpenseListTileState extends State<RecurringExpenseListTile> {
     final formatted = formatter?.money(
       w.recurringExpense.grossAmount,
       currencyId: w.recurringExpense.currencyId,
+      codeWhenAmbiguous: true,
     );
     final amountText = (formatted != null && formatted.isNotEmpty)
         ? formatted

@@ -151,9 +151,24 @@ class _ListTotalsLineState extends State<ListTotalsLine> {
         );
         // A currency the formatter cannot resolve (statics not loaded yet)
         // formats to '' — left out rather than drawn as a bare separator.
+        //
+        // Two figures written with the same symbol (`$10,074.00 · $229.17`,
+        // US and Canadian dollars) both carry their code; so does a lone
+        // foreign figure that would read as the company's own.
+        final shown = amounts ?? const <CurrencyAmount>[];
         final formatted = [
-          for (final a in amounts ?? const <CurrencyAmount>[])
-            formatter.money(a.amount, currencyId: a.currencyId),
+          for (final a in shown)
+            formatter.money(
+              a.amount,
+              currencyId: a.currencyId,
+              showCurrencyCode:
+                  shown.any(
+                    (b) => formatter.sharesSymbol(a.currencyId, b.currencyId),
+                  )
+                  ? true
+                  : null,
+              codeWhenAmbiguous: true,
+            ),
         ].where((s) => s.isNotEmpty).toList();
         if (formatted.isEmpty) return const SizedBox.shrink();
         return TotalsLineText(

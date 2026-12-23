@@ -158,6 +158,7 @@ class _CreditListTileState extends State<CreditListTile> {
                 final formatted = formatter?.money(
                   amount,
                   clientCurrencyId: currencyId,
+                  codeWhenAmbiguous: true,
                 );
                 final amountText = (formatted != null && formatted.isNotEmpty)
                     ? formatted

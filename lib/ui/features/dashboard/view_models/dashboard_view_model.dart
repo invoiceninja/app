@@ -280,6 +280,11 @@ class DashboardViewModel extends ChangeNotifier {
   /// listenable, not the global notify.
   DateTime? figuresFetchedAt;
 
+  /// The last try at the summary figures failed, so what they show is older
+  /// than it looks. Moves with their two sections' listenables. A list
+  /// panel's failure is not counted: it says so on its own card.
+  bool get figuresFailed => outstanding.hasError || totals.hasError;
+
   /// The `refreshNonce` of the two Drift-backed panels (the task calendar and
   /// Invoices & Quotes): a change from one non-null value to another makes
   /// them refetch their own server window. A first stamp is their initial

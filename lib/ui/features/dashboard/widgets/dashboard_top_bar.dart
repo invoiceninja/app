@@ -185,6 +185,7 @@ class DashboardTopBar extends StatelessWidget {
                     lastRefreshed: vm.lastRefreshed,
                     isRefreshing: vm.isAnyRefreshing,
                     cachedAt: vm.figuresFetchedAt,
+                    failed: vm.figuresFailed,
                   ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,

@@ -4929,5 +4929,6 @@
   "recording_paused_review_help": "未確認の日が多すぎます。確認すると記録を再開します。",
   "drafts_day_goes": "この日の記録は:dateに削除されます。",
   "drafts_other_day_goes": "未確認: :day。この日の記録は:dateに削除されます。",
-  "auto_timesheets_deleted_soon_title": "未確認の時間がまもなく削除されます"
+  "auto_timesheets_deleted_soon_title": "未確認の時間がまもなく削除されます",
+  "drafts_included": "下書きを含む"
 }

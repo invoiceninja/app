@@ -4854,5 +4854,6 @@
   "recording_paused_review_help": "Terlalu banyak hari menunggu ditinjau. Tinjau semuanya untuk melanjutkan perekaman.",
   "drafts_day_goes": "Rekaman hari ini dihapus pada :date.",
   "drafts_other_day_goes": "Belum ditinjau: :day. Rekamannya dihapus pada :date.",
-  "auto_timesheets_deleted_soon_title": "Waktu yang belum ditinjau akan segera dihapus"
+  "auto_timesheets_deleted_soon_title": "Waktu yang belum ditinjau akan segera dihapus",
+  "drafts_included": "Termasuk draf"
 }

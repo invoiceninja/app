@@ -4930,5 +4930,6 @@
   "recording_paused_review_help": "Er wachten te veel dagen op nakijken. Kijk ze na om verder op te nemen.",
   "drafts_day_goes": "De opname van deze dag wordt op :date verwijderd.",
   "drafts_other_day_goes": "Niet nagekeken: :day. De opname wordt op :date verwijderd.",
-  "auto_timesheets_deleted_soon_title": "Niet-nagekeken tijd wordt binnenkort verwijderd"
+  "auto_timesheets_deleted_soon_title": "Niet-nagekeken tijd wordt binnenkort verwijderd",
+  "drafts_included": "Inclusief concepten"
 }

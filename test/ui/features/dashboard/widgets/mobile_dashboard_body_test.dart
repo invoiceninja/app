@@ -408,9 +408,7 @@ void main() {
 
   // The range was a funnel icon in the app bar and an untappable line of small
   // capitals here: the one place that named the window could not change it.
-  testWidgets('the window is a control in the page, with the drafts switch', (
-    tester,
-  ) async {
+  testWidgets('the window is a control in the page', (tester) async {
     await pumpBody(
       tester,
       range: const DashboardPresetRange(DashboardDatePreset.lastQuarter),
@@ -419,7 +417,8 @@ void main() {
 
     expect(find.byType(DateRangePickerButton), findsOneWidget);
     expect(find.text('Last Quarter'), findsOneWidget);
-    expect(find.byType(IncludeDraftsSwitch), findsOneWidget);
+    // In the date picker (`dashboard_period_bar_test.dart`).
+    expect(find.byType(IncludeDraftsSwitch), findsNothing);
     // Both windows are stated: the one measured and the one it is set against.
     expect(find.textContaining(' vs '), findsOneWidget);
   });
@@ -594,6 +593,28 @@ void main() {
     final padding = list.padding! as EdgeInsets;
     expect(padding.bottom - padding.top, 72);
     expect(padding.left, padding.top, reason: 'the gutters are unchanged');
+  });
+
+  // The page runs to the bottom edge of the screen (the screen's `SafeArea`
+  // leaves the bottom out on the narrow layout), so its padding pays the inset.
+  testWidgets('the bottom safe inset is padding under the last panel', (
+    tester,
+  ) async {
+    tester.view.padding = const FakeViewPadding(bottom: 60);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await pumpBody(tester, fabClearance: 72);
+
+    final list = tester.widget<ListView>(
+      find
+          .descendant(
+            of: find.byType(MobileDashboardBody),
+            matching: find.byType(ListView),
+          )
+          .first,
+    );
+    final padding = list.padding! as EdgeInsets;
+    expect(padding.bottom - padding.top, 72 + 60);
   });
 
   // Everything above runs at `mask = 0`, so until this case the trailing-panel

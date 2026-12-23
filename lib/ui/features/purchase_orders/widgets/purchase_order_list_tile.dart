@@ -149,6 +149,7 @@ class _PurchaseOrderListTileState extends State<PurchaseOrderListTile> {
                 final formatted = formatter?.money(
                   amount,
                   vendorCurrencyId: currencyId,
+                  codeWhenAmbiguous: true,
                 );
                 final amountText = (formatted != null && formatted.isNotEmpty)
                     ? formatted

@@ -8,6 +8,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/quick_create.dart';
+import 'package:admin/ui/core/widgets/icon_label_tile.dart';
 import 'package:admin/ui/features/dashboard/widgets/dashboard_create_fab.dart';
 
 import '../../../../_localization_helper.dart';
@@ -72,8 +73,12 @@ void main() {
     );
   }
 
-  Future<void> openSheet(WidgetTester tester) async {
+  Future<void> openSheet(WidgetTester tester, {bool all = false}) async {
     await tester.tap(find.byType(FloatingActionButton));
+    await tester.pumpAndSettle();
+    if (!all) return;
+    await tester.ensureVisible(find.text('More'));
+    await tester.tap(find.text('More'));
     await tester.pumpAndSettle();
   }
 
@@ -96,11 +101,40 @@ void main() {
     expect(find.byType(BottomSheet), findsNothing);
   });
 
-  testWidgets('opens a sheet with one tile per option, in order', (
+  testWidgets('opens on the eight most used, and More puts in the rest', (
     tester,
   ) async {
-    await pumpFab(tester);
+    final picked = <QuickCreateOption>[];
+    await pumpFab(tester, onCreate: picked.add);
     await openSheet(tester);
+
+    final tiles = find.byType(IconLabelTile);
+    expect(tiles, findsNWidgets(kQuickCreateLeadTiles + 1));
+    expect(tester.widgetList<IconLabelTile>(tiles).last.label, 'More');
+    expect(find.text('New Recurring Invoice'), findsOneWidget);
+    expect(find.text('New Project'), findsNothing);
+
+    await tester.tap(find.text('More'));
+    await tester.pumpAndSettle();
+    // In place: the sheet is still the same one, and nothing was picked.
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(picked, isEmpty);
+    expect(find.text('More'), findsNothing);
+    expect(tiles, findsNWidgets(kQuickCreateEntities.length));
+  });
+
+  testWidgets('nine entries need no More: it would take the ninth\'s place', (
+    tester,
+  ) async {
+    await pumpFab(tester, options: allOptions.take(9).toList());
+    await openSheet(tester);
+    expect(find.text('More'), findsNothing);
+    expect(find.byType(IconLabelTile), findsNWidgets(9));
+  });
+
+  testWidgets('has one tile per option, in order', (tester) async {
+    await pumpFab(tester);
+    await openSheet(tester, all: true);
 
     expect(sheetHeading, findsOneWidget);
     // English labels come from the `new_*` keys, so three entries say "Enter".
@@ -191,6 +225,14 @@ void main() {
     expect(picked.single.type, EntityType.expense);
   });
 
+  // It wore New Invoice's receipt, so the two read as one.
+  test('Scan Receipt wears the scanner, not a receipt', () {
+    expect(
+      const QuickCreateOption.scanReceipt().icon,
+      Icons.document_scanner_outlined,
+    );
+  });
+
   testWidgets('dismissing the sheet reports nothing', (tester) async {
     final picked = <QuickCreateOption>[];
     await pumpFab(tester, onCreate: picked.add);
@@ -250,7 +292,7 @@ void main() {
 
   testWidgets('every tile is at least a touch target tall', (tester) async {
     await pumpFab(tester);
-    await openSheet(tester);
+    await openSheet(tester, all: true);
 
     final tiles = find.descendant(
       of: find.byType(QuickCreateGrid),
@@ -277,7 +319,7 @@ void main() {
         tester,
       ) async {
         await pumpFab(tester, size: size, textScale: scale);
-        await openSheet(tester);
+        await openSheet(tester, all: true);
 
         expect(tester.takeException(), isNull);
         // The sheet scrolls when it is taller than the screen allows, so the

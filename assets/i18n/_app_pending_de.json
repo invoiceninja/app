@@ -4931,5 +4931,6 @@
   "recording_paused_review_help": "Zu viele Tage warten auf die Prüfung. Prüfen Sie sie, um weiter aufzuzeichnen.",
   "drafts_day_goes": "Die Aufzeichnung dieses Tages wird am :date gelöscht.",
   "drafts_other_day_goes": "Nicht geprüft: :day. Die Aufzeichnung wird am :date gelöscht.",
-  "auto_timesheets_deleted_soon_title": "Ungeprüfte Zeit wird bald gelöscht"
+  "auto_timesheets_deleted_soon_title": "Ungeprüfte Zeit wird bald gelöscht",
+  "drafts_included": "Entwürfe eingeschlossen"
 }

@@ -4842,5 +4842,6 @@
   "recording_paused_review_help": "Na kontrolu čaká príliš veľa dní. Skontrolujte ich a záznam bude pokračovať.",
   "drafts_day_goes": "Záznam tohto dňa sa odstráni :date.",
   "drafts_other_day_goes": "Neskontrolované: :day. Záznam sa odstráni :date.",
-  "auto_timesheets_deleted_soon_title": "Neskontrolovaný čas sa čoskoro odstráni"
+  "auto_timesheets_deleted_soon_title": "Neskontrolovaný čas sa čoskoro odstráni",
+  "drafts_included": "Vrátane konceptov"
 }
