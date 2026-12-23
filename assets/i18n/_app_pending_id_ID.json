@@ -867,6 +867,8 @@
   "passkeys_cannot_add_here": "Menambahkan kunci sandi tidak tersedia di perangkat ini untuk server ini.",
   "passkeys_help": "Masuk dengan wajah, sidik jari, atau kunci layar Anda, bukan dengan kata sandi.",
   "passkeys_not_supported_by_server": "Server ini tidak mendukung kunci sandi. Masuk dengan kata sandi Anda.",
+  "confirm_password_message": "Masukkan kembali kata sandi Anda untuk melanjutkan.",
+  "confirm_password_title": "Kata sandi diperlukan",
   "password_required": "Kata sandi diperlukan",
   "password_reset_link_sent": "Periksa email Anda untuk tautan atur ulang.",
   "passwords_do_not_match": "Kata sandi tidak cocok",

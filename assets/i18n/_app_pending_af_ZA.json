@@ -866,6 +866,8 @@
   "passkeys_cannot_add_here": "Om 'n toegangsleutel by te voeg is nie op hierdie toestel vir hierdie bediener beskikbaar nie.",
   "passkeys_help": "Teken aan met jou gesig, vingerafdruk of skermslot in plaas van jou wagwoord.",
   "passkeys_not_supported_by_server": "Hierdie bediener ondersteun nie toegangsleutels nie. Teken aan met jou wagwoord.",
+  "confirm_password_message": "Voer jou wagwoord weer in om voort te gaan.",
+  "confirm_password_title": "Wagwoord vereis",
   "password_required": "Wagwoord vereis",
   "password_reset_link_sent": "Kyk in jou e-pos vir 'n herstelskakel.",
   "passwords_do_not_match": "Wagwoorde stem nie ooreen nie",

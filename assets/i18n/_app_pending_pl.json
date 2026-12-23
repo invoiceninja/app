@@ -866,6 +866,8 @@
   "passkeys_cannot_add_here": "Dodanie klucza dostępu nie jest dostępne na tym urządzeniu dla tego serwera.",
   "passkeys_help": "Loguj się twarzą, odciskiem palca lub blokadą ekranu zamiast hasłem.",
   "passkeys_not_supported_by_server": "Ten serwer nie obsługuje kluczy dostępu. Zaloguj się hasłem.",
+  "confirm_password_message": "Wprowadź ponownie hasło, aby kontynuować.",
+  "confirm_password_title": "Wymagane hasło",
   "password_required": "Wymagane hasło",
   "password_reset_link_sent": "Sprawdź pocztę — wysłaliśmy link do resetowania.",
   "passwords_do_not_match": "Hasła nie są zgodne",

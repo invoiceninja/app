@@ -866,6 +866,8 @@
   "passkeys_cannot_add_here": "No es pot afegir una clau d'accés en aquest dispositiu per a aquest servidor.",
   "passkeys_help": "Inicieu la sessió amb la cara, l'empremta digital o el bloqueig de pantalla en lloc de la contrasenya.",
   "passkeys_not_supported_by_server": "Aquest servidor no admet claus d'accés. Inicieu la sessió amb la contrasenya.",
+  "confirm_password_message": "Torneu a introduir la contrasenya per continuar.",
+  "confirm_password_title": "Cal una contrasenya",
   "password_required": "Cal una contrasenya",
   "password_reset_link_sent": "Consulteu el correu per trobar l'enllaç de restabliment.",
   "passwords_do_not_match": "Les contrasenyes no coincideixen",

@@ -866,6 +866,8 @@
   "passkeys_cannot_add_here": "Pääsyavaimen lisääminen ei ole mahdollista tällä laitteella tälle palvelimelle.",
   "passkeys_help": "Kirjaudu sisään kasvoillasi, sormenjäljelläsi tai näytön lukituksella salasanan sijaan.",
   "passkeys_not_supported_by_server": "Tämä palvelin ei tue pääsyavaimia. Kirjaudu sisään salasanallasi.",
+  "confirm_password_message": "Jatka antamalla salasanasi uudelleen.",
+  "confirm_password_title": "Salasana vaaditaan",
   "password_required": "Salasana vaaditaan",
   "password_reset_link_sent": "Tarkista sähköpostistasi palautuslinkki.",
   "passwords_do_not_match": "Salasanat eivät täsmää",

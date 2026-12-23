@@ -866,6 +866,8 @@
   "passkeys_cannot_add_here": "Não é possível adicionar uma chave de acesso neste dispositivo para este servidor.",
   "passkeys_help": "Inicie sessão com o seu rosto, impressão digital ou bloqueio de ecrã em vez da sua senha.",
   "passkeys_not_supported_by_server": "Este servidor não suporta chaves de acesso. Inicie sessão com a sua senha.",
+  "confirm_password_message": "Introduza novamente a sua palavra-passe para continuar.",
+  "confirm_password_title": "Palavra-passe obrigatória",
   "password_required": "Palavra-passe obrigatória",
   "password_reset_link_sent": "Consulte o seu e-mail para obter um link de reposição.",
   "passwords_do_not_match": "As palavras-passe não coincidem",

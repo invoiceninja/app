@@ -900,6 +900,8 @@
   "passkeys_cannot_add_here": "Dodajanje ključa za dostop v tej napravi za ta strežnik ni na voljo.",
   "passkeys_help": "Prijavite se z obrazom, prstnim odtisom ali zaklepanjem zaslona namesto z geslom.",
   "passkeys_not_supported_by_server": "Ta strežnik ne podpira ključev za dostop. Prijavite se z geslom.",
+  "confirm_password_message": "Za nadaljevanje znova vnesite svoje geslo.",
+  "confirm_password_title": "Zahtevano geslo",
   "password_required": "Zahtevano geslo",
   "password_reset_link_sent": "Povezavo za ponastavitev poiščite v e-pošti.",
   "passwords_do_not_match": "Gesli se ne ujemata",

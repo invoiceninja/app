@@ -900,6 +900,8 @@
   "passkeys_cannot_add_here": "このデバイスでは、このサーバー用のパスキーを追加できません。",
   "passkeys_help": "パスワードの代わりに、顔認証、指紋認証、または画面ロックでログインできます。",
   "passkeys_not_supported_by_server": "このサーバーはパスキーに対応していません。パスワードでログインしてください。",
+  "confirm_password_message": "続行するには、パスワードをもう一度入力してください。",
+  "confirm_password_title": "パスワードが必要です",
   "password_required": "パスワードが必要です",
   "password_reset_link_sent": "リセット用リンクをメールでお送りしました。ご確認ください。",
   "passwords_do_not_match": "パスワードが一致しません",

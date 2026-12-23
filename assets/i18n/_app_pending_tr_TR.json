@@ -900,6 +900,8 @@
   "passkeys_cannot_add_here": "Bu cihazda bu sunucu için geçiş anahtarı eklenemiyor.",
   "passkeys_help": "Şifreniz yerine yüzünüz, parmak iziniz veya ekran kilidinizle oturum açın.",
   "passkeys_not_supported_by_server": "Bu sunucu geçiş anahtarlarını desteklemiyor. Şifrenizle oturum açın.",
+  "confirm_password_message": "Devam etmek için lütfen şifrenizi tekrar girin.",
+  "confirm_password_title": "Şifre gerekli",
   "password_required": "Şifre gerekli",
   "password_reset_link_sent": "Sıfırlama bağlantısı için e-postanızı kontrol edin.",
   "passwords_do_not_match": "Şifreler eşleşmiyor",

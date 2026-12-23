@@ -873,6 +873,8 @@
   "passkeys_cannot_add_here": "Šiame įrenginyje negalima pridėti prieigos rakto šiam serveriui.",
   "passkeys_help": "Prisijunkite veidu, piršto atspaudu arba ekrano užraktu vietoj slaptažodžio.",
   "passkeys_not_supported_by_server": "Šis serveris nepalaiko prieigos raktų. Prisijunkite naudodami slaptažodį.",
+  "confirm_password_message": "Norėdami tęsti, dar kartą įveskite slaptažodį.",
+  "confirm_password_title": "Reikalingas slaptažodis",
   "password_required": "Reikalingas slaptažodis",
   "password_reset_link_sent": "Patikrinkite el. paštą — išsiuntėme atstatymo nuorodą.",
   "passwords_do_not_match": "Slaptažodžiai nesutampa",

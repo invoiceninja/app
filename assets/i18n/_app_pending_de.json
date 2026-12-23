@@ -902,6 +902,8 @@
   "passkeys_cannot_add_here": "Auf diesem Gerät kann für diesen Server kein Passkey hinzugefügt werden.",
   "passkeys_help": "Melden Sie sich mit Ihrem Gesicht, Fingerabdruck oder der Displaysperre statt mit Ihrem Passwort an.",
   "passkeys_not_supported_by_server": "Dieser Server unterstützt keine Passkeys. Melden Sie sich mit Ihrem Passwort an.",
+  "confirm_password_message": "Bitte geben Sie Ihr Passwort erneut ein, um fortzufahren.",
+  "confirm_password_title": "Passwort erforderlich",
   "password_required": "Passwort erforderlich",
   "password_reset_link_sent": "Prüfen Sie Ihre E-Mails auf einen Link zum Zurücksetzen.",
   "passwords_do_not_match": "Die Passwörter stimmen nicht überein",

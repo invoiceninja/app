@@ -866,6 +866,8 @@
   "passkeys_cannot_add_here": "Pridanie prístupového kľúča nie je na tomto zariadení pre tento server k dispozícii.",
   "passkeys_help": "Prihlasujte sa tvárou, odtlačkom prsta alebo zámkou obrazovky namiesto hesla.",
   "passkeys_not_supported_by_server": "Tento server nepodporuje prístupové kľúče. Prihláste sa heslom.",
+  "confirm_password_message": "Ak chcete pokračovať, zadajte znova svoje heslo.",
+  "confirm_password_title": "Vyžaduje sa heslo",
   "password_required": "Vyžaduje sa heslo",
   "password_reset_link_sent": "Skontrolujte e-mail, poslali sme vám odkaz na obnovenie.",
   "passwords_do_not_match": "Heslá sa nezhodujú",

@@ -559,6 +559,9 @@ const List<ReleaseNotes> kReleaseNotes = [
         'invoice, as a barcode scanner does, no longer adds the wrong one',
       ),
       ReleaseNoteItem(
+        'Fixed: The box that asks for your password is now translated',
+      ),
+      ReleaseNoteItem(
         'Fixed: The Start button in the Tasks table is less often cut off by '
         'the edge of the table',
       ),

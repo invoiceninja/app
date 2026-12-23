@@ -895,6 +895,8 @@
   "passkeys_cannot_add_here": "Adăugarea unei chei de acces nu este disponibilă pe acest dispozitiv pentru acest server.",
   "passkeys_help": "Autentificați-vă cu fața, amprenta sau blocarea ecranului în loc de parolă.",
   "passkeys_not_supported_by_server": "Acest server nu acceptă chei de acces. Autentificați-vă cu parola.",
+  "confirm_password_message": "Introduceți din nou parola pentru a continua.",
+  "confirm_password_title": "Parolă necesară",
   "password_required": "Parolă necesară",
   "password_reset_link_sent": "Verificați e-mailul pentru un link de resetare.",
   "passwords_do_not_match": "Parolele nu se potrivesc",

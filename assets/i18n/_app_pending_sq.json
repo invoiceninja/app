@@ -900,6 +900,8 @@
   "passkeys_cannot_add_here": "Shtimi i një çelësi kalimi nuk është i disponueshëm në këtë pajisje për këtë server.",
   "passkeys_help": "Identifikohu me fytyrën, gjurmën e gishtit ose kyçjen e ekranit në vend të fjalëkalimit.",
   "passkeys_not_supported_by_server": "Ky server nuk i mbështet çelësat e kalimit. Identifikohu me fjalëkalimin tënd.",
+  "confirm_password_message": "Ju lutemi shkruani përsëri fjalëkalimin tuaj për të vazhduar.",
+  "confirm_password_title": "Kërkohet fjalëkalimi",
   "password_required": "Kërkohet fjalëkalimi",
   "password_reset_link_sent": "Kontrolloni emailin për një lidhje rivendosjeje.",
   "passwords_do_not_match": "Fjalëkalimet nuk përputhen",

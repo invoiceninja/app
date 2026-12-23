@@ -900,6 +900,8 @@
   "passkeys_cannot_add_here": "Šajā ierīcē nevar pievienot piekļuves atslēgu šim serverim.",
   "passkeys_help": "Piesakieties ar seju, pirksta nospiedumu vai ekrāna bloķēšanu paroles vietā.",
   "passkeys_not_supported_by_server": "Šis serveris neatbalsta piekļuves atslēgas. Piesakieties ar savu paroli.",
+  "confirm_password_message": "Lai turpinātu, lūdzu, vēlreiz ievadiet savu paroli.",
+  "confirm_password_title": "Nepieciešama parole",
   "password_required": "Nepieciešama parole",
   "password_reset_link_sent": "Atiestatīšanas saite nosūtīta — pārbaudiet savu e-pastu.",
   "passwords_do_not_match": "Paroles nesakrīt",

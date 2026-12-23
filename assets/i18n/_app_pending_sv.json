@@ -895,6 +895,8 @@
   "passkeys_cannot_add_here": "Det går inte att lägga till en lösennyckel på den här enheten för den här servern.",
   "passkeys_help": "Logga in med ansiktet, fingeravtrycket eller skärmlåset i stället för ditt lösenord.",
   "passkeys_not_supported_by_server": "Den här servern har inte stöd för lösennycklar. Logga in med ditt lösenord.",
+  "confirm_password_message": "Ange ditt lösenord igen för att fortsätta.",
+  "confirm_password_title": "Lösenord krävs",
   "password_required": "Lösenord krävs",
   "password_reset_link_sent": "Kontrollera din e-post efter en återställningslänk.",
   "passwords_do_not_match": "Lösenorden matchar inte",

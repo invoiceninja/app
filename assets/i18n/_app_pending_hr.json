@@ -866,6 +866,8 @@
   "passkeys_cannot_add_here": "Dodavanje pristupnog ključa nije dostupno na ovom uređaju za ovaj poslužitelj.",
   "passkeys_help": "Prijavite se licem, otiskom prsta ili zaključavanjem zaslona umjesto lozinkom.",
   "passkeys_not_supported_by_server": "Ovaj poslužitelj ne podržava pristupne ključeve. Prijavite se lozinkom.",
+  "confirm_password_message": "Ponovno upišite svoju zaporku za nastavak.",
+  "confirm_password_title": "Potrebna je zaporka",
   "password_required": "Potrebna je zaporka",
   "password_reset_link_sent": "Provjerite e-poštu za poveznicu za resetiranje.",
   "passwords_do_not_match": "Zaporke se ne podudaraju",

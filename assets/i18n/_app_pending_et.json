@@ -866,6 +866,8 @@
   "passkeys_cannot_add_here": "Pääsuvõtme lisamine pole selles seadmes selle serveri jaoks saadaval.",
   "passkeys_help": "Logige sisse oma näo, sõrmejälje või ekraaniluku abil parooli asemel.",
   "passkeys_not_supported_by_server": "See server ei toeta pääsuvõtmeid. Logige sisse oma parooliga.",
+  "confirm_password_message": "Jätkamiseks sisesta oma parool uuesti.",
+  "confirm_password_title": "Parool on nõutav",
   "password_required": "Parool on nõutav",
   "password_reset_link_sent": "Lähtestamislingi leiad oma e-postist.",
   "passwords_do_not_match": "Paroolid ei ühti",

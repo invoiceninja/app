@@ -900,6 +900,8 @@
   "passkeys_cannot_add_here": "Een toegangssleutel toevoegen is op dit apparaat niet beschikbaar voor deze server.",
   "passkeys_help": "Log in met uw gezicht, vingerafdruk of schermvergrendeling in plaats van uw wachtwoord.",
   "passkeys_not_supported_by_server": "Deze server ondersteunt geen toegangssleutels. Log in met uw wachtwoord.",
+  "confirm_password_message": "Voer uw wachtwoord opnieuw in om door te gaan.",
+  "confirm_password_title": "Wachtwoord vereist",
   "password_required": "Wachtwoord vereist",
   "password_reset_link_sent": "Controleer uw e-mail voor een resetlink.",
   "passwords_do_not_match": "Wachtwoorden komen niet overeen",

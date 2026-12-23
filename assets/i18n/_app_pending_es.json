@@ -900,6 +900,8 @@
   "passkeys_cannot_add_here": "No se puede agregar una llave de acceso en este dispositivo para este servidor.",
   "passkeys_help": "Inicia sesión con tu rostro, tu huella digital o el bloqueo de pantalla en lugar de tu contraseña.",
   "passkeys_not_supported_by_server": "Este servidor no admite llaves de acceso. Inicia sesión con tu contraseña.",
+  "confirm_password_message": "Por favor, vuelva a introducir su contraseña para continuar.",
+  "confirm_password_title": "Contraseña requerida",
   "password_required": "Contraseña requerida",
   "password_reset_link_sent": "Revise su correo para encontrar el enlace de restablecimiento.",
   "passwords_do_not_match": "Las contraseñas no coinciden",
