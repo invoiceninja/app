@@ -752,7 +752,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
             for (final s in m.spans)
               MaybeLogged(
                 span: s,
-                task: placeOf(ExistingTaskDestination(m.taskId)).name,
+                task: m.companyId == _companyId
+                    ? placeOf(ExistingTaskDestination(m.taskId)).name
+                    : '',
                 clientId: '',
                 here: true,
               ),
@@ -1425,7 +1427,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
       _maybe = maybe;
       _lost = [
         for (final m in HandledTime.decode(handled.value).approvedOn(day))
-          if (m.lost && m.companyId == companyId) m,
+          // Another company's too: its time is offered to every one again.
+          if (m.lost) m,
       ];
       _events = meetingEvents?.call(day) ?? const [];
       final now = _draftedAt = _now();
@@ -2103,6 +2106,21 @@ class TimesheetDraftsModel extends ChangeNotifier {
         bool same(TimeEntry e, TimeSpan s) =>
             e.start!.isAtSameMomentAs(s.start) ||
             e.start!.isBefore(s.end) && (e.stop?.isAfter(s.start) ?? true);
+        // What [s] was saved in. The rounding joined one that no entry is over
+        // into the one before it.
+        List<TimeSpan> of(TimeSpan s, List<TimeSpan> entries) {
+          final over = [
+            for (final e in entries)
+              if (spansOverlap(e, s)) e,
+          ];
+          if (over.isNotEmpty) return over;
+          final before = [
+            for (final e in entries)
+              if (!e.start.isAfter(s.start)) e,
+          ]..sort((a, b) => a.start.compareTo(b.start));
+          return [before.lastOrNull ?? entries.first];
+        }
+
         final lost =
             <
               ({ApprovedMark from, List<TimeSpan> gone, List<TimeSpan> spans})
@@ -2128,10 +2146,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
           ];
           final spans = [
             for (final s in m.spans)
-              if (kept.isEmpty ||
-                  gone.any((e) => spansOverlap(e, s)) &&
-                      !kept.any((e) => spansOverlap(e, s)))
-                s,
+              if (kept.isEmpty || !of(s, m.entries).any(kept.contains)) s,
           ];
           if (spans.isNotEmpty) lost.add((from: m, gone: gone, spans: spans));
         }

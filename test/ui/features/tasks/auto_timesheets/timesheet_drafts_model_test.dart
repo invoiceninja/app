@@ -287,6 +287,7 @@ void main() {
       await settle();
       expect(model.rows.single.length.inMinutes, 60);
       expect(HandledTime.decode(handled.value).near(_day), isEmpty);
+      expect(model.sureRows, isEmpty);
     });
 
     test('to be checked, as its entry may only have been moved', () async {
@@ -336,6 +337,9 @@ void main() {
       await settle();
       await settle();
       expect(model.rows, isEmpty);
+      final left = HandledTime.decode(handled.value);
+      expect(left.near(_day), hasLength(1));
+      expect(left.approvedOn(_day).single.lost, isFalse);
     });
 
     test('once its task was deleted', () async {
@@ -344,6 +348,7 @@ void main() {
       await settle();
       await settle();
       expect(model.rows.single.length.inMinutes, 60);
+      expect(model.sureRows, isEmpty);
     });
 
     test('and not where the server has it, a little shorter', () async {
@@ -1250,6 +1255,50 @@ void main() {
       expect(await model.undo(done), isTrue);
       expect(HandledTime.decode(handled.value).roundedUp, isEmpty);
       expect(handled.value, isEmpty);
+    });
+
+    test('what the rounding joined into an entry comes back, to be checked, '
+        'once that entry is on another task', () async {
+      final task = await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(9, 30), 'Homepage redesign v1'),
+        _rec(_at(9, 37), _at(10), 'Homepage redesign v1'),
+        _rec(_at(10, 8), _at(10, 15), 'Homepage redesign v1'),
+        _rec(_at(15), _at(16), 'Homepage redesign v1'),
+      ]);
+      await show();
+      await model.approve(model.rows);
+      final saved = (await tasks.getByIds(
+        companyId: 'co',
+        ids: [task.id],
+      )).single;
+      bool first(TimeEntry e) => e.start!.isAtSameMomentAs(_at(9));
+      await tasks.create(
+        companyId: 'co',
+        draft: emptyTask().copyWith(
+          description: 'Other',
+          clientId: 'acme',
+          timeLog: [...saved.timeLog.where(first)],
+        ),
+      );
+      await tasks.save(
+        companyId: 'co',
+        task: saved.copyWith(
+          timeLog: [
+            for (final e in saved.timeLog)
+              if (!first(e)) e,
+          ],
+        ),
+      );
+      await db.customUpdate(
+        'UPDATE tasks SET is_dirty = 0',
+        updates: {db.tasks},
+      );
+      await settle();
+      await settle();
+      // The entry is over the first two; the last was billed in it.
+      expect(model.rows.single.spans, [(start: _at(10, 8), end: _at(10, 15))]);
+      expect(model.sureRows, isEmpty);
     });
 
     test('pieces the rounding joined into one entry stay dealt with once it '

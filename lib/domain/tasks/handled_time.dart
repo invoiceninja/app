@@ -95,7 +95,10 @@ class HandledTime {
     return minus(day, spans, approved: [from]).plus(
       day,
       const [],
-      approved: [if (left.entries.isNotEmpty) left, part(lost: true)],
+      approved: [
+        if (left.entries.isNotEmpty && left.spans.isNotEmpty) left,
+        part(lost: true),
+      ],
     );
   }
 
