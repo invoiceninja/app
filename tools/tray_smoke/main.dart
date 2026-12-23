@@ -128,8 +128,8 @@ void main() {
       log,
     ),
     ask: ({required question, note = ''}) async => 'Named',
-    hintShown: () => hinted,
-    setHintShown: () async {
+    hintShown: ({required recording}) => hinted,
+    setHintShown: ({required recording}) async {
       log('CLOSED');
       hinted = true;
       unawaited(whileHidden());
