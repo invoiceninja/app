@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/widgets.dart';
 
 /// Whether [primary] is somewhere the host considers stale — focus that is
@@ -255,8 +257,18 @@ class _FocusOwnerKeeperState extends State<FocusOwnerKeeper>
     if (_scheduled || !_canReclaimNow || !_needsCheck()) return;
     _scheduled = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _scheduled = false;
-      _reclaim();
+      // A host moves the caret from a post-frame callback too: Enter gives a
+      // field's focus up, and the next field asks for it in this same frame.
+      // `FocusManager` applies that in a microtask, so checking here still
+      // reads the old focus and takes it from the field that just asked
+      // (invoiceninja/app#267). Two microtasks, not one: a host's callback that
+      // runs after this one queues its change behind the first.
+      scheduleMicrotask(
+        () => scheduleMicrotask(() {
+          _scheduled = false;
+          _reclaim();
+        }),
+      );
     });
     // A post-frame callback only runs after a frame, and a focus change on an
     // idle screen need not schedule one.

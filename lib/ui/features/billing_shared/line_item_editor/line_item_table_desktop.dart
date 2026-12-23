@@ -1562,6 +1562,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                             companyId: widget.companyId,
                             company: company,
                             showStockQuantity: widget.showStockQuantity,
+                            vendorDoc: widget.vendorDoc,
                             useComma: _useComma,
                             formatter: _formatter,
                             currencyId: widget.currencyId,
@@ -1609,6 +1610,7 @@ class _LineItemTableDesktopState extends State<LineItemTableDesktop> {
                             companyId: widget.companyId,
                             company: company,
                             showStockQuantity: widget.showStockQuantity,
+                            vendorDoc: widget.vendorDoc,
                             useComma: _useComma,
                             formatter: _formatter,
                             currencyId: widget.currencyId,
@@ -2365,6 +2367,7 @@ class _RowInputs {
     required this.companyId,
     required this.company,
     required this.showStockQuantity,
+    required this.vendorDoc,
     required this.useComma,
     required this.formatter,
     required this.currencyId,
@@ -2387,6 +2390,7 @@ class _RowInputs {
   final String companyId;
   final Company? company;
   final bool showStockQuantity;
+  final bool vendorDoc;
   final bool useComma;
   final Formatter? formatter;
   final String? currencyId;
@@ -2413,6 +2417,7 @@ class _RowInputs {
       // row reads several of its fields.
       identical(other.company, company) &&
       other.showStockQuantity == showStockQuantity &&
+      other.vendorDoc == vendorDoc &&
       other.useComma == useComma &&
       identical(other.formatter, formatter) &&
       other.currencyId == currencyId &&
@@ -2699,6 +2704,7 @@ class _Row extends StatefulWidget {
     required this.companyId,
     required this.company,
     required this.showStockQuantity,
+    required this.vendorDoc,
     required this.useComma,
     required this.formatter,
     required this.currencyId,
@@ -2733,6 +2739,7 @@ class _Row extends StatefulWidget {
   final String companyId;
   final Company? company;
   final bool showStockQuantity;
+  final bool vendorDoc;
   final bool useComma;
   final Formatter? formatter;
   final String? currencyId;
@@ -3181,6 +3188,7 @@ class _RowStateW extends State<_Row> {
                 companyId: companyId,
                 formatter: formatter,
                 showProductDetails: widget.company?.showProductDetails ?? false,
+                vendorDoc: widget.vendorDoc,
                 showStock:
                     widget.showStockQuantity &&
                     (widget.company?.trackInventory ?? false),
@@ -3698,6 +3706,7 @@ class _ProductCell extends StatefulWidget {
     required this.companyId,
     required this.formatter,
     required this.showProductDetails,
+    required this.vendorDoc,
     required this.showStock,
     required this.controller,
     required this.focusNode,
@@ -3710,13 +3719,18 @@ class _ProductCell extends StatefulWidget {
 
   final String companyId;
 
-  /// Renders the description's reserved date keywords through the company's
-  /// date format; null until the statics bundle resolves.
+  /// Renders the price, and the description's reserved date keywords through
+  /// the company's date format; null until the statics bundle resolves.
   final Formatter? formatter;
 
-  /// Company `show_product_details` — when false, the product description is
-  /// hidden from the autocomplete option rows (only the product key shows).
+  /// Company `show_product_details` — when false, the product's price and
+  /// description are hidden from the autocomplete option rows (only the
+  /// product key shows).
   final bool showProductDetails;
+
+  /// The price shown is the one a pick fills in ([productUnitPrice]): the
+  /// product's cost on a vendor document.
+  final bool vendorDoc;
 
   /// Resolved `company.trackInventory && docTypeIsInvoice` — show the
   /// bracketed in-stock count on each option row.
@@ -4390,6 +4404,17 @@ class _ProductCellState extends State<_ProductCell> {
                             );
                           }
                           final product = (opt as _ProductExisting).product;
+                          // Blank until the formatter is ready, and for a
+                          // currency the statics don't hold.
+                          final price = widget.showProductDetails
+                              ? widget.formatter?.money(
+                                      productUnitPrice(
+                                        product,
+                                        vendorDoc: widget.vendorDoc,
+                                      ),
+                                    ) ??
+                                    ''
+                              : '';
                           return Container(
                             color: isHighlighted ? tokens.accentSoft : null,
                             child: InkWell(
@@ -4407,20 +4432,40 @@ class _ProductCellState extends State<_ProductCell> {
                                     children: [
                                       Row(
                                         children: [
-                                          Flexible(
-                                            child: OverflowTooltipText(
-                                              product.productKey,
-                                              style: TextStyle(
-                                                color: tokens.ink,
-                                                fontSize: 13,
-                                                fontWeight: FontWeight.w500,
-                                              ),
+                                          Expanded(
+                                            child: Row(
+                                              children: [
+                                                Flexible(
+                                                  child: OverflowTooltipText(
+                                                    product.productKey,
+                                                    style: TextStyle(
+                                                      color: tokens.ink,
+                                                      fontSize: 13,
+                                                      fontWeight:
+                                                          FontWeight.w500,
+                                                    ),
+                                                  ),
+                                                ),
+                                                ProductStockLabel(
+                                                  quantity:
+                                                      product.inStockQuantity,
+                                                  show: widget.showStock,
+                                                ),
+                                              ],
                                             ),
                                           ),
-                                          ProductStockLabel(
-                                            quantity: product.inStockQuantity,
-                                            show: widget.showStock,
-                                          ),
+                                          // Tells products with one name
+                                          // apart (invoiceninja/app#269).
+                                          if (price.isNotEmpty) ...[
+                                            const SizedBox(width: InSpacing.sm),
+                                            LtrText(
+                                              price,
+                                              style: moneyTextStyle(
+                                                color: tokens.ink2,
+                                                fontSize: 12,
+                                              ),
+                                            ),
+                                          ],
                                         ],
                                       ),
                                       if (widget.showProductDetails &&

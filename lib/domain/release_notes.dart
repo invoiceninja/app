@@ -522,12 +522,20 @@ const List<ReleaseNotes> kReleaseNotes = [
         'record and in the list, when e-invoicing is on',
       ),
       ReleaseNoteItem(
+        'Added: Split a receipt into two or more expenses, each with its own '
+        'client, project, category and amount, and leave out what was personal',
+      ),
+      ReleaseNoteItem(
         'Added: The main menu says how many rows are hidden on this device. '
         'Tap it to bring them back',
       ),
       ReleaseNoteItem(
         'Updated: The tabs above a list now count only what matches your '
         'search and filters',
+      ),
+      ReleaseNoteItem(
+        "Updated: The product list on an invoice line now shows each product's "
+        'price, when Show Product Details is on',
       ),
       ReleaseNoteItem(
         'Updated: The Tasks list now shows Invoiced as the status of a task '
@@ -603,6 +611,10 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Fixed: An invoiced task can now be edited, and its status changed, '
         'unless Lock Invoiced Tasks is on',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Pressing Enter to pick a product on an invoice now moves the '
+        'cursor to the next field again',
       ),
       ReleaseNoteItem(
         'Fixed: Pressing Enter very quickly after typing a product on an '

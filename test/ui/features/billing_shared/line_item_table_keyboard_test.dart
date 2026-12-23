@@ -14,6 +14,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/billing/line_item.dart';
+import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_column_config.dart';
 import 'package:admin/ui/features/billing_shared/line_item_editor/line_item_table_desktop.dart';
 
@@ -28,14 +29,32 @@ class _Host extends StatefulWidget {
   State<_Host> createState() => _HostState();
 }
 
+/// The table under a [FocusOwnerKeeper], as the editor has it: the keeper
+/// claims focus nobody holds, in the same frame the table moves it to the next
+/// cell. Without one here, every test below passed while Enter lost the caret
+/// in the app (invoiceninja/app#267).
 class _HostState extends State<_Host> {
+  final _page = FocusNode(debugLabel: 'page', skipTraversal: true);
+
   @override
-  Widget build(BuildContext context) => LineItemTableDesktop(
-    companyId: 'co1',
-    items: _items,
-    onChanged: (next) => setState(() => _items = next),
-    newItemFactory: emptyLineItem,
-    config: const LineItemColumnConfig(),
+  void dispose() {
+    _page.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FocusOwnerKeeper(
+    node: _page,
+    child: Focus(
+      focusNode: _page,
+      child: LineItemTableDesktop(
+        companyId: 'co1',
+        items: _items,
+        onChanged: (next) => setState(() => _items = next),
+        newItemFactory: emptyLineItem,
+        config: const LineItemColumnConfig(),
+      ),
+    ),
   );
 }
 

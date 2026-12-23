@@ -89,6 +89,42 @@ void main() {
       expect(seen, <LogicalKeyboardKey>[LogicalKeyboardKey.keyG]);
     });
 
+    // Enter in a one-line field gives the focus up, and the host then moves it
+    // to the next field from a post-frame callback: the same frame the keeper's
+    // own check runs in, where that request is not applied yet. The keeper took
+    // the focus from the field that had just asked for it
+    // (invoiceninja/app#267). Both orders, since either can be registered first.
+    for (final hostFirst in [true, false]) {
+      testWidgets('a field asked for in the same frame keeps the focus: '
+          '${hostFirst ? 'asked before' : 'asked after'} the check', (
+        tester,
+      ) async {
+        final next = FocusNode(debugLabel: 'next');
+        addTearDown(next.dispose);
+        await tester.pumpWidget(
+          harness(
+            revision: 0,
+            focusIsStale: (_) => false,
+            body: TextField(focusNode: next),
+          ),
+        );
+        await tester.pump();
+        expect(FocusManager.instance.primaryFocus, shell);
+
+        void ask() => WidgetsBinding.instance.addPostFrameCallback(
+          (_) => next.requestFocus(),
+        );
+        if (hostFirst) ask();
+        shell.unfocus();
+        // Applies the unfocus, which is what schedules the keeper's check.
+        await tester.idle();
+        if (!hostFirst) ask();
+        await settle(tester);
+
+        expect(FocusManager.instance.primaryFocus, next);
+      });
+    }
+
     testWidgets('without the keeper the same unfocus kills every shortcut '
         '(the bug being fixed)', (tester) async {
       await tester.pumpWidget(

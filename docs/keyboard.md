@@ -85,6 +85,16 @@ Pinned by the `a nested navigator — the entity list's real shape` group in
 navigator, which is exactly where the route check does work — that is why the bug survived a test file
 with a dialog case in it.
 
+**The claim comes after every focus change its own frame asked for.** Enter in a one-line field gives the
+focus up, and the host then asks for the next field from a post-frame callback — the frame the keeper's
+check runs in. `FocusManager` applies a request in a microtask, so the check still read the enclosing
+scope as primary, called it an escape and took the focus from the field that had just asked: in the invoice
+editor, Enter on a product left no caret, Tab went to the client field, and ↓ was "next record", which
+asked to discard the changes (invoiceninja/app#267). `_schedule` now waits two microtasks past the frame:
+one would still run ahead of a callback registered after the keeper's. Shipped because
+`line_item_table_keyboard_test.dart` pumped the table without a keeper; its host has one now, and
+`focus_owner_keeper_test.dart` pins both orders.
+
 ## A record screen's own keys are a fixed map, not catalog entries
 
 `EntityDetailScaffold` binds four bare keys while a record is open: `E` (edit — withheld for a read-only record), `[` and `]` (previous / next tab) and `R` (refresh). It also binds one chord, ⌘F / Ctrl+F, which does nothing until the body binds a find through `DetailFindNavigator`, as the billing documents do (`docs/find-in-line-items.md`). Where the record's find is disabled, or nothing below binds the chord (a list, Settings, Activity), it reaches the shell, which focuses the on-stage search field as `/` does (§ ⌘F where there is no find focuses the search field). A billing document's editor binds the same chord (`find_chord.dart`) over a focus owner of its own, which is also what lets the edit scaffold's ⌘S fire there with no click first. They sit in the scaffold's own `Shortcuts` map rather than in `lib/app/shortcuts/`, because the customisable catalog holds *global* shortcuts and these mean nothing off a record screen.
