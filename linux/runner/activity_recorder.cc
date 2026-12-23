@@ -120,6 +120,10 @@ std::string ClassOf(Display* display, Window window) {
   return out;
 }
 
+std::string RoleOf(Display* display, Window window) {
+  return BytesOf(display, window, AtomOf(display, "WM_WINDOW_ROLE"), XA_STRING);
+}
+
 std::string TextOf(Display* display, Window window) {
   std::string title =
       BytesOf(display, window, AtomOf(display, "_NET_WM_NAME"),
@@ -157,6 +161,19 @@ std::string TitleOf(Display* display, const std::vector<Window>& chain) {
   const std::string title = TextOf(display, chain.back());
   return !title.empty() || chain.size() == 1 ? title
                                              : TextOf(display, chain.front());
+}
+
+// Whether any open window of the program |id| says it shows web pages.
+bool HasBrowserWindow(Display* display, const std::string& id) {
+  for (const Window window : WindowsOf(display, DefaultRootWindow(display),
+                                       "_NET_CLIENT_LIST")) {
+    if (activity::AsciiLower(activity::CleanUtf8(ClassOf(display, window))) ==
+            id &&
+        IsBrowserWindow(id, RoleOf(display, window))) {
+      return true;
+    }
+  }
+  return false;
 }
 
 // In a sandbox the installed browsers can't be told, and an unlisted one's
@@ -238,10 +255,16 @@ bool ActivityRecorder::Start(const Settings& settings) {
   cancel_ = g_cancellable_new();
   // Each tells first whether the user is away already. ReadFront waits for
   // both, or for the first tick.
+  //
+  // Not cancelled by a stop: the app has one connection to each bus, and a
+  // cancel while it is being made fails it for the recording after, too.
+  recording_ = std::make_shared<ActivityRecorder*>(this);
   Asked();
-  g_bus_get(G_BUS_TYPE_SYSTEM, cancel_, OnSystemBus, this);
+  g_bus_get(G_BUS_TYPE_SYSTEM, nullptr, OnSystemBus,
+            new std::weak_ptr<ActivityRecorder*>(recording_));
   Asked();
-  g_bus_get(G_BUS_TYPE_SESSION, cancel_, OnSessionBus, this);
+  g_bus_get(G_BUS_TYPE_SESSION, nullptr, OnSessionBus,
+            new std::weak_ptr<ActivityRecorder*>(recording_));
   return true;
 }
 
@@ -253,7 +276,9 @@ Spans ActivityRecorder::Stop() {
   g_source_remove(tick_);
   tick_ = 0;
   asking_ = 0;
+  recording_.reset();
   seen_browsing_.clear();
+  looked_through_.clear();
   g_cancellable_cancel(cancel_);
   g_clear_object(&cancel_);
   for (const guint id : system_ids_) {
@@ -333,11 +358,15 @@ void ActivityRecorder::ReadFront() {
   const std::vector<Window> chain = WithOwners(display, front);
   std::vector<std::string> roles;
   for (const Window window : chain) {
-    roles.push_back(BytesOf(display, window,
-                            AtomOf(display, "WM_WINDOW_ROLE"), XA_STRING));
+    roles.push_back(RoleOf(display, window));
   }
   // Once is enough: its other windows (developer tools) don't say it.
   if (MayShowWebPages(id, true, false, roles)) seen_browsing_.insert(id);
+  // The first of its windows to come forward may be one that doesn't.
+  if (settings_.titles && looked_through_.insert(id).second &&
+      HasBrowserWindow(display, id)) {
+    seen_browsing_.insert(id);
+  }
   const activity::Shown shown = activity::ShownApp(
       id, program.name, settings_.excluded, settings_.browsers,
       !browsers_known_ || seen_browsing_.count(id) != 0 ||
@@ -453,12 +482,22 @@ void ActivityRecorder::Answered() {
   }
 }
 
+ActivityRecorder* ActivityRecorder::AskedBy(gpointer data) {
+  const std::unique_ptr<std::weak_ptr<ActivityRecorder*>> asked(
+      static_cast<std::weak_ptr<ActivityRecorder*>*>(data));
+  const Token recording = asked->lock();
+  return recording != nullptr ? *recording : nullptr;
+}
+
 void ActivityRecorder::OnSystemBus(GObject*, GAsyncResult* result,
                                    gpointer data) {
   g_autoptr(GError) error = nullptr;
   GDBusConnection* bus = g_bus_get_finish(result, &error);
-  if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return;
-  auto* self = static_cast<ActivityRecorder*>(data);
+  ActivityRecorder* self = AskedBy(data);
+  if (self == nullptr) {
+    g_clear_object(&bus);
+    return;
+  }
   if (bus != nullptr) {
     self->system_ = bus;
     // Else GIO ends the app when the system's bus goes.
@@ -519,8 +558,11 @@ void ActivityRecorder::OnSessionBus(GObject*, GAsyncResult* result,
                                     gpointer data) {
   g_autoptr(GError) error = nullptr;
   GDBusConnection* bus = g_bus_get_finish(result, &error);
-  if (g_error_matches(error, G_IO_ERROR, G_IO_ERROR_CANCELLED)) return;
-  auto* self = static_cast<ActivityRecorder*>(data);
+  ActivityRecorder* self = AskedBy(data);
+  if (self == nullptr) {
+    g_clear_object(&bus);
+    return;
+  }
   if (bus != nullptr) {
     self->session_ = bus;
     // The same on every desktop, each under a name of its own.

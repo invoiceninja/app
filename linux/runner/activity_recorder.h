@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <optional>
 #include <set>
 #include <string>
@@ -92,6 +93,12 @@ class ActivityRecorder {
   Settings settings_;
   bool running_ = false;
   guint tick_ = 0;
+  // The recording that is on: an answer to an earlier one finds it gone.
+  using Token = std::shared_ptr<ActivityRecorder*>;
+  Token recording_;
+  // The recorder that asked for a bus, or null when that recording is over.
+  static ActivityRecorder* AskedBy(gpointer data);
+
   // The buses told of sleep and the lock, and what was asked of them. A stop
   // cancels |cancel_|, so no answer reaches a recorder that is gone.
   GCancellable* cancel_ = nullptr;
@@ -109,6 +116,8 @@ class ActivityRecorder {
   bool browsers_known_ = false;
   // The programs, by id, one of whose windows said it shows web pages.
   std::set<std::string> seen_browsing_;
+  // The ones whose open windows were all asked.
+  std::set<std::string> looked_through_;
   GAppInfoMonitor* monitor_ = nullptr;
 };
 

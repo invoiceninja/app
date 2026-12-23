@@ -59,6 +59,16 @@ Window Make(const char* window_class, const char* title, const char* role,
   return window;
 }
 
+// What a window manager lists.
+void Listed(const std::vector<Window>& windows) {
+  XChangeProperty(display, DefaultRootWindow(display),
+                  XInternAtom(display, "_NET_CLIENT_LIST", False), XA_WINDOW,
+                  32, PropModeReplace,
+                  reinterpret_cast<const unsigned char*>(windows.data()),
+                  static_cast<int>(windows.size()));
+  XFlush(display);
+}
+
 // What a window manager does when |window| comes forward.
 void Front(Window window) {
   XChangeProperty(display, DefaultRootWindow(display),
@@ -196,7 +206,8 @@ int main(int argc, char** argv) {
   const Window surf = Make("SurfClass", "PAGE", nullptr);
   const Window listed = Make("firefox", "PAGE", nullptr);
   const Window tarball = Make("firefox-odd", "PAGE", "browser");
-  const Window tarball_dialog = Make("firefox-odd", "Save As", nullptr, tarball);
+  const Window tarball_dialog =
+      Make("firefox-odd", "Save As", nullptr, tarball);
   const Window tarball_tools = Make("firefox-odd", "Tools - PAGE", "toolbox");
   const Window unknown = Make("Unknown", "PAGE", nullptr);
   spans = Record(&recorder, settings,
@@ -214,6 +225,18 @@ int main(int argc, char** argv) {
   Check(spans.size() == 1 && spans[0].app_name == "Kiosk" &&
             spans[0].title.empty(),
         "one window that says it shows pages is enough for all of them");
+
+  Listed({doc, kiosk, kiosk_tools});
+  spans = Record(&recorder, settings, {kiosk_tools});
+  Check(spans.size() == 1 && spans[0].title.empty(),
+        "one that never came forward, too");
+  Check(recorder.RunningApps().size() == 2, "the open programs, once each");
+  Listed({});
+
+  const Window borrowed = Make("Acme-Writer", "Own", nullptr, surf);
+  spans = Record(&recorder, settings, {borrowed});
+  Check(spans.size() == 1 && spans[0].title == "Own",
+        "another program's window lends no title");
 
   const Window vault = Make("KeePassXC", "VAULT", nullptr);
   const Window nameless = Make(nullptr, "GHOST", nullptr);
@@ -235,6 +258,14 @@ int main(int argc, char** argv) {
   Check(got.size() == 2 && got[0].title == "Brief" &&
             got[0].end - got[0].start < 5000 && got[1].app_id == "excluded",
         "nothing in front: the closed program's time ends");
+
+  // Gone before it is read: Xlib's own answer is to end the program.
+  recorder.Start(settings);
+  Run(1);
+  Front(brief);
+  Run(1);
+  recorder.Stop();
+  Check(true, "a window that has gone is read without harm");
 
   // ---- The lock, another session and sleep.
   const auto away = [](const activity::Spans& all) {
@@ -289,6 +320,9 @@ int main(int argc, char** argv) {
   for (const auto& reason : ways) {
     got.clear();
     Front(doc);
+    // Again at once, as a changed pause does: the second hears it all, too.
+    recorder.Start(settings);
+    recorder.Stop();
     recorder.Start(settings);
     Run(3);
     reason.second(true);
