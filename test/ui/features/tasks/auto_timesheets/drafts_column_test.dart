@@ -16,6 +16,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/tasks_api.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
+import 'package:admin/domain/tasks/logged_here.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/core/utils/text_input_focus.dart' show leaderModeArmed;
@@ -113,8 +114,9 @@ class _Rig {
       ),
       othersEvery: const Duration(hours: 1),
       recordEvery: Duration.zero,
-      loadLoggedElsewhere: (_, _) async =>
-          rig.failing ? throw StateError('disk') : const [],
+      loadLoggedElsewhere: (_, _) async => rig.failing
+          ? throw StateError('disk')
+          : LoggedOnOthers(maybe: rig.maybe),
       now: () => _at(18),
     );
     rig = _Rig._(fx, tasks, model)..asked = asked;
@@ -139,6 +141,7 @@ class _Rig {
   Completer<void>? switching;
   VoidCallback? whileAsked;
   bool failing = false;
+  List<MaybeLogged> maybe = const [];
   bool offline = false;
   DateTime? splitAt;
 
@@ -1230,6 +1233,29 @@ void main() {
     rig.switching!.complete();
     await rig.settle(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('time that may be logged on another\'s task waits under Check, '
+      'naming it, and Already logged leaves it out', (tester) async {
+    final rig = await _Rig.open(tester);
+    rig.maybe = [
+      MaybeLogged(
+        span: (start: _at(9), end: _at(10)),
+        task: 'Front desk',
+        clientId: 'acme',
+        here: false,
+      ),
+    ];
+    await rig.pump(tester, [_rec(_at(9), _at(10), 'Acme Corp logo')]);
+    await rig.settle(tester);
+    expect(find.text('CHECK'), findsOneWidget);
+    expect(find.text('May already be logged on “Front desk”'), findsOneWidget);
+    expect(key('drafts_approve_all'), findsNothing);
+    await tester.tap(find.text('Already logged'));
+    await rig.settle(tester);
+    expect(rig.model.rows, isEmpty);
+    expect(find.text('Already logged'), findsOneWidget, reason: 'the toast');
+    expect(await rig.tasks.watchAllActive(companyId: 'co').first, isEmpty);
   });
 
   testWidgets('time two companies are sure of waits under Check, naming both; '

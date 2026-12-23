@@ -110,6 +110,7 @@ import 'package:admin/domain/home_widgets/widget_command.dart'
     show WidgetCommandKind;
 import 'package:admin/domain/tasks/draft_approval_queue.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
+import 'package:admin/domain/tasks/logged_here.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 import 'package:admin/app/auto_timesheets_controls.dart';
 import 'package:admin/domain/tasks/pinned_timers.dart';
@@ -1223,6 +1224,91 @@ class Services implements SidebarBadgeContext {
     fallback: '',
   );
 
+  /// The entries logged on this device ([recordLoggedHere]).
+  late final DevicePref<String> autoTimesheetsLoggedHere = DevicePref<String>(
+    devicePrefs,
+    DevicePrefKeys.autoTimesheetsLoggedHere,
+    fallback: '',
+  );
+
+  Future<void> _loggedTurn = Future.value();
+
+  /// Notes what a save here did to the time of a company's tasks, one save
+  /// after another. Only with the consent: without it nothing is drafted.
+  Future<void> noteTimeLogged(String companyId, List<LogSaved> saved) =>
+      _loggedTurn = _loggedTurn.then((_) async {
+        if (!autoTimesheets.consented) return;
+        try {
+          final realIds = await _realTaskIds([
+            for (final e in parseLoggedHere(autoTimesheetsLoggedHere.value))
+              e.taskId,
+            for (final s in saved) s.taskId,
+          ]);
+          final was = autoTimesheetsLoggedHere.value;
+          final now = recordLoggedHere(
+            was,
+            companyId: companyId,
+            saved: saved,
+            realIds: realIds,
+          );
+          if (now != was) await autoTimesheetsLoggedHere.set(now);
+        } catch (e, st) {
+          _servicesLog.warning(
+            'noting time logged failed: ${e.runtimeType}',
+            null,
+            st,
+          );
+        }
+      });
+
+  /// Of those made offline, the ones that have synced.
+  Future<Map<String, String>> _realTaskIds(Iterable<String> ids) async => {
+    for (final id in {...ids})
+      if (id.startsWith('tmp_')) id: await tasks.resolveId(id),
+  };
+
+  /// What a company's tasks that aren't the user's own hold of their time
+  /// since [since] (docs/automatic-timesheets.md § Time on a task that isn't
+  /// yours).
+  Future<LoggedOnOthers> loggedOnOthersSince(
+    String companyId,
+    DateTime since,
+  ) async {
+    final noted = parseLoggedHere(autoTimesheetsLoggedHere.value);
+    // A timer can have been started before the consent.
+    final timers = [
+      for (final key in parseTimerStarts(timerStartedHere.value))
+        if (key.split('|') case [final company, final task, final at])
+          if (int.tryParse(at) case final start?)
+            (companyId: company, taskId: task, start: start, timed: true),
+    ];
+    final own = [
+      for (final e in [...noted, ...timers])
+        if (e.companyId == companyId) e,
+    ];
+    final realIds = await _realTaskIds([for (final e in own) e.taskId]);
+    final here = [
+      for (final e in own)
+        (
+          companyId: companyId,
+          taskId: realIds[e.taskId] ?? e.taskId,
+          start: e.start,
+          timed: e.timed,
+        ),
+    ];
+    return loggedOnOthers(
+      await tasks.othersWorkedSince(
+        companyId: companyId,
+        since: since,
+        userId: auth.session.value?.userId ?? '',
+        ids: {for (final e in here) e.taskId},
+      ),
+      here: here,
+      now: DateTime.now(),
+      rounded: HandledTime.decode(autoTimesheetsHandled.value).roundedUp,
+    );
+  }
+
   /// Automatic timesheets' tracking, on or off, and the end of a pause
   /// (docs/automatic-timesheets.md § The Mac recorder).
   late final DevicePref<bool> autoTimesheetsRecording = DevicePref<bool>(
@@ -1306,6 +1392,13 @@ class Services implements SidebarBadgeContext {
       handled,
     ).since(Date.today().addDays(-kHandledTimeKeptDays)).encode();
     if (kept != handled) await autoTimesheetsHandled.set(kept);
+    final today = Date.today();
+    final logged = autoTimesheetsLoggedHere.value;
+    final left = pruneLoggedHere(
+      logged,
+      DateTime(today.year, today.month, today.day - kHandledTimeKeptDays),
+    );
+    if (left != logged) await autoTimesheetsLoggedHere.set(left);
   }
 
   /// Automatic timesheets' recorder: records nothing until tracking is on,
@@ -1386,6 +1479,8 @@ class Services implements SidebarBadgeContext {
           now: now,
           rounded: handled.roundedUp,
         ),
+      for (final c in session.companies)
+        ...(await loggedOnOthersSince(c.id, from)).ours,
     ];
   }
 
@@ -4801,6 +4896,9 @@ class Services implements SidebarBadgeContext {
         ),
       ),
     );
+    // Every entry logged here, for automatic timesheets.
+    entities.tasks.onTimeLogged = (companyId, saved) =>
+        unawaited(services.noteTimeLogged(companyId, saved));
     // Print / save an invoice once the server has emailed it, on the desktop
     // that sent it (docs/after-emailing.md). The PDF is the one Download PDF
     // fetches, under the sending company's token.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
@@ -93,6 +94,58 @@ void main() {
       ['gains'],
     );
   });
+
+  test(
+    'every save tells what it did to the time, once it is written',
+    () async {
+      final repo = makeRepo();
+      final told = <List<(String, int, int)>>[];
+      final stored = <int>[];
+      repo.onTimeLogged = (companyId, saved) {
+        told.add([
+          for (final s in saved) (s.taskId, s.before.length, s.after.length),
+        ]);
+        unawaited(
+          repo
+              .getByIds(companyId: companyId, ids: [saved.first.taskId])
+              .then((t) => stored.add(t.single.timeLog.length)),
+        );
+      };
+      TimeEntry at(int hour) => TimeEntry(
+        start: DateTime.utc(2026, 3, 17, hour),
+        stop: DateTime.utc(2026, 3, 17, hour + 1),
+      );
+      final a = task(statusId: 's1').copyWith(id: 'a', timeLog: [at(9)]);
+      final b = task(statusId: 's1').copyWith(id: 'b', timeLog: const []);
+      final made = await repo.create(companyId: 'co', draft: a);
+      await repo.save(companyId: 'co', task: a);
+      await repo.save(
+        companyId: 'co',
+        task: a.copyWith(timeLog: [at(9), at(12)]),
+      );
+      await repo.saveInOrder(
+        companyId: 'co',
+        tasks: [
+          b.copyWith(timeLog: [at(12)]),
+          a,
+        ],
+      );
+      await repo.queueMerge(
+        companyId: 'co',
+        keep: a.copyWith(timeLog: [at(9), at(12)]),
+        others: [b],
+      );
+      expect(told, [
+        [(made.entity.id, 0, 1)],
+        [('a', 0, 1)],
+        [('a', 1, 2)],
+        [('b', 0, 1), ('a', 2, 1)],
+        [('a', 1, 2), ('b', 1, 0)],
+      ]);
+      await pumpEventQueue();
+      expect(stored, [1, 1, 2, 1, 2]);
+    },
+  );
 
   test('replaceTimeLog saves only over the log it was worked out from, and '
       'never on an invoiced task or a log the server would refuse', () async {

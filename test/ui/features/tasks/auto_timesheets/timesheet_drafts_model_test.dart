@@ -17,6 +17,7 @@ import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/draft_approval_queue.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/task_rounding.dart';
+import 'package:admin/domain/tasks/logged_here.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/timesheet_approvals.dart';
@@ -66,6 +67,8 @@ void main() {
   late ValueNotifier<String> handled;
   late DateTime clock;
   late List<TimeSpan> elsewhere;
+  late List<MaybeLogged> maybe;
+  late ValueNotifier<String> loggedHere;
   late ValueNotifier<int> calendar;
   late List<DeviceEvent> events;
   late TimesheetDraftsModel model;
@@ -123,11 +126,12 @@ void main() {
     queue: queue,
     refreshWait: patience,
     meetings: calendar,
+    loggedHere: loggedHere,
     meetingEvents: (_) => events,
     resolveTaskId: tasks.resolveId,
     loadLoggedElsewhere: (_, _) async {
       await gate?.future;
-      return elsewhere;
+      return LoggedOnOthers(ours: elsewhere, maybe: maybe);
     },
     recordEvery: Duration.zero,
     now: () => clock,
@@ -140,6 +144,8 @@ void main() {
     handled = ValueNotifier('');
     clock = _at(18);
     elsewhere = [];
+    maybe = [];
+    loggedHere = ValueNotifier('');
     calendar = ValueNotifier(0);
     events = [];
     gate = null;
@@ -233,6 +239,55 @@ void main() {
       [for (final e in done!.outcome.changes.single.entries) (e.start, e.stop)],
       [(_at(9, 15), _at(9, 30)), (_at(9, 34), _at(10, 30))],
     );
+  });
+
+  MaybeLogged entry(DateTime start, DateTime end, {String client = 'acme'}) =>
+      MaybeLogged(
+        span: (start: start, end: end),
+        task: 'Front desk',
+        clientId: client,
+        here: false,
+      );
+
+  test('time that may be logged already on a task nobody has is to check, '
+      'until the user picks a place for it', () async {
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'Acme Corp logo.ai'),
+      _rec(_at(12), _at(13), 'Acme Corp logo.ai'),
+    ]);
+    await show();
+    expect(model.sureRows, hasLength(2));
+    maybe = [entry(_at(9), _at(10)), entry(_at(12), _at(13), client: 'globex')];
+    // Something was logged here.
+    loggedHere.value = 'x';
+    await settle();
+    expect(model.rows.first.maybeLogged?.task, 'Front desk');
+    expect(model.rows.last.maybeLogged, isNull, reason: 'another client');
+    expect(model.sureRows, [model.rows.last]);
+    final row = model.rows.first;
+    model.assign(row, row.destination!);
+    expect(model.rows.first.maybeLogged, isNull);
+    expect(model.sureRows, hasLength(2));
+    expect((await model.approve(model.rows))!.outcome.refused, isEmpty);
+  });
+
+  test('time that turns out to be on such a task while approving is not '
+      'logged, unless the user picked the place', () async {
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'Acme Corp logo.ai'),
+      _rec(_at(12), _at(13), 'Acme Corp logo.ai'),
+    ]);
+    await show();
+    model.assign(model.rows.last, model.rows.last.destination!);
+    server = () async =>
+        maybe = [entry(_at(9), _at(10)), entry(_at(12), _at(13))];
+    final done = await model.approve(model.rows);
+    expect(
+      [for (final r in done!.outcome.refused) r.draft.spans.single.start],
+      [_at(9)],
+    );
+    await settle();
+    expect(model.rows.single.maybeLogged, isNotNull);
   });
 
   test('a resize whose time has since been logged gives way to what is '

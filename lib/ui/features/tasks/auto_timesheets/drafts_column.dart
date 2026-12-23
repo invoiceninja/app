@@ -369,7 +369,12 @@ class _DraftsColumnState extends State<DraftsColumn> {
     _model.assign(row, to);
   }
 
-  Future<void> _notWork(List<DraftRow> rows, {bool byKey = false}) async {
+  /// Leaves [rows] out of the drafts: not work, or [logged] already.
+  Future<void> _notWork(
+    List<DraftRow> rows, {
+    bool byKey = false,
+    bool logged = false,
+  }) async {
     if (!byKey && !_settled()) return;
     final l10n = Localization.of(context);
     String tr(String key) => l10n?.lookup(key) ?? key;
@@ -378,7 +383,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
     _leave(rows, scroll: byKey);
     final undo = await _model.markNotWork(rows);
     toasts.success(
-      tr('drafts_marked_not_work'),
+      tr(logged ? 'meetings_already_logged' : 'drafts_marked_not_work'),
       action: NotifyAction(tr('undo'), undo: true, () => unawaited(undo())),
     );
   }
@@ -1794,14 +1799,18 @@ class _DraftsColumnState extends State<DraftsColumn> {
       context,
       r,
       title: draftSubject(r),
-      detail: r.alsoFor.isEmpty
-          ? draftApps(r)
-          : context.tr('drafts_could_be_for', {
-              'companies': [
-                _model.companyName,
-                for (final o in r.alsoFor) o.company,
-              ].where((n) => n.isNotEmpty).join(', '),
-            }),
+      detail: switch (r.maybeLogged) {
+        final maybe? => context.tr('drafts_maybe_logged', {
+          'task': maybe.task.isEmpty ? context.tr('task') : maybe.task,
+        }),
+        null when r.alsoFor.isEmpty => draftApps(r),
+        null => context.tr('drafts_could_be_for', {
+          'companies': [
+            _model.companyName,
+            for (final o in r.alsoFor) o.company,
+          ].where((n) => n.isNotEmpty).join(', '),
+        }),
+      },
       level: context.inTheme.warningInk,
       bars: Icons.signal_cellular_alt_2_bar,
       actions: [
@@ -1811,6 +1820,13 @@ class _DraftsColumnState extends State<DraftsColumn> {
             style: _small,
             onPressed: () => _pick(r, c.destination),
             child: Text(names[i], maxLines: 1, overflow: TextOverflow.ellipsis),
+          ),
+        if (r.maybeLogged != null)
+          _action(
+            context,
+            'meetings_already_logged',
+            () => _notWork([r], logged: true),
+            key: ValueKey('drafts_already_logged_${r.key}'),
           ),
         // Theirs is said there: it waits to be checked in both.
         if (widget.onSwitchCompany != null)

@@ -661,6 +661,36 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
     return q.watch().distinctRows();
   }
 
+  /// The tasks changed since [since] that aren't [userId]'s own and can still
+  /// hold time of theirs: those nobody has, and those of [ids], where time was
+  /// logged on this device.
+  Future<List<TaskRow>> othersChangedSince({
+    required String companyId,
+    required int since,
+    required String userId,
+    required Iterable<String> ids,
+  }) {
+    Expression<String> field(GeneratedColumn<String> payload, String name) =>
+        FunctionCallExpression('coalesce', [
+          FunctionCallExpression<String>('json_extract', [
+            payload,
+            Constant('\$.$name'),
+          ]),
+          const Constant(''),
+        ]);
+    return (select(tasks)..where((t) {
+          final assigned = field(t.payload, 'assigned_user_id');
+          return t.companyId.equals(companyId) &
+              t.isDeleted.equals(false) &
+              (t.updatedAt.isBiggerOrEqualValue(since) |
+                  t.isDirty.equals(true)) &
+              ((assigned.equals('') &
+                      field(t.payload, 'user_id').isNotIn([userId, ''])) |
+                  (assigned.isNotIn(['', userId]) & t.id.isIn(ids)));
+        }))
+        .get();
+  }
+
   /// Active tasks holding an unfinished booking, with no timer running —
   /// the candidate set for the shell pill's "Due now".
   ///

@@ -27,6 +27,7 @@ import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/data/models/value/parsing.dart';
 import 'package:admin/domain/sidebar_badge_modes.dart';
+import 'package:admin/domain/tasks/logged_here.dart' show LogSaved;
 import 'package:admin/domain/tasks/task_schedule.dart';
 
 /// What [TaskRepository.stopRunningTimer] did.
@@ -147,6 +148,17 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
   /// until it stops (docs/mobile-timer-panel.md). Set by `Services`.
   void Function(String companyId, String taskId, DateTime since)?
   onTimerStartedHere;
+
+  /// Told once a save here has changed the time of a task, or of several
+  /// where it moved between them (`recordLoggedHere`). Set by `Services`.
+  void Function(String companyId, List<LogSaved> saved)? onTimeLogged;
+
+  Future<List<TimeEntry>> _logBefore(String companyId, String taskId) async =>
+      (await getByIds(
+        companyId: companyId,
+        ids: [await resolveId(taskId)],
+      )).firstOrNull?.timeLog ??
+      const [];
 
   /// The running session's start in [task]'s log, or null.
   static DateTime? _runningSince(Task? task) {
@@ -325,6 +337,23 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         userId: userId,
       )
       .map((rows) => rows.map(_fromRow).toList(growable: false));
+
+  /// The tasks that aren't [userId]'s own and can still hold time of theirs
+  /// worked since [since] — see [TaskDao.othersChangedSince].
+  Future<List<Task>> othersWorkedSince({
+    required String companyId,
+    required DateTime since,
+    required String userId,
+    required Iterable<String> ids,
+  }) async => [
+    for (final row in await db.taskDao.othersChangedSince(
+      companyId: companyId,
+      since: dateToEpochSeconds(since.subtract(_enteredAhead)),
+      userId: userId,
+      ids: ids,
+    ))
+      _fromRow(row),
+  ];
 
   /// Fetches every task that can hold time worked since [since], in any state,
   /// into the cache. Throws when it could not read to the end, for good with
@@ -515,6 +544,9 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         payload: stored.toApiJson(),
       );
     });
+    onTimeLogged?.call(companyId, [
+      (taskId: tmpId, before: const [], after: stored.timeLog),
+    ]);
     return SaveResult(entity: stored, outboxRowId: rowId);
   }
 
@@ -562,10 +594,16 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         runningSince,
       );
     }
+    final before = onTimeLogged == null
+        ? const <TimeEntry>[]
+        : await _logBefore(companyId, task.id);
     late SaveResult<Task> result;
     await db.transaction(() async {
       result = await _write(companyId, task, tagNames);
     });
+    onTimeLogged?.call(companyId, [
+      (taskId: result.entity.id, before: before, after: result.entity.timeLog),
+    ]);
     return result;
   }
 
@@ -590,11 +628,13 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     }
     final batchId = 'tasks_${uuid.v4()}';
     final results = <SaveResult<Task>>[];
+    final before = await _logsBefore(companyId, ready);
     await db.transaction(() async {
       for (final (task, tagNames) in ready) {
         results.add(await _write(companyId, task, tagNames, batchId: batchId));
       }
     });
+    _tellLogged(companyId, before, [for (final r in results) r.entity]);
     return results;
   }
 
@@ -621,9 +661,13 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       ready.add((task, await resolveTagNames(companyId, task.tagIds)));
     }
     final batchId = 'tasks_${uuid.v4()}';
+    final before = await _logsBefore(companyId, ready);
+    final written = <Task>[];
     await db.transaction(() async {
       for (final (task, tagNames) in ready) {
-        await _write(companyId, task, tagNames, batchId: batchId);
+        written.add(
+          (await _write(companyId, task, tagNames, batchId: batchId)).entity,
+        );
       }
       for (final o in others) {
         if (o.archivedAt != null) continue;
@@ -641,6 +685,27 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
         );
       }
     });
+    _tellLogged(companyId, before, written);
+  }
+
+  Future<List<List<TimeEntry>>> _logsBefore(
+    String companyId,
+    List<(Task, String)> tasks,
+  ) async => [
+    if (onTimeLogged != null)
+      for (final (task, _) in tasks) await _logBefore(companyId, task.id),
+  ];
+
+  void _tellLogged(
+    String companyId,
+    List<List<TimeEntry>> before,
+    List<Task> written,
+  ) {
+    if (before.length != written.length) return;
+    onTimeLogged?.call(companyId, [
+      for (final (i, t) in written.indexed)
+        (taskId: t.id, before: before[i], after: t.timeLog),
+    ]);
   }
 
   /// The write of a [save], inside its transaction.

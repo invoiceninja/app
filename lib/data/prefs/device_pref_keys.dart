@@ -999,6 +999,15 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The entries logged on this device while automatic timesheets is on
+  /// (`recordLoggedHere`): company, task and start, so that time on a task
+  /// that isn't the user's own is known for theirs. A sign-out forgets it.
+  static const autoTimesheetsLoggedHere = PrefKey<String>(
+    'auto_timesheets_logged_here_json',
+    PrefCodec.string,
+    PrefScope.account,
+  );
+
   /// When automatic timesheets reminds of a day left to review
   /// (`reviewReminderOf`): minutes of the day, blank while off. It goes with
   /// the consent, so a sign-out forgets it.
@@ -1120,6 +1129,7 @@ abstract final class DevicePrefKeys {
     autoTimesheetsRetentionDays,
     autoTimesheetsDiscoveryHidden,
     autoTimesheetsHandled,
+    autoTimesheetsLoggedHere,
     autoTimesheetsReminder,
     autoTimesheetsReminded,
   ];

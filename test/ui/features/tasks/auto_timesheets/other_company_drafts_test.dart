@@ -12,6 +12,7 @@ import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/tasks_api.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
+import 'package:admin/domain/tasks/logged_here.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
@@ -65,6 +66,9 @@ void main() {
   Completer<void>? gate;
   late TimesheetDraftsModel model;
 
+  /// What the other company's tasks that aren't the user's hold of theirs.
+  late LoggedOnOthers theirs;
+
   TimesheetDraftsModel build() => TimesheetDraftsModel(
     records: db.activityRecordsDao,
     approvals: TimesheetApprovals(
@@ -87,7 +91,7 @@ void main() {
     resolveTaskId: tasks.resolveId,
     loadLoggedElsewhere: (_, _) async {
       inPass?.call();
-      return const [];
+      return const LoggedOnOthers();
     },
     others: OtherCompanyDrafts(
       companies: () => [
@@ -112,6 +116,8 @@ void main() {
         ];
       },
       loadProjects: (_) async => const [],
+      loggedOnOthers: (id, _) async =>
+          id == 'nw' ? theirs : const LoggedOnOthers(),
       openedHere: (id) async => !unopened.contains(id),
     ),
     othersEvery: every,
@@ -120,6 +126,7 @@ void main() {
   );
 
   setUp(() {
+    theirs = const LoggedOnOthers();
     db = AppDatabase(NativeDatabase.memory());
     tasks = TaskRepository(db: db, api: _NoApi());
     learning = ValueNotifier('');
@@ -451,6 +458,28 @@ void main() {
       expect(said, isEmpty);
     },
   );
+
+  test('time already logged there on a task that is not the user\'s, or that '
+      'may be, is not said to be theirs', () async {
+    await task('nw', 'Billing portal');
+    final day = [_rec(_at(9), _at(10), 'Billing portal v2')];
+    await show(day);
+    expect(line(), isNotEmpty);
+    final span = (start: _at(9), end: _at(10));
+    for (final logged in [
+      LoggedOnOthers(ours: [span]),
+      LoggedOnOthers(
+        maybe: [
+          MaybeLogged(span: span, task: 'Desk', clientId: '', here: true),
+        ],
+      ),
+    ]) {
+      theirs = logged;
+      model.dispose();
+      await show(const []);
+      expect(line(), isEmpty);
+    }
+  });
 
   List<String> alsoFor(DraftRow r) => [for (final o in r.alsoFor) o.company];
 

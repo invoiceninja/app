@@ -6,6 +6,7 @@ import 'package:admin/data/repositories/auth/auth_session.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
+import 'package:admin/domain/tasks/logged_here.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/other_company_drafts.dart';
@@ -111,6 +112,7 @@ TimesheetDraftsModel buildTimesheetDraftsModel(
             userId: userId(),
           )
           .first,
+      loggedOnOthers: services.loggedOnOthersSince,
       loadClients: loadClients,
       loadProjects: loadProjects,
     ),
@@ -126,26 +128,37 @@ TimesheetDraftsModel buildTimesheetDraftsModel(
           .first;
       return client == null ? '' : TimesheetClient.of(client).name;
     },
+    loggedHere: services.autoTimesheetsLoggedHere,
     loadLoggedElsewhere: (companyId, day) async {
       final since = DateTime(day.year, day.month, day.day);
-      return [
-        for (final c
-            in services.auth.session.value?.companies ?? const <AuthCompany>[])
-          if (c.id != companyId)
-            ...loggedSpansOf(
-              await services.tasks
-                  .watchWorkedSince(
-                    companyId: c.id,
-                    since: since,
-                    userId: userId(),
-                  )
-                  .first,
-              now: DateTime.now(),
-              rounded: HandledTime.decode(
-                services.autoTimesheetsHandled.value,
-              ).roundedUp,
-            ),
+      final companies =
+          services.auth.session.value?.companies ?? const <AuthCompany>[];
+      // Tasks that aren't the user's own, in the company shown too.
+      final others = [
+        for (final c in companies)
+          await services.loggedOnOthersSince(c.id, since),
       ];
+      return LoggedOnOthers(
+        maybe: [for (final o in others) ...o.maybe],
+        ours: [
+          for (final o in others) ...o.ours,
+          for (final c in companies)
+            if (c.id != companyId)
+              ...loggedSpansOf(
+                await services.tasks
+                    .watchWorkedSince(
+                      companyId: c.id,
+                      since: since,
+                      userId: userId(),
+                    )
+                    .first,
+                now: DateTime.now(),
+                rounded: HandledTime.decode(
+                  services.autoTimesheetsHandled.value,
+                ).roundedUp,
+              ),
+        ],
+      );
     },
   );
 }

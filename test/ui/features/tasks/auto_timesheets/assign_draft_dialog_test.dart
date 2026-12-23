@@ -1,8 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'package:admin/data/models/domain/task.dart';
+import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
+import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/assign_draft_dialog.dart';
@@ -157,6 +160,94 @@ void main() {
     );
     await tester.pumpWidget(const SizedBox.shrink());
     await tester.pump(const Duration(milliseconds: 1));
+  });
+
+  testWidgets('time logged here on a task that is not the user\'s is not '
+      'drafted again, and may be the user\'s where it was not', (tester) async {
+    final fixture = await fixtureOf(tester);
+    final services = fixture.services;
+    await tester.runAsync(() async {
+      TimeEntry entry(int from, int to) =>
+          TimeEntry(start: at(from), stop: at(to));
+      Future<Task> saved(
+        String id,
+        String assigned,
+        List<TimeEntry> log,
+      ) async {
+        final task = emptyTask().copyWith(
+          id: id,
+          description: 'Homepage redesign',
+          userId: 'someone',
+          assignedUserId: assigned,
+          timeLog: log,
+        );
+        return (await services.tasks.save(companyId: 'co1', task: task)).entity;
+      }
+
+      Future<void> noted() => services.noteTimeLogged('co1', const []);
+
+      final me = services.auth.session.value!.userId;
+      await saved('mine', me, const []);
+      // From before the consent, as from the phone: anyone's.
+      await saved('nobodys', '', [entry(9, 10)]);
+      await saved('jos', 'jo', [entry(10, 11)]);
+      await noted();
+      expect(services.autoTimesheetsLoggedHere.value, '');
+      await services.autoTimesheetsConsent.set(
+        AutoTimesheetsConsent(
+          version: kAutoTimesheetsConsentVersion,
+          at: DateTime.utc(2026, 3, 1),
+        ).encode(),
+      );
+      await saved('nobodys', '', [entry(9, 10), entry(12, 13)]);
+      await saved('jos', 'jo', [
+        entry(10, 11),
+        TimeEntry(start: at(14), stop: null),
+      ]);
+      await saved('jos', 'jo', [entry(10, 11), entry(14, 15)]);
+      await noted();
+      final since = DateTime(2026, 3, 16);
+      final found = await services.loggedOnOthersSince('co1', since);
+      expect(
+        {for (final s in found.ours) (s.start.toUtc(), s.end.toUtc())},
+        {(at(12), at(13)), (at(14), at(15))},
+      );
+      expect([for (final m in found.maybe) m.span.start.toUtc()], [at(9)]);
+      expect([
+        for (final s in await services.autoTimesheetsDealtWith(
+          day,
+          fetch: false,
+        ))
+          s.start.toUtc(),
+      ], unorderedEquals([at(12), at(14)]));
+      await services.db.activityRecordsDao.insertAll([
+        for (final h in [9, 10, 12, 14])
+          ActivityRecord(
+            appId: 'a',
+            appName: 'Figma',
+            title: 'Homepage redesign v3',
+            start: at(h),
+            end: at(h + 1),
+            gaps: const [],
+          ),
+      ]);
+      final model = buildTimesheetDraftsModel(services)
+        ..show(companyId: 'co1', day: day);
+      for (var i = 0; i < 100 && !model.loaded && !model.failed; i++) {
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+      }
+      expect(
+        [
+          for (final r in model.rows)
+            for (final s in r.spans) (s.start.toUtc(), s.end.toUtc()),
+        ],
+        [(at(9), at(11))],
+      );
+      model.dispose();
+      // A record can no longer exist for a day so long ago.
+      await services.pruneRecordedActivity();
+      expect(services.autoTimesheetsLoggedHere.value, '');
+    });
   });
 
   testWidgets('the app feeds the drafts from what is on the device', (

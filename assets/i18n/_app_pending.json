@@ -4884,6 +4884,7 @@
   "drafts_add_as": "Add as…",
   "drafts_elsewhere": ":duration drafted for :company",
   "drafts_could_be_for": "Could be for :companies",
+  "drafts_maybe_logged": "May already be logged on “:task”",
   "drafts_switch": "Switch",
   "drafts_no_match": "No client matched",
   "drafts_other": "Other…",

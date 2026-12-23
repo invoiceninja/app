@@ -381,6 +381,7 @@ void main() {
         'auto_timesheets_retention_days',
         'auto_timesheets_discovery_hidden',
         'auto_timesheets_handled_json',
+        'auto_timesheets_logged_here_json',
         'auto_timesheets_reminder',
         'auto_timesheets_reminded',
       };

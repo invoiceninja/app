@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:flutter/foundation.dart';
 
 import 'package:admin/data/db/dao/activity_records_dao.dart';
@@ -5,6 +6,7 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
+import 'package:admin/domain/tasks/logged_here.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 
@@ -44,6 +46,7 @@ class OtherCompanyDrafts {
     required this.loadClients,
     required this.loadProjects,
     this.openedHere,
+    this.loggedOnOthers,
   });
 
   /// All of them, the one shown included.
@@ -55,6 +58,10 @@ class OtherCompanyDrafts {
   /// The user's own tasks in a company, with the time they hold since a day.
   final Future<List<Task>> Function(String companyId, DateTime since)
   tasksSince;
+
+  /// What the tasks there that aren't theirs hold of their time.
+  final Future<LoggedOnOthers> Function(String companyId, DateTime since)?
+  loggedOnOthers;
   final Future<List<TimesheetClient>> Function(String companyId) loadClients;
   final Future<List<TimesheetProject>> Function(String companyId) loadProjects;
 
@@ -115,6 +122,20 @@ class OtherCompanyDrafts {
     if (all.every((c) => c.id == except)) return const [];
     final since = DateTime(day.year, day.month, day.day - historyDays);
     final tasks = {for (final c in all) c.id: await tasksSince(c.id, since)};
+    final others = [
+      for (final c in all)
+        ?await loggedOnOthers?.call(
+          c.id,
+          DateTime(day.year, day.month, day.day),
+        ),
+    ];
+    final maybe = [for (final o in others) ...o.maybe];
+    String clientOf(String company, TimesheetDestination? to) => switch (to) {
+      NewTaskDestination(:final clientId) => clientId,
+      ExistingTaskDestination(:final taskId) =>
+        tasks[company]!.firstWhereOrNull((t) => t.id == taskId)?.clientId ?? '',
+      null => '',
+    };
     final store = TimesheetLearningStore.decode(learning.value);
     final HandledTime(:roundedUp, :near) = HandledTime.decode(handled.value);
     final dealtWith = near(day);
@@ -147,6 +168,7 @@ class OtherCompanyDrafts {
           for (final o in all)
             if (o.id != c.id)
               ...loggedSpansOf(tasks[o.id]!, now: now, rounded: roundedUp),
+          for (final o in others) ...o.ours,
           ...dealtWith,
         ],
         rounded: roundedUp,
@@ -154,7 +176,13 @@ class OtherCompanyDrafts {
       final spans = unionSpans([
         for (final d in drafted.drafts)
           if (d.confidence == DraftConfidence.sure &&
-              (c.mayCreate || d.destination is ExistingTaskDestination))
+              (c.mayCreate || d.destination is ExistingTaskDestination) &&
+              maybeLoggedOf(
+                    maybe,
+                    d.spans,
+                    clientId: clientOf(c.id, d.destination),
+                  ) ==
+                  null)
             ...d.spans,
       ]);
       if (spans.isEmpty) continue;

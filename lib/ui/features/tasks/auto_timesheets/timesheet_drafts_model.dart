@@ -13,6 +13,7 @@ import 'package:admin/data/repositories/task_repository.dart'
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/device_meetings.dart';
+import 'package:admin/domain/tasks/logged_here.dart';
 import 'package:admin/domain/tasks/draft_approval_queue.dart';
 import 'package:admin/domain/tasks/handled_time.dart';
 import 'package:admin/domain/tasks/task_day.dart' show taskPrimaryLabel;
@@ -37,6 +38,7 @@ class DraftRow {
     required this.chosen,
     this.kept = false,
     this.alsoFor = const [],
+    this.maybeLogged,
     this.remember = true,
     this.mayCreate = true,
   });
@@ -65,11 +67,16 @@ class DraftRow {
   /// until the user says so.
   final List<DraftedElsewhere> alsoFor;
 
+  /// Time that may be this, logged already on a task that isn't the user's.
+  final MaybeLogged? maybeLogged;
+
   /// Its place needs no check: matched surely and here only, or the user's own
   /// word.
   bool get settled =>
       chosen ||
-      (alsoFor.isEmpty && (kept || draft.confidence == DraftConfidence.sure));
+      (alsoFor.isEmpty &&
+          maybeLogged == null &&
+          (kept || draft.confidence == DraftConfidence.sure));
 
   /// Approving teaches [destination], where it was picked.
   final bool remember;
@@ -96,7 +103,10 @@ class DraftRow {
   Duration get length =>
       spans.fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start));
 
-  DraftRow _contested(List<DraftedElsewhere> alsoFor) => DraftRow(
+  DraftRow _contested(
+    List<DraftedElsewhere> alsoFor,
+    MaybeLogged? maybeLogged,
+  ) => DraftRow(
     companyId: companyId,
     day: day,
     key: key,
@@ -106,6 +116,7 @@ class DraftRow {
     chosen: chosen,
     kept: kept,
     alsoFor: alsoFor,
+    maybeLogged: maybeLogged,
     remember: remember,
     mayCreate: mayCreate,
   );
@@ -196,6 +207,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     this.mayCreate = _always,
     this.clientName,
     this.loadLoggedElsewhere,
+    this.loggedHere,
     this.meetings,
     this.meetingEvents,
     this.ownDomains,
@@ -439,9 +451,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// The name of a client [loadClients] left out: an archived one.
   final Future<String> Function(String companyId, String clientId)? clientName;
 
-  /// The time the user logged on a day in the other companies.
-  final Future<List<TimeSpan>> Function(String companyId, Date day)?
+  /// The time logged on a day in the other companies, and anywhere on tasks
+  /// that aren't the user's own. [loggedHere] tells to read it again.
+  final Future<LoggedOnOthers> Function(String companyId, Date day)?
   loadLoggedElsewhere;
+  final Listenable? loggedHere;
 
   /// The device's calendar, and its meetings for the day while Show meetings
   /// to log is on, less hidden ones and calendars that are off. Read each
@@ -461,7 +475,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
   final Duration recordEvery;
   final DateTime Function() _now;
 
-  List<Listenable> get _listened => [learning, handled, ?meetings];
+  List<Listenable> get _listened => [learning, handled, ?meetings, ?loggedHere];
 
   StreamSubscription<void>? _recordSub;
   StreamSubscription<List<Task>>? _taskSub;
@@ -684,6 +698,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// Time logged in other companies or on tasks not here, at the last pass.
   List<TimeSpan> _elsewhere = const [];
+
+  /// Time on others' tasks that may be the user's, at the last pass.
+  List<MaybeLogged> _maybe = const [];
 
   /// Time other companies are sure of, at the last look: only the companies
   /// that get a line, so what is taken off Unassigned here is always said.
@@ -1069,9 +1086,12 @@ class TimesheetDraftsModel extends ChangeNotifier {
       mayCreate: mayCreate(_companyId),
     );
     // Said by the user, or of no use here, it is not between the two.
-    if (row.chosen || !row.sure || _sureThere.isEmpty) return row;
+    if (row.chosen || !row.sure) return row;
     final alsoFor = _alsoFor(spans, _sureThere);
-    return alsoFor.isEmpty ? row : row._contested(alsoFor);
+    final maybe = maybeLoggedOf(_maybe, spans, clientId: placeOf(to!).clientId);
+    return alsoFor.isEmpty && maybe == null
+        ? row
+        : row._contested(alsoFor, maybe);
   }
 
   /// What [d] would log with its [ends] moved: what was drafted between them,
@@ -1204,6 +1224,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _reveal = false;
     light();
     _elsewhere = const [];
+    _maybe = const [];
     _theirs = const [];
     _sureThere = const [];
     _looked = null;
@@ -1317,8 +1338,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
       // The past is read once per day shown; only the day itself changes.
       final history = _history ?? await records.retained(companyId: companyId);
       final rows = await records.recordsOn(day, companyId: companyId);
-      final elsewhere =
-          await loadLoggedElsewhere?.call(companyId, day) ?? const <TimeSpan>[];
+      final LoggedOnOthers(ours: elsewhere, :maybe) =
+          await loadLoggedElsewhere?.call(companyId, day) ??
+          const LoggedOnOthers();
       final learned = await _resolvedLearning(companyId);
       final reviewed = await records.reviewedAt(companyId: companyId, day: day);
       twice = await _twiceOn(companyId, day, tasks, elsewhere);
@@ -1329,6 +1351,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       _reviewed = reviewed != null;
       _history = history;
       _elsewhere = elsewhere;
+      _maybe = maybe;
       _events = meetingEvents?.call(day) ?? const [];
       final now = _draftedAt = _now();
       _result = draftTimesheet(
@@ -2173,9 +2196,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
       companyId,
       DateTime(day.year, day.month, day.day),
     ).first;
+    final elsewhere = await loadLoggedElsewhere?.call(companyId, day);
     final logged = [
       ...loggedSpansOf(own, now: _now(), rounded: _roundedUp),
-      ...await loadLoggedElsewhere?.call(companyId, day) ?? const <TimeSpan>[],
+      ...?elsewhere?.ours,
       ..._handledNear(day),
     ];
     final byDraft = <DraftApproval, DraftRow>{};
@@ -2186,7 +2210,16 @@ class TimesheetDraftsModel extends ChangeNotifier {
         destination: r.destination!,
         eventKey: r.draft.evidence.first.eventKey,
       );
-      if (r.spans.any((s) => logged.any((l) => spansOverlap(s, l)))) {
+      // Nor what came in while this waited and may be the same time, unless
+      // the user has said where it goes.
+      if (r.spans.any((s) => logged.any((l) => spansOverlap(s, l))) ||
+          (!r.chosen &&
+              maybeLoggedOf(
+                    elsewhere?.maybe ?? const [],
+                    r.spans,
+                    clientId: placeOf(r.destination!).clientId,
+                  ) !=
+                  null)) {
         late.add((draft: draft, why: TimeLogReplaceResult.changedElsewhere));
         continue;
       }

@@ -559,6 +559,11 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.autoTimesheetsHandled.set('{"2027-03-16":[[1,2]]}'),
     (s) => s.autoTimesheetsHandled.value.isEmpty,
   ),
+  // The entries logged here name the account's tasks.
+  DevicePrefKeys.autoTimesheetsLoggedHere: _Probe(
+    (s) => s.autoTimesheetsLoggedHere.set('[["co","t",1,0]]'),
+    (s) => s.autoTimesheetsLoggedHere.value.isEmpty,
+  ),
   // It goes with the consent it reminds under.
   DevicePrefKeys.autoTimesheetsReminder: _Probe(
     (s) => s.autoTimesheetsReminder.set('1050'),

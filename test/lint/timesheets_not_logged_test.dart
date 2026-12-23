@@ -188,6 +188,7 @@ void main() {
       DevicePrefKeys.autoTimesheetsLearning,
       DevicePrefKeys.autoTimesheetsExcludedApps,
       DevicePrefKeys.autoTimesheetsHandled,
+      DevicePrefKeys.autoTimesheetsLoggedHere,
       DevicePrefKeys.deviceMeetingsRecord,
       // What is kept for a user who comes back holds all of the above.
       DevicePrefKeys.accountPrefsKept,
