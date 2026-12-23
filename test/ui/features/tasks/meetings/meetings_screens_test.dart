@@ -12,14 +12,18 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/services/device_calendar.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart'
-    show kAutoTimesheetsShipped;
+    show ActivityRecord, kAutoTimesheetsShipped;
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart'
-    show kDiscoveryDismissed;
+    show
+        AutoTimesheetsConsent,
+        kAutoTimesheetsConsentVersion,
+        kDiscoveryDismissed;
 import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/device_meetings_prefs.dart';
 import 'package:admin/ui/features/settings/widgets/meetings_settings_section.dart';
 import 'package:admin/ui/features/sync/views/outbox_screen.dart'
     show isAlreadyLoggedMeeting;
+import 'package:admin/ui/features/tasks/auto_timesheets/drafts_column.dart';
 import 'package:admin/ui/features/tasks/auto_timesheets/meetings_source.dart';
 import 'package:admin/ui/features/tasks/meetings/meetings_views.dart'
     show MeetingsCard;
@@ -795,6 +799,93 @@ void main() {
       skip: !kAutoTimesheetsShipped,
     );
   }
+
+  group('with automatic timesheets agreed to', () {
+    final notNow = find.byKey(const Key('auto_timesheets_not_now'));
+    final teaser = find.text('See meetings to log');
+    final agreed = AutoTimesheetsConsent(
+      version: kAutoTimesheetsConsentVersion,
+      at: _at(8),
+    ).encode();
+
+    Future<ShellFixture> open(WidgetTester tester, String layout) async {
+      tester.view.physicalSize = const Size(1500, 1000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final fixture = await _fixture(tester, FakeDeviceCalendar());
+      await tester.runAsync(
+        () => fixture.services.devicePrefs.write(
+          DevicePrefKeys.timeViewLayouts,
+          'daily:$layout',
+        ),
+      );
+      return fixture;
+    }
+
+    Future<void> show(WidgetTester tester, ShellFixture fixture) async {
+      await tester.pumpWidget(
+        wrapWithShell(fixture.services, TaskDailyScreen(focusDate: _day)),
+      );
+      await _settle(tester);
+    }
+
+    for (final layout in ['timeline', 'list']) {
+      testWidgets('the teaser does not wait beside drafts, which leave no room '
+          'for the offer ($layout)', (tester) async {
+        final fixture = await open(tester, layout);
+        await tester.runAsync(
+          () => fixture.db.activityRecordsDao.insertAll([
+            ActivityRecord(
+              appId: 'com.figma.Desktop',
+              appName: 'Figma',
+              title: 'Homepage redesign',
+              start: _at(9),
+              end: _at(10),
+              gaps: const [],
+            ),
+          ]),
+        );
+        await show(tester, fixture);
+        expect(notNow, findsOneWidget);
+        expect(teaser, findsNothing);
+        await tester.runAsync(
+          () => fixture.services.autoTimesheetsConsent.set(agreed),
+        );
+        await _settle(tester);
+        await _settle(tester);
+        expect(find.byType(DraftsColumn), findsOneWidget);
+        expect(notNow, findsNothing);
+        expect(teaser, findsOneWidget);
+        await _unmount(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+      testWidgets('the teaser follows recording turned on and off ($layout)', (
+        tester,
+      ) async {
+        final fixture = await open(tester, layout);
+        Future<void> record(bool on) async {
+          await tester.runAsync(
+            () => fixture.services.autoTimesheetsRecording.set(on),
+          );
+          await _settle(tester);
+        }
+
+        await tester.runAsync(
+          () => fixture.services.autoTimesheetsConsent.set(agreed),
+        );
+        await show(tester, fixture);
+        expect(notNow, findsOneWidget);
+        expect(teaser, findsNothing);
+        await record(true);
+        expect(notNow, findsNothing);
+        expect(teaser, findsOneWidget);
+        await record(false);
+        expect(notNow, findsOneWidget);
+        expect(teaser, findsNothing);
+        await _unmount(tester);
+      }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+    }
+  }, skip: !kAutoTimesheetsShipped);
 
   testWidgets('the phone card is the Day list\'s first item, scrolling with '
       'the entries', (tester) async {
