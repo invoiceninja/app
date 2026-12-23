@@ -355,6 +355,14 @@ void main() {
       expect(issue.deleteEmpty()!.log, [entry(at(9), at(10))]);
     });
 
+    test("no Delete for a task's only entry: it would bill an hour", () {
+      final issue = audit([
+        task('z', [entry(at(10), at(10))]),
+      ]).issues.single;
+      expect(issue.deleteEmpty(), isNull);
+      expect(issue.fixable, isFalse);
+    });
+
     test('Split at midnight: a day each, local midnights', () {
       const d18 = Date(2026, 3, 18), d19 = Date(2026, 3, 19);
       final issue = audit([

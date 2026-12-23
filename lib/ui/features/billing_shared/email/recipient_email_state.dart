@@ -144,11 +144,18 @@ List<EmailContact> ccSuggestions({
 }
 
 /// [cc] with [email] added, in place of the name or part of an address being
-/// typed.
+/// typed: the words after the last comma that are no address, and an address
+/// that is only the start of [email] (`ann@site.co`, on the way to `.com`).
 String ccWith(String cc, String email) {
-  final keep = splitAddressList(cc);
+  final lastComma = cc.lastIndexOf(',') + 1;
+  final last = splitAddressList(cc.substring(lastComma));
   return [
-    ...keep.take(keep.length - _ccBeingTyped(cc).length),
+    ...splitAddressList(cc.substring(0, lastComma)),
+    for (final (i, word) in last.indexed)
+      if (isLikelyEmailAddress(word) &&
+          !(i == last.length - 1 &&
+              email.toLowerCase().startsWith(word.toLowerCase())))
+        word,
     email,
   ].join(', ');
 }

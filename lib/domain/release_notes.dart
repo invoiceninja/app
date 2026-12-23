@@ -527,7 +527,7 @@ const List<ReleaseNotes> kReleaseNotes = [
       ),
       ReleaseNoteItem(
         'Added: Tasks added to an invoice fill in its date of service with the '
-        'first and last day worked, in the EU and with e-invoicing on',
+        'first and last day worked, in the EU or with e-invoicing on',
       ),
       ReleaseNoteItem(
         "Added: The CC field of an email offers the client's other contacts",
@@ -565,6 +565,10 @@ const List<ReleaseNotes> kReleaseNotes = [
         'Updated: On small screens, Items is the second tab when editing an '
         'invoice, and a saved one opens there. On phones the totals take one '
         'line until you tap them',
+      ),
+      ReleaseNoteItem(
+        "Updated: On phones, Include Drafts is now in the dashboard's date "
+        'picker',
       ),
       ReleaseNoteItem(
         'Updated: On phones, the create button steps aside while you scroll '
@@ -622,6 +626,10 @@ const List<ReleaseNotes> kReleaseNotes = [
       ReleaseNoteItem(
         'Fixed: Long dropdowns such as Country and Currency list every choice '
         'when you scroll, not only the first 20',
+      ),
+      ReleaseNoteItem(
+        'Fixed: Saving a task that was just invoiced on another device no '
+        'longer takes it off its invoice',
       ),
       ReleaseNoteItem(
         'Fixed: Pressing Enter to pick a product on an invoice now moves the '

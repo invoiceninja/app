@@ -224,7 +224,7 @@ class ExpenseCategoryFilterKey extends MembershipFilterKey {
     final q = query.trim().toLowerCase();
     return categories.watchActive(companyId: companyId).map((all) {
       final filtered = q.isEmpty
-          ? all.take(50)
+          ? all
           : all.where(
               (c) => fieldsMatchEveryWord(foldedSearchWords(q), [c.name]),
             );

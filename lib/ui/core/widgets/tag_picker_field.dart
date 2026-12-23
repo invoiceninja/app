@@ -358,7 +358,7 @@ class _TagPickerFieldState extends State<TagPickerField> {
                     (t) => !selected.contains(t.id),
                   );
                   final raw = value.text.trim();
-                  if (q.isEmpty) return pool;
+                  if (q.isEmpty) return pool.toList(growable: false);
                   // Every word, in any order, accents folded.
                   final words = foldedSearchWords(q);
                   final matches = pool.where(
@@ -366,7 +366,9 @@ class _TagPickerFieldState extends State<TagPickerField> {
                   );
                   // Keep the list non-empty so the overlay — and with it the
                   // create row — can mount at all. See [_kCreatePrefix].
-                  if (!_canCreate(raw)) return matches;
+                  if (!_canCreate(raw)) {
+                    return matches.toList(growable: false);
+                  }
                   return [...matches, _createOption(raw)];
                 },
                 onSelected: (tag) {
@@ -433,6 +435,10 @@ class _TagPickerFieldState extends State<TagPickerField> {
                 optionsViewBuilder: (context, onSelected, options) {
                   final query = _controller.text.trim();
                   final showCreate = _canCreate(query);
+                  final tags = [
+                    for (final tag in options)
+                      if (!_isCreateOption(tag)) tag,
+                  ];
                   // No `Align` of our own: `RawAutocomplete` already wraps this
                   // in `ConstrainedBox(tight) -> Align(topStart|bottomStart)`,
                   // and a bare `Align` shrink-wraps only under an infinite
@@ -449,50 +455,17 @@ class _TagPickerFieldState extends State<TagPickerField> {
                           maxHeight: 280,
                           maxWidth: popoverWidth,
                         ),
-                        child: ListView(
+                        // Lazy: a company can have thousands of tags.
+                        child: ListView.builder(
                           addAutomaticKeepAlives: false,
                           shrinkWrap: true,
                           padding: EdgeInsets.zero,
-                          children: [
-                            for (final tag in options)
-                              if (!_isCreateOption(tag))
-                                InkWell(
-                                  onTap: () => onSelected(tag),
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: InSpacing.md(context),
-                                      vertical: InSpacing.sm,
-                                    ),
-                                    child: Row(
-                                      children: [
-                                        Container(
-                                          width: 10,
-                                          height: 10,
-                                          decoration: BoxDecoration(
-                                            color: parseTagColor(
-                                              tag.color,
-                                              fallback: tokens.ink3,
-                                            ),
-                                            shape: BoxShape.circle,
-                                          ),
-                                        ),
-                                        const SizedBox(width: InSpacing.sm),
-                                        Expanded(
-                                          child: Text(
-                                            tag.name,
-                                            style: theme.textTheme.bodyMedium
-                                                ?.copyWith(color: tokens.ink),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                ),
-                            if (showCreate) ...[
-                              if (options.any((t) => !_isCreateOption(t)))
-                                Divider(height: 1, color: tokens.border),
-                              InkWell(
-                                onTap: () => _handleCreate(query),
+                          itemCount: tags.length + (showCreate ? 1 : 0),
+                          itemBuilder: (context, i) {
+                            if (i < tags.length) {
+                              final tag = tags[i];
+                              return InkWell(
+                                onTap: () => onSelected(tag),
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: InSpacing.md(context),
@@ -500,33 +473,73 @@ class _TagPickerFieldState extends State<TagPickerField> {
                                   ),
                                   child: Row(
                                     children: [
-                                      Icon(
-                                        Icons.add,
-                                        size: 16,
-                                        // `accentInk`, not `accent` — `accent`
-                                        // is the same mid blue in both
-                                        // brightnesses and lands at ~3.2:1 on
-                                        // the dark `accentSoft` highlight.
-                                        color: tokens.accentInk,
+                                      Container(
+                                        width: 10,
+                                        height: 10,
+                                        decoration: BoxDecoration(
+                                          color: parseTagColor(
+                                            tag.color,
+                                            fallback: tokens.ink3,
+                                          ),
+                                          shape: BoxShape.circle,
+                                        ),
                                       ),
                                       const SizedBox(width: InSpacing.sm),
                                       Expanded(
                                         child: Text(
-                                          context
-                                              .tr('create_tag_named')
-                                              .replaceFirst(':name', query),
+                                          tag.name,
                                           style: theme.textTheme.bodyMedium
-                                              ?.copyWith(
-                                                color: tokens.accentInk,
-                                              ),
+                                              ?.copyWith(color: tokens.ink),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                              ),
-                            ],
-                          ],
+                              );
+                            }
+                            return Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                if (tags.isNotEmpty)
+                                  Divider(height: 1, color: tokens.border),
+                                InkWell(
+                                  onTap: () => _handleCreate(query),
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: InSpacing.md(context),
+                                      vertical: InSpacing.sm,
+                                    ),
+                                    child: Row(
+                                      children: [
+                                        Icon(
+                                          Icons.add,
+                                          size: 16,
+                                          // `accentInk`, not `accent` — `accent`
+                                          // is the same mid blue in both
+                                          // brightnesses and lands at ~3.2:1 on
+                                          // the dark `accentSoft` highlight.
+                                          color: tokens.accentInk,
+                                        ),
+                                        const SizedBox(width: InSpacing.sm),
+                                        Expanded(
+                                          child: Text(
+                                            context
+                                                .tr('create_tag_named')
+                                                .replaceFirst(':name', query),
+                                            style: theme.textTheme.bodyMedium
+                                                ?.copyWith(
+                                                  color: tokens.accentInk,
+                                                ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            );
+                          },
                         ),
                       ),
                     ),

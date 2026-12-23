@@ -303,6 +303,10 @@ class _SearchableDropdownFieldState<T extends Object>
   late final TextEditingController _controller;
   late final FocusNode _focusNode;
   late final ScrollController _optionsScrollController;
+
+  /// The highlight and query the list was last scrolled to
+  /// ([_scrollHighlightedIntoView]).
+  (int, String)? _revealed;
   T? _committed;
 
   /// The live highlight from the options overlay. Captured as the *notifier*
@@ -792,6 +796,13 @@ class _SearchableDropdownFieldState<T extends Object>
     double optionExtent,
   ) {
     if (highlightedIndex < 0 || highlightedIndex >= optionCount) return;
+    // Only when the highlight or the query moved. The options are built again
+    // whenever the form is, and that pulled a list the user was scrolling
+    // back to the highlighted row, usually the first.
+    // A list just opened has no position yet, and is always brought to it.
+    final reveal = (highlightedIndex, _controller.text);
+    if (reveal == _revealed && _optionsScrollController.hasClients) return;
+    _revealed = reveal;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_optionsScrollController.hasClients) return;
       final position = _optionsScrollController.position;
@@ -1133,18 +1144,15 @@ class _SearchableDropdownFieldState<T extends Object>
                 }
               : null;
           final listCount = options.length - (createOpt == null ? 0 : 1);
-          // Skip while resetting: this build still carries the old
-          // highlight, so scrolling now would animate to the row the user
-          // last arrowed to and then back to the top on the next build.
-          // `listCount`, not `options.length`: the pinned create row has
-          // nothing to scroll to.
-          if (!resetting) {
-            _scrollHighlightedIntoView(
-              highlightedIndex,
-              listCount,
-              optionExtent,
-            );
-          }
+          // While resetting, this build still carries the old highlight, so
+          // go straight to the row it is moving to: scrolling to the old one
+          // would animate there and back. `listCount`, not `options.length`:
+          // the pinned create row has nothing to scroll to.
+          _scrollHighlightedIntoView(
+            resetting ? 0 : highlightedIndex,
+            listCount,
+            optionExtent,
+          );
           final footer = widget.footerBuilder?.call(context);
           final committed = _committed;
           final committedId = committed == null ? null : widget.idOf(committed);

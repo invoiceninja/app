@@ -124,7 +124,11 @@ void main() {
     await tester.runAsync(() async {
       await _seed(fixture, 't1', 'Design', [(_at(10), _at(12))]);
       await _seed(fixture, 't2', 'Review', [(_at(11), _at(13))]);
-      await _seed(fixture, 't3', 'Quote', [(_at(15), _at(15))]);
+      // Beside a real entry: a task's only one offers no Delete.
+      await _seed(fixture, 't3', 'Quote', [
+        (_at(15), _at(15)),
+        (_at(16), _at(17)),
+      ]);
     });
     await tester.pumpWidget(
       wrapWithShell(fixture.services, const TimeCheckScreen()),
@@ -173,7 +177,10 @@ void main() {
         (_at(8), _at(8)),
         (_at(10), _at(10)),
       ]);
-      await _seed(fixture, 't2', 'Review', [(_at(15), _at(15))]);
+      await _seed(fixture, 't2', 'Review', [
+        (_at(15), _at(15)),
+        (_at(17), _at(18)),
+      ]);
     });
     await tester.pumpWidget(
       wrapWithShell(fixture.services, const TimeCheckScreen()),
@@ -190,7 +197,7 @@ void main() {
     await _settle(tester);
     var design = await tester.runAsync(() => _log(fixture, 't1'));
     final review = await tester.runAsync(() => _log(fixture, 't2'));
-    expect((design!.length, review!.length), (2, 0));
+    expect((design!.length, review!.length), (2, 1));
 
     await _unmount(tester);
   });

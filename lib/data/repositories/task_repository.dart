@@ -783,15 +783,13 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
     }
   }
 
-  /// What a save sends. An invoiced task's goes without its `invoice_id`: the
-  /// server accepts the key only with the invoice's own client
+  /// What a save sends: never `invoice_id`, which only the invoice's own save
+  /// sets. The server accepts one only with the invoice's own client
   /// (`Request::invoice_id`), so a task with no client, or another one, could
-  /// save nothing at all. Left out, the task stays on its invoice.
-  static Map<String, dynamic> _updateBody(Task task) {
-    final body = task.toApiJson(preserveTempId: true);
-    if (task.isInvoiced) body.remove('invoice_id');
-    return body;
-  }
+  /// save nothing at all; and a blank one, from a device that has not heard
+  /// that the task was invoiced, takes it off its invoice, to be billed again.
+  static Map<String, dynamic> _updateBody(Task task) =>
+      task.toApiJson(preserveTempId: true)..remove('invoice_id');
 
   /// Mass-update one whitelisted column on [task] — the `bulk_update` bulk
   /// action, fired once per selected task by the list view model. Writes the

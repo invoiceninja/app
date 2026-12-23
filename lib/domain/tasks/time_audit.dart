@@ -115,7 +115,7 @@ class TimeAuditIssue {
     );
   }
 
-  /// An invoiced task can't be changed (`invoice_task_lock`), nor a deleted
+  /// No one-tap fix changes an invoiced task, locked or not, nor a deleted
   /// one: what it offers is Open.
   static bool _editable(AuditedEntry e) =>
       !e.task.isInvoiced && !e.task.isDeleted;
@@ -140,7 +140,7 @@ class TimeAuditIssue {
   bool get fixable => switch (kind) {
     TimeAuditKind.overlap => overlapFixes.isNotEmpty,
     TimeAuditKind.longEntry => splitAtMidnight() != null,
-    TimeAuditKind.zeroLength => _canChange(entry),
+    TimeAuditKind.zeroLength => deleteEmpty() != null,
   };
 
   /// The fixes an overlap offers, earlier side first; each only when the task
@@ -186,10 +186,13 @@ class TimeAuditIssue {
   }
 
   /// A zero-length entry's fix: its task's log without it. Null for any
-  /// other kind, or a task that can't be changed. Saved as [fixOverlap]'s.
+  /// other kind, or a task that can't be changed. Null too for a task's only
+  /// entry: logged as nothing, the task bills nothing, but with an empty log
+  /// it bills its estimate, or an hour. Saved as [fixOverlap]'s.
   EntryEdit? deleteEmpty() {
     if (kind != TimeAuditKind.zeroLength || !_canChange(entry)) return null;
     final log = entry.task.timeLog;
+    if (log.length < 2) return null;
     return _edit([
       for (var j = 0; j < log.length; j++)
         if (j != entry.index) log[j],

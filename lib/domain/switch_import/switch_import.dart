@@ -23,8 +23,9 @@ String switchHeaderKey(String header) {
   return h.startsWith('*') ? h.substring(1).trim() : h;
 }
 
-/// The largest CSV the flow accepts, as the server is set up to take it.
-const int kSwitchMaxFileBytes = 20 * 1024 * 1024;
+/// The largest CSV the server's `PreImportRequest` takes (`max:20000`, in
+/// units of 1,024 bytes).
+const int kSwitchMaxFileBytes = 20000 * 1024;
 
 /// The most files the server's `ImportRequest` takes in one import.
 const int kSwitchMaxFiles = 6;

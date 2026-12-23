@@ -3934,7 +3934,7 @@ class _ProductCellState extends State<_ProductCell> {
         foldSearchText(squashWhitespace(p.productKey)) == typedKey;
     final ordered = [...rows.where(isExact), ...rows.where((p) => !isExact(p))];
     final options = <_ProductOption>[
-      for (final p in ordered.take(20)) _ProductExisting(p),
+      for (final p in ordered) _ProductExisting(p),
     ];
     // Appended for EVERY user, not just those who may create — then rendered
     // as a muted "no records found" row, and inert, when they may not.

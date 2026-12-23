@@ -219,6 +219,22 @@ void main() {
     );
   });
 
+  test('a save never sends invoice_id: one from a device that has not heard '
+      'the task was invoiced would take it off its invoice', () async {
+    final repo = makeRepo();
+    for (final (id, invoiceId) in [('billed', 'inv_1'), ('unaware', '')]) {
+      await repo.save(
+        companyId: 'co',
+        task: task(invoiceId: invoiceId).copyWith(id: id),
+      );
+    }
+    final rows = await db.outboxDao.nextReady(companyId: 'co', now: 1 << 50);
+    expect(rows, isNotEmpty);
+    for (final row in rows) {
+      expect(jsonDecode(row.payload), isNot(contains('invoice_id')));
+    }
+  });
+
   test('a later save of a task in a batch rewrites its queued change in '
       'place: same row, same batch, the new body', () async {
     final repo = makeRepo();

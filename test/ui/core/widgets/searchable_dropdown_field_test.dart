@@ -256,6 +256,23 @@ void main() {
     await reachesTheEnd(typed: 'a');
   });
 
+  // The form behind an open list is rebuilt by every stream it watches.
+  testWidgets('a rebuild leaves a list being scrolled where it is', (
+    tester,
+  ) async {
+    final items = [
+      for (var i = 0; i < 250; i++) _Option('$i', 'Aland ${1000 + i}'),
+    ];
+    await _pump(tester, items: items);
+    await tester.tap(find.byType(TextField));
+    await tester.pumpAndSettle();
+    final list = tester.widget<ListView>(find.byType(ListView));
+    list.controller!.jumpTo(2000);
+    await tester.pumpAndSettle();
+    await _pump(tester, items: [...items]);
+    expect(list.controller!.offset, 2000);
+  });
+
   testWidgets('every word must match, in any order', (tester) async {
     await _pump(
       tester,

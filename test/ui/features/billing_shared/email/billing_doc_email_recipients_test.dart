@@ -290,6 +290,9 @@ void main() {
       expect(ccWith('jo', 'j@a.test'), 'j@a.test');
       expect(ccWith('x@y.test, jorg s', 'j@a.test'), 'x@y.test, j@a.test');
       expect(ccWith('x@y.test,', 'j@a.test'), 'x@y.test, j@a.test');
+      // A typed address is never the one dropped.
+      expect(ccWith('jo x@y.test', 'j@a.test'), 'x@y.test, j@a.test');
+      expect(ccWith('j@a.te', 'j@a.test'), 'j@a.test');
     });
   });
 

@@ -37,10 +37,10 @@ An overlap offers one fix per side, each named for the entry it changes and each
 - **Cut out** (`cutOut`): when the later entry sits inside the earlier one with time left after it, the window is cut out of the earlier one, leaving two pieces. It is the only fix then.
 
 The other two fixes:
-- **Delete** (`deleteEmpty`) removes a zero-length entry.
+- **Delete** (`deleteEmpty`) removes a zero-length entry, but not a task's only one: a task that logged nothing bills nothing, while an empty log bills the estimate, or an hour.
 - **Split at midnight** applies only to a long entry that crosses one. It cuts at each local midnight, built from the local calendar (`DateTime(y, m, d + 1)`), never by adding 24 hours, so a three-day entry becomes three. It keeps all the time; a forgotten timer's real end is set by opening the entry.
 
-An invoiced task can't be changed (`invoice_task_lock`), so its side of an overlap offers nothing; the other side's fix still applies when there is one (a later entry inside an invoiced earlier one has none). When neither side can change, or the entry is a long one on an invoiced task, the issue offers only Open (`fixable` is false).
+No one-tap fix changes an invoiced task, whether or not the company locks them (the form does follow `invoice_task_lock`), so its side of an overlap offers nothing; the other side's fix still applies when there is one (a later entry inside an invoiced earlier one has none). When neither side can change, or the entry is a long one on an invoiced task, the issue offers only Open (`fixable` is false).
 
 ## The audit is an unindexed scan, measured
 
