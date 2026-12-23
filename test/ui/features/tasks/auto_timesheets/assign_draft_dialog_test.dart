@@ -64,6 +64,9 @@ void main() {
       companies: const [FakeCompany(id: 'co1', name: 'Co')],
     );
     addTearDown(fixture.dispose);
+    // A pump first: a write waits on a database turn the fixture's own start
+    // left queued in the fake zone.
+    await tester.pump();
     await tester.runAsync(() async {
       await fixture.db.userSettingsDao.upsert(
         UserSettingsCompanion.insert(
