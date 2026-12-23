@@ -60,13 +60,6 @@ void main() {
       spans: spans,
       lost: false,
     );
-    final ApprovedMark lost = (
-      companyId: 'co',
-      taskId: 't1',
-      entries: mark.entries,
-      spans: spans,
-      lost: true,
-    );
     List<(String, String, List<TimeSpan>, List<TimeSpan>, bool)> on(
       HandledTime h,
     ) => [
@@ -80,17 +73,55 @@ void main() {
     expect(kept.on(_day), spans);
     expect(kept.roundedUp, isEmpty);
     expect(kept.settled(const []).approvedOn(_day), hasLength(1));
-    expect(kept.released(_day, [mark]).encode(), isEmpty);
     expect(kept.minus(_day, spans, approved: [mark]).encode(), isEmpty);
     final asked = HandledTime.decode(
-      kept.released(_day, [mark], asked: [lost]).encode(),
+      kept
+          .released(
+            _day,
+            kept.approvedOn(_day).single,
+            gone: mark.entries,
+            spans: spans,
+          )
+          .encode(),
     );
     expect(asked.on(_day), isEmpty);
     expect(asked.approvedOn(_day).single.lost, isTrue);
     expect(kept.since(_day.addDays(1)).encode(), isEmpty);
     // Not work of the same day has no task, and stays.
     final both = kept.plus(_day, [_s(_at(12), _at(13))]);
-    expect(both.released(_day, [mark]).on(_day), [_s(_at(12), _at(13))]);
+    expect(
+      both
+          .released(
+            _day,
+            both.approvedOn(_day).single,
+            gone: mark.entries,
+            spans: spans,
+          )
+          .on(_day),
+      [_s(_at(12), _at(13))],
+    );
+    // Undone once part of it is lost, what was left of it goes.
+    final ApprovedMark two = (
+      companyId: 'co',
+      taskId: 't1',
+      entries: [spans.single, _s(_at(12), _at(13))],
+      spans: [spans.single, _s(_at(12), _at(13))],
+      lost: false,
+    );
+    final part = const HandledTime()
+        .plus(_day, two.spans, approved: [two])
+        .released(_day, two, gone: [two.entries.last], spans: [two.spans.last]);
+    expect(part.on(_day), spans);
+    expect(
+      [
+        for (final m in part.approvedOn(_day))
+          (m.lost, m.entries.single.start, m.spans.single.start),
+      ],
+      [(false, _at(9), _at(9)), (true, _at(12), _at(12))],
+    );
+    final undone = part.minus(_day, two.spans, approved: [two]);
+    expect(undone.on(_day), isEmpty);
+    expect(undone.approvedOn(_day).single.lost, isTrue);
   });
 
   test('kept with the time dealt with, and gone with it', () {

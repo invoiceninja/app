@@ -289,19 +289,53 @@ void main() {
       expect(HandledTime.decode(handled.value).near(_day), isEmpty);
     });
 
-    test('to be checked where the task has another entry that day, which may '
-        'be the one, moved', () async {
+    test('to be checked, as its entry may only have been moved', () async {
       final task = await approved();
       await landed(task.id, [TimeEntry(start: _at(14), stop: _at(15))]);
       await settle();
       await settle();
       final row = model.rows.single;
       expect(row.maybeLogged?.spans, [(start: _at(9), end: _at(10))]);
+      expect(row.maybeLogged?.task, 'Homepage redesign');
       expect(model.sureRows, isEmpty);
       // Picked, it is logged again.
       model.assign(row, row.destination!);
       expect(model.sureRows, hasLength(1));
       expect((await model.approve(model.rows))!.outcome.refused, isEmpty);
+    });
+
+    test('for the one entry of several that is gone', () async {
+      final task = await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+        _rec(_at(15), _at(16), 'Homepage redesign v3'),
+      ]);
+      await show();
+      expect((await model.approve(model.rows))!.outcome.approved, hasLength(2));
+      await landed(task.id, [TimeEntry(start: _at(9), stop: _at(10))]);
+      await settle();
+      await settle();
+      expect(model.rows.single.spans, [(start: _at(15), end: _at(16))]);
+      expect(model.sureRows, isEmpty);
+      final marks = HandledTime.decode(handled.value).approvedOn(_day);
+      expect(
+        [for (final m in marks) (m.lost, m.spans.single.start)],
+        [(false, _at(9)), (true, _at(15))],
+      );
+    });
+
+    test('not for a task that is only not on this device', () async {
+      final task = await approved();
+      await db.customUpdate(
+        "UPDATE tasks SET id = 'real', is_dirty = 0 WHERE id = ?",
+        variables: [Variable.withString(task.id)],
+        updates: {db.tasks},
+      );
+      handled.value = handled.value.replaceAll(task.id, 'elsewhere');
+      calendar.value++;
+      await settle();
+      await settle();
+      expect(model.rows, isEmpty);
     });
 
     test('once its task was deleted', () async {

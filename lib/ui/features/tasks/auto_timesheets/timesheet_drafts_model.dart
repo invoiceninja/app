@@ -740,6 +740,24 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// Time on others' tasks that may be the user's, at the last pass.
   List<MaybeLogged> _maybe = const [];
 
+  /// Approved time whose entry is gone, drafted again.
+  List<ApprovedMark> _lost = const [];
+
+  /// Named as it is asked for: a task's name can come after the drafts.
+  List<MaybeLogged> get _maybeAll => _lost.isEmpty
+      ? _maybe
+      : [
+          ..._maybe,
+          for (final m in _lost)
+            for (final s in m.spans)
+              MaybeLogged(
+                span: s,
+                task: placeOf(ExistingTaskDestination(m.taskId)).name,
+                clientId: '',
+                here: true,
+              ),
+        ];
+
   /// Time other companies are sure of, at the last look: only the companies
   /// that get a line, so what is taken off Unassigned here is always said.
   List<DraftedElsewhere> _theirs = const [];
@@ -1128,10 +1146,11 @@ class TimesheetDraftsModel extends ChangeNotifier {
     final alsoFor = row.sure
         ? _alsoFor(spans, _sureThere)
         : const <DraftedElsewhere>[];
+    final possible = _maybeAll;
     final maybe = perhapsLogged(
-      _maybe,
+      possible,
       spans,
-      clientIds: _maybe.isEmpty
+      clientIds: possible.isEmpty
           ? const {}
           : {
               if (to != null) placeOf(to).clientId,
@@ -1275,6 +1294,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     light();
     _elsewhere = const [];
     _maybe = const [];
+    _lost = const [];
     _theirs = const [];
     _sureThere = const [];
     _looked = null;
@@ -1402,17 +1422,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
       _reviewed = reviewed != null;
       _history = history;
       _elsewhere = elsewhere;
-      _maybe = [
-        ...maybe,
+      _maybe = maybe;
+      _lost = [
         for (final m in HandledTime.decode(handled.value).approvedOn(day))
-          if (m.lost && m.companyId == companyId)
-            for (final s in m.spans)
-              MaybeLogged(
-                span: s,
-                task: placeOf(ExistingTaskDestination(m.taskId)).name,
-                clientId: '',
-                here: true,
-              ),
+          if (m.lost && m.companyId == companyId) m,
       ];
       _events = meetingEvents?.call(day) ?? const [];
       final now = _draftedAt = _now();
@@ -2059,10 +2072,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// Drafts again the time of [day]'s approvals whose entries are gone, once
   /// their task has nothing unsent: the server refused them and the user
-  /// discarded them, or somebody deleted them. By the entries as saved, all of
-  /// an approval's on one task together, since rounding joins and moves them.
-  /// Where the task has an entry that day no approval made, it may be the one,
-  /// moved: the time is asked about, never sure.
+  /// discarded them, or somebody deleted them. By the entries as saved, since
+  /// rounding joins and moves them, and what it joined into one entry stays
+  /// with it. Asked about, never sure: the entry may have been moved, to
+  /// another time, day or task, with minutes billed that it is not over.
   void _releaseLost(String companyId, Date day) {
     final read = tasksById;
     List<ApprovedMark> marks() => [
@@ -2090,43 +2103,54 @@ class TimesheetDraftsModel extends ChangeNotifier {
         bool same(TimeEntry e, TimeSpan s) =>
             e.start!.isAtSameMomentAs(s.start) ||
             e.start!.isBefore(s.end) && (e.stop?.isAfter(s.start) ?? true);
-        final gone = <ApprovedMark>[];
-        final asked = <ApprovedMark>[];
+        final lost =
+            <
+              ({ApprovedMark from, List<TimeSpan> gone, List<TimeSpan> spans})
+            >[];
         for (final m in all) {
           final task = byId[ids[m.taskId]];
+          // A task that is only not here, not one whose making was discarded.
+          if (task == null && !ids[m.taskId]!.startsWith('tmp_')) continue;
+          if (task != null && !task.isDeleted && task.isDirty) continue;
           final log = [
             if (task != null && !task.isDeleted)
               for (final e in task.timeLog)
                 if (e.start != null) e,
           ];
-          if (task != null && !task.isDeleted && task.isDirty ||
-              // None of its own: the task's others count it already.
-              m.entries.isEmpty && log.isNotEmpty ||
-              log.any((e) => m.entries.any((s) => same(e, s)))) {
-            continue;
-          }
-          gone.add(m);
-          final made = [
-            for (final o in all)
-              if (ids[o.taskId] == ids[m.taskId]) ...o.entries,
+          final kept = [
+            for (final s in m.entries)
+              if (log.any((e) => same(e, s))) s,
           ];
-          if (log.any(
-            (e) => _dateOf(e.start!) == day && !made.any((s) => same(e, s)),
-          )) {
-            asked.add((
-              companyId: m.companyId,
-              taskId: task!.id,
-              entries: m.entries,
-              spans: m.spans,
-              lost: true,
-            ));
-          }
+          if (kept.length == m.entries.length) continue;
+          final gone = [
+            for (final s in m.entries)
+              if (!kept.contains(s)) s,
+          ];
+          final spans = [
+            for (final s in m.spans)
+              if (kept.isEmpty ||
+                  gone.any((e) => spansOverlap(e, s)) &&
+                      !kept.any((e) => spansOverlap(e, s)))
+                s,
+          ];
+          if (spans.isNotEmpty) lost.add((from: m, gone: gone, spans: spans));
         }
-        if (_disposed || gone.isEmpty) return;
+        if (_disposed || lost.isEmpty) return;
         if (_shows(companyId, day)) {
-          _returning.addAll([for (final m in gone) ...m.spans]);
+          _returning.addAll([for (final l in lost) ...l.spans]);
         }
-        await _setHandled((h) => h.released(day, gone, asked: asked));
+        await _setHandled((h) {
+          for (final l in lost) {
+            h = h.released(
+              day,
+              l.from,
+              gone: l.gone,
+              spans: l.spans,
+              taskId: ids[l.from.taskId],
+            );
+          }
+          return h;
+        });
         await _release(companyId, day);
         await _unreview(companyId, day);
       }).catchError((Object e) {

@@ -1,7 +1,5 @@
 import 'dart:convert';
 
-import 'package:collection/collection.dart';
-
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
@@ -23,8 +21,8 @@ typedef RoundedMark = ({
 /// What an approval saved on one task, so its time can come back where that
 /// save never held: refused by the server and discarded, or deleted. The
 /// [entries] as saved are not the [spans] approved: rounding joins, shortens
-/// and moves them. Once [lost], the time is drafted again though the task has
-/// another entry that day, which may be it, moved.
+/// and moves them. Once [lost], the time is drafted again and asked about, as
+/// the entry may only have been moved, to another time or task.
 typedef ApprovedMark = ({
   String companyId,
   String taskId,
@@ -70,17 +68,36 @@ class HandledTime {
 
   List<ApprovedMark> approvedOn(Date day) => _approved[day.toIso()] ?? const [];
 
-  /// Less the time of [gone], which is on no entry of its task. Of those also
-  /// in [asked] a mark stays, [ApprovedMark.lost].
+  /// Less the time of [spans], drafted [from] a mark whose entries [gone] are
+  /// on its task, now [taskId], no more. They become one that is
+  /// [ApprovedMark.lost].
   HandledTime released(
     Date day,
-    Iterable<ApprovedMark> gone, {
-    Iterable<ApprovedMark> asked = const [],
-  }) => minus(
-    day,
-    gone.expand((m) => m.spans),
-    approved: gone,
-  ).plus(day, const [], approved: asked);
+    ApprovedMark from, {
+    required List<TimeSpan> gone,
+    required List<TimeSpan> spans,
+    String? taskId,
+  }) {
+    ApprovedMark part({required bool lost}) => (
+      companyId: from.companyId,
+      taskId: taskId ?? from.taskId,
+      entries: [
+        for (final e in from.entries)
+          if (gone.contains(e) == lost) e,
+      ],
+      spans: [
+        for (final s in from.spans)
+          if (spans.contains(s) == lost) s,
+      ],
+      lost: lost,
+    );
+    final left = part(lost: false);
+    return minus(day, spans, approved: [from]).plus(
+      day,
+      const [],
+      approved: [if (left.entries.isNotEmpty) left, part(lost: true)],
+    );
+  }
 
   /// For [loggedSpansOf], so what the server rounded an approved entry up over
   /// is still there to review.
@@ -193,12 +210,12 @@ class HandledTime {
       left.remove(handledSpan(s));
     }
     for (final a in approved) {
-      // By its time: its task may have synced since.
+      // By its time: its task may have synced since, and part of it be lost.
       final i = marks.indexWhere(
         (m) =>
             m.companyId == a.companyId &&
             m.lost == a.lost &&
-            m.spans.equals([...a.spans.map(handledSpan)]),
+            {...a.spans.map(handledSpan)}.containsAll(m.spans),
       );
       if (i >= 0) marks.removeAt(i);
     }
