@@ -267,6 +267,19 @@ void main() {
     expect(await reviewed(), [true, false, true]);
   });
 
+  test('a review counts at once for one with nothing waiting, by the last look '
+      'at it', () async {
+    more = const [(id: 'c1', name: 'One', mayCreate: true)];
+    // The next look is a long way off.
+    every = const Duration(minutes: 5);
+    await show([_rec(_at(13), _at(14), 'logo.ai')]);
+    await model.finishDay();
+    expect(
+      await db.activityRecordsDao.reviewedAt(companyId: 'c1', day: _day),
+      isNotNull,
+    );
+  });
+
   test('a review does not count where the same time waits too, left here, nor '
       'by a look from before an Undo', () async {
     Future<bool> theirs() async =>

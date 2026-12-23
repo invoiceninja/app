@@ -139,6 +139,30 @@ void main() {
       expect(r.active, const Duration(minutes: 40));
     });
 
+    test('time away is there to review, the night after the work is not', () {
+      ActivityRecord away(DateTime a, DateTime b) => ActivityRecord(
+        appId: 'a',
+        appName: 'A',
+        start: a,
+        end: b,
+        gaps: [ActivityGap(start: a, end: b, kind: ActivityGapKind.away)],
+      );
+      ActivityRecord work(int from, int to) => ActivityRecord(
+        appId: 'a',
+        appName: 'A',
+        start: at(from),
+        end: at(to),
+      );
+      expect(
+        timeToReview([work(9, 10), away(at(10), at(11)), work(11, 12)]),
+        const Duration(hours: 3),
+      );
+      final night = away(at(12), at(23));
+      expect(timeToReview([work(9, 12), night]), const Duration(hours: 3));
+      // A review after the work still stands the next morning.
+      expect(reviewStands(at(12), [work(9, 12), night]), isTrue);
+    });
+
     test('a record across midnight is cut into one per day, gaps with it', () {
       final r = ActivityRecord(
         appId: 'a',

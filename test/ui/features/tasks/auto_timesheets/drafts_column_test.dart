@@ -839,13 +839,24 @@ void main() {
   });
 
   group('in a narrow window', () {
-    Future<_Rig> open(WidgetTester tester, {bool tap = true}) async {
+    Future<_Rig> open(
+      WidgetTester tester, {
+      bool tap = true,
+      bool lane = false,
+      List<ActivityRecord> more = const [],
+    }) async {
       final rig = await _Rig.open(tester, width: 800, height: 700);
       await rig.task(tester, 'Homepage redesign', 'acme');
-      await rig.pump(tester, [
-        _rec(_at(9), _at(10), 'Homepage redesign v3'),
-        _rec(_at(11), _at(12), 'logo_v4.ai'),
-      ], sheet: true);
+      await rig.pump(
+        tester,
+        [
+          _rec(_at(9), _at(10), 'Homepage redesign v3'),
+          _rec(_at(11), _at(12), 'logo_v4.ai'),
+          ...more,
+        ],
+        sheet: true,
+        lane: lane,
+      );
       if (tap) {
         await tester.tap(key('drafts_bar'));
         await tester.pumpAndSettle();
@@ -957,7 +968,8 @@ void main() {
     });
 
     testWidgets('Tab stays in it', (tester) async {
-      await open(tester);
+      // Its entries can have the focus too.
+      await open(tester, lane: true);
       for (var i = 0; i < 30; i++) {
         await tester.sendKeyEvent(LogicalKeyboardKey.tab);
         await tester.pump();
@@ -973,7 +985,11 @@ void main() {
     testWidgets('one opened on the timeline has the keys there', (
       tester,
     ) async {
-      final rig = await open(tester, tap: false);
+      final rig = await open(
+        tester,
+        tap: false,
+        more: [_rec(_at(14), _at(15), 'poster.ai')],
+      );
       final last = rig.model.rows.last.key;
       rig.model.open(last, reveal: true);
       await tester.tap(key('drafts_bar'));
@@ -984,7 +1000,7 @@ void main() {
       await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await rig.settle(tester);
-      expect(rig.model.opened, rig.model.rows.first.key);
+      expect(rig.model.opened, rig.model.rows[1].key);
     });
   });
 

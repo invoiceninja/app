@@ -29,6 +29,7 @@ void main() {
   late List<bool> asked;
   late TimesheetsBacklog backlog;
   Completer<void>? reading;
+  Future<void> Function()? onFetch;
 
   DateTime at(Date d, int h, [int m = 0]) =>
       DateTime(d.year, d.month, d.day, h, m);
@@ -47,6 +48,7 @@ void main() {
     elsewhere = [];
     asked = [];
     reading = null;
+    onFetch = null;
     backlog = TimesheetsBacklog(
       records: db.activityRecordsDao,
       user: () => user,
@@ -57,6 +59,7 @@ void main() {
       dealtWith: (since, {required fetch}) async {
         asked.add(fetch);
         await reading?.future;
+        if (fetch) await onFetch?.call();
         return [...dealtWith, if (fetch) ...elsewhere];
       },
       session: session,
@@ -191,9 +194,13 @@ void main() {
 
   test('all deleted while it asks the server, it pauses nothing', () async {
     await work(7);
-    final held = reading = Completer<void>();
+    final held = Completer<void>();
+    onFetch = () => held.future;
     final checking = backlog.check();
-    await pumpEventQueue();
+    // The record has been read by the time the server is asked.
+    while (!asked.contains(true)) {
+      await pumpEventQueue();
+    }
     await db.activityRecordsDao.deleteAllActivity();
     held.complete();
     await checking;
