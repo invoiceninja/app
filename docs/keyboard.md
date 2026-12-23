@@ -140,6 +140,12 @@ On the desktop table (`line_item_table_desktop.dart`), from invoiceninja/app#235
   the user has typed or arrowed in the cell (`_engaged`): the list opens on focus
   with its first row highlighted, so an Enter that only meant "next" would pick a
   product nobody chose, or the line's own again and reset its price.
+- **Enter pressed before the list has caught up with the typing waits for it**
+  (`_enterWhenFound`). The options are built asynchronously, so for a moment the
+  list on screen is the one for the text before; Enter took that list's first row,
+  a product nobody typed. A barcode scanner, which sends its code and Enter in one
+  go, hit it every time (found while looking into invoiceninja/app#267). Another
+  keystroke, Escape or leaving the cell drops the waiting Enter.
 - **Enter in a numeric cell** goes to the next of Unit Cost, Quantity and Discount
   the columns draw, then to the next line's Item cell. The tax cells are skipped:
   their list opens on focus too.

@@ -7,6 +7,7 @@
 import 'dart:convert';
 
 import 'package:decimal/decimal.dart';
+import 'package:drift/drift.dart' show Value;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -54,7 +55,12 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _pump(WidgetTester tester, List<LineItem> items) async {
+Future<void> _pump(
+  WidgetTester tester,
+  List<LineItem> items, {
+  (String key, String custom1, String notes)? custom,
+  bool fillProducts = false,
+}) async {
   _items = items;
   tester.view.physicalSize = const Size(1400, 900);
   tester.view.devicePixelRatio = 1;
@@ -86,6 +92,38 @@ Future<void> _pump(WidgetTester tester, List<LineItem> items) async {
         ),
     ]),
   );
+  if (fillProducts) {
+    await tester.runAsync(
+      () => fixture.db
+          .update(fixture.db.companies)
+          .write(const CompaniesCompanion(fillProducts: Value(true))),
+    );
+  }
+  if (custom case (final key, final custom1, final notes)) {
+    await tester.runAsync(
+      () => fixture.db.productDao.upsert(
+        ProductsCompanion.insert(
+          id: 'p3',
+          companyId: 'co1',
+          productKey: key,
+          notes: notes,
+          price: '5',
+          cost: '0',
+          quantity: '1',
+          customValue1: Value(custom1),
+          updatedAt: 1,
+          payload: jsonEncode({
+            'id': 'p3',
+            'product_key': key,
+            'notes': notes,
+            'price': 5,
+            'custom_value1': custom1,
+            'updated_at': 1,
+          }),
+        ),
+      ),
+    );
+  }
   await tester.pumpWidget(wrapWithShell(fixture.services, const _Host()));
   await _settle(tester);
 }
@@ -172,6 +210,101 @@ void main() {
     expect(_focusedCell(tester), 3);
     await _teardown(tester);
   }, variant: desktop);
+
+  // A product found by its custom value (an article number), on the blank last
+  // line of the document and on its only one (invoiceninja/app#267).
+  // With Auto-fill products on and a description on the product, the line is
+  // filled in and only the quantity is left to enter.
+  for (final blank in [true, false]) {
+    for (final (fill, notes) in [
+      (false, 'Steel, 20 mm'),
+      (true, ''),
+      (true, 'Steel, 20 mm'),
+    ]) {
+      testWidgets('Enter picks a product found by its custom value and moves '
+          'on: ${blank ? 'the blank last line' : 'a line already there'}, '
+          'auto-fill ${fill ? 'on' : 'off'}, '
+          '${notes.isEmpty ? 'no description' : 'a description'}', (
+        tester,
+      ) async {
+        await _pump(
+          tester,
+          blank ? [_line('Mine', notes: 'One')] : [_line('')],
+          custom: ('Bolt', '4711', notes),
+          fillProducts: fill,
+        );
+        final first = blank ? 5 : 0;
+        await _type(tester, first, '4711');
+        await _enter(tester);
+        final filled = fill && notes.isNotEmpty;
+        expect(_items.last.productKey, 'Bolt');
+        expect(_items.last.notes, filled ? notes : '');
+        expect(_focusedCell(tester), first + (filled ? 3 : 1));
+        await _teardown(tester);
+      }, variant: TargetPlatformVariant.desktop());
+    }
+  }
+
+  // A barcode scanner types its code and Enter in one go. The list on screen is
+  // then still the one for the empty cell, whose first product went on the
+  // line.
+  group('Enter before the list has caught up with the typing', () {
+    Future<void> rush(
+      WidgetTester tester,
+      String text, {
+      Future<void> Function()? then,
+    }) async {
+      await _pump(
+        tester,
+        [_line('Mine', notes: 'One')],
+        custom: ('Bolt', '4711', 'Steel, 20 mm'),
+        fillProducts: true,
+      );
+      await tester.tap(_cells.at(5));
+      await _settle(tester);
+      await tester.enterText(_cells.at(5), text);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await then?.call();
+      await _settle(tester);
+    }
+
+    testWidgets('picks what was typed, and moves on', (tester) async {
+      await rush(tester, '4711');
+      expect(_items, hasLength(2));
+      expect(_items.last.productKey, 'Bolt');
+      expect(_focusedCell(tester), 8);
+      await _teardown(tester);
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('a second Enter picks once', (tester) async {
+      await rush(
+        tester,
+        '4711',
+        then: () => tester.testTextInput.receiveAction(TextInputAction.done),
+      );
+      expect(_items, hasLength(2));
+      expect(_items.last.productKey, 'Bolt');
+      await _teardown(tester);
+    }, variant: desktop);
+
+    testWidgets('typing on drops it', (tester) async {
+      await rush(
+        tester,
+        '4711',
+        then: () => tester.enterText(_cells.at(5), 'Widget'),
+      );
+      expect(_items.last.productKey, 'Widget');
+      expect(_focusedCell(tester), 5);
+      await _teardown(tester);
+    }, variant: desktop);
+
+    testWidgets('leaving the cell keeps the name as typed', (tester) async {
+      await rush(tester, '4711', then: () => tester.tap(_cells.at(1)));
+      expect(_items.last.productKey, '4711');
+      expect(_focusedCell(tester), 1);
+      await _teardown(tester);
+    }, variant: desktop);
+  });
 
   testWidgets('Enter on a line with no description asks for that first', (
     tester,

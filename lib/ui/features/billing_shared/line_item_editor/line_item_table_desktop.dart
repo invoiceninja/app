@@ -3758,6 +3758,33 @@ class _ProductCellState extends State<_ProductCell> {
   /// price, in a filled one.
   bool _engaged = false;
 
+  /// The text a search is running for, from the keystroke until the list has
+  /// its answer. Meanwhile the list on screen is the one for what was typed
+  /// before.
+  String? _searchingFor;
+
+  /// Enter came while the list was behind the text: picking then took the old
+  /// list's first row, a product nobody typed (invoiceninja/app#267; a barcode
+  /// scanner sends its code and Enter in one go). It is kept until the answer
+  /// is in, and dropped by another keystroke, Escape or leaving the cell.
+  VoidCallback? _enterWhenFound;
+
+  /// The search for [query] has its answer, which `RawAutocomplete` shows on
+  /// the next frame.
+  void _found(String query) {
+    if (_searchingFor != query) return;
+    _searchingFor = null;
+    if (_enterWhenFound == null) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final enter = _enterWhenFound;
+      _enterWhenFound = null;
+      if (!mounted || enter == null || !widget.focusNode.hasFocus) return;
+      _engaged = true;
+      _onEnter(enter);
+    });
+    WidgetsBinding.instance.ensureVisualUpdate();
+  }
+
   /// The live highlight from the options overlay. Captured as the *notifier*
   /// rather than its value: `AutocompleteHighlightedOption` is an
   /// `InheritedNotifier`, so an index read during build lags a frame behind the
@@ -3843,7 +3870,10 @@ class _ProductCellState extends State<_ProductCell> {
   /// Blur closes the overlay, and nothing else tells us — the SDK hides it
   /// without calling back.
   void _onFocusChange() {
-    if (!widget.focusNode.hasFocus) _optionsVisible = false;
+    if (!widget.focusNode.hasFocus) {
+      _optionsVisible = false;
+      _enterWhenFound = null;
+    }
     _engaged = false;
   }
 
@@ -3977,6 +4007,15 @@ class _ProductCellState extends State<_ProductCell> {
   /// [_highlightIsCreateRow]); with nothing the user chose, the name stays as
   /// it is and the caret moves on.
   void _onEnter(VoidCallback onFieldSubmitted) {
+    if (_enterWhenFound != null ||
+        (_engaged &&
+            _searchingFor != null &&
+            widget.controller.text.trim().isNotEmpty)) {
+      _enterWhenFound = onFieldSubmitted;
+      // Enter gives the focus up, and the answer is only for a cell with it.
+      widget.focusNode.requestFocus();
+      return;
+    }
     if (_optionsVisible && _engaged) {
       if (_highlightIsCreateRow) {
         _startCreate();
@@ -4077,6 +4116,8 @@ class _ProductCellState extends State<_ProductCell> {
         // build bails out. A bailed-out return is harmless — RawAutocomplete
         // discards it via its own call-id check.
         final seq = ++_searchSeq;
+        _searchingFor = query;
+        _enterWhenFound = null;
 
         // Instant snapshot from the warmed cache — no debounce, no network on
         // the critical path. This is what makes the dropdown appear instantly
@@ -4106,6 +4147,7 @@ class _ProductCellState extends State<_ProductCell> {
               _searchFailed = false;
             });
           }
+          _found(query);
           return local;
         }
 
@@ -4120,6 +4162,7 @@ class _ProductCellState extends State<_ProductCell> {
             });
           }
           _scheduleBackgroundRefresh(services, query);
+          _found(query);
           return local;
         }
 
@@ -4150,6 +4193,7 @@ class _ProductCellState extends State<_ProductCell> {
               _searchFailed = true;
             });
           }
+          if (seq == _searchSeq) _found(query);
           return const <_ProductOption>[];
         }
         if (!mounted || seq != _searchSeq) return const <_ProductOption>[];
@@ -4157,6 +4201,7 @@ class _ProductCellState extends State<_ProductCell> {
           _searching = false;
           _searchFailed = false;
         });
+        _found(query);
         return afterFetch;
       },
       onSelected: (opt) {
@@ -4187,6 +4232,8 @@ class _ProductCellState extends State<_ProductCell> {
             // observe it. Stay `ignored` — the SDK still needs the event.
             if (event.logicalKey == LogicalKeyboardKey.escape) {
               _optionsVisible = false;
+              _searchingFor = null;
+              _enterWhenFound = null;
             } else if (event.logicalKey == LogicalKeyboardKey.arrowDown ||
                 event.logicalKey == LogicalKeyboardKey.arrowUp) {
               _engaged = true;
