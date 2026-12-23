@@ -4940,5 +4940,6 @@
   "drafts_other_day_goes": "Gözden geçirilmedi: :day. Kaydı :date tarihinde silinir.",
   "auto_timesheets_deleted_soon_title": "Gözden geçirilmemiş süre yakında silinecek",
   "drafts_included": "Taslaklar dahil",
-  "welcome_widgets_body": "Rakamlarınız ve zamanlayıcınız ana ekranınızda."
+  "welcome_widgets_body": "Rakamlarınız ve zamanlayıcınız ana ekranınızda.",
+  "not_converted_no_rates": "Dönüştürülmedi: döviz kuru yok"
 }

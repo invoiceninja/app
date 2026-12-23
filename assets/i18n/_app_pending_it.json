@@ -4932,5 +4932,6 @@
   "drafts_other_day_goes": "Da controllare: :day. La sua registrazione viene eliminata il :date.",
   "auto_timesheets_deleted_soon_title": "Del tempo non controllato sarà presto eliminato",
   "drafts_included": "Bozze incluse",
-  "welcome_widgets_body": "I tuoi numeri e il tuo timer, nella schermata Home."
+  "welcome_widgets_body": "I tuoi numeri e il tuo timer, nella schermata Home.",
+  "not_converted_no_rates": "Non convertito: nessun tasso di cambio"
 }

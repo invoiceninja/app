@@ -4856,5 +4856,6 @@
   "drafts_other_day_goes": "Nie nagegaan nie: :day. Die rekord word op :date uitgevee.",
   "auto_timesheets_deleted_soon_title": "Tyd wat nie nagegaan is nie, word binnekort uitgevee",
   "drafts_included": "Konsepte ingesluit",
-  "welcome_widgets_body": "Jou syfers en jou tydhouer, op jou tuisskerm."
+  "welcome_widgets_body": "Jou syfers en jou tydhouer, op jou tuisskerm.",
+  "not_converted_no_rates": "Nie omgeskakel nie: geen wisselkoerse"
 }

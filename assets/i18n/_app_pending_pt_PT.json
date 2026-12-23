@@ -4845,5 +4845,6 @@
   "drafts_other_day_goes": "Por rever: :day. O registo é apagado em :date.",
   "auto_timesheets_deleted_soon_title": "Tempo por rever será apagado em breve",
   "drafts_included": "Rascunhos incluídos",
-  "welcome_widgets_body": "Os seus números e o seu temporizador, no ecrã principal."
+  "welcome_widgets_body": "Os seus números e o seu temporizador, no ecrã principal.",
+  "not_converted_no_rates": "Não convertido: sem taxas de câmbio"
 }

@@ -4844,5 +4844,6 @@
   "drafts_other_day_goes": "未核對：:day。其記錄將於 :date 刪除。",
   "auto_timesheets_deleted_soon_title": "未核對的工時即將刪除",
   "drafts_included": "包含草稿",
-  "welcome_widgets_body": "您的數據和計時器，都在主畫面上。"
+  "welcome_widgets_body": "您的數據和計時器，都在主畫面上。",
+  "not_converted_no_rates": "未換算：沒有匯率"
 }

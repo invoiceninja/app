@@ -4931,5 +4931,6 @@
   "drafts_other_day_goes": "未確認: :day。この日の記録は:dateに削除されます。",
   "auto_timesheets_deleted_soon_title": "未確認の時間がまもなく削除されます",
   "drafts_included": "下書きを含む",
-  "welcome_widgets_body": "数値とタイマーをホーム画面に表示。"
+  "welcome_widgets_body": "数値とタイマーをホーム画面に表示。",
+  "not_converted_no_rates": "未換算：為替レートがありません"
 }

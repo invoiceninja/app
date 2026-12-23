@@ -4844,5 +4844,6 @@
   "drafts_other_day_goes": "Üle vaatamata: :day. Salvestis kustutatakse :date.",
   "auto_timesheets_deleted_soon_title": "Üle vaatamata aeg kustutatakse varsti",
   "drafts_included": "Mustandid kaasatud",
-  "welcome_widgets_body": "Teie arvnäitajad ja taimer otse avakuval."
+  "welcome_widgets_body": "Teie arvnäitajad ja taimer otse avakuval.",
+  "not_converted_no_rates": "Teisendamata: vahetuskursid puuduvad"
 }

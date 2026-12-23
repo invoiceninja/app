@@ -112,6 +112,73 @@ void main() {
     );
   });
 
+  group('amounts added without exchange rates', () {
+    Map<String, Object?> bucket({
+      String invoiced = '0',
+      String unpaid = '0',
+    }) => {
+      'invoices': {'invoiced_amount': invoiced, 'code': 'x'},
+      'revenue': {'paid_to_date': '0', 'code': 'x'},
+      'outstanding': {'amount': unpaid, 'outstanding_count': 1, 'code': 'x'},
+      'expenses': {'amount': '0', 'code': 'x'},
+    };
+    Future<String?> caption(
+      WidgetTester tester,
+      Map<String, Object?> buckets,
+    ) => _caption(
+      tester,
+      selectedCurrencyId: kDashboardCurrencyAll,
+      totals: DashboardTotals.fromJson({
+        'currencies': {'2': 'GBP - British Pound', '3': 'EUR - Euro'},
+        ...buckets,
+      }),
+    );
+    const note = 'Not converted: no exchange rates';
+
+    testWidgets('are not called converted', (tester) async {
+      expect(
+        await caption(tester, {
+          '2': bucket(unpaid: '10074.00'),
+          '3': bucket(unpaid: '229.17'),
+          '999': bucket(unpaid: '10303.17'),
+        }),
+        note,
+      );
+      // A foreign amount and none in the company currency.
+      expect(
+        await caption(tester, {
+          '3': bucket(unpaid: '229.17'),
+          '999': bucket(unpaid: '229.17'),
+        }),
+        note,
+      );
+    });
+
+    testWidgets('one figure that used a rate: converted', (tester) async {
+      expect(
+        await caption(tester, {
+          '2': bucket(invoiced: '100', unpaid: '100'),
+          '3': bucket(invoiced: '50', unpaid: '50'),
+          '999': bucket(invoiced: '142.50', unpaid: '150'),
+        }),
+        'Converted to GBP',
+      );
+    });
+
+    testWidgets('no foreign amount in the period: nothing to warn about', (
+      tester,
+    ) async {
+      expect(
+        await caption(tester, {
+          '2': bucket(unpaid: '100'),
+          '3': bucket(),
+          '999': bucket(unpaid: '100'),
+        }),
+        'Converted to GBP',
+      );
+    });
+  });
+
   testWidgets('a specific currency renders native amounts — no caption', (
     tester,
   ) async {

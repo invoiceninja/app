@@ -4931,5 +4931,6 @@
   "drafts_other_day_goes": "Not reviewed: :day. Its record is deleted on :date.",
   "auto_timesheets_deleted_soon_title": "Unreviewed time is deleted soon",
   "drafts_included": "Drafts included",
-  "welcome_widgets_body": "Your numbers and timer on your home screen."
+  "welcome_widgets_body": "Your numbers and timer on your home screen.",
+  "not_converted_no_rates": "Not converted: no exchange rates"
 }

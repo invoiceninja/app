@@ -4939,5 +4939,6 @@
   "drafts_other_day_goes": "E pashqyrtuar: :day. Regjistrimi i saj fshihet më :date.",
   "auto_timesheets_deleted_soon_title": "Koha e pashqyrtuar fshihet së shpejti",
   "drafts_included": "Përfshirë draftet",
-  "welcome_widgets_body": "Shifrat tuaja dhe kohëmatësi juaj, në ekranin bazë."
+  "welcome_widgets_body": "Shifrat tuaja dhe kohëmatësi juaj, në ekranin bazë.",
+  "not_converted_no_rates": "Pa konvertuar: nuk ka kurse këmbimi"
 }

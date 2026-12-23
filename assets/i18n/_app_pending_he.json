@@ -4846,5 +4846,6 @@
   "drafts_other_day_goes": "לא נבדק: :day. הרישום שלו יימחק ב-:date.",
   "auto_timesheets_deleted_soon_title": "זמן שלא נבדק יימחק בקרוב",
   "drafts_included": "כולל טיוטות",
-  "welcome_widgets_body": "הנתונים שלך והטיימר שלך, במסך הבית."
+  "welcome_widgets_body": "הנתונים שלך והטיימר שלך, במסך הבית.",
+  "not_converted_no_rates": "לא הומר: אין שערי חליפין"
 }

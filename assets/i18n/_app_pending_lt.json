@@ -4885,5 +4885,6 @@
   "drafts_other_day_goes": "Neperžiūrėta: :day. Įrašas ištrinamas :date.",
   "auto_timesheets_deleted_soon_title": "Neperžiūrėtas laikas netrukus bus ištrintas",
   "drafts_included": "Juodraščiai įtraukti",
-  "welcome_widgets_body": "Jūsų skaičiai ir jūsų laikmatis, tiesiog pradžios ekrane."
+  "welcome_widgets_body": "Jūsų skaičiai ir jūsų laikmatis, tiesiog pradžios ekrane.",
+  "not_converted_no_rates": "Nekonvertuota: nėra valiutų kursų"
 }

@@ -4846,5 +4846,6 @@
   "drafts_other_day_goes": "Nije pregledano: :day. Zapis se briše :date.",
   "auto_timesheets_deleted_soon_title": "Nepregledano vrijeme uskoro će se izbrisati",
   "drafts_included": "Nacrti uključeni",
-  "welcome_widgets_body": "Vaše brojke i vaš mjerač vremena, na početnom zaslonu."
+  "welcome_widgets_body": "Vaše brojke i vaš mjerač vremena, na početnom zaslonu.",
+  "not_converted_no_rates": "Nije preračunato: nema tečajeva"
 }

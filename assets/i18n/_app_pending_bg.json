@@ -4844,5 +4844,6 @@
   "drafts_other_day_goes": "Непрегледан: :day. Записът му се изтрива на :date.",
   "auto_timesheets_deleted_soon_title": "Непрегледано време скоро ще бъде изтрито",
   "drafts_included": "Черновите са включени",
-  "welcome_widgets_body": "Вашите показатели и таймерът ви, на началния екран."
+  "welcome_widgets_body": "Вашите показатели и таймерът ви, на началния екран.",
+  "not_converted_no_rates": "Без преизчисляване: няма обменни курсове"
 }

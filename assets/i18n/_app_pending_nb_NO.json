@@ -4939,5 +4939,6 @@
   "drafts_other_day_goes": "Ikke gjennomgått: :day. Opptaket slettes :date.",
   "auto_timesheets_deleted_soon_title": "Tid som ikke er gjennomgått, slettes snart",
   "drafts_included": "Utkast inkludert",
-  "welcome_widgets_body": "Tallene dine og tidtakeren din, på startskjermen."
+  "welcome_widgets_body": "Tallene dine og tidtakeren din, på startskjermen.",
+  "not_converted_no_rates": "Ikke omregnet: ingen valutakurser"
 }

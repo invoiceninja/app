@@ -4933,5 +4933,6 @@
   "drafts_other_day_goes": "Nicht geprüft: :day. Die Aufzeichnung wird am :date gelöscht.",
   "auto_timesheets_deleted_soon_title": "Ungeprüfte Zeit wird bald gelöscht",
   "drafts_included": "Entwürfe eingeschlossen",
-  "welcome_widgets_body": "Ihre Kennzahlen und Ihr Timer, direkt auf dem Startbildschirm."
+  "welcome_widgets_body": "Ihre Kennzahlen und Ihr Timer, direkt auf dem Startbildschirm.",
+  "not_converted_no_rates": "Nicht umgerechnet: keine Wechselkurse"
 }

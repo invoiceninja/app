@@ -4845,5 +4845,6 @@
   "drafts_other_day_goes": "Sin revisar: :day. Su registro se elimina el :date.",
   "auto_timesheets_deleted_soon_title": "Pronto se eliminará tiempo sin revisar",
   "drafts_included": "Borradores incluidos",
-  "welcome_widgets_body": "Tus cifras y tu temporizador, en tu pantalla de inicio."
+  "welcome_widgets_body": "Tus cifras y tu temporizador, en tu pantalla de inicio.",
+  "not_converted_no_rates": "Sin convertir: no hay tipos de cambio"
 }

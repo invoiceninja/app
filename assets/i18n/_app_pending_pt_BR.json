@@ -4933,5 +4933,6 @@
   "drafts_other_day_goes": "Não revisado: :day. O registro será excluído em :date.",
   "auto_timesheets_deleted_soon_title": "Tempo não revisado será excluído em breve",
   "drafts_included": "Rascunhos incluídos",
-  "welcome_widgets_body": "Seus números e seu cronômetro, na tela inicial."
+  "welcome_widgets_body": "Seus números e seu cronômetro, na tela inicial.",
+  "not_converted_no_rates": "Não convertido: sem taxas de câmbio"
 }

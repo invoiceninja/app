@@ -4932,5 +4932,6 @@
   "drafts_other_day_goes": "Niet nagekeken: :day. De opname wordt op :date verwijderd.",
   "auto_timesheets_deleted_soon_title": "Niet-nagekeken tijd wordt binnenkort verwijderd",
   "drafts_included": "Inclusief concepten",
-  "welcome_widgets_body": "Uw cijfers en uw timer, op uw startscherm."
+  "welcome_widgets_body": "Uw cijfers en uw timer, op uw startscherm.",
+  "not_converted_no_rates": "Niet omgerekend: geen wisselkoersen"
 }

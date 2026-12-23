@@ -4938,5 +4938,6 @@
   "drafts_other_day_goes": "Непрегледан: :day. Неговиот запис се брише на :date.",
   "auto_timesheets_deleted_soon_title": "Непрегледано време наскоро ќе се избрише",
   "drafts_included": "Нацртите се вклучени",
-  "welcome_widgets_body": "Вашите бројки и вашиот тајмер, на почетниот екран."
+  "welcome_widgets_body": "Вашите бројки и вашиот тајмер, на почетниот екран.",
+  "not_converted_no_rates": "Не е конвертирано: нема девизни курсеви"
 }

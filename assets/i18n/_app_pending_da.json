@@ -4849,5 +4849,6 @@
   "drafts_other_day_goes": "Ikke gennemgået: :day. Registreringen slettes :date.",
   "auto_timesheets_deleted_soon_title": "Tid, der ikke er gennemgået, slettes snart",
   "drafts_included": "Udkast medregnet",
-  "welcome_widgets_body": "Dine tal og din timer, på din startskærm."
+  "welcome_widgets_body": "Dine tal og din timer, på din startskærm.",
+  "not_converted_no_rates": "Ikke omregnet: ingen valutakurser"
 }

@@ -4915,5 +4915,6 @@
   "drafts_other_day_goes": "Inte granskad: :day. Inspelningen tas bort :date.",
   "auto_timesheets_deleted_soon_title": "Ogranskad tid tas snart bort",
   "drafts_included": "Utkast inkluderade",
-  "welcome_widgets_body": "Dina siffror och din timer, på hemskärmen."
+  "welcome_widgets_body": "Dina siffror och din timer, på hemskärmen.",
+  "not_converted_no_rates": "Inte omräknat: inga växelkurser"
 }

@@ -4931,5 +4931,6 @@
   "drafts_other_day_goes": "ຍັງບໍ່ໄດ້ກວດ: :day. ບັນທຶກຂອງມື້ນັ້ນຈະຖືກລົບໃນ :date.",
   "auto_timesheets_deleted_soon_title": "ເວລາທີ່ຍັງບໍ່ໄດ້ກວດຈະຖືກລົບໃນໄວໆນີ້",
   "drafts_included": "ລວມສະບັບຮ່າງແລ້ວ",
-  "welcome_widgets_body": "ຕົວເລກຂອງທ່ານ ແລະ ໂຕຈັບເວລາຂອງທ່ານ, ຢູ່ໜ້າຈໍຫຼັກ."
+  "welcome_widgets_body": "ຕົວເລກຂອງທ່ານ ແລະ ໂຕຈັບເວລາຂອງທ່ານ, ຢູ່ໜ້າຈໍຫຼັກ.",
+  "not_converted_no_rates": "ບໍ່ໄດ້ແປງ: ບໍ່ມີອັດຕາແລກປ່ຽນ"
 }

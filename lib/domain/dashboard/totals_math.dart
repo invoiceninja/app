@@ -65,6 +65,40 @@ bool hasForeignCurrency(DashboardTotals? totals, String baseCurrencyId) {
   );
 }
 
+/// Whether the "All currencies" figures only add foreign amounts one to one.
+///
+/// The server divides each record by its stored exchange rate and takes a
+/// missing one as 1, so with no rates set up 10,074.00 USD and 229.17 CAD come
+/// back as 10,303.17. It doesn't say so; the figures do: the `999` bucket is
+/// then the plain sum of the others, in every figure that has a foreign
+/// amount. One figure that differs means rates were used, and false. So does
+/// a period with no foreign amount at all: nothing needed converting.
+bool addsWithoutRates(DashboardTotals? totals, String baseCurrencyId) {
+  final all = totals?.byCurrency['$kDashboardCurrencyAll'];
+  if (totals == null || all == null) return false;
+  var foreignSeen = false;
+  for (final figure in <Decimal Function(DashboardCurrencyTotals)>[
+    (t) => t.invoicedAmount,
+    (t) => t.revenuePaidToDate,
+    (t) => t.expensesAmount,
+    (t) => t.outstandingAmount,
+  ]) {
+    var sum = Decimal.zero;
+    var foreign = false;
+    for (final MapEntry(key: id, value: bucket) in totals.byCurrency.entries) {
+      if (id == '$kDashboardCurrencyAll') continue;
+      final amount = figure(bucket);
+      sum += amount;
+      if (id != baseCurrencyId && amount != Decimal.zero) foreign = true;
+    }
+    if (!foreign) continue;
+    foreignSeen = true;
+    // To the cent: the server sums floats.
+    if ((sum - figure(all)).abs() >= Decimal.parse('0.01')) return false;
+  }
+  return foreignSeen;
+}
+
 /// Period-over-period delta as a percentage. Returns null when either side
 /// is null or when the previous period is zero (division would be
 /// undefined / infinite, not a real "delta").

@@ -4940,5 +4940,6 @@
   "drafts_other_day_goes": "Nezkontrolováno: :day. Záznam se smaže :date.",
   "auto_timesheets_deleted_soon_title": "Nezkontrolovaný čas bude brzy smazán",
   "drafts_included": "Včetně konceptů",
-  "welcome_widgets_body": "Vaše čísla a váš časovač, přímo na domovské obrazovce."
+  "welcome_widgets_body": "Vaše čísla a váš časovač, přímo na domovské obrazovce.",
+  "not_converted_no_rates": "Nepřepočteno: chybí směnné kurzy"
 }

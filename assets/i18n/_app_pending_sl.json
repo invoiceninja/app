@@ -4931,5 +4931,6 @@
   "drafts_other_day_goes": "Ni pregledano: :day. Zapis se izbriše :date.",
   "auto_timesheets_deleted_soon_title": "Nepregledan čas bo kmalu izbrisan",
   "drafts_included": "Osnutki vključeni",
-  "welcome_widgets_body": "Vaše številke in vaš časovnik, na začetnem zaslonu."
+  "welcome_widgets_body": "Vaše številke in vaš časovnik, na začetnem zaslonu.",
+  "not_converted_no_rates": "Ni preračunano: ni menjalnih tečajev"
 }

@@ -4806,5 +4806,6 @@
   "drafts_other_day_goes": "Chưa xem lại: :day. Bản ghi của ngày đó sẽ bị xóa vào :date.",
   "auto_timesheets_deleted_soon_title": "Thời gian chưa xem lại sắp bị xóa",
   "drafts_included": "Đã gồm bản nháp",
-  "welcome_widgets_body": "Số liệu của bạn và bộ hẹn giờ của bạn, ngay trên màn hình chính."
+  "welcome_widgets_body": "Số liệu của bạn và bộ hẹn giờ của bạn, ngay trên màn hình chính.",
+  "not_converted_no_rates": "Chưa quy đổi: không có tỷ giá"
 }

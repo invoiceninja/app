@@ -4843,5 +4843,6 @@
   "drafts_other_day_goes": "لم تتم المراجعة: :day. يُحذف سجله في :date.",
   "auto_timesheets_deleted_soon_title": "سيُحذف قريبًا وقت لم تراجعه",
   "drafts_included": "المسودات مضمّنة",
-  "welcome_widgets_body": "أرقامك والمؤقت الخاص بك، على شاشتك الرئيسية."
+  "welcome_widgets_body": "أرقامك والمؤقت الخاص بك، على شاشتك الرئيسية.",
+  "not_converted_no_rates": "لم يتم التحويل: لا توجد أسعار صرف"
 }

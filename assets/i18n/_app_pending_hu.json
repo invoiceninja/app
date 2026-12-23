@@ -4882,5 +4882,6 @@
   "drafts_other_day_goes": "Nincs átnézve: :day. A rögzített adatai ekkor törlődnek: :date.",
   "auto_timesheets_deleted_soon_title": "Az át nem nézett idő hamarosan törlődik",
   "drafts_included": "Vázlatokkal együtt",
-  "welcome_widgets_body": "Az Ön számai és az időmérője a kezdőképernyőn."
+  "welcome_widgets_body": "Az Ön számai és az időmérője a kezdőképernyőn.",
+  "not_converted_no_rates": "Nincs átváltva: hiányoznak az árfolyamok"
 }

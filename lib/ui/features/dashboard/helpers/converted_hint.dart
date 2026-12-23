@@ -9,7 +9,10 @@ import 'package:admin/utils/formatting.dart';
 
 /// The "Converted to :currency" caption for a money figure the server
 /// exchange-rate-converted into the company base currency — or null when there
-/// is nothing to flag.
+/// is nothing to flag. Where the server had no exchange rates and only added
+/// the amounts together ([addsWithoutRates]), it says that instead: "Converted
+/// to USD" over 10,074.00 USD + 229.17 CAD = 10,303.17 vouched for a wrong
+/// number.
 ///
 /// Three conditions, all required:
 ///   * "All currencies" is selected. Only the `999` bucket is converted
@@ -37,6 +40,9 @@ String? convertedToBaseCaption(
   if (!hasForeignCurrency(totals, baseId)) return null;
   final baseCode = formatter.currencies[baseId]?.code ?? '';
   if (baseCode.isEmpty) return null;
+  if (addsWithoutRates(totals, baseId)) {
+    return context.tr('not_converted_no_rates');
+  }
   return context.tr('converted_to_currency', {'currency': baseCode});
 }
 

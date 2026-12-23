@@ -4931,5 +4931,6 @@
   "drafts_other_day_goes": "Non vérifiée : :day. Son enregistrement est supprimé le :date.",
   "auto_timesheets_deleted_soon_title": "Du temps non vérifié sera bientôt supprimé",
   "drafts_included": "Brouillons inclus",
-  "welcome_widgets_body": "Vos chiffres et votre minuteur, sur votre écran d'accueil."
+  "welcome_widgets_body": "Vos chiffres et votre minuteur, sur votre écran d'accueil.",
+  "not_converted_no_rates": "Non converti : aucun taux de change"
 }

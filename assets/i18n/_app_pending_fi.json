@@ -4847,5 +4847,6 @@
   "drafts_other_day_goes": "Tarkistamatta: :day. Tallenne poistetaan :date.",
   "auto_timesheets_deleted_soon_title": "Tarkistamatonta aikaa poistetaan pian",
   "drafts_included": "Luonnokset mukana",
-  "welcome_widgets_body": "Lukusi ja ajastimesi suoraan aloitusnäytöllä."
+  "welcome_widgets_body": "Lukusi ja ajastimesi suoraan aloitusnäytöllä.",
+  "not_converted_no_rates": "Ei muunnettu: vaihtokurssit puuttuvat"
 }

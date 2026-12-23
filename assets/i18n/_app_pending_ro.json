@@ -4917,5 +4917,6 @@
   "drafts_other_day_goes": "Neverificată: :day. Înregistrarea ei se șterge pe :date.",
   "auto_timesheets_deleted_soon_title": "Timpul neverificat va fi șters în curând",
   "drafts_included": "Schițe incluse",
-  "welcome_widgets_body": "Cifrele dvs. și cronometrul dvs., pe ecranul de pornire."
+  "welcome_widgets_body": "Cifrele dvs. și cronometrul dvs., pe ecranul de pornire.",
+  "not_converted_no_rates": "Neconvertit: nu există cursuri de schimb"
 }

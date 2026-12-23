@@ -4853,5 +4853,6 @@
   "drafts_other_day_goes": "Sense revisar: :day. El seu registre s'elimina el :date.",
   "auto_timesheets_deleted_soon_title": "Aviat s'eliminarà temps sense revisar",
   "drafts_included": "Esborranys inclosos",
-  "welcome_widgets_body": "Les vostres xifres i el vostre temporitzador, a la pantalla d'inici."
+  "welcome_widgets_body": "Les vostres xifres i el vostre temporitzador, a la pantalla d'inici.",
+  "not_converted_no_rates": "Sense convertir: no hi ha tipus de canvi"
 }

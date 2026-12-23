@@ -4856,5 +4856,6 @@
   "drafts_other_day_goes": "Belum ditinjau: :day. Rekamannya dihapus pada :date.",
   "auto_timesheets_deleted_soon_title": "Waktu yang belum ditinjau akan segera dihapus",
   "drafts_included": "Termasuk draf",
-  "welcome_widgets_body": "Angka Anda dan timer Anda, di layar utama."
+  "welcome_widgets_body": "Angka Anda dan timer Anda, di layar utama.",
+  "not_converted_no_rates": "Tidak dikonversi: tidak ada kurs"
 }

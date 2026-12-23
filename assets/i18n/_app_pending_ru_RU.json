@@ -4931,5 +4931,6 @@
   "drafts_other_day_goes": "Не проверен: :day. Его запись будет удалена :date.",
   "auto_timesheets_deleted_soon_title": "Непроверенное время скоро будет удалено",
   "drafts_included": "Черновики включены",
-  "welcome_widgets_body": "Ваши показатели и ваш таймер прямо на главном экране."
+  "welcome_widgets_body": "Ваши показатели и ваш таймер прямо на главном экране.",
+  "not_converted_no_rates": "Не пересчитано: нет курсов валют"
 }

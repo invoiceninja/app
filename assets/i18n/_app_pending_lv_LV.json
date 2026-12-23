@@ -4943,5 +4943,6 @@
   "drafts_other_day_goes": "Nav pārskatīts: :day. Ieraksts tiek dzēsts :date.",
   "auto_timesheets_deleted_soon_title": "Nepārskatīts laiks drīz tiks dzēsts",
   "drafts_included": "Melnraksti iekļauti",
-  "welcome_widgets_body": "Jūsu skaitļi un jūsu taimeris, sākuma ekrānā."
+  "welcome_widgets_body": "Jūsu skaitļi un jūsu taimeris, sākuma ekrānā.",
+  "not_converted_no_rates": "Nav konvertēts: nav valūtas kursu"
 }
