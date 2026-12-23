@@ -179,6 +179,28 @@ void main() {
     expect(await dao.reviewedAt(companyId: 'co', day: day), isNull);
   });
 
+  test('nor does the night after a few minutes more', () async {
+    final dao = db.activityRecordsDao;
+    await dao.insertAll([rec(at(9), at(12))]);
+    await dao.markReviewed(companyId: 'co', day: day, at: at(12));
+    await dao.insertAll([
+      ActivityRecord(
+        appId: 'a',
+        appName: 'A',
+        start: at(18),
+        end: at(23),
+        gaps: [
+          ActivityGap(
+            start: at(18, 5),
+            end: at(23),
+            kind: ActivityGapKind.away,
+          ),
+        ],
+      ),
+    ]);
+    expect(await dao.reviewedAt(companyId: 'co', day: day), at(12));
+  });
+
   test('a review is of no more than was read, and one that would cover what '
       'is stored later goes', () async {
     final dao = db.activityRecordsDao;
