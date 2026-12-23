@@ -7,6 +7,8 @@ project(runner LANGUAGES CXX)
 #
 # Any new source files that you add to the application should be added here.
 add_executable(${BINARY_NAME}
+  "activity_channel.cc"
+  "activity_recorder.cc"
   "main.cc"
   "font_guard.cc"
   "my_application.cc"
@@ -64,6 +66,13 @@ target_link_options(${BINARY_NAME} PRIVATE
 # Add dependency libraries. Add any application-specific dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter)
 target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::GTK)
+
+# activity_recorder.cc: the window in front and idle, from the X server, and
+# the installed programs (docs/automatic-timesheets.md § The Linux recorder).
+# GTK's own dependencies, all three; C++17 for native/activity_core.h.
+pkg_check_modules(ACTIVITY REQUIRED IMPORTED_TARGET x11 xext gio-unix-2.0)
+target_link_libraries(${BINARY_NAME} PRIVATE PkgConfig::ACTIVITY)
+target_compile_features(${BINARY_NAME} PRIVATE cxx_std_17)
 
 # secret_service.cc: the host keyring by libsecret's SecretService API. The
 # same libsecret flutter_secure_storage_linux already requires.

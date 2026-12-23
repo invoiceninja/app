@@ -280,6 +280,17 @@ Slice S5. `windows/runner/activity_recorder.cpp` owns the whole `invoice_ninja/a
 - **The words** that name the Mac, its menu bar or System Settings each have a PC's (`kPcRecordingKeys`, read through `recordingKey`); `recording_platform_test` fails on one that has none. Meetings are not mentioned, since a PC has no calendar to read.
 - **The indicator** is the taskbar icon, with the same dot and bars (`TrayMark`), and its menu opens with the same section. Windows may tuck the icon under the ^ arrow and an app can't prevent it, so the sidebar's row is the one that always shows. While it records or is paused, closing the window only hides it, or a recording would end unseen; the first time, a notice says so (`trayRecordingHintShown`, apart from the timer's).
 
+## The Linux recorder runs on X11 only, outside a sandbox
+
+Slice S6. `linux/runner/activity_recorder.cc`, with Flutter's part in `activity_channel.cc`, behind its own switch, `kAutoTimesheetsOnLinux`.
+- **Only where the app can see which window is in front** (`linuxShowsWindows`, and the runner's `Supported()` checks the same): an X11 session. On Wayland no program sees another's window, and through XWayland only some of them, which would record the wrong program. Not in a Snap or a Flatpak: there the installed browsers can't be told, so an unlisted one's page title could be kept. Anywhere else nothing of the feature shows; the timer's own prompts stay as they are.
+- **The program is its windows' class** (`WM_CLASS`, in small letters): a process id would not do, since a sandboxed program gives the one it has inside. Its name, and whether it opens web links, come from the desktop file that matches (`ProgramKeys`), read again after one is installed or removed.
+- **A browser** is one on the list (`kBrowserClasses`), one whose desktop file handles https, or a window that says so itself (`WM_WINDOW_ROLE` `browser` or `pop-up`; a site installed from Chromium, `crx_…`). With no https handler found at all, no title is read.
+- **What changes it**: `_NET_ACTIVE_WINDOW` on the root window, and the 15-second look for a title that changed. Idle is the X server's own `IDLETIME` counter, so it works on every desktop, not only GNOME.
+- **Away** is told over D-Bus: logind's `PrepareForSleep`, and its session's `LockedHint` and `Active`; and `ActiveChanged` of the desktop's screen saver. Where a bus says nothing, a sleep is caught by `CatchUp` and a lock shows as idle.
+- **A quit stores the open span itself**: Linux has no encryption tied to the user to keep it with, so Dart stops the recorder before the app goes (`ActivityRecorder.stopForQuit`). A kill loses at most ten minutes.
+- **It needs no new library**: `x11` and `xext` are GTK's own. It was run against a real X server (Xvfb) with made-up programs, not yet on anybody's desktop.
+
 ## Nothing recorded reaches a log or a crash report
 
 The diagnostics log is kept and shared with support, and Sentry gets an uncaught error's text and the log's last lines. So the feature logs a plain line and an error's type (`${e.runtimeType}`), never the error: SQLite's quotes the row it was writing, a window title included. Where one can leave the feature it is told without its values (`dbErrorText`): the record's own writes (`ActivityRecordsDao._quietly`), a preference that failed to save, whichever it is (`DevicePrefsStore`; what is kept for a returning user holds several at once), and the salvage of a damaged store. The Mac's recorder logs nothing.

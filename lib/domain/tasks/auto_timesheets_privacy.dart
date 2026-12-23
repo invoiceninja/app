@@ -103,11 +103,31 @@ const kDefaultExcludedPrograms = <ExcludedApp>[
   ExcludedApp('identities.exe', 'RoboForm'),
 ];
 
+/// The same on Linux, where a program is its windows' class.
+const kDefaultExcludedClasses = <ExcludedApp>[
+  ExcludedApp('1password', '1Password'),
+  ExcludedApp('bitwarden', 'Bitwarden'),
+  ExcludedApp('com.bitwarden.desktop', 'Bitwarden'),
+  ExcludedApp('enpass', 'Enpass'),
+  ExcludedApp('org.gnome.world.secrets', 'GNOME Secrets'),
+  ExcludedApp('keepass2', 'KeePass'),
+  ExcludedApp('keepassxc', 'KeePassXC'),
+  ExcludedApp('org.keepassxc', 'KeePassXC'),
+  ExcludedApp('keeper password manager', 'Keeper'),
+  ExcludedApp('org.kde.kwalletmanager5', 'KWalletManager'),
+  ExcludedApp('kwalletmanager5', 'KWalletManager'),
+  ExcludedApp('nordpass', 'NordPass'),
+  ExcludedApp('seahorse', 'Passwords and Keys'),
+  ExcludedApp('org.gnome.seahorse', 'Passwords and Keys'),
+  ExcludedApp('proton pass', 'Proton Pass'),
+];
+
 /// This platform's.
-List<ExcludedApp> get defaultExcludedApps =>
-    defaultTargetPlatform == TargetPlatform.windows
-    ? kDefaultExcludedPrograms
-    : kDefaultExcludedApps;
+List<ExcludedApp> get defaultExcludedApps => switch (defaultTargetPlatform) {
+  TargetPlatform.windows => kDefaultExcludedPrograms,
+  TargetPlatform.linux => kDefaultExcludedClasses,
+  _ => kDefaultExcludedApps,
+};
 
 /// What the runner hands over in place of an excluded app: its stretch ends the
 /// span before it, and carries neither its id, its name nor its title. Never

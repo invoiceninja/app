@@ -1,6 +1,8 @@
 import 'dart:async';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:logging/logging.dart';
 
 import 'package:admin/data/services/activity_recorder_bridge.dart';
@@ -104,6 +106,7 @@ class ActivityRecorder extends ChangeNotifier
   DateTime? _since;
   Timer? _resumeTimer;
   Timer? _pruneTimer;
+  AppLifecycleListener? _lifecycle;
   Future<void> _queue = Future.value();
 
   /// What the runner was last started with: a change while it records starts
@@ -139,8 +142,33 @@ class ActivityRecorder extends ChangeNotifier
       _prune();
       _pruneTimer = Timer.periodic(const Duration(hours: 6), (_) => _prune());
     }
+    if (shipped && supported && defaultTargetPlatform == TargetPlatform.linux) {
+      _lifecycle = AppLifecycleListener(
+        onExitRequested: () async {
+          // The quit goes ahead: at worst its last ten minutes are lost.
+          await stopForQuit().timeout(
+            const Duration(seconds: 2),
+            onTimeout: () {},
+          );
+          return AppExitResponse.exit;
+        },
+      );
+    }
     _sync();
   }
+
+  /// The app is quitting on Linux, whose runner keeps nothing for the next
+  /// launch (there is no per-user encryption to do it with, as the Mac and
+  /// Windows have): the open span is stored now.
+  Future<void> stopForQuit() => _queue = _queue
+      .then((_) => _stop(store: true))
+      .catchError((Object e, StackTrace st) {
+        _log.warning(
+          'recorder stop for a quit failed: ${e.runtimeType}',
+          null,
+          st,
+        );
+      });
 
   void _prune() {
     final run = prune;
@@ -364,6 +392,7 @@ class ActivityRecorder extends ChangeNotifier
     _disposed = true;
     _resumeTimer?.cancel();
     _pruneTimer?.cancel();
+    _lifecycle?.dispose();
     for (final l in _inputs) {
       l.removeListener(_sync);
     }

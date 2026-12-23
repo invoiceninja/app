@@ -239,6 +239,10 @@ class SpanBuilder {
 
   bool is_idle() const { return idle_; }
   bool is_away() const { return reasons_ != 0; }
+  // Asleep, with no lock or other session on top.
+  bool is_only_asleep() const {
+    return reasons_ == static_cast<unsigned>(AwayReason::kSleep);
+  }
   const Span* open() const { return has_open_ ? &open_ : nullptr; }
 
   // The app in front now, as ShownApp noted it, with its window title when

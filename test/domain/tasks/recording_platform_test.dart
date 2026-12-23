@@ -37,6 +37,23 @@ void main() {
     }
   });
 
+  test('Linux waits for its switch, and only X11 outside a sandbox shows '
+      'which window is in front', () {
+    expect(kAutoTimesheetsOnLinux, isFalse);
+    const x11 = {'DISPLAY': ':0', 'XDG_SESSION_TYPE': 'x11'};
+    expect(linuxShowsWindows(x11), isTrue);
+    expect(linuxShowsWindows({...x11, 'WAYLAND_DISPLAY': ''}), isTrue);
+    expect(linuxShowsWindows(const {'DISPLAY': ':0'}), isTrue);
+    for (final extra in const [
+      {'XDG_SESSION_TYPE': 'wayland'},
+      {'WAYLAND_DISPLAY': 'wayland-0'},
+      {'SNAP': '/snap/invoiceninja/80'},
+      {'FLATPAK_ID': 'com.invoiceninja.InvoiceNinja'},
+    ]) {
+      expect(linuxShowsWindows({...x11, ...extra}), isFalse, reason: '$extra');
+    }
+  });
+
   test('a PC is told nothing of a Mac', () {
     for (final MapEntry(:key, value: pc) in kPcRecordingKeys.entries) {
       expect(en[key], isNotNull, reason: key);
@@ -99,7 +116,17 @@ void main() {
         isNull,
       );
     }
+    for (final id in ['Google-chrome', 'firefox', 'Tor Browser']) {
+      expect(isBrowserApp(id), isTrue, reason: id);
+    }
+    expect(isBrowserApp('libreoffice-writer'), isFalse);
     expect(isBrowserApp('winword.exe'), isFalse);
+    // The runners compare small letters.
+    expect(kBrowserClasses, everyElement(matches(r'^[a-z0-9._ -]+$')));
+    debugDefaultTargetPlatformOverride = TargetPlatform.windows;
+    expect(platformBrowsers, kBrowserPrograms);
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    expect(platformBrowsers, kBrowserClasses);
     expect(kBrowserPrograms, everyElement(matches(r'^[a-z0-9]+\.exe$')));
   });
 
@@ -108,6 +135,14 @@ void main() {
     expect(decodeExcludedApps(''), kDefaultExcludedPrograms);
     expect(
       isExcludedApp('1Password.exe', [
+        for (final a in decodeExcludedApps(null)) a.id,
+      ]),
+      isTrue,
+    );
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    expect(decodeExcludedApps(''), kDefaultExcludedClasses);
+    expect(
+      isExcludedApp('org.keepassxc.KeePassXC', [
         for (final a in decodeExcludedApps(null)) a.id,
       ]),
       isTrue,

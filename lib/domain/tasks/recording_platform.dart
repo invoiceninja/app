@@ -1,19 +1,35 @@
+import 'dart:io' show Platform;
+
 import 'package:flutter/foundation.dart';
 
+import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 
 /// Where automatic timesheets can record, and how it is worded there
 /// (docs/automatic-timesheets.md § The Windows recorder).
 
-/// Whether this platform's recorder can run in this build. Windows has its
-/// own switch ([kAutoTimesheetsOnWindows]), so the Mac ships without it.
+/// Whether this platform's recorder can run in this build. Windows and Linux
+/// each have their own switch, so the Mac ships without them.
 bool get autoTimesheetsPlatformSupported =>
     !kIsWeb &&
     switch (defaultTargetPlatform) {
       TargetPlatform.macOS => true,
       TargetPlatform.windows => kAutoTimesheetsOnWindows,
+      TargetPlatform.linux =>
+        kAutoTimesheetsOnLinux && linuxShowsWindows(Platform.environment),
       _ => false,
     };
+
+/// Whether a Linux session with this [environment] lets the app see which
+/// window is in front: X11 does; on Wayland no app sees another's. Not in a
+/// Snap or a Flatpak either, where the installed browsers can't be told, and
+/// with them which titles are a page. The runner checks the same.
+@visibleForTesting
+bool linuxShowsWindows(Map<String, String> environment) =>
+    (environment['WAYLAND_DISPLAY'] ?? '').isEmpty &&
+    environment['XDG_SESSION_TYPE'] != 'wayland' &&
+    !environment.containsKey('SNAP') &&
+    !environment.containsKey('FLATPAK_ID');
 
 /// Whether the words are those for a PC: no menu bar, no System Settings, no
 /// "this Mac".
@@ -25,6 +41,13 @@ bool get _onPc => switch (defaultTargetPlatform) {
 /// Whether the system has to be asked before window titles can be read. Only
 /// macOS: elsewhere the user's own switch is the whole of it.
 bool get titlesNeedPermission => !_onPc;
+
+/// The browsers the runner is told of (`recorderStart`), by this platform's
+/// ids. The Mac's has the same list of its own.
+List<String> get platformBrowsers =>
+    defaultTargetPlatform == TargetPlatform.linux
+    ? kBrowserClasses
+    : kBrowserPrograms;
 
 /// The recorder a record says it came from (`ActivityRecord.device`).
 String get recorderDevice => switch (defaultTargetPlatform) {

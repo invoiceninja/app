@@ -6,6 +6,7 @@
 
 #include <cerrno>
 
+#include "activity_channel.h"
 #include "flutter/generated_plugin_registrant.h"
 #include "running_copy.h"
 #include "secret_service.h"
@@ -54,6 +55,8 @@ struct _MyApplication {
   gint drag_x_root;
   gint drag_y_root;
   guint32 drag_time;
+  // Automatic timesheets' recorder (docs/automatic-timesheets.md).
+  ActivityChannel* activity;
   // Shows the window when no frame has come; see first_frame_timeout_cb.
   guint first_frame_timeout_id;
 };
@@ -609,6 +612,10 @@ static void my_application_activate(GApplication* application) {
   fl_method_channel_set_method_call_handler(
       self->secret_service_channel, secret_service_method_cb, self, nullptr);
 
+  delete self->activity;
+  self->activity = new ActivityChannel(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)));
+
   // Must be installed before the first drag; see ninja_event_handler.
   gdk_event_handler_set(ninja_event_handler, self, nullptr);
 
@@ -685,6 +692,8 @@ static void my_application_dispose(GObject* object) {
     fl_method_channel_set_method_call_handler(self->hotkeys_channel, nullptr,
                                               nullptr, nullptr);
   }
+  delete self->activity;
+  self->activity = nullptr;
   ninja_stop_listening_for_copies();
   gdk_event_handler_set(default_event_handler, nullptr, nullptr);
   g_clear_object(&self->window_channel);

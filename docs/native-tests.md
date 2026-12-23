@@ -201,6 +201,8 @@ with `-Werror` and ASan and UBSan. The headers:
   read back whole or not at all.
 - `windows/runner/activity_programs.h`: how a Windows program is named, and which are the lock
   screen or a screen saver.
+- `linux/runner/activity_windows.h`: which desktop file a Linux window belongs to, and the
+  windows that say they show web pages.
 - `linux/runner/window_size.h`: `setContentSize`'s guard, now the same as Windows'.
 - `linux/runner/running_copy_request.h`: the request a second copy sends the running one, and
   its parse (whole, NUL-ended, this screen).

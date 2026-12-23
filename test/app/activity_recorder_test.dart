@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:ui' show AppExitResponse;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
@@ -236,6 +237,22 @@ void main() {
     await settle();
     expect(bridge.calls.where((c) => c.startsWith('start')), hasLength(1));
     expect(recorder.value.mode, RecordingMode.recording);
+  });
+
+  test('on Linux a quit stores the open span first: its runner keeps '
+      'nothing', () async {
+    final binding = TestWidgetsFlutterBinding.ensureInitialized();
+    debugDefaultTargetPlatformOverride = TargetPlatform.linux;
+    addTearDown(() => debugDefaultTargetPlatformOverride = null);
+    recorder.attach();
+    tracking.value = true;
+    await settle();
+    bridge.open = [_span(-20, 0)];
+    now = _t0.add(const Duration(minutes: 1));
+    expect(await binding.handleRequestAppExit(), AppExitResponse.exit);
+    expect(bridge.calls.last, 'stop');
+    expect(written, hasLength(1));
+    expect(written.single.device, 'linux');
   });
 
   test('nothing records until the build ships it, on a platform with a '

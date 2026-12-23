@@ -14,6 +14,9 @@ const bool kAutoTimesheetsShipped = false;
 /// Mac stands.
 const bool kAutoTimesheetsOnWindows = false;
 
+/// Linux too, for its own: only on X11, and outside a Snap or Flatpak.
+const bool kAutoTimesheetsOnLinux = false;
+
 /// How long an unreviewed day's record is kept: the choices, and the default.
 const kActivityRetentionChoices = <int>[7, 30, 90];
 const kActivityRetentionDefault = 30;

@@ -77,9 +77,65 @@ const kBrowserPrograms = <String>[
   '360se.exe',
 ];
 
+/// The same on Linux, where a program is its windows' class.
+const kBrowserClasses = <String>[
+  'google-chrome',
+  'google-chrome-beta',
+  'google-chrome-unstable',
+  'chromium',
+  'chromium-browser',
+  'microsoft-edge',
+  'microsoft-edge-beta',
+  'microsoft-edge-dev',
+  'firefox',
+  'firefox_firefox',
+  'firefox-esr',
+  'firefox-developer-edition',
+  'firefox-nightly',
+  'org.mozilla.firefox',
+  'navigator',
+  'brave-browser',
+  'opera',
+  'vivaldi-stable',
+  'vivaldi',
+  'librewolf',
+  'waterfox',
+  'floorp',
+  'zen',
+  'zen-browser',
+  'zen-alpha',
+  'tor browser',
+  'mullvad browser',
+  'mullvadbrowser',
+  'epiphany',
+  'org.gnome.epiphany',
+  'konqueror',
+  'falkon',
+  'org.kde.falkon',
+  'midori',
+  'qutebrowser',
+  'org.qutebrowser.qutebrowser',
+  'nyxt',
+  'surf',
+  'luakit',
+  'badwolf',
+  'min',
+  'pale moon',
+  'palemoon',
+  'basilisk',
+  'seamonkey',
+  'thorium-browser',
+  'yandex-browser',
+  'ungoogled-chromium',
+];
+
 bool isBrowserApp(String appId) {
   final id = appId.toLowerCase();
-  for (final entry in const [...kBrowserBundleIds, ...kBrowserPrograms]) {
+  for (final entry in const [
+    ...kBrowserBundleIds,
+    ...kBrowserPrograms,
+    ...kBrowserClasses,
+  ]) {
     final e = entry.toLowerCase();
     if (id == e || id.startsWith('$e.')) return true;
   }

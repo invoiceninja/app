@@ -5,6 +5,7 @@
 #include <limits>
 #include <string>
 
+#include "activity_windows.h"
 #include "check.h"
 #include "running_copy_request.h"
 #include "window_size.h"
@@ -91,4 +92,23 @@ TEST(a_launch_names_its_command) {
   CHECK(std::string(ninja_command_of(2, b)) == "log-time");
   char* c[] = {app, other};
   CHECK(ninja_command_of(2, c) == nullptr);
+}
+
+TEST(a_linux_programs_windows_are_matched_to_its_desktop_file) {
+  using Keys = std::set<std::string>;
+  CHECK(ProgramKeys("firefox.desktop", "") == (Keys{"firefox"}));
+  CHECK(ProgramKeys("org.gnome.Epiphany.desktop", "") ==
+        (Keys{"org.gnome.epiphany", "epiphany"}));
+  CHECK(ProgramKeys("code.desktop", "Code") == (Keys{"code"}));
+  CHECK(ProgramKeys("x.desktop", "Writer") == (Keys{"x", "writer"}));
+  CHECK(ProgramKeys(".desktop", "").count("") == 0);
+  CHECK(ProgramKeys("", "").empty());
+}
+
+TEST(a_linux_window_that_shows_web_pages_says_so) {
+  CHECK(IsBrowserWindow("anything", "browser"));
+  CHECK(IsBrowserWindow("anything", "pop-up"));
+  CHECK(IsBrowserWindow("crx_abcdef", ""));
+  CHECK(!IsBrowserWindow("code", "browser-window"));
+  CHECK(!IsBrowserWindow("code", ""));
 }
