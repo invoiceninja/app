@@ -686,9 +686,16 @@ void main() {
       );
       expect(model.tickedRows, isEmpty);
       await settle();
+      expect(model.rows.sublist(1, 3).map((r) => r.remember), [false, false]);
+      // The user can still have one remembered.
+      model.setRemember(model.rows[1], true);
+      expect(model.rows[1].remember, isTrue);
+      model.setRemember(model.rows[1], false);
+      final before = learning.value;
       final done = await model.approve(model.rows.sublist(1, 3));
       expect(done!.outcome.changes, hasLength(1));
       expect(done.outcome.changes.single.entries, hasLength(2));
+      expect(learning.value, before, reason: 'nothing learned unseen');
     });
 
     test('ticks go with their drafts, their day, and an open one', () async {

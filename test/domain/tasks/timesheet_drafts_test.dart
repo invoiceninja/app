@@ -150,14 +150,14 @@ void main() {
     test('a learned choice is sure, and outranks a name in the title', () {
       final learning = const TimesheetLearning().learn(
         appId: 'com.adobe.illustrator',
-        titleKey: 'logo_v3.ai',
+        titleKey: 'acme logo_v3.ai',
         destination: const NewTaskDestination(clientId: 'initech'),
         at: at(9, 0, monday),
       );
       final d = draft([
         rec(
           'com.adobe.illustrator',
-          'logo_v3.ai @ 66% (RGB) Acme',
+          'Acme logo_v3.ai @ 66% (RGB)',
           at(16),
           at(17),
         ),
@@ -166,6 +166,97 @@ void main() {
       expect(d.reason!.tier, MatchTier.learned);
       expect(d.confidence, DraftConfidence.sure);
       expect(d.candidates.map((c) => c.destination.key), contains('new:acme|'));
+    });
+
+    test('a learned choice stands only for the part of the title it kept: a '
+        'client named in the rest comes first, to check', () {
+      final learning = const TimesheetLearning().learn(
+        appId: 'com.microsoft.VSCode',
+        titleKey: 'index.html',
+        destination: const NewTaskDestination(clientId: 'acme'),
+        at: at(9, 0, monday),
+      );
+      TimesheetDraft of(String title, {ActivityEvent? event}) => draft([
+        rec('com.microsoft.VSCode', title, at(16), at(17), event: event),
+      ], learning: learning).drafts.single;
+      for (final d in [
+        of('index.html — Initech'),
+        of('index.html — initech.io'),
+        of(
+          'index.html',
+          event: const ActivityEvent(
+            key: 'k',
+            title: 'Call',
+            attendeeDomains: ['initech.io'],
+          ),
+        ),
+      ]) {
+        expect(d.destination!.key, 'new:initech|');
+        expect(d.confidence, DraftConfidence.check);
+        expect(
+          d.candidates.map((c) => c.destination.key),
+          contains('new:acme|'),
+        );
+      }
+      for (final title in ['index.html — Acme', 'index.html — Untitled']) {
+        final d = of(title);
+        expect(d.destination!.key, 'new:acme|');
+        expect(d.reason!.tier, MatchTier.learned);
+        expect(d.confidence, DraftConfidence.sure);
+      }
+    });
+
+    test('a series logged for two clients is to check, the latest first, until '
+        'one is picked for it', () {
+      Task week(String id, String client, DateTime when) => task(
+        id,
+        clientId: client,
+        meta: const TaskMeta(calendarEventId: '7:device:office@1773100800'),
+        log: [entry(when, when.add(const Duration(hours: 1)))],
+      );
+      TimesheetDraft of(
+        List<Task> tasks, {
+        TimesheetLearning learning = const TimesheetLearning(),
+      }) => draft(
+        [
+          rec(
+            'us.zoom.xos',
+            'Zoom Meeting',
+            at(9),
+            at(9, 30),
+            event: const ActivityEvent(
+              key: 'device:office@1773705600',
+              title: 'Office hours',
+            ),
+          ),
+        ],
+        tasks: tasks,
+        learning: learning,
+      ).drafts.single;
+      final first = week('a', 'acme', at(9, 0, day.addDays(-14)));
+      final second = week('b', 'initech', at(9, 0, day.addDays(-7)));
+      final d = of([first, second]);
+      expect(d.destination, const ExistingTaskDestination('b'));
+      expect(d.confidence, DraftConfidence.check);
+      expect(
+        d.candidates.map((c) => c.destination.key),
+        containsAll(['task:a', 'task:b']),
+      );
+      // The same client's: no doubt whose it is, and the latest takes it.
+      final same = of([first, week('c', 'acme', at(9, 0, day.addDays(-7)))]);
+      expect(same.destination, const ExistingTaskDestination('c'));
+      expect(same.confidence, DraftConfidence.sure);
+      final picked = of(
+        [first, second],
+        learning: const TimesheetLearning().learn(
+          appId: kCalendarAppId,
+          titleKey: 'device:office',
+          destination: const ExistingTaskDestination('a'),
+          at: at(9, 0, day.addDays(-7)),
+        ),
+      );
+      expect(picked.destination, const ExistingTaskDestination('a'));
+      expect(picked.confidence, DraftConfidence.sure);
     });
 
     test('a meeting of a series logged to a task goes to that task', () {

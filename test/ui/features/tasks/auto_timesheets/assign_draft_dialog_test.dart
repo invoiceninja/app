@@ -184,6 +184,7 @@ void main() {
         await Future<void>.delayed(const Duration(milliseconds: 10));
       }
       expect(model.loaded, isTrue);
+      expect(model.ownDomains!(), {'example.com'});
       expect(model.rows, hasLength(1));
       model.dispose();
     });

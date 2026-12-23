@@ -72,6 +72,9 @@ TimesheetDraftsModel buildTimesheetDraftsModel(
     ),
     meetingEvents: meetingEvents,
     meetings: meetingsChanged,
+    ownDomains: () => {
+      ?emailDomain(services.auth.session.value?.userEmail ?? ''),
+    },
     learning: services.autoTimesheetsLearning,
     setLearning: services.autoTimesheetsLearning.set,
     handled: services.autoTimesheetsHandled,

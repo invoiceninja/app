@@ -72,8 +72,10 @@ Nothing may be deleted that nobody was shown, so a review never reaches past wha
 `draftTimesheet` tries, for each record (title and meeting title together):
 1. **Rules**: the first rule that fits decides alone. A not-work rule keeps the time out of the drafts (`TimesheetDay.notWork`).
 2. **Learned** (only choices used within 90 days): the user's past choice for this app and title key (`activityTitleKey`: the document before the app's decoration), and a meeting whose series (`ActivityEvent.seriesKey`) a task's `meta.calendar_event_id` names.
+   - The title key is only part of the title: `index.html` stands for every client's. Where the part left out, or the meeting, names another client, that client comes first and the choice is one more place, to check. A name inside the key was there when the user chose, so it changes nothing.
+   - A series logged for tasks of two clients or projects is to check, the latest first, until the user picks one for it.
 3. **Names and numbers**: `#<number>` (or a number with letters) of an open task, a task's name (4+ characters), a project's name (3+), a client's name (3+), as whole words. A bare all-digit number never matches: it is in too many file names.
-4. **Domains**: the meeting's attendee domains and any domain or address in the title, against each client's contact and website domains; public providers and `ownDomains` never count (the meetings' `isPublicEmailDomain`).
+4. **Domains**: the meeting's attendee domains and any domain or address in the title, against each client's contact and website domains; public providers and `ownDomains` (the user's own email domain, `buildTimesheetDraftsModel`) never count (the meetings' `isPublicEmailDomain`).
 5. **History**: tasks whose entries covered this app and title key in the retained record, today included, 5 minutes or more, top three.
 
 A rule or learned choice naming a task that can no longer take time never makes a sure draft: a task that is deleted, archived or invoiced becomes a new task under its client and project, and the draft is `check`; a task this device does not hold is skipped, and the next rule or tier decides.
@@ -131,7 +133,7 @@ Pinned by `timesheet_drafts_model_test`.
 - **What reaches the server is the times and a new task's name.** No app name, window title or evidence. The suggested name can come from a window title or a meeting (only one that matched, never a glance absorbed into the draft), so **the row and the Approve tooltip must always show it**. A blank name is refused.
 - **Approve, Undo and Not work run one after another** (`_inTurn`): each reads a log or the time dealt with and writes it back whole, so two at once would lose one. Their rows leave the screen at the press.
 - **Undo is one step and takes off only what it added**: the same start, and an end no further off than the task's rounding. An entry described, stretched or made non-billable since stays, as does other time on the task. A task made for it is archived once empty, if it is still as made. What could not be taken back is said.
-- **Only a place the user picked is learned**, for the document or meeting series most of the draft was about.
+- **Only a place the user picked is learned**, for the document or meeting series most of the draft was about, and not one given to several drafts at once (`assignAll`): their "Next time" box is out of sight.
 - **A meeting that is all of a new task, and no other task's, carries `meta.calendar_event_id`**, and is marked logged on the device, as the Log meeting form does.
 
 - **Time that turns out to be logged twice is said** (`loggedTwice`): an approval that went on without the latest tasks (offline, or after eight seconds) is compared with what arrives later, and the column names the times until it is put right or dismissed. In memory only. Time check finds other overlaps, but not two entries that start on the same second, as one meeting logged on two devices does.

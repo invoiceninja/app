@@ -198,7 +198,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     this.loadLoggedElsewhere,
     this.meetings,
     this.meetingEvents,
-    this.ownDomains = const {},
+    this.ownDomains,
     this.refreshTasks,
     this.refreshWait = const Duration(seconds: 8),
     this.identity,
@@ -448,7 +448,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// time and never stored with the record.
   final Listenable? meetings;
   final List<DeviceEvent> Function(Date day)? meetingEvents;
-  final Set<String> ownDomains;
+
+  /// The user's own email domains, which name no client.
+  final Set<String> Function()? ownDomains;
 
   /// The day's drafts in the user's other companies, and how often, at most,
   /// they are worked out: each is as much work as this company's.
@@ -781,7 +783,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
             except: companyId,
             now: _now(),
             historyDays: _historyDays,
-            ownDomains: ownDomains,
+            ownDomains: ownDomains?.call() ?? const {},
             meetings: _meetingsAmong(rows, day, events),
           )
           .timeout(refreshWait);
@@ -816,7 +818,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
         except: companyId,
         now: _now(),
         historyDays: _historyDays,
-        ownDomains: ownDomains,
+        ownDomains: ownDomains?.call() ?? const {},
         meetings: _meetingsAmong(rows, day),
         wanted: wanted,
       );
@@ -1344,7 +1346,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
         projects: _projects,
         clients: _clients,
         learning: learned,
-        ownDomains: ownDomains,
+        ownDomains: ownDomains?.call() ?? const {},
         loggedElsewhere: [...elsewhere, ..._handledNear(day)],
         // Not what the user said something about here.
         draftedElsewhere: subtractSpans([
@@ -1662,6 +1664,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
     _ticked.clear();
     for (final r in chosen) {
       assign(r, to);
+      // Not taught by it unless ticked: their "Next time" is out of sight.
+      if (chosen.length > 1) _once.add(r.key);
     }
   }
 

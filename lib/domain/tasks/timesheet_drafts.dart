@@ -1,3 +1,5 @@
+import 'dart:math' show max;
+
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/project.dart';
 import 'package:admin/data/models/domain/task.dart';
@@ -910,44 +912,61 @@ class _Matcher {
       break;
     }
 
-    void addLearned(LearnedChoice c, String matched) {
+    DraftCandidate? learnedFrom(LearnedChoice c, String matched) {
       final (:to, :stale) = usable(c.destination);
-      if (to == null) return;
-      found.add(
-        DraftCandidate(
-          to,
-          DraftReason(MatchTier.learned, matched),
-          score: c.count,
-        ),
-      );
+      if (to == null) return null;
       if (stale) forceCheck = true;
+      return DraftCandidate(
+        to,
+        DraftReason(MatchTier.learned, matched),
+        score: c.count,
+      );
     }
 
     // 2. Learned: the user's past choice for this document, and a meeting of
     // a series they logged to a task.
     final titleKey = activityTitleKey(r.title);
+    DraftCandidate? forTitle;
     if (r.appId.isNotEmpty) {
       if (learning.choiceFor(r.appId, titleKey, now: now) case final c?) {
-        addLearned(c, titleKey);
+        forTitle = learnedFrom(c, titleKey);
       }
     }
     if (r.event case final e?) {
+      DraftCandidate? picked;
       if (learning.choiceFor(kCalendarAppId, e.seriesKey, now: now)
           case final c?) {
-        addLearned(c, e.seriesKey);
+        picked = learnedFrom(c, e.seriesKey);
       }
+      if (picked != null) found.add(picked);
+      final series = <Task>[];
       for (final t in _tasks.values) {
         final meta = unscopedEventId(t.meta?.calendarEventId ?? '');
         if (meta.isEmpty || !_open(t) || t.isInvoiced) continue;
         final at = meta.lastIndexOf('@');
         if ((at > 0 ? meta.substring(0, at) : meta) == e.seriesKey) {
-          found.add(
-            DraftCandidate(
-              ExistingTaskDestination(t.id),
-              DraftReason(MatchTier.learned, e.seriesKey),
-            ),
-          );
+          series.add(t);
         }
+      }
+      // The latest logged first; below the one the user picked.
+      series.sort((a, b) {
+        final c = _lastStart(b).compareTo(_lastStart(a));
+        return c != 0 ? c : a.id.compareTo(b.id);
+      });
+      for (final (i, t) in series.indexed) {
+        found.add(
+          DraftCandidate(
+            ExistingTaskDestination(t.id),
+            DraftReason(MatchTier.learned, e.seriesKey),
+            score: -i,
+          ),
+        );
+      }
+      // Logged for two clients or projects, and none of them picked for it.
+      if (picked == null &&
+          {for (final t in series) (_clientOfTask(t), t.projectId)}.length >
+              1) {
+        forceCheck = true;
       }
     }
 
@@ -1054,6 +1073,29 @@ class _Matcher {
       }
     }
 
+    // What was picked for the title stands for the part of it that is kept
+    // ([activityTitleKey]). Where the rest names another client ("index.html —
+    // Initech"), that comes first, and the choice is one more place to pick.
+    if (forTitle case final c?) {
+      final client = _scope(c.destination).client;
+      final elsewhere = found.any(
+        (o) =>
+            (o.reason.tier == MatchTier.name ||
+                o.reason.tier == MatchTier.domain) &&
+            _scope(o.destination).client != client &&
+            !titleKey.contains(o.reason.matched.toLowerCase()),
+      );
+      found.add(
+        elsewhere
+            ? DraftCandidate(
+                c.destination,
+                DraftReason(MatchTier.history, titleKey),
+                score: c.score,
+              )
+            : c,
+      );
+    }
+
     // 5. History: this document's time logged to a task before.
     if (titleKey.isNotEmpty && r.appId.isNotEmpty) {
       final byTask = history['${r.appId}\u0000$titleKey'] ?? const {};
@@ -1085,6 +1127,11 @@ class _Matcher {
       forceCheck: forceCheck || (r.event?.maybe ?? false),
     );
   }
+
+  /// When [t] was last worked on.
+  static int _lastStart(Task t) => [
+    for (final e in t.timeLog) e.start?.millisecondsSinceEpoch ?? 0,
+  ].fold(0, max);
 
   NewTaskDestination _newTaskFor(Task t) =>
       NewTaskDestination(clientId: _clientOfTask(t), projectId: t.projectId);
