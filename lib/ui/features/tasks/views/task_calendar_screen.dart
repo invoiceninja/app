@@ -235,10 +235,13 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
     _services.devicePrefs.read(DevicePrefKeys.timeViewLayouts),
   );
 
-  void _setWeek(bool week) => unawaited(
-    _services.devicePrefs.write(
-      DevicePrefKeys.timeViewLayouts,
-      _layouts.withCalendar(week).encode(),
+  /// Drawn here: the store says nothing of a write to who made it.
+  void _setWeek(bool week) => setState(
+    () => unawaited(
+      _services.devicePrefs.write(
+        DevicePrefKeys.timeViewLayouts,
+        _layouts.withCalendar(week).encode(),
+      ),
     ),
   );
 
@@ -404,7 +407,8 @@ class _TaskCalendarScreenState extends State<TaskCalendarScreen> {
         final week = weekRoom && _layouts.showsWeek;
         if (week != _vm.showsWeek) {
           SchedulerBinding.instance.addPostFrameCallback((_) {
-            if (mounted) _vm.setShowsWeek(week);
+            // Drawn again: the grid below asks the view model which it is.
+            if (mounted) setState(() => _vm.setShowsWeek(week));
           });
         }
         final inline = taskFiltersInline(

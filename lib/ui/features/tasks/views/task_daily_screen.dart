@@ -294,10 +294,13 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
     _services.devicePrefs.read(DevicePrefKeys.timeViewLayouts),
   );
 
-  void _setTimeline(bool timeline) => unawaited(
-    _services.devicePrefs.write(
-      DevicePrefKeys.timeViewLayouts,
-      _layouts.withDaily(timeline).encode(),
+  /// Drawn here: the store says nothing of a write to who made it.
+  void _setTimeline(bool timeline) => setState(
+    () => unawaited(
+      _services.devicePrefs.write(
+        DevicePrefKeys.timeViewLayouts,
+        _layouts.withDaily(timeline).encode(),
+      ),
     ),
   );
 

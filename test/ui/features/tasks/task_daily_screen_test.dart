@@ -11,10 +11,14 @@
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:provider/provider.dart';
 
+import 'package:admin/app/services.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/ui/core/widgets/content_panel.dart';
 import 'package:admin/ui/core/widgets/empty_state.dart';
+import 'package:admin/ui/core/widgets/in_segmented.dart';
+import 'package:admin/ui/features/tasks/views/task_calendar_screen.dart';
 import 'package:admin/ui/features/tasks/views/task_daily_screen.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart';
 
@@ -35,6 +39,7 @@ void main() {
     required FakeCompany company,
     required Size window,
     String? layouts = 'daily:list',
+    Widget screen = const TaskDailyScreen(),
   }) async {
     // `tester.view`, not `setSurfaceSize`: the latter leaves `MediaQuery` at
     // 800x600, and the header's wide / narrow branch is the thing measured.
@@ -53,9 +58,7 @@ void main() {
       );
     }
 
-    await tester.pumpWidget(
-      wrapWithShell(fixture.services, const TaskDailyScreen()),
-    );
+    await tester.pumpWidget(wrapWithShell(fixture.services, screen));
     await _pumpFrames(tester);
   }
 
@@ -78,6 +81,61 @@ void main() {
     );
     expect(find.byType(TimelineLane), findsNothing);
     expect(find.byType(EmptyState), findsOneWidget);
+    await _disposeTree(tester);
+  });
+
+  Finder segment(String label) => find.descendant(
+    of: find.byType(InSegmented<bool>),
+    matching: find.text(label),
+  );
+
+  String? stored(WidgetTester tester) => tester
+      .element(find.byType(TaskDailyScreen))
+      .read<Services>()
+      .devicePrefs
+      .read(DevicePrefKeys.timeViewLayouts);
+
+  testWidgets('List | Timeline changes the view at once, and is kept', (
+    tester,
+  ) async {
+    await pumpDaily(tester, company: admin, window: const Size(1400, 900));
+    expect(find.byType(TimelineLane), findsNothing);
+    await tester.tap(segment('Timeline'));
+    await _pumpFrames(tester);
+    expect(find.byType(TimelineLane), findsOneWidget);
+    expect(stored(tester), 'daily:timeline');
+    await tester.tap(segment('List'));
+    await _pumpFrames(tester);
+    expect(find.byType(TimelineLane), findsNothing);
+    expect(stored(tester), 'daily:list');
+    await _disposeTree(tester);
+  });
+
+  testWidgets('on a phone its button does too', (tester) async {
+    await pumpDaily(tester, company: admin, window: const Size(400, 800));
+    await tester.tap(find.byTooltip('Timeline'));
+    await _pumpFrames(tester);
+    expect(find.byType(TimelineLane), findsOneWidget);
+    await _disposeTree(tester);
+  });
+
+  testWidgets('the Calendar\'s Month | Week changes the view at once', (
+    tester,
+  ) async {
+    await pumpDaily(
+      tester,
+      company: admin,
+      window: const Size(1400, 900),
+      layouts: 'calendar:month',
+      screen: const TaskCalendarScreen(),
+    );
+    expect(find.byType(TimelineLane), findsNothing);
+    await tester.tap(segment('Week'));
+    await _pumpFrames(tester);
+    expect(find.byType(TimelineLane), findsOneWidget);
+    await tester.tap(segment('Month'));
+    await _pumpFrames(tester);
+    expect(find.byType(TimelineLane), findsNothing);
     await _disposeTree(tester);
   });
 
