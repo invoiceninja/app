@@ -384,6 +384,10 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.trayHintShown, true),
     (s) => s.devicePrefs.read(DevicePrefKeys.trayHintShown) == null,
   ),
+  DevicePrefKeys.trayRecordingHintShown: _Probe(
+    (s) => s.devicePrefs.write(DevicePrefKeys.trayRecordingHintShown, true),
+    (s) => s.devicePrefs.read(DevicePrefKeys.trayRecordingHintShown) == null,
+  ),
   DevicePrefKeys.menuBarAnimations: _Probe(
     (s) => s.menuBarAnimations.set(false),
     (s) => s.menuBarAnimations.value,

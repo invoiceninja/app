@@ -245,8 +245,8 @@ void main() {
       bridge = TrayBridge(
         host: host,
         ask: ({required question, note = ''}) async => null,
-        hintShown: () => true,
-        setHintShown: () async {},
+        hintShown: ({required recording}) => true,
+        setHintShown: ({required recording}) async {},
         cast: cast,
         reducedMotion: () => reduced,
         ticking: false,
@@ -352,8 +352,8 @@ void main() {
     final bridge = TrayBridge(
       host: host,
       ask: ({required question, note = ''}) async => null,
-      hintShown: () => true,
-      setHintShown: () async {},
+      hintShown: ({required recording}) => true,
+      setHintShown: ({required recording}) async {},
       ticking: false,
     );
     Future<List<int>> icon(bool? paused) async {

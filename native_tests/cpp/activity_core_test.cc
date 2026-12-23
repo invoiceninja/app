@@ -316,6 +316,56 @@ TEST(activity_a_sleep_nobody_told_of_is_away) {
   CHECK(b.is_away());
 }
 
+TEST(activity_a_sleep_told_of_late_is_away_whatever_is_told_first) {
+  // The first news after an eight hour sleep: the sleep itself, a lock, or two
+  // switches of program before any tick.
+  for (int first = 0; first < 3; ++first) {
+    SpanBuilder b;
+    CHECK(b.CatchUp(At(0)).empty());
+    Spans spans = b.Front("word", "Word", "", At(0));
+    CHECK(b.CatchUp(At(15)).empty());
+    Add(&spans, b.Tick(0, At(15)));
+    Add(&spans, b.CatchUp(At(28800)));
+    if (first < 2) {
+      const AwayReason reason =
+          first == 0 ? AwayReason::kSleep : AwayReason::kLocked;
+      Add(&spans, b.Away(reason, At(28800)));
+      CHECK(b.CatchUp(At(28801)).empty());
+      b.Back(reason, At(28801));
+    } else {
+      Add(&spans, b.Front("mail", "Mail", "", At(28800)));
+      CHECK(b.CatchUp(At(28803)).empty());
+      Add(&spans, b.Front("word", "Word", "", At(28803)));
+    }
+    Add(&spans, b.Finish(At(28810)));
+    int64_t worked = 0;
+    for (const Span& span : spans) {
+      worked += span.end - span.start;
+      for (const Gap& gap : span.gaps) worked -= gap.end - gap.start;
+    }
+    CHECK(worked >= 15000 && worked <= 25000);
+  }
+}
+
+TEST(activity_input_in_another_session_counts_where_it_is_this_ones) {
+  SpanBuilder b;
+  b.input_is_own_session = true;
+  b.Front("a", "A", "", At(0));
+  b.Away(AwayReason::kSession, At(100));
+  CHECK(!b.SeenWhileAway(S(1), true, At(200)));
+  CHECK(b.SeenWhileAway(S(1), true, At(215)));
+  CHECK(!b.is_away());
+}
+
+TEST(activity_a_name_learned_a_moment_late_is_the_spans) {
+  SpanBuilder b;
+  b.Front("winword.exe", "WINWORD", "", At(0));
+  b.Front("winword.exe", "Microsoft Word", "", At(1));
+  const Spans spans = b.Finish(At(60));
+  CHECK(spans.size() == 1 && spans[0].app_name == "Microsoft Word" &&
+        spans[0].start == At(0));
+}
+
 TEST(activity_a_clock_set_back_never_makes_a_span_run_backwards) {
   SpanBuilder b;
   b.Front("a", "A", "", At(0));

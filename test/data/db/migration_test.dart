@@ -301,6 +301,7 @@ void main() {
         'menu_bar_totals',
         'menu_bar_totals_fetch_json',
         'tray_hint_shown',
+        'tray_recording_hint_shown',
         'product_picker_sort',
         'default_items_tab',
         'list_density',

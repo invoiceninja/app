@@ -634,6 +634,14 @@ abstract final class DevicePrefKeys {
     PrefScope.device,
   );
 
+  /// The same, said again the first time it is closed while automatic
+  /// timesheets is on.
+  static const trayRecordingHintShown = PrefKey<bool>(
+    'tray_recording_hint_shown',
+    PrefCodec.boolean,
+    PrefScope.device,
+  );
+
   /// The running timer outside the app — the iPhone's Live Activity, the
   /// Android timer notification (docs/timer-everywhere.md); on when unset. How
   /// this phone shows things, so it stays with the device.
@@ -1089,6 +1097,7 @@ abstract final class DevicePrefKeys {
     menuBarTotals,
     menuBarTotalsFetch,
     trayHintShown,
+    trayRecordingHintShown,
     timerEverywhere,
     timerLockScreenNames,
     timerStillOnItAfter,

@@ -270,8 +270,9 @@ Map<String, Object?>? menuBarRecording(
           if (!locked) timerHoursMinutes(today),
         ].join(' · '),
       'quit': tr('quit_stops_recording'),
-      // Windows' and Linux's, the first time the window is closed.
-      'closeHint': tr('recording_close_hint'),
+      // The first time the window is closed, recording or paused.
+      'trayHint': tr('recording_taskbar_close_hint'),
+      'linuxTrayHint': tr('recording_tray_close_hint'),
     },
   };
 }

@@ -214,6 +214,11 @@ class SpanBuilder {
   int64_t settle = 2 * 1000;
   int64_t idle_after = 300 * 1000;
   int64_t checkpoint = 600 * 1000;
+  // Not heard from for this long, the recorder did not run (CatchUp).
+  int64_t stalled = 120 * 1000;
+  // Whether input counted in another user's session could be this user's: true
+  // where the system counts it for each session (Windows).
+  bool input_is_own_session = false;
 
   bool is_idle() const { return idle_; }
   bool is_away() const { return reasons_ != 0; }
@@ -241,7 +246,12 @@ class SpanBuilder {
       return done;
     }
     has_pending_ = open_.app_id != next.app_id || open_.title != next.title;
-    if (has_pending_) pending_ = std::move(next);
+    if (has_pending_) {
+      pending_ = std::move(next);
+    } else {
+      // Its own name may be learned a moment after it came forward.
+      open_.app_name = std::move(next.app_name);
+    }
     return done;
   }
 
@@ -305,6 +315,15 @@ class SpanBuilder {
     return done;
   }
 
+  // Called with the time before anything else is: when nothing was heard for
+  // |stalled|, the time since is away. The news that comes first after a sleep
+  // may be the sleep itself, told of late, or a switch of program.
+  Spans CatchUp(int64_t at) {
+    const int64_t before = std::exchange(heard_, at);
+    if (before == 0 || at - before <= stalled) return {};
+    return Stalled(before, at);
+  }
+
   // The recorder itself did not run from |from| to |to|: the machine slept and
   // never said so. That was not work, whatever was in front.
   Spans Stalled(int64_t from, int64_t to) {
@@ -318,10 +337,11 @@ class SpanBuilder {
   // looks in a row, five seconds or more after the away began, with an app in
   // front (|app_in_front|: not the lock screen, not nothing). Without this a
   // missed unlock would stop recording until the next one. Never in another
-  // user's session: that input is not theirs.
+  // user's session, unless |input_is_own_session|: that input is not theirs.
   bool SeenWhileAway(int64_t since_input, bool app_in_front, int64_t at) {
     if (!is_away() ||
-        (reasons_ & static_cast<unsigned>(AwayReason::kSession)) != 0) {
+        (!input_is_own_session &&
+         (reasons_ & static_cast<unsigned>(AwayReason::kSession)) != 0)) {
       return false;
     }
     const int64_t input = at - std::max<int64_t>(0, since_input);
@@ -337,7 +357,8 @@ class SpanBuilder {
     }
     input_seen_ = false;
     for (const AwayReason reason :
-         {AwayReason::kSleep, AwayReason::kDisplay, AwayReason::kLocked}) {
+         {AwayReason::kSleep, AwayReason::kDisplay, AwayReason::kLocked,
+          AwayReason::kSession}) {
       Back(reason, input_while_away_);
     }
     return true;
@@ -402,6 +423,8 @@ class SpanBuilder {
   bool away_open_ = false;
   int64_t away_since_ = 0;
   unsigned reasons_ = 0;
+  // When the recorder last ran; 0 before it has.
+  int64_t heard_ = 0;
   // When the last of |reasons_| began, and the first input seen after it.
   int64_t last_away_ = 0;
   bool input_seen_ = false;

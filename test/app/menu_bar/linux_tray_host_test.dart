@@ -453,8 +453,8 @@ void main() {
     final bridge = TrayBridge(
       host: tray,
       ask: ({required question, note = ''}) async => null,
-      hintShown: () => true,
-      setHintShown: () async {},
+      hintShown: ({required recording}) => true,
+      setHintShown: ({required recording}) async {},
       reducedMotion: () => false,
       ticking: false,
     );

@@ -2,6 +2,8 @@
 #define RUNNER_ACTIVITY_PROGRAMS_H_
 
 #include <cstddef>
+#include <cstdint>
+#include <set>
 #include <string>
 
 // How automatic timesheets names a Windows program
@@ -20,6 +22,56 @@ inline std::string ProgramId(const std::string& path) {
     if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
   }
   return id;
+}
+
+// The programs Windows offers for opening web links, as it names them: a
+// desktop program by its file, a Store app by its application ID
+// (`Family_id!App`). A browser's title is the page, so any doubt is a yes: it
+// costs a title, never the time.
+class WebPrograms {
+ public:
+  WebPrograms() = default;
+  explicit WebPrograms(const std::set<std::string>& names) {
+    for (const std::string& name : names) {
+      if (name.find('!') != std::string::npos) {
+        store_.insert(Lower(name));
+      } else if (name.find_last_of("\\/") != std::string::npos) {
+        // By file name: the same program has other paths (a link to its
+        // folder, a short name).
+        files_.insert(ProgramId(name));
+      } else {
+        unread_ = true;
+      }
+    }
+  }
+
+  // |app_id|: the program's application ID, empty for a desktop program.
+  bool Has(const std::string& program_id, const std::string& app_id) const {
+    // Every Windows has a browser, so none means Windows didn't answer.
+    if (files_.empty() && store_.empty()) return true;
+    if (files_.count(program_id) != 0) return true;
+    return !app_id.empty() && (unread_ || store_.count(Lower(app_id)) != 0);
+  }
+
+ private:
+  static std::string Lower(std::string text) {
+    for (char& c : text) {
+      if (c >= 'A' && c <= 'Z') c = static_cast<char>(c - 'A' + 'a');
+    }
+    return text;
+  }
+
+  std::set<std::string> files_;
+  std::set<std::string> store_;
+  // A name that is neither: which Store app it is can't be told.
+  bool unread_ = false;
+};
+
+// Milliseconds since the last input from two 32-bit tick counts, right over
+// their rollover. A program can stamp its input a little ahead of now: none.
+inline uint32_t SinceTick(uint32_t now, uint32_t then) {
+  const uint32_t since = now - then;
+  return since > 0x7FFFFFFFu ? 0 : since;
 }
 
 // What a program that gives itself no name is called: its file's, without the

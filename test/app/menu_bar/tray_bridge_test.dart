@@ -117,7 +117,7 @@ void main() {
   late String? answer;
   late List<String> notes;
   late String? started;
-  late bool hinted;
+  late Set<bool> hinted;
 
   setUp(() {
     sent = [];
@@ -126,7 +126,7 @@ void main() {
     answer = 'Named';
     notes = [];
     started = null;
-    hinted = false;
+    hinted = {};
     binding.defaultBinaryMessenger.setMockMethodCallHandler(_channel, (
       call,
     ) async {
@@ -140,8 +140,8 @@ void main() {
         notes.add(note);
         return answer;
       },
-      hintShown: () => hinted,
-      setHintShown: () async => hinted = true,
+      hintShown: ({required recording}) => hinted.contains(recording),
+      setHintShown: ({required recording}) async => hinted.add(recording),
     );
   });
 
@@ -215,8 +215,8 @@ void main() {
       host: host,
       now: () => now,
       ask: ({required question, note = ''}) async => null,
-      hintShown: () => true,
-      setHintShown: () async {},
+      hintShown: ({required recording}) => true,
+      setHintShown: ({required recording}) async {},
     );
     listen();
     await bridge.update(_state(timers: [_timer('a')]));
@@ -254,7 +254,7 @@ void main() {
         'status': paused ? 'Paused' : 'Recording',
         if (!review) 'reviewToday': 'Review today',
         'quit': 'quit and stop recording',
-        'closeHint': 'still recording',
+        'trayHint': 'still recording',
       },
     };
 
@@ -278,6 +278,18 @@ void main() {
       expect(t.last, 'quit and stop recording');
       expect((await menu())[1]['key'], '', reason: 'it only says so');
 
+      await from('closed');
+      expect(sent.last.arguments, 'still recording');
+      final told = sent.length;
+      await from('closed');
+      expect(sent, hasLength(told), reason: 'once');
+
+      // Told of the timer's before, one is told of this too.
+      hinted = {false};
+      await bridge.update({
+        ..._state(timers: [_timer('a')]),
+        'recording': recording(paused: true),
+      });
       await from('closed');
       expect(sent.last.arguments, 'still recording');
 

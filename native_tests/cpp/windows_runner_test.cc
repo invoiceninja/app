@@ -181,6 +181,28 @@ TEST(a_windows_program_is_named_by_its_file) {
   CHECK_EQ(ProgramName("C:\\Tools\\.hidden"), ".hidden");
 }
 
+TEST(a_browser_is_known_by_its_file_or_its_store_id_and_doubt_is_yes) {
+  const WebPrograms web({"C:\\Program Files\\Acme\\Surf.EXE",
+                         "Acme.Browser_8wekyb3d8bbwe!App"});
+  CHECK(web.Has("surf.exe", ""));  // Wherever it runs from.
+  CHECK(!web.Has("winword.exe", ""));
+  CHECK(web.Has("other.exe", "ACME.browser_8wekyb3d8bbwe!App"));
+  CHECK(!web.Has("notes.exe", "Acme.Notes_8wekyb3d8bbwe!App"));
+  // Windows gave no answer: nothing's title is read.
+  CHECK(WebPrograms().Has("winword.exe", ""));
+  CHECK(WebPrograms(std::set<std::string>{"Mystery"}).Has("winword.exe", ""));
+  // A name that says neither: no Store app's is.
+  const WebPrograms unsure({"C:\\surf.exe", "AppXmystery"});
+  CHECK(unsure.Has("notes.exe", "Acme.Notes_8wekyb3d8bbwe!App"));
+  CHECK(!unsure.Has("winword.exe", ""));
+}
+
+TEST(idle_is_right_over_a_rollover_and_never_49_days) {
+  CHECK_EQ(SinceTick(5000, 2000), 3000u);
+  CHECK_EQ(SinceTick(1000, 0xFFFFFFFFu - 999), 2000u);
+  CHECK_EQ(SinceTick(2000, 2010), 0u);  // Stamped ahead of now.
+}
+
 TEST(the_lock_screen_and_a_screen_saver_are_away) {
   CHECK(IsAwayProgram("lockapp.exe"));
   CHECK(IsAwayProgram("logonui.exe"));

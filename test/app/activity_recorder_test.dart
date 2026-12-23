@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logging/logging.dart';
 
@@ -24,6 +25,9 @@ class _FakeBridge implements ActivityRecorderBridge {
   /// Holds a stop until completed: the runner answering late.
   Completer<void>? stopGate;
 
+  /// The runner refuses to start.
+  bool refuses = false;
+
   @override
   Future<List<Object?>> start({
     required bool titles,
@@ -32,6 +36,7 @@ class _FakeBridge implements ActivityRecorderBridge {
   }) async {
     lastExcluded = excluded;
     calls.add('start titles=$titles owner=$owner');
+    if (refuses) throw PlatformException(code: 'recorder');
     final p = pending;
     pending = const [];
     return p;
@@ -213,6 +218,24 @@ void main() {
     await settle();
     expect(bridge.calls.last, 'stop');
     expect(recorder.value, RecordingStatus.off);
+  });
+
+  test('a runner that could not start is not said to record, and the next '
+      'change tries again', () async {
+    bridge.refuses = true;
+    recorder.attach();
+    tracking.value = true;
+    await settle();
+    expect(recorder.value, RecordingStatus.off);
+    bridge
+      ..refuses = false
+      ..calls.clear();
+    tracking.value = false;
+    await settle();
+    tracking.value = true;
+    await settle();
+    expect(bridge.calls.where((c) => c.startsWith('start')), hasLength(1));
+    expect(recorder.value.mode, RecordingMode.recording);
   });
 
   test('nothing records until the build ships it, on a platform with a '

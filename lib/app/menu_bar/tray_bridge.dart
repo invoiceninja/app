@@ -46,9 +46,10 @@ class TrayBridge implements MenuBarBridge {
   /// Asks what to call a new task; null when that was cancelled.
   final Future<String?> Function({required String question, String note}) ask;
 
-  /// Whether closing the window has been explained.
-  final bool Function() hintShown;
-  final Future<void> Function() setHintShown;
+  /// Whether closing the window has been explained: while a timer runs, and
+  /// again while automatic timesheets is on, which goes on with no timer.
+  final bool Function({required bool recording}) hintShown;
+  final Future<void> Function({required bool recording}) setHintShown;
 
   /// Which of the state's strings explains it.
   final String hintKey;
@@ -319,14 +320,12 @@ class TrayBridge implements MenuBarBridge {
         // A timer started on a phone.
         await _choose?.call('refresh', const {});
       case 'closed':
-        if (hintShown()) return null;
-        await setHintShown();
-        // The timer's words are about the timer.
+        final recording = _state.recording;
+        if (hintShown(recording: recording)) return null;
+        await setHintShown(recording: recording);
         await _host.send(
           'notify',
-          _state.timers.isEmpty && _state.recording
-              ? _state.recordingText('closeHint')
-              : _state.text(hintKey),
+          recording ? _state.recordingText(hintKey) : _state.text(hintKey),
         );
       case 'display':
         if (arguments == false) {

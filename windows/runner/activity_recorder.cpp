@@ -1,14 +1,18 @@
 #include "activity_recorder.h"
 
+#include <appmodel.h>
 #include <dpapi.h>
 #include <dwmapi.h>
 #include <flutter/standard_method_codec.h>
-#include <shlobj.h>
+#include <objbase.h>
+#include <shobjidl.h>
 #include <wtsapi32.h>
 
 #include <chrono>
 #include <cstring>
+#include <mutex>
 #include <optional>
+#include <thread>
 #include <utility>
 
 #include "activity_programs.h"
@@ -28,8 +32,8 @@ constexpr UINT_PTR kRetryTimer = 2;
 constexpr UINT kTickMs = 15 * 1000;
 constexpr UINT kRetryMs = 1000;
 constexpr int kRetries = 3;
-// A tick this late means nothing ran: the PC slept and never said so.
-constexpr int64_t kStalledMs = 120 * 1000;
+// Posted when a lookup is done.
+constexpr UINT kLookedUp = WM_APP + 1;
 
 // GUID_SESSION_DISPLAY_STATUS: 0 off, 1 on, 2 dimmed, for this session's
 // display. Spelled out, or it needs initguid.h in one file of the program.
@@ -66,9 +70,7 @@ std::optional<DWORD> SinceInput() {
   LASTINPUTINFO info{};
   info.cbSize = sizeof(info);
   if (!::GetLastInputInfo(&info)) return std::nullopt;
-  // dwTime is a 32-bit tick count; the difference wraps correctly in 32 bits
-  // even after GetTickCount's 49.7-day rollover.
-  return ::GetTickCount() - info.dwTime;
+  return SinceTick(::GetTickCount(), info.dwTime);
 }
 
 // The full path of the program a process runs, or empty when Windows won't
@@ -84,6 +86,100 @@ std::wstring PathOf(DWORD pid) {
   ::CloseHandle(process);
   path.resize(ok ? size : 0);
   return path;
+}
+
+// A Store app's application ID, or empty for a desktop program.
+std::string AppIdOf(DWORD pid) {
+  const HANDLE process =
+      ::OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, pid);
+  if (process == nullptr) return std::string();
+  wchar_t id[130] = {};  // APPLICATION_USER_MODEL_ID_MAX_LENGTH.
+  UINT32 length = ARRAYSIZE(id);
+  const LONG result = ::GetApplicationUserModelId(process, &length, id);
+  ::CloseHandle(process);
+  if (result != ERROR_SUCCESS) return std::string();
+  return Utf8(id);
+}
+
+// Whether a program runs from another computer, whose disk may take a minute
+// to say it is gone.
+bool IsRemote(const std::wstring& path) {
+  if (path.compare(0, 2, L"\\\\") == 0) return true;
+  return path.size() > 2 &&
+         ::GetDriveTypeW(path.substr(0, 3).c_str()) == DRIVE_REMOTE;
+}
+
+// The name a program gives itself, else its file's.
+std::string ReadName(const std::wstring& path) {
+  const std::string file = ProgramName(Utf8(path));
+  if (IsRemote(path)) return file;
+  DWORD ignored = 0;
+  const DWORD size = ::GetFileVersionInfoSizeW(path.c_str(), &ignored);
+  if (size == 0) return file;
+  std::vector<BYTE> data(size);
+  struct Translation {
+    WORD language;
+    WORD code_page;
+  };
+  Translation* translation = nullptr;
+  UINT length = 0;
+  if (!::GetFileVersionInfoW(path.c_str(), 0, size, data.data()) ||
+      !::VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation",
+                        reinterpret_cast<void**>(&translation), &length) ||
+      length < sizeof(Translation)) {
+    return file;
+  }
+  wchar_t key[64];
+  ::wsprintfW(key, L"\\StringFileInfo\\%04x%04x\\FileDescription",
+              translation->language, translation->code_page);
+  wchar_t* text = nullptr;
+  if (!::VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&text),
+                        &length) ||
+      text == nullptr) {
+    return file;
+  }
+  // |length| counts the terminator, and some files have several.
+  size_t end = 0;
+  while (end < length && text[end] != L'\0') ++end;
+  const std::string name =
+      activity::KeptTitle(Utf8(std::wstring(text, end)));
+  return name.empty() ? file : name;
+}
+
+// What Windows offers for opening web links. Not on the main thread: it reads
+// the registry and may ask other programs' code.
+std::set<std::string> ReadWebPrograms() {
+  std::set<std::string> found;
+  const HRESULT com = ::CoInitializeEx(
+      nullptr, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+  if (FAILED(com)) return found;
+  IEnumAssocHandlers* handlers = nullptr;
+  if (SUCCEEDED(::SHAssocEnumHandlersForProtocolByApplication(
+          L"https", __uuidof(IEnumAssocHandlers),
+          reinterpret_cast<void**>(&handlers))) &&
+      handlers != nullptr) {
+    IAssocHandler* handler = nullptr;
+    while (handlers->Next(1, &handler, nullptr) == S_OK) {
+      LPWSTR name = nullptr;
+      if (SUCCEEDED(handler->GetName(&name)) && name != nullptr) {
+        found.insert(Utf8(name));
+        ::CoTaskMemFree(name);
+      }
+      handler->Release();
+      handler = nullptr;
+    }
+    handlers->Release();
+  }
+  ::CoUninitialize();
+  return found;
+}
+
+// Writes over the stack below the caller. A freeze report holds every thread's
+// stack, and a later call can keep an old title in a slot it never wrote
+// (docs/automatic-timesheets.md § Nothing recorded reaches a log).
+__declspec(noinline) void ScrubStack() {
+  volatile char old[32 * 1024];
+  for (size_t i = 0; i < sizeof(old); ++i) old[i] = 0;
 }
 
 struct CoreWindow {
@@ -279,11 +375,26 @@ std::vector<std::string> TextsIn(const EncodableMap& map, const char* key) {
 
 }  // namespace
 
+// What the threads that look a program up share with the recorder. They hold
+// it, never the recorder, so one that is slow outlives a stop safely.
+struct ActivityRecorder::Lookups {
+  struct Answer {
+    std::wstring path;
+    std::string name;
+    std::set<std::string> web;
+  };
+  std::mutex lock;
+  // Told when an answer is in; none while not recording.
+  HWND window = nullptr;
+  std::vector<Answer> answers;
+};
+
 ActivityRecorder::ActivityRecorder(flutter::BinaryMessenger* messenger) {
   g_recorder = this;
   channel_ = std::make_unique<flutter::MethodChannel<>>(
       messenger, "invoice_ninja/activity",
       &flutter::StandardMethodCodec::GetInstance());
+  lookups_ = std::make_shared<Lookups>();
   channel_->SetMethodCallHandler([this](const auto& call, auto result) {
     const std::string& method = call.method_name();
     if (method == "idleSeconds") {
@@ -301,13 +412,18 @@ ActivityRecorder::ActivityRecorder(flutter::BinaryMessenger* messenger) {
       const Spans kept =
           activity::pending::Decode(ReadPending(), TextIn(given, "owner"));
       DiscardPending();
-      Start(given);
-      result->Success(EncodableValue(ListOf(kept)));
+      if (Start(given)) {
+        result->Success(EncodableValue(ListOf(kept)));
+      } else {
+        result->Error("recorder", "Windows made no window for it");
+      }
+      ScrubStack();
     } else if (method == "recorderStop") {
       // Whatever stops recording here (a pause, a sign-out, a wipe) is handed
       // the open span, so nothing a quit kept may stay behind.
       DiscardPending();
       result->Success(EncodableValue(ListOf(Stop())));
+      ScrubStack();
     } else if (method == "recorderDiscard") {
       DiscardPending();
       result->Success();
@@ -329,18 +445,21 @@ ActivityRecorder::~ActivityRecorder() {
   g_recorder = nullptr;
 }
 
-void ActivityRecorder::Start(const EncodableMap& args) {
+bool ActivityRecorder::Start(const EncodableMap& args) {
   const EncodableValue* titles = Find(args, "titles");
   const bool* wanted = titles != nullptr ? std::get_if<bool>(titles) : nullptr;
+  const bool had_titles = titles_;
   browsers_ = TextsIn(args, "browsers");
   // Without the list of browsers no title is safe to read.
   titles_ = wanted != nullptr && *wanted && !browsers_.empty();
+  if (titles_ && !had_titles) {
+    // Those looked up without titles were not asked about browsers.
+    names_.clear();
+    asked_.clear();
+  }
   excluded_ = TextsIn(args, "excluded");
   owner_ = TextIn(args, "owner");
-  if (running_) return;
-  running_ = true;
-  builder_ = activity::SpanBuilder();
-  last_tick_ = Now();
+  if (running_) return true;
 
   const HINSTANCE instance = ::GetModuleHandleW(nullptr);
   WNDCLASSW window_class = {};
@@ -351,15 +470,28 @@ void ActivityRecorder::Start(const EncodableMap& args) {
   // Top-level, not message-only: those miss the power broadcasts.
   window_ = ::CreateWindowExW(WS_EX_TOOLWINDOW, kClassName, L"", WS_POPUP, 0, 0,
                               0, 0, nullptr, nullptr, instance, nullptr);
+  if (window_ == nullptr) return false;
+  running_ = true;
+  builder_ = activity::SpanBuilder();
+  // GetLastInputInfo tells only of this session's input.
+  builder_.input_is_own_session = true;
+  {
+    const std::lock_guard<std::mutex> hold(lookups_->lock);
+    lookups_->window = window_;
+  }
   ::SetTimer(window_, kTickTimer, kTickMs, nullptr);
   ::WTSRegisterSessionNotification(window_, NOTIFY_FOR_THIS_SESSION);
   display_ = ::RegisterPowerSettingNotification(window_, &kSessionDisplay,
                                                 DEVICE_NOTIFY_WINDOW_HANDLE);
+  // A PC with Modern Standby tells of a sleep only a program that asked.
+  suspend_ = ::RegisterSuspendResumeNotification(window_,
+                                                 DEVICE_NOTIFY_WINDOW_HANDLE);
   // Out of context: no code of ours runs in another program.
   hook_ = ::SetWinEventHook(EVENT_SYSTEM_FOREGROUND, EVENT_SYSTEM_FOREGROUND,
                             nullptr, ForegroundChanged, 0, 0,
                             WINEVENT_OUTOFCONTEXT);
   ReadFront();
+  return true;
 }
 
 Spans ActivityRecorder::Stop() {
@@ -369,12 +501,23 @@ Spans ActivityRecorder::Stop() {
   hook_ = nullptr;
   if (display_ != nullptr) ::UnregisterPowerSettingNotification(display_);
   display_ = nullptr;
-  if (window_ != nullptr) {
-    ::WTSUnRegisterSessionNotification(window_);
-    ::DestroyWindow(window_);
+  if (suspend_ != nullptr) ::UnregisterSuspendResumeNotification(suspend_);
+  suspend_ = nullptr;
+  {
+    const std::lock_guard<std::mutex> hold(lookups_->lock);
+    lookups_->window = nullptr;
+    lookups_->answers.clear();
   }
+  asked_.clear();
+  ::WTSUnRegisterSessionNotification(window_);
+  ::DestroyWindow(window_);
   window_ = nullptr;
-  return builder_.Finish(Now());
+  const int64_t now = Now();
+  Spans spans = builder_.CatchUp(now);
+  for (activity::Span& span : builder_.Finish(now)) {
+    spans.push_back(std::move(span));
+  }
+  return spans;
 }
 
 void ActivityRecorder::StopForQuit() {
@@ -390,6 +533,7 @@ void CALLBACK ActivityRecorder::ForegroundChanged(HWINEVENTHOOK, DWORD, HWND,
   if (g_recorder == nullptr) return;
   g_recorder->retries_ = 0;
   g_recorder->ReadFront();
+  ScrubStack();
 }
 
 LRESULT CALLBACK ActivityRecorder::WindowProc(HWND window, UINT message,
@@ -397,7 +541,9 @@ LRESULT CALLBACK ActivityRecorder::WindowProc(HWND window, UINT message,
   if (g_recorder == nullptr || !g_recorder->running_) {
     return ::DefWindowProcW(window, message, wparam, lparam);
   }
-  return g_recorder->Handle(window, message, wparam, lparam);
+  const LRESULT result = g_recorder->Handle(window, message, wparam, lparam);
+  ScrubStack();
+  return result;
 }
 
 LRESULT ActivityRecorder::Handle(HWND window, UINT message, WPARAM wparam,
@@ -410,6 +556,9 @@ LRESULT ActivityRecorder::Handle(HWND window, UINT message, WPARAM wparam,
         ::KillTimer(window, kRetryTimer);
         ReadFront();
       }
+      return 0;
+    case kLookedUp:
+      TakeAnswers();
       return 0;
     // An installer closes every window it can find.
     case WM_CLOSE:
@@ -457,22 +606,22 @@ LRESULT ActivityRecorder::Handle(HWND window, UINT message, WPARAM wparam,
 }
 
 void ActivityRecorder::Away(AwayReason reason) {
-  Deliver(builder_.Away(reason, Now()));
+  const int64_t now = Now();
+  Deliver(builder_.CatchUp(now));
+  Deliver(builder_.Away(reason, now));
 }
 
 void ActivityRecorder::Back(AwayReason reason) {
+  const int64_t now = Now();
+  Deliver(builder_.CatchUp(now));
   const bool was_away = builder_.is_away();
-  builder_.Back(reason, Now());
-  if (was_away && !builder_.is_away()) {
-    last_tick_ = Now();
-    ReadFront();
-  }
+  builder_.Back(reason, now);
+  if (was_away && !builder_.is_away()) ReadFront();
 }
 
 void ActivityRecorder::Tick() {
   const int64_t now = Now();
-  if (now - last_tick_ > kStalledMs) Deliver(builder_.Stalled(last_tick_, now));
-  last_tick_ = now;
+  Deliver(builder_.CatchUp(now));
   if (const std::optional<DWORD> idle = SinceInput()) {
     const int64_t since = static_cast<int64_t>(*idle);
     Deliver(builder_.Tick(since, now));
@@ -493,40 +642,83 @@ void ActivityRecorder::Tick() {
 }
 
 void ActivityRecorder::ReadFront() {
-  if (!running_ || reading_ || builder_.is_away()) return;
-  reading_ = true;
+  if (!running_) return;
+  const int64_t now = Now();
+  Deliver(builder_.CatchUp(now));
+  if (builder_.is_away()) return;
   const HWND front = ::GetForegroundWindow();
   DWORD pid = 0;
   const std::wstring path =
       front != nullptr ? ProgramOf(front, &pid) : std::wstring();
   const std::string id = ProgramId(Utf8(path));
   if (id.empty()) {
-    if (pid != 0) {
-      // A program Windows won't name (one run by another user) ends the span
-      // before it, as an excluded one does, and is never stored.
-      Deliver(builder_.Front(activity::kExcludedAppId, "", "", Now()));
-    } else if (retries_ < kRetries) {
+    if (pid == 0 && retries_ < kRetries) {
       // Between two windows nothing is in front, and a Store app's frame comes
       // before its app.
       ++retries_;
       ::SetTimer(window_, kRetryTimer, kRetryMs, nullptr);
+    } else if (front != nullptr) {
+      // A program Windows won't name (one run by another user), or a Store app
+      // that never showed, ends the span before it, as an excluded one does,
+      // and is never stored.
+      Deliver(builder_.Front(activity::kExcludedAppId, "", "", now));
     }
-  } else if (IsAwayProgram(id)) {
-    Deliver(builder_.LockScreenInFront(Now()));
-  } else {
-    const activity::Shown shown =
-        activity::ShownApp(id, NameOf(path), excluded_, browsers_,
-                           titles_ && OpensWebLinks(path));
-    std::string title;
-    // Stopped, or another window in front, while that was asked: not this one's
-    // title.
-    if (titles_ && shown.read_title && ::GetForegroundWindow() == front) {
-      title = Utf8(TitleOf(front));
-      if (IsShellTitle(id, title)) title.clear();
-    }
-    if (running_) Deliver(builder_.Front(shown.id, shown.name, title, Now()));
+    return;
   }
-  reading_ = false;
+  if (IsAwayProgram(id)) {
+    Deliver(builder_.LockScreenInFront(now));
+    return;
+  }
+  // Nothing more is asked about an excluded program, its name included.
+  if (activity::Covered(id, excluded_)) {
+    Deliver(builder_.Front(activity::kExcludedAppId, "", "", now));
+    return;
+  }
+  const auto known = names_.find(path);
+  const bool looked_up = known != names_.end();
+  if (!looked_up) LookUp(path);
+  // Until it is looked up it goes by its file's name, with no title: it may be
+  // a browser.
+  const activity::Shown shown = activity::ShownApp(
+      id, looked_up ? known->second : ProgramName(Utf8(path)), excluded_,
+      browsers_, !looked_up || !titles_ || web_.Has(id, AppIdOf(pid)));
+  std::string title;
+  if (titles_ && shown.read_title) {
+    title = Utf8(TitleOf(front));
+    if (IsShellTitle(id, title)) title.clear();
+  }
+  Deliver(builder_.Front(shown.id, shown.name, title, now));
+}
+
+// Its name and the browsers, off the main thread: a disk that is slow or gone
+// must not hold the app up. The browsers are asked for again with each program
+// not seen before, so one installed today needs no restart.
+void ActivityRecorder::LookUp(const std::wstring& path) {
+  if (!asked_.insert(path).second) return;
+  std::thread([lookups = lookups_, path, titles = titles_]() {
+    Lookups::Answer answer;
+    answer.path = path;
+    answer.name = ReadName(path);
+    if (titles) answer.web = ReadWebPrograms();
+    const std::lock_guard<std::mutex> hold(lookups->lock);
+    // Under the lock, so the window is still ours.
+    if (lookups->window == nullptr) return;
+    lookups->answers.push_back(std::move(answer));
+    ::PostMessageW(lookups->window, kLookedUp, 0, 0);
+  }).detach();
+}
+
+void ActivityRecorder::TakeAnswers() {
+  std::vector<Lookups::Answer> answers;
+  {
+    const std::lock_guard<std::mutex> hold(lookups_->lock);
+    answers.swap(lookups_->answers);
+  }
+  for (Lookups::Answer& answer : answers) {
+    names_[answer.path] = std::move(answer.name);
+    if (!answer.web.empty()) web_ = WebPrograms(answer.web);
+  }
+  if (!answers.empty()) ReadFront();
 }
 
 void ActivityRecorder::Deliver(const Spans& spans) {
@@ -537,76 +729,6 @@ void ActivityRecorder::Deliver(const Spans& spans) {
           {EncodableValue("spans"), EncodableValue(ListOf(spans))},
           {EncodableValue("titles"), EncodableValue(true)},
       }));
-}
-
-std::string ActivityRecorder::NameOf(const std::wstring& path) {
-  const auto known = names_.find(path);
-  if (known != names_.end()) return known->second;
-  std::string name;
-  DWORD ignored = 0;
-  const DWORD size = ::GetFileVersionInfoSizeW(path.c_str(), &ignored);
-  if (size > 0) {
-    std::vector<BYTE> data(size);
-    struct Translation {
-      WORD language;
-      WORD code_page;
-    };
-    Translation* translation = nullptr;
-    UINT length = 0;
-    if (::GetFileVersionInfoW(path.c_str(), 0, size, data.data()) &&
-        ::VerQueryValueW(data.data(), L"\\VarFileInfo\\Translation",
-                         reinterpret_cast<void**>(&translation), &length) &&
-        length >= sizeof(Translation)) {
-      wchar_t key[64];
-      ::wsprintfW(key, L"\\StringFileInfo\\%04x%04x\\FileDescription",
-                  translation->language, translation->code_page);
-      wchar_t* text = nullptr;
-      if (::VerQueryValueW(data.data(), key, reinterpret_cast<void**>(&text),
-                           &length) &&
-          text != nullptr && length > 0) {
-        // |length| counts the terminator, and some files have several.
-        size_t end = 0;
-        while (end < length && text[end] != L'\0') ++end;
-        name = activity::KeptTitle(Utf8(std::wstring(text, end)));
-      }
-    }
-  }
-  if (name.empty()) name = ProgramName(Utf8(path));
-  names_[path] = name;
-  return name;
-}
-
-bool ActivityRecorder::OpensWebLinks(const std::wstring& path) {
-  // Asked again when a program not seen before comes forward, so a browser
-  // installed today needs no restart.
-  if (seen_.insert(path).second) {
-    std::set<std::wstring> found;
-    IEnumAssocHandlers* handlers = nullptr;
-    if (SUCCEEDED(::SHAssocEnumHandlersForProtocolByApplication(
-            L"https", __uuidof(IEnumAssocHandlers),
-            reinterpret_cast<void**>(&handlers))) &&
-        handlers != nullptr) {
-      IAssocHandler* handler = nullptr;
-      while (handlers->Next(1, &handler, nullptr) == S_OK) {
-        LPWSTR name = nullptr;
-        if (SUCCEEDED(handler->GetName(&name)) && name != nullptr) {
-          found.insert(name);
-          ::CoTaskMemFree(name);
-        }
-        handler->Release();
-        handler = nullptr;
-      }
-      handlers->Release();
-    }
-    web_apps_ = std::move(found);
-  }
-  for (const std::wstring& app : web_apps_) {
-    if (::CompareStringOrdinal(app.c_str(), -1, path.c_str(), -1, TRUE) ==
-        CSTR_EQUAL) {
-      return true;
-    }
-  }
-  return false;
 }
 
 namespace {
@@ -648,7 +770,7 @@ EncodableList ActivityRecorder::RunningApps() {
     }
     list.push_back(EncodableValue(EncodableMap{
         {EncodableValue("id"), EncodableValue(id)},
-        {EncodableValue("name"), EncodableValue(NameOf(path))},
+        {EncodableValue("name"), EncodableValue(ReadName(path))},
     }));
   }
   return list;

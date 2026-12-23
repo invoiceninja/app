@@ -296,11 +296,15 @@ class _MenuBarTimerHostState extends State<MenuBarTimerHost> {
       if (context == null) return null;
       return showNameTaskDialog(context, question: question, note: note);
     },
-    hintShown: () =>
-        _services.devicePrefs.read(DevicePrefKeys.trayHintShown) ?? false,
-    setHintShown: () =>
-        _services.devicePrefs.write(DevicePrefKeys.trayHintShown, true),
+    hintShown: ({required recording}) =>
+        _services.devicePrefs.read(_trayHint(recording)) ?? false,
+    setHintShown: ({required recording}) =>
+        _services.devicePrefs.write(_trayHint(recording), true),
   );
+
+  static PrefKey<bool> _trayHint(bool recording) => recording
+      ? DevicePrefKeys.trayRecordingHintShown
+      : DevicePrefKeys.trayHintShown;
 
   @override
   void initState() {

@@ -267,9 +267,20 @@ class ActivityRecorder extends ChangeNotifier
       _since = _now();
       _config = config;
       // What a quit was in the middle of, recorded for this user.
-      await _store(
-        await bridge.start(titles: titles, excluded: excluded, owner: owner()),
-      );
+      final List<Object?> kept;
+      try {
+        kept = await bridge.start(
+          titles: titles,
+          excluded: excluded,
+          owner: owner(),
+        );
+      } catch (_) {
+        // Not recording, and it must not say so; the next change tries again.
+        _running = false;
+        _set(RecordingStatus.off);
+        rethrow;
+      }
+      await _store(kept);
       _titles = titles ? await bridge.titlesReadable() : false;
       _prune();
     } else if (config != _config) {

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "../../native/activity_core.h"
+#include "activity_programs.h"
 
 // The `invoice_ninja/activity` channel: how long the keyboard and mouse have
 // been idle (docs/idle-detection.md), and automatic timesheets' recorder on
@@ -45,7 +46,7 @@ class ActivityRecorder {
                                          HWND window, LONG object, LONG child,
                                          DWORD thread, DWORD time);
 
-  void Start(const flutter::EncodableMap& args);
+  bool Start(const flutter::EncodableMap& args);
   activity::Spans Stop();
   void ReadFront();
   void Tick();
@@ -53,10 +54,9 @@ class ActivityRecorder {
   void Back(activity::AwayReason reason);
   void Deliver(const activity::Spans& spans);
 
-  // The name a program gives itself, else its file's; read once a program.
-  std::string NameOf(const std::wstring& path);
-  // Whether Windows offers the program at |path| for opening web links.
-  bool OpensWebLinks(const std::wstring& path);
+  struct Lookups;
+  void LookUp(const std::wstring& path);
+  void TakeAnswers();
   flutter::EncodableList RunningApps();
 
   std::unique_ptr<flutter::MethodChannel<>> channel_;
@@ -68,22 +68,22 @@ class ActivityRecorder {
   std::vector<std::string> browsers_;
   // Who is recording: a quit's span is kept for them alone.
   std::string owner_;
-  int64_t last_tick_ = 0;
   // Looks left at a window that would not say whose it is.
   int retries_ = 0;
-  // Asking about web links can run other messages, a switch of program among
-  // them.
-  bool reading_ = false;
 
   // Only while recording: a hidden top-level window for the timers, the power
   // broadcasts and the session's lock.
   HWND window_ = nullptr;
   HWINEVENTHOOK hook_ = nullptr;
   HPOWERNOTIFY display_ = nullptr;
+  HPOWERNOTIFY suspend_ = nullptr;
 
+  std::shared_ptr<Lookups> lookups_;
+  // The programs being looked up, those done with the names they give
+  // themselves, and the ones Windows offers for opening web links.
+  std::set<std::wstring> asked_;
   std::map<std::wstring, std::string> names_;
-  std::set<std::wstring> seen_;
-  std::set<std::wstring> web_apps_;
+  WebPrograms web_;
 };
 
 #endif  // RUNNER_ACTIVITY_RECORDER_H_
