@@ -755,12 +755,17 @@ void main() {
     await _unmount(tester);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-  for (final layout in ['timeline', 'list']) {
+  for (final (layout, height) in [
+    ('timeline', 1000.0),
+    ('list', 1000.0),
+    // Too short for the offer and Time check together.
+    ('timeline', 700.0),
+  ]) {
     testWidgets(
       'the teaser waits while automatic timesheets is offered beside the '
-      '$layout, and comes at its Not now',
+      '$layout, and comes at its Not now ($height px)',
       (tester) async {
-        tester.view.physicalSize = const Size(1500, 1000);
+        tester.view.physicalSize = Size(1500, height);
         tester.view.devicePixelRatio = 1;
         addTearDown(tester.view.reset);
         final fixture = await _fixture(tester, FakeDeviceCalendar());

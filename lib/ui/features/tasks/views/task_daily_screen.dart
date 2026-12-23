@@ -426,7 +426,6 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
           isPhone: Breakpoints.isPhone(context),
         );
         final timeline = _layouts.showsTimeline(constraints.maxWidth);
-        final teaser = !_offersTimesheets(constraints.maxWidth);
         return Scaffold(
           appBar: buildTasksViewAppBar(
             context,
@@ -516,7 +515,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                         ? _laneMarked(
                             (marks) => _withMeetings(
                               timeline: true,
-                              teaser: teaser,
+                              paneWidth: constraints.maxWidth,
                               wide: wide,
                               child: (suggestions, _) => _withDrafts(
                                 (drafts) => DailyTimeline(
@@ -533,7 +532,9 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                                         ),
                                   suggestions: suggestions,
                                   meetings: _meetings,
-                                  teaser: teaser,
+                                  teaser: !_offersTimesheets(
+                                    constraints.maxWidth,
+                                  ),
                                   marks: marks,
                                   companyId: _companyId,
                                   wide: wide,
@@ -552,7 +553,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                           )
                         : _withMeetings(
                             timeline: false,
-                            teaser: teaser,
+                            paneWidth: constraints.maxWidth,
                             wide: wide,
                             child: (_, header) => _DailyList(
                               header: header,
@@ -597,10 +598,11 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   /// [child] draws in the lane.
   ///
   /// The teaser waits while automatic timesheets is offered beside it
-  /// ([teaser] is false): both ask for the calendar.
+  /// ([_offersTimesheets], read again here whenever it can change): both ask
+  /// for the calendar.
   Widget _withMeetings({
     required bool timeline,
-    required bool teaser,
+    required double paneWidth,
     required bool wide,
     required Widget Function(
       List<MeetingSuggestion> suggestions,
@@ -610,13 +612,24 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
   }) {
     final m = _meetings;
     if (m == null) return child(const [], null);
+    final auto = _autoTimesheets;
     return ListenableBuilder(
-      listenable: Listenable.merge([m, _vm, _drafts]),
+      listenable: Listenable.merge([
+        m,
+        _vm,
+        _drafts,
+        if (auto != null) ...[
+          auto.discoveryHidden,
+          auto.tracking,
+          auto.consent,
+        ],
+      ]),
       builder: (context, _) {
         final suggestions = _offered();
         if (timeline) return child(suggestions, null);
         final shows =
-            (teaser && m.phase == MeetingsPhase.teaser) ||
+            (m.phase == MeetingsPhase.teaser &&
+                !_offersTimesheets(paneWidth)) ||
             m.phase == MeetingsPhase.denied ||
             (m.phase == MeetingsPhase.meetings && suggestions.isNotEmpty);
         if (!shows) return child(suggestions, null);
@@ -684,10 +697,12 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
       ? _services.autoTimesheets
       : null;
 
-  /// Whether the side column has the card that offers it.
+  /// Whether the side column has the card that offers it: not beside drafts,
+  /// which stay while recording is off.
   bool _offersTimesheets(double paneWidth) =>
       paneWidth >= kTimeCheckPanelMinPane &&
-      (_autoTimesheets?.offerDiscovery ?? false);
+      (_autoTimesheets?.offerDiscovery ?? false) &&
+      _shownDrafts() == null;
 
   /// The Drafts column, [onClose] where it is the sheet's.
   Widget _draftsColumn(
@@ -836,7 +851,7 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
                               : null,
                           banner:
                               panel &&
-                                  drafts != null &&
+                                  (drafts != null || discovery) &&
                                   model.hasLoaded &&
                                   model.audit.issues.isNotEmpty
                               ? TimeCheckBanner(model: model, day: _vm.day)

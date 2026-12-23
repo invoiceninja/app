@@ -131,8 +131,9 @@ class AutoTimesheetsDiscoveryCard extends StatelessWidget {
 /// The Day view's side column: the [drafts], or the offer, above Time check's
 /// [panel], each
 /// only when given. The offer takes at most half, scrolling inside it, and
-/// Time check the rest; where that would leave Time check too little to show
-/// its issues, the offer waits.
+/// Time check the rest; where half is too little to show the offer's buttons,
+/// the offer has the column and Time check's [banner] stands above it, until
+/// the user answers.
 class DaySideColumn extends StatelessWidget {
   const DaySideColumn({
     super.key,
@@ -148,29 +149,36 @@ class DaySideColumn extends StatelessWidget {
   final Widget? offer;
   final Widget? panel;
 
-  /// What stands for [panel] over the drafts where both don't fit.
+  /// What stands for [panel] over the drafts or the offer where both don't
+  /// fit.
   final Widget? banner;
 
   /// The least height both are shown in.
   static const double _minForBoth = 560;
+
+  /// And beside the offer, whose buttons come last.
+  static const double _minForOffer = 720;
 
   @override
   Widget build(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
+        List<Widget> bannerAbove() => [
+          if (banner case final banner?) ...[
+            ClipRRect(
+              borderRadius: BorderRadius.circular(InRadii.r2),
+              child: banner,
+            ),
+            const SizedBox(height: 8),
+          ],
+        ];
         if (drafts case final drafts?) {
           return Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (banner case final banner? when height < _minForBoth) ...[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(InRadii.r2),
-                  child: banner,
-                ),
-                const SizedBox(height: 8),
-              ],
+              if (height < _minForBoth) ...bannerAbove(),
               Flexible(flex: 3, child: drafts),
               if (panel case final panel? when height >= _minForBoth) ...[
                 const SizedBox(height: 12),
@@ -179,20 +187,24 @@ class DaySideColumn extends StatelessWidget {
             ],
           );
         }
-        final both = panel != null && height >= _minForBoth;
+        final alone = panel == null || height < _minForOffer;
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (offer case final offer? when panel == null || both)
-              ConstrainedBox(
-                constraints: BoxConstraints(
-                  maxHeight: panel == null ? height : height / 2,
+            if (offer case final offer?)
+              if (alone) ...[
+                ...bannerAbove(),
+                Flexible(child: offer),
+              ] else ...[
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: height / 2),
+                  child: offer,
                 ),
-                child: offer,
-              ),
-            if (offer != null && both) const SizedBox(height: 12),
-            if (panel case final panel?) Flexible(child: panel),
+                const SizedBox(height: 12),
+              ],
+            if (panel case final panel? when offer == null || !alone)
+              Flexible(child: panel),
           ],
         );
       },

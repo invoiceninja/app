@@ -161,9 +161,8 @@ void main() {
   });
 
   testWidgets('the side column: the card scrolls in a short window, takes at '
-      'most half beside Time check, and waits where both do not fit', (
-    tester,
-  ) async {
+      'most half beside Time check, and has the banner stand for it where '
+      'both do not fit', (tester) async {
     tester.view.physicalSize = const Size(800, 1100);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -171,8 +170,9 @@ void main() {
     for (final (height, panel) in [
       (260.0, null),
       (1000.0, check),
-      (560.0, check),
-      (500.0, check),
+      (720.0, check),
+      (700.0, check),
+      (400.0, check),
     ]) {
       await tester.pumpWidget(
         MaterialApp(
@@ -188,6 +188,9 @@ void main() {
                 child: DaySideColumn(
                   offer: AutoTimesheetsDiscoveryCard(controls: f.controls),
                   panel: panel,
+                  banner: panel == null
+                      ? null
+                      : const SizedBox(key: Key('banner'), height: 40),
                 ),
               ),
             ),
@@ -197,17 +200,20 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       final card = find.byType(AutoTimesheetsDiscoveryCard);
-      if (panel != null) {
-        final offered = height > 500;
-        expect(card, offered ? findsOneWidget : findsNothing);
+      expect(card, findsOneWidget);
+      final beside = panel != null && height >= 720;
+      final banner = find.byKey(const Key('banner'));
+      expect(banner, panel == null || beside ? findsNothing : findsOneWidget);
+      if (beside) {
         // Time check gets all the card leaves, not a fixed half.
-        final cardHeight = offered ? tester.getSize(card).height + 12 : 0;
+        final cardHeight = tester.getSize(card).height + 12;
         expect(cardHeight, lessThanOrEqualTo(height / 2 + 12));
         expect(
           tester.getSize(find.byKey(const Key('check'))).height,
           height - cardHeight,
         );
-        if (!offered) continue;
+      } else {
+        expect(find.byKey(const Key('check')), findsNothing);
       }
       await tester.ensureVisible(button('auto_timesheets_set_up'));
       await tester.pumpAndSettle();
