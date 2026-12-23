@@ -196,6 +196,11 @@ with `-Werror` and ASan and UBSan. The headers:
 - `windows/runner/tray_text.h`: the menu label (`&` doubled, a tab a space, the time after a
   tab), the icon size check, and `TrayFit`, which cuts a tooltip or notice before a split
   surrogate pair.
+- `native/activity_core.h`: automatic timesheets' span builder, shared by both runners and
+  tested case by case as the Mac's (`docs/automatic-timesheets.md`), and what a quit keeps,
+  read back whole or not at all.
+- `windows/runner/activity_programs.h`: how a Windows program is named, and which are the lock
+  screen or a screen saver.
 - `linux/runner/window_size.h`: `setContentSize`'s guard, now the same as Windows'.
 - `linux/runner/running_copy_request.h`: the request a second copy sends the running one, and
   its parse (whole, NUL-ended, this screen).
