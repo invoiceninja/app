@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Įj.</string>
     <string name="widget_settings_off">Išj.</string>
     <string name="widget_settings_hide_help">Automatiškai slepia sumas, kol įjungtas programos užraktas. Kiekiai, sąskaitų numeriai ir laikmačiai lieka matomi.</string>
+    <string name="widget_settings_lock_screen_help">Užrakinimo ekrane taip pat slepiamos sumos ir klientų vardai, nebent pasirinksite „Išj.“.</string>
     <string name="widget_settings_save">Saugoti</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

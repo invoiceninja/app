@@ -53,6 +53,7 @@
     <string name="widget_settings_on">An</string>
     <string name="widget_settings_off">Aus</string>
     <string name="widget_settings_hide_help">Automatisch blendet Beträge aus, solange die App-Sperre aktiv ist. Anzahlen, Rechnungsnummern und Timer bleiben sichtbar.</string>
+    <string name="widget_settings_lock_screen_help">Auf dem Sperrbildschirm werden Beträge und Kundennamen ebenfalls ausgeblendet, außer du wählst Aus.</string>
     <string name="widget_settings_save">Speichern</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

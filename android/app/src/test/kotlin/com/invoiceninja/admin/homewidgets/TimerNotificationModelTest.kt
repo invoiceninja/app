@@ -105,7 +105,7 @@ class TimerNotificationModelTest {
     assertEquals("Homepage hero redesign", r.title)
     // 2h worked before this session, 30 minutes in it, against 3 hours.
     assertEquals("Task 2h 30m of 3h est. · Today 1h 30m", r.text)
-    assertEquals("Bramble & Oak Coffee · Website", r.subText)
+    assertEquals("Bramble & Oak Coffee · Website", r.who)
     assertEquals(now - 30 * minute, r.sessionStart)
     assertEquals(now - 30 * minute - 7_200_000, r.taskStart)
     assertEquals(9000L, r.workedSeconds)
@@ -135,7 +135,7 @@ class TimerNotificationModelTest {
     val r = model(snapshot(timer(title = ""), names = false)).running()!!
     assertEquals("Timer running", r.title)
     assertTrue(r.text.startsWith("Since t690"))
-    assertNull(r.subText)
+    assertNull(r.who)
   }
 
   @Test

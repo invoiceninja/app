@@ -63,7 +63,7 @@ class TimerNotificationModel(
       /** Several timers: a line each, for the expanded view. */
       val lines: List<String>,
       /** Client · project, when names may show. */
-      val subText: String?,
+      val who: String?,
       val publicTitle: String,
       val publicText: String,
       /** This session's start — the chronometer, the status-bar chip. */
@@ -162,7 +162,7 @@ class TimerNotificationModel(
     val title: String
     val body: String
     val lines: List<String>
-    var subText: String? = null
+    var who: String? = null
     var worked: Long? = null
     val actions = mutableListOf<Action>()
     if (single != null) {
@@ -188,7 +188,7 @@ class TimerNotificationModel(
           else if (named) listOfNotNull(taskText, todayText).joinToString(" · ")
           else listOfNotNull(since(single.runningSince), todayText).joinToString(" · ")
       lines = emptyList()
-      if (named) subText = listOf(single.client, single.project).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }
+      if (named) who = listOf(single.client, single.project).filter { it.isNotEmpty() }.joinToString(" · ").ifEmpty { null }
       when {
         single.inForm -> actions += Action.OpenTask(single, s.string("timer_open_task", "Open task"))
         stillOnIt -> {
@@ -233,7 +233,7 @@ class TimerNotificationModel(
         title = title,
         text = body,
         lines = lines,
-        subText = subText,
+        who = who,
         publicTitle =
             if (single != null) s.string("timer_running", "Timer running")
             else HomeWidgets.fill(s.string("timer_running_count", ":count timers running"), mapOf("count" to "$count")),

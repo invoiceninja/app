@@ -15,19 +15,62 @@
 
     <!-- One launcher row tall: the whole widget as one line, "Outstanding
          $12.4K · ⚠ 2 past due", and nothing else. It takes the height (the
-         spacer below goes) so the line sits centred. -->
-    <TextView
+         spacer below goes) so the line sits centred. A view per part, not one
+         with spans: each takes its colour from a resource, so it follows a
+         light/dark switch by itself, and the amount is never the end that is
+         cut. -->
+    <FrameLayout
         android:id="@+id/line"
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1"
-        android:ellipsize="end"
-        android:fontFeatureSettings="tnum"
-        android:gravity="center_vertical|start"
-        android:maxLines="1"
-        android:textColor="@color/widget_ink_muted"
-        android:textSize="13sp"
-        android:visibility="gone" />
+        android:visibility="gone">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/line_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink_muted"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/line_amount"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink"
+                android:textSize="16sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/line_tail"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink_muted"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/line_note"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink_muted"
+                android:textSize="13sp" />
+        </LinearLayout>
+    </FrameLayout>
 
     <TextView
         android:id="@+id/label"
@@ -53,14 +96,43 @@
         android:textSize="28sp"
         android:textStyle="bold" />
 
-    <TextView
+    <!-- "4 unpaid · ⚠ 2 past due": two views, so each takes its colour from
+         a resource and follows a light/dark switch by itself. Side by side
+         when they fit, else the second on a line of its own. -->
+    <LinearLayout
         android:id="@+id/caption"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/caption_first"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_muted"
+            android:textSize="13sp" />
+
+        <TextView
+            android:id="@+id/caption_second"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/widget_ink_muted"
+            android:textSize="13sp" />
+    </LinearLayout>
+
+    <TextView
+        android:id="@+id/caption_below"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:ellipsize="end"
-        android:maxLines="2"
+        android:maxLines="1"
         android:textColor="@color/widget_ink_muted"
-        android:textSize="13sp" />
+        android:textSize="13sp"
+        android:visibility="gone" />
 
     <!-- How much of Outstanding is past due (small, Outstanding hero only). -->
     <ProgressBar
@@ -145,6 +217,17 @@
         android:layout_width="match_parent"
         android:layout_height="0dp"
         android:layout_weight="1" />
+
+    <!-- The company, when the footer needs a second line. -->
+    <TextView
+        android:id="@+id/footer_top"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/widget_ink_muted"
+        android:textSize="11sp"
+        android:visibility="gone" />
 
     <TextView
         android:id="@+id/footer"

@@ -162,6 +162,13 @@ class WidgetConfigureActivity : Activity() {
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
           },
       )
+      column.addView(
+          TextView(this).apply {
+            setText(R.string.widget_settings_lock_screen_help)
+            setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
+            setPadding(0, dp(4), 0, 0)
+          },
+      )
     }
 
     column.addView(

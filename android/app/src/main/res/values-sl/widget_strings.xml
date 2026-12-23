@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Vklopljeno</string>
     <string name="widget_settings_off">Izklopljeno</string>
     <string name="widget_settings_hide_help">Samodejno skrije zneske, dokler je vklopljeno zaklepanje aplikacije. Števila, številke računov in časovniki ostanejo vidni.</string>
+    <string name="widget_settings_lock_screen_help">Na zaklenjenem zaslonu so skriti tudi zneski in imena strank, razen če izberete Izklopljeno.</string>
     <string name="widget_settings_save">Shrani</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

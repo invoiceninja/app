@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Til</string>
     <string name="widget_settings_off">Fra</string>
     <string name="widget_settings_hide_help">Automatisk skjuler beløb, mens applås er slået til. Antal, fakturanumre og timere forbliver synlige.</string>
+    <string name="widget_settings_lock_screen_help">På låseskærmen skjules beløb og kundenavne også, medmindre du vælger Fra.</string>
     <string name="widget_settings_save">Gem</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

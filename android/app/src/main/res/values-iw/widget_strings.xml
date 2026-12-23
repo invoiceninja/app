@@ -53,6 +53,7 @@
     <string name="widget_settings_on">מופעל</string>
     <string name="widget_settings_off">כבוי</string>
     <string name="widget_settings_hide_help">במצב אוטומטי הסכומים מוסתרים כל עוד נעילת האפליקציה מופעלת. ספירות, מספרי חשבוניות וטיימרים נשארים גלויים.</string>
+    <string name="widget_settings_lock_screen_help">במסך הנעילה גם הסכומים ושמות הלקוחות מוסתרים, אלא אם בוחרים כבוי.</string>
     <string name="widget_settings_save">שמור</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

@@ -152,6 +152,7 @@ See `docs/architecture.md` for the offline-first write pipeline (Drift→outbox�
 - **A phone's list ⇄ record move is `MasterDetailLayout`'s one controller; on touch a pane's root page moves itself only in a pane already open.** → `docs/page-transitions.md`
 - **The five billing documents share one edit layout (`BillingDocEditLayout`) and one view-model base (`BillingDocEditViewModel`); a difference between them is a `BillingDocType` value or a `BillingDocEditSlots` entry, never a copy.** → `docs/architecture.md`
 - **A home-screen widget reads only the app-written snapshot (no token, no network, no Dart), and its taps are deep links through the trampoline.** → `docs/home-screen-widgets.md`
+- **An Android widget draws one layout per size the launcher lists, never cuts an amount, and on the lock screen shows no money or names.** → `docs/home-screen-widgets.md`
 - **The only write a widget makes is a queued command that only the app's own code can create (never a URL), applied by the app through the outbox — a Stop at the time of the tap, a Start through the task's own start once the app has opened on it.** → `docs/home-screen-widgets.md`
 - **Every session end leaves the widget snapshot signed out, after cancelling any pending write.** → `docs/home-screen-widgets.md`
 - **The timer outside the app reads only the snapshot's `timer` block, which names only the user's own timers; a start from outside the app runs only as a quick start the app worked out in advance.** → `docs/timer-everywhere.md`

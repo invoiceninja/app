@@ -53,6 +53,7 @@
     <string name="widget_settings_on">روشن</string>
     <string name="widget_settings_off">خاموش</string>
     <string name="widget_settings_hide_help">حالت خودکار تا وقتی قفل برنامه روشن است مبالغ را پنهان می‌کند. تعدادها، شماره‌های فاکتور و تایمرها نمایان می‌مانند.</string>
+    <string name="widget_settings_lock_screen_help">در صفحه قفل، مبالغ و نام مشتریان هم پنهان می‌شوند، مگر اینکه خاموش را انتخاب کنید.</string>
     <string name="widget_settings_save">ذخیره</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

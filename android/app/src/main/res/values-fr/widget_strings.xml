@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Activé</string>
     <string name="widget_settings_off">Désactivé</string>
     <string name="widget_settings_hide_help">Automatique masque les montants tant que le verrouillage de l\'app est activé. Les nombres, numéros de facture et minuteurs restent visibles.</string>
+    <string name="widget_settings_lock_screen_help">Sur l\'écran de verrouillage, les montants et les noms des clients sont aussi masqués, sauf si vous choisissez Désactivé.</string>
     <string name="widget_settings_save">Enregistrer</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

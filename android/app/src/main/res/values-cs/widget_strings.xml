@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Zapnuto</string>
     <string name="widget_settings_off">Vypnuto</string>
     <string name="widget_settings_hide_help">Automaticky skryje částky, když je zapnutý zámek aplikace. Počty, čísla faktur a časovače zůstanou viditelné.</string>
+    <string name="widget_settings_lock_screen_help">Na zamykací obrazovce se skryjí i částky a jména klientů, pokud nezvolíte Vypnuto.</string>
     <string name="widget_settings_save">Uložit</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

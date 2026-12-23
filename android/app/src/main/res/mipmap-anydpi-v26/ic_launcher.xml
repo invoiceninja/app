@@ -6,4 +6,11 @@
           android:drawable="@drawable/ic_launcher_foreground"
           android:inset="16%" />
   </foreground>
+  <!-- Themed icons (Android 13 and up): the envelope, tinted by the system.
+       tools/gen_app_icons.dart draws it. -->
+  <monochrome>
+      <inset
+          android:drawable="@drawable/ic_launcher_monochrome"
+          android:inset="16%" />
+  </monochrome>
 </adaptive-icon>

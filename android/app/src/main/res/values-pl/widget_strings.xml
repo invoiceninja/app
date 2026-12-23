@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Wł.</string>
     <string name="widget_settings_off">Wył.</string>
     <string name="widget_settings_hide_help">Automatycznie ukrywa kwoty, gdy blokada aplikacji jest włączona. Liczby, numery faktur i liczniki czasu pozostają widoczne.</string>
+    <string name="widget_settings_lock_screen_help">Na ekranie blokady ukrywane są też kwoty i nazwy klientów, chyba że wybierzesz Wył..</string>
     <string name="widget_settings_save">Zapisz</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

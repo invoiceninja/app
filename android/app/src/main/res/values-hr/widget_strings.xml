@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Uključeno</string>
     <string name="widget_settings_off">Isključeno</string>
     <string name="widget_settings_hide_help">Automatski skriva iznose dok je zaključavanje aplikacije uključeno. Brojevi stavki, brojevi računa i štoperice ostaju vidljivi.</string>
+    <string name="widget_settings_lock_screen_help">Na zaključanom zaslonu skriveni su i iznosi i imena klijenata, osim ako odaberete Isključeno.</string>
     <string name="widget_settings_save">Pohrani</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

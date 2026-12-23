@@ -16,13 +16,19 @@ data class WidgetSettings(
     val figure: String = FIGURE_OUTSTANDING,
     val hideAmounts: String = HIDE_AUTO,
 ) {
-  /** Whether money is masked, given whether App Lock is on. */
-  fun masks(appLock: Boolean): Boolean =
+  /** Whether money is masked, given whether App Lock is on and the widget is on the lock screen. */
+  fun masks(appLock: Boolean, lockScreen: Boolean): Boolean =
       when (hideAmounts) {
         HIDE_ON -> true
         HIDE_OFF -> false
-        else -> appLock
+        else -> appLock || lockScreen
       }
+
+  /**
+   * Whether client names give way to invoice numbers: on the lock screen,
+   * unless the user chose Hide amounts: Off for this widget.
+   */
+  fun namesHidden(lockScreen: Boolean): Boolean = lockScreen && hideAmounts != HIDE_OFF
 
   companion object {
     const val FIGURE_OUTSTANDING = "outstanding"

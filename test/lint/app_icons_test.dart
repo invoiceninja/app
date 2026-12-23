@@ -55,6 +55,28 @@ void main() {
     );
   });
 
+  test('Android has a themed icon: a mask of the envelope, not a square', () {
+    const png =
+        'android/app/src/main/res/drawable-nodpi/ic_launcher_monochrome.png';
+    final xml = File(
+      'android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml',
+    ).readAsStringSync();
+    expect(
+      xml,
+      allOf(
+        contains('<monochrome>'),
+        contains('@drawable/ic_launcher_monochrome'),
+      ),
+      reason:
+          'flutter_launcher_icons rewrites this file without the layer: put it '
+          'back (docs/setup.md § App icons).',
+    );
+    final icon = decodePng(File(png).readAsBytesSync())!;
+    // Android tints it whole, so the shape has to be in the alpha.
+    expect(icon.getPixel(4, 4).a, 0);
+    expect(icon.getPixel(icon.width ~/ 2, icon.height ~/ 2 + 60).a, 255);
+  });
+
   // Hand-authored, not emitted by the generator — but they live in web/, which
   // `flutter create .` rewrites wholesale, so they're one careless command away
   // from being template art again.

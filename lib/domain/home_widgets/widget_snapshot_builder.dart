@@ -184,6 +184,7 @@ class WidgetCompanyInput {
     this.listsFetchedAt,
     this.runningTasks = const [],
     this.recentTasks = const [],
+    this.workedToday = const [],
     this.clientNames = const {},
     this.canEditTask,
     this.invoiceRows = true,
@@ -228,6 +229,11 @@ class WidgetCompanyInput {
 
   /// Recently worked tasks that are not running, newest first.
   final List<Task> recentTasks;
+
+  /// The user's tasks that can hold time worked today, for the Today total.
+  /// The lists above are too short for it: a third task worked today, or one
+  /// edited before two others, was left out.
+  final List<Task> workedToday;
   final Map<String, String> clientNames;
 
   /// The user's edit rule for a task (`AuthSession.canEditRecord`); null
@@ -327,13 +333,15 @@ WidgetCompany _company(
           client: c.clientNames[t.clientId] ?? '',
         ),
     ],
-    today: c.runningTasks.isEmpty && c.recentTasks.isEmpty
+    today:
+        c.runningTasks.isEmpty && c.recentTasks.isEmpty && c.workedToday.isEmpty
         ? null
         : WidgetToday(
             date: today.toIso(),
             doneSeconds: widgetDoneToday([
               ...c.runningTasks,
               ...c.recentTasks,
+              ...c.workedToday,
             ], now: now).inSeconds,
           ),
   );

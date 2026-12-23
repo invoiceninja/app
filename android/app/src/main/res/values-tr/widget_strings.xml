@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Açık</string>
     <string name="widget_settings_off">Kapalı</string>
     <string name="widget_settings_hide_help">Otomatik, uygulama kilidi açıkken tutarları gizler. Sayılar, fatura numaraları ve zamanlayıcılar görünür kalır.</string>
+    <string name="widget_settings_lock_screen_help">Kilit ekranında tutarlar ve müşteri adları da gizlenir; Kapalı seçeneğini seçerseniz görünür.</string>
     <string name="widget_settings_save">Kaydet</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

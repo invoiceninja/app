@@ -70,7 +70,10 @@ rules:
   passes `endsOn` the widget shows the name, so last month's numbers never sit under "This Month".
 - **A trend (`deltaPct`, `good`) is left out** for a period's first 5 days (it shows from day 6), and wherever
   `percentDelta` has nothing to divide by.
-- **`today.doneSeconds` is finished work only, clipped to the device's day `today.date`.** The
+- **`today.doneSeconds` is finished work only, clipped to the device's day `today.date`, over every
+  task of the user's worked today** (`TaskRepository.watchWorkedSince`, as the timer panel). It was
+  summed over the running and the two recent tasks, so the widget said 3 minutes where the app said
+  1h 54m. The
   widget adds each listed running timer (`now - max(runningSince, midnight)`), so the "Today"
   total ticks without a write, and hides the line once its local day is not `date`. It ticks only
   with exactly one timer running; two would need a clock at twice the rate.
@@ -196,7 +199,9 @@ native side ticks by the minute).
   the minute (`SystemFormatStyle.Timer`, `maxPrecision: .seconds(60)`) on iOS 18 and macOS 15, by
   the second before them, which have nothing coarser.
 - **Android:** `timer1_task`, a `Chronometer` formatted "Task · %s", in the one-timer row when its
-  full form has room; Today goes under it only when there is room for both.
+  full form has room; Today goes under it only when there is room for both. At large text the clock
+  and the totals shrink to the width beside the Stop, a total that would fall under 10sp is left
+  out, and a widget too narrow for even the clock draws the one-row layout.
 - **A Stop queued from the widget freezes the session**, not the task total, where the clock was.
 - `priorSeconds` keeps its meaning: an older widget still on a home screen shows the task's total
   as its big number until the app is updated.
@@ -320,8 +325,27 @@ The traps:
   value, 16dp.
 - **Each root view is `@android:id/background`**, which the launcher animates into the app on a
   tap (Android's widget quality criterion WS-5).
-- **A `ForegroundColorSpan` colour is fixed when the text is drawn.** The red past-due part of a
-  caption takes a light/dark switch at the next redraw, not at once.
+- **One layout per size the launcher lists** (`BaseWidgetProvider.layouts`, `OPTION_APPWIDGET_SIZES`,
+  Android 12 and up). `OPTION_APPWIDGET_MIN_HEIGHT` is the *landscape* height, about half the
+  portrait one, and sizing everything to it left a phone's widgets half empty and put the
+  snapshot in its one-line form at 1.5x text. Before Android 12, and from a launcher that lists
+  no sizes, one layout still serves both and is sized to that smaller height.
+- **An amount is never cut** (`BaseWidgetProvider.fitAmount`): the full form, the compact one, the
+  compact one smaller, then a dash. "Outstanding $1…" could be a dollar or a million. What gives
+  way first is whole parts of the text around it: the one-line form's label, the caption's
+  amount, the footer's company (`footer`, `SnapshotWidgetProvider.caption`), a narrow row's
+  remind button. `WidgetSizesTest` lays every widget out at 1x, 1.5x and 2x text.
+- **A coloured part of a line is a `TextView` of its own**, coloured by `HomeWidgets.textColor`.
+  A `ForegroundColorSpan` is fixed when the text is drawn, so the red "2 past due" kept its light
+  red on a dark widget (3.2:1) until the next redraw.
+- **On the lock screen a widget shows no money and no names** (tablets from Android 15, phones
+  from Android 16 QPR1; every widget is offered there unless it opts out).
+  `BaseWidgetProvider.onLockScreen` reads `OPTION_APPWIDGET_HOST_CATEGORY`, which SystemUI's
+  `CommunalWidgetHost` sets when it binds the widget. Amounts are masked and invoice rows go by
+  number unless this widget's Hide amounts is Off; the Timer widget, which has no such setting,
+  says "Timer running" and lists no recent tasks.
+- **One launcher row** (40dp): the snapshot is one line, and the Timer is `widget_timer_line.xml`,
+  the clock and a Stop as tall as the widget.
 - **A task still on a local `tmp_` id** (created offline) links to the tasks list, and its Stop
   resolves to the server id in the app before it is applied.
 

@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Вкл.</string>
     <string name="widget_settings_off">Изкл.</string>
     <string name="widget_settings_hide_help">Автоматично скрива сумите, докато заключването на приложението е включено. Броят, номерата на фактурите и таймерите остават видими.</string>
+    <string name="widget_settings_lock_screen_help">На заключения екран сумите и имената на клиентите също се скриват, освен ако не изберете Изкл..</string>
     <string name="widget_settings_save">Запазване</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

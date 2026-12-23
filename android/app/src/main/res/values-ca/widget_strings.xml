@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Activat</string>
     <string name="widget_settings_off">Desactivat</string>
     <string name="widget_settings_hide_help">Automàtic amaga els imports mentre el bloqueig de l\'app està activat. Els recomptes, els números de factura i els temporitzadors continuen visibles.</string>
+    <string name="widget_settings_lock_screen_help">A la pantalla de bloqueig també s\'amaguen els imports i els noms dels clients, tret que triïs Desactivat.</string>
     <string name="widget_settings_save">Desa</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

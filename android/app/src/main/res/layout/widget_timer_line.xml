@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Running timer, too short for widget_timer's compact row (one launcher row
+     in landscape, or a large text size): one line, "Dimmer switches 1:24:07"
+     and a Stop as tall as the widget, or the Start button. TimerWidgetProvider
+     fills it. The root is @android:id/background, the view Android 12+
+     animates the app launch from. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_background"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="12dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="4dp"
+    android:paddingBottom="4dp">
+
+    <!-- The task, or once stopped (or too old to trust) its status. -->
+    <TextView
+        android:id="@+id/line_title"
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:ellipsize="end"
+        android:maxLines="1"
+        android:textColor="@color/widget_ink"
+        android:textSize="13sp" />
+
+    <!-- "+2 running": the timers this line has no room to name. -->
+    <TextView
+        android:id="@+id/line_more"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:maxLines="1"
+        android:textColor="@color/widget_ink_muted"
+        android:textSize="12sp"
+        android:visibility="gone" />
+
+    <Chronometer
+        android:id="@+id/line_clock"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginEnd="8dp"
+        android:fontFeatureSettings="tnum"
+        android:includeFontPadding="false"
+        android:maxLines="1"
+        android:textColor="@color/widget_ink"
+        android:textSize="16sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/line_stop"
+        android:layout_width="48dp"
+        android:layout_height="match_parent"
+        android:background="@drawable/widget_stop_button"
+        android:contentDescription="@string/widget_stop"
+        android:scaleType="center"
+        android:src="@drawable/widget_stop_glyph"
+        android:visibility="gone" />
+
+    <TextView
+        android:id="@+id/line_start"
+        android:layout_width="0dp"
+        android:layout_height="match_parent"
+        android:layout_marginEnd="8dp"
+        android:layout_weight="1"
+        android:background="@drawable/widget_button"
+        android:ellipsize="end"
+        android:gravity="center"
+        android:maxLines="1"
+        android:textColor="@color/widget_on_accent"
+        android:textSize="14sp"
+        android:textStyle="bold"
+        android:visibility="gone" />
+</LinearLayout>

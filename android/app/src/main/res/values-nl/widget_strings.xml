@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Aan</string>
     <string name="widget_settings_off">Uit</string>
     <string name="widget_settings_hide_help">Automatisch verbergt bedragen zolang de app-vergrendeling aan staat. Aantallen, factuurnummers en timers blijven zichtbaar.</string>
+    <string name="widget_settings_lock_screen_help">Op het vergrendelscherm worden bedragen en klantnamen ook verborgen, tenzij je Uit kiest.</string>
     <string name="widget_settings_save">Opslaan</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

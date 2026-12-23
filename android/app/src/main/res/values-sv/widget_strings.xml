@@ -53,6 +53,7 @@
     <string name="widget_settings_on">På</string>
     <string name="widget_settings_off">Av</string>
     <string name="widget_settings_hide_help">Automatiskt döljer belopp medan applåset är på. Antal, fakturanummer och timers förblir synliga.</string>
+    <string name="widget_settings_lock_screen_help">På låsskärmen döljs även belopp och kundnamn, om du inte väljer Av.</string>
     <string name="widget_settings_save">Spara</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

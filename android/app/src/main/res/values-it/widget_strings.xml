@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Attivo</string>
     <string name="widget_settings_off">Disattivo</string>
     <string name="widget_settings_hide_help">Automatico nasconde gli importi mentre il blocco app è attivo. Conteggi, numeri di fattura e timer restano visibili.</string>
+    <string name="widget_settings_lock_screen_help">Nella schermata di blocco vengono nascosti anche gli importi e i nomi dei clienti, a meno che tu non scelga Disattivo.</string>
     <string name="widget_settings_save">Salva</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

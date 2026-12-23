@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Pornit</string>
     <string name="widget_settings_off">Oprit</string>
     <string name="widget_settings_hide_help">Automat ascunde sumele cât timp blocarea aplicației este activă. Numărătorile, numerele facturilor și cronometrele rămân vizibile.</string>
+    <string name="widget_settings_lock_screen_help">Pe ecranul de blocare sunt ascunse și sumele și numele clienților, dacă nu alegeți Oprit.</string>
     <string name="widget_settings_save">Salvează</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

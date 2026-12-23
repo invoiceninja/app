@@ -53,6 +53,7 @@
     <string name="widget_settings_on">På</string>
     <string name="widget_settings_off">Av</string>
     <string name="widget_settings_hide_help">Automatisk skjuler beløp mens applåsen er på. Antall, fakturanumre og tidtakere forblir synlige.</string>
+    <string name="widget_settings_lock_screen_help">På låseskjermen skjules også beløp og kundenavn, med mindre du velger Av.</string>
     <string name="widget_settings_save">Lagre</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

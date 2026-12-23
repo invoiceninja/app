@@ -3,11 +3,6 @@ package com.invoiceninja.admin.homewidgets
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.graphics.Typeface
-import android.text.SpannableStringBuilder
-import android.text.Spanned
-import android.text.style.AbsoluteSizeSpan
-import android.text.style.ForegroundColorSpan
-import android.text.style.StyleSpan
 import android.widget.RemoteViews
 import com.invoiceninja.admin.R
 
@@ -19,6 +14,18 @@ import com.invoiceninja.admin.R
  */
 class SnapshotWidgetProvider : BaseWidgetProvider() {
   override val kind = HomeWidgets.KIND_SNAPSHOT
+
+  /**
+   * The caption's two parts ("4 unpaid", "⚠ 2 past due · $3.1K"): beside
+   * each other when they fit on one line, one under the other when they
+   * don't and [twoLines] says there is room. [options] run from the fullest
+   * to the shortest, so what goes first is the least of it, whole — never
+   * the end of whatever was longest.
+   */
+  internal data class Caption(val first: String, val second: String, val stacked: Boolean) {
+    val lines
+      get() = if (stacked) 2 else if (first.isEmpty() && second.isEmpty()) 0 else 1
+  }
 
   companion object {
     /** At or above this width the widget shows the period row as well, when it is tall enough. */
@@ -46,31 +53,68 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
       return if (share > 0 && p == 0) 1 else p
     }
 
+    internal fun caption(
+        options: List<Pair<String, String>>,
+        twoLines: Boolean,
+        fits: (String) -> Boolean,
+    ): Caption {
+      for ((first, second) in options) {
+        if (fits(listOf(first, second).filter { it.isNotEmpty() }.joinToString(SEPARATOR))) {
+          return Caption(first, second, stacked = false)
+        }
+        if (twoLines && first.isNotEmpty() && second.isNotEmpty() && fits(first) && fits(second)) {
+          return Caption(first, second, stacked = true)
+        }
+      }
+      val (first, second) = options.lastOrNull() ?: ("" to "")
+      return Caption(first, second, stacked = false)
+    }
+
+    /** Ends on a no-break space: a TextView may drop an ordinary one at its end. */
+    private const val SEPARATOR = " ·\u00A0"
+
     fun render(context: Context, manager: AppWidgetManager, ids: IntArray) {
       val snapshot = WidgetStore.readSnapshot(context)
       for (id in ids) {
         val settings = WidgetSettings.load(context, id)
-        val views =
-            message(context, snapshot, settings, id, needsFigures = true)
-                ?: build(context, manager, snapshot!!, settings, id)
-        manager.updateAppWidget(id, views)
+        val lockScreen = onLockScreen(manager, id)
+        manager.updateAppWidget(
+            id,
+            layouts(context, manager, id) { width, height ->
+              draw(context, snapshot, settings, id, width, height, lockScreen)
+            },
+        )
       }
     }
 
+    /** The widget at one size, in dp. */
+    internal fun draw(
+        context: Context,
+        snapshot: WidgetSnapshot?,
+        settings: WidgetSettings,
+        id: Int,
+        width: Int,
+        height: Int,
+        lockScreen: Boolean = false,
+    ): RemoteViews =
+        message(context, snapshot, settings, id, needsFigures = true, width, height)
+            ?: build(context, snapshot!!, settings, id, width, height, lockScreen)
+
     private fun build(
         context: Context,
-        manager: AppWidgetManager,
         snapshot: WidgetSnapshot,
         settings: WidgetSettings,
         id: Int,
+        width: Int,
+        height: Int,
+        lockScreen: Boolean,
     ): RemoteViews {
       val company = snapshot.company(settings.companyId)!!
-      val figures = company.figures ?: return notLoaded(context, snapshot, company, id)
+      val figures = company.figures ?: return notLoaded(context, snapshot, company, id, width, height)
       val views = RemoteViews(context.packageName, R.layout.widget_snapshot)
       applyDirection(views, snapshot)
-      val masked = settings.masks(snapshot.appLock)
+      val masked = settings.masks(snapshot.appLock, lockScreen)
       val period = figures.periods[settings.period]
-      val (width, height) = sizeDp(context, manager, id)
       val contentWidth = width - 2 * paddingDp(context)
       val contentHeight = height - 2 * paddingDp(context)
 
@@ -104,21 +148,6 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
             null -> R.color.widget_ink_muted
           }
 
-      // Spans carry their colour as a value, resolved now: unlike
-      // HomeWidgets.textColor they don't follow a light/dark switch until the
-      // next redraw. Only the coloured part is a span; the rest takes the
-      // TextView's own muted colour, which does follow.
-      fun SpannableStringBuilder.appendColored(text: String, colorRes: Int) {
-        val start = length
-        append(text)
-        setSpan(
-            ForegroundColorSpan(context.getColor(colorRes)),
-            start,
-            length,
-            Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
-        )
-      }
-
       // The period row, Payments by default: one line when it holds the label,
       // the amount and the trend; else the label on top, the rest under it.
       val periodFigure = period?.payments
@@ -126,12 +155,12 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
           period?.let {
             "${snapshot.string("payments", context.getString(R.string.widget_payments))} · ${periodName(it)}"
           }
-      val periodAmount = money(periodFigure?.amount, compact = false)
+      val periodFull = money(periodFigure?.amount, compact = false)
       val periodTrend = trend(periodFigure)
       val periodOneLine =
           periodLabel != null &&
               textWidthDp(context, periodLabel, 13f) + 8 +
-                  textWidthDp(context, periodAmount, 16f, MEDIUM) +
+                  textWidthDp(context, periodFull, 16f, MEDIUM) +
                   (if (periodTrend.isEmpty()) 0f else 6 + textWidthDp(context, periodTrend, 13f)) <=
                   contentWidth
       val periodRowDp =
@@ -179,12 +208,16 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
       if (barShare != null) {
         views.setProgressBar(R.id.past_due_bar, BAR_MAX, barProgress(barShare), false)
       }
-      val caption = SpannableStringBuilder()
       var heroFull: String
       var heroCompact: String
+      // The caption's parts, fullest first, and the colour of each.
+      val captions = mutableListOf<Pair<String, String>>()
+      var firstColor = R.color.widget_ink_muted
+      var secondColor = R.color.widget_ink_muted
       // The one-line form's parts: "Outstanding", "$12.4K", "⚠ 2 past due".
       var lineLabel: String
-      val lineTail = SpannableStringBuilder()
+      var lineTail = ""
+      var lineTailColor = R.color.widget_ink_muted
       var lineRoute: String
 
       if (heroFigure != null) {
@@ -202,15 +235,12 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
         heroFull = money(fig?.amount, compact = true)
         heroCompact = heroFull
         val trendText = trend(fig)
-        if (trendText.isNotEmpty()) {
-          if (fig?.good == null) caption.append(trendText) else caption.appendColored(trendText, trendColor(fig))
-          caption.append(" · ")
-        }
-        caption.append(periodName(period!!))
-        if (trendText.isNotEmpty()) {
-          lineTail.appendColored("$trendText · ", if (fig?.good == null) R.color.widget_ink_muted else trendColor(fig))
-        }
-        lineTail.appendColored(periodName(period), R.color.widget_ink_muted)
+        val name = periodName(period!!)
+        captions += trendText to name
+        captions += "" to name
+        firstColor = trendColor(fig)
+        lineTail = trendText.ifEmpty { name }
+        if (trendText.isNotEmpty()) lineTailColor = firstColor
         lineRoute = "/$key"
         views.setOnClickPendingIntent(
             R.id.hero,
@@ -221,15 +251,26 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
         val inCurrency = figures.inCurrency
         val outstandingLabel =
             snapshot.string("outstanding", context.getString(R.string.widget_outstanding))
-        views.setTextViewText(
-            R.id.label,
-            if (inCurrency.isEmpty()) outstandingLabel
+        val labels =
+            if (inCurrency.isEmpty()) listOf(outstandingLabel)
             else
-                "$outstandingLabel · " +
-                    HomeWidgets.fill(
-                        snapshot.string("widget_in_currency", "in :currency"),
-                        mapOf("currency" to inCurrency),
-                    ),
+                listOf(
+                    "$outstandingLabel · " +
+                        HomeWidgets.fill(
+                            snapshot.string("widget_in_currency", "in :currency"),
+                            mapOf("currency" to inCurrency),
+                        ),
+                    // Large text: the currency outlasts the "in", and the
+                    // word Outstanding outlasts both.
+                    "$outstandingLabel · $inCurrency",
+                    outstandingLabel,
+                )
+        val label = labels.firstOrNull { fitSp(context, it, 13f, contentWidth, minSp = 11f) != null } ?: outstandingLabel
+        views.setTextViewText(R.id.label, label)
+        setTextSizeSp(
+            views,
+            R.id.label,
+            fitSp(context, label, 13f, contentWidth, minSp = NOTE_MIN_SP) ?: NOTE_MIN_SP,
         )
         heroFull = money(outstanding?.amount, compact = !medium)
         heroCompact = money(outstanding?.amount, compact = true)
@@ -239,19 +280,18 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
         // in the past-due colour — the count of what is merely unpaid is not
         // an alarm.
         outstanding?.let {
-          caption.append(
+          val unpaid =
               HomeWidgets.fill(
                   snapshot.string(
                       "unpaid_count_label",
                       context.getString(R.string.widget_unpaid_count),
                   ),
                   mapOf("count" to "${it.unpaidCount}"),
-              ),
-          )
+              )
           val late = it.pastDueCount
           if (late != null && late > 0) {
             val count = if (it.pastDueExact) "$late" else "$late+"
-            var text =
+            val text =
                 HomeWidgets.PAST_DUE_GLYPH +
                     HomeWidgets.fill(
                         snapshot.string(
@@ -260,16 +300,18 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
                         ),
                         mapOf("count" to count),
                     )
+            it.pastDueAmount?.let { a -> captions += unpaid to "$text · ${money(a, true)}" }
+            captions += unpaid to text
+            captions += "" to text
+            secondColor = R.color.widget_bad
             // One line has room for the count only: "⚠ 2 past due".
-            lineTail.appendColored(text, R.color.widget_bad)
+            lineTail = text
+            lineTailColor = R.color.widget_bad
             lineRoute = "/invoices?filter=past_due"
-            it.pastDueAmount?.let { a -> text += " · ${money(a, true)}" }
-            caption.append(" · ")
-            caption.appendColored(text, R.color.widget_bad)
+          } else {
+            captions += unpaid to ""
+            lineTail = unpaid
           }
-        }
-        if (lineTail.isEmpty() && caption.isNotEmpty()) {
-          lineTail.appendColored(caption.toString(), R.color.widget_ink_muted)
         }
         // Outstanding opens the unpaid invoices; its caption, led by the
         // past-due count, the past-due ones — what the dashboard opens.
@@ -277,65 +319,43 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
             R.id.hero,
             HomeWidgets.link(context, "/invoices?filter=unpaid", company.id, id * 100 + 1),
         )
-        views.setOnClickPendingIntent(
-            R.id.caption,
-            HomeWidgets.link(
-                context,
-                if ((outstanding?.pastDueCount ?: 0) > 0) "/invoices?filter=past_due"
-                else "/invoices?filter=unpaid",
-                company.id,
-                id * 100 + 2,
-            ),
-        )
+        for (v in listOf(R.id.caption, R.id.caption_below)) {
+          views.setOnClickPendingIntent(
+              v,
+              HomeWidgets.link(
+                  context,
+                  if ((outstanding?.pastDueCount ?: 0) > 0) "/invoices?filter=past_due"
+                  else "/invoices?filter=unpaid",
+                  company.id,
+                  id * 100 + 2,
+              ),
+          )
+        }
       }
-      views.setTextViewText(R.id.caption, caption)
-      HomeWidgets.textColor(context, views, R.id.caption, R.color.widget_ink_muted)
 
       // The hero takes what the other lines leave, up to 30sp, and never below
-      // its floor. A caption that wraps gets its second line only when the
-      // hero can spare it.
+      // its floor for want of height. The caption gets its second line, then
+      // the footer its own, only when the hero can spare it.
       val minSp = if (medium) HERO_MIN_MEDIUM_SP else HERO_MIN_SMALL_SP
       val fixed =
           labelDp + 2 + footerDp + (if (medium) periodRowDp else 0f) + (if (barShare != null) BAR_DP else 0f)
-      val captionLines =
-          if (caption.isEmpty()) 0
-          else {
-            val wraps = lineCount(context, caption, 13f, contentWidth) > 1
-            if (wraps && contentHeight - fixed - 2 * captionLineDp >= heroDp(minSp)) 2 else 1
+      val caption =
+          caption(captions, twoLines = contentHeight - fixed - 2 * captionLineDp >= heroDp(minSp)) {
+            textWidthDp(context, it, 13f) <= contentWidth - 1
           }
-      views.setInt(R.id.caption, "setMaxLines", captionLines.coerceAtLeast(1))
-      show(views, R.id.caption, captionLines > 0)
-      val heroRoom = contentHeight - fixed - captionLines * captionLineDp
-      var heroSp = (minSp..HERO_MAX_SP).lastOrNull { heroDp(it) <= heroRoom } ?: minSp
-      if (masked) {
-        heroFull = HERO_MASK
-        heroCompact = HERO_MASK
-      }
-      fun fitsWidth(text: String, sp: Int) =
-          textWidthDp(context, text, sp.toFloat(), Typeface.DEFAULT_BOLD) <= contentWidth
-      // A full amount too wide even at the floor falls back to its compact
-      // form rather than shrinking the hero past it.
-      val heroText = if (fitsWidth(heroFull, minSp)) heroFull else heroCompact
-      while (heroSp > minSp && !fitsWidth(heroText, heroSp)) heroSp--
-      views.setTextViewText(R.id.hero, heroText)
-      setTextSizeSp(views, R.id.hero, heroSp.toFloat())
-      describeAmount(views, R.id.hero, snapshot, masked)
-
-      show(views, R.id.period_row, medium && period != null)
-      if (medium && period != null) {
-        show(views, R.id.period_label_top, !periodOneLine)
-        show(views, R.id.period_label, periodOneLine)
-        views.setTextViewText(if (periodOneLine) R.id.period_label else R.id.period_label_top, periodLabel)
-        views.setTextViewText(R.id.period_amount, periodAmount)
-        describeAmount(views, R.id.period_amount, snapshot, masked)
-        views.setTextViewText(R.id.period_trend, periodTrend)
-        show(views, R.id.period_trend, periodTrend.isNotEmpty())
-        HomeWidgets.textColor(context, views, R.id.period_trend, trendColor(periodFigure))
-        views.setOnClickPendingIntent(
-            R.id.period_row,
-            HomeWidgets.link(context, "/payments", company.id, id * 100 + 3),
-        )
-      }
+      val captionDp = caption.lines * captionLineDp
+      show(views, R.id.caption, caption.lines > 0)
+      val beside = caption.second.isNotEmpty() && !caption.stacked
+      views.setTextViewText(
+          R.id.caption_first,
+          if (beside && caption.first.isNotEmpty()) caption.first + SEPARATOR else caption.first,
+      )
+      views.setTextViewText(R.id.caption_second, if (beside) caption.second else "")
+      views.setTextViewText(R.id.caption_below, caption.second)
+      show(views, R.id.caption_below, caption.stacked)
+      HomeWidgets.textColor(context, views, R.id.caption_first, firstColor)
+      HomeWidgets.textColor(context, views, R.id.caption_second, secondColor)
+      HomeWidgets.textColor(context, views, R.id.caption_below, secondColor)
 
       // Footer: whose figures (only when there is a choice) and how old.
       val fetchedAt = figures.fetchedAt
@@ -343,38 +363,92 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
           fetchedAt == null ||
               System.currentTimeMillis() - fetchedAt > HomeWidgets.STALE_AFTER_MS ||
               (period != null && HomeWidgets.periodEnded(period.endsOn))
-      val parts = buildList {
-        if (snapshot.companies.size > 1) add(company.name)
-        if (fetchedAt != null) add(HomeWidgets.updated(snapshot, fetchedAt, context))
-        if (stale) add(HomeWidgets.staleHint(snapshot, company, context))
+      val staleHint = if (stale) HomeWidgets.staleHint(snapshot, company, context) else null
+      val (footerTop, footer) =
+          footer(
+              company = company.name.takeIf { snapshot.companies.size > 1 },
+              updated = fetchedAt?.let { HomeWidgets.updated(snapshot, it, context) },
+              hint = staleHint,
+              twoLines = contentHeight - fixed - captionDp - footerDp >= heroDp(HERO_MIN_MEDIUM_SP),
+          ) {
+            textWidthDp(context, it, 11f) <= contentWidth - 1
+          }
+
+      val heroRoom = contentHeight - fixed - captionDp - (if (footerTop != null) footerDp else 0f)
+      val heroSp = (minSp..HERO_MAX_SP).lastOrNull { heroDp(it) <= heroRoom } ?: minSp
+      if (masked) {
+        heroFull = HERO_MASK
+        heroCompact = HERO_MASK
       }
+      // A full amount too wide even at the floor falls back to its compact
+      // form rather than shrinking the hero past it; a compact one too wide
+      // there (a large text size) does shrink, and is never cut.
+      val full = fitAmount(context, listOf(heroFull), heroSp.toFloat(), contentWidth, Typeface.DEFAULT_BOLD)
+      val hero =
+          if (full.text == heroFull && full.sp >= minSp) full
+          else fitAmount(context, listOf(heroCompact), heroSp.toFloat(), contentWidth, Typeface.DEFAULT_BOLD)
+      setAmount(views, R.id.hero, hero)
+      describeAmount(views, R.id.hero, snapshot, masked)
+
+      show(views, R.id.period_row, medium && period != null)
+      if (medium && period != null) {
+        show(views, R.id.period_label_top, !periodOneLine)
+        show(views, R.id.period_label, periodOneLine)
+        views.setTextViewText(if (periodOneLine) R.id.period_label else R.id.period_label_top, periodLabel)
+        // Stacked, the amount comes first and the trend goes when both don't fit.
+        val texts = listOf(periodFull, money(periodFigure?.amount, compact = true))
+        val trendDp = if (periodTrend.isEmpty()) 0f else 6 + textWidthDp(context, periodTrend, 13f)
+        val withTrend = fitAmount(context, texts, 16f, contentWidth - trendDp, MEDIUM)
+        val trendFits = periodOneLine || (withTrend.sp == 16f && withTrend.text in texts)
+        setAmount(
+            views,
+            R.id.period_amount,
+            when {
+              periodOneLine -> WidgetAmount(periodFull, 16f)
+              trendFits -> withTrend
+              else -> fitAmount(context, texts, 16f, contentWidth, MEDIUM)
+            },
+        )
+        describeAmount(views, R.id.period_amount, snapshot, masked)
+        views.setTextViewText(R.id.period_trend, periodTrend)
+        show(views, R.id.period_trend, periodTrend.isNotEmpty() && trendFits)
+        HomeWidgets.textColor(context, views, R.id.period_trend, trendColor(periodFigure))
+        views.setOnClickPendingIntent(
+            R.id.period_row,
+            HomeWidgets.link(context, "/payments", company.id, id * 100 + 3),
+        )
+      }
+
       if (oneLine) {
-        // Muted label and tail around the amount in the TextView's own ink;
-        // a stale widget says so at the end, where the footer would.
-        val line = SpannableStringBuilder()
-        line.appendColored(lineLabel, R.color.widget_ink_muted)
-        line.append(" ")
-        val amountStart = line.length
-        line.append(if (masked) MASK else heroCompact)
-        line.setSpan(AbsoluteSizeSpan(16, true), amountStart, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        line.setSpan(StyleSpan(Typeface.BOLD), amountStart, line.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
-        if (lineTail.isNotEmpty()) {
-          line.appendColored(" · ", R.color.widget_ink_muted)
-          // Coloured part by part (muted, past due, a trend), never one span
-          // laid over another: which of two overlapping colours wins is a
-          // matter of span order, and that order crosses a parcel here.
-          line.append(lineTail)
-        }
-        if (stale) {
-          line.appendColored(" · ${HomeWidgets.staleHint(snapshot, company, context)}", R.color.widget_warning)
-        }
-        for (v in listOf(R.id.label, R.id.hero, R.id.caption, R.id.past_due_bar, R.id.period_row, R.id.spacer, R.id.footer)) {
+        // The amount whatever else has to go: then its label, then what
+        // matters next — a stale widget's hint first, where the footer would be.
+        fun dp(text: String) = textWidthDp(context, text, 13f)
+        val figure = if (masked) MASK else heroCompact
+        val amount = fitAmount(context, listOf(figure), 16f, contentWidth, Typeface.DEFAULT_BOLD)
+        var left = contentWidth - 1 - textWidthDp(context, amount.text, amount.sp, Typeface.DEFAULT_BOLD)
+        val labelled = dp(lineLabel) + 4 <= left
+        if (labelled) left -= dp(lineLabel) + 4
+        val tail = if (lineTail.isEmpty()) "" else " · $lineTail"
+        val note = staleHint?.let { " · $it" }.orEmpty()
+        val tailed = tail.isNotEmpty() && dp(tail) + (if (note.isEmpty()) 0f else dp(note)) <= left
+        views.setTextViewText(R.id.line_label, lineLabel)
+        show(views, R.id.line_label, labelled)
+        setAmount(views, R.id.line_amount, amount)
+        views.setTextViewText(R.id.line_tail, tail)
+        HomeWidgets.textColor(context, views, R.id.line_tail, lineTailColor)
+        show(views, R.id.line_tail, tailed)
+        views.setTextViewText(R.id.line_note, note)
+        HomeWidgets.textColor(context, views, R.id.line_note, R.color.widget_warning)
+        for (v in listOf(R.id.label, R.id.hero, R.id.caption, R.id.caption_below, R.id.past_due_bar, R.id.period_row, R.id.spacer, R.id.footer_top, R.id.footer)) {
           show(views, v, false)
         }
         show(views, R.id.line, true)
-        views.setTextViewText(R.id.line, line)
-        HomeWidgets.textColor(context, views, R.id.line, R.color.widget_ink)
-        if (masked) describeAmount(views, R.id.line, snapshot, true)
+        // Read whole, whatever the width left out.
+        val spoken = if (masked) snapshot.string("widget_amount_hidden", "Amount hidden") else figure
+        views.setContentDescription(
+            R.id.line,
+            listOfNotNull(lineLabel, spoken, lineTail.ifEmpty { null }, staleHint).joinToString(", "),
+        )
         views.setOnClickPendingIntent(
             R.id.line,
             HomeWidgets.link(context, lineRoute, company.id, id * 100 + 1),
@@ -386,14 +460,17 @@ class SnapshotWidgetProvider : BaseWidgetProvider() {
         )
         return views
       }
-      views.setTextViewText(R.id.footer, parts.joinToString(" · "))
+      show(views, R.id.footer_top, footerTop != null)
+      views.setTextViewText(R.id.footer_top, footerTop.orEmpty())
+      views.setTextViewText(R.id.footer, footer)
+      setTextSizeSp(views, R.id.footer, fitSp(context, footer, 11f, contentWidth, minSp = NOTE_MIN_SP) ?: NOTE_MIN_SP)
       HomeWidgets.textColor(context, views, R.id.footer, (if (stale) R.color.widget_warning else R.color.widget_ink_muted),
       )
       fitPadding(
           context,
           views,
           height,
-          fixed + captionLines * captionLineDp + heroDp(heroSp),
+          fixed + captionDp + (if (footerTop != null) footerDp else 0f) + heroDp(heroSp),
       )
       views.setOnClickPendingIntent(
           android.R.id.background,

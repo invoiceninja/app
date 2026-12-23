@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Activado</string>
     <string name="widget_settings_off">Desactivado</string>
     <string name="widget_settings_hide_help">Automático oculta los montos mientras el bloqueo de la app está activado. Los conteos, los números de factura y los temporizadores siguen visibles.</string>
+    <string name="widget_settings_lock_screen_help">En la pantalla de bloqueo también se ocultan los montos y los nombres de los clientes, a menos que elijas Desactivado.</string>
     <string name="widget_settings_save">Guardar</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

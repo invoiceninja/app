@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Ligado</string>
     <string name="widget_settings_off">Desligado</string>
     <string name="widget_settings_hide_help">Automático oculta os valores enquanto o bloqueio do app estiver ativado. Contagens, números de fatura e cronômetros continuam visíveis.</string>
+    <string name="widget_settings_lock_screen_help">Na tela de bloqueio, os valores e os nomes dos clientes também ficam ocultos, a menos que você escolha Desligado.</string>
     <string name="widget_settings_save">Salvar</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

@@ -53,6 +53,7 @@
     <string name="widget_settings_on">オン</string>
     <string name="widget_settings_off">オフ</string>
     <string name="widget_settings_hide_help">自動では、アプリロックがオンの間は金額を非表示にします。件数、請求書番号、タイマーは表示されたままです。</string>
+    <string name="widget_settings_lock_screen_help">ロック画面では、「オフ」を選ばない限り、金額と顧客名も非表示になります。</string>
     <string name="widget_settings_save">保存</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

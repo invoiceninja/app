@@ -57,6 +57,7 @@
     <string name="widget_settings_on">On</string>
     <string name="widget_settings_off">Off</string>
     <string name="widget_settings_hide_help">Automatic hides amounts while App Lock is on. Counts, invoice numbers and timers stay visible.</string>
+    <string name="widget_settings_lock_screen_help">On the lock screen, amounts and client names are hidden too, unless you choose Off.</string>
     <string name="widget_settings_save">Save</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

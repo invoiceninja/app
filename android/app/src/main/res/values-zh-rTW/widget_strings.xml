@@ -53,6 +53,7 @@
     <string name="widget_settings_on">開</string>
     <string name="widget_settings_off">關</string>
     <string name="widget_settings_hide_help">自動模式會在應用程式鎖定開啟時隱藏金額。數量、發票號碼和計時器仍會顯示。</string>
+    <string name="widget_settings_lock_screen_help">在鎖定畫面上，金額和客戶名稱也會隱藏，除非您選擇「關」。</string>
     <string name="widget_settings_save">儲存</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

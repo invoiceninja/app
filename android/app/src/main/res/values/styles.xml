@@ -16,5 +16,5 @@
         <item name="android:windowBackground">?android:colorBackground</item>
     </style>
     <!-- A home-screen widget's settings (WidgetConfigureActivity). -->
-    <style name="WidgetConfigTheme" parent="@android:style/Theme.Material.Light.Dialog.MinWidth" />
+    <style name="WidgetConfigTheme" parent="@android:style/Theme.DeviceDefault.Light.Dialog.MinWidth" />
 </resources>

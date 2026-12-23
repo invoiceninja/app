@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Ieslēgts</string>
     <string name="widget_settings_off">Izslēgts</string>
     <string name="widget_settings_hide_help">Automātiski paslēpj summas, kamēr ir ieslēgta lietotnes bloķēšana. Skaiti, rēķinu numuri un taimeri paliek redzami.</string>
+    <string name="widget_settings_lock_screen_help">Bloķēšanas ekrānā tiek paslēptas arī summas un klientu vārdi, ja vien neizvēlaties Izslēgts.</string>
     <string name="widget_settings_save">Saglabāt</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

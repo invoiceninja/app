@@ -2,6 +2,7 @@ package com.invoiceninja.admin.homewidgets
 
 import android.app.Application
 import android.app.Notification
+import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
@@ -250,5 +251,65 @@ class TimerNotificationRenderTest {
     settle()
     assertEquals(1, WidgetStore.commands(context).size)
     assertTrue(WidgetStore.pendingStops(context).containsKey(WidgetStore.stopKey("t1", now - 30 * minute)))
+  }
+
+  private fun oldChannel(importance: Int) =
+      NotificationChannel("running_timer", "Running timer", importance).also { manager.createNotificationChannel(it) }
+
+  /**
+   * "Silent" notifications are off the Lock Screen by default, and low
+   * importance is what makes one silent (docs/timer-everywhere.md § The timer
+   * notification's channel).
+   */
+  @Test
+  fun theChannelIsOfNormalImportanceWithNoSound() {
+    TimerNotifications.ensureChannel(context)
+    val channel = manager.getNotificationChannel(TimerNotifications.CHANNEL_ID)
+    assertEquals(NotificationManager.IMPORTANCE_DEFAULT, channel.importance)
+    assertNull(channel.sound)
+    assertFalse(channel.shouldVibrate())
+    assertFalse(channel.canShowBadge())
+  }
+
+  @Test
+  fun theOldSilentChannelIsReplacedOnce() {
+    oldChannel(NotificationManager.IMPORTANCE_LOW)
+    TimerNotifications.ensureChannel(context)
+    assertNull(manager.getNotificationChannel("running_timer"))
+    assertEquals(
+        NotificationManager.IMPORTANCE_DEFAULT,
+        manager.getNotificationChannel(TimerNotifications.CHANNEL_ID).importance)
+  }
+
+  @Test
+  fun aTimerCategoryTheUserTurnedOffStaysOff() {
+    oldChannel(NotificationManager.IMPORTANCE_NONE)
+    TimerNotifications.ensureChannel(context)
+    assertEquals(
+        NotificationManager.IMPORTANCE_NONE,
+        manager.getNotificationChannel(TimerNotifications.CHANNEL_ID).importance)
+  }
+
+  @Test
+  fun onlyAChoiceTheUserMadeIsCarriedOver() {
+    val low = NotificationManager.IMPORTANCE_LOW
+    val normal = NotificationManager.IMPORTANCE_DEFAULT
+    assertEquals(normal, TimerNotifications.channelImportance(null, userSet = false))
+    assertEquals(normal, TimerNotifications.channelImportance(low, userSet = false))
+    assertEquals(low, TimerNotifications.channelImportance(low, userSet = true))
+    assertEquals(
+        NotificationManager.IMPORTANCE_HIGH,
+        TimerNotifications.channelImportance(NotificationManager.IMPORTANCE_HIGH, userSet = false))
+  }
+
+  /** In the header the client and project were cut after a few letters. */
+  @Test
+  fun theClientLeadsTheTextOnItsOwnLine() {
+    write(timer("t1"))
+    TimerNotifications.update(context)
+    val n = running()!!
+    assertEquals("Bramble & Oak Coffee · Website", n.text()!!.lines().first())
+    assertEquals(2, n.text()!!.lines().size)
+    assertNull(n.extras.getCharSequence(Notification.EXTRA_SUB_TEXT))
   }
 }

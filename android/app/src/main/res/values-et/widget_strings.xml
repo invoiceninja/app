@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Sees</string>
     <string name="widget_settings_off">Väljas</string>
     <string name="widget_settings_hide_help">Automaatne peidab summad, kui rakenduse lukk on sees. Arvud, arvenumbrid ja taimerid jäävad nähtavaks.</string>
+    <string name="widget_settings_lock_screen_help">Lukustuskuval peidetakse ka summad ja klientide nimed, kui sa ei vali Väljas.</string>
     <string name="widget_settings_save">Salvesta</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

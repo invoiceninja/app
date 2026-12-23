@@ -53,6 +53,7 @@
     <string name="widget_settings_on">បើក</string>
     <string name="widget_settings_off">បិទ</string>
     <string name="widget_settings_hide_help">ស្វ័យប្រវត្តិលាក់ចំនួនទឹកប្រាក់ ខណៈពេលដែលការចាក់សោកម្មវិធីបើក។ ចំនួន លេខវិក្កយបត្រ និងកម្មវិធីកំណត់ម៉ោងនៅតែមើលឃើញ។</string>
+    <string name="widget_settings_lock_screen_help">នៅលើអេក្រង់ចាក់សោ ចំនួនទឹកប្រាក់ និងឈ្មោះអតិថិជនក៏ត្រូវបានលាក់ដែរ លុះត្រាតែអ្នកជ្រើសរើស បិទ។</string>
     <string name="widget_settings_save">រក្សាទុក</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

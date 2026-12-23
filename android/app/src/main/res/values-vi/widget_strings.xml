@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Bật</string>
     <string name="widget_settings_off">Tắt</string>
     <string name="widget_settings_hide_help">Tự động ẩn số tiền khi khóa ứng dụng đang bật. Số lượng, số hóa đơn và bộ hẹn giờ vẫn hiển thị.</string>
+    <string name="widget_settings_lock_screen_help">Trên màn hình khóa, số tiền và tên khách hàng cũng bị ẩn, trừ khi bạn chọn Tắt.</string>
     <string name="widget_settings_save">Lưu</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

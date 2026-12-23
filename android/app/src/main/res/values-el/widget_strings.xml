@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Ανοιχτό</string>
     <string name="widget_settings_off">Κλειστό</string>
     <string name="widget_settings_hide_help">Η επιλογή Αυτόματα κρύβει τα ποσά όσο είναι ενεργό το κλείδωμα εφαρμογής. Τα πλήθη, οι αριθμοί τιμολογίων και τα χρονόμετρα παραμένουν ορατά.</string>
+    <string name="widget_settings_lock_screen_help">Στην οθόνη κλειδώματος κρύβονται επίσης τα ποσά και τα ονόματα πελατών, εκτός αν επιλέξετε Κλειστό.</string>
     <string name="widget_settings_save">Αποθήκευση</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

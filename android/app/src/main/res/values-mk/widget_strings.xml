@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Вклучено</string>
     <string name="widget_settings_off">Исклучено</string>
     <string name="widget_settings_hide_help">Автоматски ги крие износите додека е вклучено заклучувањето на апликацијата. Бројките, броевите на фактури и тајмерите остануваат видливи.</string>
+    <string name="widget_settings_lock_screen_help">На заклучениот екран се кријат и износите и имињата на клиентите, освен ако не изберете Исклучено.</string>
     <string name="widget_settings_save">Зачувај</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

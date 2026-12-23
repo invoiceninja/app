@@ -53,6 +53,7 @@
     <string name="widget_settings_on">开</string>
     <string name="widget_settings_off">关</string>
     <string name="widget_settings_hide_help">自动模式会在应用锁开启时隐藏金额。数量、账单编号和计时器仍然可见。</string>
+    <string name="widget_settings_lock_screen_help">在锁定屏幕上，金额和客户名称也会隐藏，除非您选择“关”。</string>
     <string name="widget_settings_save">保存</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

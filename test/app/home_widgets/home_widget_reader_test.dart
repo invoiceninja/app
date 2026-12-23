@@ -293,6 +293,31 @@ void main() {
     expect(input.statusColors, {'s1': '#7C3AED'});
   });
 
+  test('Today counts every task worked today, not only the two shown as '
+      'recent', () async {
+    for (final t in [
+      for (var i = 0; i < 4; i++) _task('t$i', userId: 'me', running: false),
+      _task('teammate', userId: 'someone', running: false),
+    ]) {
+      await tasks.create(companyId: 'co', draft: t);
+    }
+    final company = _company(admin: true);
+    final input = await reader.read(
+      _session(company),
+      company,
+      installed: installed,
+      figures: false,
+      timers: true,
+      localeTag: 'en',
+      today: _today,
+    );
+    expect(input.recentTasks, hasLength(kWidgetRecentTasks));
+    expect(
+      input.workedToday.map((t) => t.description),
+      unorderedEquals([for (var i = 0; i < 4; i++) 'Task t$i']),
+    );
+  });
+
   test('no task is read without a Timer widget', () async {
     await tasks.create(
       companyId: 'co',
@@ -310,6 +335,7 @@ void main() {
     );
     expect(input.runningTasks, isEmpty);
     expect(input.recentTasks, isEmpty);
+    expect(input.workedToday, isEmpty);
   });
 
   test('the invoices module off: no past-due rows', () async {

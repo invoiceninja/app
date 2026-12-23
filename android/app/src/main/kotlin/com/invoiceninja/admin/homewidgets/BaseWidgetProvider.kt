@@ -2,15 +2,21 @@ package com.invoiceninja.admin.homewidgets
 
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
+import android.appwidget.AppWidgetProviderInfo
 import android.content.Context
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.text.StaticLayout
 import android.text.TextPaint
+import android.util.SizeF
 import android.util.TypedValue
 import android.view.View
 import android.widget.RemoteViews
 import com.invoiceninja.admin.R
+
+/** A figure on a widget and the size it is drawn at ([BaseWidgetProvider.fitAmount]). */
+data class WidgetAmount(val text: String, val sp: Float)
 
 /**
  * What the three providers share: the lifecycle hooks, and the states every
@@ -72,9 +78,11 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
         settings: WidgetSettings,
         appWidgetId: Int,
         needsFigures: Boolean,
+        width: Int,
+        height: Int,
     ): RemoteViews? {
       fun view(text: String, tap: android.app.PendingIntent): RemoteViews =
-          messageViews(context, text, tap, appWidgetId)
+          messageViews(context, text, tap, width, height)
 
       val open = HomeWidgets.openApp(context, appWidgetId * 100)
       if (snapshot == null) {
@@ -121,14 +129,60 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
       )
     }
 
+    /** The most layouts one `RemoteViews(Map<SizeF, RemoteViews>)` takes. */
+    private const val MAX_LAYOUTS = 16
+
+    /**
+     * The widget drawn by [draw] (width, height in dp) for every size the
+     * launcher shows it at. Android 12 and up lists those sizes, one per
+     * orientation (two more on a foldable), and picks the layout that fits:
+     * a two-row widget is about 200dp tall in portrait and half that in
+     * landscape, and one layout for both left portrait half empty. Before
+     * that, or from a launcher that lists none, one layout for [sizeDp].
+     */
+    fun layouts(
+        context: Context,
+        manager: AppWidgetManager,
+        appWidgetId: Int,
+        draw: (Int, Int) -> RemoteViews,
+    ): RemoteViews {
+      if (Build.VERSION.SDK_INT >= 31) {
+        val sizes = launcherSizes(manager.getAppWidgetOptions(appWidgetId))
+        if (sizes.isNotEmpty()) {
+          val views = sizes.associateWith { draw(it.width.toInt(), it.height.toInt()) }
+          return views.values.singleOrNull() ?: RemoteViews(views)
+        }
+      }
+      val (width, height) = sizeDp(context, manager, appWidgetId)
+      return draw(width, height)
+    }
+
+    /** `OPTION_APPWIDGET_SIZES`, without the empty or repeated ones. */
+    private fun launcherSizes(options: Bundle): List<SizeF> {
+      // The typed getter is API 33, and this one still works there.
+      @Suppress("DEPRECATION")
+      val sizes = options.getParcelableArrayList<SizeF>(AppWidgetManager.OPTION_APPWIDGET_SIZES)
+      return sizes.orEmpty().filterNotNull().filter { it.width >= 1 && it.height >= 1 }.distinct().take(MAX_LAYOUTS)
+    }
+
+    /**
+     * Whether this widget sits on the lock screen (tablets from Android 15,
+     * phones from Android 16 QPR1): anyone can read it there, so what it
+     * shows follows [WidgetSettings.masks] and [WidgetSettings.namesHidden].
+     * SystemUI's widget host says so when it binds the widget.
+     */
+    fun onLockScreen(manager: AppWidgetManager, appWidgetId: Int): Boolean =
+        manager.getAppWidgetOptions(appWidgetId).getInt(AppWidgetManager.OPTION_APPWIDGET_HOST_CATEGORY, 0) and
+            AppWidgetProviderInfo.WIDGET_CATEGORY_KEYGUARD != 0
+
     /**
      * The widget's size in dp, as it is in the orientation where it is
      * *smallest*: portrait's width (MIN_WIDTH) and landscape's height
-     * (MIN_HEIGHT). One layout serves both, so it must fit both — sized to the
-     * larger height, a rotated tablet clipped the footer, the one line that
-     * says the figures are stale.
+     * (MIN_HEIGHT). For a widget with one layout for both ([layouts]), which
+     * must fit both — sized to the larger height, a rotated tablet clipped the
+     * footer, the one line that says the figures are stale.
      */
-    fun sizeDp(context: Context, manager: AppWidgetManager, appWidgetId: Int): Pair<Int, Int> {
+    private fun sizeDp(context: Context, manager: AppWidgetManager, appWidgetId: Int): Pair<Int, Int> {
       val o = manager.getAppWidgetOptions(appWidgetId)
       val width = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
       val height = o.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT)
@@ -192,6 +246,104 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
         paint(context, sp, typeface).measureText(text, 0, text.length) /
             context.resources.displayMetrics.density
 
+    /** The smallest a figure is shrunk to before it gives way to a dash. */
+    private const val AMOUNT_MIN_SP = 10
+
+    /**
+     * The first of [texts] (the full amount, then its compact form) that fits
+     * [widthDp] whole at [sp]; the last of them shrunk when none does; a dash
+     * when even that can't. A figure is never cut: "$1…" could be a dollar or
+     * a million.
+     */
+    fun fitAmount(
+        context: Context,
+        texts: List<String>,
+        sp: Float,
+        widthDp: Float,
+        typeface: Typeface = Typeface.DEFAULT,
+    ): WidgetAmount = fitAmount(texts, sp, widthDp) { text, size -> textWidthDp(context, text, size, typeface) }
+
+    internal fun fitAmount(
+        texts: List<String>,
+        sp: Float,
+        widthDp: Float,
+        measure: (String, Float) -> Float,
+    ): WidgetAmount {
+      // The measured width is a rounding away from the drawn one.
+      val room = widthDp - 1
+      texts.firstOrNull { measure(it, sp) <= room }?.let { return WidgetAmount(it, sp) }
+      val shortest = texts.last()
+      var size = sp - 1
+      while (size >= AMOUNT_MIN_SP) {
+        if (measure(shortest, size) <= room) return WidgetAmount(shortest, size)
+        size -= 1
+      }
+      return WidgetAmount("—", sp)
+    }
+
+    /**
+     * [sp], or the size under it at which [text] fits [widthDp] on one line;
+     * null when that is under [minSp].
+     */
+    fun fitSp(
+        context: Context,
+        text: String,
+        sp: Float,
+        widthDp: Float,
+        typeface: Typeface = Typeface.DEFAULT,
+        minSp: Float = AMOUNT_MIN_SP.toFloat(),
+    ): Float? {
+      // Measured at each size, never worked out from one: Android 14 scales
+      // large text unevenly, so half the sp is not half the width.
+      var size = sp
+      while (size >= minSp) {
+        if (textWidthDp(context, text, size, typeface) + 1 <= widthDp) return size
+        size -= 0.5f
+      }
+      return null
+    }
+
+    /** The smallest a widget's small print is shrunk to before it is cut. */
+    const val NOTE_MIN_SP = 8f
+
+    fun setAmount(views: RemoteViews, id: Int, amount: WidgetAmount) {
+      views.setTextViewText(id, amount.text)
+      setTextSizeSp(views, id, amount.sp)
+    }
+
+    /**
+     * The footer, on one line or two: whose figures ([company], only when
+     * there is a choice), how old ([updated]), and what to do about old ones
+     * ([hint]). What it is there for — the time, or the hint once stale —
+     * is never the part that is cut: the company moves to a line above
+     * ([twoLines]: there is room for one), then goes.
+     */
+    internal fun footer(
+        company: String?,
+        updated: String?,
+        hint: String?,
+        twoLines: Boolean,
+        fits: (String) -> Boolean,
+    ): Pair<String?, String> {
+      fun join(vararg parts: String?) = parts.filterNotNull().joinToString(" · ")
+      val all = join(company, updated, hint)
+      if (fits(all)) return null to all
+      if (twoLines) {
+        listOf(
+                company to join(updated, hint),
+                join(company, updated) to hint.orEmpty(),
+                updated to hint.orEmpty(),
+            )
+            .firstOrNull { (top, bottom) ->
+              !top.isNullOrEmpty() && bottom.isNotEmpty() && fits(top) && fits(bottom)
+            }
+            ?.let { return it }
+      }
+      val rest = join(updated, hint)
+      if (rest.isNotEmpty() && fits(rest)) return null to rest
+      return null to (hint ?: updated ?: company.orEmpty())
+    }
+
     /** How many lines [text] wraps to in [widthDp]. */
     fun lineCount(
         context: Context,
@@ -234,13 +386,12 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
         context: Context,
         text: String,
         tap: android.app.PendingIntent,
-        appWidgetId: Int,
+        width: Int,
+        height: Int,
     ): RemoteViews {
       val views = RemoteViews(context.packageName, R.layout.widget_message)
       views.setTextViewText(R.id.message, text)
       views.setOnClickPendingIntent(android.R.id.background, tap)
-      val manager = AppWidgetManager.getInstance(context)
-      val (width, height) = sizeDp(context, manager, appWidgetId)
       val pad = paddingDp(context)
       val contentWidth = width - 2 * pad
       val roomy = height - 2 * pad
@@ -272,6 +423,8 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
         snapshot: WidgetSnapshot,
         company: WidgetSnapshot.Company,
         appWidgetId: Int,
+        width: Int,
+        height: Int,
     ): RemoteViews =
         messageViews(
             context,
@@ -287,7 +440,8 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
               context.getString(R.string.widget_open_to_load)
             },
             HomeWidgets.link(context, "/dashboard", company.id, appWidgetId * 100 + 98),
-            appWidgetId,
+            width,
+            height,
         )
 
     /** Reads "Amount hidden" for a masked amount, not four bullets. */

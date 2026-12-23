@@ -188,6 +188,15 @@ A watch adds `switch`, `cancelStart` and `batch`, `stopAt` on a stop, `answer` /
 - **Swiped away (Android 14+)**: the delete intent records the running set's signature, and the notification stays hidden until that set changes (a start, a stop, "Still on it?"); it is never re-posted on a timer. Device Settings says so.
 - **Signed out, disabled or a block too new**: both notifications go, and so does the state (the queued commands stay for the same user).
 
+## The timer notification's channel is of normal importance with no sound
+
+**The channel is `running_timer_v2`: `IMPORTANCE_DEFAULT`, `setSound(null, null)`, no vibration, no badge.** The first one (`running_timer`, up to 5.1.48) was `IMPORTANCE_LOW`, which Android calls "silent". With Android's default Lock Screen settings (Compact view, silent notifications off) a silent notification isn't on the Lock Screen at all, and Compact view picks what it shows only from normal importance and up (`KeyguardNotificationVisibilityProvider`, `LockScreenMinimalismCoordinator`; neither makes an exception for a Live Update), so the timer never showed there while the app said it would.
+
+- **It is as quiet as before**: no sound, no vibration, and nothing below `IMPORTANCE_HIGH` peeks. `setOnlyAlertOnce` keeps the ten-minute re-posts from lighting an ambient display.
+- **An app can't raise a channel it has made**, so it is a new id. `ensureChannel` reads the old channel first and carries over what the user had chosen (off, a lower importance they set themselves, a sound), then deletes it; Android's settings then say one category was deleted.
+- **The client and project lead the content text**, on a line of their own above the totals; collapsed, that is the line that shows. They were the header's sub text, where the app's name and the clock left them a few letters. Android 17's `MetricStyle` keeps them there, since its metrics take the text's place.
+- **On a device**: that it neither sounds nor buzzes on a Pixel, a Samsung and a paired watch, and that the full card is on the Lock Screen with default settings.
+
 ## A rejected notification style falls back
 
 `MetricStyle` is reflection against an API the app doesn't compile with, so Android may refuse it while the notification is built or posted (an `IllegalArgumentException` from `notify`). Then the running notification would be missing altogether: `update()` catches the throw and nothing is posted. `TimerNotifications.postRunning` tries the tiers `TimerNotificationStyle.tiersFor(SDK_INT)` gives, richest first (17: MetricStyle, ProgressStyle, plain; 16: ProgressStyle, plain; older: plain), and posts the first one accepted, logging each refusal. Plain is the pre-16 shape: the text with a classic progress bar (several timers and "Still on it?" are `BigTextStyle` in every tier). A `SecurityException` (notifications refused) is not retried. `TimerNotificationStyleTest` pins the order and the fallback.

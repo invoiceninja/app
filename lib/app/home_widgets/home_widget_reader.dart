@@ -123,6 +123,17 @@ class HomeWidgetReader {
               .take(kWidgetRecentTasks)
               .toList()
         : const <Task>[];
+    // Every task of theirs worked today, not only the two above: the widget's
+    // Today is the app's.
+    final workedToday = timers && session.userId.isNotEmpty
+        ? await tasks
+              .watchWorkedSince(
+                companyId: id,
+                since: DateTime(today.year, today.month, today.day),
+                userId: session.userId,
+              )
+              .first
+        : const <Task>[];
     final clientIds = {
       for (final t in [...running, ...recent])
         if (t.clientId.isNotEmpty) t.clientId,
@@ -158,6 +169,7 @@ class HomeWidgetReader {
         localeTag: localeTag,
         runningTasks: running,
         recentTasks: recent,
+        workedToday: workedToday,
         clientNames: names,
         canEditTask: canEdit,
       );
@@ -224,6 +236,7 @@ class HomeWidgetReader {
       ),
       runningTasks: running,
       recentTasks: recent,
+      workedToday: workedToday,
       clientNames: names,
       canEditTask: canEdit,
       invoiceRows: invoiceRows,

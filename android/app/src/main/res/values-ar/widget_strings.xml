@@ -53,6 +53,7 @@
     <string name="widget_settings_on">تشغيل</string>
     <string name="widget_settings_off">إيقاف</string>
     <string name="widget_settings_hide_help">يُخفي الوضع التلقائي المبالغ أثناء تفعيل قفل التطبيق. تظل الأعداد وأرقام الفواتير والمؤقتات ظاهرة.</string>
+    <string name="widget_settings_lock_screen_help">على شاشة القفل، تُخفى المبالغ وأسماء العملاء أيضًا، ما لم تختر إيقاف.</string>
     <string name="widget_settings_save">حفظ</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

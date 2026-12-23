@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Aktif</string>
     <string name="widget_settings_off">Nonaktif</string>
     <string name="widget_settings_hide_help">Otomatis menyembunyikan jumlah selama kunci aplikasi aktif. Hitungan, nomor faktur, dan timer tetap terlihat.</string>
+    <string name="widget_settings_lock_screen_help">Di layar kunci, jumlah dan nama klien juga disembunyikan, kecuali Anda memilih Nonaktif.</string>
     <string name="widget_settings_save">Simpan</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

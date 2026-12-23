@@ -51,6 +51,7 @@
 
             <Chronometer
                 android:id="@+id/timer1_clock"
+                android:maxLines="1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum"
@@ -66,6 +67,7 @@
                  would read as either's. -->
             <Chronometer
                 android:id="@+id/timer1_task"
+                android:maxLines="1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
@@ -76,6 +78,7 @@
 
             <Chronometer
                 android:id="@+id/timer1_today"
+                android:maxLines="1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="2dp"
@@ -162,6 +165,7 @@
 
             <Chronometer
                 android:id="@+id/timer2_clock"
+                android:maxLines="1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum"
@@ -248,6 +252,7 @@
 
             <Chronometer
                 android:id="@+id/timer3_clock"
+                android:maxLines="1"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFeatureSettings="tnum"
@@ -316,7 +321,7 @@
             android:layout_height="wrap_content"
             android:background="@drawable/widget_button"
             android:gravity="center"
-            android:minHeight="44dp"
+            android:minHeight="48dp"
             android:textColor="@color/widget_on_accent"
             android:textSize="14sp"
             android:textStyle="bold" />
@@ -328,7 +333,7 @@
             android:layout_marginTop="4dp"
             android:background="@drawable/widget_row"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="48dp"
             android:orientation="horizontal"
             android:paddingStart="10dp"
             android:paddingTop="4dp"
@@ -377,7 +382,7 @@
             android:layout_marginTop="4dp"
             android:background="@drawable/widget_row"
             android:gravity="center_vertical"
-            android:minHeight="44dp"
+            android:minHeight="48dp"
             android:orientation="horizontal"
             android:paddingStart="10dp"
             android:paddingTop="4dp"

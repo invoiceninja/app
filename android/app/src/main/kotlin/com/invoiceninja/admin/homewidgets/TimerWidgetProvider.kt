@@ -115,25 +115,58 @@ class TimerWidgetProvider : BaseWidgetProvider() {
       val pending = WidgetStore.pendingStops(context)
       for (id in ids) {
         val settings = WidgetSettings.load(context, id)
-        val views =
-            message(context, snapshot, settings, id, needsFigures = false)
-                ?: build(context, manager, snapshot!!, settings, id, pending)
-        manager.updateAppWidget(id, views)
+        val lockScreen = onLockScreen(manager, id)
+        manager.updateAppWidget(
+            id,
+            layouts(context, manager, id) { width, height ->
+              draw(context, snapshot, settings, id, width, height, pending, lockScreen)
+            },
+        )
       }
     }
 
+    /** As wide as a session's clock gets while nothing redraws the widget. */
+    private const val LONGEST_CLOCK = "00:00:00"
+
+    /** The widget at one size, in dp. */
+    internal fun draw(
+        context: Context,
+        snapshot: WidgetSnapshot?,
+        settings: WidgetSettings,
+        id: Int,
+        width: Int,
+        height: Int,
+        pending: Map<String, Long> = emptyMap(),
+        lockScreen: Boolean = false,
+    ): RemoteViews =
+        message(context, snapshot, settings, id, needsFigures = false, width, height)
+            ?: build(context, snapshot!!, settings, id, width, height, pending, lockScreen)
+
     private fun build(
         context: Context,
-        manager: AppWidgetManager,
         snapshot: WidgetSnapshot,
         settings: WidgetSettings,
         id: Int,
+        width: Int,
+        height: Int,
         pending: Map<String, Long>,
+        lockScreen: Boolean,
     ): RemoteViews {
-      val company = snapshot.company(settings.companyId)!!
+      val chosen = snapshot.company(settings.companyId)!!
+      // On the lock screen anyone can read it: a timer says only that it runs,
+      // and the recent tasks, which are nothing but names, stay off it.
+      val company =
+          if (!lockScreen) chosen
+          else
+              chosen.copy(
+                  timers =
+                      chosen.timers.map {
+                        it.copy(description = snapshot.string("timer_running", "Timer running"), client = "")
+                      },
+                  recentTasks = emptyList(),
+              )
       val views = RemoteViews(context.packageName, R.layout.widget_timer)
       applyDirection(views, snapshot)
-      val (width, height) = sizeDp(context, manager, id)
       val pad = paddingDp(context)
       val room = height - 2 * pad
       val timers = company.timers
@@ -149,6 +182,13 @@ class TimerWidgetProvider : BaseWidgetProvider() {
       // The text column sits between the row's 10dp start padding and the
       // 48dp Stop with its 4dp margin.
       val statusWidth = width - 2 * pad - 10 - 52
+      // The clock shrinks at large text rather than break over two lines.
+      val clockSp = fitSp(context, LONGEST_CLOCK, 20f, statusWidth, Typeface.DEFAULT_BOLD)
+      // Too short for even the compact row with its padding squeezed, or too
+      // narrow for a clock beside its Stop.
+      if (rowDp(titleDp + clockDp) > height - 8 || (clockSp == null && timers.isNotEmpty())) {
+        return line(context, snapshot, company, id, width, pending, stale, timeFormat)
+      }
 
       fun stopStatus(stoppedAt: Long) =
           HomeWidgets.fill(
@@ -201,10 +241,21 @@ class TimerWidgetProvider : BaseWidgetProvider() {
               pending[WidgetStore.stopKey(single.taskId, single.runningSince)] == null
       var need = plan.needDp
       var lines = 0
+      // Large text: a total shrinks, and goes, before its line would wrap.
+      val totalSp =
+          listOf(taskLabel, todayLabel).map { label ->
+            fitSp(context, "$label · $LONGEST_CLOCK", 12f, statusWidth)
+          }
       if (singleRunning && plan.rows.singleOrNull() == Fit.FULL) {
         val client = if (single!!.client.isNotEmpty()) smallDp else 0f
         val others = need - heights[0][Fit.FULL.ordinal]
-        for (n in (if (today != null) 2 else 1) downTo 1) {
+        val most =
+            when {
+              totalSp[0] == null -> 0
+              today == null || totalSp[1] == null -> 1
+              else -> 2
+            }
+        for (n in most downTo 1) {
           val grown = others + rowDp(titleDp + client + clockDp + n * (2 + smallDp))
           if (grown <= room) {
             lines = n
@@ -214,6 +265,8 @@ class TimerWidgetProvider : BaseWidgetProvider() {
         }
       }
       show(views, R.id.timer1_task, lines >= 1)
+      totalSp[0]?.let { setTextSizeSp(views, R.id.timer1_task, it) }
+      totalSp[1]?.let { setTextSizeSp(views, R.id.timer1_today, it) }
       if (lines >= 1 && single != null) {
         val worked = System.currentTimeMillis() - single.runningSince + single.priorSeconds * 1000
         // The Chronometer's format is a format string: a `%` in a
@@ -242,6 +295,10 @@ class TimerWidgetProvider : BaseWidgetProvider() {
 
       ROWS.forEachIndexed { i, slot ->
         val timer = shownTimers.getOrNull(i)
+        clockSp?.let {
+          setTextSizeSp(views, slot.clock, it)
+          setTextSizeSp(views, slot.frozen, it)
+        }
         val fit = plan.rows.getOrNull(i)
         show(views, slot.root, timer != null && fit != null)
         if (timer == null || fit == null) return@forEachIndexed
@@ -288,7 +345,7 @@ class TimerWidgetProvider : BaseWidgetProvider() {
                     mapOf("time" to timeFormat.format(Date(timer.runningSince))),
                 ),
             )
-            showStop(context, views, slot, timer, company, snapshot, id, i)
+            showStop(context, views, slot.stop, timer, company, snapshot, id, i)
           }
           else -> {
             show(views, slot.status, false)
@@ -298,7 +355,7 @@ class TimerWidgetProvider : BaseWidgetProvider() {
             // it, where there is room.
             val elapsed = System.currentTimeMillis() - timer.runningSince
             views.setChronometer(slot.clock, SystemClock.elapsedRealtime() - elapsed, null, true)
-            showStop(context, views, slot, timer, company, snapshot, id, i)
+            showStop(context, views, slot.stop, timer, company, snapshot, id, i)
           }
         }
       }
@@ -331,12 +388,12 @@ class TimerWidgetProvider : BaseWidgetProvider() {
             R.id.start,
             HomeWidgets.link(context, "/tasks/new", company.id, id * 100 + 1),
         )
-        need = maxOf(44f, lineDp(context, 14f, typeface = Typeface.DEFAULT_BOLD))
+        need = maxOf(48f, lineDp(context, 14f, typeface = Typeface.DEFAULT_BOLD))
         RECENT.forEachIndexed { i, slot ->
           val task = company.recentTasks.getOrNull(i)
           val title = task?.description?.ifEmpty { task.client }.orEmpty()
           val client = if (task != null && task.description.isNotEmpty()) task.client else ""
-          val rowDp = 4 + maxOf(44f, 8 + titleDp + (if (client.isNotEmpty()) smallDp else 0f))
+          val rowDp = 4 + maxOf(48f, 8 + titleDp + (if (client.isNotEmpty()) smallDp else 0f))
           // The first recent task may squeeze the padding ([fitPadding]) to
           // fit: at 110dp — a 2×2 widget's landscape height on many phones —
           // the Start button leaves no room for a row otherwise, and the
@@ -397,6 +454,85 @@ class TimerWidgetProvider : BaseWidgetProvider() {
     }
 
     /**
+     * One launcher row: the newest timer's name and clock beside its Stop, or
+     * Start a task. The clock and the Stop come before the name, and the clock
+     * before the Stop: the widget itself still opens the tasks.
+     */
+    private fun line(
+        context: Context,
+        snapshot: WidgetSnapshot,
+        company: WidgetSnapshot.Company,
+        id: Int,
+        width: Int,
+        pending: Map<String, Long>,
+        stale: Boolean,
+        timeFormat: java.text.DateFormat,
+    ): RemoteViews {
+      val views = RemoteViews(context.packageName, R.layout.widget_timer_line)
+      applyDirection(views, snapshot)
+      views.setOnClickPendingIntent(
+          android.R.id.background,
+          HomeWidgets.link(context, "/tasks", company.id, id * 100 + 2),
+      )
+      val timer = company.timers.firstOrNull()
+      if (timer == null) {
+        show(views, R.id.line_title, false)
+        show(views, R.id.line_start, true)
+        views.setTextViewText(
+            R.id.line_start,
+            snapshot.string("widget_start_a_task", context.getString(R.string.widget_start_a_task)),
+        )
+        views.setOnClickPendingIntent(
+            R.id.line_start,
+            HomeWidgets.link(context, "/tasks/new", company.id, id * 100 + 1),
+        )
+        return views
+      }
+      fun at(key: String, fallback: Int, ms: Long) =
+          HomeWidgets.fill(
+              snapshot.string(key, context.getString(fallback)),
+              mapOf("time" to timeFormat.format(Date(ms))),
+          )
+      val stoppedAt = pending[WidgetStore.stopKey(timer.taskId, timer.runningSince)]
+      val ticking = stoppedAt == null && !stale
+      views.setTextViewText(
+          R.id.line_title,
+          when {
+            stoppedAt != null -> at("widget_stopped_syncs", R.string.widget_stopped_syncs, stoppedAt)
+            stale -> at("widget_running_since", R.string.widget_running_since, timer.runningSince)
+            else -> timer.description.ifEmpty { "—" }
+          },
+      )
+      var left = width - 12f - 4f
+      if (ticking) {
+        // Sized to what the clock may reach while nothing redraws it.
+        val clock = fitAmount(context, listOf(LONGEST_CLOCK), 16f, left - 8, Typeface.DEFAULT_BOLD)
+        setTextSizeSp(views, R.id.line_clock, clock.sp)
+        left -= textWidthDp(context, LONGEST_CLOCK, clock.sp, Typeface.DEFAULT_BOLD) + 8
+        val elapsed = System.currentTimeMillis() - timer.runningSince
+        views.setChronometer(R.id.line_clock, SystemClock.elapsedRealtime() - elapsed, null, true)
+        show(views, R.id.line_clock, true)
+      }
+      if (stoppedAt == null && left >= 48) {
+        left -= 48
+        showStop(context, views, R.id.line_stop, timer, company, snapshot, id, 0)
+      }
+      val others = company.runningCount - 1
+      if (others > 0) {
+        val more =
+            HomeWidgets.fill(
+                snapshot.string("widget_running_count", context.getString(R.string.widget_running_count)),
+                mapOf("count" to "$others"),
+            )
+        if (textWidthDp(context, more, 12f) + 8 <= left) {
+          views.setTextViewText(R.id.line_more, more)
+          show(views, R.id.line_more, true)
+        }
+      }
+      return views
+    }
+
+    /**
      * A recent row's tap: [WidgetStartActivity], which queues the Start and
      * opens the app. An activity PendingIntent, so the app may come forward;
      * its own request code per widget and row.
@@ -427,7 +563,7 @@ class TimerWidgetProvider : BaseWidgetProvider() {
     private fun showStop(
         context: Context,
         views: RemoteViews,
-        slot: Row,
+        stop: Int,
         timer: WidgetSnapshot.Timer,
         company: WidgetSnapshot.Company,
         snapshot: WidgetSnapshot,
@@ -435,12 +571,12 @@ class TimerWidgetProvider : BaseWidgetProvider() {
         index: Int,
     ) {
       // A teammate's timer: the server would refuse the save.
-      show(views, slot.stop, timer.canStop)
+      show(views, stop, timer.canStop)
       if (!timer.canStop) return
       // A glyph with no label, so the description is all a screen reader has —
       // and with several Stops on one widget, it says which task each stops.
       views.setContentDescription(
-          slot.stop,
+          stop,
           HomeWidgets.fill(
               snapshot.string("widget_stop_task", "Stop :task"),
               mapOf("task" to timer.description),
@@ -455,7 +591,7 @@ class TimerWidgetProvider : BaseWidgetProvider() {
             putExtra(WidgetCommandReceiver.EXTRA_RUNNING_SINCE, timer.runningSince)
           }
       views.setOnClickPendingIntent(
-          slot.stop,
+          stop,
           PendingIntent.getBroadcast(
               context,
               id * 100 + 50 + index,

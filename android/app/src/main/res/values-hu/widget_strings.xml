@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Be</string>
     <string name="widget_settings_off">Ki</string>
     <string name="widget_settings_hide_help">Az Automatikus elrejti az összegeket, amíg az alkalmazászár be van kapcsolva. A darabszámok, számlaszámok és időzítők láthatók maradnak.</string>
+    <string name="widget_settings_lock_screen_help">A zárolási képernyőn az összegek és az ügyfelek neve is rejtve marad, hacsak nem a(z) Ki lehetőséget választja.</string>
     <string name="widget_settings_save">Mentés</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

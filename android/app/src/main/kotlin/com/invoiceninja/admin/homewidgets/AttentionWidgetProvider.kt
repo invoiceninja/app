@@ -63,6 +63,9 @@ class AttentionWidgetProvider : BaseWidgetProvider() {
 
     private const val MAX_ROWS = 5
 
+    /** What a row keeps for its client beside the amount and the remind button. */
+    private const val MIN_TITLE_DP = 40
+
     /** The past-due bar with its gaps (4dp above, 2dp below), and its resolution. */
     private const val BAR_DP = 10f
     private const val BAR_MAX = 1000
@@ -142,41 +145,59 @@ class AttentionWidgetProvider : BaseWidgetProvider() {
       val snapshot = WidgetStore.readSnapshot(context)
       for (id in ids) {
         val settings = WidgetSettings.load(context, id)
-        val views =
-            message(context, snapshot, settings, id, needsFigures = true)
-                ?: build(context, manager, snapshot!!, settings, id)
-        manager.updateAppWidget(id, views)
+        val lockScreen = onLockScreen(manager, id)
+        manager.updateAppWidget(
+            id,
+            layouts(context, manager, id) { width, height ->
+              draw(context, snapshot, settings, id, width, height, lockScreen)
+            },
+        )
       }
     }
 
+    /** The widget at one size, in dp. */
+    internal fun draw(
+        context: Context,
+        snapshot: WidgetSnapshot?,
+        settings: WidgetSettings,
+        id: Int,
+        width: Int,
+        height: Int,
+        lockScreen: Boolean = false,
+    ): RemoteViews =
+        message(context, snapshot, settings, id, needsFigures = true, width, height)
+            ?: build(context, snapshot!!, settings, id, width, height, lockScreen)
+
     private fun build(
         context: Context,
-        manager: AppWidgetManager,
         snapshot: WidgetSnapshot,
         settings: WidgetSettings,
         id: Int,
+        width: Int,
+        height: Int,
+        lockScreen: Boolean,
     ): RemoteViews {
       val company = snapshot.company(settings.companyId)!!
       val attention =
-          company.figures?.attention ?: return notLoaded(context, snapshot, company, id)
+          company.figures?.attention ?: return notLoaded(context, snapshot, company, id, width, height)
       val views = RemoteViews(context.packageName, R.layout.widget_attention)
       applyDirection(views, snapshot)
-      val masked = settings.masks(snapshot.appLock)
+      val masked = settings.masks(snapshot.appLock, lockScreen)
+      val namesHidden = settings.namesHidden(lockScreen)
       val late = attention.pastDue
       val soon = attention.dueSoon
-      val outstanding = company.figures?.outstanding
-      val (width, height) = sizeDp(context, manager, id)
+      val outstanding = company.figures.outstanding
       val pad = paddingDp(context)
       // Row text runs between the row's 10dp start padding and its end: a
-      // 10dp gap, or on a past-due row the 44dp remind button.
+      // 10dp gap, or on a past-due row the 48dp remind button.
       val rowTextWidth = width - 2 * pad - 20
-      val remindTextWidth = width - 2 * pad - 10 - 44
+      val remindTextWidth = width - 2 * pad - 10 - 48
       val heights =
           Heights(
               header = lineDp(context, 14f, typeface = Typeface.DEFAULT_BOLD),
               footer = lineDp(context, 11f),
-              // Two lines in 5dp padding, never under the 44dp tap target.
-              row = 4 + maxOf(44f, 10 + lineDp(context, 13f) + lineDp(context, 12f)),
+              // Two lines in 5dp padding, never under the 48dp tap target.
+              row = 4 + maxOf(48f, 10 + lineDp(context, 13f) + lineDp(context, 12f)),
               section = 6 + lineDp(context, 12f, typeface = MEDIUM),
               block =
                   8 + 2 * lineDp(context, 12f) +
@@ -215,9 +236,12 @@ class AttentionWidgetProvider : BaseWidgetProvider() {
               val lateCount =
                   outstanding?.pastDueCount?.let { if (outstanding.pastDueExact) "$it" else "$it+" }
                       ?: "${late.size}"
-              val sum =
-                  outstanding?.pastDueAmount?.let { " · ${if (masked) MASK else it.compact}" } ?: ""
-              "${snapshot.string("past_due", context.getString(R.string.widget_past_due))} · $lateCount$sum"
+              val count = "${snapshot.string("past_due", context.getString(R.string.widget_past_due))} · $lateCount"
+              // The sum whole, or not at all: it is the end, so it would be cut.
+              outstanding
+                  ?.pastDueAmount
+                  ?.let { "$count · ${if (masked) MASK else it.compact}" }
+                  ?.takeIf { textWidthDp(context, it, 14f, Typeface.DEFAULT_BOLD) <= width - 2 * pad - 1 } ?: count
             } else {
               snapshot.string("widget_due_soon", context.getString(R.string.widget_due_soon))
             }
@@ -248,36 +272,38 @@ class AttentionWidgetProvider : BaseWidgetProvider() {
         if (row == null) return@forEachIndexed
         // The client says whose it is at a glance; the number moves to the
         // second line, ahead of how late it is.
-        val title = row.client.ifEmpty { row.number }
+        val client = if (namesHidden) "" else row.client
+        val title = client.ifEmpty { row.number }
         views.setTextViewText(slot.title, title)
         // The full amount — unless, on a narrow widget, it would leave the
         // client no room, when the compact form stands in.
         // A past-due row ends on its remind button: the invoice's email
-        // screen, one tap from the widget. 40dp, inside the 44dp row.
+        // screen, one tap from the widget. 48dp, the height of the row; left
+        // out where it would push the amount off the row.
         val pastDue = i < plan.late
-        show(views, slot.remind, pastDue)
-        show(views, slot.gap, !pastDue)
-        if (pastDue) {
+        val full = row.amount.text.ifEmpty { row.amount.compact }
+        val compact = if (masked) MASK else row.amount.compact.ifEmpty { full }
+        val remind =
+            pastDue && textWidthDp(context, compact, 13f, MEDIUM) + 8 + MIN_TITLE_DP <= remindTextWidth
+        show(views, slot.remind, remind)
+        show(views, slot.gap, !remind)
+        if (remind) {
           views.setContentDescription(slot.remind, snapshot.string("email_invoice", "Email Invoice"))
           views.setOnClickPendingIntent(
               slot.remind,
               HomeWidgets.link(context, "/invoices/${row.id}/email", company.id, id * 100 + 70 + i),
           )
         }
-        val full = row.amount.text.ifEmpty { row.amount.compact }
+        val textWidth = if (remind) remindTextWidth else rowTextWidth
         val amount =
-            when {
-              masked -> MASK
-              textWidthDp(context, full, 13f, MEDIUM) >
-                  (if (pastDue) remindTextWidth else rowTextWidth) / 2 -> row.amount.compact
-              else -> full
-            }
-        views.setTextViewText(slot.amount, amount)
+            if (!masked && textWidthDp(context, full, 13f, MEDIUM) <= textWidth / 2) WidgetAmount(full, 13f)
+            else fitAmount(context, listOf(compact), 13f, textWidth - 8, MEDIUM) // its start margin
+        setAmount(views, slot.amount, amount)
         describeAmount(views, slot.amount, snapshot, masked)
         val lateText = HomeWidgets.daysLate(snapshot, row.lateSince, context)
         val status = lateText ?: HomeWidgets.dueIn(snapshot, row.dueOn, context)
         val detail =
-            listOfNotNull(row.number.takeIf { it.isNotEmpty() && row.client.isNotEmpty() }, status)
+            listOfNotNull(row.number.takeIf { it.isNotEmpty() && client.isNotEmpty() }, status)
                 .joinToString(" · ")
         views.setTextViewText(
             slot.detail,
@@ -299,14 +325,16 @@ class AttentionWidgetProvider : BaseWidgetProvider() {
             snapshot.string("outstanding", context.getString(R.string.widget_outstanding)),
         )
         val full = outstanding.amount.text.ifEmpty { outstanding.amount.compact }
-        views.setTextViewText(
+        setAmount(
+            views,
             R.id.outstanding_amount,
-            when {
-              masked -> HERO_MASK
-              textWidthDp(context, full, 26f, Typeface.DEFAULT_BOLD) > width - 2 * pad ->
-                  outstanding.amount.compact
-              else -> full
-            },
+            fitAmount(
+                context,
+                if (masked) listOf(HERO_MASK) else listOf(full, outstanding.amount.compact.ifEmpty { full }),
+                26f,
+                width - 2 * pad,
+                Typeface.DEFAULT_BOLD,
+            ),
         )
         describeAmount(views, R.id.outstanding_amount, snapshot, masked)
         val share = outstanding.pastDueShare
@@ -335,15 +363,23 @@ class AttentionWidgetProvider : BaseWidgetProvider() {
       val fetchedAt = company.figures?.fetchedAt
       val stale =
           fetchedAt == null || System.currentTimeMillis() - fetchedAt > HomeWidgets.STALE_AFTER_MS
-      val footer = buildList {
-        if (snapshot.companies.size > 1) add(company.name)
-        if (fetchedAt != null) add(HomeWidgets.updated(snapshot, fetchedAt, context))
-        if (stale) add(HomeWidgets.staleHint(snapshot, company, context))
-      }
-      views.setTextViewText(R.id.footer, footer.joinToString(" · "))
+      // A second line only from room no row could use.
+      val (footerTop, footer) =
+          footer(
+              company = company.name.takeIf { snapshot.companies.size > 1 },
+              updated = fetchedAt?.let { HomeWidgets.updated(snapshot, it, context) },
+              hint = if (stale) HomeWidgets.staleHint(snapshot, company, context) else null,
+              twoLines = plan.needDp + heights.footer <= height - 2 * pad,
+          ) {
+            textWidthDp(context, it, 11f) <= width - 2 * pad - 1
+          }
+      show(views, R.id.footer_top, footerTop != null)
+      views.setTextViewText(R.id.footer_top, footerTop.orEmpty())
+      views.setTextViewText(R.id.footer, footer)
+      setTextSizeSp(views, R.id.footer, fitSp(context, footer, 11f, width - 2 * pad, minSp = NOTE_MIN_SP) ?: NOTE_MIN_SP)
       HomeWidgets.textColor(context, views, R.id.footer, (if (stale) R.color.widget_warning else R.color.widget_ink_muted),
       )
-      fitPadding(context, views, height, plan.needDp)
+      fitPadding(context, views, height, plan.needDp + (if (footerTop != null) heights.footer else 0f))
       // As the header, and as iOS: past-due invoices when there are any.
       views.setOnClickPendingIntent(
           android.R.id.background,

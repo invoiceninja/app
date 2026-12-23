@@ -53,6 +53,7 @@
     <string name="widget_settings_on">Вкл.</string>
     <string name="widget_settings_off">Выкл.</string>
     <string name="widget_settings_hide_help">В автоматическом режиме суммы скрываются, пока включена блокировка приложения. Количество, номера счетов и таймеры остаются видимыми.</string>
+    <string name="widget_settings_lock_screen_help">На экране блокировки суммы и имена клиентов тоже скрываются, если не выбрать «Выкл.».</string>
     <string name="widget_settings_save">Сохранить</string>
 
     <!-- App-icon quick actions (xml/shortcuts.xml). -->

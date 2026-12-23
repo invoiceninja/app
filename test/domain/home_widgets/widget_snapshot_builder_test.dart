@@ -130,6 +130,7 @@ WidgetCompanyInput _company({
   List<DashboardInvoiceRow>? upcoming,
   List<Task> running = const [],
   List<Task> recent = const [],
+  List<Task> workedToday = const [],
   bool invoiceRows = true,
 }) => WidgetCompanyInput(
   invoiceRows: invoiceRows,
@@ -148,6 +149,7 @@ WidgetCompanyInput _company({
   listsFetchedAt: pastDue == null ? null : _fetched,
   runningTasks: running,
   recentTasks: recent,
+  workedToday: workedToday,
   clientNames: const {'c1': 'Acme'},
   canEditTask: (t) => t.id != 'teammate',
 );
@@ -615,6 +617,31 @@ void main() {
       ]);
       final company = (_json(s)['companies']! as List).single as Map;
       expect(company['today'], {'date': '2026-10-14', 'doneSeconds': 1800});
+    });
+
+    test('counts the tasks worked today that are neither running nor listed '
+        'as recent', () {
+      TimeEntry half(int hour) => TimeEntry(
+        start: DateTime.utc(2026, 10, 14, hour),
+        stop: DateTime.utc(2026, 10, 14, hour, 30),
+      );
+      final listed = _task('a', [half(11)]);
+      final s = _build([
+        _company(
+          recent: [listed],
+          workedToday: [
+            listed,
+            _task('b', [
+              TimeEntry(
+                start: DateTime.utc(2026, 10, 14, 11, 30),
+                stop: DateTime.utc(2026, 10, 14, 11, 50),
+              ),
+            ]),
+          ],
+        ),
+      ]);
+      final company = (_json(s)['companies']! as List).single as Map;
+      expect(company['today'], {'date': '2026-10-14', 'doneSeconds': 3000});
     });
 
     test('absent when no task rows were read', () {

@@ -48,7 +48,15 @@ import java.util.Locale
  * own sensitive-content setting decides what a locked phone shows (D2).
  */
 object TimerNotifications {
-  const val CHANNEL_ID = "running_timer"
+  const val CHANNEL_ID = "running_timer_v2"
+
+  /**
+   * The channel up to 5.1.48, of low importance: Android calls that "silent",
+   * and with its default Lock Screen settings leaves silent notifications off
+   * the Lock Screen, or shows them only as an icon. An app can't raise a
+   * channel it has made, so a new one replaced it ([ensureChannel]).
+   */
+  private const val OLD_CHANNEL_ID = "running_timer"
   const val RUNNING_ID = 7301
   const val STOPPED_ID = 7302
 
@@ -63,21 +71,60 @@ object TimerNotifications {
   /** Android 17's `MetricStyle`. */
   private const val API_METRIC_STYLE = TimerNotificationStyle.API_METRIC
 
+  /**
+   * Makes the channel, once: of normal importance, so the timer is on the
+   * Lock Screen without the user changing anything, but with no sound and no
+   * vibration, so posting it is as quiet as before. Below high importance it
+   * never peeks over what the user is doing.
+   *
+   * What the user had set on the channel it replaces is carried over: one they
+   * turned off or down stays so.
+   */
   fun ensureChannel(context: Context) {
     val manager = context.getSystemService(NotificationManager::class.java) ?: return
-    if (manager.getNotificationChannel(CHANNEL_ID) != null) return
-    // Low: no sound and no peek, but in the status bar (a promoted
-    // notification needs more than IMPORTANCE_MIN).
+    val old = manager.getNotificationChannel(OLD_CHANNEL_ID)
+    if (manager.getNotificationChannel(CHANNEL_ID) != null) {
+      if (old != null) deleteOldChannel(manager)
+      return
+    }
     val channel =
         NotificationChannel(
             CHANNEL_ID,
             context.getString(R.string.widget_timer_name),
-            NotificationManager.IMPORTANCE_LOW,
+            channelImportance(
+                old?.importance,
+                userSet = old != null && Build.VERSION.SDK_INT >= 29 && old.hasUserSetImportance(),
+            ),
         )
+    channel.setSound(null, null)
+    channel.enableVibration(false)
+    if (old != null && Build.VERSION.SDK_INT >= 30 && old.hasUserSetSound()) {
+      channel.setSound(old.sound, old.audioAttributes)
+    }
     channel.setShowBadge(false)
-    channel.lockscreenVisibility = Notification.VISIBILITY_PRIVATE
+    channel.lockscreenVisibility = old?.lockscreenVisibility ?: Notification.VISIBILITY_PRIVATE
     manager.createNotificationChannel(channel)
+    if (old != null) deleteOldChannel(manager)
   }
+
+  /** Refused while a foreground service still shows on it; the next post tries again. */
+  private fun deleteOldChannel(manager: NotificationManager) {
+    runCatching { manager.deleteNotificationChannel(OLD_CHANNEL_ID) }
+        .onFailure { Log.w(TAG, "The old timer channel stays for now", it) }
+  }
+
+  /**
+   * The new channel's importance, from the [old] one's. Low is what the app
+   * itself had asked for, so it counts as a choice only where Android says the
+   * user made it (Android 10 and up); anything else is not ours, so it is
+   * theirs.
+   */
+  internal fun channelImportance(old: Int?, userSet: Boolean): Int =
+      when {
+        old == null -> NotificationManager.IMPORTANCE_DEFAULT
+        userSet || old != NotificationManager.IMPORTANCE_LOW -> old
+        else -> NotificationManager.IMPORTANCE_DEFAULT
+      }
 
   /** Whether the app may post notifications at all (Android 13+ asks). */
   fun permitted(context: Context): Boolean {
@@ -233,7 +280,7 @@ object TimerNotifications {
             .setSmallIcon(R.drawable.ic_stat_ninja)
             .setColor(color)
             .setContentTitle(r.title)
-            .setContentText(r.text)
+            .setContentText(contentText(r, tier))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(true)
@@ -244,7 +291,9 @@ object TimerNotifications {
             .setContentIntent(open)
             .setDeleteIntent(TimerActionReceiver.dismissed(context, r.signature))
             .setCategory(if (Build.VERSION.SDK_INT >= 31) Notification.CATEGORY_STOPWATCH else Notification.CATEGORY_PROGRESS)
-    r.subText?.let { b.setSubText(it) }
+    // MetricStyle's metrics take the text's place, so the client and project
+    // go in the header there; everywhere else the header cut them.
+    if (tier == TimerNotificationStyle.METRIC) r.who?.let { b.setSubText(it) }
     for ((i, action) in r.actions.withIndex()) {
       b.addAction(buildAction(context, action, i))
     }
@@ -260,6 +309,14 @@ object TimerNotifications {
     }
     return b.build()
   }
+
+  /**
+   * The client and project on a line of their own, the totals under it.
+   * Collapsed, the notification shows the first line: whose work it is, beside
+   * the ticking clock.
+   */
+  private fun contentText(r: TimerNotificationModel.Running, tier: TimerNotificationStyle): String =
+      if (r.who == null || r.stillOnIt || tier == TimerNotificationStyle.METRIC) r.text else "${r.who}\n${r.text}"
 
   private fun style(
       context: Context,
@@ -282,6 +339,8 @@ object TimerNotifications {
           .setProgress(minOf(max, minutes(r.workedSeconds)))
           .setProgressTrackerIcon(Icon.createWithResource(context, R.drawable.ic_stat_ninja))
     }
+    // Both lines when expanded: plain content text shows only its first.
+    if (r.who != null && r.estimateSeconds == null) return Notification.BigTextStyle().bigText(contentText(r, tier))
     return null
   }
 
