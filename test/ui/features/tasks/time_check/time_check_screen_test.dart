@@ -11,6 +11,8 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
+import 'package:admin/domain/tasks/auto_timesheets_privacy.dart'
+    show kDiscoveryDismissed;
 import 'package:admin/domain/tasks/time_check_prefs.dart';
 import 'package:admin/ui/features/settings/widgets/time_tracking_section.dart';
 import 'package:admin/ui/core/list/entity_create_fab.dart';
@@ -425,6 +427,36 @@ void main() {
     expect(find.byKey(const Key('time_check_banner')), findsOneWidget);
     expect(find.text('1 in the last 14 days'), findsOneWidget);
     expect(tester.state(find.byType(TimelineLane)), same(lane));
+    await _unmount(tester);
+  });
+
+  testWidgets('in a short window the panel with nothing to check scrolls, its '
+      'footer in sight', (tester) async {
+    tester.view.physicalSize = const Size(1500, 560);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final fixture = await _fixture(tester);
+    // Where automatic timesheets is offered it takes the panel's place.
+    await tester.runAsync(
+      () => fixture.services.devicePrefs.write(
+        DevicePrefKeys.autoTimesheetsDiscoveryHidden,
+        kDiscoveryDismissed,
+      ),
+    );
+    await tester.pumpWidget(
+      wrapWithShell(
+        fixture.services,
+        TaskDailyScreen(focusDate: Date(_day.year, _day.month, _day.day)),
+      ),
+    );
+    await _settle(tester);
+    expect(tester.takeException(), isNull);
+    expect(find.byType(TimeCheckEmpty), findsOneWidget);
+    final panel = tester.getRect(find.byKey(const Key('time_check_panel')));
+    expect(
+      tester.getRect(find.byType(TimeCheckFooter)).bottom,
+      lessThanOrEqualTo(panel.bottom),
+    );
     await _unmount(tester);
   });
 

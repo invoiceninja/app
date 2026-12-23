@@ -453,9 +453,12 @@ class TimeCheckPanel extends StatelessWidget {
           ],
         );
         final body = audit.issues.isEmpty
-            ? Padding(
-                padding: const EdgeInsets.only(top: 12),
-                child: TimeCheckEmpty(model: model, touch: touch),
+            // Scrolls in a short window, beside the day's drafts.
+            ? Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.only(top: 12),
+                  child: TimeCheckEmpty(model: model, touch: touch),
+                ),
               )
             : Expanded(
                 child: ShaderMask(
