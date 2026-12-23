@@ -575,6 +575,18 @@ const List<ReleaseNotes> kReleaseNotes = [
         'linking one finds older expenses too',
       ),
       ReleaseNoteItem(
+        'Fixed: Scan Receipt reads the tax from the VAT table at the foot of a '
+        'receipt, and no longer takes a "Total Taxes" line for the total',
+        // Where receipts can be read (docs/receipt-ocr.md): not on F-Droid,
+        // Linux or the web.
+        onlyOn: {
+          ReleaseNoteSurface.ios,
+          ReleaseNoteSurface.mac,
+          ReleaseNoteSurface.android,
+          ReleaseNoteSurface.windows,
+        },
+      ),
+      ReleaseNoteItem(
         "Fixed: A vendor with no name no longer shows its contact's name or "
         'email on an invoice',
       ),
