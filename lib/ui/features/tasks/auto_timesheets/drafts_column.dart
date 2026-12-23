@@ -60,6 +60,53 @@ String draftedForText(BuildContext context, DraftedElsewhere o) =>
       'company': ownDirection(context, o.company),
     });
 
+/// What says a record is about to be deleted: that of the day shown, else of
+/// the first day whose is, with that day. Null while none is.
+({String text, Date? other})? draftsGoing(
+  BuildContext context,
+  TimesheetDraftsModel model,
+  TimesheetsBacklog? backlog,
+  String Function(Date day)? dayLabel,
+) {
+  final going = backlog?.going ?? const [];
+  if (backlog == null || going.isEmpty || !model.loaded) return null;
+  String date(Date d) => ownDirection(context, dayLabel?.call(d) ?? d.toIso());
+  final here = going.any((d) => d.day == model.day);
+  final day = here ? model.day! : going.first.day;
+  return (
+    text: context.tr(here ? 'drafts_day_goes' : 'drafts_other_day_goes', {
+      if (!here) 'day': date(day),
+      'date': date(backlog.deletedOn(day)),
+    }),
+    other: here ? null : day,
+  );
+}
+
+/// "9:30 – 10:00 AM": AM or PM once where both ends share it.
+String draftTimes(DateTime a, DateTime b, {required bool military}) {
+  String clock(DateTime t) {
+    final l = t.toLocal();
+    return formatTimeOfDay(l.hour, l.minute, military: military);
+  }
+
+  final from = clock(a);
+  final to = clock(b);
+  final half = from.lastIndexOf(' ');
+  final same = half > 0 && to.endsWith(from.substring(half));
+  return '${same ? from.substring(0, half) : from} – $to';
+}
+
+/// Which times are logged twice.
+String draftsTwice(
+  BuildContext context,
+  List<TimeSpan> twice, {
+  required bool military,
+}) => context.tr('drafts_logged_twice', {
+  'times': [
+    for (final s in twice) draftTimes(s.start, s.end, military: military),
+  ].join(', '),
+});
+
 /// The Day view's Drafts (design C1, C3): the day's suggested entries by
 /// client, Check and Unassigned under them, Away last, the recording state and
 /// Approve-all on top (docs/automatic-timesheets.md § The Drafts column).
@@ -271,14 +318,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
     return formatTimeOfDay(l.hour, l.minute, military: widget.military);
   }
 
-  /// "9:30 – 10:00 AM": AM or PM once where both ends share it.
-  String _range(DateTime a, DateTime b) {
-    final from = _clock(a);
-    final to = _clock(b);
-    final half = from.lastIndexOf(' ');
-    final same = half > 0 && to.endsWith(from.substring(half));
-    return '${same ? from.substring(0, half) : from} – $to';
-  }
+  String _range(DateTime a, DateTime b) =>
+      draftTimes(a, b, military: widget.military);
 
   static Duration _sum(Iterable<TimeSpan> spans) =>
       spans.fold(Duration.zero, (sum, s) => sum + s.end.difference(s.start));
@@ -549,7 +590,9 @@ class _DraftsColumnState extends State<DraftsColumn> {
           final elsewhere = _elsewhere(context);
           final foot = _foot(context);
           // Too short to keep the top in place: it all scrolls.
-          if (c.maxHeight < MediaQuery.textScalerOf(context).scale(1) * 400) {
+          final least =
+              400 + 48 * elsewhere.length + (_going(context) == null ? 0 : 52);
+          if (c.maxHeight < MediaQuery.textScalerOf(context).scale(1) * least) {
             return SingleChildScrollView(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -773,13 +816,8 @@ class _DraftsColumnState extends State<DraftsColumn> {
   /// That this day's record is about to be deleted, else the first day's whose
   /// is.
   Widget? _going(BuildContext context) {
-    final backlog = widget.backlog;
-    final going = backlog?.going ?? const [];
-    if (backlog == null || going.isEmpty || !_model.loaded) return null;
-    String date(Date d) =>
-        ownDirection(context, widget.dayLabel?.call(d) ?? d.toIso());
-    final here = going.any((d) => d.day == _model.day);
-    final day = here ? _model.day! : going.first.day;
+    final going = draftsGoing(context, _model, widget.backlog, widget.dayLabel);
+    if (going == null) return null;
     final t = context.inTheme;
     return Padding(
       key: const Key('drafts_going'),
@@ -790,14 +828,11 @@ class _DraftsColumnState extends State<DraftsColumn> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              context.tr(here ? 'drafts_day_goes' : 'drafts_other_day_goes', {
-                if (!here) 'day': date(day),
-                'date': date(backlog.deletedOn(day)),
-              }),
+              going.text,
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
-          if (!here && widget.onShowDay != null)
+          if (going.other case final day? when widget.onShowDay != null)
             TextButton(
               key: const Key('drafts_going_review'),
               style: TextButton.styleFrom(minimumSize: const Size(64, 36)),
@@ -824,11 +859,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
           const SizedBox(width: 10),
           Expanded(
             child: Text(
-              context.tr('drafts_logged_twice', {
-                'times': [
-                  for (final s in twice) _range(s.start, s.end),
-                ].join(', '),
-              }),
+              draftsTwice(context, twice, military: widget.military),
               style: Theme.of(context).textTheme.bodySmall,
             ),
           ),
@@ -1087,7 +1118,14 @@ class _DraftsColumnState extends State<DraftsColumn> {
       if (_model.mayBeStale) _note(context, 'drafts_may_be_stale'),
       if (_model.loggedTwice case final twice when twice.isNotEmpty)
         _twiceLine(context, twice),
-      if (rows.isEmpty) _note(context, 'drafts_none'),
+      if (rows.isEmpty)
+        _note(
+          context,
+          _model.showsToday &&
+                  widget.controls.recorder.value.mode == RecordingMode.recording
+              ? 'drafts_none_yet'
+              : 'drafts_none',
+        ),
       for (final group in clients.values)
         ..._section(
           context,
@@ -1308,7 +1346,7 @@ class _DraftsColumnState extends State<DraftsColumn> {
                   ? ExcludeFocus(
                       child: Checkbox(
                         key: ValueKey('drafts_tick_${r.key}'),
-                        semanticLabel: context.tr('select'),
+                        semanticLabel: '${context.tr('select')} · $title',
                         value: ticked,
                         onChanged: (_) {
                           _tick(r);

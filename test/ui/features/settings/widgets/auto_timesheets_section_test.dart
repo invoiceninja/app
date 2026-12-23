@@ -76,6 +76,24 @@ void main() {
     expect(f.pruned, 1, reason: 'a shorter keep applies at once');
   });
 
+  testWidgets('how long it is kept, with several companies too; and what '
+      'Add app deletes', (tester) async {
+    await consent();
+    await pump(tester);
+    final several = find.textContaining('With more than one company');
+    expect(several, findsNothing);
+    f.several = true;
+    await f.retention.set('90');
+    await tester.pump();
+    expect(several, findsOneWidget);
+    await tester.tap(find.text('Add app…'));
+    await tester.pumpAndSettle();
+    expect(
+      find.textContaining('What was recorded of the app you pick is deleted'),
+      findsOneWidget,
+    );
+  });
+
   group('Remind me to review', () {
     Finder toggle() => find.descendant(
       of: find.ancestor(

@@ -101,6 +101,9 @@ class AutoTimesheetsDiscoveryCard extends StatelessWidget {
                         key: const Key('auto_timesheets_set_up'),
                         style: FilledButton.styleFrom(
                           minimumSize: const Size(64, 44),
+                          // Its edge where the accent is the surface's own
+                          // colour.
+                          side: BorderSide(color: t.borderStrong),
                         ),
                         onPressed: () => showAutoTimesheetsConsent(
                           context,

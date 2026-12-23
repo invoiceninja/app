@@ -206,6 +206,9 @@ class TimesheetDraftsModel extends ChangeNotifier {
     required this.resolveTaskId,
     this.mayCreate = _always,
     this.clientName,
+    Stream<void>? namesChanged,
+    this.namesEvery = const Duration(seconds: 30),
+    this.tasksById,
     this.loadLoggedElsewhere,
     this.loggedHere,
     this.meetings,
@@ -227,6 +230,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
     }
     records.deletions.addListener(_onDeleted);
     _recordSub = records.changes().listen((_) => _onRecord());
+    _namesSub = namesChanged?.listen((_) => _onNames());
   }
 
   /// Fetches the tasks that can hold time worked since a moment, or throws.
@@ -273,6 +277,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
 
   /// A little further back than the day shown, or each step back would fetch.
   static const _freshDays = 7;
+
+  bool get showsToday => _day == _today();
 
   bool _mayBeStale = false;
 
@@ -451,6 +457,10 @@ class TimesheetDraftsModel extends ChangeNotifier {
   /// The name of a client [loadClients] left out: an archived one.
   final Future<String> Function(String companyId, String clientId)? clientName;
 
+  /// Tasks of the company by id, any that are on this device.
+  final Future<List<Task>> Function(String companyId, Iterable<String> ids)?
+  tasksById;
+
   /// The time logged on a day in the other companies, and anywhere on tasks
   /// that aren't the user's own. [loggedHere] tells to read it again.
   final Future<LoggedOnOthers> Function(String companyId, Date day)?
@@ -478,6 +488,23 @@ class TimesheetDraftsModel extends ChangeNotifier {
   List<Listenable> get _listened => [learning, handled, ?meetings, ?loggedHere];
 
   StreamSubscription<void>? _recordSub;
+
+  /// How long after a client or project changed the names are read again,
+  /// once for all that change meanwhile: a new one is matched the same day,
+  /// and a sync writes hundreds.
+  final Duration namesEvery;
+  StreamSubscription<void>? _namesSub;
+  Timer? _namesTimer;
+
+  void _onNames() {
+    if (_disposed || _companyId.isEmpty) return;
+    _namesTimer ??= Timer(namesEvery, () {
+      _namesTimer = null;
+      others?.forgetNames();
+      unawaited(_loadNames(_companyId));
+    });
+  }
+
   StreamSubscription<List<Task>>? _taskSub;
   Timer? _recordTimer;
   bool _disposed = false;
@@ -1345,6 +1372,7 @@ class TimesheetDraftsModel extends ChangeNotifier {
       final reviewed = await records.reviewedAt(companyId: companyId, day: day);
       twice = await _twiceOn(companyId, day, tasks, elsewhere);
       _settleRounded(tasks);
+      _releaseLost(companyId, day);
       if (_disposed || epoch != _epoch) return;
       _readTo = _endOf(rows);
       _worthReview = timeToReview(rows) >= kDraftMinLength;
@@ -1982,6 +2010,51 @@ class TimesheetDraftsModel extends ChangeNotifier {
     );
   }
 
+  /// Drafts again the time of [day]'s approvals whose entry is gone, once its
+  /// task has nothing unsent: the server refused it and the user discarded it,
+  /// or somebody deleted it.
+  void _releaseLost(String companyId, Date day) {
+    final read = tasksById;
+    if (read == null ||
+        HandledTime.decode(handled.value).approvedOn(day).isEmpty) {
+      return;
+    }
+    unawaited(
+      _inTurn(() async {
+        final marks = [
+          for (final m in HandledTime.decode(handled.value).approvedOn(day))
+            if (m.companyId == companyId) m,
+        ];
+        final ids = {
+          for (final m in marks) m.taskId: await resolveTaskId(m.taskId),
+        };
+        final byId = {
+          for (final t in await read(companyId, ids.values)) t.id: t,
+        };
+        final gone = [
+          for (final m in marks)
+            if (byId[ids[m.taskId]] case final task
+                when task == null ||
+                    task.isDeleted ||
+                    !task.isDirty &&
+                        !loggedSpansOf([
+                          task,
+                        ], now: _now()).any((s) => spansOverlap(s, m.span)))
+              m,
+        ];
+        if (_disposed || gone.isEmpty) return;
+        if (_shows(companyId, day)) {
+          _returning.addAll([for (final m in gone) m.span]);
+        }
+        await _setHandled((h) => h.released(day, gone));
+        await _release(companyId, day);
+        await _unreview(companyId, day);
+      }).catchError((Object e) {
+        _log.warning('releasing lost time failed: ${e.runtimeType}');
+      }),
+    );
+  }
+
   /// Approve, Undo and Not work one after another: each reads a log or the
   /// time dealt with and writes it back whole, so two at once lose one.
   Future<T> _inTurn<T>(Future<T> Function() job) => _queue.inTurn(job);
@@ -2249,8 +2322,16 @@ class TimesheetDraftsModel extends ChangeNotifier {
     );
     final spans = [for (final c in outcome.changes) ...c.spans];
     await _setHandled(
-      (h) =>
-          h.plus(day, spans, rounded: outcome.changes.expand((c) => c.rounded)),
+      (h) => h.plus(
+        day,
+        spans,
+        rounded: outcome.changes.expand((c) => c.rounded),
+        approved: [
+          for (final c in outcome.changes)
+            for (final s in c.spans)
+              (companyId: companyId, taskId: c.taskId, span: s),
+        ],
+      ),
     );
     await _claim(companyId, day, spans);
     final before = learning.value;
@@ -2416,6 +2497,8 @@ class TimesheetDraftsModel extends ChangeNotifier {
       l.removeListener(_schedule);
     }
     records.deletions.removeListener(_onDeleted);
+    unawaited(_namesSub?.cancel());
+    _namesTimer?.cancel();
     _queue.removeListener(_onQueue);
     _refreshTimer?.cancel();
     _recordTimer?.cancel();

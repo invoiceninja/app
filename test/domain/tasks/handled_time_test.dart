@@ -51,6 +51,23 @@ void main() {
   DateTime ends(HandledTime h, Task t) =>
       loggedSpansOf([t], now: _at(20), rounded: h.roundedUp).single.end;
 
+  test('what an approval saved is kept with its task, and goes with its '
+      'time', () {
+    final mark = (companyId: 'co', taskId: 't1', span: spans.single);
+    final h = const HandledTime().plus(_day, spans, approved: [mark]);
+    final kept = HandledTime.decode(h.encode());
+    expect(kept.approvedOn(_day), [mark]);
+    expect(kept.on(_day), spans);
+    expect(kept.roundedUp, isEmpty);
+    expect(kept.settled(const []).approvedOn(_day), [mark]);
+    expect(kept.released(_day, [mark]).encode(), isEmpty);
+    expect(kept.minus(_day, spans).encode(), isEmpty);
+    expect(kept.since(_day.addDays(1)).encode(), isEmpty);
+    // Not work of the same day has no task, and stays.
+    final both = kept.plus(_day, [_s(_at(12), _at(13))]);
+    expect(both.released(_day, [mark]).on(_day), [_s(_at(12), _at(13))]);
+  });
+
   test('kept with the time dealt with, and gone with it', () {
     final kept = HandledTime.decode(approved().encode());
     expect(kept.on(_day), spans);

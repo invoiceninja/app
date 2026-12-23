@@ -222,8 +222,13 @@ class _Rig {
 
   /// What a narrow window has instead, opening the same column.
   Widget _bar() => Builder(
-    builder: (context) =>
-        DraftsBar(model: model, onOpen: () => openSheet(context)),
+    builder: (context) => DraftsBar(
+      model: model,
+      onOpen: () => openSheet(context),
+      recorder: fx.recorder,
+      backlog: backlog,
+      dayLabel: (day) => day.toIso(),
+    ),
   );
 
   void openSheet(BuildContext context) =>
@@ -1932,6 +1937,54 @@ void main() {
     await rig.settle(tester);
     expect(find.text('Archive clean-up'), findsOneWidget);
     expect(find.text('INITECH'), findsOneWidget);
+  });
+
+  testWidgets('what the column warns of is on the narrow window\'s line '
+      'too', (tester) async {
+    final rig = await _Rig.open(tester);
+    await rig.pump(tester, [_rec(_at(9), _at(10), 'b')], sheet: true);
+    final sign = find.descendant(
+      of: key('drafts_bar'),
+      matching: find.byIcon(Icons.warning_amber_outlined),
+    );
+    expect(sign, findsNothing);
+    final late = _day.addDays(28);
+    rig.backlogNow = DateTime(late.year, late.month, late.day, 12);
+    await tester.runAsync(rig.backlog.check);
+    await tester.pump();
+    expect(sign, findsOneWidget);
+    expect(
+      find.text("This day's record is deleted on ${_day.addDays(30).toIso()}."),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a draft\'s box says what it ticks', (tester) async {
+    final semantics = tester.ensureSemantics();
+    final rig = await _Rig.open(tester);
+    await rig.pump(tester, [_rec(_at(9), _at(10), 'logo_v4.ai')]);
+    rig.model.tick(rig.model.rows.single);
+    await tester.pump();
+    expect(
+      tester.widget<Checkbox>(find.byType(Checkbox)).semanticLabel,
+      'Select · logo_v4.ai',
+    );
+    semantics.dispose();
+  });
+
+  testWidgets('with nothing yet today, it says drafts come while it records', (
+    tester,
+  ) async {
+    final rig = await _Rig.open(tester);
+    await tester.runAsync(rig.fx.controls.consentAndTurnOn);
+    await rig.pump(tester, const []);
+    expect(
+      find.text('Nothing to draft yet. Drafts appear here as you work.'),
+      findsOneWidget,
+    );
+    await tester.runAsync(() => rig.fx.controls.setTracking(false));
+    await rig.settle(tester);
+    expect(find.text('No drafts for this day.'), findsOneWidget);
   });
 
   testWidgets('a day with nothing says so', (tester) async {

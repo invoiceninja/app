@@ -149,6 +149,7 @@ class AutoTimesheetsFixture {
   );
 
   var pruned = 0;
+  bool several = false;
 
   late final controls = AutoTimesheetsControls(
     consent: consent,
@@ -168,6 +169,7 @@ class AutoTimesheetsFixture {
     dao: db.activityRecordsDao,
     prune: () async => pruned++,
     supported: true,
+    severalCompanies: () => several,
     shipped: true,
   );
 

@@ -93,9 +93,12 @@ class OtherCompanyDrafts {
   Date? _historyOf;
 
   void forget() {
-    _names.clear();
+    forgetNames();
     forgetRecords();
   }
+
+  /// A client or project has changed since.
+  void forgetNames() => _names.clear();
 
   /// What was read of the record goes; names have nothing to do with it.
   void forgetRecords() {

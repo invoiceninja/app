@@ -205,6 +205,9 @@ struct NinjaActivitySpanBuilder {
   private var idleSince: Date?
   private var awaySince: Date?
   private var reasons: Set<AwayReason> = []
+  /// When the last of [reasons] began, and the first input seen after it.
+  private var lastAway: Date?
+  private var inputWhileAway: Date?
 
   init() {}
 
@@ -256,6 +259,8 @@ struct NinjaActivitySpanBuilder {
     pending = nil
     let wasAway = isAway
     reasons.insert(reason)
+    lastAway = at
+    inputWhileAway = nil
     guard !wasAway, open != nil else { return done }
     // Idle that runs into away is away from where the idle began.
     let from = idleSince ?? at
@@ -272,6 +277,29 @@ struct NinjaActivitySpanBuilder {
     }
     awaySince = nil
     return []
+  }
+
+  /// The user is plainly back though macOS never said so: someone types or
+  /// clicks at two looks in a row, five seconds or more after the away began,
+  /// with an app in front that is not the lock screen. Without this a missed
+  /// unlock would stop recording until the next one. Never in another user's
+  /// session: that input is not theirs.
+  mutating func seenWhileAway(secondsSinceInput: TimeInterval, frontAppId: String, at: Date) -> Bool {
+    guard isAway, !reasons.contains(.session), let began = lastAway else { return false }
+    let input = at.addingTimeInterval(-max(0, secondsSinceInput))
+    guard !frontAppId.isEmpty, !NinjaActivityCore.isAwayApp(frontAppId),
+          input.timeIntervalSince(began) >= 5, input > (inputWhileAway ?? .distantPast)
+    else {
+      inputWhileAway = nil
+      return false
+    }
+    guard let first = inputWhileAway else {
+      inputWhileAway = input
+      return false
+    }
+    inputWhileAway = nil
+    for reason in reasons { _ = back(reason, at: first) }
+    return true
   }
 
   /// Recording stops: the open span is handed over up to [at].

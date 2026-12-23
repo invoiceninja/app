@@ -211,9 +211,13 @@ class _ConsentStep extends StatelessWidget {
         _Promise(
           icon: Icons.lock_outline,
           lead: context.tr('auto_timesheets_stays_title'),
-          body: context.tr('auto_timesheets_stays_body', {
-            'days': '${controls.retention}',
-          }),
+          body: [
+            context.tr('auto_timesheets_stays_body', {
+              'days': '${controls.retention}',
+            }),
+            if (controls.severalCompanies?.call() ?? false)
+              context.tr('auto_timesheets_keep_companies'),
+          ].join(' '),
         ),
         SizedBox(height: InSpacing.md(context)),
         _Promise(

@@ -859,9 +859,8 @@ void main() {
         await _unmount(tester);
       }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
-      testWidgets('the teaser follows recording turned on and off ($layout)', (
-        tester,
-      ) async {
+      testWidgets('once agreed to, the offer stays away with recording off '
+          'too, and the teaser shows ($layout)', (tester) async {
         final fixture = await open(tester, layout);
         Future<void> record(bool on) async {
           await tester.runAsync(
@@ -870,18 +869,17 @@ void main() {
           await _settle(tester);
         }
 
-        await tester.runAsync(
-          () => fixture.services.autoTimesheetsConsent.set(agreed),
-        );
         await show(tester, fixture);
         expect(notNow, findsOneWidget);
         expect(teaser, findsNothing);
-        await record(true);
-        expect(notNow, findsNothing);
-        expect(teaser, findsOneWidget);
-        await record(false);
-        expect(notNow, findsOneWidget);
-        expect(teaser, findsNothing);
+        await tester.runAsync(
+          () => fixture.services.autoTimesheetsConsent.set(agreed),
+        );
+        for (final on in [true, false]) {
+          await record(on);
+          expect(notNow, findsNothing);
+          expect(teaser, findsOneWidget);
+        }
         await _unmount(tester);
       }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
     }

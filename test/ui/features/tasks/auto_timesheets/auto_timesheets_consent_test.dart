@@ -82,6 +82,24 @@ void main() {
     );
   });
 
+  testWidgets('with several companies it says each has to review a day', (
+    tester,
+  ) async {
+    final line = find.textContaining('With more than one company');
+    await open(tester);
+    expect(line, findsNothing);
+    f.several = true;
+    await open(tester);
+    expect(line, findsOneWidget);
+  });
+
+  test('turned off again, it is not offered: they know where it is', () async {
+    expect(f.controls.offerDiscovery, isTrue);
+    await f.controls.consentAndTurnOn();
+    await f.controls.setTracking(false);
+    expect(f.controls.offerDiscovery, isFalse);
+  });
+
   testWidgets('Enter cancels: nothing is consented, nothing turned on', (
     tester,
   ) async {

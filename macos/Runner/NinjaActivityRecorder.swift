@@ -48,7 +48,7 @@ struct NinjaPendingKeychain: NinjaPendingStore {
 /// never a browser's), idle from `CGEventSource`, and sleep, a locked screen
 /// and another user's session as away. It never asks for a permission on its
 /// own: `requestScreenRecording` is for the consent step's button.
-final class NinjaActivityRecorder {
+final class NinjaActivityRecorder: NSObject {
   /// Finished spans for Dart, and whether titles can be read now.
   var send: (_ spans: [[String: Any]], _ titles: Bool) -> Void = { _, _ in }
 
@@ -96,6 +96,7 @@ final class NinjaActivityRecorder {
 
   init(pending: NinjaPendingStore = NinjaPendingKeychain()) {
     self.pending = pending
+    super.init()
     quitObserver = NotificationCenter.default.addObserver(
       forName: NSApplication.willTerminateNotification, object: nil, queue: .main
     ) { [weak self] _ in self?.stopForQuit() }
@@ -132,6 +133,7 @@ final class NinjaActivityRecorder {
     ticker = nil
     for (center, token) in observers { center.removeObserver(token) }
     observers = []
+    DistributedNotificationCenter.default().removeObserver(self)
     return builder.finish(at: Date()).map(\.map)
   }
 
@@ -186,11 +188,24 @@ final class NinjaActivityRecorder {
     on(workspace, NSWorkspace.screensDidWakeNotification) { [weak self] in self?.back(.display) }
     on(workspace, NSWorkspace.sessionDidResignActiveNotification) { [weak self] in self?.away(.session) }
     on(workspace, NSWorkspace.sessionDidBecomeActiveNotification) { [weak self] in self?.back(.session) }
-    // Observed only (a sandboxed app may listen; it posts nothing).
+    // Observed only (a sandboxed app may listen; it posts nothing). At once:
+    // by default macOS holds a distributed notification back while the app is
+    // not in front, which is whenever the user works in another, and an unlock
+    // held back would leave them away.
     let distributed = DistributedNotificationCenter.default()
-    on(distributed, Notification.Name("com.apple.screenIsLocked")) { [weak self] in self?.away(.locked) }
-    on(distributed, Notification.Name("com.apple.screenIsUnlocked")) { [weak self] in self?.back(.locked) }
+    distributed.addObserver(
+      self, selector: #selector(screenLocked), name: Self.lockedName, object: nil,
+      suspensionBehavior: .deliverImmediately)
+    distributed.addObserver(
+      self, selector: #selector(screenUnlocked), name: Self.unlockedName, object: nil,
+      suspensionBehavior: .deliverImmediately)
   }
+
+  private static let lockedName = Notification.Name("com.apple.screenIsLocked")
+  private static let unlockedName = Notification.Name("com.apple.screenIsUnlocked")
+
+  @objc private func screenLocked() { away(.locked) }
+  @objc private func screenUnlocked() { back(.locked) }
 
   private func away(_ reason: NinjaActivitySpanBuilder.AwayReason) {
     deliver(builder.away(reason, at: Date()))
@@ -206,6 +221,11 @@ final class NinjaActivityRecorder {
     let now = Date()
     if let idle = Self.secondsSinceInput() {
       deliver(builder.tick(secondsSinceInput: idle, at: now))
+      if builder.isAway {
+        _ = builder.seenWhileAway(
+          secondsSinceInput: idle,
+          frontAppId: NSWorkspace.shared.frontmostApplication?.bundleIdentifier ?? "", at: now)
+      }
     }
     // A title changes with no notification (another document in the same
     // app): read again, unless the user is not there to change it.

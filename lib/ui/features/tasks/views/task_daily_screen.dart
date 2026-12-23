@@ -840,7 +840,14 @@ class _TaskDailyScreenState extends State<TaskDailyScreen> {
         children: [
           if (on && !panel) TimeCheckBanner(model: model, day: _vm.day),
           if (shown != null && !roomy)
-            DraftsBar(model: shown, onOpen: () => unawaited(_openDrafts())),
+            DraftsBar(
+              model: shown,
+              onOpen: () => unawaited(_openDrafts()),
+              recorder: _autoTimesheets?.recorder,
+              backlog: _services.timesheetsBacklog,
+              dayLabel: (day) => _formatter?.date(day.toIso()) ?? day.toIso(),
+              military: _formatter?.settings.enableMilitaryTime ?? false,
+            ),
           Expanded(
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.stretch,

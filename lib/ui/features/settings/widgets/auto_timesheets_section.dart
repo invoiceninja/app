@@ -98,7 +98,11 @@ class _OffCard extends StatelessWidget {
           stackWhenNarrow: false,
           control: FilledButton(
             key: const Key('auto_timesheets_settings_set_up'),
-            style: FilledButton.styleFrom(minimumSize: const Size(64, 44)),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size(64, 44),
+              // Its edge where the accent is the surface's own colour.
+              side: BorderSide(color: context.inTheme.borderStrong),
+            ),
             onPressed: () =>
                 showAutoTimesheetsConsent(context, controls: controls),
             child: Text(context.tr('auto_timesheets_set_up')),
@@ -523,9 +527,15 @@ class _AddAppDialogState extends State<_AddAppDialog> {
       ),
       content: SizedBox(
         width: 420,
-        height: 360,
+        height: 400,
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            Text(
+              context.tr('auto_timesheets_add_app_note'),
+              style: TextStyle(color: t.ink2),
+            ),
+            const SizedBox(height: 12),
             LabeledField(
               label: context.tr('search'),
               child: TextField(
@@ -613,7 +623,11 @@ class _RecordingsCard extends StatelessWidget {
         SettingRow(
           icon: const Icon(Icons.hourglass_empty),
           title: context.tr('auto_timesheets_keep'),
-          subtitle: context.tr('auto_timesheets_keep_help'),
+          subtitle: [
+            context.tr('auto_timesheets_keep_help'),
+            if (controls.severalCompanies?.call() ?? false)
+              context.tr('auto_timesheets_keep_companies'),
+          ].join(' '),
           control: InSegmented<int>(
             key: const Key('auto_timesheets_retention'),
             segments: [

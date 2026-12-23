@@ -35,9 +35,14 @@ class AutoTimesheetsControls {
     required this.dao,
     required this.prune,
     required this.supported,
+    this.severalCompanies,
     this.shipped = kAutoTimesheetsShipped,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
+
+  /// Whether a day has to be reviewed in more than one company before its
+  /// record goes.
+  final bool Function()? severalCompanies;
 
   final DevicePref<String> consent;
   final DevicePref<bool> tracking;
@@ -74,7 +79,7 @@ class AutoTimesheetsControls {
   /// the user turns it on, says Not now (for a while) or closes it.
   bool get offerDiscovery =>
       available &&
-      !(consented && tracking.value) &&
+      !consented &&
       !discoveryCardHidden(discoveryHidden.value, _now());
 
   Future<void> dismissDiscovery() => discoveryHidden.set(kDiscoveryDismissed);

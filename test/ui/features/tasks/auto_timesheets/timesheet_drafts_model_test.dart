@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:drift/drift.dart' show Variable;
 import 'package:drift/native.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -68,6 +69,8 @@ void main() {
   late DateTime clock;
   late List<TimeSpan> elsewhere;
   late List<MaybeLogged> maybe;
+  late List<TimesheetClient> clients;
+  late StreamController<void> named;
   late ValueNotifier<String> loggedHere;
   late ValueNotifier<int> calendar;
   late List<DeviceEvent> events;
@@ -114,8 +117,13 @@ void main() {
     setHandled: (v) async => handled.value = v,
     watchTasks: (companyId, since) =>
         late?.stream ?? tasks.watchAllActive(companyId: companyId),
-    loadClients: (_) async => const [
-      TimesheetClient(id: 'acme', name: 'Acme Corp', domains: {'acme.com'}),
+    loadClients: (_) async => [
+      const TimesheetClient(
+        id: 'acme',
+        name: 'Acme Corp',
+        domains: {'acme.com'},
+      ),
+      ...clients,
     ],
     loadProjects: (_) async => const [],
     refreshTasks: (companyId, since) async {
@@ -129,6 +137,10 @@ void main() {
     loggedHere: loggedHere,
     meetingEvents: (_) => events,
     resolveTaskId: tasks.resolveId,
+    tasksById: (companyId, ids) =>
+        tasks.getByIds(companyId: companyId, ids: ids),
+    namesChanged: named.stream,
+    namesEvery: Duration.zero,
     loadLoggedElsewhere: (_, _) async {
       await gate?.future;
       return LoggedOnOthers(ours: elsewhere, maybe: maybe);
@@ -145,6 +157,8 @@ void main() {
     clock = _at(18);
     elsewhere = [];
     maybe = [];
+    clients = [];
+    named = StreamController();
     loggedHere = ValueNotifier('');
     calendar = ValueNotifier(0);
     events = [];
@@ -219,6 +233,77 @@ void main() {
     expect(await model.undo(done), isTrue);
     await settle();
     expect(model.rows.single.destination, ExistingTaskDestination(task.id));
+  });
+
+  test('a client made while the drafts are up is matched', () async {
+    await db.activityRecordsDao.insertAll([
+      _rec(_at(9), _at(10), 'Globex brochure.pdf'),
+    ]);
+    await show();
+    expect(model.rows.single.destination, isNull);
+    clients = const [TimesheetClient(id: 'globex', name: 'Globex')];
+    named.add(null);
+    await settle();
+    await settle();
+    expect(
+      (model.rows.single.destination! as NewTaskDestination).clientId,
+      'globex',
+    );
+  });
+
+  group('approved time comes back', () {
+    /// The task as it is once [log] is all the server has, or not a task.
+    Future<void> landed(String id, List<TimeEntry> log, {bool gone = false}) =>
+        db.customUpdate(
+          'UPDATE tasks SET is_dirty = 0, is_deleted = ?, '
+          "payload = json_set(payload, '\$.time_log', ?) WHERE id = ?",
+          variables: [
+            Variable.withBool(gone),
+            Variable.withString(TimeEntry.encodeLog(log)),
+            Variable.withString(id),
+          ],
+          updates: {db.tasks},
+        );
+
+    Future<Task> approved() async {
+      final task = await homepage();
+      await db.activityRecordsDao.insertAll([
+        _rec(_at(9), _at(10), 'Homepage redesign v3'),
+      ]);
+      await show();
+      expect((await model.approve(model.rows))!.outcome.approved, hasLength(1));
+      await settle();
+      expect(model.rows, isEmpty);
+      return task;
+    }
+
+    test('once its save was discarded, and not while it waits', () async {
+      final task = await approved();
+      calendar.value++;
+      await settle();
+      expect(model.rows, isEmpty, reason: 'on its way');
+      await landed(task.id, const []);
+      await settle();
+      await settle();
+      expect(model.rows.single.length.inMinutes, 60);
+      expect(HandledTime.decode(handled.value).near(_day), isEmpty);
+    });
+
+    test('once its task was deleted', () async {
+      final task = await approved();
+      await landed(task.id, const [], gone: true);
+      await settle();
+      await settle();
+      expect(model.rows.single.length.inMinutes, 60);
+    });
+
+    test('and not where the server has it, a little shorter', () async {
+      final task = await approved();
+      await landed(task.id, [TimeEntry(start: _at(9), stop: _at(9, 45))]);
+      await settle();
+      await settle();
+      expect(model.rows, isEmpty);
+    });
   });
 
   test('a resized draft is approved as resized, and a break inside it '

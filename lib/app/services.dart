@@ -1504,6 +1504,7 @@ class Services implements SidebarBadgeContext {
     dao: db.activityRecordsDao,
     prune: pruneRecordedActivity,
     supported: autoTimesheetsPlatformSupported,
+    severalCompanies: () => autoTimesheetsCompanies.length > 1,
   );
 
   /// The timer panel's Stops for companies that aren't active

@@ -199,6 +199,39 @@ final class NinjaActivityCoreTests: XCTestCase {
       b.finish(at: at(700)).first?.gaps, [NinjaActivityGap(start: at(10), end: at(600), away: true)])
   }
 
+  /// An unlock macOS never told of must not stop recording for good.
+  func testWorkingOnAfterAMissedUnlockEndsTheAway() {
+    var b = builder()
+    _ = b.front(appId: "a", appName: "A", title: nil, at: at(0))
+    _ = b.away(.locked, at: at(100))
+    XCTAssertFalse(b.seenWhileAway(secondsSinceInput: 0, frontAppId: "a", at: at(104)), "the lock itself")
+    XCTAssertFalse(b.seenWhileAway(secondsSinceInput: 5, frontAppId: "a", at: at(900)), "one look")
+    XCTAssertTrue(b.isAway)
+    XCTAssertTrue(b.seenWhileAway(secondsSinceInput: 5, frontAppId: "a", at: at(915)))
+    XCTAssertFalse(b.isAway)
+    XCTAssertEqual(
+      b.finish(at: at(1000)).first?.gaps, [NinjaActivityGap(start: at(100), end: at(895), away: true)])
+  }
+
+  func testInputAtTheLockScreenOrInAnotherSessionIsNotTheUserBack() {
+    var b = builder()
+    _ = b.front(appId: "a", appName: "A", title: nil, at: at(0))
+    _ = b.away(.locked, at: at(100))
+    for t in stride(from: 200.0, to: 260, by: 15) {
+      XCTAssertFalse(
+        b.seenWhileAway(secondsSinceInput: 1, frontAppId: "com.apple.loginwindow", at: at(t)))
+      XCTAssertFalse(b.seenWhileAway(secondsSinceInput: 1, frontAppId: "", at: at(t)))
+    }
+    // One touch of the mouse, seen twice, is one input.
+    _ = b.seenWhileAway(secondsSinceInput: 1, frontAppId: "a", at: at(300))
+    XCTAssertFalse(b.seenWhileAway(secondsSinceInput: 16, frontAppId: "a", at: at(315)))
+    _ = b.away(.session, at: at(400))
+    for t in stride(from: 500.0, to: 560, by: 15) {
+      XCTAssertFalse(b.seenWhileAway(secondsSinceInput: 1, frontAppId: "a", at: at(t)))
+    }
+    XCTAssertTrue(b.isAway)
+  }
+
   /// A lock or sleep is never work: not when the lock screen came forward
   /// first, nor when any switch was still settling as the user went away.
   func testALockJustAfterASwitchIsAwayNotWork() {

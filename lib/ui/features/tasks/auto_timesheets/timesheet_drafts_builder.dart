@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart' show TableUpdateQuery;
 import 'package:flutter/foundation.dart' show Listenable;
 
 import 'package:admin/app/services.dart';
@@ -95,6 +96,9 @@ TimesheetDraftsModel buildTimesheetDraftsModel(
         services.tasks.fetchWorkedSince(companyId: companyId, since: since),
     loadClients: loadClients,
     loadProjects: loadProjects,
+    namesChanged: services.db.tableUpdates(
+      TableUpdateQuery.onAllTables([services.db.clients, services.db.projects]),
+    ),
     others: OtherCompanyDrafts(
       companies: () => [
         for (final c in services.autoTimesheetsCompanies)
@@ -129,6 +133,8 @@ TimesheetDraftsModel buildTimesheetDraftsModel(
       return client == null ? '' : TimesheetClient.of(client).name;
     },
     loggedHere: services.autoTimesheetsLoggedHere,
+    tasksById: (companyId, ids) =>
+        services.tasks.getByIds(companyId: companyId, ids: ids),
     loadLoggedElsewhere: (companyId, day) async {
       final since = DateTime(day.year, day.month, day.day);
       final companies =

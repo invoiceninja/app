@@ -18,6 +18,10 @@ typedef RoundedMark = ({
   RoundedSeen seen,
 });
 
+/// Time an approval saved, and on which task, so it can come back where that
+/// save never held: refused by the server and discarded, or its entry deleted.
+typedef ApprovedMark = ({String companyId, String taskId, TimeSpan span});
+
 /// How a drafting pass last saw a [RoundedMark]'s entry.
 enum RoundedSeen {
   /// Not yet: the tasks it had can be from before the approval.
@@ -33,18 +37,31 @@ enum RoundedSeen {
 
 /// The time this device has already dealt with, by day: approved into an
 /// entry, or marked "Not work" for that day (docs/automatic-timesheets.md
-/// § Time dealt with once is never drafted again). Times only: no app, title
-/// or company, and a task's id only where the server rounded its entry up.
+/// § Time dealt with once is never drafted again). Times only, and the task
+/// an approval saved them on: no app and no title.
 ///
 /// Every company's drafts leave it out. The entries alone would not do: the
 /// server may round one shorter, and another company's are not looked at.
 class HandledTime {
-  const HandledTime([this._byDay = const {}, this._rounded = const {}]);
+  const HandledTime([
+    this._byDay = const {},
+    this._rounded = const {},
+    this._approved = const {},
+  ]);
 
   final Map<String, List<TimeSpan>> _byDay;
 
   /// By day.
   final Map<String, List<RoundedMark>> _rounded;
+
+  /// By day.
+  final Map<String, List<ApprovedMark>> _approved;
+
+  List<ApprovedMark> approvedOn(Date day) => _approved[day.toIso()] ?? const [];
+
+  /// Less the time of [gone], which is on no entry.
+  HandledTime released(Date day, Iterable<ApprovedMark> gone) =>
+      minus(day, [for (final m in gone) m.span]);
 
   /// For [loggedSpansOf], so what the server rounded an approved entry up over
   /// is still there to review.
@@ -106,7 +123,7 @@ class HandledTime {
       for (final MapEntry(key: day, value: marks) in _rounded.entries)
         day: [for (final m in marks) ?now(m)],
     }..removeWhere((_, marks) => marks.isEmpty);
-    return HandledTime(_byDay, kept);
+    return HandledTime(_byDay, kept, _approved);
   }
 
   List<TimeSpan> on(Date day) => _byDay[day.toIso()] ?? const [];
@@ -126,10 +143,16 @@ class HandledTime {
     Date day,
     Iterable<TimeSpan> spans, {
     Iterable<RoundedMark> rounded = const [],
+    Iterable<ApprovedMark> approved = const [],
   }) => _with(
     day,
     [...on(day), for (final s in spans) handledSpan(s)],
     [...?_rounded[day.toIso()], ...rounded],
+    [
+      ...approvedOn(day),
+      for (final m in approved)
+        (companyId: m.companyId, taskId: m.taskId, span: handledSpan(m.span)),
+    ],
   );
 
   /// Less exactly [spans] and [rounded], as [plus] added them.
@@ -139,8 +162,11 @@ class HandledTime {
     Iterable<RoundedMark> rounded = const [],
   }) {
     final left = [...on(day)];
+    final marks = [...approvedOn(day)];
     for (final s in spans) {
       left.remove(handledSpan(s));
+      final i = marks.indexWhere((m) => m.span == handledSpan(s));
+      if (i >= 0) marks.removeAt(i);
     }
     final up = [...?_rounded[day.toIso()]];
     for (final r in rounded) {
@@ -154,13 +180,14 @@ class HandledTime {
       );
       if (i >= 0) up.removeAt(i);
     }
-    return _with(day, left, up);
+    return _with(day, left, up, marks);
   }
 
   HandledTime _with(
     Date day,
     List<TimeSpan> spans,
     List<RoundedMark> rounded,
+    List<ApprovedMark> approved,
   ) => HandledTime(
     {
       for (final e in _byDay.entries)
@@ -171,6 +198,11 @@ class HandledTime {
       for (final e in _rounded.entries)
         if (e.key != day.toIso()) e.key: e.value,
       if (rounded.isNotEmpty) day.toIso(): rounded,
+    },
+    {
+      for (final e in _approved.entries)
+        if (e.key != day.toIso()) e.key: e.value,
+      if (approved.isNotEmpty) day.toIso(): approved,
     },
   );
 
@@ -183,22 +215,35 @@ class HandledTime {
       for (final e in _rounded.entries)
         if (e.key.compareTo(oldest.toIso()) >= 0) e.key: e.value,
     },
+    {
+      for (final e in _approved.entries)
+        if (e.key.compareTo(oldest.toIso()) >= 0) e.key: e.value,
+    },
   );
 
-  /// A day's pairs are time dealt with, its fives entries rounded up.
-  String encode() => _byDay.isEmpty && _rounded.isEmpty
+  /// A day's pairs are time dealt with, its fours what an approval saved, its
+  /// fives entries rounded up.
+  String encode() => _byDay.isEmpty && _rounded.isEmpty && _approved.isEmpty
       ? ''
       : jsonEncode({
           for (final day in {
             for (final e in _byDay.entries)
               if (e.value.isNotEmpty) e.key,
             ..._rounded.keys,
+            ..._approved.keys,
           })
             day: [
               for (final s in _byDay[day] ?? const <TimeSpan>[])
                 [s.start.millisecondsSinceEpoch, s.end.millisecondsSinceEpoch],
               for (final m in _rounded[day] ?? const <RoundedMark>[])
                 [m.start, m.end, m.stored, m.taskId, m.seen.index],
+              for (final m in _approved[day] ?? const <ApprovedMark>[])
+                [
+                  m.span.start.millisecondsSinceEpoch,
+                  m.span.end.millisecondsSinceEpoch,
+                  m.companyId,
+                  m.taskId,
+                ],
             ],
         });
 
@@ -241,6 +286,24 @@ class HandledTime {
                       seen:
                           RoundedSeen.values.elementAtOrNull(seen) ??
                           RoundedSeen.not,
+                    ),
+              ],
+        },
+        {
+          for (final MapEntry(key: day, value: spans) in days.entries)
+            if (spans.any((s) => s is List && s.length == 4))
+              day: [
+                for (final s in spans)
+                  if (s case [
+                    final int a,
+                    final int b,
+                    final String company,
+                    final String task,
+                  ] when a < b)
+                    (
+                      companyId: company,
+                      taskId: task,
+                      span: (start: _at(a), end: _at(b)),
                     ),
               ],
         },
