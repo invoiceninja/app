@@ -366,6 +366,51 @@ void main() {
     expect(left.rules.single.id, 'r', reason: 'the user wrote those');
   });
 
+  test('Delete everything recorded takes what was learned for a user who '
+      'signed out on this computer too, and keeps their rules', () async {
+    TimesheetLearningStore learned({required bool rule}) =>
+        const TimesheetLearningStore().withCompany(
+          'co',
+          TimesheetLearning(
+            rules: [
+              if (rule) const TimesheetRule(id: 'r', appId: 'm', notWork: true),
+            ],
+          ).learn(
+            appId: 'a',
+            titleKey: 'secret client plan.key',
+            destination: const ExistingTaskDestination('t'),
+            at: at(9),
+          ),
+        );
+    final prefs = DevicePrefsStore(db);
+    await prefs.load();
+    final disposer = LocalDataDisposer(db, prefs: prefs);
+    for (final (id, rule) in [('ana', true), ('ben', false)]) {
+      await prefs.write(
+        DevicePrefKeys.autoTimesheetsLearning,
+        learned(rule: rule).encode(),
+      );
+      await disposer.wipeAll(DisposalReason.sessionEnded, keepPrefsFor: id);
+    }
+    expect(
+      prefs.read(DevicePrefKeys.accountPrefsKept),
+      contains('secret client plan.key'),
+    );
+
+    await disposer.forgetRecordedActivity();
+
+    expect(
+      prefs.read(DevicePrefKeys.accountPrefsKept),
+      isNot(contains('secret client plan.key')),
+    );
+    await disposer.restorePrefsFor('ana');
+    final back = TimesheetLearningStore.decode(
+      prefs.read(DevicePrefKeys.autoTimesheetsLearning),
+    ).of('co');
+    expect(back.rules.single.id, 'r');
+    expect(back.learned, isEmpty);
+  });
+
   test('a sign-out wipe takes the record with it', () async {
     await db.activityRecordsDao.insertAll([rec(at(9), at(10))]);
     await LocalDataDisposer(db).wipeAll(DisposalReason.sessionEnded);

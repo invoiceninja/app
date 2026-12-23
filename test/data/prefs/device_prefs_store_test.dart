@@ -216,6 +216,34 @@ void main() {
       expect(store.read(DevicePrefKeys.tasksView), isNull);
     });
 
+    test('editKept rewrites one preference in every copy, and nothing else '
+        'of theirs', () async {
+      final store = DevicePrefsStore(db);
+      await store.load();
+      await store.write(DevicePrefKeys.tasksView, 'kanban');
+      await store.write(DevicePrefKeys.autoTimesheetsLearning, 'mixed');
+      await store.keepForReturningUser('id1');
+      await store.write(DevicePrefKeys.tasksView, null);
+      await store.write(DevicePrefKeys.autoTimesheetsLearning, 'learned');
+      await store.keepForReturningUser('id2');
+      await store.write(DevicePrefKeys.autoTimesheetsLearning, 'live');
+
+      await store.editKept(
+        DevicePrefKeys.autoTimesheetsLearning,
+        (raw) => raw == 'learned' ? null : 'rules',
+      );
+      // Read back from the table: what is on disk is what counts.
+      final again = DevicePrefsStore(db);
+      await again.load();
+      expect(jsonDecode(again.read(DevicePrefKeys.accountPrefsKept)!), {
+        'id1': {
+          DevicePrefKeys.tasksView.name: 'kanban',
+          DevicePrefKeys.autoTimesheetsLearning.name: 'rules',
+        },
+      });
+      expect(again.read(DevicePrefKeys.autoTimesheetsLearning), 'live');
+    });
+
     test('a store that failed to load keeps, restores and forgets nothing — '
         'its empty mirror would erase every other user\'s copy', () async {
       final broken = _WedgedDatabase();

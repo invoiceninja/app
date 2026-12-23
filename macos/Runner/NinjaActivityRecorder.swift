@@ -237,8 +237,9 @@ final class NinjaActivityRecorder: NSObject {
           let app = NSWorkspace.shared.frontmostApplication
     else { return }
     let rawId = app.bundleIdentifier ?? app.executableURL?.lastPathComponent ?? ""
-    // An excluded app is noted only as the marker; a browser's window and an
-    // excluded app's are never looked at, their titles never read.
+    // An excluded app is noted only as the marker. With it or a browser in
+    // front no window is looked at; behind another app their windows are in
+    // the list macOS hands over, and only the front app's title is taken.
     let shown = NinjaActivityCore.shown(
       appId: rawId, appName: app.localizedName ?? rawId, excluded: excluded,
       opensWebLinks: titlesWanted && opensWebLinks(app, id: rawId))

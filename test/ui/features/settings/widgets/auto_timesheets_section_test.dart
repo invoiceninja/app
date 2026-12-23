@@ -1,18 +1,43 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/services.dart';
 import 'package:admin/app/theme.dart';
+import 'package:admin/data/db/salvage.dart';
+import 'package:admin/data/services/device_calendar.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
+import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
+import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/settings/widgets/auto_timesheets_section.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 
 import '../../../../_localization_helper.dart';
 import '../../tasks/auto_timesheets/_auto_timesheets_fixture.dart';
+
+class _Services extends Fake implements Services {
+  _Services(this.toasts, this.unsavedChangesGuard);
+
+  @override
+  final ToastController toasts;
+
+  @override
+  final UnsavedChangesGuard unsavedChangesGuard;
+
+  @override
+  final DeviceCalendarSource deviceCalendar = _NoCalendar();
+}
+
+class _NoCalendar extends Fake implements DeviceCalendarSource {
+  @override
+  bool get isAvailable => false;
+}
 
 /// Automatic timesheets in Device Settings → Time Tracking (design 1d, 4a,
 /// 4b; docs/automatic-timesheets.md § Recording starts only after consent).
@@ -224,6 +249,129 @@ void main() {
     final left = TimesheetLearningStore.decode(f.learning.value).of('co');
     expect(left.learned, isEmpty);
     expect(left.rules.single.id, 'r');
+  });
+
+  group('Delete everything recorded says how it went', () {
+    late ToastController toasts;
+    late UnsavedChangesGuard guard;
+    setUp(() {
+      toasts = ToastController();
+      guard = UnsavedChangesGuard();
+    });
+    tearDown(() {
+      toasts.dispose();
+      guard.dispose();
+    });
+
+    void anOldCopy() => f.copies = [
+      RetainedStore(
+        path: '/x/invoiceninja.sqlite.unrecovered.1',
+        keptAt: DateTime.utc(2027, 3, 1),
+        bytes: 1,
+        unrecovered: true,
+      ),
+    ];
+
+    Future<GoRouter> deleteAll(WidgetTester tester) async {
+      await consent();
+      tester.view.physicalSize = const Size(1000, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (_, _) => Scaffold(
+              body: SingleChildScrollView(
+                child: AutoTimesheetsSection(controls: f.controls),
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/settings/device_settings/data',
+            builder: (_, _) => const Text('the copies'),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        Provider<Services>.value(
+          value: _Services(toasts, guard),
+          child: MaterialApp.router(
+            theme: buildInTheme(InTheme.light),
+            localizationsDelegates: kTestLocalizationsDelegates,
+            supportedLocales: kTestSupportedLocales,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(key('auto_timesheets_delete'));
+      await tester.pumpAndSettle();
+      expect(toasts.toasts, isEmpty, reason: 'nothing is deleted yet');
+      await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
+      await tester.pumpAndSettle();
+      return router;
+    }
+
+    testWidgets('done, and no copy: no mention of one', (tester) async {
+      await deleteAll(tester);
+      expect(f.disposer.calls, ['forgetRecordedActivity']);
+      final toast = toasts.toasts.single;
+      expect(toast.variant, NotifyVariant.success);
+      expect((toast.message, toast.detail), ('Deleted', null));
+      toasts.clearAll();
+    });
+
+    testWidgets('an old copy of the database is still here: it says so until '
+        'dismissed, and View goes to where it can be deleted', (tester) async {
+      anOldCopy();
+      await deleteAll(tester);
+      final toast = toasts.toasts.single;
+      expect(toast.message, 'Deleted');
+      expect(toast.detail, contains('An old copy of local data'));
+      expect(toast.untilDismissed, isTrue);
+      toast.action!.onPressed();
+      await tester.pumpAndSettle();
+      expect(find.text('the copies'), findsOneWidget);
+    });
+
+    testWidgets('View over a form with edits asks first: the toast outlives '
+        'the page it came from', (tester) async {
+      anOldCopy();
+      await deleteAll(tester);
+      final edits = ValueNotifier(true);
+      addTearDown(edits.dispose);
+      addTearDown(
+        guard.register(
+          isDirty: () => edits.value,
+          source: edits,
+          onDiscard: () => edits.value = false,
+        ),
+      );
+      final view = toasts.toasts.single.action!.onPressed;
+      view();
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(find.text('the copies'), findsNothing);
+      expect(edits.value, isTrue);
+      view();
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
+      expect(find.text('the copies'), findsOneWidget);
+    });
+
+    testWidgets('failed: an error, and never that it is done', (tester) async {
+      f.disposer.fails = true;
+      await deleteAll(tester);
+      final toast = toasts.toasts.single;
+      expect(toast.variant, NotifyVariant.error);
+      expect(toast.message, 'An error occurred');
+      toasts.clearAll();
+    });
   });
 
   test('Delete everything recorded drops the span open now: it holds what is '

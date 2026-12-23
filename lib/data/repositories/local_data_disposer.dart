@@ -3,6 +3,7 @@ import 'package:logging/logging.dart';
 import 'package:admin/data/db/open_failure.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/prefs/device_pref.dart';
+import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
 
@@ -135,8 +136,10 @@ class LocalDataDisposer {
   /// Automatic timesheets' "Delete everything recorded": every row of the
   /// activity record and every review, in every company, and the learned
   /// choices in [learning] (its owner, `Services.autoTimesheetsLearning`),
-  /// which hold title keys and meeting series taken from that record. The
-  /// user's own rules stay: they wrote them (docs/automatic-timesheets.md).
+  /// which hold title keys and meeting series taken from that record: this
+  /// user's, and those kept for every signed-out one's return, since the
+  /// dialog says everything recorded on this computer. Each user's own rules
+  /// stay: they wrote them (docs/automatic-timesheets.md).
   /// Never unsynced work, so there is nothing to count first. How many rows
   /// went.
   Future<int> forgetRecordedActivity({DevicePref<String>? learning}) async {
@@ -146,6 +149,10 @@ class LocalDataDisposer {
         TimesheetLearningStore.decode(learning.value).withoutLearned().encode(),
       );
     }
+    await _prefs?.editKept(DevicePrefKeys.autoTimesheetsLearning, (raw) {
+      final rules = TimesheetLearningStore.decode(raw).withoutLearned();
+      return rules.byCompany.isEmpty ? null : rules.encode();
+    });
     _log.info('Deleted everything recorded for automatic timesheets: $n rows');
     return n;
   }

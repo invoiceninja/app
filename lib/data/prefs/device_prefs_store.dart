@@ -166,6 +166,34 @@ class DevicePrefsStore extends ChangeNotifier {
     await _writeKept(all);
   }
 
+  /// Rewrite [key] in the copy kept for every signed-out user, leaving the
+  /// rest of each as it is: Delete everything recorded takes what was learned
+  /// from the record out of theirs too (`LocalDataDisposer`). [edit] gets the
+  /// stored text; null drops the preference from that copy.
+  Future<void> editKept(
+    PrefKey<String> key,
+    String? Function(String raw) edit,
+  ) async {
+    if (!_loadSucceeded) return;
+    final all = _readKept();
+    var changed = false;
+    for (final kept in all.values) {
+      final raw = kept[key.name];
+      if (raw == null) continue;
+      final next = edit(raw);
+      if (next == raw) continue;
+      changed = true;
+      if (next == null) {
+        kept.remove(key.name);
+      } else {
+        kept[key.name] = next;
+      }
+    }
+    if (!changed) return;
+    all.removeWhere((_, kept) => kept.isEmpty);
+    await _writeKept(all);
+  }
+
   Map<String, Map<String, String>> _readKept() {
     final raw = read(DevicePrefKeys.accountPrefsKept);
     if (raw == null || raw.isEmpty) return {};

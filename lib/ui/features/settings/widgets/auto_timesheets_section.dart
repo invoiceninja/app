@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:logging/logging.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -11,12 +15,16 @@ import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 import 'package:admin/domain/tasks/timesheet_review_reminder.dart';
 import 'package:admin/domain/tasks/recording_platform.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/unsaved_changes/unsaved_changes_guard.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/dialogs/confirm_action_dialog.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/core/widgets/in_time_field.dart';
+import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/ui/core/widgets/toast_controller.dart';
 import 'package:admin/ui/features/settings/widgets/form_section.dart';
+import 'package:admin/ui/features/settings/widgets/local_data_copies.dart';
 import 'package:admin/ui/features/settings/widgets/notification_permission.dart';
 import 'package:admin/ui/features/settings/widgets/setting_row.dart';
 import 'package:admin/ui/features/shell/widgets/recording_sidebar_row.dart';
@@ -25,6 +33,8 @@ import 'package:admin/ui/features/tasks/auto_timesheets/meetings_source.dart';
 import 'package:admin/ui/features/tasks/widgets/reminder_host.dart'
     show startTrackingNotifications;
 import 'package:admin/utils/formatting.dart' show formatTimeOfDay;
+
+final _log = Logger('AutoTimesheetsSection');
 
 /// Whether Device Settings → Time Tracking shows automatic timesheets: a
 /// build that ships it, on a Mac.
@@ -598,13 +608,23 @@ class _AddAppDialogState extends State<_AddAppDialog> {
 
 /// Your recordings: how long the record is kept, and Delete everything
 /// recorded (through `LocalDataDisposer`, after the app's confirm dialog,
-/// Cancel focused).
+/// Cancel focused), which says when it is done, that it failed, or that an
+/// old copy of the database is still here and where to delete it.
 class _RecordingsCard extends StatelessWidget {
   const _RecordingsCard({required this.controls});
 
   final AutoTimesheetsControls controls;
 
   Future<void> _delete(BuildContext context) async {
+    // Taken before the waits: the page may be gone by the end of them, and a
+    // delete the user confirmed runs, and says how it went, all the same.
+    final toasts = Notify.capture(context);
+    final router = GoRouter.maybeOf(context);
+    final guard = context.read<Services?>()?.unsavedChangesGuard;
+    final done = context.tr('deleted');
+    final failed = context.tr('an_error_occurred');
+    final copyLeft = context.tr('auto_timesheets_old_copy_left');
+    final view = context.tr('view');
     final ok = await showConfirmActionDialog(
       context,
       title: context.tr('auto_timesheets_delete_everything'),
@@ -613,7 +633,41 @@ class _RecordingsCard extends StatelessWidget {
       confirmLabel: context.tr('delete'),
     );
     if (!ok) return;
-    await controls.deleteEverything();
+    try {
+      await controls.deleteEverything();
+    } catch (e) {
+      // The type alone: nothing recorded reaches a log.
+      _log.warning('Delete everything recorded failed: ${e.runtimeType}');
+      toasts?.error(failed);
+      return;
+    }
+    if (!await controls.oldCopyKept()) {
+      toasts?.success(done);
+      return;
+    }
+    // It stays until dismissed: what is still here must not scroll past.
+    toasts?.show(
+      variant: NotifyVariant.info,
+      message: done,
+      detail: copyLeft,
+      untilDismissed: true,
+      action: router == null
+          ? null
+          : NotifyAction(view, () => unawaited(_showCopies(router, guard))),
+    );
+  }
+
+  /// The toast outlives this page, so its View may be pressed over a settings
+  /// form with edits in it, which a bare `go` would drop.
+  static Future<void> _showCopies(
+    GoRouter router,
+    UnsavedChangesGuard? guard,
+  ) async {
+    final context = router.routerDelegate.navigatorKey.currentContext;
+    if (guard != null && context != null) {
+      if (!await guard.confirmIfDirty(context)) return;
+    }
+    router.go(kLocalDataCopiesRoute);
   }
 
   @override

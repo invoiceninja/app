@@ -1,7 +1,10 @@
+import 'package:logging/logging.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:admin/app/activity_recorder.dart';
 import 'package:admin/data/db/dao/activity_records_dao.dart';
+import 'package:admin/data/db/database_opener.dart';
+import 'package:admin/data/db/salvage.dart';
 import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/repositories/local_data_disposer.dart';
 import 'package:admin/data/services/activity_recorder_bridge.dart';
@@ -10,6 +13,8 @@ import 'package:admin/domain/tasks/activity_recording.dart';
 import 'package:admin/domain/tasks/auto_timesheets.dart';
 import 'package:admin/domain/tasks/auto_timesheets_privacy.dart';
 import 'package:admin/domain/tasks/recording_platform.dart';
+
+final _log = Logger('AutoTimesheetsControls');
 
 /// Automatic timesheets' consent and privacy controls (design 1a–1d, 4a, 4b;
 /// docs/automatic-timesheets.md § Recording starts only after consent): what
@@ -36,6 +41,7 @@ class AutoTimesheetsControls {
     required this.prune,
     required this.supported,
     this.severalCompanies,
+    this.oldCopies = listRetainedStores,
     this.shipped = kAutoTimesheetsShipped,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
@@ -43,6 +49,9 @@ class AutoTimesheetsControls {
   /// Whether a day has to be reviewed in more than one company before its
   /// record goes.
   final bool Function()? severalCompanies;
+
+  /// The old copies of the database a reset kept on this device.
+  final Future<List<RetainedStore>> Function() oldCopies;
 
   final DevicePref<String> consent;
   final DevicePref<bool> tracking;
@@ -225,5 +234,19 @@ class AutoTimesheetsControls {
       await pausedUntil.set(chosenPause(pausedUntil.value));
     }
     return n;
+  }
+
+  /// Whether an old copy of the database is still on this device. It may hold
+  /// what [deleteEverything] deleted from the live one, and is never deleted
+  /// with it: it can hold unsynced work, so only the user deletes it (Device
+  /// Settings → Data).
+  Future<bool> oldCopyKept() async {
+    try {
+      return (await oldCopies()).isNotEmpty;
+    } catch (e) {
+      // Device Settings lists none either then.
+      _log.warning('Listing the old copies failed: ${e.runtimeType}');
+      return false;
+    }
   }
 }

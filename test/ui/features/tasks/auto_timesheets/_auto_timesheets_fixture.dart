@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart' show Fake;
 import 'package:admin/app/activity_recorder.dart';
 import 'package:admin/app/auto_timesheets_controls.dart';
 import 'package:admin/data/db/app_database.dart';
+import 'package:admin/data/db/salvage.dart';
 import 'package:admin/data/prefs/device_pref.dart';
 import 'package:admin/data/prefs/device_pref_keys.dart';
 import 'package:admin/data/prefs/device_prefs_store.dart';
@@ -60,9 +61,13 @@ class SpyDisposer extends LocalDataDisposer {
 
   final calls = <String>[];
 
+  /// The store refuses the delete.
+  bool fails = false;
+
   @override
   Future<int> forgetRecordedActivity({DevicePref<String>? learning}) {
     calls.add('forgetRecordedActivity');
+    if (fails) throw StateError('disk I/O error');
     return super.forgetRecordedActivity(learning: learning);
   }
 
@@ -151,6 +156,9 @@ class AutoTimesheetsFixture {
   var pruned = 0;
   bool several = false;
 
+  /// The old copies of the database kept on this device.
+  List<RetainedStore> copies = const [];
+
   late final controls = AutoTimesheetsControls(
     consent: consent,
     tracking: tracking,
@@ -170,6 +178,7 @@ class AutoTimesheetsFixture {
     prune: () async => pruned++,
     supported: true,
     severalCompanies: () => several,
+    oldCopies: () async => copies,
     shipped: true,
   );
 

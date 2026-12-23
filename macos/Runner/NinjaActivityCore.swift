@@ -6,9 +6,9 @@ import Foundation
 /// app in front, its title, idle and away become spans. `NinjaActivityRecorder`
 /// feeds it from the system; `native_tests/apple` runs it as it ships.
 enum NinjaActivityCore {
-  /// Apps whose window title is never read, let alone kept: a browser's title
-  /// is the page, and the page is browsing history. An entry covers itself and
-  /// every id under it, so `com.google.Chrome` takes Chrome's betas and the web
+  /// Apps whose window title is never kept: a browser's title is the page,
+  /// and the page is browsing history. An entry covers itself and every id
+  /// under it, so `com.google.Chrome` takes Chrome's betas and the web
   /// apps it installs (`com.google.Chrome.app.…`), and `com.apple.Safari`
   /// takes Safari's web apps. Dart holds the same list
   /// (`kBrowserBundleIds`), which a test keeps equal to this one. It is the

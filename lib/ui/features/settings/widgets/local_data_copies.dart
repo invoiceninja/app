@@ -14,6 +14,9 @@ import 'package:admin/utils/formatting.dart';
 /// `kDeviceSettingsDataSearchKeys`.
 const kLocalDataCopiesSearchKeys = <String>['local_data_copies'];
 
+/// Where [LocalDataCopies] is.
+const kLocalDataCopiesRoute = '/settings/device_settings/data';
+
 /// The old copies of this device's database that a reset kept, each with its
 /// age, its size and a Delete (Device Settings → Data).
 ///
