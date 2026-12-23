@@ -13,11 +13,13 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 
 add_executable(native_tests
   main.cc
+  activity_core_test.cc
   linux_runner_test.cc
   windows_runner_test.cc
 )
 target_include_directories(native_tests PRIVATE
   "${CMAKE_CURRENT_SOURCE_DIR}"
+  "${CMAKE_CURRENT_SOURCE_DIR}/../../native"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../windows/runner"
   "${CMAKE_CURRENT_SOURCE_DIR}/../../linux/runner"
 )

@@ -14,7 +14,7 @@ if command -v cmake >/dev/null 2>&1; then
 else
   "${CXX:-c++}" -std=c++17 -Wall -Wextra -Werror \
     -fsanitize=address,undefined -fno-sanitize-recover=all \
-    -I. -I../../windows/runner -I../../linux/runner \
-    main.cc linux_runner_test.cc windows_runner_test.cc -o "$out/native_tests"
+    -I. -I../../native -I../../windows/runner -I../../linux/runner \
+    main.cc activity_core_test.cc linux_runner_test.cc windows_runner_test.cc -o "$out/native_tests"
   "$out/native_tests"
 fi
