@@ -511,6 +511,7 @@ figures before are the table above.
   Schema v25 replaced them, and the parent-record and active-record indexes that end in the
   same key, when Number became a natural sort (`kNumberSortKey`, `numberSortIndexName`):
   an index on `LOWER(number)` no longer matches the query, and page 1 sorted every row again.
+  Schema v28 did the same when the key stopped counting a prefix.
 
 **Still open:** `billing.invoice_totals` (18 ms a 50-line invoice, exact decimal arithmetic —
 already computed once per edit; a rewrite needs the totals oracle), `screens.invoice_edit_open`

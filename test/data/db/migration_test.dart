@@ -98,6 +98,9 @@ void main() {
     // v27 adds `activity_records` and `activity_reviews` (automatic
     // timesheets' activity record and its per-company reviews).
     27: '2b46dc0d7b3e14273df1c8a77d78f94710ddea60cfcc27d2653ea98e4732704e',
+    // Byte-identical to v27: v28 only swaps the billing documents' Number-sort
+    // indexes for ones that ignore a prefix, which the index tests pin.
+    28: '2b46dc0d7b3e14273df1c8a77d78f94710ddea60cfcc27d2653ea98e4732704e',
   };
 
   // The live schema version the Dart code declares. (Building one throwaway DB
@@ -1089,6 +1092,101 @@ void main() {
           parentRecordIndexName('invoices', 'client_id'),
         ]),
       );
+      await rerun.close();
+    });
+
+    test('v27 → v28 swaps the billing documents\' natural-order indexes for '
+        'ones that ignore a prefix, that the lists walk — and re-runs '
+        'cleanly', () async {
+      final schema = await verifier.schemaAt(27);
+      // What v27's index pass left on an installed database (v25's names, on
+      // the key that counted the prefix).
+      const oldKey =
+          "printf('%d%010d%s', number = '', LENGTH(number), LOWER(number))";
+      final old = <String, List<String>>{};
+      for (final t in kNumberSortedTables) {
+        final columns = schema.rawDatabase
+            .select("SELECT name FROM pragma_table_info('$t')")
+            .map((r) => r['name'] as String)
+            .toSet();
+        final statements = <String, String>{
+          'idx_${t}_company_number_natural': 'company_id, $oldKey',
+          'idx_${t}_company_active_natural':
+              'company_id, is_deleted, archived_at, status_id, $oldKey',
+          for (final fk in kIndexedForeignKeys)
+            if (columns.contains(fk))
+              'idx_${t}_company_${fk}_natural': 'company_id, $fk, $oldKey',
+        };
+        for (final MapEntry(key: name, value: on) in statements.entries) {
+          schema.rawDatabase.execute('CREATE INDEX $name ON $t ($on)');
+        }
+        old[t] = statements.keys.toList();
+      }
+
+      Future<void> expectSwapped(AppDatabase db) async {
+        for (final MapEntry(key: t, value: names) in old.entries) {
+          final now = (await db.customSelect('PRAGMA index_list($t)').get())
+              .map((r) => r.data['name'] as String)
+              .toSet();
+          expect(
+            now.intersection(names.toSet()),
+            isEmpty,
+            reason: 'no list can walk the old key any more',
+          );
+          expect(
+            now,
+            containsAll(<String>[
+              numberSortIndexName(t),
+              activeRecordIndexName(t),
+            ]),
+          );
+        }
+      }
+
+      final recorder = _SelectRecorder();
+      final db = AppDatabase(schema.newConnection().interceptWith(recorder));
+      await verifier.migrateAndValidate(db, schemaVersion);
+      await expectSwapped(db);
+      final reads = <String, Future<Object?> Function()>{
+        'invoices': () => db.invoiceDao
+            .watchPage(companyId: 'co', offset: 0, limit: 50)
+            .first,
+        'quotes': () =>
+            db.quoteDao.watchPage(companyId: 'co', offset: 0, limit: 50).first,
+        'credits': () =>
+            db.creditDao.watchPage(companyId: 'co', offset: 0, limit: 50).first,
+        'purchase_orders': () => db.purchaseOrderDao
+            .watchPage(companyId: 'co', offset: 0, limit: 50)
+            .first,
+        'recurring_invoices': () => db.recurringInvoiceDao
+            .watchPage(companyId: 'co', offset: 0, limit: 50)
+            .first,
+      };
+      for (final MapEntry(key: table, value: read) in reads.entries) {
+        final detail = await _planOf(db, recorder, table, read);
+        expect(detail, contains(numberSortIndexName(table)));
+        expect(detail, isNot(contains('USE TEMP B-TREE FOR ORDER BY')));
+      }
+      final narrowed = await _planOf(
+        db,
+        recorder,
+        'invoices',
+        () => db.invoiceDao
+            .watchPage(companyId: 'co', offset: 0, limit: 50, clientId: 'c1')
+            .first,
+      );
+      expect(
+        narrowed,
+        contains(parentRecordIndexName('invoices', 'client_id')),
+      );
+      expect(narrowed, isNot(contains('USE TEMP B-TREE FOR ORDER BY')));
+      // A kill between the step's commit and drift's `user_version` write
+      // re-runs the whole upgrade: the step must be a no-op.
+      await db.customStatement('PRAGMA user_version = 27');
+      await db.close();
+      final rerun = AppDatabase(schema.newConnection());
+      await verifier.migrateAndValidate(rerun, schemaVersion);
+      await expectSwapped(rerun);
       await rerun.close();
     });
 

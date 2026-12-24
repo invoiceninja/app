@@ -63,8 +63,9 @@ const Map<String, String> _datedBillingDoc = {
 
 // `number` is never mapped: every server filter orders it by its digits alone
 // (`REGEXP_REPLACE(number,'[^0-9]+','')+0`; recurring expenses `ABS(number)`),
-// the device by its length and then its text (`documentNumberSortKey`), so
-// "INV-0099" and "R-0100" page in an order the list does not draw.
+// the device by its length and then its text from the first digit on
+// (`documentNumberSortKey`), so "15/2026" and "2026-07" page in an order the
+// list does not draw.
 const Map<EntityType, Map<String, String>> _byEntity = {
   EntityType.invoice: {
     ..._datedBillingDoc,

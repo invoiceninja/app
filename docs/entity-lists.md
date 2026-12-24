@@ -115,7 +115,8 @@ unchanged. Pinned by `test/ui/core/list/row_scope_handover_test.dart` and
 ### A document number sorts naturally, a blank one highest
 
 **Number sorts by `documentNumberSortKey` (`entity_query_helpers.dart`): blank
-last ascending, then the shorter number, then the text, case-insensitively.**
+last ascending, then the number from its first digit on (the shorter first, then
+by its text), then the whole number, case-insensitively.**
 As text, `10` sorted before `9` and `15/2026` before `2/2026`, so under the
 default (Number, newest first) a new invoice whose counter had grown a digit
 sat below the older ones, and a draft with no number yet (a company that
@@ -123,14 +124,24 @@ numbers on send, or a create still queued) sat last of all (beta feedback,
 2026-12-13). admin-portal used `compareNatural` with a blank number as the
 highest. The server orders by the number's digits alone
 (`REGEXP_REPLACE(number,'[^0-9]+','')+0`), which SQLite cannot express, so
-Number stays a local sort (`server_list_sort.dart`). Numbers whose prefixes
-differ in length (`INV-0099` beside `R-0100`) can still order differently from
-the server. Pinned by `test/data/db/dao/document_number_sort_test.dart`.
+Number stays a local sort (`server_list_sort.dart`). Pinned by
+`test/data/db/dao/document_number_sort_test.dart`.
+
+**A prefix never counts.** Until 5.1.49 the length was the whole number's, so a
+company with the recurring prefix `R` had every recurring invoice (`R00814`)
+above every other one (`00826`), though both come from one counter (user
+feedback, 2026-12-24). `LTRIM(number, <the number with its digits replaced
+away>)` drops everything before the first digit: the second argument is a set of
+characters, so any prefix goes, whatever its script or length, and no setting is
+read. The whole number comes last, so `0814` and `R0814` keep a fixed order. A
+number with no digit at all is the lowest, as on the server. What still differs
+from the server is a second group of digits: it reads `15/2026` as 152026 and
+`2026-07` as 202607, the device compares length, then text.
 
 The five billing documents' Number-sort, parent-record and active-record
 indexes are built on the same expression (`kNumberSortKey`, `app_database.dart`,
-schema v25), so page 1 still walks an index instead of sorting every row. The
-key is one `printf('%d%010d%s', number = '', LENGTH(number), LOWER(number))`,
+schema v25, and v28 for the ignored prefix), so page 1 still walks an index
+instead of sorting every row. The key is one `printf('%d%010d%s%s', …)`,
 every argument a literal: a bound `''` (drift's `.equals('')`) can match no
 index. `migration_test` checks each list's plan. The payments list, ordered by date and
 then by the order a day's payments were entered (`created_at = 0`, then

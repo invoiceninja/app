@@ -273,7 +273,7 @@ class AppDatabase extends _$AppDatabase {
   }
 
   @override
-  int get schemaVersion => 27;
+  int get schemaVersion => 28;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -444,6 +444,11 @@ class AppDatabase extends _$AppDatabase {
     // `activity_reviews`, which company reviewed which of its days
     // (docs/automatic-timesheets.md). Brand new and a cache, so nothing to
     // backfill: it fills only once the user turns recording on.
+    //
+    // v27 → v28: no table or column. The Number sort ignores what comes before
+    // the first digit (`documentNumberSortKey`), as the server does, so the
+    // same three families of billing-document indexes changed expression and
+    // name again. The step drops the v25 ones.
     onUpgrade: (m, from, to) async {
       // One transaction, and every step safe to run twice. drift calls
       // `onUpgrade` outside any transaction and bumps `user_version` only after
@@ -602,6 +607,20 @@ class AppDatabase extends _$AppDatabase {
             // re-run after commit-then-kill is a no-op without a guard.
             await m.createTable(activityRecords);
             await m.createTable(activityReviews);
+          }
+          if (from < 28) {
+            // Replaced by the prefix-ignoring Number-sort indexes the index
+            // pass below creates. `IF EXISTS`: safe to re-run.
+            for (final t in kNumberSortedTables) {
+              for (final old in [
+                'idx_${t}_company_number_natural',
+                'idx_${t}_company_active_natural',
+                for (final fk in kIndexedForeignKeys)
+                  'idx_${t}_company_${fk}_natural',
+              ]) {
+                await customStatement('DROP INDEX IF EXISTS $old');
+              }
+            }
           }
           // Create any declared table this database is missing, before the
           // index pass below touches it.
@@ -1314,11 +1333,11 @@ const kIndexedForeignKeys = <String>[
 
 /// The name of [table]'s [kIndexedForeignKeys] index on [fk]. A billing
 /// document's ends in [kNumberSortKey] and a payment's in [kPaymentSortKey];
-/// both were renamed when those changed (v25), and the upgrade drops the old
-/// names.
+/// each was renamed when its key changed (v25, and v28 for the documents), and
+/// the upgrade drops the old names.
 String parentRecordIndexName(String table, String fk) {
   if (kNumberSortedTables.contains(table)) {
-    return 'idx_${table}_company_${fk}_natural';
+    return 'idx_${table}_company_${fk}_digits';
   }
   if (table == 'payments') return 'idx_payments_company_${fk}_entered';
   return 'idx_${table}_company_$fk';
@@ -1351,9 +1370,10 @@ const kNumberSortedTables = <String>[
 ];
 
 /// `documentNumberSortKey` (`entity_query_helpers.dart`) as SQL: the order the
-/// billing documents' lists open in. A blank number highest, then the shorter
-/// number, then the text, case-insensitively (docs/entity-lists.md § A
-/// document number sorts naturally, a blank one highest).
+/// billing documents' lists open in. A blank number highest, then the number
+/// from its first digit on, the shorter first and then by text, then the whole
+/// number, case-insensitively (docs/entity-lists.md § A document number sorts
+/// naturally, a blank one highest).
 ///
 /// Every index that ends in it must match what drift emits for that helper
 /// expression for expression — the `''` a literal, never a bound `?` — or the
@@ -1361,12 +1381,24 @@ const kNumberSortedTables = <String>[
 /// Changing it needs new index names and a schema bump that drops the old
 /// ones: `IF NOT EXISTS` leaves an installed index as it was.
 const kNumberSortKey =
-    "printf('%d%010d%s', number = '', LENGTH(number), LOWER(number))";
+    "printf('%d%010d%s%s', number = '', LENGTH($_numberFromFirstDigit), "
+    'LOWER($_numberFromFirstDigit), LOWER(number))';
 
-/// The name of [table]'s Number-sort index (v25: the natural key; v12's
+/// `number` without whatever comes before its first digit: `LTRIM`'s second
+/// argument is the set of characters to strip, here every character of the
+/// number that is not a digit.
+const _numberFromFirstDigit =
+    'LTRIM(number, '
+    'REPLACE(REPLACE(REPLACE(REPLACE(REPLACE('
+    'REPLACE(REPLACE(REPLACE(REPLACE(REPLACE('
+    "number, '0', ''), '1', ''), '2', ''), '3', ''), '4', ''), "
+    "'5', ''), '6', ''), '7', ''), '8', ''), '9', ''))";
+
+/// The name of [table]'s Number-sort index (v28: the key that ignores a
+/// prefix; v25's `…_number_natural` counted it, and v12's
 /// `idx_<table>_company_number` was on `LOWER(number)`).
 String numberSortIndexName(String table) =>
-    'idx_${table}_company_number_natural';
+    'idx_${table}_company_number_digits';
 
 /// An expression index matching the billing documents' default list order.
 ///
@@ -1468,11 +1500,11 @@ const kActiveRecordIndexColumns = <String, String>{
 };
 
 /// The name of [table]'s [createActiveRecordIndexes] index. A billing
-/// document's carries [kNumberSortKey], and was renamed when that changed
-/// (v25); the upgrade drops the old name.
+/// document's carries [kNumberSortKey], and was renamed each time that changed
+/// (v25, v28); the upgrade drops the old name.
 String activeRecordIndexName(String table) =>
     kNumberSortedTables.contains(table)
-    ? 'idx_${table}_company_active_natural'
+    ? 'idx_${table}_company_active_digits'
     : 'idx_${table}_company_active';
 
 /// The other lists' default order, as each DAO's `_sortExpression` emits it

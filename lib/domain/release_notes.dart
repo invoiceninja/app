@@ -624,6 +624,11 @@ const List<ReleaseNotes> kReleaseNotes = [
         'unless Lock Invoiced Tasks is on',
       ),
       ReleaseNoteItem(
+        'Fixed: Sorting invoices and other records by Number now ignores a '
+        'prefix, so recurring invoices with numbers like R00814 no longer all '
+        'come first',
+      ),
+      ReleaseNoteItem(
         'Fixed: Long dropdowns such as Country and Currency list every choice '
         'when you scroll, not only the first 20',
       ),
