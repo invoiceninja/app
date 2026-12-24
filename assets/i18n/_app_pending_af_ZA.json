@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count leë paneel versteek",
   "empty_space": "Leë spasie",
   "enable_biometric_description": "Gebruik Face ID of Touch ID om die toepassing te ontsluit in plaas daarvan om jou wagwoord te tik.",
+  "enable_biometric_description_fingerprint": "Gebruik jou vingerafdruk of gesig om die toepassing te ontsluit in plaas daarvan om jou wagwoord te tik.",
   "end_all_sessions_warning": "Elke gebruiker van hierdie maatskappy sal op al hul toestelle afgemeld word.",
   "enter_email_first": "Voer eers jou e-posadres in.",
   "enter_six_digit_code": "Voer die 6-syferkode in",

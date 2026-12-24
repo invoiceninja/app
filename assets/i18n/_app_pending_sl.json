@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count prazna plošča skrita",
   "empty_space": "Prazen prostor",
   "enable_biometric_description": "Za odklepanje aplikacije namesto vnosa gesla uporabite Face ID ali Touch ID.",
+  "enable_biometric_description_fingerprint": "Za odklepanje aplikacije namesto vnosa gesla uporabite prstni odtis ali obraz.",
   "end_all_sessions_warning": "Vsi uporabniki tega podjetja bodo odjavljeni na vseh svojih napravah.",
   "enter_email_first": "Najprej vnesite e-poštni naslov.",
   "enter_six_digit_code": "Vnesite 6-mestno kodo",

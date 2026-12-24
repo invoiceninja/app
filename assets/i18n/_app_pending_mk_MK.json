@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count празен панел е скриен",
   "empty_space": "Празен простор",
   "enable_biometric_description": "Користете Face ID или Touch ID за да ја отклучите апликацијата наместо да ја внесувате лозинката.",
+  "enable_biometric_description_fingerprint": "Користете го отпечатокот од прст или лицето за да ја отклучите апликацијата наместо да ја внесувате лозинката.",
   "end_all_sessions_warning": "Секој корисник на оваа компанија ќе биде одјавен на сите свои уреди.",
   "enter_email_first": "Прво внесете ја вашата е-пошта.",
   "enter_six_digit_code": "Внесете го 6-цифрениот код",

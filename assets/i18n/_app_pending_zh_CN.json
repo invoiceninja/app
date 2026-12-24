@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": "已隐藏 :count 个空面板",
   "empty_space": "空白区域",
   "enable_biometric_description": "使用面容 ID 或触控 ID 解锁应用，无需输入密码。",
+  "enable_biometric_description_fingerprint": "使用指纹或面容解锁应用，无需输入密码。",
   "end_all_sessions_warning": "该公司的所有用户都将在其所有设备上退出登录。",
   "enter_email_first": "请先输入您的邮箱。",
   "enter_six_digit_code": "输入 6 位验证码",

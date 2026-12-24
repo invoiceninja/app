@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count panel bosh i fshehur",
   "empty_space": "Hapësirë bosh",
   "enable_biometric_description": "Përdorni Face ID ose Touch ID për të zhbllokuar aplikacionin në vend që të shkruani fjalëkalimin.",
+  "enable_biometric_description_fingerprint": "Përdorni gjurmën e gishtit ose fytyrën për të zhbllokuar aplikacionin në vend që të shkruani fjalëkalimin.",
   "end_all_sessions_warning": "Çdo përdorues i kësaj kompanie do të çidentifikohet në të gjitha pajisjet e tij.",
   "enter_email_first": "Fillimisht shkruani emailin tuaj.",
   "enter_six_digit_code": "Shkruani kodin 6-shifror",

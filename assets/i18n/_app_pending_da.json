@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count tomt panel skjult",
   "empty_space": "Tom plads",
   "enable_biometric_description": "Brug Face ID eller Touch ID til at låse appen op i stedet for at skrive din adgangskode.",
+  "enable_biometric_description_fingerprint": "Brug dit fingeraftryk eller ansigt til at låse appen op i stedet for at skrive din adgangskode.",
   "end_all_sessions_warning": "Alle brugere i dette firma bliver logget ud på alle deres enheder.",
   "enter_email_first": "Indtast først din e-mail.",
   "enter_six_digit_code": "Indtast den 6-cifrede kode",

@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": "Paslēpts :count tukšs panelis",
   "empty_space": "Tukša vieta",
   "enable_biometric_description": "Izmantojiet Face ID vai Touch ID, lai atbloķētu lietotni, neievadot paroli.",
+  "enable_biometric_description_fingerprint": "Izmantojiet pirksta nospiedumu vai seju, lai atbloķētu lietotni, neievadot paroli.",
   "end_all_sessions_warning": "Visi šī uzņēmuma lietotāji tiks izrakstīti visās savās ierīcēs.",
   "enter_email_first": "Vispirms ievadiet savu e-pastu.",
   "enter_six_digit_code": "Ievadiet 6 ciparu kodu",

@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count κενό πλαίσιο κρυμμένο",
   "empty_space": "Κενός χώρος",
   "enable_biometric_description": "Χρησιμοποιήστε Face ID ή Touch ID για να ξεκλειδώνετε την εφαρμογή αντί να πληκτρολογείτε τον κωδικό σας.",
+  "enable_biometric_description_fingerprint": "Χρησιμοποιήστε το δακτυλικό σας αποτύπωμα ή το πρόσωπό σας για να ξεκλειδώνετε την εφαρμογή αντί να πληκτρολογείτε τον κωδικό σας.",
   "end_all_sessions_warning": "Κάθε χρήστης αυτής της εταιρείας θα αποσυνδεθεί από όλες τις συσκευές του.",
   "enter_email_first": "Εισαγάγετε πρώτα το email σας.",
   "enter_six_digit_code": "Εισαγάγετε τον 6ψήφιο κωδικό",

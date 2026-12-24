@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count painel vazio oculto",
   "empty_space": "Espaço vazio",
   "enable_biometric_description": "Use Face ID ou Touch ID para desbloquear o aplicativo em vez de digitar sua senha.",
+  "enable_biometric_description_fingerprint": "Use sua impressão digital ou seu rosto para desbloquear o aplicativo em vez de digitar sua senha.",
   "end_all_sessions_warning": "Todos os usuários desta empresa serão desconectados em todos os seus dispositivos.",
   "enter_email_first": "Digite seu e-mail primeiro.",
   "enter_six_digit_code": "Digite o código de 6 dígitos",

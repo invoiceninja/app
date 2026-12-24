@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": "已隱藏 :count 個空白面板",
   "empty_space": "空白區域",
   "enable_biometric_description": "使用 Face ID 或 Touch ID 解鎖應用程式，無需輸入密碼。",
+  "enable_biometric_description_fingerprint": "使用指紋或臉孔解鎖應用程式，無需輸入密碼。",
   "end_all_sessions_warning": "此公司的每位使用者都將在其所有裝置上登出。",
   "enter_email_first": "請先輸入您的電子郵件。",
   "enter_six_digit_code": "輸入 6 位數驗證碼",

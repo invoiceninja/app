@@ -416,6 +416,7 @@
   "empty_panels_hidden_count_singular": ":count leerer Bereich ausgeblendet",
   "empty_space": "Leerraum",
   "enable_biometric_description": "Face ID oder Touch ID verwenden, um die App zu entsperren, statt Ihr Passwort einzugeben.",
+  "enable_biometric_description_fingerprint": "Fingerabdruck oder Gesicht verwenden, um die App zu entsperren, statt Ihr Passwort einzugeben.",
   "end_all_sessions_warning": "Alle Benutzer dieses Unternehmens werden auf allen Geräten abgemeldet.",
   "enter_email_first": "Geben Sie zuerst Ihre E-Mail-Adresse ein.",
   "enter_six_digit_code": "Geben Sie den 6-stelligen Code ein",

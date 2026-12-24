@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": "空のパネル :count 件を非表示",
   "empty_space": "空白",
   "enable_biometric_description": "パスワードを入力する代わりに Face ID または Touch ID でアプリのロックを解除します。",
+  "enable_biometric_description_fingerprint": "パスワードを入力する代わりに指紋または顔でアプリのロックを解除します。",
   "end_all_sessions_warning": "この会社のすべてのユーザーが、すべてのデバイスからサインアウトされます。",
   "enter_email_first": "先にメールアドレスを入力してください。",
   "enter_six_digit_code": "6 桁のコードを入力",

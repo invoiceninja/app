@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": "ເຊື່ອງ :count ແຜງທີ່ວ່າງເປົ່າ",
   "empty_space": "ພື້ນທີ່ວ່າງ",
   "enable_biometric_description": "ໃຊ້ Face ID ຫຼື Touch ID ເພື່ອປົດລັອກແອັບແທນການພິມລະຫັດຜ່ານ.",
+  "enable_biometric_description_fingerprint": "ໃຊ້ລາຍນິ້ວມື ຫຼື ໃບໜ້າຂອງທ່ານເພື່ອປົດລັອກແອັບແທນການພິມລະຫັດຜ່ານ.",
   "end_all_sessions_warning": "ຜູ້ໃຊ້ທຸກຄົນຂອງບໍລິສັດນີ້ຈະຖືກອອກຈາກລະບົບໃນທຸກອຸປະກອນຂອງເຂົາເຈົ້າ.",
   "enter_email_first": "ປ້ອນອີເມວຂອງທ່ານກ່ອນ.",
   "enter_six_digit_code": "ປ້ອນລະຫັດ 6 ຕົວເລກ",

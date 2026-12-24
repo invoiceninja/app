@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count pannello vuoto nascosto",
   "empty_space": "Spazio vuoto",
   "enable_biometric_description": "Usa Face ID o Touch ID per sbloccare l'app invece di digitare la password.",
+  "enable_biometric_description_fingerprint": "Usa l'impronta digitale o il volto per sbloccare l'app invece di digitare la password.",
   "end_all_sessions_warning": "Tutti gli utenti di questa azienda verranno disconnessi su tutti i loro dispositivi.",
   "enter_email_first": "Inserisci prima la tua email.",
   "enter_six_digit_code": "Inserisci il codice a 6 cifre",

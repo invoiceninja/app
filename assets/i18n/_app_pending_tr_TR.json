@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count boş panel gizlendi",
   "empty_space": "Boş alan",
   "enable_biometric_description": "Şifrenizi yazmak yerine uygulamanın kilidini açmak için Face ID veya Touch ID kullanın.",
+  "enable_biometric_description_fingerprint": "Şifrenizi yazmak yerine uygulamanın kilidini açmak için parmak izinizi veya yüzünüzü kullanın.",
   "end_all_sessions_warning": "Bu şirketin tüm kullanıcılarının tüm cihazlarındaki oturumları kapatılacak.",
   "enter_email_first": "Önce e-postanızı girin.",
   "enter_six_digit_code": "6 haneli kodu girin",

@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count leeg paneel verborgen",
   "empty_space": "Lege ruimte",
   "enable_biometric_description": "Gebruik Face ID of Touch ID om de app te ontgrendelen in plaats van uw wachtwoord te typen.",
+  "enable_biometric_description_fingerprint": "Gebruik uw vingerafdruk of gezicht om de app te ontgrendelen in plaats van uw wachtwoord te typen.",
   "end_all_sessions_warning": "Elke gebruiker van dit bedrijf wordt op al zijn of haar apparaten uitgelogd.",
   "enter_email_first": "Voer eerst uw e-mailadres in.",
   "enter_six_digit_code": "Voer de 6-cijferige code in",

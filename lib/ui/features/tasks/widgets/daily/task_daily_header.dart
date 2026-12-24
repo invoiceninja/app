@@ -7,6 +7,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/in_segmented.dart';
 import 'package:admin/ui/features/tasks/view_models/task_daily_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/task_daily_actions.dart';
+import 'package:admin/ui/features/tasks/widgets/narrow_period_header.dart';
 import 'package:admin/ui/features/tasks/widgets/timeline/timeline_lane.dart'
     show laneDurationLabel;
 import 'package:admin/utils/formatting.dart';
@@ -60,6 +61,57 @@ class TaskDailyHeader extends StatelessWidget {
     final dayLabel = formatter?.date(vm.day.toIso()) ?? vm.day.toIso();
     final totalStr = formatDuration(vm.total, showSeconds: false);
     final billableStr = formatDuration(vm.billable, showSeconds: false);
+    final summary =
+        '$totalStr ${context.tr('total')} · '
+        '$billableStr ${context.tr('billable_hours')}'
+        '${meetingsToLog == 0 ? '' : ' · ${context.tr(meetingsToLog == 1 ? 'meetings_one_to_log' : 'meetings_count_to_log', {'count': '$meetingsToLog'})}'}'
+        '${inDrafts.inMinutes == 0 ? '' : ' · ${context.tr('drafts_in_drafts', {'duration': laneDurationLabel(inDrafts.inMinutes)})}'}';
+    final duplicateYesterday = vm.isToday && mayCreate
+        ? IconButton(
+            tooltip: context.tr('duplicate_yesterday'),
+            icon: const Icon(Icons.copy_outlined),
+            // Disabled while a run is in flight or once this day was already
+            // duplicated, so a re-tap can't double-create the batch (M2).
+            onPressed: vm.canDuplicateYesterday
+                ? () => TaskDailyActions.duplicateYesterday(
+                    context,
+                    services,
+                    vm.companyId,
+                    vm,
+                  )
+                : null,
+          )
+        : null;
+
+    if (!wide) {
+      return NarrowPeriodHeader(
+        label: dayLabel,
+        summary: summary,
+        onPrevious: vm.prevDay,
+        onNext: vm.nextDay,
+        onToday: vm.goToToday,
+        actions: [
+          if (timeline != null && onTimeline != null)
+            IconButton(
+              tooltip: context.tr(timeline! ? 'list' : 'timeline'),
+              icon: Icon(
+                timeline!
+                    ? Icons.view_list_outlined
+                    : Icons.view_timeline_outlined,
+              ),
+              onPressed: () => onTimeline!(!timeline!),
+            ),
+          ?duplicateYesterday,
+          if (mayCreate)
+            IconButton.filledTonal(
+              tooltip: context.tr('log_time'),
+              onPressed: () =>
+                  TaskDailyActions.logTime(context, vm.companyId, vm.day),
+              icon: const Icon(Icons.add),
+            ),
+        ],
+      );
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -95,10 +147,7 @@ class TaskDailyHeader extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                 ),
                 Text(
-                  '$totalStr ${context.tr('total')} · '
-                  '$billableStr ${context.tr('billable_hours')}'
-                  '${meetingsToLog == 0 ? '' : ' · ${context.tr(meetingsToLog == 1 ? 'meetings_one_to_log' : 'meetings_count_to_log', {'count': '$meetingsToLog'})}'}'
-                  '${inDrafts.inMinutes == 0 ? '' : ' · ${context.tr('drafts_in_drafts', {'duration': laneDurationLabel(inDrafts.inMinutes)})}'}',
+                  summary,
                   style: TextStyle(fontSize: 12, color: tokens.ink3),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
@@ -107,79 +156,36 @@ class TaskDailyHeader extends StatelessWidget {
             ),
           ),
           if (timeline != null && onTimeline != null) ...[
-            if (wide)
-              InSegmented<bool>(
-                segmentWidth: 116,
-                segments: [
-                  InSegment(
-                    value: false,
-                    label: context.tr('list'),
-                    icon: Icons.view_list_outlined,
-                  ),
-                  InSegment(
-                    value: true,
-                    label: context.tr('timeline'),
-                    icon: Icons.view_timeline_outlined,
-                  ),
-                ],
-                selected: timeline!,
-                onChanged: onTimeline,
-              )
-            else
-              IconButton(
-                tooltip: context.tr(timeline! ? 'list' : 'timeline'),
-                icon: Icon(
-                  timeline!
-                      ? Icons.view_list_outlined
-                      : Icons.view_timeline_outlined,
+            InSegmented<bool>(
+              segmentWidth: 116,
+              segments: [
+                InSegment(
+                  value: false,
+                  label: context.tr('list'),
+                  icon: Icons.view_list_outlined,
                 ),
-                onPressed: () => onTimeline!(!timeline!),
-              ),
+                InSegment(
+                  value: true,
+                  label: context.tr('timeline'),
+                  icon: Icons.view_timeline_outlined,
+                ),
+              ],
+              selected: timeline!,
+              onChanged: onTimeline,
+            ),
             const SizedBox(width: 8),
           ],
-          if (wide)
-            TextButton(
-              onPressed: vm.goToToday,
-              child: Text(context.tr('today')),
-            )
-          else
-            IconButton(
-              tooltip: context.tr('today'),
-              icon: const Icon(Icons.today_outlined),
-              onPressed: vm.goToToday,
-            ),
-          if (vm.isToday && mayCreate)
-            IconButton(
-              tooltip: context.tr('duplicate_yesterday'),
-              icon: const Icon(Icons.copy_outlined),
-              // Disabled while a run is in flight or once this day was already
-              // duplicated, so a re-tap can't double-create the batch (M2).
-              onPressed: vm.canDuplicateYesterday
-                  ? () => TaskDailyActions.duplicateYesterday(
-                      context,
-                      services,
-                      vm.companyId,
-                      vm,
-                    )
-                  : null,
-            ),
+          TextButton(onPressed: vm.goToToday, child: Text(context.tr('today'))),
+          ?duplicateYesterday,
           if (mayCreate) ...[
             const SizedBox(width: 8),
-            if (wide)
-              FilledButton.icon(
-                style: FilledButton.styleFrom(minimumSize: const Size(64, 40)),
-                onPressed: () =>
-                    TaskDailyActions.logTime(context, vm.companyId, vm.day),
-                icon: const Icon(Icons.add, size: 18),
-                label: Text(context.tr('log_time')),
-              )
-            else
-              IconButton.filledTonal(
-                tooltip: context.tr('log_time'),
-                onPressed: () =>
-                    TaskDailyActions.logTime(context, vm.companyId, vm.day),
-                icon: const Icon(Icons.add),
-              ),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(minimumSize: const Size(64, 40)),
+              onPressed: () =>
+                  TaskDailyActions.logTime(context, vm.companyId, vm.day),
+              icon: const Icon(Icons.add, size: 18),
+              label: Text(context.tr('log_time')),
+            ),
           ],
         ],
       ),

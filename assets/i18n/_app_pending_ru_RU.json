@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": "Скрыто пустых панелей: :count",
   "empty_space": "Пустое место",
   "enable_biometric_description": "Используйте Face ID или Touch ID для разблокировки приложения вместо ввода пароля.",
+  "enable_biometric_description_fingerprint": "Используйте отпечаток пальца или лицо для разблокировки приложения вместо ввода пароля.",
   "end_all_sessions_warning": "Все пользователи этой компании будут выведены из системы на всех своих устройствах.",
   "enter_email_first": "Сначала введите адрес электронной почты.",
   "enter_six_digit_code": "Введите 6-значный код",

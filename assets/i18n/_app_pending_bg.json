@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count празен панел е скрит",
   "empty_space": "Празно място",
   "enable_biometric_description": "Използвайте Face ID или Touch ID, за да отключвате приложението, вместо да въвеждате парола.",
+  "enable_biometric_description_fingerprint": "Използвайте пръстовия си отпечатък или лицето си, за да отключвате приложението, вместо да въвеждате парола.",
   "end_all_sessions_warning": "Всички потребители на тази фирма ще бъдат изведени от профилите си на всички устройства.",
   "enter_email_first": "Първо въведете имейла си.",
   "enter_six_digit_code": "Въведете 6-цифрения код",

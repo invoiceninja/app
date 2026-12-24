@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count חלונית ריקה הוסתרה",
   "empty_space": "רווח ריק",
   "enable_biometric_description": "השתמש ב-Face ID או ב-Touch ID כדי לבטל את נעילת האפליקציה במקום להקליד סיסמה.",
+  "enable_biometric_description_fingerprint": "השתמש בטביעת האצבע או בפנים כדי לבטל את נעילת האפליקציה במקום להקליד סיסמה.",
   "end_all_sessions_warning": "כל משתמשי החברה הזו ינותקו בכל המכשירים שלהם.",
   "enter_email_first": "הזן קודם את כתובת הדוא\"ל שלך.",
   "enter_six_digit_code": "הזן את הקוד בן 6 הספרות",

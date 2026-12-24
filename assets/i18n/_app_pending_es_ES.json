@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count panel vacío oculto",
   "empty_space": "Espacio vacío",
   "enable_biometric_description": "Usa Face ID o Touch ID para desbloquear la aplicación en lugar de escribir tu contraseña.",
+  "enable_biometric_description_fingerprint": "Usa tu huella digital o tu cara para desbloquear la aplicación en lugar de escribir tu contraseña.",
   "end_all_sessions_warning": "Todos los usuarios de esta empresa cerrarán sesión en todos sus dispositivos.",
   "enter_email_first": "Introduce primero tu correo electrónico.",
   "enter_six_digit_code": "Introduce el código de 6 dígitos",

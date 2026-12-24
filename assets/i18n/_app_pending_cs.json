@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count prázdný panel skryt",
   "empty_space": "Prázdné místo",
   "enable_biometric_description": "Odemykejte aplikaci pomocí Face ID nebo Touch ID místo zadávání hesla.",
+  "enable_biometric_description_fingerprint": "Odemykejte aplikaci otiskem prstu nebo obličejem místo zadávání hesla.",
   "end_all_sessions_warning": "Všichni uživatelé této firmy budou odhlášeni na všech svých zařízeních.",
   "enter_email_first": "Nejprve zadejte svůj e-mail.",
   "enter_six_digit_code": "Zadejte 6místný kód",

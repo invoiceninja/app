@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count tühi paneel peidetud",
   "empty_space": "Tühi ruum",
   "enable_biometric_description": "Kasutage rakenduse avamiseks parooli sisestamise asemel Face ID-d või Touch ID-d.",
+  "enable_biometric_description_fingerprint": "Kasutage rakenduse avamiseks parooli sisestamise asemel sõrmejälge või nägu.",
   "end_all_sessions_warning": "Selle ettevõtte kõik kasutajad logitakse kõigis nende seadmetes välja.",
   "enter_email_first": "Sisestage kõigepealt oma e-posti aadress.",
   "enter_six_digit_code": "Sisestage 6-kohaline kood",

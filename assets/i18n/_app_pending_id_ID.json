@@ -394,6 +394,7 @@
   "empty_panels_hidden_count_singular": ":count panel kosong disembunyikan",
   "empty_space": "Ruang kosong",
   "enable_biometric_description": "Gunakan Face ID atau Touch ID untuk membuka aplikasi alih-alih mengetik kata sandi.",
+  "enable_biometric_description_fingerprint": "Gunakan sidik jari atau wajah untuk membuka aplikasi alih-alih mengetik kata sandi.",
   "end_all_sessions_warning": "Setiap pengguna perusahaan ini akan dikeluarkan dari semua perangkat mereka.",
   "enter_email_first": "Masukkan email Anda terlebih dahulu.",
   "enter_six_digit_code": "Masukkan kode 6 digit",

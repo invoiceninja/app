@@ -256,7 +256,7 @@ Tests: `invoiced_task_lock_test.dart`, `task_actions_test.dart`, `task_status_pi
   - Applying one adds its tasks as rows, leaving out those already on the sheet and any that is invoiced, archived or deleted. It never replaces the sheet.
   - *Manage templates…* renames and deletes.
   - The menu says "Templates on this device".
-- **Where:** the wide header has both menus before Today; a narrow one puts the same items in a ⋮ after the `+`, with 16 px side padding there instead of 24, to leave the date range room. An empty week leads with "Nothing logged this week", last week's total, the copy menu, Templates (only once one exists) and Add row.
+- **Where:** the wide header has both menus before Today; a narrow one puts the same items in a ⋮ after the `+`, on the second line of `NarrowPeriodHeader` (→ `docs/pane-width-and-overflow.md`). An empty week leads with "Nothing logged this week", last week's total, the copy menu, Templates (only once one exists) and Add row.
 
 Tests: `test/domain/tasks/weekly_copy_test.dart` (the rules), `test/ui/features/tasks/task_weekly_speed_test.dart` (the view model), `weekly_sheet_speed_widget_test.dart` (the drawn sheet and the confirm).
 

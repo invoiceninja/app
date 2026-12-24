@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count tomt panel skjult",
   "empty_space": "Tomrom",
   "enable_biometric_description": "Bruk Face ID eller Touch ID for å låse opp appen i stedet for å skrive inn passordet.",
+  "enable_biometric_description_fingerprint": "Bruk fingeravtrykket eller ansiktet for å låse opp appen i stedet for å skrive inn passordet.",
   "end_all_sessions_warning": "Alle brukere i dette firmaet blir logget ut på alle enhetene sine.",
   "enter_email_first": "Skriv inn e-postadressen din først.",
   "enter_six_digit_code": "Skriv inn den 6-sifrede koden",

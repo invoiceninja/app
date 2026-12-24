@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count prázdny panel je skrytý",
   "empty_space": "Prázdne miesto",
   "enable_biometric_description": "Odomykať aplikáciu cez Face ID alebo Touch ID namiesto zadávania hesla.",
+  "enable_biometric_description_fingerprint": "Odomykať aplikáciu odtlačkom prsta alebo tvárou namiesto zadávania hesla.",
   "end_all_sessions_warning": "Všetci používatelia tejto spoločnosti budú odhlásení na všetkých svojich zariadeniach.",
   "enter_email_first": "Najprv zadajte e-mail.",
   "enter_six_digit_code": "Zadajte 6-miestny kód",

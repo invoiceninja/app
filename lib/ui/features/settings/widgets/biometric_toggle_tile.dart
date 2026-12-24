@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, defaultTargetPlatform;
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -24,6 +26,14 @@ class BiometricToggleTile extends StatefulWidget {
 
 class _BiometricToggleTileState extends State<BiometricToggleTile> {
   bool _busy = false;
+
+  /// Face ID and Touch ID are Apple's names. An Android phone or a Windows PC
+  /// unlocks with a fingerprint or a face, and said "Face ID or Touch ID" too.
+  static String get _descriptionKey => switch (defaultTargetPlatform) {
+    TargetPlatform.iOS ||
+    TargetPlatform.macOS => 'enable_biometric_description',
+    _ => 'enable_biometric_description_fingerprint',
+  };
 
   Future<void> _onChanged(bool value) async {
     if (_busy) return;
@@ -63,7 +73,7 @@ class _BiometricToggleTileState extends State<BiometricToggleTile> {
         return SettingRow.toggle(
           icon: const Icon(Icons.fingerprint),
           title: context.tr('biometric_authentication'),
-          subtitle: context.tr('enable_biometric_description'),
+          subtitle: context.tr(_descriptionKey),
           value: enabled,
           onChanged: _busy ? null : _onChanged,
         );

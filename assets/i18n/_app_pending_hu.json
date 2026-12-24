@@ -399,6 +399,7 @@
   "empty_panels_hidden_count_singular": ":count üres panel elrejtve",
   "empty_space": "Üres hely",
   "enable_biometric_description": "Jelszó beírása helyett Face ID vagy Touch ID használata az alkalmazás feloldásához.",
+  "enable_biometric_description_fingerprint": "Jelszó beírása helyett ujjlenyomat vagy arcfelismerés használata az alkalmazás feloldásához.",
   "end_all_sessions_warning": "A cég minden felhasználója ki lesz jelentkeztetve minden eszközén.",
   "enter_email_first": "Először adja meg az e-mail címét.",
   "enter_six_digit_code": "Adja meg a 6 jegyű kódot",

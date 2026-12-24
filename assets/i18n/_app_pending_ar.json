@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": "تم إخفاء :count لوحة فارغة",
   "empty_space": "مساحة فارغة",
   "enable_biometric_description": "استخدم Face ID أو Touch ID لفتح التطبيق بدلًا من كتابة كلمة المرور.",
+  "enable_biometric_description_fingerprint": "استخدم بصمة إصبعك أو وجهك لفتح التطبيق بدلًا من كتابة كلمة المرور.",
   "end_all_sessions_warning": "سيتم تسجيل خروج كل مستخدمي هذه الشركة من جميع أجهزتهم.",
   "enter_email_first": "أدخل بريدك الإلكتروني أولًا.",
   "enter_six_digit_code": "أدخل الرمز المكون من 6 أرقام",

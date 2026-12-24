@@ -388,6 +388,7 @@
   "empty_panels_hidden_count_singular": "Đã ẩn :count bảng trống",
   "empty_space": "Khoảng trống",
   "enable_biometric_description": "Dùng Face ID hoặc Touch ID để mở khóa ứng dụng thay vì nhập mật khẩu.",
+  "enable_biometric_description_fingerprint": "Dùng vân tay hoặc khuôn mặt để mở khóa ứng dụng thay vì nhập mật khẩu.",
   "end_all_sessions_warning": "Mọi người dùng của công ty này sẽ bị đăng xuất trên tất cả thiết bị của họ.",
   "enter_email_first": "Hãy nhập email của bạn trước.",
   "enter_six_digit_code": "Nhập mã 6 chữ số",

@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": "Sakriven :count prazan panel",
   "empty_space": "Prazan prostor",
   "enable_biometric_description": "Koristite Face ID ili Touch ID za otključavanje aplikacije umesto unosa lozinke.",
+  "enable_biometric_description_fingerprint": "Koristite otisak prsta ili lice za otključavanje aplikacije umesto unosa lozinke.",
   "end_all_sessions_warning": "Svi korisnici ove kompanije biće odjavljeni na svim svojim uređajima.",
   "enter_email_first": "Prvo unesite e-adresu.",
   "enter_six_digit_code": "Unesite šestocifreni kod",

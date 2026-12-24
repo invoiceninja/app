@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count tyhjä paneeli piilotettu",
   "empty_space": "Tyhjä tila",
   "enable_biometric_description": "Avaa sovellus Face ID:llä tai Touch ID:llä salasanan kirjoittamisen sijaan.",
+  "enable_biometric_description_fingerprint": "Avaa sovellus sormenjäljellä tai kasvoilla salasanan kirjoittamisen sijaan.",
   "end_all_sessions_warning": "Jokainen tämän yrityksen käyttäjä kirjataan ulos kaikilla laitteillaan.",
   "enter_email_first": "Anna ensin sähköpostiosoitteesi.",
   "enter_six_digit_code": "Anna 6-numeroinen koodi",

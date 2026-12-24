@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": "បានលាក់ផ្ទាំងទទេ :count",
   "empty_space": "ចន្លោះទទេ",
   "enable_biometric_description": "ប្រើ Face ID ឬ Touch ID ដើម្បីដោះសោកម្មវិធី ជំនួសឱ្យការវាយពាក្យសម្ងាត់របស់អ្នក។",
+  "enable_biometric_description_fingerprint": "ប្រើស្នាមម្រាមដៃ ឬមុខរបស់អ្នក ដើម្បីដោះសោកម្មវិធី ជំនួសឱ្យការវាយពាក្យសម្ងាត់របស់អ្នក។",
   "end_all_sessions_warning": "អ្នកប្រើគ្រប់រូបនៃក្រុមហ៊ុននេះនឹងត្រូវបានចាកចេញពីឧបករណ៍ទាំងអស់របស់ពួកគេ។",
   "enter_email_first": "សូមបញ្ចូលអ៊ីមែលរបស់អ្នកជាមុនសិន។",
   "enter_six_digit_code": "បញ្ចូលកូដ 6 ខ្ទង់",

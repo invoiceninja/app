@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count پنل خالی پنهان شد",
   "empty_space": "فضای خالی",
   "enable_biometric_description": "به‌جای تایپ رمز عبور، از Face ID یا Touch ID برای باز کردن قفل برنامه استفاده کنید.",
+  "enable_biometric_description_fingerprint": "به‌جای تایپ رمز عبور، از اثر انگشت یا چهره خود برای باز کردن قفل برنامه استفاده کنید.",
   "end_all_sessions_warning": "همه کاربران این شرکت از همه دستگاه‌هایشان خارج می‌شوند.",
   "enter_email_first": "ابتدا ایمیل خود را وارد کنید.",
   "enter_six_digit_code": "کد ۶ رقمی را وارد کنید",

@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": ":count panneau vide masqué",
   "empty_space": "Espace vide",
   "enable_biometric_description": "Utilisez Face ID ou Touch ID pour déverrouiller l'application au lieu de saisir votre mot de passe.",
+  "enable_biometric_description_fingerprint": "Utilisez votre empreinte digitale ou votre visage pour déverrouiller l'application au lieu de saisir votre mot de passe.",
   "end_all_sessions_warning": "Tous les utilisateurs de cette entreprise seront déconnectés sur tous leurs appareils.",
   "enter_email_first": "Saisissez d'abord votre e-mail.",
   "enter_six_digit_code": "Saisissez le code à 6 chiffres",

@@ -393,6 +393,7 @@
   "empty_panels_hidden_count_singular": ":count panell buit amagat",
   "empty_space": "Espai buit",
   "enable_biometric_description": "Feu servir Face ID o Touch ID per desbloquejar l'aplicació en lloc d'escriure la contrasenya.",
+  "enable_biometric_description_fingerprint": "Feu servir l'empremta digital o la cara per desbloquejar l'aplicació en lloc d'escriure la contrasenya.",
   "end_all_sessions_warning": "Tots els usuaris d'aquesta empresa tancaran la sessió a tots els seus dispositius.",
   "enter_email_first": "Introduïu primer el vostre correu electrònic.",
   "enter_six_digit_code": "Introduïu el codi de 6 dígits",

@@ -498,6 +498,7 @@
   "empty_panels_hidden_count_singular": ":count empty panel hidden",
   "empty_space": "Empty space",
   "enable_biometric_description": "Use Face ID or Touch ID to unlock the app instead of typing your password.",
+  "enable_biometric_description_fingerprint": "Use your fingerprint or face to unlock the app instead of typing your password.",
   "end_all_sessions_warning": "Every user of this company will be signed out on all their devices.",
   "enter_email_first": "Enter your email first.",
   "enter_six_digit_code": "Enter the 6-digit code",

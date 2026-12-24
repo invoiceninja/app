@@ -414,6 +414,7 @@
   "empty_panels_hidden_count_singular": "ซ่อนแผงว่าง :count แผง",
   "empty_space": "ช่องว่าง",
   "enable_biometric_description": "ใช้ Face ID หรือ Touch ID เพื่อปลดล็อกแอปแทนการพิมพ์รหัสผ่าน",
+  "enable_biometric_description_fingerprint": "ใช้ลายนิ้วมือหรือใบหน้าเพื่อปลดล็อกแอปแทนการพิมพ์รหัสผ่าน",
   "end_all_sessions_warning": "ผู้ใช้ทุกคนของบริษัทนี้จะถูกออกจากระบบในทุกอุปกรณ์",
   "enter_email_first": "โปรดกรอกอีเมลของคุณก่อน",
   "enter_six_digit_code": "กรอกรหัส 6 หลัก",

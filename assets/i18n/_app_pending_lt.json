@@ -399,6 +399,7 @@
   "empty_panels_hidden_count_singular": "Paslėpta tuščių skydelių: :count",
   "empty_space": "Tuščia vieta",
   "enable_biometric_description": "Atrakinkite programą naudodami Face ID arba Touch ID, užuot vedę slaptažodį.",
+  "enable_biometric_description_fingerprint": "Atrakinkite programą piršto atspaudu arba veidu, užuot vedę slaptažodį.",
   "end_all_sessions_warning": "Visi šios įmonės vartotojai bus atjungti visuose savo įrenginiuose.",
   "enter_email_first": "Pirmiausia įveskite el. paštą.",
   "enter_six_digit_code": "Įveskite 6 skaitmenų kodą",

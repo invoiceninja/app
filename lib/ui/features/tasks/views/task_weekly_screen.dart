@@ -20,6 +20,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/tasks/view_models/task_weekly_view_model.dart';
 import 'package:admin/ui/features/tasks/views/task_list_screen.dart';
 import 'package:admin/ui/features/tasks/widgets/daily/task_daily_actions.dart';
+import 'package:admin/ui/features/tasks/widgets/narrow_period_header.dart';
 import 'package:admin/ui/features/tasks/widgets/task_filter_bar.dart';
 import 'package:admin/ui/features/tasks/widgets/task_filters_sheet.dart';
 import 'package:admin/ui/features/tasks/widgets/tasks_view_toggle.dart';
@@ -385,19 +386,38 @@ class _WeeklyHeader extends StatelessWidget {
         today.compareTo(vm.weekStart) >= 0 && today.compareTo(vm.weekEnd) <= 0;
     final logDay = inWeek ? today : vm.weekStart;
 
+    if (!wide) {
+      return NarrowPeriodHeader(
+        label: rangeLabel,
+        summary: hoursLabel.isEmpty ? '' : '$hoursLabel ${context.tr('hours')}',
+        onPrevious: vm.prevWeek,
+        onNext: vm.nextWeek,
+        onToday: vm.goToToday,
+        actions: [
+          if (mayCreate)
+            IconButton.filledTonal(
+              tooltip: context.tr('log_time'),
+              onPressed: () =>
+                  TaskDailyActions.logTime(context, vm.companyId, logDay),
+              icon: const Icon(Icons.add),
+            ),
+          WeeklyOverflowMenu(formatter: formatter, hoursMinutes: hoursMinutes),
+        ],
+      );
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         // The two labelled menus need room beside Today and Log time; below
         // it they go into the ⋮ a narrow pane uses.
-        final roomy = wide && constraints.maxWidth >= kWeeklyHeaderMenusWidth;
+        final roomy = constraints.maxWidth >= kWeeklyHeaderMenusWidth;
         return Container(
           decoration: BoxDecoration(
             color: tokens.surface,
             border: Border(bottom: BorderSide(color: tokens.border)),
           ),
-          // 16 a side on a narrow pane, where the ⋮ joins the row.
-          padding: EdgeInsets.symmetric(
-            horizontal: wide ? 24 : 16,
+          padding: const EdgeInsets.symmetric(
+            horizontal: 24,
             vertical: InSpacing.sm,
           ),
           child: Row(
@@ -439,36 +459,21 @@ class _WeeklyHeader extends StatelessWidget {
                 ),
                 const SizedBox(width: 8),
               ],
-              if (wide)
-                TextButton(
-                  onPressed: vm.goToToday,
-                  child: Text(context.tr('today')),
-                )
-              else
-                IconButton(
-                  tooltip: context.tr('today'),
-                  icon: const Icon(Icons.today_outlined),
-                  onPressed: vm.goToToday,
-                ),
+              TextButton(
+                onPressed: vm.goToToday,
+                child: Text(context.tr('today')),
+              ),
               if (mayCreate) ...[
                 const SizedBox(width: 8),
-                if (wide)
-                  FilledButton.icon(
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size(64, 40),
-                    ),
-                    onPressed: () =>
-                        TaskDailyActions.logTime(context, vm.companyId, logDay),
-                    icon: const Icon(Icons.add, size: 18),
-                    label: Text(context.tr('log_time')),
-                  )
-                else
-                  IconButton.filledTonal(
-                    tooltip: context.tr('log_time'),
-                    onPressed: () =>
-                        TaskDailyActions.logTime(context, vm.companyId, logDay),
-                    icon: const Icon(Icons.add),
+                FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(64, 40),
                   ),
+                  onPressed: () =>
+                      TaskDailyActions.logTime(context, vm.companyId, logDay),
+                  icon: const Icon(Icons.add, size: 18),
+                  label: Text(context.tr('log_time')),
+                ),
               ],
               if (!roomy)
                 WeeklyOverflowMenu(

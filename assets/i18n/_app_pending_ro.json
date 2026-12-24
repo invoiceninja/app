@@ -410,6 +410,7 @@
   "empty_panels_hidden_count_singular": ":count panou gol ascuns",
   "empty_space": "Spațiu gol",
   "enable_biometric_description": "Folosiți Face ID sau Touch ID pentru a debloca aplicația în loc să introduceți parola.",
+  "enable_biometric_description_fingerprint": "Folosiți amprenta sau fața pentru a debloca aplicația în loc să introduceți parola.",
   "end_all_sessions_warning": "Toți utilizatorii acestei companii vor fi deconectați de pe toate dispozitivele lor.",
   "enter_email_first": "Introduceți mai întâi adresa de e-mail.",
   "enter_six_digit_code": "Introduceți codul din 6 cifre",
