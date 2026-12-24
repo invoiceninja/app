@@ -21,6 +21,7 @@ class ClientPickerFieldWithCreate extends StatelessWidget {
     this.errorText,
     this.enabled = true,
     this.autofocus = false,
+    this.onPickedWithEnter,
   });
 
   final String companyId;
@@ -33,6 +34,9 @@ class ClientPickerFieldWithCreate extends StatelessWidget {
   /// See [ClientPickerField.autofocus].
   final bool autofocus;
 
+  /// See [ClientPickerField.onPickedWithEnter].
+  final VoidCallback? onPickedWithEnter;
+
   @override
   Widget build(BuildContext context) {
     return ClientPickerField(
@@ -43,6 +47,7 @@ class ClientPickerFieldWithCreate extends StatelessWidget {
       errorText: errorText,
       enabled: enabled,
       autofocus: autofocus,
+      onPickedWithEnter: onPickedWithEnter,
       onCreateRequested: (ctx, initialName) => showClientCreateDialog(
         ctx,
         companyId: companyId,

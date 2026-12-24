@@ -72,6 +72,30 @@ class _PaymentEditLayoutState extends State<PaymentEditLayout>
     with FormatterHostMixin {
   static const double _sidebarWidth = 360;
 
+  /// The Amount field's, held here so the Client field can hand it the caret.
+  final FocusNode _amountFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _amountFocus.dispose();
+    super.dispose();
+  }
+
+  /// A client picked with Enter moves the caret on to a still-empty Amount, so
+  /// a payment can be entered without the mouse (invoiceninja/app#276). After
+  /// the frame: the pick moves the Details card below the client's invoices.
+  void _focusAmountAfterPick() {
+    if (!createAutofocus(vm.isCreate) ||
+        vm.draft.clientId.isEmpty ||
+        vm.draft.amount != Decimal.zero ||
+        vm.draft.paymentables.isNotEmpty) {
+      return;
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _amountFocus.requestFocus();
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -170,7 +194,11 @@ class _PaymentEditLayoutState extends State<PaymentEditLayout>
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        _ReceivedFromSection(vm: vm, formatter: formatter),
+        _ReceivedFromSection(
+          vm: vm,
+          formatter: formatter,
+          onClientPickedWithEnter: _focusAmountAfterPick,
+        ),
         // A saved payment's invoices and credits, each the way into its
         // record: on a desktop Save keeps the editor open, so without it the
         // invoice a payment just paid was a search away (beta feedback,
@@ -200,6 +228,7 @@ class _PaymentEditLayoutState extends State<PaymentEditLayout>
           key: const ValueKey('payment-details'),
           child: _DetailsSection(
             vm: vm,
+            amountFocus: _amountFocus,
             useCommaAsDecimalPlace: _useComma,
             formatter: formatter,
           ),
@@ -292,16 +321,21 @@ class _PaymentEditLayoutState extends State<PaymentEditLayout>
 /// invoices table takes over: it lists that client's invoices with the
 /// picked one ticked.
 class _ReceivedFromSection extends StatelessWidget {
-  const _ReceivedFromSection({required this.vm, required this.formatter});
+  const _ReceivedFromSection({
+    required this.vm,
+    required this.formatter,
+    required this.onClientPickedWithEnter,
+  });
   final PaymentEditViewModel vm;
   final Formatter? formatter;
+  final VoidCallback onClientPickedWithEnter;
 
   @override
   Widget build(BuildContext context) {
     return _Section(
       title: context.tr('received_from'),
       children: [
-        _ClientPicker(vm: vm),
+        _ClientPicker(vm: vm, onPickedWithEnter: onClientPickedWithEnter),
         if (vm.isCreate && vm.draft.clientId.isEmpty) ...[
           const _OrDivider(),
           PaymentInvoicePicker(vm: vm, formatter: formatter),
@@ -317,10 +351,12 @@ class _ReceivedFromSection extends StatelessWidget {
 class _DetailsSection extends StatelessWidget {
   const _DetailsSection({
     required this.vm,
+    required this.amountFocus,
     required this.useCommaAsDecimalPlace,
     required this.formatter,
   });
   final PaymentEditViewModel vm;
+  final FocusNode amountFocus;
   final bool useCommaAsDecimalPlace;
   final Formatter? formatter;
 
@@ -337,6 +373,7 @@ class _DetailsSection extends StatelessWidget {
         FormFieldPair(
           left: _AmountField(
             vm: vm,
+            focusNode: amountFocus,
             useCommaAsDecimalPlace: useCommaAsDecimalPlace,
           ),
           right: _CurrencyPicker(vm: vm),
@@ -488,8 +525,9 @@ class _CustomFieldsSection extends StatelessWidget {
 /// Payment is the one locked host with no Clone action, so it gets the plain
 /// copy rather than the one that names Clone as the way out.
 class _ClientPicker extends StatefulWidget {
-  const _ClientPicker({required this.vm});
+  const _ClientPicker({required this.vm, required this.onPickedWithEnter});
   final PaymentEditViewModel vm;
+  final VoidCallback onPickedWithEnter;
 
   @override
   State<_ClientPicker> createState() => _ClientPickerState();
@@ -534,6 +572,7 @@ class _ClientPickerState extends State<_ClientPicker> {
       errorText: vm.fieldErrorFor('client_id'),
       onSelected: (c) => _onClientChanged(context, c),
       autofocus: _generation > 0 || _focusOnOpen,
+      onPickedWithEnter: widget.onPickedWithEnter,
     );
   }
 
@@ -1034,8 +1073,15 @@ class _CreditsSectionGateState extends State<_CreditsSectionGate> {
 /// when the external value drifts (auto-sync from allocations) without
 /// stealing the user's cursor or wiping mid-keystroke text.
 class _AmountField extends StatefulWidget {
-  const _AmountField({required this.vm, required this.useCommaAsDecimalPlace});
+  const _AmountField({
+    required this.vm,
+    required this.focusNode,
+    required this.useCommaAsDecimalPlace,
+  });
   final PaymentEditViewModel vm;
+
+  /// The layout's, so it outlives this field.
+  final FocusNode focusNode;
   final bool useCommaAsDecimalPlace;
 
   @override
@@ -1044,7 +1090,7 @@ class _AmountField extends StatefulWidget {
 
 class _AmountFieldState extends State<_AmountField> {
   late final TextEditingController _controller;
-  final FocusNode _focusNode = FocusNode();
+  FocusNode get _focusNode => widget.focusNode;
 
   /// The first field still to fill on a new payment that opened on a client
   /// and no amount (invoiceninja/app#250): the Client picker takes the caret
@@ -1087,7 +1133,6 @@ class _AmountFieldState extends State<_AmountField> {
   @override
   void dispose() {
     widget.vm.removeListener(_onVmChanged);
-    _focusNode.dispose();
     _controller.dispose();
     super.dispose();
   }

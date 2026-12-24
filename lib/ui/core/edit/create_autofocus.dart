@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import 'package:admin/app/env.dart';
+import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
 
 /// Whether a create form's first field takes the focus as the form opens, so
 /// a keyboard user can type straight away (invoiceninja/app#250).
@@ -20,7 +21,17 @@ bool createAutofocus(bool isCreate) => isCreate && !Env.isTouchPrimary;
 /// AI assistant or a field the user has already moved to. The same test
 /// `Focus.autofocus` makes by asking whether its scope has focused anything,
 /// stated for a request that comes after the scope's owner has claimed.
+///
+/// Focus resting on a surface *beside* the field counts as at rest too: a form
+/// in the slide-over pane opens next to its list, and until the pane's own
+/// owner claims, the list's resting node still holds the focus
+/// (invoiceninja/app#276). Only for a field on stage — a form left behind in a
+/// hidden branch must not take the keyboard from the list the user is on.
 bool focusIsAtRestAbove(FocusNode node) {
   final primary = FocusManager.instance.primaryFocus;
-  return primary == null || node.ancestors.contains(primary);
+  if (primary == null || node.ancestors.contains(primary)) return true;
+  final context = node.context;
+  return context != null &&
+      FocusOwnerKeeper.isRestingOwner(primary) &&
+      TickerMode.getValuesNotifier(context).value.enabled;
 }

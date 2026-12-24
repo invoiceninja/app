@@ -705,6 +705,21 @@ const List<ReleaseNotes> kReleaseNotes = [
         'email on an invoice',
       ),
       ReleaseNoteItem(
+        'Fixed: On desktop and web, a new payment or task opened beside the '
+        'list starts with the cursor in Client, and pressing Enter on a '
+        "payment's client moves to the amount",
+        inApp:
+            'Fixed: A new payment or task opened beside the list starts with '
+            "the cursor in Client, and pressing Enter on a payment's client "
+            'moves to the amount',
+        onlyOn: {
+          ReleaseNoteSurface.mac,
+          ReleaseNoteSurface.windows,
+          ReleaseNoteSurface.linux,
+          ReleaseNoteSurface.web,
+        },
+      ),
+      ReleaseNoteItem(
         'Fixed: Expense and import screens are easier to read at large text '
         'sizes and in Arabic and Hebrew, and work better with a screen reader',
       ),

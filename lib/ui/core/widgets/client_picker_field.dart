@@ -55,6 +55,7 @@ class ClientPickerField extends StatefulWidget {
     this.enabled = true,
     this.onCreateRequested,
     this.autofocus = false,
+    this.onPickedWithEnter,
   });
 
   final String companyId;
@@ -90,6 +91,12 @@ class ClientPickerField extends StatefulWidget {
   /// user types or taps, and the focus is never taken from anywhere but a
   /// resting owner above the field.
   final bool autofocus;
+
+  /// Called after [onSelected] when the pick was made with Enter, for a host
+  /// that moves the caret on to its next field (invoiceninja/app#276). Enter
+  /// gives this field's focus up, so without it the caret is nowhere. Never for
+  /// a click: a mouse user's next step is wherever they point.
+  final VoidCallback? onPickedWithEnter;
 
   @override
   State<ClientPickerField> createState() => _ClientPickerFieldState();
@@ -148,6 +155,9 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   int _searchSeq = 0;
 
   Client? _committed;
+
+  /// Set by [_commit], so Enter can tell a pick from a list with no match.
+  bool _picked = false;
   bool _creating = false;
   bool _searching = false;
   bool _suppressBlurSnap = false;
@@ -503,13 +513,14 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   }
 
   void _commit(Client client) {
+    _picked = true;
     _committed = client;
     _optionsVisible = false;
     _controller.text = clientPickerLabel(client);
     widget.onSelected(client);
   }
 
-  Future<void> _handleCreate(String rawQuery) async {
+  Future<void> _handleCreate(String rawQuery, {bool byEnter = false}) async {
     final onCreate = widget.onCreateRequested;
     if (onCreate == null || _creating || !widget.enabled) return;
     final query = rawQuery.trim();
@@ -555,6 +566,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
     }
 
     setState(() => _commit(created!));
+    if (byEnter) widget.onPickedWithEnter?.call();
     // Deliberately not refocusing: create is terminal, and refocusing would
     // immediately reopen the popover over the value just chosen (our option
     // list is never empty, so it always reopens on focus).
@@ -667,6 +679,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
                               unawaited(
                                 _handleCreate(
                                   _isPristine(text.trim()) ? '' : text,
+                                  byEnter: true,
                                 ),
                               );
                               return; // never reaches `_select`
@@ -679,7 +692,9 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
                               _focusNode.unfocus();
                               return; // never reaches `_select`
                             }
+                            _picked = false;
                             onFieldSubmitted();
+                            if (_picked) widget.onPickedWithEnter?.call();
                           },
                           style: theme.textTheme.bodyMedium?.copyWith(
                             color: tokens.ink,

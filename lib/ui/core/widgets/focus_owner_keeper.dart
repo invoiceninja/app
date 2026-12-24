@@ -118,6 +118,13 @@ class FocusOwnerKeeper extends StatefulWidget {
 
   final Widget child;
 
+  static final Set<FocusNode> _restingNodes = <FocusNode>{};
+
+  /// Whether [node] is the resting owner of a mounted surface: focus there is
+  /// nobody's choice, only where the keyboard waits, so a form opening beside
+  /// that surface may take it (`focusIsAtRestAbove`, invoiceninja/app#276).
+  static bool isRestingOwner(FocusNode node) => _restingNodes.contains(node);
+
   @override
   State<FocusOwnerKeeper> createState() => _FocusOwnerKeeperState();
 }
@@ -133,6 +140,7 @@ class _FocusOwnerKeeperState extends State<FocusOwnerKeeper>
   @override
   void initState() {
     super.initState();
+    FocusOwnerKeeper._restingNodes.add(widget.node);
     FocusManager.instance.addListener(_onFocusChanged);
     WidgetsBinding.instance.addObserver(this);
   }
@@ -151,6 +159,11 @@ class _FocusOwnerKeeperState extends State<FocusOwnerKeeper>
   @override
   void didUpdateWidget(FocusOwnerKeeper oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.node, widget.node)) {
+      FocusOwnerKeeper._restingNodes
+        ..remove(oldWidget.node)
+        ..add(widget.node);
+    }
     if (oldWidget.revision != widget.revision ||
         oldWidget.enabled != widget.enabled ||
         !identical(oldWidget.node, widget.node)) {
@@ -171,6 +184,7 @@ class _FocusOwnerKeeperState extends State<FocusOwnerKeeper>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     FocusManager.instance.removeListener(_onFocusChanged);
+    FocusOwnerKeeper._restingNodes.remove(widget.node);
     super.dispose();
   }
 
