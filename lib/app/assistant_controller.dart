@@ -312,6 +312,11 @@ class AssistantController extends ChangeNotifier {
   String get companyId => _companyId;
   String get companyName => _session.value?.currentCompany?.displayName ?? '';
 
+  /// Whether this server has the assistant at all, offered to this user or
+  /// not: an older one says nothing about it.
+  bool get serverKnowsAssistant =>
+      _availability.available || _availability.reason != null;
+
   /// Why the assistant is unavailable here, when it is.
   AssistantUnavailableReason? get unavailableReason => _availability.reason;
 

@@ -111,7 +111,7 @@ The C++ was written without a Windows compiler. CI's `build-windows` job (`.gith
 
 1. Build a release (`flutter build windows --release`) or profile build — the watchdog does not run in debug — or run a debug build with `IN_HANG_WATCHDOG=1`.
 2. Without a DSN or an opted-in account, set `IN_HANG_WATCHDOG=1` so reports are written anyway.
-3. Open the Debug Panel (About → Debug Panel) and press **Simulate a 20-second freeze** (the hourglass). The UI isolate spins for 20 s; after ~12 s a `.dmp` and `.json` appear in `%LOCALAPPDATA%\InvoiceNinja\hangs\` (inside the MSIX: `%LOCALAPPDATA%\Packages\<package family>\LocalCache\Local\InvoiceNinja\hangs\`), a short-lived second `InvoiceNinja.exe` shows in Task Manager while the dump is written, and after the freeze ends the sidecar reads `"recovered":true`.
+3. Open the Debug Panel (About → Debug Panel) and press **Simulate a 20-second freeze** (on its Options tab). The UI isolate spins for 20 s; after ~12 s a `.dmp` and `.json` appear in `%LOCALAPPDATA%\InvoiceNinja\hangs\` (inside the MSIX: `%LOCALAPPDATA%\Packages\<package family>\LocalCache\Local\InvoiceNinja\hangs\`), a short-lived second `InvoiceNinja.exe` shows in Task Manager while the dump is written, and after the freeze ends the sidecar reads `"recovered":true`.
 4. With a DSN and the opt-in, the event arrives within a second of recovery and the files are deleted. Killing the app during the freeze instead leaves `"recovered":false`, sent at the next launch as `fatal`.
 5. Minimize the window during a freeze and it is not counted until restored; lock the screen (Win+L) and it is not counted either.
 

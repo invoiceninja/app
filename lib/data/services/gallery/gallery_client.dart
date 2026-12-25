@@ -17,6 +17,12 @@ const String kGalleryApiUrl = String.fromEnvironment(
   defaultValue: 'https://www.invoiceninja.org/api/v1',
 );
 
+/// The gallery's preview site, which has everything the public one will: read
+/// only while the Debug Panel's Template gallery switch is on and the public
+/// one isn't live (`GalleryRepository`).
+const String kGalleryPreviewApiUrl =
+    'https://user-portal-preview-6yxw2.ondigitalocean.app/api/v1';
+
 /// Why a gallery request failed. [code] is the API's own error code
 /// (`not_found`, `withdrawn`, `rate_limited`, `unavailable`, …) or
 /// [GalleryException.network] when nothing came back. The UI words it from
@@ -91,9 +97,13 @@ class GalleryClient {
     http.Client? httpClient,
     String baseUrl = kGalleryApiUrl,
     Duration timeout = const Duration(seconds: 20),
-  }) : _http = httpClient ?? createDefaultHttpClient(),
+  }) : websiteUrl = galleryWebsiteUrl(baseUrl),
+       _http = httpClient ?? createDefaultHttpClient(),
        _base = baseUrl.endsWith('/') ? baseUrl : '$baseUrl/',
        _timeout = timeout;
+
+  /// The gallery website this API belongs to.
+  final String websiteUrl;
 
   final http.Client _http;
   final String _base;

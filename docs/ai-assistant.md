@@ -698,8 +698,11 @@ invoices on this device. Sync for a full check."), nothing once complete.
   row's count dot (a count of one, in the matching tone).
 - The panel fades in over `kPaneRouteFade` (90 ms) when it opens; the
   content's width never animates.
-- The Debug Panel's ✦ toggle shows the assistant on a self-hosted server,
-  which it skips until phase 4.
+- The Debug Panel's **AI assistant** switch (Options tab, New features;
+  `Services.trials.assistant`) turns on all of it: a self-hosted server, which
+  it skips until phase 4, and changes (§ Writes). The card shows only where the
+  server has the assistant (`serverKnowsAssistant`); the switch survives a
+  restart and a sign-out forgets it.
 
 ## Back to the chat
 
@@ -873,7 +876,7 @@ email payment receipts #18 and #19, add a client, a product, an expense or a
 vendor #20, #21, #24 and #27, add a task or a project, run timers and bill a
 project #22, #23, #25 and #26, archive and restore #28, recurring invoices #29
 and #30). Off in every build until launch; the Debug Panel's
-edit-note toggle (`Services.assistantWrites`) turns it on, starting a new
+AI assistant switch (`Services.trials.assistant`) turns it on, starting a new
 conversation — whether one makes changes is decided when it starts.
 
 - **The loop never runs a write.** A write `tool_use` is validated and

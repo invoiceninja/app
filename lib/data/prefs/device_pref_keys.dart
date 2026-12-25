@@ -542,6 +542,21 @@ abstract final class DevicePrefKeys {
     PrefScope.account,
   );
 
+  /// The Debug Panel's New features switches (`FeatureTrials`): the AI
+  /// assistant with its changes, and the template gallery's preview. Account
+  /// scope, and not kept for a return: they were turned on for one server, and
+  /// the next sign-in may be to another.
+  static const trialAssistant = PrefKey<bool>(
+    'trial_assistant',
+    PrefCodec.boolean,
+    PrefScope.account,
+  );
+  static const trialGallery = PrefKey<bool>(
+    'trial_gallery',
+    PrefCodec.boolean,
+    PrefScope.account,
+  );
+
   /// The wide shell's floating running-timer pill, drawn minimized: the live
   /// duration, Stop and Stop all only (docs/tasks-views.md). Where it sits
   /// on this screen, so it stays with the device.
@@ -1141,6 +1156,8 @@ abstract final class DevicePrefKeys {
     autoTimesheetsLoggedHere,
     autoTimesheetsReminder,
     autoTimesheetsReminded,
+    trialAssistant,
+    trialGallery,
   ];
 
   /// The account preferences a sign-out keeps aside for the SAME user's

@@ -513,7 +513,8 @@ class _Details extends StatelessWidget {
     final requires = galleryRequiresVersion(item);
     final works = galleryWorksFor(item);
     final fieldsKey = galleryFieldsKey(item.fields);
-    final site = galleryWebsiteUrl();
+    final site =
+        context.read<GalleryRepository?>()?.websiteUrl ?? galleryWebsiteUrl();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [

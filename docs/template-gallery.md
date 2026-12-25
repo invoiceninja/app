@@ -23,6 +23,15 @@ Until the cutover, `www.invoiceninja.org` is still the old WordPress site, and t
 
 At cutover the check starts passing on the next launch (or after the back-off), with no app release.
 
+## The Debug Panel's switch reads the preview site until then
+
+**Debug Panel → Options → New features → Template gallery** (`Services.trials.gallery`) lets a build from the stores show the gallery before the cutover: while it is on, `GalleryRepository` asks the public gallery first and, only if that isn't live, the preview site (`kGalleryPreviewApiUrl`). Once the public one is live the switch does nothing, so it needs no cleaning up on anyone's device.
+
+- **The card shows only on a server that has these features** (`AssistantController.serverKnowsAssistant`: the assistant and `POST /gallery/import` reached the server together). Adding a template there needs the server's own `USER_PORTAL_URL` pointed at the same preview; elsewhere Add falls back to the by-hand steps.
+- The switch is an account preference: it survives a restart, and a sign-out forgets it, because the next sign-in may be to another server.
+- Turning it off (`_onPreviewToggled`) starts over: the categories, the items and `seenLive` belong to the preview. An open gallery page leaves (`GalleryGate._onAvailable`). An answer asked for before a change of switch is thrown away (`_generation`).
+- Links to the website go to whichever gallery is being read (`GalleryRepository.websiteUrl`), never to a constant. The preview's pages ask for its password; the API does not.
+
 ## Routes and entry points
 
 The gallery is its own router branch (`FixedBranchKind.gallery`, `kBranchOrder` index 24) at `/gallery`, `/gallery/<id>` and `/gallery/set/<s-id>`. It is not a sidebar destination: the back arrow on `/gallery` goes back in history (`NavHistoryController.back`), and an item or set page goes *up* to `/gallery`. `?category=<slug>` opens a category; a slug the gallery no longer lists opens All. **A link that names nothing changes nothing**: go_router hands a parent route the whole URL, so an item page's (which has no `?category=`) once reset the category under it. The item and set pages are **keyed by id** in `galleryRoute()`: go_router keys a page on its route pattern, so a second link kept showing the first template, and Add added it. `set` fits the item-ID pattern, so it is reserved (`isGalleryItemId`) and the set route is matched first.

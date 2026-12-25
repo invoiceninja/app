@@ -1365,8 +1365,8 @@ class _DebugPanelBand extends StatelessWidget {
               onHide: () => services.debugPanelRevealed.value = false,
               forceRtl: services.forceRtl,
               simulateFold: services.simulateFold,
-              assistantSelfHosted: services.assistantSelfHosted,
-              assistantWrites: services.assistantWrites,
+              trials: services.trials,
+              assistant: services.assistant,
             ),
           ),
           // While a screenshot is being taken the band goes Offstage: it leaves

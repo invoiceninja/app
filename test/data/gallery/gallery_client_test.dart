@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
@@ -319,6 +321,89 @@ void main() {
         ),
       );
       expect(await repo.ensureAvailable(), isFalse);
+    });
+  });
+
+  group('the preview gallery', () {
+    late ValueNotifier<bool> on;
+    late List<String> asked;
+    late bool publicLive;
+    late GalleryRepository repo;
+
+    GalleryClient client(String host, bool Function() live) => GalleryClient(
+      baseUrl: 'https://$host/api/v1',
+      httpClient: MockClient((r) async {
+        asked.add(r.url.host);
+        return live() ? _json(_categories) : http.Response('<html>', 404);
+      }),
+    );
+
+    setUp(() {
+      on = ValueNotifier(false);
+      addTearDown(on.dispose);
+      asked = [];
+      publicLive = false;
+      repo = GalleryRepository(
+        client('public.test', () => publicLive),
+        preview: client('preview.test', () => true),
+        previewEnabled: on,
+      );
+    });
+
+    test('is never asked while the switch is off', () async {
+      expect(await repo.ensureAvailable(), isFalse);
+      expect(asked, ['public.test']);
+    });
+
+    test('stands in for a public one that is not live, at once, and goes with '
+        'the switch', () async {
+      // Refused, so inside the 30-minute back-off.
+      await repo.ensureAvailable();
+      on.value = true;
+      expect(await repo.ensureAvailable(), isTrue);
+      expect(repo.available.value, isTrue);
+      expect(repo.websiteUrl, 'https://preview.test');
+      expect(asked, ['public.test', 'public.test', 'preview.test']);
+
+      on.value = false;
+      expect(repo.available.value, isFalse);
+      expect(repo.seenLive, isFalse);
+      expect(repo.websiteUrl, 'https://public.test');
+      expect(asked, hasLength(3), reason: 'turning it off asks nobody');
+      expect(await repo.ensureAvailable(), isFalse);
+      expect(asked.last, 'public.test');
+    });
+
+    test('changes nothing once the public one is live', () async {
+      publicLive = true;
+      expect(await repo.ensureAvailable(), isTrue);
+      on.value = true;
+      on.value = false;
+      expect(repo.available.value, isTrue);
+      expect(asked, ['public.test']);
+    });
+
+    test('an answer asked for before the switch does not undo it', () async {
+      final held = Completer<http.Response>();
+      var first = true;
+      repo = GalleryRepository(
+        GalleryClient(
+          baseUrl: 'https://public.test/api/v1',
+          httpClient: MockClient((_) async {
+            if (!first) return http.Response('<html>', 404);
+            first = false;
+            return held.future;
+          }),
+        ),
+        preview: client('preview.test', () => true),
+        previewEnabled: on,
+      );
+      final before = repo.ensureAvailable();
+      on.value = true;
+      expect(await repo.ensureAvailable(), isTrue);
+      held.complete(http.Response('<html>', 404));
+      expect(await before, isTrue);
+      expect(repo.available.value, isTrue);
     });
   });
 

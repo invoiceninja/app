@@ -11,10 +11,10 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
-/// Debug Panel toolbar control: a menu of App Store / Play Store screenshot
+/// Debug Panel control: a menu of App Store / Play Store screenshot
 /// sizes (plus custom + restore) that resizes the native window so a window
 /// capture lands on exactly the chosen pixel dimensions. Desktop-only — the
-/// toolbar gates it on `Env.isDesktop`.
+/// Options tab gates it on `Env.isDesktop`.
 class ScreenshotSizeMenuButton extends StatelessWidget {
   const ScreenshotSizeMenuButton({super.key, required this.controller});
 
@@ -120,29 +120,6 @@ class ScreenshotSizeMenuButton extends StatelessWidget {
     );
     if (size == null || !context.mounted) return;
     await _apply(context, size.width, size.height);
-  }
-}
-
-/// Debug Panel toolbar control: hides/shows the native window buttons (macOS
-/// traffic lights) so screenshots have clean chrome. State lives on the
-/// controller (Services) and the buttons come back on every app launch.
-class WindowButtonsToggle extends StatelessWidget {
-  const WindowButtonsToggle({super.key, required this.controller});
-
-  final ScreenshotWindowController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final hidden = controller.windowButtonsHidden;
-    return IconButton(
-      isSelected: hidden,
-      icon: const Icon(Icons.visibility_outlined),
-      selectedIcon: const Icon(Icons.visibility_off_outlined),
-      tooltip: context.tr(
-        hidden ? 'show_window_buttons' : 'hide_window_buttons',
-      ),
-      onPressed: () => controller.setWindowButtonsHidden(!hidden),
-    );
   }
 }
 

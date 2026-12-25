@@ -234,7 +234,7 @@ beta flag.
 
 ## Testing it
 
-- **Debug Panel** (About → Debug Panel): ☆ Force review prompt asks now, skipping every gate and
+- **Debug Panel** (About → Debug Panel → Options): Force review prompt asks now, skipping every gate and
   recording nothing; ↺ Reset review schedule starts the schedule over, the diagnostics below
   included. On a store build Force is offered only in a debug build — the panel ships in release,
   and a button that calls the OS sheet is what Play forbids.

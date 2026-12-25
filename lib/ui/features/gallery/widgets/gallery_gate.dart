@@ -36,8 +36,32 @@ class _GalleryGateState extends State<GalleryGate> {
     _repo = context.read<GalleryRepository?>();
     if (_repo == null) {
       _leave();
-    } else if (_repo!.available.value != true) {
-      unawaited(_check(force: false));
+    } else {
+      _live = _repo!.available.value == true;
+      _repo!.available.addListener(_onAvailable);
+      if (!_live) unawaited(_check(force: false));
+    }
+  }
+
+  @override
+  void dispose() {
+    _repo?.available.removeListener(_onAvailable);
+    super.dispose();
+  }
+
+  /// Whether the gallery was live here.
+  bool _live = false;
+
+  /// A live gallery stops being one only when the Debug Panel's switch is
+  /// turned off: check again, which leaves the page unless the public gallery
+  /// answers.
+  void _onAvailable() {
+    final live = _repo!.available.value;
+    if (live == true) {
+      _live = true;
+    } else if (live == false && _live) {
+      _live = false;
+      if (!_checking) unawaited(_check(force: false));
     }
   }
 

@@ -73,6 +73,7 @@ import 'package:admin/app/deep_link_router.dart';
 import 'package:admin/app/diagnostics_log.dart';
 import 'package:admin/app/entity_modules.dart';
 import 'package:admin/app/env.dart';
+import 'package:admin/app/feature_trials.dart';
 import 'package:admin/data/services/guide_shot_connectivity.dart';
 import 'package:admin/app/guide_shot_flags.dart';
 import 'package:admin/app/docs_links.dart';
@@ -542,8 +543,7 @@ class Services implements SidebarBadgeContext {
     required this.commentsInbox,
     required this.assistant,
     required this.help,
-    required this.assistantSelfHosted,
-    required this.assistantWrites,
+    required this.trials,
     required this.welcome,
     required this.reviewPrompt,
     required this.spellCheck,
@@ -2086,12 +2086,8 @@ class Services implements SidebarBadgeContext {
   /// resets every launch.
   final ValueNotifier<bool> simulateFold = ValueNotifier<bool>(false);
 
-  /// Debug Panel: show the AI assistant on a self-hosted server, which it
-  /// is hidden on until phase 4. In memory, so every launch starts off.
-  final ValueNotifier<bool> assistantSelfHosted;
-
-  /// Debug Panel: the AI assistant proposes changes (phase 2) in new chats.
-  final ValueNotifier<bool> assistantWrites;
+  /// The Debug Panel's New features switches.
+  final FeatureTrials trials;
 
   /// Whether `ScaffoldWithNav` is on screen. Written only by the shell's
   /// initState/dispose; read by `WindowFrame`, which paints the frameless
@@ -3193,7 +3189,12 @@ class Services implements SidebarBadgeContext {
     );
     final docuNinjaClient = DocuNinjaClient(tokens: docuNinjaSession);
     final docuNinjaApi = DocuNinjaApi(docuNinjaClient);
-    final gallery = GalleryRepository(GalleryClient());
+    final trials = FeatureTrials(prefs: devicePrefs);
+    final gallery = GalleryRepository(
+      GalleryClient(),
+      preview: GalleryClient(baseUrl: kGalleryPreviewApiUrl),
+      previewEnabled: trials.gallery,
+    );
     final supportApi = SupportApi(apiClient);
     final portalAccessApi = PortalAccessApi(
       apiClient,
@@ -4168,8 +4169,6 @@ class Services implements SidebarBadgeContext {
       true || 1 || '1' || 'true' => true,
       _ => false,
     };
-    final assistantSelfHosted = ValueNotifier<bool>(false);
-    final assistantWrites = ValueNotifier<bool>(false);
     final assistantRecords = AssistantDeviceRecords(
       db,
       // In the conversation's company's scope: after a switch, nothing is
@@ -4235,8 +4234,8 @@ class Services implements SidebarBadgeContext {
       companyCurrencyCode: (companyId) =>
           services.formatterIfReady(companyId)?.currencyCodeFor(),
       locale: appLocale,
-      selfHostedEnabled: assistantSelfHosted,
-      writesEnabled: assistantWrites,
+      selfHostedEnabled: trials.assistant,
+      writesEnabled: trials.assistant,
       online: connectivity.isOnlineStream,
       turnSocket: realtime,
       currencyPrecision: (companyId, currencyId) =>
@@ -4855,8 +4854,7 @@ class Services implements SidebarBadgeContext {
       commentsInbox: commentsInbox,
       assistant: assistant,
       help: help,
-      assistantSelfHosted: assistantSelfHosted,
-      assistantWrites: assistantWrites,
+      trials: trials,
       welcome: welcome,
       reviewPrompt: reviewPrompt,
       spellCheck: spellCheck,

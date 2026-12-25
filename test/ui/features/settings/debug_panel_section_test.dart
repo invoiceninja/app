@@ -67,9 +67,9 @@ void main() {
       await pumpAt(tester, width, buildPanel(controller), scroll: false);
       expectNoOverflow(tester);
     }
-    expect(find.byIcon(Icons.aspect_ratio), findsOneWidget);
-    expect(find.byIcon(Icons.visibility_outlined), findsOneWidget);
-    expect(find.byIcon(Icons.photo_camera), findsOneWidget);
+    expect(find.text('Screenshot size'), findsOneWidget);
+    expect(find.text('Hide window buttons'), findsOneWidget);
+    expect(find.text('Take screenshot'), findsOneWidget);
   }, variant: onMacOS);
 
   testWidgets('no overflow across widths on mobile, controls hidden', (
@@ -80,10 +80,10 @@ void main() {
       await pumpAt(tester, width, buildPanel(controller), scroll: false);
       expectNoOverflow(tester);
     }
-    expect(find.byIcon(Icons.aspect_ratio), findsNothing);
-    expect(find.byIcon(Icons.visibility_outlined), findsNothing);
+    expect(find.text('Screenshot size'), findsNothing);
+    expect(find.text('Hide window buttons'), findsNothing);
     // The capture button is all-platforms, unlike the desktop-only size tools.
-    expect(find.byIcon(Icons.photo_camera), findsOneWidget);
+    expect(find.text('Take screenshot'), findsOneWidget);
   }, variant: onAndroid);
 
   testWidgets('renders without a Scaffold/Material ancestor (mobile shell)', (
@@ -118,33 +118,34 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
+    // The capture switch: this harness hands the panel nothing to switch.
     expect(find.byType(Switch), findsOneWidget);
   }, variant: onAndroid);
 
-  testWidgets('toolbar stacks into two rows when narrow', (tester) async {
-    final controller = ScreenshotWindowController();
-
-    await pumpAt(tester, 360, buildPanel(controller), scroll: false);
-    final narrowClose = tester.getCenter(find.byIcon(Icons.close));
-    final narrowCopy = tester.getCenter(find.byIcon(Icons.copy_outlined));
-    expect(
-      narrowClose.dy,
-      lessThan(narrowCopy.dy),
-      reason: 'close stays in the top row, actions drop to the second row',
-    );
-
-    await pumpAt(tester, 1200, buildPanel(controller), scroll: false);
-    final wideClose = tester.getCenter(find.byIcon(Icons.close));
-    final wideCopy = tester.getCenter(find.byIcon(Icons.copy_outlined));
-    expect(wideClose.dy, wideCopy.dy, reason: 'single toolbar row when wide');
-  }, variant: onMacOS);
-
-  testWidgets('every toolbar button stays on screen on a phone', (
+  testWidgets('the toolbar is one line at every width, all of it on screen', (
     tester,
   ) async {
-    // A phone build carries the RTL, fold and review-prompt buttons too:
-    // seven 48-px touch targets, wider than a 320-px phone, and the single
-    // Row they used to sit in pushed the last ones (Copy) off the edge.
+    for (final width in [320.0, 390.0, 1200.0]) {
+      await pumpAt(
+        tester,
+        width,
+        buildPanel(ScreenshotWindowController()),
+        scroll: false,
+      );
+      final close = tester.getRect(find.byIcon(Icons.close));
+      expect(close.right, lessThanOrEqualTo(width));
+      for (final icon in [Icons.clear_all, Icons.copy_outlined]) {
+        expect(tester.getCenter(find.byIcon(icon)).dy, close.center.dy);
+      }
+      expect(
+        tester.getCenter(find.byType(Switch).first).dy,
+        close.center.dy,
+        reason: 'the capture switch shares the line',
+      );
+    }
+  }, variant: onAndroid);
+
+  testWidgets('every option is a labelled row, on a phone too', (tester) async {
     final review = ReviewPromptController(
       prefs: DevicePrefsStore(null),
       autoAsk: false,
@@ -158,41 +159,50 @@ void main() {
     addTearDown(rtl.dispose);
     addTearDown(fold.dispose);
 
-    await pumpAt(
-      tester,
-      320,
-      ChangeNotifierProvider<ReviewPromptController?>.value(
-        value: review,
-        child: Align(
-          alignment: Alignment.topLeft,
-          child: SizedBox(
-            height: 480,
-            child: DebugPanelSection(
-              store: DebugCaptureStore(),
-              windowController: ScreenshotWindowController(),
-              onHide: () {},
-              forceRtl: rtl,
-              simulateFold: fold,
+    for (final width in [320.0, 390.0, 1200.0]) {
+      await pumpAt(
+        tester,
+        width,
+        ChangeNotifierProvider<ReviewPromptController?>.value(
+          value: review,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              height: 480,
+              child: DebugPanelSection(
+                store: DebugCaptureStore(),
+                windowController: ScreenshotWindowController(),
+                onHide: () {},
+                forceRtl: rtl,
+                simulateFold: fold,
+              ),
             ),
           ),
         ),
-      ),
-      scroll: false,
-    );
-
-    expectNoOverflow(tester);
-    for (final icon in [
-      Icons.format_textdirection_r_to_l,
-      Icons.vertical_split_outlined,
-      Icons.star_outline,
-      Icons.restart_alt,
-      Icons.photo_camera,
-      Icons.clear_all,
-      Icons.copy_outlined,
-    ]) {
-      final box = tester.getRect(find.byIcon(icon));
-      expect(box.right, lessThanOrEqualTo(320), reason: '$icon is off screen');
+        scroll: false,
+      );
+      expectNoOverflow(tester);
+      for (final label in [
+        'Force right-to-left',
+        'Simulate fold',
+        'Force review prompt',
+        'Reset review schedule',
+        'Take screenshot',
+      ]) {
+        await tester.ensureVisible(find.text(label));
+        final box = tester.getRect(find.text(label));
+        expect(box.right, lessThanOrEqualTo(width), reason: label);
+      }
+      // The words toggle it, not only the switch.
+      final before = fold.value;
+      await tester.ensureVisible(find.text('Simulate fold'));
+      await tester.pump();
+      await tester.tap(find.text('Simulate fold'));
+      await tester.pump();
+      expect(fold.value, !before);
     }
+    // Nothing the server hasn't got.
+    expect(find.text('New features'), findsNothing);
   }, variant: onAndroid);
 
   testWidgets('preset tap sends px ÷ devicePixelRatio to the channel', (
@@ -203,7 +213,9 @@ void main() {
     final controller = ScreenshotWindowController();
 
     await pumpAt(tester, 900, buildPanel(controller), scroll: false);
-    await tester.tap(find.byIcon(Icons.aspect_ratio));
+    await tester.ensureVisible(find.byIcon(Icons.aspect_ratio).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.aspect_ratio).last);
     await tester.pumpAndSettle();
 
     expect(find.text('Mac App Store'), findsOneWidget);
@@ -228,10 +240,11 @@ void main() {
     final controller = ScreenshotWindowController();
     await pumpAt(tester, 900, buildPanel(controller), scroll: false);
 
-    await tester.tap(find.byIcon(Icons.visibility_outlined));
+    await tester.ensureVisible(find.text('Hide window buttons'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hide window buttons'));
     await tester.pumpAndSettle();
     expect(controller.windowButtonsHidden, isTrue);
-    expect(find.byIcon(Icons.visibility_off_outlined), findsOneWidget);
     expect(
       calls.where((c) => c.method == 'setWindowButtonsHidden').single.arguments,
       {'hidden': true},
@@ -246,7 +259,9 @@ void main() {
     final controller = ScreenshotWindowController();
 
     await pumpAt(tester, 900, buildPanel(controller), scroll: false);
-    await tester.tap(find.byIcon(Icons.aspect_ratio));
+    await tester.ensureVisible(find.byIcon(Icons.aspect_ratio).last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byIcon(Icons.aspect_ratio).last);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Custom size…'));
     await tester.pumpAndSettle();
@@ -287,8 +302,8 @@ void main() {
     await pumpAt(tester, 320, buildPanel(controller), scroll: false);
 
     // The counted tab labels exceed 320 px — the TabBar must scroll (it is
-    // isScrollable when narrow) to reach the second tab.
-    await tester.drag(find.byType(TabBar), const Offset(-200, 0));
+    // isScrollable when narrow) to reach the third tab.
+    await tester.ensureVisible(find.textContaining('Recent Errors'));
     await tester.pumpAndSettle();
     await tester.tap(find.textContaining('Recent Errors'));
     await tester.pumpAndSettle();

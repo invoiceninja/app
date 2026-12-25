@@ -144,7 +144,7 @@ class _ShareSheetState extends State<GalleryShareSheet> {
       // on the gallery's own site.
       final ours =
           Uri.tryParse(link.url)?.host ==
-          Uri.tryParse(galleryWebsiteUrl())?.host;
+          Uri.tryParse(widget.repository.websiteUrl)?.host;
       _url = email.isEmpty || !ours
           ? link.url
           : '${link.url}#email=${Uri.encodeComponent(email)}';

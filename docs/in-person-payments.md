@@ -608,7 +608,7 @@ It ships to every store user, whether or not they ever take a card.
   change too. `UIBackgroundModes` has `bluetooth-central`: the SDK checks for it before it discovers a
   Bluetooth reader, and it keeps the reader connected in the background. App Review asks why, so the
   submission notes say: in-person card payments with a Stripe Bluetooth reader, and give a demo path
-  (a test-mode gateway with Card present on, and the Debug Panel's simulated reader).
+  (a test-mode gateway with Card present on, and the Debug Panel's simulated reader: Options tab, Simulated card reader).
 - **USB.** Plugging a Stripe reader in over USB offers to open the app (Stripe's
   `UsbEventReceiverActivity`). Harmless.
 - **F-Droid** drops the SDK with the rest of the store graph (`docs/fdroid.md`); the CI classpath

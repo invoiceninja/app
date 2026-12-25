@@ -18,20 +18,62 @@ import 'package:admin/data/services/gallery/gallery_client.dart';
 /// the gallery's JSON. So the first entry point to draw calls
 /// [ensureAvailable], and every surface renders nothing until it passes. At
 /// the cutover the check starts passing with no app release.
+///
+/// While [previewEnabled] is on (the Debug Panel's switch), a public gallery
+/// that isn't live is stood in for by the [preview] site. The public one is
+/// always asked first, so the switch does nothing once it is live.
 class GalleryRepository {
   GalleryRepository(
-    this._client, {
+    this._live, {
+    GalleryClient? preview,
+    ValueListenable<bool>? previewEnabled,
     DateTime Function()? clock,
     this.retryAfterNetworkError = const Duration(minutes: 1),
     this.retryAfterRefusal = const Duration(minutes: 30),
     bool? isWeb,
   }) : _clock = clock ?? DateTime.now,
-       isWeb = isWeb ?? kIsWeb;
+       isWeb = isWeb ?? kIsWeb,
+       _preview = preview,
+       _previewEnabled = previewEnabled,
+       _client = _live {
+    previewEnabled?.addListener(_onPreviewToggled);
+  }
 
   /// Running in a browser, where a refusal reads as a network error.
   final bool isWeb;
 
-  final GalleryClient _client;
+  final GalleryClient _live;
+  final GalleryClient? _preview;
+  final ValueListenable<bool>? _previewEnabled;
+
+  /// The gallery that answered: the public one, or its preview.
+  GalleryClient _client;
+
+  /// The website of the gallery being read.
+  String get websiteUrl => _client.websiteUrl;
+
+  /// Moves on when the switch changes which gallery is read, so an answer
+  /// asked for before is not taken for the new one's.
+  int _generation = 0;
+
+  void _onPreviewToggled() {
+    final on = _previewEnabled!.value;
+    // The public gallery is live: the switch has nothing to add or take away.
+    if (_available.value == true && identical(_client, _live)) return;
+    _generation++;
+    _client = _live;
+    _inFlight = null;
+    _retryAt = null;
+    _lastFailureTransient = false;
+    _seenLive = false;
+    _categories = null;
+    _items.clear();
+    // Off asks nobody: a sign-out turns it off too. The next entry point drawn
+    // asks the public gallery, as it always does.
+    _available.value = on ? null : false;
+    if (on) unawaited(ensureAvailable());
+  }
+
   final DateTime Function() _clock;
 
   /// How soon a failed check may run again: soon after no answer at all (the
@@ -65,9 +107,12 @@ class GalleryRepository {
     if (retryAt != null && _clock().isBefore(retryAt)) {
       return Future.value(false);
     }
-    final probe = _probe();
+    final generation = _generation;
+    final probe = _probe(generation);
     _inFlight = probe;
-    return probe.whenComplete(() => _inFlight = null);
+    return probe.whenComplete(() {
+      if (generation == _generation) _inFlight = null;
+    });
   }
 
   /// A check asked for now would really run: never checked, or the last
@@ -91,14 +136,30 @@ class GalleryRepository {
   /// website launches there is no gallery to be offline from.
   bool get seenLive => _seenLive;
 
-  Future<bool> _probe() async {
+  /// The categories of a gallery that is live, else its failure.
+  static Future<List<GalleryCategory>> _ask(GalleryClient client) async {
+    final categories = await client.categories();
+    // Every category is listed even with nothing in it, so a gallery not
+    // filled yet is not live either.
+    if (categories.every((c) => c.count == 0)) {
+      throw const GalleryException(GalleryException.invalid);
+    }
+    return categories;
+  }
+
+  Future<bool> _probe(int generation) async {
     try {
-      final categories = await _client.categories();
-      // Every category is listed even with nothing in it, so a gallery not
-      // filled yet is not live either.
-      if (categories.every((c) => c.count == 0)) {
-        throw const GalleryException(GalleryException.invalid);
+      var client = _live;
+      List<GalleryCategory> categories;
+      try {
+        categories = await _ask(client);
+      } catch (_) {
+        final preview = _preview;
+        if (preview == null || !(_previewEnabled?.value ?? false)) rethrow;
+        categories = await _ask(client = preview);
       }
+      if (generation != _generation) return await ensureAvailable();
+      _client = client;
       _categories = categories;
       _retryAt = null;
       _lastFailureTransient = false;
@@ -106,6 +167,7 @@ class GalleryRepository {
       _available.value = true;
       return true;
     } catch (e) {
+      if (generation != _generation) return await ensureAvailable();
       // Anything but the gallery's own answer is a failed check — a parse
       // surprise included, so a back-off is always recorded.
       //
@@ -140,7 +202,9 @@ class GalleryRepository {
   Future<List<GalleryCategory>> categories({bool refresh = false}) async {
     final cached = _categories;
     if (cached != null && !refresh) return cached;
-    final fresh = await _client.categories();
+    final client = _client;
+    final fresh = await client.categories();
+    if (!identical(client, _client)) return fresh;
     _categories = fresh;
     if (fresh.isNotEmpty) {
       _seenLive = true;
@@ -174,8 +238,9 @@ class GalleryRepository {
         _clock().difference(cached.at) < itemFreshFor) {
       return cached.item;
     }
-    final item = await _client.item(key);
-    _items[key] = (item: item, at: _clock());
+    final client = _client;
+    final item = await client.item(key);
+    if (identical(client, _client)) _items[key] = (item: item, at: _clock());
     return item;
   }
 

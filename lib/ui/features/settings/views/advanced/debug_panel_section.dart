@@ -5,39 +5,33 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
-import 'package:provider/provider.dart';
 
-import 'package:admin/domain/terminal/terminal_eligibility.dart';
+import 'package:admin/app/assistant_controller.dart';
 import 'package:admin/app/debug_capture_store.dart';
 import 'package:admin/app/design_tokens.dart';
-import 'package:admin/app/env.dart';
-import 'package:admin/app/hang_watchdog.dart';
-import 'package:admin/app/review_prompt_controller.dart';
+import 'package:admin/app/feature_trials.dart';
 import 'package:admin/app/screenshot_window_controller.dart';
-import 'package:admin/app/services.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/utils/save_bytes.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/status_pill.dart';
-import 'package:admin/ui/features/review_prompt/review_prompt_host.dart';
 import 'package:admin/ui/features/settings/views/advanced/debug_panel_app_info.dart';
-import 'package:admin/ui/features/settings/views/advanced/debug_panel_window_controls.dart';
-import 'package:admin/ui/features/settings/widgets/card_reader_section.dart';
+import 'package:admin/ui/features/settings/views/advanced/debug_panel_options.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/search_fold.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 
 /// Hidden Debug Panel revealed from the About dialog's "Debug Panel" button.
 /// Renders as a Chrome DevTools-style band pinned to the bottom of the
-/// authenticated shell: a compact toolbar (capture toggle + screenshot tools
-/// on desktop + clear / copy / hide) above a Material `TabBar` switching
-/// between a Network Requests list, a Recent Errors list and an App info card
-/// (`DebugAppInfoTab` — build, platform, renderer, server, display). Reactive to
+/// authenticated shell: a compact toolbar (capture toggle, clear / copy /
+/// hide) above a Material `TabBar` switching between the panel's own switches
+/// and tools (`DebugOptionsTab`), a Network Requests list, a Recent Errors list
+/// and an App info card (`DebugAppInfoTab` — build, platform, renderer, server,
+/// display). Reactive to
 /// [DebugCaptureStore]; the desktop screenshot tools react to
 /// [ScreenshotWindowController].
 ///
@@ -53,8 +47,8 @@ class DebugPanelSection extends StatelessWidget {
     required this.onHide,
     this.forceRtl,
     this.simulateFold,
-    this.assistantSelfHosted,
-    this.assistantWrites,
+    this.trials,
+    this.assistant,
   });
 
   final DebugCaptureStore store;
@@ -65,13 +59,10 @@ class DebugPanelSection extends StatelessWidget {
   /// `Services.simulateFold` — the Simulate fold toggle. Null hides it.
   final ValueNotifier<bool>? simulateFold;
 
-  /// `Services.assistantSelfHosted` — shows the AI assistant on a
-  /// self-hosted server before phase 4. Null hides it.
-  final ValueNotifier<bool>? assistantSelfHosted;
-
-  /// `Services.assistantWrites` — the AI assistant proposes changes in new
-  /// chats (phase 2, before launch).
-  final ValueNotifier<bool>? assistantWrites;
+  /// `Services.trials` and `Services.assistant` — the New features card,
+  /// drawn only where the server has them. Null hides it.
+  final FeatureTrials? trials;
+  final AssistantController? assistant;
 
   /// Screenshot tools state (window size presets + hidden traffic lights).
   /// Lives on `Services` so it survives hiding the panel for the capture.
@@ -108,7 +99,7 @@ class DebugPanelSection extends StatelessWidget {
                 final network = store.networkEntries;
                 final errors = store.diagnosticEntries;
                 return DefaultTabController(
-                  length: 3,
+                  length: 4,
                   // The band is the bottom-most viewport element on phones, so
                   // it owns the home-indicator inset; the surface Material
                   // behind it paints into that gap. No-op on desktop/web.
@@ -116,16 +107,7 @@ class DebugPanelSection extends StatelessWidget {
                     top: false,
                     child: Column(
                       children: [
-                        _Toolbar(
-                          store: store,
-                          windowController: windowController,
-                          onHide: onHide,
-                          isNarrow: isNarrow,
-                          forceRtl: forceRtl,
-                          simulateFold: simulateFold,
-                          assistantSelfHosted: assistantSelfHosted,
-                          assistantWrites: assistantWrites,
-                        ),
+                        _Toolbar(store: store, onHide: onHide),
                         Divider(height: 1, thickness: 1, color: tokens.border),
                         TabBar(
                           // Fixed tabs get ~160 px each on a 320 px band —
@@ -133,6 +115,7 @@ class DebugPanelSection extends StatelessWidget {
                           isScrollable: isNarrow,
                           tabAlignment: isNarrow ? TabAlignment.start : null,
                           tabs: [
+                            Tab(text: context.tr('options')),
                             Tab(
                               text:
                                   '${context.tr('network_requests')} (${network.length})',
@@ -149,6 +132,16 @@ class DebugPanelSection extends StatelessWidget {
                           child: TabBarView(
                             physics: const NeverScrollableScrollPhysics(),
                             children: [
+                              DebugOptionsTab(
+                                windowController: windowController,
+                                onScreenshot: () => unawaited(
+                                  _captureAndSave(context, windowController),
+                                ),
+                                forceRtl: forceRtl,
+                                simulateFold: simulateFold,
+                                trials: trials,
+                                assistant: assistant,
+                              ),
                               _NetworkTab(
                                 entries: network,
                                 enabled: store.enabled,
@@ -174,34 +167,15 @@ class DebugPanelSection extends StatelessWidget {
   }
 }
 
-/// Compact controls at the top of the panel: capture label + Switch at the
-/// start, then (desktop only) the screenshot tools, then Clear / Copy / Close
-/// icon buttons at the end. On narrow bands (<600 px) it stacks into two
-/// rows — label + Switch + Close up top, the action cluster end-aligned
-/// below — so nothing overflows at phone widths.
+/// The one line above the tabs, at any width: what the capture tabs need
+/// wherever you are in the panel — the capture switch, Clear and Copy — and
+/// Hide. Everything else the panel can do is a labelled row on the Options tab
+/// ([DebugOptionsTab]).
 class _Toolbar extends StatelessWidget {
-  const _Toolbar({
-    required this.store,
-    required this.windowController,
-    required this.onHide,
-    required this.isNarrow,
-    this.forceRtl,
-    this.simulateFold,
-    this.assistantSelfHosted,
-    this.assistantWrites,
-  });
+  const _Toolbar({required this.store, required this.onHide});
 
   final DebugCaptureStore store;
-  final ScreenshotWindowController windowController;
   final VoidCallback onHide;
-  final bool isNarrow;
-  final ValueNotifier<bool>? forceRtl;
-  final ValueNotifier<bool>? simulateFold;
-  final ValueNotifier<bool>? assistantSelfHosted;
-
-  /// `Services.assistantWrites` — the AI assistant proposes changes in new
-  /// chats (phase 2, before launch).
-  final ValueNotifier<bool>? assistantWrites;
 
   @override
   Widget build(BuildContext context) {
@@ -221,9 +195,8 @@ class _Toolbar extends StatelessWidget {
             child: Text(
               context.tr('capture_network_and_errors'),
               style: TextStyle(color: tokens.ink, fontSize: 13),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              softWrap: false,
             ),
           ),
           SizedBox(width: InSpacing.md(context)),
@@ -251,199 +224,25 @@ class _Toolbar extends StatelessWidget {
       tooltip: context.tr('hide'),
       onPressed: onHide,
     );
-    final cameraButton = IconButton(
-      icon: const Icon(Icons.photo_camera),
-      tooltip: context.tr('take_screenshot'),
-      onPressed: () => _captureAndSave(context, windowController),
-    );
-    // The review prompt (docs/review-prompt.md): open it now, skipping every
-    // gate — on a store build only in a debug build, since the panel ships in
-    // release and Play forbids a button that calls the OS sheet — and start
-    // its schedule over.
-    final reviewPrompt = context.read<ReviewPromptController?>();
-    final reviewButtons = reviewPrompt == null
-        ? const <Widget>[]
-        : <Widget>[
-            if (canForceReviewPrompt(reviewPrompt.channel))
-              IconButton(
-                icon: const Icon(Icons.star_outline),
-                tooltip: context.tr('force_review_prompt'),
-                onPressed: () => unawaited(forceReviewPrompt(context)),
-              ),
-            IconButton(
-              icon: const Icon(Icons.restart_alt),
-              tooltip: context.tr('reset_review_schedule'),
-              onPressed: () => unawaited(reviewPrompt.reset()),
-            ),
-          ];
-    final rtl = forceRtl;
-    final rtlButton = rtl == null
-        ? null
-        : ValueListenableBuilder<bool>(
-            valueListenable: rtl,
-            builder: (context, on, _) => IconButton(
-              icon: const Icon(Icons.format_textdirection_r_to_l),
-              tooltip: context.tr('force_right_to_left'),
-              isSelected: on,
-              onPressed: () => rtl.value = !on,
-            ),
-          );
-
-    // A half-open fold down the middle of the window, so the book-posture
-    // layout can be reviewed where no device reports one (docs/foldables.md).
-    final fold = simulateFold;
-    final foldButton = fold == null
-        ? null
-        : ValueListenableBuilder<bool>(
-            valueListenable: fold,
-            builder: (context, on, _) => IconButton(
-              icon: const Icon(Icons.vertical_split_outlined),
-              tooltip: context.tr('simulate_fold'),
-              isSelected: on,
-              onPressed: () => fold.value = !on,
-            ),
-          );
-
-    // The AI assistant on a self-hosted server, which it skips until
-    // phase 4 (docs/ai-assistant.md); the server must still offer it.
-    final selfHosted = assistantSelfHosted;
-    final assistantButton = selfHosted == null
-        ? null
-        : ValueListenableBuilder<bool>(
-            valueListenable: selfHosted,
-            builder: (context, on, _) => IconButton(
-              icon: const Icon(Icons.auto_awesome_outlined),
-              tooltip: context.tr('assistant_self_hosted'),
-              isSelected: on,
-              onPressed: () => selfHosted.value = !on,
-            ),
-          );
-
-    final writes = assistantWrites;
-    final assistantWritesButton = writes == null
-        ? null
-        : ValueListenableBuilder<bool>(
-            valueListenable: writes,
-            builder: (context, on, _) => IconButton(
-              icon: const Icon(Icons.edit_note),
-              tooltip: context.tr('assistant_writes_debug'),
-              isSelected: on,
-              onPressed: () => writes.value = !on,
-            ),
-          );
-
-    // Windows: block the UI isolate for 20 s, past the freeze watchdog's 12,
-    // so a report can be watched being written and sent
-    // (docs/windows-hang-reports.md). In release too — the watchdog runs only
-    // there.
-    final freezeButton =
-        !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
-        ? IconButton(
-            icon: const Icon(Icons.hourglass_bottom),
-            tooltip: context.tr('simulate_freeze'),
-            onPressed: () => simulateUiFreeze(const Duration(seconds: 20)),
-          )
-        : null;
-
-    // Stripe's simulated card reader (docs/in-person-payments.md), in every
-    // build so a Play or TestFlight build can be tested without a card; the
-    // controller honours it only on a test-mode gateway.
-    final terminal = cardReaderSectionShown()
-        ? context.read<Services?>()?.terminal
-        : null;
-    final simulatedReaderButton = terminal == null
-        ? null
-        : ListenableBuilder(
-            listenable: terminal,
-            builder: (context, _) => IconButton(
-              // Never the Material contactless icon on iOS (App Review 5.5).
-              icon: Icon(
-                isIPhonePlatform()
-                    ? Icons.point_of_sale_outlined
-                    : Icons.contactless_outlined,
-              ),
-              tooltip: context.tr('simulated_card_reader'),
-              isSelected: terminal.simulated,
-              onPressed: () => terminal.simulated = !terminal.simulated,
-            ),
-          );
-
     return Padding(
-      padding: EdgeInsets.symmetric(
-        horizontal: InSpacing.lg(context),
-        vertical: InSpacing.sm,
+      padding: EdgeInsetsDirectional.only(
+        start: InSpacing.lg(context),
+        end: InSpacing.xs,
+        top: InSpacing.xs,
+        bottom: InSpacing.xs,
       ),
-      // The screenshot controls read the window controller (menu checkmark,
-      // toggle state) — rebuild them when it notifies.
-      child: ListenableBuilder(
-        listenable: windowController,
-        builder: (context, _) {
-          final screenshotControls = Env.isDesktop
-              ? <Widget>[
-                  ScreenshotSizeMenuButton(controller: windowController),
-                  WindowButtonsToggle(controller: windowController),
-                ]
-              : const <Widget>[];
-          if (!isNarrow) {
-            return Row(
-              children: [
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: captureCluster,
-                  ),
-                ),
-                ...screenshotControls,
-                ?rtlButton,
-                ?foldButton,
-                ?assistantButton,
-                ?assistantWritesButton,
-                ?freezeButton,
-                ?simulatedReaderButton,
-                ...reviewButtons,
-                cameraButton,
-                clearButton,
-                copyButton,
-                closeButton,
-              ],
-            );
-          }
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Align(
-                      alignment: AlignmentDirectional.centerStart,
-                      child: captureCluster,
-                    ),
-                  ),
-                  closeButton,
-                ],
-              ),
-              // A Wrap, not a Row: a phone build carries up to eight 48-px
-              // buttons (the RTL, fold, card-reader and review ones), wider
-              // than a 390-px screen, and a Row pushed the last ones off it.
-              Wrap(
-                alignment: WrapAlignment.end,
-                children: [
-                  ...screenshotControls,
-                  ?rtlButton,
-                  ?foldButton,
-                  ?assistantButton,
-                  ?assistantWritesButton,
-                  ?freezeButton,
-                  ?simulatedReaderButton,
-                  ...reviewButtons,
-                  cameraButton,
-                  clearButton,
-                  copyButton,
-                ],
-              ),
-            ],
-          );
-        },
+      child: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: captureCluster,
+            ),
+          ),
+          clearButton,
+          copyButton,
+          closeButton,
+        ],
       ),
     );
   }

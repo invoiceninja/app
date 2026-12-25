@@ -345,6 +345,15 @@ final Map<PrefKey<Object>, _Probe> _probes = {
     (s) => s.devicePrefs.write(DevicePrefKeys.assistantInstallConsent, '1'),
     (s) => s.devicePrefs.read(DevicePrefKeys.assistantInstallConsent) == null,
   ),
+  // Turned on for one server's features: the next sign-in may be to another.
+  DevicePrefKeys.trialAssistant: _Probe(
+    (s) => s.trials.assistant.set(true),
+    (s) => !s.trials.assistant.value,
+  ),
+  DevicePrefKeys.trialGallery: _Probe(
+    (s) => s.trials.gallery.set(true),
+    (s) => !s.trials.gallery.value,
+  ),
   // Where the floating timer sits on this screen, like list density.
   DevicePrefKeys.timerPillMinimized: _Probe(
     (s) => s.devicePrefs.write(DevicePrefKeys.timerPillMinimized, true),

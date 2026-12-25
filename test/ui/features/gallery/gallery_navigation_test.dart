@@ -196,6 +196,32 @@ void main() {
   });
 
   group('before the gallery is live', () {
+    testWidgets('a page open on the preview is left when the Debug Panel\'s '
+        'switch goes off', (tester) async {
+      final on = ValueNotifier(true);
+      addTearDown(on.dispose);
+      final repo = GalleryRepository(
+        GalleryClient(
+          httpClient: MockClient((_) async => http.Response('<html>', 404)),
+        ),
+        preview: GalleryClient(
+          httpClient: MockClient(
+            (r) async => r.url.path.endsWith('/categories')
+                ? _json(_categories)
+                : _json(_item('aaa')),
+          ),
+        ),
+        previewEnabled: on,
+      );
+      await _pump(tester, repo, _router('/gallery/aaa'));
+      await tester.pumpAndSettle();
+      expect(find.text('Name-aaa'), findsWidgets);
+      on.value = false;
+      await tester.pumpAndSettle();
+      expect(find.text('Name-aaa'), findsNothing);
+      expect(find.textContaining('page'), findsOneWidget);
+    });
+
     testWidgets('nothing of it is drawn while the check runs', (tester) async {
       final answer = Completer<http.Response>();
       final repo = GalleryRepository(

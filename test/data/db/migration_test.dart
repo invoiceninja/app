@@ -341,6 +341,8 @@ void main() {
         'portal_links_notice_seen',
         'assistant_seen',
         'assistant_install_consent',
+        'trial_assistant',
+        'trial_gallery',
         'timer_pill_minimized',
         'timer_pill_at_start',
         'keep_all_data',

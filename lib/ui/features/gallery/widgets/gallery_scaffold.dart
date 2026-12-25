@@ -5,6 +5,7 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/nav_history_controller.dart';
 import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
+import 'package:admin/data/repositories/gallery_repository.dart';
 import 'package:admin/data/services/gallery/gallery_client.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
@@ -59,7 +60,9 @@ class GalleryScaffold extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final given = siteUrl ?? '';
-    final url = given.isNotEmpty ? given : '${galleryWebsiteUrl()}/templates/';
+    final site =
+        context.read<GalleryRepository?>()?.websiteUrl ?? galleryWebsiteUrl();
+    final url = given.isNotEmpty ? given : '$site/templates/';
     final host = Uri.tryParse(url)?.host.replaceFirst('www.', '') ?? '';
     final open = context.tr('gallery_open_website');
     return Scaffold(

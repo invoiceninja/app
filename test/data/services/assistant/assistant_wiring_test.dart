@@ -27,7 +27,7 @@ void main() {
       connectivityWatcher: ConnectivityWatcher.fixed(online: false),
     );
     // Cards are loaded only by a conversation that makes changes.
-    services.assistantWrites.value = true;
+    services.trials.assistant.value = true;
   });
 
   tearDown(() async {
