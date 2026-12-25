@@ -52,8 +52,8 @@ const double kSettingsSideLayoutMaxWidth = 1000;
 /// [actions] are the page's own page-level buttons (Company Details' Preview
 /// a document, Custom Designs' New design). They share ONE row with the
 /// subtitle ([SettingsPageIntro]) — the subtitle at the start, the actions at
-/// the end — followed by any a shell hands down through
-/// [SettingsPageActions] (Invoice Design's Show Preview). A page-level button
+/// the end — after any a shell hands down through [SettingsPageActions]
+/// (Invoice Design's Show Preview), so a page's primary button ends the row. A page-level button
 /// never gets a row of its own above the intro sentence, nor the sentence one
 /// below it: `docs/settings-screens.md` § A page's intro and its actions
 /// share one row.
@@ -313,7 +313,8 @@ class _SettingsFormShellState extends State<SettingsFormShell>
         subtitle != null &&
         subtitle.isNotEmpty &&
         (level == null || level.isCompany);
-    final actions = [...widget.actions, ...SettingsPageActions.of(context)];
+    // The shell's first: a page's own primary button ends the row.
+    final actions = [...SettingsPageActions.of(context), ...widget.actions];
     final hasIntro = showSubtitle || actions.isNotEmpty;
     final body = hasIntro
         ? Column(

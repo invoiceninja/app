@@ -9,7 +9,7 @@ import 'package:admin/app/design_tokens.dart';
 /// Invoice Design shell's Show Preview, which belongs to the page, not to any
 /// one tab, but has to sit on the tab body's intro row.
 ///
-/// `SettingsFormShell` reads it and draws these after its own `actions`, on
+/// `SettingsFormShell` reads it and draws these before its own `actions`, on
 /// the one row it shares with the page's intro sentence
 /// ([SettingsPageIntro]). The shell re-provides an empty scope under itself,
 /// so a nested shell never draws them twice.

@@ -201,10 +201,11 @@ void main() {
       tester.getCenter(find.text('Shell')).dy,
       tester.getCenter(find.text('Page')).dy,
     );
-    // Page's own first, then the shell's, at the end.
+    // The shell's first, then the page's own, so its primary button ends the
+    // row.
     expect(
-      tester.getCenter(find.text('Page')).dx,
-      lessThan(tester.getCenter(find.text('Shell')).dx),
+      tester.getCenter(find.text('Shell')).dx,
+      lessThan(tester.getCenter(find.text('Page')).dx),
     );
   });
 }

@@ -14,6 +14,7 @@ import 'package:admin/domain/gallery/gallery_share.dart';
 import 'package:admin/domain/gallery/gallery_import.dart';
 import 'package:admin/domain/gallery/gallery_links.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/features/gallery/widgets/gallery_gate.dart';
@@ -58,27 +59,33 @@ bool _mayAddDesign(BuildContext context) {
   return me != null && (me.isAdmin || me.isOwner);
 }
 
-/// The Custom Designs tab's page-level action. The body draws it on its
-/// intro row (`SettingsFormShell(actions:)`), where the shell's "Show
-/// Preview" joins it — one row, never a bar of its own above the list.
+/// The Custom Designs tab's primary action. It ends the intro row
+/// (`SettingsFormShell(actions:)`), after the shell's "Show Preview" — or sits
+/// in the empty list's card ([_EmptyCustomDesignsCard]). Never both.
 class CustomDesignsNewDesignButton extends StatelessWidget {
   const CustomDesignsNewDesignButton({super.key});
 
+  /// Whether there is a button to draw for this user here.
+  ///
+  /// No upgrade to send a free user to on a store build whose hosted service
+  /// sells nothing to the account: the tab's plan banner says which plan
+  /// custom designs are on, and there is no button.
+  static bool shownFor(BuildContext context) {
+    if (!_mayAddDesign(context)) return false;
+    final session = context.read<Services>().auth.session.value;
+    return (session?.hasProAccess ?? false) ||
+        !purchasesWithheld(context, session: session);
+  }
+
   @override
   Widget build(BuildContext context) {
+    if (!shownFor(context)) return const SizedBox.shrink();
     // Custom designs are a Pro feature (parity with React / admin-portal).
     // For a free user the button becomes the upgrade CTA instead of opening
     // the create chooser — this gates all three create paths (visual / HTML /
     // import) at their single entry point.
-    final session = context.read<Services>().auth.session.value;
-    final isPro = session?.hasProAccess ?? false;
-    if (!_mayAddDesign(context)) return const SizedBox.shrink();
-    // No upgrade to send a free user to on a store build whose hosted service
-    // sells nothing to the account: the tab's plan banner says which plan
-    // custom designs are on, and there is no button.
-    if (!isPro && purchasesWithheld(context, session: session)) {
-      return const SizedBox.shrink();
-    }
+    final isPro =
+        context.read<Services>().auth.session.value?.hasProAccess ?? false;
     return FilledButton.icon(
       style: FilledButton.styleFrom(minimumSize: const Size(64, 40)),
       onPressed: isPro
@@ -340,33 +347,42 @@ class _DesignsListView extends StatelessWidget {
     final canEdit =
         context.read<Services>().auth.session.value?.hasProAccess ?? false;
 
-    // "+ New design" rides the intro row, where the shell's "Show preview"
-    // joins it (`SettingsPageActions`) — at every width, including the one
-    // with the preview beside the list and no such button.
-    // "Browse templates" joins the row only once the gallery is live: an
-    // invisible action would still build the intro row and its gap.
+    // The list's own buttons are in one place at a time: in the empty card
+    // while there is nothing to list, else ending the intro row, after the
+    // shell's "Show preview" (`SettingsPageActions`). "Browse templates" is
+    // drawn only once the gallery is live, and not on a narrow pane's intro row:
+    // three buttons take two lines there, and New Design's chooser offers it.
     return GalleryLiveBuilder(
-      builder: (context, galleryLive) => SettingsFormShell(
-        actions: [
-          if (galleryLive) const GalleryBrowseButton(category: 'invoices'),
-          if (_mayAddDesign(context)) const CustomDesignsNewDesignButton(),
-        ],
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const PlanGateBanner(style: PlanGateStyle.inset),
-            if (custom.isEmpty) const _EmptyCustomDesignsHint(),
-            if (custom.isNotEmpty) ...[
-              for (final r in custom) _DesignTile(row: r, canEdit: canEdit),
-              SizedBox(height: InSpacing.lg(context)),
+      builder: (context, galleryLive) => LayoutBuilder(
+        builder: (context, pane) {
+          final emptyCard = galleryLive && custom.isEmpty;
+          return SettingsFormShell(
+            actions: [
+              if (!emptyCard) ...[
+                if (galleryLive && Breakpoints.isWide(pane))
+                  const GalleryBrowseButton(category: 'invoices'),
+                if (CustomDesignsNewDesignButton.shownFor(context))
+                  const CustomDesignsNewDesignButton(),
+              ],
             ],
-            _SectionHeader(label: context.tr('built_in')),
-            for (final r in builtIn) _DesignTile(row: r, canEdit: canEdit),
-            SizedBox(height: InSpacing.lg(context)),
-            _ArchivedDesigns(canEdit: canEdit),
-          ],
-        ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const PlanGateBanner(style: PlanGateStyle.inset),
+                if (emptyCard) const _EmptyCustomDesignsCard(),
+                if (custom.isNotEmpty) ...[
+                  for (final r in custom) _DesignTile(row: r, canEdit: canEdit),
+                  SizedBox(height: InSpacing.lg(context)),
+                ],
+                _SectionHeader(label: context.tr('built_in')),
+                for (final r in builtIn) _DesignTile(row: r, canEdit: canEdit),
+                SizedBox(height: InSpacing.lg(context)),
+                _ArchivedDesigns(canEdit: canEdit),
+              ],
+            ),
+          );
+        },
       ),
     );
   }
@@ -922,33 +938,79 @@ class _Row {
   bool get isVisual => design?.template.blocks.isNotEmpty ?? false;
 }
 
-/// The empty list's way to the gallery: the moment someone is most likely to
-/// want a design they didn't have to make. Nothing until the gallery is live.
-class _EmptyCustomDesignsHint extends StatelessWidget {
-  const _EmptyCustomDesignsHint();
+/// What stands where the custom designs will: the moment someone is most
+/// likely to want a design they didn't have to make. It holds the list's two
+/// buttons, beside the words where they fit and under them where they don't.
+/// Drawn only once the gallery is live.
+class _EmptyCustomDesignsCard extends StatelessWidget {
+  const _EmptyCustomDesignsCard();
+
+  /// Narrower, the buttons would leave the words a sliver.
+  static const double _sideBySideWidth = 600;
 
   @override
   Widget build(BuildContext context) {
     final t = context.inTheme;
-    return GalleryAvailable(
-      builder: (context) => Padding(
-        padding: EdgeInsets.only(bottom: InSpacing.lg(context)),
-        child: Row(
-          children: [
-            Icon(Icons.auto_awesome_mosaic_outlined, color: t.ink3),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                context.tr('gallery_empty_designs'),
-                style: TextStyle(color: t.ink2),
+    final text = Theme.of(context).textTheme;
+    final gap = InSpacing.lg(context);
+    final words = Row(
+      children: [
+        Icon(Icons.auto_awesome_mosaic_outlined, color: t.ink3),
+        SizedBox(width: gap),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                context.tr('gallery_empty_title'),
+                style: text.titleSmall?.copyWith(color: t.ink),
               ),
-            ),
-            const SizedBox(width: 12),
-            TextButton(
-              onPressed: () => context.go(galleryCategoryRoute('invoices')),
-              child: Text(context.tr('gallery_browse')),
-            ),
-          ],
+              const SizedBox(height: 2),
+              Text(
+                context.tr('gallery_empty_body'),
+                style: text.bodySmall?.copyWith(color: t.ink2),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+    final buttons = Wrap(
+      spacing: InSpacing.sm,
+      runSpacing: InSpacing.sm,
+      alignment: WrapAlignment.end,
+      children: [
+        const GalleryBrowseButton(category: 'invoices'),
+        if (CustomDesignsNewDesignButton.shownFor(context))
+          const CustomDesignsNewDesignButton(),
+      ],
+    );
+    return Padding(
+      padding: EdgeInsets.only(bottom: gap),
+      child: Card(
+        margin: const EdgeInsets.symmetric(vertical: 4),
+        child: Padding(
+          padding: EdgeInsets.all(gap),
+          child: LayoutBuilder(
+            builder: (context, constraints) =>
+                constraints.maxWidth >=
+                    MediaQuery.textScalerOf(context).scale(_sideBySideWidth)
+                ? Row(
+                    children: [
+                      Expanded(child: words),
+                      SizedBox(width: gap),
+                      buttons,
+                    ],
+                  )
+                : Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      words,
+                      SizedBox(height: gap),
+                      buttons,
+                    ],
+                  ),
+          ),
         ),
       ),
     );

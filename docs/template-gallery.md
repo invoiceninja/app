@@ -40,7 +40,7 @@ IDs and links are parsed in one leaf, `lib/domain/gallery/gallery_links.dart`: i
 
 Entry points (PLAN 3c item 6), each drawing nothing until the gallery is live:
 
-- Settings › Invoice Design › Custom Designs: **Browse templates** on the intro row, a row in the **New design** chooser, and a hint on an empty list.
+- Settings › Invoice Design › Custom Designs: **Browse templates**, and a row in the **New design** chooser. With no custom designs yet the button is in a card with New design, saying so, and the intro row holds neither; with some, both end the intro row (New design last; in a pane under 600 px Browse is in the chooser only). Never the button twice.
 - **Find more** under each Invoice Design picker, opening its category (`kGalleryCategoryForPicker`).
 - **Find email styles** under Email Design's style, and **Find portal styles** under Client Portal › Customize › Custom CSS (self-hosted only, where that field shows).
 
