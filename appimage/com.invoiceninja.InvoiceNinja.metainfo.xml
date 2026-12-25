@@ -89,6 +89,20 @@
     <control>touch</control>
   </supports>
   <releases>
+    <release version="5.1.49" date="2026-12-25">
+      <description>
+        <ul>
+          <li>Time check finds overlapping, long and empty time entries, with Undo</li>
+          <li>Move from FreshBooks or Wave with a guided import</li>
+          <li>Split a receipt into several expenses</li>
+          <li>A Task timer tile in Quick Settings, and pinned timers on the app icon</li>
+          <li>The running timer shows while the phone is locked</li>
+          <li>Download E-Invoice on invoices, credits and quotes</li>
+          <li>Sorting by Number ignores a prefix</li>
+          <li>Invoiced tasks can be edited</li>
+        </ul>
+      </description>
+    </release>
     <release version="5.1.48" date="2026-12-21">
       <description>
         <ul>
