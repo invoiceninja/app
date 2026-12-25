@@ -37,11 +37,11 @@ jobs:
   # `runs-on` is deliberately pinned to Linux even for the macOS/Windows release
   # callers: ubuntu-latest is the only platform this suite is proven green on.
   #
-  # Four shards in parallel (`--total-shards 4`): one job ran 39 to 56 minutes
-  # in December 2026 and the next one hit its 60-minute timeout, cancelled
-  # with no test failed; two shards ran 38 to 48, and on a slow host one hit
-  # the timeout the same way (2026-12-22); three ran 46 to 59, and one hit it
-  # again (2026-12-25). A caller's `needs.test.result` is
+  # Four shards in parallel, split by file. Never `--total-shards`: that splits
+  # the tests, so every shard still compiles every file, which is nearly all of
+  # the time. Three and then four such shards ran 46 to 60 minutes each, and a
+  # slow host hit the 60-minute timeout with no test failed (2026-12-22, twice
+  # on 2026-12-25). A caller's `needs.test.result` is
   # still one answer: failure if any shard fails.
   test:
     runs-on: ubuntu-latest
@@ -73,7 +73,11 @@ jobs:
         run: dart run build_runner build --delete-conflicting-outputs
 
       - name: Test (shard ${{ matrix.shard }} of 4)
-        run: flutter test --total-shards 4 --shard-index ${{ matrix.shard }}
+        run: |
+          mapfile -t files < <(find test -name '*_test.dart' | sort |
+            awk -v shard=${{ matrix.shard }} 'NR % 4 == shard')
+          echo "${#files[@]} test files"
+          flutter test "${files[@]}"
 
       # The report engine's local-day tests return early at UTC — where this
       # runner sits, there is no conversion to get wrong — so the step above
