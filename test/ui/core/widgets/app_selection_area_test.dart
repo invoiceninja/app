@@ -47,6 +47,7 @@ void main() {
   Future<GoRouter> pump(
     WidgetTester tester, {
     required List<String> log,
+    bool rowHidesNotes = false,
   }) async {
     notesMounted = ValueNotifier(true);
     addTearDown(notesMounted.dispose);
@@ -69,6 +70,9 @@ void main() {
             body: AppSelectionArea(
               child: ListView(
                 children: [
+                  // Text before the notes, for the selection's edges to fall
+                  // back onto when they go.
+                  if (rowHidesNotes) const Text('Heading'),
                   ValueListenableBuilder<bool>(
                     valueListenable: notesMounted,
                     builder: (_, mounted, _) => mounted
@@ -77,7 +81,10 @@ void main() {
                   ),
                   const SizedBox(height: 40),
                   InkWell(
-                    onTap: () => log.add('row'),
+                    onTap: () {
+                      log.add('row');
+                      if (rowHidesNotes) notesMounted.value = false;
+                    },
                     child: const SizedBox(height: 48, child: Text('A row')),
                   ),
                   const SizedBox(height: 40),
@@ -249,6 +256,26 @@ void main() {
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     expect(find.text('the list'), findsOneWidget, reason: 'back navigates');
+  });
+
+  // Sentry FLUTTER-ADMIN-2P, 2Q: a tap's row changed the page, and the
+  // selection was asked for its range after the selected text had gone but
+  // before Flutter had cleared the selection's edges, which then sat on the
+  // text before it.
+  testWidgets('a tap that takes the selected text away does not throw', (
+    tester,
+  ) async {
+    await pump(tester, log: [], rowHidesNotes: true);
+    await selectWordIn(tester, 'Project notes here');
+    expect(find.text('Copy'), findsOneWidget);
+
+    await tester.tap(find.text('A row'));
+    await tester.pump();
+    expect(tester.takeException(), isNull);
+    await tester.pumpAndSettle();
+    expect(notesMounted.value, isFalse);
+    expect(tester.takeException(), isNull);
+    expect(find.text('Copy'), findsNothing);
   });
 
   testWidgets('with a mouse it is a bare SelectionArea', (tester) async {

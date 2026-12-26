@@ -118,8 +118,16 @@ class _AppSelectionAreaState extends State<AppSelectionArea> {
 
   (int, int)? get _range {
     if (!_selection.registered) return null;
-    final range = _selection.selection.range;
-    return range == null ? null : (range.startOffset, range.endOffset);
+    try {
+      final range = _selection.selection.range;
+      return range == null ? null : (range.startOffset, range.endOffset);
+    } on TypeError {
+      // Flutter's `_calculateLocalRange` null-checks the selection of the text
+      // the edges are in, and a rebuild that changed that text has dropped it
+      // before the edges are cleared (Sentry FLUTTER-ADMIN-2P, 2Q). There is
+      // no public way to ask first.
+      return null;
+    }
   }
 
   void _onSelectionChanged() => _selectionShowing ? _claim() : _release();
