@@ -19,6 +19,7 @@ void main() {
     'lib/ui/features/expenses/widgets/edit/expense_edit_identity_section.dart',
     'lib/ui/features/recurring_expenses/widgets/edit/'
         'recurring_expense_edit_identity_section.dart',
+    'lib/ui/features/billing_shared/edit/billing_doc_project_field.dart',
   ];
 
   for (final path in forms) {

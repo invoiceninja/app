@@ -30,14 +30,9 @@ const _customFields = {
 };
 
 const _cf = ['CF1', 'CF2', 'CF3', 'CF4'];
-const _settingsTab = [
-  'Design',
-  'Project',
-  'Exchange Rate',
-  'User',
-  'Vendor',
-  'Add tag',
-];
+// The project is beside the client (invoiceninja/app#270); a purchase order,
+// which has none on its Details card, keeps it on the Settings tab.
+const _settingsTab = ['Design', 'Exchange Rate', 'User', 'Vendor', 'Add tag'];
 // The ghost row's Item, Description and Unit Cost. No Quantity: the wide
 // table draws the company's Invoice Design columns as React's editor does,
 // and drops Quantity while "Show Product Quantity" is off — as it is on the
@@ -50,6 +45,7 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
   BillingDoc.invoice: {
     'Details': [
       'Client',
+      'Project',
       'Invoice Date',
       'Due Date',
       'Invoice Number',
@@ -71,6 +67,7 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
   BillingDoc.quote: {
     'Details': [
       'Client',
+      'Project',
       'Quote Date',
       'Valid Until',
       'Quote Number',
@@ -88,6 +85,7 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
   BillingDoc.credit: {
     'Details': [
       'Client',
+      'Project',
       'Credit Date',
       'Due Date',
       'Credit Number',
@@ -120,6 +118,7 @@ const _phone = <BillingDoc, Map<String, List<String>>>{
   BillingDoc.recurringInvoice: {
     'Details': [
       'Client',
+      'Project',
       'Recurring Number',
       'PO Number',
       'Discount',
@@ -152,6 +151,7 @@ Map<String, List<String>> _tablet(BillingDoc doc) => {
 const _desktop = <BillingDoc, List<String>>{
   BillingDoc.invoice: [
     'Client',
+    'Project',
     'Invoice Date',
     'Due Date',
     'Partial/Deposit',
@@ -166,6 +166,7 @@ const _desktop = <BillingDoc, List<String>>{
   ],
   BillingDoc.quote: [
     'Client',
+    'Project',
     'Quote Date',
     'Valid Until',
     'Partial/Deposit',
@@ -180,6 +181,7 @@ const _desktop = <BillingDoc, List<String>>{
   ],
   BillingDoc.credit: [
     'Client',
+    'Project',
     'Credit Date',
     'Due Date',
     'Partial/Deposit',
@@ -206,6 +208,7 @@ const _desktop = <BillingDoc, List<String>>{
   ],
   BillingDoc.recurringInvoice: [
     'Client',
+    'Project',
     // The schedule, in the dates' place.
     'Frequency',
     'Next Send Date',

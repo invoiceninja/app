@@ -1132,8 +1132,18 @@ abstract class BillingDocEditViewModel<T extends BillingDocFields>
   @override
   T copyWithClientId(T draft, String clientId) => draft.clientId == clientId
       ? draft
-      // A location belongs to one client: the server refuses another's.
-      : writer.locationId(writer.clientId(draft, clientId), '');
+      // A location belongs to one client: the server refuses another's. So
+      // does a project, but one staged before any client is known (New from a
+      // project's Invoices tab) is what the client is then read from.
+      : _withoutProjectOfAnother(
+          writer.locationId(writer.clientId(draft, clientId), ''),
+          hadClient: draft.clientId.isNotEmpty,
+        );
+
+  T _withoutProjectOfAnother(T next, {required bool hadClient}) =>
+      hadClient && next.projectId.isNotEmpty
+      ? writer.projectId(next, '')
+      : next;
 
   @override
   Map<String, dynamic>? eInvoiceOf(T draft) => draft.eInvoice;

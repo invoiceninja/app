@@ -197,6 +197,7 @@ the honest default.
 | Client/Vendor — contact CC-only | ✅ | ✅ | ✅ | — | — |
 | Client — multiple shipping / billing locations | ✅ | ✅ | ✅ | ✅ | |
 | Invoice / quote / credit / recurring invoice — choose one of the client's locations | ✅ | ✅ | ✅ | | app#227 |
+| Invoice / quote / credit / recurring invoice — project picked beside the client (only that client's; picking it first brings the client; New Project inline) | 🟡 | 🟡 | ✅ | | app#270. React and v1 have it in Settings |
 | Client — shipping address on the record (billing + shipping, Copy Billing) | ✅ | ✅ | ✅ | ✅ | |
 | Client — settings editor (currency / language / classification / size / industry / tax flags) | ✅ | ✅ | ✅ | ✅ | |
 | Client — saved payment methods (gateway tokens) card | ✅ | ✅ | ✅ | ✅ | |

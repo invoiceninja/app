@@ -172,7 +172,7 @@ void main() {
 
   testWidgets('each card holds its own fields (invoice)', (tester) async {
     final fixture = await mount(tester, BillingDoc.invoice);
-    expect(labelsIn(tester, _cards[0]), ['Client']);
+    expect(labelsIn(tester, _cards[0]), ['Client', 'Project']);
     expect(labelsIn(tester, _cards[1]), [
       'Invoice Date',
       'Due Date',

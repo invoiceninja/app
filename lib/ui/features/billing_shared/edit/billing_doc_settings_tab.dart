@@ -41,6 +41,7 @@ class BillingDocSettingsTab extends StatelessWidget {
     this.autoBillEnabled,
     this.onAutoBillEnabledChanged,
     this.showVendor = true,
+    this.showProject = true,
   });
 
   final String companyId;
@@ -73,6 +74,10 @@ class BillingDocSettingsTab extends StatelessWidget {
   /// Hidden for purchase orders (their top card is already the vendor
   /// picker — duplicating it here is confusing).
   final bool showVendor;
+
+  /// Only for purchase orders: a document with a client has its project beside
+  /// it on the Details card (`BillingDocProjectField`).
+  final bool showProject;
 
   @override
   Widget build(BuildContext context) {
@@ -228,7 +233,12 @@ class BillingDocSettingsTab extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
-                  children: [design(), gap, project(), gap, exchangeRate],
+                  children: [
+                    design(),
+                    gap,
+                    if (showProject) ...[project(), gap],
+                    exchangeRate,
+                  ],
                 ),
               ),
               SizedBox(width: InSpacing.lg(context)),

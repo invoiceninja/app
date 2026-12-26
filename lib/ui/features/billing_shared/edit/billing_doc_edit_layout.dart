@@ -47,6 +47,7 @@ import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_items_bod
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_tab_strip.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_location_field.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_party_notes.dart';
+import 'package:admin/ui/features/billing_shared/edit/billing_doc_project_field.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_payment_terms_button.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_settings_tab.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_vendor_picker.dart';
@@ -1087,6 +1088,7 @@ class _DetailsPanelDesktopState<T extends BillingDocFields>
       if (client) ...[
         BillingDocClientPicker(vm: vm, companyId: vm.companyId),
         BillingDocLocationField<T>(vm: vm, gap: InSpacing.md(context)),
+        BillingDocProjectField<T>(vm: vm, gap: InSpacing.md(context)),
       ] else
         BillingDocVendorPicker(vm: vm, companyId: vm.companyId),
       // The client's (vendor's) own notes, under its name — #201.
@@ -1791,6 +1793,8 @@ Widget _settings(
     onUserChanged: vm.setAssignedUserId,
     projectId: d.projectId,
     onProjectChanged: vm.setProjectId,
+    // Every other document has it beside its client (BillingDocProjectField).
+    showProject: type.party == BillingDocParty.vendor,
     vendorId: d.vendorId,
     onVendorChanged: vm.setVendorId,
     exchangeRate: d.exchangeRate.toString(),
@@ -2226,6 +2230,7 @@ class _DetailsTabState<T extends BillingDocFields> extends State<_DetailsTab<T>>
             if (type.party == BillingDocParty.client) ...[
               BillingDocClientPicker(vm: vm, companyId: vm.companyId),
               BillingDocLocationField<T>(vm: vm, gap: InSpacing.md(context)),
+              BillingDocProjectField<T>(vm: vm, gap: InSpacing.md(context)),
             ] else
               BillingDocVendorPicker(vm: vm, companyId: vm.companyId),
             // The client's (vendor's) own notes, under its name — #201.
