@@ -82,6 +82,12 @@ Future<void> openLineItemPicker(
       .whereType<String>()
       .where((s) => s.isNotEmpty)
       .toSet();
+  // A line added before its expense synced still holds the `tmp_` id, and the
+  // expense is listed under its real one: without this it was offered again,
+  // and billed twice.
+  excludedExpenseIds.addAll(
+    (await services.db.idRemapDao.resolveAllAnyType(excludedExpenseIds)).values,
+  );
 
   // Projects the doc already shows a task line for — they mustn't get a
   // second project header when more of their tasks are added.

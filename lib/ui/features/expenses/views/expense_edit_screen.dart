@@ -8,10 +8,8 @@ import 'package:admin/app/router.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shared_file_intake.dart';
 import 'package:admin/data/models/domain/expense.dart';
-import 'package:admin/data/models/value/parsing.dart';
 import 'package:admin/data/services/upload_source.dart';
 import 'package:admin/domain/expenses/duplicate_expenses.dart';
-import 'package:admin/domain/expenses/receipt_fill.dart';
 import 'package:admin/domain/expenses/receipt_scanner.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/entity_detail_actions_row.dart';
@@ -21,6 +19,7 @@ import 'package:admin/ui/core/edit/edit_action_filter.dart';
 import 'package:admin/ui/core/edit/carry_edit_entities.dart';
 import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/features/expenses/view_models/expense_edit_view_model.dart';
+import 'package:admin/ui/features/expenses/view_models/expense_edit_wiring.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/duplicate_expense_prompt.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_layout.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/expense_value_source_label.dart';
@@ -101,54 +100,7 @@ class ExpenseEditScreen extends StatelessWidget {
           ),
           // New Expense's category and Should be invoiced from the vendor's
           // and client's history (docs/expense-value-sources.md).
-          history: ExpenseHistoryLookup(
-            vendorExpenses: (vendorId) =>
-                services.expenses.expenseHistoryForVendor(
-                  companyId: companyId,
-                  vendorId: vendorId,
-                ),
-            clientExpenses: (clientId) =>
-                services.expenses.expenseHistoryForClient(
-                  companyId: companyId,
-                  clientId: clientId,
-                ),
-            fetchedVendorExpenses: (vendorId) =>
-                services.expenses.fetchedExpenseHistoryForVendor(
-                  companyId: companyId,
-                  vendorId: vendorId,
-                ),
-            fetchedClientExpenses: (clientId) =>
-                services.expenses.fetchedExpenseHistoryForClient(
-                  companyId: companyId,
-                  clientId: clientId,
-                ),
-            lastVendorCategory: (vendorId) =>
-                services.expenses.lastCategoryForVendor(
-                  companyId: companyId,
-                  vendorId: vendorId,
-                ),
-            rules: () =>
-                services.transactionRules.watchAll(companyId: companyId).first,
-            usableCategoryIds: () async => {
-              for (final c
-                  in await services.expenseCategories
-                      .watchActive(companyId: companyId)
-                      .first)
-                c.id,
-            },
-            vendorName: (vendorId) async =>
-                (await services.vendors
-                        .watch(companyId: companyId, id: vendorId)
-                        .first)
-                    ?.name ??
-                '',
-            clientName: (clientId) async =>
-                (await services.clients
-                        .watch(companyId: companyId, id: clientId)
-                        .first)
-                    ?.displayName ??
-                '',
-          ),
+          history: expenseHistoryLookup(services, companyId),
           // A likely duplicate is asked about, never blocked
           // (docs/expense-duplicates.md).
           // Read receipt on a saved expense fetches its file first.
@@ -169,16 +121,7 @@ class ExpenseEditScreen extends StatelessWidget {
               dismissed: dismissed,
             );
           },
-          recordFingerprints: (fingerprints, expenseId) => unawaited(
-            services.receiptFingerprints.set(
-              recordReceiptFingerprints(
-                services.receiptFingerprints.value,
-                companyId,
-                fingerprints,
-                expenseId,
-              ),
-            ),
-          ),
+          recordFingerprints: expenseFingerprintRecorder(services, companyId),
           recordKeptBoth: (expenseId, keptWith) {
             var json = services.expenseDuplicatesKept.value;
             for (final other in keptWith) {
@@ -189,28 +132,11 @@ class ExpenseEditScreen extends StatelessWidget {
           // Reads a receipt photo or PDF into the form (docs/receipt-ocr.md).
           // Read as nullable: a test without one gets a form without it.
           receiptScanner: ctx.read<ReceiptScanner?>(),
-          receiptFillContext: () async {
-            final company = await services.company
-                .watchCompany(companyId)
-                .first;
-            final rates = await services.taxRates
-                .watchAll(companyId: companyId)
-                .first;
-            return ReceiptFillContext(
-              enabledTaxTiers: company?.enabledExpenseTaxRates ?? 0,
-              taxRates: [
-                for (final r in rates)
-                  (name: r.name, rate: numToDecimal(r.rate)),
-              ],
-              currencies: services.statics.currencies,
-              companyCurrencyId: company?.settings.currencyId ?? '',
-              receiptNote: (number) =>
-                  localization?.lookup('receipt_number_note', {
-                    'number': number,
-                  }) ??
-                  'Receipt #$number',
-            );
-          },
+          receiptFillContext: expenseReceiptFillContext(
+            services,
+            companyId,
+            localization,
+          ),
         );
         // Embedded Project → Expenses-tab "New" stages a draft with a projectId
         // but no client; resolve the project to set clientId. Actions that bake

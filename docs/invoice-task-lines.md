@@ -81,6 +81,21 @@ Invoice task (a task's actions, the list's bulk action) builds its lines with th
 
 Tests: `test/ui/features/billing_shared/expense_line_grouping_test.dart`, `line_item_picker_expense_lines_test.dart`, `test/ui/core/widgets/add_to_invoice_expense_lines_test.dart`, `test/ui/features/expenses/widgets/expense_invoice_markup_test.dart`.
 
+## New Expense on the Add items sheet
+
+**The Expenses tab's New Expense opens a short form over the sheet (`showExpenseCreateDialog`), and the expense it makes is ticked at once, so a part bought for the job goes on the invoice without leaving it; it runs on the full form's own view model and wiring (`expense_edit_wiring.dart`), never a second set of rules.** A handyman adding three parts to an open invoice had to leave it for each one (invoiceninja/invoiceninja discussion 13641).
+
+- **What it asks:** amount, currency, date and taxes, the receipt (read as on the full form), vendor, category, and a description, which is the public notes and so the line's text. What leads away from the invoice is left out: Split into expenses, Manage categories, Tax Settings.
+- **What it decides** (`seedForInvoice`): the client is the document's and Should be invoiced is on, over the company's default and the client's history. Both are defaults, not edits, so an untouched form closes without asking.
+- **The invoice's currency** is worked out at each Save (`convertForInvoice`), by the sheet's own cascade: the client's, else its group's, else the company's. The same currency, or a rate that can't be worked out, converts nothing.
+- **No markup field:** the strip above the sheet's footer has it, and shows as soon as the expense is ticked.
+- **The sheet stays open**, and a filter that would hide the new expense is cleared.
+- **Offline the line carries a `tmp_` id,** which the sync engine rewrites in the queued invoice once the expense lands. The open draft keeps the old id, so `openLineItemPicker` also leaves out the real one (`idRemapDao.resolveAllAnyType`); without that the expense was offered a second time, and could be billed twice.
+- **A failed pull still lists what the device has,** on the Tasks and Expenses tabs, under a row that says so and offers Retry. An error in place of the list left no New Expense offline.
+- **Needs `create_expense`.** Nothing here needs the server to change: it links the line's `expense_id` when the invoice is saved, as for any other expense line.
+
+Tests: `test/ui/features/billing_shared/line_item_picker_create_expense_test.dart`, `test/ui/features/expenses/expense_edit_view_model_test.dart` ("entered from inside an invoice").
+
 ## An expense with no public notes says what it was
 
 **A line's notes are what the user typed for it, else the expense's public notes, else a suggestion from the expense's own facts (`suggestedExpenseLineText`): "Parking (City Parking, Dec 12, 2026)".** Before, Invoice expense and Add To Invoice sent a line with no text at all, and the Add items sheet, the project actions and any grouped bill sent `#0042`, which means nothing to a client.

@@ -38,6 +38,7 @@ import 'package:admin/ui/features/billing_shared/line_item_editor/product_stock_
 import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_result.dart';
 import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_summary.dart';
 import 'package:admin/ui/features/billing_shared/line_item_picker/quick_product_dialog.dart';
+import 'package:admin/ui/features/expenses/widgets/expense_create_dialog.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/search_fold.dart';
 import 'package:collection/collection.dart';
@@ -158,6 +159,10 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
   // re-issues `watchPage(search:)` on each filter change.
   bool _loadingTasksExpenses = true;
   bool _failedTasksExpenses = false;
+
+  /// The pull failed for want of a connection, which the list says instead of
+  /// calling it an error.
+  bool _offlineTasksExpenses = false;
   List<Task> _tasks = const [];
   List<Expense> _expenses = const [];
 
@@ -194,6 +199,9 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
 
   /// `create_product` — gates the inline "Create «name»" row.
   bool _canCreateProducts = false;
+
+  /// `create_expense` gates the Expenses tab's New Expense button.
+  bool _canCreateExpenses = false;
 
   // Lookup name maps populated once at picker open via the lightweight
   // `watchActiveNames` streams (clients/projects/vendors) and the
@@ -261,6 +269,8 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
     ];
     _canCreateProducts =
         session?.currentCompany?.can('create_product') ?? false;
+    _canCreateExpenses =
+        session?.currentCompany?.can('create_expense') ?? false;
     _tabCtl = TabController(length: _tabs.length, vsync: this);
     _tabCtl.addListener(() => setState(() {}));
     _filterCtl.addListener(_onFilterChanged);
@@ -543,12 +553,21 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
     }
 
     try {
-      await Future.wait([
-        if (_tabs.contains(_TabKind.tasks))
-          loadAll(services.tasks.ensurePageLoaded, taskFilters),
-        if (_tabs.contains(_TabKind.expenses))
-          loadAll(services.expenses.ensurePageLoaded, expenseFilters),
-      ]);
+      // Offline (or a refused pull) still lists what the device has, with a
+      // line saying it may not be everything and Retry.
+      var pullFailed = false;
+      var offline = false;
+      try {
+        await Future.wait([
+          if (_tabs.contains(_TabKind.tasks))
+            loadAll(services.tasks.ensurePageLoaded, taskFilters),
+          if (_tabs.contains(_TabKind.expenses))
+            loadAll(services.expenses.ensurePageLoaded, expenseFilters),
+        ]);
+      } catch (_) {
+        pullFailed = true;
+        offline = !await services.connectivity.isOnline;
+      }
       // 5 pages × 50 rows = 250, matching the server-side cap in `loadAll`.
       // Anything beyond that is reachable via the in-picker filter (which
       // hits the server search seam for products; for tasks/expenses the
@@ -609,6 +628,8 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
         _tasks = tasks;
         _expenses = expenses;
         _loadingTasksExpenses = false;
+        _failedTasksExpenses = pullFailed;
+        _offlineTasksExpenses = offline;
       });
       unawaited(_loadTaskProjects(tasks));
     } catch (_) {
@@ -1213,6 +1234,38 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
     }
   }
 
+  /// A new expense, entered without leaving the document and ticked at once
+  /// (docs/invoice-task-lines.md). The sheet stays open: a job has several
+  /// parts, and the markup strip below shows what the line will cost.
+  Future<void> _createExpense() async {
+    final services = context.read<Services>();
+    final created = await showExpenseCreateDialog(
+      context,
+      companyId: widget.companyId,
+      clientId: widget.clientId,
+      invoiceCurrencyId: [
+        _client?.currencyId ?? '',
+        _group?.currencyId ?? '',
+        _company?.settings.currencyId ?? '',
+      ].firstWhere((id) => id.isNotEmpty, orElse: () => ''),
+    );
+    if (created == null || !mounted) return;
+    // A filter typed to look for it would hide it now that it exists.
+    if (!_expenseMatches(created, _filterWords)) _filterCtl.clear();
+    setState(() {
+      _expenses = [
+        created,
+        for (final e in _expenses)
+          if (e.id != created.id) e,
+      ];
+      _selExpenses.add(created.id);
+    });
+    // Its vendor or category may be as new as it is.
+    unawaited(_loadLookupMaps());
+    final names = await loadExpenseLineNames(services, widget.companyId);
+    if (mounted) setState(() => _headingNames = names);
+  }
+
   /// Scans a barcode into the filter, as a handheld scanner types one, then
   /// ticks the product it names ([_tickScannedProduct]). No match leaves the
   /// search showing, with its Create row.
@@ -1334,6 +1387,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
         return _TasksTab(
           loading: _loadingTasksExpenses,
           failed: _failedTasksExpenses,
+          offline: _offlineTasksExpenses,
           groups: _taskGroups,
           anyTasks: _filteredTasks.isNotEmpty,
           totalUnfilteredEmpty: _tasks.isEmpty,
@@ -1354,6 +1408,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
         return _ExpensesTab(
           loading: _loadingTasksExpenses,
           failed: _failedTasksExpenses,
+          offline: _offlineTasksExpenses,
           expenses: _filteredExpenses,
           totalUnfilteredEmpty: _expenses.isEmpty,
           selected: _selExpenses,
@@ -1368,6 +1423,7 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
           onSelectAll: _selectAllOnActiveTab,
           onClearAll: _clearActiveTab,
           onRetry: _retryTasksAndExpenses,
+          onCreate: _canCreateExpenses ? _createExpense : null,
         );
     }
   }
@@ -1551,7 +1607,8 @@ class _TabToolbar extends StatelessWidget {
     this.leading,
   });
 
-  /// At the start of the row: the Products tab's sort.
+  /// At the start of the row: the Products tab's sort, the Expenses tab's
+  /// New Expense.
   final Widget? leading;
   final VoidCallback onSelectAll;
   final VoidCallback onClearAll;
@@ -1566,7 +1623,11 @@ class _TabToolbar extends StatelessWidget {
         vertical: 4,
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.end,
+        // Between, not end: the room the two buttons leave went in front of
+        // [leading] and pushed it to the middle.
+        mainAxisAlignment: leading == null
+            ? MainAxisAlignment.end
+            : MainAxisAlignment.spaceBetween,
         children: [
           if (leading != null)
             Expanded(
@@ -1846,6 +1907,7 @@ class _TasksTab extends StatelessWidget {
   const _TasksTab({
     required this.loading,
     required this.failed,
+    required this.offline,
     required this.groups,
     required this.anyTasks,
     required this.totalUnfilteredEmpty,
@@ -1863,6 +1925,7 @@ class _TasksTab extends StatelessWidget {
 
   final bool loading;
   final bool failed;
+  final bool offline;
 
   /// Tasks clustered by project — the unit the user actually thinks in when
   /// billing a period ("add the Redesign work"), and the same clustering the
@@ -1919,7 +1982,9 @@ class _TasksTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) return const _LoadingState();
-    if (failed) return _FailedState(onRetry: onRetry);
+    if (failed && totalUnfilteredEmpty) {
+      return _FailedState(offline: offline, onRetry: onRetry);
+    }
     if (!anyTasks) {
       return _EmptyState(filter: filter, unfilteredEmpty: totalUnfilteredEmpty);
     }
@@ -1933,8 +1998,11 @@ class _TasksTab extends StatelessWidget {
           canSelectAll: anyTasks,
           canClear: selected.isNotEmpty,
         ),
+        if (failed) _FailedRow(offline: offline, onRetry: onRetry),
         ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxListHeight),
+          constraints: BoxConstraints(
+            maxHeight: maxListHeight - (failed ? _FailedRow.height : 0),
+          ),
           child: ListView.builder(
             addAutomaticKeepAlives: false,
             shrinkWrap: true,
@@ -2060,6 +2128,7 @@ class _ExpensesTab extends StatelessWidget {
   const _ExpensesTab({
     required this.loading,
     required this.failed,
+    required this.offline,
     required this.expenses,
     required this.totalUnfilteredEmpty,
     required this.selected,
@@ -2072,10 +2141,15 @@ class _ExpensesTab extends StatelessWidget {
     required this.onSelectAll,
     required this.onClearAll,
     required this.onRetry,
+    this.onCreate,
   });
+
+  /// New Expense; null for a user who may not create one.
+  final VoidCallback? onCreate;
 
   final bool loading;
   final bool failed;
+  final bool offline;
   final List<Expense> expenses;
   final bool totalUnfilteredEmpty;
   final Set<String> selected;
@@ -2116,9 +2190,39 @@ class _ExpensesTab extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (loading) return const _LoadingState();
-    if (failed) return _FailedState(onRetry: onRetry);
+    final create = onCreate == null
+        ? null
+        : TextButton.icon(
+            key: const Key('picker_new_expense'),
+            icon: const Icon(Icons.add, size: 18),
+            label: Text(
+              context.tr('new_expense'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+            onPressed: onCreate,
+          );
     if (expenses.isEmpty) {
-      return _EmptyState(filter: filter, unfilteredEmpty: totalUnfilteredEmpty);
+      final empty = failed && totalUnfilteredEmpty
+          ? _FailedState(offline: offline, onRetry: onRetry)
+          : _EmptyState(filter: filter, unfilteredEmpty: totalUnfilteredEmpty);
+      if (create == null) return empty;
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: InSpacing.md(context),
+              vertical: 4,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: create,
+            ),
+          ),
+          empty,
+        ],
+      );
     }
     final f = formatter;
     return Column(
@@ -2127,11 +2231,15 @@ class _ExpensesTab extends StatelessWidget {
         _TabToolbar(
           onSelectAll: onSelectAll,
           onClearAll: onClearAll,
+          leading: create,
           canSelectAll: expenses.isNotEmpty,
           canClear: selected.isNotEmpty,
         ),
+        if (failed) _FailedRow(offline: offline, onRetry: onRetry),
         ConstrainedBox(
-          constraints: BoxConstraints(maxHeight: maxListHeight),
+          constraints: BoxConstraints(
+            maxHeight: maxListHeight - (failed ? _FailedRow.height : 0),
+          ),
           child: ListView.builder(
             addAutomaticKeepAlives: false,
             shrinkWrap: true,
@@ -2241,8 +2349,42 @@ class _LoadingState extends StatelessWidget {
   );
 }
 
+/// Over a list that couldn't be refreshed: what the device has is shown, and
+/// may not be everything.
+class _FailedRow extends StatelessWidget {
+  const _FailedRow({required this.offline, required this.onRetry});
+  final bool offline;
+  final VoidCallback onRetry;
+
+  /// What the list under it gives up.
+  static const double height = 48;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: EdgeInsets.symmetric(horizontal: InSpacing.lg(context)),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            context.tr(offline ? 'offline' : 'an_error_occurred'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: context.inTheme.ink3, fontSize: 13),
+          ),
+        ),
+        TextButton.icon(
+          onPressed: onRetry,
+          icon: const Icon(Icons.refresh, size: 18),
+          label: Text(context.tr('retry')),
+        ),
+      ],
+    ),
+  );
+}
+
 class _FailedState extends StatelessWidget {
-  const _FailedState({this.onRetry});
+  const _FailedState({this.offline = false, this.onRetry});
+  final bool offline;
   final VoidCallback? onRetry;
 
   @override
@@ -2255,7 +2397,7 @@ class _FailedState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              context.tr('an_error_occurred'),
+              context.tr(offline ? 'offline' : 'an_error_occurred'),
               style: TextStyle(color: tokens.ink3),
             ),
             if (onRetry != null) ...[

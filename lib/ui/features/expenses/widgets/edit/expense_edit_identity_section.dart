@@ -59,8 +59,8 @@ class ExpenseEditIdentitySection extends StatelessWidget {
           // then the number, which keeps the left half so it lines up with
           // the vendor above it.
           ...pairFields([
-            _VendorPicker(vm: vm),
-            _CategoryPicker(vm: vm),
+            ExpenseVendorPicker(vm: vm),
+            ExpenseCategoryPicker(vm: vm),
             EntityEditField(
               label: context.tr('number'),
               initial: vm.draft.number,
@@ -152,8 +152,10 @@ class _ExpenseDateFieldState extends State<ExpenseDateField>
   }
 }
 
-class _VendorPicker extends StatelessWidget {
-  const _VendorPicker({required this.vm});
+/// Who was paid, with the receipt's own vendor offered under it when the
+/// company has no such vendor.
+class ExpenseVendorPicker extends StatelessWidget {
+  const ExpenseVendorPicker({super.key, required this.vm});
   final ExpenseEditViewModel vm;
 
   @override
@@ -318,9 +320,17 @@ class _ProjectPicker extends StatelessWidget {
   }
 }
 
-class _CategoryPicker extends StatelessWidget {
-  const _CategoryPicker({required this.vm});
+class ExpenseCategoryPicker extends StatelessWidget {
+  const ExpenseCategoryPicker({
+    super.key,
+    required this.vm,
+    this.manageLink = true,
+  });
   final ExpenseEditViewModel vm;
+
+  /// The list's Manage categories link. False in a dialog, where it would
+  /// open the settings behind it.
+  final bool manageLink;
 
   @override
   Widget build(BuildContext context) {
@@ -330,28 +340,30 @@ class _CategoryPicker extends StatelessWidget {
       onChanged: (c) => vm.setCategoryId(c?.id ?? ''),
       errorText: vm.fieldErrorFor('category_id'),
       helper: ExpenseValueSourceLabel.of(vm, ExpenseSourcedField.category),
-      footerBuilder: (footerContext) {
-        final accent = Theme.of(footerContext).colorScheme.primary;
-        return InkWell(
-          onTap: () => footerContext.go('/settings/expense_categories'),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: InSpacing.md(footerContext),
-              vertical: InSpacing.sm,
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.tune, size: 16, color: accent),
-                SizedBox(width: InSpacing.sm),
-                Text(
-                  footerContext.tr('manage_categories'),
-                  style: TextStyle(color: accent),
+      footerBuilder: !manageLink
+          ? null
+          : (footerContext) {
+              final accent = Theme.of(footerContext).colorScheme.primary;
+              return InkWell(
+                onTap: () => footerContext.go('/settings/expense_categories'),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: InSpacing.md(footerContext),
+                    vertical: InSpacing.sm,
+                  ),
+                  child: Row(
+                    children: [
+                      Icon(Icons.tune, size: 16, color: accent),
+                      SizedBox(width: InSpacing.sm),
+                      Text(
+                        footerContext.tr('manage_categories'),
+                        style: TextStyle(color: accent),
+                      ),
+                    ],
+                  ),
                 ),
-              ],
-            ),
-          ),
-        );
-      },
+              );
+            },
     );
   }
 }

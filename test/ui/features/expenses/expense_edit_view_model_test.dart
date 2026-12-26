@@ -1611,4 +1611,70 @@ void main() {
       );
     });
   });
+
+  // docs/invoice-task-lines.md § New Expense on the Add items sheet.
+  group('entered from inside an invoice', () {
+    Currency currency(String id, String rate) => Currency(
+      id: id,
+      name: id,
+      code: id,
+      symbol: '',
+      precision: 2,
+      thousandSeparator: ',',
+      decimalSeparator: '.',
+      swapCurrencySymbol: false,
+      exchangeRate: Decimal.parse(rate),
+    );
+    final currencies = {'1': currency('1', '1'), '3': currency('3', '0.8')};
+
+    ExpenseEditViewModel seeded() {
+      final vm = createVm()
+        ..seedCompanyDefaults(const Company(markExpensesInvoiceable: false))
+        ..seedForInvoice(clientId: 'c1');
+      addTearDown(vm.dispose);
+      return vm;
+    }
+
+    test('it is the client\'s and will be invoiced, over the company\'s '
+        'default, and the form is still clean', () {
+      final vm = seeded();
+      expect(vm.draft.clientId, 'c1');
+      expect(vm.draft.shouldBeInvoiced, isTrue);
+      expect(vm.isDirty, isFalse);
+    });
+
+    test('it converts into the currency the invoice bills in', () {
+      final vm = seeded()
+        ..setAmount('100')
+        ..convertForInvoice(
+          invoiceCurrencyId: '3',
+          companyCurrencyId: '1',
+          currencies: currencies,
+        );
+      expect(vm.draft.invoiceCurrencyId, '3');
+      expect(vm.draft.exchangeRate, Decimal.parse('0.8'));
+      expect(vm.draft.foreignAmount, Decimal.parse('80'));
+    });
+
+    test('one currency, a blank one or an unknown one converts nothing, and '
+        'takes back an earlier conversion', () {
+      for (final to in ['1', '', '99']) {
+        final vm = seeded()
+          ..setAmount('100')
+          ..convertForInvoice(
+            invoiceCurrencyId: '3',
+            companyCurrencyId: '1',
+            currencies: currencies,
+          )
+          ..convertForInvoice(
+            invoiceCurrencyId: to,
+            companyCurrencyId: '1',
+            currencies: currencies,
+          );
+        expect(vm.draft.invoiceCurrencyId, '', reason: to);
+        expect(vm.draft.foreignAmount, Decimal.zero, reason: to);
+        expect(vm.draft.exchangeRate, Decimal.one, reason: to);
+      }
+    });
+  });
 }

@@ -21,8 +21,16 @@ import 'package:admin/ui/features/expenses/widgets/edit/split_expense_dialog.dar
 /// shared [ExpenseTaxSection] from the ViewModel (the Recurring Expense edit
 /// screen feeds the same widget from its own VM).
 class ExpenseEditAmountTaxSection extends StatelessWidget {
-  const ExpenseEditAmountTaxSection({super.key, required this.vm});
+  const ExpenseEditAmountTaxSection({
+    super.key,
+    required this.vm,
+    this.inDialog = false,
+  });
   final ExpenseEditViewModel vm;
+
+  /// In the short form an invoice opens: what leads away from the form (Split
+  /// into expenses, Tax Settings) is left out.
+  final bool inDialog;
 
   /// Mileage (invoiceninja/invoiceninja#2053): a distance and a rate become
   /// the amount.
@@ -63,7 +71,8 @@ class ExpenseEditAmountTaxSection extends StatelessWidget {
         label: context.tr('mileage'),
         onPressed: vm.isSaving ? null : () => _mileage(context),
       ),
-      footer: vm.offersSplit
+      showTaxSettingsHint: !inDialog,
+      footer: vm.offersSplit && !inDialog
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [

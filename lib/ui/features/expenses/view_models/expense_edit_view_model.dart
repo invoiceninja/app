@@ -43,6 +43,7 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     super.connectivity,
     super.useCommaAsDecimalPlace,
     super.initialDocuments,
+    super.onlineSaveTimeout,
     Iterable<UploadSource> laterReceipts = const [],
     Future<void> Function(Iterable<String> paths)? discardFiles,
     VoidCallback Function(
@@ -1610,6 +1611,55 @@ class ExpenseEditViewModel extends GenericEditViewModel<Expense> {
     if (draft.clientId.isNotEmpty && _billablePrediction == null) {
       unawaited(_followClientBillable());
     }
+  }
+
+  /// Seed a new expense entered from inside an invoice
+  /// (docs/invoice-task-lines.md): it is [clientId]'s and will be invoiced, whatever the
+  /// company's default or the client's history says. A default, not an edit,
+  /// so the form stays clean and a receipt still fills it. Call it after
+  /// [seedCompanyDefaults].
+  void seedForInvoice({required String clientId}) {
+    _userTouchedBillable = true;
+    _billableRequest++;
+    _billablePrediction = null;
+    seedCreateDefault(
+      (d) => d.copyWith(clientId: clientId, shouldBeInvoiced: true),
+    );
+  }
+
+  /// Convert the expense into the currency it will be invoiced in, from the
+  /// currency it holds now. The short form has no conversion fields, so this
+  /// runs at each save; blank currencies are the company's, as on the server.
+  /// The same currency, or a rate that can't be worked out, converts nothing.
+  void convertForInvoice({
+    required String invoiceCurrencyId,
+    required String companyCurrencyId,
+    required Map<String, Currency> currencies,
+  }) {
+    final from = draft.currencyId.isEmpty
+        ? companyCurrencyId
+        : draft.currencyId;
+    final to = invoiceCurrencyId.isEmpty
+        ? companyCurrencyId
+        : invoiceCurrencyId;
+    final rate = from == to
+        ? null
+        : crossCurrencyRate(
+            currencies,
+            fromExpenseCurrencyId: from,
+            toInvoiceCurrencyId: to,
+          );
+    if (rate == null) {
+      if (draft.invoiceCurrencyId.isNotEmpty) setInvoiceCurrencyId('');
+      return;
+    }
+    updateDraft(
+      draft.copyWith(
+        invoiceCurrencyId: to,
+        exchangeRate: rate,
+        foreignAmount: draft.amount * rate,
+      ),
+    );
   }
 
   /// Tick "Mark paid": the payment date defaults to the expense's own date

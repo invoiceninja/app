@@ -58,6 +58,7 @@ class ExpenseTaxSection extends StatefulWidget {
     this.footer,
     this.wrapAmountFields,
     this.autofocusAmount = false,
+    this.showTaxSettingsHint = true,
     required this.amountError,
     required this.taxNames,
     required this.taxRates,
@@ -112,6 +113,10 @@ class ExpenseTaxSection extends StatefulWidget {
   /// The amount takes the caret as the form opens: a new recurring expense's
   /// first field (`createAutofocus`, invoiceninja/app#250).
   final bool autofocusAmount;
+
+  /// Whether a company with no expense tax rates is pointed to Tax Settings.
+  /// False in a dialog, where that link would open a page behind it.
+  final bool showTaxSettingsHint;
   final String? amountError;
 
   /// Current tier values, length 3 (index 0 → slot 1).
@@ -257,9 +262,9 @@ class _ExpenseTaxSectionState extends State<ExpenseTaxSection>
                 ClientEditFieldPair(left: amount, right: beside)
               else
                 amount,
-              if (visible == 0)
-                _TaxDisabledHint()
-              else
+              if (visible == 0) ...[
+                if (widget.showTaxSettingsHint) _TaxDisabledHint(),
+              ] else
                 scoped(
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
