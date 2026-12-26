@@ -24,6 +24,7 @@ import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/url_safety.dart';
 import 'package:admin/ui/core/utils/count_labels.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// A payment link's reference fields, and the documents it has produced:
 /// Details, then Invoices and Recurring Invoices when there are any.
@@ -291,7 +292,9 @@ class _RelatedRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final tokens = context.inTheme;
-    final label = number.isEmpty ? context.tr('no_name_fallback') : '#$number';
+    final label = number.isEmpty
+        ? context.tr('no_name_fallback')
+        : numberLabel(number);
     final row = ConstrainedBox(
       constraints: BoxConstraints(
         minHeight: Env.isTouchPrimary ? InSizes.touchTarget : 36,

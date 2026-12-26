@@ -24,6 +24,7 @@ import 'package:admin/ui/core/widgets/user_avatar.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 import 'package:provider/provider.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// One card in a kanban column: the title, then who it is for (client,
 /// project), then a footer of time · assignee · timer — each line present only
@@ -71,7 +72,7 @@ class KanbanCard extends StatelessWidget {
     final name = taskNameOf(task);
     final identity = name.isNotEmpty
         ? name
-        : (task.number.isEmpty ? '—' : '#${task.number}');
+        : (task.number.isEmpty ? '—' : numberLabel(task.number));
     final running = task.isRunning && task.timeLog.isNotEmpty;
     final shown = fields ?? KanbanCardField.defaults;
     bool has(KanbanCardField f) => shown.contains(f);
@@ -188,7 +189,7 @@ class KanbanCard extends StatelessWidget {
                     Padding(
                       padding: EdgeInsets.only(top: menu ? 4 : 0),
                       child: Text(
-                        '#${task.number}',
+                        numberLabel(task.number),
                         style: TextStyle(
                           fontSize: 11,
                           color: tokens.ink3,

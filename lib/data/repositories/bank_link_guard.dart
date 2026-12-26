@@ -13,6 +13,7 @@ import 'package:admin/data/services/expenses_api.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/link_refused_exception.dart';
 import 'package:admin/domain/sync/mutation.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The `link_to_expense` handler (docs/expense-review-inbox.md § A link is
 /// checked before and after).
@@ -75,7 +76,7 @@ class BankLinkGuard {
       final id = await expenses.resolveId(expenseIds.first);
       final e = await expenses.watch(companyId: companyId, id: id).first;
       if (e == null) return null;
-      if (e.number.isNotEmpty) return '#${e.number}';
+      if (e.number.isNotEmpty) return numberLabel(e.number);
       if (e.vendorId.isEmpty) return null;
       final vendors = await expenses.db.vendorDao
           .watchAllNames(companyId: companyId)

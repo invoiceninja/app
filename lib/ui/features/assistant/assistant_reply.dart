@@ -28,6 +28,7 @@ import 'package:decimal/decimal.dart';
 import 'package:flutter/gestures.dart';
 import 'package:intl/intl.dart' as intl show Bidi, TextDirection;
 import 'package:material_ui/material_ui.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Opens a record: `('invoices', id)`.
 typedef AssistantOpenRecord = void Function(String entityPath, String id);
@@ -790,7 +791,8 @@ class _AssistantResultRowsState extends State<AssistantResultRows> {
     final pillStyle = TextStyle(color: context.inTheme.ink, fontSize: 11);
     String text(String key) => '${r[key] ?? ''}';
     // Isolated, so that its digits never reorder what follows.
-    String hash(String number) => number.isEmpty ? '' : '\u2066#$number\u2069';
+    String hash(String number) =>
+        number.isEmpty ? '' : '\u2066${numberLabel(number)}\u2069';
     Widget row({
       required String title,
       required List<String> sub,

@@ -9,6 +9,7 @@ import 'package:admin/ui/core/widgets/entity_tags_view.dart';
 import 'package:admin/ui/features/expenses/widgets/detail/expense_header_segments.dart';
 import 'package:admin/ui/features/expenses/widgets/detail/expense_linked_names.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Per-entity wrapper over [EntityDetailHeaderHost] — the recurring twin of
 /// `ExpenseDetailHeader`, and built from the same pieces.
@@ -67,7 +68,7 @@ class RecurringExpenseDetailHeader extends StatelessWidget {
           seedForAvatar: e.id,
           displayName: e.number.isEmpty
               ? context.tr('recurring_expense')
-              : '#${e.number}',
+              : numberLabel(e.number),
           // The bare number, as every other `#number` copies.
           copyName: e.number,
           createdAt: e.createdAt,

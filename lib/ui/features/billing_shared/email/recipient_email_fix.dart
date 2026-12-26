@@ -11,6 +11,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/billing_shared/email/recipient_email_state.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Loads the contacts of a document's client ([clientId]) or vendor
 /// ([vendorId]) from the local cache, hydrating the party first when it was
@@ -410,7 +411,11 @@ Future<List<Object?>?> preflightRecipientEmails<T>(
               Text(ctx.tr('no_email_will_be_skipped')),
               const SizedBox(height: 8),
               for (final doc in dropped)
-                Text(numberOf(doc).isEmpty ? '•' : '• #${numberOf(doc)}'),
+                Text(
+                  numberOf(doc).isEmpty
+                      ? '•'
+                      : '• ${numberLabel(numberOf(doc))}',
+                ),
             ],
           ),
         ),
@@ -451,7 +456,11 @@ Future<bool> _confirmUnaddressed<T>(
               Text(ctx.tr('no_email_invoices_not_emailed')),
               const SizedBox(height: 8),
               for (final doc in unaddressed)
-                Text(numberOf(doc).isEmpty ? '•' : '• #${numberOf(doc)}'),
+                Text(
+                  numberOf(doc).isEmpty
+                      ? '•'
+                      : '• ${numberLabel(numberOf(doc))}',
+                ),
             ],
           ),
         ),

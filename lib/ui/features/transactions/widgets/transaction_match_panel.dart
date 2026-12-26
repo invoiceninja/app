@@ -27,6 +27,7 @@ import 'package:admin/ui/features/transactions/widgets/multi_pick_sheet.dart';
 import 'package:admin/ui/features/vendors/widgets/vendor_picker_field.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Match panel for an unmatched/matched bank transaction. Two tabs:
 ///   * **Create** — turn the transaction into a new payment (CREDIT) /
@@ -260,7 +261,7 @@ class _CreditCreateTabState extends State<_CreditCreateTab> {
       title: context.tr('select_invoices'),
       items: _selectableInvoices,
       idOf: (i) => i.id,
-      displayString: (i) => i.number.isEmpty ? i.id : '#${i.number}',
+      displayString: (i) => i.number.isEmpty ? i.id : numberLabel(i.number),
       // Invoices carry no row currency (only clientId), so format with the
       // company default — matching the invoice list tile's `cellMoney`.
       subtitleOf: (i) => _money(i.balance),
@@ -462,7 +463,7 @@ class _CreditLinkTabState extends State<_CreditLinkTab> {
               initialValue: _selectedPayment,
               idOf: (p) => p.id,
               displayString: (p) {
-                final num = p.number.isEmpty ? p.id : '#${p.number}';
+                final num = p.number.isEmpty ? p.id : numberLabel(p.number);
                 // Payments carry their own currency_id.
                 final formatted = widget.formatter?.money(
                   p.amount,

@@ -15,6 +15,7 @@ import 'package:admin/ui/features/expenses/widgets/expense_status_pill.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_actions.dart';
 import 'package:admin/ui/features/expenses/widgets/possible_duplicate_chip.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Cached locale-only fallback for the narrow-tile amount when no
 /// `FormatterScope` is in the tree. Mirrors `PaymentListTile`.
@@ -190,7 +191,7 @@ class _ExpenseListTileState extends State<ExpenseListTile> {
 
   Widget _identity(BuildContext context, InTheme tokens) {
     final e = widget.expense;
-    final ident = e.number.isEmpty ? '—' : '#${e.number}';
+    final ident = e.number.isEmpty ? '—' : numberLabel(e.number);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

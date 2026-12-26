@@ -45,6 +45,7 @@ import 'package:collection/collection.dart';
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The `client_status` value (server) and status-tab mode (Drift) the
 /// picker's Tasks tab lists: logged and not yet invoiced.
@@ -1946,7 +1947,7 @@ class _TasksTab extends StatelessWidget {
 
   String _title(BuildContext context, Task t) {
     if (t.description.trim().isNotEmpty) return t.description.trim();
-    if (t.number.isNotEmpty) return '#${t.number}';
+    if (t.number.isNotEmpty) return numberLabel(t.number);
     return context.tr('task');
   }
 
@@ -2171,7 +2172,7 @@ class _ExpensesTab extends StatelessWidget {
     if (e.publicNotes.trim().isNotEmpty) return e.publicNotes.trim();
     final vendor = vendorNames[e.vendorId];
     if (vendor != null && vendor.isNotEmpty) return vendor;
-    if (e.number.isNotEmpty) return '#${e.number}';
+    if (e.number.isNotEmpty) return numberLabel(e.number);
     return context.tr('expense');
   }
 

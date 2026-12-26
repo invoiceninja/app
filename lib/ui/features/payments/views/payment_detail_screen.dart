@@ -33,6 +33,7 @@ import 'package:admin/ui/features/payments/widgets/detail/payment_detail_standin
 import 'package:admin/ui/features/payments/widgets/payment_actions.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The payment record screen, on the record layout
 /// (`docs/detail-screen-layout.md`): identity, quick actions, standing,
@@ -162,7 +163,7 @@ class _PaymentDetailScreenState extends State<PaymentDetailScreen>
               context,
               companyId: _companyId,
               entityId: p.id,
-              subject: p.number.isEmpty ? '' : '#${p.number}',
+              subject: p.number.isEmpty ? '' : numberLabel(p.number),
               clientId: p.clientId,
               submit: submit,
             ),
@@ -307,7 +308,7 @@ class _CompactTitle extends StatelessWidget {
         Text(
           payment.number.isEmpty
               ? context.tr('no_name_fallback')
-              : '#${payment.number}',
+              : numberLabel(payment.number),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(

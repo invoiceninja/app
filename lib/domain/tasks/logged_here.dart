@@ -6,6 +6,7 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/timesheet_drafts.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The time logged on this device, so automatic timesheets knows it on a task
 /// that isn't the user's own (docs/automatic-timesheets.md § Time on a task
@@ -253,7 +254,7 @@ LoggedOnOthers loggedOnOthers(
           MaybeLogged(
             span: s,
             task: switch (taskNameOf(t)) {
-              '' when t.number.isNotEmpty => '#${t.number}',
+              '' when t.number.isNotEmpty => numberLabel(t.number),
               final name => name,
             },
             clientId: t.clientId,

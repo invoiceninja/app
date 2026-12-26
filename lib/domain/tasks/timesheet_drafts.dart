@@ -10,6 +10,7 @@ import 'package:admin/domain/tasks/device_meetings.dart';
 import 'package:admin/domain/tasks/task_day.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/tasks/timesheet_learning.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Automatic timesheets' suggestion engine (docs/automatic-timesheets.md):
 /// a day's activity record, plus the user's tasks, projects, clients, time
@@ -978,7 +979,7 @@ class _Matcher {
         if (number.isNotEmpty &&
             (hay.any((h) => _hasWord(h, '#${number.toLowerCase()}')) ||
                 (plain && hay.any((h) => _hasWord(h, number.toLowerCase()))))) {
-          hit = '#$number';
+          hit = numberLabel(number);
         } else if (name.length >= 4 &&
             hay.any((h) => _hasWord(h, name.toLowerCase()))) {
           hit = name;

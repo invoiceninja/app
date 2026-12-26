@@ -12,6 +12,7 @@ import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/entity_tags_view.dart';
 import 'package:admin/ui/features/projects/widgets/project_name_label.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Per-entity wrapper over [EntityDetailHeaderHost]. Identity falls back:
 /// description → `#<number>` → `no_name_fallback`.
@@ -48,7 +49,7 @@ class TaskDetailHeader extends StatelessWidget {
     final description = t.description.trim();
     if (description.isNotEmpty) return description;
     return t.number.isNotEmpty
-        ? '#${t.number}'
+        ? numberLabel(t.number)
         : context.tr('no_name_fallback');
   }
 
@@ -121,7 +122,7 @@ class TaskDetailHeader extends StatelessWidget {
         CopyableValue(
           value: t.number,
           fillWidth: false,
-          child: Text('#${t.number}'),
+          child: Text(numberLabel(t.number)),
         ),
     ];
   }

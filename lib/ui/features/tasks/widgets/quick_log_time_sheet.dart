@@ -31,6 +31,7 @@ import 'package:admin/ui/features/tasks/task_create_defaults.dart';
 import 'package:admin/ui/features/tasks/widgets/time_log_problem_message.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The Tasks views' **Log time** — add a block of worked time to an existing
 /// task, or to a new one, without leaving the daily / weekly view.
@@ -87,8 +88,8 @@ Future<void> showQuickLogTimeSheet(
 /// The picker's label for a task: its description, then its number.
 String quickLogTaskLabel(Task t) {
   final label = taskPrimaryLabel(t, max: 80);
-  if (t.number.isEmpty || label == '#${t.number}') return label;
-  return '$label · #${t.number}';
+  if (t.number.isEmpty || label == numberLabel(t.number)) return label;
+  return '$label · ${numberLabel(t.number)}';
 }
 
 class _QuickLogTimeSheet extends StatefulWidget {

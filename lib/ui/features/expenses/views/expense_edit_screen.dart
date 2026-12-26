@@ -25,6 +25,7 @@ import 'package:admin/ui/features/expenses/widgets/edit/expense_edit_layout.dart
 import 'package:admin/ui/features/expenses/widgets/edit/expense_value_source_label.dart';
 import 'package:admin/ui/features/expenses/widgets/edit/receipt_read_banner.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_actions.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Edit + Create form for an Expense.
 ///
@@ -190,7 +191,7 @@ class ExpenseEditScreen extends StatelessWidget {
       titleBuilder: (ctx, vm) => vm.isCreate
           ? ctx.tr('new_expense')
           : (vm.draft.number.isNotEmpty
-                ? '${ctx.tr('edit')} · #${vm.draft.number}'
+                ? '${ctx.tr('edit')} · ${numberLabel(vm.draft.number)}'
                 : ctx.tr('edit')),
       bodyBuilder: (ctx, vm) => ExpenseEditLayout(vm: vm),
       bannerBuilder: (ctx, vm) => Column(

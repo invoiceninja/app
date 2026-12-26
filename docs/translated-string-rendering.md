@@ -43,3 +43,13 @@ Applied once to the bundle in October 2026 (the `_app_pending_sr.json` overlay w
 - **Without a scope nothing changes**, which is every test that pumps a bare `MaterialApp`. `wrapWithShell` installs one, as `main.dart` does.
 
 Pinned by `test/l10n/company_labels_scope_test.dart`, `test/app/company_label_overrides_test.dart`, `test/ui/features/billing_shared/line_item_custom_labels_test.dart` (Drift row → header, end to end) and the Custom Labels screen tests.
+
+## A record's number is labelled through `numberLabel`
+
+**The `#` before a number is `numberLabel(number)` (`lib/utils/number_label.dart`), never typed: German writes no sign there, so "#RE-0042" reads as a mistake** (invoiceninja/invoiceninja discussion 13632). `Localization` sets the language as it loads, so a label built with no `BuildContext` (a home screen widget's, an invoice line's) follows it. The same load drops the sign from the German translations that hold one ("Zahlungsbeleg #:number").
+
+- **Another language that writes none** is one more code in `_languagesWithoutSign`.
+- **It is for display:** matching the `#12` a user typed in a window title keeps its own `#` (`timesheet_drafts.dart`).
+- The web app and the PDFs draw their own.
+
+Pinned by `test/lint/number_label_wiring_test.dart` and `test/utils/number_label_test.dart`.

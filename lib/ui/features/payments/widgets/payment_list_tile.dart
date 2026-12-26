@@ -14,6 +14,7 @@ import 'package:admin/ui/core/widgets/formatter_scope.dart';
 import 'package:admin/ui/features/payments/widgets/payment_actions.dart';
 import 'package:admin/ui/features/payments/widgets/payment_status_pill.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Cached locale-only fallback for the narrow-tile amount when no
 /// `FormatterScope` is in the tree (Phase-1.1 cached-formatter pattern).
@@ -169,7 +170,7 @@ class _PaymentListTileState extends State<PaymentListTile> {
 
   Widget _identity(BuildContext context, InTheme tokens) {
     final p = widget.payment;
-    final ident = p.number.isEmpty ? '—' : '#${p.number}';
+    final ident = p.number.isEmpty ? '—' : numberLabel(p.number);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,

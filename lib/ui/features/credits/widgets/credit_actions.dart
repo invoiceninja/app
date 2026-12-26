@@ -40,6 +40,7 @@ import 'package:admin/ui/features/billing_shared/save_e_document.dart';
 import 'package:admin/utils/file_names.dart';
 import 'package:admin/ui/features/settings/views/advanced/e_invoice/e_invoice_constants.dart'
     show eInvoiceTypeValidates;
+import 'package:admin/utils/number_label.dart';
 
 /// Credit action set. Mirrors `QuoteAction` but drops the conversion
 /// actions (`approve` / `convertToInvoice` / `convertToProject`) — credits
@@ -159,7 +160,7 @@ class CreditActions {
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
   static String _confirmSubject(Credit credit) =>
-      credit.number.isEmpty ? '' : '#${credit.number}';
+      credit.number.isEmpty ? '' : numberLabel(credit.number);
 
   static List<EntityActionItem<CreditAction>> itemsFor(
     BuildContext context,

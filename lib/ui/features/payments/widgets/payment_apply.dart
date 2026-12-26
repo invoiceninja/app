@@ -17,6 +17,7 @@ import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Applies [payment]'s unapplied funds to the client's oldest unpaid invoice.
 ///
@@ -454,7 +455,7 @@ class _ApplyPaymentDialogState extends State<ApplyPaymentDialog> {
 
   String _numberOf(Invoice invoice) => invoice.number.isEmpty
       ? context.tr('no_name_fallback')
-      : '#${invoice.number}';
+      : numberLabel(invoice.number);
 
   @override
   Widget build(BuildContext context) {

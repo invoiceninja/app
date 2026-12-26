@@ -16,6 +16,7 @@ import 'package:admin/ui/core/widgets/vendor_name_label.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/recurring_expense_status_pill.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/recurring_expense_actions.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Cached locale-only fallback for the narrow-tile amount when no
 /// `FormatterScope` is in the tree. Mirrors `ExpenseListTile`.
@@ -197,7 +198,7 @@ class _RecurringExpenseListTileState extends State<RecurringExpenseListTile> {
     final Widget identWidget;
     if (e.number.isNotEmpty) {
       identWidget = Text(
-        '#${e.number}',
+        numberLabel(e.number),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
         style: identStyle,

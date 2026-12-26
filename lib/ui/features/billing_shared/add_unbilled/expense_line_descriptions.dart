@@ -6,6 +6,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/edit/entity_edit_field.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// What [expense]'s field holds until something is typed: its public notes,
 /// else [suggestion].
@@ -98,7 +99,7 @@ class _ExpenseLineDescriptionsState extends State<ExpenseLineDescriptions> {
       key: ValueKey('expense_line_${e.id}'),
       label: e.number.isEmpty
           ? context.tr('description')
-          : ltrValue(context, '#${e.number}'),
+          : ltrValue(context, numberLabel(e.number)),
       initial: typed ?? expenseLineSeed(e, suggestion),
       onChanged: (v) => widget.onChanged(e, v),
       maxLines: 4,

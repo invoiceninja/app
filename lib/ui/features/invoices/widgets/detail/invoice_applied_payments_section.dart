@@ -11,6 +11,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Read-only list of the payments applied to this invoice — each with the
 /// amount it allocated (the matching `paymentables` entry) and its date.
@@ -123,7 +124,7 @@ class _AppliedRow extends StatelessWidget {
         : '';
     final number = payment.number.isEmpty
         ? context.tr('payment')
-        : '#${payment.number}';
+        : numberLabel(payment.number);
     return InkWell(
       onTap: () => goEntityRecord(context, EntityType.payment, payment.id),
       child: Container(

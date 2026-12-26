@@ -11,6 +11,7 @@ import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/domain/home_widgets/timer_surface.dart';
 import 'package:admin/domain/home_widgets/widget_snapshot.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// `tr()` without a `BuildContext`.
 typedef WidgetTranslate =
@@ -588,7 +589,7 @@ String widgetPeriodName(
 String widgetTaskTitle(Task task) {
   final description = task.description.trim();
   if (description.isNotEmpty) return description;
-  return task.number.isEmpty ? '' : '#${task.number}';
+  return task.number.isEmpty ? '' : numberLabel(task.number);
 }
 
 WidgetTimer? _timer(

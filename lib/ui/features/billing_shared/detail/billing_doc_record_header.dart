@@ -18,6 +18,7 @@ import 'package:admin/ui/core/widgets/party_call_button.dart';
 import 'package:admin/ui/core/widgets/unsynced_pill.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The date a billing document is held to, as its header and its standing
 /// card both read it.
@@ -37,7 +38,7 @@ Date? billingDocEffectiveDue(BillingDocType type, BillingDocFields doc) {
 /// document has no number yet (a company can hold numbers back until a
 /// document is sent).
 String billingDocSubject(BillingDocFields doc) =>
-    doc.number.isEmpty ? '' : '#${doc.number}';
+    doc.number.isEmpty ? '' : numberLabel(doc.number);
 
 /// Who a billing document is and whose: what it is, its number and status,
 /// the party it is addressed to (a link to that client or vendor, and a call

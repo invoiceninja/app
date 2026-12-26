@@ -34,6 +34,7 @@ import 'package:admin/ui/features/expenses/widgets/detail/expense_linked_names.d
 import 'package:admin/ui/features/expenses/widgets/expense_actions.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The expense record screen, on the record layout
 /// (`docs/detail-screen-layout.md`): identity, quick actions, standing,
@@ -176,7 +177,7 @@ class _ExpenseDetailScreenState extends State<ExpenseDetailScreen>
               context,
               companyId: _companyId,
               entityId: e.id,
-              subject: e.number.isEmpty ? '' : '#${e.number}',
+              subject: e.number.isEmpty ? '' : numberLabel(e.number),
               vendorId: e.vendorId,
               clientId: e.clientId,
               submit: submit,
@@ -318,7 +319,9 @@ class _CompactTitle extends StatelessWidget {
         Text(
           // The header's own fallback: an expense not numbered yet is
           // "Expense" there, and must not be a blank line here.
-          expense.number.isEmpty ? context.tr('expense') : '#${expense.number}',
+          expense.number.isEmpty
+              ? context.tr('expense')
+              : numberLabel(expense.number),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(

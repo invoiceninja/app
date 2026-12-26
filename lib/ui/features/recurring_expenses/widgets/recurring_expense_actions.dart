@@ -16,6 +16,7 @@ import 'package:admin/ui/core/detail/standard_entity_action_items.dart';
 import 'package:admin/ui/core/detail/standard_entity_actions.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Action set surfaced for a recurring expense.
 ///
@@ -64,7 +65,9 @@ class RecurringExpenseActions {
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
   static String _confirmSubject(RecurringExpense recurringExpense) =>
-      recurringExpense.number.isEmpty ? '' : '#${recurringExpense.number}';
+      recurringExpense.number.isEmpty
+      ? ''
+      : numberLabel(recurringExpense.number);
 
   static List<EntityActionItem<RecurringExpenseAction>> itemsFor(
     BuildContext context,

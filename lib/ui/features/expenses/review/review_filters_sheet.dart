@@ -11,6 +11,7 @@ import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/ui/features/expenses/review/review_card_view.dart'
     show isolatedValue;
+import 'package:admin/utils/number_label.dart';
 
 /// The review inbox's Filters (docs/expense-review-inbox.md § Filters): the
 /// bank account, the window (the last 60 days, or Show older's 365), and the
@@ -223,7 +224,7 @@ class _DismissedRow extends StatelessWidget {
             ? vendorNames[e.vendorId]!
             : (e.number.isEmpty
                   ? tr('expense')
-                  : isolatedValue(context, '#${e.number}')),
+                  : isolatedValue(context, numberLabel(e.number))),
       if (t != null) t.description.isEmpty ? tr('transaction') : t.description,
     ].join(' · ');
     return Padding(

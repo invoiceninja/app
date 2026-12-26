@@ -18,6 +18,7 @@ import 'package:admin/ui/features/payments/widgets/edit/open_amount.dart';
 import 'package:admin/ui/features/payments/widgets/edit/payment_allocation_card.dart';
 import 'package:admin/ui/features/payments/widgets/edit/payment_allocation_edit_dialog.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Marker for which side of a payment a row allocates to. Mirrors the
 /// `PaymentableEntity.entityType` switch in admin-portal.
@@ -561,8 +562,9 @@ class _AllocationRow extends StatelessWidget {
             ),
             items: pickable,
             initialValue: selected,
-            displayString: (t) =>
-                t.number.isEmpty ? context.tr('pending') : '#${t.number}',
+            displayString: (t) => t.number.isEmpty
+                ? context.tr('pending')
+                : numberLabel(t.number),
             // The open amount is the row's trailing value, as in v1 — at the
             // tail of the label it was the first thing a long number lost.
             optionTrailingBuilder: (context, t) => OpenAmountText(

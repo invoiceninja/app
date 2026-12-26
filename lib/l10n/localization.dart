@@ -10,6 +10,7 @@ import 'package:admin/app/script_fonts.dart';
 import 'package:admin/l10n/company_labels_scope.dart';
 import 'package:admin/l10n/supported_locales.dart';
 import 'package:admin/l10n/tap_to_pay_names.dart';
+import 'package:admin/utils/number_label.dart';
 
 final _log = Logger('Localization');
 
@@ -381,6 +382,7 @@ class _LocalizationDelegate extends LocalizationsDelegate<Localization> {
     // again on a language change. Nothing to do for any other language;
     // bounded and never throws (`ScriptFonts.loadForLocale`).
     final scriptFontLoad = ScriptFonts.loadForLocale(locale);
+    setNumberLabelLanguage(locale.languageCode);
     final fallback = await fallbackLoad;
     final pending = await pendingLoad;
     final strings = stringsLoad == null ? null : await stringsLoad;
@@ -390,13 +392,13 @@ class _LocalizationDelegate extends LocalizationsDelegate<Localization> {
     await scriptFontLoad;
     if (strings == null && localePending == null) {
       return Localization._(
-        _withAppleNames(fallback, locale),
+        _withLocaleWording(fallback, locale),
         fallback: fallback,
         pending: pending,
       );
     }
     return Localization._(
-      _withAppleNames(
+      _withLocaleWording(
         Localization._withLocalePending(
           strings ?? const {},
           localePending,
@@ -414,12 +416,20 @@ class _LocalizationDelegate extends LocalizationsDelegate<Localization> {
   /// (`tapToPayOnIPhoneName`). Laid in once per load, so every lookup of
   /// [kTapToPayOnIPhoneKey] — a label, a settings search hit, the row that
   /// hit reveals — reads the same words. English reads `_app_pending.json`'s.
-  static Map<String, String> _withAppleNames(
+  ///
+  /// The translation's own `#` before a number goes too, in a language that
+  /// writes none ([withoutNumberSigns]).
+  static Map<String, String> _withLocaleWording(
     Map<String, String> strings,
     Locale locale,
   ) {
     if (locale.languageCode == 'en') return strings;
-    return {...strings, kTapToPayOnIPhoneKey: tapToPayOnIPhoneName(locale)};
+    return {
+      ...numberSignFor(locale.languageCode).isEmpty
+          ? withoutNumberSigns(strings)
+          : strings,
+      kTapToPayOnIPhoneKey: tapToPayOnIPhoneName(locale),
+    };
   }
 
   @override

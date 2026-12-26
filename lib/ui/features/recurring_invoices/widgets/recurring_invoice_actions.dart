@@ -32,6 +32,7 @@ import 'package:admin/ui/features/billing_shared/billing_cross_clone.dart';
 import 'package:admin/ui/features/billing_shared/email/recipient_email_fix.dart';
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
 import 'package:admin/utils/file_names.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// RecurringInvoice action set. Mirrors invoice actions but drops markPaid
 /// / autoBill / cancel / convert (recurring doesn't have those), and adds
@@ -147,7 +148,7 @@ class RecurringInvoiceActions {
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
   static String _confirmSubject(RecurringInvoice ri) =>
-      ri.number.isEmpty ? '' : '#${ri.number}';
+      ri.number.isEmpty ? '' : numberLabel(ri.number);
 
   static List<EntityActionItem<RecurringInvoiceAction>> itemsFor(
     BuildContext context,

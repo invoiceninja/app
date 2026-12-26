@@ -5,6 +5,7 @@ import 'package:admin/data/models/value/date.dart';
 import 'package:admin/ui/core/list/embedded_list_parent_scope.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/billing_shared/billing_row_subtitle.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Builds the party's name label (`ClientNameLabel` / `VendorNameLabel`) in
 /// the [style] and [maxLines] [BillingRowIdentity] hands it. Never
@@ -66,7 +67,7 @@ class BillingRowIdentity extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
-    final ident = number.isEmpty ? '—' : '#$number';
+    final ident = number.isEmpty ? '—' : numberLabel(number);
     final showParty =
         partyId.isNotEmpty &&
         EmbeddedListParentScope.maybeOf(context)?.parentId != partyId;
@@ -90,7 +91,7 @@ class BillingRowIdentity extends StatelessWidget {
       );
     }
 
-    final numberLabel = LtrText(
+    final numberText = LtrText(
       ident,
       maxLines: 1,
       softWrap: false,
@@ -105,7 +106,7 @@ class BillingRowIdentity extends StatelessWidget {
       children: [
         party(titleStyle.copyWith(color: tokens.ink), 2),
         const SizedBox(height: 2),
-        _subtitle(lead: numberLabel),
+        _subtitle(lead: numberText),
       ],
     );
   }

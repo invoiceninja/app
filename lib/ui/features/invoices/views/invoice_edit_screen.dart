@@ -28,6 +28,7 @@ import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_locked_dialog.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_status.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_status_pill.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The Invoice edit + create screen: [EntityEditScreenScaffold]'s chrome over
 /// [InvoiceEditLayout], which owns the tabs.
@@ -242,7 +243,7 @@ class InvoiceEditScreen extends StatelessWidget {
       titleBuilder: (ctx, vm) => vm.isCreate
           ? ctx.tr('new_invoice')
           : (vm.draft.number.isNotEmpty
-                ? '${ctx.tr('edit')} · #${vm.draft.number}'
+                ? '${ctx.tr('edit')} · ${numberLabel(vm.draft.number)}'
                 : ctx.tr('edit')),
       bodyBuilder: (ctx, vm) => InvoiceEditLayout(
         vm: vm,

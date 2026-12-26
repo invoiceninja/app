@@ -10,6 +10,7 @@ import 'package:admin/ui/core/list/entity_list_constants.dart';
 import 'package:admin/ui/core/list/selectable_list_row.dart';
 import 'package:admin/ui/core/widgets/leading_select_slot.dart';
 import 'package:admin/ui/features/projects/widgets/project_actions.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// One row in the projects list.
 ///
@@ -170,7 +171,7 @@ class _ProjectListTileState extends State<ProjectListTile> {
         if (p.number.isNotEmpty) ...[
           const SizedBox(height: 2),
           Text(
-            '#${p.number}',
+            numberLabel(p.number),
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: TextStyle(color: tokens.ink3, fontSize: 12),

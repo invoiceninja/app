@@ -15,6 +15,7 @@ import 'package:admin/ui/features/reports/view_models/reports_view_model.dart'
     show ReportTimeChartStyle;
 import 'package:admin/ui/features/reports/widgets/charts/report_series_plot.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Where the project's time went — React's Time tab: hours against the
 /// budget, the server's health score and what it was docked for, who logged
@@ -68,7 +69,7 @@ class TimeSection extends StatelessWidget {
           labelOf: (t) {
             final d = t.description.trim();
             if (d.isNotEmpty) return d.split('\n').first;
-            return t.number.isEmpty ? '—' : '#${t.number}';
+            return t.number.isEmpty ? '—' : numberLabel(t.number);
           },
           valueText: hours,
           onTap: (t) =>

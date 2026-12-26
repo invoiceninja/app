@@ -14,6 +14,7 @@ import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.d
 import 'package:admin/ui/features/payments/widgets/edit/open_amount.dart';
 import 'package:admin/ui/features/payments/widgets/edit/payment_allocations_section.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Start a new payment from an invoice instead of a client (React's "client
 /// *or* invoice"): picking one fills the client and allocates the invoice's
@@ -301,7 +302,9 @@ class PaymentInvoicePickerState extends State<PaymentInvoicePicker> {
   }) {
     final name = chosenClientId.isEmpty ? client?.displayName ?? '' : '';
     return [
-      invoice.number.isEmpty ? context.tr('pending') : '#${invoice.number}',
+      invoice.number.isEmpty
+          ? context.tr('pending')
+          : numberLabel(invoice.number),
       if (invoice.isDraft) context.tr('draft'),
       if (name.isNotEmpty) name,
     ].join('  ·  ');

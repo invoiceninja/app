@@ -583,6 +583,7 @@ The block designer (`invoice_design/wysiwyg/`) is a picture of what the server p
 - **App-local strings are translated per locale in `_app_pending_<locale>.json`, laid over the locale's bundle wherever it has no real translation (blank, or Transifex's English copy) — so an entry outlives its `_app_pending.json` line and goes only when a real translation lands.** → `docs/translated-string-rendering.md`
 - **`_app_pending.json` can only *add* a key, never override one — an entry whose key has a non-blank `en.json` value is dead, so a deliberate rewording takes a distinct name (`*_label` / `*_short` / `*_detailed`).** → `docs/translated-string-rendering.md`
 - **A placeholder name that prefixes another needs no care — `Localization.lookup` substitutes longest-first.** → `docs/translated-string-rendering.md`
+- **The `#` before a record's number is `numberLabel(number)`, never typed: German writes none.** → `docs/translated-string-rendering.md`
 - **Never render a string carrying a `:placeholder` without filling it — pass the params; else point at a placeholder-free Transifex sibling; only last add a distinctly-named app-local key, and never blank the token and `.trim()`.** → `docs/translated-string-rendering.md`
 
 ## Rich text editing

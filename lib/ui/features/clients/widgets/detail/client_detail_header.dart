@@ -10,6 +10,7 @@ import 'package:admin/ui/core/detail/entity_detail_header_host.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/entity_tags_view.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Per-entity wrapper over [EntityDetailHeaderHost]. Resolves the client's
 /// display-name cascade (`displayName` → `name` → `no_name_fallback`) and
@@ -93,7 +94,7 @@ class ClientDetailHeader extends StatelessWidget {
         CopyableValue(
           value: c.number,
           fillWidth: false,
-          child: Text('#${c.number}'),
+          child: Text(numberLabel(c.number)),
         ),
     ];
   }

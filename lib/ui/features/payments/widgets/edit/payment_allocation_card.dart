@@ -6,6 +6,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/payments/widgets/edit/payment_allocations_section.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Narrow-mode tappable card representing a single paymentable. Mirrors the
 /// shape of `line_item_card_list_mobile.dart`'s `_ItemCard` — identity on
@@ -53,7 +54,7 @@ class PaymentAllocationCard extends StatelessWidget {
     }
     final label = target == null || target.number.isEmpty
         ? context.tr('pending')
-        : '#${target.number}';
+        : numberLabel(target.number);
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
       decoration: BoxDecoration(

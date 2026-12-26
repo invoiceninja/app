@@ -9,6 +9,7 @@ import 'package:admin/ui/core/widgets/initials_avatar.dart';
 import 'package:admin/ui/core/widgets/status_pill.dart';
 import 'package:admin/ui/core/widgets/unsynced_pill.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Top-of-page identity row shared by every entity detail screen.
 ///
@@ -149,7 +150,7 @@ class EntityDetailHeader extends StatelessWidget {
                       value: number!,
                       fillWidth: false,
                       child: Text(
-                        '#${number!}',
+                        numberLabel(number!),
                         style: theme.textTheme.bodyMedium?.copyWith(
                           color: tokens.ink3,
                         ),

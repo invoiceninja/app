@@ -41,6 +41,7 @@ import 'package:admin/ui/features/settings/views/advanced/templates_reminders/pr
 import 'package:admin/ui/features/shell/widgets/account_verification_actions.dart';
 import 'package:admin/ui/features/settings/views/advanced/templates_reminders/widgets/template_preview_panel.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Callback types so the screen stays entity-agnostic — the route screen
 /// binds these to the owning repo's `email` / `scheduleEmail` /
@@ -795,7 +796,7 @@ class _BillingDocEmailScreenState extends State<BillingDocEmailScreen> {
 
   String _title(BuildContext context) => widget.entityNumber.isEmpty
       ? context.tr('send_email')
-      : '${context.tr('send_email')} · #${widget.entityNumber}';
+      : '${context.tr('send_email')} · ${numberLabel(widget.entityNumber)}';
 
   @override
   Widget build(BuildContext context) {

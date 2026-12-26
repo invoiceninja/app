@@ -38,6 +38,7 @@ import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.da
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
 import 'package:admin/ui/features/billing_shared/save_e_document.dart';
 import 'package:admin/utils/file_names.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Quote action set. Mirrors `InvoiceAction` but drops `markPaid` /
 /// `autoBill` (payment-side, invoice-only) and adds `approve` /
@@ -165,7 +166,7 @@ class QuoteActions {
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
   static String _confirmSubject(Quote quote) =>
-      quote.number.isEmpty ? '' : '#${quote.number}';
+      quote.number.isEmpty ? '' : numberLabel(quote.number);
 
   static List<EntityActionItem<QuoteAction>> itemsFor(
     BuildContext context,

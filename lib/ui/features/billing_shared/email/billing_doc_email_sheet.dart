@@ -9,6 +9,7 @@ import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/domain/help/help_dialogs.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Server-side email template names. Match admin-portal's
 /// `kEmailTemplate*` constants + React's `EmailType` enum.
@@ -228,7 +229,7 @@ class _EmailSheetState extends State<_EmailSheet> {
                           child: Text(
                             widget.entityNumber.isEmpty
                                 ? context.tr('send_email')
-                                : '${context.tr('send_email')} · #${widget.entityNumber}',
+                                : '${context.tr('send_email')} · ${numberLabel(widget.entityNumber)}',
                             style: TextStyle(
                               color: tokens.ink,
                               fontSize: 16,

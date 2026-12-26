@@ -27,6 +27,7 @@ import 'package:admin/ui/features/billing_shared/add_unbilled/expense_billing.da
 import 'package:admin/ui/features/billing_shared/add_unbilled/invoice_append_context.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
 import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Action set surfaced for an expense. Mirrors `ProjectAction` — all
 /// branches do work.
@@ -69,7 +70,7 @@ class ExpenseActions {
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
   static String _confirmSubject(Expense expense) =>
-      expense.number.isEmpty ? '' : '#${expense.number}';
+      expense.number.isEmpty ? '' : numberLabel(expense.number);
 
   static List<EntityActionItem<ExpenseAction>> itemsFor(
     BuildContext context,

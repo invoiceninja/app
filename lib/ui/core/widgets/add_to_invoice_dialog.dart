@@ -26,6 +26,7 @@ import 'package:admin/ui/features/billing_shared/add_unbilled/expense_line_descr
 import 'package:admin/ui/features/billing_shared/add_unbilled/expense_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/task_lines_choice.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Pick an existing editable invoice for the active [clientId] so a task /
 /// expense / project's line items can be appended to it. Returns the chosen
@@ -316,7 +317,7 @@ class _AddToInvoiceDialogState extends State<_AddToInvoiceDialog> {
     );
     final grouped = _expenseLines != ExpenseLineGrouping.perExpense;
     return text.isEmpty && grouped && e.number.isNotEmpty
-        ? '#${e.number}'
+        ? numberLabel(e.number)
         : text;
   }
 

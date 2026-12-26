@@ -2,6 +2,7 @@ import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/utils/notes_html.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Calendar-day helpers shared by the task daily / weekly / monthly views.
 ///
@@ -161,7 +162,7 @@ String taskNameOf(Task task) {
 String taskPrimaryLabel(Task task, {int max = 0}) {
   final desc = _plain(task.description);
   if (desc.isEmpty) {
-    return task.number.isEmpty ? '—' : '#${task.number}';
+    return task.number.isEmpty ? '—' : numberLabel(task.number);
   }
   if (max > 0 && desc.length > max) {
     return '${desc.substring(0, max).trimRight()}…';

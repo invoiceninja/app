@@ -25,6 +25,7 @@ import 'package:admin/ui/features/billing_shared/email/recipient_email_fix.dart'
 import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.dart';
 import 'package:admin/ui/features/payments/view_models/payment_edit_view_model.dart';
 import 'package:admin/ui/features/payments/widgets/payment_apply.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Action set surfaced for a payment. Refund opens a dedicated sub-route at
 /// `/payments/:id/refund`.
@@ -89,7 +90,7 @@ class PaymentActions {
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
   static String _confirmSubject(Payment payment) =>
-      payment.number.isEmpty ? '' : '#${payment.number}';
+      payment.number.isEmpty ? '' : numberLabel(payment.number);
 
   static List<EntityActionItem<PaymentAction>> itemsFor(
     BuildContext context,

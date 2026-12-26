@@ -37,6 +37,7 @@ import 'package:admin/ui/features/invoices/widgets/detail/run_template_dialog.da
 import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
 import 'package:admin/ui/features/billing_shared/save_e_document.dart';
 import 'package:admin/utils/file_names.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// PurchaseOrder action set. Mirrors Quote/Credit actions plus the
 /// PO-specific actions (`addToInventory`, `convertToExpense`/`viewExpense`,
@@ -157,7 +158,7 @@ class PurchaseOrderActions {
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
   static String _confirmSubject(PurchaseOrder po) =>
-      po.number.isEmpty ? '' : '#${po.number}';
+      po.number.isEmpty ? '' : numberLabel(po.number);
 
   static List<EntityActionItem<PurchaseOrderAction>> itemsFor(
     BuildContext context,

@@ -20,6 +20,7 @@ import 'package:admin/ui/features/credits/widgets/edit/credit_edit_layout.dart';
 import 'package:admin/ui/features/credits/widgets/credit_actions.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_status.dart';
 import 'package:admin/ui/features/credits/widgets/credit_status_pill.dart';
+import 'package:admin/utils/number_label.dart';
 
 class CreditEditScreen extends StatelessWidget {
   const CreditEditScreen({
@@ -121,7 +122,7 @@ class CreditEditScreen extends StatelessWidget {
       titleBuilder: (ctx, vm) => vm.isCreate
           ? ctx.tr('new_credit')
           : (vm.draft.number.isNotEmpty
-                ? '${ctx.tr('edit')} · #${vm.draft.number}'
+                ? '${ctx.tr('edit')} · ${numberLabel(vm.draft.number)}'
                 : ctx.tr('edit')),
       bodyBuilder: (ctx, vm) => CreditEditLayout(
         vm: vm,

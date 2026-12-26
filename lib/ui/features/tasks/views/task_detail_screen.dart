@@ -32,6 +32,7 @@ import 'package:admin/ui/features/tasks/widgets/detail/task_detail_profile.dart'
 import 'package:admin/ui/features/tasks/widgets/detail/task_detail_standing.dart';
 import 'package:admin/ui/features/tasks/widgets/detail/task_detail_time_log.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The task record screen, on the record layout
 /// (`docs/detail-screen-layout.md`): identity, quick actions, standing,
@@ -171,7 +172,7 @@ class _TaskDetailScreenState extends State<TaskDetailScreen>
               context,
               companyId: _companyId,
               entityId: t.id,
-              subject: t.number.isEmpty ? '' : '#${t.number}',
+              subject: t.number.isEmpty ? '' : numberLabel(t.number),
               // A task has no vendor; a call about it is a call to its client.
               clientId: t.clientId,
               submit: submit,

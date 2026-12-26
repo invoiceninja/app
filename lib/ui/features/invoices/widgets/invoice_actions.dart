@@ -61,6 +61,7 @@ import 'package:admin/ui/features/billing_shared/billing_doc_file_name.dart';
 import 'package:admin/ui/features/billing_shared/save_e_document.dart';
 import 'package:admin/utils/file_names.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Action set surfaced for an invoice.
 ///
@@ -241,7 +242,7 @@ class InvoiceActions {
   /// from a long list says which record it's about. Blank is fine — the
   /// dialog just omits the line.
   static String _confirmSubject(Invoice invoice) =>
-      invoice.number.isEmpty ? '' : '#${invoice.number}';
+      invoice.number.isEmpty ? '' : numberLabel(invoice.number);
 
   /// [eInvoiceType] is the company's `e_invoice_type`. It gates Delete
   /// (VERIFACTU: drafts only) wherever it is passed, and Send / Validate
@@ -1103,7 +1104,7 @@ class InvoiceActions {
                   for (final p in refundable)
                     ListTile(
                       leading: const Icon(Icons.undo_outlined),
-                      title: Text('#${p.number}'),
+                      title: Text(numberLabel(p.number)),
                       onTap: () {
                         Navigator.of(sheetContext).pop();
                         context.go('/payments/${p.id}/refund');

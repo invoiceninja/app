@@ -14,6 +14,7 @@ import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/ui/features/payments/widgets/detail/payment_detail_allocations_tab.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Whether the signed-in user may open a record of [type] — an invoice or a
 /// credit a payment was applied to: its module is on and they can view it.
@@ -180,7 +181,7 @@ class _PaymentAppliedToRowState extends State<PaymentAppliedToRow> {
     final number = (facts?.number ?? '').isNotEmpty
         ? facts!.number
         : allocation.number;
-    final title = number.isEmpty ? kind : '$kind #$number';
+    final title = number.isEmpty ? kind : '$kind ${numberLabel(number)}';
     final date = facts?.date;
     final dateText = date == null || f == null ? '' : f.date(date.toIso());
     final amount =

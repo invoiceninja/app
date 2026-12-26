@@ -66,6 +66,7 @@ import 'package:admin/ui/features/tasks/view_models/task_edit_view_model.dart';
 import 'package:admin/ui/features/tasks/widgets/task_status_dialog.dart';
 import 'package:admin/ui/features/tasks/widgets/timer_notification_offer.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 final _log = Logger('TaskActions');
 
@@ -433,7 +434,7 @@ class TaskActions {
   /// dialog just omits the line.
   static String _confirmSubject(Task task) => task.description.trim().isNotEmpty
       ? task.description.trim()
-      : (task.number.isEmpty ? '' : '#${task.number}');
+      : (task.number.isEmpty ? '' : numberLabel(task.number));
 
   static List<EntityActionItem<TaskAction>> itemsFor(
     BuildContext context,
@@ -806,7 +807,7 @@ class TaskActions {
           context,
           companyId: companyId,
           entityId: task.id,
-          subject: task.number.isEmpty ? '' : '#${task.number}',
+          subject: task.number.isEmpty ? '' : numberLabel(task.number),
           clientId: task.clientId,
           submit: (text) => services.tasks.addComment(
             companyId: companyId,

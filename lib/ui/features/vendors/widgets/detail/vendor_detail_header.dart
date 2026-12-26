@@ -11,6 +11,7 @@ import 'package:admin/ui/core/detail/entity_detail_header_host.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/entity_tags_view.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// What a vendor is called on screen: its `name`, else its primary (or first)
 /// contact's name, else that contact's email, else `no_name_fallback`.
@@ -119,7 +120,7 @@ class VendorDetailHeader extends StatelessWidget {
         CopyableValue(
           value: v.number,
           fillWidth: false,
-          child: Text('#${v.number}'),
+          child: Text(numberLabel(v.number)),
         ),
     ];
   }

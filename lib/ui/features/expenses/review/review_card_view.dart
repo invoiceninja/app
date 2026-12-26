@@ -13,6 +13,7 @@ import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
 import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Below this card width the two sides of a pair stack, and the actions
 /// fold into one primary button and a ⋮ menu.
@@ -628,7 +629,9 @@ String? reviewReasonText(
       final other = match.expense;
       final number = isolatedValue(
         context,
-        other.number.isEmpty ? context.tr('expense') : '#${other.number}',
+        other.number.isEmpty
+            ? context.tr('expense')
+            : numberLabel(other.number),
       );
       final days = match.daysApart ?? 0;
       return match.reason == DuplicateReason.sameFile

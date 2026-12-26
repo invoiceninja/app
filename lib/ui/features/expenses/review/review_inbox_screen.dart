@@ -25,6 +25,7 @@ import 'package:admin/ui/features/expenses/review/review_filters_sheet.dart';
 import 'package:admin/ui/features/expenses/review/review_inbox_actions.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Navigation extra marking a fresh visit to `/expenses/review`: the screen
 /// is keyed by it, so a visit gets a new State and opens on its `?kind=` chip
@@ -649,7 +650,9 @@ class _ReviewInboxViewState extends State<ReviewInboxView> {
         act('expense_duplicate_open', a.openDuplicate, {
           'number': isolatedValue(
             context,
-            e == null || e.number.isEmpty ? tr('expense') : '#${e.number}',
+            e == null || e.number.isEmpty
+                ? tr('expense')
+                : numberLabel(e.number),
           ),
         }),
         [act('expense_keep_both', a.keepBoth)],

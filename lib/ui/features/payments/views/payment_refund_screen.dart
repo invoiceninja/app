@@ -16,6 +16,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/payments/widgets/payment_status_pill.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Sub-screen at `/payments/:id/refund`. Two modes:
 ///   * Full — auto-allocate the full refundable amount across paymentables
@@ -55,7 +56,7 @@ class _PaymentRefundScreenState extends State<PaymentRefundScreen> {
   /// number isn't available.
   String _invoiceLabel(Map<String, String> numbers, String invoiceId) {
     final number = numbers[invoiceId] ?? '';
-    return number.isEmpty ? invoiceId : '#$number';
+    return number.isEmpty ? invoiceId : numberLabel(number);
   }
 
   Payment? _payment;
@@ -233,7 +234,7 @@ class _PaymentRefundScreenState extends State<PaymentRefundScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  '#${p.number.isEmpty ? '—' : p.number}',
+                  numberLabel(p.number.isEmpty ? '—' : p.number),
                   style: TextStyle(
                     color: tokens.ink,
                     fontWeight: FontWeight.w600,

@@ -22,6 +22,7 @@ import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/vendor_name_label.dart';
 import 'package:admin/ui/features/expenses/widgets/expense_status_pill.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// "This may be a duplicate" above a saved expense's record screen, when an
 /// older expense on the device looks like it (`olderDuplicateOf`,
@@ -126,7 +127,7 @@ class _ExpenseDuplicateBannerState extends State<ExpenseDuplicateBanner> {
   }
 
   String _label(Expense e) =>
-      e.number.isEmpty ? context.tr('expense') : '#${e.number}';
+      e.number.isEmpty ? context.tr('expense') : numberLabel(e.number);
 
   bool _mayEdit(Expense e) =>
       _services.auth.session.value?.canEditRecord(

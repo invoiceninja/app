@@ -21,6 +21,7 @@ import 'package:admin/ui/features/tasks/widgets/running_duration_label.dart';
 import 'package:admin/ui/features/tasks/widgets/task_actions.dart';
 import 'package:admin/ui/features/tasks/widgets/task_status_pill.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// One row in the tasks list. Wide-mode layout matches the column header
 /// strip (leading `…` slot, leading select, per-column cells, reserved
@@ -161,7 +162,7 @@ class _TaskListTileState extends State<TaskListTile> {
     final name = taskNameOf(t);
     final identity = name.isNotEmpty
         ? name
-        : (t.number.isEmpty ? '—' : '#${t.number}');
+        : (t.number.isEmpty ? '—' : numberLabel(t.number));
     // The leading slot only where it has a job: a pointer hovers it to select,
     // and multi-select draws its checkbox there. On touch at rest it held the
     // assignee badge or nothing — on most rows nothing, a 56 px gap before

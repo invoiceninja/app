@@ -14,6 +14,7 @@ import 'package:admin/ui/core/edit/entity_edit_screen_scaffold.dart';
 import 'package:admin/ui/features/recurring_expenses/view_models/recurring_expense_edit_view_model.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/edit/recurring_expense_edit_layout.dart';
 import 'package:admin/ui/features/recurring_expenses/widgets/recurring_expense_actions.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Edit + Create form for a Recurring Expense.
 ///
@@ -98,7 +99,7 @@ class RecurringExpenseEditScreen extends StatelessWidget {
       titleBuilder: (ctx, vm) => vm.isCreate
           ? ctx.tr('new_recurring_expense')
           : (vm.draft.number.isNotEmpty
-                ? '${ctx.tr('edit')} · #${vm.draft.number}'
+                ? '${ctx.tr('edit')} · ${numberLabel(vm.draft.number)}'
                 : ctx.tr('edit')),
       bodyBuilder: (ctx, vm) => RecurringExpenseEditLayout(vm: vm),
       resetToEmpty: (vm) => vm.resetToEmpty(),

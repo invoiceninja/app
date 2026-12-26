@@ -11,6 +11,7 @@ import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/features/transactions/widgets/multi_pick_sheet.dart';
 import 'package:admin/utils/bidi.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The expenses a transaction may be linked to ([pickLinkExpenses]): live,
 /// with no transaction of their own, and not spoken for by a queued bank
@@ -74,7 +75,7 @@ String linkExpenseSubtitle(
       e.grossAmount.toString();
   return [
     if (e.number.isNotEmpty && !e.number.startsWith('tmp_'))
-      value('#${e.number}'),
+      value(numberLabel(e.number)),
     if (date != null) value(formatter?.date(date.toIso()) ?? date.toIso()),
     if (amount.isNotEmpty) value(amount),
   ].join(' · ');

@@ -16,6 +16,7 @@ import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/features/billing_shared/ledger/ledger_entry.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Whether this is a client receivables ledger or a vendor spend ledger —
 /// picks the data sources, filter chips, and tap-through targets.
@@ -245,7 +246,7 @@ class _LedgerRow extends StatelessWidget {
         ? openingLabel
         : (entry.number.isEmpty
               ? context.tr(_kindLabelKey(entry.kind))
-              : '${context.tr(entry.kind.name)} #${entry.number}');
+              : '${context.tr(entry.kind.name)} ${numberLabel(entry.number)}');
     final body = Container(
       decoration: BoxDecoration(
         border: isLast

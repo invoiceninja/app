@@ -34,6 +34,7 @@ import 'package:admin/ui/features/recurring_expenses/widgets/detail/recurring_ex
 import 'package:admin/ui/features/recurring_expenses/widgets/recurring_expense_actions.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// The recurring expense record screen, on the record layout
 /// (`docs/detail-screen-layout.md`) — the same shape as `ExpenseDetailScreen`,
@@ -184,7 +185,7 @@ class _RecurringExpenseDetailScreenState
               context,
               companyId: _companyId,
               entityId: e.id,
-              subject: e.number.isEmpty ? '' : '#${e.number}',
+              subject: e.number.isEmpty ? '' : numberLabel(e.number),
               vendorId: e.vendorId,
               clientId: e.clientId,
               submit: submit,
@@ -345,7 +346,9 @@ class _CompactTitle extends StatelessWidget {
       children: [
         Text(
           // The header's own fallback, so this is never a blank line.
-          e.number.isEmpty ? context.tr('recurring_expense') : '#${e.number}',
+          e.number.isEmpty
+              ? context.tr('recurring_expense')
+              : numberLabel(e.number),
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
           style: theme.textTheme.titleSmall?.copyWith(

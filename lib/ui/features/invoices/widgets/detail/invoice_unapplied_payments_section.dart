@@ -13,6 +13,7 @@ import 'package:admin/ui/core/widgets/empty_state.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/core/widgets/watch_builder.dart';
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Invoice-detail tab: the client's payments that still have **unapplied
 /// funds**, with a one-tap "Apply" that allocates min(unapplied, balance) to
@@ -95,7 +96,7 @@ class _UnappliedPaymentRow extends StatelessWidget {
         !invoice.isCancelled;
     return ListTile(
       leading: Icon(Icons.account_balance_wallet_outlined, color: tokens.ink2),
-      title: Text('#${payment.number}'),
+      title: Text(numberLabel(payment.number)),
       subtitle: Text(
         '${context.tr('unapplied')}: $unapplied',
         style: TextStyle(color: tokens.ink3),

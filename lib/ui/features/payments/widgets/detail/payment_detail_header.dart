@@ -13,6 +13,7 @@ import 'package:admin/ui/core/widgets/entity_tags_view.dart';
 import 'package:admin/ui/features/payments/widgets/payment_status_pill.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/domain/payment_types.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Per-entity wrapper over [EntityDetailHeaderHost]: the payment's number as
 /// its name, and under it who paid, when, and how.
@@ -51,7 +52,7 @@ class PaymentDetailHeader extends StatelessWidget {
           seedForAvatar: p.id,
           displayName: p.number.isEmpty
               ? context.tr('no_name_fallback')
-              : '#${p.number}',
+              : numberLabel(p.number),
           // The bare number, as every other `#number` copies.
           copyName: p.number,
           createdAt: p.createdAt,

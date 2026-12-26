@@ -20,6 +20,7 @@ import 'package:admin/ui/features/recurring_invoices/widgets/edit/recurring_invo
 import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_actions.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_status.dart';
 import 'package:admin/ui/features/recurring_invoices/widgets/recurring_invoice_status_pill.dart';
+import 'package:admin/utils/number_label.dart';
 
 class RecurringInvoiceEditScreen extends StatelessWidget {
   const RecurringInvoiceEditScreen({
@@ -125,7 +126,7 @@ class RecurringInvoiceEditScreen extends StatelessWidget {
       titleBuilder: (ctx, vm) => vm.isCreate
           ? ctx.tr('new_recurring_invoice')
           : (vm.draft.number.isNotEmpty
-                ? '${ctx.tr('edit')} · #${vm.draft.number}'
+                ? '${ctx.tr('edit')} · ${numberLabel(vm.draft.number)}'
                 : ctx.tr('edit')),
       bodyBuilder: (ctx, vm) => RecurringInvoiceEditLayout(
         vm: vm,

@@ -7,6 +7,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/bank_transaction.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/widgets/link_text.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Renders the matched/converted-state chips for a bank transaction:
 /// invoice numbers, payment number, vendor + expense category, expense
@@ -107,8 +108,8 @@ class _InvoiceChip extends StatelessWidget {
       builder: (context, snapshot) {
         final invoice = snapshot.data;
         final label = invoice?.number.isNotEmpty == true
-            ? '#${invoice!.number}'
-            : '#$id';
+            ? numberLabel(invoice!.number)
+            : numberLabel(id);
         return _NavChip(
           icon: Icons.description_outlined,
           label: label,
@@ -136,8 +137,8 @@ class _PaymentChip extends StatelessWidget {
       builder: (context, snapshot) {
         final payment = snapshot.data;
         final label = payment?.number.isNotEmpty == true
-            ? '#${payment!.number}'
-            : '#$id';
+            ? numberLabel(payment!.number)
+            : numberLabel(id);
         return _NavChip(
           icon: Icons.payments_outlined,
           label: label,
@@ -224,8 +225,8 @@ class _ExpenseChip extends StatelessWidget {
       builder: (context, snapshot) {
         final expense = snapshot.data;
         final label = expense?.number.isNotEmpty == true
-            ? '#${expense!.number}'
-            : '#$id';
+            ? numberLabel(expense!.number)
+            : numberLabel(id);
         return _NavChip(
           icon: Icons.account_balance_wallet_outlined,
           label: label,

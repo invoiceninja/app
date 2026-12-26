@@ -24,6 +24,7 @@ import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/search_fold.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Pure task/expense → [LineItem] conversion for the "Add unbilled items"
 /// sheet. Kept free of widgets so it's unit-testable; mirrors admin-portal's
@@ -161,7 +162,7 @@ LineItem taskToLineItem(
         );
   final notes = composed.isNotEmpty
       ? composed
-      : (task.number.isNotEmpty ? '#${task.number}' : '');
+      : (task.number.isNotEmpty ? numberLabel(task.number) : '');
   return emptyLineItem().copyWith(
     notes: notes,
     // "Project Location = Service" — the other half of `invoice_task_project`.
@@ -584,7 +585,7 @@ LineItem expenseToLineItem(
       [
         expense.publicNotes.trim(),
         suggested,
-        if (expense.number.isNotEmpty) '#${expense.number}',
+        if (expense.number.isNotEmpty) numberLabel(expense.number),
       ].firstWhere((s) => s.isNotEmpty, orElse: () => '');
   final notes = heading != null && heading.trim().isNotEmpty
       ? [_lineHeading(heading), own].join('\n').trim()

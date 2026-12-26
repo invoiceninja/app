@@ -13,6 +13,7 @@ import 'package:admin/ui/features/payments/widgets/edit/payment_allocations_sect
 import 'package:admin/utils/formatting.dart'
     show decimalInputText, Formatter, parseDecimal;
 import 'package:admin/ui/core/fold_geometry.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Modal editor used by the narrow-mode card list. Picker + amount in one
 /// dialog so phone users edit a single allocation without juggling a
@@ -163,8 +164,9 @@ class _PaymentAllocationEditDialogState
               ),
               items: widget.targets,
               initialValue: _selected,
-              displayString: (t) =>
-                  t.number.isEmpty ? context.tr('pending') : '#${t.number}',
+              displayString: (t) => t.number.isEmpty
+                  ? context.tr('pending')
+                  : numberLabel(t.number),
               // The open amount is the row's trailing value, as in v1 — at the
               // tail of the label it was the first thing a long number lost.
               optionTrailingBuilder: (context, t) => OpenAmountText(

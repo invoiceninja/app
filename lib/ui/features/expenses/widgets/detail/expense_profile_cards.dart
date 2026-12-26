@@ -19,6 +19,7 @@ import 'package:admin/ui/core/widgets/user_name_label.dart';
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/domain/payment_types.dart';
+import 'package:admin/utils/number_label.dart';
 
 // The cards and rows an expense and a recurring expense share. The two are
 // separate types with the same fields and no common supertype, so everything
@@ -139,7 +140,9 @@ List<Widget> expenseDetailsRows(
     if (recurringExpenseId.isNotEmpty)
       linkedRecordRow(
         label: context.tr('recurring_expense'),
-        name: recurringExpenseNumber.isEmpty ? '' : '#$recurringExpenseNumber',
+        name: recurringExpenseNumber.isEmpty
+            ? ''
+            : numberLabel(recurringExpenseNumber),
         onTap: open.to(
           EntityType.recurringExpense,
           'view_recurring_expense',
@@ -203,7 +206,7 @@ List<Widget> expenseInvoicingRows(
     if (invoiceId.isNotEmpty)
       linkedRecordRow(
         label: context.tr('invoice'),
-        name: invoiceNumber.isEmpty ? '' : '#$invoiceNumber',
+        name: invoiceNumber.isEmpty ? '' : numberLabel(invoiceNumber),
         onTap: open.to(
           EntityType.invoice,
           'view_invoice',

@@ -10,6 +10,7 @@ import 'package:admin/ui/features/billing_shared/billing_doc_type.dart';
 import 'package:admin/ui/features/billing_shared/history/versioned_pdf_pane.dart';
 import 'package:admin/ui/features/billing_shared/pdf/billing_doc_pdf_view.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Full-screen route wrapping [BillingDocPdfView]. Reached via
 /// `/invoices/:id/pdf` (and the analogous routes for quote / credit / PO /
@@ -84,7 +85,9 @@ class BillingDocPdfScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final number = entityNumber.isEmpty ? '' : ' · #$entityNumber';
+    final number = entityNumber.isEmpty
+        ? ''
+        : ' · ${numberLabel(entityNumber)}';
     final selected = selectedActivityId;
     final current = selected == null
         ? null

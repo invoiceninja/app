@@ -8,6 +8,7 @@ import 'package:admin/ui/core/widgets/primary_dialog_action.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/features/help/open_help.dart';
 import 'package:admin/domain/help/help_dialogs.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Asks which of [tasks] to keep, then runs [merge] on it. Completes with what
 /// [merge] did, or null when the user cancelled.
@@ -117,6 +118,8 @@ class _MergeTasksDialogState extends State<_MergeTasksDialog> {
   static String _label(Task task) {
     final first = task.description.trim().split('\n').first;
     if (task.number.isEmpty) return first;
-    return first.isEmpty ? '#${task.number}' : '#${task.number} · $first';
+    return first.isEmpty
+        ? numberLabel(task.number)
+        : '${numberLabel(task.number)} · $first';
   }
 }

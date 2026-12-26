@@ -16,6 +16,7 @@ import 'package:admin/ui/features/settings/widgets/plan_gate_banner.dart';
 import 'package:admin/ui/features/settings/widgets/settings_entity_list_scaffold.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/ui/core/utils/count_labels.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Search keys exported for the settings sidebar search. Colocated with the
 /// screen so adding / renaming a field updates both ends in one place.
@@ -316,7 +317,7 @@ class _ScheduleTitle extends StatelessWidget {
                 schedule.template == kScheduleTemplatePaymentSchedule
             ? ' · ${context.tr('invoice')}'
             : '';
-        return Text('$summary$noun #$number');
+        return Text('$summary$noun ${numberLabel(number)}');
       },
     );
   }

@@ -20,6 +20,7 @@ import 'package:admin/ui/features/payments/widgets/edit/payment_allocations_sect
 import 'package:admin/ui/features/payments/widgets/edit/payment_invoice_checklist.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/search_fold.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Below this card width a row stacks its due date and balance under the
 /// number — the slide-over panel the editor opens in is 440–560 px.
@@ -737,7 +738,7 @@ class _InvoiceRow extends StatelessWidget {
     final ticked = applied != null;
     final number = i == null
         ? '…'
-        : (i.number.isEmpty ? context.tr('pending') : '#${i.number}');
+        : (i.number.isEmpty ? context.tr('pending') : numberLabel(i.number));
     final title = [
       number,
       if (i?.isDraft ?? false) context.tr('draft'),

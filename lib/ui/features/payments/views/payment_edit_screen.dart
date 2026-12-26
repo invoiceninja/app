@@ -17,6 +17,7 @@ import 'package:admin/ui/features/payments/widgets/edit/payment_edit_layout.dart
 import 'package:admin/ui/features/invoices/widgets/invoice_actions.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/payments/widgets/payment_actions.dart';
+import 'package:admin/utils/number_label.dart';
 
 class PaymentEditScreen extends StatelessWidget {
   const PaymentEditScreen({this.existingId, this.cloneFrom, super.key});
@@ -144,7 +145,7 @@ class PaymentEditScreen extends StatelessWidget {
       titleBuilder: (ctx, vm) => vm.isCreate
           ? ctx.tr('new_payment')
           : (vm.draft.number.isNotEmpty
-                ? '${ctx.tr('edit')} · #${vm.draft.number}'
+                ? '${ctx.tr('edit')} · ${numberLabel(vm.draft.number)}'
                 : ctx.tr('edit')),
       bodyBuilder: (ctx, vm) => PaymentEditLayout(vm: vm),
       // Paying an invoice where a card payment this device took may have

@@ -11,6 +11,7 @@ import 'package:admin/ui/core/widgets/client_name_label.dart';
 import 'package:admin/ui/core/widgets/copyable_value.dart';
 import 'package:admin/ui/core/widgets/entity_tags_view.dart';
 import 'package:admin/utils/formatting.dart';
+import 'package:admin/utils/number_label.dart';
 
 /// Per-entity wrapper over [EntityDetailHeaderHost]. The project's name
 /// (falling back to `no_name_fallback`), and under it the line that says what
@@ -100,7 +101,7 @@ class ProjectDetailHeader extends StatelessWidget {
         CopyableValue(
           value: p.number,
           fillWidth: false,
-          child: Text('#${p.number}'),
+          child: Text(numberLabel(p.number)),
         ),
     ];
   }

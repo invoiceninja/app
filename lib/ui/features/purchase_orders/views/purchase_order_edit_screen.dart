@@ -19,6 +19,7 @@ import 'package:admin/ui/features/purchase_orders/widgets/edit/purchase_order_ed
 import 'package:admin/ui/features/purchase_orders/widgets/purchase_order_actions.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_status.dart';
 import 'package:admin/ui/features/purchase_orders/widgets/purchase_order_status_pill.dart';
+import 'package:admin/utils/number_label.dart';
 
 class PurchaseOrderEditScreen extends StatelessWidget {
   const PurchaseOrderEditScreen({
@@ -111,7 +112,7 @@ class PurchaseOrderEditScreen extends StatelessWidget {
       titleBuilder: (ctx, vm) => vm.isCreate
           ? ctx.tr('new_purchase_order')
           : (vm.draft.number.isNotEmpty
-                ? '${ctx.tr('edit')} · #${vm.draft.number}'
+                ? '${ctx.tr('edit')} · ${numberLabel(vm.draft.number)}'
                 : ctx.tr('edit')),
       bodyBuilder: (ctx, vm) => PurchaseOrderEditLayout(
         vm: vm,
