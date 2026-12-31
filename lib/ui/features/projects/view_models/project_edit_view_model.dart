@@ -148,6 +148,11 @@ class ProjectEditViewModel extends GenericEditViewModel<Project> {
       setDec((d, v) => d.copyWith(budgetedAmount: v), input);
   void setTaskRate(String input) =>
       setDec((d, v) => d.copyWith(taskRate: v), input);
+
+  /// The chosen client's own rate, a value rather than text typed in the
+  /// company's decimal format.
+  void setDefaultTaskRate(Decimal rate) =>
+      updateDraft(draft.copyWith(taskRate: rate));
   void setColor(String v) => updateDraft(draft.copyWith(color: v));
   void setPublicNotes(String v) => updateDraft(draft.copyWith(publicNotes: v));
   void setPrivateNotes(String v) =>

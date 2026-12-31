@@ -698,7 +698,7 @@ class _IdentitySection extends StatelessWidget {
               );
               final showInherited =
                   vm.draft.rate == Decimal.zero &&
-                  inherited.rate > Decimal.zero;
+                  inherited.source != TaskRateSource.none;
               final currencyId = rates.client?.currencyId;
               final f = formatter;
               final symbol = f?.currencySymbolFor(currencyId: currencyId) ?? '';

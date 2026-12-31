@@ -367,10 +367,15 @@ class _ProjectCreateDialogState extends State<_ProjectCreateDialog> {
             // The client's own default task rate wins over the company's, as
             // on the full project screen (React's client resolver) — but
             // never over a rate the user typed.
-            if (_rateEdited) return;
-            final raw = c?.settings?['default_task_rate'];
-            final rate = raw is num ? raw.toDouble() : null;
-            if (rate != null && rate > 0) _vm.setTaskRate(rate.toString());
+            unawaited(
+              seedClientTaskRate(
+                context.read<Services>(),
+                widget.companyId,
+                _vm,
+                c,
+                rateEdited: () => _rateEdited,
+              ),
+            );
           },
         ),
         EntityEditField(

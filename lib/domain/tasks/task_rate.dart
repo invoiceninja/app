@@ -11,10 +11,12 @@ import 'package:admin/data/models/domain/task.dart';
 ///   `task.rate → project.taskRate → client.settings.default_task_rate →
 ///    group.settings.default_task_rate → company.settings.default_task_rate`
 ///
-/// taking the first strictly-positive value (0 / absent means "inherit from
-/// the next level"). Mirrors admin-portal's `taskRateSelector`
-/// (`lib/redux/task/task_selectors.dart`). Pass whichever related entities
-/// are loaded; `null` levels are skipped. The result is what an invoice line
+/// as the server's `Task::getRate` does. On a task or a project 0 means "not
+/// set": theirs is a plain number, 0 until someone types one. On a client or a
+/// group only a missing or blank value does: theirs is an override, so 0 is a
+/// client who isn't charged, and stops the cascade (docs/tasks-views.md). Pass
+/// whichever related entities are loaded; `null` levels are skipped. The
+/// result is what an invoice line
 /// derived from this task should cost — a task left at rate 0 under a company
 /// (or client / project) default invoices at the inherited rate, not $0.
 Decimal resolveTaskRate({
@@ -52,11 +54,11 @@ enum TaskRateSource { task, project, client, group, company, none }
   if (project != null && project.taskRate > Decimal.zero) {
     return (rate: project.taskRate, source: TaskRateSource.project);
   }
-  final clientRate = _settingsTaskRate(client?.settings);
+  final clientRate = overriddenTaskRate(client?.settings);
   if (clientRate != null) {
     return (rate: clientRate, source: TaskRateSource.client);
   }
-  final groupRate = _settingsTaskRate(group?.settings);
+  final groupRate = overriddenTaskRate(group?.settings);
   if (groupRate != null) {
     return (rate: groupRate, source: TaskRateSource.group);
   }
@@ -68,12 +70,12 @@ enum TaskRateSource { task, project, client, group, company, none }
   return (rate: task.rate, source: TaskRateSource.none);
 }
 
-/// Read a strictly-positive `default_task_rate` out of a sparse settings map.
-/// Client / GroupSetting carry `settings` as raw JSON, where the value may be
-/// a `num` or a `String`. Returns null when absent, unparseable, or ≤ 0.
-Decimal? _settingsTaskRate(Map<String, dynamic>? settings) {
+/// The `default_task_rate` a client's or a group's sparse settings set, 0
+/// included. They are raw JSON, where the value may be a `num` or a `String`.
+/// Null when absent, blank, unparseable or negative: the level sets none.
+Decimal? overriddenTaskRate(Map<String, dynamic>? settings) {
   final raw = settings?['default_task_rate'];
   if (raw == null) return null;
   final parsed = Decimal.tryParse(raw.toString());
-  return (parsed != null && parsed > Decimal.zero) ? parsed : null;
+  return (parsed != null && parsed >= Decimal.zero) ? parsed : null;
 }

@@ -135,12 +135,24 @@ void main() {
       final fromCompany = projectInheritedTaskRate(
         TaskRateContext(
           client: emptyClient(),
-          group: group('0'),
+          group: group(''),
           company: company,
         ),
       );
       expect(fromCompany?.rate, Decimal.fromInt(50));
       expect(fromCompany?.source, TaskRateSource.company);
+    });
+
+    test('a group that isn\'t charged says so', () {
+      final free = projectInheritedTaskRate(
+        TaskRateContext(
+          client: emptyClient(),
+          group: group('0'),
+          company: company,
+        ),
+      );
+      expect(free?.rate, Decimal.zero);
+      expect(free?.source, TaskRateSource.group);
     });
 
     test('nothing in the cascade, nothing to show', () {

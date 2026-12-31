@@ -127,4 +127,36 @@ void main() {
       await tester.runAsync(fixture.dispose);
     }
   });
+
+  testWidgets('a client who isn\'t charged shows a rate of 0; one with no '
+      'rate shows none', (tester) async {
+    Future<void> pump(Object? rate) => tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: Scaffold(
+          body: ClientDetailDetailsCard(
+            client: Client.fromApi(
+              ClientApi(
+                id: 'c1',
+                name: 'Acme',
+                idNumber: 'A-1',
+                settings: {'default_task_rate': rate},
+              ),
+            ),
+            company: null,
+            formatter: null,
+          ),
+        ),
+      ),
+    );
+    await pump(0);
+    await tester.pumpAndSettle();
+    expect(find.text('Task Rate'), findsOneWidget);
+    expect(find.text('0'), findsOneWidget);
+    await pump('');
+    await tester.pumpAndSettle();
+    expect(find.text('Task Rate'), findsNothing);
+  });
 }

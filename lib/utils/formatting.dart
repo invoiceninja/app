@@ -111,6 +111,12 @@ Decimal? parseDecimal(
   return (n == Decimal.zero && zeroIsNull) ? null : n;
 }
 
+/// Whether typed text names a number at all. [parseDecimal] and [parseDouble]
+/// read a blank box (or a lone `-`) as zero; a field where zero is a choice of
+/// its own asks this first.
+bool holdsDigit(String value) => _anyDigit.hasMatch(value);
+final _anyDigit = RegExp(r'\p{Nd}', unicode: true);
+
 /// Renders a `Decimal` for an editable input field: empty string for zero,
 /// otherwise `.toString()`. Use this — not `.toString()` directly — when
 /// seeding a `TextField`/`EntityEditField` from a non-nullable `Decimal`, so

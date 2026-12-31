@@ -8,6 +8,7 @@ import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/domain/entity_type.dart';
+import 'package:admin/domain/tasks/task_rate.dart';
 import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
 import 'package:admin/ui/core/detail/custom_field_info_row.dart';
@@ -75,14 +76,8 @@ class ClientDetailDetailsCard extends StatelessWidget {
   }) {
     final websiteUri = _parseWebsite(client.website);
     final settings = client.settings ?? const <String, dynamic>{};
-    // A stored zero is "no rate of its own", the same as no key at all.
-    final rawRate = settings['default_task_rate'];
-    final Object? taskRate =
-        rawRate == null ||
-            '$rawRate'.isEmpty ||
-            Decimal.tryParse('$rawRate') == Decimal.zero
-        ? null
-        : rawRate as Object;
+    // Zero is shown: it is a client whose time isn't charged for.
+    final taskRate = overriddenTaskRate(settings);
     final validUntil = settings['valid_until']?.toString() ?? '';
     final sendReminders = settings['send_reminders'];
     // "30 days" from its own template (`count_days` reads ":count les jours"
@@ -286,16 +281,15 @@ class _TaskRateRow extends StatelessWidget {
   });
 
   final Client client;
-  final Object rate;
+  final Decimal rate;
   final Formatter? formatter;
 
   @override
   Widget build(BuildContext context) {
-    final parsed = Decimal.tryParse('$rate');
     final f = formatter;
     // The bare number until the formatter is here, which is still the right
     // number.
-    if (parsed == null || f == null) {
+    if (f == null) {
       return DetailInfoRow(
         label: context.tr('task_rate'),
         value: '$rate',
@@ -306,10 +300,7 @@ class _TaskRateRow extends StatelessWidget {
       clientId: client.id,
       builder: (context, currencyId) => DetailInfoRow(
         label: context.tr('task_rate'),
-        value: f.money(
-          parsed,
-          clientCurrencyId: currencyId ?? client.currencyId,
-        ),
+        value: f.money(rate, clientCurrencyId: currencyId ?? client.currencyId),
         copyable: false,
       ),
     );

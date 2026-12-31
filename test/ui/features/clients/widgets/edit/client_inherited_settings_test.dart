@@ -47,6 +47,20 @@ void main() {
     expect((s?.source as FromGroup).name, 'Wholesale');
   });
 
+  test('a group\'s zero rate is a value; the company\'s is not', () {
+    InheritedSetting? rate(Object? own) => inheritedClientSetting(
+      'default_task_rate',
+      groupId: 'g1',
+      groups: [
+        group('g1', 'Friends', {'default_task_rate': own}),
+      ],
+      companySettings: const CompanySettings(defaultTaskRate: 0),
+    );
+    expect(rate(0)?.value, 0);
+    expect((rate(0)?.source as FromGroup).name, 'Friends');
+    expect(rate(null), isNull);
+  });
+
   test('a group that leaves it out falls through to the company', () {
     final s = inheritedClientSetting(
       'payment_terms',

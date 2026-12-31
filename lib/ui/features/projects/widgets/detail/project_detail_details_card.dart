@@ -287,9 +287,7 @@ projectInheritedTaskRate(TaskRateContext rates) {
     group: rates.group,
     company: rates.company,
   );
-  if (resolved.source == TaskRateSource.none || resolved.rate <= Decimal.zero) {
-    return null;
-  }
+  if (resolved.source == TaskRateSource.none) return null;
   return (
     rate: resolved.rate,
     source: resolved.source,

@@ -687,7 +687,17 @@ void main() {
           vm.draft.toApiJson()['settings'] as Map<String, dynamic>;
       expect(wireSettings['default_task_rate'], isA<num>());
 
+      // A typed 0 is this client's own rate: their time isn't charged for.
+      vm.setDefaultTaskRate('0');
+      expect(vm.draft.settings?['default_task_rate'], 0);
+      expect((vm.draft.toApiJson()['settings'] as Map)['default_task_rate'], 0);
+      for (final blank in [' ', '-', '.']) {
+        vm.setDefaultTaskRate(blank);
+        expect(vm.draft.settings?['default_task_rate'], isNull);
+      }
+
       // Clearing removes the override (inherit from company/group).
+      vm.setDefaultTaskRate('0');
       vm.setDefaultTaskRate('');
       expect(
         vm.draft.settings?.containsKey('default_task_rate') ?? false,

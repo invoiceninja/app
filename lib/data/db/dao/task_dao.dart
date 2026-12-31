@@ -257,20 +257,24 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
     required int workedBefore,
     bool companyRate = true,
   }) async {
-    const rated = CustomExpression<bool>(
+    // What a client's or a group's settings set, 0 included; null for none.
+    String own(String row) =>
+        'CASE WHEN json_valid($row.payload) THEN CAST(NULLIF('
+        "json_extract($row.payload, '\$.settings.default_task_rate'), '') "
+        'AS REAL) END';
+    final company = companyRate ? 1 : 0;
+    final rated = CustomExpression<bool>(
       'CAST(tasks.rate AS REAL) > 0 '
       "OR (tasks.project_id <> '' AND NOT EXISTS ("
       'SELECT 1 FROM projects p WHERE p.company_id = tasks.company_id '
       'AND p.id = tasks.project_id AND CAST(p.task_rate AS REAL) <= 0)) '
       'OR NOT EXISTS (SELECT 1 FROM clients c '
       'WHERE c.company_id = tasks.company_id AND c.id = tasks.client_id '
-      "AND COALESCE(CAST(json_extract(c.payload, '\$.settings.default_task_rate') "
-      'AS REAL), 0) <= 0 '
-      "AND (COALESCE(c.group_settings_id, '') = '' OR EXISTS ("
-      'SELECT 1 FROM group_settings g WHERE g.company_id = c.company_id '
-      'AND g.id = c.group_settings_id '
-      "AND COALESCE(CAST(json_extract(g.payload, '\$.settings.default_task_rate') "
-      'AS REAL), 0) <= 0)))',
+      'AND COALESCE(${own('c')}, '
+      "CASE WHEN COALESCE(c.group_settings_id, '') = '' THEN $company ELSE "
+      'COALESCE((SELECT COALESCE(${own('g')}, $company) '
+      'FROM group_settings g WHERE g.company_id = c.company_id '
+      'AND g.id = c.group_settings_id), 1) END) <= 0)',
     );
     // As [_startsInTheFuture]: guarded, since one malformed log would abort
     // the query. An entry with no stop is running, one stopped later is
@@ -297,7 +301,7 @@ class TaskDao extends BaseEntityDao<$TasksTable, TaskRow> with _$TaskDaoMixin {
                       companyId: companyId,
                     ) &
                     worked &
-                    (companyRate ? const Constant(true) : rated),
+                    rated,
               ))
             .get();
     return (

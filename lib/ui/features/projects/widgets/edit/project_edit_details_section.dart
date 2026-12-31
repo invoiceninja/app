@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
@@ -16,6 +18,7 @@ import 'package:admin/ui/features/clients/widgets/client_picker_field_with_creat
 import 'package:admin/ui/features/dashboard/widgets/card_shell.dart';
 import 'package:admin/ui/features/projects/view_models/project_edit_view_model.dart';
 import 'package:admin/ui/features/projects/widgets/edit/color_field.dart';
+import 'package:admin/ui/features/projects/widgets/project_task_rate_seed.dart';
 
 /// Identity + client + assignment + due date + color. Always rendered.
 class ProjectEditDetailsSection extends StatelessWidget {
@@ -113,13 +116,9 @@ class _ClientPicker extends StatelessWidget {
       errorText: vm.fieldErrorFor('client_id'),
       onSelected: (c) {
         vm.setClientId(c?.id ?? '');
-        // Apply the client's default task rate when one is set (React's
-        // client resolver). Leaves the existing rate untouched otherwise.
-        final raw = c?.settings?['default_task_rate'];
-        final rate = raw is num ? raw.toDouble() : null;
-        if (rate != null && rate > 0) {
-          vm.setTaskRate(rate.toString());
-        }
+        unawaited(
+          seedClientTaskRate(context.read<Services>(), companyId, vm, c),
+        );
       },
     );
   }

@@ -241,15 +241,12 @@ class ClientEditViewModel extends GenericEditViewModel<Client> {
   /// Per-client default task rate — a cascade setting stored in `settings`
   /// (no top-level domain field). Stored as a **num** (not a string) to match
   /// the server's `?float default_task_rate` and the admin-portal payload;
-  /// a blank/unparseable value clears the override (inherit from company).
+  /// a value with no digit in it clears the override (inherit from the group
+  /// or company). A typed 0 is kept: this client's time isn't charged for.
   void setDefaultTaskRate(String value) {
-    // `zeroIsNull` so a blank field (or a typed 0) clears the override and
-    // inherits, rather than persisting a meaningless 0 task rate.
-    final parsed = parseDouble(
-      value,
-      zeroIsNull: true,
-      useCommaAsDecimalPlace: useCommaAsDecimalPlace,
-    );
+    final parsed = holdsDigit(value)
+        ? parseDouble(value, useCommaAsDecimalPlace: useCommaAsDecimalPlace)
+        : null;
     final next = Map<String, dynamic>.from(draft.settings ?? const {});
     if (parsed == null) {
       next.remove('default_task_rate');

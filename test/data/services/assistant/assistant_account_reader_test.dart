@@ -52,7 +52,7 @@ void main() {
     String company = 'co',
     String? group,
     bool archived = false,
-    num? rate,
+    Object? rate,
   }) => db.clientDao.upsert(
     ClientsCompanion.insert(
       id: id,
@@ -501,12 +501,21 @@ void main() {
     )).uninvoicedTasks.count;
 
     await client('free');
-    await client('zero', rate: 0, group: 'g0');
+    await client('blank', rate: '', group: 'g0');
     await grouped('g0', null);
     await project('p0', '0');
     await task();
-    await task(clientId: 'zero');
+    await task(clientId: 'blank');
     await task(projectId: 'p0');
+    expect(await count(), 0);
+    expect(await count(company: true), 3);
+
+    // A rate of 0 is a client who isn't charged, whatever the company's.
+    await client('zero', rate: 0, group: 'g1');
+    await task(clientId: 'zero');
+    await grouped('gz', 0);
+    await client('in zero', group: 'gz');
+    await task(clientId: 'in zero');
     expect(await count(), 0);
     expect(await count(company: true), 3);
 

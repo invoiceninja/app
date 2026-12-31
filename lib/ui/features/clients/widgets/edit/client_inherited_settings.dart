@@ -49,7 +49,8 @@ InheritedSetting? inheritedClientSetting(
     if (group == null) return null;
     final raw = group.settings?[key];
     if (raw != null) {
-      final fromGroup = _present(raw);
+      // A group's zero is a value: its clients' time isn't charged for.
+      final fromGroup = raw is num ? raw : _present(raw);
       if (fromGroup == null) return null;
       return (
         value: fromGroup,
@@ -63,8 +64,8 @@ InheritedSetting? inheritedClientSetting(
   return (value: fromCompany, source: const FromCompany());
 }
 
-/// [raw] when it holds a value: not null, not a blank string. A zero task
-/// rate is "no rate" on the server, so it does not count either.
+/// [raw] when it holds a value: not null, not a blank string. Nor the
+/// company's zero task rate, which is what it has until someone types one.
 Object? _present(Object? raw) {
   if (raw == null) return null;
   if (raw is String) return raw.trim().isEmpty ? null : raw.trim();

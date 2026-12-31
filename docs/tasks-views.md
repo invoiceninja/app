@@ -202,6 +202,16 @@ Pinned by `task_repository_test.dart` (the three streams) and `running_timer_doc
 - The sort is a subquery on `task_statuses.status_order`, then the status's name (two can share a place), then the last touched first. It used to order by the hashed status id. It is local: the server orders `status_id` by its own id.
 - Tests: `test/ui/features/tasks/task_actions_test.dart` § Change Status.
 
+## A client's or a group's task rate of 0 means not charged
+
+A task bills at its own rate, else its project's, its client's, the client's group's, then the company's (`resolveTaskRateWithSource`, `lib/domain/tasks/task_rate.dart`). On a task and a project 0 means "not set": the field is a plain number that starts at 0. On a client and a group the rate is an override in a sparse settings blob, so **only a missing, null or blank value inherits; 0 is a rate, and stops the walk.** That is the server's `Task::getRate` (`getSetting('default_task_rate')` takes a numeric 0) and React's `useResolveTaskRate`. The app read it as unset, so a client on 0 was billed the company's rate on an invoice made here and nothing on one made anywhere else.
+
+- **Every reader goes through `overriddenTaskRate`.** `TaskDao.uninvoicedWork` asks the same in SQL: a task of such a client is not work waiting to be invoiced.
+- **A 0 is always visible where it is set and where it lands**, because a server can hold one nobody meant (creating a client with a null rate stores 0): "0" in the client's form and in the group's and client's Task Settings (`OverridableNumberField.zeroIsAnOverride`), "$0.00" on the client's Details, "Default ($0.00)" with "From client" on the task, and the same on the project.
+- **An emptied box inherits; it never becomes 0.** `parseDecimal('')` is zero, so both writers ask `holdsDigit` first.
+- **A new project** takes the picked client's rate, else its group's (`seedClientTaskRate`). For a client on 0 the project's own rate is left blank, taking the company's seeded one off, so its tasks reach the client's 0.
+- Tests: `test/domain/tasks/task_rate_test.dart`, `project_task_rate_seed_test.dart`, `overridable_number_field_test.dart`, `assistant_account_reader_test.dart`.
+
 ## An invoiced task is locked only when the company says so
 
 `Task.isInvoiced` means "is on an invoice" and nothing else: nothing left to bill, no timer to start, no time moved, logged or drafted onto it. Whether the task can be **edited** is the company's `invoice_task_lock` (Settings > Task Settings > Lock Invoiced Tasks, off by default). The server refuses an update only when both hold (`UpdateTaskRequest::withValidator`), and React hides Edit only then (`useShowEditOption`). The app locked every invoiced task whatever the setting said, so a status forgotten before invoicing could never be corrected (invoiceninja/app#266).

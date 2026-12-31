@@ -55,7 +55,28 @@ class _FakeHost extends SettingsDraftHost {
   Future<void> load() async {}
 }
 
-Future<void> _pump(WidgetTester tester, _FakeHost host) async {
+/// The same at a group's or a client's scope, where a null field inherits.
+class _CascadeHost extends _FakeHost {
+  _CascadeHost(super.settings, {this.inherited});
+  final double? inherited;
+
+  @override
+  CompanySettings get settings => _settings.copyWith(
+    defaultTaskRate: _settings.defaultTaskRate ?? inherited,
+  );
+  @override
+  Company? get draft => null;
+  @override
+  Company? get companyContext => const Company(id: 'co');
+  @override
+  bool isOverridden(String apiKey) => _settings.toJson()[apiKey] != null;
+}
+
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeHost host, {
+  bool zeroIsAnOverride = false,
+}) async {
   await tester.pumpWidget(
     MaterialApp(
       theme: buildInTheme(InTheme.light),
@@ -69,11 +90,12 @@ Future<void> _pump(WidgetTester tester, _FakeHost host) async {
             ),
             ChangeNotifierProvider<SettingsDraftHost>.value(value: host),
           ],
-          child: const SizedBox(
+          child: SizedBox(
             width: 360,
             child: OverridableNumberField(
               label: 'Default Task Rate',
               apiKey: 'default_task_rate',
+              zeroIsAnOverride: zeroIsAnOverride,
             ),
           ),
         ),
@@ -144,5 +166,59 @@ void main() {
     await _pump(tester, host);
 
     expect(_controllerOf(tester).text, '');
+  });
+
+  group('zeroIsAnOverride: a group\'s or a client\'s 0 is a choice', () {
+    Future<void> blur(WidgetTester tester) async {
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('its own 0 shows, an inherited one does not', (tester) async {
+      await _pump(
+        tester,
+        _CascadeHost(const CompanySettings(defaultTaskRate: 0), inherited: 75),
+        zeroIsAnOverride: true,
+      );
+      expect(_controllerOf(tester).text, '0');
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _pump(
+        tester,
+        _CascadeHost(const CompanySettings(), inherited: 0),
+        zeroIsAnOverride: true,
+      );
+      expect(_controllerOf(tester).text, '');
+    });
+
+    testWidgets('a company\'s 0 stays blank', (tester) async {
+      await _pump(
+        tester,
+        _FakeHost(const CompanySettings(defaultTaskRate: 0)),
+        zeroIsAnOverride: true,
+      );
+      expect(_controllerOf(tester).text, '');
+    });
+
+    testWidgets('a typed 0 is kept; an emptied box inherits, never 0', (
+      tester,
+    ) async {
+      final host = _CascadeHost(
+        const CompanySettings(defaultTaskRate: 50),
+        inherited: 75,
+      );
+      await _pump(tester, host, zeroIsAnOverride: true);
+      await tester.enterText(find.byType(TextField), '0');
+      await tester.pumpAndSettle();
+      expect(host.draftSettings.defaultTaskRate, 0);
+      await blur(tester);
+      expect(_controllerOf(tester).text, '0');
+
+      await tester.enterText(find.byType(TextField), '');
+      await tester.pumpAndSettle();
+      expect(host.draftSettings.defaultTaskRate, isNull);
+      await blur(tester);
+      expect(_controllerOf(tester).text, '75');
+    });
   });
 }

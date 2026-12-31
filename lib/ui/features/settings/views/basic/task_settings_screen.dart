@@ -141,6 +141,7 @@ class _TaskSettingsBody extends StatelessWidget {
               OverridableNumberField(
                 label: context.tr('default_task_rate'),
                 apiKey: 'default_task_rate',
+                zeroIsAnOverride: true,
               ),
               // What a new task's description starts as (`task_create_defaults
               // .dart` seeds it, client → group → company). Plain text, like the

@@ -27,6 +27,7 @@ class OverridableNumberField extends StatefulWidget {
     this.write,
     this.enabled = true,
     this.integerOnly = false,
+    this.zeroIsAnOverride = false,
   });
 
   final String label;
@@ -35,6 +36,11 @@ class OverridableNumberField extends StatefulWidget {
   final SettingsWrite? write;
   final bool enabled;
   final bool integerOnly;
+
+  /// Whether a group's or a client's own 0 means something other than no
+  /// value (a rate of 0 is time that isn't charged for), so it is shown as
+  /// "0" rather than blank.
+  final bool zeroIsAnOverride;
 
   @override
   State<OverridableNumberField> createState() => _OverridableNumberFieldState();
@@ -105,7 +111,15 @@ class _OverridableNumberFieldState extends State<OverridableNumberField> {
       return n == null || n == 0 ? '' : n.toString();
     }
     final d = parseDecimal(raw, useCommaAsDecimalPlace: useComma);
-    if (d == null || d == Decimal.zero) return '';
+    if (d == null) return '';
+    if (d == Decimal.zero) {
+      final host = context.read<SettingsDraftHost>();
+      return widget.zeroIsAnOverride &&
+              host.isCascadeScope &&
+              host.isOverridden(widget.apiKey)
+          ? '0'
+          : '';
+    }
     // Render the company's decimal separator so comma-locale users see
     // `75,5` not `75.5`. `parseDecimal` already accepts both on input and
     // `onChanged` re-canonicalises to a dot for the wire, so this is
@@ -156,8 +170,13 @@ class _OverridableNumberFieldState extends State<OverridableNumberField> {
           // numeric settings treat 0 and absent alike. Decimal input is
           // canonicalized so the wire stays locale-agnostic (the server expects
           // `1.5`, never `1,5`).
-          if (widget.integerOnly) {
-            host.updateSettings((s) => _write(s, v));
+          //
+          // Where a group's or a client's 0 is a choice of its own, a blank
+          // box must not become one: it takes the override off.
+          final cleared =
+              widget.zeroIsAnOverride && host.isCascadeScope && !holdsDigit(v);
+          if (widget.integerOnly || cleared) {
+            host.updateSettings((s) => _write(s, cleared ? null : v));
           } else {
             final parsed = parseDecimal(v, useCommaAsDecimalPlace: useComma);
             host.updateSettings((s) => _write(s, parsed?.toString() ?? ''));
