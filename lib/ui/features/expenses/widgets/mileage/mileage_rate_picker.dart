@@ -108,6 +108,22 @@ String mileageBandLabel(
   });
 }
 
+/// "2026", or "2026, Jan–Jun" where the rate changed during the year.
+String mileagePresetYear(Formatter formatter, MileageRatePreset preset) {
+  final months = preset.months;
+  if (months == null) return preset.taxYear;
+  // Any year does: only the month's name is read from it.
+  String name(int month) =>
+      formatter.dateMonth('2026-${'$month'.padLeft(2, '0')}-01');
+  return '${preset.taxYear}, ${name(months.from)}–${name(months.to)}';
+}
+
+/// "IRS 2026, Jan–Jun": whose rate it is and when it is for, as a converted
+/// rate names what it came from.
+String mileagePresetSource(Formatter formatter, MileageRatePreset preset) =>
+    '${mileageRateAuthority(preset.countryId)} '
+    '${mileagePresetYear(formatter, preset)}';
+
 /// The preset as one line, for the closed picker: "IRS 2026 · Standard rate".
 String mileagePresetLabel(
   BuildContext context,
@@ -116,7 +132,7 @@ String mileagePresetLabel(
 ) {
   return context.tr('mileage_preset_label', {
     'authority': mileageRateAuthority(preset.countryId),
-    'year': preset.taxYear,
+    'year': mileagePresetYear(formatter, preset),
     'title': mileagePresetTitle(context, formatter, preset),
   });
 }
@@ -240,7 +256,9 @@ class MileageRatePicker extends StatelessWidget {
       onPressed: () => onChanged(p),
       child: _TwoLines(
         title: mileagePresetTitle(context, formatter, p),
-        subtitle: context.tr('mileage_tax_year', {'year': p.taxYear}),
+        subtitle: context.tr('mileage_tax_year', {
+          'year': mileagePresetYear(formatter, p),
+        }),
         maxWidth: _menuTextWidth(context),
         below: stacked ? rate : null,
       ),

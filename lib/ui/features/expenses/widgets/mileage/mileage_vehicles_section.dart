@@ -489,7 +489,7 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
       final currencyId = preset?.currencyId ?? _rateCurrencyId;
       final authority = preset == null
           ? ''
-          : ' (${mileageRateAuthority(preset.countryId)} ${preset.taxYear})';
+          : ' (${mileagePresetSource(widget.formatter, preset)})';
       _convertedFrom =
           '${mileageRateText(widget.formatter, source, from, currencyId: currencyId)}'
           '$authority';

@@ -43,7 +43,12 @@ void main() {
       for (final p in kMileageRatePresets.where((p) => p.countryId == country))
         p.id: p.rate.toString(),
     };
-    expect(rates('840'), {'us_irs_2026': '0.725', 'us_irs_2025': '0.7'});
+    expect(rates('840'), {
+      'us_irs_2027': '0.765',
+      'us_irs_2026_jul': '0.76',
+      'us_irs_2026': '0.725',
+      'us_irs_2025': '0.7',
+    });
     expect(rates('826'), {
       'gb_hmrc_2026_car_first': '0.55',
       'gb_hmrc_2026_car_over': '0.25',
@@ -53,6 +58,10 @@ void main() {
       'gb_hmrc_2025_car_over': '0.25',
     });
     expect(rates('124'), {
+      'ca_cra_2027_first': '0.77',
+      'ca_cra_2027_over': '0.71',
+      'ca_cra_2027_territories_first': '0.81',
+      'ca_cra_2027_territories_over': '0.75',
       'ca_cra_2026_first': '0.73',
       'ca_cra_2026_over': '0.67',
       'ca_cra_2026_territories_first': '0.77',
@@ -69,6 +78,29 @@ void main() {
       {for (final p in kMileageRatePresets) p.currencyId},
       {'1', '2', '9', '3'},
     );
+  });
+
+  test('a year whose rate changed is split by month, with no gap', () {
+    final split = <String, List<MileageRatePreset>>{};
+    for (final p in kMileageRatePresets.where((p) => p.months != null)) {
+      (split['${p.countryId} ${p.taxYear}'] ??= []).add(p);
+    }
+    expect(split.keys, ['840 2026']);
+    for (final MapEntry(:key, value: parts) in split.entries) {
+      expect(
+        [
+          for (final p in parts)
+            for (var m = p.months!.from; m <= p.months!.to; m++) m,
+        ]..sort(),
+        [for (var m = 1; m <= 12; m++) m],
+        reason: key,
+      );
+    }
+    // The id that shipped as the whole of 2026 is the first half's.
+    final shipped = mileageRatePresetById('us_irs_2026')!;
+    expect(shipped.months, const MileageRateMonths(1, 6));
+    expect(mileageRatePresetById('us_irs_2026_jul')!.rate, _d('0.76'));
+    expect(mileageRatePresetById('us_irs_2027')!.months, isNull);
   });
 
   test('bands: the UK and Canada split the year, the US does not', () {
@@ -165,6 +197,12 @@ void main() {
       'gb_hmrc_2025_car_first',
       'gb_hmrc_2025_car_over',
     ]);
+    expect(
+      mileagePresetBands(
+        mileageRatePresetById('ca_cra_2027_first')!,
+      ).map((p) => p.id),
+      ['ca_cra_2027_first', 'ca_cra_2027_over'],
+    );
     final territories = mileageRatePresetById('ca_cra_2026_territories_over')!;
     expect(mileagePresetBands(territories).map((p) => p.id), [
       'ca_cra_2026_territories_first',

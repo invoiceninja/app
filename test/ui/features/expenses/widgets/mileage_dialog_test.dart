@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:decimal/decimal.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -104,6 +105,9 @@ Client _client({
 );
 
 void main() {
+  // The running app has these from its Material localizations.
+  setUpAll(() => initializeDateFormatting('en'));
+
   MileageResult? answer;
   late List<Map<String, Object?>> patches;
   late WidgetTester tester0;
@@ -846,7 +850,7 @@ void main() {
         );
         expect(text('rate'), '0.9788');
         expect(find.textContaining('Converted from'), findsOneWidget);
-        expect(find.textContaining('(IRS 2026)'), findsOneWidget);
+        expect(find.textContaining('(IRS 2026, Jan–Jun)'), findsOneWidget);
         await tester.enterText(field('distance'), '100');
         await tester.pump();
         await apply(tester);

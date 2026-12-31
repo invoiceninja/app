@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
@@ -48,6 +49,9 @@ Map<String, dynamic> _stored() => {
 };
 
 void main() {
+  // The running app has these from its Material localizations.
+  setUpAll(() => initializeDateFormatting('en'));
+
   late List<Map<String, Object?>> patches;
   late MileageVehiclesController controller;
 
@@ -117,7 +121,7 @@ void main() {
     expect(find.text('Transit'), findsOneWidget);
     expect(find.text('Default'), findsOneWidget);
     expect(
-      find.text('Miles · IRS 2026 · Standard rate, 0.725 / mi'),
+      find.text('Miles · IRS 2026, Jan–Jun · Standard rate, 0.725 / mi'),
       findsOneWidget,
     );
     expect(find.text('Miles · Custom rate, 0.60 / mi'), findsOneWidget);
@@ -179,7 +183,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('mileage-add-vehicle')));
     await tester.pumpAndSettle();
     expect(find.text('Add vehicle'), findsWidgets);
-    expect(find.text('IRS 2026 · Standard rate'), findsOneWidget);
+    expect(find.text('IRS 2027 · Standard rate'), findsOneWidget);
     await tester.enterText(field('vehicle-name'), 'Bolt');
     await tester.pump();
     await tester.tap(find.text('Save'));
@@ -191,8 +195,8 @@ void main() {
     expect(value, {
       'name': 'Bolt',
       'unit': 'mi',
-      'preset_id': 'us_irs_2026',
-      'rate': '0.725',
+      'preset_id': 'us_irs_2027',
+      'rate': '0.765',
       'currency_id': '1',
     });
     expect(find.text('Bolt'), findsOneWidget);
@@ -355,7 +359,10 @@ void main() {
       tester.widget<EditableText>(field('vehicle-rate')).controller.text,
       '0.4505',
     );
-    expect(find.text('Converted from 0.725 / mi (IRS 2026)'), findsOneWidget);
+    expect(
+      find.text('Converted from 0.725 / mi (IRS 2026, Jan–Jun)'),
+      findsOneWidget,
+    );
     expect(find.text('Custom rate'), findsOneWidget);
     await tester.tap(find.text('Save'));
     await tester.pumpAndSettle();

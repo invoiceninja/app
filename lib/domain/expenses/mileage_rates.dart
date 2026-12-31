@@ -42,6 +42,23 @@ class MileageRateBand {
   int get hashCode => Object.hash(over, upTo);
 }
 
+/// The months of a tax year a rate applies to, both included (1 is January),
+/// where the authority changed it during the year: the IRS did in July 2026.
+@immutable
+class MileageRateMonths {
+  const MileageRateMonths(this.from, this.to);
+
+  final int from;
+  final int to;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MileageRateMonths && other.from == from && other.to == to;
+
+  @override
+  int get hashCode => Object.hash(from, to);
+}
+
 /// A year's total allowance for a band of distance, as France writes it:
 /// `d × perUnit + fixed`, where `d` is the whole year's distance (not only the
 /// part inside the band).
@@ -77,6 +94,7 @@ class MileageRatePreset {
     required String rate,
     required this.sourceUrl,
     this.vehicle = MileageVehicleKind.car,
+    this.months,
     this.band,
     this.region,
     this.fiscalHorsepower,
@@ -99,6 +117,9 @@ class MileageRatePreset {
   /// calendar year, '2026-27' for the UK's year from 6 April. France's is the
   /// year of the income it is declared with.
   final String taxYear;
+
+  /// The part of [taxYear] the rate is for; null when it is the whole year's.
+  final MileageRateMonths? months;
 
   final String _rate;
 
@@ -128,6 +149,10 @@ class MileageRatePreset {
   String toString() => 'MileageRatePreset($id)';
 }
 
+const _irs2027 =
+    'https://www.irs.gov/newsroom/irs-sets-an-increase-in-the-business-standard-mileage-rate-to-76-point-5-cents-per-mile-for-2027';
+const _irsRates =
+    'https://www.irs.gov/tax-professionals/standard-mileage-rates';
 const _irs2026 =
     'https://www.irs.gov/newsroom/irs-sets-2026-business-standard-mileage-rate-at-725-cents-per-mile-up-25-cents';
 const _irs2025 = 'https://www.irs.gov/pub/irs-drop/n-25-05.pdf';
@@ -135,6 +160,8 @@ const _hmrc =
     'https://www.gov.uk/government/publications/rates-and-allowances-travel-mileage-and-fuel-allowances/travel-mileage-and-fuel-rates-and-allowances';
 const _cra =
     'https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/payroll/benefits-allowances/automobile/automobile-motor-vehicle-allowances.html';
+const _finance2027 =
+    'https://www.canada.ca/en/department-finance/news/2026/12/government-announces-the-2027-automobile-deduction-limits-and-expense-benefit-rates-for-businesses.html';
 const _france =
     'https://www.service-public.gouv.fr/particuliers/actualites/A14686';
 
@@ -146,16 +173,40 @@ const _frFirst = MileageRateBand(upTo: 5000);
 const _frMiddle = MileageRateBand(over: 5000, upTo: 20000);
 const _frOver = MileageRateBand(over: 20000);
 
-/// Every preset, grouped by country, the newest tax year first within each.
+/// Every preset, grouped by country, the newest first within each.
 const List<MileageRatePreset> kMileageRatePresets = [
   // United States: IRS business standard mileage rate, all business miles.
-  // 2026: IR-2025-128 / Notice 2026-10 — 72.5 cents. Checked 2026-12-14.
+  // 2027: IR-2026-155 / Notice 2027-2 — 76.5 cents. Checked 2026-12-31.
+  MileageRatePreset(
+    id: 'us_irs_2027',
+    countryId: '840',
+    currencyId: '1',
+    unit: MileageUnit.mile,
+    taxYear: '2027',
+    rate: '0.765',
+    sourceUrl: _irs2027,
+  ),
+  // 2026 changed in the middle of the year, as 2011 and 2022 did: 76 cents
+  // from 1 July (IR-2026-29), 72.5 cents before it (IR-2025-128 / Notice
+  // 2026-10). `us_irs_2026` shipped alone, as the whole year's, so it stays the
+  // first half's. Checked 2026-12-31.
+  MileageRatePreset(
+    id: 'us_irs_2026_jul',
+    countryId: '840',
+    currencyId: '1',
+    unit: MileageUnit.mile,
+    taxYear: '2026',
+    months: MileageRateMonths(7, 12),
+    rate: '0.76',
+    sourceUrl: _irsRates,
+  ),
   MileageRatePreset(
     id: 'us_irs_2026',
     countryId: '840',
     currencyId: '1',
     unit: MileageUnit.mile,
     taxYear: '2026',
+    months: MileageRateMonths(1, 6),
     rate: '0.725',
     sourceUrl: _irs2026,
   ),
@@ -236,7 +287,51 @@ const List<MileageRatePreset> kMileageRatePresets = [
     sourceUrl: _hmrc,
   ),
 
-  // Canada: CRA reasonable per-kilometre allowance, 2026 (Department of
+  // Canada: reasonable per-kilometre allowance. 2027: Department of Finance
+  // release of 22 December 2026, from 1 January 2027. Checked 2026-12-31.
+  MileageRatePreset(
+    id: 'ca_cra_2027_first',
+    countryId: '124',
+    currencyId: '9',
+    unit: MileageUnit.km,
+    taxYear: '2027',
+    rate: '0.77',
+    band: _craFirst,
+    sourceUrl: _finance2027,
+  ),
+  MileageRatePreset(
+    id: 'ca_cra_2027_over',
+    countryId: '124',
+    currencyId: '9',
+    unit: MileageUnit.km,
+    taxYear: '2027',
+    rate: '0.71',
+    band: _craOver,
+    sourceUrl: _finance2027,
+  ),
+  MileageRatePreset(
+    id: 'ca_cra_2027_territories_first',
+    countryId: '124',
+    currencyId: '9',
+    unit: MileageUnit.km,
+    taxYear: '2027',
+    rate: '0.81',
+    band: _craFirst,
+    region: MileageRateRegion.canadianTerritories,
+    sourceUrl: _finance2027,
+  ),
+  MileageRatePreset(
+    id: 'ca_cra_2027_territories_over',
+    countryId: '124',
+    currencyId: '9',
+    unit: MileageUnit.km,
+    taxYear: '2027',
+    rate: '0.75',
+    band: _craOver,
+    region: MileageRateRegion.canadianTerritories,
+    sourceUrl: _finance2027,
+  ),
+  // 2026 (Department of
   // Finance release of 14 January 2026; the CRA's allowances page lists the
   // same). Checked 2026-12-14.
   MileageRatePreset(
@@ -404,6 +499,7 @@ List<MileageRatePreset> mileagePresetBands(MileageRatePreset preset) {
       if (p.band != null &&
           p.countryId == preset.countryId &&
           p.taxYear == preset.taxYear &&
+          p.months == preset.months &&
           p.vehicle == preset.vehicle &&
           p.region == preset.region &&
           p.fiscalHorsepower == preset.fiscalHorsepower)
@@ -420,6 +516,7 @@ List<MileageRatePreset> mileagePresetHorsepowers(MileageRatePreset preset) {
       if (p.fiscalHorsepower != null &&
           p.countryId == preset.countryId &&
           p.taxYear == preset.taxYear &&
+          p.months == preset.months &&
           p.vehicle == preset.vehicle)
         p,
   ]..sort((a, b) => a.fiscalHorsepower!.compareTo(b.fiscalHorsepower!));

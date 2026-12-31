@@ -514,8 +514,7 @@ class _MileageDialogState extends State<MileageDialog> {
       rate: (source * factor).round(scale: 4),
       convertedFrom: preset == null
           ? from
-          : '$from (${mileageRateAuthority(preset.countryId)} '
-                '${preset.taxYear})',
+          : '$from (${mileagePresetSource(widget.formatter, preset)})',
       noExchangeRate: false,
     );
   }

@@ -110,7 +110,7 @@ vehicle stored before currencies has none and is read as the company's
 The trip dialog charges in the expense's currency. A rate in another currency is converted
 with `crossCurrencyRate` over the statics' rates against the dollar, the same source the
 expense form uses to seed its invoice-currency exchange rate, to four places, and the field
-says "Converted from $0.725 / mi (IRS 2026)". With no exchange rate for either currency the
+says "Converted from $0.725 / mi (IRS 2026, Jan–Jun)". With no exchange rate for either currency the
 field is left empty with a warning asking for the rate in the expense's currency: a dollar
 rate is never charged as euros. A rate typed there is the trip's own, in the expense's
 currency, and is saved with the vehicle in that currency.
@@ -163,6 +163,20 @@ rate when the preset has bands, `mileagePresetBands`), and the vehicle keeps the
 picked. France's barème is per fiscal horsepower (`mileagePresetHorsepowers`), a property of
 the vehicle, chosen in its editor; a trip is charged at the first band's coefficient, as
 `MileageRatePreset.rate` documents.
+
+## A rate that changed during the year is one preset per part, and the shipped id keeps its number
+
+The IRS raised its rate in July 2026, so 2026 is two presets, each with the months it is for
+(`MileageRatePreset.months`): `us_irs_2026` (January to June, 72.5 cents) and
+`us_irs_2026_jul` (76 cents). Every place that names the year adds the months
+(`mileagePresetYear`: "IRS 2026, Jan–Jun"). `us_irs_2026` first shipped as the whole year's
+(invoiceninja/app#284); it kept its id and its rate, because a saved vehicle holds the id and
+an id never changes what it charges. A vehicle doesn't move to a newer rate by itself: the
+user picks it, and a trip from the first half still finds its own rate.
+
+Check every authority again in the last week of December (the IRS and Canada's Department of
+Finance announce the next year's then), in late June for a change to the US rate, and in April
+for the UK and France.
 
 ## Where a trip starts, and Trip to client
 
