@@ -65,6 +65,9 @@ class _FilterEntrySheetState extends State<FilterEntrySheet> {
   @override
   void initState() {
     super.initState();
+    // This page covers the list, which pauses a list nobody can see — but
+    // the results below are that list's rows.
+    widget.vm.showElsewhere();
     _controller = TokenSearchController(
       vm: widget.vm,
       filterKeys: widget.filterKeys,
@@ -108,6 +111,7 @@ class _FilterEntrySheetState extends State<FilterEntrySheet> {
   @override
   void dispose() {
     widget.vm.removeListener(_onChange);
+    widget.vm.stopShowingElsewhere();
     _controller.text.removeListener(_onChange);
     _controller.pinRevision.removeListener(_onChange);
     _controller.dispose();

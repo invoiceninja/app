@@ -51,6 +51,13 @@ muted, so it stays live. Muting the covered list also gives up its `/` search sl
 hints while covered, which is what a hidden branch's list already did (`TokenSearchField`,
 `ShortcutHintScope`).
 
+**The phone's search page (`FilterEntrySheet`) is an opaque route that shows the covered list's own
+rows, so it keeps that list on stage: `showElsewhere()` on open, `stopShowingElsewhere()` on
+close.** Without it the list paused as the page finished opening, and the results stayed the
+unfiltered list until the user went back (5.1.37 to 5.1.51). A new full-screen page over a list
+that draws that list's `items` needs the same pair. Pinned by `filter_entry_sheet_results_test`
+("the results narrow as you type, though the list under the sheet is covered").
+
 ## The three ways a watch is wired
 
 **`OnStageStreamBuilder` for a widget, `whileOnStage` inside a list view model, `OnStageGate` for

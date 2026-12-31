@@ -973,8 +973,33 @@ abstract class GenericListViewModel<T> extends ChangeNotifier {
   /// pages, scroll and selection stay as they were, so there is no flash.
   /// docs/offstage-watches.md.
   void setOnStage(bool value) {
+    _screenOnStage = value;
+    _syncStage();
+  }
+
+  /// What the host screen last said ([setOnStage]).
+  bool _screenOnStage = true;
+
+  /// How many other surfaces are showing this list's rows ([showElsewhere]).
+  int _shownElsewhere = 0;
+
+  /// Keeps the watches running while another surface shows this list's rows
+  /// over the list's own screen — the phone's search page, an opaque route
+  /// that covers the list and so takes it offstage. Pair each call with
+  /// [stopShowingElsewhere].
+  void showElsewhere() {
+    _shownElsewhere++;
+    _syncStage();
+  }
+
+  void stopShowingElsewhere() {
+    _shownElsewhere--;
+    _syncStage();
+  }
+
+  void _syncStage() {
     if (_disposed) return;
-    _stage.onStage = value;
+    _stage.onStage = _screenOnStage || _shownElsewhere > 0;
   }
 
   /// [stream], paused while this list is offstage — for a subclass's own

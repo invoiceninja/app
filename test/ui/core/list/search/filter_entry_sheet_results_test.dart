@@ -85,6 +85,48 @@ class _FakeVm extends GenericListViewModel<_Row> {
   Iterable<BulkAction<_Row>> get bulkActions => const [];
 }
 
+/// Its page follows the search, as a real list's does.
+class _SearchingVm extends _FakeVm {
+  _SearchingVm({
+    required super.companyId,
+    required super.navStateDao,
+    required super.userSettings,
+    super.searchDebounce,
+    super.persistDebounce,
+  });
+
+  @override
+  Stream<List<_Row>> watchPage() {
+    final term = search.toLowerCase();
+    return Stream.value([
+      for (final r in _kStub)
+        if (r.label.toLowerCase().contains(term)) r,
+    ]);
+  }
+}
+
+/// The list under the sheet: pauses its view model while covered, as
+/// `EntityListScreenScaffold` does.
+class _ListUnderSheet extends StatefulWidget {
+  const _ListUnderSheet({required this.vm, required this.child});
+  final GenericListViewModel<dynamic> vm;
+  final Widget child;
+
+  @override
+  State<_ListUnderSheet> createState() => _ListUnderSheetState();
+}
+
+class _ListUnderSheetState extends State<_ListUnderSheet> {
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    widget.vm.setOnStage(TickerMode.valuesOf(context).enabled);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
+
 /// Minimal non-checkbox FilterKey for exercising the sheet's key→value-mode
 /// flow. [directApplyValue], when set, makes selection a one-tap apply.
 class _StubKey extends FilterKey {
@@ -245,6 +287,67 @@ void main() {
     expect(opened, 'r1');
     expect(find.text('Acme Corp'), findsNothing); // sheet popped
     expect(find.text('open'), findsOneWidget);
+  });
+
+  testWidgets('the results narrow as you type, though the list under the '
+      'sheet is covered', (tester) async {
+    // The sheet is an opaque route, so the list it was opened from goes
+    // offstage and pauses its watches. The sheet shows that same page: it
+    // kept the unfiltered rows until the user went back.
+    final vm = _SearchingVm(
+      companyId: 'co',
+      navStateDao: db.navStateDao,
+      userSettings: UserSettingsRepository(db: db),
+      searchDebounce: Duration.zero,
+      persistDebounce: Duration.zero,
+    );
+    addTearDown(vm.dispose);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildInTheme(InTheme.light),
+        localizationsDelegates: kTestLocalizationsDelegates,
+        supportedLocales: kTestSupportedLocales,
+        home: _ListUnderSheet(
+          vm: vm,
+          child: Scaffold(
+            body: Builder(
+              builder: (ctx) => TextButton(
+                onPressed: () => Navigator.of(ctx).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => FilterEntrySheet(
+                      vm: vm,
+                      filterKeys: const <FilterKey>[],
+                      hintKey: 'search',
+                      resultTile: (c, item, i) => Text((item! as _Row).label),
+                      onOpenRecord: (_) {},
+                    ),
+                  ),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(find.byType(EditableText).first, 'acme');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump();
+    expect(find.text('Acme Corp'), findsOneWidget);
+    expect(find.text('Zenith LLC'), findsNothing);
+    expect(vm.isOnStage, isTrue, reason: 'the sheet shows this list');
+
+    // Closed again, only the list's own screen decides.
+    tester.state<NavigatorState>(find.byType(Navigator)).pop();
+    await tester.pumpAndSettle();
+    expect(vm.isOnStage, isTrue);
+    vm.setOnStage(false);
+    expect(vm.isOnStage, isFalse);
   });
 
   // Opens the sheet (via a push from a button) with the given filter keys.
