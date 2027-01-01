@@ -4096,6 +4096,7 @@
   "outbox_waiting_for_batch": "Väntar på att ändringarna som köades med den ska gå igenom",
   "outbox_batch_row_failed": "Inte skickad: en ändring som köades med den gick inte igenom. Försök först med den ändringen igen, eller ta bort den här för att behålla posten som den är.",
   "outbox_batch_row_discarded": "Inte skickad: en ändring som köades med den togs bort. Försök igen för att skicka den ändå, eller ta bort den här för att behålla posten som den är.",
+  "outbox_time_move_discarded": "Inte skickad: ändringen som flyttar den här tiden till en annan uppgift togs bort. Ta bort även den här för att behålla uppgiften som den är.",
   "outbox_held_behind_failed_batch": "Väntar på en ändring ovanför som inte gick igenom. Försök med den igen, eller ta bort den, vilket också tar bort den här ändringen.",
   "entries_changed": "Ändrade :count poster",
   "entries_changed_one": "Ändrade 1 post",

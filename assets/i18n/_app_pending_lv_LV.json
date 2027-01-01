@@ -4124,6 +4124,7 @@
   "outbox_waiting_for_batch": "Gaida, līdz tiks izpildītas kopā ar to ierindotās izmaiņas",
   "outbox_batch_row_failed": "Nav nosūtīts: kopā ar to ierindota izmaiņa netika izpildīta. Vispirms mēģiniet vēlreiz nosūtīt to izmaiņu vai atmetiet šo, lai ieraksts paliktu, kāds tas ir.",
   "outbox_batch_row_discarded": "Nav nosūtīts: kopā ar to ierindota izmaiņa tika atmesta. Mēģiniet vēlreiz, lai to tik un tā nosūtītu, vai atmetiet šo, lai ieraksts paliktu, kāds tas ir.",
+  "outbox_time_move_discarded": "Nav nosūtīts: izmaiņa, kas pārvieto šo laiku uz citu uzdevumu, tika atmesta. Atmetiet arī šo, lai uzdevums paliktu, kāds tas ir.",
   "outbox_held_behind_failed_batch": "Gaida izmaiņu virs tās, kas netika izpildīta. Mēģiniet to vēlreiz vai atmetiet to, un tad tiks atmesta arī šī izmaiņa.",
   "entries_changed": "Mainīti ieraksti: :count",
   "entries_changed_one": "Mainīts 1 ieraksts",

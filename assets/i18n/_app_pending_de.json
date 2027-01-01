@@ -4114,6 +4114,7 @@
   "outbox_waiting_for_batch": "Wartet darauf, dass die mit ihr eingereihten Änderungen durchgehen",
   "outbox_batch_row_failed": "Nicht gesendet: Eine mit ihr eingereihte Änderung ist nicht durchgegangen. Wiederholen Sie zuerst diese Änderung oder verwerfen Sie diese hier, um den Datensatz unverändert zu lassen.",
   "outbox_batch_row_discarded": "Nicht gesendet: Eine mit ihr eingereihte Änderung wurde verworfen. Wiederholen Sie, um sie trotzdem zu senden, oder verwerfen Sie diese hier, um den Datensatz unverändert zu lassen.",
+  "outbox_time_move_discarded": "Nicht gesendet: Die Änderung, die diese Zeit in eine andere Aufgabe verschiebt, wurde verworfen. Verwerfen Sie auch diese, um die Aufgabe unverändert zu lassen.",
   "outbox_held_behind_failed_batch": "Wartet auf eine Änderung weiter oben, die nicht durchgegangen ist. Wiederholen Sie diese oder verwerfen Sie sie, wodurch auch diese Änderung verworfen wird.",
   "entries_changed": ":count Einträge geändert",
   "entries_changed_one": "1 Eintrag geändert",

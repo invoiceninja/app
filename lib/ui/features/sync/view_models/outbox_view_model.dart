@@ -158,6 +158,10 @@ class OutboxViewModel extends ChangeNotifier {
         );
         if (newest != null && newest.id > row.id) return false;
       }
+      // The time it takes off its task has nowhere to go.
+      if ((await dao.byId(row.id))?.lastError == kTimeMoveDiscardedError) {
+        return false;
+      }
       final now = DateTime.now().millisecondsSinceEpoch;
       final rearmed = await dao.retryDead(id: row.id, now: now);
       if (!rearmed) return false;

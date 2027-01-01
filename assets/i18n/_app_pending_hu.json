@@ -4063,6 +4063,7 @@
   "outbox_waiting_for_batch": "Várakozás a vele együtt sorba állított módosításokra",
   "outbox_batch_row_failed": "Nincs elküldve: egy vele együtt sorba állított módosítás nem ment át. Először azt próbálja újra, vagy vesse el ezt, hogy a rekord változatlan maradjon.",
   "outbox_batch_row_discarded": "Nincs elküldve: egy vele együtt sorba állított módosítást elvetettek. Próbálja újra, hogy mégis elküldje, vagy vesse el ezt, hogy a rekord változatlan maradjon.",
+  "outbox_time_move_discarded": "Nincs elküldve: elvetették azt a módosítást, amely ezt az időt másik feladatba helyezi át. Vesse el ezt is, hogy a feladat változatlan maradjon.",
   "outbox_held_behind_failed_batch": "Várakozik egy felette lévő módosításra, amely nem ment át. Próbálja újra azt, vagy vesse el, ami ezt a módosítást is elveti.",
   "entries_changed": ":count bejegyzés módosítva",
   "entries_changed_one": "1 bejegyzés módosítva",

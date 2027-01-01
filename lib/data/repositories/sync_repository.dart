@@ -84,6 +84,13 @@ const String kBatchRowFailedError =
     "Not sent: a change queued with it didn't go through. Retry that change "
     'first, or discard this one to keep the record as it is.';
 
+/// The outbox batch of time moved or merged offline onto task [gainsId]. Its
+/// id is kept in it because a row that landed is gone: of what is left, only
+/// it tells the change gaining the time from one losing it
+/// (docs/entry-bulk-edit.md).
+String timeMoveBatchId(String unique, {required String gainsId}) =>
+    'tasks_$unique:$gainsId';
+
 /// The `last_error` of a save the user made on top of a change queued behind
 /// a bank link the server refused (`SyncRepository._settleRefused`).
 const String kLinkRefusedHeldSaveError =
@@ -95,6 +102,13 @@ const String kLinkRefusedHeldSaveError =
 const String kBatchRowDiscardedError =
     'Not sent: a change queued with it was discarded. Retry to send it '
     'anyway, or discard this one to keep the record as it is.';
+
+/// The `last_error` of a change taking moved time off a task once the change
+/// that gives it to another was discarded (docs/entry-bulk-edit.md). Never
+/// sent: Retry refuses it, as the time would be on no task.
+const String kTimeMoveDiscardedError =
+    'Not sent: the change that moves this time to another task was discarded. '
+    'Discard this one too to keep the task as it is.';
 
 /// The `last_error` of a save the drain parked behind a `dead` batch row of
 /// its record (`OutboxDao.hasEarlierActiveRowForEntity`): it waits for the
@@ -932,6 +946,7 @@ class SyncRepository {
       ))
         if (other.id != row.id) other,
     ]);
+    await _stopTimeMovesTo(row);
     await db.outboxDao.deleteAllForEntity(
       companyId: row.companyId,
       entityType: row.entityType,
@@ -962,29 +977,63 @@ class SyncRepository {
   /// Dead, not deleted: Retry sends one anyway. Inside the discard's
   /// transaction, so a drain can't send one in between; the record each
   /// releases is handed to [refetch] for after the commit.
+  ///
+  /// When [row] gives the time of a move or merge to its new task, the rest
+  /// can't be sent at all ([kTimeMoveDiscardedError]), the ones that already
+  /// died included.
   Future<void> _failBatchFollowers(
     OutboxRow row,
     void Function(OutboxRow released) refetch,
   ) async {
     final batchId = row.batchId;
     if (batchId == null) return;
+    final gains = await _gainsMovedTime(row, batchId);
     for (final later in await db.outboxDao.laterRowsOfBatch(
       companyId: row.companyId,
       batchId: batchId,
       afterId: row.id,
+      andDead: gains,
     )) {
       // Discarded in the same Discard as [row]: no failure to announce, and
       // no record to fetch back for a change the user just dropped.
       if (_discardingTogether.contains(later.id)) continue;
       await _markDead(
         later,
-        kBatchRowDiscardedError,
+        gains ? kTimeMoveDiscardedError : kBatchRowDiscardedError,
         null,
-        announce: _isActive(row.companyId),
+        announce: _isActive(row.companyId) && later.state != 'dead',
         refetchReleased: false,
       );
       refetch(later);
     }
+  }
+
+  /// Before every row of [row]'s record is deleted: time moved onto it offline
+  /// must not leave its tasks ([_failBatchFollowers]).
+  Future<void> _stopTimeMovesTo(OutboxRow row) async {
+    for (final r in await db.outboxDao.rowsForEntity(
+      companyId: row.companyId,
+      entityType: row.entityType,
+      entityId: row.entityId,
+    )) {
+      if (r.batchId case final batchId?
+          when await _gainsMovedTime(r, batchId)) {
+        await _failBatchFollowers(r, (_) {});
+      }
+    }
+  }
+
+  /// Whether [row] is the change of its [timeMoveBatchId] that gains the time.
+  Future<bool> _gainsMovedTime(OutboxRow row, String batchId) async {
+    final at = batchId.indexOf(':');
+    if (!batchId.startsWith('tasks_') || at < 0) return false;
+    final gainsId = batchId.substring(at + 1);
+    return row.entityId == gainsId ||
+        row.entityId ==
+            await db.idRemapDao.resolve(
+              entityType: row.entityType,
+              tempId: gainsId,
+            );
   }
 
   /// Whether discarding [row] deletes a record the server never saw from this
@@ -1132,6 +1181,7 @@ class SyncRepository {
           entityId: dep.entityId,
         );
         _noteDiscardedEntity(companyId, dep.entityType, dep.entityId);
+        await _stopTimeMovesTo(dep);
         await db.outboxDao.deleteAllForEntity(
           companyId: companyId,
           entityType: dep.entityType,
@@ -2666,6 +2716,7 @@ class SyncRepository {
         entityId: row.entityId,
       );
       _noteDiscardedEntity(row.companyId, row.entityType, row.entityId);
+      await _stopTimeMovesTo(row);
       await db.outboxDao.deleteAllForEntity(
         companyId: row.companyId,
         entityType: row.entityType,

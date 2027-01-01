@@ -4120,6 +4120,7 @@
   "outbox_waiting_for_batch": "Në pritje që të kalojnë ndryshimet e vëna në radhë bashkë me të",
   "outbox_batch_row_failed": "Nuk u dërgua: një ndryshim i vënë në radhë bashkë me të nuk kaloi. Riprovoni fillimisht atë ndryshim, ose hidheni poshtë këtë për ta mbajtur regjistrimin siç është.",
   "outbox_batch_row_discarded": "Nuk u dërgua: një ndryshim i vënë në radhë bashkë me të u hodh poshtë. Riprovoni për ta dërguar gjithsesi, ose hidheni poshtë këtë për ta mbajtur regjistrimin siç është.",
+  "outbox_time_move_discarded": "Nuk u dërgua: ndryshimi që e kalon këtë kohë në një detyrë tjetër u hodh poshtë. Hidheni poshtë edhe këtë për ta mbajtur detyrën siç është.",
   "outbox_held_behind_failed_batch": "Në pritje të një ndryshimi më sipër që nuk kaloi. Riprovoni atë ose hidheni poshtë, gjë që e hedh poshtë edhe këtë ndryshim.",
   "entries_changed": "U ndryshuan :count hyrje",
   "entries_changed_one": "U ndryshua 1 hyrje",

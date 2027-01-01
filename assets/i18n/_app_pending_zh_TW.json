@@ -4025,6 +4025,7 @@
   "outbox_waiting_for_batch": "正在等待與其一起排入佇列的變更完成",
   "outbox_batch_row_failed": "未傳送：與其一起排入佇列的某項變更未成功。請先重試該變更，或放棄此項以保持記錄原樣。",
   "outbox_batch_row_discarded": "未傳送：與其一起排入佇列的某項變更已被放棄。重試可照常傳送此項，或放棄此項以保持記錄原樣。",
+  "outbox_time_move_discarded": "未傳送：將此時間移到其他任務的變更已被放棄。請一併放棄此項，以保持任務原樣。",
   "outbox_held_behind_failed_batch": "正在等待上方某項未成功的變更。請重試該變更，或將其放棄（此變更也會一併放棄）。",
   "entries_changed": "已變更 :count 個項目",
   "entries_changed_one": "已變更 1 個項目",

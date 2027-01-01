@@ -4114,6 +4114,7 @@
   "outbox_waiting_for_batch": "Esperando a que se envíen los cambios en cola junto con este",
   "outbox_batch_row_failed": "No enviado: un cambio en cola junto con este no se envió. Reintente primero ese cambio, o descarte este para dejar el registro como está.",
   "outbox_batch_row_discarded": "No enviado: se descartó un cambio en cola junto con este. Reintente para enviarlo de todos modos, o descarte este para dejar el registro como está.",
+  "outbox_time_move_discarded": "No enviado: se descartó el cambio que mueve este tiempo a otra tarea. Descarte también este para dejar la tarea como está.",
   "outbox_held_behind_failed_batch": "Esperando a un cambio de arriba que no se envió. Reinténtelo o descártelo, lo que descarta también este cambio.",
   "entries_changed": "Se cambiaron :count entradas",
   "entries_changed_one": "Se cambió 1 entrada",

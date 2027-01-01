@@ -4037,6 +4037,7 @@
   "outbox_waiting_for_batch": "Menunggu perubahan yang diantrekan bersamanya selesai diproses",
   "outbox_batch_row_failed": "Tidak terkirim: perubahan yang diantrekan bersamanya tidak berhasil. Coba lagi perubahan itu terlebih dahulu, atau buang yang ini agar data tetap seperti semula.",
   "outbox_batch_row_discarded": "Tidak terkirim: perubahan yang diantrekan bersamanya telah dibuang. Coba lagi untuk tetap mengirimnya, atau buang yang ini agar data tetap seperti semula.",
+  "outbox_time_move_discarded": "Tidak terkirim: perubahan yang memindahkan waktu ini ke tugas lain telah dibuang. Buang juga yang ini agar tugas tetap seperti semula.",
   "outbox_held_behind_failed_batch": "Menunggu perubahan di atasnya yang tidak berhasil. Coba lagi perubahan itu, atau buang, yang juga akan membuang perubahan ini.",
   "entries_changed": ":count entri diubah",
   "entries_changed_one": "1 entri diubah",

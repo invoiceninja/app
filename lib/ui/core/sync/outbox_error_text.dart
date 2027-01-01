@@ -14,6 +14,7 @@ String? outboxErrorText(BuildContext context, String? lastError) {
     kWaitingForBatchError => 'outbox_waiting_for_batch',
     kBatchRowFailedError => 'outbox_batch_row_failed',
     kBatchRowDiscardedError => 'outbox_batch_row_discarded',
+    kTimeMoveDiscardedError => 'outbox_time_move_discarded',
     kHeldBehindFailedBatchError => 'outbox_held_behind_failed_batch',
     _ => switch (kLegacyBatchErrors.indexOf(lastError)) {
       0 => 'outbox_waiting_for_batch',

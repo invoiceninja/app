@@ -4034,6 +4034,7 @@
   "outbox_waiting_for_batch": "S'espera que s'enviïn els canvis posats a la cua juntament amb aquest",
   "outbox_batch_row_failed": "No s'ha enviat: un canvi posat a la cua juntament amb aquest no s'ha pogut enviar. Torneu a provar primer aquell canvi, o descarteu aquest per mantenir el registre tal com està.",
   "outbox_batch_row_discarded": "No s'ha enviat: s'ha descartat un canvi posat a la cua juntament amb aquest. Torneu-ho a provar per enviar-lo igualment, o descarteu aquest per mantenir el registre tal com està.",
+  "outbox_time_move_discarded": "No s'ha enviat: s'ha descartat el canvi que mou aquest temps a una altra tasca. Descarteu també aquest per mantenir la tasca tal com està.",
   "outbox_held_behind_failed_batch": "S'espera un canvi de més amunt que no s'ha pogut enviar. Torneu-lo a provar o descarteu-lo, cosa que també descarta aquest canvi.",
   "entries_changed": "S'han canviat :count entrades",
   "entries_changed_one": "S'ha canviat 1 entrada",

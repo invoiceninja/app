@@ -4120,6 +4120,7 @@
   "outbox_waiting_for_batch": "Venter på at endringene som ble lagt i kø sammen med den, går gjennom",
   "outbox_batch_row_failed": "Ikke sendt: en endring som ble lagt i kø sammen med den, gikk ikke gjennom. Prøv den endringen på nytt først, eller forkast denne for å beholde posten som den er.",
   "outbox_batch_row_discarded": "Ikke sendt: en endring som ble lagt i kø sammen med den, ble forkastet. Prøv på nytt for å sende den likevel, eller forkast denne for å beholde posten som den er.",
+  "outbox_time_move_discarded": "Ikke sendt: endringen som flytter denne tiden til en annen oppgave, ble forkastet. Forkast også denne for å beholde oppgaven som den er.",
   "outbox_held_behind_failed_batch": "Venter på en endring over den som ikke gikk gjennom. Prøv den på nytt, eller forkast den, noe som også forkaster denne endringen.",
   "entries_changed": "Endret :count registreringer",
   "entries_changed_one": "Endret 1 registrering",

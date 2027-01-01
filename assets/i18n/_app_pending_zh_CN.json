@@ -4123,6 +4123,7 @@
   "outbox_waiting_for_batch": "正在等待与其一同排队的更改完成",
   "outbox_batch_row_failed": "未发送：与其一同排队的某项更改未成功。请先重试该更改，或舍弃此项以保持记录原样。",
   "outbox_batch_row_discarded": "未发送：与其一同排队的某项更改已被舍弃。重试可照常发送它，或舍弃此项以保持记录原样。",
+  "outbox_time_move_discarded": "未发送：将此时间移到其他任务的更改已被舍弃。请同时舍弃此项，以保持任务原样。",
   "outbox_held_behind_failed_batch": "正在等待上方某项未成功的更改。请重试该更改，或将其舍弃（此更改也会一并舍弃）。",
   "entries_changed": "已更改 :count 个条目",
   "entries_changed_one": "已更改 1 个条目",

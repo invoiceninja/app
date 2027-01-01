@@ -4027,6 +4027,7 @@
   "outbox_waiting_for_batch": "Oczekuje na przejście zmian dodanych do kolejki razem z nią",
   "outbox_batch_row_failed": "Nie wysłano: zmiana dodana do kolejki razem z tą nie powiodła się. Najpierw ponów tamtą zmianę albo odrzuć tę, aby zachować rekord bez zmian.",
   "outbox_batch_row_discarded": "Nie wysłano: zmiana dodana do kolejki razem z tą została odrzucona. Ponów, aby mimo to ją wysłać, albo odrzuć tę, aby zachować rekord bez zmian.",
+  "outbox_time_move_discarded": "Nie wysłano: zmiana przenosząca ten czas do innego zadania została odrzucona. Odrzuć też tę, aby zachować zadanie bez zmian.",
   "outbox_held_behind_failed_batch": "Oczekuje na zmianę powyżej, która nie powiodła się. Ponów ją lub odrzuć, co odrzuci również tę zmianę.",
   "entries_changed": "Zmieniono wpisy: :count",
   "entries_changed_one": "Zmieniono 1 wpis",

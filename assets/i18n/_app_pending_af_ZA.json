@@ -4037,6 +4037,7 @@
   "outbox_waiting_for_batch": "Wag dat die veranderinge wat saam daarmee in die tou is, deurgaan",
   "outbox_batch_row_failed": "Nie gestuur nie: 'n verandering wat saam daarmee in die tou was, het nie deurgegaan nie. Probeer eers daardie verandering weer, of gooi hierdie een weg om die rekord te hou soos dit is.",
   "outbox_batch_row_discarded": "Nie gestuur nie: 'n verandering wat saam daarmee in die tou was, is weggegooi. Probeer weer om dit in elk geval te stuur, of gooi hierdie een weg om die rekord te hou soos dit is.",
+  "outbox_time_move_discarded": "Nie gestuur nie: die verandering wat hierdie tyd na 'n ander taak skuif, is weggegooi. Gooi hierdie een ook weg om die taak te hou soos dit is.",
   "outbox_held_behind_failed_batch": "Wag vir 'n verandering hierbo wat nie deurgegaan het nie. Probeer daardie een weer, of gooi dit weg, wat hierdie verandering ook weggooi.",
   "entries_changed": ":count inskrywings verander",
   "entries_changed_one": "1 inskrywing verander",

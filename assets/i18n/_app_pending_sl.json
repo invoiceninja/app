@@ -4112,6 +4112,7 @@
   "outbox_waiting_for_batch": "Čaka, da gredo skozi spremembe, ki so bile postavljene v čakalno vrsto skupaj z njo",
   "outbox_batch_row_failed": "Ni poslano: sprememba, postavljena v čakalno vrsto skupaj s to, ni šla skozi. Najprej znova poskusite tisto spremembo ali zavrzite to, da zapis ostane, kakršen je.",
   "outbox_batch_row_discarded": "Ni poslano: sprememba, postavljena v čakalno vrsto skupaj s to, je bila zavržena. Poskusite znova, da jo vseeno pošljete, ali zavrzite to, da zapis ostane, kakršen je.",
+  "outbox_time_move_discarded": "Ni poslano: sprememba, ki premakne ta čas v drugo opravilo, je bila zavržena. Zavrzite tudi to, da opravilo ostane, kakršno je.",
   "outbox_held_behind_failed_batch": "Čaka na spremembo nad njo, ki ni šla skozi. Poskusite jo znova ali jo zavrzite, s čimer zavržete tudi to spremembo.",
   "entries_changed": "Spremenjeni vnosi: :count",
   "entries_changed_one": "Spremenjen 1 vnos",

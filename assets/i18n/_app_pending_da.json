@@ -4030,6 +4030,7 @@
   "outbox_waiting_for_batch": "Venter på, at de ændringer, der er sat i kø sammen med den, går igennem",
   "outbox_batch_row_failed": "Ikke sendt: en ændring, der blev sat i kø sammen med den, gik ikke igennem. Prøv den ændring igen først, eller kassér denne for at beholde posten, som den er.",
   "outbox_batch_row_discarded": "Ikke sendt: en ændring, der blev sat i kø sammen med den, blev kasseret. Prøv igen for at sende den alligevel, eller kassér denne for at beholde posten, som den er.",
+  "outbox_time_move_discarded": "Ikke sendt: ændringen, der flytter denne tid til en anden opgave, blev kasseret. Kassér også denne for at beholde opgaven, som den er.",
   "outbox_held_behind_failed_batch": "Venter på en ændring ovenfor, der ikke gik igennem. Prøv den igen, eller kassér den, hvilket også kasserer denne ændring.",
   "entries_changed": "Ændrede :count registreringer",
   "entries_changed_one": "Ændrede 1 registrering",

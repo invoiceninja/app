@@ -12,7 +12,11 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/outbox_dao.dart' show isDeadTokenNotSent;
 import 'package:admin/data/repositories/auth_repository.dart';
 import 'package:admin/data/repositories/sync_repository.dart'
-    show isCreateOfExistingRecord, isReplacedCreate, kOldFailureAge;
+    show
+        isCreateOfExistingRecord,
+        isReplacedCreate,
+        kOldFailureAge,
+        kTimeMoveDiscardedError;
 import 'package:admin/data/services/api_exception.dart';
 import 'package:admin/data/services/payments_api.dart'
     show kPaymentProjectionKey;
@@ -1010,6 +1014,7 @@ class _RowMenu extends StatelessWidget {
             row.state != 'unconfirmed' &&
             !isRecordDeletedRejection(row.lastStatusCode, row.lastError) &&
             !isCreateOfExistingRecord(row) &&
+            row.lastError != kTimeMoveDiscardedError &&
             !replaced)
           PopupMenuItem<String>(
             value: 'retry',

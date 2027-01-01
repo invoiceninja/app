@@ -4098,6 +4098,7 @@
   "outbox_waiting_for_batch": "Se așteaptă trimiterea modificărilor puse în coadă împreună cu aceasta",
   "outbox_batch_row_failed": "Netrimisă: o modificare pusă în coadă împreună cu aceasta nu a reușit. Reîncercați mai întâi acea modificare sau renunțați la aceasta pentru a păstra înregistrarea așa cum este.",
   "outbox_batch_row_discarded": "Netrimisă: s-a renunțat la o modificare pusă în coadă împreună cu aceasta. Reîncercați pentru a o trimite oricum sau renunțați la aceasta pentru a păstra înregistrarea așa cum este.",
+  "outbox_time_move_discarded": "Netrimisă: s-a renunțat la modificarea care mută acest timp în alt task. Renunțați și la aceasta pentru a păstra taskul așa cum este.",
   "outbox_held_behind_failed_batch": "Se așteaptă o modificare de mai sus care nu a reușit. Reîncercați-o sau renunțați la ea, ceea ce înseamnă renunțarea și la această modificare.",
   "entries_changed": "S-au modificat :count înregistrări",
   "entries_changed_one": "S-a modificat 1 înregistrare",

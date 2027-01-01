@@ -705,11 +705,13 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
 
   /// The `pending` rows of [batchId] queued after row [afterId] that write
   /// their record ([writesNoRecordField] false) — the ones that wait for it,
-  /// and so may not go once it is discarded.
+  /// and so may not go once it is discarded. [andDead] takes the ones that
+  /// failed too.
   Future<List<OutboxRow>> laterRowsOfBatch({
     required String companyId,
     required String batchId,
     required int afterId,
+    bool andDead = false,
   }) =>
       (select(outbox)
             ..where(
@@ -717,7 +719,7 @@ class OutboxDao extends DatabaseAccessor<AppDatabase> with _$OutboxDaoMixin {
                   o.companyId.equals(companyId) &
                   o.batchId.equals(batchId) &
                   o.id.isBiggerThanValue(afterId) &
-                  o.state.equals('pending') &
+                  o.state.isIn(['pending', if (andDead) 'dead']) &
                   _writesNoRecordField(o).not(),
             )
             ..orderBy([(o) => OrderingTerm(expression: o.id)]))

@@ -4121,6 +4121,7 @@
   "outbox_waiting_for_batch": "Čeká, až projdou změny zařazené spolu s ní",
   "outbox_batch_row_failed": "Neodesláno: změna zařazená spolu s touto neprošla. Nejprve zkuste znovu tu změnu, nebo tuto zahoďte, aby záznam zůstal, jak je.",
   "outbox_batch_row_discarded": "Neodesláno: změna zařazená spolu s touto byla zahozena. Zkuste to znovu, chcete-li ji přesto odeslat, nebo tuto zahoďte, aby záznam zůstal, jak je.",
+  "outbox_time_move_discarded": "Neodesláno: změna, která přesouvá tento čas do jiné úlohy, byla zahozena. Zahoďte i tuto, aby úloha zůstala, jak je.",
   "outbox_held_behind_failed_batch": "Čeká na změnu nad ní, která neprošla. Zkuste ji znovu, nebo ji zahoďte, čímž se zahodí i tato změna.",
   "entries_changed": "Změněné záznamy: :count",
   "entries_changed_one": "Změněn 1 záznam",

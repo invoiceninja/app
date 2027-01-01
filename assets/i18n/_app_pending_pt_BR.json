@@ -4114,6 +4114,7 @@
   "outbox_waiting_for_batch": "Aguardando as alterações enfileiradas junto com ela serem concluídas",
   "outbox_batch_row_failed": "Não enviada: uma alteração enfileirada junto com ela não foi concluída. Tente essa alteração novamente primeiro, ou descarte esta para manter o registro como está.",
   "outbox_batch_row_discarded": "Não enviada: uma alteração enfileirada junto com ela foi descartada. Tente novamente para enviá-la mesmo assim, ou descarte esta para manter o registro como está.",
+  "outbox_time_move_discarded": "Não enviada: a alteração que move este tempo para outra tarefa foi descartada. Descarte esta também para manter a tarefa como está.",
   "outbox_held_behind_failed_batch": "Aguardando uma alteração acima dela que não foi concluída. Tente essa novamente, ou descarte-a, o que descarta esta alteração também.",
   "entries_changed": ":count registros alterados",
   "entries_changed_one": "1 registro alterado",

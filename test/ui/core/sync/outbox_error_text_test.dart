@@ -32,6 +32,10 @@ void main() {
       'outbox_batch_row_discarded',
     );
     expect(
+      outboxErrorText(ctx, kTimeMoveDiscardedError),
+      'outbox_time_move_discarded',
+    );
+    expect(
       outboxErrorText(ctx, kHeldBehindFailedBatchError),
       'outbox_held_behind_failed_batch',
     );

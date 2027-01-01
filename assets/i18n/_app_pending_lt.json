@@ -4066,6 +4066,7 @@
   "outbox_waiting_for_batch": "Laukiama, kol bus išsiųsti kartu į eilę įtraukti pakeitimai",
   "outbox_batch_row_failed": "Neišsiųsta: kartu su šiuo į eilę įtrauktas pakeitimas nepavyko. Pirmiausia pakartokite tą pakeitimą arba išmeskite šį, kad įrašas liktų toks, koks yra.",
   "outbox_batch_row_discarded": "Neišsiųsta: kartu su šiuo į eilę įtrauktas pakeitimas buvo išmestas. Pakartokite, kad vis tiek išsiųstumėte, arba išmeskite šį, kad įrašas liktų toks, koks yra.",
+  "outbox_time_move_discarded": "Neišsiųsta: pakeitimas, perkeliantis šį laiką į kitą darbą, buvo išmestas. Išmeskite ir šį, kad darbas liktų toks, koks yra.",
   "outbox_held_behind_failed_batch": "Laukiama aukščiau esančio pakeitimo, kuris nepavyko. Pakartokite jį arba išmeskite, tada bus išmestas ir šis pakeitimas.",
   "entries_changed": "Pakeista įrašų: :count",
   "entries_changed_one": "Pakeistas 1 įrašas",

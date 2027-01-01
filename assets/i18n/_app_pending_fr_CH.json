@@ -4029,6 +4029,7 @@
   "outbox_waiting_for_batch": "En attente des modifications mises en file avec elle",
   "outbox_batch_row_failed": "Non envoyée : une modification mise en file avec elle n'a pas abouti. Réessayez d'abord cette modification, ou abandonnez celle-ci pour garder l'enregistrement tel quel.",
   "outbox_batch_row_discarded": "Non envoyée : une modification mise en file avec elle a été abandonnée. Réessayez pour l'envoyer quand même, ou abandonnez celle-ci pour garder l'enregistrement tel quel.",
+  "outbox_time_move_discarded": "Non envoyée : la modification qui déplace ce temps vers une autre intervention a été abandonnée. Abandonnez aussi celle-ci pour garder l'intervention telle quelle.",
   "outbox_held_behind_failed_batch": "En attente d'une modification au-dessus qui n'a pas abouti. Réessayez-la, ou abandonnez-la, ce qui abandonne aussi cette modification.",
   "entries_changed": ":count saisies modifiées",
   "entries_changed_one": "1 saisie modifiée",

@@ -4113,6 +4113,7 @@
   "outbox_waiting_for_batch": "Wacht tot de wijzigingen die er samen mee in de wachtrij staan, zijn doorgevoerd",
   "outbox_batch_row_failed": "Niet verstuurd: een wijziging die er samen mee in de wachtrij stond, is niet doorgevoerd. Probeer die wijziging eerst opnieuw, of wis deze om het record te laten zoals het is.",
   "outbox_batch_row_discarded": "Niet verstuurd: een wijziging die er samen mee in de wachtrij stond, is gewist. Probeer opnieuw om deze toch te versturen, of wis deze om het record te laten zoals het is.",
+  "outbox_time_move_discarded": "Niet verstuurd: de wijziging die deze tijd naar een andere taak verplaatst, is gewist. Wis ook deze om de taak te laten zoals die is.",
   "outbox_held_behind_failed_batch": "Wacht op een wijziging erboven die niet is doorgevoerd. Probeer die opnieuw, of wis die; dan wordt ook deze wijziging gewist.",
   "entries_changed": ":count registraties gewijzigd",
   "entries_changed_one": "1 registratie gewijzigd",

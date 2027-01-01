@@ -4025,6 +4025,7 @@
   "outbox_waiting_for_batch": "Ootab, kuni koos sellega järjekorda pandud muudatused läbi lähevad",
   "outbox_batch_row_failed": "Pole saadetud: koos sellega järjekorda pandud muudatus ei läinud läbi. Proovige kõigepealt seda muudatust uuesti või loobuge käesolevast, et kirje jääks muutmata.",
   "outbox_batch_row_discarded": "Pole saadetud: koos sellega järjekorda pandud muudatusest loobuti. Proovige uuesti, et see siiski saata, või loobuge käesolevast, et kirje jääks muutmata.",
+  "outbox_time_move_discarded": "Pole saadetud: muudatusest, mis viib selle aja teise ülesandesse, loobuti. Loobuge ka sellest, et ülesanne jääks muutmata.",
   "outbox_held_behind_failed_batch": "Ootab selle kohal olevat muudatust, mis ei läinud läbi. Proovige seda uuesti või loobuge sellest, mis loobub ka käesolevast muudatusest.",
   "entries_changed": "Muudetud :count kannet",
   "entries_changed_one": "Muudetud 1 kanne",

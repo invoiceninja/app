@@ -4113,6 +4113,7 @@
   "outbox_waiting_for_batch": "In attesa che vadano a buon fine le modifiche accodate insieme a questa",
   "outbox_batch_row_failed": "Non inviata: una modifica accodata insieme a questa non è andata a buon fine. Riprova prima quella modifica, o scarta questa per lasciare il record com'è.",
   "outbox_batch_row_discarded": "Non inviata: una modifica accodata insieme a questa è stata scartata. Riprova per inviarla comunque, o scarta questa per lasciare il record com'è.",
+  "outbox_time_move_discarded": "Non inviata: la modifica che sposta questo tempo in un'altra attività è stata scartata. Scarta anche questa per lasciare l'attività com'è.",
   "outbox_held_behind_failed_batch": "In attesa di una modifica sopra di essa che non è andata a buon fine. Riprova quella, o scartala, il che scarta anche questa modifica.",
   "entries_changed": "Modificate :count voci",
   "entries_changed_one": "Modificata 1 voce",

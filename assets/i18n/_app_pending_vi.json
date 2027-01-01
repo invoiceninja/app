@@ -3987,6 +3987,7 @@
   "outbox_waiting_for_batch": "Đang chờ các thay đổi được xếp hàng cùng nó hoàn tất",
   "outbox_batch_row_failed": "Chưa gửi: một thay đổi được xếp hàng cùng nó không thành công. Hãy thử lại thay đổi đó trước, hoặc bỏ thay đổi này để giữ nguyên bản ghi.",
   "outbox_batch_row_discarded": "Chưa gửi: một thay đổi được xếp hàng cùng nó đã bị bỏ. Thử lại để vẫn gửi nó, hoặc bỏ thay đổi này để giữ nguyên bản ghi.",
+  "outbox_time_move_discarded": "Chưa gửi: thay đổi chuyển thời gian này sang nhiệm vụ khác đã bị bỏ. Hãy bỏ cả thay đổi này để giữ nguyên nhiệm vụ.",
   "outbox_held_behind_failed_batch": "Đang chờ một thay đổi phía trên không thành công. Hãy thử lại thay đổi đó, hoặc bỏ nó, việc này cũng bỏ luôn thay đổi này.",
   "entries_changed": "Đã thay đổi :count mục",
   "entries_changed_one": "Đã thay đổi 1 mục",

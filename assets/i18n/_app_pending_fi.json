@@ -4028,6 +4028,7 @@
   "outbox_waiting_for_batch": "Odottaa, että sen kanssa jonoon lisätyt muutokset menevät läpi",
   "outbox_batch_row_failed": "Ei lähetetty: sen kanssa jonoon lisätty muutos ei mennyt läpi. Yritä ensin sitä muutosta uudelleen tai hylkää tämä, jotta tietue pysyy ennallaan.",
   "outbox_batch_row_discarded": "Ei lähetetty: sen kanssa jonoon lisätty muutos hylättiin. Lähetä tämä silti yrittämällä uudelleen tai hylkää tämä, jotta tietue pysyy ennallaan.",
+  "outbox_time_move_discarded": "Ei lähetetty: muutos, joka siirtää tämän ajan toiseen tehtävään, hylättiin. Hylkää myös tämä, jotta tehtävä pysyy ennallaan.",
   "outbox_held_behind_failed_batch": "Odottaa yllä olevaa muutosta, joka ei mennyt läpi. Yritä sitä uudelleen tai hylkää se, jolloin myös tämä muutos hylätään.",
   "entries_changed": ":count merkintää muutettu",
   "entries_changed_one": "1 merkintä muutettu",

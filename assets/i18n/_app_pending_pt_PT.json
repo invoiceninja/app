@@ -4026,6 +4026,7 @@
   "outbox_waiting_for_batch": "A aguardar que as alterações colocadas em fila com ela sejam concluídas",
   "outbox_batch_row_failed": "Não enviada: uma alteração colocada em fila com ela não foi concluída. Tente primeiro essa alteração novamente, ou descarte esta para manter o registo como está.",
   "outbox_batch_row_discarded": "Não enviada: uma alteração colocada em fila com ela foi descartada. Tente novamente para a enviar na mesma, ou descarte esta para manter o registo como está.",
+  "outbox_time_move_discarded": "Não enviada: a alteração que move este tempo para outra tarefa foi descartada. Descarte esta também para manter a tarefa como está.",
   "outbox_held_behind_failed_batch": "A aguardar uma alteração acima dela que não foi concluída. Tente essa novamente, ou descarte-a, o que descarta também esta alteração.",
   "entries_changed": ":count registos alterados",
   "entries_changed_one": "1 registo alterado",

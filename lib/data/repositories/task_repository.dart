@@ -26,6 +26,8 @@ import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/data/models/value/parsing.dart';
+import 'package:admin/data/repositories/sync_repository.dart'
+    show timeMoveBatchId;
 import 'package:admin/domain/sidebar_badge_modes.dart';
 import 'package:admin/domain/tasks/logged_here.dart' show LogSaved;
 import 'package:admin/domain/tasks/task_schedule.dart';
@@ -639,7 +641,7 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       );
       ready.add((task, await resolveTagNames(companyId, task.tagIds)));
     }
-    final batchId = 'tasks_${uuid.v4()}';
+    final batchId = timeMoveBatchId(uuid.v4(), gainsId: tasks.first.id);
     final results = <SaveResult<Task>>[];
     final before = await _logsBefore(companyId, ready);
     await db.transaction(() async {
@@ -673,7 +675,7 @@ class TaskRepository extends BaseEntityRepository<Task, TaskApi>
       );
       ready.add((task, await resolveTagNames(companyId, task.tagIds)));
     }
-    final batchId = 'tasks_${uuid.v4()}';
+    final batchId = timeMoveBatchId(uuid.v4(), gainsId: keep.id);
     final before = await _logsBefore(companyId, ready);
     final written = <Task>[];
     await db.transaction(() async {

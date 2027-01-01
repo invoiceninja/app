@@ -4024,6 +4024,7 @@
   "outbox_waiting_for_batch": "Čeka se da prođu izmene stavljene u red zajedno sa njom",
   "outbox_batch_row_failed": "Nije poslato: izmena stavljena u red zajedno sa ovom nije prošla. Prvo ponovo pokušajte tu izmenu ili odbacite ovu da bi zapis ostao kakav jeste.",
   "outbox_batch_row_discarded": "Nije poslato: izmena stavljena u red zajedno sa ovom je odbačena. Pokušajte ponovo da biste je ipak poslali ili odbacite ovu da bi zapis ostao kakav jeste.",
+  "outbox_time_move_discarded": "Nije poslato: izmena koja premešta ovo vreme u drugi zadatak je odbačena. Odbacite i ovu da bi zadatak ostao kakav jeste.",
   "outbox_held_behind_failed_batch": "Čeka se izmena iznad nje koja nije prošla. Ponovo pokušajte tu izmenu ili je odbacite, čime se odbacuje i ova izmena.",
   "entries_changed": "Promenjeno unosa: :count",
   "entries_changed_one": "Promenjen 1 unos",

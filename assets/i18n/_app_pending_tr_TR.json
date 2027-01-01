@@ -4121,6 +4121,7 @@
   "outbox_waiting_for_batch": "Onunla birlikte sıraya alınan değişikliklerin gitmesi bekleniyor",
   "outbox_batch_row_failed": "Gönderilmedi: onunla birlikte sıraya alınan bir değişiklik gerçekleşmedi. Önce o değişikliği yeniden deneyin veya kaydı olduğu gibi korumak için bunu atın.",
   "outbox_batch_row_discarded": "Gönderilmedi: onunla birlikte sıraya alınan bir değişiklik atıldı. Yine de göndermek için yeniden deneyin veya kaydı olduğu gibi korumak için bunu atın.",
+  "outbox_time_move_discarded": "Gönderilmedi: bu süreyi başka bir göreve taşıyan değişiklik atıldı. Görevi olduğu gibi korumak için bunu da atın.",
   "outbox_held_behind_failed_batch": "Üstündeki, gerçekleşmeyen bir değişiklik bekleniyor. Onu yeniden deneyin ya da atın; atarsanız bu değişiklik de atılır.",
   "entries_changed": ":count kayıt değiştirildi",
   "entries_changed_one": "1 kayıt değiştirildi",

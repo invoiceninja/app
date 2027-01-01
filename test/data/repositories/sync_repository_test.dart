@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:admin/ui/features/sync/view_models/outbox_view_model.dart';
 import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/db/dao/outbox_dao.dart';
 import 'package:admin/data/repositories/base_entity_repository.dart';
@@ -4585,6 +4586,119 @@ void main() {
         expect(disp.dispatches, 1, reason: 'the abandoned move never goes');
       },
     );
+
+    group('time moved offline', () {
+      final batch = timeMoveBatchId('1', gainsId: 'gains');
+      Future<List<int>> move() async => [
+        for (final (i, id) in ['gains', 'loses', 'loses2'].indexed)
+          await queue(
+            entityId: id,
+            kind: MutationKind.update,
+            key: 'k$i',
+            batchId: batch,
+          ),
+      ];
+
+      test('with the change that gives it to its task discarded, none is taken '
+          'off the others, failed already or still waiting', () async {
+        for (final failFirst in [true, false]) {
+          final disp = _ProgrammableDispatcher();
+          if (failFirst) {
+            disp.queueThrow(const ValidationException('no', {}));
+          }
+          final engine = makeEngine(disp);
+          final rows = await move();
+          if (failFirst) {
+            await engine.drainOnce(companyId: 'co');
+            expect((await db.outboxDao.byId(rows[1]))!.state, 'dead');
+          }
+          await engine.discardOutboxRow(rows.first);
+          for (final r in await db.select(db.outbox).get()) {
+            expect((r.state, r.lastError), ('dead', kTimeMoveDiscardedError));
+            final vm = OutboxViewModel(
+              dao: db.outboxDao,
+              sync: engine,
+              companyId: 'co',
+            );
+            expect(await vm.retry(r), isFalse);
+            vm.dispose();
+          }
+          await engine.drainOnce(companyId: 'co');
+          expect(disp.dispatches, failFirst ? 1 : 0);
+          await engine.discardOutboxRow(rows[1]);
+          await engine.discardOutboxRow(rows[2]);
+          expect(await db.select(db.outbox).get(), isEmpty);
+        }
+      });
+
+      test('nor when the task it goes to was never synced and is discarded, '
+          'or the client it was made for', () async {
+        for (final withClient in [false, true]) {
+          final disp = _ProgrammableDispatcher();
+          final engine = makeEngine(disp);
+          final parent = withClient
+              ? await queue(
+                  entityId: 'tmp_parent',
+                  kind: MutationKind.create,
+                  key: 'kp',
+                  batchId: null,
+                )
+              : null;
+          final create = await db.outboxDao.enqueue(
+            OutboxCompanion.insert(
+              companyId: 'co',
+              entityType: 'client',
+              entityId: 'tmp_gains',
+              mutationKind: MutationKind.create.wireName,
+              payload: jsonEncode({
+                'id': 'tmp_gains',
+                if (withClient) 'client_id': 'tmp_parent',
+              }),
+              idempotencyKey: 'kc',
+              nextAttemptAt: 0,
+              createdAt: 0,
+            ),
+          );
+          final to = timeMoveBatchId('2', gainsId: 'tmp_gains');
+          await queue(
+            entityId: 'tmp_gains',
+            kind: MutationKind.update,
+            key: 'k1',
+            batchId: to,
+          );
+          final loses = await queue(
+            entityId: 'loses',
+            kind: MutationKind.update,
+            key: 'k2',
+            batchId: to,
+          );
+          await engine.discardOutboxRow(parent ?? create);
+          final left = (await db.select(db.outbox).get()).single;
+          expect(
+            (left.id, left.state, left.lastError),
+            (loses, 'dead', kTimeMoveDiscardedError),
+          );
+          await engine.drainOnce(companyId: 'co');
+          expect(disp.dispatches, 0);
+          await db.delete(db.outbox).go();
+        }
+      });
+
+      test(
+        'with one losing it discarded, the rest can still be sent',
+        () async {
+          final disp = _ProgrammableDispatcher()
+            ..queueSuccess()
+            ..queueThrow(const ValidationException('no', {}));
+          final engine = makeEngine(disp);
+          final rows = await move();
+          await engine.drainOnce(companyId: 'co');
+          expect(await db.outboxDao.byId(rows[0]), isNull);
+          await engine.discardOutboxRow(rows[1]);
+          expect(await db.outboxDao.byId(rows[2]), isNotNull);
+        },
+      );
+    });
 
     test('discarding a dead batch change takes the saves held behind it, '
         'never a comment or an archive held there', () async {
