@@ -184,12 +184,19 @@ class ReportTableHeader extends StatelessWidget {
     if (columns.isEmpty) return const SizedBox.shrink();
     final headerHeight = reportTableHeaderHeight(context);
     final radius = const Radius.circular(InRadii.r3);
+    final rowName = summary == null || vm.group == vm.definition.rowNameColumnId
+        ? null
+        : view.visibleColumns
+              .where((c) => c.identifier == vm.definition.rowNameColumnId)
+              .firstOrNull;
     Widget header(int i) => _HeaderCell(
       vm: vm,
       column: columns[i],
       width: layout.widths[i],
       isGroupColumn: vm.group == columns[i].identifier,
       onFilter: () => onFilter(columns[i]),
+      // What the rows under a group show there (`_DataRow.nameColumnId`).
+      also: i == 0 ? rowName?.displayLabel : null,
     );
 
     final total = context.tr('total');
@@ -384,7 +391,8 @@ class _SummaryLine extends StatelessWidget {
       child: Padding(
         padding: EdgeInsetsDirectional.only(
           start: _kCellPadding + indent,
-          end: _kCellPadding,
+          // The table stops short of the card by its two hairlines.
+          end: _kCellPadding + 2,
         ),
         child: Row(
           children: [
@@ -503,8 +511,11 @@ class _HeaderCell extends StatefulWidget {
     required this.width,
     required this.isGroupColumn,
     required this.onFilter,
+    this.also,
   });
 
+  /// The second thing the column holds.
+  final String? also;
   final ReportsViewModel vm;
   final ReportColumn column;
   final double width;
@@ -537,8 +548,9 @@ class _HeaderCellState extends State<_HeaderCell> {
     final filtered = vm.columnFilters.containsKey(id);
     final tr = context.tr;
 
+    final name = [column.displayLabel, ?widget.also].join(' / ');
     final label = Text(
-      column.displayLabel.toUpperCase(),
+      name.toUpperCase(),
       maxLines: 1,
       softWrap: false,
       overflow: TextOverflow.ellipsis,
@@ -600,7 +612,7 @@ class _HeaderCellState extends State<_HeaderCell> {
               controller.isOpen ? controller.close() : controller.open();
           return Semantics(
             button: true,
-            label: '${column.displayLabel}$sortState: ${tr('more_actions')}',
+            label: '$name$sortState: ${tr('more_actions')}',
             onTap: toggle,
             child: ExcludeSemantics(
               child: InkWell(onTap: toggle, child: content),
@@ -612,7 +624,7 @@ class _HeaderCellState extends State<_HeaderCell> {
 
     final body = Semantics(
       button: true,
-      label: '${tr('sort')}: ${column.displayLabel}$sortState',
+      label: '${tr('sort')}: $name$sortState',
       onTap: () => vm.toggleSort(id),
       child: ExcludeSemantics(
         child: InkWell(
@@ -1142,6 +1154,8 @@ class _DataRow extends StatelessWidget {
         formatter: formatter,
         rowCurrencyId: row.currencyId,
         indent: indent,
+        // A name gets the second line the row has room for.
+        maxLines: named == null ? 1 : 2,
         repeated:
             line.repeatsRecord &&
             column.effectiveAggregation == ReportAggregation.oncePerRecord,
@@ -1168,7 +1182,10 @@ class _DataCell extends StatelessWidget {
     required this.rowCurrencyId,
     this.indent = 0,
     this.repeated = false,
+    this.maxLines = 1,
   });
+
+  final int maxLines;
 
   /// Whether this figure is its record's, already shown on a line above —
   /// a payment's amount on the row of its second invoice. Drawn quietly:
@@ -1221,10 +1238,10 @@ class _DataCell extends StatelessWidget {
       indent: indent,
       child: Text(
         text,
-        maxLines: 1,
-        softWrap: false,
+        maxLines: maxLines,
+        softWrap: maxLines > 1,
         overflow: TextOverflow.ellipsis,
-        style: style,
+        style: maxLines > 1 ? style.copyWith(height: 1.2) : style,
       ),
     );
   }

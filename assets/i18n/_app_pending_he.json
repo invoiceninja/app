@@ -5093,13 +5093,13 @@
   "lines_without_tax": ":count שורות ללא מס",
   "date_not_read": "לא ניתן היה לקרוא את התאריך. נא לבדוק אותו.",
   "choose_tasks_to_invoice": "בחירת משימות לחיוב",
-  "continue_on_new_task": "המשך במשימה חדשה",
+  "start_timer_on_new_task": "הפעלת טיימר במשימה חדשה",
   "timer_started_on_new_task": "הטיימר הופעל במשימה חדשה",
   "bill_time_title": "איזה זמן ייכנס לחשבונית?",
   "bill_time_all": "הכול",
   "bill_time_up_to": "עד :date, כולל",
   "bill_time_later": "הזמן המאוחר יותר (:duration) נשאר ללא חשבונית.",
-  "bill_time_moves": "הזמן שחויב עובר מיד למשימה משלו.",
+  "bill_time_moves": "השאר עובר עכשיו למשימה חדשה, גם אם החשבונית לא תישמר.",
   "bill_time_changed": "זמן המשימה השתנה בינתיים. יש להפיק לה חשבונית מחדש.",
   "bill_time_some_moved": "חלק מהזמן עבר למשימות חדשות, והשאר לא הועבר. יש לבדוק את המשימות לפני החיוב."
 }

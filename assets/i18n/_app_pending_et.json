@@ -5084,13 +5084,13 @@
   "lines_without_tax": ":count rida on maksuta",
   "date_not_read": "Seda kuupäeva ei õnnestunud lugeda. Palun kontrollige seda.",
   "choose_tasks_to_invoice": "Vali ülesanded arve jaoks",
-  "continue_on_new_task": "Jätka uue ülesandega",
+  "start_timer_on_new_task": "Käivita taimer uues ülesandes",
   "timer_started_on_new_task": "Taimer käivitatud uuel ülesandel",
   "bill_time_title": "Milline aeg läheb arvele?",
   "bill_time_all": "Kogu aeg",
   "bill_time_up_to": "Kuni :date (kaasa arvatud)",
   "bill_time_later": "Hilisem aeg (:duration) jääb arveta.",
-  "bill_time_moves": "Arvele läinud aeg liigub kohe eraldi ülesandesse.",
+  "bill_time_moves": "Ülejäänu liigub kohe uude ülesandesse, isegi kui te arvet ei salvesta.",
   "bill_time_changed": "Ülesande aeg on vahepeal muutunud. Koosta sellele uuesti arve.",
   "bill_time_some_moved": "Osa ajast liikus uutesse ülesannetesse, ülejäänut ei saanud teisaldada. Kontrolli ülesandeid enne arve koostamist."
 }

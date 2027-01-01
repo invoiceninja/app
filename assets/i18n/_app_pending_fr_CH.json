@@ -5092,13 +5092,13 @@
   "lines_without_tax": ":count lignes n'ont pas de TVA",
   "date_not_read": "Cette date n'a pas pu être lue. Veuillez la vérifier.",
   "choose_tasks_to_invoice": "Choisir les interventions à facturer",
-  "continue_on_new_task": "Continuer sur une nouvelle intervention",
+  "start_timer_on_new_task": "Démarrer le minuteur sur une nouvelle intervention",
   "timer_started_on_new_task": "Minuteur démarré sur une nouvelle intervention",
   "bill_time_title": "Quel temps figure sur la facture ?",
   "bill_time_all": "Tout",
   "bill_time_up_to": "Jusqu’au :date inclus",
   "bill_time_later": "Le temps ultérieur (:duration) reste non facturé.",
-  "bill_time_moves": "Le temps facturé passe aussitôt dans sa propre intervention.",
+  "bill_time_moves": "Le reste passe maintenant dans une nouvelle intervention, même si vous n'enregistrez pas la facture.",
   "bill_time_changed": "Le temps de l’intervention a changé entre-temps. Facturez-la à nouveau.",
   "bill_time_some_moved": "Une partie du temps est passée dans de nouvelles interventions, le reste n’a pas pu être déplacé. Vérifiez vos interventions avant de les facturer."
 }

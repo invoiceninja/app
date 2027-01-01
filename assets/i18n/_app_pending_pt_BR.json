@@ -5175,13 +5175,13 @@
   "lines_without_tax": ":count linhas não têm imposto",
   "date_not_read": "Não foi possível ler essa data. Verifique-a.",
   "choose_tasks_to_invoice": "Escolher tarefas para faturar",
-  "continue_on_new_task": "Continuar em uma nova tarefa",
+  "start_timer_on_new_task": "Iniciar cronômetro em uma nova tarefa",
   "timer_started_on_new_task": "Cronômetro iniciado em uma nova tarefa",
   "bill_time_title": "Qual tempo vai na fatura?",
   "bill_time_all": "Todo",
   "bill_time_up_to": "Até :date, inclusive",
   "bill_time_later": "O tempo posterior (:duration) continua não faturado.",
-  "bill_time_moves": "O tempo faturado passa imediatamente para uma tarefa própria.",
+  "bill_time_moves": "O restante vai agora para uma nova tarefa, mesmo que você não salve a fatura.",
   "bill_time_changed": "O tempo da tarefa mudou desde então. Fature-a novamente.",
   "bill_time_some_moved": "Parte do tempo passou para novas tarefas, o restante não pôde ser movido. Verifique suas tarefas antes de faturá-las."
 }

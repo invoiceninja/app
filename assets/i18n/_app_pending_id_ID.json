@@ -5124,13 +5124,13 @@
   "lines_without_tax": ":count baris tidak memiliki pajak",
   "date_not_read": "Tanggal itu tidak dapat dibaca. Harap periksa kembali.",
   "choose_tasks_to_invoice": "Pilih tugas untuk ditagih",
-  "continue_on_new_task": "Lanjutkan di tugas baru",
+  "start_timer_on_new_task": "Mulai timer pada tugas baru",
   "timer_started_on_new_task": "Timer dimulai di tugas baru",
   "bill_time_title": "Waktu mana yang masuk ke faktur?",
   "bill_time_all": "Semuanya",
   "bill_time_up_to": "Sampai dan termasuk :date",
   "bill_time_later": "Waktu setelahnya (:duration) tetap belum ditagih.",
-  "bill_time_moves": "Waktu yang ditagih langsung pindah ke tugasnya sendiri.",
+  "bill_time_moves": "Sisanya dipindahkan ke tugas baru sekarang, meskipun Anda tidak menyimpan faktur.",
   "bill_time_changed": "Waktu tugas telah berubah sejak itu. Buat fakturnya lagi.",
   "bill_time_some_moved": "Sebagian waktu pindah ke tugas baru, sisanya tidak bisa. Periksa tugas Anda sebelum menagihnya."
 }

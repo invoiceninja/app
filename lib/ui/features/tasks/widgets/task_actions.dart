@@ -756,11 +756,11 @@ class TaskActions {
           item: EntityActionItem(
             kind: TaskAction.continueTask,
             icon: Icons.play_circle_outlined,
-            label: context.tr('continue_on_new_task'),
+            label: context.tr('start_timer_on_new_task'),
             enabled: true,
             onTap: () => onTap(TaskAction.continueTask),
           ),
-          shortLabel: context.tr('continue_on_new_task'),
+          shortLabel: context.tr('start_timer_on_new_task'),
           busy: timerBusy,
         ),
       ?pick(TaskAction.newInvoice, context.tr('invoice'), applies: billable),

@@ -195,6 +195,8 @@ The header's bookmark says which view the report *is* (`viewId`, remembered with
 
 Tests: `test/ui/features/reports/report_uninvoiced_test.dart`, `test/domain/reports/task_items_source_test.dart`.
 
+**On a phone a grouped table's first column takes the room the columns up to the figure leave** (`ReportTableLayout.of(figureId:)`), so a row's amount ends under its group's and the total's. They used to stop 20 px short. Under a group that column names the row (`rowNameColumnId`) on up to two lines, and its header says both ("Client / Task"). "Filtered by Date" is not said of All time.
+
 ## Credit Items, Recurring Expenses and Transactions are built on the device
 
 **Credit Items, Recurring Expenses and Transactions are built on the device too — a `RecordReportSource` each: the list route narrowed by `date_range` into Drift, every filter applied on the device, each row's currency named by its `*.currency_id` column.** v1 computed all three from its local store; the server has no export for any of them (it has item reports for invoices, quotes and recurring invoices, and none for credits). FEATURES had them ❌. The invoice and payment tax reports v1 also had are not rebuilt: the tax summary and tax period reports cover that ground. Expense Tax is (§ Expense Tax is a row per tax line, its net and amount counted once per expense).

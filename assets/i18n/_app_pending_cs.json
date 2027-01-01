@@ -5199,13 +5199,13 @@
   "lines_without_tax": "Řádky bez daně: :count",
   "date_not_read": "Toto datum se nepodařilo přečíst. Zkontrolujte ho.",
   "choose_tasks_to_invoice": "Vybrat úlohy k fakturaci",
-  "continue_on_new_task": "Pokračovat v nové úloze",
+  "start_timer_on_new_task": "Spustit časovač v nové úloze",
   "timer_started_on_new_task": "Časovač spuštěn v nové úloze",
   "bill_time_title": "Který čas přijde na fakturu?",
   "bill_time_all": "Všechen",
   "bill_time_up_to": "Do :date včetně",
   "bill_time_later": "Pozdější čas (:duration) zůstane nevyfakturovaný.",
-  "bill_time_moves": "Fakturovaný čas se hned přesune do samostatné úlohy.",
+  "bill_time_moves": "Zbytek se přesune do nové úlohy hned, i když fakturu neuložíte.",
   "bill_time_changed": "Čas úlohy se mezitím změnil. Vyfakturujte ji znovu.",
   "bill_time_some_moved": "Část času se přesunula do nových úloh, zbytek se nepodařilo. Před fakturací úlohy zkontrolujte."
 }

@@ -5218,13 +5218,13 @@
   "lines_without_tax": "Rindiņas bez nodokļa: :count",
   "date_not_read": "Šo datumu neizdevās nolasīt. Lūdzu, pārbaudiet to.",
   "choose_tasks_to_invoice": "Izvēlēties uzdevumus rēķinam",
-  "continue_on_new_task": "Turpināt jaunā uzdevumā",
+  "start_timer_on_new_task": "Sākt taimeri jaunā uzdevumā",
   "timer_started_on_new_task": "Taimeris sākts jaunā uzdevumā",
   "bill_time_title": "Kuru laiku iekļaut rēķinā?",
   "bill_time_all": "Visu",
   "bill_time_up_to": "Līdz :date ieskaitot",
   "bill_time_later": "Vēlākais laiks (:duration) paliek bez rēķina.",
-  "bill_time_moves": "Rēķinā iekļautais laiks uzreiz tiek pārvietots uz atsevišķu uzdevumu.",
+  "bill_time_moves": "Pārējais tagad tiek pārvietots uz jaunu uzdevumu, pat ja rēķinu nesaglabājat.",
   "bill_time_changed": "Uzdevuma laiks pa šo laiku ir mainījies. Izrakstiet rēķinu vēlreiz.",
   "bill_time_some_moved": "Daļa laika pārvietota uz jauniem uzdevumiem, pārējo neizdevās pārvietot. Pirms rēķina izrakstīšanas pārbaudiet uzdevumus."
 }

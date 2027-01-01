@@ -5048,13 +5048,13 @@
   "lines_without_tax": ":count dòng chưa có thuế",
   "date_not_read": "Không đọc được ngày này. Vui lòng kiểm tra lại.",
   "choose_tasks_to_invoice": "Chọn nhiệm vụ để xuất hóa đơn",
-  "continue_on_new_task": "Tiếp tục trong nhiệm vụ mới",
+  "start_timer_on_new_task": "Bắt đầu bộ hẹn giờ trên nhiệm vụ mới",
   "timer_started_on_new_task": "Đã bắt đầu hẹn giờ cho nhiệm vụ mới",
   "bill_time_title": "Thời gian nào đưa vào hóa đơn?",
   "bill_time_all": "Tất cả",
   "bill_time_up_to": "Đến hết ngày :date",
   "bill_time_later": "Thời gian sau đó (:duration) vẫn chưa xuất hóa đơn.",
-  "bill_time_moves": "Thời gian đã xuất hóa đơn chuyển ngay sang một nhiệm vụ riêng.",
+  "bill_time_moves": "Phần còn lại chuyển sang nhiệm vụ mới ngay bây giờ, kể cả khi bạn không lưu hóa đơn.",
   "bill_time_changed": "Thời gian của nhiệm vụ đã thay đổi. Hãy xuất hóa đơn lại.",
   "bill_time_some_moved": "Một phần thời gian đã chuyển sang nhiệm vụ mới, phần còn lại không chuyển được. Hãy kiểm tra nhiệm vụ trước khi xuất hóa đơn."
 }

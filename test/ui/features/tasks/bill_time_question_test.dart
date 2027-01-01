@@ -286,7 +286,7 @@ void main() {
     ready: () => find.byType(StandingCard),
     body: (tester, screen) async {
       await screen.quiet();
-      await tester.tap(find.text('Continue on a new task').first);
+      await tester.tap(find.text('Start timer on a new task').first);
       await settle(tester);
       final s = screen.services;
       final rows = (await tester.runAsync(
@@ -320,7 +320,7 @@ void main() {
     ready: () => find.byType(StandingCard),
     body: (tester, screen) async {
       await screen.quiet();
-      expect(find.text('Continue on a new task'), findsNothing);
+      expect(find.text('Start timer on a new task'), findsNothing);
     },
   );
 }

@@ -5084,13 +5084,13 @@
   "lines_without_tax": ":count 行沒有稅",
   "date_not_read": "無法辨識該日期，請檢查。",
   "choose_tasks_to_invoice": "選擇要開立發票的任務",
-  "continue_on_new_task": "在新任務中繼續",
+  "start_timer_on_new_task": "在新任務上啟動計時器",
   "timer_started_on_new_task": "已在新任務中啟動計時器",
   "bill_time_title": "哪些時間要列入發票？",
   "bill_time_all": "全部",
   "bill_time_up_to": "截至 :date（含當天）",
   "bill_time_later": "之後的 :duration 仍未開立發票。",
-  "bill_time_moves": "已開立發票的時間會立即移到單獨的任務中。",
+  "bill_time_moves": "即使您不儲存發票，其餘時間也會立即移到新任務。",
   "bill_time_changed": "任務的時間此後已變更。請重新開立發票。",
   "bill_time_some_moved": "部分時間已移到新任務，其餘未能移動。開立發票前請檢查您的任務。"
 }

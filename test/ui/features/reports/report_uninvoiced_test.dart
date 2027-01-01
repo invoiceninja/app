@@ -149,7 +149,26 @@ void main() {
       scrollable: find.byType(Scrollable).first,
     );
     await settleReports(tester);
+    final list = find.byType(CustomScrollView).first;
+    await tester.drag(list, const Offset(0, -300));
+    await settleReports(tester);
+    await tester.tap(find.text('Acme').last);
+    await settleReports(tester);
+    await tester.drag(list, const Offset(0, -200));
+    await settleReports(tester);
+    expect(find.text('Task a'), findsWidgets);
     final heading = tester.getRect(find.text('AMOUNT').last);
     expect(heading.right, lessThanOrEqualTo(390));
+    // Every hour is listed, so no date is filtered by.
+    expect(find.textContaining('Filtered by'), findsNothing);
+    // A task's amount ends where its client's does.
+    final amounts = {
+      for (final e in find.textContaining(r'$').evaluate())
+        if (tester.getRect(find.byWidget(e.widget)) case final r
+            when r.top > heading.bottom)
+          r.right.round(),
+    };
+    expect(amounts, hasLength(1));
+    expect(find.textContaining(' / '), findsOneWidget);
   }, variant: kPhone);
 }

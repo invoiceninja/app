@@ -5181,14 +5181,14 @@
   "lines_without_tax_one": "1 line has no tax",
   "lines_without_tax": ":count lines have no tax",
   "date_not_read": "That date couldn't be read. Please check it.",
-  "continue_on_new_task": "Continue on a new task",
+  "start_timer_on_new_task": "Start timer on a new task",
   "choose_tasks_to_invoice": "Choose tasks to invoice",
   "timer_started_on_new_task": "Timer started on a new task",
   "bill_time_title": "Which time goes on the invoice?",
   "bill_time_all": "All of it",
   "bill_time_up_to": "Up to and including :date",
   "bill_time_later": "The later :duration stays uninvoiced.",
-  "bill_time_moves": "The invoiced time moves to its own task right away.",
+  "bill_time_moves": "The rest moves to a new task now, even if you don't save the invoice.",
   "bill_time_changed": "The task's time has changed since. Invoice it again.",
   "bill_time_some_moved": "Some of the time moved to new tasks, the rest couldn't. Check your tasks before you invoice them."
 }

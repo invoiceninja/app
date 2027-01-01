@@ -86,6 +86,7 @@ class ReportTableLayout {
     required double width,
     Map<String, double> userWidths = const {},
     double? pinnedMaxFraction,
+    String? figureId,
   }) {
     if (columns.isEmpty) {
       return ReportTableLayout._(
@@ -109,6 +110,17 @@ class ReportTableLayout {
         : math.max(kReportColumnMinWidth, width * pinnedMaxFraction);
     if (!userWidths.containsKey(columns.first.identifier)) {
       widths[0] = math.min(widths[0], pinnedCap);
+      // Given the room the columns up to [figureId] leave, so that one ends
+      // at the table's edge, under the figures of the lines above it.
+      final figure = columns.indexWhere((c) => c.identifier == figureId);
+      if (figure > 0) {
+        final room =
+            width -
+            widths.sublist(1, figure + 1).fold<double>(0, (a, b) => a + b);
+        if (room >= kReportColumnMinWidth && room <= width / 2) {
+          widths[0] = room;
+        }
+      }
     }
     final total = widths.fold<double>(0, (a, b) => a + b);
     if (total <= width) {

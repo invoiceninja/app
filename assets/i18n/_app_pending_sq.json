@@ -5204,13 +5204,13 @@
   "lines_without_tax": ":count rreshta nuk kanë taksë",
   "date_not_read": "Kjo datë nuk mund të lexohej. Ju lutemi kontrollojeni.",
   "choose_tasks_to_invoice": "Zgjidh detyrat për faturim",
-  "continue_on_new_task": "Vazhdo në një detyrë të re",
+  "start_timer_on_new_task": "Nis kohëmatësin në një detyrë të re",
   "timer_started_on_new_task": "Kohëmatësi u nis në një detyrë të re",
   "bill_time_title": "Cila kohë shkon në faturë?",
   "bill_time_all": "E gjitha",
   "bill_time_up_to": "Deri më :date, përfshirë",
   "bill_time_later": "Koha e mëvonshme (:duration) mbetet e pafaturuar.",
-  "bill_time_moves": "Koha e faturuar kalon menjëherë në detyrën e vet.",
+  "bill_time_moves": "Pjesa tjetër kalon tani në një detyrë të re, edhe nëse nuk e ruani faturën.",
   "bill_time_changed": "Koha e detyrës ka ndryshuar ndërkohë. Faturoje përsëri.",
   "bill_time_some_moved": "Një pjesë e kohës kaloi në detyra të reja, pjesa tjetër jo. Kontrolloni detyrat para se t'i faturoni."
 }

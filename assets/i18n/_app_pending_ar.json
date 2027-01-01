@@ -5084,13 +5084,13 @@
   "lines_without_tax": "أسطر بدون ضريبة: :count",
   "date_not_read": "تعذرت قراءة هذا التاريخ. يرجى التحقق منه.",
   "choose_tasks_to_invoice": "اختر المهام لفوترتها",
-  "continue_on_new_task": "المتابعة في مهمة جديدة",
+  "start_timer_on_new_task": "بدء المؤقت على مهمة جديدة",
   "timer_started_on_new_task": "بدأ المؤقت في مهمة جديدة",
   "bill_time_title": "أي وقت يُضاف إلى الفاتورة؟",
   "bill_time_all": "كل الوقت",
   "bill_time_up_to": "حتى :date ضمنًا",
   "bill_time_later": "الوقت اللاحق (:duration) يبقى دون فوترة.",
-  "bill_time_moves": "ينتقل الوقت المفوتر فورًا إلى مهمة خاصة به.",
+  "bill_time_moves": "ينتقل الباقي إلى مهمة جديدة الآن، حتى إذا لم تحفظ الفاتورة.",
   "bill_time_changed": "تغيّر وقت المهمة منذ ذلك الحين. أنشئ فاتورتها من جديد.",
   "bill_time_some_moved": "نُقل بعض الوقت إلى مهام جديدة، وتعذّر نقل الباقي. راجع مهامك قبل فوترتها."
 }

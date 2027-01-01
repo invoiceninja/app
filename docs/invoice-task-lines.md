@@ -61,7 +61,7 @@ A server task is invoiced as a whole (§ An invoice line never stands for two ta
 - **Why not on save, or offline.** The first version queued new task, old task and invoice as one outbox batch on save. Its review found sequences that lost the time or billed it twice: the old task still on offer in Add items, one row of the batch discarded and another retried, a second split onto the same invoice. Each needed a rule of its own; asking the server first needs none.
 - Tests: `test/domain/tasks/time_up_to_test.dart`, `task_merge_test` › splitOff (every failure), `test/ui/features/tasks/bill_time_question_test.dart` (the app's own sync against a server).
 
-**An invoiced task's screen offers Continue on a new task** where Start and Resume were: a new task like it, its timer running, with Open in the toast. The quick actions only: a task's menu has no timer to replace. Its status is In progress, else the company's first, never the old task's, which may be Done.
+**An invoiced task's screen offers Start timer on a new task** where Start and Resume were: a new task like it, its timer running, with Open in the toast. The quick actions only: a task's menu has no timer to replace. Its status is In progress, else the company's first, never the old task's, which may be Done.
 
 ## One-click Invoice task says how its lines were made, and Change makes them again
 

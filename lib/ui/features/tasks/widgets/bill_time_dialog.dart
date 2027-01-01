@@ -89,10 +89,32 @@ class _BillTimeDialogState extends State<_BillTimeDialog> {
     return '${timerHoursMinutes(time)} · $amount';
   }
 
+  /// The hours and the money are what is being chosen between: [help] is
+  /// only said of them.
+  Widget _choice(List<Task> tasks, {String? help}) {
+    final tokens = context.inTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          _figures(tasks),
+          style: TextStyle(
+            color: tokens.ink,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        if (help != null) ...[
+          const SizedBox(height: InSpacing.xs),
+          Text(help, style: TextStyle(color: tokens.ink2, fontSize: 13)),
+        ],
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final upTo = widget.upTo;
-    final help = TextStyle(color: context.inTheme.ink2, fontSize: 13);
     return PopScope(
       canPop: !_busy,
       child: AlertDialog(
@@ -112,12 +134,14 @@ class _BillTimeDialogState extends State<_BillTimeDialog> {
                 RadioListTile<bool>(
                   key: const Key('bill_time_all'),
                   value: false,
+                  titleAlignment: ListTileTitleAlignment.top,
                   title: Text(context.tr('bill_time_all')),
-                  subtitle: Text(_figures(widget.all), style: help),
+                  subtitle: _choice(widget.all),
                 ),
                 RadioListTile<bool>(
                   key: const Key('bill_time_up_to'),
                   value: true,
+                  titleAlignment: ListTileTitleAlignment.top,
                   title: Text(
                     context.tr('bill_time_up_to', {
                       'date': widget.formatter.date(
@@ -129,18 +153,14 @@ class _BillTimeDialogState extends State<_BillTimeDialog> {
                       ),
                     }),
                   ),
-                  subtitle: Text(
-                    [
-                      _figures(upTo.tasks),
-                      [
-                        context.tr('bill_time_later', {
-                          'duration': timerHoursMinutes(upTo.later),
-                        }),
-                        if (upTo.parts.isNotEmpty)
-                          context.tr('bill_time_moves'),
-                      ].join(' '),
-                    ].join('\n'),
-                    style: help,
+                  subtitle: _choice(
+                    upTo.tasks,
+                    help: [
+                      context.tr('bill_time_later', {
+                        'duration': timerHoursMinutes(upTo.later),
+                      }),
+                      if (upTo.parts.isNotEmpty) context.tr('bill_time_moves'),
+                    ].join(' '),
                   ),
                 ),
               ],

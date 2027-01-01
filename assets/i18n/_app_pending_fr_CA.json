@@ -5052,13 +5052,13 @@
   "lines_without_tax": ":count lignes n'ont pas de taxe",
   "date_not_read": "Cette date n'a pas pu être lue. Veuillez la vérifier.",
   "choose_tasks_to_invoice": "Choisir les tâches à facturer",
-  "continue_on_new_task": "Continuer sur une nouvelle tâche",
+  "start_timer_on_new_task": "Démarrer le minuteur sur une nouvelle tâche",
   "timer_started_on_new_task": "Minuteur démarré sur une nouvelle tâche",
   "bill_time_title": "Quel temps figure sur la facture?",
   "bill_time_all": "Tout",
   "bill_time_up_to": "Jusqu’au :date inclus",
   "bill_time_later": "Le temps ultérieur (:duration) reste non facturé.",
-  "bill_time_moves": "Le temps facturé passe aussitôt dans sa propre tâche.",
+  "bill_time_moves": "Le reste passe maintenant dans une nouvelle tâche, même si vous n'enregistrez pas la facture.",
   "bill_time_changed": "Le temps de la tâche a changé entre-temps. Facturez-la à nouveau.",
   "bill_time_some_moved": "Une partie du temps est passée dans de nouvelles tâches, le reste n’a pas pu être déplacé. Vérifiez vos tâches avant de les facturer."
 }

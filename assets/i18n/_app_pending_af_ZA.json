@@ -5141,13 +5141,13 @@
   "lines_without_tax": ":count reëls het geen belasting nie",
   "date_not_read": "Daardie datum kon nie gelees word nie. Gaan dit asseblief na.",
   "choose_tasks_to_invoice": "Kies take om te faktureer",
-  "continue_on_new_task": "Gaan voort op 'n nuwe taak",
+  "start_timer_on_new_task": "Begin tydhouer op 'n nuwe taak",
   "timer_started_on_new_task": "Tydhouer op 'n nuwe taak begin",
   "bill_time_title": "Watter tyd kom op die faktuur?",
   "bill_time_all": "Alles",
   "bill_time_up_to": "Tot en met :date",
   "bill_time_later": "Die latere :duration bly ongefaktureer.",
-  "bill_time_moves": "Die gefaktureerde tyd skuif dadelik na sy eie taak.",
+  "bill_time_moves": "Die res skuif nou na 'n nuwe taak, selfs al stoor jy nie die faktuur nie.",
   "bill_time_changed": "Die taak se tyd het intussen verander. Faktureer dit weer.",
   "bill_time_some_moved": "Van die tyd is na nuwe take geskuif, die res kon nie. Gaan jou take na voordat jy dit faktureer."
 }

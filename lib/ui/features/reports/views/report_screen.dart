@@ -788,6 +788,7 @@ class _Results extends StatelessWidget {
       // On a narrow pane the held column must leave the others room: the most
       // when grouped, where it only repeats the group's name.
       pinnedMaxFraction: wide ? null : (vm.group == null ? 0.42 : 0.3),
+      figureId: wide || vm.group == null ? null : resolveReportMeasureId(vm),
     );
     final lines = buildReportTableLines(
       view,

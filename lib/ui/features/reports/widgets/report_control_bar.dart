@@ -5,6 +5,7 @@ import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/report_definition.dart';
 import 'package:admin/data/models/domain/report_preview.dart';
 import 'package:admin/data/models/value/dashboard_filter.dart';
+import 'package:admin/data/models/domain/report_payload.dart';
 import 'package:admin/domain/reports/report_column_types.dart';
 import 'package:admin/domain/reports/report_engine.dart';
 import 'package:admin/domain/reports/report_group_label.dart';
@@ -211,7 +212,10 @@ List<Widget> reportScopeControls(
     // Which date the range is a range *of*. Read-only on purpose: the
     // server cannot honour a different one (see
     // `ReportDefinition.dateRangeKey`), so a picker here would be a lie.
-    if (definition.honoursDateRange && dateKey != null)
+    // Nothing to say of All time, which filters by none.
+    if (definition.honoursDateRange &&
+        dateKey != null &&
+        vm.payload.datePreset != ReportDatePreset.allTime)
       Text('${tr('filtered_by')} ${tr(dateKey)}', style: caption),
     // Beside the range it is a comparison *of*. Offered only where there is
     // a period before to compare with — and kept on show while it is on, so
