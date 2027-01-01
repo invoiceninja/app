@@ -124,6 +124,24 @@ String mileagePresetSource(Formatter formatter, MileageRatePreset preset) =>
     '${mileageRateAuthority(preset.countryId)} '
     '${mileagePresetYear(formatter, preset)}';
 
+/// "$0.765 / mi (IRS 2027)": the rate, whose it is and when it is for.
+String mileagePresetRateText(
+  BuildContext context,
+  Formatter formatter,
+  MileageRatePreset preset,
+) {
+  final rate = mileageLtr(
+    context,
+    mileageRateText(
+      formatter,
+      preset.rate,
+      preset.unit,
+      currencyId: preset.currencyId,
+    ),
+  );
+  return '$rate (${mileagePresetSource(formatter, preset)})';
+}
+
 /// The preset as one line, for the closed picker: "IRS 2026 · Standard rate".
 String mileagePresetLabel(
   BuildContext context,

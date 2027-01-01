@@ -10,6 +10,7 @@ import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/domain/company_settings.dart';
 import 'package:admin/data/models/value/currency.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/services/road_distance.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/domain/expenses/mileage_rates.dart';
@@ -101,6 +102,7 @@ Future<MileageResult?> showMileageDialog(
   required String companyId,
   required String currencyId,
   String clientId = '',
+  Date? date,
 }) async {
   final services = context.read<Services>();
   final formatter = await services.formatterFor(companyId);
@@ -148,6 +150,7 @@ Future<MileageResult?> showMileageDialog(
           currencyId: currencyId,
           controller: controller,
           companyAddress: companyAddress,
+          date: date,
           client: client,
           // The expense's own client, not loaded in time: Trip to client
           // tries again, and never offers another client in its place.
@@ -221,6 +224,7 @@ class MileageDialog extends StatefulWidget {
     required this.currencyId,
     required this.controller,
     this.companyAddress = '',
+    this.date,
     this.client,
     this.loadClient,
     this.pickClient,
@@ -237,6 +241,10 @@ class MileageDialog extends StatefulWidget {
 
   /// On one line: where trips start when nothing else says.
   final String companyAddress;
+
+  /// The day of the trip, the expense's own: a published rate for another year
+  /// offers the one for this day. Null offers nothing.
+  final Date? date;
 
   /// The expense's client, whose address Trip to client fills To with.
   final Client? client;
@@ -521,6 +529,31 @@ class _MileageDialogState extends State<MileageDialog> {
 
   Decimal? get _rate => _charge.rate;
 
+  /// The published rate for the trip's own day, where the one charged is for
+  /// another: last year's in January, or this year's for a trip in December.
+  /// Offered, never charged by itself.
+  MileageRatePreset? get _presetForDate {
+    final preset = _preset;
+    final date = widget.date;
+    if (preset == null || date == null) return null;
+    final onDate = mileageRatePresetOn(preset, date);
+    return onDate?.id == preset.id ? null : onDate;
+  }
+
+  /// Whether the trip is charged at the rate its day had, older than
+  /// [vehicle]'s: this trip's alone, so entering one from last year doesn't
+  /// take the vehicle back to last year's rate.
+  bool _isTripOnly(MileageVehicle vehicle) {
+    final preset = _preset;
+    final date = widget.date;
+    final own = vehicle.preset;
+    return preset != null &&
+        date != null &&
+        own != null &&
+        own.isNewerThan(preset) &&
+        preset.appliesOn(date);
+  }
+
   bool get _comma => widget.formatter.settings.useCommaAsDecimalPlace;
 
   Decimal? _parse(String text) => text.trim().isEmpty
@@ -558,10 +591,12 @@ class _MileageDialogState extends State<MileageDialog> {
   String _number(Decimal value) => widget.formatter.decimal(value.toDouble());
 
   /// The vehicle as this trip charged it: unchanged unless its rate was.
-  /// Its own rate keeps the currency it is in.
+  /// Its own rate keeps the currency it is in. An older rate the trip's day
+  /// had is the trip's only ([_isTripOnly]).
   MileageVehicle? _charged() {
     final vehicle = _vehicle;
     if (vehicle == null) return null;
+    if (_isTripOnly(vehicle)) return vehicle;
     final preset = _preset;
     if (preset != null) {
       return preset.id == vehicle.preset?.id
@@ -1162,6 +1197,8 @@ class _MileageDialogState extends State<MileageDialog> {
         rate != null &&
         _charged() == vehicle &&
         !_c.isUnsaved(vehicle.id);
+    final tripOnly = vehicle != null && _isTripOnly(vehicle);
+    final forDate = _presetForDate;
     final convertedFrom = charge.convertedFrom;
     final currency = widget.formatter.currencies[_expenseCurrencyId];
     return Column(
@@ -1197,6 +1234,26 @@ class _MileageDialogState extends State<MileageDialog> {
             ),
           ],
         ),
+        if (forDate != null)
+          _FieldFoot(
+            warning: (
+              Icons.event_outlined,
+              context.tr('mileage_rate_for_date', {
+                'date': widget.formatter.date(widget.date!.toIso()),
+                'rate': mileagePresetRateText(
+                  context,
+                  widget.formatter,
+                  forDate,
+                ),
+              }),
+            ),
+            action: FieldActionButton(
+              key: const ValueKey('mileage-use-rate-for-date'),
+              icon: Icons.check,
+              label: context.tr('receipt_use'),
+              onPressed: () => _usePreset(forDate),
+            ),
+          ),
         if (bands.length > 1)
           Padding(
             padding: const EdgeInsets.only(top: InSpacing.sm),
@@ -1237,9 +1294,14 @@ class _MileageDialogState extends State<MileageDialog> {
           _FieldFoot(
             source: (
               mileageVehicleIcon(vehicle),
-              context.tr(unchanged ? 'vehicle_rate' : 'saved_with_vehicle', {
-                'name': vehicle.name,
-              }),
+              context.tr(
+                tripOnly
+                    ? 'mileage_rate_trip_only'
+                    : unchanged
+                    ? 'vehicle_rate'
+                    : 'saved_with_vehicle',
+                {'name': vehicle.name},
+              ),
             ),
           ),
       ],

@@ -13,6 +13,7 @@ import 'package:admin/data/models/api/client_api_model.dart';
 import 'package:admin/data/models/domain/client.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
 import 'package:admin/data/models/value/currency.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/data/services/road_distance.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/ui/features/expenses/view_models/mileage_vehicles_controller.dart';
@@ -144,6 +145,7 @@ void main() {
     MileageClientPicker? pickClient,
     TargetPlatform platform = TargetPlatform.android,
     String currencyId = '1',
+    Date? date,
   }) async {
     tester0 = tester;
     answer = null;
@@ -176,6 +178,7 @@ void main() {
                 currencyId: currencyId,
                 controller: controller,
                 companyAddress: companyAddress,
+                date: date,
                 client: client,
                 loadClient: loadClient,
                 pickClient: pickClient,
@@ -354,6 +357,113 @@ void main() {
         'preset_id': 'us_irs_2026',
         'rate': '0.725',
         'currency_id': '1',
+      });
+    });
+
+    group("the rate for the trip's date", () {
+      final use = find.byKey(const ValueKey('mileage-use-rate-for-date'));
+
+      testWidgets('a trip in a later year: offered, then saved with the '
+          'vehicle', (tester) async {
+        await pump(
+          tester,
+          formatter: _formatter(country: '840'),
+          settings: _twoVehicles(),
+          date: const Date(2027, 1, 5),
+        );
+        expect(text('rate'), '0.725', reason: 'offered, never charged');
+        expect(find.textContaining('0.765 / mi (IRS 2027)'), findsOneWidget);
+        await tester.tap(use);
+        await tester.pumpAndSettle();
+        expect(text('rate'), '0.765');
+        expect(use, findsNothing);
+        expect(find.text('Saved with Van when you apply'), findsOneWidget);
+        await tester.enterText(field('distance'), '100');
+        await tester.pump();
+        await apply(tester);
+        expect(answer!.amount, _d('76.5'));
+        expect(
+          (patches.single['$_key.vehicles.$_van'] as Map)['preset_id'],
+          'us_irs_2027',
+        );
+      });
+
+      testWidgets("a trip from before the vehicle's rate: this trip's only", (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          formatter: _formatter(country: '840'),
+          settings: _twoVehicles(),
+          date: const Date(2025, 12, 30),
+        );
+        await tester.tap(use);
+        await tester.pumpAndSettle();
+        expect(text('rate'), '0.7');
+        expect(
+          find.text('For this trip only. Van keeps its own rate.'),
+          findsOneWidget,
+        );
+        await tester.enterText(field('distance'), '10');
+        await tester.pump();
+        await apply(tester);
+        expect(answer!.amount, _d('7'));
+        expect(
+          patches.single.keys,
+          isNot(contains('$_key.vehicles.$_van')),
+          reason: 'the vehicle stays on its newer rate',
+        );
+      });
+
+      testWidgets('ignored, the rate stays and nothing is written', (
+        tester,
+      ) async {
+        await pump(
+          tester,
+          formatter: _formatter(country: '840'),
+          settings: _twoVehicles(),
+          date: const Date(2027, 1, 5),
+        );
+        await tester.enterText(field('distance'), '100');
+        await tester.pump();
+        await apply(tester);
+        expect(answer!.amount, _d('72.5'));
+        expect(patches.single.keys, isNot(contains('$_key.vehicles.$_van')));
+      });
+
+      for (final (name, date, settings) in [
+        ('the right year', const Date(2026, 3, 1), _twoVehicles()),
+        ('no date', null, _twoVehicles()),
+        ('no rate published', const Date(2023, 3, 1), _twoVehicles()),
+        (
+          "a vehicle's own rate",
+          const Date(2027, 1, 5),
+          _twoVehicles(defaultId: _car),
+        ),
+      ]) {
+        testWidgets('$name: nothing offered', (tester) async {
+          await pump(
+            tester,
+            formatter: _formatter(country: '840'),
+            settings: settings,
+            date: date,
+          );
+          expect(use, findsNothing);
+        });
+      }
+
+      testWidgets('fits a phone at twice the text size', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await pump(
+          tester,
+          formatter: _formatter(country: '840'),
+          settings: _twoVehicles(),
+          size: const Size(390, 844),
+          date: const Date(2027, 1, 5),
+        );
+        await tester.ensureVisible(use);
+        expect(tester.takeException(), isNull);
       });
     });
 

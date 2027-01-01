@@ -4,6 +4,7 @@ import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/domain/expenses/mileage_rates.dart';
 import 'package:admin/l10n/localization.dart';
@@ -11,6 +12,7 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/edit/entity_edit_field.dart';
 import 'package:admin/ui/core/fold_geometry.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
+import 'package:admin/ui/core/widgets/field_action_button.dart';
 import 'package:admin/ui/core/widgets/field_label.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
 import 'package:admin/ui/core/widgets/ltr_value.dart';
@@ -83,11 +85,15 @@ class MileageVehiclesSection extends StatefulWidget {
     required this.controller,
     required this.formatter,
     required this.companyAddress,
+    this.today,
   });
 
   final MileageVehiclesController controller;
   final Formatter formatter;
   final String companyAddress;
+
+  /// The day a vehicle's rate is checked for; [Date.today] but in a test.
+  final Date? today;
 
   @override
   State<MileageVehiclesSection> createState() => _MileageVehiclesSectionState();
@@ -147,6 +153,14 @@ class _MileageVehiclesSectionState extends State<MileageVehiclesSection> {
     vehicle: vehicle,
   );
 
+  /// Today's published rate, where [vehicle] still charges an earlier one.
+  MileageRatePreset? _newerRate(MileageVehicle vehicle) {
+    final preset = vehicle.preset;
+    if (preset == null) return null;
+    final now = mileageRatePresetOn(preset, widget.today ?? Date.today());
+    return now != null && now.isNewerThan(preset) ? now : null;
+  }
+
   Future<void> _remove(MileageVehicle vehicle) => _c.removeVehicle(vehicle.id);
 
   @override
@@ -176,6 +190,18 @@ class _MileageVehiclesSectionState extends State<MileageVehiclesSection> {
                     : () => _c.makeDefault(v.id),
                 onRemove: () => _remove(v),
               ),
+              if (_newerRate(v) case final newer?)
+                _NewerRate(
+                  vehicle: v,
+                  text: context.tr('mileage_newer_rate', {
+                    'rate': mileagePresetRateText(
+                      context,
+                      widget.formatter,
+                      newer,
+                    ),
+                  }),
+                  onUse: () => unawaited(_c.saveVehicle(v.withPreset(newer))),
+                ),
             ],
             const SizedBox(height: InSpacing.sm),
             Align(
@@ -355,6 +381,49 @@ class _VehicleRow extends StatelessWidget {
   }
 }
 
+/// Under a vehicle on an earlier year's rate: what it is now, and Use. The
+/// vehicle never moves to it by itself.
+class _NewerRate extends StatelessWidget {
+  const _NewerRate({
+    required this.vehicle,
+    required this.text,
+    required this.onUse,
+  });
+
+  final MileageVehicle vehicle;
+  final String text;
+  final VoidCallback onUse;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    return Padding(
+      // Under the vehicle's name, past its icon.
+      padding: const EdgeInsetsDirectional.only(
+        start: 22 + 12,
+        bottom: InSpacing.sm,
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              text,
+              style: TextStyle(fontSize: 12.5, color: tokens.warning),
+            ),
+          ),
+          const SizedBox(width: InSpacing.sm),
+          FieldActionButton(
+            key: ValueKey('mileage-newer-rate-${vehicle.id}'),
+            icon: Icons.check,
+            label: context.tr('receipt_use'),
+            onPressed: onUse,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _DefaultBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
@@ -506,7 +575,9 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
       ? widget.controller.vehicles.isEmpty
       : widget.controller.defaultVehicle?.id == widget.vehicle!.id;
 
-  /// A new vehicle starts on the company's country's newest rate for cars.
+  /// A new vehicle starts on the company's country's rate for cars today, or
+  /// its newest where there is none for today: next year's is in the list from
+  /// December.
   MileageRatePreset? _countryPreset() {
     final countryId = widget.formatter.settings.countryId;
     for (final p in kMileageRatePresets) {
@@ -514,7 +585,7 @@ class _MileageVehicleDialogState extends State<MileageVehicleDialog> {
           p.vehicle == MileageVehicleKind.car &&
           p.region == null &&
           (p.band?.isFirst ?? true)) {
-        return p;
+        return mileageRatePresetOn(p, Date.today()) ?? p;
       }
     }
     return null;

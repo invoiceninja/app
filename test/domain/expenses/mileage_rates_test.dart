@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/domain/expenses/mileage_rates.dart';
 
@@ -228,5 +229,74 @@ void main() {
       mileagePresetHorsepowers(mileageRatePresetById('us_irs_2026')!),
       isEmpty,
     );
+  });
+
+  group('the rate on a date', () {
+    String? on(String id, Date date) =>
+        mileageRatePresetOn(mileageRatePresetById(id)!, date)?.id;
+
+    test('a calendar year, and the part of one the IRS changed', () {
+      expect(on('us_irs_2026', const Date(2026, 1, 1)), 'us_irs_2026');
+      expect(on('us_irs_2026', const Date(2026, 6, 30)), 'us_irs_2026');
+      expect(on('us_irs_2026', const Date(2026, 7, 1)), 'us_irs_2026_jul');
+      expect(on('us_irs_2026', const Date(2026, 12, 31)), 'us_irs_2026_jul');
+      expect(on('us_irs_2026', const Date(2027, 1, 1)), 'us_irs_2027');
+      expect(on('us_irs_2027', const Date(2025, 12, 31)), 'us_irs_2025');
+    });
+
+    test("the UK's year turns on 6 April, the band and vehicle kept", () {
+      expect(
+        on('gb_hmrc_2026_car_over', const Date(2026, 4, 5)),
+        'gb_hmrc_2025_car_over',
+      );
+      expect(
+        on('gb_hmrc_2025_car_first', const Date(2026, 4, 6)),
+        'gb_hmrc_2026_car_first',
+      );
+      expect(
+        on('gb_hmrc_2025_car_first', const Date(2027, 4, 5)),
+        'gb_hmrc_2026_car_first',
+      );
+      expect(
+        on('gb_hmrc_2026_bicycle', const Date(2026, 4, 5)),
+        isNull,
+        reason: "no bicycle rate for 2025-26 here: never a car's",
+      );
+    });
+
+    test('a territory keeps its own rates', () {
+      expect(
+        on('ca_cra_2026_territories_over', const Date(2027, 3, 1)),
+        'ca_cra_2027_territories_over',
+      );
+    });
+
+    test('none where it is not published yet', () {
+      expect(on('fr_bareme_2025_5cv', const Date(2026, 5, 1)), isNull);
+      expect(on('us_irs_2027', const Date(2024, 5, 1)), isNull);
+    });
+
+    test('no two rates of one scale and band cover the same day', () {
+      for (final a in kMileageRatePresets) {
+        for (final b in kMileageRatePresets) {
+          if (a.id == b.id || !a.isSameScaleAs(b) || a.band != b.band) continue;
+          expect(
+            a.appliesOn(b.period.from) || b.appliesOn(a.period.from),
+            isFalse,
+            reason: '${a.id} and ${b.id}',
+          );
+        }
+      }
+    });
+
+    test('newer: a later period of the same scale, whatever the band', () {
+      bool newer(String a, String b) =>
+          mileageRatePresetById(a)!.isNewerThan(mileageRatePresetById(b)!);
+      expect(newer('us_irs_2026_jul', 'us_irs_2026'), isTrue);
+      expect(newer('us_irs_2026', 'us_irs_2026_jul'), isFalse);
+      expect(newer('us_irs_2026', 'us_irs_2026'), isFalse);
+      expect(newer('gb_hmrc_2026_car_over', 'gb_hmrc_2025_car_first'), isTrue);
+      expect(newer('us_irs_2027', 'ca_cra_2026_first'), isFalse);
+    });
   });
 }

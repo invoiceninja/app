@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/data/models/value/company_format_settings.dart';
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 import 'package:admin/ui/features/expenses/view_models/mileage_vehicles_controller.dart';
 import 'package:admin/ui/features/expenses/widgets/mileage/mileage_vehicles_section.dart';
@@ -62,6 +63,8 @@ void main() {
     Size size = const Size(1000, 1000),
     double textScale = 1,
     TextDirection direction = TextDirection.ltr,
+    // The stored preset's own half of the year: nothing newer to offer.
+    Date today = const Date(2026, 3, 1),
   }) async {
     patches = [];
     controller = MileageVehiclesController(
@@ -92,6 +95,7 @@ void main() {
                 controller: controller,
                 formatter: _formatter(country: country),
                 companyAddress: '200 Pine St, San Francisco',
+                today: today,
               ),
             ),
           ),
@@ -112,6 +116,47 @@ void main() {
     await tester.tap(find.text(item).last);
     await tester.pumpAndSettle();
   }
+
+  testWidgets("a vehicle on an earlier year's rate is offered today's", (
+    tester,
+  ) async {
+    await pump(tester, today: const Date(2027, 1, 2));
+    final use = find.byKey(const ValueKey('mileage-newer-rate-$_van'));
+    expect(find.text('Newer rate: 0.765 / mi (IRS 2027)'), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('mileage-newer-rate-$_car')),
+      findsNothing,
+      reason: 'its own rate is never questioned',
+    );
+    expect(patches, isEmpty);
+    await tester.tap(use);
+    await tester.pumpAndSettle();
+    expect(use, findsNothing);
+    expect(
+      find.text('Miles · IRS 2027 · Standard rate, 0.765 / mi'),
+      findsOneWidget,
+    );
+    expect(
+      (patches.single['$_key.vehicles.$_van'] as Map)['preset_id'],
+      'us_irs_2027',
+    );
+  });
+
+  testWidgets("no older rate is offered: next year's picked in December", (
+    tester,
+  ) async {
+    final stored = _stored();
+    ((stored[_key] as Map)['vehicles'] as Map)[_van] = {
+      'name': 'Transit',
+      'unit': 'mi',
+      'preset_id': 'us_irs_2027',
+    };
+    await pump(tester, settings: stored, today: const Date(2026, 12, 30));
+    expect(
+      find.byKey(const ValueKey('mileage-newer-rate-$_van')),
+      findsNothing,
+    );
+  });
 
   testWidgets('lists the vehicles, the default marked, what each charges', (
     tester,

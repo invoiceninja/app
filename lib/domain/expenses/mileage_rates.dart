@@ -1,6 +1,7 @@
 import 'package:decimal/decimal.dart';
 import 'package:flutter/foundation.dart';
 
+import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/expenses/mileage.dart';
 
 /// Statutory per-distance rates a mileage vehicle can charge at, so a user
@@ -144,6 +145,38 @@ class MileageRatePreset {
   final List<MileageRateFormula> annualFormulas;
 
   final String sourceUrl;
+
+  /// The first and last day the rate is for: a calendar year or the part of
+  /// one in [months], and the UK's year from 6 April to 5 April.
+  ({Date from, Date to}) get period {
+    final year = int.parse(taxYear.substring(0, 4));
+    if (countryId == '826') {
+      return (from: Date(year, 4, 6), to: Date(year + 1, 4, 5));
+    }
+    final last = months?.to ?? 12;
+    return (
+      from: Date(year, months?.from ?? 1, 1),
+      to: last == 12 ? Date(year, 12, 31) : Date(year, last + 1, 1).addDays(-1),
+    );
+  }
+
+  bool appliesOn(Date date) {
+    final (:from, :to) = period;
+    return from.compareTo(date) <= 0 && to.compareTo(date) >= 0;
+  }
+
+  /// Whether the two are one authority's rate for the same vehicle and place,
+  /// in any year and for any stretch of the year's distance.
+  bool isSameScaleAs(MileageRatePreset other) =>
+      other.countryId == countryId &&
+      other.vehicle == vehicle &&
+      other.region == region &&
+      other.fiscalHorsepower == fiscalHorsepower;
+
+  /// Whether this is the same rate as [other] from a later year, or from later
+  /// in the year.
+  bool isNewerThan(MileageRatePreset other) =>
+      isSameScaleAs(other) && period.from.compareTo(other.period.from) > 0;
 
   @override
   String toString() => 'MileageRatePreset($id)';
@@ -466,6 +499,20 @@ MileageRatePreset? mileageRatePresetById(Object? id) {
   if (id is! String || id.isEmpty) return null;
   for (final preset in kMileageRatePresets) {
     if (preset.id == id) return preset;
+  }
+  return null;
+}
+
+/// What [preset] is on [date]: the same rate (authority, vehicle, place and
+/// stretch of the year's distance) as published for that day, [preset] itself
+/// where that is the one. Null where the app has none for it: a year before the
+/// first one here, or one not published yet.
+MileageRatePreset? mileageRatePresetOn(MileageRatePreset preset, Date date) {
+  if (preset.appliesOn(date)) return preset;
+  for (final p in kMileageRatePresets) {
+    if (p.isSameScaleAs(preset) && p.band == preset.band && p.appliesOn(date)) {
+      return p;
+    }
   }
   return null;
 }

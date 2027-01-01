@@ -171,12 +171,31 @@ The IRS raised its rate in July 2026, so 2026 is two presets, each with the mont
 `us_irs_2026_jul` (76 cents). Every place that names the year adds the months
 (`mileagePresetYear`: "IRS 2026, Jan–Jun"). `us_irs_2026` first shipped as the whole year's
 (invoiceninja/app#284); it kept its id and its rate, because a saved vehicle holds the id and
-an id never changes what it charges. A vehicle doesn't move to a newer rate by itself: the
-user picks it, and a trip from the first half still finds its own rate.
+an id never changes what it charges.
 
 Check every authority again in the last week of December (the IRS and Canada's Department of
 Finance announce the next year's then), in late June for a change to the US rate, and in April
 for the UK and France.
+
+## The rate for the trip's own date is offered, never charged by itself
+
+In January a vehicle is still on last year's rate, and a trip entered late is for a day the
+vehicle's rate was not for. `MileageRatePreset.period` says which days a preset is for (the
+UK's year runs from 6 April to 5 April), and `mileageRatePresetOn` finds the same rate for
+another day: same authority, vehicle, place and band. Where there is none (a year before the
+table, or France's scale, published the spring after) nothing is offered.
+
+- **On the trip** (`MileageDialog.date`, the expense's date): a line under the rate names the
+  rate for that day, with Use. The amount doesn't change until it is tapped. A rate the user
+  typed is never questioned.
+- **A newer rate taken this way is saved with the vehicle; an older one is the trip's only**
+  (`_isTripOnly`), and the line under it says so. Otherwise one trip from December would take
+  the vehicle back to last year's rate for every trip after it.
+- **On a vehicle** (Expense Settings, and Vehicles in the dialog): a line under one on an
+  earlier rate names today's, with Use. Only ever a newer one. Tests pass `today`, since the
+  table gets a newer rate every year.
+- A new vehicle starts on today's rate, not the first in the table: next year's is in it from
+  December.
 
 ## Where a trip starts, and Trip to client
 
