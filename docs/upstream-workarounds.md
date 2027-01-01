@@ -501,6 +501,16 @@ When an upstream fix ships: follow the revert, verify, then **delete the entry**
 - Revert: pass a 20 px gutter to the editor and the reader, and drop the controller.
 - Recheck trigger: any super_editor bump. A changed default gutter or speed also breaks the constants there, and the test fails.
 
+## 39. Dart VM: an isolate killed while it attaches a finalizer crashes the process
+- Issue / waiting on: [dart-lang/sdk#64897](https://github.com/dart-lang/sdk/issues/64897) (open; a fix is up for review as [CL 575960](https://dart-review.googlesource.com/c/sdk/+/575960)) • Found: 2026-12-30 • Flutter: 3.50.2
+- Symptom: `EXC_BAD_ACCESS` at `0x7` in `NativeFinalizer::RunCallback`, under `Isolate::RunAndCleanupFinalizersOnShutdown`. It took `isolate_kill_test` down about once in twenty runs. In the app it could only happen on quit, when the VM kills drift's isolates and one is in the middle of preparing a statement. Sentry had no such event from 5.1.40 to 5.1.51, and the store is safe: a commit is durable or rolled back.
+- Root cause: `attach` adds to a Dart set that counts a slot before it fills it. A kill between the two leaves an empty slot, which the shutdown code reads without checking.
+- Not the crash `sqlite3` 3.9.2 fixed (FLUTTER-ADMIN-Q, FLUTTER-ADMIN-14): that one is inside `sqlite3_finalize`.
+- Files:
+  - `test/data/db/isolate_kill_test.dart`: **KEEP**: it prepares every statement before the kill can come, so it tests only `sqlite3`'s close. That shape still crashes `sqlite3` 3.7.1 within seconds and passed 5,592 kills on 3.9.3.
+- Revert: nothing in the app; delete this entry.
+- Recheck trigger: a Flutter bump whose Dart includes the fix, or a Sentry event with `RunAndCleanupFinalizersOnShutdown` in it.
+
 ## Considered but NOT tracked (permanent adaptations — do not revert)
 
 These look workaround-shaped but are correct-forever (or inherent), not "waiting on an upstream fix". Listed so they aren't re-litigated:
