@@ -5087,5 +5087,15 @@
   "expenses_paid_emails_vendors": "Os fornecedores receberão um e-mail sobre o pagamento.",
   "lines_without_tax_one": "1 linha não tem imposto",
   "lines_without_tax": ":count linhas não têm imposto",
-  "date_not_read": "Não foi possível ler essa data. Verifique-a."
+  "date_not_read": "Não foi possível ler essa data. Verifique-a.",
+  "choose_tasks_to_invoice": "Escolher tarefas para faturar",
+  "continue_on_new_task": "Continuar numa nova tarefa",
+  "timer_started_on_new_task": "Cronómetro iniciado numa nova tarefa",
+  "bill_time_title": "Que tempo vai na nota de pagamento?",
+  "bill_time_all": "Todo",
+  "bill_time_up_to": "Até :date, inclusive",
+  "bill_time_later": "O tempo posterior (:duration) continua por faturar.",
+  "bill_time_moves": "O tempo faturado passa de imediato para uma tarefa própria.",
+  "bill_time_changed": "O tempo da tarefa mudou entretanto. Fature-a novamente.",
+  "bill_time_some_moved": "Parte do tempo passou para novas tarefas, o restante não pôde ser movido. Verifique as suas tarefas antes de as faturar."
 }

@@ -5088,5 +5088,15 @@
   "expenses_paid_emails_vendors": "Leverandørerne får en e-mail om betalingen.",
   "lines_without_tax_one": "1 linje har ingen moms",
   "lines_without_tax": ":count linjer har ingen moms",
-  "date_not_read": "Datoen kunne ikke læses. Kontrollér den."
+  "date_not_read": "Datoen kunne ikke læses. Kontrollér den.",
+  "choose_tasks_to_invoice": "Vælg opgaver til fakturering",
+  "continue_on_new_task": "Fortsæt på en ny opgave",
+  "timer_started_on_new_task": "Timer startet på en ny opgave",
+  "bill_time_title": "Hvilken tid skal på fakturaen?",
+  "bill_time_all": "Det hele",
+  "bill_time_up_to": "Til og med :date",
+  "bill_time_later": "Den senere tid (:duration) forbliver ufaktureret.",
+  "bill_time_moves": "Den fakturerede tid flyttes med det samme til sin egen opgave.",
+  "bill_time_changed": "Opgavens tid er ændret siden. Fakturer den igen.",
+  "bill_time_some_moved": "Noget af tiden blev flyttet til nye opgaver, resten kunne ikke. Tjek dine opgaver, før du fakturerer dem."
 }

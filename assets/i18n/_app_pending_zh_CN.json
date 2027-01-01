@@ -5213,5 +5213,15 @@
   "expenses_paid_emails_vendors": "供应商将收到有关付款的电子邮件。",
   "lines_without_tax_one": "1 行没有税",
   "lines_without_tax": ":count 行没有税",
-  "date_not_read": "无法识别该日期，请检查。"
+  "date_not_read": "无法识别该日期，请检查。",
+  "choose_tasks_to_invoice": "选择要开具账单的任务",
+  "continue_on_new_task": "在新任务中继续",
+  "timer_started_on_new_task": "已在新任务中启动计时器",
+  "bill_time_title": "哪些时间计入账单？",
+  "bill_time_all": "全部",
+  "bill_time_up_to": "截至 :date（含当天）",
+  "bill_time_later": "之后的 :duration 仍未开具账单。",
+  "bill_time_moves": "已开具账单的时间会立即移到单独的任务中。",
+  "bill_time_changed": "任务的时间此后已更改。请重新开具账单。",
+  "bill_time_some_moved": "部分时间已移到新任务，其余未能移动。开具账单前请检查您的任务。"
 }

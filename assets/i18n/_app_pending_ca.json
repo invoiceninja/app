@@ -5129,5 +5129,15 @@
   "expenses_paid_emails_vendors": "Els proveïdors rebran un correu sobre el pagament.",
   "lines_without_tax_one": "1 línia no té impost",
   "lines_without_tax": ":count línies no tenen impost",
-  "date_not_read": "No s'ha pogut llegir aquesta data. Comproveu-la."
+  "date_not_read": "No s'ha pogut llegir aquesta data. Comproveu-la.",
+  "choose_tasks_to_invoice": "Tria tasques per facturar",
+  "continue_on_new_task": "Continua en una tasca nova",
+  "timer_started_on_new_task": "Temporitzador iniciat en una tasca nova",
+  "bill_time_title": "Quin temps va a la factura?",
+  "bill_time_all": "Tot",
+  "bill_time_up_to": "Fins al :date inclòs",
+  "bill_time_later": "El temps posterior (:duration) queda sense facturar.",
+  "bill_time_moves": "El temps facturat passa de seguida a una tasca pròpia.",
+  "bill_time_changed": "El temps de la tasca ha canviat mentrestant. Torna a facturar-la.",
+  "bill_time_some_moved": "Part del temps ha passat a tasques noves, la resta no s'ha pogut moure. Revisa les tasques abans de facturar-les."
 }

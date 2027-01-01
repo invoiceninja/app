@@ -5171,5 +5171,15 @@
   "expenses_paid_emails_vendors": "Leveranciers krijgen een e-mail over de betaling.",
   "lines_without_tax_one": "1 regel heeft geen btw",
   "lines_without_tax": ":count regels hebben geen btw",
-  "date_not_read": "Deze datum kon niet worden gelezen. Controleer de datum."
+  "date_not_read": "Deze datum kon niet worden gelezen. Controleer de datum.",
+  "choose_tasks_to_invoice": "Taken kiezen om te factureren",
+  "continue_on_new_task": "Doorgaan in een nieuwe taak",
+  "timer_started_on_new_task": "Timer gestart voor een nieuwe taak",
+  "bill_time_title": "Welke tijd komt op de factuur?",
+  "bill_time_all": "Alles",
+  "bill_time_up_to": "Tot en met :date",
+  "bill_time_later": "De latere tijd (:duration) blijft ongefactureerd.",
+  "bill_time_moves": "De gefactureerde tijd gaat meteen naar een eigen taak.",
+  "bill_time_changed": "De tijd van de taak is inmiddels gewijzigd. Factureer deze opnieuw.",
+  "bill_time_some_moved": "Een deel van de tijd is naar nieuwe taken verplaatst, de rest niet. Controleer je taken voordat je ze factureert."
 }

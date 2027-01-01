@@ -67,6 +67,35 @@ class ReportTableRowLine extends ReportTableLine {
   final bool repeatsRecord;
 }
 
+/// [columns] with the one named [figureId] third at the latest. A phone's
+/// group lines lead with that figure, at the end edge, so further off it
+/// would sit under another column's name.
+List<ReportColumn> reportColumnsWithFigureNear(
+  List<ReportColumn> columns,
+  String figureId,
+) {
+  final at = columns.indexWhere((c) => c.identifier == figureId);
+  if (at <= 2) return columns;
+  return [...columns]
+    ..removeAt(at)
+    ..insert(2, columns[at]);
+}
+
+/// Under an opened client, the way to what is being billed: its uninvoiced
+/// tasks, in the Tasks list, where they are picked and invoiced.
+class ReportTableInvoiceLine extends ReportTableLine {
+  const ReportTableInvoiceLine({
+    required this.clientId,
+    required this.client,
+    required super.depth,
+  });
+
+  final String clientId;
+
+  /// The client's name, as the group above has it.
+  final String client;
+}
+
 /// A line per row of [rows], each marked when it repeats a record above it.
 Iterable<ReportTableRowLine> _rowLines(List<ReportRow> rows, int depth) sync* {
   final seen = <String>{};
@@ -102,6 +131,7 @@ List<ReportTableLine> buildReportTableLines(
   ReportView view, {
   Set<String> expanded = const {},
   bool splitByPeriod = false,
+  String? Function(GroupTotals group)? invoiceClientOf,
 }) {
   if (view.groups.isEmpty) {
     return _rowLines(view.rows, 0).toList();
@@ -123,6 +153,15 @@ List<ReportTableLine> buildReportTableLines(
         ),
       );
       if (open) {
+        if (invoiceClientOf?.call(group) case final clientId?) {
+          out.add(
+            ReportTableInvoiceLine(
+              clientId: clientId,
+              client: group.key,
+              depth: 1,
+            ),
+          );
+        }
         out.addAll(_rowLines(group.rows, 1));
       }
     }

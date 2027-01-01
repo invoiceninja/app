@@ -5084,5 +5084,15 @@
   "expenses_paid_emails_vendors": "Dodávatelia dostanú o platbe e-mail.",
   "lines_without_tax_one": "1 riadok je bez dane",
   "lines_without_tax": "Riadky bez dane: :count",
-  "date_not_read": "Tento dátum sa nepodarilo prečítať. Skontrolujte ho."
+  "date_not_read": "Tento dátum sa nepodarilo prečítať. Skontrolujte ho.",
+  "choose_tasks_to_invoice": "Vybrať úlohy na fakturáciu",
+  "continue_on_new_task": "Pokračovať v novej úlohe",
+  "timer_started_on_new_task": "Časovač spustený v novej úlohe",
+  "bill_time_title": "Ktorý čas pôjde na faktúru?",
+  "bill_time_all": "Všetok",
+  "bill_time_up_to": "Do :date vrátane",
+  "bill_time_later": "Neskorší čas (:duration) zostane nevyfakturovaný.",
+  "bill_time_moves": "Fakturovaný čas sa hneď presunie do samostatnej úlohy.",
+  "bill_time_changed": "Čas úlohy sa medzitým zmenil. Vyfakturujte ju znova.",
+  "bill_time_some_moved": "Časť času sa presunula do nových úloh, zvyšok sa nepodarilo. Pred fakturáciou úlohy skontrolujte."
 }

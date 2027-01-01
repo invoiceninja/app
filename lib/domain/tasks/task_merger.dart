@@ -1,4 +1,5 @@
-import 'package:collection/collection.dart' show ListEquality;
+import 'package:collection/collection.dart'
+    show IterableIntegerExtension, ListEquality;
 
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
@@ -6,6 +7,7 @@ import 'package:admin/data/repositories/sync_repository.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/domain/tasks/task_merge.dart';
 import 'package:admin/domain/tasks/task_time_move.dart';
+import 'package:admin/domain/tasks/time_up_to.dart';
 
 /// How a merge or a move ended: null for done, else the localization key of
 /// what to tell the user — one of [kTaskMergeQueued] for done offline,
@@ -141,10 +143,99 @@ class TaskMerger {
     if (!await _save(companyId, moved.to!)) return 'move_time_failed';
     if (!await _has(toId, moved.to!.timeLog) ||
         !await _has(fromId, from.timeLog) ||
+        // One made while this ran: the save is of the whole task.
+        await _unsent(companyId, [fromId]) ||
         !await _save(companyId, moved.from!)) {
       return 'move_time_partly';
     }
     return null;
+  }
+
+  /// Moves [entries] from a task to a new one like it, and returns the new
+  /// one as the server has it (docs/invoice-task-lines.md § Billing a task up
+  /// to the month's end). Online only, as [moveTime] goes: the new task has
+  /// the time, read back, before the old one loses it. When the old one is
+  /// sure to keep it, the new one is deleted again.
+  Future<({Task? made, TaskMergeResult problemKey})> splitOff({
+    required String companyId,
+    required String fromId,
+    required List<TimeEntry> entries,
+  }) async {
+    ({Task? made, String? problemKey}) no(String key) =>
+        (made: null, problemKey: key);
+    if (!await isOnline()) return no('move_time_offline');
+    final Task from;
+    try {
+      from = await fetch(fromId);
+    } catch (_) {
+      return no('move_time_failed');
+    }
+    if (!isCurrentCompany()) return no('error');
+    if (await _unsent(companyId, [fromId])) return no('sync_first_generic');
+    if (from.isInvoiced || from.isDeleted) return no('move_time_locked');
+    final rest = [...from.timeLog];
+    for (final entry in entries) {
+      if (!rest.remove(entry)) return no('bill_time_changed');
+    }
+
+    final tempId = tasks.mintTempId();
+    final created = await _send(
+      () async => (await tasks.create(
+        companyId: companyId,
+        draft: taskLike(from, timeLog: entries),
+        existingTempId: tempId,
+      )).outboxRowId,
+    );
+    final id = await tasks.resolveId(tempId);
+    if (!_took(created) || id == tempId) {
+      // One that may yet be made has the time as well, until it is checked.
+      return no(
+        await _unsent(companyId, [tempId]) || id != tempId
+            ? 'move_time_partly'
+            : 'move_time_failed',
+      );
+    }
+    // Takes the new task back: safe only while nothing that takes its time off
+    // the old one can still arrive.
+    Future<({Task? made, String? problemKey})> undo() async => no(
+      isCurrentCompany() && await _delete(companyId, id)
+          ? 'move_time_failed'
+          : 'move_time_partly',
+    );
+    final Task made;
+    try {
+      made = await fetch(id);
+      final old = await fetch(fromId);
+      if (!_sameLog(made, entries) ||
+          !_sameLog(old, from.timeLog) ||
+          old.isInvoiced ||
+          old.isDeleted ||
+          // A timer started on it since, say: the save below is of the whole
+          // task, and takes the place of a change still waiting.
+          await _unsent(companyId, [fromId])) {
+        return await undo();
+      }
+    } catch (_) {
+      return undo();
+    }
+
+    final answer = await _send(
+      () async => (await tasks.save(
+        companyId: companyId,
+        task: from.copyWith(timeLog: rest),
+      )).outboxRowId,
+    );
+    if (_took(answer)) return (made: made, problemKey: null);
+    if (_refused(answer)) {
+      // Withdrawn, the local copy is still without the time, and its next
+      // save would send it so.
+      try {
+        await tasks.refreshByIds(companyId: companyId, ids: [fromId]);
+      } catch (_) {}
+      return undo();
+    }
+    // Anything else may have been taken, or may be yet.
+    return no('move_time_partly');
   }
 
   Future<List<Task>?> _local(String companyId, List<String> ids) async {
@@ -318,18 +409,53 @@ class TaskMerger {
     }
   }
 
-  Future<bool> _save(String companyId, Task task) async {
+  Future<bool> _save(String companyId, Task task) async => _took(
+    await _send(
+      () async =>
+          (await tasks.save(companyId: companyId, task: task)).outboxRowId,
+    ),
+  );
+
+  Future<bool> _delete(String companyId, String id) async => _took(
+    await _send(() async {
+      await tasks.delete(companyId: companyId, id: id);
+      return (await tasks.db.outboxDao.rowsForEntity(
+        companyId: companyId,
+        entityType: tasks.entityTypeName,
+        entityId: id,
+      )).map((r) => r.id).max;
+    }),
+  );
+
+  bool _took(SyncRowResult? answer) =>
+      answer?.outcome == SyncRowOutcome.success;
+
+  /// Whether the server answered that it did not make the change: no answer,
+  /// or an error of its own, leaves it open.
+  bool _refused(SyncRowResult? answer) =>
+      answer?.outcome == SyncRowOutcome.validationFailed ||
+      switch (answer?.statusCode) {
+        final code? => code >= 400 && code < 500 && code != 408,
+        null => false,
+      };
+
+  bool _sameLog(Task task, List<TimeEntry> log) =>
+      const ListEquality<TimeEntry>().equals(task.timeLog, log);
+
+  /// The server's answer to the change [queue] makes, null when there was no
+  /// asking: one it didn't take is withdrawn.
+  Future<SyncRowResult?> _send(Future<int> Function() queue) async {
     int? rowId;
     try {
-      final saved = await tasks.save(companyId: companyId, task: task);
-      rowId = saved.outboxRowId;
+      rowId = await queue();
       final answer = await awaitRow(rowId);
-      if (answer.outcome == SyncRowOutcome.success) return true;
+      if (_took(answer)) return answer;
       // One that may already be there waits for the user, in the Outbox.
       if (answer.outcome != SyncRowOutcome.unconfirmed) await withdraw(rowId);
+      return answer;
     } catch (_) {
       if (rowId != null) await withdraw(rowId);
     }
-    return false;
+    return null;
   }
 }

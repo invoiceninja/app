@@ -6,6 +6,9 @@ import 'package:go_router/go_router.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/data/models/domain/report_preview.dart';
+import 'package:admin/data/models/domain/report_payload.dart';
+import 'package:admin/domain/list_status_tabs.dart';
+import 'package:admin/ui/core/list/deep_link_filter_intent.dart';
 import 'package:admin/domain/reports/report_column_types.dart';
 import 'package:admin/domain/reports/report_engine.dart';
 import 'package:admin/domain/reports/report_group_label.dart';
@@ -844,11 +847,18 @@ class ReportTableRows extends StatelessWidget {
               height: height,
               summary: summary,
             ),
+            ReportTableInvoiceLine() => _InvoiceLine(
+              line: line,
+              height: height,
+            ),
             ReportTableRowLine() => _DataRow(
               view: view,
               line: line,
               formatter: formatter,
               height: height,
+              nameColumnId: summary == null
+                  ? null
+                  : vm.definition.rowNameColumnId,
             ),
           };
         },
@@ -1012,18 +1022,105 @@ class _GroupRow extends StatelessWidget {
   }
 }
 
+/// The one client whose uninvoiced time a group of the Task Items report
+/// holds, when it is showing exactly that: every hour still to be billed, by
+/// client. Null for any other report or view, for time with no client or two
+/// clients of the same name, and for a user who [canInvoice] not.
+String? Function(GroupTotals group)? reportInvoiceClientOf(
+  ReportsViewModel vm,
+  ReportView view, {
+  required bool canInvoice,
+}) {
+  if (!canInvoice ||
+      !vm.definition.rowsAreTimeEntries ||
+      vm.group != 'client.name' ||
+      vm.payload.status != 'uninvoiced' ||
+      vm.payload.datePreset != ReportDatePreset.allTime) {
+    return null;
+  }
+  final index = view.cellIndexByColumn['client.name'];
+  if (index == null) return null;
+  return (group) {
+    final ids = {for (final row in group.rows) row.cells[index].entityId};
+    final id = ids.length == 1 ? ids.single : null;
+    return id == null || id.isEmpty ? null : id;
+  };
+}
+
+class _InvoiceLine extends StatelessWidget {
+  const _InvoiceLine({required this.line, required this.height});
+
+  final ReportTableInvoiceLine line;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = context.inTheme;
+    final label = context.tr('choose_tasks_to_invoice');
+    return _RowSurface(
+      // Each client's group ends on one of these, all worded the same.
+      semanticsLabel: '${line.client}: $label',
+      onTap: () => context.go(
+        '/tasks',
+        extra: ListFilterIntent(
+          extraFilters: {
+            kBadgeModeFilterKey: const {'uninvoiced'},
+            'client_id': {line.clientId},
+          },
+          handover: true,
+        ),
+      ),
+      child: SizedBox(
+        height: height,
+        child: Padding(
+          padding: EdgeInsetsDirectional.only(
+            start: 12 + line.depth * _kIndent,
+            end: 12,
+          ),
+          child: Row(
+            children: [
+              Icon(
+                Icons.receipt_long_outlined,
+                size: 16,
+                color: tokens.accentInk,
+              ),
+              const SizedBox(width: 6),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: _labelStyle(context).copyWith(
+                    color: tokens.accentInk,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _DataRow extends StatelessWidget {
   const _DataRow({
     required this.view,
     required this.line,
     required this.formatter,
     required this.height,
+    this.nameColumnId,
   });
 
   final ReportView view;
   final ReportTableRowLine line;
   final Formatter? formatter;
   final double height;
+
+  /// What a row under a group leads with in place of the group's own column
+  /// — [ReportDefinition.rowNameColumnId].
+  final String? nameColumnId;
 
   @override
   Widget build(BuildContext context) {
@@ -1032,7 +1129,10 @@ class _DataRow extends StatelessWidget {
     final route = reportRowRoute(context, row);
     Widget cell(int i, {double indent = 0}) {
       final column = columns[i];
-      final index = view.cellIndexByColumn[column.identifier];
+      final named = i == 0 && line.depth > 0 ? nameColumnId : null;
+      final index =
+          view.cellIndexByColumn[named] ??
+          view.cellIndexByColumn[column.identifier];
       if (index == null || index >= row.cells.length) {
         return const SizedBox.shrink();
       }

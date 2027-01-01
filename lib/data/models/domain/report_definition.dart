@@ -37,6 +37,7 @@ class ReportStarterView {
     required this.group,
     this.subgroup,
     this.measure,
+    this.status,
   });
 
   /// Localization key of the dimension — `month`, `client`, `status`. The
@@ -51,6 +52,11 @@ class ReportStarterView {
 
   /// Measure to chart, when it should not be the report's first headline.
   final String? measure;
+
+  /// The Status filter the view sets, over all time: "Uninvoiced" is every
+  /// hour still to be billed. Such a view is named by [labelKey] itself, not
+  /// "By" it.
+  final String? status;
 }
 
 /// A server-side filter a report can offer.
@@ -128,6 +134,7 @@ class ReportDefinition {
     this.collapsesToRecord = false,
     this.isLocal = false,
     this.rowsAreTimeEntries = false,
+    this.rowNameColumnId,
     this.requiresExpenseTaxes = false,
     this.measureLabelKeys = const {},
     this.defaultFilterValues = const {},
@@ -309,6 +316,10 @@ class ReportDefinition {
   /// empty state and the "built on this device" line say "time entries"
   /// instead of "rows" / "records".
   final bool rowsAreTimeEntries;
+
+  /// The column that says what a row is. A phone's grouped table leads its
+  /// rows with it, where they would only repeat the group's name above them.
+  final String? rowNameColumnId;
 
   /// Whether the report is listed only for a company whose expenses carry
   /// taxes (`enabled_expense_tax_rates` above zero) — Expense Tax, which has

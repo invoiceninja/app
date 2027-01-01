@@ -318,11 +318,10 @@ void main() {
       expect(tiles.where((q) => q.busy != null), hasLength(1));
     });
 
-    testWidgets('an invoiced task has no timer and nothing left to bill', (
-      tester,
-    ) async {
+    testWidgets('an invoiced task goes on in a new one, with nothing left to '
+        'bill', (tester) async {
       final tiles = await quick(tester, _task(invoiceId: 'inv1', log: worked));
-      expect(picked(tiles), [TaskAction.clone]);
+      expect(picked(tiles), [TaskAction.continueTask, TaskAction.clone]);
     });
 
     testWidgets('none for a deleted or an unsynced task', (tester) async {

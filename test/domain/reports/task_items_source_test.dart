@@ -11,8 +11,13 @@ import 'package:admin/data/db/app_database.dart';
 import 'package:admin/data/models/domain/report_preview.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/models/value/date.dart';
+import 'package:admin/ui/features/billing_shared/add_unbilled/unbilled_line_items.dart';
+import 'package:admin/data/models/domain/company.dart';
 import 'package:admin/data/repositories/client_repository.dart';
+import 'package:admin/data/repositories/company_repository.dart';
+import 'package:admin/data/repositories/group_setting_repository.dart';
 import 'package:admin/data/repositories/ensure_loaded_outcome.dart';
 import 'package:admin/data/repositories/project_repository.dart';
 import 'package:admin/data/repositories/reports_repository.dart';
@@ -303,6 +308,72 @@ void main() {
       expect(p.rows.single.recordId, isNull);
     });
 
+    test('the amounts of a task\'s entries add up to its invoice line, and '
+        'time not billed comes to nothing', () {
+      // 20, 20 and 20 minutes at 100: 33.30, 33.40, 33.30 by the line's own
+      // rounding of its hours, never three times 33.33.
+      DateTime at(int hour, [int minute = 0]) =>
+          DateTime(2026, 10, 13, hour, minute);
+      final task = _t(
+        'a',
+        log: [
+          _e(at(9), at(9, 20)),
+          _e(at(10), at(10, 20)),
+          _e(at(11), at(12), billable: false),
+          _e(at(13), at(13, 20)),
+          // Booked for later today.
+          _e(DateTime(2026, 10, 18, 15), DateTime(2026, 10, 18, 16)),
+        ],
+      );
+      final rate = Decimal.fromInt(100);
+      final amounts = taskEntryAmounts(
+        task,
+        rate: rate,
+        precision: 2,
+        now: _now,
+      );
+      expect(
+        amounts.fold(Decimal.zero, (a, b) => a + b),
+        taskBillableHours(task, now: _now) * rate,
+      );
+      expect((amounts[2], amounts[4]), (Decimal.zero, Decimal.zero));
+      expect(
+        taskEntryAmounts(task, rate: Decimal.zero, precision: 2, now: _now),
+        everyElement(Decimal.zero),
+      );
+    });
+
+    test('each row is worth its time at the rate it bills at, in the currency '
+        'it is billed in', () {
+      final euro = Currency(
+        id: '3',
+        name: 'Euro',
+        code: 'EUR',
+        symbol: '€',
+        precision: 2,
+        thousandSeparator: '.',
+        decimalSeparator: ',',
+        swapCurrencySymbol: false,
+        exchangeRate: Decimal.one,
+      );
+      final p = buildTaskItemsPreview(
+        tasks: [
+          _t('a', log: [_hour(Date(2026, 10, 13))], clientId: 'c1'),
+        ],
+        query: _lastWeek(),
+        names: TaskItemNames(
+          rateOf: (_) => Decimal.fromInt(80),
+          currencyOf: (_) => euro,
+        ),
+      );
+      final row = p.rows.single;
+      expect(
+        (row.cells[_column(p, 'task.amount')] as ReportNumberCell).value,
+        Decimal.fromInt(80),
+      );
+      expect(row.currencyId, '3');
+    });
+
     test('text is flattened, as the server\'s string cells are', () {
       final task = _t(
         'a',
@@ -585,6 +656,9 @@ void main() {
           projects: _Projects(),
           users: _Users(),
           taskStatuses: _Statuses(),
+          groups: _Groups(),
+          company: _NoCompany(),
+          currencies: () => const {},
           idRemap: db.idRemapDao,
           supportsActivityDates: () => true,
         );
@@ -736,6 +810,17 @@ class _Projects implements ProjectRepository {
     }
     return super.noSuchMethod(i);
   }
+}
+
+class _Groups implements GroupSettingRepository {
+  @override
+  Object? noSuchMethod(Invocation i) => throw UnimplementedError();
+}
+
+class _NoCompany implements CompanyRepository {
+  @override
+  dynamic noSuchMethod(Invocation i) =>
+      i.memberName == #get ? Future<Company?>.value() : super.noSuchMethod(i);
 }
 
 class _Users implements UserRepository {

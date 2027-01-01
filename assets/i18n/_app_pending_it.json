@@ -5172,5 +5172,15 @@
   "expenses_paid_emails_vendors": "I fornitori riceveranno un'email sul pagamento.",
   "lines_without_tax_one": "1 riga non ha imposta",
   "lines_without_tax": ":count righe non hanno imposta",
-  "date_not_read": "Impossibile leggere questa data. Controllarla."
+  "date_not_read": "Impossibile leggere questa data. Controllarla.",
+  "choose_tasks_to_invoice": "Scegli le attività da fatturare",
+  "continue_on_new_task": "Continua su una nuova attività",
+  "timer_started_on_new_task": "Timer avviato su una nuova attività",
+  "bill_time_title": "Quale tempo va in fattura?",
+  "bill_time_all": "Tutto",
+  "bill_time_up_to": "Fino al :date compreso",
+  "bill_time_later": "Il tempo successivo (:duration) resta non fatturato.",
+  "bill_time_moves": "Il tempo fatturato passa subito a un’attività propria.",
+  "bill_time_changed": "Il tempo dell’attività è cambiato nel frattempo. Fatturala di nuovo.",
+  "bill_time_some_moved": "Parte del tempo è passata a nuove attività, il resto non è stato spostato. Controlla le attività prima di fatturarle."
 }

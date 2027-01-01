@@ -5083,5 +5083,15 @@
   "expenses_paid_emails_vendors": "Dobavljači će dobiti e-poruku o plaćanju.",
   "lines_without_tax_one": "1 stavka je bez poreza",
   "lines_without_tax": "Stavke bez poreza: :count",
-  "date_not_read": "Taj datum nije mogao da se pročita. Proverite ga."
+  "date_not_read": "Taj datum nije mogao da se pročita. Proverite ga.",
+  "choose_tasks_to_invoice": "Izaberi zadatke za fakturisanje",
+  "continue_on_new_task": "Nastavi na novom zadatku",
+  "timer_started_on_new_task": "Tajmer pokrenut na novom zadatku",
+  "bill_time_title": "Koje vreme ide na račun?",
+  "bill_time_all": "Sve",
+  "bill_time_up_to": "Zaključno sa :date",
+  "bill_time_later": "Kasnije vreme (:duration) ostaje nefakturisano.",
+  "bill_time_moves": "Fakturisano vreme se odmah premešta u poseban zadatak.",
+  "bill_time_changed": "Vreme zadatka se u međuvremenu promenilo. Fakturišite ga ponovo.",
+  "bill_time_some_moved": "Deo vremena je premešten u nove zadatke, ostatak nije. Proverite zadatke pre fakturisanja."
 }

@@ -5084,5 +5084,15 @@
   "expenses_paid_emails_vendors": "Dostawcy otrzymają e-mail o płatności.",
   "lines_without_tax_one": "1 pozycja jest bez podatku",
   "lines_without_tax": "Pozycje bez podatku: :count",
-  "date_not_read": "Nie udało się odczytać tej daty. Sprawdź ją."
+  "date_not_read": "Nie udało się odczytać tej daty. Sprawdź ją.",
+  "choose_tasks_to_invoice": "Wybierz zadania do zafakturowania",
+  "continue_on_new_task": "Kontynuuj w nowym zadaniu",
+  "timer_started_on_new_task": "Licznik czasu uruchomiony w nowym zadaniu",
+  "bill_time_title": "Który czas trafia na fakturę?",
+  "bill_time_all": "Cały",
+  "bill_time_up_to": "Do :date włącznie",
+  "bill_time_later": "Późniejszy czas (:duration) pozostaje niezafakturowany.",
+  "bill_time_moves": "Zafakturowany czas od razu przechodzi do osobnego zadania.",
+  "bill_time_changed": "Czas zadania zmienił się w międzyczasie. Zafakturuj je ponownie.",
+  "bill_time_some_moved": "Część czasu przeniesiono do nowych zadań, reszty się nie udało. Sprawdź zadania przed zafakturowaniem."
 }

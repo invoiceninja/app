@@ -185,6 +185,16 @@ The header's bookmark says which view the report *is* (`viewId`, remembered with
 
 **From the Tasks report.** When a task the device holds has time both inside the Tasks report's range and outside it — one the report lists with time beyond the range, or one it leaves out because its first entry came earlier (`tasksCrossRange` → `taskTimeCrossesRange`, read from the device), the notice line offers "Show task items in this range", which opens Task Items on the same range and filters (`seedNextOpen`, applied in `open` after the report's own remembered state is restored; Task Items' own project filter is cleared, since Tasks has none). Not announced to a screen reader: it is advice, shown on every run that leaves it true. It is worked out once per request (`_hintCheckedFor` — each check reads every task the device holds), and is off while a new range's answer is pending. On a phone a notice's actions go under its message: beside it, the long one left the message no width at large text sizes.
 
+## What is still to be billed, and to whom
+
+**Task Items' Amount is what each entry adds to its task's invoice line, so a task's entries always add up to the line.** `taskEntryAmounts` walks a task's billable entries, rounds the running hours to three decimals (`billableHoursOf`) times the rate the task would bill at (`resolveTaskRate`), and gives each entry the difference. Entries rounded one at a time would be a cent or two out. Time not billable comes to 0. Each row carries the currency its client is billed in, so two currencies are never added.
+
+**The Uninvoiced starter view (`ReportStarterView.status`) sets All time and the status, by client, ranked by Amount.** It is a chip in the gallery, not in the report's own "Group by" row: it names a filter, not a grouping. Under an opened client, "Choose tasks to invoice" opens the Tasks list on that client's uninvoiced tasks (`ReportTableInvoiceLine`). It is there only for All time and Uninvoiced, since the list has no dates; never for time with no client, or for a user who may not create an invoice.
+
+**On a phone a grouped table puts the ranked figure's column third at the latest** (`reportColumnsWithFigureNear`), with the held column narrower: the groups' totals used to sit under another column's heading, or off the edge. Task Items leads a group's rows with the task (`rowNameColumnId`), since the client is already named above them.
+
+Tests: `test/ui/features/reports/report_uninvoiced_test.dart`, `test/domain/reports/task_items_source_test.dart`.
+
 ## Credit Items, Recurring Expenses and Transactions are built on the device
 
 **Credit Items, Recurring Expenses and Transactions are built on the device too — a `RecordReportSource` each: the list route narrowed by `date_range` into Drift, every filter applied on the device, each row's currency named by its `*.currency_id` column.** v1 computed all three from its local store; the server has no export for any of them (it has item reports for invoices, quotes and recurring invoices, and none for credits). FEATURES had them ❌. The invoice and payment tax reports v1 also had are not rebuilt: the tax summary and tax period reports cover that ground. Expense Tax is (§ Expense Tax is a row per tax line, its net and amount counted once per expense).

@@ -619,6 +619,8 @@ the honest default.
 | Task — an invoiced task can be edited unless Lock Invoiced Tasks is on; the list shows its status as Invoiced | ✅ | ❌ | ✅ | | invoiceninja/app#266; its client stays the invoice's, and its timer never starts |
 | Task — bulk update (mass-edit status, client, project, assigned user; invoiced tasks skipped) | ✅ | ❌ | ✅ | | Hosted, or self-hosted ≥ 5.13.44 (task `bulk_update` 500'd before) |
 | Task — run template (one task or a list selection; the PDF opens in the app or is emailed to you) | ✅ | ✅ | ✅ | | docs/running-a-template.md |
+| Task — invoice only the time up to the end of last month (the billed time moves to its own task; online, asked only when there is time on both sides) | — | — | ✅ | | docs/invoice-task-lines.md § Billing a task up to the month's end |
+| Task — an invoiced task continues on a new one like it, its timer running | — | — | ✅ | | |
 | Task — import (CSV) | ✅ | 🟡 | ✅ | ✅ | |
 
 ---
@@ -945,7 +947,7 @@ The company-wide list of every uploaded file, whatever record it is attached to 
 | Report — open a report by name from the command palette | ❌ | ❌ | ✅ | — | |
 | Report — shows an existing email schedule of the report | ❌ | ❌ | ✅ | — | |
 | Report — credit item | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/credits?date_range=`, a row per line item with its net and gross totals, tax, profit and markup ("Credit Items"). Download this view / group totals only — no server file, email or schedule. |
-| Report — task item | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/tasks?activity_dates`, a row per time entry kept or dropped by its own day ("Task Items"). Download this view / group totals only — no server file, email or schedule. |
+| Report — task item | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/tasks?activity_dates`, a row per time entry kept or dropped by its own day ("Task Items"). Download this view / group totals only — no server file, email or schedule. An Amount at each task's rate, and an Uninvoiced view by client with a way to the tasks to invoice. |
 | Report — invoice tax / payment tax | ❌ | ✅ | ❌ | — | v1 computes it from its local store; the server's tax summary and tax period reports cover the ground |
 | Report — expense tax | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/expenses?date_range=`, a row per tax line of each expense, its net and amount totalled once per expense ("Expense Tax"). Listed only when expense taxes are on. Download this view / group totals only — no server file, email or schedule. |
 | Report — recurring expense | ❌ | ✅ | ✅ | — | The server has no endpoint either: v2 builds it on the device from `/recurring_expenses`, the range on the next send date ("Recurring Expenses"). Download this view / group totals only — no server file, email or schedule. |

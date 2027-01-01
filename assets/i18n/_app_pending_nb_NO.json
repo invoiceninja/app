@@ -5196,5 +5196,15 @@
   "expenses_paid_emails_vendors": "Leverandørene får en e-post om betalingen.",
   "lines_without_tax_one": "1 linje har ingen mva.",
   "lines_without_tax": ":count linjer har ingen mva.",
-  "date_not_read": "Datoen kunne ikke leses. Kontroller den."
+  "date_not_read": "Datoen kunne ikke leses. Kontroller den.",
+  "choose_tasks_to_invoice": "Velg oppgaver å fakturere",
+  "continue_on_new_task": "Fortsett på en ny oppgave",
+  "timer_started_on_new_task": "Tidtaker startet på en ny oppgave",
+  "bill_time_title": "Hvilken tid skal på fakturaen?",
+  "bill_time_all": "Alt",
+  "bill_time_up_to": "Til og med :date",
+  "bill_time_later": "Den senere tiden (:duration) forblir ufakturert.",
+  "bill_time_moves": "Den fakturerte tiden flyttes med en gang til sin egen oppgave.",
+  "bill_time_changed": "Tiden på oppgaven er endret siden. Fakturer den på nytt.",
+  "bill_time_some_moved": "Noe av tiden ble flyttet til nye oppgaver, resten kunne ikke flyttes. Sjekk oppgavene dine før du fakturerer dem."
 }

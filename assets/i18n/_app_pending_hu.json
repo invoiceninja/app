@@ -5121,5 +5121,15 @@
   "expenses_paid_emails_vendors": "A szállítók e-mailt kapnak a fizetésről.",
   "lines_without_tax_one": "1 tételen nincs adó",
   "lines_without_tax": ":count tételen nincs adó",
-  "date_not_read": "Ezt a dátumot nem sikerült értelmezni. Kérjük, ellenőrizze."
+  "date_not_read": "Ezt a dátumot nem sikerült értelmezni. Kérjük, ellenőrizze.",
+  "choose_tasks_to_invoice": "Számlázandó feladatok kiválasztása",
+  "continue_on_new_task": "Folytatás új feladatban",
+  "timer_started_on_new_task": "Időmérő elindítva egy új feladatban",
+  "bill_time_title": "Melyik idő kerüljön a számlára?",
+  "bill_time_all": "Az összes",
+  "bill_time_up_to": "Eddig, a napot is beleértve: :date",
+  "bill_time_later": "A későbbi idő (:duration) számlázatlan marad.",
+  "bill_time_moves": "A kiszámlázott idő azonnal saját feladatba kerül.",
+  "bill_time_changed": "A feladat ideje közben megváltozott. Számlázza ki újra.",
+  "bill_time_some_moved": "Az idő egy része új feladatokba került, a többi nem. Számlázás előtt ellenőrizze a feladatait."
 }

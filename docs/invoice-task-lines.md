@@ -49,6 +49,20 @@ A visit logged 10:00–10:00, or a task whose entries are all marked not billabl
 
 Tests: `test/ui/features/billing_shared/task_line_grouping_test.dart`, `line_item_picker_task_lines_test.dart`.
 
+## Billing a task up to the month's end
+
+**A task billed up to the end of last month moves the billed time to a new task, online and a confirmed step at a time, before the invoice opens, so the invoice only ever names tasks the server has.**
+
+A server task is invoiced as a whole (§ An invoice line never stands for two tasks), so a support task that runs all year could only be billed with the hours since the month ended. Invoice task and Add to invoice ask "Which time goes on the invoice?": all of it (picked first, what the app always did) or up to and including the last day of last month.
+
+- **When it is asked** (`timeUpTo`, `lib/domain/tasks/time_up_to.dart`): only when the tasks have billable time on both sides of the month's start, a minute or more of it since. One question for a selection, with the combined figures. An entry belongs to the day it starts on, so one crossing midnight is never cut. A task worked only before is billed whole, as it is; one worked only since is left off. When a task has to be split, it is not asked offline, when the company, group or client rounds task time (each save rounds again, so the moved time would change), or when the user may not create a task or edit the one being split.
+- **The billed time is what moves, not the later time.** The task keeps its number, its bookings and its later entries; the new one (`taskLike`) has its client, project, rate, description, tags and custom fields.
+- **The split is `TaskMerger.splitOff`, run while the dialog waits**, as Move time goes online (docs/entry-bulk-edit.md): the old task is read from the server; the new one is created and read back; only then, if the old one is still as it was read, not invoiced and with no change of its own waiting, does it lose the time. Refused outright, or changed meanwhile: the new one is deleted again and nothing has changed. No answer, or a server error: either may still hold the time, so nothing is deleted, no invoice opens, and the user is told "The time may now be in both tasks. Check them before you try again." The app killed in the moment between the two steps leaves the time on both tasks with nothing said, as it does in Move time. Closing the invoice unsaved leaves the time uninvoiced on its own task.
+- **Why not on save, or offline.** The first version queued new task, old task and invoice as one outbox batch on save. Its review found sequences that lost the time or billed it twice: the old task still on offer in Add items, one row of the batch discarded and another retried, a second split onto the same invoice. Each needed a rule of its own; asking the server first needs none.
+- Tests: `test/domain/tasks/time_up_to_test.dart`, `task_merge_test` › splitOff (every failure), `test/ui/features/tasks/bill_time_question_test.dart` (the app's own sync against a server).
+
+**An invoiced task's screen offers Continue on a new task** where Start and Resume were: a new task like it, its timer running, with Open in the toast. The quick actions only: a task's menu has no timer to replace. Its status is In progress, else the company's first, never the old task's, which may be Done.
+
 ## One-click Invoice task says how its lines were made, and Change makes them again
 
 Invoice task (a task's actions, the list's bulk action) builds its lines with the remembered choice (`TaskLinesPref`) and opens an unsaved invoice; it asks nothing first (Confirm actions does not apply: nothing is saved). The new invoice's screen shows the toast "Added as one line per day" (`TaskActions.taskLinesAddedKey`) with **Change**, which opens the Task lines sheet (`showTaskLinesSheet`, the phone strip's) and makes the action's lines again the picked way, where they stood among the invoice's lines, and remembers the pick (`TaskActions.regroupInvoiceTaskLines`).

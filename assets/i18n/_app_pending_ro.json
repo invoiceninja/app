@@ -5157,5 +5157,15 @@
   "expenses_paid_emails_vendors": "Furnizorii vor primi un e-mail despre plată.",
   "lines_without_tax_one": "1 rând nu are taxă",
   "lines_without_tax": ":count rânduri nu au taxă",
-  "date_not_read": "Data nu a putut fi citită. Verificați-o."
+  "date_not_read": "Data nu a putut fi citită. Verificați-o.",
+  "choose_tasks_to_invoice": "Alege taskuri de facturat",
+  "continue_on_new_task": "Continuă într-un task nou",
+  "timer_started_on_new_task": "Cronometru pornit într-un task nou",
+  "bill_time_title": "Ce timp intră pe factură?",
+  "bill_time_all": "Tot",
+  "bill_time_up_to": "Până la :date inclusiv",
+  "bill_time_later": "Timpul ulterior (:duration) rămâne nefacturat.",
+  "bill_time_moves": "Timpul facturat trece imediat într-un task separat.",
+  "bill_time_changed": "Timpul taskului s-a schimbat între timp. Facturează-l din nou.",
+  "bill_time_some_moved": "O parte din timp a trecut în taskuri noi, restul nu a putut fi mutat. Verifică taskurile înainte de a le factura."
 }

@@ -10,6 +10,7 @@ import 'package:admin/data/models/domain/time_entry.dart';
 import 'package:admin/data/repositories/sync_repository.dart';
 import 'package:admin/data/repositories/task_repository.dart';
 import 'package:admin/data/services/tasks_api.dart';
+import 'package:admin/domain/sync/mutation.dart';
 import 'package:admin/domain/tasks/task_merge.dart';
 import 'package:admin/domain/tasks/task_merger.dart';
 import 'package:admin/domain/tasks/task_time_move.dart';
@@ -161,6 +162,15 @@ void main() {
     /// What the server makes of a task it is sent.
     late Task Function(Task) onSaved;
     var online = true;
+
+    /// An answer of an error comes after the change was made.
+    var tookAnyway = false;
+
+    /// What else happens while the new task is made.
+    Future<void>? whileMaking;
+
+    /// A change sent or withdrawn leaves the outbox, as it does in the app.
+    var settles = false;
     var sameCompany = true;
 
     setUp(() {
@@ -175,6 +185,9 @@ void main() {
       withdrawn = [];
       onSaved = (task) => task;
       online = true;
+      tookAnyway = false;
+      settles = false;
+      whileMaking = null;
       sameCompany = true;
     });
     tearDown(() => db.close());
@@ -187,17 +200,39 @@ void main() {
         final outcome = answers.isEmpty
             ? SyncRowOutcome.success
             : answers.removeAt(0);
-        if (outcome == SyncRowOutcome.success) {
+        if (outcome == SyncRowOutcome.success || tookAnyway) {
           final row = (await db.outboxDao.byId(rowId))!;
+          if (row.mutationKind == MutationKind.delete.wireName) {
+            server.remove(row.entityId);
+            if (settles) await db.outboxDao.deleteRow(rowId);
+            return SyncRowResult(outcome: outcome);
+          }
+          var id = row.entityId;
+          if (id.startsWith('tmp_')) {
+            id = 'real_$rowId';
+            await db.idRemapDao.remember(
+              entityType: 'task',
+              tempId: row.entityId,
+              realId: id,
+              now: 0,
+            );
+          }
           final saved = TaskApi.fromJson({
             ...jsonDecode(row.payload) as Map<String, dynamic>,
-            'id': row.entityId,
+            'id': id,
           });
-          server[row.entityId] = onSaved(Task.fromApi(saved));
+          server[id] = onSaved(Task.fromApi(saved));
+          await whileMaking;
+          if (settles) {
+            await db.outboxDao.deleteRow(rowId);
+          }
         }
         return SyncRowResult(outcome: outcome);
       },
-      withdraw: (rowId) async => withdrawn.add(rowId),
+      withdraw: (rowId) async {
+        withdrawn.add(rowId);
+        if (settles) await db.outboxDao.deleteRow(rowId);
+      },
       isOnline: () async => online,
       isCurrentCompany: () => sameCompany,
     );
@@ -340,6 +375,131 @@ void main() {
       expect(await move(), 'sync_first_generic');
       expect(await queued(), ['update b']);
       expect(await db.outboxDao.byId(edit.outboxRowId), isNotNull);
+    });
+
+    group('splitOff', () {
+      late List<TimeEntry> early;
+      late List<TimeEntry> since;
+      setUp(() {
+        settles = true;
+        server['a'] = _task('a', log: '[[100,200,"",true],[300,400,"",true]]');
+        early = [server['a']!.timeLog.first];
+        since = [server['a']!.timeLog.last];
+      });
+      Future<({Task? made, String? problemKey})> split() =>
+          merger().splitOff(companyId: 'co', fromId: 'a', entries: early);
+      Iterable<Task> made() => server.entries
+          .where((e) => e.key.startsWith('real_'))
+          .map((e) => e.value);
+
+      test('the new task has the time before the old one loses it', () async {
+        final order = <String>[];
+        onSaved = (task) {
+          order.add(task.id);
+          return task;
+        };
+        final r = await split();
+        expect(r.problemKey, isNull);
+        expect(order, [r.made!.id, 'a']);
+        expect(r.made!.id, startsWith('real_'));
+        expect(r.made!.timeLog, early);
+        expect(server['a']!.timeLog, since);
+      });
+
+      test('the new task refused: nothing has changed', () async {
+        answers = [SyncRowOutcome.validationFailed];
+        expect((await split()).problemKey, 'move_time_failed');
+        expect(made(), isEmpty);
+        expect(server['a']!.timeLog, [...early, ...since]);
+        expect(await db.select(db.outbox).get(), isEmpty);
+      });
+
+      test('the new task perhaps made: the old one keeps its time, and the '
+          'user is told', () async {
+        answers = [SyncRowOutcome.unconfirmed];
+        expect((await split()).problemKey, 'move_time_partly');
+        expect(server['a']!.timeLog, [...early, ...since]);
+      });
+
+      test('the old task refused: the new one is deleted again', () async {
+        answers = [SyncRowOutcome.success, SyncRowOutcome.validationFailed];
+        expect((await split()).problemKey, 'move_time_failed');
+        expect(made(), isEmpty);
+        expect(server['a']!.timeLog, [...early, ...since]);
+      });
+
+      test('no answer about the old task: it may have lost the time, or may '
+          'yet, so the new one stays', () async {
+        for (final took in [true, false]) {
+          answers = [SyncRowOutcome.success, SyncRowOutcome.serverError];
+          tookAnyway = took;
+          expect((await split()).problemKey, 'move_time_partly');
+          expect(made().single.timeLog, early);
+          server.removeWhere((id, _) => id.startsWith('real_'));
+          server['a'] = server['a']!.copyWith(timeLog: [...early, ...since]);
+        }
+      });
+
+      test('the old task changed, invoiced or edited here while the new one '
+          'was made: it is left as it is', () async {
+        final whole = server['a']!;
+        final more = _task('x', log: '[[500,600,"",true]]').timeLog;
+        for (final meanwhile in <Future<void> Function()>[
+          () async => server['a'] = whole.copyWith(
+            timeLog: [...whole.timeLog, ...more],
+          ),
+          () async => server['a'] = whole.copyWith(invoiceId: 'i'),
+          () => repo.save(companyId: 'co', task: whole),
+        ]) {
+          server['a'] = whole;
+          onSaved = (task) {
+            whileMaking = meanwhile();
+            return task;
+          };
+          expect((await split()).problemKey, 'move_time_failed');
+          expect(made(), isEmpty);
+          expect(server['a']!.timeLog, containsAll(early));
+        }
+        // The change made here still goes.
+        expect(
+          (await db.select(db.outbox).get()).single.mutationKind,
+          MutationKind.update.wireName,
+        );
+      });
+
+      test(
+        'a change to the old task that may still land deletes nothing',
+        () async {
+          answers = [SyncRowOutcome.success, SyncRowOutcome.unconfirmed];
+          expect((await split()).problemKey, 'move_time_partly');
+          expect(made().single.timeLog, early);
+        },
+      );
+
+      test('time logged or changed meanwhile stays, or refuses', () async {
+        final more = _task('x', log: '[[500,600,"",true]]').timeLog;
+        server['a'] = server['a']!.copyWith(
+          timeLog: [...early, ...since, ...more],
+        );
+        expect((await split()).problemKey, isNull);
+        expect(server['a']!.timeLog, [...since, ...more]);
+        expect((await split()).problemKey, 'bill_time_changed');
+      });
+
+      test(
+        'not offline, nor from a task invoiced, or with a change waiting',
+        () async {
+          online = false;
+          expect((await split()).problemKey, 'move_time_offline');
+          online = true;
+          await repo.save(companyId: 'co', task: server['a']!);
+          expect((await split()).problemKey, 'sync_first_generic');
+          await db.delete(db.outbox).go();
+          server['a'] = server['a']!.copyWith(invoiceId: 'i');
+          expect((await split()).problemKey, 'move_time_locked');
+          expect(made(), isEmpty);
+        },
+      );
     });
 
     group('moveTime', () {

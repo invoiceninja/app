@@ -52,6 +52,9 @@ class ReportsViewModelFactory {
         projects: services.projects,
         users: services.user,
         taskStatuses: services.taskStatuses,
+        groups: services.groupSettings,
+        company: services.company,
+        currencies: () => services.statics.currencies,
         idRemap: services.db.idRemapDao,
         supportsActivityDates: () => ServerFeatures.supports(
           services.serverVersion.value,

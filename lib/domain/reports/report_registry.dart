@@ -836,6 +836,7 @@ const kReportDefinitions = <ReportDefinition>[
     identifier: 'task_item',
     isLocal: true,
     rowsAreTimeEntries: true,
+    rowNameColumnId: 'task.description',
     category: ReportCategory.time,
     defaultRange: ReportDatePreset.thisMonth,
     // A list first: the entries are what was asked for.
@@ -843,6 +844,7 @@ const kReportDefinitions = <ReportDefinition>[
     defaultColumnIds: [
       'task.start_date',
       'task.duration',
+      'task.amount',
       'task.description',
       'client.name',
       'task.project_id',
@@ -852,8 +854,17 @@ const kReportDefinitions = <ReportDefinition>[
       'task.end_time',
       'task.billable',
     ],
-    headlineMeasureIds: ['task.duration'],
+    headlineMeasureIds: ['task.duration', 'task.amount'],
+    // A bare "57" under "Duration" says no unit.
+    measureLabelKeys: {'task.duration': 'hours'},
     starterViews: [
+      // What is still to be billed, and to whom.
+      ReportStarterView(
+        labelKey: 'uninvoiced',
+        group: 'client.name',
+        measure: 'task.amount',
+        status: 'uninvoiced',
+      ),
       ReportStarterView(
         labelKey: 'day',
         group: 'task.start_date',

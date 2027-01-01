@@ -1,3 +1,5 @@
+import 'package:go_router/go_router.dart';
+import 'package:decimal/decimal.dart';
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -52,7 +54,12 @@ import 'package:admin/ui/core/detail/standard_entity_action_items.dart';
 import 'package:admin/ui/core/detail/standard_entity_actions.dart';
 import 'package:admin/ui/core/sync/require_synced.dart';
 import 'package:admin/ui/core/utils/task_status_colors.dart';
+import 'package:admin/ui/core/utils/session_permissions.dart';
 import 'package:admin/ui/core/widgets/add_to_invoice_dialog.dart';
+import 'package:admin/ui/features/tasks/widgets/bill_time_dialog.dart';
+import 'package:admin/domain/tasks/time_up_to.dart';
+import 'package:admin/domain/tasks/task_rate.dart';
+import 'package:admin/domain/tasks/task_rounding.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/widgets/notify.dart';
 import 'package:admin/ui/features/billing_shared/add_unbilled/invoice_append_context.dart';
@@ -84,6 +91,10 @@ enum TaskAction {
   resume,
   changeStatus,
   moveTime,
+
+  /// An invoiced task's timer starts nowhere: more of the same work goes
+  /// on a new task like it.
+  continueTask,
   newInvoice,
   addToInvoice,
   runTemplate,
@@ -679,6 +690,7 @@ class TaskActions {
   /// write is in flight — see [quickItemsFor].
   static bool isTimerAction(TaskAction action) =>
       action == TaskAction.start ||
+      action == TaskAction.continueTask ||
       action == TaskAction.stop ||
       action == TaskAction.resume;
 
@@ -730,11 +742,27 @@ class TaskActions {
 
     final billable =
         task.billableDuration().inSeconds > 0 || task.estimatedSeconds > 0;
+    final canContinue =
+        task.isInvoiced && sessionMayCreate(context, EntityType.task);
     return [
       // At most one of the three exists.
       ?pick(TaskAction.stop, context.tr('stop'), busy: timerBusy),
       ?pick(TaskAction.resume, context.tr('resume'), busy: timerBusy),
       ?pick(TaskAction.start, context.tr('start'), busy: timerBusy),
+      // Only here: in a menu, where a task's timer has never been, it would be
+      // one more thing to read past.
+      if (canContinue)
+        EntityQuickAction(
+          item: EntityActionItem(
+            kind: TaskAction.continueTask,
+            icon: Icons.play_circle_outlined,
+            label: context.tr('continue_on_new_task'),
+            enabled: true,
+            onTap: () => onTap(TaskAction.continueTask),
+          ),
+          shortLabel: context.tr('continue_on_new_task'),
+          busy: timerBusy,
+        ),
       ?pick(TaskAction.newInvoice, context.tr('invoice'), applies: billable),
       ?pick(
         TaskAction.addToInvoice,
@@ -850,6 +878,8 @@ class TaskActions {
           wireName: 'task',
           op: () => services.tasks.restore(companyId: companyId, id: task.id),
         );
+      case TaskAction.continueTask:
+        await _continueOnNewTask(context, services, companyId, task);
       case TaskAction.clone:
         final draft = task.copyWith(
           id: '',
@@ -1099,6 +1129,145 @@ class TaskActions {
     return null;
   }
 
+  /// More of an invoiced task's work: a new task like it, its timer running.
+  static Future<void> _continueOnNewTask(
+    BuildContext context,
+    Services services,
+    String companyId,
+    Task task,
+  ) async {
+    final toasts = Notify.capture(context);
+    final router = GoRouter.of(context);
+    final started = context.tr('timer_started_on_new_task');
+    final open = context.tr('open');
+    // No status yet, so In progress where there is one: the old task's own
+    // may be Done.
+    final blank = taskLike(task).copyWith(statusId: '');
+    final status = await _inProgressStatus(context, services, companyId, blank);
+    final fallback = status == null
+        ? (await services.taskStatuses.watchAll(companyId: companyId).first)
+              .firstOrNull
+        : null;
+    final now = DateTime.now();
+    final made = await services.tasks.create(
+      companyId: companyId,
+      draft: blank.copyWith(
+        statusId: (status ?? fallback)?.id ?? '',
+        timeLog: planTaskStart(const [], now: now).entries,
+        updatedAt: now.toUtc(),
+      ),
+    );
+    toasts?.success(
+      started,
+      action: NotifyAction(open, () => router.go('/tasks/${made.entity.id}')),
+    );
+  }
+
+  /// What of [billable] goes on the invoice: asks, when some of its time is
+  /// from before the end of last month and some after
+  /// (docs/invoice-task-lines.md § Billing a task up to the month's end).
+  /// Null when called off.
+  static Future<List<Task>?> _askUpTo(
+    BuildContext context,
+    Services services,
+    String companyId,
+    List<Task> billable,
+    _TaskInvoiceContext ctx, {
+    required String actionLabel,
+  }) async {
+    final now = DateTime.now();
+    final upTo = timeUpTo(billable, now: now);
+    if (upTo == null) return billable;
+    if (upTo.parts.isNotEmpty) {
+      final session = services.auth.session.value;
+      // What the split writes: a new task, and a change to each old one.
+      if (!sessionMayCreate(context, EntityType.task) ||
+          billable.any(
+            (t) => upTo.parts.containsKey(t.id) && !canEditTask(session, t),
+          )) {
+        return billable;
+      }
+      // The server rounds a task's time again on each save, and rounding
+      // down takes some each time: no longer what was invoiced.
+      final rounding = taskRounding(
+        client: ctx.client,
+        group: ctx.group,
+        company: ctx.company,
+      );
+      // Offline, a change refused later could leave the time on both tasks
+      // with the invoice already made.
+      if (rounding.on || !await services.connectivity.isOnline) return billable;
+      if (!context.mounted) return null;
+    }
+    final currencyId = ctx.formatter.currencyIdFor(
+      clientCurrencyId: ctx.client?.currencyId,
+      groupCurrencyId: ctx.group?.currencyId,
+    );
+    final precision = ctx.formatter.currencies[currencyId]?.precision ?? 2;
+    final merger = _merger(services, companyId);
+    // Said even once this screen has gone: the time may be on both tasks.
+    final toasts = Notify.capture(context);
+    final words = Localization.of(context);
+    List<Task>? failed(String key) {
+      toasts?.error(words?.lookup(key) ?? key);
+      return null;
+    }
+
+    return showBillTimeDialog(
+      context,
+      all: billable,
+      upTo: upTo,
+      amountOf: (tasks) => tasks.fold(
+        Decimal.zero,
+        (sum, t) =>
+            sum +
+            (taskBillableHours(t, now: now) *
+                    resolveTaskRate(
+                      task: t,
+                      project: ctx.projectsById[t.projectId],
+                      client: ctx.client,
+                      group: ctx.group,
+                      company: ctx.company,
+                    ))
+                .round(scale: precision),
+      ),
+      formatter: ctx.formatter,
+      currencyId: currencyId,
+      actionLabel: actionLabel,
+      now: now,
+      split: () async {
+        final out = <Task>[];
+        var moved = false;
+        try {
+          for (final task in upTo.tasks) {
+            final entries = upTo.parts[task.id];
+            if (entries == null) {
+              out.add(task);
+              continue;
+            }
+            final r = await merger.splitOff(
+              companyId: companyId,
+              fromId: task.id,
+              entries: entries,
+            );
+            if (r.made == null) {
+              return failed(
+                moved && r.problemKey != 'move_time_partly'
+                    ? 'bill_time_some_moved'
+                    : r.problemKey!,
+              );
+            }
+            moved = true;
+            out.add(r.made!);
+          }
+        } catch (_) {
+          return failed('move_time_partly');
+        }
+        return out;
+      },
+    );
+  }
+
   /// "Invoice Task": one pre-filled invoice from [tasks], which may span
   /// several projects — the tasks are clustered by project and the first line
   /// of each run carries a project header, since an invoice has one
@@ -1109,10 +1278,20 @@ class TaskActions {
     String companyId,
     List<Task> tasks,
   ) async {
-    final billable = _billableSelection(context, tasks);
-    if (billable == null) return;
+    final selected = _billableSelection(context, tasks);
+    if (selected == null) return;
     final labels = TaskNoteLabels.of(context);
-    final ctx = await _TaskInvoiceContext.load(services, companyId, billable);
+    final ctx = await _TaskInvoiceContext.load(services, companyId, selected);
+    if (!context.mounted) return;
+    final billable = await _askUpTo(
+      context,
+      services,
+      companyId,
+      selected,
+      ctx,
+      actionLabel: context.tr('new_invoice'),
+    );
+    if (billable == null) return;
     // The client's inclusive-tax mode, staged on the draft: the edit screen
     // seeds it only on a document with no priced line, and this one arrives
     // with its lines. Tasks carry no tax of their own, so the lines don't
@@ -1162,7 +1341,7 @@ class TaskActions {
     if (!context.mounted) return;
     final projectIds = billable.map((t) => t.projectId).toSet();
     // Before the navigation — see the note in [addTasksToInvoice].
-    _reportSkipped(context, billable.length, tasks.length);
+    _reportSkipped(context, selected.length, tasks.length);
     goEntityCreateFullWidth(
       context,
       '/invoices',
@@ -1299,9 +1478,15 @@ class TaskActions {
         ? await loadPersonNames(services, companyId)
         : const <String, String>{};
     if (!context.mounted) return;
-    final fresh = billable
-        .where((t) => !existing.taskIds.contains(t.id))
-        .toList();
+    final fresh = await _askUpTo(
+      context,
+      services,
+      companyId,
+      billable.where((t) => !existing.taskIds.contains(t.id)).toList(),
+      ctx,
+      actionLabel: context.tr('action_add_to_invoice'),
+    );
+    if (fresh == null || !context.mounted) return;
     final lineItems = tasksToLineItems(
       fresh,
       grouping: grouping,

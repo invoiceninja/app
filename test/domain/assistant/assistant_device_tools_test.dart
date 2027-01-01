@@ -213,9 +213,17 @@ void main() {
       }
       for (final report in shown) {
         for (final view in report.starterViews) {
+          // One that also sets a status is that status, grouped the same way.
+          final said = view.status == null
+              ? kAssistantReportGroups.containsValue(view.labelKey)
+              : assistantReportStatuses(report).contains(view.status) &&
+                    report.starterViews.any(
+                      (v) =>
+                          v.group == view.group &&
+                          kAssistantReportGroups.containsValue(v.labelKey),
+                    );
           expect(
-            view.subgroup != null ||
-                kAssistantReportGroups.containsValue(view.labelKey),
+            view.subgroup != null || said,
             isTrue,
             reason: '${report.identifier} by ${view.labelKey}',
           );

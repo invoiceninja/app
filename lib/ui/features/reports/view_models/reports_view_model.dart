@@ -1815,8 +1815,9 @@ class ReportsViewModel extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Apply one of the report's ready-made views.
-  void applyStarterView(ReportStarterView view) {
+  /// Apply one of the report's ready-made views. [arriving] from the gallery,
+  /// the range and status another of them set are not this one's to keep.
+  void applyStarterView(ReportStarterView view, {bool arriving = false}) {
     _group = view.group;
     _subgroup = view.subgroup;
     _periodColumn = null;
@@ -1827,6 +1828,19 @@ class ReportsViewModel extends ChangeNotifier {
     _syncRanking();
     _invalidateMemo();
     notifyListeners();
+    if (view.status case final status?) {
+      // Every one of them: no filter left from before.
+      setPayload(
+        ReportPayload(datePreset: ReportDatePreset.allTime, status: status),
+      );
+    } else if (arriving &&
+        _payload.datePreset == ReportDatePreset.allTime &&
+        definition.starterViews.any(
+          (v) => v.status != null && v.status == _payload.status,
+        )) {
+      // What such a view set, not what this one is for.
+      setPayload(_openingPayload(reportIdentifier));
+    }
   }
 
   /// Drop every filter the reader put on the rows locally — the column

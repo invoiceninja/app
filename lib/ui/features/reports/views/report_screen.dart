@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import 'package:admin/domain/entity_type.dart';
+import 'package:admin/ui/core/utils/session_permissions.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/env.dart';
 import 'package:admin/app/search_focus_registry.dart';
@@ -192,7 +194,7 @@ class _ReportScreenState extends State<ReportScreen> {
     } else if (starter != null) {
       final views = vm.definition.starterViews;
       if (starter >= 0 && starter < views.length) {
-        vm.applyStarterView(views[starter]);
+        vm.applyStarterView(views[starter], arriving: true);
       }
     } else {
       return;
@@ -686,6 +688,12 @@ class _Results extends StatelessWidget {
   final TextEditingController search;
   final FocusNode searchFocus;
 
+  static bool _canInvoice(BuildContext context) {
+    final me = context.read<Services>().auth.session.value?.currentCompany;
+    return (me?.moduleEnabled(EntityType.invoice) ?? false) &&
+        sessionMayCreate(context, EntityType.invoice);
+  }
+
   /// The figure a narrow pane's group lines lead with: the one the chart
   /// above is of.
   ReportTableSummary _summaryMeasure() {
@@ -768,17 +776,28 @@ class _Results extends StatelessWidget {
 
     final gutter = wide ? InSpacing.xl : InSpacing.lg(context);
     final layout = ReportTableLayout.of(
-      columns: view.visibleColumns,
+      columns: wide || vm.group == null
+          ? view.visibleColumns
+          : reportColumnsWithFigureNear(
+              view.visibleColumns,
+              resolveReportMeasureId(vm),
+            ),
       // The card's two hairline borders are not table.
       width: width - gutter * 2 - 2,
       userWidths: vm.columnWidths,
-      // On a narrow pane the held column must leave the others room.
-      pinnedMaxFraction: wide ? null : 0.42,
+      // On a narrow pane the held column must leave the others room: the most
+      // when grouped, where it only repeats the group's name.
+      pinnedMaxFraction: wide ? null : (vm.group == null ? 0.42 : 0.3),
     );
     final lines = buildReportTableLines(
       view,
       expanded: vm.expandedGroups,
       splitByPeriod: vm.isSplitByPeriod,
+      invoiceClientOf: reportInvoiceClientOf(
+        vm,
+        view,
+        canInvoice: _canInvoice(context),
+      ),
     );
     final totalRows = vm.run.preview?.rows.length ?? 0;
     final currencyCode = !multiCurrency

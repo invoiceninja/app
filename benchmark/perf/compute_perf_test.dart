@@ -4,6 +4,7 @@
 //
 // docs/performance-tracking.md. Run through `dart tools/perf/main.dart run`.
 
+import 'package:decimal/decimal.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
@@ -183,6 +184,7 @@ void main() {
     start: Date(2026, 10, 1),
     end: Date(2026, 10, 31),
   );
+  final priced = TaskItemNames(rateOf: (_) => Decimal.fromInt(95));
   benchmark(
     'reports.task_items_build',
     title: 'Task Items — "this month" from 600 tasks of 15 time entries',
@@ -190,8 +192,11 @@ void main() {
       buildTaskItemsPreview(tasks: tasks, query: thisMonth).rows,
       isNotEmpty,
     ),
-    run: () =>
-        buildTaskItemsPreview(tasks: tasks, query: thisMonth).rows.length,
+    run: () => buildTaskItemsPreview(
+      tasks: tasks,
+      query: thisMonth,
+      names: priced,
+    ).rows.length,
   );
 
   final html = legacyHtml();

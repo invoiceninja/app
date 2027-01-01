@@ -57,6 +57,7 @@ String _kind(ReportTableLine line) => switch (line) {
   ReportTableGroupLine() =>
     '${'  ' * line.depth}[${line.labelKey}] ${line.count}'
         '${line.expanded ? ' open' : ''}',
+  ReportTableInvoiceLine() => '${'  ' * line.depth}-> ${line.clientId}',
   ReportTableRowLine() =>
     '${'  ' * line.depth}${(line.row.cells[0] as ReportStringCell).value}',
 };

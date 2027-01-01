@@ -186,9 +186,8 @@ class FixtureReportsRepo implements ReportsRepository {
 }
 
 class _FakeAuth implements AuthRepository {
-  final ValueNotifier<AuthSession?> _session = ValueNotifier(null);
   @override
-  ValueListenable<AuthSession?> get session => _session;
+  final ValueNotifier<AuthSession?> session = ValueNotifier(null);
   @override
   dynamic noSuchMethod(Invocation invocation) =>
       throw UnimplementedError(invocation.memberName.toString());
@@ -309,7 +308,27 @@ class FakeReportServices implements Services {
   @override
   final ValueNotifier<String?> serverVersion = ValueNotifier(null);
   @override
-  final AuthRepository auth = _FakeAuth();
+  AuthRepository get auth => _auth;
+  final _FakeAuth _auth = _FakeAuth();
+
+  /// Signed in to the one company, as an admin or one who may only see tasks.
+  void signIn({bool isAdmin = true}) => _auth.session.value = AuthSession(
+    baseUrl: '',
+    isHosted: false,
+    accountId: '',
+    currentCompanyId: 'company',
+    companies: [
+      AuthCompany(
+        id: 'company',
+        name: 'Co',
+        displayName: 'Co',
+        permissions: isAdmin ? '' : 'view_task',
+        isAdmin: isAdmin,
+        isOwner: false,
+        enabledModules: -1,
+      ),
+    ],
+  );
   @override
   final EntityRegistry entityRegistry = reportTestRegistry();
   @override

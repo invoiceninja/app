@@ -1210,7 +1210,8 @@ class _Suggestions extends StatelessWidget {
     final ids = {for (final c in preview.columns) c.identifier};
     final views = <ReportStarterView>[
       for (final v in vm.definition.starterViews)
-        if (ids.contains(v.group)) v,
+        // One named by its status is no grouping.
+        if (v.status == null && ids.contains(v.group)) v,
     ];
     if (views.isEmpty) return const SizedBox.shrink();
     final tokens = context.inTheme;

@@ -5207,5 +5207,15 @@
   "expenses_paid_emails_vendors": "Tedarikçilere ödemeyle ilgili e-posta gönderilir.",
   "lines_without_tax_one": "1 satırda vergi yok",
   "lines_without_tax": ":count satırda vergi yok",
-  "date_not_read": "Bu tarih okunamadı. Lütfen kontrol edin."
+  "date_not_read": "Bu tarih okunamadı. Lütfen kontrol edin.",
+  "choose_tasks_to_invoice": "Faturalanacak görevleri seç",
+  "continue_on_new_task": "Yeni bir görevde devam et",
+  "timer_started_on_new_task": "Zamanlayıcı yeni bir görevde başlatıldı",
+  "bill_time_title": "Faturaya hangi süre eklensin?",
+  "bill_time_all": "Tamamı",
+  "bill_time_up_to": ":date dahil, o güne kadar",
+  "bill_time_later": "Sonraki süre (:duration) faturalanmadan kalır.",
+  "bill_time_moves": "Faturalanan süre hemen kendi görevine taşınır.",
+  "bill_time_changed": "Görevin süresi bu arada değişti. Yeniden faturalayın.",
+  "bill_time_some_moved": "Sürenin bir kısmı yeni görevlere taşındı, kalanı taşınamadı. Faturalamadan önce görevlerinizi kontrol edin."
 }

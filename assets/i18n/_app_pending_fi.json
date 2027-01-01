@@ -5091,5 +5091,15 @@
   "expenses_paid_emails_vendors": "Toimittajat saavat maksusta sähköpostin.",
   "lines_without_tax_one": "1 rivi on ilman veroa",
   "lines_without_tax": ":count riviä on ilman veroa",
-  "date_not_read": "Päivämäärää ei voitu lukea. Tarkista se."
+  "date_not_read": "Päivämäärää ei voitu lukea. Tarkista se.",
+  "choose_tasks_to_invoice": "Valitse laskutettavat tehtävät",
+  "continue_on_new_task": "Jatka uudessa tehtävässä",
+  "timer_started_on_new_task": "Ajastin käynnistetty uudessa tehtävässä",
+  "bill_time_title": "Mikä aika tulee laskulle?",
+  "bill_time_all": "Kaikki",
+  "bill_time_up_to": ":date saakka (mukaan lukien)",
+  "bill_time_later": "Myöhempi aika (:duration) jää laskuttamatta.",
+  "bill_time_moves": "Laskutettu aika siirtyy heti omaan tehtäväänsä.",
+  "bill_time_changed": "Tehtävän aika on muuttunut sillä välin. Laskuta se uudelleen.",
+  "bill_time_some_moved": "Osa ajasta siirtyi uusiin tehtäviin, loppua ei voitu siirtää. Tarkista tehtävät ennen laskuttamista."
 }

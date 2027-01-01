@@ -5133,5 +5133,15 @@
   "expenses_paid_emails_vendors": "Tiekėjai gaus el. laišką apie mokėjimą.",
   "lines_without_tax_one": "1 eilutė yra be mokesčio",
   "lines_without_tax": "Eilučių be mokesčio: :count",
-  "date_not_read": "Nepavyko perskaityti šios datos. Patikrinkite ją."
+  "date_not_read": "Nepavyko perskaityti šios datos. Patikrinkite ją.",
+  "choose_tasks_to_invoice": "Pasirinkti darbus sąskaitai",
+  "continue_on_new_task": "Tęsti naujame darbe",
+  "timer_started_on_new_task": "Laikmatis paleistas naujame darbe",
+  "bill_time_title": "Kuris laikas įtraukiamas į sąskaitą?",
+  "bill_time_all": "Visas",
+  "bill_time_up_to": "Iki :date imtinai",
+  "bill_time_later": "Vėlesnis laikas (:duration) lieka neįtrauktas į sąskaitą.",
+  "bill_time_moves": "Į sąskaitą įtrauktas laikas iškart perkeliamas į atskirą darbą.",
+  "bill_time_changed": "Darbo laikas per tą laiką pasikeitė. Išrašykite sąskaitą iš naujo.",
+  "bill_time_some_moved": "Dalis laiko perkelta į naujus darbus, likusio perkelti nepavyko. Prieš išrašydami sąskaitą patikrinkite darbus."
 }

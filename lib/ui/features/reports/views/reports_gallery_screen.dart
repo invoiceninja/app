@@ -609,9 +609,10 @@ class _StarterChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
-    final label = context.tr('report_view_by', {
-      'dimension': context.tr(view.labelKey),
-    });
+    final name = context.tr(view.labelKey);
+    final label = view.status != null
+        ? name
+        : context.tr('report_view_by', {'dimension': name});
     return Semantics(
       button: true,
       label: '$reportName, $label',

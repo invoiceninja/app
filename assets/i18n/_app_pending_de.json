@@ -5173,5 +5173,15 @@
   "expenses_paid_emails_vendors": "Die Lieferanten werden per E-Mail über die Zahlung informiert.",
   "lines_without_tax_one": "1 Position hat keine Steuer",
   "lines_without_tax": ":count Positionen haben keine Steuer",
-  "date_not_read": "Dieses Datum konnte nicht gelesen werden. Bitte prüfen Sie es."
+  "date_not_read": "Dieses Datum konnte nicht gelesen werden. Bitte prüfen Sie es.",
+  "choose_tasks_to_invoice": "Aufgaben zum Abrechnen auswählen",
+  "continue_on_new_task": "Mit neuer Aufgabe fortfahren",
+  "timer_started_on_new_task": "Timer für eine neue Aufgabe gestartet",
+  "bill_time_title": "Welche Zeit kommt auf die Rechnung?",
+  "bill_time_all": "Die gesamte Zeit",
+  "bill_time_up_to": "Bis einschließlich :date",
+  "bill_time_later": "Die spätere Zeit (:duration) bleibt unberechnet.",
+  "bill_time_moves": "Die abgerechnete Zeit wird sofort in eine eigene Aufgabe verschoben.",
+  "bill_time_changed": "Die Zeit der Aufgabe hat sich inzwischen geändert. Stellen Sie sie erneut in Rechnung.",
+  "bill_time_some_moved": "Ein Teil der Zeit wurde in neue Aufgaben verschoben, der Rest nicht. Prüfen Sie Ihre Aufgaben, bevor Sie sie abrechnen."
 }

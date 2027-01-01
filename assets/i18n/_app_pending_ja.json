@@ -5169,5 +5169,15 @@
   "expenses_paid_emails_vendors": "仕入先に支払いのメールが送信されます。",
   "lines_without_tax_one": "1行に税が設定されていません",
   "lines_without_tax": ":count行に税が設定されていません",
-  "date_not_read": "この日付を読み取れませんでした。ご確認ください。"
+  "date_not_read": "この日付を読み取れませんでした。ご確認ください。",
+  "choose_tasks_to_invoice": "請求するタスクを選択",
+  "continue_on_new_task": "新しいタスクで続ける",
+  "timer_started_on_new_task": "新しいタスクでタイマーを開始しました",
+  "bill_time_title": "どの時間を請求書に載せますか？",
+  "bill_time_all": "すべて",
+  "bill_time_up_to": ":date まで（当日を含む）",
+  "bill_time_later": "それ以降の :duration は未請求のままです。",
+  "bill_time_moves": "請求した時間は、すぐに専用のタスクに移ります。",
+  "bill_time_changed": "その後タスクの時間が変更されました。もう一度請求してください。",
+  "bill_time_some_moved": "一部の時間は新しいタスクに移りましたが、残りは移せませんでした。請求する前にタスクを確認してください。"
 }

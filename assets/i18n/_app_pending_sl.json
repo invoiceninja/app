@@ -5171,5 +5171,15 @@
   "expenses_paid_emails_vendors": "Dobavitelji bodo o plačilu prejeli e-pošto.",
   "lines_without_tax_one": "1 vrstica je brez davka",
   "lines_without_tax": "Vrstice brez davka: :count",
-  "date_not_read": "Tega datuma ni bilo mogoče prebrati. Preverite ga."
+  "date_not_read": "Tega datuma ni bilo mogoče prebrati. Preverite ga.",
+  "choose_tasks_to_invoice": "Izberi opravila za fakturiranje",
+  "continue_on_new_task": "Nadaljuj na novem opravilu",
+  "timer_started_on_new_task": "Časovnik zagnan na novem opravilu",
+  "bill_time_title": "Kateri čas gre na račun?",
+  "bill_time_all": "Ves",
+  "bill_time_up_to": "Do vključno :date",
+  "bill_time_later": "Poznejši čas (:duration) ostane nefakturiran.",
+  "bill_time_moves": "Fakturirani čas se takoj premakne v svoje opravilo.",
+  "bill_time_changed": "Čas opravila se je medtem spremenil. Fakturirajte ga znova.",
+  "bill_time_some_moved": "Del časa se je premaknil v nova opravila, preostalega ni bilo mogoče. Pred fakturiranjem preverite opravila."
 }

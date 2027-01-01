@@ -1,10 +1,16 @@
+import 'package:decimal/decimal.dart';
 import 'package:logging/logging.dart';
 
 import 'package:admin/data/db/dao/id_remap_dao.dart';
+import 'package:admin/data/models/domain/group_setting.dart';
 import 'package:admin/data/models/domain/report_preview.dart';
 import 'package:admin/data/models/domain/task.dart';
 import 'package:admin/data/models/domain/time_entry.dart';
+import 'package:admin/data/models/value/currency.dart';
 import 'package:admin/data/repositories/client_repository.dart';
+import 'package:admin/data/repositories/company_repository.dart';
+import 'package:admin/data/repositories/group_setting_repository.dart';
+import 'package:admin/data/repositories/client_settings_cascade.dart';
 import 'package:admin/data/repositories/project_repository.dart';
 import 'package:admin/data/repositories/reports_repository.dart';
 import 'package:admin/data/repositories/task_repository.dart';
@@ -12,8 +18,10 @@ import 'package:admin/data/repositories/task_status_repository.dart';
 import 'package:admin/data/repositories/user_repository.dart';
 import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/reports/local_report_source.dart';
+import 'package:admin/domain/reports/record_report_source.dart';
 import 'package:admin/domain/reports/report_column_types.dart';
 import 'package:admin/domain/tasks/task_day.dart';
+import 'package:admin/domain/tasks/task_rate.dart';
 import 'package:admin/domain/tasks/task_schedule.dart';
 import 'package:admin/utils/formatting.dart';
 import 'package:admin/utils/notes_html.dart';
@@ -52,6 +60,9 @@ class TaskItemsReportSource implements LocalReportSource {
     required ProjectRepository projects,
     required UserRepository users,
     required TaskStatusRepository taskStatuses,
+    required GroupSettingRepository groups,
+    required CompanyRepository company,
+    required Map<String, Currency> Function() currencies,
     required IdRemapDao idRemap,
     required bool Function() supportsActivityDates,
   }) => TaskItemsReportSource(
@@ -77,6 +88,9 @@ class TaskItemsReportSource implements LocalReportSource {
       projects: projects,
       users: users,
       taskStatuses: taskStatuses,
+      groups: groups,
+      company: company,
+      currencies: currencies(),
       idRemap: idRemap,
     ),
     supportsActivityDates: supportsActivityDates,
@@ -318,6 +332,7 @@ Map<String, Set<String>> taskItemsFetchFilters(
 const List<String> kTaskItemsColumnIds = [
   'task.start_date',
   'task.duration',
+  'task.amount',
   'task.description',
   'client.name',
   'task.project_id',
@@ -330,12 +345,15 @@ const List<String> kTaskItemsColumnIds = [
   'task.number',
   'task.status_id',
   'task.is_invoiced',
+  'client.currency_id',
 ];
 
 /// Each column's header (a localization key) and type.
 const Map<String, (String, ReportColumnType)> _kColumns = {
   'task.start_date': ('date', ReportColumnType.date),
   'task.duration': ('duration', ReportColumnType.duration),
+  // What the entry bills for, at the rate an invoice line would take.
+  'task.amount': ('amount', ReportColumnType.money),
   // A task's description is its name.
   'task.description': ('task', ReportColumnType.string),
   'client.name': ('client', ReportColumnType.string),
@@ -351,7 +369,36 @@ const Map<String, (String, ReportColumnType)> _kColumns = {
   'task.number': ('number', ReportColumnType.string),
   'task.status_id': ('status', ReportColumnType.string),
   'task.is_invoiced': ('invoiced', ReportColumnType.boolean),
+  // The ISO code the view model reads each row's currency from.
+  'client.currency_id': ('currency', ReportColumnType.string),
 };
+
+/// What each of [task]'s time entries bills for, by its place in the log.
+///
+/// A task becomes one invoice line: its billable hours to three decimals at
+/// its rate, rounded to the currency. So the amounts here are what each entry
+/// adds to that line, and a task's own always come to exactly it.
+List<Decimal> taskEntryAmounts(
+  Task task, {
+  required Decimal rate,
+  required int precision,
+  required DateTime now,
+}) {
+  final amounts = List.filled(task.timeLog.length, Decimal.zero);
+  if (rate == Decimal.zero) return amounts;
+  var seconds = 0;
+  var before = Decimal.zero;
+  for (final (i, entry) in task.timeLog.indexed) {
+    if (!entry.billable || entry.start == null) continue;
+    if (isTimeEntryBooking(entry, now: now, dueDate: task.dueDate)) continue;
+    seconds += entry.durationUpTo(now).inSeconds;
+    final hours = Decimal.parse((seconds / 3600).toStringAsFixed(3));
+    final after = (hours * rate).round(scale: precision);
+    amounts[i] = after - before;
+    before = after;
+  }
+  return amounts;
+}
 
 /// The names a task's ids resolve to. A `tmp_` id (a record created offline)
 /// is first mapped to the real one it became, where it has synced.
@@ -362,7 +409,16 @@ class TaskItemNames {
     this.users = const {},
     this.statuses = const {},
     this.remap = const {},
+    this.rateOf,
+    this.currencyOf,
   });
+
+  /// The hourly rate a task bills at, its own or the one it inherits.
+  final Decimal Function(Task task)? rateOf;
+
+  /// The currency a task is billed in: its client's, its client's group's,
+  /// else the company's.
+  final Currency? Function(Task task)? currencyOf;
 
   final Map<String, String> clients;
   final Map<String, String> projects;
@@ -382,6 +438,9 @@ Future<TaskItemNames> _readNames(
   required ProjectRepository projects,
   required UserRepository users,
   required TaskStatusRepository taskStatuses,
+  required GroupSettingRepository groups,
+  required CompanyRepository company,
+  required Map<String, Currency> currencies,
   required IdRemapDao idRemap,
 }) async {
   final clientIds = {
@@ -406,7 +465,41 @@ Future<TaskItemNames> _readNames(
   final statusRows = await taskStatuses
       .watchAllIncludingArchived(companyId: companyId)
       .first;
+  final companyRow = await company.get(companyId);
+  final groupById = clientRows.any((c) => c.groupSettingsId.isNotEmpty)
+      ? {
+          for (final g
+              in await groups
+                  .watchAllIncludingArchived(companyId: companyId)
+                  .first)
+            g.id: g,
+        }
+      : const <String, GroupSetting>{};
+  final clientById = {for (final c in clientRows) c.id: c};
+  final projectById = {for (final p in projectRows) p.id: p};
+  final groupCurrencies = groupById.isEmpty
+      ? const <String, String>{}
+      : await groupCurrencyIds(groups, companyId);
+  final companyCurrency = companyRow?.settings.currencyId ?? '';
   return TaskItemNames(
+    rateOf: (task) {
+      final client = clientById[real(task.clientId)];
+      return resolveTaskRate(
+        task: task,
+        project: projectById[real(task.projectId)],
+        client: client,
+        group: groupById[client?.groupSettingsId],
+        company: companyRow,
+      );
+    },
+    currencyOf: (task) {
+      final client = clientById[real(task.clientId)];
+      final own = client?.currencyId ?? '';
+      final id = own.isNotEmpty
+          ? own
+          : (groupCurrencies[client?.groupSettingsId] ?? '');
+      return currencies[id.isEmpty ? companyCurrency : id];
+    },
     clients: {for (final c in clientRows) c.id: c.displayName},
     projects: {for (final p in projectRows) p.id: p.name},
     users: {for (final u in userRows) u.id: u.displayName},
@@ -461,12 +554,20 @@ ReportPreview buildTaskItemsPreview({
   ];
   final statusFilter = _StatusFilter.parse(query.status);
   final filter = _IdFilter(query, names);
-  final entries = <(Task, TimeEntry, DateTime)>[];
+  final entries = <(Task, TimeEntry, DateTime, Decimal, Currency?)>[];
   for (final task in tasks) {
     if (!_matches(task, query, statusFilter, filter)) continue;
-    for (final entry in task.timeLog) {
+    if (!task.timeLog.any((e) => _counts(task, e, query))) continue;
+    final currency = names.currencyOf?.call(task);
+    final amounts = taskEntryAmounts(
+      task,
+      rate: names.rateOf?.call(task) ?? Decimal.zero,
+      precision: currency?.precision ?? 2,
+      now: query.now,
+    );
+    for (final (i, entry) in task.timeLog.indexed) {
       if (!_counts(task, entry, query)) continue;
-      entries.add((task, entry, entry.start!));
+      entries.add((task, entry, entry.start!, amounts[i], currency));
     }
   }
   entries.sort((a, b) {
@@ -478,8 +579,8 @@ ReportPreview buildTaskItemsPreview({
   return ReportPreview(
     columns: columns,
     rows: [
-      for (final (task, entry, began) in entries)
-        _row(task, entry, began, query, names, flat),
+      for (final (task, entry, began, amount, currency) in entries)
+        _row(task, entry, began, amount, currency, query, names, flat),
     ],
   );
 }
@@ -488,6 +589,8 @@ ReportRow _row(
   Task task,
   TimeEntry entry,
   DateTime began,
+  Decimal amount,
+  Currency? currency,
   ReportQuery query,
   TaskItemNames names,
   Map<String, String> flattened,
@@ -521,6 +624,7 @@ ReportRow _row(
       seconds: seconds,
       displayValue: hoursMinutesText(seconds),
     ),
+    'task.amount': reportMoney(amount),
     'task.description': text(flat(task.description)),
     'client.name': text(
       name(names.clients, clientId),
@@ -553,11 +657,13 @@ ReportRow _row(
       value: task.invoiceId.isNotEmpty,
       displayValue: query.label(task.invoiceId.isNotEmpty ? 'yes' : 'no'),
     ),
+    'client.currency_id': text(currency?.code ?? ''),
   };
   return ReportRow(
     cells: [for (final id in kTaskItemsColumnIds) cells[id]!],
     recordWire: task.id.startsWith('tmp_') ? null : 'task',
     recordId: task.id.startsWith('tmp_') ? null : task.id,
+    currencyId: currency?.id,
   );
 }
 
