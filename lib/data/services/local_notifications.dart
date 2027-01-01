@@ -7,10 +7,9 @@ import 'package:timezone/timezone.dart' as tz;
 
 /// Whether the time-tracking reminders ship: the Reminders card, the
 /// reminder host, and every local notification (a budget alert's, the away
-/// prompt's) stay off until true. Held back from 5.1.46 until a reminder's
-/// buttons are checked on an Android device (docs/tracking-reminders.md); the
-/// one switch to lift.
-const bool kRemindersShipped = false;
+/// prompt's) are off when false. On since 5.1.52, once a reminder's buttons
+/// were tried on Android (docs/tracking-reminders.md).
+const bool kRemindersShipped = true;
 
 /// A button on a notification.
 class LocalNotificationAction {

@@ -639,6 +639,8 @@ settings.device_settings.time_tracking.meetings_calendars
 settings.device_settings.time_tracking.meetings_settings_title
 settings.device_settings.time_tracking.meetings_show_switch
 settings.device_settings.time_tracking.quick_settings_tile
+settings.device_settings.time_tracking.remind_log_time
+settings.device_settings.time_tracking.remind_start_timer
 settings.device_settings.time_tracking.running_timer
 settings.device_settings.time_tracking.show_task_names
 settings.device_settings.time_tracking.still_on_it_after
@@ -646,6 +648,8 @@ settings.device_settings.time_tracking.time_check
 settings.device_settings.time_tracking.time_tracking
 settings.device_settings.time_tracking.timer_notification
 settings.device_settings.time_tracking.timer_notification_help
+settings.device_settings.time_tracking.work_days
+settings.device_settings.time_tracking.work_hours
 settings.device_settings.unapplied
 settings.device_settings.uninvoiced
 settings.device_settings.unmatched

@@ -11,17 +11,11 @@ Tasks Release 1. Mockups: `~/.claude/plans/tasks-expenses/tasks-r1-design/` (are
 
 ## Held back from 5.1.46 behind `kRemindersShipped`
 
-**`kRemindersShipped` (`lib/data/services/local_notifications.dart`) is false until a reminder's buttons are checked on an Android device:**
+**`kRemindersShipped` (`lib/data/services/local_notifications.dart`) held reminders back from 5.1.46 to 5.1.51, until a reminder's buttons were tried on Android; it is on since 5.1.52.** Off, it hides the Reminders card and its settings-search keys, leaves `ReminderHost` out, and keeps a budget alert and the away prompt in the app.
 
-- the Reminders card hides and its settings-search keys go;
-- `ReminderHost` is not mounted;
-- a budget alert and the away prompt never start notifications. They stay in-app: the alert as a toast, the prompt asked on return, with the away chip.
-
-The receivers, the plugin and the code all ship, so lifting it is the one constant. Before lifting:
-
-- an emulator step in `tools/check_android_launch.sh` that delivers each button the way the plugin does, cold and warm (step 3d, docs/android-launch-smoke.md: it proves the activity keeps the plugin's fields; Dart's handling is `reminder_host_test`'s; still to see once: a real notification's button on a device with a reminder on);
-- ~~the MSIX toast activator for Windows~~ (done, 5.1.47: `msix_config.toast_activator`, its CLSID the plugin's `guid`, held equal by `test/lint/msix_toast_activator_test.dart`; still to see once on a Store build);
-- ~~Open settings in the refused-permission state~~ (done, 5.1.47).
+- **Tried on 2027-01-01**, a release build on an Android 14 emulator, real notifications with the app open behind and killed: Later came back 30 minutes on, Start timer opened the timer panel, Not today left no more that day, Log Time opened today. `tools/check_android_launch.sh` step 3d repeats each button as the plugin sends it on every release.
+- **Android may deliver one late**, as `inexactAllowWhileIdle` lets it: the window was 22 minutes for one set 30 minutes ahead, and an hour for one set two hours ahead. The price of asking for no exact-alarm permission.
+- **Still to see once:** a Windows notification's button on a Store build (`msix_config.toast_activator`, held equal to the plugin's `guid` by `test/lint/msix_toast_activator_test.dart`).
 
 ## Two reminders, both off by default
 
