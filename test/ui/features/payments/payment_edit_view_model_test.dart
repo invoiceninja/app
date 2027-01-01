@@ -96,7 +96,8 @@ void main() {
     });
 
     test('is a share of what is applied, when the amount is left to that', () {
-      // An invoice's Enter Payment: the invoice allocated, no amount.
+      // An invoice's Enter Payment: the invoice allocated, no amount of its
+      // own, so the form shows what is applied.
       final vm = PaymentEditViewModel(
         repo: repo,
         companyId: companyId,
@@ -106,7 +107,7 @@ void main() {
         ),
         recordFee: (fee) async => fees.add(fee),
       );
-      expect(vm.draft.amount, Decimal.zero);
+      expect(vm.draft.amount, Decimal.parse('100'));
       vm.setFee('2.9%');
       expect(vm.fee, Decimal.parse('2.9'));
       vm.setFee('2.9% + 0.30');
@@ -212,6 +213,45 @@ void main() {
         Decimal.parse('250'),
         reason: 'manual amount must survive a paymentables update',
       );
+    });
+
+    PaymentEditViewModel fromInvoice(num open) => PaymentEditViewModel(
+      repo: repo,
+      companyId: companyId,
+      cloneFrom: emptyPayment().copyWith(
+        clientId: 'c1',
+        paymentables: [inv('i1', open)],
+      ),
+    );
+
+    test("an invoice's Enter Payment opens with its amount, which still "
+        'follows the ticked invoices', () {
+      final vm = fromInvoice(100);
+      expect(vm.draft.amount, Decimal.parse('100'));
+      expect(vm.isAmountDirty, isFalse);
+      vm.replacePaymentables([inv('i1', 100), inv('i2', 20)]);
+      expect(vm.draft.amount, Decimal.parse('120'));
+    });
+
+    test('a part amount typed over it is what the invoice is paid', () {
+      final vm = fromInvoice(100)..setAmount('40');
+      expect(vm.draft.paymentables.single.amount, Decimal.parse('40'));
+      vm.setAmount('100');
+      expect(vm.draft.paymentables.single.amount, Decimal.parse('100'));
+    });
+
+    test('an amount cleared and left follows the invoices again', () {
+      final vm = fromInvoice(100)..setAmount('');
+      expect(vm.draft.amount, Decimal.zero);
+      vm.followAppliedAmount();
+      expect(vm.draft.amount, Decimal.parse('100'));
+      vm.replacePaymentables([inv('i1', 100), inv('i2', 20)]);
+      expect(vm.draft.amount, Decimal.parse('120'));
+      // Typed, it stays.
+      vm
+        ..setAmount('50')
+        ..followAppliedAmount();
+      expect(vm.draft.amount, Decimal.parse('50'));
     });
 
     test('clone-from with a nonzero amount initializes _amountDirty=true so '

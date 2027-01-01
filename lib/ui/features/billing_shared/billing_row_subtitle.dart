@@ -38,6 +38,7 @@ class BillingRowSubtitle extends StatelessWidget {
     required this.party,
     required this.date,
     required this.dateLabelKey,
+    this.spokenDateLabel,
     this.late = false,
     this.lateText,
   });
@@ -47,12 +48,18 @@ class BillingRowSubtitle extends StatelessWidget {
   /// first line — or null for the date alone. It is what ellipsizes first.
   final Widget? party;
 
-  /// The deadline; null draws no date at all.
+  /// The deadline, or the document's own date where [dateLabelKey] is null;
+  /// null draws no date at all.
   final Date? date;
 
   /// A key carrying a `:date` placeholder — `due_on_date_label` ("Due :date")
-  /// or `valid_until_date_label` ("Valid until :date").
-  final String dateLabelKey;
+  /// or `valid_until_date_label` ("Valid until :date"). Null draws the bare
+  /// date: it is the document's, not a deadline, and the word is what tells
+  /// the two apart.
+  final String? dateLabelKey;
+
+  /// What a screen reader hears before a bare date ("Invoice Date").
+  final String? spokenDateLabel;
 
   /// The deadline has passed — see the class doc.
   final bool late;
@@ -68,6 +75,11 @@ class BillingRowSubtitle extends StatelessWidget {
     fontWeight: late ? FontWeight.w500 : FontWeight.w400,
   );
 
+  String _worded(BuildContext context, String date) {
+    final key = dateLabelKey;
+    return key == null ? date : context.tr(key, {'date': date});
+  }
+
   @override
   Widget build(BuildContext context) {
     final tokens = context.inTheme;
@@ -77,15 +89,20 @@ class BillingRowSubtitle extends StatelessWidget {
         : FormatterScope.maybeOf(context)?.date(d.toIso());
     final dateText = (formatted == null || formatted.isEmpty)
         ? null
-        : context.tr(dateLabelKey, {
-            'date': Directionality.of(context) == TextDirection.rtl
+        : _worded(
+            context,
+            Directionality.of(context) == TextDirection.rtl
                 ? ltrIsolate(formatted)
                 : formatted,
-          });
+          );
     final party = this.party;
     if (dateText == null) return party ?? const SizedBox.shrink();
 
-    final spoken = late && lateText != null ? '$dateText, $lateText' : dateText;
+    final spoken = late && lateText != null
+        ? '$dateText, $lateText'
+        : spokenDateLabel != null
+        ? '$spokenDateLabel $dateText'
+        : dateText;
     final dateWidget = Semantics(
       label: spoken,
       excludeSemantics: true,

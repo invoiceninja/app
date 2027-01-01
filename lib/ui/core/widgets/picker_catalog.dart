@@ -42,7 +42,6 @@ abstract final class PickerCatalog {
   }
 
   /// Whether [key]'s catalogue has been filled in this session.
-  @visibleForTesting
   static bool isDone(Object key) => _done.contains(key);
 
   @visibleForTesting

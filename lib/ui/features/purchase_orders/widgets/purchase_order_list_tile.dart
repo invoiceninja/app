@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/purchase_order.dart';
 import 'package:admin/domain/columns/column_definition.dart';
+import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/list/cell_slot.dart';
 import 'package:admin/ui/core/list/documents_mark.dart';
 import 'package:admin/ui/core/list/entity_actions_popup_button.dart';
@@ -189,7 +190,8 @@ class _PurchaseOrderListTileState extends State<PurchaseOrderListTile> {
     final p = widget.purchaseOrder;
     // "Acme Supplies" over "#0012 · Due 3 Nov 2026" — see
     // `BillingRowIdentity`. Never in the overdue ink: a purchase order has no
-    // past-due status for the colour to agree with. Not a link —
+    // past-due status for the colour to agree with. The order's own date,
+    // bare, where it has no due date. Not a link —
     // invoiceninja/app#128, see `InvoiceListTile`.
     return BillingRowIdentity(
       number: p.number,
@@ -199,7 +201,11 @@ class _PurchaseOrderListTileState extends State<PurchaseOrderListTile> {
         style: style,
         maxLines: maxLines,
       ),
-      date: p.dueDate,
+      date: p.dueDate ?? p.date,
+      dateLabelKey: p.dueDate == null ? null : 'due_on_date_label',
+      spokenDateLabel: p.dueDate == null
+          ? context.tr('purchase_order_date')
+          : null,
     );
   }
 

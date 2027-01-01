@@ -5,6 +5,7 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/invoice.dart';
 import 'package:admin/data/models/value/date.dart';
 import 'package:admin/domain/columns/column_definition.dart';
+import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/list/cell_slot.dart';
 import 'package:admin/ui/core/list/documents_mark.dart';
 import 'package:admin/ui/core/list/entity_actions_popup_button.dart';
@@ -237,7 +238,8 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
     // "Acme Ltd" over "#0012 · Due 3 Nov 2026" — see `BillingRowIdentity`.
     // The active due date is the partial's while one is set (the date
     // `isPastDueOn` measures from), in the overdue ink exactly when the Past
-    // Due pill shows.
+    // Due pill shows. With no due date the row shows the invoice's own, bare:
+    // the word "Due" is what sets a deadline apart.
     //
     // Deliberately NOT `link: true` — invoiceninja/app#128. A narrow row
     // has exactly one destination; a nested `LinkText` is
@@ -254,7 +256,9 @@ class _InvoiceListTileState extends State<InvoiceListTile> {
         style: style,
         maxLines: maxLines,
       ),
-      date: due,
+      date: due ?? i.date,
+      dateLabelKey: due == null ? null : 'due_on_date_label',
+      spokenDateLabel: due == null ? context.tr('invoice_date') : null,
       late: isLate,
       lateText: isLate ? lateText(context, today.differenceInDays(due!)) : null,
     );

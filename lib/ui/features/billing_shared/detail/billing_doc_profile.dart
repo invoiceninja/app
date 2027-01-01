@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:decimal/decimal.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
@@ -13,6 +14,7 @@ import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/detail/custom_field_detail_rows.dart';
 import 'package:admin/ui/core/detail/custom_field_info_row.dart';
 import 'package:admin/ui/core/detail/profile_card_width.dart';
+import 'package:admin/ui/core/detail/record_timestamps.dart';
 import 'package:admin/ui/core/utils/open_portal_as_contact.dart';
 import 'package:admin/ui/core/widgets/detail_info_row.dart';
 import 'package:admin/ui/core/widgets/party_contact_row.dart';
@@ -287,14 +289,26 @@ class _BillingDocContactsCardState extends State<BillingDocContactsCard> {
   /// must not put a dozen rows between the balance and the line items.
   static const int _inlineLimit = 3;
 
+  /// On a phone three rows and their footer filled the screen down to the tab
+  /// strip, and an invoice opened without a line item in sight. Two people
+  /// still both show: hiding one costs a footer as tall as their row.
+  static const int _phoneInlineLimit = 1;
+  static const int _phoneShowAllUpTo = 2;
+
   bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
-    final all = widget.recipients;
+    // A copy that failed leads, so it is never the one behind "Show N more".
+    final all = [
+      ...widget.recipients.where(_RecipientRow.failed),
+      ...widget.recipients.whereNot(_RecipientRow.failed),
+    ];
     if (all.isEmpty) return const SizedBox.shrink();
-    final showAll = _expanded || all.length <= _inlineLimit;
-    final visible = showAll ? all : all.take(_inlineLimit).toList();
+    final phone = isPhoneRecordLayout(context);
+    final limit = phone ? _phoneInlineLimit : _inlineLimit;
+    final fits = all.length <= (phone ? _phoneShowAllUpTo : _inlineLimit);
+    final visible = _expanded || fits ? all : all.take(limit).toList();
     final hidden = all.length - visible.length;
     // Where every copy has got exactly as far as the others, that is said
     // once, beside the title, with how many there are — six rows each
@@ -326,7 +340,7 @@ class _BillingDocContactsCardState extends State<BillingDocContactsCard> {
       hiddenCount: hidden,
       // An expansion has to be undoable, or the card stays its full length
       // until the screen is rebuilt.
-      expanded: _expanded && all.length > _inlineLimit,
+      expanded: _expanded && !fits,
       onShowMore: () => setState(() => _expanded = true),
       onShowLess: () => setState(() => _expanded = false),
     );
@@ -432,6 +446,15 @@ class _RecipientRow extends StatelessWidget {
     };
     return StatusPill(label: context.tr(key), fgColor: fg, bgColor: bg);
   }
+
+  /// Whether [recipient]'s copy did not reach them.
+  static bool failed(BillingDocRecipient recipient) =>
+      switch (recipient.invitation.sendState) {
+        InvitationSendState.bounced ||
+        InvitationSendState.spam ||
+        InvitationSendState.errored => true,
+        InvitationSendState.delivered || InvitationSendState.none => false,
+      };
 
   /// The translation key of the state [statePill] shows, or null for a copy
   /// that has not been sent.

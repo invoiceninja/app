@@ -121,6 +121,27 @@ void main() {
     );
   });
 
+  testWidgets(
+    "a document's own date is bare, and a screen reader hears what it is",
+    (tester) async {
+      final own = _formatter.date(due.toIso());
+      await pump(
+        tester,
+        BillingRowIdentity(
+          number: 'R2235',
+          partyId: 'c1',
+          party: (style, maxLines) => Text(_longName, style: style),
+          date: due,
+          dateLabelKey: null,
+          spokenDateLabel: 'Invoice Date',
+        ),
+      );
+      expect(find.text(own), findsOneWidget);
+      expect(find.text(dueText), findsNothing);
+      expect(find.bySemanticsLabel('Invoice Date $own'), findsOneWidget);
+    },
+  );
+
   testWidgets('no date: the number alone under the party', (tester) async {
     await pump(tester, identity());
     expect(find.text('#R2235'), findsOneWidget);

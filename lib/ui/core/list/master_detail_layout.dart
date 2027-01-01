@@ -181,11 +181,15 @@ String entityBasePathFromEditorPath(String path) {
 
 /// A record a phone's AI assistant opened closes back to the chat rather than
 /// up to its list: on an iPhone the pane's arrow and the edge swipe are the
-/// only back there is (docs/ai-assistant.md § Back to the chat). False
+/// only back there is (docs/ai-assistant.md § Back to the chat). A create form
+/// goes back to the screen it was opened from ([createFormReturns]). False
 /// everywhere else.
-bool _goesBack(BuildContext context) {
+bool _goesBack(BuildContext context, {required String basePath}) {
   final history = context.read<NavHistoryController?>();
-  if (history == null || !history.backReopens) return false;
+  if (history == null) return false;
+  if (!history.backReopens && !createFormReturns(context, basePath: basePath)) {
+    return false;
+  }
   unawaited(historyBackGuarded(context));
   return true;
 }
@@ -706,7 +710,10 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
     final uri = routerStateOf(context).uri;
     final from = routerStateOf(context).matchedLocation;
     final guarded = uri.path.endsWith('/new') || uri.path.endsWith('/edit');
-    if (guarded && context.read<Services>().unsavedChangesGuard.hasUnsaved) {
+    // Nor may the page finish sliding off a list it is not going to.
+    if (guarded &&
+        (context.read<Services>().unsavedChangesGuard.hasUnsaved ||
+            createFormReturns(context, basePath: widget.basePath))) {
       _settleSwipeOpen();
       _goToCloseTarget(uri);
       return;
@@ -726,7 +733,7 @@ class _MasterDetailLayoutState extends State<MasterDetailLayout>
   }
 
   void _goToCloseTarget(Uri uri) {
-    if (_goesBack(context)) {
+    if (_goesBack(context, basePath: widget.basePath)) {
       // Nothing closed here: it left, with the record open behind it, which
       // must not stay slid away for when the user is back.
       _narrow.value = 1;
@@ -1351,10 +1358,11 @@ class _PaneRoot extends StatelessWidget {
       handler();
     } else {
       // Narrow full-page pane: no slide animation, so navigate straight to
-      // the close target (edit → detail parent; detail/create → list). The
+      // the close target (edit → detail parent; detail/create → list, or
+      // for a create the screen it was opened from). The
       // edit route's `onExit` guard still fires on this `go`, so a dirty edit
       // still prompts before navigating.
-      if (_goesBack(context)) return;
+      if (_goesBack(context, basePath: basePath)) return;
       final uri = routerStateOf(context).uri;
       GoRouter.of(context).go(
         entityCloseTargetPath(

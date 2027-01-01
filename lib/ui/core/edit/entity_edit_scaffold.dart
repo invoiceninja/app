@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import 'package:admin/app/design_tokens.dart';
+import 'package:admin/app/nav_history_controller.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/app/shortcut_hint_controller.dart';
 import 'package:admin/l10n/localization.dart';
@@ -18,6 +19,7 @@ import 'package:admin/ui/core/edit/generic_edit_view_model.dart';
 import 'package:admin/ui/core/edit/unsaved_label.dart';
 import 'package:admin/ui/core/list/master_detail_layout.dart';
 import 'package:admin/ui/core/unsaved_changes/unsaved_changes_scope.dart';
+import 'package:admin/ui/core/utils/history_back.dart';
 import 'package:admin/ui/core/utils/platform_modifier.dart';
 import 'package:admin/ui/core/widgets/focus_owner_keeper.dart';
 import 'package:admin/ui/core/widgets/form_save_scope.dart';
@@ -509,9 +511,16 @@ class EntityEditScaffold<T> extends StatelessWidget {
           // silently did nothing on Android. Navigate to the same close target
           // the pane's leading arrow uses instead.
           final uri = routerStateOf(context).uri;
+          final basePath = entityBasePathFromEditorPath(uri.path);
+          // Except that a create form opened from another screen goes back
+          // there, as the arrow and a clean form's system back do.
+          if (createFormReturns(context, basePath: basePath)) {
+            context.read<NavHistoryController>().back();
+            return;
+          }
           router.go(
             entityCloseTargetPath(
-              basePath: entityBasePathFromEditorPath(uri.path),
+              basePath: basePath,
               currentPath: uri.path,
               isFullView: uri.queryParameters['view'] == 'full',
             ),

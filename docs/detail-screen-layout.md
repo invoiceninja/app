@@ -165,6 +165,8 @@ What was asked for and deliberately not done:
 - **Tighter Details rows on touch.** On touch a `DetailInfoRow` is a tap-to-copy target already under 44 px; trimming it further would trade a touch target for a few pixels. With a pointer it is tighter (Nov 2026): `detailInfoRowPadding` is 5 px above and below, 3 under Compact, and 7 on touch at every density.
 - **Three money figures crushed into one row.** At ~105 px a cell, `FittedBox` shrinks a long amount past reading, and a clipped amount is a wrong one. The primaries stay two per row. The saving came from the secondary row instead.
 
+**On a phone a billing document's Contacts card shows one person, then "Show N more"; two people both show.** Three rows and a footer filled the screen down to the tab strip, so an invoice opened without a line item in sight. A copy that bounced, was marked as spam or failed leads the card on every device, so it is never the one left behind the button. Elsewhere the limit stays three. Pinned by `billing_doc_profile_test.dart`.
+
 ## A quick-action tile is a second render of an existing action
 
 **A quick-action tile is a second render of an existing `EntityActionItem`, never a second definition — one that does not apply to this record yields its slot to the next, and every tile is outlined: the bar's Edit is the screen's one filled button.**

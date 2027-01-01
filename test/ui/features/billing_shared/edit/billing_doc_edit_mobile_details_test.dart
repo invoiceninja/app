@@ -16,7 +16,9 @@ import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/theme.dart';
 import 'package:admin/ui/core/list/list_density_scope.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_deposit_field.dart';
+import 'package:admin/ui/features/billing_shared/edit/billing_doc_items_summary_card.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_payment_terms_button.dart';
+import 'package:admin/ui/features/billing_shared/line_item_picker/line_item_picker_body.dart';
 import 'package:admin/ui/features/billing_shared/view_models/billing_doc_edit_view_model.dart';
 import 'package:admin/ui/features/invoices/view_models/invoice_edit_view_model.dart';
 
@@ -64,6 +66,54 @@ void main() {
   }
 
   const timeout = Timeout(Duration(seconds: 60));
+
+  group('the Items card on Details', () {
+    testWidgets('an empty document says so, and + Add Items opens the picker '
+        'over the tab', (tester) async {
+      await mount(tester, BillingDoc.invoice);
+      final card = find.byType(BillingDocItemsSummaryCard);
+      await tester.ensureVisible(card);
+      expect(
+        find.descendant(of: card, matching: find.text('No line items yet')),
+        findsOneWidget,
+      );
+      await tester.tap(
+        find.descendant(of: card, matching: find.text('Add Items')),
+      );
+      await settle(tester);
+      expect(find.byType(LineItemPickerBody), findsOneWidget);
+    }, timeout: timeout);
+
+    testWidgets('lines are counted and named, and the row goes to them', (
+      tester,
+    ) async {
+      await mount(
+        tester,
+        BillingDoc.invoice,
+        seed: (vm) => (vm as InvoiceEditViewModel).replaceLineItems([
+          emptyLineItem().copyWith(productKey: 'Design'),
+          emptyLineItem().copyWith(notes: '<p>Hosting for May</p>'),
+          emptyLineItem(),
+        ]),
+      );
+      final card = find.byType(BillingDocItemsSummaryCard);
+      await tester.ensureVisible(card);
+      final names = find.text('Design, Hosting for May');
+      expect(find.descendant(of: card, matching: names), findsOneWidget);
+      expect(
+        find.descendant(of: card, matching: find.text('2')),
+        findsOneWidget,
+      );
+      await tester.tap(names);
+      // The strip slides the page over; wait the whole transition out.
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      final bar = tester.widget<TabBar>(find.byType(TabBar).first);
+      expect(bar.controller!.index, 1);
+      expect(card.hitTestable(), findsNothing);
+    }, timeout: timeout);
+  });
 
   group('a deposit as a share of the total', () {
     Future<({ShellFixture fixture, GenericBillingDocEditViewModel<Object?> vm})>

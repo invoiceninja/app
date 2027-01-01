@@ -29,6 +29,7 @@ import 'package:admin/domain/entity_state.dart';
 import 'package:admin/domain/expenses/expense_markup.dart';
 import 'package:admin/domain/entity_type.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/ui/core/widgets/picker_catalog.dart';
 import 'package:admin/ui/core/adaptive.dart';
 import 'package:admin/ui/core/utils/haptics.dart';
 import 'package:admin/ui/core/widgets/back_dismissible_menu_anchor.dart';
@@ -62,7 +63,7 @@ const _kTaskPickerMode = 'uninvoiced';
 /// `uninvoiced`, which also matches a non-billable overhead expense.
 const _kExpensePickerMode = 'pending';
 
-/// How many pages of products the picker lists.
+/// How many pages of products a search or a tag lists.
 const _kProductPages = 4;
 
 /// Tabbed multi-select picker body for the billing-doc edit screens.
@@ -377,8 +378,14 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
   /// [rows] by the custom field being sorted on: numbers as numbers (9 before
   /// 10, whatever is around them) and products without a value last, neither
   /// of which the query's text order gives. A search keeps its best match
-  /// first, and every other sort is the query's.
+  /// first, and every other sort is the query's — but by name, a product with
+  /// no name goes last rather than first.
   List<Product> _inSortOrder(List<Product> rows) {
+    if (_productSearch.isEmpty && _productSort == ProductFieldIds.productKey) {
+      bool named(Product p) => p.productKey.trim().isNotEmpty;
+      if (rows.every(named)) return rows;
+      return [...rows.where(named), ...rows.whereNot(named)];
+    }
     final slot = _kProductCustomSorts.indexOf(_productSort);
     if (slot < 0 || _productSearch.isNotEmpty) return rows;
     String valueOf(Product p) => switch (slot) {
@@ -775,21 +782,35 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
       for (final id in tagIds)
         if (!id.startsWith('tmp_')) id,
     };
-    Future<bool> load(int page, String? term, {bool phrase = false}) =>
-        products.ensurePageLoaded(
-          companyId: widget.companyId,
-          page: page,
-          search: term,
-          phraseOnWire: phrase,
-          extraFilters: {if (wireTagIds.isNotEmpty) 'tag_ids': wireTagIds},
-        );
+    Future<bool> load(
+      int page,
+      String? term, {
+      bool phrase = false,
+      bool ignoreCursor = false,
+    }) => products.ensurePageLoaded(
+      companyId: widget.companyId,
+      page: page,
+      search: term,
+      phraseOnWire: phrase,
+      ignoreCursor: ignoreCursor,
+      extraFilters: {if (wireTagIds.isNotEmpty) 'tag_ids': wireTagIds},
+    );
     Future<bool> page1(String? term, {bool phrase = false}) =>
         load(1, term, phrase: phrase);
     Future<void> fetch() async {
       if (tagIds.isNotEmpty && wireTagIds.isEmpty) return;
       if (_productSearch.isEmpty) {
+        // The whole catalogue, as the entity pickers do: page 1 is only the
+        // 50 newest, and an A to Z list of those reads as products missing.
+        final catalog = (Product, widget.companyId);
+        if (wireTagIds.isEmpty && !PickerCatalog.isDone(catalog)) {
+          return PickerCatalog.loadAll(
+            catalog,
+            (page) => load(page, null, ignoreCursor: true),
+          );
+        }
         // Everything with the chosen tags, up to what the list shows: they
-        // are picked to browse, and page 1 is only the 50 newest.
+        // are picked to browse.
         final pages = wireTagIds.isEmpty ? 1 : _kProductPages;
         for (var page = 1; page <= pages; page++) {
           final more = await load(page, null);
@@ -814,12 +835,13 @@ class _LineItemPickerBodyState extends State<LineItemPickerBody>
           search: _productSearch.isEmpty ? null : _productSearch,
           rankSearch: true,
           sortField: _productSort,
-          // 4 pages worth of rows (200) is generous for the picker; the
-          // typical pick-from-recent flow finds the product near the top.
-          // A custom field's order is made here ([_inSortOrder]), so the
-          // window is wide enough to hold a whole catalog.
-          loadedPages: _kProductCustomSorts.contains(_productSort)
-              ? 20
+          // Every product on the device while browsing (the list is lazy);
+          // a search shows its best matches. A custom field's order is made
+          // here ([_inSortOrder]), so it needs the whole catalogue too.
+          loadedPages:
+              _productSearch.isEmpty ||
+                  _kProductCustomSorts.contains(_productSort)
+              ? PickerCatalog.maxPages
               : _kProductPages,
           tagIds: tagIds,
         )

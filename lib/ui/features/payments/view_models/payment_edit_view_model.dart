@@ -75,7 +75,10 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
        _translate = translate ?? _identity,
        _recordFee = recordFee,
        super(
-         initialDraft: cloneFrom ?? existing ?? emptyPayment(),
+         initialDraft:
+             (existing == null ? _withAppliedAmount(cloneFrom) : cloneFrom) ??
+             existing ??
+             emptyPayment(),
          original: existing,
          companyId: companyId,
        ) {
@@ -571,6 +574,17 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
     );
   }
 
+  /// The Amount field was cleared and left: it follows the allocations again,
+  /// whose sum is what the server takes a zero amount as. No-op while there is
+  /// an amount, or nothing is applied.
+  void followAppliedAmount() {
+    if (!isCreate || draft.amount != Decimal.zero) return;
+    final applied = _appliedTotal(draft.paymentables);
+    if (applied <= Decimal.zero) return;
+    _amountDirty = false;
+    updateDraft(draft.copyWith(amount: applied));
+  }
+
   /// The invoice allocations re-spread over [amount] (plus the credits, which
   /// pay invoices too): in list order, each up to its invoice's open amount,
   /// any excess left unapplied. Null — leave them as they are — on an edit,
@@ -719,6 +733,28 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
     ...draft.paymentables.where((p) => p.invoiceId.isEmpty),
   ]);
 
+  /// An invoice's Enter Payment stages its rows with no amount of their own.
+  /// The Amount field shows what they add up to from the first frame, as it
+  /// would had the user ticked them here: left at zero it was drawn empty
+  /// beside a ticked invoice, though the save worked (the server derives a
+  /// zero amount from the rows). It still follows the rows until typed over.
+  static Payment? _withAppliedAmount(Payment? staged) {
+    if (staged == null || staged.amount != Decimal.zero) return staged;
+    final applied = _appliedTotal(staged.paymentables);
+    return applied > Decimal.zero ? staged.copyWith(amount: applied) : staged;
+  }
+
+  /// What [rows] take from the payment: invoices less the credits that help
+  /// pay them.
+  static Decimal _appliedTotal(List<Paymentable> rows) => rows.fold(
+    Decimal.zero,
+    (sum, p) => p.invoiceId.isNotEmpty
+        ? sum + p.amount
+        : p.creditId.isNotEmpty
+        ? sum - p.amount
+        : sum,
+  );
+
   /// Replace the entire paymentables list. Auto-syncs `draft.amount` to
   /// `invoiceTotal - creditTotal` while the user hasn't touched the amount
   /// field — the visible amount stays in lockstep with the allocations
@@ -738,15 +774,11 @@ class PaymentEditViewModel extends GenericEditViewModel<Payment> {
       );
       return;
     }
-    final invoiceTotal = unmodifiable
-        .where((p) => p.invoiceId.isNotEmpty)
-        .fold<Decimal>(Decimal.zero, (sum, p) => sum + p.amount);
-    final creditTotal = unmodifiable
-        .where((p) => p.creditId.isNotEmpty)
-        .fold<Decimal>(Decimal.zero, (sum, p) => sum + p.amount);
-    final syncedAmount = invoiceTotal - creditTotal;
     updateDraft(
-      draft.copyWith(paymentables: unmodifiable, amount: syncedAmount),
+      draft.copyWith(
+        paymentables: unmodifiable,
+        amount: _appliedTotal(unmodifiable),
+      ),
     );
   }
 

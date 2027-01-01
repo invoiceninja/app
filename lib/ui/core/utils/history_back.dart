@@ -19,6 +19,18 @@ void historyBack(BuildContext context) {
   }
 }
 
+/// Whether the screen showing is a create form opened from somewhere other
+/// than its own list — an invoice's Enter Payment, a client's New Quote, the
+/// dashboard's `+`. Leaving it goes back there; a form opened from its list,
+/// or with nothing behind it (a deep link, a restart), goes to the list
+/// ([basePath]). docs/architecture.md § Navigation.
+bool createFormReturns(BuildContext context, {required String basePath}) {
+  if (routerStateOf(context).uri.path != '$basePath/new') return false;
+  final previous = context.read<NavHistoryController?>()?.previousLocation;
+  if (previous == null || previous.isEmpty) return false;
+  return Uri.parse(previous).path != basePath;
+}
+
 /// Goes back through [NavHistoryController], asking first about an editor's
 /// unsaved changes.
 Future<void> historyBackGuarded(BuildContext context) async {

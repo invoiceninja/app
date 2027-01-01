@@ -43,6 +43,11 @@ class _FakeClientRepo implements ClientRepository {
   /// Local page size, so a test can push a client outside the window.
   final int windowSize;
 
+  /// The server's list, a page at a time: each `ensurePageLoaded` of an
+  /// unsearched list lands the next one, once [pageGate] opens.
+  final List<List<Client>> pages = [];
+  Completer<void>? pageGate;
+
   final List<String?> searches = [];
   final List<String?> fetches = [];
 
@@ -134,6 +139,11 @@ class _FakeClientRepo implements ClientRepository {
     bool ignoreCursor = false,
   }) async {
     fetches.add(search);
+    if (pages.isNotEmpty && (search == null || search.isEmpty)) {
+      await pageGate?.future;
+      rows.addAll(pages.removeAt(0));
+      return pages.isNotEmpty;
+    }
     final gate = fetchGate;
     if (gate != null) await gate.future;
     if (search != null && search.isNotEmpty) {
@@ -630,6 +640,77 @@ void main() {
 
       expect(repo.fetches, contains('Nobody'));
       expect(find.text('Create "Nobody"'), findsOneWidget);
+    });
+  });
+
+  group('the whole list', () {
+    testWidgets('clients with only a number come last, and say it', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        rows: [
+          // The server's fixed English for a client with nothing to go by.
+          _client('c1', displayName: 'No Contact Set', number: '0376'),
+          _client('c2', number: '0377'),
+          _client('c3', name: 'Globex', number: '0001'),
+        ],
+      );
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(find.text('No Contact Set'), findsNothing);
+      final named = tester.getTopLeft(find.text('Globex')).dy;
+      final first = tester.getTopLeft(find.text('Client #0376')).dy;
+      expect(named, lessThan(first));
+      expect(first, lessThan(tester.getTopLeft(find.text('Client #0377')).dy));
+
+      await tester.tap(find.text('Client #0376'));
+      await tester.pumpAndSettle();
+      expect(selected.single!.id, 'c1');
+      expect(find.text('Client #0376'), findsOneWidget);
+    });
+
+    testWidgets('an open list takes in the clients that land after it', (
+      tester,
+    ) async {
+      await pump(tester, rows: [_client('c1', name: 'Globex')]);
+      final gate = Completer<void>();
+      repo
+        ..pageGate = gate
+        ..pages.addAll([
+          [_client('c2', name: 'Initech')],
+          [_client('c3', name: 'Umbrella')],
+        ]);
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      expect(find.text('Initech'), findsNothing);
+      gate.complete();
+      await tester.pumpAndSettle();
+      expect(find.text('Globex'), findsOneWidget);
+      expect(find.text('Initech'), findsOneWidget);
+      expect(find.text('Umbrella'), findsOneWidget);
+    });
+
+    testWidgets('but not under an arrow key already in it', (tester) async {
+      await pump(
+        tester,
+        rows: [
+          _client('c1', name: 'Globex'),
+          _client('c4', name: 'Zenith'),
+        ],
+      );
+      final gate = Completer<void>();
+      repo
+        ..pageGate = gate
+        ..pages.add([_client('c2', name: 'Initech')]);
+      await tester.tap(find.byType(TextField));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      gate.complete();
+      await tester.pumpAndSettle();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(selected.single!.id, 'c4');
     });
   });
 

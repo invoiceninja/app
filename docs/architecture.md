@@ -43,9 +43,15 @@ root navigator's route — so go_router's innermost-first walk lets dialogs,
 bottom sheets, pushed modal sub-flows, an open drawer, `/settings/**` and
 `/x/:id/edit` consume back first; it only runs when nothing else did. The pane's
 leading `←` keeps performing structural *up* (`entityCloseTargetPath`); the two
-are Android's Back / Up pair and must not be conflated. The one exception is a
-record a phone's AI assistant opened, whose `←` goes back, to the chat
-(`NavHistoryController.backReopens`, docs/ai-assistant.md § Back to the chat).
+are Android's Back / Up pair and must not be conflated. Two exceptions, on a
+phone: a record its AI assistant opened, whose `←` goes back, to the chat
+(`NavHistoryController.backReopens`, docs/ai-assistant.md § Back to the chat),
+and a **New form opened from somewhere other than its own list**
+(`createFormReturns`). New Invoice from a client's page used to close to the
+Invoices list, a place the user had not come from; the `←`, an iPhone's edge
+swipe and Android's Discard now return to the client. A form opened from its own
+list, or with nothing behind it (a link), still closes to the list, and so does
+the wide pane's X. Pinned by `test/ui/core/list/create_form_returns_test.dart`.
 
 The app on an Android phone draws no sidebar arrows, for that reason: the gesture
 is the same history, always at hand, and Search takes the whole row
@@ -303,6 +309,10 @@ Invoice, quote, credit, purchase order and recurring invoice had five edit layou
 - **On a phone the lines come first and the totals are one line.** The narrow strip is Details, Items, [Schedule], Contacts, Notes, Settings, … : a saved document opens on Items, because changing a line or a price is what it is most often opened for, and a new one on Details, where its client is picked. The tab a form opens on is remembered in `formUiState` like any other, so a new document whose Save keeps it open stays where it was. The bar under the strip shows the total (and the balance, when it differs) in one line on a phone (`_PhoneTotals`), and a tap opens the full breakdown: pinned open, with a discount, a surcharge and two taxes, it took a seventh of the screen from the form. Tablets and narrow desktop windows keep the breakdown open. Either way the bar pays the bottom safe inset: it used to lie under the gesture line, and behind Android's three buttons. Pinned by `billing_doc_edit_phone_totals_test.dart`.
 
 `billing_doc_edit_layout_characterization_test.dart` (every tab's fields at 390 / 900 / 1440 px, the e-invoice variants, hero tags and the drift invariants) was written against the five copies and passed unchanged against the shared layout; `billing_doc_edit_vm_setters_test.dart` does the same for the setters. `billing_edit_tab_strip_wiring_test`, `billing_items_affordance_test` and `frozen_party_field_wiring_test` assert the shared wiring once, and that no wrapper grows a copy of it back.
+
+## The Details tab says where the items go
+
+**The narrow edit form's Details tab ends in a card for the document's items (`BillingDocItemsSummaryCard`): how many and what they are, going to the Items tab, and "+ Add Items", which opens the picker over Details and comes back to it.** A new document opens on Details, and nothing there said how to add a line: the previous app had a floating `+` on every tab. That button is not coming back, because it covered the totals. The card is one place, so all five documents have it. It repeats no amount (the totals bar is under it), counts no blank line, and names a line by its product, else by its description. A one-off line is typed on the Items tab, where the row leads. Pinned by `billing_doc_edit_mobile_details_test.dart`.
 
 ## Imports are `package:` inside lib/, relative in test/
 

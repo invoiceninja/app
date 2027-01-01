@@ -7,7 +7,10 @@ import 'package:provider/provider.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/app/services.dart';
 import 'package:admin/data/models/domain/client.dart';
+import 'package:admin/data/models/value/parsing.dart';
+import 'package:admin/app/env.dart';
 import 'package:admin/l10n/localization.dart';
+import 'package:admin/utils/number_label.dart';
 import 'package:admin/ui/core/edit/create_autofocus.dart';
 import 'package:admin/ui/core/utils/session_permissions.dart';
 import 'package:admin/ui/core/widgets/escape_observer.dart';
@@ -107,19 +110,45 @@ class ClientPickerField extends StatefulWidget {
 /// Falls through to the primary contact because a just-created client has no
 /// server-computed `display_name`, and an inline create may have collected
 /// only a contact name — without the fallback its row renders blank.
-String clientPickerLabel(Client c) {
-  if (c.displayName.isNotEmpty) return c.displayName;
-  if (c.name.isNotEmpty) return c.name;
+///
+/// The server names a client with neither a name nor a contact worth one "No
+/// Contact Set" — fixed English, so every such row read the same. It is told
+/// apart by its number instead: "Client #0376", with [noun] the translated
+/// "Client".
+String clientPickerLabel(Client c, {required String noun}) {
+  if (c.name.isNotEmpty || !_isPlaceholderName(c.displayName)) {
+    return c.displayName.isNotEmpty ? c.displayName : c.name;
+  }
   for (final contact in c.contacts) {
     final full = [
       contact.firstName,
       contact.lastName,
     ].where((s) => s.isNotEmpty).join(' ');
     if (full.isNotEmpty) return full;
-    if (contact.email.isNotEmpty) return contact.email;
+    if (contact.email.isNotEmpty && !isPortalPlaceholderEmail(contact.email)) {
+      return contact.email;
+    }
   }
-  return c.id;
+  return c.number.isEmpty ? noun : '$noun ${numberLabel(c.number)}';
 }
+
+/// Whether [c] has only its number to go by: no name, and no contact with a
+/// name or an address. These sort after every named client.
+bool clientHasOnlyNumber(Client c) =>
+    c.name.isEmpty &&
+    _isPlaceholderName(c.displayName) &&
+    !c.contacts.any(
+      (contact) =>
+          contact.firstName.isNotEmpty ||
+          contact.lastName.isNotEmpty ||
+          (contact.email.isNotEmpty &&
+              !isPortalPlaceholderEmail(contact.email)),
+    );
+
+/// `ClientPresenter::name()`'s last fallback, hard-coded there and never
+/// translated.
+bool _isPlaceholderName(String displayName) =>
+    displayName.isEmpty || displayName == 'No Contact Set';
 
 sealed class _ClientOption {}
 
@@ -219,6 +248,8 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
       _optionsVisible &&
       _optionCount > 0 &&
       (_highlight?.value ?? 0) == _optionCount - 1;
+
+  String _labelOf(Client c) => clientPickerLabel(c, noun: context.tr('client'));
 
   @override
   void initState() {
@@ -328,7 +359,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   void _syncTextIfIdle() {
     // Never yank the caret mid-edit, and never fight the dialog for the text.
     if (_focusNode.hasFocus || _creating) return;
-    final want = _committed == null ? '' : clientPickerLabel(_committed!);
+    final want = _committed == null ? '' : _labelOf(_committed!);
     if (_controller.text != want) _controller.text = want;
   }
 
@@ -355,21 +386,35 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   /// untouched field offers stopped part way through the alphabet (forum,
   /// 2026-12-14). The first focus fills the rest in, once per session
   /// ([PickerCatalog]); a typed query still searches the server for anything
-  /// past its cap.
+  /// past its cap. An open list takes the rows in as they land
+  /// ([_refreshOpenList]): it was built from what the device held.
   void _fillCatalog() {
     if (!widget.enabled) return;
     final clients = context.read<Services>().clients;
     final companyId = widget.companyId;
+    if (PickerCatalog.isDone((Client, companyId))) return;
     unawaited(
-      PickerCatalog.loadAll(
-        (Client, companyId),
-        (page) => clients.ensurePageLoaded(
+      PickerCatalog.loadAll((Client, companyId), (page) async {
+        final more = await clients.ensurePageLoaded(
           companyId: companyId,
           page: page,
           ignoreCursor: true,
-        ),
-      ),
+        );
+        _refreshOpenList();
+        return more;
+        // Again at the end, for a pass another field started.
+      }).then((_) => _refreshOpenList()),
     );
+  }
+
+  /// Rebuilds the open, untouched list with the clients that landed since.
+  /// Never under a user already in it — scrolled, or stepped with the arrows —
+  /// since rows slid in above would move the one about to be picked.
+  void _refreshOpenList() {
+    if (!mounted || !_focusNode.hasFocus || !_optionsVisible) return;
+    if ((_highlight?.value ?? 0) != 0) return;
+    if (_optionsScroll.hasClients && _optionsScroll.offset > 0) return;
+    _reopenOptions();
   }
 
   /// Local rows for [query], narrowed by the SAME query the server fetch uses.
@@ -408,7 +453,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
   bool _isPristine(String query) {
     final committed = _committed;
     if (committed == null) return query.isEmpty;
-    return query == clientPickerLabel(committed).trim();
+    return query == _labelOf(committed).trim();
   }
 
   /// Reopen the options on a tap that isn't editing anything.
@@ -481,7 +526,10 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
       }
 
       final visible = query.isEmpty
-          ? rows.toList()
+          ? [
+              ...rows.where((c) => !clientHasOnlyNumber(c)),
+              ...rows.where(clientHasOnlyNumber),
+            ]
           : rows.take(_maxResults).toList();
       // Hoist the committed client to row 0 of the IDLE list, so it stays
       // visible in a long list AND — the load-bearing half — so the default
@@ -516,7 +564,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
     _picked = true;
     _committed = client;
     _optionsVisible = false;
-    _controller.text = clientPickerLabel(client);
+    _controller.text = _labelOf(client);
     widget.onSelected(client);
   }
 
@@ -625,7 +673,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
             // Only reached via `RawAutocomplete._select`, which normally never
             // sees a `_ClientCreate` (see `onSelected`).
             displayStringForOption: (o) => o is _ClientExisting
-                ? clientPickerLabel(o.client)
+                ? _labelOf(o.client)
                 : (o as _ClientCreate).query,
             optionsBuilder: (value) => _buildOptions(value.text.trim()),
             // Without this the popover only ever gets the space BELOW the
@@ -645,6 +693,9 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
                 return;
               }
               setState(() => _commit((o as _ClientExisting).client));
+              // The pick is made: a phone's keyboard would only go on covering
+              // the rest of the form, as `SearchableDropdownField` knows too.
+              if (Env.isTouchPrimary) _focusNode.unfocus();
             },
             fieldViewBuilder:
                 (context, textController, focusNode, onFieldSubmitted) {
@@ -801,7 +852,7 @@ class _ClientPickerFieldState extends State<ClientPickerField> {
                                   horizontal: InSpacing.md(context),
                                 ),
                                 child: Text(
-                                  clientPickerLabel(client),
+                                  _labelOf(client),
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: theme.textTheme.bodyMedium?.copyWith(

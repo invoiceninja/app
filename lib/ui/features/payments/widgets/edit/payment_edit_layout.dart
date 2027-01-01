@@ -231,6 +231,7 @@ class _PaymentEditLayoutState extends State<PaymentEditLayout>
             amountFocus: _amountFocus,
             useCommaAsDecimalPlace: _useComma,
             formatter: formatter,
+            clientCurrency: _effectiveCurrencyStream(vm.draft.clientId),
           ),
         ),
         if (applyBlock != null && !applyFirst) ...[
@@ -354,11 +355,13 @@ class _DetailsSection extends StatelessWidget {
     required this.amountFocus,
     required this.useCommaAsDecimalPlace,
     required this.formatter,
+    required this.clientCurrency,
   });
   final PaymentEditViewModel vm;
   final FocusNode amountFocus;
   final bool useCommaAsDecimalPlace;
   final Formatter? formatter;
+  final Stream<String> clientCurrency;
 
   @override
   Widget build(BuildContext context) {
@@ -376,7 +379,11 @@ class _DetailsSection extends StatelessWidget {
             focusNode: amountFocus,
             useCommaAsDecimalPlace: useCommaAsDecimalPlace,
           ),
-          right: _CurrencyPicker(vm: vm),
+          right: _CurrencyPicker(
+            vm: vm,
+            formatter: formatter,
+            clientCurrency: clientCurrency,
+          ),
         ),
         // Number only on a saved payment, beside its date: a new one gets the
         // next number from the server, and React and v1 show no Number field
@@ -652,9 +659,20 @@ class _OrDivider extends StatelessWidget {
   }
 }
 
+/// Blank until the user or the client names a currency; the empty field then
+/// says the one the payment is in — the client's, its group's or the
+/// company's — as its placeholder, like an expense's (`ExpenseCurrencyPicker`).
 class _CurrencyPicker extends StatelessWidget {
-  const _CurrencyPicker({required this.vm});
+  const _CurrencyPicker({
+    required this.vm,
+    required this.formatter,
+    required this.clientCurrency,
+  });
   final PaymentEditViewModel vm;
+  final Formatter? formatter;
+
+  /// The client's own or its group's currency id; empty for the company's.
+  final Stream<String> clientCurrency;
 
   @override
   Widget build(BuildContext context) {
@@ -668,14 +686,28 @@ class _CurrencyPicker extends StatelessWidget {
         break;
       }
     }
-    return SearchableDropdownField<Currency>(
-      label: context.tr('currency'),
-      items: currencies,
-      initialValue: selected,
-      displayString: (c) => '${c.code} · ${c.name}',
-      idOf: (c) => c.id,
-      onChanged: (c) => vm.setCurrencyId(c?.id ?? ''),
-      errorText: vm.fieldErrorFor('currency_id'),
+    String label(Currency c) => '${c.code} · ${c.name}';
+    return StreamBuilder<String>(
+      stream: clientCurrency,
+      builder: (context, snap) {
+        // Nothing until the client's is known: the company's would flash.
+        final resolved = snap.data;
+        final inherited = resolved == null
+            ? null
+            : services.statics.currencies[resolved.isNotEmpty
+                  ? resolved
+                  : formatter?.settings.currencyId ?? ''];
+        return SearchableDropdownField<Currency>(
+          label: context.tr('currency'),
+          items: currencies,
+          initialValue: selected,
+          displayString: label,
+          idOf: (c) => c.id,
+          onChanged: (c) => vm.setCurrencyId(c?.id ?? ''),
+          hintText: inherited == null ? null : label(inherited),
+          errorText: vm.fieldErrorFor('currency_id'),
+        );
+      },
     );
   }
 }
@@ -1107,14 +1139,25 @@ class _AmountFieldState extends State<_AmountField> {
       text: decimalInputText(widget.vm.draft.amount),
     );
     widget.vm.addListener(_onVmChanged);
+    _focusNode.addListener(_onFocusChanged);
+  }
+
+  /// An amount cleared and left follows the invoices again: their sum is what
+  /// the server would take it as.
+  void _onFocusChanged() {
+    if (!_focusNode.hasFocus && _controller.text.trim().isEmpty) {
+      widget.vm.followAppliedAmount();
+    }
   }
 
   void _onVmChanged() {
     // Don't fight the user's typing — only re-seed when the external
     // Decimal differs from what's parsed in the field AND the field isn't
-    // focused. Compare on Decimal value so trailing-zero variants ("100"
-    // vs "100.00") don't trigger a needless reseed.
-    if (_focusNode.hasFocus) return;
+    // focused, unless the amount still follows the ticked invoices, which a
+    // caret resting here must not stop. Compare on Decimal value so
+    // trailing-zero variants ("100" vs "100.00") don't trigger a needless
+    // reseed.
+    if (_focusNode.hasFocus && widget.vm.isAmountDirty) return;
     final external = widget.vm.draft.amount;
     final typed =
         parseDecimal(
@@ -1133,6 +1176,7 @@ class _AmountFieldState extends State<_AmountField> {
   @override
   void dispose() {
     widget.vm.removeListener(_onVmChanged);
+    _focusNode.removeListener(_onFocusChanged);
     _controller.dispose();
     super.dispose();
   }

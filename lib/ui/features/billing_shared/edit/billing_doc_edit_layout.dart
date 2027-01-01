@@ -49,6 +49,7 @@ import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_fab.dart'
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_find.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_items_body.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_edit_tab_strip.dart';
+import 'package:admin/ui/features/billing_shared/edit/billing_doc_items_summary_card.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_location_field.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_party_notes.dart';
 import 'package:admin/ui/features/billing_shared/edit/billing_doc_project_field.dart';
@@ -262,9 +263,13 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
   /// ⌘F: the line items are on the narrow Items tab, so go there, then open
   /// the bar.
   void _openFind() {
+    _showItemsTab();
+    _find.open();
+  }
+
+  void _showItemsTab() {
     final items = _tabKeys.indexOf(_Tab.items);
     if (items >= 0) _tabSelector.show(items);
-    _find.open();
   }
 
   @override
@@ -609,6 +614,8 @@ class _BillingDocEditLayoutState<T extends BillingDocFields>
         vm: _vm,
         slots: widget.slots,
         eInvoicing: _showEInvoice,
+        onOpenItems: _showItemsTab,
+        onPickItems: () => _openPicker(context),
       ),
     ),
     _Tab.schedule => BillingDocEditTab(
@@ -2156,6 +2163,8 @@ class _DetailsTab<T extends BillingDocFields> extends StatefulWidget {
     required this.vm,
     required this.slots,
     required this.eInvoicing,
+    required this.onOpenItems,
+    required this.onPickItems,
   });
   final BillingDocType type;
   final BillingDocEditViewModel<T> vm;
@@ -2164,6 +2173,10 @@ class _DetailsTab<T extends BillingDocFields> extends StatefulWidget {
   /// Whether the company files e-invoices: it is then offered the date of
   /// service.
   final bool eInvoicing;
+
+  /// See [BillingDocItemsSummaryCard].
+  final VoidCallback onOpenItems;
+  final VoidCallback onPickItems;
 
   @override
   State<_DetailsTab<T>> createState() => _DetailsTabState<T>();
@@ -2290,147 +2303,162 @@ class _DetailsTabState<T extends BillingDocFields> extends State<_DetailsTab<T>>
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(InSpacing.lg(context)),
-      // In a card, like the wide layout's and every other edit form's: on
-      // the tabbed layout the fields used to sit bare on the page.
-      child: DashboardCardShell(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (type.party == BillingDocParty.client) ...[
-              BillingDocClientPicker(vm: vm, companyId: vm.companyId),
-              BillingDocLocationField<T>(vm: vm, gap: InSpacing.md(context)),
-              BillingDocProjectField<T>(vm: vm, gap: InSpacing.md(context)),
-            ] else
-              BillingDocVendorPicker(vm: vm, companyId: vm.companyId),
-            // The client's (vendor's) own notes, under its name — #201.
-            BillingDocPartyNotes(
-              party: type.party,
-              companyId: vm.companyId,
-              partyId: _partyIdOf(type, vm.draft),
-              gap: InSpacing.md(context),
-            ),
-            SizedBox(height: InSpacing.lg(context)),
-            if (type.dateLabelKey != null) ...[
-              Row(
-                // Top-aligned, so an error line under one date grows that field
-                // downward instead of shifting its neighbour.
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    child: InDateField(
-                      value: vm.draft.date?.toDateTime(),
-                      formatter: fmt,
-                      onChanged: _onDate(vm.setDate),
-                      labelText: context.tr(type.dateLabelKey!),
-                    ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // In a card, like the wide layout's and every other edit form's: on
+          // the tabbed layout the fields used to sit bare on the page.
+          DashboardCardShell(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (type.party == BillingDocParty.client) ...[
+                  BillingDocClientPicker(vm: vm, companyId: vm.companyId),
+                  BillingDocLocationField<T>(
+                    vm: vm,
+                    gap: InSpacing.md(context),
                   ),
-                  SizedBox(width: InSpacing.md(context)),
-                  Expanded(
-                    child: _withPaymentTerms(
-                      context,
-                      type,
-                      vm,
-                      fmt,
-                      InDateField(
-                        value: vm.draft.dueDate?.toDateTime(),
-                        formatter: fmt,
-                        onChanged: _onDate(vm.setDueDate),
-                        labelText: context.tr(type.dueDateLabelKey!),
-                        clearable: true,
-                        errorText: dateErrors['due_date'],
-                        helperText: _dueDaysHint(context, type, vm),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: InSpacing.md(context)),
-            ],
-            // The date of service, under the document's own dates (#224).
-            if (_showsServiceDates(
-              type,
-              vm,
-              fmt,
-              eInvoicing: widget.eInvoicing,
-            )) ...[
-              BillingServiceDatesField<T>(vm: vm, formatter: fmt),
-              SizedBox(height: InSpacing.md(context)),
-            ],
-            if (partialVm != null &&
-                placement == BillingDocPartialPlacement.afterDates) ...[
-              ...stackedPartial(),
-              SizedBox(height: InSpacing.md(context)),
-            ],
-            if (partialVm != null &&
-                placement == BillingDocPartialPlacement.afterDatesRow &&
-                depositCollapsed) ...[
-              addDepositLink(),
-              SizedBox(height: InSpacing.md(context)),
-            ] else if (partialVm != null &&
-                placement == BillingDocPartialPlacement.afterDatesRow) ...[
-              Row(
-                // Top-aligned: a hint under the due date grows it downward.
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: partialField()),
-                  SizedBox(width: InSpacing.md(context)),
-                  Expanded(child: partialDueDate()),
-                ],
-              ),
-              SizedBox(height: InSpacing.md(context)),
-            ],
-            // The number after the dates: the server assigns it, so it is
-            // rarely typed and does not lead the form (invoiceninja/app#225).
-            // One number field on a purchase order, labelled "PO Number" — the
-            // order's own number, exactly as the desktop card, React and v1
-            // present it. That layout used to add a second field writing the
-            // separate `po_number` column under the same label, so "PO Number"
-            // meant different data on a phone and on a desktop.
-            if (type.hasPoNumberField)
-              Row(
-                children: [
-                  Expanded(child: numberField),
-                  SizedBox(width: InSpacing.md(context)),
-                  Expanded(
-                    child: LabeledField(
-                      label: context.tr('po_number'),
-                      child: TextField(
-                        controller: _poNumber,
-                        decoration: billingFieldDecoration(
-                          context,
-                          label: context.tr('po_number'),
-                          errorText: vm.fieldErrorFor('po_number'),
+                  BillingDocProjectField<T>(vm: vm, gap: InSpacing.md(context)),
+                ] else
+                  BillingDocVendorPicker(vm: vm, companyId: vm.companyId),
+                // The client's (vendor's) own notes, under its name — #201.
+                BillingDocPartyNotes(
+                  party: type.party,
+                  companyId: vm.companyId,
+                  partyId: _partyIdOf(type, vm.draft),
+                  gap: InSpacing.md(context),
+                ),
+                SizedBox(height: InSpacing.lg(context)),
+                if (type.dateLabelKey != null) ...[
+                  Row(
+                    // Top-aligned, so an error line under one date grows that field
+                    // downward instead of shifting its neighbour.
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        child: InDateField(
+                          value: vm.draft.date?.toDateTime(),
+                          formatter: fmt,
+                          onChanged: _onDate(vm.setDate),
+                          labelText: context.tr(type.dateLabelKey!),
                         ),
-                        onChanged: vm.setPoNumber,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.done,
-                        onSubmitted: _saveOnEnter(context),
                       ),
-                    ),
+                      SizedBox(width: InSpacing.md(context)),
+                      Expanded(
+                        child: _withPaymentTerms(
+                          context,
+                          type,
+                          vm,
+                          fmt,
+                          InDateField(
+                            value: vm.draft.dueDate?.toDateTime(),
+                            formatter: fmt,
+                            onChanged: _onDate(vm.setDueDate),
+                            labelText: context.tr(type.dueDateLabelKey!),
+                            clearable: true,
+                            errorText: dateErrors['due_date'],
+                            helperText: _dueDaysHint(context, type, vm),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
+                  SizedBox(height: InSpacing.md(context)),
                 ],
-              )
-            else
-              numberField,
-            SizedBox(height: InSpacing.md(context)),
-            _DiscountRow<T>(type: type, vm: vm, controller: _discount),
-            if (partialVm != null &&
-                placement == BillingDocPartialPlacement.afterDiscount) ...[
-              SizedBox(height: InSpacing.md(context)),
-              ...stackedPartial(),
-            ],
-            if (autoBillMode != null) ...[
-              SizedBox(height: InSpacing.md(context)),
-              autoBillMode(context),
-            ],
-            _TaxSurchargeSection<T>(vm: vm),
-            SizedBox(height: InSpacing.lg(context)),
-            // No Design picker here: it is the Settings tab's first field, and
-            // a second copy on this tab showed it twice on phones and tablets.
-            _customFields(context, vm),
-          ],
-        ),
+                // The date of service, under the document's own dates (#224).
+                if (_showsServiceDates(
+                  type,
+                  vm,
+                  fmt,
+                  eInvoicing: widget.eInvoicing,
+                )) ...[
+                  BillingServiceDatesField<T>(vm: vm, formatter: fmt),
+                  SizedBox(height: InSpacing.md(context)),
+                ],
+                if (partialVm != null &&
+                    placement == BillingDocPartialPlacement.afterDates) ...[
+                  ...stackedPartial(),
+                  SizedBox(height: InSpacing.md(context)),
+                ],
+                if (partialVm != null &&
+                    placement == BillingDocPartialPlacement.afterDatesRow &&
+                    depositCollapsed) ...[
+                  addDepositLink(),
+                  SizedBox(height: InSpacing.md(context)),
+                ] else if (partialVm != null &&
+                    placement == BillingDocPartialPlacement.afterDatesRow) ...[
+                  Row(
+                    // Top-aligned: a hint under the due date grows it downward.
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(child: partialField()),
+                      SizedBox(width: InSpacing.md(context)),
+                      Expanded(child: partialDueDate()),
+                    ],
+                  ),
+                  SizedBox(height: InSpacing.md(context)),
+                ],
+                // The number after the dates: the server assigns it, so it is
+                // rarely typed and does not lead the form (invoiceninja/app#225).
+                // One number field on a purchase order, labelled "PO Number" — the
+                // order's own number, exactly as the desktop card, React and v1
+                // present it. That layout used to add a second field writing the
+                // separate `po_number` column under the same label, so "PO Number"
+                // meant different data on a phone and on a desktop.
+                if (type.hasPoNumberField)
+                  Row(
+                    children: [
+                      Expanded(child: numberField),
+                      SizedBox(width: InSpacing.md(context)),
+                      Expanded(
+                        child: LabeledField(
+                          label: context.tr('po_number'),
+                          child: TextField(
+                            controller: _poNumber,
+                            decoration: billingFieldDecoration(
+                              context,
+                              label: context.tr('po_number'),
+                              errorText: vm.fieldErrorFor('po_number'),
+                            ),
+                            onChanged: vm.setPoNumber,
+                            autocorrect: false,
+                            textInputAction: TextInputAction.done,
+                            onSubmitted: _saveOnEnter(context),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                else
+                  numberField,
+                SizedBox(height: InSpacing.md(context)),
+                _DiscountRow<T>(type: type, vm: vm, controller: _discount),
+                if (partialVm != null &&
+                    placement == BillingDocPartialPlacement.afterDiscount) ...[
+                  SizedBox(height: InSpacing.md(context)),
+                  ...stackedPartial(),
+                ],
+                if (autoBillMode != null) ...[
+                  SizedBox(height: InSpacing.md(context)),
+                  autoBillMode(context),
+                ],
+                _TaxSurchargeSection<T>(vm: vm),
+                SizedBox(height: InSpacing.lg(context)),
+                // No Design picker here: it is the Settings tab's first field, and
+                // a second copy on this tab showed it twice on phones and tablets.
+                _customFields(context, vm),
+              ],
+            ),
+          ),
+          SizedBox(height: InSpacing.md(context)),
+          BillingDocItemsSummaryCard(
+            lineItems: vm.draft.lineItems,
+            onOpenItems: widget.onOpenItems,
+            onPickItems: widget.onPickItems,
+          ),
+        ],
       ),
     );
   }

@@ -680,7 +680,7 @@ class _MileageDialogState extends State<MileageDialog> {
       _clientUnavailable = false;
       if (address.isEmpty) return;
       _to = address;
-      _toClient = clientPickerLabel(client!);
+      _toClient = clientPickerLabel(client!, noun: context.tr('client'));
       _addressChanged();
     });
   }

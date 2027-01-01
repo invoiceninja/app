@@ -137,6 +137,9 @@ class NavHistoryController extends ChangeNotifier {
   String get location =>
       _index >= 0 && _index < _stack.length ? _stack[_index] : '';
 
+  /// The location [back] goes to; empty where there is none.
+  String get previousLocation => canGoBack ? _stack[_index - 1] : '';
+
   /// What going [back] from here brings back, over the place it goes back to:
   /// a phone's AI assistant, which the place was opened from
   /// (`AssistantReturn`). Null, or answering null, where nothing is.

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:admin/app/design_tokens.dart';
 import 'package:admin/data/models/domain/credit.dart';
 import 'package:admin/domain/columns/column_definition.dart';
+import 'package:admin/l10n/localization.dart';
 import 'package:admin/ui/core/list/cell_slot.dart';
 import 'package:admin/ui/core/list/documents_mark.dart';
 import 'package:admin/ui/core/list/entity_actions_popup_button.dart';
@@ -212,7 +213,9 @@ class _CreditListTileState extends State<CreditListTile> {
 
   Widget _identity(BuildContext context, InTheme tokens) {
     final c = widget.credit;
-    // "Acme Ltd" over "#0012" — see `BillingRowIdentity`. Not a link —
+    // "Acme Ltd" over "#0012 · 3 Nov 2026" — see `BillingRowIdentity`. The
+    // credit's own date, bare; never its `due_date`, which is when it lapses
+    // and which "Due" would misname. Not a link —
     // invoiceninja/app#128, see `InvoiceListTile`.
     return BillingRowIdentity(
       number: c.number,
@@ -222,6 +225,9 @@ class _CreditListTileState extends State<CreditListTile> {
         style: style,
         maxLines: maxLines,
       ),
+      date: c.date,
+      dateLabelKey: null,
+      spokenDateLabel: context.tr('credit_date'),
     );
   }
 

@@ -33,8 +33,9 @@ typedef BillingPartyLabelBuilder =
 /// the record the list is embedded in — a client's own Invoices tab would
 /// otherwise open every row with the same name ([EmbeddedListParentScope]).
 ///
-/// [date] / [dateLabelKey] / [late] / [lateText] go to [BillingRowSubtitle];
-/// a null [date] leaves the second line the number alone.
+/// [date] / [dateLabelKey] / [spokenDateLabel] / [late] / [lateText] go to
+/// [BillingRowSubtitle]; a null [date] leaves the second line the number
+/// alone.
 class BillingRowIdentity extends StatelessWidget {
   const BillingRowIdentity({
     super.key,
@@ -43,6 +44,7 @@ class BillingRowIdentity extends StatelessWidget {
     required this.party,
     this.date,
     this.dateLabelKey = 'due_on_date_label',
+    this.spokenDateLabel,
     this.late = false,
     this.lateText,
   });
@@ -57,7 +59,8 @@ class BillingRowIdentity extends StatelessWidget {
   final BillingPartyLabelBuilder party;
 
   final Date? date;
-  final String dateLabelKey;
+  final String? dateLabelKey;
+  final String? spokenDateLabel;
   final bool late;
   final String? lateText;
 
@@ -115,6 +118,7 @@ class BillingRowIdentity extends StatelessWidget {
     party: lead,
     date: date,
     dateLabelKey: dateLabelKey,
+    spokenDateLabel: spokenDateLabel,
     late: late,
     lateText: lateText,
   );

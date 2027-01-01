@@ -201,7 +201,8 @@ class _QuoteListTileState extends State<QuoteListTile> {
     final q = widget.quote;
     // "Acme Ltd" over "#0012 · Valid until 3 Nov 2026" — see
     // `BillingRowIdentity` — the date in the overdue ink exactly when the
-    // Expired pill shows (`Quote.isExpired`). Not a link —
+    // Expired pill shows (`Quote.isExpired`), or the quote's own date, bare,
+    // where it has no deadline. Not a link —
     // invoiceninja/app#128, see `InvoiceListTile`.
     return BillingRowIdentity(
       number: q.number,
@@ -211,8 +212,9 @@ class _QuoteListTileState extends State<QuoteListTile> {
         style: style,
         maxLines: maxLines,
       ),
-      date: q.dueDate,
-      dateLabelKey: 'valid_until_date_label',
+      date: q.dueDate ?? q.date,
+      dateLabelKey: q.dueDate == null ? null : 'valid_until_date_label',
+      spokenDateLabel: q.dueDate == null ? context.tr('quote_date') : null,
       late: q.isExpired,
       lateText: q.isExpired ? context.tr('expired') : null,
     );

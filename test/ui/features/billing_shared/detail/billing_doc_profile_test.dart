@@ -138,23 +138,26 @@ void main() {
       }
     });
 
-    testWidgets('a long list shows three, and the rest one tap away — and '
-        'back', (tester) async {
-      await _pump(
-        tester,
-        480,
+    BillingDocContactsCard cardFor(int count, {int? bounced}) =>
         BillingDocContactsCard(
           type: BillingDocType.invoice,
           recipients: [
-            for (var i = 1; i <= 5; i++)
+            for (var i = 1; i <= count; i++)
               BillingDocRecipient(
-                invitation: const Invitation(link: kPortalLink),
+                invitation: Invitation(
+                  link: kPortalLink,
+                  sentDate: i == bounced ? '2000-01-02' : '',
+                  emailStatus: i == bounced ? 'bounced' : '',
+                ),
                 name: 'Person $i',
                 email: '',
               ),
           ],
-        ),
-      );
+        );
+
+    testWidgets('a long list shows three, and the rest one tap away — and '
+        'back', (tester) async {
+      await _pump(tester, 480, cardFor(5));
       expect(find.byType(PartyContactRow), findsNWidgets(3));
       expect(find.text('Person 4'), findsNothing);
       await tester.tap(find.text('Show 2 more'));
@@ -163,6 +166,25 @@ void main() {
       await tester.tap(find.text('Show less'));
       await tester.pump();
       expect(find.byType(PartyContactRow), findsNWidgets(3));
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+    testWidgets('on a phone a long list shows one, so the line items are in '
+        'sight; two people both show', (tester) async {
+      await _pump(tester, 366, cardFor(5));
+      expect(find.byType(PartyContactRow), findsOneWidget);
+      await tester.tap(find.text('Show 4 more'));
+      await tester.pump();
+      expect(find.byType(PartyContactRow), findsNWidgets(5));
+
+      await _pump(tester, 366, cardFor(2));
+      expect(find.byType(PartyContactRow), findsNWidgets(2));
+      expect(find.textContaining('more'), findsNothing);
+    });
+
+    testWidgets('a copy that failed is never the one left out', (tester) async {
+      await _pump(tester, 366, cardFor(5, bounced: 4));
+      expect(find.text('Person 4'), findsOneWidget);
+      expect(find.text('Bounced'), findsOneWidget);
     });
 
     BillingDocRecipient person(String name, Invitation invitation) =>

@@ -8,7 +8,7 @@ A keyboard user who clicks New Payment should be able to type the client's name 
 
 | Screen | Field | Opened on a client |
 |---|---|---|
-| Payment | Client | Amount, while it is zero; else nothing |
+| Payment | Client | Amount, while it is zero; else nothing (from an invoice it is already filled in) |
 | Invoice, Quote, Credit, Recurring Invoice | Client | nothing: the line items come next, and which to start on is the user's call |
 | Purchase Order | Vendor | — |
 | Task | Client | Description, while it is blank (also when opened on a project, which locks the Client) |
